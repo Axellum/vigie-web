@@ -96,6 +96,16 @@ object WidgetRefresh {
   internal fun nextAgeingMs(readsUtc: Collection<Long>, nowMs: Long): Long? =
     readsUtc.filter { it > 0L }.map { (it + Words.OLD_READ_S) * 1000L }.filter { it > nowMs }.minOrNull()
 
+  /** The least wait (s) before a drawing asked by an hour written large: one over in ten seconds is redrawn in a minute. */
+  internal const val TURN_MIN_S = 60L
+
+  /**
+   * When the widgets are to be drawn again after [nowMs]: when a copy turns old ([ageingMs]), or before when an hour written
+   * large is over ([turnsUtc], in epoch seconds: « Pluie à 15 h 55 » is false from 15:55 on). Null when nothing waits.
+   */
+  internal fun nextDrawingMs(ageingMs: Long?, turnsUtc: Collection<Long>, nowMs: Long): Long? =
+    (turnsUtc.map { it * 1000L }.filter { it > nowMs }.map { maxOf(it, nowMs + TURN_MIN_S * 1000L) } + listOfNotNull(ageingMs)).minOrNull()
+
   /**
    * Whether the phone's network reaches the Internet, as the system found it (validated). The half-hourly work runs without
    * network now: on a Wi-Fi without Internet (a sign-in page), each read would keep the phone awake up to 25 s for nothing.
@@ -143,15 +153,16 @@ object WidgetRefresh {
    * A copy younger than [Words.OLD_READ_S] is drawn without its age, and with the rain of its hour. When the first of those
    * the widgets show ([keys]) turns old, its places are read on a network that reaches the Internet, and every widget is
    * drawn again ([readThenDraw]), so that it says its age then, without network, rather than at the next half-hourly work,
-   * up to half an hour later. Each drawing replaces the time asked before.
+   * up to half an hour later. The same work comes earlier when the hour a widget writes large is over ([nextDrawingMs]).
+   * Each drawing replaces the time asked before.
    */
   private suspend fun scheduleAgeing(context: Context, keys: Set<String>) {
     if (keys.isEmpty()) return
     val repository = AppData.repository(context)
-    val reads =
-      AppData.places(context).load().places.filter { it.key in keys }.mapNotNull { repository.saved(it.place, it.spots)?.point?.serverUtc }
+    val copies = AppData.places(context).load().places.filter { it.key in keys }.mapNotNull { repository.saved(it.place, it.spots) }
     val now = System.currentTimeMillis()
-    val at = nextAgeingMs(reads, now) ?: return
+    val turns = copies.mapNotNull { RainFirst.rain(BoardWidget.view("", it, now / 1000)).turns }
+    val at = nextDrawingMs(nextAgeingMs(copies.map { it.point.serverUtc }, now), turns, now) ?: return
     // REPLACE also stops this very work when it is the one drawing: it has drawn already, this is its last step.
     WorkManager.getInstance(context).enqueueUniqueWork(AGEING, ExistingWorkPolicy.REPLACE, ageingRequest(at - now))
   }

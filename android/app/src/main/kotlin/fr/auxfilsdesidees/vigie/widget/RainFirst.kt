@@ -1,0 +1,310 @@
+package fr.auxfilsdesidees.vigie.widget
+
+import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+
+/**
+ * What the rain-first widget (« Vigie · Ligne Express ») says, page by page, before any drawing: the hour of the next rain
+ * written large, readable from afar in one cell of the home screen (the owner's choice of 2026-12-22 between three sketches),
+ * then the hours, the days and the shortcuts. Every hour and every rate comes from the app's own rules ([HomeBoard]), so
+ * the widget and the app never say two things. Pure: tested on the JVM.
+ */
+object RainFirst {
+  /** A word written under the bars, centred on [at] (0 the left of the bars, 1 their right). */
+  data class Mark(val text: String, val at: Float)
+
+  /** The warning in force: its level (`YELLOW`, `ORANGE`, `RED`), its words (« Pluie jaune ») and its [hazard] alone (« Pluie »). */
+  data class Warning(val level: String, val words: String, val hazard: String = words) {
+    /** Orange and red are written in full wherever there is room; a yellow one beside a rain is its triangle alone. */
+    val high: Boolean get() = level == "ORANGE" || level == "RED"
+  }
+
+  /**
+   * One thing said large: [lead] (« Pluie à »), [big] (« 15 h 55 »), [tail] (« jusqu’à 16 h 35 »). [notes] stand beside it when
+   * the widget is two rows tall. [bars] (mm/h, 0 dry) and [marks] are the rain drawn under it, none when nothing is known.
+   */
+  data class Headline(
+    val lead: String,
+    val big: String,
+    val tail: String = "",
+    val notes: List<String> = emptyList(),
+    val bars: List<Double> = emptyList(),
+    val marks: List<Mark> = emptyList(),
+    val wet: Boolean = false,
+    val tone: String = "neutral",
+    val tap: WidgetFlash.Item? = null,
+    /** [big] is not whole without [tail] (« demain » « vers 9 h »): nothing may be written in its place. */
+    val needsTail: Boolean = false,
+    /** [lead] said shorter, for one cell of the home screen, where the bars under it say the rest. */
+    val short: String = lead,
+    /** When [big] is over (epoch seconds): from then on the widget must be drawn again. Null when nothing in it ends. */
+    val turns: Long? = null,
+  ) {
+    /** What a screen reader says of it. */
+    val spoken: String get() = listOf("$lead $big".trim(), tail).filter { it.isNotBlank() }.joinToString(", ")
+  }
+
+  sealed interface Page {
+    /** The rain of the hour, always there. */
+    data class Rain(val headline: Headline) : Page
+
+    /** A warning, a route about to leave or strong gusts, said the same way. */
+    data class Notice(val headline: Headline) : Page
+
+    /** The weather now alone, on a widget one cell wide. */
+    data object Now : Page
+
+    data object Hours : Page
+
+    data object Days : Page
+
+    data object Shortcuts : Page
+  }
+
+  /** How many cells wide a widget is drawn for: under [TWO_CELLS_FROM] dp one, under [WIDE_FROM] two. */
+  enum class Width { One, Two, Wide }
+
+  const val TWO_CELLS_FROM = 130f
+  const val WIDE_FROM = 250f
+
+  fun width(w: Float): Width = if (w < TWO_CELLS_FROM) Width.One else if (w < WIDE_FROM) Width.Two else Width.Wide
+
+  /** From this height (dp) a widget has the room of two rows; from [STACK_FROM] a page holds two blocks. */
+  const val TALL_FROM = 150f
+  const val STACK_FROM = 290f
+
+  fun warning(v: BoardWidget.View): Warning? {
+    val level = v.warnings.level ?: return null
+    val hazard = v.warnings.detail.split(" · ").map { it.trim() }.firstOrNull { it.isNotEmpty() }
+    return BoardWidget.pill(v.warnings)?.let { Warning(level, it, hazard ?: it) }
+  }
+
+  // ------------------------------------------------------------------------------------------------------ the rain
+
+  /** Two spells of rain this close (s) are one: a single dry step of five minutes does not end a shower. */
+  private const val SPELL_GAP_S = 5 * 60L
+
+  private const val NBSP = '\u00A0'
+
+  /** The rain page's words and bars at the instant the widget is drawn for. */
+  fun rain(v: BoardWidget.View): Headline {
+    v.age?.let {
+      val read = v.point.serverUtc
+      val sameDay = HomeBoard.localDay(read, v.offsetS) == HomeBoard.localDay(v.now, v.offsetS)
+      val tail = if (sameDay) Lang.pick("relevé de ${HomeBoard.hm(read, v.offsetS)}", "read at ${HomeBoard.hm(read, v.offsetS)}") else it
+      return Headline(Lang.pick("Pluie de l’heure", "Rain of the hour"), Lang.pick("non lue", "not read"), tail, tap = tap(false), needsTail = true, short = Lang.pick("Pluie", "Rain"))
+    }
+    val p = v.point
+    val now = v.now
+    val hour = HomeBoard.nowcastBars(p, now)
+    val first = HomeBoard.nowcastFirst(p, now)
+    // The radar's own hour when it sees a rain in it; without a radar (outside France) or after a dry hour, the forecast.
+    return if (first != null && first >= 0 && hour.isNotEmpty()) wetHour(p, now, hour, first == 0) else ahead(p, now, hour)
+  }
+
+  private fun tap(wet: Boolean) =
+    WidgetFlash.Item(WidgetFlash.Kind.RainSoon, "", tone = if (wet) "rain" else "neutral", tap = WidgetFlash.Tap.RainDetails)
+
+  private fun hm(ts: Long, p: PointNow) = HomeBoard.hm(ts, p.utcOffsetS)
+
+  private fun snowAt(p: PointNow, now: Long, ts: Long) = HomeBoard.kindAt(p, now, ts) in HomeBoard.SNOWY
+
+  /** Rain in the nowcast: when it comes, or until when it lasts once it rains ([raining]). */
+  private fun wetHour(p: PointNow, now: Long, hour: List<HomeBoard.Bar>, raining: Boolean): Headline {
+    val end = hour.last().let { it.at + it.minutes * 60L }
+    // Measured by the radar while the late steps are still dry: it rains from now.
+    val firstWet = hour.indexOfFirst { it.r > 0 }.let { if (raining || it < 0) 0 else it }
+    val start = if (raining) now else maxOf(now, hour[firstWet].at)
+    var stop = hour[firstWet].at + hour[firstWet].minutes * 60L
+    for (b in hour.drop(firstWet + 1)) if (b.r > 0 && b.at - stop <= SPELL_GAP_S) stop = b.at + b.minutes * 60L
+    val open = stop >= end
+    val snow = snowAt(p, now, start)
+    val peak = hour.filter { it.at < stop }.maxByOrNull { it.r }?.takeIf { it.r > 0 }
+    val strength = peak?.let { HomeBoard.intensity(it.r) }
+    val peakNote =
+      when {
+        peak == null || strength == null -> null
+        RainRate.level(peak.r) == RainRate.Level.Light || peak.at <= now -> if (snow) Lang.pick("neige $strength", "$strength snow") else Lang.pick("pluie $strength", "$strength rain")
+        else -> Lang.pick("$strength à ${hm(peak.at, p)}", "$strength at ${hm(peak.at, p)}")
+      }
+    val endNote = if (open) Lang.pick("encore à ${hm(end, p)}", "still at ${hm(end, p)}") else Lang.pick("finie à ${hm(stop, p)}", "over by ${hm(stop, p)}")
+    val what = if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")
+    val (lead, big, tail) =
+      when {
+        !raining -> Triple(Lang.pick("$what à", "$what at"), hm(start, p), if (open) endNote else Lang.pick("jusqu’à ${hm(stop, p)}", "until ${hm(stop, p)}"))
+        open -> Triple(Lang.pick("$what encore à", "$what still at"), hm(end, p), peakNote.orEmpty())
+        else -> Triple(Lang.pick("$what jusqu’à", "$what until"), hm(stop, p), peakNote.orEmpty())
+      }
+    val short = if (!raining) lead else if (open) Lang.pick("Encore à", "Still at") else Lang.pick("Finie à", "Over at")
+    val from = hour.first().at
+    val span = (end - from).toFloat()
+    val mid = hour[hour.size / 2]
+    return Headline(
+      lead,
+      big,
+      tail,
+      notes = if (raining) listOfNotNull(peakNote) else listOfNotNull(peakNote, endNote),
+      bars = hour.map { it.r },
+      marks = listOf(Mark(Lang.pick("maint.", "now"), 0f), Mark(hm(mid.at, p), (mid.at + mid.minutes * 30L - from) / span), Mark(hm(end, p), 1f)),
+      wet = true,
+      tone = "rain",
+      tap = tap(true),
+      short = short,
+      turns = if (!raining) start else stop.takeIf { !open },
+    )
+  }
+
+  /** The bars after a dry hour: twelve, of one hour each, or of more ([AHEAD_STEPS], in hours) when the rain comes later. */
+  private const val AHEAD = 12
+  private val AHEAD_STEPS = listOf(1, 3, 6, 12)
+
+  /** After a dry hour, or where no radar sees: the next rain of the forecast, or how long it stays dry. */
+  private fun ahead(p: PointNow, now: Long, hour: List<HomeBoard.Bar>): Headline {
+    val slots = HomeBoard.rainSlots(p, now)
+    val half = p.rainSoon?.halfHour == true
+    val known = slots.lastOrNull()?.to ?: now
+    val next = slots.firstOrNull { it.wet }
+    val radarEnd = hour.lastOrNull()?.let { it.at + it.minutes * 60L }
+    if (next == null && known <= maxOf(now + 3600, radarEnd ?: now)) {
+      return if (hour.isEmpty()) Headline(Lang.pick("Pluie à venir", "Rain ahead"), Lang.pick("inconnue", "unknown"), tap = tap(false), short = Lang.pick("Pluie", "Rain"))
+      else Headline(Lang.pick("Au sec pendant", "Dry for"), if (half) "30${NBSP}min" else "1${NBSP}h", Lang.pick("au moins", "at least"), bars = hour.map { it.r }, tap = tap(false), short = Lang.pick("Sec pendant", "Dry for"))
+    }
+    val at = next?.let { maxOf(it.from, now) } ?: known
+    val snow = next != null && snowAt(p, now, at)
+    val step = 3600L * (AHEAD_STEPS.firstOrNull { next != null && at - now < (AHEAD - 2) * 3600L * it } ?: if (next == null) 3 else AHEAD_STEPS.last())
+    val from = Math.floorDiv(now, 3600L) * 3600L
+    val bars =
+      (0 until AHEAD).map { i ->
+        val a = from + i * step
+        // A wet slot without a rate rains at least at the first class.
+        slots.filter { it.wet && it.from < a + step && it.to > a }.maxOfOrNull { maxOf(it.r ?: 0.0, 0.1) } ?: 0.0
+      }
+    // The day of the rain in one word, never « après-demain », too long to be written large.
+    val away = HomeBoard.localDay(at, p.utcOffsetS) - HomeBoard.localDay(now, p.utcOffsetS)
+    val day = if (away < 2) HomeBoard.dayWord(at, now, p.utcOffsetS, false) else Words.dayName(HomeBoard.localDay(at, p.utcOffsetS))
+    val lead: String
+    val short: String
+    var turns: Long? = null
+    val big: String
+    val tail: String
+    if (next != null && at <= now) {
+      // Rain now by the forecast alone (no radar here): until when, never to the minute.
+      val stop = slots.dropWhile { !it.wet }.takeWhile { it.wet }.last().to
+      val later = HomeBoard.dayWord(stop, now, p.utcOffsetS, false)
+      lead = if (snow) Lang.pick("Neige jusque vers", "Snow until around") else Lang.pick("Pluie jusque vers", "Rain until around")
+      short = Lang.pick("Finie vers", "Over around")
+      big = hm(stop, p)
+      turns = stop
+      tail = later.ifEmpty { Lang.pick("selon la prévision", "by the forecast") }
+    } else if (next == null) {
+      // No rain as far as the forecast goes: how long that is, not a day one would take for the day of a rain.
+      val hours = (known - now) / 3600
+      val days = (hours + 2) / 24
+      lead = Lang.pick("Au sec pendant", "Dry for")
+      short = Lang.pick("Sec pendant", "Dry for")
+      big = if (days >= 2) Lang.pick("$days${NBSP}jours", "$days${NBSP}days") else "$hours${NBSP}h"
+      tail = Lang.pick("selon la prévision", "by the forecast")
+    } else {
+      lead = Lang.pick("Au sec jusqu’à", "Dry until")
+      short = Lang.pick("Sec jusqu’à", "Dry until")
+      big = day.ifEmpty { hm(at, p) }
+      turns = at
+      val then = after(p, at, snow)
+      tail = if (day.isEmpty()) then else Lang.pick("vers ${hm(at, p)}, $then", "around ${hm(at, p)}, $then")
+    }
+    return Headline(lead, big, tail, bars = bars, marks = aheadMarks(p, now, from, step), wet = next != null && at <= now, tone = if (next != null && at <= now) "rain" else "neutral", tap = tap(false), needsTail = next != null && day.isNotEmpty(), short = short, turns = turns)
+  }
+
+  /** What comes at [ts] after a dry spell: « puis averses », « puis pluie », « puis neige », « puis orages ». */
+  private fun after(p: PointNow, ts: Long, snow: Boolean): String {
+    val code = p.hours.lastOrNull { it.timeUtc <= ts }?.weatherCode
+    return when {
+      snow -> Lang.pick("puis neige", "then snow")
+      code != null && code >= 95 -> Lang.pick("puis orages", "then storms")
+      code in 80..82 -> Lang.pick("puis averses", "then showers")
+      else -> Lang.pick("puis pluie", "then rain")
+    }
+  }
+
+  private fun aheadMarks(p: PointNow, now: Long, from: Long, step: Long): List<Mark> {
+    val span = AHEAD * step
+    val out = arrayListOf(Mark(Lang.pick("maint.", "now"), 0f))
+    if (step == 3600L) {
+      for (i in listOf(4, 8)) out += Mark(HomeBoard.hourOnly(from + i * step, p.utcOffsetS), (i + 0.5f) / AHEAD)
+      out += Mark(HomeBoard.hourOnly(from + span, p.utcOffsetS), 1f)
+    } else {
+      // By more than an hour the days are what one looks for: each at its midday.
+      for (d in 1..6) {
+        val day = HomeBoard.localDay(now, p.utcOffsetS) + d
+        val at = (day * 86_400L - p.utcOffsetS + 43_200L - from).toFloat() / span
+        if (at in 0.2f..0.95f) out += Mark(if (d == 1) Lang.pick("demain", "tomorrow") else HomeBoard.dayName(day), at)
+      }
+    }
+    return out
+  }
+
+  // --------------------------------------------------------------------------------------------------- the notices
+
+  /** What else deserves a page of its own: an orange or red warning, a route about to leave, strong gusts or the season. */
+  fun notices(v: BoardWidget.View, route: Pair<SavedRoute, RouteSchedule>?, french: Boolean = !Lang.en): List<Headline> {
+    val out = ArrayList<Headline>()
+    val warning = warning(v)
+    if (warning?.high == true) {
+      val item = WidgetFlash.pick(v, null, french)
+      out += Headline(v.warnings.title, warning.hazard, v.warnings.until.orEmpty(), tone = item.tone, tap = item)
+    }
+    if (route != null) {
+      val item = WidgetFlash.route(route, french)
+      out += Headline(if (french) "Départ à" else "Leaving at", departure(route.second.departureLocalTime, french), item.title, tone = item.tone, tap = item)
+    }
+    WidgetFlash.gustsOrSeason(v, french)?.let { item ->
+      val (lead, big) = item.title.split(" · ", limit = 2).let { if (it.size == 2) it[0] to it[1] else firstWord(item.title) }
+      out += Headline(lead, big, item.detail.orEmpty(), tone = item.tone, tap = item)
+    }
+    return out
+  }
+
+  /** « Rafales 75 km/h » → « Rafales » and « 75 km/h ». */
+  private fun firstWord(s: String): Pair<String, String> = s.indexOf(' ').let { if (it < 0) "" to s else s.take(it) to s.drop(it + 1) }
+
+  /** « 08:05 » as the app writes an hour (« 8 h 05 »). */
+  private fun departure(hhmm: String, french: Boolean): String {
+    val (h, m) = hhmm.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size >= 2 } ?: return hhmm
+    return if (!french) hhmm else if (m == 0) "$h${NBSP}h" else "$h${NBSP}h${NBSP}${m.toString().padStart(2, '0')}"
+  }
+
+  // ------------------------------------------------------------------------------------------------------ the pages
+
+  /**
+   * The pages of a widget [width] cells wide, in the order the finger finds them. The rain comes first; a route about to leave
+   * comes before a dry hour. [stacked]: the hours already stand under the rain (from [STACK_FROM]). [shortcuts]: how many are chosen.
+   */
+  fun pages(v: BoardWidget.View, width: Width, stacked: Boolean, route: Pair<SavedRoute, RouteSchedule>?, shortcuts: Int, french: Boolean = !Lang.en): List<Page> {
+    val rain = Page.Rain(rain(v))
+    val notices = notices(v, route, french).map { Page.Notice(it) }
+    val leaving = notices.filter { it.headline.tone == "route" && !rain.headline.wet }
+    return buildList {
+      addAll(leaving)
+      add(rain)
+      addAll(notices - leaving.toSet())
+      if (width == Width.One) add(Page.Now)
+      if (!stacked && hours(v).size >= 3) add(Page.Hours)
+      if (days(v).size >= 2) add(Page.Days)
+      if (shortcuts > 0 && width != Width.One) add(Page.Shortcuts)
+    }.take(MAX_PAGES)
+  }
+
+  /** The launcher marks seven pages at most (Glance's own dots). */
+  const val MAX_PAGES = 7
+
+  /** The next hours; the one under way is left out once half of it is gone, the weather now being on the first page. */
+  fun hours(v: BoardWidget.View): List<BoardWidget.FriseColumn> =
+    BoardWidget.friseColumns(v.point, v.now, BoardWidget.Forecast.Hours, 13, afterBox = false).dropWhile { c -> c.ts?.let { it + 1800 <= v.now } == true }.take(12)
+
+  fun days(v: BoardWidget.View): List<HomeBoard.DayColumn> = HomeBoard.days(v.point, v.now, 10)
+}

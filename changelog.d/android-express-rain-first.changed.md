@@ -1,0 +1,4 @@
+- Android app, Express widget: the rain of the hour comes first, its hour written large (« Pluie à 15 h 55 », « Au sec jusqu'à
+  18 h ») over its bars, readable in one cell of the home screen, two cells, one row or two; then the hours, the days and
+  the shortcuts, one page each. On Android 17 a swipe moves one whole page and never rests between two. The widget can be
+  made one cell wide, is drawn again when the hour it shows is over, and no longer has a clock (the Clock widget keeps its own).

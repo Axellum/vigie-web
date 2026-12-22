@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  « Vigie · Ligne Express »: clean single-row home-screen widget (4×1) with optional native clock & date,
-  weather + priority rain/alert status, configurable shortcuts (beaches, mountain, routes, map), and
-  instant page switching.
+  « Vigie · Ligne Express »: the rain of the hour in large, from one cell of the home screen (4×1 when it is placed), then
+  the hours, the days and the shortcuts page by page.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="fr.auxfilsdesidees.vigie.widget.WidgetConfigActivity"
@@ -10,7 +9,7 @@
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="250dp"
     android:minHeight="40dp"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="48dp"
     android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
