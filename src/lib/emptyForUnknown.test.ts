@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { climateFromApi, type ClimateResponse } from './climate';
 import ClimatePanel from './components/ClimatePanel.svelte';
 import HereBoard from './components/HereBoard.svelte';
@@ -180,6 +180,15 @@ describe('the normals of the month, their summary and gauge', () => {
 });
 
 describe('the panel « here »', () => {
+	// The board finds today by its date: the clock is the recording's.
+	beforeEach(() => {
+		const { server_utc } = JSON.parse(
+			readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'point.json'), 'utf-8')
+		);
+		vi.useFakeTimers({ now: server_utc * 1000, toFake: ['Date'] });
+	});
+	afterEach(() => void vi.useRealTimers());
+
 	const recorded = (): PointWeather =>
 		pointFromApi(JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'point.json'), 'utf-8')));
 	const board = (current: Partial<NonNullable<PointWeather['current']>>) => {
