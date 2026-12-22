@@ -82,6 +82,7 @@ import { seaBuoysFromApi, type SeaBuoys } from '#lib/sea/buoys.js';
 import { windStationsFromApi, type WindPoint } from '#lib/wind.js';
 import { windFieldFromApi, type FieldLevelId, type WindField } from '#lib/windField.js';
 import { tideFieldFromApi, type TideFieldMeta } from '#lib/tideField.js';
+import { COEFFICIENT_PORT, TIDE_PORTS, weatherGapFromApi, type TidePortsData } from '#lib/tidePorts.js';
 import { pageStaleMs } from '#lib/staleCopy.js';
 import {
 	collectNamedIds,
@@ -154,6 +155,7 @@ import type {
 } from '#lib/types.js';
 import { BoundedBudgetMap, SlidingBudget } from './budget';
 import { TtlCache, type Cached, type ReadOptions } from './cache';
+import { mapLimit } from './mapLimit';
 import {
 	recordBudgetExhausted,
 	recordUpstreamRequest,
@@ -1477,6 +1479,73 @@ export async function getTides(lat: number, lon: number): Promise<Cached<TideCur
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
 	}
+}
+
+/** Three points at a time: the API works each one out, and nobody waits for the last. */
+const TIDE_PORTS_AT_ONCE = 3;
+const TIDE_PORTS_DAYS = 7;
+
+/**
+ * The high and low waters of the ports of the map of the tides ($lib/tidePorts), what the gauges near them measure on top of the
+ * computed tide, and two weeks of the coefficients the API estimates at Brest: about twenty-five requests to the API every ten
+ * minutes at most, whatever the number of visitors, and none while nobody looks at the tides of France. A port or a gauge the
+ * API did not answer for is left out; without any port it is an error.
+ */
+export function getTidePorts(): Promise<Cached<TidePortsData>> {
+	return tideCache.get(
+		'tide-ports',
+		TTL_S.tides * 1000,
+		async () => {
+			const hour = Math.floor(Date.now() / 3_600_000) * 3600;
+			const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 19) + 'Z';
+			const ask = (port: { lat: number; lon: number }, more: Record<string, string>) =>
+				getJson(
+					`/v1/tides?${new URLSearchParams({ lat: String(port.lat), lon: String(port.lon), interval_minutes: '60', ...more })}`,
+					15_000
+				);
+			// From a tide before now, so that the tide under way has both its ends.
+			const start = hour - 13 * 3600;
+			const days = String(TIDE_PORTS_DAYS);
+			const read = await mapLimit([...TIDE_PORTS], TIDE_PORTS_AT_ONCE, async (port) => {
+				const [curve, corrected] = await Promise.allSettled([
+					ask(port, { days, start: iso(start), prediction: 'official' }).then(tidesFromApi),
+					ask(port, { days: '1', correct: 'true' }).then(weatherGapFromApi)
+				]);
+				return {
+					port,
+					curve: curve.status === 'fulfilled' ? curve.value : null,
+					error: curve.status === 'rejected' ? (curve.reason as unknown) : null,
+					gap: corrected.status === 'fulfilled' ? corrected.value : null
+				};
+			});
+			const known = read.filter((r) => r.curve);
+			if (!known.length) throw read[0].error;
+			// Brest from the day before, whatever the reader's midnight, and for the two weeks of the coefficients.
+			const brest = await mapLimit([0, 7, 14], TIDE_PORTS_AT_ONCE, (day) =>
+				ask(COEFFICIENT_PORT, {
+					days: day === 14 ? '2' : days,
+					start: iso(hour - 25 * 3600 + day * 86_400),
+					prediction: 'official'
+				})
+					.then(tidesFromApi)
+					.catch(() => null)
+			);
+			const coefficients = brest
+				.flatMap((curve) => curve?.coefficients ?? [])
+				.filter((c, i, all) => all.findIndex((o) => Math.abs(o.t - c.t) < 3600) === i);
+			// One gauge serves several ports: it is said once, under its own name.
+			const gaps = read.flatMap((r) => (r.gap ? [r.gap] : []));
+			const once = gaps.filter((g, i) => gaps.findIndex((o) => o.station === g.station) === i);
+			const credits = [...known.map((r) => r.curve!.attribution), ...once.map((g) => g.attribution)];
+			return {
+				ports: known.map((r) => ({ id: r.port.id, extremes: r.curve!.extremes })),
+				gaps: once.map(({ station, cm, measured }) => ({ station, cm, measured })),
+				coefficients,
+				attributions: [...new Set(credits.filter((c): c is string => c !== null))]
+			};
+		},
+		PAGE
+	);
 }
 
 /** One tile of the tide now along the coasts ($lib/tides). */

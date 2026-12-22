@@ -46,7 +46,7 @@ test('the tides box is in view as the sea panel opens, on a phone too', async ({
 	await closeLayers(page);
 	await expect(page.getByTestId('tide-toggle')).toBeInViewport();
 	await page.getByTestId('tide-toggle').check();
-	await expect(page.getByTestId('tide-style-picker')).toBeInViewport();
+	await expect(page.getByTestId('tide-view-picker')).toBeInViewport();
 });
 
 test('the rain steps back while the tides are on, and comes back with the visitor’s choices untouched', async ({
@@ -62,20 +62,20 @@ test('the rain steps back while the tides are on, and comes back with the visito
 
 	await openLayers(page, 'Marée');
 	await closeLayers(page);
-	await expect(page.getByTestId('rain-back-note')).toHaveCount(0);
+	await expect(page.getByTestId('tides-back-note')).toHaveCount(0);
 	await page.getByTestId('tide-toggle').check();
-	await expect(page.getByTestId('rain-back-note')).toContainText(
-		'Pluie et nuages en retrait pendant les marées'
+	await expect(page.getByTestId('tides-back-note')).toContainText(
+		'Alertes, météo et autres couches en retrait pendant les marées'
 	);
 	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
 	expect(await keptRainChoice(page)).toBe(kept);
 
 	// "Les remettre": back on the map while the tides stay; the same button now offers to hold them back again, and keeps the focus.
-	await page.getByTestId('rain-restore').click();
+	await page.getByTestId('tides-restore').click();
 	await expect(page.getByTestId('rain-field-badge')).toBeVisible();
-	await expect(page.getByTestId('rain-back-note')).toContainText('de nouveau affichés');
-	await expect(page.getByTestId('rain-restore')).toBeFocused();
-	await expect(page.getByTestId('rain-restore')).toHaveText('Les remettre en retrait');
+	await expect(page.getByTestId('tides-back-note')).toContainText('de nouveau affichées');
+	await expect(page.getByTestId('tides-restore')).toBeFocused();
+	await expect(page.getByTestId('tides-restore')).toHaveText('Les remettre en retrait');
 
 	// Tides off: the same layers as before.
 	await page.getByTestId('tide-toggle').uncheck();
@@ -99,10 +99,10 @@ test('the rain steps back in English too', async ({ page }) => {
 	await openLayers(page, 'Tide');
 	await closeLayers(page);
 	await page.getByTestId('tide-toggle').check();
-	await expect(page.getByTestId('rain-back-note')).toContainText(
-		'Rain and clouds held back while the tides are on'
+	await expect(page.getByTestId('tides-back-note')).toContainText(
+		'Alerts, weather and other layers held back while the tides are on'
 	);
-	await expect(page.getByTestId('rain-restore')).toHaveText('Bring them back');
+	await expect(page.getByTestId('tides-restore')).toHaveText('Bring them back');
 });
 
 const goToSeaMode = async (page: Page) => {
@@ -149,7 +149,7 @@ test('on a phone, the tides are two touches away from the map: Layers, then Tide
 	await expect(page.locator('section.sea')).toBeVisible();
 	await expect(page.getByTestId('tide-toggle')).toBeChecked();
 	await expect(page.getByTestId('tide-toggle')).toBeInViewport();
-	await expect(page.getByTestId('tide-style-picker')).toBeInViewport();
+	await expect(page.getByTestId('tide-view-picker')).toBeInViewport();
 });
 
 test('the sea page links to the map in the sea mode with the tides on, and writes no setting', async ({

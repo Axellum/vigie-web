@@ -1,38 +1,63 @@
-// Reactive Svelte 5 wrapper for the open-ocean tide field map layer (`vigie-api` ADR 0104/0105).
-// Loads `/data/tide-field.json` once per hour and `/data/tide-field/grid.bin?bbox=...&v=...` per 10°-snapped box.
-// Scrubbing time or switching between the 3 styles ('shaded' | 'isolines' | 'prisms') runs 100% locally.
+// The map of the tides as the page sees it (vigie-api ADR 0104/0105): the view chosen, the instant, and what it loads:
+// `/data/tide-field.json` once an hour, `/data/tide-field/grid.bin?bbox=...&v=...` per box of 10 degrees, and
+// `/data/tide-ports.json` near the ports of France. Moving the time or changing the view asks nothing more. The code that draws
+// comes with the first tide shown, not with the page: most visits show none.
 import type { Map as MlMap } from 'maplibre-gl';
 import type { Box } from './geo';
+import type { Lang } from './i18n';
 import {
-	parseTideStyle,
+	parseTideView,
 	parseVtid,
 	snapTideBox,
-	TIDE_STYLE_KEY,
+	TIDE_VIEW_KEY,
 	type TideFieldGrid,
 	type TideFieldMeta,
-	type TideFieldStyle
+	type TideView
 } from './tideField';
-import { TideFieldPainter, type TideBefore, type TideTheme } from './tideFieldPainter';
+import type { TidePaletteTheme } from './tideFieldPalette';
+import type { TideBefore, TideFieldPainter } from './tideFieldPainter';
+import { portsInView, type TidePort, type TidePortsData } from './tidePorts';
 
 const META_REFRESH_MS = 3_600_000;
+const PORTS_REFRESH_MS = 600_000;
 const RETRY_MS = 60_000;
 const MAX_CACHED_GRIDS = 12;
+/** The time the picture takes to run from one instant to the next: that of a notch of the ruler while it plays. */
+const RUN_MS = 700;
+/** Past this gap (seconds) the picture jumps: running through several tides in under a second says nothing. */
+const RUN_MAX_S = 13 * 3600;
+/** The styles of the map before its three views: the key is cleaned. */
+const OLD_STYLE_KEY = 'vigie-tide-style';
+
+type Status = 'idle' | 'loading' | 'ok' | 'failed';
 
 export class TideFieldLayer {
 	#on = $state(false);
-	#style = $state<TideFieldStyle>('shaded');
+	#view = $state<TideView>('now');
 	#time = $state<number | null>(null);
-	#theme: TideTheme = 'dark';
-	#lang: 'fr' | 'en' = 'fr';
-	#lastView: Box | null = null;
-	#box = $state<string | null>(null);
-	meta = $state<TideFieldMeta | null>(null);
-	status = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
-	gridStatus = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
+	/** The instant on screen, on its way to `#time`. */
+	#shown: number | null = null;
+	/** The ruler's ▶ is on: the next instant is about to come. */
+	#playing = false;
+	#raf = 0;
+	#theme: TidePaletteTheme = 'dark';
+	#lang: Lang = 'fr';
+	#mapView = $state.raw<Box | null>(null);
+	#box: string | null = null;
+	meta = $state.raw<TideFieldMeta | null>(null);
+	ports = $state.raw<TidePortsData | null>(null);
+	status = $state<Status>('idle');
+	gridStatus = $state<Status>('idle');
+	portsStatus = $state<Status>('idle');
 	#metaAt = 0;
+	#portsAt = 0;
 	#grids = new Map<string, TideFieldGrid>();
 	#inFlight = new Set<string>();
-	readonly #painter = new TideFieldPainter();
+	#painter: TideFieldPainter | null = null;
+	#painterLoading = false;
+	#attached: { map: MlMap; ml: typeof import('maplibre-gl'); before?: TideBefore } | null = null;
+	/** A port was touched on the map. */
+	onport: ((port: TidePort) => void) | null = null;
 
 	get on(): boolean {
 		return this.#on;
@@ -44,107 +69,190 @@ export class TideFieldLayer {
 		this.#draw();
 	}
 
-	get style(): TideFieldStyle {
-		return this.#style;
+	get view(): TideView {
+		return this.#view;
 	}
-	setStyle(style: TideFieldStyle): void {
-		if (style === this.#style) return;
-		this.#style = style;
+	setView(view: TideView): void {
+		if (view === this.#view) return;
+		this.#view = view;
 		try {
-			localStorage.setItem(TIDE_STYLE_KEY, JSON.stringify({ style }));
+			localStorage.setItem(TIDE_VIEW_KEY, view);
 		} catch {
-			// Storage may be blocked; choice persists for this visit only.
+			// Storage may be blocked: the choice lasts for this visit.
 		}
 		this.#draw();
 	}
 
-	readonly attribution = $derived(this.#on && this.meta?.attribution ? this.meta.attribution : null);
+	/** The middle of the map, for the drawing of the Earth; null before the map has moved. */
+	readonly centreLon = $derived(this.#mapView ? (this.#mapView[0] + this.#mapView[2]) / 2 : null);
+	/** The ports in view: their hours, the coefficients and the gauges are for these coasts. */
+	readonly near = $derived(this.#on ? portsInView(this.#mapView) : []);
+	readonly attributions = $derived.by((): string[] => {
+		if (!this.#on) return [];
+		return [this.meta?.attribution, ...(this.near.length ? (this.ports?.attributions ?? []) : [])].filter(
+			(a): a is string => Boolean(a)
+		);
+	});
 
-	/** Hourly instants offered to the global map timeline (-6 h .. +48 h around reference). */
+	/** How far the instants of the map go: the answer's constants hold for a week, the ports' list for a little less. */
+	static readonly REACH_S = 6 * 86_400;
+	/** Whether the instant chosen is one of them: past them, nothing is drawn rather than another time's tide. */
+	readonly reaches = $derived.by(() => {
+		const last = this.times[this.times.length - 1];
+		return this.#time === null || last === undefined || this.#time <= last;
+	});
+
+	/** The hours offered to the ruler of time. */
 	readonly times = $derived.by<number[]>(() => {
 		if (!this.#on || !this.meta) return [];
 		const base = this.meta.referenceUtc;
 		const out: number[] = [];
-		for (let h = -6; h <= 48; h++) out.push(base + h * 3600);
+		const reach = Math.min(TideFieldLayer.REACH_S, this.meta.validWindowDays * 86_400);
+		for (let t = base - 6 * 3600; t <= base + reach; t += 3600) out.push(t);
 		return out;
 	});
 
 	restore(): void {
 		try {
-			this.#style = parseTideStyle(localStorage.getItem(TIDE_STYLE_KEY));
+			this.#view = parseTideView(localStorage.getItem(TIDE_VIEW_KEY));
+			localStorage.removeItem(OLD_STYLE_KEY);
 		} catch {
-			this.#style = 'shaded';
+			this.#view = 'now';
 		}
 	}
 
-	attach(map: MlMap, before?: TideBefore): void {
-		this.#painter.setTheme(this.#theme);
-		this.#painter.setLang(this.#lang);
-		this.#painter.attach(map, before);
+	attach(map: MlMap, ml: typeof import('maplibre-gl'), before?: TideBefore): void {
+		this.#attached = { map, ml, before };
+		this.#painter?.attach(map, ml, before);
 		this.#draw();
 	}
 
 	detach(): void {
-		this.#painter.detach();
+		// Also called by the server, which draws nothing, when it has made the page.
+		if (!this.#attached) return;
+		cancelAnimationFrame(this.#raf);
+		this.#attached = null;
+		this.#painter?.detach();
 	}
 
 	destroy(): void {
-		this.#painter.destroy();
+		this.detach();
+		this.#painter = null;
 		this.#grids.clear();
 		this.#inFlight.clear();
 	}
 
-	setTheme(theme: TideTheme): void {
+	setTheme(theme: TidePaletteTheme): void {
 		if (theme === this.#theme) return;
 		this.#theme = theme;
-		this.#painter.setTheme(theme);
 		this.#draw();
 	}
 
-	setLang(lang: 'fr' | 'en'): void {
+	setLang(lang: Lang): void {
 		if (lang === this.#lang) return;
 		this.#lang = lang;
-		this.#painter.setLang(lang);
 		this.#draw();
 	}
 
+	/** Null: now. */
 	setTime(t: number | null): void {
 		if (t === this.#time) return;
 		this.#time = t;
-		this.#draw();
+		this.#run();
+	}
+
+	/** ▶ or ❚❚: the sharp picture and its words wait for the end. */
+	setPlaying(playing: boolean): void {
+		if (playing === this.#playing) return;
+		this.#playing = playing;
+		// Stopped between two instants, the run goes to its end and draws it.
+		if (!playing && this.#shown === (this.#time ?? this.#shown)) this.#draw();
 	}
 
 	move(view: Box | null): void {
-		this.#lastView = view;
-		const snapped = snapTideBox(view, this.meta?.latBounds);
-		if (snapped === this.#box) return;
-		this.#box = snapped;
+		this.#mapView = view;
+		this.#box = snapTideBox(view, this.meta?.latBounds);
 		if (this.#on) this.sync();
 	}
 
 	sync(): void {
 		if (!this.#on) return;
+		this.#loadPainter();
 		const now = Date.now();
 		const wait = this.status === 'failed' ? RETRY_MS : META_REFRESH_MS;
-		if (this.status !== 'loading' && (!this.meta || now - this.#metaAt > wait)) {
-			void this.#loadMeta();
-		} else if (this.meta && this.#box) {
-			void this.#loadGrid(this.meta.version, this.#box);
+		if (this.status !== 'loading' && (!this.meta || now - this.#metaAt > wait)) void this.#loadMeta();
+		else if (this.meta && this.#box) void this.#loadGrid(this.meta.version, this.#box);
+		const portsWait = this.portsStatus === 'failed' ? RETRY_MS : PORTS_REFRESH_MS;
+		if (this.near.length && this.portsStatus !== 'loading' && now - this.#portsAt > portsWait)
+			void this.#loadPorts();
+	}
+
+	#loadPainter(): void {
+		if (this.#painter || this.#painterLoading) return;
+		this.#painterLoading = true;
+		void import('./tideFieldPainter')
+			.then(({ TideFieldPainter }) => {
+				this.#painter = new TideFieldPainter((port) => this.onport?.(port));
+				const a = this.#attached;
+				if (a) this.#painter.attach(a.map, a.ml, a.before);
+				this.#draw();
+			})
+			// Asked again at the next move of the map.
+			.catch(() => {})
+			.finally(() => (this.#painterLoading = false));
+	}
+
+	/** Runs the picture from the instant on screen to the one chosen, at an even pace, so that the wave is seen to travel. */
+	#run(): void {
+		cancelAnimationFrame(this.#raf);
+		const from = this.#shown;
+		const to = this.#time ?? Math.floor(Date.now() / 1000);
+		const still =
+			!this.#on ||
+			!this.#painter?.drawn ||
+			from === null ||
+			from === to ||
+			Math.abs(to - from) > RUN_MAX_S ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (still) {
+			this.#draw();
+			return;
 		}
+		const started = performance.now();
+		const step = (now: number) => {
+			const x = Math.min(1, Math.max(0, (now - started) / RUN_MS));
+			this.#shown = from + (to - from) * x;
+			if (x < 1 || this.#playing) this.#paint(true);
+			else this.#draw();
+			if (x < 1) this.#raf = requestAnimationFrame(step);
+		};
+		this.#raf = requestAnimationFrame(step);
 	}
 
 	#draw(): void {
-		if (!this.#on || !this.meta || !this.#box) {
-			this.#painter.clear();
-			return;
-		}
+		cancelAnimationFrame(this.#raf);
+		this.#shown = this.#time ?? Math.floor(Date.now() / 1000);
+		this.#paint(false);
+	}
+
+	#paint(running: boolean): void {
+		if (!this.#painter) return;
+		if (!this.#on || !this.meta || !this.#box || !this.reaches) return this.#painter.clear();
 		const grid = this.#grids.get(`${this.meta.version}:${this.#box}`);
-		if (!grid) {
-			this.#painter.clear();
-			return;
-		}
-		const timeUtc = this.#time ?? Math.floor(Date.now() / 1000);
-		this.#painter.draw(this.meta, grid, timeUtc, this.#style);
+		// The grid of the new view is on its way: the last picture stays meanwhile.
+		if (!grid || this.#shown === null) return;
+		this.#painter.draw({
+			meta: this.meta,
+			grid,
+			view: this.#view,
+			t: this.#shown,
+			present: this.#time === null,
+			theme: this.#theme,
+			lang: this.#lang,
+			ports: this.near.length ? (this.ports?.ports ?? null) : null,
+			portsT: this.#time ?? Math.floor(Date.now() / 1000),
+			running
+		});
 	}
 
 	async #loadMeta(): Promise<void> {
@@ -156,15 +264,12 @@ export class TideFieldLayer {
 			const meta = (await res.json()) as TideFieldMeta;
 			this.meta = meta;
 			this.status = 'ok';
-			// Re-snap the current viewport using the server-reported latitude bounds (e.g. -80..80 for FES2022b).
-			if (this.#lastView || this.#box) {
-				this.#box = snapTideBox(this.#lastView, meta.latBounds);
-			}
-			if (this.#box && this.#on) void this.#loadGrid(meta.version, this.#box);
-			else this.#draw();
+			// The answer says how far north and south it goes (-80 to 80 with FES2022b): the box is cut again.
+			this.#box = snapTideBox(this.#mapView, meta.latBounds);
+			if (this.#on) void this.#loadGrid(meta.version, this.#box);
 		} catch {
 			this.status = 'failed';
-			this.#painter.clear();
+			this.#painter?.clear();
 		}
 	}
 
@@ -182,8 +287,7 @@ export class TideFieldLayer {
 			const params = new URLSearchParams({ bbox: box, v: version });
 			const res = await fetch(`/data/tide-field/grid.bin?${params}`);
 			if (!res.ok) throw new Error(String(res.status));
-			const grid = parseVtid(await res.arrayBuffer(), version);
-			this.#grids.set(key, grid);
+			this.#grids.set(key, parseVtid(await res.arrayBuffer(), version));
 			while (this.#grids.size > MAX_CACHED_GRIDS) {
 				const oldest = this.#grids.keys().next().value;
 				if (oldest !== undefined) this.#grids.delete(oldest);
@@ -194,6 +298,21 @@ export class TideFieldLayer {
 			this.gridStatus = 'failed';
 		} finally {
 			this.#inFlight.delete(key);
+		}
+	}
+
+	async #loadPorts(): Promise<void> {
+		this.portsStatus = 'loading';
+		this.#portsAt = Date.now();
+		try {
+			const res = await fetch('/data/tide-ports.json');
+			if (!res.ok) throw new Error(String(res.status));
+			this.ports = (await res.json()) as TidePortsData;
+			this.portsStatus = 'ok';
+			this.#draw();
+		} catch {
+			// The last ones stay: the hours of a tide do not change.
+			this.portsStatus = 'failed';
 		}
 	}
 }

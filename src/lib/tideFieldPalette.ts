@@ -1,72 +1,122 @@
-// The colours the tide field draws over the base map (`$lib/tideFieldPainter`) and the legend shows next to the box
-// (`+page.svelte`): one table, so that the legend is the map's own colours in each theme, and one test
-// (`tideFieldPalette.test.ts`) that measures them against the base map the site serves.
+// The colours of the map of the tides (`$lib/tideDraw`) and of its key in the panel (`TidePanel.svelte`): one table, so that the
+// key is the map's own colours in each theme, and one test (`tideFieldPalette.test.ts`) that measures them.
 //
-// Lines: at least 3:1 against the water and the land of the base map and against the legend's surface (WCAG 1.4.11), the
-// opacity included. In the light theme the lines sit on a pale casing (`CASING`), so that they also hold over the darker
-// slopes of the relief.
+// - "now" says where the tide is between low and high water: two hues, sand (the beach uncovered) and blue (the sea in), and a
+//   middle with no hue. In both themes the two ends stand off the middle, so that a low sea is as visible as a high one.
+// - "when" says how soon high water comes: one hue, the strongest now, fading into the ground at twelve hours.
+// - "range" says how far the sea rises: one other hue, in steps, stronger as the range grows.
 
 export type TidePaletteTheme = 'dark' | 'light';
-export type TideLineId = 'contourPos' | 'contourNeg' | 'contourZero' | 'iso1' | 'iso2' | 'bm' | 'pm';
-export interface TideLineStyle {
-	color: string;
-	opacity: number;
+export type ColourStop = readonly [at: number, hex: string];
+
+export interface TideColours {
+	now: readonly ColourStop[];
+	when: readonly ColourStop[];
+	/** One colour per step of `RANGE_STEPS_M`, and one more for what is over the last. */
+	range: readonly string[];
+	/** The sea where the hour of high water means nothing (hardly any tide, or one a day). */
+	still: string;
+	/** The line of high water, and the lines of the hours to come. */
+	crest: string;
+	hour: string;
+	/** Under every line and every word. */
+	casing: string;
+	word: string;
+	pivot: string;
 }
 
-/** The base map under the field: its water (where the lines are) and its land, as served (`server/basemap.ts`, OpenFreeMap positron). */
-export const TIDE_BASEMAP: Record<TidePaletteTheme, { water: string; land: string }> = {
-	light: { water: '#c2c8ca', land: '#f2f3f0' },
-	dark: { water: '#091726', land: '#202f40' }
+/** The steps of "range", in metres from low to high water. */
+export const RANGE_STEPS_M = [1, 2, 4, 6, 8, 10, 12] as const;
+
+/** How opaque the casing under a line is. */
+export const CASING_OPACITY = 0.72;
+
+/** The base map's land, which the sea must stand off (`--map-land` of `app.css`), and the panel's surface under the key. */
+export const TIDE_GROUND: Record<TidePaletteTheme, { land: string; surface: string }> = {
+	dark: { land: '#202f40', surface: '#121e26' },
+	light: { land: '#f4f3ee', surface: '#f9fbfc' }
 };
 
-/** The surface of the legend (`--surface` of `app.css`). */
-export const TIDE_SURFACE: Record<TidePaletteTheme, string> = { light: '#f9fbfc', dark: '#121e26' };
-
-export const TIDE_LINES: Record<TidePaletteTheme, Record<TideLineId, TideLineStyle>> = {
+export const TIDE_COLOURS: Record<TidePaletteTheme, TideColours> = {
 	dark: {
-		contourPos: { color: '#38d9f5', opacity: 0.8 },
-		contourNeg: { color: '#818cf8', opacity: 0.85 },
-		contourZero: { color: '#cbd5e1', opacity: 0.7 },
-		iso1: { color: '#7df3ff', opacity: 0.8 },
-		iso2: { color: '#7df3ff', opacity: 0.66 },
-		bm: { color: '#a78bfa', opacity: 0.9 },
-		pm: { color: '#7df3ff', opacity: 0.98 }
+		now: [
+			[0, '#f3c878'],
+			[0.22, '#c79a58'],
+			[0.42, '#4a4f4e'],
+			[0.5, '#26343f'],
+			[0.58, '#27506e'],
+			[0.78, '#2f93d6'],
+			[1, '#6cc9ff']
+		],
+		when: [
+			[0, '#d9fff4'],
+			[0.08, '#7be8cd'],
+			[0.3, '#36ab96'],
+			[0.6, '#1d6a63'],
+			[1, '#12333a']
+		],
+		range: ['#1d1c38', '#33305a', '#4f3f86', '#7050ad', '#9767cc', '#c085e2', '#e3aef2', '#fbdcff'],
+		still: '#24303a',
+		crest: '#ffffff',
+		hour: '#ebfffa',
+		casing: '#06131c',
+		word: '#eef5fa',
+		pivot: '#ffd27a'
 	},
 	light: {
-		contourPos: { color: '#075985', opacity: 1 },
-		contourNeg: { color: '#3730a3', opacity: 1 },
-		contourZero: { color: '#334155', opacity: 1 },
-		iso1: { color: '#0c4a6e', opacity: 1 },
-		iso2: { color: '#0c4a6e', opacity: 0.9 },
-		bm: { color: '#312e81', opacity: 1 },
-		pm: { color: '#155e75', opacity: 1 }
+		now: [
+			[0, '#c98416'],
+			[0.22, '#dfae5c'],
+			[0.42, '#e6dfd0'],
+			[0.5, '#dfe5e8'],
+			[0.58, '#bcd8ea'],
+			[0.78, '#4a9ed6'],
+			[1, '#0b5fa8']
+		],
+		when: [
+			[0, '#00584d'],
+			[0.08, '#0d7f70'],
+			[0.3, '#4fae9f'],
+			[0.6, '#a3d4ca'],
+			[1, '#dcece9']
+		],
+		range: ['#e4e8ec', '#dcd6ee', '#c4b5e2', '#a88fd4', '#8b68c4', '#6f45b0', '#542a94', '#371571'],
+		still: '#d9dfe2',
+		crest: '#0a2f55',
+		hour: '#0a4b43',
+		casing: '#ffffff',
+		word: '#10202c',
+		pivot: '#8a4b00'
 	}
 };
 
-/** The pale casing under every line in the light theme (none in the dark one). */
-export const CASING: Record<TidePaletteTheme, { color: string; opacity: number }> = {
-	light: { color: '#f8fafc', opacity: 0.7 },
-	dark: { color: '#061320', opacity: 0.6 }
-};
+export type Rgb = [number, number, number];
+export const rgbOf = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 
-type Rgb = [number, number, number];
-/** The colours of the relief wash (low water, mean level, high water) and how opaque it is, per theme (`paintShadedFieldSmooth`). */
-export const TIDE_RELIEF: Record<
-	TidePaletteTheme,
-	{ deep: Rgb; mid: Rgb; high: Rgb; alpha: number; shadeMin: number }
-> = {
-	dark: { deep: [9, 30, 58], mid: [20, 48, 72], high: [26, 212, 224], alpha: 184, shadeMin: 0.56 },
-	light: { deep: [110, 118, 215], mid: [150, 185, 212], high: [60, 150, 200], alpha: 230, shadeMin: 0.62 }
-};
+/** 256 colours between the stops, three bytes each. */
+export function ramp(stops: readonly ColourStop[]): Uint8Array {
+	const out = new Uint8Array(256 * 3);
+	for (let i = 0; i < 256; i++) {
+		const u = i / 255;
+		let k = 1;
+		while (k < stops.length - 1 && stops[k][0] < u) k++;
+		const [from, a] = stops[k - 1];
+		const [to, b] = stops[k];
+		const x = Math.max(0, Math.min(1, (u - from) / (to - from)));
+		const [ca, cb] = [rgbOf(a), rgbOf(b)];
+		for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.round(ca[c] + (cb[c] - ca[c]) * x);
+	}
+	return out;
+}
 
-const rgb = ([r, g, b]: Rgb) => `rgb(${r} ${g} ${b})`;
+/** The step of "range" a height of tide is in. */
+export function rangeStep(m: number): number {
+	let i = 0;
+	while (i < RANGE_STEPS_M.length && m >= RANGE_STEPS_M[i]) i++;
+	return i;
+}
 
-/** The legend's colour variables of a theme (a `style` attribute): the swatches are the map's own lines and relief. */
-export function tideLegendVars(theme: TidePaletteTheme): string {
-	const L = TIDE_LINES[theme];
-	const R = TIDE_RELIEF[theme];
-	const parts: string[] = [];
-	for (const [id, v] of Object.entries(L)) parts.push(`--tl-${id}:${v.color}`, `--tl-${id}-o:${v.opacity}`);
-	parts.push(`--tl-deep:${rgb(R.deep)}`, `--tl-mid:${rgb(R.mid)}`, `--tl-high:${rgb(R.high)}`);
-	return parts.join(';');
+/** The bar of the key of a view, as a CSS background. */
+export function keyGradient(theme: TidePaletteTheme, view: 'now' | 'when'): string {
+	return `linear-gradient(90deg, ${TIDE_COLOURS[theme][view].map(([at, hex]) => `${hex} ${at * 100}%`).join(', ')})`;
 }

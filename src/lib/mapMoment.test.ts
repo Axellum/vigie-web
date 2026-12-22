@@ -159,6 +159,25 @@ describe('the moment of the map', () => {
 		expect(m.playing).toBe(false);
 	});
 
+	it('plays from hour to hour up to + 48 h for a layer that asks for it, and stops there', () => {
+		vi.useFakeTimers();
+		const m = new MapMoment(NOW, 100);
+		m.strideS = 3600;
+		m.play();
+		vi.advanceTimersByTime(100);
+		expect(m.t).toBe((Math.floor(NOW / 3600) + 1) * 3600);
+		vi.advanceTimersByTime(300);
+		expect(m.t).toBe((Math.floor(NOW / 3600) + 4) * 3600);
+		vi.advanceTimersByTime(100 * 60);
+		expect(m.playing).toBe(false);
+		expect(m.zone).toBe('hourly');
+		expect(m.t - m.now).toBeGreaterThan(46 * 3600);
+		// Played again from the end, it starts from now.
+		m.play();
+		expect(m.isNow).toBe(true);
+		m.destroy();
+	});
+
 	it('gives each layer its image of the instant, or none', () => {
 		const m = new MapMoment(NOW);
 		m.offer('radar', [at(21, 30), at(21, 35)], { maxAgeS: 900 });

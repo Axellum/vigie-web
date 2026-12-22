@@ -116,6 +116,12 @@ export class MapMoment {
 
 	readonly stepMs: number;
 
+	/**
+	 * The least time ▶ moves at once, in seconds, set by a layer that shows nothing new five minutes later (the tides: an hour); 0
+	 * for every notch. ▶ then goes from hour to hour up to + 48 h, whatever the stretch, and stops there.
+	 */
+	strideS = 0;
+
 	/** `now`: the clock's time (epoch seconds); `stepMs`: how long a notch stays on screen while playing. */
 	constructor(now: number, stepMs = PLAY_STEP_MS) {
 		this.#now = now;
@@ -173,6 +179,11 @@ export class MapMoment {
 	 */
 	play(): void {
 		if (this.#playing) return;
+		if (this.strideS) {
+			if (this.#nextStride() === null) this.select(0);
+			this.#playing = 'hourly';
+			return this.#schedule();
+		}
 		const [first, last] = zoneRange(this.notches, this.zone);
 		if (this.zone !== 'hourly' && this.index >= last) this.select(first);
 		this.#playing = this.zone;
@@ -196,9 +207,23 @@ export class MapMoment {
 		this.#timer = setTimeout(() => this.#advance(), this.stepMs);
 	}
 
+	/** The first notch a whole stride of the clock later; null past the end of the hourly stretch. */
+	#nextStride(): number | null {
+		const [, last] = zoneRange(this.notches, 'hourly');
+		const from = (Math.floor(this.t / this.strideS) + 1) * this.strideS;
+		const i = this.notches.findIndex((n) => n.t >= from);
+		return i < 0 || i > last ? null : i;
+	}
+
 	#advance(): void {
 		const zone = this.#playing;
 		if (!zone) return;
+		if (this.strideS) {
+			const next = this.#nextStride();
+			if (next === null) return this.pause();
+			this.select(next);
+			return this.#schedule();
+		}
 		const [first, last] = zoneRange(this.notches, zone);
 		if (first < 0 || this.index < first || this.index > last) return this.pause();
 		if (this.index < last) {

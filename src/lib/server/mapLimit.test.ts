@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
-// notify.ts reads the site's cache and the database layer; mapLimit is the only part under test here.
-import { mapLimit } from './notify';
+import { mapLimit } from './mapLimit';
 
 describe('mapLimit', () => {
 	it('keeps the order of the items and never runs more than the limit at once', async () => {

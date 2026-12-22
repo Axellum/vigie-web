@@ -482,6 +482,7 @@ const DATA: Record<string, Case> = {
 	},
 	'surf.json': { url: () => '/data/surf.json' },
 	'tide-field.json': { url: () => '/data/tide-field.json' },
+	'tide-ports.json': { url: () => '/data/tide-ports.json' },
 	'tides.json': { url: () => '/data/tides.json?lat=48.649&lon=-2.026' },
 	'tides/[level]/[tile].json': {
 		url: () => '/data/tides/w/5_1.json',

@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-	CASING,
-	TIDE_BASEMAP,
-	TIDE_LINES,
-	TIDE_RELIEF,
-	TIDE_SURFACE,
-	tideLegendVars,
+	CASING_OPACITY,
+	keyGradient,
+	RANGE_STEPS_M,
+	ramp,
+	rangeStep,
+	rgbOf as parse,
+	TIDE_COLOURS,
+	TIDE_GROUND,
+	type Rgb,
 	type TidePaletteTheme
 } from './tideFieldPalette';
 import { tideFieldFromApi } from './tideField';
 
-type Rgb = [number, number, number];
-const parse = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 const lum = ([r, g, b]: Rgb) => {
 	const c = [r, g, b].map((v) => {
 		const x = v / 255;
@@ -28,54 +29,60 @@ const over = (fg: Rgb, alpha: number, bg: Rgb): Rgb =>
 
 const THEMES: TidePaletteTheme[] = ['light', 'dark'];
 
-describe('the colours of the tide field', () => {
+/** Every colour the sea can take in a view. */
+const seas = (theme: TidePaletteTheme): Record<string, Rgb[]> => {
+	const of = (r: Uint8Array) =>
+		Array.from({ length: 256 }, (_, i): Rgb => [r[i * 3], r[i * 3 + 1], r[i * 3 + 2]]);
+	const c = TIDE_COLOURS[theme];
+	return { now: of(ramp(c.now)), when: [...of(ramp(c.when)), parse(c.still)] };
+};
+
+describe('the colours of the map of the tides', () => {
 	for (const theme of THEMES) {
-		it(`${theme}: every line holds 3:1 on the water and the land of the base map and on the legend`, () => {
-			const grounds = {
-				water: parse(TIDE_BASEMAP[theme].water),
-				land: parse(TIDE_BASEMAP[theme].land),
-				legend: parse(TIDE_SURFACE[theme])
-			};
-			for (const [id, line] of Object.entries(TIDE_LINES[theme])) {
-				for (const [name, bg] of Object.entries(grounds)) {
-					const drawn = over(parse(line.color), line.opacity, bg);
-					expect(contrast(drawn, bg), `${theme} ${id} on ${name}`).toBeGreaterThanOrEqual(3);
+		const colours = TIDE_COLOURS[theme];
+		it(`${theme}: a line and a word hold 3:1 and 4.5:1 on their casing, over every colour of the sea`, () => {
+			for (const [view, sea] of Object.entries(seas(theme)))
+				for (const ground of sea) {
+					const casing = over(parse(colours.casing), CASING_OPACITY, ground);
+					for (const line of [colours.crest, colours.hour])
+						expect(contrast(parse(line), casing), `${line} in ${view}`).toBeGreaterThanOrEqual(3);
 				}
-			}
+			expect(contrast(parse(colours.word), parse(colours.casing))).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(parse(colours.pivot), parse(colours.casing))).toBeGreaterThanOrEqual(3);
+		});
+
+		it(`${theme}: low and high water both stand off the middle of the tide, and off each other by hue`, () => {
+			const at = (u: number) => parse(colours.now.find(([x]) => x === u)![1]);
+			expect(contrast(at(0), at(0.5))).toBeGreaterThanOrEqual(2);
+			expect(contrast(at(1), at(0.5))).toBeGreaterThanOrEqual(3);
+			// Sand has more red than blue, water more blue than red.
+			expect(at(0)[0]).toBeGreaterThan(at(0)[2] + 60);
+			expect(at(1)[2]).toBeGreaterThan(at(1)[0] + 60);
+		});
+
+		it(`${theme}: the scales of one hue go one way only, from the ground to the strongest`, () => {
+			const away = (hex: string) => contrast(parse(hex), parse(TIDE_GROUND[theme].surface));
+			const when = colours.when.map(([, hex]) => away(hex));
+			expect(when).toEqual([...when].sort((a, b) => b - a));
+			const range = colours.range.map(away);
+			expect(range).toEqual([...range].sort((a, b) => a - b));
+			expect(range[range.length - 1]).toBeGreaterThanOrEqual(7);
 		});
 	}
 
-	for (const theme of THEMES) {
-		it(`${theme}: the casing under the lines keeps them readable over the relief`, () => {
-			expect(CASING[theme].opacity).toBeGreaterThanOrEqual(0.6);
-			const casing = over(
-				parse(CASING[theme].color),
-				CASING[theme].opacity,
-				parse(TIDE_BASEMAP[theme].water)
-			);
-			for (const [id, line] of Object.entries(TIDE_LINES[theme])) {
-				expect(contrast(over(parse(line.color), line.opacity, casing), casing), id).toBeGreaterThanOrEqual(3);
-			}
-		});
-	}
-
-	it('light: the lit and the shaded side of a slope of the relief are 3:1 apart', () => {
-		const r = TIDE_RELIEF.light;
-		const water = parse(TIDE_BASEMAP.light.water);
-		const lit = over(r.mid.map((v) => Math.min(255, v * 1.36)) as Rgb, r.alpha / 255, water);
-		const shaded = over(r.mid.map((v) => v * r.shadeMin) as Rgb, r.alpha / 255, water);
-		expect(contrast(lit, shaded)).toBeGreaterThanOrEqual(3);
+	it('gives a colour to every step of the range', () => {
+		expect(TIDE_COLOURS.dark.range).toHaveLength(RANGE_STEPS_M.length + 1);
+		expect(TIDE_COLOURS.light.range).toHaveLength(RANGE_STEPS_M.length + 1);
+		expect([0, 0.99, 1, 5, 11.9, 12, 16].map(rangeStep)).toEqual([0, 0, 1, 3, 6, 7, 7]);
 	});
 
-	it('the legend takes the colours of the map in the theme shown', () => {
-		for (const theme of THEMES) {
-			const vars = tideLegendVars(theme);
-			for (const [id, line] of Object.entries(TIDE_LINES[theme])) {
-				expect(vars).toContain(`--tl-${id}:${line.color}`);
-				expect(vars).toContain(`--tl-${id}-o:${line.opacity}`);
-			}
-		}
-		expect(tideLegendVars('light')).not.toBe(tideLegendVars('dark'));
+	it('draws the key with the colours of the map', () => {
+		const r = ramp(TIDE_COLOURS.dark.now);
+		expect([...r.slice(0, 3)]).toEqual(parse('#f3c878'));
+		expect([...r.slice(-3)]).toEqual(parse('#6cc9ff'));
+		for (const theme of THEMES)
+			for (const [, hex] of TIDE_COLOURS[theme].now) expect(keyGradient(theme, 'now')).toContain(hex);
+		expect(keyGradient('light', 'when')).not.toBe(keyGradient('dark', 'when'));
 	});
 });
 

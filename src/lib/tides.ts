@@ -196,6 +196,8 @@ export const TIDE_LEVELS: readonly TideLevel[] = [
 	{ id: 'c', tileDeg: 5, limit: 400, untilZoom: Infinity, fromZoom: 6.5 }
 ];
 export const MAX_TIDE_TILES = 24;
+/** The map of the tides says the state of the sea on its own; its dots, one per point of the model, come closer in. */
+export const TIDE_DOTS_FROM_ZOOM = 6.5;
 
 export function tideLevel(zoom: number): TideLevel {
 	return TIDE_LEVELS.find((l) => zoom < l.untilZoom) ?? TIDE_LEVELS[TIDE_LEVELS.length - 1];
