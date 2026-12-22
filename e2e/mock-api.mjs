@@ -66,6 +66,60 @@ for (const [j, [lat, lon]] of townPlaces.entries()) {
 	if (!placeCells.has(key))
 		placeCells.set(key, townsNowCells.index.get(key) ?? townsNowCells.cells.length + j);
 }
+/** The ports of `$lib/tidePorts`, by their longitude: hours from the present hour to the next high water, and the range (m). */
+const PORTS_TIDE = {
+	'-1.55': [2.6, 3],
+	'-1.2': [2.9, 4.2],
+	'-2.2': [2.9, 4.1],
+	'-4.5': [3, 4.7],
+	'-2.05': [5.2, 8],
+	'-1.6': [7, 4.1],
+	0.1: [9.4, 5.6],
+	1.6: [10.3, 6.3],
+	2.35: [11.1, 4.5],
+	5.35: [4, 0.2]
+};
+const TIDE_S = 12.42 * 3600;
+/** What the API answers of a port's tide: hourly heights, high and low waters, the coefficients at Brest, Saint-Malo's gauge. */
+function portTide(params) {
+	const hour = Math.floor(Date.now() / 3_600_000) * 3600;
+	const start = params.has('start') ? Date.parse(params.get('start')) / 1000 : hour;
+	const end = start + Number(params.get('days')) * 86_400;
+	const [wait, range] = PORTS_TIDE[params.get('lon')];
+	const high = hour + wait * 3600;
+	const extremes = [];
+	for (let i = Math.ceil((2 * (start - high)) / TIDE_S); high + (i * TIDE_S) / 2 <= end; i++) {
+		const kind = i % 2 ? 'low' : 'high';
+		const time_utc = Math.round(high + (i * TIDE_S) / 2);
+		extremes.push({ time_utc, kind, height_m: (i % 2 ? -range : range) / 2, range_m: range });
+	}
+	const heights = [];
+	for (let t = start; t <= end; t += 3600)
+		heights.push({ time_utc: t, height_m: (range / 2) * Math.cos((2 * Math.PI * (t - high)) / TIDE_S) });
+	const gauge = params.get('correct') === 'true' && params.get('lon') === '-2.05';
+	return {
+		model: 'EOT20',
+		heights,
+		extremes,
+		coefficients_estimated: extremes
+			.filter((e) => e.kind === 'high')
+			.map((e) => ({
+				brest_high_water_utc: e.time_utc,
+				// Spring and neap tides, over the 14.77 days from one to the next.
+				value: Math.round(70 + 30 * Math.cos((2 * Math.PI * (e.time_utc - hour)) / (14.77 * 86_400)))
+			})),
+		correction: gauge
+			? {
+					applied: true,
+					station: { name: 'Saint-Malo' },
+					measured_utc: hour,
+					anomaly_m: 0.25,
+					attribution: 'Observations of REFMAR, SHOM'
+				}
+			: { applied: false },
+		attribution: 'Tides: EOT20 (DGFI-TUM, CC BY 4.0).'
+	};
+}
 /** The credit of the list of the towns, as the API words it (fixtures/api-credits.json). */
 const townsListCredit = read('api-credits.json').find((c) => c.key === 'towns_list').text;
 const today = new Set([
@@ -298,6 +352,13 @@ const answer = (req, res) => {
 	if (url.pathname === '/v1/rain/field') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'rain-field.json')));
+		return;
+	}
+	// The ports of the map of the tides, the only ones the site asks by the hour: a tide worked out from the present hour, so that a
+	// port is always at the same point of its tide whenever the tests run.
+	if (url.pathname === '/v1/tides' && url.searchParams.get('interval_minutes') === '60') {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(portTide(url.searchParams)));
 		return;
 	}
 	if (url.pathname === '/v1/tides/field') {

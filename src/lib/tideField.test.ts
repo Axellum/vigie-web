@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-	buildTideVectors,
-	chainSegments,
-	computePropagationArrows,
-	evaluateTideField,
-	extractIsoSegments,
-	paintShadedField,
-	paintShadedFieldSmooth,
-	parseTideStyle,
+	parseTideView,
 	parseVtid,
-	smoothPolyline,
 	snapTideBox,
 	tideFieldFromApi,
+	tidePivots,
+	tideSea,
+	tideWave,
+	twiceADay,
+	untilHighWater,
+	wholeGrid,
+	TIDE_PERIOD_H,
+	type TideFieldGrid,
 	type TideFieldMeta
 } from './tideField';
 
@@ -95,12 +95,12 @@ describe('tideField', () => {
 		expect(() => parseVtid(bad)).toThrow(/magic/);
 	});
 
-	it('parses stored tide style with safe default', () => {
-		expect(parseTideStyle(null)).toBe('shaded');
-		expect(parseTideStyle('{"style":"prisms"}')).toBe('prisms');
-		expect(parseTideStyle('isolines')).toBe('isolines');
-		expect(parseTideStyle('{"style":"unknown"}')).toBe('shaded');
-		expect(parseTideStyle('not-json')).toBe('shaded');
+	it('reads the view kept in the browser, "now" without a known one', () => {
+		expect(parseTideView(null)).toBe('now');
+		expect(parseTideView('when')).toBe('when');
+		expect(parseTideView('range')).toBe('range');
+		// The styles of the map before its three views.
+		expect(parseTideView('prisms')).toBe('now');
 	});
 
 	it('snaps boxes to a 10-degree grid respecting dynamic latBounds', () => {
@@ -112,156 +112,88 @@ describe('tideField', () => {
 		expect(snapTideBox([-100, -10, 80, 30])).toBe('-180,-66,180,66');
 		expect(snapTideBox([170, -20, -170, 0])).toBe('-180,-66,180,66');
 	});
+});
 
-	it('extracts isolines only from strictly ocean-only quads (no land corner contamination)', () => {
-		const grid = parseVtid(makeVtid(9, 5));
-		const { h, dh } = evaluateTideField(META, grid, META.referenceUtc);
-		expect(h[0]).toBe(0);
-		expect(dh[0]).toBe(0);
-		expect(h[9]).toBeCloseTo(2.5, 1);
+describe('the wave of the tide', () => {
+	const grid = parseVtid(makeVtid(17, 9));
+	const at = (r: number, c: number) => r * grid.width + c;
 
-		const segs = extractIsoSegments(
-			dh,
-			grid.mask,
-			grid.width,
-			grid.height,
-			grid.west,
-			grid.south,
-			grid.east,
-			grid.north,
-			0,
-			h,
-			0.2,
-			Infinity
+	it('gives the height of the harmonics and the reach of the wave', () => {
+		const wave = tideWave(META, tideSea(META, grid), META.referenceUtc);
+		// The first column of the sea: 2.5 m of M2, high at the reference time.
+		expect(wave.sr[at(3, 0)]).toBeCloseTo(2.5, 2);
+		expect(wave.si[at(3, 0)]).toBeCloseTo(0, 2);
+		expect(Math.hypot(wave.sr[at(3, 9)], wave.si[at(3, 9)])).toBeCloseTo(2.5, 1);
+		// No wave with one tide a day in this grid.
+		expect(wave.dr[at(3, 9)]).toBe(0);
+	});
+
+	it('carries the sea on under the land beside it, and leaves the grid itself alone', () => {
+		const sea = tideSea(META, grid);
+		expect(grid.constants[0]).toBe(500);
+		expect(grid.mask[0]).toBe(0);
+		expect(sea.known[0]).toBe(1);
+		const around = [1, at(1, 0), at(1, 1)].map((i) => sea.constants[i]);
+		expect(sea.constants[0]).toBeCloseTo((around[0] + around[1] + around[2]) / 3, 4);
+	});
+
+	it('works out a block of the grid as it does the whole', () => {
+		const sea = tideSea(META, grid);
+		const t = META.referenceUtc + 5000;
+		const whole = tideWave(META, sea, t);
+		const block = tideWave(META, sea, t, { col: 4, row: 2, w: 5, h: 4 });
+		for (let r = 0; r < 4; r++)
+			for (let c = 0; c < 5; c++) expect(block.sr[r * 5 + c]).toBe(whole.sr[at(r + 2, c + 4)]);
+		expect(wholeGrid(grid)).toEqual({ col: 0, row: 0, w: 17, h: 9 });
+	});
+
+	it('says how soon high water comes, as a share of the lunar half-day', () => {
+		expect(untilHighWater(1, 0)).toBeCloseTo(0, 6);
+		expect(untilHighWater(-1, 0)).toBeCloseTo(0.5, 6);
+		const sea = tideSea(META, grid);
+		const now = tideWave(META, sea, META.referenceUtc);
+		const cell = at(4, 10);
+		const wait = untilHighWater(now.sr[cell], now.si[cell]) * TIDE_PERIOD_H * 3600;
+		// Once that time has passed, the sea is at its highest there.
+		const then = tideWave(META, sea, META.referenceUtc + wait);
+		expect(then.sr[cell]).toBeCloseTo(Math.hypot(now.sr[cell], now.si[cell]), 2);
+	});
+
+	it('gives no hour where the tide comes once a day', () => {
+		expect(twiceADay(2, 0.2)).toBe(1);
+		expect(twiceADay(0.3, 0.6)).toBe(0);
+		expect(twiceADay(0, 0)).toBe(0);
+	});
+
+	it('finds the point a tide turns around, and none in a wave that only travels', () => {
+		expect(tidePivots(tideSea(META, grid), tideWave(META, tideSea(META, grid), META.referenceUtc))).toEqual(
+			[]
 		);
-		expect(segs.length).toBeGreaterThan(0);
-
-		// A single land corner must exclude the entire quad around (0, 0).
-		const dx = (grid.east - grid.west) / (grid.width - 1);
-		const dy = (grid.north - grid.south) / (grid.height - 1);
-		const nearLand = new Float32Array(h.length).fill(-1);
-		nearLand[1] = 1; // top row col 1 -> only quad (0,0) touches mask[0]===0
-		const landSegs = extractIsoSegments(
-			nearLand,
-			grid.mask,
-			grid.width,
-			grid.height,
-			grid.west,
-			grid.south,
-			grid.east,
-			grid.north,
-			0
-		);
-		for (let i = 0; i < landSegs.length; i += 2) {
-			const inLandQuad = landSegs[i] < grid.west + dx - 1e-6 && landSegs[i + 1] > grid.north - dy + 1e-6;
-			expect(inLandQuad).toBe(false);
-		}
-	});
-
-	it('chains contiguous segments, drops micro-stubs, and smooths with Chaikin', () => {
-		const segs = [
-			0,
-			0,
-			1,
-			0,
-			2,
-			0,
-			1,
-			0,
-			2,
-			0,
-			3,
-			1,
-			10,
-			10,
-			10.1,
-			10.1 // short stub dropped
-		];
-		const chains = chainSegments(segs, 0.5);
-		expect(chains.length).toBe(1);
-		expect(chains[0].length).toBe(4);
-
-		const smoothed = smoothPolyline(chains[0], 2);
-		expect(smoothed.length).toBeGreaterThan(chains[0].length);
-		expect(smoothed[0]).toEqual(chains[0][0]);
-		expect(smoothed[smoothed.length - 1]).toEqual(chains[0][chains[0].length - 1]);
-	});
-
-	it('computes eastward propagation arrows for an eastward-travelling wave', () => {
-		const grid = parseVtid(makeVtid(17, 9));
-		// Shift time so the crest sits cleanly inside the interior of the grid.
-		const t = META.referenceUtc + 2 * 3600;
-		const { h, dh } = evaluateTideField(META, grid, t);
-		const pmSegs = extractIsoSegments(
-			dh,
-			grid.mask,
-			grid.width,
-			grid.height,
-			grid.west,
-			grid.south,
-			grid.east,
-			grid.north,
-			0,
-			h,
-			0.2,
-			Infinity
-		);
-		const chains = chainSegments(pmSegs, 0.5);
-		const arrows = computePropagationArrows(chains, grid, dh, 1.2);
-		expect(arrows.length).toBeGreaterThan(0);
-		for (const f of arrows) {
-			const b = Number(f.properties?.bearing);
-			expect(b).toBeGreaterThan(60);
-			expect(b).toBeLessThan(120);
-		}
-	});
-
-	it('builds chained vectors, labelled contours without ribbon dots, and prisms', () => {
-		const grid = parseVtid(makeVtid(17, 9));
-		const t = META.referenceUtc + 2 * 3600;
-		const shaded = buildTideVectors(META, grid, t, 'shaded', { pm: 'Pleine mer', bm: 'Basse mer' });
-		expect(shaded.prisms.features.length).toBe(0);
-		const pm = shaded.vectors.features.find((f) => f.properties?.kind === 'pm');
-		expect(pm).toBeDefined();
-		expect(pm?.properties?.label).toBe('Pleine mer');
-		expect(pm?.geometry.type === 'LineString' || pm?.geometry.type === 'MultiLineString').toBe(true);
-
-		const iso = buildTideVectors(META, grid, t, 'isolines', { pm: 'Pleine mer', bm: 'Basse mer' });
-		expect(iso.vectors.features.some((f) => f.properties?.kind === 'ribbon')).toBe(false);
-		expect(iso.vectors.features.some((f) => f.properties?.kind === 'contour')).toBe(true);
-		expect(
-			iso.vectors.features.some(
-				(f) => f.properties?.kind === 'contour' && String(f.properties?.label).endsWith(' m')
-			)
-		).toBe(true);
-
-		const prisms = buildTideVectors(META, grid, t, 'prisms');
-		expect(prisms.vectors.features.length).toBe(0);
-		expect(prisms.prisms.features.length).toBe(17);
-	});
-
-	it('paints transparent land and ocean pixels in relief and soft tint modes', () => {
-		const grid = parseVtid(makeVtid(6, 4));
-		const { h } = evaluateTideField(META, grid, META.referenceUtc);
-		for (const theme of ['dark', 'light'] as const) {
-			const rgba = new Uint8ClampedArray(6 * 4 * 4);
-			paintShadedField(grid, h, theme, rgba);
-			expect(rgba[3]).toBe(0);
-			expect(rgba[4 * 4 + 3]).toBeGreaterThan(150);
-
-			const upW = 24;
-			const upH = 16;
-			const smooth = new Uint8ClampedArray(upW * upH * 4);
-			paintShadedFieldSmooth(grid, h, theme, upW, upH, smooth, 5, 'relief');
-			expect(smooth[3]).toBe(0);
-			expect(smooth[(Math.floor(upH / 2) * upW + Math.floor(upW / 2)) * 4 + 3]).toBeGreaterThan(150);
-
-			const tint = new Uint8ClampedArray(upW * upH * 4);
-			paintShadedFieldSmooth(grid, h, theme, upW, upH, tint, 5, 'tint');
-			expect(tint[3]).toBe(0);
-			const midAlpha = tint[(Math.floor(upH / 2) * upW + Math.floor(upW / 2)) * 4 + 3];
-			expect(midAlpha).toBeGreaterThan(50);
-			expect(midAlpha).toBeLessThan(170);
-		}
+		// A range growing with the distance to a point of the open sea, the hour of high water going round it.
+		const n = 21;
+		const cells = n * n;
+		const constants = new Int16Array(cells * 4);
+		for (let r = 0; r < n; r++)
+			for (let c = 0; c < n; c++) {
+				constants[r * n + c] = Math.round((c - 10.5) * 40);
+				constants[cells + r * n + c] = Math.round((r - 7.5) * 40);
+			}
+		const turning: TideFieldGrid = {
+			...grid,
+			constituents: 2,
+			width: n,
+			height: n,
+			west: 0,
+			east: 20,
+			south: 40,
+			north: 60,
+			mask: new Uint8Array(cells).fill(1),
+			constants
+		};
+		// Only M2: the second half of the constants is S2's.
+		const m2: TideFieldGrid = { ...turning, constituents: 1, constants: constants.slice(0, cells * 2) };
+		const sea = tideSea({ ...META, constituents: ['m2'] }, m2);
+		const pivots = tidePivots(sea, tideWave({ ...META, constituents: ['m2'] }, sea, META.referenceUtc));
+		expect(pivots).toEqual([{ lon: 10.5, lat: 52.5 }]);
 	});
 });

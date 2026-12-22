@@ -17,6 +17,7 @@
 		forecastDetails: new LazyComponent(() => import('#lib/components/ForecastDetails.svelte')),
 		fireDetails: new LazyComponent(() => import('#lib/components/FireDetails.svelte')),
 		tideSection: new LazyComponent(() => import('#lib/components/TideSection.svelte')),
+		tidePanel: new LazyComponent(() => import('#lib/components/TidePanel.svelte')),
 		warningBody: new LazyComponent(() => import('#lib/components/WarningBody.svelte')),
 		herePanel: new LazyComponent(() => import('#lib/components/HerePanel.svelte')),
 		// The panels that open on demand (the layers, a family's panel and its card, the install sheet): their code comes when the
@@ -66,9 +67,7 @@
 	import { number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
 	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
-	import { TIDE_FIELD_STYLES } from '#lib/tideField.js';
-	import { hasRainOrClouds, rainStepsBack, restoredWhile } from '#lib/tideBackoff.js';
-	import { tideLegendVars } from '#lib/tideFieldPalette.js';
+	import { askedBack, othersStepBack, restoredWhile } from '#lib/tideBackoff.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
@@ -351,7 +350,7 @@
 		| { kind: 'zone'; cc: string; key: string }
 		| { kind: 'warning'; cc: string; id: string }
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown>; cellDeg: number | null }
-		| { kind: 'tide'; lon: number; lat: number }
+		| { kind: 'tide'; lon: number; lat: number; name?: string }
 		| { kind: 'beach'; id: string }
 		| { kind: 'skiArea'; id: string }
 		| null
@@ -433,6 +432,7 @@
 	// --- the tide along the coasts (computed by the API; off until asked) --------------------------------
 	const tides = new TideLayer();
 	const tideField = new TideFieldLayer();
+	tideField.onport = (port) => onMapSelect({ kind: 'tide', lon: port.lon, lat: port.lat, name: port.name });
 	onMount(() => tideField.restore());
 	$effect(() => {
 		tides.move(view, zoom);
@@ -441,16 +441,18 @@
 	$effect(() => {
 		tideField.on = tides.on;
 	});
+	// The sea does not wait for the visitor: the line of high water "now" and the hours of the ports follow the clock.
+	$effect(() => (tides.on ? pollWhileVisible(() => tideField.sync(), 60_000) : undefined));
 	$effect(() => {
 		tideField.setLang(lang);
 	});
 	$effect(() => () => tideField.destroy());
-	// The rain and the clouds step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched.
-	let rainRestored = $state(false);
+	// The other layers step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched.
+	let othersRestored = $state(false);
 	$effect(() => {
-		rainRestored = restoredWhile(tides.on, rainRestored);
+		othersRestored = restoredWhile(tides.on, othersRestored);
 	});
-	const rainBack = $derived(rainStepsBack(tides.on, rainRestored));
+	const othersBack = $derived(othersStepBack(tides.on, othersRestored));
 	// The curve of the dot picked, once loaded: its panel says whose tide it is.
 	let tidePointCurve = $state<TideCurve | null>(null);
 
@@ -580,21 +582,24 @@
 	const rulerShown = $derived(
 		towns.on || radar.open || rainField.on || flow.on || clouds.on || tides.on || routeOn
 	);
-	// Held back (the tides are drawn), the rain and the clouds do not take part in the ruler of time: it does not say "observed radar".
+	// Held back (the tides are drawn), the rain, the clouds and the wind do not take part in the ruler of time: it does not say "observed radar".
 	$effect(() => {
 		const times = radar.times;
-		const back = rainBack;
+		const back = othersBack;
 		untrack(() => (back ? moment.withdraw('radar') : moment.offer('radar', times)));
 	});
 	$effect(() => {
 		const times = rainField.times;
 		const options = rainField.frameOptions;
-		const back = rainBack;
+		const back = othersBack;
 		untrack(() => (back ? moment.withdraw('rainField') : moment.offer('rainField', times, options)));
 	});
 	$effect(() => {
 		const times = flow.times;
-		untrack(() => (times.length ? moment.offer('flow', times, { stepS: 3600 }) : moment.withdraw('flow')));
+		const back = othersBack;
+		untrack(() =>
+			times.length && !back ? moment.offer('flow', times, { stepS: 3600 }) : moment.withdraw('flow')
+		);
 	});
 	$effect(() => {
 		const latest = moment.isNow;
@@ -611,7 +616,7 @@
 		untrack(() => flow.setTime(t));
 	});
 	$effect(() => {
-		const on = clouds.on && !rainBack;
+		const on = clouds.on && !othersBack;
 		const times = clouds.times;
 		untrack(() => (on ? moment.offer('clouds', times, CLOUD_FRAME_OPTIONS) : moment.withdraw('clouds')));
 	});
@@ -627,8 +632,16 @@
 		);
 	});
 	$effect(() => {
-		const t = moment.t;
+		const t = moment.isNow ? null : moment.t;
 		untrack(() => tideField.setTime(t));
+	});
+	// Five minutes later the tide looks the same: ▶ goes from hour to hour while the tides are drawn.
+	$effect(() => {
+		moment.strideS = tides.on ? 3600 : 0;
+	});
+	$effect(() => {
+		const playing = moment.playing;
+		untrack(() => tideField.setPlaying(playing));
 	});
 	$effect(() => {
 		towns.at = moment.isNow ? null : moment.t;
@@ -717,6 +730,7 @@
 	const TravelCard = $derived(lazy.travelCard.current);
 	const RoutePanel = $derived(lazy.routePanel.current);
 	const SeaPanel = $derived(lazy.seaPanel.current);
+	const TidePanel = $derived(lazy.tidePanel.current);
 	const SargassumPanel = $derived(lazy.sargassumPanel.current);
 	const TimeLoupe = $derived(lazy.timeLoupe.current);
 	const RadarCard = $derived(lazy.radarCard.current);
@@ -1255,7 +1269,11 @@
 			: null
 	);
 	const sea = new SeaFamily(() => ({ lang, at: herePlace }));
+	// Held back for the tides, the spots leave the map but the one chosen in the panel.
+	const spotPins = $derived(othersBack ? sea.pins.filter((p) => p.id === sea.chosen) : sea.pins);
 	const seaPlace = $derived(herePlace ? (hereName ?? hereTown ?? seaText(lang, 'myPosition')) : null);
+	/** From Biarritz to Dunkirk, with room under it for the ruler of time. */
+	const TIDES_BOX: Box = [-6, 42.3, 3, 51.5];
 	let seaToShow = false;
 	let bubbleBox = $state<HTMLDivElement>();
 	function pickSea() {
@@ -1279,7 +1297,8 @@
 	function showSea() {
 		if (!seaToShow || !seaOn || !sea.frame || !mapView?.made()) return;
 		seaToShow = false;
-		mapView.show(sea.frame, 9);
+		// The tides without a place chosen: the coasts where one high water is seen to travel, rather than the spots.
+		mapView.show(tides.on && !herePlace ? TIDES_BOX : sea.frame, 9);
 	}
 	$effect(() => {
 		void sea.frame;
@@ -1381,8 +1400,8 @@
 	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
 	function openTides(on: boolean) {
 		if (on) {
-			if (!seaOn) pickSea();
 			tides.on = true;
+			if (!seaOn) pickSea();
 			shell.closeLayers();
 		} else tides.on = false;
 	}
@@ -1401,8 +1420,8 @@
 		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
 		// From the sea page ("Tides map"): the sea mode with the tides on, for this visit only (nothing is stored).
 		else if (page.url.searchParams.get('marees') === '1') {
-			pickSea();
 			tides.on = true;
+			pickSea();
 			// Read once: a reload does not turn the tides on again.
 			const clean = new URL(page.url.href);
 			clean.searchParams.delete('marees');
@@ -1445,7 +1464,7 @@
 	const rainBadgesShown = $derived(
 		!shell.pureMap &&
 			!shell.layersOpen &&
-			!rainBack &&
+			!othersBack &&
 			((observedRain.on && !!observedRain.activeFrame) || (rainField.on && !!rainField.active))
 	);
 	const activeLayersCount = $derived(
@@ -1753,7 +1772,7 @@
 		townPicked = null;
 		if (s.kind === 'hazard') selection = { kind: 'hazard', id: s.id };
 		else if (s.kind === 'fire') selection = { ...s, cellDeg: fireLevelNow.cellDeg };
-		else if (s.kind === 'tide') selection = { kind: 'tide', lon: s.lon, lat: s.lat };
+		else if (s.kind === 'tide') selection = { kind: 'tide', lon: s.lon, lat: s.lat, name: s.name };
 		else if (s.kind === 'zone') {
 			const [cc, key] = [s.key.slice(0, 2), s.key.slice(3)];
 			const inZone = countries.get(cc)?.data?.warnings.filter((w) => w.shape === key) ?? [];
@@ -1900,21 +1919,21 @@
 			if (sky.oval?.attribution) list.push(sky.oval.attribution);
 		}
 		if (travelOn && trips.attribution) list.push(trips.attribution);
-		if (showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
-		if (towns.on) list.push(...towns.attributions);
+		if (!othersBack && showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
+		if (!othersBack && towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
-		if (tides.on && tideField.attribution) list.push(tideField.attribution);
+		list.push(...tideField.attributions);
 		if (sargassum.attribution) list.push(sargassum.attribution);
-		if (!rainBack && observedRain.on && observedRain.data?.attribution)
+		if (!othersBack && observedRain.on && observedRain.data?.attribution)
 			list.push(observedRain.data.attribution);
-		if (!rainBack && rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
-		if (flow.on && flow.field?.attribution) list.push(flow.field.attribution);
-		if (wind.on && wind.data?.attribution) list.push(wind.data.attribution);
-		if (!rainBack && radar.open && radar.covered && radar.data?.attribution)
+		if (!othersBack && rainField.on && rainField.field?.attribution) list.push(rainField.field.attribution);
+		if (!othersBack && flow.on && flow.field?.attribution) list.push(flow.field.attribution);
+		if (!othersBack && wind.on && wind.data?.attribution) list.push(wind.data.attribution);
+		if (!othersBack && radar.open && radar.covered && radar.data?.attribution)
 			list.push(radar.data.attribution);
-		if (!rainBack && radar.open && radar.covered && radar.nowcastAttribution)
+		if (!othersBack && radar.open && radar.covered && radar.nowcastAttribution)
 			list.push(radar.nowcastAttribution);
-		if (!rainBack) for (const credit of radar.otherAttributions) list.push(credit);
+		if (!othersBack) for (const credit of radar.otherAttributions) list.push(credit);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -2008,42 +2027,63 @@
 	});
 	// The clouds draw themselves: held back, they keep their switch and stop drawing.
 	$effect(() => {
-		clouds.retired = rainBack;
+		clouds.retired = othersBack;
+	});
+	/**
+	 * A button of the dock while its layer is held back for the tides: on but not drawn, the button is not lit, and a touch brings
+	 * the layers back instead of turning this one off. Off, the touch turns it on, which brings them back too (below).
+	 */
+	function broughtBack(on: boolean): boolean {
+		if (!othersBack || !on) return false;
+		othersRestored = true;
+		return true;
+	}
+	// The layers the tides hold back that the visitor has on. One more while the tides are drawn, or an alert opened from the
+	// lists: they are asked for, and all come back.
+	const heldLayers = $derived(
+		[showFires, towns.on, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean)
+			.length + [rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
+	);
+	let heldBefore = Infinity;
+	$effect(() => {
+		const count = heldLayers;
+		untrack(() => {
+			if (askedBack(tides.on, heldBefore, count)) othersRestored = true;
+			heldBefore = count;
+		});
+	});
+	$effect(() => {
+		if (selection && selection.kind !== 'tide') untrack(() => (othersRestored = tides.on));
 	});
 	const quickDockItems = $derived<QuickLayerItem[]>([
 		{
 			id: 'weather',
 			labelKey: 'frame.family.weather',
 			icon: 'weather',
-			active: towns.on,
-			onclick: () => (towns.on = !towns.on)
+			active: towns.on && !othersBack,
+			onclick: () => {
+				if (!broughtBack(towns.on)) towns.on = !towns.on;
+			}
 		},
 		{
 			id: 'rain',
 			labelKey: 'frame.rainTitle',
 			icon: 'rain',
-			// Held back for the tides, the layer is not on the map: the button is not lit, and touching it brings it back.
-			active: (radar.open || rainField.on) && !rainBack,
+			active: (radar.open || rainField.on) && !othersBack,
 			onclick: () => {
 				const was = radar.open || rainField.on;
-				// Held back: the layer is on but not drawn, the touch brings it back; off, the touch turns it on (and shows it).
-				if (rainBack && was) {
-					rainRestored = true;
-					return;
-				}
-				const next = !was;
-				radar.open = next;
-				rainField.on = next;
-				if (next && rainBack) rainRestored = true;
+				if (broughtBack(was)) return;
+				radar.open = !was;
+				rainField.on = !was;
 			}
 		},
 		{
 			id: 'wind',
 			labelKey: 'frame.windTitle',
 			icon: 'wind',
-			active: flow.on || wind.on,
+			active: (flow.on || wind.on) && !othersBack,
 			onclick: () => {
-				flow.on = !flow.on;
+				if (!broughtBack(flow.on || wind.on)) flow.on = !flow.on;
 			}
 		},
 		{
@@ -2059,8 +2099,10 @@
 			id: 'ski',
 			labelKey: 'calques.mountainGroup',
 			icon: 'ski',
-			active: skiOn,
-			onclick: () => setSkiAreas(!skiOn)
+			active: skiOn && !othersBack,
+			onclick: () => {
+				if (!broughtBack(skiOn)) setSkiAreas(!skiOn);
+			}
 		},
 		{
 			id: 'route',
@@ -2295,10 +2337,10 @@
 		<MapView
 			bind:this={mapView}
 			{lang}
-			hazards={mapHazards}
-			zones={travelOn ? trips.zones : zones}
+			hazards={othersBack ? [] : mapHazards}
+			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
-			countries={tints}
+			countries={othersBack ? null : tints}
 			aurora={skyOn ? (sky.oval?.features ?? null) : null}
 			selected={spotsOn && sea.chosen
 				? { kind: 'spot', id: sea.chosen }
@@ -2307,25 +2349,25 @@
 						? { kind: 'zone', key: trips.picked }
 						: null
 					: mapSelected}
-			spots={spotsOn ? sea.dots : null}
-			pins={spotsOn ? sea.pins : null}
-			{beachPins}
-			{skiPins}
-			skiPistes={skiPistesGeoJson}
-			skiLifts={skiLiftsGeoJson}
+			spots={spotsOn && !othersBack ? sea.dots : null}
+			pins={spotsOn ? spotPins : null}
+			beachPins={othersBack ? null : beachPins}
+			skiPins={othersBack ? null : skiPins}
+			skiPistes={othersBack ? null : skiPistesGeoJson}
+			skiLifts={othersBack ? null : skiLiftsGeoJson}
 			{skiTerrain3d}
 			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
-			{fires}
+			fires={othersBack ? null : fires}
 			tides={tides.features}
 			{tideField}
 			sargassum={sargassum.pins(lang)}
-			radar={rainBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
-			rainField={rainBack ? null : rainField.onMap(tr('rainField.credit'))}
+			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
-			observedRain={rainBack ? null : observedRain.onMap(tr('observedRain.credit'))}
+			observedRain={othersBack ? null : observedRain.onMap(tr('observedRain.credit'))}
 			relief={ign.reliefOnMap(tr('relief.credit'))}
 			photo={ign.photoOnMap(tr('photo.credit'))}
 			details={ign.detailsOnMap(tr('details.credit'), {
@@ -2333,9 +2375,9 @@
 				gondola: tr('details.gondola'),
 				other: tr('details.lift')
 			})}
-			wind={wind.data ? { points: wind.data.points, unit: wind.unit } : null}
-			flow={flow.grids}
-			towns={quietTowns ? null : townPills}
+			wind={wind.data && !othersBack ? { points: wind.data.points, unit: wind.unit } : null}
+			flow={othersBack ? null : flow.grids}
+			towns={quietTowns || othersBack ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			townPlaces={towns.places}
@@ -2387,7 +2429,7 @@
 		{/if}
 
 		{#if !shell.pureMap}
-			{#if rainBack}
+			{#if othersBack}
 				<!-- the radar is held back while the tides are drawn: its card with it -->
 			{:else if RadarCard}
 				<RadarCard {lang} {radar} />
@@ -2395,7 +2437,7 @@
 				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
 			{/if}
 
-			{#if tintsShown && !shell.layersOpen}
+			{#if tintsShown && !othersBack && !shell.layersOpen}
 				<div class="tints-key" data-testid="country-tints-key">
 					<p class="eyebrow">{tr('map.tints.title')}</p>
 					<ul>
@@ -2570,7 +2612,7 @@
 				</div>
 			{/if}
 
-			{#if wind.on}
+			{#if wind.on && !othersBack}
 				{#if WindCard}
 					<WindCard {lang} {wind} />
 				{:else}
@@ -2724,6 +2766,7 @@
 							<p class="eyebrow">
 								{tidePointCurve ? tideSourceText(lang, tidePointCurve).title : tr('frame.tides')}
 							</p>
+							{#if selection.name}<h2>{selection.name}</h2>{/if}
 							<p class="muted small">
 								{tr('tide.point', {
 									lat: number(lang, selection.lat, 3),
@@ -2833,99 +2876,41 @@
 										bind:checked={tides.on}
 									/>
 									{#if tides.on}
-										<div
-											class="tide-styles"
-											role="radiogroup"
-											aria-label={tr('tide.style.label')}
-											data-testid="tide-style-picker"
-										>
-											{#each TIDE_FIELD_STYLES as s (s)}
-												<button
-													type="button"
-													role="radio"
-													aria-checked={tideField.style === s}
-													class="tide-chip"
-													class:active={tideField.style === s}
-													onclick={() => tideField.setStyle(s)}
-												>
-													{tr(`tide.style.${s}`)}
-												</button>
-											{/each}
-										</div>
-										{#if hasRainOrClouds( { radar: radar.open, rainField: rainField.on, observedRain: observedRain.on, clouds: clouds.on } )}
-											<p class="muted small rain-back" aria-live="polite" data-testid="rain-back-note">
-												{rainRestored ? tr('tide.rainRestored') : tr('tide.rainBack')}
-												<button
-													type="button"
-													class="rain-restore"
-													data-testid="rain-restore"
-													onclick={() => (rainRestored = !rainRestored)}
-													>{rainRestored ? tr('tide.rainHold') : tr('tide.rainRestore')}</button
-												>
-											</p>
-										{/if}
-										<div
-											class="tide-visual-legend"
-											style={tideLegendVars(dark ? 'dark' : 'light')}
-											aria-hidden="true"
-										>
-											{#if tideField.style === 'shaded'}
-												<span class="swatch-item">
-													<span class="swatch swatch-grad"></span>
-													{tr('tide.swatch.lowHigh')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-pm"><i></i>►</span>
-													{tr('tide.swatch.pm')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-iso"></span>
-													{tr('tide.swatch.iso')}
-												</span>
-											{:else if tideField.style === 'isolines'}
-												<span class="swatch-item">
-													<span class="swatch swatch-pm"><i></i>►</span>
-													{tr('tide.swatch.pm')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-iso"></span>
-													{tr('tide.swatch.iso')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-bm"></span>
-													{tr('tide.swatch.bm')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-cpos"></span>
-													{tr('tide.swatch.contourPos')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-czero"></span>
-													{tr('tide.swatch.contourZero')}
-												</span>
-												<span class="swatch-item">
-													<span class="swatch swatch-cneg"></span>
-													{tr('tide.swatch.contourNeg')}
-												</span>
-											{:else}
-												<span class="swatch-item">
-													<span class="swatch swatch-prism"></span>
-													{tr('tide.swatch.prism')}
-												</span>
-											{/if}
-										</div>
-										<p class="muted small">
-											{tr(`tide.legend.${tideField.style}`)}
-											{#if tideField.meta?.model}{tr('tide.legend.model', {
-													model: tideField.meta.model
-												})}{/if}
+										<p class="muted small" aria-live="polite" data-testid="tides-back-note">
+											{othersRestored ? tr('tide.restored') : tr('tide.back')}
+											<button
+												type="button"
+												class="restore"
+												data-testid="tides-restore"
+												onclick={() => (othersRestored = !othersRestored)}
+												>{othersRestored ? tr('tide.hold') : tr('tide.restore')}</button
+											>
 										</p>
-										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
+										{#if TidePanel}
+											<TidePanel
+												{lang}
+												field={tideField}
+												{dark}
+												t={moment.t}
+												isNow={moment.isNow}
+												moments={moment.notches}
+												ontime={(t) => {
+													moment.pause();
+													moment.selectTime(t);
+												}}
+											/>
+										{:else}
+											<LazyNote code={lazy.tidePanel} {lang} />
+										{/if}
+										{#if (tideField.status === 'failed' && !tideField.meta) || tideField.gridStatus === 'failed'}
 											<p class="muted small">{tr('tide.fieldFailed')}</p>
 										{/if}
 										<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>
 										{#if tides.failed}<p class="muted small">{tr('tide.layerFailed')}</p>{/if}
-										<p class="muted small">{tr('tide.limits')}</p>
+										<p class="muted small">
+											{tr('tide.limits')}
+											{#if tideField.meta?.model}{tr('tide.model', { model: tideField.meta.model })}{/if}
+										</p>
 									{/if}
 									<LayerRow
 										name={sargassumText(lang, 'layer')}
@@ -3121,7 +3106,7 @@
 					ontoggle={() => shell.toggleTimeline()}
 					bind:height={timelineHeight}
 					loupe={loupeW ? loupeStrip : undefined}
-					source={rainBack ? tr('frame.tidesSub') : undefined}
+					source={othersBack ? tr('frame.tidesSub') : undefined}
 				/>
 			{/if}
 
@@ -3606,24 +3591,7 @@
 	.sargassum-island .small {
 		margin: 6px 0 0;
 	}
-	.tide-styles {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		margin: 6px 0 4px;
-	}
-	.tide-chip {
-		font: inherit;
-		font-size: 12px;
-		font-weight: 500;
-		padding: 4px 10px;
-		border-radius: 999px;
-		border: 1px solid var(--border, var(--line));
-		background: var(--surface);
-		color: var(--ink);
-		cursor: pointer;
-	}
-	.rain-restore {
+	.restore {
 		font: inherit;
 		padding: 0;
 		border: 0;
@@ -3632,90 +3600,5 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 		cursor: pointer;
-	}
-	.tide-chip.active {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-		color: var(--accent);
-	}
-	.tide-visual-legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 5px 10px;
-		margin: 4px 0 6px;
-		font-size: 11px;
-		color: var(--muted);
-	}
-	.swatch-item {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		white-space: nowrap;
-	}
-	.swatch {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-	}
-	.swatch-grad {
-		width: 22px;
-		height: 6px;
-		border-radius: 3px;
-		outline: 1px solid var(--muted);
-		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
-	}
-	.swatch-pm {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		font-size: 8px;
-		color: var(--tl-pm);
-		line-height: 1;
-	}
-	.swatch-pm i {
-		display: inline-block;
-		width: 14px;
-		height: 3px;
-		border-radius: 2px;
-		background: var(--tl-pm);
-		opacity: var(--tl-pm-o);
-	}
-	.swatch-iso {
-		width: 20px;
-		height: 0;
-		border-top: 2px dashed var(--tl-iso2);
-		opacity: var(--tl-iso2-o);
-	}
-	.swatch-bm {
-		width: 20px;
-		height: 0;
-		border-top: 2px dashed var(--tl-bm);
-		opacity: var(--tl-bm-o);
-	}
-	.swatch-cpos {
-		width: 18px;
-		height: 0;
-		border-top: 2px solid var(--tl-contourPos);
-		opacity: var(--tl-contourPos-o);
-	}
-	.swatch-czero {
-		width: 18px;
-		height: 0;
-		border-top: 1.5px dashed var(--tl-contourZero);
-		opacity: var(--tl-contourZero-o);
-	}
-	.swatch-cneg {
-		width: 18px;
-		height: 0;
-		border-top: 2px solid var(--tl-contourNeg);
-		opacity: var(--tl-contourNeg-o);
-	}
-	.swatch-prism {
-		width: 20px;
-		height: 8px;
-		border-radius: 2px;
-		outline: 1px solid var(--muted);
-		background: linear-gradient(90deg, var(--tl-deep), var(--tl-mid), var(--tl-high));
 	}
 </style>

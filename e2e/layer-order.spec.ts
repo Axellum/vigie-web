@@ -24,7 +24,7 @@ const layers = (page: Page) =>
 		const all = map.getStyle()?.layers ?? [];
 		return {
 			ids: all.map((l) => l.id),
-			firstLabel: all.findIndex((l) => l.type === 'symbol' && !l.id.startsWith('tide-field-'))
+			firstLabel: all.findIndex((l) => l.type === 'symbol')
 		};
 	});
 

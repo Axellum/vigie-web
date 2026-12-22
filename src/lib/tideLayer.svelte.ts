@@ -3,7 +3,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Box } from './geo';
-import { tideLevel, tideTilesInView, type TideTile } from './tides';
+import { TIDE_DOTS_FROM_ZOOM, tideLevel, tideTilesInView, type TideTile } from './tides';
 
 /** A tile is asked again after this delay: the API's answer holds for five minutes. */
 const REFRESH_MS = 300_000;
@@ -20,8 +20,8 @@ export class TideLayer {
 	/** The tiles of the view, or null when the map is too far out to ask for them. */
 	readonly keys = $derived.by((): string[] | null => {
 		if (!this.on || !this.#view) return [];
+		if (this.#zoom < TIDE_DOTS_FROM_ZOOM) return null;
 		const level = tideLevel(this.#zoom);
-		if (this.#zoom < level.fromZoom) return null;
 		const tiles = tideTilesInView(level, this.#view);
 		return tiles ? tiles.map(([x, y]) => `${level.id}/${x}_${y}`) : null;
 	});

@@ -22,6 +22,7 @@ import type { Level, WarningsData } from '#lib/types.js';
 import { deliverToAppDevice } from './appDevices';
 import type { Query, Sql } from './db';
 import { fcmEnabled } from './fcm';
+import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
@@ -94,24 +95,6 @@ const notifiable = (level: unknown): Notifiable | null => {
 };
 
 const COUNTRY_CONCURRENCY = 4;
-
-/** `fn` on every item, at most `limit` at a time; the results come back in the order of the items. */
-export async function mapLimit<T, R>(
-	items: readonly T[],
-	limit: number,
-	fn: (item: T) => Promise<R>
-): Promise<R[]> {
-	const out = new Array<R>(items.length);
-	let next = 0;
-	const worker = async () => {
-		while (next < items.length) {
-			const i = next++;
-			out[i] = await fn(items[i]);
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-	return out;
-}
 
 const DEFAULT_TTL_MS = 24 * 3600 * 1000;
 

@@ -1,23 +1,19 @@
-// While the tides are drawn on the map, the rain (radar, forecast, observed) and the clouds step back: they would cover the
-// sea. The visitor's own choices (the layers' switches, kept in the browser) are never changed: the page only stops drawing
-// them, and draws them again as soon as the tides are off, or as soon as the visitor asks for them back ("restored").
+// While the tides are drawn on the map, every other layer steps back (the alerts, the weather, the wind, the fires, the rain, the
+// clouds, the beaches, the ski): the colours and the lines of the tides are read on an empty sea. The page says so beside the
+// tides, with a button. The visitor's own choices (the layers' switches, kept in the browser) are never changed: the page only
+// stops drawing them, and draws them again as soon as the tides are off, or as soon as the visitor asks for them ("restored").
 
-/** Whether the rain and the clouds are held back: the tides are on and the visitor has not asked for the rain back. */
-export function rainStepsBack(tidesOn: boolean, restored: boolean): boolean {
+/** Whether the other layers are held back: the tides are on and the visitor has not asked for the others. */
+export function othersStepBack(tidesOn: boolean, restored: boolean): boolean {
 	return tidesOn && !restored;
 }
 
-/** The "asked for the rain back" choice after the tides change: it lasts as long as the tides stay on, and no longer. */
+/** The "asked for the others" choice after the tides change: it lasts as long as the tides stay on, and no longer. */
 export function restoredWhile(tidesOn: boolean, restored: boolean): boolean {
 	return tidesOn && restored;
 }
 
-/** Whether there is anything to hold back (a rain or cloud layer is on): the note is shown only then. */
-export function hasRainOrClouds(layers: {
-	radar: boolean;
-	rainField: boolean;
-	observedRain: boolean;
-	clouds: boolean;
-}): boolean {
-	return layers.radar || layers.rainField || layers.observedRain || layers.clouds;
+/** Turning another layer on while the tides are drawn asks for it: more layers on than a moment ago brings them back. */
+export function askedBack(tidesOn: boolean, before: number, now: number): boolean {
+	return tidesOn && now > before;
 }

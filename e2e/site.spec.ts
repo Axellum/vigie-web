@@ -1246,7 +1246,9 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 		})
 	);
 	await page.getByTestId('tide-toggle').check();
-	await expect(page.getByText('Rapprochez la carte pour voir la marée le long des côtes.')).toBeVisible();
+	await expect(
+		page.getByText('Rapprochez la carte pour voir la marée point par point le long des côtes.')
+	).toBeVisible();
 	await expect(page.getByText(/^Pas pour la navigation/)).toBeVisible();
 	expect(tideRequests).toEqual([]);
 	await openSources(page);

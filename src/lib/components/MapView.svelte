@@ -9,7 +9,7 @@
 		| { kind: 'hazard'; id: string }
 		| { kind: 'zone'; key: string }
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown> }
-		| { kind: 'tide'; lon: number; lat: number; props: Record<string, unknown> }
+		| { kind: 'tide'; lon: number; lat: number; name?: string }
 		| { kind: 'spot'; id: string }
 		| { kind: 'beach'; id: string }
 		| { kind: 'skiArea'; id: string }
@@ -20,7 +20,7 @@
 	// The map: OpenFreeMap base map, official warning zones (polygons or river sections) and hazards.
 	// MapLibre (code and stylesheet) is loaded after the page is shown, so that the text of the page comes first.
 	import { readSiteTheme } from '#lib/siteTheme.svelte.js';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import type {
@@ -84,6 +84,7 @@
 	import type { FieldGrid } from '#lib/windField.js';
 	import type { CloudFieldLayer } from '#lib/cloudFieldLayer.svelte.js';
 	import type { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
+	import { TIDE_DOTS_FROM_ZOOM } from '#lib/tides.js';
 	import type { FlowColors, WindFlow } from '#lib/windFlow.js';
 	import { byKey, featureChanges } from '#lib/zoneFeatures.js';
 
@@ -115,7 +116,7 @@
 		eclipse?: FeatureCollection | null;
 		/** The tide now along the coasts, computed by the API (`TideTile.features`: `up` 1 rising, 0 falling). */
 		tides?: FeatureCollection | null;
-		/** Open-ocean EOT20 tide field layers ($lib/tideFieldLayer, ADR 0104): shaded relief, cotidal isolines, or extruded coastal prisms. */
+		/** The map of the tides ($lib/tideFieldLayer, ADR 0104): the sea coloured by the view chosen, and the ports. */
 		tideField?: TideFieldLayer | null;
 		/** The rain radar: the images to draw (only the active one, or all of them once `preload` is set, so that a slider and an
 		 * animation do not wait for tiles), drawn over the warnings and under the labels of the base map. Null: no radar. */
@@ -617,7 +618,8 @@
 		});
 	}
 
-	// The tide along the coasts: a dot per point of the model, filled where the tide rises, open where it falls.
+	// The tide along the coasts: a dot per point of the model, filled where the tide rises, open where it falls. In ink, not in
+	// the accent's blue: they stand on the colours of the map of the tides.
 	function addTideLayers() {
 		if (!map) return;
 		const accent = css('--accent');
@@ -625,12 +627,12 @@
 			id: 'tide-dot',
 			type: 'circle',
 			source: 'tides',
+			minzoom: TIDE_DOTS_FROM_ZOOM,
 			paint: {
-				'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.5, 7, 4, 10, 6],
-				'circle-color': ['case', ['==', ['get', 'up'], 1], accent, css('--surface')],
-				'circle-stroke-color': accent,
-				'circle-stroke-width': 1.2,
-				'circle-opacity': 0.95
+				'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 3, 10, 5.5],
+				'circle-color': ['case', ['==', ['get', 'up'], 1], css('--ink'), css('--surface')],
+				'circle-stroke-color': ['case', ['==', ['get', 'up'], 1], css('--surface'), css('--ink')],
+				'circle-stroke-width': 1.2
 			}
 		});
 	}
@@ -847,7 +849,7 @@
 	function attachTideField() {
 		if (!map || !tideField) return;
 		tideField.setTheme(currentTheme);
-		tideField.attach(map, underRain);
+		if (ml) tideField.attach(map, ml, underRain);
 	}
 
 	function beforeRadarOrLabels(): string | undefined {
@@ -2294,7 +2296,7 @@
 						const f = e.features?.[0];
 						if (f?.geometry.type !== 'Point') return;
 						const [lon, lat] = f.geometry.coordinates;
-						onselect?.({ kind: 'tide', lon, lat, props: { ...f.properties } });
+						onselect?.({ kind: 'tide', lon, lat });
 					})
 				);
 				map.on(
@@ -2584,7 +2586,8 @@
 	});
 	$effect(() => {
 		void tideField;
-		if (ready) attachTideField();
+		// Untracked: it draws, and would come back at each instant drawn.
+		if (ready) untrack(attachTideField);
 	});
 	$effect(() => {
 		void relief;
@@ -3027,6 +3030,113 @@
 		:global(.vigie-sargassum .value) {
 			display: inline;
 		}
+	}
+	/* The ports of the map of the tides ($lib/tidePins): a point on the coast, its label on one side or none. */
+	:global(.vigie-tide-pin) {
+		z-index: 2;
+		width: 0;
+		height: 0;
+	}
+	:global(.vigie-tide-pin button) {
+		position: absolute;
+		left: -12px;
+		top: -12px;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		text-align: left;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	:global(.vigie-tide-pin button:focus) {
+		outline: none;
+	}
+	:global(.vigie-tide-pin .pt) {
+		position: absolute;
+		left: 7px;
+		top: 7px;
+		width: 10px;
+		height: 10px;
+		border: 2px solid var(--surface);
+		border-radius: 50%;
+		background: var(--ink);
+	}
+	:global(.vigie-tide-pin .card) {
+		position: absolute;
+		left: 23px;
+		top: 12px;
+		transform: translateY(-50%);
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 10px 0 7px;
+		border: 1px solid var(--line);
+		border-radius: 9px;
+		background: color-mix(in srgb, var(--surface) 94%, transparent);
+	}
+	:global(.vigie-tide-pin [data-side='l'] .card) {
+		left: auto;
+		right: 23px;
+	}
+	:global(.vigie-tide-pin [data-side='t'] .card) {
+		left: 12px;
+		top: auto;
+		bottom: 23px;
+		transform: translateX(-50%);
+	}
+	:global(.vigie-tide-pin [data-side='b'] .card) {
+		left: 12px;
+		top: 23px;
+		transform: translateX(-50%);
+	}
+	:global(.vigie-tide-pin [data-side='none'] .card) {
+		display: none;
+	}
+	:global(.vigie-tide-pin button:hover .card),
+	:global(.vigie-tide-pin button:focus-visible .card) {
+		border-color: var(--accent);
+	}
+	:global(.vigie-tide-pin button:focus-visible .pt) {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	:global(.vigie-tide-pin em) {
+		display: block;
+		font: 400 11.5px/1.2 var(--font-body);
+		color: var(--muted);
+	}
+	:global(.vigie-tide-pin strong) {
+		display: block;
+		font: 600 14.5px/1.2 var(--font-display);
+		font-variant-numeric: tabular-nums;
+	}
+	:global(.vigie-tide-pin [data-view='range'] strong) {
+		font-size: 18px;
+		line-height: 1.1;
+	}
+	/* How full the tide is: water over sand. */
+	:global(.vigie-tide-pin .tube) {
+		position: relative;
+		flex: none;
+		width: 10px;
+		height: 31px;
+		border-radius: 5px;
+		background: #dfae5c;
+		overflow: hidden;
+	}
+	:global(.vigie-tide-pin [data-view='when'] .tube),
+	:global(.vigie-tide-pin [data-view='range'] .tube) {
+		display: none;
+	}
+	:global(.vigie-tide-pin .tube b) {
+		position: absolute;
+		inset: auto 0 0;
+		border-top: 2px solid #fff;
+		background: #2f86c8;
 	}
 	:global(.vigie-pin) {
 		--vc: var(--sev-none);
