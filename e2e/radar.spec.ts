@@ -381,7 +381,7 @@ test('in Montreal the card shows the radar of North America, credited to ECCC wi
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
-test('Play goes through the images computed between the measured ones, says so, and a pause is back on a measure', async ({
+test('Play goes through the images computed between the measured ones, skips one that is missing, says so, and a pause is back on a measure', async ({
 	page,
 	isMobile
 }) => {
@@ -396,9 +396,12 @@ test('Play goes through the images computed between the measured ones, says so, 
 	await page.evaluate(() => {
 		const el = document.querySelector('[data-testid="radar-card"]')!;
 		const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+		const times = ((window as unknown as { times: Set<string> }).times = new Set<string>());
 		new MutationObserver(() => {
 			const kind = el.getAttribute('data-kind')!;
 			if (seen.at(-1) !== kind) seen.push(kind);
+			const time = /\d\d:\d\d/.exec(el.querySelector('h2')!.textContent!);
+			if (time) times.add(time[0]);
 		}).observe(el, { attributes: true, subtree: true, childList: true, characterData: true });
 	});
 	await card(page).getByRole('button', { name: 'Lecture' }).click();
@@ -415,7 +418,11 @@ test('Play goes through the images computed between the measured ones, says so, 
 	await card(page).getByRole('button', { name: 'Pause' }).click();
 	await expect(card(page)).toHaveAttribute('data-kind', 'observed');
 	await expect(page.getByTestId('radar-computed')).toHaveCount(0);
-	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+	// The third image after each measured one is missing (e2e/mock-api.mjs): never shown, as an empty sky would be taken for a dry one.
+	const times = await page.evaluate(() => [...(window as unknown as { times: Set<string> }).times]);
+	expect(times.filter((t) => kept.some((e) => paris(e + 60) === t || paris(e + 120) === t))).not.toEqual([]);
+	expect(times.filter((t) => kept.some((e) => paris(e + 180) === t))).toEqual([]);
+	expect(errors.filter((e) => !/WebGL|webgl/.test(e) && !/ 410 .*\/computed\//.test(e))).toEqual([]);
 });
 
 test('a wide view over the Atlantic draws the radar of Europe and of North America together', async ({
@@ -557,9 +564,11 @@ test('the site relays the images and their tiles, and checks what it is asked', 
 	expect(between.status()).toBe(200);
 	expect(between.headers()['x-radar-computed']).toBe('1');
 	expect(between.headers()['cache-control']).toContain('immutable');
-	expect((await computed('north-america', before, after, before + 90)).status()).toBe(404);
-	expect((await computed('north-america', kept[0], after, before + 60)).status()).toBe(404);
-	expect((await computed('europe', before, after, before + 60)).status()).toBe(404);
+	// One it does not have is a 410: MapLibre says nothing of a 404 and draws the tile empty.
+	expect((await computed('north-america', before, after, before + 90)).status()).toBe(410);
+	expect((await computed('north-america', kept[0], after, before + 60)).status()).toBe(410);
+	expect((await computed('europe', before, after, before + 60)).status()).toBe(410);
+	expect((await computed('north-america', before, after, before + 180)).status()).toBe(410);
 	for (const bad of ['guyane', 'toString', 'FRANCE'])
 		expect((await request.get(`/data/radar.json?area=${bad}`)).status()).toBe(404);
 	expect((await request.get(`/data/radar/guyane/${newest}/6/32/22.png`)).status()).toBe(404);
