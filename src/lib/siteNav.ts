@@ -48,6 +48,7 @@ export function viewOf(path: string): ViewId | null {
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
 export const READS_PLACE = [
 	'/home',
+	'/home/day',
 	'/near',
 	'/mountain',
 	'/sea',

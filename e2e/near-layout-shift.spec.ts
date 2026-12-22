@@ -75,7 +75,8 @@ test('near me opened with a place does not jump while it loads', async ({ page, 
 test('the home page opened with a place does not jump while it loads', async ({ page, context }) => {
 	test.setTimeout(90_000);
 	await slowly(page, context);
-	await page.goto('/home#48.857,2.352,50');
+	// La Rochelle, whose hours and days the mock moves to today: an answer of another day has neither, which no visitor gets.
+	await page.goto('/home#46.15,-1.15,50');
 	await expect(page.locator('.start .grid.waiting')).toHaveCount(0, { timeout: 60_000 });
 	await expect(page.locator('.start .now .hero')).toBeVisible({ timeout: 60_000 });
 	await page.waitForTimeout(1500);

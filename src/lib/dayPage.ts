@@ -1,0 +1,303 @@
+// A day hour by hour (/home/day), as the Android app shows it: the days that can be opened, the 24 hours of one, and one sentence
+// worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
+// answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
+import { number } from './format';
+import type { Lang, translator } from './i18n';
+import { dayStart, nightsOf, sunElevation } from './timeLoupe';
+import type { PointWeather, StepSeries } from './types';
+import { skyLabel } from './weather';
+
+type Translate = ReturnType<typeof translator>;
+
+export const HOURS = 24;
+/** The most days a page goes through, today included: what `daily` gives. */
+export const DAYS = 14;
+
+/** What the answer says of an hour; what it does not say stays null, never spread from the figure of the day. */
+export interface DayHour {
+	/** The start of the hour, epoch seconds UTC. */
+	t: number;
+	tempC: number | null;
+	feelsC: number | null;
+	mm: number | null;
+	chance: number | null;
+	windKmh: number | null;
+	gustKmh: number | null;
+	windDeg: number | null;
+	code: number | null;
+	isDay: boolean;
+}
+
+const mod = (a: number, b: number) => ((a % b) + b) % b;
+const known = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+
+/** The date of an instant at the place, `YYYY-MM-DD`. */
+export const dateAt = (t: number, offsetS: number) =>
+	new Date((t + offsetS) * 1000).toISOString().slice(0, 10);
+/** The date `n` days after another. */
+export const addDays = (date: string, n: number) =>
+	new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** The hour of the day at the place, 0 to 23. */
+export const hourAt = (t: number, offsetS: number) => Math.floor(mod(t + offsetS, 86_400) / 3600);
+/** The start of the hour `t` is in, round at the place: where the offset has half hours, the hours start at half past in UTC. */
+const hourFloor = (t: number, offsetS: number) => t - mod(t + offsetS, 3600);
+
+/** The dates that can be opened: today, then each following day the answer gives, up to the first one missing. */
+export function openDays(w: PointWeather, now: number): string[] {
+	const offset = w.utcOffsetS ?? 0;
+	const served = new Set([
+		...w.daily.map((d) => d.date),
+		...(w.hourly ?? []).map((h) => dateAt(h.t, offset))
+	]);
+	const today = dateAt(now, offset);
+	const out = [today];
+	while (out.length < DAYS && served.has(addDays(today, out.length))) out.push(addDays(today, out.length));
+	return out;
+}
+
+/** The first hour of a day's strip: the hour under way for today (no hour gone by is served), else midnight at the place. */
+export function stripStart(date: string, now: number, offsetS: number): number {
+	return date <= dateAt(now, offsetS) ? hourFloor(now, offsetS) : dayStart(date, offsetS);
+}
+
+/**
+ * The column, in the strip of `date`, of an hour counted from the midnight that day begins with: today's strip goes past the next
+ * one, so its « 3 h » is 27. Without one, the hour under way for today and noon for another day. An hour gone by since is the one
+ * under way, as in the app, never the same hour of tomorrow.
+ */
+export function columnOf(date: string, hour: number | null, now: number, offsetS: number): number {
+	const today = date <= dateAt(now, offsetS);
+	if (hour == null) return today ? 0 : 12;
+	if (!today) return mod(hour, HOURS);
+	const i = hour - hourAt(now, offsetS);
+	return i >= 0 && i < HOURS ? i : 0;
+}
+
+/** The hour asked of `from`, counted from the midnight of `date`: a page left open past midnight shows the next day. */
+export const hourFrom = (hour: number | null, from: string | null, date: string): number | null =>
+	hour == null || from == null || from >= date
+		? hour
+		: hour - (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 3_600_000;
+
+/**
+ * Every hour served, by its start: `hourly` (72 hours, everything), then the series of 14 days (the temperature, the rain, the
+ * weather code), which have no wind, no gust, no chance of rain and no feeling.
+ */
+export function servedHours(w: PointWeather): Map<number, DayHour> {
+	const out = new Map<number, DayHour>();
+	const lit = (t: number) => sunElevation(w.lat, w.lon, t + 1800) > -0.833;
+	for (const h of w.hourly ?? [])
+		out.set(h.t, {
+			t: h.t,
+			tempC: h.tempC,
+			feelsC: h.feelsLikeC,
+			mm: h.precipMm,
+			chance: h.precipProbPct,
+			windKmh: h.windKmh,
+			gustKmh: h.windGustKmh,
+			windDeg: h.windDeg,
+			code: h.weatherCode,
+			isDay: h.isDay ?? lit(h.t)
+		});
+	const first = new Set(out.keys());
+	const add = (series: StepSeries | null | undefined, key: 'tempC' | 'mm' | 'code') => {
+		if (!series || series.stepS !== 3600) return;
+		series.values.forEach((v, i) => {
+			const t = series.startUtc + i * 3600;
+			if (!known(v) || first.has(t)) return;
+			const at = out.get(t) ?? {
+				t,
+				tempC: null,
+				feelsC: null,
+				mm: null,
+				chance: null,
+				windKmh: null,
+				gustKmh: null,
+				windDeg: null,
+				code: null,
+				isDay: lit(t)
+			};
+			at[key] = v;
+			out.set(t, at);
+		});
+	};
+	add(w.tempHourly, 'tempC');
+	add(w.rainHourly, 'mm');
+	add(w.codeHourly, 'code');
+	return out;
+}
+
+/** The 24 hours from `start`: null for an hour the answer does not serve. */
+export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
+	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
+
+/**
+ * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws, so that the
+ * band of the days never says another figure; null else (today, the last days), where the figures of `daily` stand.
+ */
+export function dayExtremes(
+	served: Map<number, DayHour>,
+	date: string,
+	now: number,
+	offsetS: number
+): { lo: number; hi: number } | null {
+	if (date <= dateAt(now, offsetS)) return null;
+	const temps = stripHours(served, dayStart(date, offsetS)).map((h) => h?.tempC ?? null);
+	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
+}
+
+/** The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. */
+export function dayWind(
+	day: PointWeather['daily'][number] | undefined,
+	hours: (DayHour | null)[]
+): { wind: number; gust: number | null } | null {
+	if (!known(day?.windMaxKmh) || hours.every((h) => known(h?.windKmh) && known(h?.gustKmh))) return null;
+	const wind = Math.max(day.windMaxKmh, ...hours.map((h) => h?.windKmh ?? 0));
+	const gust = Math.max(day.gustMaxKmh ?? 0, ...hours.map((h) => h?.gustKmh ?? 0));
+	return { wind, gust: gust > wind ? gust : null };
+}
+
+/** The sunrise, the sunset and the length of the day; what does not happen that day (polar day and night) is null. */
+export function dayOfSun(lat: number, lon: number, date: string, offsetS: number) {
+	const a = dayStart(date, offsetS),
+		b = a + 86_400;
+	const nights = nightsOf(lat, lon, a, b);
+	return {
+		rise: nights.find(([, to]) => to < b)?.[1] ?? null,
+		set: nights.findLast(([from]) => from > a)?.[0] ?? null,
+		lengthS: 86_400 - nights.reduce((s, [from, to]) => s + to - from, 0)
+	};
+}
+
+// --- the sentences -------------------------------------------------------------------------------------------------------------------
+
+/** How a sentence writes its figures: the page's own (`placeFormat`), so that they follow the visitor's units. */
+export interface Say {
+	tr: Translate;
+	hour: (t: number) => string;
+	deg: (c: number) => string;
+	wind: (kmh: number) => string;
+	mm: (v: number) => string;
+	sky: (code: number) => string;
+}
+
+/** From this gust on (km/h) a sentence says it. */
+const STRONG_GUST = 50;
+/** From this rain on (mm in the hour) an hour is wet. */
+const WET = 0.1;
+const SNOW = new Set([71, 73, 75, 77, 85, 86]);
+
+/** The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. */
+export function next12Hours(hours: (DayHour | null)[], say: Say): string | null {
+	const h = hours.slice(0, 12);
+	if (!h.length || !h.every((x): x is DayHour => known(x?.mm))) return null;
+	const wet = h.findIndex((x) => x.mm! >= WET);
+	const head =
+		wet < 0
+			? say.tr('day.dry12')
+			: wet === 0
+				? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
+				: say.tr('day.dryUntil', { h: say.hour(h[wet].t) });
+	const strong = h.findLastIndex((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
+	if (strong < 0) return `${head}.`;
+	const now = (h[0].gustKmh ?? 0) >= STRONG_GUST;
+	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
+}
+
+/** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
+export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
+	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
+	const h = hours as DayHour[];
+	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
+	let head = say.tr('day.dryAll');
+	if (wet.length) {
+		const first = wet[0],
+			last = wet[wet.length - 1];
+		const total = h.reduce((s, x) => s + x.mm!, 0);
+		const steady = wet.length >= 0.7 * (last - first + 1);
+		const snow = wet.filter((i) => SNOW.has(h[i].code ?? -1)).length * 2 > wet.length;
+		const what = snow ? 'day.snow' : total < 0.5 ? 'day.drops' : steady ? 'day.rain' : 'day.showers';
+		const whole = first === 0 && last === h.length - 1;
+		const span = {
+			from: say.hour(h[first].t),
+			to: last === h.length - 1 ? say.tr('day.midnight') : say.hour(h[last].t + 3600)
+		};
+		head = `${say.tr(what)} ${
+			whole
+				? say.tr(steady ? 'day.allDay' : 'day.onAndOff')
+				: say.tr(steady ? 'day.fromTo' : 'day.between', span)
+			// The water of the snow is no height of snow: its millimetres are left to the strip.
+		}${snow || total < 0.5 ? '' : `, ${say.mm(total)}`}`;
+	}
+	const temps = h.map((x) => x.tempC!);
+	const range = say.tr('day.range', { lo: say.deg(Math.min(...temps)), hi: say.deg(Math.max(...temps)) });
+	// The strongest gust is one of the whole day, never of the hours known alone.
+	const top = h.every((x) => known(x.gustKmh)) ? h.reduce((a, x) => (x.gustKmh! > a.gustKmh! ? x : a)) : null;
+	const gust =
+		top && top.gustKmh! >= STRONG_GUST
+			? say.tr('day.gustsAt', { v: say.wind(top.gustKmh!), h: say.hour(top.t) })
+			: '';
+	return `${head}, ${range}${gust}.`;
+}
+
+/** One day of `daily` in a sentence, where its hours are not all served. */
+export function daySentence(d: PointWeather['daily'][number] | undefined, say: Say): string | null {
+	if (!d || !known(d.code) || !known(d.tminC) || !known(d.tmaxC)) return null;
+	const rain = known(d.rainMm) && d.rainMm >= 0.5 ? `, ${say.mm(Math.round(d.rainMm))}` : '';
+	return `${say.sky(d.code)}, ${say.tr('day.range', { lo: say.deg(d.tminC), hi: say.deg(d.tmaxC) })}${rain}.`;
+}
+
+/** The sentence at the head of a day. */
+export function sentenceOf(
+	w: PointWeather,
+	date: string,
+	hours: (DayHour | null)[],
+	now: number,
+	say: Say
+): string | null {
+	const today = date <= dateAt(now, w.utcOffsetS ?? 0);
+	const given = w.daily.find((d) => d.date === date);
+	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
+	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
+	const whole = temps.length > 0 && temps.every(known);
+	return (
+		(today ? next12Hours(hours, say) : wholeDay(hours, say)) ??
+		daySentence(
+			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
+			say
+		)
+	);
+}
+
+// --- the address ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The day and the hour a page was opened on: `?d=2026-12-24&h=16`, the hour counted from the midnight that day begins with, at
+ * the place (up to 47: today's strip goes past the next midnight). The place stays in the fragment, which never leaves the browser. What cannot be read is left out.
+ */
+export function readChoice(query: URLSearchParams): { date: string | null; hour: number | null } {
+	const d = query.get('d') ?? '';
+	const h = query.get('h') ?? '';
+	const real = /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+	return {
+		date: real && addDays(d, 0) === d ? d : null,
+		hour: /^\d{1,2}$/.test(h) && Number(h) < 2 * HOURS ? Number(h) : null
+	};
+}
+
+/** The address of a day (and an hour) at the place of `hash`; without a date, the day under way when it is opened. */
+export const dayHref = (hash: string, date: string | null, hour: number | null = null) =>
+	`/home/day${date == null ? '' : `?d=${date}${hour == null ? '' : `&h=${hour}`}`}${hash}`;
+
+/** « 10 mm », « 0,4 mm »: a height of rain in a sentence, whole from 10 mm on. */
+export const mmWords = (lang: 'fr' | 'en', v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
+
+/** The sky of an hour in words, a clear one at night said as the app does. */
+export const hourSky = (lang: Lang, h: DayHour) =>
+	h.code == null
+		? null
+		: h.code === 0 && !h.isDay
+			? lang === 'fr'
+				? 'Nuit claire'
+				: 'Clear night'
+			: skyLabel(lang, h.code);

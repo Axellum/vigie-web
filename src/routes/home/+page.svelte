@@ -1,31 +1,35 @@
 <script lang="ts">
-	// The home page: one place on one screen, as an editorial grid. At the top the band of alerts (the official warnings, the
-	// avalanche danger, the storms the model forecasts, the drought restrictions), then the weather now, the rain of the hour, the
-	// air, the water and the mountains, the next five days and the shortcuts to the other views. The place is in the address
+	// The home page: one place, as an editorial grid. At the top the band of alerts (the official warnings, the
+	// avalanche danger, the storms the model forecasts, the drought restrictions), then one sentence, the weather now, the rain of the hour,
+	// the next days, the hours of the day, the air, the water and the mountains, and the shortcuts to the other views. A day, an hour and
+	// the titles followed by « › » open the page of the day (/home/day). The place is in the address
 	// (`#lat,lon,km`, as on the place's page), else the first place this browser follows, else the visitor chooses one; only a
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
+	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
-		FOLLOWED_EVENT,
-		FOLLOWED_KEY,
-		readFollowed,
-		sameSpot,
-		type AccountPlace,
-		type FollowedPlace,
-		type AccountKept
-	} from '#lib/followed.js';
+		dateAt,
+		dayHref,
+		hourAt,
+		hourSky,
+		mmWords,
+		sentenceOf,
+		servedHours,
+		stripHours,
+		stripStart
+	} from '#lib/dayPage.js';
+	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
 	import { percent } from '#lib/format.js';
 	import { translator, type Key } from '#lib/i18n.js';
-	import { parsePlace, placeHash, type Place } from '#lib/near.js';
+	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -57,104 +61,26 @@
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 
-	/** The radius of the warnings and hazards around the place when its address gives none: the map's "here". */
-	const RADIUS_KM = 50;
-	let place = $state<Place | null>(null);
-	let radiusKm = $state(RADIUS_KM);
-	let placeName = $state<string | null>(null);
-	let followed = $state<FollowedPlace[]>([]);
-	/** The places of the account signed in (none without one): a place kept there is read as closely as a followed one. */
-	let account = $state<AccountPlace[]>([]);
-	/** The places of the account's "My page": read at about 1 km too. */
-	let accountKept = $state<AccountKept[]>([]);
-	/** False until the browser has read the address and the followed places: the page waits rather than flash its choice. */
-	let ready = $state(false);
-	let locate = $state<'idle' | 'busy' | 'denied' | 'unsupported'>('idle');
+	const at = new HomePlace();
+	const place = $derived(at.place);
+	const radiusKm = $derived(at.radiusKm);
+	const placeName = $derived(at.name);
+	const ready = $derived(at.ready);
+	const locate = $derived(at.locate);
+	const hash = $derived(at.hash);
 	let now = $state(Math.floor(Date.now() / 1000));
 
-	const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
-
-	function readHash() {
-		const read = parsePlace(location.hash);
-		if (!read) {
-			const first = followed[0];
-			if (first) {
-				show(first, first.name, first.radiusKm);
-				return;
-			}
-			place = null;
-			return;
-		}
-		if (!place || place.lat !== read.lat || place.lon !== read.lon) {
-			const searched = page.state.searchedPlace;
-			placeName =
-				followed.find((p) => sameSpot(p, read))?.name ??
-				(searched?.hash === location.hash ? searched.label : null);
-		}
-		place = { lat: read.lat, lon: read.lon };
-		radiusKm = read.radiusKm ?? RADIUS_KM;
-	}
-
-	/** Shows a place and writes it in the address, without a new entry in the history. */
-	function show(at: Place, name: string | null, km = RADIUS_KM) {
-		place = { lat: round3(at.lat), lon: round3(at.lon) };
-		placeName = name ?? followed.find((p) => sameSpot(p, at))?.name ?? null;
-		radiusKm = km;
-		goto(placeHash(place, radiusKm), { shallow: true, replace: true });
-	}
-
-	function locateMe() {
-		if (!('geolocation' in navigator)) {
-			locate = 'unsupported';
-			return;
-		}
-		locate = 'busy';
-		navigator.geolocation.getCurrentPosition(
-			(position) => {
-				locate = 'idle';
-				show({ lat: position.coords.latitude, lon: position.coords.longitude }, null);
-			},
-			() => (locate = 'denied'),
-			{ enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 }
-		);
-	}
-
-	// The followed places change in this tab (a place followed on its page) or in another one: their names follow.
-	function readAgain(event?: Event) {
-		if (event instanceof StorageEvent && event.key !== FOLLOWED_KEY && event.key !== null) return;
-		followed = readFollowed();
-		if (place) placeName = followed.find((p) => sameSpot(p, place!))?.name ?? placeName;
-		else readHash();
-	}
-
 	onMount(() => {
-		followed = readFollowed();
-		if (data.accounts)
-			fetch('/account/places.json')
-				.then((r) => (r.ok ? r.json() : null))
-				.then((body: { places?: AccountPlace[]; kept?: AccountKept[] } | null) => {
-					account = body?.places ?? [];
-					accountKept = body?.kept ?? [];
-				})
-				.catch(() => {
-					// Without the account's places, its places are read as any other.
-				});
-		readHash();
-		ready = true;
-		window.addEventListener('hashchange', readHash);
-		window.addEventListener(FOLLOWED_EVENT, readAgain);
-		window.addEventListener('storage', readAgain);
+		const stop = at.listen(data.accounts);
 		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => {
-			window.removeEventListener('hashchange', readHash);
-			window.removeEventListener(FOLLOWED_EVENT, readAgain);
-			window.removeEventListener('storage', readAgain);
+			stop();
 			clearInterval(clock);
 		};
 	});
 	// A link of the site to this page (the dock, the ribbon) changes the address without a `hashchange`: read it again.
 	afterNavigate(({ to, type }) => {
-		if (ready && type !== 'enter' && to?.url.pathname === '/home') readHash();
+		if (ready && type !== 'enter' && to?.url.pathname === '/home') at.read();
 	});
 
 	// The palette of the drawings follows the site's theme (the visitor's choice, else the system's).
@@ -176,8 +102,7 @@
 		served: data.served,
 		uncovered: data.uncovered,
 		compact: true,
-		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
-		fine: place != null && [...followed, ...account, ...accountKept].some((p) => sameSpot(p, place!))
+		fine: at.kept
 	}));
 	$effect(() => {
 		// A place read again (another chip of the ribbon) starts from the hour it is read.
@@ -227,14 +152,56 @@
 		const h = rainHeadOf(w, first, now);
 		return h && tr(h.key, { minutes: h.minutes ?? 0 });
 	});
-	const RAIN_W = 360,
-		RAIN_H = 56;
+	// Drawn at the width it has, so that its words keep their size on a computer; low when there is nothing to draw.
+	let rainWidth = $state(0);
+	const RAIN_W = $derived(rainWidth || 360);
+	const RAIN_H = $derived(bars.some((b) => b.r > 0) ? 56 : 10);
 
 	// --- air, water and mountains
 	const avalanche = $derived(
 		s.avalancheSummary?.status === 'active' && s.avalancheSummary.maxLevel != null ? s.avalancheSummary : null
 	);
 	const eaqi = $derived(w?.air?.eaqi ?? null);
+
+	// --- the answer first, then the hours: the same as the page of the day they open
+	const offsetS = $derived(w?.utcOffsetS ?? 0);
+	const today = $derived(dateAt(now, offsetS));
+	const served = $derived(w ? servedHours(w) : null);
+	const hours0 = $derived(stripStart(today, now, offsetS));
+	const hours = $derived(served ? stripHours(served, hours0) : []);
+	const dayUrl = $derived(dayHref(hash, w ? today : null));
+	const sentence = $derived(
+		w &&
+			sentenceOf(w, today, hours, now, {
+				tr,
+				hour: (t) => f.hour(t, offsetS),
+				deg: (v) => f.deg(v),
+				wind: (v) => f.wind(v),
+				mm: (v) => mmWords(lang, v),
+				sky: (code) => skyLabel(lang, code)
+			})
+	);
+	/** The figures under the sentence: now, the rain of today, its strongest gust when it is worth one. */
+	const figures = $derived.by(() => {
+		const d = days[0];
+		return [
+			c?.tempC != null ? tr('start.nowT', { t: f.deg(c.tempC) }) : null,
+			d?.mm != null && d.mm >= 0.1 ? tr('start.mmToday', { v: mmWords(lang, d.mm) }) : null,
+			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
+				? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
+				: null
+		].filter((x) => x != null);
+	});
+	const hourWords = (i: number) => {
+		const h = hours[i];
+		return [
+			f.hour(hours0 + i * 3600, offsetS),
+			h ? hourSky(lang, h) : null,
+			h?.tempC != null ? `${f.deg(h.tempC)}°` : null
+		]
+			.filter((x) => x != null)
+			.join(', ');
+	};
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
@@ -250,7 +217,6 @@
 		() => lang
 	);
 	const shownName = $derived(placeName ?? namer.name);
-	const hash = $derived(place ? placeHash(place, radiusKm) : '');
 	const title = $derived(place ? (shownName ?? f.where(place)) : tr('start.title'));
 	const toneVar = (tone: string) => `var(--sev-${tone.toLowerCase()})`;
 	const windTo = (deg: number | null | undefined) => (deg == null ? null : (deg + 180) % 360);
@@ -267,8 +233,8 @@
 			<h1>{tr('start.choose')}</h1>
 			<p class="muted">{tr('start.chooseHint')}</p>
 			<div class="pick">
-				<div class="search"><PlaceSearch {lang} onpick={(p, label) => show(p, label)} /></div>
-				<button type="button" class="btn" onclick={locateMe} disabled={locate === 'busy'}>
+				<div class="search"><PlaceSearch {lang} onpick={(p, label) => at.show(p, label)} /></div>
+				<button type="button" class="btn" onclick={at.locateMe} disabled={locate === 'busy'}>
 					{locate === 'busy' ? tr('near.locating') : tr('near.locate')}
 				</button>
 			</div>
@@ -317,6 +283,11 @@
 				<a class="see" href="/near{hash}">{tr('start.seePlace')} ›</a>
 			</section>
 
+			<div class="answer" data-testid="start-answer">
+				{#if sentence}<p class="say">{sentence}</p>{/if}
+				{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
+			</div>
+
 			<section class="tile now" aria-labelledby="start-now">
 				<header>
 					<h2 id="start-now">{tr('start.now')} · {title}</h2>
@@ -339,77 +310,28 @@
 									>{after}</span
 								>
 							{/if}
-						</div>
-					</div>
-					<div class="minis">
-						{#if c.windKmh != null}
-							<div class="mini">
-								<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" class="arrow">
-									{#if windTo(c.windDeg) != null}
-										<g transform="rotate({windTo(c.windDeg)} 12 12)">
-											<path d="M12 3 17 13h-4v8h-2v-8H7Z" fill="currentColor" />
-										</g>
-									{:else}<circle cx="12" cy="12" r="5" fill="currentColor" />{/if}
-								</svg>
-								<div>
-									<b class="data">{f.wind(c.windKmh)}</b>
+							{#if c.windKmh != null}
+								<span class="wind-now">
+									{#if windTo(c.windDeg) != null}<svg
+											viewBox="0 0 24 24"
+											width="16"
+											height="16"
+											aria-hidden="true"
+											><g transform="rotate({windTo(c.windDeg)} 12 12)"
+												><path d="M12 3 17 13h-4v8h-2v-8H7Z" fill="currentColor" /></g
+											></svg
+										>{/if}
 									<span
-										>{#if c.windDeg != null}{compass(
+										><b class="data">{f.wind(c.windKmh)}</b>{#if c.windDeg != null}{' '}{compass(
 												lang,
 												c.windDeg
-											)}{/if}{#if c.windDeg != null && c.gustKmh != null}{' · '}{/if}{#if c.gustKmh != null}{tr(
-												'board.gusts',
-												{ v: f.wind(c.gustKmh) }
-											)}{/if}</span
+											)}{/if}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
+												v: f.wind(c.gustKmh)
+											})}{/if}</span
 									>
-								</div>
-							</div>
-						{/if}
-						{#if c.pressureHpa != null}
-							<div class="mini">
-								<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-									<path
-										d="M4 17a8 8 0 1 1 16 0M12 17l4-6"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-									/>
-								</svg>
-								<div>
-									<b class="data">{Math.round(c.pressureHpa)} hPa</b>
-									<span>{tr('start.pressure')}</span>
-								</div>
-							</div>
-						{/if}
-						{#if c.humidityPct != null}
-							<div class="mini">
-								<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-									<path
-										d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-									/>
-								</svg>
-								<div>
-									<b class="data">{percent(lang, c.humidityPct)}</b>
-									<span>{tr('start.humidity')}</span>
-								</div>
-							</div>
-						{/if}
-						{#if eaqi != null}
-							<div class="mini">
-								<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-									<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
-									<path d="M8 14a4 4 0 0 0 8 0" fill="none" stroke="currentColor" stroke-width="2" />
-								</svg>
-								<div>
-									<b>{tr(`wc.air.band.${aqiBand(eaqi)}` as Key)}</b>
-									<span>{tr('start.air', { v: Math.round(eaqi) })}</span>
-								</div>
-							</div>
-						{/if}
+								</span>
+							{/if}
+						</div>
 					</div>
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
@@ -419,7 +341,11 @@
 			</section>
 
 			<section class="tile rain" aria-labelledby="start-rain">
-				<header><h2 id="start-rain">{tr(half ? 'start.rainHalf' : 'start.rain')}</h2></header>
+				<header>
+					<h2 id="start-rain">
+						<a href={dayUrl}>{tr(half ? 'start.rainHalf' : 'start.rain')}<span aria-hidden="true">›</span></a>
+					</h2>
+				</header>
 				{#if bars.length}
 					{#if rainHead}<p class="head">
 							{rainHead}{#if peak > 0}
@@ -430,46 +356,48 @@
 									>{after}</span
 								>{/if}
 						</p>{/if}
-					<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="bars" aria-hidden="true">
-						{#each bars as b, i (b.at)}
-							{@const bw = RAIN_W / bars.length}
-							{@const h = stepHeight(b, RAIN_H - 4)}
-							{#if b.noRate}
-								<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
-								<rect
-									class="no-rate"
-									x={i * bw + 2.5}
-									y={RAIN_H - h + 0.5}
-									width={bw - 5}
-									height={h - 1}
-									rx="3"
-									fill="none"
-									stroke={P.rainLight}
-									stroke-dasharray={NO_RATE_DASH}
-									vector-effect="non-scaling-stroke"
-								/>
-							{:else}
-								<rect
-									x={i * bw + 2}
-									y={RAIN_H - h}
-									width={bw - 4}
-									height={h}
-									rx="3"
-									fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
-								/>
-							{/if}
-							{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
-								{@const last = i > 0 && RAIN_W - i * bw < 48}
-								<!-- The hour of a last bar ends with it: written from its left, it would be cut by the edge. -->
-								<text
-									x={last ? (i + 1) * bw - 2 : i * bw + 2}
-									y={RAIN_H + 12}
-									class="lbl"
-									text-anchor={last ? 'end' : 'start'}>{f.hour(b.at, w?.utcOffsetS)}</text
-								>
-							{/if}
-						{/each}
-					</svg>
+					<div class="bars" bind:clientWidth={rainWidth}>
+						<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" height={RAIN_H + 14} aria-hidden="true">
+							{#each bars as b, i (b.at)}
+								{@const bw = RAIN_W / bars.length}
+								{@const h = stepHeight(b, RAIN_H - 4)}
+								{#if b.noRate}
+									<!-- A step wet with no rate known: a dashed outline, never a bar of a rain measured (the card's noRateMark). -->
+									<rect
+										class="no-rate"
+										x={i * bw + 2.5}
+										y={RAIN_H - h + 0.5}
+										width={bw - 5}
+										height={h - 1}
+										rx="3"
+										fill="none"
+										stroke={P.rainLight}
+										stroke-dasharray={NO_RATE_DASH}
+										vector-effect="non-scaling-stroke"
+									/>
+								{:else}
+									<rect
+										x={i * bw + 2}
+										y={RAIN_H - h}
+										width={bw - 4}
+										height={h}
+										rx="3"
+										fill={b.r > 0 ? rainColour(P, b.r) : 'var(--line)'}
+									/>
+								{/if}
+								{#if i % Math.max(1, Math.round(bars.length / 3)) === 0 && b.known}
+									{@const last = i > 0 && RAIN_W - i * bw < 48}
+									<!-- The hour of a last bar ends with it: written from its left, it would be cut by the edge. -->
+									<text
+										x={last ? (i + 1) * bw - 2 : i * bw + 2}
+										y={RAIN_H + 12}
+										class="lbl"
+										text-anchor={last ? 'end' : 'start'}>{f.hour(b.at, w?.utcOffsetS)}</text
+									>
+								{/if}
+							{/each}
+						</svg>
+					</div>
 					{#if quarters.length}
 						<ol class="quarters">
 							{#each quarters as q, i (q.from)}
@@ -501,60 +429,20 @@
 				{/if}
 			</section>
 
-			<section class="tile massif" aria-labelledby="start-massif">
-				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
-				{#if avalanche}
-					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
-						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
-						<span>
-							<b
-								>{avalancheText(lang, 'summary', {
-									level: avalancheLevelLabel(lang, avalanche.maxLevel ?? 0)
-								})}</b
-							>
-							{#if avalanche.regionName}<span class="muted">{avalanche.regionName}</span>{/if}
-						</span>
-					</p>
-				{/if}
-				<dl>
-					{#if w?.air && (w.air.pm25 != null || w.air.pm10 != null)}
-						<!-- The particles known only, each with its name, never a dash for the other. -->
-						{@const pm = [
-							[tr('start.pm25'), w.air.pm25],
-							[tr('start.pm10'), w.air.pm10]
-						].filter((p): p is [string, number] => p[1] != null)}
-						<div>
-							<dt>{pm.map(([name]) => name).join(' / ')}</dt>
-							<dd class="data">{pm.map(([, v]) => f.unit(v, '', 1).trim()).join(' / ')} µg/m³</dd>
-						</div>
-					{/if}
-					{#if w?.river?.todayM3s != null}
-						<div>
-							<dt>{tr('start.river')}</dt>
-							<dd class="data">{f.unit(w.river.todayM3s, 'm³/s', 1)}</dd>
-						</div>
-					{/if}
-					{#if c?.uv != null}
-						<div>
-							<dt>{tr('start.uv')}</dt>
-							<dd class="data">{f.unit(c.uv, '', 1).trim()}</dd>
-						</div>
-					{/if}
-				</dl>
-				{#if w && !avalanche && w.air?.pm25 == null && w.air?.pm10 == null && w.river?.todayM3s == null && c?.uv == null}
-					<p class="muted">{tr('start.massifNone')}</p>
-				{/if}
-			</section>
-
 			<section class="tile days" aria-labelledby="start-days">
-				<header><h2 id="start-days">{tr('start.days')}</h2></header>
+				<header>
+					<h2 id="start-days">
+						<a href={dayUrl}>{tr('start.days')}<span aria-hidden="true">›</span></a>
+					</h2>
+					<span class="hint">{tr('start.touchDay')}</span>
+				</header>
 				{#if days.length}
 					<ol>
 						{#each days as d, i (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={i === 0}>
 								<span class="name"
-									>{d.name}{#if d.storm}<span
+									><a href={dayHref(hash, d.date)}>{d.name}</a>{#if d.storm}<span
 											class="bolt-of"
 											role="img"
 											aria-label={tr(stormKey(d.storm))}
@@ -616,6 +504,91 @@
 				{/if}
 			</section>
 
+			{#if !w || hours.some((h) => h?.tempC != null)}
+				<section class="tile hours" aria-labelledby="start-hours">
+					<header>
+						<h2 id="start-hours">
+							<a href={dayUrl}>{tr('start.hours')}<span aria-hidden="true">›</span></a>
+						</h2>
+						<span class="hint">{tr('start.touchHour')}</span>
+					</header>
+					{#if w}<HourStrip
+							{hours}
+							start={hours0}
+							{offsetS}
+							{f}
+							{P}
+							label={tr('start.hours')}
+							words={hourWords}
+							dayName={(date) => days.find((d) => d.date === date)?.name ?? f.day(date)}
+							href={(i) => dayHref(hash, today, hourAt(hours0, offsetS) + i)}
+						/>{/if}
+				</section>
+			{/if}
+
+			<section class="tile massif" aria-labelledby="start-massif">
+				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
+				{#if avalanche}
+					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
+						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
+						<span>
+							<b
+								>{avalancheText(lang, 'summary', {
+									level: avalancheLevelLabel(lang, avalanche.maxLevel ?? 0)
+								})}</b
+							>
+							{#if avalanche.regionName}<span class="muted">{avalanche.regionName}</span>{/if}
+						</span>
+					</p>
+				{/if}
+				<dl>
+					{#if c?.pressureHpa != null}
+						<div>
+							<dt>{tr('start.pressure')}</dt>
+							<dd class="data">{Math.round(c.pressureHpa)} hPa</dd>
+						</div>
+					{/if}
+					{#if c?.humidityPct != null}
+						<div>
+							<dt>{tr('start.humidity')}</dt>
+							<dd class="data">{percent(lang, c.humidityPct)}</dd>
+						</div>
+					{/if}
+					{#if eaqi != null}
+						<div>
+							<dt>{tr('start.air', { v: Math.round(eaqi) })}</dt>
+							<dd>{tr(`wc.air.band.${aqiBand(eaqi)}` as Key)}</dd>
+						</div>
+					{/if}
+					{#if w?.air && (w.air.pm25 != null || w.air.pm10 != null)}
+						<!-- The particles known only, each with its name, never a dash for the other. -->
+						{@const pm = [
+							[tr('start.pm25'), w.air.pm25],
+							[tr('start.pm10'), w.air.pm10]
+						].filter((p): p is [string, number] => p[1] != null)}
+						<div>
+							<dt>{pm.map(([name]) => name).join(' / ')}</dt>
+							<dd class="data">{pm.map(([, v]) => f.unit(v, '', 1).trim()).join(' / ')} µg/m³</dd>
+						</div>
+					{/if}
+					{#if w?.river?.todayM3s != null}
+						<div>
+							<dt>{tr('start.river')}</dt>
+							<dd class="data">{f.unit(w.river.todayM3s, 'm³/s', 1)}</dd>
+						</div>
+					{/if}
+					{#if c?.uv != null}
+						<div>
+							<dt>{tr('start.uv')}</dt>
+							<dd class="data">{f.unit(c.uv, '', 1).trim()}</dd>
+						</div>
+					{/if}
+				</dl>
+				{#if w && !avalanche && c?.pressureHpa == null && c?.humidityPct == null && eaqi == null && w.air?.pm25 == null && w.air?.pm10 == null && w.river?.todayM3s == null && c?.uv == null}
+					<p class="muted">{tr('start.massifNone')}</p>
+				{/if}
+			</section>
+
 			<nav class="tile links" aria-labelledby="start-links">
 				<header><h2 id="start-links">{tr('start.links')}</h2></header>
 				<a href="/near{hash}"><b>{tr('start.placeLink')}</b><span>{tr('start.placeLinkHint')}</span></a>
@@ -639,7 +612,7 @@
 		line-height: 1.35;
 		color: var(--muted);
 	}
-	/* The whole width of the screen, as the map: the grid holds one place on one screen. */
+	/* The whole width of the screen, as the map: the grid holds one place. */
 	.page.start {
 		max-width: 1600px;
 		padding-block: 14px;
@@ -697,8 +670,10 @@
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		grid-template-areas:
 			'alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts'
-			'now now now now now rain rain rain rain massif massif massif'
-			'days days days days days days days days days links links links';
+			'answer answer answer answer answer answer answer answer answer answer answer answer'
+			'now now now now rain rain rain rain rain rain rain rain'
+			'days days days days days days days hours hours hours hours hours'
+			'massif massif massif massif massif massif massif links links links links links';
 	}
 	.tile {
 		background: var(--surface);
@@ -712,13 +687,19 @@
 	}
 	/* The room of the weather while it is read, its height once there (measured at 412 and 1280 px): what follows does not move. */
 	.waiting .now {
-		min-height: 262px;
+		min-height: 154px;
 	}
 	.waiting .rain {
-		min-height: 212px;
+		min-height: 110px;
+	}
+	.waiting .days {
+		min-height: 262px;
+	}
+	.waiting .hours {
+		min-height: 269px;
 	}
 	.waiting .massif {
-		min-height: 142px;
+		min-height: 190px;
 	}
 	.tile header {
 		display: flex;
@@ -836,36 +817,17 @@
 		font-size: 18px;
 		color: var(--ink);
 	}
-	.minis {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 8px;
-	}
-	.mini {
-		display: flex;
+	.wind-now {
+		display: inline-flex;
 		align-items: center;
-		gap: 10px;
-		padding: 8px 10px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
+		gap: 5px;
+	}
+	.wind-now svg {
 		color: var(--figure);
-		min-width: 0;
+		flex: none;
 	}
-	.mini div {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.mini b {
-		color: var(--ink);
-		font-size: 15px;
-	}
-	.mini span {
-		color: var(--muted);
-		font-size: 12px;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	.d .wind-now b {
+		font-size: 14px;
 	}
 	.rain {
 		grid-area: rain;
@@ -874,9 +836,9 @@
 		margin: 0;
 		font-weight: 600;
 	}
-	.bars {
+	.bars svg {
+		display: block;
 		width: 100%;
-		height: auto;
 	}
 	.lbl {
 		font: 10px var(--font-data);
@@ -930,7 +892,7 @@
 	dl {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 		gap: 10px;
 	}
 	dt {
@@ -941,6 +903,36 @@
 		margin: 0;
 		font-size: 14px;
 	}
+	/* Its room is kept from the start, whatever the answer says: nothing under it moves. */
+	.answer {
+		grid-area: answer;
+		min-height: 52px;
+	}
+	.answer p {
+		margin: 0;
+		font-size: 15px;
+	}
+	.answer .say {
+		font: 600 24px/1.2 var(--font-display);
+	}
+	h2 a {
+		color: inherit;
+		text-decoration: none;
+	}
+	h2 a span {
+		margin-left: 4px;
+		color: var(--accent);
+	}
+	h2 a:hover {
+		color: var(--accent);
+	}
+	.hint {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.hours {
+		grid-area: hours;
+	}
 	.days {
 		grid-area: days;
 	}
@@ -949,10 +941,11 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 		gap: 8px;
 	}
 	.days li {
+		position: relative;
 		border: 1px solid var(--line);
 		border-radius: 10px;
 		padding: 10px;
@@ -967,8 +960,26 @@
 		border-color: var(--accent);
 		background: var(--accent-soft);
 	}
+	/* An answer without hours: the days take their room. */
+	.grid:not(:has(.hours)) .days {
+		grid-column: 1 / -1;
+	}
 	.name {
 		font-weight: 700;
+	}
+	/* The whole cell opens its day. */
+	.name a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.name a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 10px;
+	}
+	.days li:hover {
+		border-color: var(--accent);
 	}
 	.temps b {
 		font-size: 18px;
@@ -991,6 +1002,7 @@
 	.facts {
 		width: 100%;
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 4px;
 		color: var(--figure);
@@ -1042,17 +1054,18 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			grid-template-areas:
 				'alerts alerts'
-				'now now'
-				'rain massif'
+				'answer answer'
+				'now rain'
 				'days days'
-				'links links';
+				'hours hours'
+				'massif links';
 		}
 	}
 	/* On a phone the grid folds into pairs: the alerts two by two, the figures of now two by two, the days as rows. */
 	@media (max-width: 700px) {
 		.grid {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'alerts' 'now' 'rain' 'massif' 'links' 'days';
+			grid-template-areas: 'alerts' 'answer' 'now' 'rain' 'days' 'hours' 'massif' 'links';
 		}
 		.alerts {
 			flex-direction: column;
@@ -1093,34 +1106,30 @@
 		.links header {
 			grid-column: 1 / -1;
 		}
+		/* Every figure of a day stays, under each other in a narrow column. */
 		.days ol {
-			grid-template-columns: minmax(0, 1fr);
+			gap: 4px;
+		}
+		.days {
+			padding-inline: 8px;
 		}
 		.days li {
-			display: grid;
-			grid-template-columns: 54px 36px minmax(0, 1fr) auto;
-			grid-template-areas: 'name icon bar temps' 'name icon facts temps' 'name icon wind temps';
-			align-items: center;
-			gap: 2px 10px;
-		}
-		.days .name {
-			grid-area: name;
-		}
-		.days .icon {
-			grid-area: icon;
-		}
-		.days .temps {
-			grid-area: temps;
-		}
-		.days .rainbar {
-			grid-area: bar;
-		}
-		.days .facts {
-			grid-area: facts;
+			padding: 8px 0;
+			gap: 4px;
+			font-size: 11px;
 		}
 		.days .wind {
-			grid-area: wind;
-			justify-content: start;
+			font-size: 11px;
+		}
+		.temps {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+		.facts {
+			flex-direction: column;
+			align-items: center;
+			font-size: 11px;
 		}
 	}
 </style>
