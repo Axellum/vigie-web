@@ -6,6 +6,7 @@
 	import { number } from '#lib/format.js';
 	import { colon, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, speed, speedLabel, temperature, temperatureLabel, type Units } from '#lib/units.js';
 	import { compass } from '#lib/weather.js';
@@ -27,6 +28,7 @@
 		type MeasuredComparison,
 		type WeatherChartTab
 	} from '#lib/weatherCharts.js';
+	import { boardPalette, rainColour } from '#lib/widget/board.js';
 
 	let {
 		lang,
@@ -43,6 +45,7 @@
 	} = $props();
 
 	const tr = $derived(translator(lang));
+	const P = $derived(boardPalette(siteTheme.tone === 'dark' ? 'dark' : 'light'));
 	const fmt = $derived(placeFormat(lang, units));
 	const utcOffsetS = $derived(weather.utcOffsetS ?? 0);
 	const hourly = $derived(weather.hourly ?? []);
@@ -499,6 +502,7 @@
 										width={mBarW}
 										height={Math.max(1.5, mLayout.rainTop + mLayout.RAIN_H - yRain(h.precipMm))}
 										class="rain-bar"
+										style:fill={rainColour(P, h.precipMm)}
 									/>
 								{/if}
 							{/each}
@@ -1104,9 +1108,6 @@
 		stroke: var(--wind-2);
 		stroke-width: 1.3;
 		stroke-dasharray: 2 2;
-	}
-	.rain-bar {
-		fill: var(--surf-q2);
 	}
 	.prob-line {
 		fill: none;

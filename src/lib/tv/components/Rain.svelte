@@ -8,7 +8,7 @@
 	// The rain of the next hour, in the middle of the head so that every preset and every panel has it: one bar per step of the
 	// forecast (the height says how much), then a word. The bars are a forecast of the weather model: the caption says so.
 	let { rain, lang }: { rain: TvRain; lang: Lang } = $props();
-	// The rate in the colour of the class of the radar, as the site's quantities of rain, on the grounds of the screen: its tone in
+	// The rate in the colour of its class, as the site's quantities of rain, on the grounds of the screen: its tone in
 	// each theme, the screen's stylesheet showing the one of the theme it is in (`.tv-rain-rate`, tv.css). The screen turns from day
 	// to night by itself (screen.es5.js), without being read again: the colour turns with it, at once.
 	const upTo = $derived(tvText(lang, 'rainUpTo', { v: '\u0000' }).split('\u0000'));

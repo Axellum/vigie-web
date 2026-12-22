@@ -185,7 +185,7 @@
 						? tr('towns.feels', { t: n(feels) })
 						: ''
 			],
-			// The rain of the hours in the colour of the class of the radar of its rate over them, as the card's (`rainTone`).
+			// The rain of the hours in the colour of the class of its rate over them, as the card's (`rainTone`).
 			some('precipitation_mm')
 				? [
 						tr('towns.col.rain'),
@@ -300,7 +300,7 @@
 		width: min(452px, calc(100% - 20px));
 		display: flex;
 		flex-direction: column;
-		/* 94 % opaque over the map, not the 84 % of the islands: its figures in the colours of the classes of the radar stay
+		/* 94 % opaque over the map, not the 84 % of the islands: its figures in the colours of the classes of the rain stay
 		   readable at 4.5 over the darkest or lightest radar (src/lib/components/rainColours.test.ts). */
 		background: color-mix(in srgb, var(--island-bg-strong, var(--surface)) 37.5%, var(--surface));
 		backdrop-filter: var(--island-blur, none);

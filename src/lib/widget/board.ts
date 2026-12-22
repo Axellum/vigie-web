@@ -10,7 +10,7 @@ import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
 import type { WidgetTheme } from './params';
-import { tempTone, toneTheme, type ToneGround } from './stripTones';
+import { RAIN_SCALE, scaleColour, tempTone, toneTheme, type ToneGround } from './stripTones';
 
 // --- the palette ---------------------------------------------------------------------------------------------------------------------
 
@@ -41,8 +41,6 @@ export interface BoardPalette {
 	red: string;
 	wind: string;
 	rain: string;
-	rainLight: string;
-	rainHeavy: string;
 	glowNight: string;
 	glowCloud: string;
 	glowSun: string;
@@ -68,8 +66,6 @@ const DARK: BoardPalette = {
 	red: '#FF6B5E',
 	wind: '#7FD1FF',
 	rain: '#58B4FF',
-	rainLight: '#7FD1FF',
-	rainHeavy: '#3A8CF0',
 	glowNight: '#6F8FE0',
 	glowCloud: '#A9B6C4',
 	glowSun: '#FFC94A',
@@ -102,8 +98,6 @@ const LIGHT: BoardPalette = {
 	red: '#C22F2F',
 	wind: '#0F78B0',
 	rain: '#1E78D6',
-	rainLight: '#4A9BE8',
-	rainHeavy: '#155DB0',
 	glowNight: '#4A68C4',
 	glowCloud: '#8C9AAA',
 	glowSun: '#F0B400',
@@ -166,9 +160,9 @@ export function tempColour(
 	return tempTone(toneTheme(P.text), t, where, digits) ?? P.t2;
 }
 
-/** The blue of a rain rate (mm/h): light under 2, strong from 8. */
-export const rainColour = (P: BoardPalette, mmH: number) =>
-	mmH >= RAIN_HEAVY_FROM_MM_H ? P.rainHeavy : mmH >= RAIN_MODERATE_FROM_MM_H ? P.rain : P.rainLight;
+/** The colour of a bar of rain by its rate (mm/h), on the one scale of the rain (`RAIN_SCALE`); the first class under it. */
+export const rainColour = (P: BoardPalette, mmH: number): string =>
+	scaleColour(toneTheme(P.text), 'rain', Math.max(mmH, RAIN_SCALE[0][0])) ?? P.rain;
 
 /**
  * The glow of a column, top to bottom (« Lueur »): the tint of its sky, grey to gold with its share of sun, navy at night, fading

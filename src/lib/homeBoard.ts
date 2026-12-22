@@ -100,7 +100,7 @@ export interface HomeDay extends DayColumn {
 	windMaxKmh: number | null;
 	gustMaxKmh: number | null;
 	windDeg: number | null;
-	/** The wettest hour of the day, mm in an hour; its rain takes the class of the radar of that hour. */
+	/** The wettest hour of the day, mm in an hour; its rain takes the class of that hour. */
 	rainPeakMmH: number | null;
 }
 

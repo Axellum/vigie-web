@@ -445,7 +445,7 @@
 					Math.min((e.x0 + e.x1) / 2, W - 16),
 					base - h - 3,
 					9.5,
-					// In the class of the radar of the day's wettest hour, as the card's and the days of the pages, in the site's theme
+					// In the class of the day's wettest hour, as the card's and the days of the pages, in the site's theme
 					// itself (`siteTheme.tone`): until it is known (on the server), the palette's one blue of rain.
 					dayRainColour(siteTheme.tone, e.d, 'loupe') ?? P.rain,
 					narrowDays ? `${Math.round(mm)}` : `${Math.round(mm)} mm`,

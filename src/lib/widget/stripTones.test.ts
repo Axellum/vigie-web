@@ -48,11 +48,11 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(scaleColour('light', 'gust', 60)).toBe('#b0287a');
 		expect(scaleColour('dark', 'rain', 0.09)).toBeNull();
 		expect(scaleColour('light', 'rain', 0.1)).toBe('#356d8b');
-		expect(scaleColour('dark', 'rain', 0.1)).toBe('#a6cee3');
+		expect(scaleColour('dark', 'rain', 0.1)).toBe('#CFE6FF');
 		expect(scaleColour('light', 'chance', 30)).toBe('#356d8b');
-		expect(scaleColour('dark', 'chance', 30)).toBe('#a6cee3');
-		expect(scaleColour('dark', 'rain', 3.9)).toBe('#22c55e');
-		expect(scaleColour('dark', 'rain', 40)).toBe('#a21caf');
+		expect(scaleColour('dark', 'chance', 30)).toBe('#CFE6FF');
+		expect(scaleColour('dark', 'rain', 3.9)).toBe('#4A94FF');
+		expect(scaleColour('dark', 'rain', 40)).toBe('#EF4452');
 		expect(scaleColour('dark', 'chance', 29)).toBeNull();
 		expect(scaleColour('dark', 'chance', 60)).toBe(RAIN_SCALE[1][1]);
 		expect(scaleColour('light', 'snow', 0.5)).toBeNull();
@@ -88,7 +88,7 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			expect(m, kind).not.toBeNull();
 			return JSON.parse(m![1]);
 		};
-		const rain = literal('RAIN_SCALE') as [number, string][];
+		const rain = literal('SKY_RAIN') as [number, string][];
 		const wind = literal('WIND_TONES') as Record<ToneTheme, string[]>;
 		const sun = literal('SUN_TONES') as string[];
 		const snow = literal('SNOW_TONES') as string[];
@@ -96,53 +96,53 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		for (const kind of ['wind', 'gust'] as const)
 			expect(SCALES[kind]).toEqual({ unit: 'km/h', from: from(kind), ...wind });
 		expect(SCALES.rain.from).toEqual(rain.map(([m]) => m));
-		// The classes of the radar as figures are coloured in the light theme (the first one from the owner's blue, 2026-12-21),
+		// The classes of the rain in the light theme (the owner's blues, 2026-12-22),
 		// and the rain's own line, read with them.
 		const light = card.match(/\nconst RAIN_LIGHT = (\[[^\n]*\]);\n/);
 		expect(light, 'RAIN_LIGHT').not.toBeNull();
-		const rainLight = new Function('RAIN_SCALE', `return ${light![1]}`)(rain) as string[];
+		const rainLight = new Function(`return ${light![1]}`)() as string[];
 		expect(RAIN_LIGHT).toEqual(rainLight);
 		const rainLine = card.match(/\n  rain: (\{[^\n]*\}),\n/);
 		expect(rainLine, 'rain').not.toBeNull();
 		expect(SCALES.rain).toEqual(
-			new Function('RAIN_SCALE', 'RAIN_LIGHT', `return ${rainLine![1]}`)(rain, rainLight)
+			new Function('SKY_RAIN', 'RAIN_LIGHT', `return ${rainLine![1]}`)(rain, rainLight)
 		);
 		expect(SCALES.chance.from).toEqual(from('chance'));
 		expect(SCALES.sun).toEqual({ unit: 'h', from: from('sun'), dark: sun, light: sun });
 		expect(SCALES.snow).toEqual({ unit: 'cm', from: from('snow'), dark: snow, light: snow });
-		// The chance of rain: its bounds and its colours, the first two classes of the radar.
+		// The chance of rain: its bounds and its colours, the first two classes of the rain.
 		const chance = card.match(/\n  chance: (\{[^\n]*\}),\n/);
 		expect(chance, 'chance').not.toBeNull();
 		expect(SCALES.chance).toEqual(
-			new Function('RAIN_SCALE', 'RAIN_LIGHT', `return ${chance![1]}`)(rain, rainLight)
+			new Function('SKY_RAIN', 'RAIN_LIGHT', `return ${chance![1]}`)(rain, rainLight)
 		);
 		// The temperature: every mark of its frost and above it, in both themes.
 		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
-		// The blue of a bar of rain: the card's at 2 and 8 mm/h (`RAIN_MODERATE`, `RAIN_HEAVY`, vigie-api#418), as the site's bars
-		// (the owner's choice of 2026-12-20, « C : 2 et 8 mm/h », `rainColour` of ./board): a newer card moving its bounds is seen here.
+		// The bounds of the words of a rain (light, moderate, heavy), at 2 and 8 mm/h (vigie-api#418), and the bars, on the same scale as
+		// the figures: a newer card moving either is seen here.
 		const bounds = card.match(/\nconst RAIN_MODERATE = (\d+(?:\.\d+)?), RAIN_HEAVY = (\d+(?:\.\d+)?);\n/);
 		expect(bounds, 'RAIN_MODERATE, RAIN_HEAVY').not.toBeNull();
 		expect([Number(bounds![1]), Number(bounds![2])]).toEqual([2, 8]);
 		expect([Number(bounds![1]), Number(bounds![2])]).toEqual([RAIN_MODERATE_FROM_MM_H, RAIN_HEAVY_FROM_MM_H]);
 		expect(card).toContain(
-			'\nconst rainColour = (P, mmh) => (mmh >= RAIN_HEAVY ? P.pluieForte : mmh >= RAIN_MODERATE ? P.pluie : P.pluieFaible);\n'
+			"\nconst rainColour = (P, mmh) => scaleColour(P, 'rain', Math.max(mmh, SKY_RAIN[0][0]));\n"
 		);
 	});
 
 	it('are the card’s tables, bound for bound and colour for colour', () => {
-		// Written out too, as the card of vigie-api had them from 2026-12-20 (2c7829a to ea68025), with the first class of the
-		// light theme in the owner's blue from 2026-12-21 (vigie-api#425): a change of the card's tables is a change of these, seen
-		// here in full.
+		// Written out too, as the card of vigie-api has them from 2026-12-22 (vigie-api#476, the rain on one scale of blues): a change
+		// of the card's tables is a change of these, seen here in full.
 		const rain = [
-			[0.1, '#a6cee3'],
-			[0.5, '#60a5fa'],
-			[1, '#2563eb'],
-			[2, '#22c55e'],
-			[4, '#facc15'],
-			[8, '#f97316'],
-			[16, '#dc2626'],
-			[32, '#a21caf']
+			[0.1, '#CFE6FF'],
+			[0.5, '#A0CCFF'],
+			[1, '#70B0FF'],
+			[2, '#4A94FF'],
+			[4, '#2F78F2'],
+			[8, '#3A5BDD'],
+			[16, '#FF8C42'],
+			[32, '#EF4452']
 		];
+		const light = ['#356d8b', '#2f6aa3', '#2563b4', '#1d56c0', '#1a48b8', '#3a35a8', '#a84300', '#b81d30'];
 		const wind = {
 			dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
 			light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a']
@@ -157,19 +157,18 @@ describe('the steps of the figures of the strips, the card’s', () => {
 				unit: 'mm',
 				from: rain.map(([m]) => m),
 				dark: rain.map(([, k]) => k),
-				light: ['#356d8b', ...rain.slice(1).map(([, k]) => k)]
+				light
 			},
-			chance: { unit: '%', from: [30, 60], dark: [rain[0][1], rain[1][1]], light: ['#356d8b', rain[1][1]] },
+			chance: { unit: '%', from: [30, 60], dark: [rain[0][1], rain[1][1]], light: light.slice(0, 2) },
 			sun: { unit: 'h', from: [1, 3, 6], dark: sun, light: sun },
 			snow: { unit: 'cm', from: [1, 5, 20], dark: snow, light: snow }
 		});
 	});
 
-	it('write the first class of the radar in the owner’s blue in the light theme, made readable where it is written', () => {
-		// The owner, 2026-12-21 at 10:38: « A #356d8b » for the rain of 0.1 mm/h in the light theme (it read #536772, the radar's
-		// #a6cee3 made readable, too pale); the chance of 30 % with it, the same class. The rule of 4.5:1 stays: #356d8b reads as
+	it('write the first class of the rain in the owner’s blue in the light theme, made readable where it is written', () => {
+		// The owner, 2026-12-21 at 10:38: « A #356d8b » for the rain of 0.1 mm/h in the light theme (it was too pale); the chance of 30 % with it, the same class. The rule of 4.5:1 stays: #356d8b reads as
 		// it is on the pages and the television (4.53:1 at worst); it reads at 4.19:1 on the worst ground of the columns, so they
-		// write it 5 % darker, and at 3.95:1 on the loupe's, darker still. The dark theme keeps #a6cee3.
+		// write it 5 % darker, and at 3.95:1 on the loupe's, darker still. The dark theme has the card's #CFE6FF.
 		const tones = (where: ToneGround) => [
 			stripTone('light', 'rain', 0.1, where),
 			stripTone('light', 'chance', 30, where)
@@ -180,7 +179,7 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(tones('loupe')).toEqual(['#30627d', '#30627d']);
 		for (const where of ['page', 'column', 'loupe', 'tv'] as ToneGround[]) {
 			expect(stripTone('dark', 'rain', 0.1, where), where).toBe(
-				readableOn('#a6cee3', TONE_GROUNDS[where].dark)
+				readableOn('#CFE6FF', TONE_GROUNDS[where].dark)
 			);
 			for (const g of TONE_GROUNDS[where].light)
 				expect(contrast(stripTone('light', 'rain', 0.1, where)!, g), `${where} ${g}`).toBeGreaterThanOrEqual(

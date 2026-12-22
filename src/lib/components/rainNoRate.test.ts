@@ -8,7 +8,7 @@ import { siteTheme } from '../siteTheme.svelte';
 import type { TownWeather } from '../townWeather';
 import { pointFromApi } from '../transform';
 import type { PointWeather as Point } from '../types';
-import { boardPalette, NO_RATE_DASH, RAIN_BAR_MIN } from '../widget/board';
+import { boardPalette, NO_RATE_DASH, RAIN_BAR_MIN, rainColour } from '../widget/board';
 import FriseView from '../widget/components/FriseView.svelte';
 import type { PlaceWidget } from '../widget/placeWidget.svelte';
 import HereBoard from './HereBoard.svelte';
@@ -52,8 +52,8 @@ function shower(rates: number[] = new Array(12).fill(0)): Point {
 	};
 }
 const LATER = [0, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-const light = boardPalette('light').rainLight;
-const dark = boardPalette('dark').rainLight;
+const light = rainColour(boardPalette('light'), 0);
+const dark = rainColour(boardPalette('dark'), 0);
 
 describe('a step wet with no rate known', () => {
 	beforeEach(() => {
