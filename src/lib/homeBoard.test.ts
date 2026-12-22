@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeAlerts, homeDays, rainBarWidth, rainQuarters, rainShare, type HomeDay } from './homeBoard';
 import { placeFormat } from './placeFormat';
 import type { PointWeather, WarningSummary } from './types';
-import type { RainBar } from './widget/board';
+import { todayOf, type RainBar } from './widget/board';
 
 const warning = (level: WarningSummary['level'], id = 'w1'): WarningSummary => ({
 	id,
@@ -168,6 +168,14 @@ describe('homeDays', () => {
 			['Lun 21', false]
 		]);
 		expect(homeDays(w, now, 'fr').map((d) => d.today)).toEqual([true, false, false]);
+	});
+
+	it('finds today by its date: without temperatures it is still there, and an answer that starts tomorrow has none', () => {
+		const at = (daily: PointWeather['daily']) => todayOf({ ...w, daily }, now);
+		expect(at(w.daily)?.date).toBe('2026-12-19');
+		expect(at(w.daily.map((d) => ({ ...d, tmaxC: null, tminC: null })))?.date).toBe('2026-12-19');
+		expect(at(w.daily.filter((d) => d.date > '2026-12-19'))).toBeNull();
+		expect(todayOf(null, now)).toBeNull();
 	});
 });
 

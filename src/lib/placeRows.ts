@@ -24,6 +24,7 @@ import { tideReading } from './tides';
 import { pickText } from './transform';
 import type { Level } from './types';
 import { skyLabel } from './weather';
+import { todayOf } from './widget/board';
 
 /** A part of a card shown on its own: the card of the official warnings and that of the weather each hold several answers. */
 export type Topic = 'warnings' | 'drought' | 'avalanche' | 'sargassum' | 'catnat' | 'forecast' | 'river';
@@ -344,7 +345,7 @@ function weather(s: RowsInput): RowAnswer {
 function climate(s: RowsInput): RowAnswer | null {
 	const { lang, climate: value } = s;
 	if (value) {
-		const first = s.w?.daily[0];
+		const first = todayOf(s.w, s.now);
 		const day = climateDay(value, first?.tmaxC ?? null, first?.tminC ?? null);
 		if (!day) {
 			const { tmin, tmax } = value.normals;

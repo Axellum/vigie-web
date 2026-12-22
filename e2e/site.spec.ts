@@ -1719,6 +1719,8 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	expect((await request.get('/data/climate.json?lat=42.3&lon=9.15&month=13')).status()).toBe(400);
 
 	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C.
+	// On the day of the recording: the high of the day is that of today's date, not of the first day of the answer.
+	await page.clock.setFixedTime(new Date(point.server_utc * 1000));
 	await page.goto('/near#42.306,9.15,300');
 	await expect(row(page, 'climate')).toContainText('2° de moins', { timeout: 15_000 });
 	const card = await openRow(page, 'climate');

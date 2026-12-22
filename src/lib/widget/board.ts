@@ -402,6 +402,15 @@ export interface DayColumn {
 /** The place's own date of an instant. */
 const localDay = (t: number, offsetS: number) => new Date((t + offsetS) * 1000).toISOString().slice(0, 10);
 
+/** The date of today at the place of an answer (`YYYY-MM-DD`). */
+export const todayAt = (w: PointWeather, now: number): string => localDay(now, w.utcOffsetS ?? 0);
+
+/** Today in an answer, by the date of the place: the answer may start with tomorrow, or have today without its temperatures. */
+export const todayOf = (
+	w: PointWeather | null | undefined,
+	now: number
+): PointWeather['daily'][number] | null => w?.daily.find((d) => d.date === todayAt(w, now)) ?? null;
+
 /** The days from today on (by the place's date), at most `count`, each with its highest and lowest; fewer than two: none. */
 export function dayColumns(w: PointWeather | null, now: number, lang: Lang, count = 5): DayColumn[] {
 	if (!w) return [];
