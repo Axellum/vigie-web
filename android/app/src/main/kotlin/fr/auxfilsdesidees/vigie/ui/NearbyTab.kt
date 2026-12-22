@@ -205,8 +205,8 @@ private fun SkiPage(
           // F2: under the sentence of the area, to be told of its fresh snow.
           val link = LocalSpotAlerts.current
           LaunchedEffect(a.id, again) {
-            nearby.ask(topAsk, age(15 * MIN), VigieParser::point)
-            footAsk?.let { nearby.ask(it, age(15 * MIN), VigieParser::point) }
+            // The top and the foot in one read of `/v1/points` (the two reads of `/v1/point` with a server that cannot).
+            nearby.askEnds(a, age(15 * MIN))
             nearby.ask(avAsk, age(30 * MIN), NearbyParser::bulletin)
             snowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) }
           }

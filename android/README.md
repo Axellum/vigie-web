@@ -34,8 +34,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   always, Europe's and France's once close enough, each read once), drawn as trails only while the map is shown. For
   the Plages and Pistes tab: `GET /v1/beaches` and `GET /v1/ski/areas` around the place (its point at two decimals, once
   a day), `GET /v1/point?marine=true` at the place (two decimals too) and at a beach shown, `GET /v1/tides` and
-  `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/point?elevation=` at the top and the foot of
-  an area shown and `GET /v1/avalanches` there.
+  `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
+  the foot of an area shown, both in one request (`GET /v1/point?elevation=` for each from a server that does not take the
+  altitude), and `GET /v1/avalanches` there.
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
   on the phone (the app's private preferences); no account, no tracking. A crash of the release build sends a crash
   report to Firebase Crashlytics (the stack, the phone's model and Android version, an identifier drawn at install;
@@ -125,8 +126,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`ui/board/NearbyBoard*.kt`). The hours and the days are the Accueil's columns. Each read is asked when its page shows
   it, its copy on the phone first (`data/Nearby.kt`, a folder of its own, two days at most): the catalogues once a day,
   the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
-  when the place is read again; their `/v1/point` wait for a share of their own, four a minute (the top and the foot of
-  two areas).
+  when the place is read again; their `/v1/point` wait for a share of their own, four a minute. The top and the foot
+  of an area are one read of `/v1/points` at their two heights, one turn of that share; a server whose answer does not
+  give the heights asked is read as before, a `/v1/point` for each end, the rest of the app's life.
 - The sea map, as the site's `/sea` (the sketch chosen by the author on 2026-11-28): the map button in the head of the
   card, next to the gear, opens it on the place shown (France when there is none). The site's dark OpenFreeMap base map,
   its names in French and its land and water in the site's colours, drawn by MapLibre Native (about 13 MB more on the

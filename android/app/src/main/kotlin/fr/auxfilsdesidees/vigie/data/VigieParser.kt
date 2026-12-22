@@ -192,6 +192,40 @@ object VigieParser {
     )
   }
 
+  /**
+   * The places of an answer of `/v1/points` asked at altitudes (`at=lat,lon,m`, one per height of [asked], in its order; vigie-api
+   * #460), each as the text of `/v1/point?elevation=m` that the app keeps for it: the fields of the place (`current`, `hourly`,
+   * `daily`, `utc_offset_s`, `weather_provider`…), its position and its `elevation_m` in `coordinates` as `/v1/point` gives them, and
+   * the answer's `server_utc`. A place whose weather the server could not read (`current` null) is null: that end is not read.
+   *
+   * Null when the server did not take the altitudes: not one place per height asked, or a place without an `elevation_m` within
+   * [HEIGHT_SLACK_M] of its height. Its places would be the weather of the forecast cell, not of the heights: the caller reads each
+   * end with `/v1/point` instead. Throws on a text that is not an answer at all (a failed read, tried again).
+   */
+  fun pointsAtHeights(text: String, asked: List<Int>): List<String?>? {
+    val root = Json.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException("not an answer of /v1/points")
+    val places = root["places"] as? JsonArray ?: throw IllegalArgumentException("not an answer of /v1/points")
+    if (places.size != asked.size) return null
+    return places.zip(asked).map { (element, m) ->
+      val p = element.objOrNull() ?: return null
+      val used = p["elevation_m"].int() ?: return null
+      if (kotlin.math.abs(used - m) > HEIGHT_SLACK_M) return null
+      if (p["current"].objOrNull() == null) null
+      else
+        JsonObject(
+          p.filterKeys { it != "lat" && it != "lon" && it != "elevation_m" } +
+            mapOf(
+              "server_utc" to (root["server_utc"] ?: JsonNull),
+              "coordinates" to JsonObject(mapOf("lat" to (p["lat"] ?: JsonNull), "lon" to (p["lon"] ?: JsonNull), "elevation_m" to JsonPrimitive(used))),
+            )
+        )
+          .toString()
+    }
+  }
+
+  /** How far the altitude the API used may be from the one asked: it snaps it to its grid of heights (50 m by default). */
+  const val HEIGHT_SLACK_M = 50
+
   /** `marine` of `/v1/point`; null when it holds neither waves nor water (a point the sea models do not reach). */
   private fun marine(m: JsonObject): Marine? {
     val sea =
