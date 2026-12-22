@@ -78,6 +78,10 @@ for (const [where, path, said] of [
 test('Halluin shows the drought read on the French part of its cell, and says so', async ({ page }) => {
 	const asked = dataRequests(page);
 	await page.goto('/near?lang=fr#50.783,3.125,50');
+	// Said by the row before it is opened.
+	await expect(row(page, 'drought')).toContainText('lue sur la partie française de la maille', {
+		timeout: 15_000
+	});
 	const card = await openRow(page, 'drought');
 	const summary = page.getByTestId('drought-summary');
 	await expect(summary).toHaveText(
@@ -92,6 +96,9 @@ test('Halluin shows the drought read on the French part of its cell, and says so
 	for (const u of asked) expect(u).not.toMatch(/50\.783|3\.125/);
 
 	await page.goto('/near?lang=en#50.783,3.125,50');
+	await expect(row(page, 'drought')).toContainText('read on the French part of the 5 km cell', {
+		timeout: 15_000
+	});
 	await openRow(page, 'drought');
 	await expect(page.getByTestId('drought-summary')).toHaveText(
 		'Drought (VigiEau), read on the French part of the 5 km cell: watch (no mandatory restriction)',

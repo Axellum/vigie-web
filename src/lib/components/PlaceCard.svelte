@@ -237,9 +237,14 @@
 
 <!-- Hazards around ---------------------------------------------------------------------------------------- -->
 {#snippet hazardsSummary()}
-	<p class="verdict">
-		{s.near.length ? tr('card.hazardsSome', { n: s.near.length }) : tr('card.hazardsNone')}
-	</p>
+	{#if s.hazardsFailed}
+		<!-- Not read: never "nothing within this radius". -->
+		<p class="note">{tr('near.hazardsFailed')}</p>
+	{:else}
+		<p class="verdict">
+			{s.near.length ? tr('card.hazardsSome', { n: s.near.length }) : tr('card.hazardsNone')}
+		</p>
+	{/if}
 	<!-- A count of fires is said with its radius only: without it, it says nothing. -->
 	{#if s.w?.fires && s.w.fires.count != null && s.w.fires.radiusKm != null}
 		{@const fkm = number(lang, s.w.fires.radiusKm, 0)}
@@ -443,6 +448,9 @@
 				</div>
 			{/if}
 		</div>
+	{:else if s.seaFailed}
+		<p class="note">{tr(s.seaFailed === 'budget' ? 'near.weatherBudget' : 'near.seaFailed')}</p>
+		<button type="button" class="btn quiet" onclick={() => void s.askSea()}>{tr('near.seaRetry')}</button>
 	{:else if s.w && !s.seaPending}
 		<p class="muted small">{tr('card.seaNone')}</p>
 	{:else}

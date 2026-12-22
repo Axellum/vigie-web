@@ -52,8 +52,8 @@
 
 	function toggled(id: RowId, now: boolean) {
 		open[id] = now;
-		// The conditions at sea are asked on a touch: opening the row is that touch.
-		if (now && id === 'sea' && s && !s.withSea) s.marine = true;
+		// The conditions at sea are asked on a touch: opening the row is that touch, and asks again a reading that failed.
+		if (now && id === 'sea') void s?.askSea();
 	}
 	/** The rows of a place in France while it loads. */
 	const ROOM = [5, 2, 2];
@@ -233,6 +233,9 @@
 	.detail {
 		padding: 6px 0 16px;
 		min-width: 0;
+	}
+	.detail :global(.btn) {
+		min-height: 44px;
 	}
 	/* The long labels of the river leave its figures on one line. */
 	[data-row='river'] .detail :global(.facts) {

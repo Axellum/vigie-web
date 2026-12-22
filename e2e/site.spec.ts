@@ -621,7 +621,7 @@ test('near me shows the warnings and the weather of a place given in the address
 	const temp = `${String(point.current.temp_c).replace('.', ',')} °C`;
 	await expect(page.getByText(temp, { exact: true }).first()).toBeVisible();
 	// The place in one sentence, the site's own: the issuer's words already name the level, said once.
-	await expect(page.getByText('Phrase calculée par Vigie à partir des cartes ci-dessous.')).toBeVisible();
+	await expect(page.getByText('Phrase calculée par Vigie à partir des lignes ci-dessous.')).toBeVisible();
 	// The sky of now and the sky of the day are told apart, in the card of the weather.
 	await expect(
 		weather.getByText('Ciel du jour : le temps le plus marqué prévu dans la journée')
@@ -1302,7 +1302,10 @@ test('a place found by name is chosen, with its warnings', async ({ page, reques
 		.first()
 		.click();
 	await expect(page).toHaveURL(/#42\.3\d*,9\.1\d*,300$/);
-	await expect(page.getByRole('heading', { level: 1, name: /Corte, Corse, France/ })).toBeVisible();
+	const name = page.getByRole('heading', { level: 1, name: /Corte, Corse, France/ });
+	await expect(name).toBeVisible();
+	// The search was folded with the focus in it: the keyboard goes on from the place's name.
+	await expect(name).toBeFocused();
 	await expect(page.getByRole('heading', { level: 3, name: 'Vigilances officielles' })).toBeVisible();
 	await expect((await openRow(page, 'warnings')).getByText(/\d+ en cours/)).toBeVisible({
 		timeout: 15_000
@@ -1330,8 +1333,10 @@ test('near me orders its rows by profile and keeps followed places in the browse
 	await expect(around.first().locator('.answer')).toHaveText('aucun spot');
 	const surf = await openRow(page, 'surf');
 	await expect(surf.getByText('Aucun spot de la liste à moins de 300 km.')).toBeVisible();
-	// The recorded point has no sea: its row is left out, never empty.
-	await expect(row(page, 'sea')).toHaveCount(0);
+	// Then the sea, which this profile asks for: the recorded point has none, and its row says so.
+	await expect(around.nth(1)).toHaveAttribute('data-row', 'sea');
+	await expect(around.nth(1).getByRole('heading', { level: 3, name: 'Mer', exact: true })).toBeVisible();
+	await expect(around.nth(1).locator('.answer')).toHaveText('pas de données ici');
 	// Followed: kept in this browser, offered again on the next visit with its radius and profile.
 	await page.getByRole('button', { name: 'Suivre ce lieu' }).click();
 	await expect(page.getByRole('button', { name: 'Ne plus suivre' })).toBeVisible();

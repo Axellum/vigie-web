@@ -29,6 +29,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		failed: [],
 		staleCountries: [],
 		near: [],
+		hazardsFailed: false,
 		weather: { key: 'k', status: 'ok', value: w },
 		weatherSettled: true,
 		country: 'FR',
@@ -39,12 +40,14 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		droughtCovered: true,
 		droughtWanted: false,
 		droughtState: null,
+		droughtCellPart: null,
 		avalanchesCovered: true,
 		regionsNeeded: false,
 		placeRegion: null,
 		avalanchesWanted: false,
 		avalanchesState: null,
 		avalancheSummary: null,
+		avalancheUnavailable: false,
 		sargassumCovered: false,
 		sargassumState: null,
 		sargassum: null,
@@ -62,6 +65,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		marine: false,
 		withSea: false,
 		seaPending: false,
+		seaFailed: null,
 		withSurf: false,
 		surfAll: null,
 		surfNear: [],
@@ -160,6 +164,80 @@ describe('a reading that failed shows without opening its row', () => {
 	});
 });
 
+describe('what is old, partial or not the place’s own is said by the closed row', () => {
+	const OLD = fr['row.stale'];
+	const inMassif = { regionsNeeded: true, placeRegion: 'FR-15', avalanchesWanted: true };
+
+	it('the avalanches: an old bulletin, and one the service could not read', () => {
+		const a = { status: 'active', maxLevel: 3, stale: true };
+		expect(row(place({ ...inMassif, avalancheSummary: a }), 'avalanche')).toMatchObject({ note: OLD });
+		const none = { status: 'confirmed_none', maxLevel: null, stale: true };
+		expect(row(place({ ...inMassif, avalancheSummary: none }), 'avalanche')?.note).toBe(OLD);
+		const answered = { ...inMassif, avalanchesState: { key: 'k', status: 'ok' } };
+		expect(row(place({ ...answered, avalancheUnavailable: true }), 'avalanche')?.tone).toBe('failed');
+		expect(row(place(answered), 'avalanche')).toBeUndefined();
+	});
+
+	it('the drought: an old answer, and one read on the French part of the cell', () => {
+		const drought = { status: 'available', maxLevel: 'vigilance', availability: {}, stale: true };
+		const over = { hasDrought: true, drought, droughtCellPart: { lat: 50.78, lon: 3.12, country: 'FR' } };
+		expect(row(place(over), 'drought')?.note).toBe(`${fr['row.droughtCellPart']} · ${OLD}`);
+		const free = { ...drought, status: 'confirmed_none', maxLevel: null };
+		expect(row(place({ hasDrought: true, drought: free }), 'drought')).toMatchObject({
+			text: 'aucune restriction',
+			note: OLD
+		});
+	});
+
+	it('the air: the weather that failed, the pollens the service could not read, the old figures', () => {
+		for (const status of ['error', 'budget'])
+			expect(row(place({ w: null, weather: { key: 'k', status } }), 'air')).toMatchObject({
+				text: 'lecture en échec',
+				tone: 'failed'
+			});
+		const pollens = { status: 'available', stale: false };
+		const alone = {
+			w: null,
+			weather: { key: 'k', status: 'error' },
+			pollens,
+			pollenPeaks: [{ species: 'birch', peak: 96 }]
+		};
+		expect(row(place(alone), 'air')).toMatchObject({ text: 'Bouleau', note: fr['row.airFailed'] });
+		const unread = { pollensState: { key: 'k', status: 'ok', value: { status: 'unavailable' } } };
+		expect(row(place(unread), 'air')?.note).toBe(fr['row.pollensFailed']);
+		const w = weather({ air: { eaqi: 18, pm25: 4, stale: true } });
+		expect(row(place({ w }), 'air')).toMatchObject({ text: 'indice 18', note: OLD });
+		expect(row(place({ pollens: { ...pollens, stale: true } }), 'air')?.note).toBe(OLD);
+	});
+
+	it('the sea and the sargassum: old figures', () => {
+		const w = weather({ marine: { waveM: 1.8, wavePeriodS: 9, stale: true } });
+		expect(row(place({ withSea: true, w }), 'sea')).toMatchObject({ text: '1,8 m · 9 s', note: OLD });
+		expect(row(place({ sargassum: { stale: true } }), 'sargassum')?.note).toBe(OLD);
+	});
+
+	it('a warning filed under "other": the words of its issuer, never "other"', () => {
+		const say = (event?: string) =>
+			row(place({ official: 'warnings', here: [warning('YELLOW', 'other', event)] }), 'warnings')?.text;
+		expect(say('Risque de chute de blocs')).toBe('Risque de chute de blocs');
+		expect(say()).toBe('1 en cours');
+	});
+
+	it('the hazards: a list that was not read is not "none", nor are the fires of another radius', () => {
+		expect(row(place({ hazardsFailed: true }), 'hazards')).toMatchObject({
+			text: 'lecture en échec',
+			tone: 'failed'
+		});
+		const fires = (radiusKm: number, count: number, stale = false) =>
+			row(place({ w: weather({ fires: { radiusKm, count, stale } }) }), 'hazards');
+		expect(fires(100, 4)).toMatchObject({ note: 'comptés à moins de 100 km' });
+		expect(fires(100, 4)?.text).toMatch(/^feux vus par satellite.: 4$/);
+		expect(fires(50, 4)?.note).toBeUndefined();
+		expect(fires(50, 4, true)?.note).toBe(OLD);
+		expect(fires(100, 0)?.text).toBe('aucun');
+	});
+});
+
 describe('what is still read', () => {
 	it('keeps its room, and a service that does not cover the country loses it once the country is known', () => {
 		const unknown = place({ country: undefined, catnat: null, catnatCovered: false, droughtCovered: false });
@@ -183,8 +261,19 @@ describe('the sea', () => {
 		expect(row(place({ ...asked, w }), 'sea')?.text).toBe('1,8 m · 9 s');
 	});
 
-	it('is left out where a profile of the sea finds none', () => {
-		expect(row(place({ profile: 'sea', withSea: true }), 'sea')).toBeUndefined();
+	it('says that there is none where a profile of the sea asked for it', () => {
+		expect(row(place({ profile: 'sea', withSea: true }), 'sea')).toMatchObject({
+			text: 'pas de données ici',
+			opens: true
+		});
+	});
+
+	it('says that its reading failed, the weather staying on show, and that it is made again', () => {
+		const asked = { ...coast, marine: true, withSea: true };
+		const lost = place({ ...asked, seaFailed: 'error' });
+		expect(row(lost, 'sea')).toMatchObject({ tone: 'failed', opens: true });
+		expect(row(lost, 'weather')?.tone).toBeUndefined();
+		expect(row(place({ ...asked, seaPending: true }), 'sea')?.tone).toBe('pending');
 	});
 });
 

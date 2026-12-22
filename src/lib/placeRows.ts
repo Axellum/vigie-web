@@ -21,6 +21,7 @@ import { highestOf, levelLabel, sargassumColour } from './sargassum';
 import { warningLabel } from './sentence';
 import { sky, activityWords, type Aurora } from './sky';
 import { tideReading } from './tides';
+import { pickText } from './transform';
 import type { Level } from './types';
 import { skyLabel } from './weather';
 
@@ -80,6 +81,7 @@ export type RowsInput = Pick<
 	| 'failed'
 	| 'staleCountries'
 	| 'near'
+	| 'hazardsFailed'
 	| 'weather'
 	| 'w'
 	| 'weatherSettled'
@@ -91,12 +93,14 @@ export type RowsInput = Pick<
 	| 'droughtCovered'
 	| 'droughtWanted'
 	| 'droughtState'
+	| 'droughtCellPart'
 	| 'avalanchesCovered'
 	| 'regionsNeeded'
 	| 'placeRegion'
 	| 'avalanchesWanted'
 	| 'avalanchesState'
 	| 'avalancheSummary'
+	| 'avalancheUnavailable'
 	| 'sargassumCovered'
 	| 'sargassumState'
 	| 'sargassum'
@@ -114,6 +118,7 @@ export type RowsInput = Pick<
 	| 'marine'
 	| 'withSea'
 	| 'seaPending'
+	| 'seaFailed'
 	| 'withSurf'
 	| 'surfAll'
 	| 'surfNear'
@@ -132,16 +137,17 @@ const failed = (lang: Lang, opens = true): RowAnswer => ({
 });
 
 const join = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
+/** What a closed row says under its answer: an old copy, a part that could not be read. */
+const notes = (parts: (string | null | undefined | false)[]) => join(parts) || undefined;
 const several = (lang: Lang, key: 'hazards' | 'spots', n: number) =>
 	t(lang, `row.${key}${n === 1 ? 'One' : 'Some'}` as Key, { n });
 
 function warnings(s: RowsInput): RowAnswer {
 	const { lang } = s;
-	const note =
-		join([
-			s.official !== 'failed' && s.failed.length > 0 && t(lang, 'row.someFailed'),
-			s.staleCountries.length > 0 && t(lang, 'row.stale')
-		]) || undefined;
+	const note = notes([
+		s.official !== 'failed' && s.failed.length > 0 && t(lang, 'row.someFailed'),
+		s.staleCountries.length > 0 && t(lang, 'row.stale')
+	]);
 	switch (s.official) {
 		case 'loading':
 			return { ...PENDING, note };
@@ -159,9 +165,13 @@ function warnings(s: RowsInput): RowAnswer {
 	const top = Math.max(...all.map((w) => rank(w.level)));
 	const first = all.find((w) => rank(w.level) === top) ?? all[0];
 	// The pill names the level: the phenomenon follows it, in the site's word (« Jaune », « orages »), the issuer's where it has none.
-	const label = first.phenomenon
-		? tOr(lang, `phen.${first.phenomenon}`, first.phenomenon).toLowerCase()
-		: warningLabel(first, lang);
+	// A phenomenon the site files under "other" says nothing: the issuer's words then, in its own language if need be.
+	const label =
+		first.phenomenon === 'other'
+			? (pickText(first.texts, lang)?.event ?? null)
+			: first.phenomenon
+				? tOr(lang, `phen.${first.phenomenon}`, first.phenomenon).toLowerCase()
+				: warningLabel(first, lang);
 	const others = all.length - 1;
 	return {
 		pill: first.level,
@@ -172,6 +182,17 @@ function warnings(s: RowsInput): RowAnswer {
 
 function hazards(s: RowsInput): RowAnswer {
 	const { lang } = s;
+	// The fires a satellite saw are no alert, but "none" alone would hide them from who does not open the row.
+	const fires = s.w?.fires?.count && s.w.fires.radiusKm != null ? s.w.fires : null;
+	const seen = fires && t(lang, 'row.fires', { n: number(lang, fires.count!, 0) });
+	// Counted within the API's own radius, not the visitor's: the row, whose title names the visitor's, says which.
+	const within =
+		fires &&
+		fires.radiusKm !== s.radiusKm &&
+		t(lang, 'row.firesWithin', { km: number(lang, fires.radiusKm!, 0) });
+	const old = fires?.stale && t(lang, 'row.stale');
+	// The alerts were not read: never "none".
+	if (s.hazardsFailed) return { ...failed(lang), note: notes([seen, within, old]) };
 	if (s.near.length) {
 		const top = [...s.near].sort((a, b) => rank(b.hazard.level) - rank(a.hazard.level))[0].hazard;
 		const kind = tOr(lang, `cat1.${top.category}`, top.category);
@@ -180,10 +201,7 @@ function hazards(s: RowsInput): RowAnswer {
 			text: s.near.length === 1 ? kind : several(lang, 'hazards', s.near.length)
 		};
 	}
-	// The fires a satellite saw are no alert, but "none" alone would hide them from who does not open the row.
-	const fires = s.w?.fires;
-	if (fires?.count && fires.radiusKm != null && fires.radiusKm <= s.radiusKm)
-		return { text: t(lang, 'row.fires', { n: number(lang, fires.count, 0) }) };
+	if (seen) return { text: seen, note: notes([within, old]) };
 	return { text: t(lang, 'row.hazardsNone'), tone: 'calm' };
 }
 
@@ -194,7 +212,12 @@ function drought(s: RowsInput): RowAnswer | null {
 		const status = s.drought?.status ?? s.pointDrought?.status;
 		const { partial } = droughtWaterBreakdown(droughtAvailabilityOf(s.drought, s.pointDrought));
 		// Some water types could not be read: said without opening, a type unknown is never shown as free of restrictions.
-		const note = partial ? t(lang, 'row.droughtPartial') : undefined;
+		// So are an old copy, and an answer read on the French part of the cell: its zone may not be the place's.
+		const note = notes([
+			partial && t(lang, 'row.droughtPartial'),
+			s.droughtCellPart && t(lang, 'row.droughtCellPart'),
+			s.drought?.stale && t(lang, 'row.stale')
+		]);
 		if (level) {
 			const tone = droughtSeverityTone(level);
 			return {
@@ -204,8 +227,8 @@ function drought(s: RowsInput): RowAnswer | null {
 			};
 		}
 		if (partial) return { text: t(lang, 'row.droughtNoneRead'), note };
-		if (status === 'confirmed_none') return { text: t(lang, 'row.droughtNone'), tone: 'calm' };
-		return { text: t(lang, 'row.unavailable'), tone: 'failed' };
+		if (status === 'confirmed_none') return { text: t(lang, 'row.droughtNone'), tone: 'calm', note };
+		return { text: t(lang, 'row.unavailable'), tone: 'failed', note };
 	}
 	if (s.country === undefined && !s.bordersFailed) return WAITING;
 	if (!s.droughtCovered) return null;
@@ -219,11 +242,14 @@ function avalanche(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
 	const a = s.avalancheSummary;
 	if (a) {
-		if (a.status !== 'active' || !a.maxLevel) return { text: t(lang, 'row.avalancheNone'), tone: 'calm' };
+		const note = a.stale ? t(lang, 'row.stale') : undefined;
+		if (a.status !== 'active' || !a.maxLevel)
+			return { text: t(lang, 'row.avalancheNone'), tone: 'calm', note };
 		const tone = avalancheTone(a.maxLevel);
 		return {
 			text: avalancheLevelLabel(lang, a.maxLevel),
-			dot: tone ? `var(--sev-${tone.toLowerCase()})` : undefined
+			dot: tone ? `var(--sev-${tone.toLowerCase()})` : undefined,
+			note
 		};
 	}
 	// Outside the massifs nothing is waited for, nor said to have failed.
@@ -231,17 +257,20 @@ function avalanche(s: RowsInput): RowAnswer | null {
 	if (!s.weatherSettled || s.placeRegion === undefined) return WAITING;
 	if (!s.avalanchesWanted || s.placeRegion === null) return null;
 	if (!s.avalanchesState || s.avalanchesState.status === 'loading') return WAITING;
-	return s.avalanchesState.status === 'error' ? failed(lang, false) : null;
+	// The service answers that it could not read the bulletin of the place's region: as a reading that failed.
+	return s.avalanchesState.status === 'error' || s.avalancheUnavailable ? failed(lang, false) : null;
 }
 
 function sargassum(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
 	if (s.sargassum) {
 		const level = highestOf(s.sargassumNear);
-		if (!level) return { text: t(lang, 'row.sargassumNone') };
+		const note = s.sargassum.stale ? t(lang, 'row.stale') : undefined;
+		if (!level) return { text: t(lang, 'row.sargassumNone'), note };
 		return {
 			text: t(lang, 'row.sargassum', { level: levelLabel(lang, level) }),
-			dot: sargassumColour(level)
+			dot: sargassumColour(level),
+			note
 		};
 	}
 	if (!s.sargassumCovered) return null;
@@ -275,12 +304,20 @@ function air(s: RowsInput): RowAnswer | null {
 		eaqi != null ? t(lang, 'row.air', { v: number(lang, eaqi, 0) }) : uv != null && `UV ${number(lang, uv)}`,
 		pollen && speciesLabel(lang, pollen.species)
 	]);
-	const note = s.pollensState?.status === 'error' ? t(lang, 'row.pollensFailed') : undefined;
+	const pollensFailed = s.pollensState?.status === 'error' || s.pollensState?.value?.status === 'unavailable';
+	const airFailed = !s.w && weatherFailed(s);
+	const note = notes([
+		pollensFailed && t(lang, 'row.pollensFailed'),
+		// The index comes with the weather: the pollens alone are not the whole of the row.
+		airFailed && s.pollens && t(lang, 'row.airFailed'),
+		(s.w?.air?.stale || s.pollens?.stale) && t(lang, 'row.stale')
+	]);
 	if (text) return { text, note };
 	// The answer is there without a figure to sum it up (fine particles alone, a quiet pollen season): the card says it.
 	if (s.w?.air?.pm25 != null || s.pollens) return { text: s.pollens ? t(lang, 'row.pollensNone') : '', note };
-	if (!s.w && !weatherFailed(s)) return PENDING;
-	return note ? { ...failed(lang, false) } : null;
+	if (airFailed) return { ...failed(lang), note };
+	if (!s.w) return PENDING;
+	return pollensFailed ? failed(lang, false) : null;
 }
 
 /** The date at the place now, as its days are written (YYYY-MM-DD). */
@@ -345,12 +382,16 @@ function sea(s: RowsInput): RowAnswer | null {
 	const m = s.w?.marine;
 	if (m) {
 		const { length, unit } = placeFormat(lang, s.units);
-		return { text: join([length(m.waveM), unit(m.wavePeriodS, 's', 0)]) };
+		return {
+			text: join([length(m.waveM), unit(m.wavePeriodS, 's', 0)]),
+			note: m.stale ? t(lang, 'row.stale') : undefined
+		};
 	}
-	if (weatherFailed(s)) return failed(lang);
-	if (!s.w || s.seaPending) return PENDING;
-	// Asked by a touch: the row stays under the finger, its card says there is no sea here.
-	return s.marine ? { text: t(lang, 'row.seaNone') } : null;
+	if (s.seaPending) return PENDING;
+	if (weatherFailed(s) || s.seaFailed) return failed(lang);
+	if (!s.w) return PENDING;
+	// Asked, by a touch or by a profile of the sea: that there is none here is the answer.
+	return { text: t(lang, 'row.seaNone'), tone: 'calm' };
 }
 
 function tide(s: RowsInput): RowAnswer | null {

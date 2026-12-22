@@ -20,7 +20,7 @@
 	// visitor loads; only a position rounded to the weather grid leaves the browser. Followed places are kept in
 	// this browser only; the places of an account (its zones that are a point and a radius) come from the
 	// account, asked for by the browser, so that the page stays the same for everybody.
-	import { onMount } from 'svelte';
+	import { onMount, tick as settled } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
@@ -82,6 +82,17 @@
 	/** A place followed in this browser, else one of the account. */
 	const knownAt = (at: Place) =>
 		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameKeptSpot(a, at));
+
+	let heading = $state<HTMLElement>();
+	let toolsBox = $state<HTMLElement>();
+	/** The panel closes under the search or the button just used: the keyboard and a screen reader go on from the place's name.
+	 *  A focus that has gone elsewhere meanwhile (a position may take 15 s) is left where it is. */
+	async function toHeading() {
+		const at = document.activeElement;
+		if (at && at !== document.body && !toolsBox?.contains(at)) return;
+		await settled();
+		heading?.focus();
+	}
 
 	function choose(next: Place, name: string | null = null) {
 		settings = false;
@@ -192,6 +203,7 @@
 		navigator.geolocation.getCurrentPosition(
 			(position) => {
 				locate = 'idle';
+				void toHeading();
 				choose({ lat: position.coords.latitude, lon: position.coords.longitude });
 			},
 			() => (locate = 'denied'),
@@ -230,6 +242,7 @@
 		hazards: data.hazards,
 		hazardsAttribution: data.hazardsAttribution,
 		hazardsDisclaimer: data.hazardsDisclaimer,
+		hazardsFailed: data.apiDown,
 		served: data.served,
 		uncovered: data.uncovered,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
@@ -272,8 +285,16 @@
 		</div>
 	{/snippet}
 	{#snippet tools()}
-		<div class="tools">
-			<div class="search"><PlaceSearch {lang} onpick={(p, label) => choose(p, label)} /></div>
+		<div class="tools" bind:this={toolsBox}>
+			<div class="search">
+				<PlaceSearch
+					{lang}
+					onpick={(p, label) => {
+						void toHeading();
+						choose(p, label);
+					}}
+				/>
+			</div>
 			<button type="button" class="btn quiet" onclick={locateMe} disabled={locate === 'busy'}>
 				{locate === 'busy' ? tr('near.locating') : tr('near.locate')}
 			</button>
@@ -303,7 +324,9 @@
 	<header class="intro">
 		<div class="title">
 			<!-- The place's name once there is one: "Near me" only while none is chosen. -->
-			<h1><span class="name">{place ? (shownName ?? where(place)) : tr('near.title')}</span></h1>
+			<h1 bind:this={heading} tabindex="-1">
+				<span class="name">{place ? (shownName ?? where(place)) : tr('near.title')}</span>
+			</h1>
 			<!-- A zone of the account is followed already: following it in the browser too would show it twice. -->
 			{#if place && (!inAccount || isFollowed)}
 				<button type="button" class="btn quiet" aria-pressed={isFollowed} onclick={toggleFollow}>
@@ -322,7 +345,7 @@
 								><span class="bone note"></span></span
 							>{/if}
 					</p>
-					<p class="muted small">{tr('sentence.note')}</p>
+					<p class="muted small">{tr('near.sentenceNote')}</p>
 				</div>
 			{:else if sentenceComing}
 				{@render saidRoom()}
