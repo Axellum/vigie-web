@@ -209,7 +209,7 @@ describe('the steps of the figures of the strips, the card’s', () => {
 
 	it('are read on the grounds of the site: its surface, the tint of today and its page; the card of the columns', () => {
 		for (const theme of themes) {
-			for (const name of ['surface', 'accent-soft', 'bg'])
+			for (const name of ['surface', 'accent-soft', 'figure-soft', 'bg'])
 				expect(TONE_GROUNDS.page[theme]).toContain(cssVar(theme, name));
 			expect(TONE_GROUNDS.column[theme]).toContain(cssVar(theme, 'surface'));
 			expect(TONE_GROUNDS.column[theme]).toContain(boardPalette(theme).card.toLowerCase());

@@ -139,7 +139,7 @@
 							y1="0"
 							x2={screen.tide.curve.now.x * 10}
 							y2="300"
-							stroke="var(--figure)"
+							stroke="var(--accent)"
 							stroke-width="2"
 							vector-effect="non-scaling-stroke"
 						/>
