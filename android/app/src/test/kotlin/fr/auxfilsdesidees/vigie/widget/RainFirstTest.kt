@@ -98,6 +98,37 @@ class RainFirstTest {
   }
 
   @Test
+  fun `a rain that starts within an hour starts within its bar`() {
+    // Dry by the radar until 16:45, then the forecast's rain of 16 h to 19 h.
+    val l = RainFirst.rain(view(rates(), rainAt = 1..3))
+    assertEquals(listOf("Au sec jusque vers", "16 h 45", "puis pluie"), l.words())
+    assertEquals(listOf(1, 2, 3), l.bars.indices.filter { l.bars[it] > 0 })
+    assertEquals(listOf(RainFirst.Part(0.75f, 1f), RainFirst.Part(0f, 1f), RainFirst.Part(0f, 1f)), l.parts.subList(1, 4))
+    assertEquals(l.bars.size, l.parts.size)
+  }
+
+  @Test
+  fun `a rain under way by the forecast fills its bar from now`() {
+    val l = RainFirst.rain(view(null, rainAt = 0..1))
+    assertEquals(listOf(RainFirst.Part(0f, 1f), RainFirst.Part(0f, 1f)), l.parts.take(2))
+    // Bars of three hours: the rain of 10 h to 12 h stands where it falls in the one of 9 h.
+    val later = RainFirst.rain(view(rates(), rainAt = 19..20))
+    assertEquals(1 / 3f, later.parts[6].from, 0.01f)
+    assertEquals(1f, later.parts[6].to, 0.01f)
+  }
+
+  @Test
+  fun `a part of a bar is never too thin, nor a sliver short of an end`() {
+    // Ten minutes at the end of an hour, on a bar of 14 dp: at the right of the bar, wide enough to be seen.
+    assertEquals(8.4f, RainFirst.Part(0.83f, 1f).on(14f).from, 0.01f)
+    assertEquals(14f, RainFirst.Part(0.83f, 1f).on(14f).to, 0.01f)
+    assertEquals(RainFirst.Part(0f, 14f), RainFirst.Part(0.1f, 0.9f).on(14f))
+    assertEquals(7f, RainFirst.Part(0.5f, 1f).on(14f).from, 0.01f)
+    // The bars of one cell are too thin to be cut.
+    assertEquals(RainFirst.Part(0f, 3f), RainFirst.Part(0.83f, 1f).on(3f))
+  }
+
+  @Test
   fun `a rain of tomorrow is written by its day, its hour under it`() {
     val l = RainFirst.rain(view(rates(), rainAt = 19..20))
     assertEquals(listOf("Au sec jusqu’à", "demain", "vers 10 h, puis pluie"), l.words())

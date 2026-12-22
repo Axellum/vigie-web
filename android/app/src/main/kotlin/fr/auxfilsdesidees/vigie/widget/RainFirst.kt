@@ -20,6 +20,26 @@ object RainFirst {
   /** A word written under the bars, centred on [at] (0 the left of the bars, 1 their right). */
   data class Mark(val text: String, val at: Float)
 
+  /** A part of a bar, 0 its start and 1 its end. */
+  data class Part(val from: Float, val to: Float) {
+    /**
+     * Where it is drawn in a bar [wide] dp wide: never too thin to be seen, nor a sliver short of an end. A rain of the last ten
+     * minutes of an hour once filled the bar of that hour, under « maint. », while the widget said it was dry.
+     */
+    fun on(wide: Float): Part {
+      val a = if (from < SLIVER) 0f else from
+      val b = if (to > 1 - SLIVER) 1f else to
+      val w = maxOf((b - a) * wide, minOf(wide, maxOf(wide * THIN, 3.5f)))
+      val left = minOf(a * wide, wide - w)
+      return Part(left, left + w)
+    }
+
+    private companion object {
+      const val SLIVER = 0.15f
+      const val THIN = 0.4f
+    }
+  }
+
   /** The warning in force: its level (`YELLOW`, `ORANGE`, `RED`), its words (« Pluie jaune ») and its [hazard] alone (« Pluie »). */
   data class Warning(val level: String, val words: String, val hazard: String = words) {
     /** Orange and red are written in full wherever there is room; a yellow one beside a rain is its triangle alone. */
@@ -46,6 +66,8 @@ object RainFirst {
     val short: String = lead,
     /** When [big] is over (epoch seconds): from then on the widget must be drawn again. Null when nothing in it ends. */
     val turns: Long? = null,
+    /** From where to where each rain falls in its bar, for [bars] of an hour or more; none, the whole bar. */
+    val parts: List<Part> = emptyList(),
   ) {
     /** What a screen reader says of it. */
     val spoken: String get() = listOf("$lead $big".trim(), tail).filter { it.isNotBlank() }.joinToString(", ")
@@ -208,11 +230,14 @@ object RainFirst {
     val snow = next != null && snowAt(p, now, at)
     val step = 3600L * (AHEAD_STEPS.firstOrNull { next != null && at - now < (AHEAD - 2) * 3600L * it } ?: if (next == null) 3 else AHEAD_STEPS.last())
     val from = Math.floorDiv(now, 3600L) * 3600L
-    val bars =
-      (0 until AHEAD).map { i ->
+    val wet = (0 until AHEAD).map { i -> (from + i * step).let { a -> slots.filter { it.wet && it.from < a + step && it.to > a } } }
+    // A wet slot without a rate rains at least at the first class.
+    val bars = wet.map { of -> of.maxOfOrNull { maxOf(it.r ?: 0.0, 0.1) } ?: 0.0 }
+    val parts =
+      wet.mapIndexed { i, of ->
         val a = from + i * step
-        // A wet slot without a rate rains at least at the first class.
-        slots.filter { it.wet && it.from < a + step && it.to > a }.maxOfOrNull { maxOf(it.r ?: 0.0, 0.1) } ?: 0.0
+        // A rain under way fills its bar from the start: the minutes gone by are no dry spell to come.
+        if (of.isEmpty()) Part(0f, 1f) else Part(if (of.first().from <= now) 0f else maxOf(0f, (of.first().from - a) / step.toFloat()), minOf(1f, (of.last().to - a) / step.toFloat()))
       }
     // The day of the rain in one word, never « après-demain », too long to be written large.
     val away = HomeBoard.localDay(at, p.utcOffsetS) - HomeBoard.localDay(now, p.utcOffsetS)
@@ -253,7 +278,7 @@ object RainFirst {
       val then = after(p, at, snow)
       tail = if (day.isEmpty()) then else Lang.pick("vers ${hm(at, p)}, $then", "around ${hm(at, p)}, $then")
     }
-    return Headline(lead, big, tail, bars = bars, marks = aheadMarks(p, now, from, step), wet = next != null && at <= now, tone = if (next != null && at <= now) "rain" else "neutral", tap = tap(false), needsTail = needsTail, short = short, turns = turns)
+    return Headline(lead, big, tail, bars = bars, parts = parts, marks = aheadMarks(p, now, from, step), wet = next != null && at <= now, tone = if (next != null && at <= now) "rain" else "neutral", tap = tap(false), needsTail = needsTail, short = short, turns = turns)
   }
 
   /** What comes at [ts] after a dry spell: « puis averses », « puis pluie », « puis neige », « puis orages ». */
