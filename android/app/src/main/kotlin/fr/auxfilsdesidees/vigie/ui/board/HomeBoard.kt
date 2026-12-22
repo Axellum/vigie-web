@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
@@ -1207,6 +1208,19 @@ object HomeBoard {
     val hours = currentHours(p, now).filter { it.tempC != null }
     if (hours.size < 4) return null
     return HourStrip(1, slotsOf(p, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
+  }
+
+  /** [p] with the hours of the next [n] only (the setting of the Accueil); the answer itself when it has no more. */
+  fun firstHours(p: PointNow, now: Long, n: Int): PointNow {
+    val end = now - Math.floorMod(now, 3600L) + n * 3600L
+    return if (n >= HomeLook.DEFAULT.hoursShown || p.hours.none { it.timeUtc >= end }) p else p.copy(hours = p.hours.filter { it.timeUtc < end })
+  }
+
+  /** [p] with [n] days only, today the first; the answer itself when it has no more. */
+  fun firstDays(p: PointNow, now: Long, n: Int): PointNow {
+    val end = localDay(now, p.utcOffsetS) + n
+    fun kept(date: String) = (dayOf(date) ?: Long.MIN_VALUE) < end
+    return if (n >= HomeLook.DEFAULT.daysShown || p.days.all { kept(it.date) }) p else p.copy(days = p.days.filter { kept(it.date) })
   }
 
   /** The days in view on the Accueil: a column of at least [DAY_COL], 4 to 9 of them (4 on a phone). */

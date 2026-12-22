@@ -48,6 +48,16 @@ class KeptPlacesTest {
   }
 
   @Test
+  fun `the order the user gave stays when a name changes or a point of the map is kept`() {
+    val home = Choices(listOf(here, lorient, paris), 1).keep(Place("Maison", 47.72, -3.35), PlaceIcon.Home, at)!!.move(0, 2)
+    val order = listOf("Sainte-Anne", "Lorient", "Maison", "Paris")
+    assertEquals(order, home.places.map { it.place.name })
+    assertEquals(order.map { if (it == "Paris") "Ville" else it }, home.mark(paris.key, "Ville", PlaceIcon.Star).places.map { it.place.name })
+    assertEquals(order, home.mark(home.places[2].key, "Maison", PlaceIcon.Home).places.map { it.place.name })
+    assertEquals(order + "Pointe", home.keep(Place("Pointe", 46.1, -1.2), PlaceIcon.Pin, at)!!.places.map { it.place.name })
+  }
+
+  @Test
   fun `the name and the picture change, a blank name keeps the name, « Ici » takes neither`() {
     val c = Choices(listOf(here, lorient), 1)
     val named = c.mark(lorient.key, "  Chez mamie ", PlaceIcon.Star)

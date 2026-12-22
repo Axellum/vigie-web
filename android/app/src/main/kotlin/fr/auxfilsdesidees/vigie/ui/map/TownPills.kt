@@ -370,7 +370,7 @@ internal object TownPillArt {
     val cy = top + PILL * d / 2
     var x = left + 3 * d
     CanvasDrawScope().draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(width.toFloat(), height.toFloat())) {
-      familyIcon(r.kind, x + 12 * d, cy, 24 * d, P)
+      familyIcon(r.kind, x + 12 * d, cy, 24 * d, P, fr.auxfilsdesidees.vigie.data.IconStyle.Meridien)
     }
     x += (24 + 3) * d
     x = write(canvas, tempText, temp, x, cy)

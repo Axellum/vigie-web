@@ -316,8 +316,7 @@ private fun DrawScope.drawFrise(
     rowName(w.sky, y(54f))
     for (i in 0 until Frise.HOURS step 3) {
       val h = hours[i + 1]
-      val sky = skyOf(h.weather?.weatherCode, !h.night) ?: continue
-      weatherIcon(sky, gx + step * (i + 1.5f), y(48f), 28 * k)
+      weatherIcon(h.weather?.weatherCode, !h.night, gx + step * (i + 1.5f), y(48f), 28 * k, pal)
     }
 
     // temperature: the curve coloured by the charter's ramp, on at least 4 °C so a flat day stays flat

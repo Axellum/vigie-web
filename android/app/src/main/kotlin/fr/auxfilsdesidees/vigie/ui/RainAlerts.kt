@@ -186,14 +186,14 @@ internal object AlertSheetWords {
 
   fun saveHereAddPlace(of: String): String =
     Lang.pick(
-      "Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
-      "Add a place in \"My places and spots\" to get $of.",
+      "Ajoutez un lieu dans « Mes lieux » pour être prévenu $of.",
+      "Add a place in \"My places\" to get $of.",
     )
 
   fun saveHereNoName(of: String): String =
     Lang.pick(
-      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
-      "\"Here\" does not have a town name yet. Add the place in \"My places and spots\" to get $of.",
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux » pour être prévenu $of.",
+      "\"Here\" does not have a town name yet. Add the place in \"My places\" to get $of.",
     )
 
   fun saveHereNote(name: String): String =

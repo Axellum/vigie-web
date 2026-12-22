@@ -21,6 +21,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
 
@@ -45,7 +46,7 @@ internal fun daysHeight(days: List<HomeBoard.DayColumn>): Float =
   (if (days.any { it.chance != null }) 250f else 236f) + (if (days.any { it.sunshineH != null }) 14f else 0f)
 
 /** The next 24 hours in [w] (title left out): a column per slot, its icon, the temperature curve, the rain, its chance, the wind and gusts, the hour. */
-internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: Int, w: Float, pal: BoardPalette) {
+internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: Int, w: Float, pal: BoardPalette, icons: IconStyle = FamilyIcons.style) {
   val list = h.slots
   val n = list.size
   val cw = w / n
@@ -54,7 +55,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
   val yWind = if (hasP) 158f else 144f
   val k = density
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), i == 0, 9f) }
-  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
+  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal, icons) }
   // The curve: at least 4 °C from top to bottom, so that 2° never looks like a fall.
   val temps = list.map { it.temp }
   val mn = temps.min()
@@ -100,7 +101,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
  * chance, wind. Where the answer gives the hours of sunshine, a line under the icon says them (« 7 h », « 30 min ») and
  * everything under it goes 14 px down, as in the card.
  */
-internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette, curve: DayCurve.Series? = null) {
+internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette, curve: DayCurve.Series? = null, icons: IconStyle = FamilyIcons.style) {
   val n = days.size
   val cw = w / n
   val tight = cw < 50
@@ -119,7 +120,7 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
     label(m, if (tight) d.nameShort else d.name, cx, 3f, 13f, if (i == 0) pal.accent else pal.text)
-    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal)
+    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal, icons)
     // The card's `.ds`: a line of 13 px under the icon (1 px apart), a dot of 5 px, 3 px, the hours in 11 px semi-bold.
     if (d.sunshineH != null) {
       val col =

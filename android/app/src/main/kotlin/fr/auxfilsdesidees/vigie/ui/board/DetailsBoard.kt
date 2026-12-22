@@ -130,10 +130,11 @@ object DetailsBoard {
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now } ?: return null
+    // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
+    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
     val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
     // The first hour with no rain given ends what is known: nothing is said past it.
-    val known = HomeBoard.rainSlots(p, now).fold(now) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
+    val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
     val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")

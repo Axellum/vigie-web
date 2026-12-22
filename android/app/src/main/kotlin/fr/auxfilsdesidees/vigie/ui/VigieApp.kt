@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
@@ -8,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -41,10 +43,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -59,6 +62,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -73,21 +79,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.AppPage
+import fr.auxfilsdesidees.vigie.data.AppSettings
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.Tap
 import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeClock
+import fr.auxfilsdesidees.vigie.ui.board.LocalOpenWords
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.OpenDay
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
@@ -96,12 +113,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
 /** The tabs, in the bar of the head of the card. « Détails » is there only when the place has details (as in the card). */
-private enum class Tab(@StringRes val label: Int) {
-  Home(R.string.tab_home),
-  Details(R.string.tab_details),
-  Hours(R.string.tab_hours),
-  Sea(R.string.tab_sea),
-  Place(R.string.tab_place),
+private enum class Tab(@StringRes val label: Int, val page: AppPage) {
+  Home(R.string.tab_home, AppPage.Home),
+  Details(R.string.tab_details, AppPage.Details),
+  Hours(R.string.tab_hours, AppPage.Hours),
+  Sea(R.string.tab_sea, AppPage.Sea),
+  Place(R.string.tab_place, AppPage.Place);
+
+  companion object {
+    fun of(page: AppPage): Tab = entries.first { it.page == page }
+  }
 }
 
 /**
@@ -111,7 +132,7 @@ private enum class Tab(@StringRes val label: Int) {
  * The tabs switch instantly (no animation, by taste); back returns to the Accueil before it leaves the app.
  * No place followed yet: the first-launch steps instead. Accueil and
  * Détails swipe between the followed places; Heures and Mer show the place shown last (their frise and cards keep the finger).
- * The gear and « Choisir des spots » open [onSettings]; the warning banner and the warning mark of the head open [onWarnings];
+ * The gear opens [onSettings], « Choisir des spots » and the menu of the places [onPlaces]; the warning banner and the warning mark of the head open [onWarnings];
  * the map button of the head, beside the gear, opens the sea map ([onMap]). The bell of the head opens « Mes alertes »
  * ([onAlerts]); the rain of a place has its button on the rain tile and in the Détails, which opens the sheet of its rain
  * alert. A touch on the strips of the Accueil opens the page of that day ([onDay]). A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
@@ -123,6 +144,7 @@ fun VigieApp(
   sea: SeaViewModel,
   nearby: NearbyViewModel,
   onSettings: () -> Unit,
+  onPlaces: () -> Unit,
   onWarnings: () -> Unit,
   onMap: () -> Unit,
   onAlerts: () -> Unit = {},
@@ -135,15 +157,38 @@ fun VigieApp(
     FirstLaunch(viewModel, nearby)
     return
   }
-  var shown by rememberSaveable { mutableIntStateOf(0) }
+  val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
+  // The app opens on the page chosen in the settings, the Accueil without a choice, or where the place shown has not that page.
+  val point = (app.choices.currentPlace?.let(app::stateOf) as? HomeState.Ready)?.snapshot?.point
+  val wallNowUtc = remember(point) { System.currentTimeMillis() / 1000 }
+  val has = { page: AppPage ->
+    when {
+      point == null -> true
+      page == AppPage.Details -> DetailsBoard.available(point, wallNowUtc)
+      page == AppPage.Place -> PlaceBoard.available(point)
+      else -> true
+    }
+  }
+  val first = Tab.of(settings.opening(has))
+  var shown by rememberSaveable { mutableIntStateOf(Tab.of(settings.start).ordinal) }
   val tab = Tab.entries[shown]
   val onTab = { t: Tab -> shown = t.ordinal }
-  // Back from another tab goes to the Accueil; from the Accueil it leaves the app, as everywhere in Android.
-  BackHandler(enabled = tab != Tab.Home) { onTab(Tab.Home) }
+  var opened by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(point != null) {
+    if (point != null && !opened) {
+      opened = true
+      if (tab.page == settings.start) onTab(first)
+    }
+  }
+  // Each page a notification opens counts as a touch for the app left alone.
+  var asked by remember { mutableIntStateOf(0) }
+  // Back from another tab goes to the opening page (the Accueil); from there it leaves the app, as everywhere in Android.
+  BackHandler(enabled = tab != first) { onTab(first) }
   val details by viewModel.detailsAsked.collectAsStateWithLifecycle()
   LaunchedEffect(details) {
     if (details) {
       shown = Tab.Details.ordinal
+      asked++
       viewModel.detailsShown()
     }
   }
@@ -152,6 +197,7 @@ fun VigieApp(
   LaunchedEffect(seaAsked) {
     if (seaAsked) {
       shown = Tab.Sea.ordinal
+      asked++
       viewModel.seaShown()
     }
   }
@@ -159,6 +205,7 @@ fun VigieApp(
   LaunchedEffect(hoursAsked) {
     if (hoursAsked) {
       shown = Tab.Hours.ordinal
+      asked++
       viewModel.hoursShown()
     }
   }
@@ -174,20 +221,78 @@ fun VigieApp(
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
-    LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onSettings),
+    LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onPlaces),
     LocalHeadBell provides bell,
     LocalOpenRain provides openRain,
     LocalOpenDay provides onDay,
+    LocalOpenPlaces provides onPlaces,
+    LocalSettings provides settings,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
     LocalActiveRoute provides (if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture()?.let { (r, s) -> r to s } ?: savedRoutes.firstOrNull()?.let { r -> r to null }),
     LocalOpenSavedRoute provides onOpenRoute,
   ) {
-    Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+    LeftAlone(settings, tab, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
+      Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+    }
   }
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
   spotSheet?.let { SpotAlertSheet(viewModel, it) { spotSheet = null } }
   gustSheet?.let { GustHailSheet(viewModel, it) { gustSheet = null } }
+}
+
+/**
+ * The app nobody touches ([AppSettings.idle]), counted from the last touch or key, from its return to the front, or from a page a
+ * notification opened ([asked]): after [AppSettings.idleMinutes] it goes back to its opening page ([first]), or its pages go by, 20
+ * seconds each ([next]), until a touch. Never under a sheet ([busy]), nor while a screen reader explores the screen. By default it stays
+ * where it is, and nothing runs.
+ */
+@Composable
+private fun LeftAlone(settings: AppSettings, tab: Tab, first: Tab, onTab: (Tab) -> Unit, next: (Tab) -> Tab, asked: Int, busy: Boolean, content: @Composable () -> Unit) {
+  if (settings.idle == Idle.Stay) {
+    content()
+    return
+  }
+  var touched by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+  val now by rememberUpdatedState(tab)
+  val go by rememberUpdatedState(onTab)
+  val after by rememberUpdatedState(next)
+  val opening by rememberUpdatedState(first)
+  val sheet by rememberUpdatedState(busy)
+  val context = LocalContext.current
+  val reader = remember { context.getSystemService(AccessibilityManager::class.java) }
+  LaunchedEffect(asked, busy) { touched = SystemClock.elapsedRealtime() }
+  val owner = LocalLifecycleOwner.current
+  LaunchedEffect(settings, owner) {
+    owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      touched = SystemClock.elapsedRealtime()
+      while (true) {
+        if (sheet || reader?.isTouchExplorationEnabled == true) touched = SystemClock.elapsedRealtime()
+        val left = touched + settings.idleMinutes * 60_000L - SystemClock.elapsedRealtime()
+        if (left > 0) {
+          delay(left)
+          continue
+        }
+        if (settings.idle == Idle.Cycle) go(after(now)) else if (now != opening) go(opening)
+        delay(AppSettings.CYCLE_MS)
+      }
+    }
+  }
+  Box(
+    Modifier.fillMaxSize().onPreviewKeyEvent {
+      touched = SystemClock.elapsedRealtime()
+      false
+    }.pointerInput(Unit) {
+      awaitPointerEventScope {
+        while (true) {
+          awaitPointerEvent(PointerEventPass.Initial)
+          touched = SystemClock.elapsedRealtime()
+        }
+      }
+    }
+  ) {
+    content()
+  }
 }
 
 /** The bell of the head of the card: how many alerts are on (rain, gusts, hail, slots, snow), and « Mes alertes ». */
@@ -210,6 +315,12 @@ private class PlacesMenuLink(val app: AppState, val select: (Int) -> Unit, val o
 
 /** The menu of the places, on every tab; none in a preview. */
 private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
+
+/** Opens « Mes lieux », where the spots of a place are chosen. */
+private val LocalOpenPlaces = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** The settings of the app: the pages of the bar, what a touch opens. */
+private val LocalSettings = compositionLocalOf { AppSettings.DEFAULT }
 
 /** The map button of the head of the card, on every tab: given once here rather than through every page. */
 private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -425,7 +536,7 @@ private fun CardHead(
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
   val vigilReport = Vigil.report(snap.vigilances, vigilNow, stale)
   val read = readNote(state, wallNowUtc)
-  val tabs = Tab.entries.filter { (it != Tab.Details || DetailsBoard.available(p, wallNowUtc)) && (it != Tab.Place || PlaceBoard.available(p)) }
+  val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, wallNowUtc)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
   val shown = if (tab in tabs) tab else Tab.Home
   Glass(padding = 12.dp) {
     Column(if (board != null) Modifier.padding(bottom = 6.dp) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -656,7 +767,24 @@ private fun HomeTab(
   val openSavedRoute = LocalOpenSavedRoute.current
   // A touch on an hour, a day or the title of a strip: the page of that day.
   val openDay by rememberUpdatedState(LocalOpenDay.current)
-  val onDay = remember(place.key) { { day: Long, hour: Long? -> openDay(place.key, day, hour) } }
+  // What a touch opens is a setting: that page by default, the Détails, or nothing.
+  val settings = LocalSettings.current
+  val showDetails by rememberUpdatedState({ onTab(Tab.Details) })
+  val onDay: OpenDay? =
+    remember(place.key, settings.tapStrip, hasDetails) {
+      when {
+        settings.tapStrip == Tap.Nothing -> null
+        settings.tapStrip == Tap.Details && hasDetails -> { _, _ -> showDetails() }
+        else -> { day, hour -> openDay(place.key, day, hour) }
+      }
+    }
+  val onRain: (() -> Unit)? =
+    when {
+      settings.tapRain == Tap.Nothing -> null
+      settings.tapRain == Tap.Day -> ({ openDay(place.key, HomeBoard.localDay(now, p.utcOffsetS), null) })
+      hasDetails -> ({ onTab(Tab.Details) })
+      else -> null
+    }
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
@@ -684,7 +812,10 @@ private fun HomeTab(
       }
     }
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
-    else HomeBoardView(p, now, onRain = if (hasDetails) ({ onTab(Tab.Details) }) else null, rainAlert = pill, onDay = onDay)
+    else
+      CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay)
+      }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   val shownVigils = Vigil.credited(vigilReport)
@@ -716,7 +847,7 @@ private fun SeaTab(
   if (ids.isEmpty()) {
     CardHead(state, tab, onTab, null, onSettings, onWarnings)
     Text(stringResource(R.string.sea_none_followed, Words.near(snap.place.nearName)), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-    AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), onSettings)
+    AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
     return
   }
   var shown by rememberSaveable(place.key) { mutableIntStateOf(0) }
@@ -768,7 +899,7 @@ private fun SeaTab(
       star = star,
     )
   }
-  AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), onSettings)
+  AccentAction(R.drawable.ic_add, stringResource(R.string.sea_choose), LocalOpenPlaces.current)
 }
 
 /** « Plus suivi : … » after the star of a beach's tab, and what « Annuler » puts back. */

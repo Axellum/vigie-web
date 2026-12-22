@@ -24,7 +24,7 @@ sealed interface Starred {
  *
  * A spot joins the nearest followed place within [Geo.SUGGEST_KM] (the rule of the spots offered when a place is added);
  * none that near, its town becomes a followed place, with it. A town is followed alone. Taking the star away takes away
- * the spot, or the place, as the cross of « Mes lieux et mes spots ». The shown place does not change: the star says
+ * the spot, or the place, as the cross of « Mes lieux ». The shown place does not change: the star says
  * where the spot went, and the map stays where it is.
  */
 object Favourites {

@@ -593,6 +593,15 @@ class HomeViewModel(
 
   fun unfollow(spot: String) = changeSpots { c, i -> c.unfollow(i, spot) }
 
+  /** The followed places in another order (the settings). */
+  fun movePlace(from: Int, to: Int) {
+    val next = _app.value.choices.move(from, to)
+    if (next != _app.value.choices) save(next)
+  }
+
+  /** The spots of the place shown in another order: the first is the one drawn with the hours. */
+  fun moveSpot(from: Int, to: Int) = changeSpots { c, i -> c.moveSpot(i, from, to) }
+
   fun star(spot: String) = changeSpots { c, i -> c.star(i, spot) }
 
   // ------------------------------------------------------------------------------------------ the star of the sea map

@@ -12,6 +12,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /*
@@ -83,8 +84,8 @@ enum class HomeBlock(val key: String) {
 }
 
 /**
- * The look of the Accueil: the style of its hours and of its days, and the blocks it shows (at least one; their order is
- * the page's, whatever the order they were ticked in); for the drawn sky, its rain, its wind and whether it moves (the drops
+ * The look of the Accueil: the style of its hours and of its days, how many of each it gives ([HOURS], [DAYS]), the blocks it shows
+ * (at least one) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
  * fall and the bolt lights the cloud, never when the phone asks for less motion).
  */
 data class HomeLook(
@@ -94,7 +95,14 @@ data class HomeLook(
   val skyRain: SkyRain = SkyRain.Veil,
   val skyWind: SkyWind = SkyWind.Band,
   val skyAnimation: Boolean = false,
+  val order: List<HomeBlock> = HomeBlock.entries,
+  val hoursShown: Int = HOURS.last(),
+  val daysShown: Int = DAYS.last(),
 ) {
+  /** The blocks drawn, from top to bottom. */
+  val drawn: List<HomeBlock>
+    get() = order.filter { it in blocks }
+
   fun shows(block: HomeBlock): Boolean = block in blocks
 
   /** Whether a strip is in the drawn sky: its own settings apply. */
@@ -108,7 +116,18 @@ data class HomeLook(
   }
 
   companion object {
+    /** How many hours and days the Accueil can give; the last of each, all that the answer has, is the default. */
+    val HOURS = listOf(24, 48, 72)
+    val DAYS = listOf(5, 7, 10, 14)
+
     val DEFAULT = HomeLook()
+
+    /** [read] without what is there twice, then the blocks it does not name (a later version's), at the place they have by default. */
+    fun wholeOrder(read: List<HomeBlock>): List<HomeBlock> {
+      val list = read.distinct().toMutableList()
+      HomeBlock.entries.forEachIndexed { i, b -> if (b !in list) list.add(HomeBlock.entries.take(i).maxOfOrNull { list.indexOf(it) }?.plus(1) ?: 0, b) }
+      return list
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -121,6 +140,9 @@ data class HomeLook(
           if (l.skyRain != DEFAULT.skyRain) put("sky_rain", l.skyRain.key)
           if (l.skyWind != DEFAULT.skyWind) put("sky_wind", l.skyWind.key)
           if (l.skyAnimation) put("sky_animation", true)
+          if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+          if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
+          if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
         }
         .toString()
 
@@ -131,7 +153,9 @@ data class HomeLook(
     fun decode(text: String?): HomeLook {
       val o = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: return DEFAULT
       fun key(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
-      val blocks = (o["blocks"] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }?.toSet().orEmpty()
+      fun blocksOf(k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
+      fun number(k: String, among: List<Int>, other: Int) = (o[k] as? JsonPrimitive)?.intOrNull?.takeIf { it in among } ?: other
+      val blocks = blocksOf("blocks").toSet()
       return HomeLook(
         hours = StripStyle.of(key("hours")) ?: DEFAULT.hours,
         days = StripStyle.of(key("days")) ?: DEFAULT.days,
@@ -139,6 +163,9 @@ data class HomeLook(
         skyRain = SkyRain.of(key("sky_rain")) ?: DEFAULT.skyRain,
         skyWind = SkyWind.of(key("sky_wind")) ?: DEFAULT.skyWind,
         skyAnimation = (o["sky_animation"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.skyAnimation,
+        order = wholeOrder(blocksOf("order")),
+        hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
+        daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
       )
     }
   }

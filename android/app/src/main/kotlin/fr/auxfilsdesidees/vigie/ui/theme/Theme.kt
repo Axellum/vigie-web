@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.data.AppColorsStore
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.AppTheme
+import fr.auxfilsdesidees.vigie.ui.board.FamilyIcons
 
 /**
  * The theme chosen in « Couleurs de l'appli » ([AppColorsStore]): its palette for every page ([VigieColors]), the colours of
@@ -37,6 +39,8 @@ fun VigieTheme(content: @Composable () -> Unit) {
   val scheme = remember(chosen.theme, light) { schemeOf(context, chosen.theme, light) }
   // Set before the pages are composed, so that they read the theme of this frame (the theme is the root of the content).
   remember(chosen.theme, light, scheme) { paletteOf(chosen.theme, light, scheme).also { VigieColors.palette = it } }
+  val icons = AppSettingsStore.of(context).settings.collectAsStateWithLifecycle().value.icons
+  remember(icons) { icons.also { FamilyIcons.style = it } }
   LaunchedEffect(light) {
     val transparent = Color.Transparent.toArgb()
     val style = if (light) SystemBarStyle.light(transparent, transparent) else SystemBarStyle.dark(transparent)

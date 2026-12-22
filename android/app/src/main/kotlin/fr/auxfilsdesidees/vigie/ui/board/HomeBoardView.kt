@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.R
 import androidx.compose.ui.semantics.Role
@@ -32,6 +33,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -103,21 +105,30 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (l.shows(HomeBlock.Now)) NowBlock(p, now, w, pal)
-      if (l.shows(HomeBlock.SkyBand)) SkyBand(p, now, w, 60f, pal)
-      if (l.shows(HomeBlock.RainHour)) {
-        val storm = HomeBoard.stormTile(p, now)
-        if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+      l.drawn.forEach { block ->
+        key(block) {
+          when (block) {
+            HomeBlock.Now -> NowBlock(p, now, w, pal)
+            HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
+            HomeBlock.RainHour -> {
+              val storm = HomeBoard.stormTile(p, now)
+              if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+            }
+            HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
+            HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
+            HomeBlock.Days -> DaysBlock(p, now, w, pal, l.days, l, onDay)
+          }
+        }
       }
-      if (l.shows(HomeBlock.Season)) HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours, l, onDay)
-      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days, l, onDay)
     }
   }
 }
 
 /** Opens the page of a day (days since 1970 at the place) on an hour (UTC seconds), or on its own when null. */
 internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
+
+/** What a screen reader says a touch on an hour, a day or their title opens. */
+internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
 /** The hours of a strip as things to touch: each opens its day on it. */
 internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
@@ -660,7 +671,7 @@ internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? 
     val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
     if (open == null) title()
     else
-      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.day_open), onClick = open), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(LocalOpenWords.current), onClick = open), verticalAlignment = Alignment.CenterVertically) {
         title()
         Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
       }
