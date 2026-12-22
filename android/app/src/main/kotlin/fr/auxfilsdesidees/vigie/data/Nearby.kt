@@ -290,7 +290,8 @@ data class Stamped(val text: String, val readUtc: Long)
 /**
  * Reads what the fourth tab shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
  * Every read of `/v1/point` (the place with its sea, a beach, the top and the foot of an area) waits for its turn at [gate],
- * its own share of the ten a minute the public server allows: three, so that the Accueil, the Mer tab and the map keep theirs.
+ * its own share of the ten a minute the public server allows: four, the top and the foot of two areas opened within a minute,
+ * so that the Accueil, the Mer tab and the map keep theirs.
  * The other routes are not limited that way. The copies older than two days go ([prune]).
  */
 class NearbyReader(
@@ -348,8 +349,11 @@ class NearbyReader(
 
   /** The names and the addresses of the reads, one place each so that the copies and the screen agree. */
   companion object Asks {
-    /** Three of the server's ten reads of `/v1/point` a minute. */
-    const val GATE = 3
+    /**
+     * Four of the server's ten reads of `/v1/point` a minute: the top and the foot of two areas opened within a minute. With
+     * three, the second area waited up to a minute for one of its ends.
+     */
+    const val GATE = 4
 
     private fun p2(lat: Double, lon: Double): String {
       val (nLat, nLon) = Geo.gridNode2(lat, lon)

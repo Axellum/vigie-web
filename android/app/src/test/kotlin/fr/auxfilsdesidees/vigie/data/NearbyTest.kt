@@ -185,6 +185,26 @@ class NearbyTest {
   }
 
   @Test
+  fun `two areas opened within a minute have both their ends at once, a third waits for the gate`() = runTest {
+    var now = 1_000_000L
+    val waited = mutableListOf<Long>()
+    val gate = PointGate(max = NearbyReader.GATE, clock = { now }, sleep = { ms -> waited += ms; now += ms })
+    val reader = NearbyReader("https://api", null, gate, clock = { now }, fetch = { url -> "text of $url" })
+    val area = NearbyParser.areas(areas).items.single()
+    fun ends(a: SkiArea) = listOf(NearbyReader.height("https://api", a, a.topM), NearbyReader.height("https://api", a, a.footM))
+    // The first area, then a second one opened 14 seconds later, as on the phone: four reads of `/v1/point`, none waits.
+    ends(area).forEach { (name, url) -> reader.read(name, url) }
+    now += 14_000L
+    ends(area.copy(id = "ski-col-2")).forEach { (name, url) -> reader.read(name, url) }
+    assertEquals(emptyList<Long>(), waited)
+    // A third area within the same minute still waits, until the first read leaves the window.
+    val (name, url) = NearbyReader.height("https://api", area.copy(id = "ski-col-3"), area.topM)
+    reader.read(name, url)
+    assertEquals(listOf(46_000L), waited)
+    assertEquals(1_060_000L, now)
+  }
+
+  @Test
   fun `a star keeps a beach in order, a second one lets it go`() {
     val kept = KeptNearby(Prefs())
     kept.toggle("a")

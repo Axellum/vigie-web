@@ -125,7 +125,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`ui/board/NearbyBoard*.kt`). The hours and the days are the Accueil's columns. Each read is asked when its page shows
   it, its copy on the phone first (`data/Nearby.kt`, a folder of its own, two days at most): the catalogues once a day,
   the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
-  when the place is read again; their `/v1/point` wait for a share of their own, three a minute.
+  when the place is read again; their `/v1/point` wait for a share of their own, four a minute (the top and the foot of
+  two areas).
 - The sea map, as the site's `/sea` (the sketch chosen by the author on 2026-11-28): the map button in the head of the
   card, next to the gear, opens it on the place shown (France when there is none). The site's dark OpenFreeMap base map,
   its names in French and its land and water in the site's colours, drawn by MapLibre Native (about 13 MB more on the
