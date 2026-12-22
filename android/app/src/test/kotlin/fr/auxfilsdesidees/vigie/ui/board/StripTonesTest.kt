@@ -178,18 +178,19 @@ class StripTonesTest {
     val rh = RainHourly(start, 60, steps)
     val peaks = HomeBoard.dayRainPeaks(p.copy(rainHourly = rh), now, days)
     assertEquals(3.0, peaks[1]!!, 1e-9)
-    assertNull(peaks[3])
+    // No hour known of the fourth day: the mean of its total, the least its wettest hour can be.
+    assertEquals(days[3].rainMm!! / 24, peaks[3]!!, 1e-9)
     val quarter = HomeBoard.dayRainPeaks(p.copy(rainHourly = RainHourly(start + 86_400, 15, listOf(0.4, null, 0.1))), now, days)
     assertEquals(1.6, quarter[2]!!, 1e-9)
     // Without `rain_hourly`, the hours of the answer from the current hour.
     val hours = HomeBoard.dayRainPeaks(p.copy(rainHourly = null), now)
     val wettest = HomeBoard.currentHours(p, now).filter { it.rainMm != null }.groupBy { HomeBoard.localDay(it.timeUtc, p.utcOffsetS) }.mapValues { (_, l) -> l.maxOf { it.rainMm!! } }
     assertEquals(wettest, hours)
-    // The colour: the class of the radar of the wettest hour (3 mm/h: the fourth), the first without one.
+    // The colour: the class of the wettest hour (3 mm/h: the fourth), the first without one.
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 3.0), dayRainTone(BoardPalette.Dark, 3.0))
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 0.1), dayRainTone(BoardPalette.Dark, null))
     assertEquals(BoardPalette.Dark.stripTone(Step.Rain, 0.1), dayRainTone(BoardPalette.Dark, 0.02))
-    assertEquals("#59d486", hex(dayRainTone(BoardPalette.Dark, 3.0)))
+    assertEquals("#9bc4ff", hex(dayRainTone(BoardPalette.Dark, 3.0)))
   }
 
   @Test

@@ -558,9 +558,9 @@ private val veilsDrawn = Recent<Triple<List<Offset>, List<Pair<Float, Color>>, F
 
 /**
  * The runs of rain of [list] (steps of 0.1 mm/h and more, side by side) as [rainCurtain] draws them, at [xOf], their foot on
- * [base], [full] px for the top of the scale: the same object for a run drawn again the same ([RainVeil]).
+ * [base], in [colour] (the drawn sky's, or the bars of the theme), [full] px for the top of the scale: the same object for a run drawn again the same ([RainVeil]).
  */
-internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float): List<RainVeil> {
+internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float, colour: (Double) -> Color = ::skyRainColour): List<RainVeil> {
   val out = ArrayList<RainVeil>()
   val run = ArrayList<RainSpan>()
   fun flush() {
@@ -573,7 +573,7 @@ internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, 
     val x1 = pts.last().x
     val line = pts.map { Offset(it.x, it.y) }
     val every = max(1, ceil(pts.size / 32.0).toInt())
-    val stops = pts.indices.filter { it % every == 0 || it == pts.size - 1 }.map { ((pts[it].x - x0) / max(1f, x1 - x0)).coerceIn(0f, 1f) to skyRainColour(pts[it].r) }
+    val stops = pts.indices.filter { it % every == 0 || it == pts.size - 1 }.map { ((pts[it].x - x0) / max(1f, x1 - x0)).coerceIn(0f, 1f) to colour(pts[it].r) }
     out += veilsDrawn(Triple(line, stops, base))
     run.clear()
   }
@@ -589,8 +589,8 @@ internal fun rainVeils(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, 
 }
 
 /** The rain at the foot of the sky in a veil smoothed through the middle of its steps, in the colour of each, more opaque at its top. */
-internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float) {
-  for (v in rainVeils(list, xOf, base, full)) {
+internal fun DrawScope.rainCurtain(list: List<RainSpan>, xOf: (Long) -> Float, base: Float, full: Float, colour: (Double) -> Color = ::skyRainColour) {
+  for (v in rainVeils(list, xOf, base, full, colour)) {
     drawPath(v.area, v.fill)
     drawPath(v.edge, v.stroke, style = VEIL_EDGE)
   }

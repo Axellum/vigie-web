@@ -76,8 +76,11 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.notify.PhoneAccount
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.chosenEdge
+import fr.auxfilsdesidees.vigie.ui.chosenWords
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.time.Instant
 import java.time.ZoneId
@@ -96,8 +99,8 @@ internal fun RouteEntryChip(active: Boolean, onClick: () -> Unit) {
   Row(
     Modifier.heightIn(min = 44.dp)
       .clip(shape)
-      .background(if (active) VigieColors.Accent else VigieColors.Bar, shape)
-      .border(1.dp, if (active) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .background(if (active) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Bar, shape)
+      .border(1.dp, if (active) chosenEdge else VigieColors.GlassBorder, shape)
       .clickable(role = Role.Button, onClick = onClick)
       .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -106,12 +109,12 @@ internal fun RouteEntryChip(active: Boolean, onClick: () -> Unit) {
     Icon(
       painterResource(R.drawable.ic_route),
       contentDescription = null,
-      tint = if (active) VigieColors.OnPill else VigieColors.Text,
+      tint = if (active) chosenWords else VigieColors.Text,
       modifier = Modifier.size(18.dp),
     )
     Text(
       stringResource(R.string.route_chip),
-      color = if (active) VigieColors.OnPill else VigieColors.Text,
+      color = if (active) chosenWords else VigieColors.Text,
       fontSize = 13.sp,
       fontWeight = FontWeight.SemiBold,
       maxLines = 1,
@@ -132,7 +135,7 @@ internal fun RouteTopPanel(
   val context = LocalContext.current
   val resources = LocalResources.current
   val scope = rememberCoroutineScope()
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(22.dp)
   var editingWaypointIdx by remember { mutableStateOf<Int?>(null) }
 
   val openDoc =
@@ -339,12 +342,12 @@ internal fun RouteTopPanel(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Box(
             Modifier.weight(1f)
-              .clip(RoundedCornerShape(10.dp))
+              .clip(RoundedCornerShape(8.dp))
               .background(VigieColors.Ink.copy(alpha = 0.06f))
               .border(
                 1.dp,
-                if (route.pickWaypointIndex == idx) VigieColors.Accent else VigieColors.GlassBorder,
-                RoundedCornerShape(10.dp),
+                if (route.pickWaypointIndex == idx) chosenEdge else VigieColors.GlassBorder,
+                RoundedCornerShape(8.dp),
               )
               .clickable { editingWaypointIdx = if (editingWaypointIdx == idx) null else idx }
               .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -401,7 +404,7 @@ internal fun RouteTopPanel(
         SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
         Spacer(Modifier.weight(1f))
         Box(
-          Modifier.clip(RoundedCornerShape(14.dp))
+          Modifier.clip(RoundedCornerShape(12.dp))
             .background(VigieColors.Accent)
             .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -477,7 +480,7 @@ private fun WaypointSearchBox(
   }
   Column(
     Modifier.fillMaxWidth()
-      .clip(RoundedCornerShape(10.dp))
+      .clip(RoundedCornerShape(8.dp))
       .background(VigieColors.Ink.copy(alpha = 0.05f))
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -518,7 +521,7 @@ internal fun RouteBottomSummary(
   val context = LocalContext.current
   val resources = LocalResources.current
   val scope = rememberCoroutineScope()
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(22.dp)
   var showSaveDialog by rememberSaveable { mutableStateOf(false) }
   var showCredits by rememberSaveable { mutableStateOf(false) }
 
@@ -687,11 +690,11 @@ private fun WindowSlotChip(
   val clockStr = Words.clock(slot.departureUtc, offsetS)
   val borderColor =
     when {
-      selected -> VigieColors.Accent
+      selected -> chosenEdge
       best -> VigieColors.Good
       else -> VigieColors.GlassBorder
     }
-  val bg = if (selected) VigieColors.Accent.copy(alpha = 0.16f) else VigieColors.Ink.copy(alpha = 0.04f)
+  val bg = if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.04f)
   val dotColor =
     when {
       slot.incomplete -> Color(0xFF94A3B8)
@@ -700,9 +703,9 @@ private fun WindowSlotChip(
       else -> Color(0xFF22C55E)
     }
   Column(
-    Modifier.clip(RoundedCornerShape(10.dp))
+    Modifier.clip(RoundedCornerShape(8.dp))
       .background(bg)
-      .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+      .border(1.dp, borderColor, RoundedCornerShape(8.dp))
       .clickable(onClick = onClick)
       .padding(horizontal = 9.dp, vertical = 6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -712,7 +715,7 @@ private fun WindowSlotChip(
       Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
       Text(
         if (best) "${stringResource(R.string.route_window_best)} $clockStr" else clockStr,
-        color = if (selected) VigieColors.Accent else VigieColors.Text,
+        color = if (selected) chosenWords else VigieColors.Text,
         fontSize = 12.sp,
         fontWeight = if (selected || best) FontWeight.Bold else FontWeight.Medium,
       )
@@ -1000,22 +1003,22 @@ private fun ProfileChip(
   modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(8.dp)
   Row(
     modifier
       .clip(shape)
-      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else VigieColors.Ink.copy(alpha = 0.05f))
-      .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .background(if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.05f))
+      .border(1.dp, if (selected) chosenEdge else VigieColors.GlassBorder, shape)
       .clickable(onClick = onClick)
       .padding(horizontal = 8.dp, vertical = 7.dp),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(iconRes), null, tint = if (selected) VigieColors.Accent else VigieColors.Text2, modifier = Modifier.size(16.dp))
+    Icon(painterResource(iconRes), null, tint = if (selected) chosenWords else VigieColors.Text2, modifier = Modifier.size(16.dp))
     Spacer(Modifier.width(5.dp))
     Text(
       stringResource(labelRes),
-      color = if (selected) VigieColors.Accent else VigieColors.Text2,
+      color = if (selected) chosenWords else VigieColors.Text2,
       fontSize = 12.sp,
       fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
       maxLines = 1,
@@ -1028,17 +1031,17 @@ private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, on
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.clip(shape)
-      .background(if (selected) VigieColors.Accent.copy(alpha = 0.18f) else VigieColors.Ink.copy(alpha = 0.06f))
-      .border(1.dp, if (selected) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .background(if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.06f))
+      .border(1.dp, if (selected) chosenEdge else VigieColors.GlassBorder, shape)
       .clickable(onClick = onClick)
       .padding(horizontal = 9.dp, vertical = 5.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     if (iconRes != null) {
-      Icon(painterResource(iconRes), null, tint = if (selected) VigieColors.Accent else VigieColors.Text2, modifier = Modifier.size(13.dp))
+      Icon(painterResource(iconRes), null, tint = if (selected) chosenWords else VigieColors.Text2, modifier = Modifier.size(13.dp))
     }
-    Text(label, color = if (selected) VigieColors.Accent else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    Text(label, color = if (selected) chosenWords else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
   }
 }
 

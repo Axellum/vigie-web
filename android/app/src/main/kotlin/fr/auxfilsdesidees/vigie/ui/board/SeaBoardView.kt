@@ -60,7 +60,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -77,9 +76,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.zIndex
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.ui.PageSentence
+import fr.auxfilsdesidees.vigie.ui.PageWords
+import fr.auxfilsdesidees.vigie.ui.chosenMark
+import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -124,19 +128,22 @@ fun SeaBoardView(
           if (tabs.size > 1 || star != null) BeachTabs(tabs, selected, onSelect, pal, star)
           if (beach == null) {
             if (named) HeadView(SeaBoard.Head(name, null, null), pal)
-            if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-            if (status != null) Text(status, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
+            if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+            if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
           } else {
-            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
-            SeaTabsView(tab, pal) { tab = it }
-            HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
-            if (note != null) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
             // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
             var chosen by rememberSaveable(beach.spot.id) { mutableStateOf<Long?>(null) }
             val wide = w >= 600f
             val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
             val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
+            // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
+            val sea = SeaScene.seaAt(beach, at)
+            PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, tab == "wind" && knots))
+            // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
+            SeaTabsView(tab, pal) { tab = it }
+            HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
+            if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
             if (tab == "plage") {
               // The living scene at the hour chosen, its words under it.
@@ -158,8 +165,8 @@ fun SeaBoardView(
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                val sea = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
-                SurfView(page, null, w, wide, pal, { sea?.let { PartsView(it, pal) } }) { profile = it }
+                val made = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
+                SurfView(page, null, w, wide, pal, { made?.let { PartsView(it, pal) } }) { profile = it }
               }
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
@@ -177,7 +184,7 @@ fun SeaBoardView(
           }
         }
         beach?.let { SeaBoard.credits(it, floor = tab == "surf") }?.let {
-          Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+          Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         }
       }
     }
@@ -236,9 +243,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
         return@forEachIndexed
       }
       Box(
-        Modifier.clip(shape)
-          .background(if (on) pal.accent.copy(alpha = 0.14f) else Color.Transparent)
-          .border(1.5.dp, if (on) pal.accent else pal.rule, shape)
+        Modifier.chosenMark(on, shape)
           .clickable { onSelect(i) }
           .semantics {
             role = Role.Tab
@@ -246,7 +251,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
           }
           .padding(horizontal = 13.dp, vertical = 5.dp)
       ) {
-        Text(label, color = if (on) pal.accent else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (on) pal.chosenInk else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
       }
     }
   }
@@ -256,7 +261,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
 private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSelect: () -> Unit) {
   val shape = RoundedCornerShape(999.dp)
   Row(
-    Modifier.height(IntrinsicSize.Min).clip(shape).background(pal.accent.copy(alpha = 0.14f)).border(1.5.dp, pal.accent, shape),
+    Modifier.height(IntrinsicSize.Min).chosenMark(true, shape),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(
@@ -267,7 +272,7 @@ private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSele
         }
         .padding(start = 13.dp, end = 4.dp, top = 5.dp, bottom = 5.dp)
     ) {
-      Text(label, color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+      Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
     }
     Box(
       Modifier.padding(end = 3.dp).width(26.dp).fillMaxHeight().clip(shape).clickable(role = Role.Button, onClickLabel = star.label, onClick = star.onClick).semantics { contentDescription = star.label },
@@ -282,14 +287,14 @@ private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSele
 private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      if (named) Text(h.name, color = pal.text, fontSize = fs(19f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      if (h.line != null) Text(h.line, color = pal.t2, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
+      if (named) Text(h.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (h.line != null) Text(h.line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
     }
     if (h.water != null) {
       Column(horizontalAlignment = Alignment.End) {
         Text(SeaBoard.waterLabel(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.05.em)
         // The water in the colour of its temperature, as the card's (`beachHead`).
-        Text(h.water, color = h.waterC?.let { pal.temperature(it) } ?: pal.rain, fontSize = fs(26f), fontWeight = FontWeight.Bold, lineHeight = 1.05.em)
+        Text(h.water, color = h.waterC?.let { pal.temperature(it) } ?: pal.rain, fontSize = fs(24f), fontWeight = FontWeight.Bold, lineHeight = 1.05.em)
       }
     }
   }
@@ -370,7 +375,7 @@ internal fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String
       Row(Modifier.width(left.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(SeaBoard.activitiesHeader(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(nameW.dp))
         Spacer(Modifier.width(8.dp))
-        Text(SeaBoard.in24hLabel(), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(verdW.dp))
+        Text(SeaBoard.in24hLabel(), color = pal.t4, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(verdW.dp))
       }
       Spacer(Modifier.width(8.dp))
       Ticks(ticks, pal, Modifier.weight(1f).height(13.dp))
@@ -400,7 +405,7 @@ internal fun ActivitiesView(rows: List<SeaBoard.ActivityRow>, ticks: List<String
         }
       }
     }
-    Text(SeaBoard.rulesNote(), color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+    Text(SeaBoard.rulesNote(), color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
   }
 }
 
@@ -515,14 +520,14 @@ internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: (() -> U
               Text(part.kind, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
             }
             Column(horizontalAlignment = Alignment.End) {
-              if (part.value.isNotEmpty()) Text(part.value, color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
+              if (part.value.isNotEmpty()) Text(part.value, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
               if (part.right.isNotEmpty()) Text(part.right, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
             }
           }
         }
       }
     }
-    Text(p.note, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = if (p.bodyH > 0) 1 else 3, overflow = TextOverflow.Ellipsis)
+    Text(p.note, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = if (p.bodyH > 0) 1 else 3, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -537,9 +542,6 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
   for (l in layers) out = out + out.map { TempScale.over(pal.of(l.tone).copy(alpha = l.alpha), it) }
   return out
 }
-
-/** The pill of the cursor: the green of the hour, darkened or lightened until its words read at 4.5 to 1 on it. */
-internal fun pillGround(pal: BoardPalette): Color = TempScale.readableOn(pal.accent, listOf(pal.onPill))
 
 /**
  * The ribbon of the 72 hours (the card's `marineRibbonBox`): a title, the pill of the hour chosen with an arrow each side (an
@@ -572,7 +574,6 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       Triple(tide, r.wind.map(::line), r.gusts.map(::line))
     }
   val pillW = SeaBoard.pillWidth(wide)
-  val pillBg = pillGround(pal)
   val n = r.hours.size
   Column {
     SectionHeader(SeaBoard.ribbonTitle(), pal) {
@@ -583,21 +584,21 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
     Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = SeaBoard.pillLeft(r, index, wide)
       Row(
-        Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg),
+        Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).chosenMark(true, RoundedCornerShape(50)),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         PillArrow("◀", index > 0, pal)
-        Text(label, color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         PillArrow("▶", index < n - 1, pal)
       }
       val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
       ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
       ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
       Box(
-        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, pal.rule, RoundedCornerShape(9.dp)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
+        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(50)).border(1.dp, pal.rule, RoundedCornerShape(50)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
-        Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1)
       }
     }
     Canvas(
@@ -653,7 +654,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       // now (dotted), then the one cursor and its dots on the tide and the wind
       r.nowX?.let { x -> drawLine(pal.t2, Offset(x * k, (r.tideTop - 2) * k), Offset(x * k, r.bottom * k), strokeWidth = 1.5f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 3 * k))) }
       val cx = r.x(index) * k
-      drawLine(pal.accent, Offset(cx, 0f), Offset(cx, r.bottom * k), strokeWidth = 2.2f * k)
+      hourRing(cx, r.w * k / n, (r.tideTop - 2) * k, r.bottom * k, pal.accent)
       r.tideY[index]?.let { y ->
         drawCircle(halo, 7f * k, Offset(cx, y * k))
         drawCircle(pal.accent, 5f * k, Offset(cx, y * k))
@@ -673,7 +674,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
 @Composable
 internal fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
   Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-    Text(glyph, color = pal.onPill.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
+    Text(glyph, color = pal.chosenInk.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
   }
 }
 

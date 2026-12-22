@@ -650,6 +650,7 @@
     <string name="map_tides_port_next">Prochaines marées</string>
     <string name="map_tides_port_high">Pleine mer</string>
     <string name="map_tides_port_low">Basse mer</string>
+    <string name="map_tides_port_coefficient">Prochaine pleine mer : coefficient estimé %1$d, %2$s</string>
     <string name="map_tides_port_curve">Courbe de la marée %1$s</string>
     <string name="map_tides_port_weather">Météo de ce port</string>
     <string name="map_tides_port_none">La marée de ce port n’a pas pu être lue.</string>

@@ -12,9 +12,9 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -32,16 +32,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -156,20 +156,24 @@ import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.ActivityGlyph
 import fr.auxfilsdesidees.vigie.ui.BeachState
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Credits
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NamingForm
-import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.Words
-import fr.auxfilsdesidees.vigie.ui.of
-import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
+import fr.auxfilsdesidees.vigie.ui.chosenEdge
+import fr.auxfilsdesidees.vigie.ui.chosenWords
+import fr.auxfilsdesidees.vigie.ui.coordsText
+import fr.auxfilsdesidees.vigie.ui.of
+import fr.auxfilsdesidees.vigie.ui.openExternalUri
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import java.util.TimeZone
@@ -189,7 +193,6 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 
 /**
  * The sea map, as the site's `/sea` (the sketches chosen by the author on 28/11/2026): the site's dark base map
@@ -822,7 +825,7 @@ fun SeaMapScreen(
 
     if (ui.style == null || ui.failed) {
       Column(
-        Modifier.align(Alignment.Center).padding(24.dp).background(VigieColors.Bar, RoundedCornerShape(18.dp)).padding(18.dp),
+        Modifier.align(Alignment.Center).padding(24.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -1059,7 +1062,7 @@ private fun round4(v: Double): Double = Math.round(v * 10_000) / 10_000.0
 @Composable
 private fun NoteBar(note: Note, onDone: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(14.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(12.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -1334,7 +1337,7 @@ private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions,
 
 @Composable
 private fun SheetButton(@DrawableRes icon: Int, label: String, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   val ink = if (filled) VigieColors.OnPill else VigieColors.Text
   Row(
     modifier
@@ -1453,7 +1456,7 @@ private fun TopBar(
     }
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {
-      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(18.dp)).padding(vertical = 4.dp)) {
+      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp)) {
         if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
         search.hits.forEach { hit ->
           Row(
@@ -1555,7 +1558,7 @@ private fun MapMenu(
         Column(Modifier.selectableGroup()) {
           MapActivity.entries.forEach { a ->
             val on = a == ui.activity
-            ChoiceRow(on, Words.activity(a.id), icon = { ActivityGlyph(a.id, if (on) VigieColors.Accent else VigieColors.Text3, 20.dp) }) { viewModel.choose(a) }
+            ChoiceRow(on, Words.activity(a.id), icon = { ActivityGlyph(a.id, if (on) chosenWords else VigieColors.Text3, 20.dp) }) { viewModel.choose(a) }
           }
         }
         MenuNote(stringResource(if (ui.activity == MapActivity.Ski) R.string.map_ski_legend else R.string.map_legend))
@@ -1809,7 +1812,7 @@ private fun MenuRow(
 /** The pictogram of a line of the menu: in the accent colour while its layer is on. */
 @Composable
 private fun MenuIcon(icon: Int, on: Boolean) {
-  Icon(painterResource(icon), contentDescription = null, tint = if (on) VigieColors.Accent else VigieColors.Text3, modifier = Modifier.size(22.dp))
+  Icon(painterResource(icon), contentDescription = null, tint = if (on) chosenWords else VigieColors.Text3, modifier = Modifier.size(22.dp))
 }
 
 /** The head of a page of the menu: an arrow back to its first page, and the page's name. */
@@ -1838,13 +1841,13 @@ private fun ChoiceRow(on: Boolean, name: String, detail: String? = null, busy: B
       Spacer(Modifier.size(12.dp))
     }
     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-      Text(name, color = if (on) VigieColors.Accent else VigieColors.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+      Text(name, color = if (on) chosenWords else VigieColors.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
       detail?.let { Text(it, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp) }
     }
     Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
       when {
         busy -> CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-        on -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = VigieColors.Accent, modifier = Modifier.size(20.dp))
+        on -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = chosenEdge, modifier = Modifier.size(20.dp))
       }
     }
   }
@@ -1912,7 +1915,7 @@ private fun TownMomentBadge(towns: TownWeatherModel.State, onOpen: () -> Unit) {
   val offset = TimeZone.getDefault().getOffset(towns.nowS * 1000) / 1000
   val moment = WeatherWords.moment(choice, towns.nowS, offset)
   val label = stringResource(R.string.map_towns_moment)
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.clip(shape)
       .background(VigieColors.Bar)
@@ -1943,7 +1946,7 @@ private fun TownMomentBadge(towns: TownWeatherModel.State, onOpen: () -> Unit) {
 private fun TimeBar(weather: MapWeatherModel.State, model: MapWeatherModel, modifier: Modifier) {
   val radar = weather.radar
   val epoch = weather.epoch
-  val shape = RoundedCornerShape(26.dp)
+  val shape = RoundedCornerShape(22.dp)
   Row(
     modifier.height(52.dp).clip(shape).background(VigieColors.Bar).border(1.dp, VigieColors.GlassBorder, shape).padding(start = 6.dp, end = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -2091,14 +2094,14 @@ private fun UnitChoice(unit: WindUnit, onUnit: (WindUnit) -> Unit, modifier: Mod
         Modifier.weight(1f)
           .heightIn(min = 30.dp)
           .clip(RoundedCornerShape(50))
-          .background(if (on) VigieColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
-          .border(1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, RoundedCornerShape(50))
+          .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else Color.Transparent)
+          .border(1.dp, if (on) chosenEdge else VigieColors.GlassBorder, RoundedCornerShape(50))
           .selectable(selected = on, role = Role.RadioButton) { onUnit(u) },
         contentAlignment = Alignment.Center,
       ) {
         Text(
           WeatherWords.unitName(u),
-          color = if (on) VigieColors.Accent else VigieColors.Text3,
+          color = if (on) chosenWords else VigieColors.Text3,
           fontSize = 12.sp,
           fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
           maxLines = 1,
@@ -2142,16 +2145,17 @@ private fun PhaseChoice(reach: String, forecast: Boolean, onObserved: () -> Unit
 
 @Composable
 private fun PhasePart(text: String, on: Boolean, dashed: Boolean, onClick: () -> Unit) {
+  val green = chosenEdge
   Box(
     Modifier.heightIn(min = 30.dp)
       .clip(RoundedCornerShape(50))
-      .background(if (on) VigieColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+      .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else Color.Transparent)
       .drawBehind {
         if (!on) return@drawBehind
         val stroke = 1.dp.toPx()
         val dash = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null
         drawRoundRect(
-          VigieColors.Accent,
+          green,
           topLeft = Offset(stroke / 2, stroke / 2),
           size = Size(size.width - stroke, size.height - stroke),
           cornerRadius = CornerRadius(size.height / 2),
@@ -2162,7 +2166,7 @@ private fun PhasePart(text: String, on: Boolean, dashed: Boolean, onClick: () ->
       .padding(horizontal = 10.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(text, color = if (on) VigieColors.Accent else VigieColors.Text3, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+    Text(text, color = if (on) chosenWords else VigieColors.Text3, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
   }
 }
 
@@ -2223,13 +2227,14 @@ private fun MomentBar(towns: TownWeatherModel.State, onChoose: (Int) -> Unit) {
       val on = i == towns.moment
       Text(
         WeatherWords.moment(m, towns.nowS, offset),
-        color = if (on) VigieColors.OnPill else VigieColors.Text,
+        color = if (on) chosenWords else VigieColors.Text,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier =
           Modifier.clip(RoundedCornerShape(8.dp))
-            .background(if (on) VigieColors.Accent else Color.Transparent)
+            .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else Color.Transparent)
+            .border(1.5.dp, if (on) chosenEdge else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(role = Role.Tab) { onChoose(i) }
             .padding(horizontal = 10.dp, vertical = 6.dp),
       )

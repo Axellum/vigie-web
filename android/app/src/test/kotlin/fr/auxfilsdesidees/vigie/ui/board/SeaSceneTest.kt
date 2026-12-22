@@ -219,7 +219,7 @@ class SeaSceneTest {
   @Test
   fun `the words under the scene are the card's, the air now with what it feels like`() {
     val lines = SeaScene.words(beach, now, false).map { l -> l.joinToString("") { it.text } }
-    assertEquals(listOf("Couvert · 13,4°", "ressenti 5° · 0,6${nb}mm/h", "Mer énorme · 7,64${nb}m · 13,7${nb}s", "vent de mer de 36${nb}km/h · Rafales 79${nb}km/h"), lines)
+    assertEquals(listOf("Couvert · 13°", "ressenti 5° · 0,6${nb}mm/h", "Mer énorme · 7,6${nb}m · 13,7${nb}s", "vent de mer de 36${nb}km/h · Rafales 79${nb}km/h"), lines)
     // The temperatures carry their value for their colour.
     assertEquals(listOf(13.4, 5.0), SeaScene.words(beach, now, false).flatten().mapNotNull { it.tempC })
     // At an hour chosen later: the air of that hour, nothing felt.
@@ -236,7 +236,7 @@ class SeaSceneTest {
     try {
       val lines = SeaScene.words(beach, now, false).map { l -> l.joinToString("") { it.text } }
       assertEquals("feels like 5° · 0.6${nb}mm/h", lines[1])
-      assertEquals("Phenomenal sea · 7.64${nb}m · 13.7${nb}s", lines[2])
+      assertEquals("Phenomenal sea · 7.6${nb}m · 13.7${nb}s", lines[2])
       assertEquals("onshore wind of 36${nb}km/h · Gusts 79${nb}km/h", lines[3])
       assertEquals(listOf("Air", "Rain", "Wind", "Gusts", "Waves", "Tide"), SeaScene.table(beach, hours, 0, w, offset)!!.rows.map { it.first })
     } finally {
@@ -253,7 +253,7 @@ class SeaSceneTest {
     val c0 = t.columns[0]
     assertEquals("19${nb}h", c0.hour)
     assertEquals("Dim 19${nb}h", c0.label)
-    assertEquals(listOf("13,3", "0,6", "36,2", "78,8", "7,64"), c0.cells.take(5).map { it!!.text })
+    assertEquals(listOf("13", "0,6", "36", "79", "7,6"), c0.cells.take(5).map { it!!.text })
     assertTrue(c0.cells[5]!!.text, c0.cells[5]!!.text.endsWith("1,19"))
     assertEquals(listOf("temp", "rain", "wind", "gust", "waves", null), c0.cells.map { it!!.kind })
     assertNotNull(c0.kind)
@@ -289,12 +289,12 @@ class SeaSceneTest {
       for (c in cells) {
         val on = cellGrounds(pal).minOf { TempScale.contrast(cellInk(pal, c, false), it) }
         assertTrue("$name ${c.kind} ${c.text}: ${"%.2f".format(on)}", on >= 4.5)
-        val chosen = TempScale.contrast(cellInk(pal, c, true), pal.text)
+        val chosen = chosenGrounds(pal).minOf { TempScale.contrast(cellInk(pal, c, true), it) }
         assertTrue("$name ${c.kind} ${c.text} chosen: ${"%.2f".format(chosen)}", chosen >= 4.5)
       }
-      // The hours on their columns, the hour chosen on the text's colour, the names of the rows on the board.
+      // The hours on their columns, the hour chosen on its veil, the names of the rows on the board.
       assertTrue(name, cellGrounds(pal).minOf { TempScale.contrast(pal.text, it) } >= 4.5)
-      assertTrue(name, TempScale.contrast(chosenInk(pal), pal.text) >= 4.5)
+      assertTrue(name, chosenGrounds(pal).minOf { TempScale.contrast(chosenHour(pal), it) } >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
       // The temperatures under the scene, on the board.
       for (t in temps) for (d in 0..1) {

@@ -11,7 +11,7 @@
     <string name="widget_clock_label">Vigie · Horloge &amp; Flash</string>
     <string name="widget_clock_about">Remplace l\'horloge du téléphone : heure/date natives, météo, pluie, vigilances, raccourcis et toutes les heures/jours en défilant vers le bas.</string>
     <string name="widget_express_label">Vigie · Ligne Express</string>
-    <string name="widget_express_about">Ligne design épurée avec horloge optionnelle, météo, alerte ou pluie prioritaire, frise, raccourcis et toutes les heures/jours en défilant vers le bas.</string>
+    <string name="widget_express_about">La pluie de l\'heure en grand : quand elle arrive, quand elle finit. En glissant : les heures, les jours et vos raccourcis. De 1 case à tout l\'écran.</string>
 
     <!-- Switchable widget page names. -->
     <string name="widget_page_flash">Flash · pluie &amp; alertes</string>
@@ -39,14 +39,12 @@
     <string name="widget_style_sky">Ciel Vigie</string>
     <string name="widget_style_system">Système</string>
     <string name="widget_config_opacity">Opacité du fond</string>
-    <string name="widget_config_clock">Afficher l\'horloge et la date</string>
     <string name="widget_config_clock_hint">Toucher l\'heure ouvre l\'horloge du téléphone ; toucher la météo ouvre Vigie.</string>
     <string name="widget_config_shortcuts">Raccourcis rapides</string>
     <string name="widget_config_shortcuts_auto">Automatique (selon le lieu)</string>
     <string name="widget_config_shortcuts_custom">Personnalisés</string>
     <string name="widget_config_place">Lieu suivi</string>
     <string name="widget_config_apply">Enregistrer le widget</string>
-    <string name="widget_preview_date_short">dim. 6</string>
     <string name="widget_preview_date_long">dim. 6 déc.</string>
     <string name="widget_preview_rain">Pluie dans 15 min · modérée</string>
     <string name="widget_preview_feels">ressenti 11° · 18 km/h O</string>

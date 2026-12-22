@@ -37,8 +37,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
 /**
- * Shared Design-oriented adaptive widget engine used by both [ExpressWidget] (1+ rows) and
- * [ClockWidget] (2+ rows):
+ * Design-oriented adaptive widget engine of [ClockWidget], one row or more:
  * - Zero tiny pager arrows: users scroll vertically with a finger anywhere on the widget to browse
  *   the Flash view, 1-row Frise, quick shortcuts, all upcoming hours (up to 48h), and all days (up to 14d).
  * - Uses 100% of available width & height and progressively surfaces richer details on every added row.
@@ -48,7 +47,6 @@ internal fun DesignAdaptiveBody(
   content: Content,
   appWidgetId: Int,
   appearance: WidgetAppearance,
-  showClock: Boolean,
   shortcutCfg: ShortcutConfig,
 ) {
   val context = LocalContext.current
@@ -77,7 +75,7 @@ internal fun DesignAdaptiveBody(
       is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
       is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
       is Content.NoPlace -> WidgetFallbackMessage(null, context.getString(R.string.widget_no_place), colors)
-      is Content.Ready -> DesignAdaptiveReady(content, colors, tier, showClock, shortcutCfg, size.width.value - padH.value * 2, size.height.value - padV.value * 2)
+      is Content.Ready -> DesignAdaptiveReady(content, colors, tier, shortcutCfg, size.width.value - padH.value * 2, size.height.value - padV.value * 2)
     }
   }
 }
@@ -87,7 +85,6 @@ private fun DesignAdaptiveReady(
   ready: Content.Ready,
   colors: WidgetColors,
   tier: WidgetLayout.HeightTier,
-  showClock: Boolean,
   shortcutCfg: ShortcutConfig,
   roomW: Float,
   roomH: Float,
@@ -120,7 +117,7 @@ private fun DesignAdaptiveReady(
       // Card 0: Clock + Weather + Priority Flash filling 100% of the 1-row widget.
       item(itemId = 10L) {
         Box(GlanceModifier.fillMaxWidth().height(cardH.dp), contentAlignment = Alignment.CenterStart) {
-          DesignCompactTopRow(ready, flash, colors, showClock, showRainBars = roomW >= 290f)
+          DesignCompactTopRow(ready, flash, colors, showRainBars = roomW >= 290f)
         }
       }
       // Card 1: 1-row rain & hours Frise filling the full width & height.
@@ -175,40 +172,21 @@ private fun DesignAdaptiveReady(
   Column(GlanceModifier.fillMaxSize()) {
     // Fixed top header: Clock (opens Phone Clock) + Current weather (opens Vigie).
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      if (showClock) {
-        // The clock at its own width, first: given the room left by the weather (« Ici · Saint-Vincent-de-Tyrosse ·
-        // 10 km/h S » is wider than half the widget), it was cut to « 0 » and « sam. ».
-        NativeClock(
-          colors = colors,
-          compact = false,
-          onClick = WidgetIntents.clockIntent(context, ready.key),
-        )
-        Spacer(GlanceModifier.width(8.dp))
-      } else {
-        Column(
-          GlanceModifier.defaultWeight().clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
-        ) {
-          Text(
-            view.name,
-            style = TextStyle(color = ColorProvider(colors.text), fontSize = 17.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-          )
-          if (wind != null) {
-            Text(
-              wind,
-              style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 11.5.sp),
-              maxLines = 1,
-            )
-          }
-        }
-      }
+      // The clock at its own width, first: given the room left by the weather (« Ici · Saint-Vincent-de-Tyrosse ·
+      // 10 km/h S » is wider than half the widget), it was cut to « 0 » and « sam. ».
+      NativeClock(
+        colors = colors,
+        compact = false,
+        onClick = WidgetIntents.clockIntent(context, ready.key),
+      )
+      Spacer(GlanceModifier.width(8.dp))
       Row(
-        (if (showClock) GlanceModifier.defaultWeight() else GlanceModifier).clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
+        GlanceModifier.defaultWeight().clickable(actionStartActivity(WidgetIntents.placeIntent(context, ready.key))),
         horizontalAlignment = Alignment.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         // Beside the whole clock, on a widget three cells wide, the glyph left the temperature cut to « 1… »: it goes.
-        if (!showClock || roomW >= HEADER_GLYPH_FROM) {
+        if (roomW >= HEADER_GLYPH_FROM) {
           WeatherGlyph(view.kind, if (tier == WidgetLayout.HeightTier.TwoRows) 34.dp else 40.dp, colors)
           Spacer(GlanceModifier.width(7.dp))
         }
@@ -225,7 +203,7 @@ private fun DesignAdaptiveReady(
               maxLines = 1,
             )
           }
-          val sub = if (showClock) listOfNotNull(view.name, wind).joinToString(" · ") else (view.warnings.short)
+          val sub = listOfNotNull(view.name, wind).joinToString(" · ")
           Text(
             sub,
             style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 11.sp, fontWeight = FontWeight.Medium),
@@ -299,7 +277,6 @@ private fun DesignCompactTopRow(
   ready: Content.Ready,
   flash: WidgetFlash.Item,
   colors: WidgetColors,
-  showClock: Boolean,
   showRainBars: Boolean,
 ) {
   val context = LocalContext.current
@@ -308,16 +285,14 @@ private fun DesignCompactTopRow(
   val accentColor = colors.tone(flash.tone)
 
   Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    if (showClock) {
-      NativeClock(
-        colors = colors,
-        compact = true,
-        onClick = WidgetIntents.clockIntent(context, ready.key),
-        modifier = GlanceModifier.padding(end = 9.dp),
-      )
-      Box(GlanceModifier.width(1.dp).height(34.dp).background(ColorProvider(colors.divider))) {}
-      Spacer(GlanceModifier.width(9.dp))
-    }
+    NativeClock(
+      colors = colors,
+      compact = true,
+      onClick = WidgetIntents.clockIntent(context, ready.key),
+      modifier = GlanceModifier.padding(end = 9.dp),
+    )
+    Box(GlanceModifier.width(1.dp).height(34.dp).background(ColorProvider(colors.divider))) {}
+    Spacer(GlanceModifier.width(9.dp))
 
     Row(
       GlanceModifier.defaultWeight().clickable(actionStartActivity(intent)),
@@ -343,16 +318,6 @@ private fun DesignCompactTopRow(
         }
         Spacer(GlanceModifier.height(1.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-          // One line only: the yellow triangle without its words, before the rain or the route.
-          flash.warning?.let { warning ->
-            Image(
-              ImageProvider(R.drawable.ic_warning),
-              contentDescription = warning,
-              modifier = GlanceModifier.size(12.dp),
-              colorFilter = ColorFilter.tint(ColorProvider(colors.tone("yellow"))),
-            )
-            Spacer(GlanceModifier.width(4.dp))
-          }
           val statusIcon =
             when (flash.kind) {
               WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
@@ -361,11 +326,20 @@ private fun DesignCompactTopRow(
               else -> null
             }
           if (statusIcon != null) {
+            // One line only: the yellow triangle without its words, before the rain or the route. Both signs are one picture:
+            // as an image of its own the triangle was missing on a Pixel 6 Pro (Android 17), whose home screen showed all the
+            // rest of the same widget. The cause was not found, no test on the JVM shows it.
+            val warning = WidgetFlash.warningBeside(flash, view)
+            val yellow = colors.tone("yellow")
+            val signs =
+              remember(statusIcon, accentColor, warning != null, yellow) {
+                BoardArt.signsBitmap(context, listOfNotNull(warning?.let { R.drawable.ic_warning to yellow }, statusIcon to accentColor))
+              }
             Image(
-              ImageProvider(statusIcon),
-              contentDescription = null,
-              modifier = GlanceModifier.size(12.dp),
-              colorFilter = ColorFilter.tint(ColorProvider(accentColor)),
+              ImageProvider(signs),
+              contentDescription = warning,
+              modifier = GlanceModifier.width(BoardArt.signsWidth(if (warning != null) 2 else 1).dp).height(BoardArt.SIGN.dp),
+              contentScale = ContentScale.FillBounds,
             )
             Spacer(GlanceModifier.width(4.dp))
           }
@@ -434,7 +408,7 @@ private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, col
         maxLines = 1,
       )
       // The warning has its own line: beside the detail, in a narrow widget, it left no room for the hour of a route.
-      flash.warning?.let { warning ->
+      WidgetFlash.warningBeside(flash, ready.view)?.let { warning ->
         Row(verticalAlignment = Alignment.CenterVertically) {
           Image(
             ImageProvider(R.drawable.ic_warning),
@@ -548,7 +522,7 @@ private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseCol
         if (rainLine) {
           Text(
             if (mm != null && mm >= 0.1) "${HomeBoard.fmt(mm, if (mm < 10) 1 else 0)} mm" else " ",
-            style = TextStyle(color = ColorProvider(colors.rainLight), fontSize = 9.5.sp, textAlign = TextAlign.Center),
+            style = TextStyle(color = ColorProvider(colors.rainInk(mm ?: 0.0)), fontSize = 9.5.sp, textAlign = TextAlign.Center),
             maxLines = 1,
           )
         }
@@ -588,7 +562,7 @@ private fun DesignDayLine(ready: Content.Ready, day: HomeBoard.DayColumn, colors
     val middle = listOfNotNull(rainTxt, windTxt).joinToString(" · ")
     Text(
       middle,
-      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainLight else colors.textMuted), fontSize = 10.5.sp),
+      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainInk(day.rainPeak ?: 0.0) else colors.textMuted), fontSize = 10.5.sp),
       modifier = GlanceModifier.defaultWeight(),
       maxLines = 1,
     )
