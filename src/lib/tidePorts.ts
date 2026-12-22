@@ -174,6 +174,19 @@ export function dayCoefficient(
 	return values.length ? Math.max(...values) : null;
 }
 
+/** The instant of a list nearest a wanted one among those of a day (its bounds in epoch seconds); null when the day has none. */
+export function instantOfDay(
+	list: readonly { t: number }[],
+	from: number,
+	to: number,
+	wanted: number
+): number | null {
+	let best: number | null = null;
+	for (const { t } of list)
+		if (t >= from && t < to && (best === null || Math.abs(t - wanted) < Math.abs(best - wanted))) best = t;
+	return best;
+}
+
 /** The coefficient of the high water nearest an instant, within a day of it. */
 export function coefficientAt(list: readonly { t: number; value: number }[], t: number): number | null {
 	let best: { t: number; value: number } | null = null;

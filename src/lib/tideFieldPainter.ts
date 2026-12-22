@@ -117,14 +117,15 @@ export class TideFieldPainter {
 		this.#map = map;
 		this.#pins = new TidePins(map, ml, this.onport);
 		map.on('moveend', this.#onMoved);
-		document.addEventListener('click', this.#onClick);
+		// On its way down: the button of a port, which opens the panel over the map, keeps its click from the map under it.
+		document.addEventListener('click', this.#onClick, true);
 	}
 
 	detach(): void {
 		const map = this.#map;
 		if (!map) return;
 		map.off('moveend', this.#onMoved);
-		document.removeEventListener('click', this.#onClick);
+		document.removeEventListener('click', this.#onClick, true);
 		clearTimeout(this.#panelTimer);
 		this.#stopWait?.();
 		this.#pins?.clear();

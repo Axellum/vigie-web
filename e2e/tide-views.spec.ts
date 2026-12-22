@@ -9,6 +9,7 @@ interface TestMap {
 	getStyle(): { layers: { id: string }[] } | undefined;
 	getLayoutProperty(layer: string, name: string): string | undefined;
 	jumpTo(to: { center: [number, number]; zoom: number }): void;
+	getSource(id: string): { canvas: HTMLCanvasElement } | undefined;
 }
 const openTides = async (page: Page) => {
 	await page.goto('/?marees=1');
@@ -54,6 +55,52 @@ test('the map answers three questions, one at a time, and keeps the last one ask
 
 	await openTides(page);
 	await expect(view(page, 'Combien ?')).toHaveAttribute('aria-checked', 'true');
+	// One stop of the Tab key, then the arrows, as in any group of radio buttons.
+	await view(page, 'Combien ?').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(view(page, 'Maintenant')).toHaveAttribute('aria-checked', 'true');
+	await expect(view(page, 'Maintenant')).toBeFocused();
+	await expect(view(page, 'Combien ?')).toHaveAttribute('tabindex', '-1');
+});
+
+test('"now" follows the clock while nobody touches the page', async ({ page }) => {
+	await page.clock.install();
+	await openTides(page);
+	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée montante, haute à/, { timeout: 15_000 });
+	await page.clock.fastForward(4 * 3600_000);
+	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée descendante, basse à/);
+});
+
+test('▶ goes from hour to hour, and the picture runs from one to the next', async ({ page }) => {
+	await openTides(page);
+	await expect.poll(() => drawn(page, 'tide-field'), { timeout: 15_000 }).toBe(true);
+	await page
+		.getByTestId('timeline-island')
+		.getByRole('button', { name: 'Faire avancer la carte' })
+		.filter({ visible: true })
+		.click();
+	// The different pictures seen under each hour of the panel: one an hour would be a jump.
+	const pictures = await page.evaluate(async () => {
+		const map = (window as unknown as { vigieMap: TestMap }).vigieMap;
+		const small = document.createElement('canvas');
+		small.width = small.height = 16;
+		const ctx = small.getContext('2d', { willReadFrequently: true })!;
+		const seen = new Map<string, Set<string>>();
+		const end = performance.now() + 4000;
+		while (performance.now() < end) {
+			await new Promise(requestAnimationFrame);
+			const canvas = map.getSource('tide-field')?.canvas;
+			const hour = document.querySelector('[data-testid="tide-when"]')?.textContent ?? '';
+			if (!canvas?.width) continue;
+			ctx.clearRect(0, 0, 16, 16);
+			ctx.drawImage(canvas, 0, 0, 16, 16);
+			if (!seen.has(hour)) seen.set(hour, new Set());
+			seen.get(hour)!.add(ctx.getImageData(0, 0, 16, 16).data.join());
+		}
+		return [...seen.values()].map((s) => s.size);
+	});
+	expect(pictures.length).toBeGreaterThanOrEqual(3);
+	expect(Math.max(...pictures)).toBeGreaterThanOrEqual(4);
 });
 
 test('the other layers leave the sea to the tides, and come back when asked or with the tides off', async ({
@@ -89,11 +136,15 @@ test('a day of the two weeks takes the map to it', async ({ page }) => {
 	await openTides(page);
 	const days = page.getByTestId('tide-days').getByRole('button');
 	await expect(days.first()).toHaveAttribute('aria-current', 'date');
-	await days.nth(2).click();
-	await expect(days.nth(2)).toHaveAttribute('aria-current', 'date');
-	await expect(days.first()).not.toHaveAttribute('aria-current', 'date');
-	// Past what the map can draw, a day only gives its coefficient.
+	for (let day = 5; day > 0; day--) {
+		await days.nth(day).click();
+		await expect(days.nth(day)).toHaveAttribute('aria-current', 'date');
+		await expect(days.first()).not.toHaveAttribute('aria-current', 'date');
+	}
+	// Past what the map can draw, a day only gives its coefficient, which can still be reached and read.
 	await expect(days.nth(12)).toBeDisabled();
+	await days.nth(12).focus();
+	await expect(days.nth(12)).toBeFocused();
 });
 
 test('away from the coasts of France the panel says nothing it does not know', async ({ page }) => {

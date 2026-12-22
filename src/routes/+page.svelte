@@ -441,6 +441,8 @@
 	$effect(() => {
 		tideField.on = tides.on;
 	});
+	// The sea does not wait for the visitor: the line of high water "now" and the hours of the ports follow the clock.
+	$effect(() => (tides.on ? pollWhileVisible(() => tideField.sync(), 60_000) : undefined));
 	$effect(() => {
 		tideField.setLang(lang);
 	});
@@ -2891,6 +2893,7 @@
 												{dark}
 												t={moment.t}
 												isNow={moment.isNow}
+												moments={moment.notches}
 												ontime={(t) => {
 													moment.pause();
 													moment.selectTime(t);
@@ -2899,7 +2902,7 @@
 										{:else}
 											<LazyNote code={lazy.tidePanel} {lang} />
 										{/if}
-										{#if tideField.status === 'failed' || tideField.gridStatus === 'failed'}
+										{#if (tideField.status === 'failed' && !tideField.meta) || tideField.gridStatus === 'failed'}
 											<p class="muted small">{tr('tide.fieldFailed')}</p>
 										{/if}
 										<p class="muted small">{tides.tooFar ? tr('tide.zoomIn') : tr('tide.legend')}</p>

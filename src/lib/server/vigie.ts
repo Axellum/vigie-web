@@ -1484,17 +1484,23 @@ export async function getTides(lat: number, lon: number): Promise<Cached<TideCur
 /** Three points at a time: the API works each one out, and nobody waits for the last. */
 const TIDE_PORTS_AT_ONCE = 3;
 const TIDE_PORTS_DAYS = 7;
+/** An answer with a port or a coefficient missing is asked again this much later. */
+const TIDE_PORTS_RETRY_S = 60;
+/** The last answer, for what the next one misses: the hours of a computed tide do not change. */
+let tidePortsBefore: TidePortsData | null = null;
 
 /**
  * The high and low waters of the ports of the map of the tides ($lib/tidePorts), what the gauges near them measure on top of the
  * computed tide, and two weeks of the coefficients the API estimates at Brest: about twenty-five requests to the API every ten
- * minutes at most, whatever the number of visitors, and none while nobody looks at the tides of France. A port or a gauge the
- * API did not answer for is left out; without any port it is an error.
+ * minutes at most, whatever the number of visitors, and none while nobody looks at the tides of France. A port the API did not
+ * answer for keeps the hours read before, or is left out, and the whole is asked again a minute later; a gauge it did not answer
+ * for is left out; without any port it is an error.
  */
 export function getTidePorts(): Promise<Cached<TidePortsData>> {
+	let whole = false;
 	return tideCache.get(
 		'tide-ports',
-		TTL_S.tides * 1000,
+		() => (whole ? TTL_S.tides : TIDE_PORTS_RETRY_S) * 1000,
 		async () => {
 			const hour = Math.floor(Date.now() / 3_600_000) * 3600;
 			const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 19) + 'Z';
@@ -1530,19 +1536,31 @@ export function getTidePorts(): Promise<Cached<TidePortsData>> {
 					.then(tidesFromApi)
 					.catch(() => null)
 			);
+			whole = known.length === TIDE_PORTS.length && brest.every(Boolean);
+			const before = whole ? null : tidePortsBefore;
 			const coefficients = brest
 				.flatMap((curve) => curve?.coefficients ?? [])
-				.filter((c, i, all) => all.findIndex((o) => Math.abs(o.t - c.t) < 3600) === i);
+				.concat(before?.coefficients.filter((c) => c.t >= hour - 25 * 3600) ?? [])
+				.filter((c, i, all) => all.findIndex((o) => Math.abs(o.t - c.t) < 3600) === i)
+				.sort((a, b) => a.t - b.t);
 			// One gauge serves several ports: it is said once, under its own name.
 			const gaps = read.flatMap((r) => (r.gap ? [r.gap] : []));
 			const once = gaps.filter((g, i) => gaps.findIndex((o) => o.station === g.station) === i);
 			const credits = [...known.map((r) => r.curve!.attribution), ...once.map((g) => g.attribution)];
-			return {
-				ports: known.map((r) => ({ id: r.port.id, extremes: r.curve!.extremes })),
+			const ports = read.flatMap((r) => {
+				if (r.curve) return [{ id: r.port.id, extremes: r.curve.extremes }];
+				const kept = before?.ports.find((p) => p.id === r.port.id);
+				return kept ? [kept] : [];
+			});
+			tidePortsBefore = {
+				ports,
 				gaps: once.map(({ station, cm, measured }) => ({ station, cm, measured })),
 				coefficients,
-				attributions: [...new Set(credits.filter((c): c is string => c !== null))]
+				attributions: [
+					...new Set([...credits.filter((c): c is string => c !== null), ...(before?.attributions ?? [])])
+				]
 			};
+			return tidePortsBefore;
 		},
 		PAGE
 	);

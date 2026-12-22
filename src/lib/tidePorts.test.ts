@@ -4,6 +4,7 @@ import {
 	atPort,
 	coefficientAt,
 	dayCoefficient,
+	instantOfDay,
 	journey,
 	journeyTime,
 	portNow,
@@ -150,5 +151,26 @@ describe('the sentence of the map of the tides', () => {
 		const after = full + 2.6 * 86_400;
 		expect(tideWhy('fr', after, true)).toContain('il y a deux jours');
 		expect(tideWhy('fr', after, false)).not.toContain('il y a deux jours');
+	});
+});
+
+describe('the instant a day of the two weeks takes the map to', () => {
+	const H = 3600;
+	const midnight = Date.UTC(2026, 11, 25, 23) / 1000; // 26 December in Paris
+	// Past + 48 h the ruler of time stops every six hours of UTC.
+	const ruler = Array.from({ length: 40 }, (_, i) => ({ t: Date.UTC(2026, 11, 23) / 1000 + i * 6 * H }));
+
+	it('stays in that day, at any hour of the reader', () => {
+		for (let quarter = 0; quarter < 96; quarter++) {
+			const at = instantOfDay(ruler, midnight, midnight + 24 * H, midnight + quarter * 900)!;
+			expect(at).toBeGreaterThanOrEqual(midnight);
+			expect(at).toBeLessThan(midnight + 24 * H);
+			expect(Math.abs(at - (midnight + quarter * 900))).toBeLessThanOrEqual(5 * H);
+		}
+	});
+
+	it('is none for a day the ruler, or the map, does not reach', () => {
+		expect(instantOfDay(ruler, midnight, midnight + H / 2, midnight)).toBeNull();
+		expect(instantOfDay([], midnight, midnight + 24 * H, midnight)).toBeNull();
 	});
 });

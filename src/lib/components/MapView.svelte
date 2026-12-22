@@ -20,7 +20,7 @@
 	// The map: OpenFreeMap base map, official warning zones (polygons or river sections) and hazards.
 	// MapLibre (code and stylesheet) is loaded after the page is shown, so that the text of the page comes first.
 	import { readSiteTheme } from '#lib/siteTheme.svelte.js';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import type {
@@ -2586,7 +2586,8 @@
 	});
 	$effect(() => {
 		void tideField;
-		if (ready) attachTideField();
+		// Untracked: it draws, and would come back at each instant drawn.
+		if (ready) untrack(attachTideField);
 	});
 	$effect(() => {
 		void relief;

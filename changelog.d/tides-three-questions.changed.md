@@ -7,3 +7,5 @@
   While the tides are drawn, every other layer steps back, not only the rain and the clouds: the alerts, the weather, the wind,
   the fires, the beaches and the ski. One button brings them back, as does turning a layer on or opening an alert; the counts of
   the alerts stay in view and the visitor's choices are not changed.
+  The points of the model along the coasts, whose curve opens at a touch, now show from closer (zoom 6.5), where they do not
+  cover the colours.

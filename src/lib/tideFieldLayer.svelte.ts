@@ -3,6 +3,7 @@
 // `/data/tide-ports.json` near the ports of France. Moving the time or changing the view asks nothing more. The code that draws
 // comes with the first tide shown, not with the page: most visits show none.
 import type { Map as MlMap } from 'maplibre-gl';
+import { untrack } from 'svelte';
 import type { Box } from './geo';
 import type { Lang } from './i18n';
 import {
@@ -31,6 +32,10 @@ const OLD_STYLE_KEY = 'vigie-tide-style';
 
 type Status = 'idle' | 'loading' | 'ok' | 'failed';
 
+/**
+ * What the page and the map call from their effects (`attach`, `move`, `sync`, `setTime`…) reads the state untracked: an effect that
+ * depended on the instant or the view would call it again at each hour of ▶, and stop the picture on its way.
+ */
 export class TideFieldLayer {
 	#on = $state(false);
 	#view = $state<TideView>('now');
@@ -40,6 +45,8 @@ export class TideFieldLayer {
 	/** The ruler's ▶ is on: the next instant is about to come. */
 	#playing = false;
 	#raf = 0;
+	/** The picture is on its way from one instant to the next. */
+	#running = false;
 	#theme: TidePaletteTheme = 'dark';
 	#lang: Lang = 'fr';
 	#mapView = $state.raw<Box | null>(null);
@@ -63,10 +70,12 @@ export class TideFieldLayer {
 		return this.#on;
 	}
 	set on(value: boolean) {
-		if (value === this.#on) return;
-		this.#on = value;
-		if (value) this.sync();
-		this.#draw();
+		untrack(() => {
+			if (value === this.#on) return;
+			this.#on = value;
+			if (value) this.sync();
+			this.#draw();
+		});
 	}
 
 	get view(): TideView {
@@ -123,8 +132,10 @@ export class TideFieldLayer {
 
 	attach(map: MlMap, ml: typeof import('maplibre-gl'), before?: TideBefore): void {
 		this.#attached = { map, ml, before };
-		this.#painter?.attach(map, ml, before);
-		this.#draw();
+		untrack(() => {
+			this.#painter?.attach(map, ml, before);
+			this.#draw();
+		});
 	}
 
 	detach(): void {
@@ -145,20 +156,22 @@ export class TideFieldLayer {
 	setTheme(theme: TidePaletteTheme): void {
 		if (theme === this.#theme) return;
 		this.#theme = theme;
-		this.#draw();
+		untrack(() => this.#draw());
 	}
 
 	setLang(lang: Lang): void {
 		if (lang === this.#lang) return;
 		this.#lang = lang;
-		this.#draw();
+		untrack(() => this.#draw());
 	}
 
 	/** Null: now. */
 	setTime(t: number | null): void {
-		if (t === this.#time) return;
-		this.#time = t;
-		this.#run();
+		untrack(() => {
+			if (t === this.#time) return;
+			this.#time = t;
+			this.#run();
+		});
 	}
 
 	/** ▶ or ❚❚: the sharp picture and its words wait for the end. */
@@ -166,16 +179,23 @@ export class TideFieldLayer {
 		if (playing === this.#playing) return;
 		this.#playing = playing;
 		// Stopped between two instants, the run goes to its end and draws it.
-		if (!playing && this.#shown === (this.#time ?? this.#shown)) this.#draw();
+		if (!playing && !this.#running) untrack(() => this.#draw());
 	}
 
 	move(view: Box | null): void {
-		this.#mapView = view;
-		this.#box = snapTideBox(view, this.meta?.latBounds);
-		if (this.#on) this.sync();
+		untrack(() => {
+			this.#mapView = view;
+			this.#box = snapTideBox(view, this.meta?.latBounds);
+			this.sync();
+		});
 	}
 
+	/** Every minute too: "now" moves on, and what is too old, or failed, is asked again. */
 	sync(): void {
+		untrack(() => this.#sync());
+	}
+
+	#sync(): void {
 		if (!this.#on) return;
 		this.#loadPainter();
 		const now = Date.now();
@@ -218,10 +238,12 @@ export class TideFieldLayer {
 			this.#draw();
 			return;
 		}
+		this.#running = true;
 		const started = performance.now();
 		const step = (now: number) => {
 			const x = Math.min(1, Math.max(0, (now - started) / RUN_MS));
 			this.#shown = from + (to - from) * x;
+			this.#running = x < 1;
 			if (x < 1 || this.#playing) this.#paint(true);
 			else this.#draw();
 			if (x < 1) this.#raf = requestAnimationFrame(step);
@@ -231,6 +253,7 @@ export class TideFieldLayer {
 
 	#draw(): void {
 		cancelAnimationFrame(this.#raf);
+		this.#running = false;
 		this.#shown = this.#time ?? Math.floor(Date.now() / 1000);
 		this.#paint(false);
 	}
@@ -269,7 +292,9 @@ export class TideFieldLayer {
 			if (this.#on) void this.#loadGrid(meta.version, this.#box);
 		} catch {
 			this.status = 'failed';
-			this.#painter?.clear();
+			// The last ones hold for days: the picture stays, and goes on with the clock.
+			if (this.meta) this.#draw();
+			else this.#painter?.clear();
 		}
 	}
 
@@ -277,7 +302,8 @@ export class TideFieldLayer {
 		const key = `${version}:${box}`;
 		if (this.#grids.has(key)) {
 			this.gridStatus = 'ok';
-			this.#draw();
+			// On its way to another instant, the picture takes this grid at its next step.
+			if (!this.#running) this.#draw();
 			return;
 		}
 		if (this.#inFlight.has(key)) return;

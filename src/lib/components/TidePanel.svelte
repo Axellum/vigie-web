@@ -10,7 +10,15 @@
 	import type { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import { TIDE_VIEWS } from '#lib/tideField.js';
 	import { keyGradient, RANGE_STEPS_M, TIDE_COLOURS } from '#lib/tideFieldPalette.js';
-	import { coefficientAt, dayCoefficient, journey, portNow, TIDE_PORTS, tideForce } from '#lib/tidePorts.js';
+	import {
+		coefficientAt,
+		dayCoefficient,
+		instantOfDay,
+		journey,
+		portNow,
+		TIDE_PORTS,
+		tideForce
+	} from '#lib/tidePorts.js';
 	import { tideClock, tideMetres, tideSentence, tideWhy } from '#lib/tideText.js';
 
 	let {
@@ -19,6 +27,7 @@
 		dark,
 		t,
 		isNow,
+		moments,
 		ontime
 	}: {
 		lang: Lang;
@@ -27,6 +36,8 @@
 		/** The instant of the map (epoch seconds). */
 		t: number;
 		isNow: boolean;
+		/** The instants the ruler of time can stop at. */
+		moments: readonly { t: number }[];
 		/** A day of the two weeks was chosen: the map goes to this instant. */
 		ontime: (t: number) => void;
 	} = $props();
@@ -80,12 +91,24 @@
 		});
 	});
 	const lastTime = $derived(field.times[field.times.length - 1] ?? 0);
-	/** The same hour of another day, inside what the map can draw. */
-	function pick(from: number) {
+	/** The instant of a day nearest the hour now looked at, that the ruler can stop at and the map can draw; null without one. */
+	function instantOf(from: number, to: number): number | null {
 		const at = new Date(t * 1000);
 		const then = new Date(from * 1000);
 		then.setHours(at.getHours(), at.getMinutes());
-		ontime(Math.min(then.getTime() / 1000, lastTime));
+		return instantOfDay(moments, from, Math.min(to, lastTime + 1), then.getTime() / 1000);
+	}
+	/** The arrows go from one question to the next, as in any group of radio buttons. */
+	function onViewKey(e: KeyboardEvent) {
+		const by =
+			{ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key as 'ArrowRight' | 'ArrowLeft'] ?? 0;
+		if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+		// The page's own arrows move the time.
+		e.preventDefault();
+		e.stopPropagation();
+		const next = (TIDE_VIEWS.indexOf(field.view) + by + TIDE_VIEWS.length) % TIDE_VIEWS.length;
+		field.setView(TIDE_VIEWS[next]);
+		(e.currentTarget as HTMLElement).parentElement?.querySelectorAll('button')[next]?.focus();
 	}
 </script>
 
@@ -99,6 +122,8 @@
 				type="button"
 				role="radio"
 				aria-checked={field.view === view}
+				tabindex={field.view === view ? 0 : -1}
+				onkeydown={onViewKey}
 				onclick={() => field.setView(view)}>{tr(`tide.view.${view}`)}</button
 			>
 		{/each}
@@ -207,17 +232,18 @@
 			<ul class="days">
 				{#each days as d (d.from)}
 					{@const name = day(d.from, { weekday: 'long', day: 'numeric', month: 'long' })}
+					{@const at = instantOf(d.from, d.to)}
 					{@const moon = tr(`tide.moon.${moonPhase(d.elongation)}`)}
 					<li>
 						<button
 							type="button"
 							class:on={t >= d.from && t < d.to}
 							aria-current={t >= d.from && t < d.to ? 'date' : undefined}
-							disabled={d.from > lastTime}
+							aria-disabled={at === null}
 							aria-label={d.value === null
 								? tr('tide.days.none', { day: name, phase: moon })
 								: tr('tide.days.day', { day: name, value: d.value, phase: moon })}
-							onclick={() => pick(d.from)}
+							onclick={() => at !== null && ontime(at)}
 						>
 							<svg viewBox="-9 -9 18 18" aria-hidden="true"
 								><circle r="8" /><path d={moonPath(d.elongation, 8)} /></svg
@@ -513,7 +539,7 @@
 		color: var(--ink);
 		cursor: pointer;
 	}
-	.days button:disabled {
+	.days button[aria-disabled='true'] {
 		cursor: default;
 	}
 	.days button.on {
