@@ -879,6 +879,8 @@
 		.sea-app:not(:has(.mapzone)) .details {
 			visibility: hidden;
 		}
+	}
+	@media (max-width: 640px) {
 		.sentence {
 			min-height: 4.05em;
 		}
