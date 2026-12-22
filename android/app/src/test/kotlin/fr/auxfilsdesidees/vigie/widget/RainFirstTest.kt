@@ -289,6 +289,11 @@ class RainFirstTest {
   }
 
   @Test
+  fun `the pages stand beside a list, without which the launcher keeps the swipe`() {
+    assertTrue("<ListView" in java.io.File("src/main/res/layout/widget_pages.xml").readText())
+  }
+
+  @Test
   fun `the taps of the shortcuts follow the picture when it is painted for a neighbouring size`() {
     assertEquals(RainArt.tiles(4, 374f), RainArt.tilesOn(4, 374f, 95f, 374f, 95f))
     // Eight dp lower: the picture is smaller and in the middle, and so are the taps.

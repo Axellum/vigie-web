@@ -146,7 +146,7 @@ private fun document(
   // One per place it opens and per widget: two intents that differ only by what they carry are the same to the system.
   fun tap(intent: Intent) =
     PendingIntent.getActivity(context, 31 * intent.toUri(Intent.URI_INTENT_SCHEME).hashCode() + appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-  return PagesDocument.remoteViews(
+  return PagesDocument.remoteViews(context.packageName, 
     (w * density).roundToInt(),
     (h * density).roundToInt(),
     density,

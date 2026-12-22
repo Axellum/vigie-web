@@ -22,6 +22,7 @@ import androidx.compose.remote.creation.actions.ValueFloatExpressionChange
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.SemanticsModifier
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import fr.auxfilsdesidees.vigie.R
 
 /**
  * Pages one above the other, as tall as the widget each, that the finger moves one at a time and that never rest between
@@ -32,6 +33,10 @@ import androidx.compose.remote.creation.profile.RcPlatformProfiles
  * gesture, nothing brings the page back, and the next gestures count their page from there. Here the rest is a whole number of pages by construction: at each touch the page under the
  * finger is rounded and gives the two ends of the gesture, one page before and one after, and a cancelled gesture ends as
  * one whose finger is lifted, on the nearest page.
+ *
+ * The launcher of Android 17 keeps a vertical swipe for itself (the list of apps, the notifications) unless the widget is one
+ * document and nothing else, or holds a list (`LauncherAppWidgetHostView.onLayout`): ours stands inside a layout of Glance, so
+ * [R.layout.widget_pages] holds an empty list beside it. Without it no page moves, and only a launcher shows it.
  */
 @RequiresApi(37)
 @SuppressLint("RestrictedApi")
@@ -42,13 +47,15 @@ internal object PagesDocument {
   /** A part of a page with its own tap, from [left] to [right] in pixels. */
   class Tile(val left: Int, val right: Int, val spoken: String, val tap: PendingIntent)
 
-  /** [pages] on a widget of [width] × [height] pixels, over [ground], which does not move. */
-  fun remoteViews(width: Int, height: Int, density: Float, ground: Bitmap?, pages: List<Page>): RemoteViews {
+  /** [pages] on a widget of [width] × [height] pixels, over [ground], which does not move; [app] is the package of the app. */
+  fun remoteViews(app: String, width: Int, height: Int, density: Float, ground: Bitmap?, pages: List<Page>): RemoteViews {
     val taps = LinkedHashMap<Int, PendingIntent>()
     val bytes = bytes(width, height, density, ground, pages, taps)
-    return RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(bytes)).build()).apply {
-      for ((id, tap) in taps) setOnClickPendingIntent(id, tap)
-    }
+    val document =
+      RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(bytes)).build()).apply {
+        for ((id, tap) in taps) setOnClickPendingIntent(id, tap)
+      }
+    return RemoteViews(app, R.layout.widget_pages).apply { addView(R.id.widget_pages, document) }
   }
 
   private fun bytes(width: Int, height: Int, density: Float, ground: Bitmap?, pages: List<Page>, taps: MutableMap<Int, PendingIntent>): ByteArray {
