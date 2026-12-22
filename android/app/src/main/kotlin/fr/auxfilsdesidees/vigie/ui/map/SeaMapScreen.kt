@@ -24,7 +24,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,7 +41,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -149,8 +147,7 @@ import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
-import fr.auxfilsdesidees.vigie.data.TideField
-import fr.auxfilsdesidees.vigie.data.TideFieldStyle
+import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindField
@@ -176,6 +173,7 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.resume
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -197,7 +195,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
  * phone's position when asked for, and the credits of the base map, always shown. It opens on the place shown by the
  * tabs; the system's back, or the arrow, goes back to them. Only the search stays at the top: everything else is under
  * one button at the foot of the map (the author's sketch « B revu », 02/12/2026), whose menu has a page for each part — the
- * activity, the rain radar, the wind measured and forecast, the towns' weather, the base map (the IGN's plan or its
+ * activity, the rain radar, the wind measured and forecast, the tides, the towns' weather, the base map (the IGN's plan or its
  * photographs instead of the dark plan) and the legend with every source. Its lines turn a layer on or off; the radar's
  * frise of time (Play and the slider) shows at the foot of the map only when chosen there. Each choice is kept.
  *
@@ -266,10 +264,11 @@ fun SeaMapScreen(
   var page by rememberSaveable { mutableStateOf<MenuPage?>(null) }
   // Where the wind's badges were laid out last: the view and the zoom (again after each move, and while zooming).
   var windView by remember { mutableStateOf<Pair<GeoBox, Double>?>(null) }
+  // The phone's animations are off: nothing runs on the map by itself.
+  val animationsOff = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
   // The forecast wind's trails, still when the phone's animations are off (the site's "reduce motion"), or on a phone too old to
   // draw them as triangles (Android 9 and before): stroked one by one, they are drawn once after each move.
   val flowEngine = remember {
-    val animationsOff = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     WindFlow(still = animationsOff || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
   }
 
@@ -282,6 +281,20 @@ fun SeaMapScreen(
     val m = map ?: return
     val bottom = if (open) sheetPx() else 0.0
     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).padding(0.0, if (open) topPx else 0.0, 0.0, bottom).build()))
+  }
+
+  /**
+   * For the tides, turned on too close to see more than one colour: a whole coast around the middle of the map, which goes up to
+   * where their bar does not hide it.
+   */
+  fun standBack() {
+    val m = map ?: return
+    val at = m.cameraPosition.target ?: return
+    if (m.cameraPosition.zoom <= TIDES_CLOSE_ZOOM) return
+    val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
+    val down = mapView.height / density.density * (0.5 - TIDES_AT)
+    val lat = TideFrame.unmercator(TideFrame.mercator(at.latitude) - down / dpPerDegree)
+    m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, at.longitude), TIDES_ZOOM), TIDES_BACK_MS)
   }
 
   /** The point touched, brought above the sheet when the sheet would hide it; the map stays where it is otherwise. */
@@ -330,6 +343,12 @@ fun SeaMapScreen(
           reveal(m, at, s.lat, s.lon)
         }
       }
+      // A port of the tides: its own curve, without another read.
+      is MapLayers.Pick.Port ->
+        TidePorts.byId(pick.id)?.let {
+          viewModel.open(SeaMapViewModel.Sheet.Port(it))
+          reveal(m, at, it.lat, it.lon)
+        }
       // The map touched elsewhere: the sheet and the menu close.
       null -> {
         viewModel.close()
@@ -352,6 +371,14 @@ fun SeaMapScreen(
   val townsSeen = remember { arrayOfNulls<Any>(1) }
   // The parts of the map under the search and the chips (above) and the cards (below), px: the towns' pills go elsewhere.
   val covers = remember { HashMap<String, TownPicker.Cover>() }
+  val tidePainter = remember(map) { map?.let { TidePainter(mapView, it, context.resources.displayMetrics, animationsOff) { covers.values.toList() } } }
+
+  /** A part of the screen over the map ([cover]; null: no longer): the ports' labels are placed again when it changes. */
+  fun setCover(part: String, cover: TownPicker.Cover?) {
+    if (covers[part] == cover) return
+    if (cover == null) covers.remove(part) else covers[part] = cover
+    tidePainter?.placeAgain()
+  }
   LaunchedEffect(mapView) {
     mapView.addOnDidFinishRenderingFrameListener { _, _, _ -> if (styleNow != null) timing.mark("first frame with the style") }
     mapView.addOnDidFinishRenderingMapListener { fully -> if (fully && styleNow != null) timing.mark("drawn with every tile") }
@@ -440,7 +467,6 @@ fun SeaMapScreen(
   DisposableEffect(ui.background, view) {
     val bars = view.context.activity()?.window?.let { WindowCompat.getInsetsController(it, view) }
     val light = ui.background == MapBackground.PlanIgn
-    viewModel.tideField.setTheme(light)
     bars?.isAppearanceLightStatusBars = light
     bars?.isAppearanceLightNavigationBars = light
     onDispose {
@@ -456,50 +482,42 @@ fun SeaMapScreen(
   }
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(resources.getString(R.string.map_background_failed), null) }
   val starredPins = remember(ui.activity, followedSpots, keptNearby) { if (ui.activity == MapActivity.Ski) keptNearby.toSet() else followedSpots }
-  LaunchedEffect(style, ui.pins, starredPins) {
+  // While the tides are on, the other layers step back, their choices kept: the colours and the lines of the sea are read alone.
+  val alone = tide.alone
+  LaunchedEffect(style, ui.pins, starredPins, alone) {
     style?.let {
-      MapLayers.show(it, ui.pins, starredPins, context)
+      MapLayers.show(it, if (alone) emptyList() else ui.pins, starredPins, context)
       if (ui.pins.isNotEmpty()) timing.mark("pins shown")
     }
   }
-  LaunchedEffect(style, followedPlaces) { style?.let { MapLayers.showPlaces(it, followedPlaces, context) } }
+  LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
+  // One of them turned on, or another activity chosen: it is asked for, and they all come back.
+  val chosenLayers = listOf(weather.rain, weather.wind, flow.on, towns.on)
+  var layersBefore by remember { mutableStateOf(chosenLayers to ui.activity) }
+  LaunchedEffect(chosenLayers, ui.activity) {
+    val (before, activity) = layersBefore
+    layersBefore = chosenLayers to ui.activity
+    if (activity != ui.activity || chosenLayers.zip(before).any { (now, was) -> now && !was }) viewModel.tideField.restoreOthers(true)
+  }
   LaunchedEffect(style, pickedPlace) { style?.let { MapLayers.showPicked(it, pickedPlace?.let { p -> p.lat to p.lon }) } }
   // The rain radar: the image shown, all of them once played or slid.
-  LaunchedEffect(style, weather.radar, weather.epoch, weather.preload) {
+  LaunchedEffect(style, weather.radar, weather.epoch, weather.preload, alone) {
     val s = style ?: return@LaunchedEffect
-    val radar = weather.radar
+    val radar = weather.radar.takeUnless { alone }
     MapLayers.showRadar(s, radar, weather.epoch, weather.preload) { frame -> viewModel.radarTiles(radar!!, frame) }
   }
   // The wind's badges kept on screen, the strongest first where two would touch.
-  LaunchedEffect(style, weather.windMap, windView, weather.unit) {
+  LaunchedEffect(style, weather.windMap, windView, weather.unit, alone) {
     val s = style ?: return@LaunchedEffect
     val (view, zoom) = windView ?: return@LaunchedEffect
     val radius = MapWeather.badgeRadius(zoom)
-    val points = weather.windMap?.points.orEmpty()
+    val points = if (alone) emptyList() else weather.windMap?.points.orEmpty()
     val kept = if (points.isEmpty()) emptyList() else withContext(Dispatchers.Default) { MapWeather.declutter(points, view, zoom, radius) }
     MapLayers.showWind(s, kept, radius, weather.unit, context)
   }
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
-  LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
-  // Open-ocean tide field layers: shaded hillshade, isolines, or 3D coastal prisms.
-  LaunchedEffect(style, tide.on, tide.style, tide.bitmap, tide.vectorsGeoJson, tide.prismsGeoJson, tide.gridQuad, tide.isLight) {
-    style?.let { MapLayers.showTideField(it, tide) }
-  }
-  // Reversible camera tilt when entering/leaving the 3D prisms style.
-  var tideTiltedByLayer by remember { mutableStateOf(false) }
-  LaunchedEffect(map, tide.on, tide.style) {
-    val m = map ?: return@LaunchedEffect
-    if (tide.on && tide.style == TideFieldStyle.Prisms) {
-      if (!tideTiltedByLayer && m.cameraPosition.tilt < 20.0) {
-        tideTiltedByLayer = true
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(TideField.PRISM_PITCH).build()), 450)
-      }
-    } else if (tideTiltedByLayer) {
-      tideTiltedByLayer = false
-      m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).tilt(0.0).build()), 350)
-    }
-  }
+  LaunchedEffect(style, pills, alone) { style?.let { MapLayers.showTowns(it, pills.takeUnless { alone }, context) } }
   // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
   // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
   // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
@@ -529,12 +547,20 @@ fun SeaMapScreen(
         }
       } finally {
         viewModel.weather.pause()
+        viewModel.tideField.pause()
       }
     }
   }
+  // The map of the tides, drawn while the map is shown and the layer on ([TidePainter] waits, off).
+  val lightMap = ui.background == MapBackground.PlanIgn
+  LaunchedEffect(owner, tidePainter, style, lightMap) {
+    val painter = tidePainter ?: return@LaunchedEffect
+    val s = style ?: return@LaunchedEffect
+    owner.repeatOnLifecycle(Lifecycle.State.STARTED) { painter.run(s, lightMap, viewModel.tideField.state) }
+  }
   // The forecast wind: its grids followed by the trails, about 30 images a second while the map is shown and the layer on;
   // nothing is computed while the app is in the background or the screen off (battery).
-  val flowGrids = flow.shown
+  val flowGrids = flow.shown.takeUnless { alone }
   LaunchedEffect(flowGrids) { flowEngine.setGrids(flowGrids.orEmpty()) }
   var flowTick by remember { mutableIntStateOf(0) }
   LaunchedEffect(owner, map, flowGrids != null) {
@@ -687,7 +713,8 @@ fun SeaMapScreen(
         }
       }
       is SeaMapViewModel.Sheet.Point,
-      is SeaMapViewModel.Sheet.RouteStop -> Unit
+      is SeaMapViewModel.Sheet.RouteStop,
+      is SeaMapViewModel.Sheet.Port -> Unit
     }
   }
 
@@ -710,10 +737,9 @@ fun SeaMapScreen(
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
     // The forecast wind's trails, over the map and under its cards, with nothing to touch: a touch goes to the map below.
     if (flowGrids != null) {
-      val lightFlow = ui.background == MapBackground.PlanIgn
-      val inks = if (lightFlow) WindField.INKS_LIGHT else WindField.INKS_DARK
-      val alphaScale = if (lightFlow) WindField.LIGHT_FLOW_ALPHA_SCALE else 1f
-      val widthScale = if (lightFlow) WindField.LIGHT_FLOW_WIDTH_SCALE else 1f
+      val inks = if (lightMap) WindField.INKS_LIGHT else WindField.INKS_DARK
+      val alphaScale = if (lightMap) WindField.LIGHT_FLOW_ALPHA_SCALE else 1f
+      val widthScale = if (lightMap) WindField.LIGHT_FLOW_WIDTH_SCALE else 1f
       val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND } }
       val mesh = remember { FlowMesh() }
       Spacer(
@@ -764,7 +790,7 @@ fun SeaMapScreen(
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {
           val y = it.positionInRoot().y
-          covers[TOP] = TownPicker.Cover(-FAR, -FAR, FAR, y)
+          setCover(TOP, TownPicker.Cover(-FAR, -FAR, FAR, y))
           routeTopOverlayPx = y.toInt().coerceAtLeast(0)
         }
       )
@@ -795,17 +821,17 @@ fun SeaMapScreen(
           if (routeSummaryVisible) routeBottomOverlayPx = it.size.height
           else if (!routeState.active || routeState.plan == null) routeBottomOverlayPx = 0
           if (sheet != null || routeSummaryVisible) {
-            covers[BOTTOM] = TownPicker.Cover(-FAR, it.positionInRoot().y, FAR, FAR)
-            covers.remove(LEFT)
-            covers.remove(RIGHT)
-          } else covers.remove(BOTTOM)
+            setCover(BOTTOM, TownPicker.Cover(-FAR, it.positionInRoot().y, FAR, FAR))
+            setCover(LEFT, null)
+            setCover(RIGHT, null)
+          } else setCover(BOTTOM, null)
         }
         .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      val rainShown = weather.rain && weather.area != null
-      val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind, flow = flowGrids != null)
-      val townsShown = towns.on && towns.near
+      val rainShown = weather.rain && weather.area != null && !alone
+      val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind && !alone, flow = flowGrids != null)
+      val townsShown = towns.on && towns.near && !alone
       // Beaches and ski areas among the towns' pills are OpenStreetMap's and the IGN's: credited whatever the base map.
       val placesShown = townsShown && extraPlaces.isNotEmpty()
       val piaf = rainShown && weather.radar?.hasNowcast == true
@@ -826,8 +852,7 @@ fun SeaMapScreen(
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
-          TideFieldWords.creditOf(tide, resources::getString) { id, m -> resources.getString(id, m) },
-        )
+        ) + TideFieldWords.creditsOf(tide, resources::getString) { id, m -> resources.getString(id, m) }
       // The credits in short, always on screen; touched, the menu opens on all of them.
       val shortCredits =
         listOfNotNull(
@@ -843,7 +868,6 @@ fun SeaMapScreen(
           if (townsShown) stringResource(R.string.map_credits_short_towns) else null,
           TideFieldWords.shortOf(tide, resources::getString),
         ).joinToString(" · ")
-      val lightMap = ui.background == MapBackground.PlanIgn
       val credits: @Composable () -> Unit = {
         ShortCredits(shortCredits, lightMap = lightMap) {
           menuOpen = true
@@ -871,7 +895,17 @@ fun SeaMapScreen(
               sources,
               viewModel,
               m.width(MENU_WIDTH).heightIn(max = menuHeight),
+              lightMap = lightMap,
+              centreLon = camera[1],
               onPage = { page = it },
+              // Turned on, the tides are looked at: their bar takes the menu's place, from far enough to see them travel.
+              onTides = { on ->
+                viewModel.tideField.show(on)
+                if (on) {
+                  menuOpen = false
+                  standBack()
+                }
+              },
               onLink = { url -> openExternalUri(context, url) },
               onBackground = {
                 viewModel.chooseBackground(it)
@@ -883,7 +917,7 @@ fun SeaMapScreen(
           // Upright, the menu opens above the buttons; sideways, left of them.
           if (menuOpen && !wide) menu(Modifier.align(Alignment.End))
           Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).onGloballyPositioned { covers[LEFT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f).onGloballyPositioned { setCover(LEFT, it.cover()) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
               if (townsShown && towns.moment > 0) {
                 TownMomentBadge(towns) {
                   menuOpen = true
@@ -891,10 +925,24 @@ fun SeaMapScreen(
                 }
               }
               if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+              // Upright, the menu takes its place: there is no room for both.
+              if (tide.on && (wide || !menuOpen)) {
+                TideBar(
+                  tide,
+                  viewModel.tideField,
+                  lightMap,
+                  brief = wide,
+                  onMore = {
+                    menuOpen = true
+                    page = MenuPage.Tides
+                  },
+                  modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                )
+              }
               credits()
             }
             if (menuOpen && wide) menu(Modifier)
-            Column(Modifier.onGloballyPositioned { covers[RIGHT] = it.cover() }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.onGloballyPositioned { setCover(RIGHT, it.cover()) }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
               Round(R.drawable.ic_locate, stringResource(R.string.map_locate)) { if (Locator.granted(context)) locate() else askPosition.launch(Locator.PERMISSION) }
               MenuButton(open = menuOpen, lit = weather.rain || weather.wind || flow.on || towns.on || tide.on) {
                 menuOpen = !menuOpen
@@ -916,7 +964,8 @@ fun SeaMapScreen(
               else Favourites.placeAt(choices, shown.place) != null
             }
             is SeaMapViewModel.Sheet.Point,
-            is SeaMapViewModel.Sheet.RouteStop -> false
+            is SeaMapViewModel.Sheet.RouteStop,
+            is SeaMapViewModel.Sheet.Port -> false
           }
         val sizeMode = sheetSize(shown, tall)
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
@@ -929,6 +978,7 @@ fun SeaMapScreen(
         SheetView(
           shown,
           viewModel,
+          tide = tide,
           nearby = nearby,
           followed = followed,
           starring = starring,
@@ -1031,6 +1081,7 @@ internal fun showAllHomeButton(sheet: SeaMapViewModel.Sheet.Point, tall: Boolean
 private fun SheetView(
   sheet: SeaMapViewModel.Sheet,
   viewModel: SeaMapViewModel,
+  tide: TideFieldModel.State,
   nearby: NearbyViewModel? = null,
   followed: Boolean,
   starring: Boolean,
@@ -1063,6 +1114,7 @@ private fun SheetView(
         stringResource(R.string.map_point) to
           listOfNotNull(point?.near?.let { stringResource(R.string.map_point_near, it) }, coordsText(sheet.place.lat, sheet.place.lon)).joinToString(" · ")
       is SeaMapViewModel.Sheet.RouteStop -> stringResource(R.string.route_chip) to null
+      is SeaMapViewModel.Sheet.Port -> sheet.port.name to stringResource(R.string.map_menu_tides)
     }
   val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
   var pulled by remember { mutableStateOf(0f) }
@@ -1097,7 +1149,7 @@ private fun SheetView(
         Text(name, color = VigieColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         where?.takeIf { it.isNotBlank() }?.let { Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
-      if (sheet !is SeaMapViewModel.Sheet.RouteStop && sheet !is SeaMapViewModel.Sheet.Point) {
+      if (sheet !is SeaMapViewModel.Sheet.RouteStop && sheet !is SeaMapViewModel.Sheet.Point && sheet !is SeaMapViewModel.Sheet.Port) {
         Box(
           Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
           contentAlignment = Alignment.Center,
@@ -1137,6 +1189,12 @@ private fun SheetView(
         }
         is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, tall, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
+        is SeaMapViewModel.Sheet.Port -> {
+          TidePortBody(sheet.port, tide)
+          SheetButton(R.drawable.ic_home, stringResource(R.string.map_tides_port_weather), filled = false, Modifier.fillMaxWidth()) {
+            viewModel.open(viewModel.townSheet(sheet.place))
+          }
+        }
       }
     }
   }
@@ -1424,7 +1482,10 @@ private fun MapMenu(
   sources: List<Pair<String, String?>>,
   viewModel: SeaMapViewModel,
   modifier: Modifier,
+  lightMap: Boolean,
+  centreLon: Double,
   onPage: (MenuPage?) -> Unit,
+  onTides: (Boolean) -> Unit,
   onLink: (String) -> Unit,
   onBackground: (MapBackground) -> Unit,
 ) {
@@ -1452,7 +1513,7 @@ private fun MapMenu(
           },
           onOpen = { onPage(MenuPage.Wind) },
         )
-        MenuRow({ MenuIcon(R.drawable.ic_waves, tide.on) }, stringResource(R.string.map_menu_tides), value = if (tide.on) stringResource(tideStyleName(tide.style)) else null, on = tide.on, onToggle = viewModel.tideField::show, onOpen = { onPage(MenuPage.Tides) })
+        MenuRow({ MenuIcon(R.drawable.ic_waves, tide.on) }, stringResource(R.string.map_menu_tides), value = if (tide.on) stringResource(tideViewName(tide.view)) else null, on = tide.on, onToggle = onTides, onOpen = { onPage(MenuPage.Tides) })
         MenuRow({ MenuIcon(R.drawable.ic_city, towns.on) }, stringResource(R.string.map_menu_towns), on = towns.on, onToggle = viewModel.townWeather::show, onOpen = { onPage(MenuPage.Towns) })
         MenuRule()
         MenuRow(
@@ -1485,7 +1546,8 @@ private fun MapMenu(
       }
       MenuPage.Tides -> {
         MenuHead(stringResource(R.string.map_menu_tides)) { onPage(null) }
-        TidesPage(tide, viewModel.tideField::show, viewModel.tideField::setStyle)
+        MenuRow({ MenuIcon(R.drawable.ic_waves, tide.on) }, stringResource(R.string.map_menu_tides), detail = stringResource(R.string.map_tides_detail), on = tide.on, onToggle = onTides)
+        TidesPage(tide, viewModel.tideField, lightMap, centreLon)
       }
       MenuPage.Towns -> {
         MenuHead(stringResource(R.string.map_menu_towns)) { onPage(null) }
@@ -1647,71 +1709,6 @@ private fun WindPage(weather: MapWeatherModel.State, flow: WindFieldModel.State,
     UnitChoice(unit, model::setUnit, Modifier.padding(end = 8.dp, top = 6.dp, bottom = 4.dp))
   }
 }
-
-/** The open-ocean tide field page: toggle, style chips (Relief / Isolines / 3D prisms), status and legend with its model. */
-@Composable
-private fun TidesPage(
-  tide: TideFieldModel.State,
-  onToggle: (Boolean) -> Unit,
-  onStyle: (TideFieldStyle) -> Unit,
-) {
-  MenuRow(
-    { MenuIcon(R.drawable.ic_waves, tide.on) },
-    stringResource(R.string.map_menu_tides),
-    detail = stringResource(R.string.map_tides_detail),
-    on = tide.on,
-    onToggle = onToggle,
-  )
-  if (!tide.on) return
-  val label = stringResource(R.string.map_tides_style_label)
-  Row(
-    Modifier.fillMaxWidth()
-      .padding(end = 8.dp, top = 6.dp, bottom = 6.dp)
-      .selectableGroup()
-      .semantics { contentDescription = label },
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-  ) {
-    TideFieldStyle.entries.forEach { st ->
-      val on = st == tide.style
-      Box(
-        Modifier.weight(1f)
-          .heightIn(min = 32.dp)
-          .clip(RoundedCornerShape(50))
-          .background(if (on) VigieColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
-          .border(1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, RoundedCornerShape(50))
-          .selectable(selected = on, role = Role.RadioButton) { onStyle(st) },
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          stringResource(tideStyleName(st)),
-          color = if (on) VigieColors.Accent else VigieColors.Text3,
-          fontSize = 12.sp,
-          fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-    }
-  }
-  when {
-    tide.unavailable -> MenuNote(stringResource(R.string.map_tides_unavailable), indent = false)
-    tide.failed && tide.meta == null -> MenuNote(stringResource(R.string.map_tides_failed), indent = false)
-    tide.loading && tide.vectorsGeoJson == TideField.EMPTY_FC && tide.prismsGeoJson == TideField.EMPTY_FC ->
-      MenuNote(stringResource(R.string.map_tides_loading), indent = false)
-    else -> {
-      if (tide.failed) MenuNote(stringResource(R.string.map_tides_failed), indent = false)
-      val resources = LocalResources.current
-      MenuNote(TideFieldWords.legendOf(tide, resources::getString) { id, m -> resources.getString(id, m) }, indent = false)
-    }
-  }
-}
-
-private fun tideStyleName(style: TideFieldStyle): Int =
-  when (style) {
-    TideFieldStyle.Shaded -> R.string.map_tides_style_shaded
-    TideFieldStyle.Isolines -> R.string.map_tides_style_isolines
-    TideFieldStyle.Prisms -> R.string.map_tides_style_prisms
-  }
 
 /** The name of a base map, as its line in the menu. */
 private fun backgroundName(b: MapBackground): Int =
@@ -2143,11 +2140,11 @@ private fun PhasePart(text: String, on: Boolean, dashed: Boolean, onClick: () ->
 }
 
 /** A mark under a legend's bar: its place along the bar (0 to 1), its text, aligned on it from the start (-1), the centre (0) or the end (1). */
-private class Mark(val at: Float, val text: String, val align: Int)
+internal class Mark(val at: Float, val text: String, val align: Int)
 
 /** The marks under a legend's bar, each at its place, kept inside the bar's width. */
 @Composable
-private fun Marks(marks: List<Mark>) {
+internal fun Marks(marks: List<Mark>) {
   Layout(
     content = { marks.forEach { Text(it.text, color = VigieColors.Text3, fontSize = 10.5.sp, lineHeight = 12.sp, maxLines = 1) } },
     modifier = Modifier.fillMaxWidth(),
@@ -2297,6 +2294,14 @@ private const val START_ZOOM = 9.5
 private const val SPOT_ZOOM = 12.5
 private const val TOWN_ZOOM = 11.0
 private const val LOCATE_ZOOM = 11.0
+
+/** Turned on closer than [TIDES_CLOSE_ZOOM], where the sea is of one colour, the tides are shown from [TIDES_ZOOM]: a whole coast. */
+private const val TIDES_CLOSE_ZOOM = 7.0
+private const val TIDES_ZOOM = 5.0
+private const val TIDES_BACK_MS = 900
+
+/** How far down the map the place looked at is then: between the search and the bar of the tides. */
+private const val TIDES_AT = 0.36
 /** France as a whole, when no place is shown. */
 private val FRANCE = listOf(46.6, 2.4, 4.8)
 private const val OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright"

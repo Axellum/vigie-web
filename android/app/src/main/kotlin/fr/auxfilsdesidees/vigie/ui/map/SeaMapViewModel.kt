@@ -40,6 +40,7 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.BeachState
@@ -96,13 +97,13 @@ class SeaMapViewModel(
   /** The forecast wind, drawn as trails: off until chosen, the choice kept on the phone. */
   val windField = WindFieldModel(viewModelScope, reader, FieldImage::pixels, clock, kept)
 
-  /** Open-ocean tide field layers (ADR 0104): off until chosen, choice and style kept on the phone. */
+  /** The map of the tides: off until chosen, the choice and its view kept on the phone. */
   val tideField = TideFieldModel(viewModelScope, reader, clock, kept, work)
 
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
-  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), a point picked, or a route stop. */
+  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), a point picked, a route stop, or a port and its tide. */
   sealed interface Sheet {
     data class Spot(val spot: CatalogueSpot) : Sheet
 
@@ -122,6 +123,12 @@ class SeaMapViewModel(
     data class Point(val place: Place, val opened: Boolean = false) : Sheet
 
     data class RouteStop(val index: Int) : Sheet
+
+    /** A port of the map of the tides: its tide is already read ([tideField]). */
+    data class Port(val port: TidePort) : Sheet {
+      val place: Place
+        get() = Place(port.name, port.lat, port.lon)
+    }
   }
 
   /** State for the "Trajet" / Route weather mode on the map. */
@@ -179,7 +186,7 @@ class SeaMapViewModel(
   fun open(sheet: Sheet) {
     _sheet.value = sheet
     sheetJob?.cancel()
-    if (sheet is Sheet.RouteStop) return
+    if (sheet is Sheet.RouteStop || sheet is Sheet.Port) return
     if (sheet is Sheet.Point && !sheet.opened) {
       _tall.value = false
       pickHintDone()
@@ -192,7 +199,8 @@ class SeaMapViewModel(
           is Sheet.Ski -> readTown(sheet.place)
           is Sheet.Town -> readTown(sheet.place)
           is Sheet.Point -> readTown(sheet.place)
-          is Sheet.RouteStop -> Unit
+          is Sheet.RouteStop,
+          is Sheet.Port -> Unit
         }
       }
     if (sheet is Sheet.Point) pickHintDone()
@@ -228,7 +236,8 @@ class SeaMapViewModel(
       is Sheet.Ski -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Point -> _towns.update { it - sheet.place.pointKey }
-      is Sheet.RouteStop -> return
+      is Sheet.RouteStop,
+      is Sheet.Port -> return
     }
     open(sheet)
   }

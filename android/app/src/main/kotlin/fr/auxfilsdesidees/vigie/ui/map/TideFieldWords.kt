@@ -3,29 +3,19 @@ package fr.auxfilsdesidees.vigie.ui.map
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.TideFieldMeta
-import fr.auxfilsdesidees.vigie.data.TideFieldStyle
+import fr.auxfilsdesidees.vigie.data.TidePortsData
 import fr.auxfilsdesidees.vigie.data.TideSources
 
 /**
- * The words of the open-ocean tide layer: what each style draws, and what its grid is computed with (`model` of
- * `/data/tide-field.json`, « FES2022b » or « EOT20 » as the API serves it, named as [TideSources] names it), never a model by
- * default; its credit in the app's language, with the link its `attribution` gives. [text] reads a string, [textWith] a string
+ * The credits of the map of the tides: what its grid is computed with (`model` of `/data/tide-field.json`, « FES2022b » or
+ * « EOT20 » as the API serves it, named as [TideSources] names it), never a model by default, in the app's language, with the
+ * link its `attribution` gives; and what the hours of the ports are computed with. [text] reads a string, [textWith] a string
  * with a name in it.
  */
 internal object TideFieldWords {
-  /** The legend under the styles: what is drawn, then « Modèle FES2022 (AVISO), pas pour la navigation. », or no model named. */
-  fun legend(style: TideFieldStyle, model: String?, text: (Int) -> String, textWith: (Int, String) -> String): String {
-    val drawn =
-      text(
-        when (style) {
-          TideFieldStyle.Shaded -> R.string.map_tides_legend_shaded
-          TideFieldStyle.Isolines -> R.string.map_tides_legend_isolines
-          TideFieldStyle.Prisms -> R.string.map_tides_legend_prisms
-        }
-      )
-    val tail = TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) } ?: text(R.string.map_tides_tail)
-    return "$drawn $tail"
-  }
+  /** The last line of the page: « Modèle FES2022 (AVISO), pas pour la navigation. », or no model named. */
+  fun tail(model: String?, text: (Int) -> String, textWith: (Int, String) -> String): String =
+    TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) } ?: text(R.string.map_tides_tail)
 
   /**
    * The credit in the menu, with the link it opens: « Marées · calcul Vigie avec FES2022 (AVISO) : le produit FES2022 Tide a été
@@ -39,17 +29,37 @@ internal object TideFieldWords {
     return words to TideSources.link(meta.model, meta.attribution)
   }
 
+  /**
+   * The credit of the ports' hours, of the gauges and of the coefficients, from the attributions the site gives: the sources the
+   * app knows, in its language, or the attributions as they are written when one of them names none of these.
+   */
+  fun portsCredit(ports: TidePortsData, text: (Int) -> String): Pair<String, String?> {
+    val said = ports.attributions.joinToString(" | ")
+    val parts = said.split(" | ").filter { it.isNotBlank() }
+    val model = if (parts.all { part -> PORT_SOURCES.any { it in part } }) PORT_SOURCES.filter { it in said }.joinToString(" + ") else null
+    val head = text(R.string.map_credits_tides_ports)
+    val words = TideSources.gridCredit(model, said)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
+    return words to (TideSources.links(said).firstOrNull { "shom.fr" in it } ?: TideSources.link(model, said))
+  }
+
+  private val PORT_SOURCES = listOf("FES2022", "EOT20", "REFMAR")
+
   /** The short credit, always on screen: what the grid is computed with (« FES2022 (AVISO) »), else « Marées ». */
   fun short(meta: TideFieldMeta, text: (Int) -> String): String = TideSources.names(meta.model) ?: text(R.string.map_credits_short_tides)
 
-  /** The tide's line among the map's credits: only while the layer is on and its grid is known. */
-  fun creditOf(tide: TideFieldModel.State, text: (Int) -> String, textWith: (Int, String) -> String): Pair<String, String?>? =
-    tide.meta?.takeIf { tide.on }?.let { credit(it, text, textWith) }
+  /** The tides' lines among the map's credits: only while the layer is on and its grid is known; the ports' when they are shown. */
+  fun creditsOf(tide: TideFieldModel.State, text: (Int) -> String, textWith: (Int, String) -> String): List<Pair<String, String?>> {
+    val meta = tide.meta?.takeIf { tide.on } ?: return emptyList()
+    return listOfNotNull(credit(meta, text, textWith), tide.portsNear?.let { portsCredit(it, text) })
+  }
 
-  /** The tide's short credit on the map: only while the layer is on and its grid is known. */
-  fun shortOf(tide: TideFieldModel.State, text: (Int) -> String): String? = tide.meta?.takeIf { tide.on }?.let { short(it, text) }
+  /** The tide's short credit on the map: only while the layer is on and its grid is known; the gauges' with the ports. */
+  fun shortOf(tide: TideFieldModel.State, text: (Int) -> String): String? {
+    val meta = tide.meta?.takeIf { tide.on } ?: return null
+    val gauges = tide.portsNear?.attributions.orEmpty().any { GAUGES in it }
+    val model = meta.model
+    return short(if (gauges && model != null && GAUGES !in model) meta.copy(model = "$model + $GAUGES") else meta, text)
+  }
 
-  /** The legend of the layer's page, for its style and its grid (no model named while the grid is not known). */
-  fun legendOf(tide: TideFieldModel.State, text: (Int) -> String, textWith: (Int, String) -> String): String =
-    legend(tide.style, tide.meta?.model, text, textWith)
+  private const val GAUGES = "REFMAR"
 }
