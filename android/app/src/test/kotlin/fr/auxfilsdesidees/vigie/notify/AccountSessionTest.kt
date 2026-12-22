@@ -155,6 +155,7 @@ class AccountSessionTest {
         listOf(followed("B phone", 47.0, -3.0), c, d),
         listOf(remote("p0", "A", 48.0, -4.0), remote("p1", "B", 47.0, -3.0), remote("p3", "D site", 45.0, 0.0)),
         base,
+        removed = setOf(a.place.pointKey),
       )
     assertEquals(listOf("p0"), plan.removeRemote.map { it.id })
     assertEquals(listOf("B phone"), plan.renameRemote.map { it.localName })
@@ -169,18 +170,49 @@ class AccountSessionTest {
     val other = followed("Autre", 48.0, 2.0)
     val account = listOf(remote("h", "Maison", 45.76, 4.84, "home"), remote("o", "Autre", 48.0, 2.0))
     val base = listOf(SyncedPlace("h", house.place.pointKey, "Maison", "Maison"), SyncedPlace("o", other.place.pointKey, "Autre", "Autre"))
-    val plan = PlacesSync.plan(listOf(other), account, base)
+    val plan = PlacesSync.plan(listOf(other), account, base, removed = setOf(house.place.pointKey))
     assertTrue(plan.removeRemote.isEmpty() && plan.changes.add.isEmpty())
     val again = PlacesSync.plan(listOf(other), account, plan.base)
     assertTrue(again.removeRemote.isEmpty() && again.changes.add.isEmpty() && again.addRemote.isEmpty())
   }
 
   @Test
-  fun `a phone that lost its list removes nothing`() {
+  fun `a place missing without having been removed comes back, and nothing leaves the account`() {
     val base = listOf(SyncedPlace("a", "48.0000,2.0000", "A", "A"), SyncedPlace("b", "47.0000,2.0000", "B", "B"))
-    val plan = PlacesSync.plan(emptyList(), listOf(remote("a", "A", 48.0, 2.0), remote("b", "B", 47.0, 2.0)), base)
-    assertTrue(plan.removeRemote.isEmpty())
-    assertEquals(2, plan.changes.add.size)
+    val account = listOf(remote("a", "A", 48.0, 2.0), remote("b", "B", 47.0, 2.0))
+    for (local in listOf(emptyList(), listOf(followed("Ici", 45.0, 1.0, here = true)))) {
+      val plan = PlacesSync.plan(local, account, base)
+      assertTrue(plan.removeRemote.isEmpty())
+      assertEquals(listOf("A", "B"), plan.changes.add.map { it.name })
+    }
+  }
+
+  @Test
+  fun `a place kept at a shared point is not lost when its neighbour leaves the account`() {
+    val town = followed("Ville", 45.76, 4.84)
+    val base =
+      listOf(
+        SyncedPlace("v", town.place.pointKey, "Ville", "Ville", lat = 45.76, lon = 4.84),
+        SyncedPlace("p", town.place.pointKey, "Plage", "Plage", hidden = true, lat = 45.76, lon = 4.84),
+      )
+    val plan = PlacesSync.plan(listOf(town), listOf(remote("p", "Plage", 45.76, 4.84)), base)
+    assertTrue(plan.changes.remove.isEmpty() && plan.removeRemote.isEmpty() && plan.addRemote.isEmpty())
+    assertEquals(listOf("p"), plan.base.filterNot { it.hidden }.map { it.id })
+  }
+
+  @Test
+  fun `two places that swapped their points both move, and a taken point never renames or re-adds`() {
+    val x = followed("X", 48.0, 2.0)
+    val y = followed("Y", 47.0, 2.0)
+    val base =
+      listOf(SyncedPlace("x", x.place.pointKey, "X", "X", lat = 48.0, lon = 2.0), SyncedPlace("y", y.place.pointKey, "Y", "Y", lat = 47.0, lon = 2.0))
+    val swapped = PlacesSync.plan(listOf(x, y), listOf(remote("x", "X", 47.0, 2.0), remote("y", "Y", 48.0, 2.0)), base)
+    assertEquals(setOf(x.place.pointKey, y.place.pointKey), swapped.changes.move.keys)
+    assertTrue(swapped.removeRemote.isEmpty() && swapped.renameRemote.isEmpty() && swapped.addRemote.isEmpty())
+
+    val onto = PlacesSync.plan(listOf(x, y), listOf(remote("x", "X", 47.0, 2.0), remote("y", "Y", 47.0, 2.0)), base)
+    assertEquals(setOf(x.place.pointKey), onto.changes.remove)
+    assertTrue(onto.removeRemote.isEmpty() && onto.renameRemote.isEmpty() && onto.addRemote.isEmpty())
   }
 
   @Test
@@ -213,13 +245,6 @@ class AccountSessionTest {
   }
 
   @Test
-  fun `places removed while « Ici » stays are removed from the account`() {
-    val base = listOf(SyncedPlace("a", "48.0000,2.0000", "A", "A"), SyncedPlace("b", "47.0000,2.0000", "B", "B"))
-    val plan = PlacesSync.plan(listOf(followed("Ici", 45.0, 1.0, here = true)), listOf(remote("a", "A", 48.0, 2.0), remote("b", "B", 47.0, 2.0)), base)
-    assertEquals(listOf("a", "b"), plan.removeRemote.map { it.id })
-  }
-
-  @Test
   fun `a sync sends removals by id, keeps what failed for later and remembers the rest`() = runTest {
     val prefs = MemoryPrefs()
     val requests = mutableListOf<Triple<String, String, String?>>()
@@ -246,7 +271,11 @@ class AccountSessionTest {
     session.syncPlaces({ local }) { applied += it }
     assertEquals(listOf("Nice"), applied.single().add.map { it.name })
 
+    local = local + followed("Nice", 43.71, 7.262)
+    session.syncPlaces({ local }) { applied += it }
     // Nice removed on the phone while the server is down: asked again next time, and not brought back.
+    local = local.dropLast(1)
+    session.noteRemoved(Place("Nice", 43.71, 7.262).pointKey)
     offline = true
     session.syncPlaces({ local }) { applied += it }
     offline = false

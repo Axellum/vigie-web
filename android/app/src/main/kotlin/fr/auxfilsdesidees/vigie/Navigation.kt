@@ -91,6 +91,7 @@ fun MainNavigation(
       bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
       phone = { if (Locator.granted(context)) Locator.locate(context)?.let { it.latitude to it.longitude } else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
+      onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
       describeError = { err ->
         when (err) {
           is ApiException -> context.getString(R.string.error_server_status, err.status)

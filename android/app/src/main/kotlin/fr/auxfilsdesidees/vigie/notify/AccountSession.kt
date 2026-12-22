@@ -233,8 +233,8 @@ class AccountServer(
     return parsed to raw
   }
 
-  /** Adds one place (`POST /account/app/places`) and answers its id; null on 401. */
-  suspend fun addAccountPlace(token: String, place: Place, home: Boolean): String? {
+  /** Adds one place (`POST /account/app/places`) and answers it as the account keeps it; null on 401. */
+  suspend fun addAccountPlace(token: String, place: Place, home: Boolean): AccountPlace? {
     val body = buildJsonObject {
         put("name", PlacesSync.nameOf(place))
         put("lat", place.lat)
@@ -246,7 +246,9 @@ class AccountServer(
     val answer = send("POST", "$base/places", token, body)
     if (answer.status == 401) return null
     val o = parse(check(answer).body) ?: throw AccountServerException(answer.status)
-    return o.text("id") ?: throw AccountServerException(answer.status)
+    val id = o.text("id") ?: throw AccountServerException(answer.status)
+    return parsePlaces(o["places"] as? JsonArray).firstOrNull { it.id == id }
+      ?: AccountPlace(id, PlacesSync.nameOf(place), if (home) "home" else "place", place.lat, place.lon, 25, null)
   }
 
   /** Renames one place (`POST /account/app/places` `{ id, name }`); false on 401. */
@@ -442,6 +444,15 @@ class AccountSession(
     return AccountState.SignedIn(updated.first)
   }
 
+  /** The person removed the place at [key]: the only way a place leaves the account from this phone. */
+  fun noteRemoved(key: String) {
+    if (token != null) writeRemoved(removedKeys() + key)
+  }
+
+  private fun removedKeys(): Set<String> = prefs.read(KEY_REMOVED)?.split(';')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+  private fun writeRemoved(keys: Set<String>) = prefs.write(KEY_REMOVED, keys.joinToString(";"))
+
   /**
    * Makes the phone's places and the account's agree, both ways: additions, removals and new names ([PlacesSync]). The
    * phone's changes go to [apply] before the new agreement is kept, so that a sync cut short is done again, not half
@@ -460,7 +471,8 @@ class AccountSession(
       if ((runCatching { Json.parseToJsonElement(loaded.second) }.getOrNull() as? JsonObject)?.containsKey("places") != true) return@withLock null
       prefs.write(KEY_ACCOUNT, loaded.second)
       val mine = local()
-      val plan = PlacesSync.plan(mine, loaded.first.places, PlacesSync.decode(prefs.read(KEY_PLACES)))
+      val removed = removedKeys()
+      val plan = PlacesSync.plan(mine, loaded.first.places, PlacesSync.decode(prefs.read(KEY_PLACES)), removed)
       val agreed = plan.base.associateBy { it.id }.toMutableMap()
       var skippedFull = 0
 
@@ -475,9 +487,8 @@ class AccountSession(
       }
       for (f in plan.addRemote) {
         try {
-          val id = server.addAccountPlace(known, f.place, f.home) ?: break
-          val name = PlacesSync.nameOf(f.place)
-          agreed[id] = SyncedPlace(id, f.place.pointKey, name, name)
+          val kept = server.addAccountPlace(known, f.place, f.home) ?: break
+          agreed[kept.id] = SyncedPlace(kept.id, f.place.pointKey, PlacesSync.nameOf(f.place), kept.name, lat = kept.lat, lon = kept.lon)
         } catch (err: CancellationException) {
           throw err
         } catch (err: AccountServerException) {
@@ -489,7 +500,12 @@ class AccountSession(
 
       if (!plan.changes.isEmpty) apply(plan.changes)
       // A sign-out during the calls leaves nothing behind.
-      if (token == known) prefs.write(KEY_PLACES, PlacesSync.encode(agreed.values.toList()))
+      if (token == known) {
+        prefs.write(KEY_PLACES, PlacesSync.encode(agreed.values.toList()))
+        // Only the removals the server has not taken yet stay, and those made during the calls.
+        val waiting = plan.removeRemote.filter { it.id in agreed }.map { it.key }.toSet()
+        writeRemoved(removedKeys() - (removed - waiting))
+      }
       PlacesSyncResult(skippedFull)
     }
 
@@ -532,6 +548,7 @@ class AccountSession(
     clearLegacyKeys()
     // What was agreed with another account says nothing about this one.
     prefs.write(KEY_PLACES, "")
+    prefs.write(KEY_REMOVED, "")
     prefs.write(KEY_SESSION, res.token)
     prefs.write(KEY_ACCOUNT, res.rawAccountJson)
     prefs.write(KEY_FCM, "")
@@ -562,6 +579,7 @@ class AccountSession(
     prefs.write(KEY_ACCOUNT, "")
     prefs.write(KEY_FCM, "")
     prefs.write(KEY_PLACES, "")
+    prefs.write(KEY_REMOVED, "")
     return AccountState.SignedOut
   }
 
@@ -570,6 +588,7 @@ class AccountSession(
     const val KEY_ACCOUNT = "account_last"
     const val KEY_FCM = "account_token"
     const val KEY_PLACES = "account_places_synced"
+    const val KEY_REMOVED = "account_places_removed"
 
     /** One sync at a time, whichever screen asks. */
     private val syncing = Mutex()

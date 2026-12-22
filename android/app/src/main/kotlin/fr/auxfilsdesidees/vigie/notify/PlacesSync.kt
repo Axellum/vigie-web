@@ -20,8 +20,8 @@ import kotlinx.serialization.json.put
  * account this phone does not show, so never one it may remove: the home taken off the phone, or a second place at a point
  * already taken (the account rounds its points to about 1 km).
  *
- * Without this memory, a place missing on one side cannot be told apart from a place added on the other, and every
- * removal comes back.
+ * A place of the account leaves it only when the person removed it in the app: that is written down as it happens, never
+ * guessed from a place missing on the phone. A list lost, late or half saved then costs nothing: the places come back.
  */
 data class SyncedPlace(
   val id: String,
@@ -53,7 +53,10 @@ data class PlacesPlan(
   val base: List<SyncedPlace>,
 )
 
-/** A three-way comparison of the phone's places, the account's and the last agreement. « Ici » is never part of it. */
+/**
+ * What to do on both sides, from the phone's places, the account's, the last agreement and the points the person removed.
+ * « Ici » is never part of it.
+ */
 object PlacesSync {
   /** The account keeps a home at about 1 km: half of that, plus the rounding of a double. */
   private const val SAME_POINT_DEG = 0.0051
@@ -62,84 +65,104 @@ object PlacesSync {
 
   fun nameOf(place: Place): String = place.sentName.take(60)
 
-  fun plan(local: List<FollowedPlace>, remote: List<AccountPlace>, base: List<SyncedPlace>): PlacesPlan {
-    val mine = local.filterNot { it.place.here }
-    // The app never empties its list, « Ici » included: a list with nothing at all was lost, and removes nothing.
-    val known = if (local.isEmpty()) emptyList() else base
-    val byKey = mine.associateBy { it.place.pointKey }.toMutableMap()
+  fun plan(
+    local: List<FollowedPlace>,
+    remote: List<AccountPlace>,
+    base: List<SyncedPlace>,
+    removed: Set<String> = emptySet(),
+  ): PlacesPlan {
+    val byKey = local.filterNot { it.place.here }.associateBy { it.place.pointKey }.toMutableMap()
     val byId = remote.associateBy { it.id }.toMutableMap()
-    // The points the phone holds: a second place of the account at one of them is not shown, and never removed.
-    val taken = byKey.keys.toMutableSet()
+    // A place removed then put back is no removal any more.
+    val gone = removed - byKey.keys
 
-    val remove = mutableSetOf<String>()
-    val rename = mutableMapOf<String, String>()
-    val move = mutableMapOf<String, AccountPlace>()
     val removeRemote = mutableListOf<SyncedPlace>()
     val renameRemote = mutableListOf<SyncedPlace>()
+    val rename = mutableMapOf<String, String>()
     val agreed = mutableListOf<SyncedPlace>()
+    val movers = mutableListOf<Pair<String, SyncedPlace>>()
+    // Places of the phone whose account record went away: removed, unless the account holds another one there.
+    val orphans = mutableSetOf<String>()
+    // Records the phone does not show: they pair with a place of the phone when one is there.
+    val shelved = mutableMapOf<String, SyncedPlace>()
 
-    for (b in known.sortedBy { it.hidden }) {
+    for (b in base.filterNot { it.hidden }) {
       val r = byId.remove(b.id)
-      val f = byKey.remove(b.key)
+      val f = byKey[b.key]
       if (r == null) {
-        if (f != null && !b.hidden) {
-          remove += b.key
-        }
+        if (f != null) orphans += b.key
         continue
       }
       val seen = b.copy(lat = r.lat, lon = r.lon)
-      val moved = b.lat != null && b.lon != null && (abs(r.lat - b.lat) > MOVED_DEG || abs(r.lon - b.lon) > MOVED_DEG)
-      when {
-        b.hidden ->
-          if (f != null) {
-            agreed += seen.copy(hidden = false, localName = nameOf(f.place), remoteName = r.name)
-          } else if (moved && Place(r.name, r.lat, r.lon).pointKey !in taken) {
-            byId[r.id] = r
-          } else {
-            agreed += seen
-          }
-        // Another entry holds this point: the phone shows one place there.
-        f == null && b.key in taken -> agreed += seen.copy(hidden = true)
-        f == null -> if (r.kind == HOME) agreed += seen.copy(hidden = true) else removeRemote += b
-        moved -> {
-          // Moved on the site: the phone's place goes there, with its alerts.
-          val key = Place(r.name, r.lat, r.lon).pointKey
-          move[b.key] = r
-          taken += key
-          agreed += seen.copy(key = key, localName = r.name.take(60), remoteName = r.name)
+      if (f == null) {
+        when {
+          // Missing without having been removed: it comes back.
+          b.key !in gone -> byId[r.id] = r
+          r.kind == HOME -> agreed += seen.copy(hidden = true)
+          else -> removeRemote += b
         }
-        else -> {
-          val name = nameOf(f.place)
-          when {
-            name != b.localName && name != r.name -> {
-              // The old agreement stays until the server took the new name.
-              renameRemote += seen.copy(localName = name)
-              agreed += seen
-            }
-            r.name != b.remoteName && r.name != name -> {
-              rename[b.key] = r.name
-              agreed += seen.copy(localName = r.name.take(60), remoteName = r.name)
-            }
-            else -> agreed += seen.copy(localName = name, remoteName = r.name)
-          }
-        }
+        continue
       }
+      byKey.remove(b.key)
+      val name = nameOf(f.place)
+      val renamedHere = name != b.localName && name != r.name
+      val moved = b.lat != null && b.lon != null && (abs(r.lat - b.lat) > MOVED_DEG || abs(r.lon - b.lon) > MOVED_DEG)
+      val next =
+        when {
+          renamedHere -> seen.copy(localName = name).also { renameRemote += it }
+          r.name != b.remoteName && r.name != name -> {
+            rename[b.key] = r.name
+            seen.copy(localName = r.name.take(60), remoteName = r.name)
+          }
+          else -> seen.copy(localName = name, remoteName = r.name)
+        }
+      if (moved) movers += b.key to next else agreed += next
+    }
+
+    for (b in base.filter { it.hidden }) {
+      val r = byId.remove(b.id) ?: continue
+      shelved[r.id] = b.copy(lat = r.lat, lon = r.lon, remoteName = r.name)
     }
 
     // What neither side had agreed on: the same point is the same place, the nearest first, one for one.
     val addRemote = mutableListOf<FollowedPlace>()
+    val remove = mutableSetOf<String>()
+    val shown = remote.associateBy { it.id }
     for (f in byKey.values) {
       val twin =
-        byId.values
+        (byId.values + shelved.keys.mapNotNull { shown[it] })
           .filter { abs(it.lat - f.place.lat) <= SAME_POINT_DEG && abs(it.lon - f.place.lon) <= SAME_POINT_DEG }
           .minByOrNull { abs(it.lat - f.place.lat) + abs(it.lon - f.place.lon) }
-      if (twin == null) {
-        addRemote += f
-      } else {
-        byId.remove(twin.id)
-        agreed += SyncedPlace(twin.id, f.place.pointKey, nameOf(f.place), twin.name, lat = twin.lat, lon = twin.lon)
+      when {
+        twin != null -> {
+          byId.remove(twin.id)
+          shelved.remove(twin.id)
+          agreed += SyncedPlace(twin.id, f.place.pointKey, nameOf(f.place), twin.name, lat = twin.lat, lon = twin.lon)
+        }
+        f.place.pointKey in orphans -> remove += f.place.pointKey
+        else -> addRemote += f
       }
     }
+    agreed += shelved.values
+
+    // The points the phone holds once the removals are done, the places that move not counted.
+    val movingFrom = movers.map { it.first }.toSet()
+    val taken = local.map { it.place.pointKey }.filterNot { it in remove || it in movingFrom }.toMutableSet()
+    val move = mutableMapOf<String, AccountPlace>()
+    for ((key, b) in movers) {
+      val r = shown.getValue(b.id)
+      val to = Place(r.name, r.lat, r.lon).pointKey
+      if (taken.add(to)) {
+        val name = if (b.localName != r.name && renameRemote.any { it.id == b.id }) b.localName else r.name
+        move[key] = r.copy(name = name)
+        agreed += b.copy(key = to)
+      } else {
+        // The phone already shows a place there: this one leaves the phone and stays in the account.
+        remove += key
+        agreed += b.copy(key = to, hidden = true)
+      }
+    }
+
     val add = mutableListOf<AccountPlace>()
     for (r in byId.values) {
       val key = Place(r.name, r.lat, r.lon).pointKey
@@ -148,12 +171,8 @@ object PlacesSync {
       agreed += SyncedPlace(r.id, key, r.name.take(60), r.name, hidden = !free, lat = r.lat, lon = r.lon)
     }
 
-    // The app keeps at least one place: the last one stays, and stays agreed so that it is not sent back to the account.
-    if (remove.isNotEmpty() && remove.size == local.size && add.isEmpty()) {
-      val kept = remove.first()
-      remove -= kept
-      agreed += known.first { it.key == kept }
-    }
+    // The app keeps at least one place: the last one stays.
+    if (remove.isNotEmpty() && remove.size == local.size && add.isEmpty()) remove -= remove.first()
     return PlacesPlan(PlaceChanges(remove, rename, add, move), removeRemote, renameRemote, addRemote, agreed)
   }
 

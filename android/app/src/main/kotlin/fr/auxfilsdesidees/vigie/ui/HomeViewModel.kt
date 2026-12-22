@@ -136,6 +136,7 @@ class HomeViewModel(
   private val clock: () -> Long = System::currentTimeMillis,
   private val initialForceRefresh: Boolean = false,
   private val describeError: (Exception) -> String = Companion::describe,
+  private val onPlaceRemoved: (String) -> Unit = {},
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -417,10 +418,15 @@ class HomeViewModel(
     }
     // Not through `mark`: the site's names may be longer than the ones typed here.
     changes.rename.forEach { (key, name) -> change(key) { it.copy(place = it.place.copy(name = name.take(60))) } }
-    changes.move.forEach { (key, rp) ->
-      val place = Place(rp.name.take(60), rp.lat, rp.lon)
-      if (next.places.none { it.key == place.pointKey }) change(key) { it.copy(place = place, spots = spotsAt(rp), parked = emptyList()) }
-    }
+    // All at once, so that two places that swapped their points both move.
+    next =
+      next.copy(
+        places =
+          next.places.map { f ->
+            val rp = changes.move[f.key]?.takeIf { !f.place.here } ?: return@map f
+            f.copy(place = Place(rp.name.take(60), rp.lat, rp.lon), spots = spotsAt(rp), parked = emptyList())
+          }
+      )
     changes.add.forEach { rp ->
       val place = Place(rp.name.take(60), rp.lat, rp.lon)
       if (next.places.any { it.key == place.pointKey }) return@forEach
@@ -434,10 +440,14 @@ class HomeViewModel(
         }
     }
     if (next != before) save(next)
+    // A moved place is read again under its new point.
+    val movedTo = changes.move.values.map { Place(it.name.take(60), it.lat, it.lon).pointKey }.toSet()
+    (changes.move.keys + movedTo).forEach { key -> jobs.remove(key)?.cancel(); readAtMs.remove(key); startedAtMs.remove(key) }
+    _app.update { app -> app.copy(states = app.states - changes.move.keys - movedTo) }
     // Removals last: the new places make room, the app keeping at least one.
-    changes.remove.forEach { key ->
+    changes.remove.filterNot { it in movedTo }.forEach { key ->
       val index = _app.value.choices.places.indexOfFirst { it.key == key && !it.place.here }
-      if (index >= 0 && _app.value.choices.places.size > 1) removePlace(index)
+      if (index >= 0 && _app.value.choices.places.size > 1) dropPlace(index)
     }
     val after = _app.value.choices
     if (after == before) return
@@ -538,7 +548,14 @@ class HomeViewModel(
       null
     }
 
+  /** A place the person takes away: the account learns it at the next sync. */
   fun removePlace(index: Int) {
+    val gone = _app.value.choices.places.getOrNull(index) ?: return
+    if (!gone.place.here) onPlaceRemoved(gone.key)
+    dropPlace(index)
+  }
+
+  private fun dropPlace(index: Int) {
     val choices = _app.value.choices
     val gone = choices.places.getOrNull(index) ?: return
     jobs.remove(gone.key)?.cancel()
