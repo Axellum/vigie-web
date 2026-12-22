@@ -1395,6 +1395,70 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			expect(told(shown)).toEqual([]);
 		});
 
+		describe('at the point of another place with another bell', () => {
+			// The app sends the town as the name of « Ici »: at home, both places have the same.
+			const phoneAndHome = async (minLevel: string, start: object) => {
+				const token = makeToken('bells');
+				const at = (here: object, moved?: true) => {
+					const parsed = parseAppDevice({
+						token,
+						lang: 'fr',
+						places: [
+							{ ...pau, radiusKm: 10, minLevel },
+							{ ...here, radiusKm: 10, moved }
+						]
+					});
+					if (parsed instanceof AppDeviceError) throw parsed;
+					return parsed;
+				};
+				const secret = await registerAppDevice(sql, at(start), 100);
+				const shown = phone();
+				await run(morning, bulletin(RECORDED_STAMP, morning));
+				expect(told(shown)).toEqual([]);
+				return { shown, go: (here: object) => updateAppDevice(sql, secret, at(here, true)) };
+			};
+
+			it('has its own: told on arrival at a home kept for its rain alone', async () => {
+				const { shown, go } = await phoneAndHome('NONE', sabres);
+				await go(pau);
+				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+				expect(shown.map((m) => m.body)).toContain('Pau');
+				expect(told(shown)).toEqual(OF_64);
+				await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual([]);
+
+				// Elsewhere in the 64: nothing is said again.
+				await go(navarrenx);
+				await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual([]);
+			});
+
+			it('has its own: told at the first place after that home', async () => {
+				const { shown, go } = await phoneAndHome('NONE', pau);
+				await go(sabres);
+				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual(['40-2', '40-3', '40-9']);
+			});
+
+			it('has its own level: a home told from orange on says nothing of the yellow, and one notification names them once', async () => {
+				const { shown, go } = await phoneAndHome('ORANGE', sabres);
+				await go(pau);
+				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual(OF_64);
+
+				const now = at('2026-12-20T15:05:00Z');
+				await run(
+					now,
+					bulletin('2026-12-20T15:00:00Z', now, {
+						change: (id, p) => {
+							if (id.startsWith('MF-VIGILANCE-64-1-')) p.level = 'ORANGE';
+						}
+					})
+				);
+				expect(shown.map((m) => [avis(m.tag), m.body])).toEqual([['64-1', 'Pau']]);
+			});
+		});
+
 		it('a warning told where it is, that leaves its circle and comes back, is told again as for any place', async () => {
 			const { shown } = await phoneInTheLandes();
 			await sql`update zones set created_at = ${at('2026-12-20T09:00:00Z')} where device_id is not null`;

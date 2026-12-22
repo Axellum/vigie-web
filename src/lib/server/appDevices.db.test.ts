@@ -126,6 +126,18 @@ describe('what the app sends', () => {
 		expect(device([], { timeZone: 'Mars/Olympus' }).timeZone).toBeNull();
 	});
 
+	it('keeps both places at one point when the second follows more than the first', () => {
+		const levels = (...minLevels: string[]) =>
+			device(minLevels.map((minLevel) => ({ ...lorient, minLevel }))).places.map((p) => p.minLevel);
+		// A home kept for its rain alone, or told from orange on, and « Ici » with every warning.
+		expect(levels('NONE', 'YELLOW')).toEqual(['NONE', 'YELLOW']);
+		expect(levels('ORANGE', 'YELLOW')).toEqual(['ORANGE', 'YELLOW']);
+		expect(levels('NONE', 'RED', 'ORANGE', 'YELLOW', 'NONE')).toEqual(['NONE', 'RED', 'ORANGE', 'YELLOW']);
+		// One place already told of what the other asks for is enough.
+		expect(levels('YELLOW', 'ORANGE', 'YELLOW', 'NONE')).toEqual(['YELLOW']);
+		expect(levels('NONE', 'NONE')).toEqual(['NONE']);
+	});
+
 	it('takes a place without official warning, for its alerts on criteria: a zone of no kind, matched by nothing', async () => {
 		expect(device([{ ...lorient, minLevel: 'NONE' }]).places[0].minLevel).toBe('NONE');
 		const secret = await registerAppDevice(sql, device([{ ...lorient, minLevel: 'NONE' }]), 100);
