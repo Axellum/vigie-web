@@ -104,6 +104,13 @@ internal object RainArt {
     return List(n) { i -> (12 + i * (each + 6)).let { it to it + each } }
   }
 
+  /** Where the [tiles] of a page painted at [pw] × [ph] are seen on a widget of [w] × [h], which holds the picture whole in its middle. */
+  fun tilesOn(n: Int, pw: Float, ph: Float, w: Float, h: Float): List<Pair<Float, Float>> {
+    val k = minOf(w / pw, h / ph)
+    val left = (w - pw * k) / 2
+    return tiles(n, pw).map { (a, b) -> left + a * k to left + b * k }
+  }
+
   /**
    * The pixels one page may take on a [screen] of so many: the system refuses a widget whose pictures weigh more than one and a
    * half screens. Counted: the pages for two shapes of the widget (upright and lying: the two upright ones share theirs,

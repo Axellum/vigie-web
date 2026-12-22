@@ -289,6 +289,16 @@ class RainFirstTest {
   }
 
   @Test
+  fun `the taps of the shortcuts follow the picture when it is painted for a neighbouring size`() {
+    assertEquals(RainArt.tiles(4, 374f), RainArt.tilesOn(4, 374f, 95f, 374f, 95f))
+    // Eight dp lower: the picture is smaller and in the middle, and so are the taps.
+    val low = RainArt.tilesOn(4, 374f, 95f, 374f, 87f)
+    assertEquals(26.7f, low.first().first, 0.1f)
+    assertEquals(100.5f, low.first().second, 0.1f)
+    assertEquals(374f - 15.7f - 22 * 87 / 95f, low.last().second, 0.1f)
+  }
+
+  @Test
   fun `a dark widget one sees the wallpaper through has its text shaded, a light one never`() {
     fun shaded(style: WidgetStyle, pct: Int) = RainArt.shaded(WidgetColors.resolve(WidgetAppearance(style, pct), systemDark = true))
     assertTrue(shaded(WidgetStyle.Transparent, 95))

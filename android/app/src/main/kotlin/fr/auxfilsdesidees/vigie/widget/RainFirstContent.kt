@@ -62,7 +62,9 @@ internal fun RainFirstBody(content: Content, appWidgetId: Int, appearance: Widge
       else -> WidgetIntents.chooseIntent(context, appWidgetId)
     }
   val pad = if (ready != null) 0.dp else 10.dp
-  TranslucentShell(colors = colors, cornerDp = CORNER.dp, paddingH = pad, paddingV = pad, wholeClick = whole, surfaceSide = if (canSnap() && ready != null) null else RainArt.GROUND) {
+  // A document of our own carries its ground; a still picture, as the preview in the list of widgets, does not.
+  val ownGround = canSnap() && ready != null && !still
+  TranslucentShell(colors = colors, cornerDp = CORNER.dp, paddingH = pad, paddingV = pad, wholeClick = whole, surfaceSide = if (ownGround) null else RainArt.GROUND) {
     when (content) {
       is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
       is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
@@ -155,7 +157,7 @@ private fun document(
           pictures.of(ready.view, listOf(page, shortcuts, pages.size, i, pw, ph, colors, french)) { RainArt.shortcuts(context, shortcuts, pages.size, i, pw, ph, colors) },
           spoken = null,
           tap = null,
-          tiles = shortcuts.zip(RainArt.tiles(shortcuts.size, w)) { s, (left, right) -> PagesDocument.Tile((left * density).roundToInt(), (right * density).roundToInt(), shortcutLabel(context, s), tap(shortcutIntent(context, ready, s))) },
+          tiles = shortcuts.zip(RainArt.tilesOn(shortcuts.size, pw, ph, w, h)) { s, (left, right) -> PagesDocument.Tile((left * density).roundToInt(), (right * density).roundToInt(), shortcutLabel(context, s), tap(shortcutIntent(context, ready, s))) },
         )
       else
         PagesDocument.Page(
