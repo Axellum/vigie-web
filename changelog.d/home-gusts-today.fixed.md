@@ -1,0 +1,1 @@
+- Home: the line under the first sentence says that its gusts are the strongest of the day (« rafales jusqu’à 54 km/h aujourd’hui »). It was read as the gusts of now, which the card below gives.
