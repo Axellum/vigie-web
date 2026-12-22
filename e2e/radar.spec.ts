@@ -385,6 +385,8 @@ test('Play goes through the images computed between the measured ones, skips one
 	page,
 	isMobile
 }) => {
+	// Three steps of computed images, each waiting for its tiles: 25 s on a green run of the CI, 30 s and more on a slower machine.
+	test.slow();
 	const errors = collectErrors(page);
 	await openPlace(page, 45.5, -73.57);
 	await expect(card(page)).toBeVisible({ timeout: 15_000 });
