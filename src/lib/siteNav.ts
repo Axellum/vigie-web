@@ -51,6 +51,7 @@ export const READS_PLACE = [
 	'/home/day',
 	'/near',
 	'/mountain',
+	'/surf',
 	'/sea',
 	...Object.values(SLUGS).map((slug) => `/sea/${slug}`)
 ];
