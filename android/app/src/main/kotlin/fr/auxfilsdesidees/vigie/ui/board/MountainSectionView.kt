@@ -171,6 +171,8 @@ internal fun MountainSectionView(
     playing = false
   }
   val h = hours[index]
+  // Both ends read: what is said of the two together (what falls, the notes) waits for both.
+  val whole = waiting == null
   val span = MountainSection.span(footM, topM)
   val ground = remember(snow, footM, topM) { MountainSection.ground(snow, footM, topM) }
   val bands = MountainSection.bandsAt(bulletin, span, h.ts, now, off)
@@ -196,7 +198,7 @@ internal fun MountainSectionView(
     Row(verticalAlignment = Alignment.CenterVertically) {
       FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
-        MountainSection.phase(h)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+        MountainSection.phase(h, whole)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
       if (!still && !saving && ribbon.hours.size >= 2) {
         // The hours the play reads from the one shown, not all of them when it starts further on.
@@ -222,7 +224,7 @@ internal fun MountainSectionView(
         }
       }
     }
-    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, gate::refresh) { seen = it }
+    SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, whole, gate::refresh) { seen = it }
     Spacer(Modifier.height(2.dp))
     SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose)
     val tiles = MountainSection.tiles(h, footM, topM)
@@ -232,8 +234,10 @@ internal fun MountainSectionView(
         repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
       }
     }
-    // First, the end not read yet ([MountainSection.waiting]): the section is drawn without it, completed when it comes.
-    val notes = listOfNotNull(waiting, until, MountainSection.isoNote(h.iso), MountainSection.phaseNote().takeIf { MountainSection.falls(h) != null })
+    // First, the end not read yet ([MountainSection.waiting]): the section is drawn without it, completed when it comes. The
+    // notes that speak of both ends wait for both.
+    val notes =
+      listOfNotNull(waiting, until, MountainSection.isoNote(h.iso).takeIf { whole }, MountainSection.phaseNote().takeIf { whole && MountainSection.falls(h) != null })
     if (notes.isNotEmpty()) Text(notes.joinToString(" "), color = pal.t4, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = fs(14.5f))
   }
 }
@@ -267,12 +271,13 @@ private fun SectionPane(
   w: Float,
   pal: BoardPalette,
   runs: Boolean,
+  whole: Boolean,
   check: () -> Unit,
   onSeen: (Boolean) -> Unit,
 ) {
   // The words of the pane change little from one hour to the next (the heights, « haut », « pied », the bands): kept measured.
   val measurer = rememberTextMeasurer(cacheSize = 32)
-  val aria = MountainSection.aria(h, footM, topM, now, offsetS)
+  val aria = MountainSection.aria(h, footM, topM, now, offsetS, whole)
   val light = pal.theme == TempScale.Theme.Light
   var touches by remember { mutableIntStateOf(0) }
   val motion = remember(h) { MountainSection.motion(h) }

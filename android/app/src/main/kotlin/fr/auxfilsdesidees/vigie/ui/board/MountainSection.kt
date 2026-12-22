@@ -34,9 +34,9 @@ internal object MountainSection {
   /**
    * An hour of the section: [ts] its start ([now] for the hour under way), the temperatures and the feels-like at the top and at
    * the foot, the wind of the top's point (10 m), the larger precipitation of the two points ([mm], for how much is drawn
-   * falling and the ribbon) and each point's ([topMm], [footMm], for where it falls), day or night, the clouds, the isotherm
-   * checked ([iso], null without a level) and the model's weather code at the top and at the foot. Every value null where the
-   * API does not give it.
+   * falling and the ribbon) and each point's ([topMm], [footMm], for where it falls), day or night and the clouds (the top's,
+   * the foot's while the top is not read: the same place at another height), the isotherm checked ([iso], null without a
+   * level) and the model's weather code at the top and at the foot. Every value null where the API does not give it.
    */
   data class Hour(
     val ts: Long,
@@ -156,9 +156,11 @@ internal object MountainSection {
    * jusqu’au pied », « Neige en haut, pluie au pied », « Pluie jusqu’en haut » when both are; « Neige en haut » or « Pluie en
    * haut » when the foot is dry, « Neige au pied » or « Pluie au pied » when the top is. Never « Neige en haut » with the top above
    * 0 °C (in an inversion it would contradict the tile of the top), nor a sentence for rain at the top over snow at the foot:
-   * nothing is said then, as when the hour is dry.
+   * nothing is said then, as when the hour is dry. Nothing either while an end is not read yet ([whole] false): « Neige en haut »
+   * would say the foot dry.
    */
-  fun phase(h: Hour): String? {
+  fun phase(h: Hour, whole: Boolean = true): String? {
+    if (!whole) return null
     val f = falls(h) ?: return null
     val snowTopSaid = (h.topC ?: 0.0) <= 0
     return when {
@@ -260,11 +262,11 @@ internal object MountainSection {
     return Lang.pick("Bulletin d’avalanche valable jusqu’à $at : ses tranches ne sont plus dessinées.", "Avalanche bulletin valid until $at: its bands are no longer drawn.")
   }
 
-  /** What a screen reader says of the section at the hour. */
-  fun aria(h: Hour, footM: Int, topM: Int, now: Long, offsetS: Int): String =
+  /** What a screen reader says of the section at the hour; what falls only with both ends read ([whole]). */
+  fun aria(h: Hour, footM: Int, topM: Int, now: Long, offsetS: Int, whole: Boolean = true): String =
     listOfNotNull(
       sectionTitle() + " · " + whenLabel(h, now, offsetS),
-      phase(h),
+      phase(h, whole),
       h.iso?.let(::isoLabel),
       h.topC?.let { Lang.pick("${HomeBoard.fmt(it)}° en haut", "${HomeBoard.fmt(it)}° at the top") },
       h.footC?.let { Lang.pick("${HomeBoard.fmt(it)}° au pied", "${HomeBoard.fmt(it)}° at the base") },

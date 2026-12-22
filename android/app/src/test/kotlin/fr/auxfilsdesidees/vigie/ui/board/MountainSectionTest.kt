@@ -90,6 +90,13 @@ class MountainSectionTest {
     // the tiles of the end read only, no tile for the other
     assertEquals(listOf("Haut", "Vent (10${nb}m)"), MountainSection.tiles(withTop[0], 1047, 2486).map { it.key })
     assertEquals(listOf("Pied"), MountainSection.tiles(withFoot[0], 1047, 2486).map { it.key })
+    // what falls is said of both ends together: nothing while one is not read (« Neige en haut » would say the foot dry)
+    val snowy = withTop.firstOrNull { MountainSection.phase(it) != null }
+    assertNotNull(snowy)
+    assertNull(MountainSection.phase(snowy!!, whole = false))
+    val said = MountainSection.phase(snowy)!!
+    assertFalse(said in MountainSection.aria(snowy, 1047, 2486, now, 3600, whole = false))
+    assertTrue(said in MountainSection.aria(snowy, 1047, 2486, now, 3600))
     // the line under the section while an end is missing, gone once both are read
     assertEquals("Lecture du pied en cours…", MountainSection.waiting(true, false, false, false))
     assertEquals("Lecture du haut en cours…", MountainSection.waiting(false, true, false, false))
