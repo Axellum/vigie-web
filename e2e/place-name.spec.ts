@@ -80,4 +80,7 @@ test('the link to the content moves the focus and keeps the place', async ({ pag
 	await expect(page.locator('main')).toBeFocused();
 	await expect(page).toHaveURL(/#43\.48,-1\.56,50$/);
 	await expect(page.getByText(/Maintenant · Biarritz/i)).toBeVisible();
+	// Then a click on the page gives the focus to nothing, as before: the keys of the map rely on it.
+	await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+	await expect(page.locator('main')).not.toHaveAttribute('tabindex');
 });
