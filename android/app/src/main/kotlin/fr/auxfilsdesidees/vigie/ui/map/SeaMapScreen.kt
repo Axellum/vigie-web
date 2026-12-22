@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -110,6 +111,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -294,7 +296,9 @@ fun SeaMapScreen(
     val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
     val down = mapView.height / density.density * (0.5 - TIDES_AT)
     val lat = TideFrame.unmercator(TideFrame.mercator(at.latitude) - down / dpPerDegree)
-    m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, at.longitude), TIDES_ZOOM), TIDES_BACK_MS)
+    // Without the room a sheet closed since had been given.
+    val back = CameraPosition.Builder().target(LatLng(lat, at.longitude)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
+    m.animateCamera(CameraUpdateFactory.newCameraPosition(back), TIDES_BACK_MS)
   }
 
   /** The point touched, brought above the sheet when the sheet would hide it; the map stays where it is otherwise. */
@@ -371,7 +375,24 @@ fun SeaMapScreen(
   val townsSeen = remember { arrayOfNulls<Any>(1) }
   // The parts of the map under the search and the chips (above) and the cards (below), px: the towns' pills go elsewhere.
   val covers = remember { HashMap<String, TownPicker.Cover>() }
-  val tidePainter = remember(map) { map?.let { TidePainter(mapView, it, context.resources.displayMetrics, animationsOff) { covers.values.toList() } } }
+  // The words of the tides also keep out of the phone's own bars, over which the map goes on.
+  val bars = WindowInsets.systemBars
+  val tidePainter =
+    remember(map) {
+      map?.let {
+        TidePainter(mapView, it, context.resources.displayMetrics, animationsOff) {
+          val w = mapView.width.toFloat()
+          val h = mapView.height.toFloat()
+          covers.values +
+            listOf(
+              TownPicker.Cover(0f, 0f, w, bars.getTop(density).toFloat()),
+              TownPicker.Cover(0f, h - bars.getBottom(density), w, h),
+              TownPicker.Cover(0f, 0f, bars.getLeft(density, LayoutDirection.Ltr).toFloat(), h),
+              TownPicker.Cover(w - bars.getRight(density, LayoutDirection.Ltr), 0f, w, h),
+            )
+        }
+      }
+    }
 
   /** A part of the screen over the map ([cover]; null: no longer): the ports' labels are placed again when it changes. */
   fun setCover(part: String, cover: TownPicker.Cover?) {
@@ -483,7 +504,10 @@ fun SeaMapScreen(
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(resources.getString(R.string.map_background_failed), null) }
   val starredPins = remember(ui.activity, followedSpots, keptNearby) { if (ui.activity == MapActivity.Ski) keptNearby.toSet() else followedSpots }
   // While the tides are on, the other layers step back, their choices kept: the colours and the lines of the sea are read alone.
-  val alone = tide.alone
+  // Not over a trip, whose form and summary take the place of their bar: nothing would bring the others back.
+  val alone = tide.alone && !routeState.active
+  // The radar's bar goes with its images: they do not run on unseen.
+  LaunchedEffect(alone) { if (alone) viewModel.weather.pause() }
   LaunchedEffect(style, ui.pins, starredPins, alone) {
     style?.let {
       MapLayers.show(it, if (alone) emptyList() else ui.pins, starredPins, context)
@@ -925,8 +949,8 @@ fun SeaMapScreen(
                 }
               }
               if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
-              // Upright, the menu takes its place: there is no room for both.
-              if (tide.on && (wide || !menuOpen)) {
+              // Upright, the menu takes its place, and so does a trip being asked: there is no room for both.
+              if (tide.on && !routeState.active && (wide || !menuOpen)) {
                 TideBar(
                   tide,
                   viewModel.tideField,
@@ -1735,6 +1759,8 @@ private fun MenuRow(
   // Without a page, the whole line (its switch included) switches; with one, the name opens the page, the switch switches.
   val whole = onOpen == null && on != null && onToggle != null
   val line = LocalMenuLine.current
+  // In large letters, the value goes under the name: side by side, the name would be left a letter's width.
+  val under = LocalDensity.current.fontScale > 1.3f
   Row(
     Modifier.fillMaxWidth().heightIn(min = line).then(if (whole) Modifier.toggleable(on!!, role = Role.Switch, onValueChange = onToggle!!) else Modifier),
     verticalAlignment = Alignment.CenterVertically,
@@ -1748,8 +1774,9 @@ private fun MenuRow(
       Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
         Text(name, color = VigieColors.Text, fontSize = 15.sp, lineHeight = 19.sp)
         detail?.let { Text(it, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 15.sp) }
+        if (under) value?.let { Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1) }
       }
-      value?.let {
+      if (!under) value?.let {
         Text(it, color = VigieColors.Text3, fontSize = 13.sp, maxLines = 1)
         Spacer(Modifier.size(4.dp))
       }
@@ -2145,8 +2172,10 @@ internal class Mark(val at: Float, val text: String, val align: Int)
 /** The marks under a legend's bar, each at its place, kept inside the bar's width. */
 @Composable
 internal fun Marks(marks: List<Mark>) {
+  val size = held(10.5.sp, 1.3f)
+  val line = held(12.sp, 1.3f)
   Layout(
-    content = { marks.forEach { Text(it.text, color = VigieColors.Text3, fontSize = 10.5.sp, lineHeight = 12.sp, maxLines = 1) } },
+    content = { marks.forEach { Text(it.text, color = VigieColors.Text3, fontSize = size, lineHeight = line, maxLines = 1) } },
     modifier = Modifier.fillMaxWidth(),
   ) { measurables, constraints ->
     val placed = measurables.map { it.measure(constraints.copy(minWidth = 0)) }

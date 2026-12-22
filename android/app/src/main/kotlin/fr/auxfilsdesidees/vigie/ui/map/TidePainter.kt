@@ -277,6 +277,8 @@ internal class TidePainter(
     val h = max(2, (frame.h * scale).toInt())
     val known = if (quickly) quick else sharp
     if (known != null && known.width == w && known.height == h) return known
+    // The one it replaces is let go first: Android 7 holds both in the app's own memory.
+    if (quickly) quick = null else sharp = null
     return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { if (quickly) quick = it else sharp = it }
   }
 

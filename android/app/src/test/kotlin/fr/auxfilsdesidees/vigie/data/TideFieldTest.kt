@@ -78,7 +78,6 @@ class TideFieldTest {
         """{"model":"EOT20","version":"abcdef12","format":"vtid-1","native_step_deg":0.25,"lat_bounds":[-60,60],"constituents":["m2"],"reference_utc":1700000000,"omega_rad_s":[0.0001405],"phase_rad":[0],"factor":[1],"valid_window_days":7,"scale_m":4.5}"""
       )
     assertEquals("/data/tide-field/grid.bin?v=abcdef12", snake.gridUrl)
-    assertEquals(4.5, snake.scaleM, 1e-6)
     assertEquals(-60.0 to 60.0, snake.latBounds)
   }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,8 +65,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.MoonSun
 import fr.auxfilsdesidees.vigie.data.TideDay
@@ -176,6 +180,7 @@ internal fun TideBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap
           Sentence(tide, 13.sp, lines = 2)
         }
       }
+      if (tide.lost) TideNote(stringResource(R.string.map_tides_failed))
       TideKey(tide, lightMap)
       TideTime(tide, model, said = brief)
     }
@@ -194,10 +199,15 @@ private fun waiting(tide: TideFieldModel.State): Int? =
     else -> R.string.map_tides_loading
   }
 
+/** [size] for words that share a line: they grow with the phone's letters up to [most] times, as far as the line holds them. */
+@Composable
+internal fun held(size: TextUnit, most: Float): TextUnit = size * minOf(1f, most / LocalDensity.current.fontScale)
+
 /** The three questions, one answered at a time. */
 @Composable
 private fun ViewChoice(view: TideView, onView: (TideView) -> Unit, modifier: Modifier = Modifier) {
   val label = stringResource(R.string.map_tides_view_label)
+  val size = held(14.sp, 1.15f)
   Row(
     modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(VigieColors.Rule.copy(alpha = 0.22f)).padding(3.dp).selectableGroup().semantics { contentDescription = label },
     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -212,7 +222,7 @@ private fun ViewChoice(view: TideView, onView: (TideView) -> Unit, modifier: Mod
           .selectable(selected = on, role = Role.RadioButton) { onView(v) },
         contentAlignment = Alignment.Center,
       ) {
-        Text(stringResource(tideViewName(v)), color = if (on) VigieColors.OnPill else VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(stringResource(tideViewName(v)), color = if (on) VigieColors.OnPill else VigieColors.Text, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
       }
     }
   }
@@ -380,6 +390,7 @@ internal fun TidesPage(tide: TideFieldModel.State, model: TideFieldModel, lightM
       Text(TideWords.day(tide.t, zone).replaceFirstChar(Char::uppercase) + " · " + TideWords.clock(tide.t, zone), color = VigieColors.Text3, fontSize = 12.sp)
       if (wait != null) TideNote(stringResource(wait))
       else {
+        if (tide.lost) TideNote(stringResource(R.string.map_tides_failed))
         Sentence(tide, 14.5.sp)
         TideKey(tide, lightMap)
         TideNote(
@@ -424,7 +435,7 @@ private fun BarLine(name: String, share: Float, value: String, colour: Color) {
     Box(Modifier.weight(1f).height(8.dp)) {
       Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0.01f, 1f)).background(colour, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)))
     }
-    Text(value, color = VigieColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(54.dp))
+    Text(value, color = VigieColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 54.dp))
   }
 }
 
@@ -652,7 +663,7 @@ internal fun TidePortBody(port: TidePort, tide: TideFieldModel.State) {
     TideNote(stringResource(R.string.map_tides_port_none))
     return
   }
-  val curve = stringResource(R.string.map_tides_port_curve, port.name)
+  val curve = stringResource(R.string.map_tides_port_curve, TideWords.at(port.name))
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val state = TideWords.state(now, zone).orEmpty().replaceFirstChar(Char::uppercase)
     val moment = TideWords.moment(t, tide.nowS, zone).replaceFirstChar(Char::uppercase)
@@ -672,8 +683,9 @@ internal fun TidePortBody(port: TidePort, tide: TideFieldModel.State) {
           Text(TideWords.level(e.heightM), color = VigieColors.Text3, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.width(62.dp))
         }
       }
-      TidePorts.coefficientAt(coefficients, now.nextHigh?.timeUtc ?: t)?.takeIf { now.rangeM >= TidePorts.HARDLY_ANY_M }?.let { c ->
-        Text("${stringResource(R.string.map_tides_why_coefficient).replaceFirstChar(Char::uppercase)} : $c · ${TideWords.force(TidePorts.force(c))}", color = VigieColors.Text2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+      now.nextHigh?.takeIf { now.rangeM >= TidePorts.HARDLY_ANY_M }?.let { TidePorts.coefficientOf(coefficients, it.timeUtc) }?.let { c ->
+        val name = stringResource(R.string.map_tides_why_coefficient).replaceFirstChar(Char::uppercase) + Lang.pick(" : ", ": ")
+        Text("$name$c · ${TideWords.force(TidePorts.force(c))}", color = VigieColors.Text2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
       }
     }
     TideNote(stringResource(R.string.map_tides_port_limits))

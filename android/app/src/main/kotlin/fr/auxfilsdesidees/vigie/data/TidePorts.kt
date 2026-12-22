@@ -107,6 +107,8 @@ object TidePorts {
   /** Under this range (m) a port has « hardly any tide »: its hours mean little, and no arrow is drawn. */
   const val HARDLY_ANY_M = 0.5
   private const val HALF_TIDE_S = 6.2 * 3600
+  private const val HALF_DAY_S = 12 * 3600L
+  private const val BEFORE_BREST_S = 5400L
   private const val DAY_S = 86_400L
 
   fun byId(id: String): TidePort? = ALL.firstOrNull { it.id == id }
@@ -200,6 +202,13 @@ object TidePorts {
   /** The coefficient of the high water nearest [t], within a day of it. */
   fun coefficientAt(list: List<TideCoefficient>, t: Long): Int? =
     list.minByOrNull { abs(it.brestHighWaterUtc - t) }?.takeIf { abs(it.brestHighWaterUtc - t) < DAY_S }?.value?.roundToInt()
+
+  /**
+   * The coefficient of a high water at a port, at [t]: the one of the high water at Brest it comes from, up to half a day
+   * earlier in the east of the Channel (eight hours at Dunkerque, nearer the next one of Brest), an hour later at most in the south.
+   */
+  fun coefficientOf(list: List<TideCoefficient>, t: Long): Int? =
+    list.filter { it.brestHighWaterUtc in t - HALF_DAY_S..t + BEFORE_BREST_S }.maxByOrNull { it.brestHighWaterUtc }?.value?.roundToInt()
 
   /** 95 and over a great tide, 70 the mean of all tides, under 50 a small one. */
   fun force(coefficient: Int): TideForce =

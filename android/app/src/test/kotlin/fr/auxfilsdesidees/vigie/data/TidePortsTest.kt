@@ -103,6 +103,21 @@ class TidePortsTest {
   }
 
   @Test
+  fun `gives a high water at a port the coefficient of the one at Brest it comes from`() {
+    // As served on 22/12/2026: 73 then 78 at Brest, twelve hours and a half apart.
+    val list = listOf(TideCoefficient(1_797_904_560, 73.0), TideCoefficient(1_797_949_500, 78.0))
+    // Dunkerque, eight hours later: nearer the next high water of Brest, but the wave is that of the first.
+    assertEquals(73, TidePorts.coefficientOf(list, 1_797_904_560 + hours(8.1)))
+    assertEquals(78, TidePorts.coefficientAt(list, 1_797_904_560 + hours(8.1)))
+    // Biarritz, twenty minutes before Brest; Brest itself.
+    assertEquals(78, TidePorts.coefficientOf(list, 1_797_949_500 - 1200))
+    assertEquals(73, TidePorts.coefficientOf(list, 1_797_904_560))
+    // Of a high water of Brest the list does not have, nothing is said.
+    assertNull(TidePorts.coefficientOf(list, 1_797_904_560 - 6 * H))
+    assertNull(TidePorts.coefficientOf(list, 1_797_949_500 + 13 * H))
+  }
+
+  @Test
   fun `gives the coefficient of a day and of an instant, none when the list has none`() {
     val list = listOf(TideCoefficient(T0, 80.0), TideCoefficient(T0 + hours(12.4), 84.0), TideCoefficient(T0 + hours(24.8), 88.0))
     assertEquals(84, TidePorts.dayCoefficient(list, T0 - H, T0 + 23 * H))

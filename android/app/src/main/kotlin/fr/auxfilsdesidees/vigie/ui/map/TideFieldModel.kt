@@ -71,6 +71,13 @@ class TideFieldModel(
     val t: Long
       get() = chosen ?: nowS
 
+    /**
+     * Whether the sea in view may have no colour, as its grid could not be read: the last one is kept, but it is of elsewhere,
+     * unless it is the world's.
+     */
+    val lost: Boolean
+      get() = failed && !ready && grid?.let { it.east - it.west < 350 } == true
+
     /** Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. */
     val alone: Boolean
       get() = on && !restored

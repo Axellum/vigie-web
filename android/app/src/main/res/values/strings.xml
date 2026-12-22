@@ -635,7 +635,7 @@
     <string name="map_tides_port_next">Prochaines marées</string>
     <string name="map_tides_port_high">Pleine mer</string>
     <string name="map_tides_port_low">Basse mer</string>
-    <string name="map_tides_port_curve">Courbe de la marée à %1$s</string>
+    <string name="map_tides_port_curve">Courbe de la marée %1$s</string>
     <string name="map_tides_port_weather">Météo de ce port</string>
     <string name="map_tides_port_none">La marée de ce port n’a pas pu être lue.</string>
     <string name="map_tides_port_limits">Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. Pas pour la navigation : la météo (vent, pression, surcote) n’y est pas comprise.</string>

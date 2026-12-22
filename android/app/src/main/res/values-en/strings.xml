@@ -618,7 +618,7 @@
     <string name="map_tides_port_next">Next tides</string>
     <string name="map_tides_port_high">High water</string>
     <string name="map_tides_port_low">Low water</string>
-    <string name="map_tides_port_curve">Curve of the tide at %1$s</string>
+    <string name="map_tides_port_curve">Curve of the tide %1$s</string>
     <string name="map_tides_port_weather">Weather at this port</string>
     <string name="map_tides_port_none">The tide of this port could not be read.</string>
     <string name="map_tides_port_limits">Heights relative to mean sea level, not to the chart datum. Not for navigation: the weather (wind, pressure, surge) is not included.</string>

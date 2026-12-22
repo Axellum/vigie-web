@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.TideField
+import fr.auxfilsdesidees.vigie.data.TideFieldGrid
 import fr.auxfilsdesidees.vigie.data.TideFieldTest
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TidePortsTest
@@ -68,6 +69,9 @@ class TideFieldModelTest {
 
   private fun model(scope: CoroutineScope, kept: KeyValue = Memory()) =
     TideFieldModel(scope = scope, reader = reader, clock = { nowMs }, kept = kept, work = EmptyCoroutineContext, zone = { paris })
+
+  private fun world(g: TideFieldGrid) =
+    TideFieldGrid(g.version, g.constituents, g.width, g.height, -180.0, -80.0, 180.0, 80.0, g.unitM, g.mask, g.constants)
 
   private fun asks(part: String) = asked.count { part in it }
 
@@ -154,6 +158,10 @@ class TideFieldModelTest {
     assertTrue(m.state.value.failed)
     assertFalse(m.state.value.ready)
     assertEquals(first, m.state.value.grid)
+    // The picture kept is of America: here, the sea has no colour, and it is said.
+    assertTrue(m.state.value.lost)
+    // The world's has a colour everywhere.
+    assertFalse(m.state.value.copy(grid = world(first!!)).lost)
     gridStatus = 200
     asked.clear()
     nowMs += 30_000
@@ -166,6 +174,7 @@ class TideFieldModelTest {
     assertEquals(1, asks("grid.bin"))
     assertTrue(m.state.value.ready)
     assertFalse(m.state.value.failed)
+    assertFalse(m.state.value.lost)
   }
 
   @Test
