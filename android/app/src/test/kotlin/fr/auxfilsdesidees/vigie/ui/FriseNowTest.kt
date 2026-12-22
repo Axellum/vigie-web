@@ -21,7 +21,6 @@ class FriseNowTest {
   private val read = 1795353506L
   private val off = 3600
   private val readHour = 1795352400L
-  private val coverEnd = readHour + 72 * 3600
   private val base = VigieParser.point(fixture("point_hourly.json"))
 
   /** A copy of Chamonix read at [serverUtc], with no hour served. */
@@ -29,8 +28,8 @@ class FriseNowTest {
     base.copy(serverUtc = serverUtc, utcOffsetS = offsetS, hours = emptyList(), lat = 45.92, lon = 6.87)
 
   /** The first column of today's frise, when the phone's clock says [wallNowUtc]. */
-  private fun firstColumn(wallNowUtc: Long, p: PointNow = point(), end: Long = coverEnd): Long =
-    Frise.dayStarts(Frise.now(wallNowUtc, p).utc, p.utcOffsetS, end)[0]
+  private fun firstColumn(wallNowUtc: Long, p: PointNow = point()): Long =
+    Frise.now(wallNowUtc, p).utc.let { Frise.start(Words.dayKey(it, p.utcOffsetS), it, p.utcOffsetS) }
 
   /** The first hour of the frise when the phone's clock says [wallNowUtc], with what [p] serves for it. */
   private fun firstHour(wallNowUtc: Long, p: PointNow): FriseHour = Frise.window(firstColumn(wallNowUtc, p), p, null).first()
@@ -67,10 +66,10 @@ class FriseNowTest {
 
   @Test
   fun `the frise is worked out again at the place's midnight, even half past a round hour`() {
-    // An offset with half hours (UTC+5:30): the place's midnight is at 18:30 UTC, within one hour of the frise.
+    // An offset with half hours (UTC+5:30): the place's midnight is at 18:30 UTC, and its hours turn there too.
     val p = point(offsetS = 19_800)
     val midnight = 1795372200L // 22/11/2026 18:30 UTC
-    assertEquals(Frise.now(midnight - 60, p).key.first, Frise.now(midnight + 60, p).key.first)
+    assertEquals(Frise.now(midnight - 1860, p).key, Frise.now(midnight - 60, p).key)
     assertNotEquals(Frise.now(midnight - 60, p).key, Frise.now(midnight + 60, p).key)
   }
 
@@ -81,7 +80,7 @@ class FriseNowTest {
     // offset, says 2 h where the phone says 3 h: a known limit of one offset per answer, not corrected here.
     val readAt = 1806190800L
     val phone = 1806196200L
-    val first = firstColumn(phone, point(readAt), end = readAt + 72 * 3600)
+    val first = firstColumn(phone, point(readAt))
     assertEquals(1806195600L, first)
     assertEquals("2\u00a0h", Words.hour(first, off))
   }
@@ -89,12 +88,11 @@ class FriseNowTest {
   @Test
   fun `a phone beyond the last hour served shows its hour with nothing invented`() {
     val p = VigieParser.point(fixture("point_hourly.json"))
-    val end = Frise.coverEnd(p, null)
+    val end = p.hours.last().timeUtc + 3600
     val phone = end + 2 * 3600 + 10 * 60
-    val starts = Frise.dayStarts(Frise.now(phone, p).utc, p.utcOffsetS, end)
-    // Today only, from the phone's hour: no other day is covered whole.
-    assertEquals(listOf(end + 2 * 3600), starts)
-    val hours = Frise.window(starts[0], p, null)
+    val start = firstColumn(phone, p)
+    assertEquals(end + 2 * 3600, start)
+    val hours = Frise.window(start, p, null)
     assertEquals(Frise.HOURS, hours.size)
     // No hour of the window was served: every column is left without weather nor verdict (masked), none is made up.
     assertTrue(hours.all { it.weather == null && it.verdicts.values.all { v -> v == null } })

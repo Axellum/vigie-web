@@ -122,8 +122,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   gardée 10 minutes), donnée avec les pages qui en ont besoin (la carte du monde, autour de moi, la liste des pays) :
   elle dépend des réglages de l'API. Les fichiers propres au site ne contiennent que les boîtes et les frontières
   simplifiées des pays dont l'API a une frontière, pour qu'« Autour de moi » puisse nommer un pays sans source.
-- **Comptes** (sur invitation, `DATABASE_URL`). Le PostgreSQL propre au site ; l'API ne connaît jamais les personnes.
-  La connexion se fait par passkey (WebAuthn, `@simplewebauthn/server`) : le site ne garde que la clé publique. Une
+- **Comptes** (sur invitation, sauf `VIGIE_SIGNUP=open`, `DATABASE_URL`). Le PostgreSQL propre au site ; l'API ne connaît jamais les personnes.
+  La connexion se fait par passkey (WebAuthn, `@simplewebauthn/server` ; le site ne garde que la clé publique), par un
+  code envoyé par e-mail ou par Google (`src/lib/server/signIn.ts`, `google.ts`), si le serveur règle ces deux derniers. Une
   session est un jeton aléatoire dans un cookie HttpOnly, stocké sous forme de SHA-256, comme les codes d'invitation. Les
   pages du compte sont privées (`Cache-Control: private, no-store`, jamais gardées par le service worker) ; les pages
   publiques ne lisent pas la session, donc elles restent identiques pour tout le monde et peuvent être mises en cache. Les
