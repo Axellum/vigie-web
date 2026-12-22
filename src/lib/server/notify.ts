@@ -818,7 +818,8 @@ export async function matchAndNotify(
 
 			if (outcome === 'pending') {
 				const lang = person.lang;
-				const names = news.map((g) => g.zone.name).join(', ');
+				// Each name once: the app calls « Ici » by its town, which is the name of the home at the same point.
+				const names = [...new Set(news.map((g) => g.zone.name))].join(', ');
 				const first = news[0].zone;
 				const title = `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`;
 				// An account's zones are named « Zone : … »; the app's places by their names alone. A warning whose area

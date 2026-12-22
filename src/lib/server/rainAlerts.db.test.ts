@@ -563,6 +563,73 @@ describe('the rules of a device', () => {
 		expect(await sql`select 1 from alert_rules`).toHaveLength(0);
 	});
 
+	it('stay with the place when « Ici », at the same point with its own bell, goes', async () => {
+		const d = await device([lorient]);
+		const send = async (places: unknown[]) => {
+			const parsed = parseAppDevice({ token: d.input.token, timeZone: 'Europe/Paris', places });
+			if (parsed instanceof AppDeviceError) throw parsed;
+			await updateAppDevice(sql, d.secret, parsed);
+		};
+		const home = (minLevel: string) => ({ ...lorient, name: 'Port de Lorient', minLevel });
+		const nameOf = async (zone: string) =>
+			(await sql<{ name: string }[]>`select name from zones where id = ${zone}`)[0].name;
+		// The home saved after « Ici » was there: the rule is on the older of their two zones.
+		await send([home('YELLOW'), lorient]);
+		await setDeviceRules(sql, d.id, rules(lorient));
+		await sql`update alert_rules set last_event_utc = now(), dry_since = now() where device_id = ${d.id}`;
+		const first = await ruleRow(d.id);
+		expect(await nameOf(first.zone_id)).toBe('Lorient');
+
+		// The bell of the home on « jamais »: the same rule, with what it was told.
+		await send([home('NONE'), lorient]);
+		await setDeviceRules(sql, d.id, rules(lorient));
+		expect(await ruleRow(d.id)).toMatchObject({ id: first.id, last_event_utc: first.last_event_utc });
+
+		// « Ici » goes: the rain of the home is still told, not told again.
+		await send([home('NONE'), { ...brest, moved: true }]);
+		const left = await ruleRow(d.id);
+		expect(left).toMatchObject({ id: first.id, last_event_utc: first.last_event_utc });
+		expect(await nameOf(left.zone_id)).toBe('Port de Lorient');
+
+		// « Ici » comes back, then the bell of the home changes: its zone is the newer of the two, and the rule stays on it.
+		await send([home('NONE'), { ...lorient, moved: true }]);
+		await send([home('RED'), lorient]);
+		await setDeviceRules(sql, d.id, rules(lorient));
+		const again = await ruleRow(d.id);
+		expect(again).toMatchObject({ id: first.id, last_event_utc: first.last_event_utc });
+		expect(await nameOf(again.zone_id)).toBe('Port de Lorient');
+		// Sent after « Ici » or before, its bell off: the rule still has the name of the home.
+		for (const places of [
+			[lorient, home('NONE')],
+			[home('YELLOW'), lorient]
+		]) {
+			await send(places);
+			await setDeviceRules(sql, d.id, rules(lorient));
+			const same = await ruleRow(d.id);
+			expect(same.id).toBe(first.id);
+			expect(await nameOf(same.zone_id)).toBe('Port de Lorient');
+		}
+		await removeAppDevice(sql, d.secret);
+	});
+
+	it('go to a home without a bell, not to « Ici » which was at its point before', async () => {
+		const home = { ...lorient, name: 'Port de Lorient', minLevel: 'NONE' };
+		const ruled = async (d: { id: string }) => {
+			await setDeviceRules(sql, d.id, rules(lorient));
+			return (await listDeviceRules(sql, d.id)).rules.map((r) => r.place.name);
+		};
+		const d = await device([lorient]);
+		const next = parseAppDevice({ token: d.input.token, timeZone: 'Europe/Paris', places: [lorient, home] });
+		if (next instanceof AppDeviceError) throw next;
+		await updateAppDevice(sql, d.secret, next);
+		expect(await ruled(d)).toEqual(['Port de Lorient']);
+		await removeAppDevice(sql, d.secret);
+		// Both sent at once.
+		const both = await device([lorient, home]);
+		expect(await ruled(both)).toEqual(['Port de Lorient']);
+		await removeAppDevice(sql, both.secret);
+	});
+
 	it('run every 5 minutes unless VIGIE_RAIN_INTERVAL_S says otherwise, 0 turning them off', () => {
 		expect(rainInterval(undefined)).toBe(300_000);
 		expect(rainInterval('')).toBe(300_000);
