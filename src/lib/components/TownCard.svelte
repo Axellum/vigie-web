@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The whole weather of a town clicked on the home map: the Home Assistant card of vigie-api with its home and Details pages
+	// The whole weather of a town clicked on the home map: the Home Assistant card of vigie-api with its home and Day pages
 	// (`HomeCard`, fed by `/data/card.json` and the town's official warnings as the widget page feeds it), then the air, the fires
 	// seen by satellite, the drought and the surf spots nearest, from the same answer. A column of the card's hours under the
 	// pointer says its whole hour. Where the card draws no home page (its rule `cardDrawsHome`: outside France, or when the API

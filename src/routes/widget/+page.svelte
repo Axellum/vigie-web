@@ -210,8 +210,8 @@
 </svelte:head>
 
 {#if home}
-	<!-- The home and Details pages of the Home Assistant card, at its size; the summary for the desktop app is the widget's. No
-	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Details page. -->
+	<!-- The home and Day pages of the Home Assistant card, at its size; the summary for the desktop app is the widget's. No
+	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Day page. -->
 	<div
 		class="home"
 		data-ready={mounted && (cardReady || !place) ? 'yes' : 'no'}
@@ -336,8 +336,6 @@
 		--poor: #ff9a90;
 		--wind: #8fd6ff;
 		--rain: #5cb8ff;
-		--rain-light: #8fd6ff;
-		--rain-heavy: #3a8cf0;
 	}
 	.dark {
 		background: #0c1117;
@@ -357,8 +355,6 @@
 		--poor: #ff6b5e;
 		--wind: #7fd1ff;
 		--rain: #58b4ff;
-		--rain-light: #8fd6ff;
-		--rain-heavy: #3a8cf0;
 	}
 	.light {
 		background: #eef1f4;
@@ -378,8 +374,6 @@
 		--poor: #c22f2f;
 		--wind: #0f78b0;
 		--rain: #1e78d6;
-		--rain-light: #5ea6e8;
-		--rain-heavy: #1458a8;
 	}
 	.widget :global(.t2) {
 		color: var(--t2);

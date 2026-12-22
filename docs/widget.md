@@ -46,7 +46,7 @@ name over the top 48 pixels, which the page leaves empty.
   demain vers 9 h »), from the nowcast then the hours (the card also reads AROME-PI's steps between them, which the
   site's copy of the answer does not keep).
 - **Where the card draws no home page of France** (outside France, or when the API fell back from Météo-France's
-  forecast), the medium and large widgets show the frise, larger, rather than a card with the warnings only; the large
+  forecast), the medium and large widgets show the frise, larger, rather than a card with fewer tiles; the large
   one adds the days, from today, under the sentence of the rain.
 - **A surf spot** (a `spot` without a place): the verdicts of its four activities for the next twelve hours, from the
   same model as the television screens (`/tv`), its swell and its next tide. "Vigie's rules, not for safety" is written

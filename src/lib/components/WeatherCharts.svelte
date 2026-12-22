@@ -647,7 +647,9 @@
 					{#if hasTemp}<span><i class="sw sw-accent"></i>{tr('wc.leg.temp')}</span>{/if}
 					{#if hasFeels}<span><i class="sw sw-dash"></i>{tr('wc.leg.feels')}</span>{/if}
 					{#if hasDew}<span><i class="sw sw-dew"></i>{tr('wc.leg.dew')}</span>{/if}
-					{#if hasPrecip}<span><i class="sw sw-rain"></i>{tr('wc.leg.precip')}</span>{/if}
+					{#if hasPrecip}<span
+							><i class="sw sw-rain" style:background={rainColour(P, 2)}></i>{tr('wc.leg.precip')}</span
+						>{/if}
 					{#if hasGust}<span><i class="sw sw-dash"></i>{tr('wc.leg.gusts')}</span>{/if}
 					{#if hasCloudLayers}
 						<span><i class="sw sw-cl-low"></i>{tr('wc.leg.cloudLow')}</span>
@@ -1282,7 +1284,6 @@
 	}
 	.sw-rain {
 		height: 8px;
-		background: var(--surf-q2);
 	}
 	.sw-cl-low {
 		height: 8px;

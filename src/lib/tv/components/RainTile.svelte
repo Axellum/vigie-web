@@ -2,6 +2,7 @@
 	import { number } from '#lib/format.js';
 	import type { Lang } from '#lib/i18n.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
+	import { boardPalette, rainColour } from '#lib/widget/board.js';
 	import type { TvRain } from '../model.js';
 	import { tvText, type TvKey } from '../text.js';
 
@@ -14,6 +15,8 @@
 	const upTo = $derived(tvText(lang, 'rainUpTo', { v: '\u0000' }).split('\u0000'));
 	const day = $derived(rainTone('light', rain.maxMmH, 60, 1, 'tv'));
 	const night = $derived(rainTone('dark', rain.maxMmH, 60, 1, 'tv'));
+	const DAY = boardPalette('light');
+	const NIGHT = boardPalette('dark');
 	const WORD: Record<string, TvKey> = {
 		none: 'rainNone',
 		light: 'rainLight',
@@ -26,7 +29,13 @@
 
 <div class="tv-card tv-tile tv-rain-tile tv-rain-{rain.status}{rain.level ? ` tv-rain-${rain.level}` : ''}">
 	<div class="tv-cap">{tvText(lang, rain.halfHour ? 'rainHalf' : 'rain')}</div>
-	<div class="tv-display tv-rain-word tv-rain-word-big">{word}</div>
+	<div
+		class="tv-display tv-rain-word tv-rain-word-big"
+		style:--tv-rain-day={day}
+		style:--tv-rain-night={night}
+	>
+		{word}
+	</div>
 	<div class="tv-mut tv-sub">
 		{#if rain.status === 'some' && rain.maxMmH != null}{upTo[0]}<span
 				class={day && night ? 'tv-rain-rate' : undefined}
@@ -40,6 +49,8 @@
 			{#each rain.bars as bar, i (i)}<span
 					class="tv-rain-bar{bar.wet ? ' tv-rain-wet' : ''}"
 					style="height:{bar.pct}%"
+					style:--tv-rain-day={rainColour(DAY, bar.mmH ?? 0)}
+					style:--tv-rain-night={rainColour(NIGHT, bar.mmH ?? 0)}
 				></span>{/each}
 		</div>
 	{/if}
