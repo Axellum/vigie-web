@@ -77,6 +77,7 @@ import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TideView
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Frise
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.chosenEdge
 import fr.auxfilsdesidees.vigie.ui.chosenWords
@@ -275,12 +276,12 @@ private fun TideKey(tide: TideFieldModel.State, lightMap: Boolean) {
         }
       )
     } else {
-      val label = stringResource(R.string.map_tides_key_range_label)
+      val label = stringResource(R.string.map_tides_key_range_label, Units.sea(1.0, 0), Units.sea(12.0, 0))
       Row(bar.semantics { contentDescription = label }) { palette.range.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(Color(it))) } }
       Spacer(Modifier.height(2.dp))
       val steps = TidePalette.RANGE_STEPS_M
       // A number stands under the edge between two steps.
-      Box(Modifier.clearAndSetSemantics {}) { Marks(steps.mapIndexed { i, m -> Mark((i + 1f) / palette.range.size, m.toString(), 0) } + Mark(1f, "m", 1)) }
+      Box(Modifier.clearAndSetSemantics {}) { Marks(steps.mapIndexed { i, m -> Mark((i + 1f) / palette.range.size, Units.seaFigure(m.toDouble(), 0), 0) } + Mark(1f, Units.seaUnit(), 1)) }
     }
   }
 }

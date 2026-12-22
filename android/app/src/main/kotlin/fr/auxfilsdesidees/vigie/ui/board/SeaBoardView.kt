@@ -121,7 +121,9 @@ fun SeaBoardView(
 ) {
   val pal = BoardPalette.current
   var tab by rememberSaveable { mutableStateOf("plage") }
-  var knots by rememberSaveable(Units.wind) { mutableStateOf(Units.wind == WindUnit.Kn) }
+  // Kept with the unit of the settings it was chosen under: once that one changes, the switch follows it again.
+  var speeds by rememberSaveable { mutableStateOf("") }
+  val knots = if (speeds.startsWith("${Units.wind.key}:")) speeds.endsWith(":kn") else Units.wind == WindUnit.Kn
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -173,7 +175,7 @@ fun SeaBoardView(
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
                 val page = remember(beach, at, hours, index, w, offsetS, knots, Lang.en) { SeaWind.page(beach, at, hours, index, w, offsetS, knots) }
-                WindView(page, knots, w, pal, null, activities, { knots = it }, choose)
+                WindView(page, knots, w, pal, null, activities, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
               }
               else -> {
                 // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.

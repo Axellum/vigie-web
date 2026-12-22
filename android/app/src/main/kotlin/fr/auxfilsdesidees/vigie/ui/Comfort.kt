@@ -5,10 +5,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.FontScaling
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.Room
 import fr.auxfilsdesidees.vigie.data.TextSize
@@ -38,6 +40,11 @@ internal fun leastWidth(room: Room): Int = LEAST_CONTENT + 2 * (16 + room.side +
 /** How much larger the pages are drawn on a screen [widthDp] wide: what is chosen, less on a narrow one. */
 internal fun growth(size: TextSize, room: Room, widthDp: Int): Float = minOf(size.scale, widthDp / leastWidth(room).toFloat()).coerceAtLeast(1f)
 
+/** The [phone]'s density [k] times larger; the size its owner gave to the text of the system still applies as the phone does it. */
+private class Grown(phone: Density, k: Float) : Density, FontScaling by phone {
+  override val density = phone.density * k
+}
+
 /**
  * The size of the text and the room chosen in « Apparence ». The whole page is drawn larger, as on a narrower phone, so that its drawings,
  * their words and their places to touch keep to each other: the card does the same.
@@ -46,11 +53,11 @@ internal fun growth(size: TextSize, room: Room, widthDp: Int): Float = minOf(siz
 internal fun Comfort(size: TextSize, room: Room, content: @Composable () -> Unit) {
   val phone = LocalDensity.current
   val k = growth(size, room, LocalConfiguration.current.screenWidthDp)
-  val page = if (k == 1f) phone else Density(phone.density * k, phone.fontScale)
+  val page = remember(phone, k) { if (k == 1f) phone else Grown(phone, k) }
   CompositionLocalProvider(LocalSizes provides (phone to page), LocalDensity provides page, LocalRoom provides room, content = content)
 }
 
-/** In a sheet, a dialog or a menu, whose window starts again from the phone's density: that of the pages. */
+/** Inside a sheet, a dialog or a menu, whose window starts again from the phone's density: that of the pages. */
 @Composable
 internal fun PageSize(content: @Composable () -> Unit) {
   CompositionLocalProvider(LocalDensity provides (LocalSizes.current?.second ?: LocalDensity.current), content = content)

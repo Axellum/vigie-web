@@ -224,7 +224,7 @@ internal object SeaSurf {
           trend?.let { if (it == "rising") Lang.pick("montante", "rising") else Lang.pick("descendante", "falling") },
           next?.let { "${if (it.high) Lang.pick("pleine mer", "high water") else Lang.pick("basse mer", "low water")} ${HomeBoard.hm(it.timeUtc, offsetS)}" },
         ).joinToString(" · ")
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Marée", "Tide"))), "${if (tn > 0) "+" else ""}${m(tn, 1)}", "text", null, parts(detail)))
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Marée", "Tide"))), "${if (tn > 0) "+" else ""}${Units.tide(tn)}", "text", null, parts(detail)))
       }
       bottomWord(b.spot.bottom)?.let { w ->
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Fond", "Bottom"))), w, "text", null, parts(floor?.let { surveyed(surveyYears(it.survey)) }.orEmpty())))

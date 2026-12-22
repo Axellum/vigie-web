@@ -73,6 +73,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.ui.AccentAction
 import fr.auxfilsdesidees.vigie.ui.Glass
 import fr.auxfilsdesidees.vigie.ui.SkyPage
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.theme.VigieTheme
@@ -504,9 +505,9 @@ private fun LiveWidgetPreview(
             }
           }
           Column(horizontalAlignment = Alignment.End) {
-            Text("13°", style = TextStyle(color = colors.temperature(13.0), fontSize = 26.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
+            Text(Units.deg(13.0), style = TextStyle(color = colors.temperature(13.0), fontSize = 26.sp, fontWeight = FontWeight.Bold, shadow = textShadow))
             Text(
-              if (kind == WidgetRefresh.Kind.Clock) "$placeName · 18 km/h ${WidgetModel.compass(270.0)}" else stringResource(R.string.widget_preview_feels),
+              if (kind == WidgetRefresh.Kind.Clock) "$placeName · ${Units.speed(18.0)} ${WidgetModel.compass(270.0)}" else stringResource(R.string.widget_preview_feels, Units.deg(11.0), Units.speed(18.0)),
               style = TextStyle(color = colors.textSecondary, fontSize = 11.sp, shadow = textShadow),
               maxLines = 1,
             )

@@ -628,7 +628,7 @@
     <string name="map_tides_key_after">%1$d h après</string>
     <string name="map_tides_key_when_help">Chaque trait relie les endroits où la mer est haute à la même heure. En gris : la marée y est trop faible, ou n’y vient qu’une fois par jour.</string>
     <string name="map_tides_key_range_help">Le marnage : de combien l’eau monte entre la mer basse et la mer haute.</string>
-    <string name="map_tides_key_range_label">Marnage de moins de 1 mètre à plus de 12 mètres</string>
+    <string name="map_tides_key_range_label">Marnage de moins de %1$s à plus de %2$s</string>
     <string name="map_tides_gaps_title">Ce que la météo ajoute ou retire (%1$s)</string>
     <string name="map_tides_gaps_note">Marégraphe moins calcul, en moyenne sur 12 h : vent, pression, niveau de la saison. Le calcul ne les connaît pas.</string>
     <string name="map_tides_trip_title">Le trajet de cette pleine mer</string>
@@ -723,5 +723,5 @@
     <string name="units_wind">Vent</string>
     <string name="units_temp">Température</string>
     <string name="units_height">Vagues et marée</string>
-    <string name="units_hint">La pluie reste en millimètres et les altitudes en mètres. Les couleurs et les alertes ne changent pas.</string>
+    <string name="units_hint">La pluie reste en millimètres et les altitudes en mètres. Les couleurs et les alertes ne changent pas ; les notifications restent en km/h.</string>
 </resources>

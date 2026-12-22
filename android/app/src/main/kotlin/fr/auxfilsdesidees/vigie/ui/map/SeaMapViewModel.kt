@@ -44,6 +44,7 @@ import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.BeachState
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.text.Normalizer
 import java.util.Locale
@@ -389,6 +390,7 @@ class SeaMapViewModel(
   private var lastBox: GeoBox? = null
   private var skiJob: Job? = null
   private var readAt = 0L
+  private var pinsUnits = ""
   private var loadJob: Job? = null
   private var searchJob: Job? = null
 
@@ -400,6 +402,8 @@ class SeaMapViewModel(
   fun load() {
     if (loadJob?.isActive == true) return
     val langChanged = styleLangEn != null && styleLangEn != Lang.en
+    // The pins keep the figures they were written with: the units of the settings may have changed since.
+    if (!langChanged && overview != null && pinsUnits != Units.mark()) viewModelScope.launch { applyOverview() }
     if (!langChanged && _ui.value.style != null && overview != null && clock() - readAt < FRESH_MS) return
     loadJob =
       viewModelScope.launch {
@@ -459,6 +463,7 @@ class SeaMapViewModel(
 
   /** The spots and their pins from [overview] and [surf]. */
   private suspend fun applyOverview() {
+    pinsUnits = Units.mark()
     val spots = overview?.let { text -> withContext(work) { runCatching { VigieParser.catalogue(text) }.getOrNull() } }
     val first = catalogue.isEmpty()
     if (spots != null) catalogue = spots

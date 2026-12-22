@@ -48,7 +48,7 @@ object Units {
   fun speed(kmh: Double, unit: WindUnit = wind, digits: Int = 0): String = "${windFigure(kmh, unit, digits)}$NBSP${windUnit(unit)}"
 
   /** « 1,8 »: a height of the sea of [m] metres (its waves, its swell, its tide) without its unit; feet have a decimal less. */
-  fun seaFigure(m: Double, digits: Int = 1): String = HomeBoard.fmt(height.of(m), if (height == HeightUnit.M) digits else digits - 1)
+  fun seaFigure(m: Double, digits: Int = 1): String = HomeBoard.fmt(height.of(m), if (height == HeightUnit.M) digits else maxOf(0, digits - 1))
 
   /** « m », « ft ». */
   fun seaUnit(): String = height.label
@@ -59,6 +59,6 @@ object Units {
   /** « 1,2 m », « 3,9 ft »: a level of the tide, whose decimal is kept in feet too. */
   fun tide(m: Double): String = "${HomeBoard.fmt(height.of(m), 1)}$NBSP${seaUnit()}"
 
-  /** What tells apart two pictures of the same reading in other units: nothing in km/h and °C, whose keys are those of before. */
-  fun mark(): String = if (wind == WindUnit.Kmh && temp == TempUnit.C) "" else "${wind.key}-${temp.key}:"
+  /** What tells apart two pictures of the same reading in other units: nothing in km/h, °C and metres, whose keys are those of before. */
+  fun mark(): String = if (wind == WindUnit.Kmh && temp == TempUnit.C && height == HeightUnit.M) "" else "${wind.key}-${temp.key}-${height.key}:"
 }

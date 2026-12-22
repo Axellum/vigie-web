@@ -240,8 +240,8 @@ internal object PlaceBoard {
         val d = if (night) upMin else upMax
         val where = if (d >= 0) Lang.pick("au-dessus de la normale", "above normal") else Lang.pick("sous la normale", "below normal")
         mostly =
-          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${Units.deg(abs(d), 1)} $where", "Mostly at night: low ${Units.deg(abs(d), 1)} $where")
-          else Lang.pick("Surtout le jour${NBSP}: maximum ${Units.deg(abs(d), 1)} $where", "Mostly in daytime: high ${Units.deg(abs(d), 1)} $where")
+          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${Units.gap(abs(d), 1)} $where", "Mostly at night: low ${Units.gap(abs(d), 1)} $where")
+          else Lang.pick("Surtout le jour${NBSP}: maximum ${Units.gap(abs(d), 1)} $where", "Mostly in daytime: high ${Units.gap(abs(d), 1)} $where")
       }
     }
     val record = n.gust?.value?.let { it * 3.6 }

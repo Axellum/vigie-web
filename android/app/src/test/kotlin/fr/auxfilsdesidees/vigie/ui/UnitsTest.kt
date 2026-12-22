@@ -12,6 +12,7 @@ import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaWind
+import fr.auxfilsdesidees.vigie.ui.map.TideWords
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,12 +91,25 @@ class UnitsTest {
     assertEquals(1f, growth(TextSize.Normal, Room.Normal, 412), 0.001f)
   }
 
-  /** A figure written « km/h » or « °C » by hand would keep its unit when another is chosen (« 0 °C », the freezing level, is a name). */
+  @Test
+  fun the_tides_keep_their_tenth_and_the_sign_of_what_is_written() {
+    Units.follow(AppSettings(height = HeightUnit.Ft))
+    assertEquals("−0,1${nb}ft", TideWords.level(-0.04))
+    assertEquals("26,2${nb}ft", TideWords.metres(8.0))
+    assertEquals("3", Units.seaFigure(1.0, 0))
+  }
+
+  /** A figure written « km/h » or « °C » by hand would keep its unit when another is chosen; « 0 °C », the freezing level, is a name. */
   @Test
   fun no_page_writes_a_unit_by_hand() {
-    val main = File("src/main/kotlin/fr/auxfilsdesidees/vigie")
-    val hand = Regex("""(?<!\$\{NBSP)\}(\$\{?NBSP\w*\}?| )?(km/h|°C)""")
-    val found = main.walk().filter { it.extension == "kt" }.flatMap { f -> f.readLines().filter { !it.trim().startsWith("*") && !it.trim().startsWith("//") && hand.containsMatchIn(it) }.map { "${f.name}: ${it.trim()}" } }.toList()
+    val hand = Regex("""km/h|°C|\bfmt\([^"]*?\)\}°|"\d+°""")
+    val units = setOf("Units.kt", "AppSettings.kt", "MapWeather.kt")
+    val code =
+      File("src/main/kotlin").walk().filter { it.extension == "kt" && it.name !in units }.flatMap { f ->
+        f.readLines().map(String::trim).filterNot { it.startsWith("*") || it.startsWith("/") }.map { f.name to it.substringBefore(" // ") }
+      }
+    val words = File("src/main/res").walk().filter { it.name.startsWith("strings") }.flatMap { f -> f.readLines().map { f.name to it.trim() } }.filterNot { "units_hint" in it.second || it.second.startsWith("<!--") }
+    val found = (code + words).filter { (_, l) -> hand.containsMatchIn(l.replace(Regex("""\b0(\$\{NBSP\})?°C"""), "").replace("fmt(ct.sunAltitudeDeg)", "")) }.map { "${it.first}: ${it.second}" }.toList()
     assertTrue(found.joinToString("\n"), found.isEmpty())
   }
 }

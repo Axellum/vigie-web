@@ -65,7 +65,7 @@ internal object TideWords {
   fun metres(m: Double): String = "${tenths(m)}$NBSP${Units.seaUnit()}"
 
   /** A height above or under the mean level of the sea: « +2,3 m », « −2,2 m ». */
-  fun level(m: Double): String = "${if (m >= 0.05) "+" else if (m <= -0.05) "−" else ""}${tenths(abs(m))}$NBSP${Units.seaUnit()}"
+  fun level(m: Double): String = "${if (Units.height.of(m) >= 0.05) "+" else if (Units.height.of(m) <= -0.05) "−" else ""}${tenths(abs(m))}$NBSP${Units.seaUnit()}"
 
   private fun tenths(m: Double): String = String.format(Locale.ROOT, "%.1f", Units.height.of(m)).let { if (Lang.en) it else it.replace('.', ',') }
 

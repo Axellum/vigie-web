@@ -97,8 +97,8 @@ internal fun BellPill(bell: Bell?, place: String, onClick: () -> Unit) {
 /** « Prévenir pour … »: four choices, one on; a choice closes the window at once. */
 @Composable
 internal fun BellDialog(place: String, bell: Bell?, onChoose: (Bell?) -> Unit, onClose: () -> Unit) {
-  PageSize {
-    Dialog(onDismissRequest = onClose) {
+  Dialog(onDismissRequest = onClose) {
+    PageSize {
       val shape = RoundedCornerShape(22.dp)
       Column(
         Modifier.fillMaxWidth().background(VigieColors.Bar, shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),

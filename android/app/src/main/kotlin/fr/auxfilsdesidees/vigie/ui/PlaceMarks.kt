@@ -248,10 +248,10 @@ internal fun NamingForm(
 /** « Nom et icône » of a followed place, from « Mes lieux »: the same form, in a window; [onSave] with what was chosen. */
 @Composable
 internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Unit, onClose: () -> Unit) {
-  PageSize {
-    var name by rememberSaveable(f.key) { mutableStateOf(f.place.name) }
-    var icon by rememberSaveable(f.key) { mutableStateOf((f.icon ?: PlaceIcon.Pin).key) }
-    Dialog(onDismissRequest = onClose) {
+  var name by rememberSaveable(f.key) { mutableStateOf(f.place.name) }
+  var icon by rememberSaveable(f.key) { mutableStateOf((f.icon ?: PlaceIcon.Pin).key) }
+  Dialog(onDismissRequest = onClose) {
+    PageSize {
       val shape = RoundedCornerShape(22.dp)
       Column(
         Modifier.fillMaxWidth().background(VigieColors.Bar.copy(alpha = 1f), shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
