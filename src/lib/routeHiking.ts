@@ -14,6 +14,8 @@ export const MOUNTAIN_DAY_END_MIN = 1080;
 export const MOUNTAIN_DAY_STEP_MIN = 30;
 export const HIKING_HYSTERESIS_RATIO = 0.15;
 export const SHELTER_BAILOUT_DETOUR_FACTOR = 1.35;
+/** Mean apparent solar semi-diameter (16 arcmin); sunrise/sunset align with upper limb (ADR 0106). */
+export const SUN_SEMI_DIAMETER_DEG = 16 / 60;
 export const HIKING_SHELTER_DISCLAIMER =
 	'Straight-line estimate, not routed; refuge opening state and guardianship are not verified.';
 
@@ -331,7 +333,8 @@ export function evaluateSolarIllumination(
 	horizonDeg: Float32Array | null
 ): SolarIllumination {
 	const { elevDeg, azDeg } = solarPosition(new Date(tsUtc * 1000), lat, lon);
-	const flatLit = elevDeg > 0;
+	const apparentElev = elevDeg + SUN_SEMI_DIAMETER_DEG;
+	const flatLit = apparentElev > 0;
 	if (!horizonDeg || horizonDeg.length !== 180) {
 		return {
 			solarElevDeg: round1(elevDeg),
@@ -344,13 +347,13 @@ export function evaluateSolarIllumination(
 		};
 	}
 	const horDeg = horizonAtAzimuth(horizonDeg, azDeg);
-	const topoLit = flatLit && elevDeg > horDeg;
+	const topoLit = flatLit && apparentElev > horDeg;
 	return {
 		solarElevDeg: round1(elevDeg),
 		solarAzDeg: round1(azDeg),
 		flatLit,
 		horizonDeg: round1(horDeg),
-		clearanceDeg: round1(elevDeg - horDeg),
+		clearanceDeg: round1(apparentElev - horDeg),
 		topoLit,
 		inShadow: flatLit && !topoLit
 	};

@@ -471,4 +471,75 @@ describe('RouteFamily actions and safety invariants', () => {
 		expect(rf.nearestShelterResult).toBeNull();
 		expect(rf.routeSheltersGeoJson).toBeNull();
 	});
+
+	it('computes on-demand 10 m terrain on toggle and reports outside_coverage outside France', async () => {
+		const bil = new Float32Array(256 * 256);
+		bil.fill(1900);
+		const chamonixGpx = `<?xml version="1.0"?><gpx><trk><trkseg>
+			<trkpt lat="45.980" lon="6.890"><ele>1460</ele></trkpt>
+			<trkpt lat="45.985" lon="6.895"><ele>2350</ele></trkpt>
+		</trkseg></trk></gpx>`;
+		let wmtsCalls = 0;
+		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/weather') {
+				const body = JSON.parse(String(init?.body ?? '{}')) as {
+					samples?: { cell005: string; lat: number; lon: number }[];
+				};
+				const w = makeWeather(0);
+				for (const s of body.samples ?? []) {
+					if (!w.cellSeries.points[s.cell005]) {
+						w.cellSeries.points[s.cell005] = makeTownWeather(s.lat, s.lon, 10, [
+							makeTownHour(T0, 10, 0, 20),
+							makeTownHour(T0 + 3600, 11, 0, 20)
+						]);
+					}
+				}
+				return Response.json(w);
+			}
+			if (url.includes('data.geopf.fr/wmts')) {
+				wmtsCalls++;
+				return new Response(bil.buffer.slice(0), {
+					status: 200,
+					headers: { 'content-type': 'application/octet-stream' }
+				});
+			}
+			return new Response(null, { status: 404 });
+		}) as unknown as typeof fetch;
+
+		const rf = new RouteFamily(fetcher);
+		rf.nowUtc = T0;
+		rf.profile = 'foot';
+		await rf.importTraceFile({
+			name: 'chamonix.gpx',
+			size: chamonixGpx.length,
+			text: async () => chamonixGpx
+		});
+		expect(wmtsCalls).toBe(0);
+		expect(rf.hikingEvaluations[0].sun.topoLit).toBeNull();
+
+		await rf.setTerrain10m(true);
+		expect(wmtsCalls).toBeGreaterThan(0);
+		expect(rf.terrain10mStatus).toBe('ok');
+		expect(rf.hikingEvaluations[0].sun.topoLit).not.toBeNull();
+		expect(rf.hikingEvaluations[0].sxClass).not.toBeNull();
+
+		await rf.setTerrain10m(false);
+		expect(rf.terrain10mStatus).toBe('idle');
+		expect(rf.hikingEvaluations[0].sun.topoLit).toBeNull();
+
+		const innsbruckGpx = `<?xml version="1.0"?><gpx><trk><trkseg>
+			<trkpt lat="47.26" lon="11.40"><ele>575</ele></trkpt>
+			<trkpt lat="47.27" lon="11.41"><ele>620</ele></trkpt>
+		</trkseg></trk></gpx>`;
+		const beforeOutside = wmtsCalls;
+		await rf.importTraceFile({
+			name: 'innsbruck.gpx',
+			size: innsbruckGpx.length,
+			text: async () => innsbruckGpx
+		});
+		await rf.setTerrain10m(true);
+		expect(rf.terrain10mStatus).toBe('outside_coverage');
+		expect(wmtsCalls).toBe(beforeOutside);
+	});
 });

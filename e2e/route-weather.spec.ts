@@ -237,12 +237,38 @@ test('hiking mode: elevation profile SVG, 06:00-18:00 window with zero extra wea
 	await page.getByTestId('route-mountain-slots').locator('button').nth(4).click();
 	expect(weatherCalls).toBe(callsAfterImport);
 
+	// Intercept IGN RGE ALTI WMTS BIL requests with a deterministic 256x256 float32 tile.
+	const bilArr = new Float32Array(256 * 256);
+	bilArr.fill(2000);
+	const bilBuffer = Buffer.from(bilArr.buffer, bilArr.byteOffset, bilArr.byteLength);
+	await page.route(/^https:\/\/data\.geopf\.fr\/wmts\?/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/octet-stream',
+			headers: { 'access-control-allow-origin': '*' },
+			body: bilBuffer
+		})
+	);
+
 	// Enabling IGN shelters displays the nearest refuge with the mandatory non-routed / unverified disclaimer.
 	await page.getByTestId('route-toggle-shelters').click();
 	const nearest = page.getByTestId('route-nearest-shelter');
 	await expect(nearest).toBeVisible({ timeout: 10_000 });
 	await expect(nearest).toContainText('Refuge du Lac Blanc');
 	await expect(nearest).toContainText(/not verified|non vérifiés/i);
+
+	// Enabling on-demand 10 m terrain updates status and profile readout with zero extra weather fetches.
+	await page.getByTestId('route-toggle-terrain10m').click();
+	await expect(page.getByTestId('route-terrain10m-status')).toContainText(
+		/Ombres portées 10 m|10 m cast shadows/,
+		{ timeout: 15_000 }
+	);
+	await page.getByTestId('route-profile-stop-0').click();
+	await expect(page.getByTestId('route-profile-readout')).toBeVisible();
+	await expect(page.getByTestId('route-profile-readout')).toContainText(
+		/Soleil|Ombre portée|Nuit|Sunlit|Cast shadow|Night/
+	);
+	expect(weatherCalls).toBe(callsAfterImport);
 
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
