@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     val siteUrl = (if (debuggable()) localSite() else null) ?: VigieRepository.BASE_URL
     // « Ma position » of before becomes « Ici » before anything reads the places; its widgets follow it just after.
     AppData.adoptHere(this)
+    PhoneBells.noteHere(this)
     lifecycleScope.launch { runCatching { WidgetRefresh.rekeyHere(this@MainActivity) } }
     // What the sea map shows first, read in the background once per install or update: the map opens with its pins.
     lifecycleScope.launch(Dispatchers.IO) { runCatching { MapWarm.once(this@MainActivity) } }

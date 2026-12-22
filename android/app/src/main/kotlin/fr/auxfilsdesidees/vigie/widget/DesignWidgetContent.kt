@@ -203,7 +203,8 @@ private fun DesignAdaptiveReady(
               maxLines = 1,
             )
           }
-          val sub = listOfNotNull(view.name, wind).joinToString(" · ")
+          // « Ici à 14 h 05 · Biarritz » takes the line: the wind after it was cut to « 40 km/… ».
+          val sub = listOfNotNull(view.name, wind.takeIf { view.town == null }).joinToString(" · ")
           Text(
             sub,
             style = TextStyle(color = ColorProvider(colors.textSecondary), fontSize = 11.sp, fontWeight = FontWeight.Medium),

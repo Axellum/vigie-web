@@ -224,6 +224,102 @@ class BellsTest {
     assertNull(site.secret)
   }
 
+  // -------------------------------------------------------------------------------- « Ici » has moved: said once taken
+
+  private fun at(place: FollowedPlace, name: String, lat: Double, lon: Double) = place.copy(place = place.place.copy(name = name, lat = lat, lon = lon))
+
+  /** The names of the places the server was last told have moved. */
+  private fun Site.moved(): List<String> =
+    ((Json.parseToJsonElement(body!!) as JsonObject)["places"] as JsonArray)
+      .map { it as JsonObject }
+      .filter { "moved" in it }
+      .onEach { assertEquals("true", it["moved"]!!.jsonPrimitive.content) }
+      .map { it["name"]!!.jsonPrimitive.content }
+
+  @Test
+  fun `the server is told that « Ici » moved, once, and never of another place`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val auray = at(here, "Auray", 47.67, -2.98)
+    val c = Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW)
+    sync(prefs, site).sync(c, null)
+    assertEquals(emptyList<String>(), site.moved())
+    // The daily call, at the same point.
+    sync(prefs, site).sync(c, null)
+    assertEquals(emptyList<String>(), site.moved())
+
+    val there = Choices(listOf(corte, auray), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW)
+    sync(prefs, site).sync(there, null)
+    assertEquals(listOf("Auray"), site.moved())
+    sync(prefs, site).sync(there, null)
+    assertEquals(emptyList<String>(), site.moved())
+  }
+
+  @Test
+  fun `a move the server did not take is said again at the next call`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(here), 0).bell(0, Bell.YELLOW)
+    sync(prefs, site).sync(c, null)
+    val moved = Choices(listOf(at(here, "Auray", 47.67, -2.98)), 0).bell(0, Bell.YELLOW)
+    val down = BellSync(prefs, BellServer("$SITE/") { _, _, _, _ -> Answer(502, "") }) { "token-1" }
+    try {
+      down.sync(moved, null)
+      fail("A server that is down takes nothing")
+    } catch (err: ApiException) {
+      assertEquals(502, err.status)
+    }
+    sync(prefs, site).sync(moved, null)
+    assertEquals(listOf("Auray"), site.moved())
+  }
+
+  @Test
+  fun `the bell of « Ici » switched off, moved and on again starts anew`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val auray = at(here, "Auray", 47.67, -2.98)
+    sync(prefs, site).sync(Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW), null)
+    sync(prefs, site).sync(Choices(listOf(lorient, here), 0).bell(0, Bell.YELLOW), null)
+    sync(prefs, site).sync(Choices(listOf(lorient, auray), 0).bell(0, Bell.YELLOW).bell(1, Bell.YELLOW), null)
+    assertEquals(emptyList<String>(), site.moved())
+    // Every bell off: the server forgets the phone, and the phone where « Ici » was.
+    sync(prefs, site).sync(Choices(listOf(lorient, auray), 0), null)
+    sync(prefs, site).sync(Choices(listOf(here), 0).bell(0, Bell.YELLOW), null)
+    assertEquals(emptyList<String>(), site.moved())
+  }
+
+  @Test
+  fun `a server from before the rain alerts learns the move with the bells alone`() = runTest {
+    val prefs = Memory()
+    val site = Site().apply { old = true }
+    val rainy = lorient.copy(rain = RainAlert())
+    sync(prefs, site).sync(Choices(listOf(rainy, here), 0).bell(1, Bell.YELLOW), null)
+    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.67, -2.98)), 0).bell(1, Bell.YELLOW), null)
+    assertEquals(listOf("Auray"), site.moved())
+    sync(prefs, site).sync(Choices(listOf(rainy, at(here, "Auray", 47.67, -2.98)), 0).bell(1, Bell.YELLOW), null)
+    assertEquals(emptyList<String>(), site.moved())
+  }
+
+  @Test
+  fun `the first move after the update is said, « Ici » noted where it was before it goes`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(here), 0).bell(0, Bell.YELLOW)
+    sync(prefs, site).sync(c, null)
+    prefs.map.remove(BellSync.KEY_HERE) // as an earlier version left it
+    sync(prefs, site).noteHere(c)
+    val moved = Choices(listOf(at(here, "Auray", 47.67, -2.98)), 0).bell(0, Bell.YELLOW)
+    // Noted once: a later start, with « Ici » moved and not yet told, does not note it again.
+    sync(prefs, site).noteHere(moved)
+    sync(prefs, site).sync(moved, null)
+    assertEquals(listOf("Auray"), site.moved())
+
+    // A phone the server never knew has nothing to say it left.
+    val fresh = Memory()
+    sync(fresh, Site()).noteHere(c)
+    assertEquals("", fresh.map[BellSync.KEY_HERE])
+  }
+
   @Test
   fun `a test goes to the phone the server knows, none without a secret`() = runTest {
     val prefs = Memory()

@@ -166,6 +166,20 @@ class StripTonesTest {
   }
 
   @Test
+  fun `the hours and the days of the Accueil stop at the number chosen, the answer itself without a choice`() {
+    val p = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_brest_details.json")).readText())
+    val now = p.serverUtc
+    assertTrue(p === HomeBoard.firstHours(p, now, 72))
+    assertTrue(p === HomeBoard.firstDays(p, now, 14))
+    assertEquals(24, HomeBoard.currentHours(HomeBoard.firstHours(p, now, 24), now).size)
+    val five = HomeBoard.days(HomeBoard.firstDays(p, now, 5), now, 14)
+    assertEquals(HomeBoard.days(p, now, 14).take(5).map { it.date }, five.map { it.date })
+    // The drawn sky starts tomorrow: six days read for five cases.
+    val today = HomeBoard.localDay(now, p.utcOffsetS)
+    assertEquals(5, HomeBoard.days(HomeBoard.firstDays(p, now, 6), now, 15).count { HomeBoard.dayOf(it.date)!! > today })
+  }
+
+  @Test
   fun `the rain of a day takes the class of its wettest hour`() {
     val p = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_brest_details.json")).readText())
     val now = p.serverUtc

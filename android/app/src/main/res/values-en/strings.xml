@@ -58,6 +58,7 @@
     <string name="vigil_credit_fold">Hide attributions</string>
     <string name="credits_vigil">Warnings: %1$s, read by the Vigie API.</string>
     <string name="day_open">Open the day</string>
+    <string name="details_open">Open the details</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
     <string name="readout_no_warning">no warning at this hour</string>
@@ -83,13 +84,13 @@
     <string name="sea_old">Beach: data %1$s</string>
     <string name="page_of">Place %1$d of %2$d</string>
 
-    <string name="settings_title">My places and spots</string>
+    <string name="settings_title">Settings</string>
     <string name="back">Back</string>
     <string name="place_remove_title">Remove %1$s?</string>
     <string name="place_remove_text">Its spots and its alerts on this phone go with it. If it is in your Vigie account, it leaves it too; the alerts set on the website for this place go on. The account\'s home stays in it.</string>
     <string name="place_remove_confirm">Remove</string>
     <string name="places_header">Followed places</string>
-    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, first of the list.</string>
+    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, put first. The handle changes their order.</string>
     <string name="place_shown">shown</string>
     <string name="place_remove">Remove %1$s</string>
     <string name="place_add">Add a place</string>
@@ -126,7 +127,7 @@
     <string name="locate_denied">Location denied: search for the place by name.</string>
     <string name="locate_none">Location unavailable: is the phone\'s location turned on?</string>
     <string name="my_position">Here, where you are</string>
-    <string name="locate_follows">\"Here\" follows your phone: its position is read each time Vigie opens, never in the background, and only leaves the phone rounded to 1 km.</string>
+    <string name="locate_follows">\"Here\" follows your phone: its position is read when Vigie opens, then every 5 minutes while it is on screen, never in the background, and only leaves the phone rounded to 1 km.</string>
 
     <string name="first_step">%1$d / 2</string>
     <string name="first_where">Where do you watch the sky?</string>
@@ -495,10 +496,9 @@
     <string name="routes_home_card_sub">%1$s · departs %2$s</string>
     <string name="routes_home_card_open">Open</string>
     <!-- The page « Home page display » (the card's settings of 2026-12-13, vigie-api #275). -->
-    <string name="look_open">Home page display</string>
-    <string name="look_title">Home page display</string>
-    <string name="look_hours">Style of the hours</string>
-    <string name="look_days">Style of the days</string>
+    <string name="look_title">Home</string>
+    <string name="look_hours">Drawing of the hours</string>
+    <string name="look_days">Drawing of the days</string>
     <string name="look_clouds">Clouds</string>
     <string name="look_classic">Classic</string>
     <string name="look_sky">Drawn sky</string>
@@ -513,21 +513,19 @@
     <string name="look_wind_line">Curve and gusts</string>
     <string name="look_sky_animation">Animated rain and lightning</string>
     <string name="look_sky_animation_hint">The drops fall slowly to the ground, the lightning lights the cloud now and then; nothing moves when the phone asks for less motion.</string>
-    <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
-    <string name="look_blocks">Blocks of the home page</string>
-    <string name="look_blocks_order">in this order</string>
+    <string name="look_blocks">Blocks</string>
     <string name="look_block_now">Now and its gauges</string>
-    <string name="look_block_sky_band">Course of the sun and moon</string>
+    <string name="look_block_sky_band">Sun and moon</string>
     <string name="look_block_rain_hour">Rain of the hour (or storm)</string>
     <string name="look_block_season">Line of the season</string>
     <string name="look_block_hours">Hours</string>
     <string name="look_block_days">Days</string>
     <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
-    <string name="look_hint">The same settings for every place, kept on this phone. Without a setting, the home page is the Home Assistant card\'s.</string>
+    <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
+    <string name="look_hint">The same settings for every place, kept on this phone.</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
-    <string name="colors_open">App colours</string>
-    <string name="colors_title">App colours</string>
+    <string name="colors_open">Colours</string>
     <string name="colors_intro">The theme of every page of the app. The drawn sky of the home page stays a night or day sky, whatever the theme.</string>
     <string name="colors_sky">Vigie sky</string>
     <string name="colors_sky_tag">the blue sky, by default</string>
@@ -647,4 +645,49 @@
     <string name="map_credits_tides_model">Tides · computed by Vigie with %1$s</string>
     <string name="map_credits_tides_ports">Hours of the ports, gaps and coefficients · computed by Vigie</string>
     <string name="map_credits_short_tides">Tides</string>
+    <!-- The settings (sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order. -->
+    <string name="places_title">My places</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="pages_title">Pages</string>
+    <plurals name="settings_places"><item quantity="one">%1$d place</item><item quantity="other">%1$d places</item></plurals>
+    <plurals name="settings_spots"><item quantity="one">%1$d beach</item><item quantity="other">%1$d beaches</item></plurals>
+    <string name="settings_blocks">Blocks and their order</string>
+    <string name="settings_blocks_count">%1$d of %2$d</string>
+    <string name="settings_pages">Which ones, in which order</string>
+    <string name="settings_alerts">Alerts</string>
+    <string name="settings_alerts_none">none</string>
+    <plurals name="settings_alerts_on"><item quantity="one">%1$d on</item><item quantity="other">%1$d on</item></plurals>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_advanced_what">screen left alone</string>
+    <string name="look_preview">Preview · %1$s</string>
+    <string name="look_hours_shown">%1$d h</string>
+    <string name="look_days_shown">%1$d d</string>
+    <string name="order_hint">drag to sort</string>
+    <string name="order_move">Move %1$s</string>
+    <string name="order_up">Move up</string>
+    <string name="order_down">Move down</string>
+    <string name="tap_title">What a touch opens</string>
+    <string name="tap_strip">On an hour or a day</string>
+    <string name="tap_rain">On the rain</string>
+    <string name="tap_day">The day</string>
+    <string name="tap_details">The Details</string>
+    <string name="tap_nothing">Nothing</string>
+    <string name="icons_title">Icons</string>
+    <string name="icons_meridien">Meridien</string>
+    <string name="icons_line">Line</string>
+    <string name="icons_duo">Duo</string>
+    <string name="icons_badge">Badge</string>
+    <string name="icons_hint">The widgets and the map keep the Meridien icons.</string>
+    <string name="pages_bar">Pages of the bar</string>
+    <string name="pages_sea">Sea, Beaches or Ski</string>
+    <string name="pages_hint">Home always stays. A page a place does not have is not shown there; a page taken out comes back when an alert opens it.</string>
+    <string name="pages_start">Opening page</string>
+    <string name="idle_title">Screen left alone</string>
+    <string name="idle_what">When nobody touches it</string>
+    <string name="idle_stay">Stay on the page</string>
+    <string name="idle_return">Go back to the opening page</string>
+    <string name="idle_cycle">Go through the pages, 20 seconds each</string>
+    <string name="idle_after">After</string>
+    <string name="idle_minutes">%1$d min</string>
+    <string name="idle_hint">Only while the screen is on, on the pages of the bar.</string>
 </resources>

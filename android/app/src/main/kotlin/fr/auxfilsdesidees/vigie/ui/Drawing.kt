@@ -17,10 +17,15 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import fr.auxfilsdesidees.vigie.data.IconStyle
+import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.FamilyIcons
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.familyIcon
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The drawings of the frise, ported from the family's sketch library (`android-esquisses/lib.js`): weather icons on a
@@ -159,11 +164,17 @@ private fun DrawScope.drop(x: Float, y: Float, l: Float = 16f, width: Float = 6f
   drawLine(DROP, Offset(x, y), Offset(x - l * 0.38f, y + l), width, StrokeCap.Round)
 }
 
+/** The icon of a WMO code in the set chosen in « Apparence »: the drawings of the frise with Meridien (as before the choice), else those of the family. */
+internal fun DrawScope.weatherIcon(code: Int?, day: Boolean, cx: Float, cy: Float, size: Float, pal: BoardPalette) {
+  if (FamilyIcons.style == IconStyle.Meridien) skyOf(code, day)?.let { weatherIcon(it, cx, cy, size) }
+  else familyIcon(HomeBoard.atNight(HomeBoard.wmoKind(code), day), cx, cy, size, pal)
+}
+
 /** A weather icon as a composable, for the reading under the frise and the header. */
 @Composable
 fun WeatherIcon(code: Int?, day: Boolean, size: Dp, modifier: Modifier = Modifier) {
-  val sky = skyOf(code, day)
-  Canvas(modifier.size(size)) { if (sky != null) weatherIcon(sky, this.size.width / 2, this.size.height / 2, this.size.width) }
+  val pal = BoardPalette.current
+  Canvas(modifier.size(size)) { weatherIcon(code, day, this.size.width / 2, this.size.height / 2, this.size.width, pal) }
 }
 
 /** The wind arrow: [degFrom] = where the wind comes from (0 = north); the arrow points where it goes, as the Tab5 does. */

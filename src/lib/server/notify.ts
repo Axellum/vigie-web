@@ -3,7 +3,9 @@
 // already caches: the requests to the API depend on the countries of the zones, not on the number of accounts,
 // devices or visitors.
 //
-// - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news.
+// - A zone is compared once without notifying (`baseline_done`): what is in force when it is made is not news. The
+//   place of the app that follows the phone, once it moved, is told it, less what the device was told already: its zone
+//   carries that along (appDevices.ts), and it is seen again as long as it is in force, there or where it was told.
 // - An alert is told once per zone and level; it is told again only when its level rises.
 // - A warning re-issued by the next bulletin of its service (a new identifier: Météo-France puts the time of its
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
@@ -671,6 +673,16 @@ export async function matchAndNotify(
 		>`select pg_try_advisory_xact_lock(20261026) as locked`;
 		if (!locked) return { zones: 0, alerts: 0, matched: 0 };
 
+		// The place that follows a phone leaves no lasting trace of the points it went through: what was sent to a phone is
+		// kept for a day, not for the 30 of an account's.
+		const dayAgo = new Date(now.getTime() - 86_400_000);
+		await tx`
+			delete from notification_deliveries
+			where device_id is not null
+				and route_occurrence_id is null
+				and status in ('sent', 'failed', 'expired', 'cancelled')
+				and updated_at < ${dayAgo}`;
+
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
 				z.baseline_done, z.radius_km, z.checked_at,
@@ -699,11 +711,21 @@ export async function matchAndNotify(
 		const zoneIds = zones.map((z) => z.id);
 		const checkedAt = new Map(zones.map((z) => [z.id, z.checked_at ?? null]));
 		const previous = await tx<
-			{ zone_id: string; alert_key: string; thread: string | null; level: Level; seen_at: Date | null }[]
+			{
+				id: string;
+				zone_id: string;
+				alert_key: string;
+				thread: string | null;
+				level: Level;
+				seen_at: Date | null;
+				carried: boolean;
+			}[]
 		>`
-			select zone_id, alert_key, thread, level, seen_at from zone_alerts
-			where zone_id = any(${zoneIds}::uuid[])
-				and outcome <> 'failed'`;
+			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at,
+				a.device_id is not null and a.matched_at < z.created_at as carried
+			from zone_alerts a join zones z on z.id = a.zone_id
+			where a.zone_id = any(${zoneIds}::uuid[])
+				and a.outcome <> 'failed'`;
 		for (const p of previous) {
 			const k = `${p.zone_id}|${p.alert_key}`;
 			told.set(k, Math.max(told.get(k) ?? -1, rank(p.level)));
@@ -866,6 +888,16 @@ export async function matchAndNotify(
 						else ${rank('RED')}::int end) <= s.r`;
 		}
 
+		// What the place that follows the phone was told at its points before (`carried`) is seen as long as it is in force
+		// somewhere: back in the département it left, the next bulletin is not a new warning.
+		const inForce = new Map<string, number>();
+		for (const a of alerts) inForce.set(threadOf(a), Math.max(inForce.get(threadOf(a)) ?? -1, rank(a.level)));
+		const stillTold = previous
+			.filter((p) => p.carried && p.thread && (inForce.get(p.thread) ?? -1) >= rank(p.level))
+			.map((p) => p.id);
+		if (stillTold.length)
+			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
+
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
 		// be told again).
@@ -908,6 +940,13 @@ export async function matchAndNotify(
 
 			const current = [...new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`))];
 			const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+			// What was carried from a point before names an area the phone was in: it goes a day after its end. Not at once: a
+			// warning missing from one answer would be told again.
+			await tx`
+				delete from zone_alerts a using zones z
+				where z.id = a.zone_id and a.device_id is not null and a.matched_at < z.created_at
+					and coalesce(a.seen_at, a.matched_at) < ${dayAgo} and a.outcome <> 'pending'
+					and not (a.zone_id::text || '|' || a.alert_key = any(${current}::text[]))`;
 			// A warning re-issued for more than 30 days is still in force: its thread was seen.
 			await tx`
 				delete from zone_alerts

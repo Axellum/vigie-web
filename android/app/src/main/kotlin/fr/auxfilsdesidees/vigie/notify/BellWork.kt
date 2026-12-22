@@ -66,6 +66,9 @@ object PhoneBells {
       hasSavedRoutes = { RouteStore(AppData.settings(context)).hasRoutes() },
     ) { VigieNotifications.token(context) }
 
+  /** The point of « Ici » the server keeps, noted once after the update ([BellSync.noteHere]), before « Ici » moves. */
+  fun noteHere(context: Context) = sync(context).noteHere(AppData.places(context).load())
+
   fun secret(context: Context): String? = prefs(context).read(BellSync.KEY_SECRET)?.takeIf { it.isNotEmpty() }
 
   /**

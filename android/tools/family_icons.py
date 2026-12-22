@@ -2,8 +2,8 @@
 """Copies the weather icons of the Vigie family into the app, from the Home Assistant card of vigie-api.
 
 The card (``custom_components/vigie/frontend/vigie-card.js`` of vigie-api, drawn by its ``scripts/card_icons.py``, ADR 0045
-of the API) holds the 20 weather icons of the family as SVG, in four styles; the app draws the default one, ``meridien``, the
-drawings of the Meridien screen. This script writes them, with the few stroke glyphs the home page uses, into
+of the API) holds the 20 weather icons of the family as SVG, in four styles, which the app draws as well (its setting
+« Icônes »; the widgets and the map keep ``meridien``). This script writes them, with the few stroke glyphs the home page uses, into
 ``app/src/main/kotlin/fr/auxfilsdesidees/vigie/ui/board/FamilyIconData.kt``; ``FamilyIcons.kt`` draws that SVG.
 
     python tools/family_icons.py <path of vigie-card.js>           # rewrites the Kotlin file
@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "app/src/main/kotlin/fr/auxfilsdesidees/vigie/ui/board/FamilyIconData.kt"
+# The styles of the card and the box of their drawings.
+STYLES = {"meridien": "0 0 128 128", "line": "0 0 24 24", "duo": "0 0 24 24", "badge": "-4 -4 32 32"}
 GLYPH_NAMES = ["parapluie", "secheresse", "montagne", "fleur", "flamme", "danger"]
 
 
@@ -30,11 +32,13 @@ def entries(block: str) -> dict[str, str]:
 
 
 def render(card: str) -> str:
-    start = card.index("meridien: { box: '0 0 128 128', icons: {")
-    end = card.index("} },", start)
-    icons = entries(card[start:end].split("icons: {", 1)[1])
-    if len(icons) != 20:
-        raise SystemExit(f"expected 20 meridien icons, found {len(icons)}")
+    sets = {}
+    for style, box in STYLES.items():
+        start = card.index(f"{style}: {{ box: '{box}', icons: {{")
+        icons = entries(card[start : card.index("} },", start)].split("icons: {", 1)[1])
+        if len(icons) != 20:
+            raise SystemExit(f"expected 20 {style} icons, found {len(icons)}")
+        sets[style] = icons
     g0 = card.index("const GLYPHS = {")
     glyphs_all = entries(card[g0 : card.index("};", g0)])
     missing = [n for n in GLYPH_NAMES if n not in glyphs_all]
@@ -47,12 +51,16 @@ def render(card: str) -> str:
         "// Written by android/tools/family_icons.py from the Home Assistant card of vigie-api",
         f"// (custom_components/vigie/frontend/vigie-card.js, SHA-256 {sha}). Do not edit by hand: run the script.",
         "",
-        "/** The 20 weather icons of the Vigie family in the Meridien style, SVG on a box of 128; layers by role class. */",
-        "internal val MERIDIEN_ICONS: Map<String, String> =",
-        "  mapOf(",
     ]
-    lines += [f'    "{k}" to """{v}""",' for k, v in icons.items()]
-    lines += ["  )", "", "/** The stroke glyphs of the card the home page uses, SVG on a box of 24. */", "internal val CARD_GLYPHS: Map<String, String> =", "  mapOf("]
+    for style, icons in sets.items():
+        lines += [
+            f"/** The 20 weather icons of the Vigie family in the style « {style} », SVG on a box « {STYLES[style]} »; layers by role class. */",
+            f"internal val {style.upper()}_ICONS: Map<String, String> =",
+            "  mapOf(",
+        ]
+        lines += [f'    "{k}" to """{v}""",' for k, v in icons.items()]
+        lines += ["  )", ""]
+    lines += ["/** The stroke glyphs of the card the home page uses, SVG on a box of 24. */", "internal val CARD_GLYPHS: Map<String, String> =", "  mapOf("]
     lines += [f'    "{k}" to """{glyphs_all[k]}""",' for k in GLYPH_NAMES]
     lines += ["  )", ""]
     return "\n".join(lines)

@@ -76,7 +76,7 @@ class TravelFlowTest {
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
     val bells = BellLink({ syncs++; BellState.Off }, { Result.success(null) })
-    return HomeViewModel(repository, store, bellLink = bells, phone = { at }, clock = { nowMs }) to kv
+    return HomeViewModel(repository, store, bellLink = bells, phone = { at?.let { PhoneFix(it.first, it.second, nowMs / 1000) } }, clock = { nowMs }) to kv
   }
 
   /** At home, then in Martinique: the journey begins from home. */
