@@ -376,7 +376,7 @@ internal fun PlacesScreen(
               Icon(
                 painterResource(R.drawable.ic_frise),
                 stringResource(if (starred) R.string.spot_starred else R.string.spot_star, name),
-                tint = if (starred) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.55f),
+                tint = if (starred) chosenEdge else VigieColors.Text3.copy(alpha = 0.55f),
               )
             }
             IconButton(onClick = { viewModel.unfollow(id) }) {

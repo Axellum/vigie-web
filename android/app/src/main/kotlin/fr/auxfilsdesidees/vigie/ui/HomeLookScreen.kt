@@ -69,6 +69,7 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       BlockTitle(stringResource(R.string.look_days))
       StyleChoice(look.days) { store.set(look.copy(days = it)) }
       Pills(HomeLook.DAYS, look.daysShown, { stringResource(R.string.look_days_shown, it) }) { store.set(look.copy(daysShown = it)) }
+      Text(stringResource(R.string.look_styles_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
       if (look.drawsSky) {
         BlockTitle(stringResource(R.string.look_sky_title))

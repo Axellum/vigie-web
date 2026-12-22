@@ -52,6 +52,25 @@ class AppSettingsTest {
   }
 
   @Test
+  fun `the opening page gives way to the Accueil where the place has it not, so Back leaves the app`() {
+    val s = AppSettings(start = AppPage.Place)
+    assertEquals(AppPage.Place, s.opening { true })
+    assertEquals(AppPage.Home, s.opening { it != AppPage.Place })
+    assertEquals(AppPage.Home, AppSettings(start = AppPage.Details).opening { it != AppPage.Details })
+  }
+
+  @Test
+  fun `the pages go by in the order of the bar, without those hidden or missing`() {
+    val s = AppSettings().show(AppPage.Hours, false)
+    assertEquals(AppPage.Details, s.next(AppPage.Home) { true })
+    assertEquals(AppPage.Sea, s.next(AppPage.Details) { true })
+    assertEquals(AppPage.Sea, s.next(AppPage.Home) { it != AppPage.Details })
+    assertEquals(AppPage.Home, s.next(AppPage.Place) { true })
+    // From a hidden page a notification opened: the first of the bar.
+    assertEquals(AppPage.Home, s.next(AppPage.Hours) { true })
+  }
+
+  @Test
   fun `the blocks of the Accueil keep their order, one of a later version finds its place`() {
     assertEquals(HomeLook.DEFAULT, HomeLook.decode("""{"hours":"clouds","days":"clouds"}"""))
     val look = HomeLook(order = moved(HomeBlock.entries, 5, 0), hoursShown = 24, daysShown = 5).show(HomeBlock.Season, false)

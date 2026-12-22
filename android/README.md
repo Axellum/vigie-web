@@ -53,7 +53,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
-  gear in the head of the card opens « Mes lieux et mes spots »: the followed places (touch one to show it, cross to stop
+  gear in the head of the card opens « Réglages », then « Mes lieux »: the followed places (touch one to show it, drag it by its
+  handle, cross to stop
   following it, « Ajouter un lieu »), the spots of the shown place (the curve puts one first: the frise draws it) and the
   nearest other spots. Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
@@ -220,7 +221,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
   cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
   « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.
-- Notifications, without an account: in « Mes lieux et mes spots », each place has a bell (« dès le jaune », « orange
+- Notifications, without an account: in « Mes lieux », each place has a bell (« dès le jaune », « orange
   et rouge », « rouge seulement », « jamais »). The first bell asks Android's permission (Android 13 and later), then
   the phone registers with the site (`/account/app/device`, see the site's `docs/configuration.md`) with its Firebase
   Cloud Messaging token, and gets a secret it keeps in its private preferences. Each change sends every place with a
@@ -295,7 +296,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (WorkManager).
 - Colours and words follow the visual charter shared by the Vigie tools (sky gradient, dark glass cards, one colour per
   meaning, a word always next to a colour).
-- « Couleurs de l'appli », under « Affichage de l'Accueil » in « Mes lieux et mes spots », chooses the theme of every page:
+- « Couleurs », under « Apparence » in « Réglages », chooses the theme of every page:
   « Ciel Vigie » (the charter, by default), « Nuit » (the widgets' dark glass), « Clair » (the light theme of the Home
   Assistant card) or Material You (the wallpaper's colours from Android 12, a water green before; light or dark as the
   phone, or always one of them). Every page reads `VigieColors`, a state set by `VigieTheme`; the drawn sky keeps its own
@@ -443,7 +444,8 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `widget/WidgetConfigActivity.kt` | the choice of the widget's place and of its next hours or days, when it is placed or reconfigured |
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
-| `ui/PlacesScreen.kt` | « Mes lieux et mes spots », and the place search shared with the first launch |
+| `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
+| `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
 | `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |
 | `notify/Bells.kt` | what the site is told about the bells and the alerts (rain, slots, snow), the requests, the sync; the place a notification names (tested on the JVM) |
 | `ui/RainAlerts.kt` | the rain alerts: the bell of the head, « Mes alertes », the sheet of a new alert or of a place, the buttons of the rain tile and of the Détails |

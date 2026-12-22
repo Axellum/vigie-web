@@ -90,6 +90,12 @@ data class AppSettings(
   /** The pages of the bar where [has] says which the place has; the page [shown] is there even hidden (a notification opened it). */
   fun bar(shown: AppPage?, has: (AppPage) -> Boolean): List<AppPage> = order.filter { (it !in hidden || it == shown) && has(it) }
 
+  /** The page the app opens on, and Back returns to, where [has] says which the place has: the one chosen, else the Accueil. */
+  fun opening(has: (AppPage) -> Boolean): AppPage = if (has(start)) start else AppPage.Home
+
+  /** The page after [page] when the pages go by: the next of the bar, round and round. */
+  fun next(page: AppPage, has: (AppPage) -> Boolean): AppPage = bar(null, has).let { it[(it.indexOf(page) + 1) % it.size] }
+
   companion object {
     val DEFAULT = AppSettings()
 

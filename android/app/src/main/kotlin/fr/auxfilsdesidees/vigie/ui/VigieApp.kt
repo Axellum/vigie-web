@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -155,17 +157,37 @@ fun VigieApp(
     return
   }
   val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
-  // The app opens on the page chosen in the settings, the Accueil without a choice.
-  val first = Tab.of(settings.start)
-  var shown by rememberSaveable { mutableIntStateOf(first.ordinal) }
+  // The app opens on the page chosen in the settings, the Accueil without a choice, or where the place shown has not that page.
+  val point = (app.choices.currentPlace?.let(app::stateOf) as? HomeState.Ready)?.snapshot?.point
+  val wallNowUtc = remember(point) { System.currentTimeMillis() / 1000 }
+  val has = { page: AppPage ->
+    when {
+      point == null -> true
+      page == AppPage.Details -> DetailsBoard.available(point, wallNowUtc)
+      page == AppPage.Place -> PlaceBoard.available(point)
+      else -> true
+    }
+  }
+  val first = Tab.of(settings.opening(has))
+  var shown by rememberSaveable { mutableIntStateOf(Tab.of(settings.start).ordinal) }
   val tab = Tab.entries[shown]
   val onTab = { t: Tab -> shown = t.ordinal }
+  var opened by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(point != null) {
+    if (point != null && !opened) {
+      opened = true
+      if (tab.page == settings.start) onTab(first)
+    }
+  }
+  // Each page a notification opens counts as a touch for the app left alone.
+  var asked by remember { mutableIntStateOf(0) }
   // Back from another tab goes to the opening page (the Accueil); from there it leaves the app, as everywhere in Android.
   BackHandler(enabled = tab != first) { onTab(first) }
   val details by viewModel.detailsAsked.collectAsStateWithLifecycle()
   LaunchedEffect(details) {
     if (details) {
       shown = Tab.Details.ordinal
+      asked++
       viewModel.detailsShown()
     }
   }
@@ -174,6 +196,7 @@ fun VigieApp(
   LaunchedEffect(seaAsked) {
     if (seaAsked) {
       shown = Tab.Sea.ordinal
+      asked++
       viewModel.seaShown()
     }
   }
@@ -181,6 +204,7 @@ fun VigieApp(
   LaunchedEffect(hoursAsked) {
     if (hoursAsked) {
       shown = Tab.Hours.ordinal
+      asked++
       viewModel.hoursShown()
     }
   }
@@ -207,7 +231,7 @@ fun VigieApp(
     LocalActiveRoute provides (if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture()?.let { (r, s) -> r to s } ?: savedRoutes.firstOrNull()?.let { r -> r to null }),
     LocalOpenSavedRoute provides onOpenRoute,
   ) {
-    LeftAlone(settings, tab, onTab, { t -> settings.bar(null) { it != AppPage.Place }.let { bar -> Tab.of(bar[(bar.indexOf(t.page) + 1) % bar.size]) } }) {
+    LeftAlone(settings, tab, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
       Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
     }
   }
@@ -217,11 +241,13 @@ fun VigieApp(
 }
 
 /**
- * The app nobody touches ([AppSettings.idle]), counted from the last touch: after [AppSettings.idleMinutes] it goes back to its opening
- * page, or its pages go by, 20 seconds each ([next]), until a touch. By default it stays where it is, and nothing runs.
+ * The app nobody touches ([AppSettings.idle]), counted from the last touch or key, from its return to the front, or from a page a
+ * notification opened ([asked]): after [AppSettings.idleMinutes] it goes back to its opening page ([first]), or its pages go by, 20
+ * seconds each ([next]), until a touch. Never under a sheet ([busy]), nor while a screen reader explores the screen. By default it stays
+ * where it is, and nothing runs.
  */
 @Composable
-private fun LeftAlone(settings: AppSettings, tab: Tab, onTab: (Tab) -> Unit, next: (Tab) -> Tab, content: @Composable () -> Unit) {
+private fun LeftAlone(settings: AppSettings, tab: Tab, first: Tab, onTab: (Tab) -> Unit, next: (Tab) -> Tab, asked: Int, busy: Boolean, content: @Composable () -> Unit) {
   if (settings.idle == Idle.Stay) {
     content()
     return
@@ -230,22 +256,32 @@ private fun LeftAlone(settings: AppSettings, tab: Tab, onTab: (Tab) -> Unit, nex
   val now by rememberUpdatedState(tab)
   val go by rememberUpdatedState(onTab)
   val after by rememberUpdatedState(next)
+  val opening by rememberUpdatedState(first)
+  val sheet by rememberUpdatedState(busy)
+  val context = LocalContext.current
+  val reader = remember { context.getSystemService(AccessibilityManager::class.java) }
+  LaunchedEffect(asked, busy) { touched = SystemClock.elapsedRealtime() }
   val owner = LocalLifecycleOwner.current
   LaunchedEffect(settings, owner) {
     owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      touched = SystemClock.elapsedRealtime()
       while (true) {
+        if (sheet || reader?.isTouchExplorationEnabled == true) touched = SystemClock.elapsedRealtime()
         val left = touched + settings.idleMinutes * 60_000L - SystemClock.elapsedRealtime()
         if (left > 0) {
           delay(left)
           continue
         }
-        if (settings.idle == Idle.Cycle) go(after(now)) else if (now.page != settings.start) go(Tab.of(settings.start))
+        if (settings.idle == Idle.Cycle) go(after(now)) else if (now != opening) go(opening)
         delay(AppSettings.CYCLE_MS)
       }
     }
   }
   Box(
-    Modifier.fillMaxSize().pointerInput(Unit) {
+    Modifier.fillMaxSize().onPreviewKeyEvent {
+      touched = SystemClock.elapsedRealtime()
+      false
+    }.pointerInput(Unit) {
       awaitPointerEventScope {
         while (true) {
           awaitPointerEvent(PointerEventPass.Initial)

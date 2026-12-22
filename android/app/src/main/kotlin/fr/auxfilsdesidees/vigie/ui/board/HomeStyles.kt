@@ -814,7 +814,9 @@ private fun DropLegend(pal: BoardPalette) {
  */
 @Composable
 internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
-  val p = remember(whole, now, look.daysShown) { HomeBoard.firstDays(whole, now, look.daysShown) }
+  // The drawn sky starts tomorrow: a day more for as many cases.
+  val read = look.daysShown + if (style == StripStyle.Sky) 1 else 0
+  val p = remember(whole, now, read) { HomeBoard.firstDays(whole, now, read) }
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
   val chevron = if (onDay != null) TITLE_CHEVRON else 0f

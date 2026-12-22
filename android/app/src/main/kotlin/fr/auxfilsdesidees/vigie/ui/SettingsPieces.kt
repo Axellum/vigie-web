@@ -28,11 +28,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -162,23 +163,27 @@ internal fun dropIndex(heights: List<Int>, from: Int, dy: Float): Int {
 @Composable
 internal fun <T> OrderedRows(items: List<T>, id: (T) -> String, name: @Composable (T) -> String, onMove: (Int, Int) -> Unit, row: @Composable (Int, T) -> Unit) {
   val heights = remember { mutableStateMapOf<String, Int>() }
-  var held by remember { mutableIntStateOf(-1) }
+  // The line held, by its name: a list changed meanwhile (the account) moves it, or takes it away.
+  var heldKey by remember { mutableStateOf<String?>(null) }
   var dy by remember { mutableFloatStateOf(0f) }
   val list by rememberUpdatedState(items)
   val move by rememberUpdatedState(onMove)
+  fun heldAt() = heldKey?.let { k -> list.indexOfFirst { id(it) == k } } ?: -1
   fun sizes() = list.map { heights[id(it)] ?: 0 }
   Column {
     items.forEachIndexed { i, item ->
       val k = id(item)
       key(k) {
         val at by rememberUpdatedState(i)
+        DisposableEffect(Unit) { onDispose { if (heldKey == k) heldKey = null } }
         val up = stringResource(R.string.order_up)
         val down = stringResource(R.string.order_down)
         val said = stringResource(R.string.order_move, name(item))
         Column(
-          Modifier.zIndex(if (held == i) 1f else 0f)
+          Modifier.zIndex(if (heldKey == k) 1f else 0f)
             .onSizeChanged { heights[k] = it.height }
             .graphicsLayer {
+              val held = heldAt()
               if (held < 0) return@graphicsLayer
               val h = sizes()
               val to = dropIndex(h, held, dy)
@@ -193,24 +198,24 @@ internal fun <T> OrderedRows(items: List<T>, id: (T) -> String, name: @Composabl
         ) {
           if (i > 0) RowRule()
           Row(
-            Modifier.fillMaxWidth().then(if (held == i) Modifier.background(VigieColors.palette.grounds.first(), RoundedCornerShape(8.dp)) else Modifier),
+            Modifier.fillMaxWidth().then(if (heldKey == k) Modifier.background(VigieColors.palette.grounds.first(), RoundedCornerShape(8.dp)) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Box(
+            // A line alone has no order to change.
+            if (items.size > 1) Box(
               Modifier.size(36.dp, 48.dp)
                 .pointerInput(Unit) {
                   detectVerticalDragGestures(
                     onDragStart = {
-                      held = at
+                      heldKey = k
                       dy = 0f
                     },
                     onDragEnd = {
-                      val from = held
-                      val to = dropIndex(sizes(), from, dy)
-                      held = -1
-                      if (from != to) move(from, to)
+                      val from = heldAt()
+                      heldKey = null
+                      if (from >= 0) dropIndex(sizes(), from, dy).let { if (it != from) move(from, it) }
                     },
-                    onDragCancel = { held = -1 },
+                    onDragCancel = { heldKey = null },
                   ) { change, by ->
                     change.consume()
                     dy += by

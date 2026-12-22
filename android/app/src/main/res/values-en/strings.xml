@@ -89,7 +89,7 @@
     <string name="place_remove_text">Its spots and its alerts on this phone go with it. If it is in your Vigie account, it leaves it too; the alerts set on the website for this place go on. The account\'s home stays in it.</string>
     <string name="place_remove_confirm">Remove</string>
     <string name="places_header">Followed places</string>
-    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, first of the list.</string>
+    <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, put first. The handle changes their order.</string>
     <string name="place_shown">shown</string>
     <string name="place_remove">Remove %1$s</string>
     <string name="place_add">Add a place</string>
@@ -520,6 +520,7 @@
     <string name="look_block_hours">Hours</string>
     <string name="look_block_days">Days</string>
     <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
+    <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
     <string name="look_hint">The same settings for every place, kept on this phone.</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
@@ -687,5 +688,5 @@
     <string name="idle_cycle">Go through the pages, 20 seconds each</string>
     <string name="idle_after">After</string>
     <string name="idle_minutes">%1$d min</string>
-    <string name="idle_hint">Only while the phone\'s screen is on and the app open.</string>
+    <string name="idle_hint">Only while the screen is on, on the pages of the bar.</string>
 </resources>

@@ -58,7 +58,7 @@ data class Choices(
    */
   fun keep(place: Place, icon: PlaceIcon, atUtc: Long): Choices? {
     val kept = FollowedPlace(place.copy(name = place.name.trim().take(NAME_MAX), here = false), emptyList(), icon = icon, keptUtc = atUtc)
-    return add(kept)?.homed(kept.key, kept.key)
+    return add(kept)?.let { if (kept.home) it.homed(kept.key, kept.key) else it }
   }
 
   /**
@@ -71,7 +71,9 @@ data class Choices(
     if (index < 0 || places[index].place.here) return this
     val clean = name.trim().take(NAME_MAX)
     val marked = places.mapIndexed { k, f -> if (k != index) f else f.copy(place = if (clean.isEmpty()) f.place else f.place.copy(name = clean), icon = icon) }
-    return copy(places = marked).homed(key, currentPlace?.key)
+    val next = copy(places = marked)
+    // First of the list when it becomes the house, not at each new name: the order is the user's.
+    return if (marked[index].home && !places[index].home) next.homed(key, currentPlace?.key) else next
   }
 
   /**
