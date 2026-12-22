@@ -28,6 +28,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
@@ -208,6 +209,30 @@ object BoardArt {
       if (oldest != null) iconCache.remove(oldest)
     }
     return bmp
+  }
+
+  /** The side of a sign of [signsBitmap], and the room between two (dp). */
+  const val SIGN = 12f
+  private const val SIGN_GAP = 4f
+
+  /** The width of [count] signs side by side (dp). */
+  fun signsWidth(count: Int): Float = count * SIGN + (count - 1) * SIGN_GAP
+
+  /** The signs of a one-row widget side by side, each drawable in its colour, as one picture. */
+  fun signsBitmap(context: Context, signs: List<Pair<Int, Color>>): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val side = (SIGN * density).roundToInt()
+    val bitmap = Bitmap.createBitmap((signsWidth(signs.size) * density).roundToInt(), side, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    signs.forEachIndexed { i, (icon, colour) ->
+      val x = (i * (SIGN + SIGN_GAP) * density).roundToInt()
+      ContextCompat.getDrawable(context, icon)?.mutate()?.run {
+        setTint(colour.toArgb())
+        setBounds(x, 0, x + side, side)
+        draw(canvas)
+      }
+    }
+    return shared(bitmap)
   }
 
   /** Rendered modular technical block with its exact dp height for vertical LazyColumn widgets. */
