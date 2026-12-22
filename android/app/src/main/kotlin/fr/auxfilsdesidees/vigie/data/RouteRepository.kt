@@ -542,27 +542,37 @@ class RouteRepository(
       put("schedules", buildJsonArray { r.schedules.forEach { add(serializeSchedule(it)) } })
     }
 
+    /**
+     * One warning along the route, in its issuer's words: its first text in French, else in English, else its first, as
+     * [VigieParser.vigilances] keeps them, with the English one beside it when the issuer published both (the app's
+     * language is chosen when it is shown, [RouteWarning.inAppLanguage]). The warning's own words count only when it has no
+     * text at all, so that one warning never mixes two languages.
+     */
     private fun parseWarning(o: JsonObject?): RouteWarning? {
       o ?: return null
       val texts = (o["texts"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-      val preferredText =
-        texts.firstOrNull { (it.str("language") ?: it.str("lang"))?.startsWith("fr", ignoreCase = true) == true }
-          ?: texts.firstOrNull()
-      val event = o.str("event") ?: preferredText?.str("event")
-      val headline = o.str("headline") ?: preferredText?.str("headline")
-      val id = o.str("id") ?: event ?: return null
+      fun inLang(code: String) = texts.firstOrNull { (it.str("language") ?: it.str("lang"))?.startsWith(code, ignoreCase = true) == true }
+      val english = inLang("en")
+      val chosen = inLang("fr") ?: english ?: texts.firstOrNull()
+      val words = chosen ?: o
+      // The id does not follow the language: the same warning keeps it in both.
+      val id = o.str("id") ?: o.str("event") ?: (inLang("fr") ?: texts.firstOrNull())?.str("event") ?: return null
       return RouteWarning(
         id = id,
         level = o.str("level"),
         phenomenon = o.str("phenomenon"),
-        event = event,
+        event = words.str("event"),
         area = o.str("area"),
         issuer = o.str("issuer") ?: o.str("source"),
         onsetUtc = o.long("onsetUtc") ?: o.long("onset_utc") ?: o.long("onset"),
         endUtc = o.long("endUtc") ?: o.long("end_utc") ?: o.long("ends") ?: o.long("expires"),
-        headline = headline,
-        description = o.str("description") ?: preferredText?.str("description"),
-        instruction = o.str("instruction") ?: preferredText?.str("instruction"),
+        headline = words.str("headline"),
+        description = words.str("description"),
+        instruction = words.str("instruction"),
+        english =
+          english?.takeIf { it !== chosen }?.let {
+            VigilanceWords(event = it.str("event"), headline = it.str("headline"), description = it.str("description"), instruction = it.str("instruction"), web = null)
+          },
       )
     }
 

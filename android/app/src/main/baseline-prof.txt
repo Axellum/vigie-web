@@ -26921,7 +26921,6 @@ SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->isoDate(J)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->look(ZFFFF)Lfr/auxfilsdesidees/vigie/widget/BoardWidget$Look;
 SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->pill(Lfr/auxfilsdesidees/vigie/widget/WidgetModel$Warnings;)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->sample(JI)Lfr/auxfilsdesidees/vigie/widget/BoardWidget$View;
-SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->say(Ljava/lang/String;Ljava/lang/String;)Lkotlin/Pair;
 SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->slots(Lfr/auxfilsdesidees/vigie/data/PointNow;JI)Ljava/util/List;
 SPLfr/auxfilsdesidees/vigie/widget/BoardWidget;->view(Ljava/lang/String;Lfr/auxfilsdesidees/vigie/data/Snapshot;J)Lfr/auxfilsdesidees/vigie/widget/BoardWidget$View;
 Lfr/auxfilsdesidees/vigie/widget/BoardWidget$CardFrame;

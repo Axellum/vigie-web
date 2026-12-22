@@ -4,7 +4,6 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.RainAlert
 import fr.auxfilsdesidees.vigie.notify.AlertTold
 import fr.auxfilsdesidees.vigie.notify.RuleSeen
-import java.util.Locale
 
 /**
  * The words of the rain alerts (« Mes alertes » and its sheets, sketches B1, C1 and D chosen on 30/11/2026). The rules they
@@ -97,16 +96,13 @@ object RainWords {
       "$place is sent to Vigie (name and point within 1${NBSP}km), as for a bell. Find this alert in \"My alerts\".",
     )
 
-  /** The left of a line of « Ce qu'elles ont dit »: « Auj. 9 h 42 », « Hier 22 h 40 », « 28/11 16 h 05 ». */
+  /** The left of a line of « Ce qu'elles ont dit »: « Auj. 9 h 42 », « Hier 22 h 40 », « 28 nov. 16 h 05 » (« 28 Nov 16:05 »). */
   fun toldWhen(t: Long, nowUtc: Long, offsetS: Int): String {
     val time = Words.clock(t, offsetS)
     return when (Words.dayKey(nowUtc, offsetS) - Words.dayKey(t, offsetS)) {
       0L -> "${Lang.pick("Auj.", "Today")} $time"
       1L -> "${Lang.pick("Hier", "Yesterday")} $time"
-      else -> {
-        val key = Words.dayKey(t, offsetS)
-        "%02d/%02d %s".format(Locale.ROOT, Words.dayOfMonth(key), Words.monthOf(key), time)
-      }
+      else -> "${Words.dayMonth(Words.dayKey(t, offsetS))} $time"
     }
   }
 

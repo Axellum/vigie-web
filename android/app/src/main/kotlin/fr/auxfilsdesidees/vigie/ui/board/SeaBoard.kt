@@ -265,13 +265,11 @@ internal object SeaBoard {
     }
   }
 
-  /** The hours over the strips: every quarter of the 24 hours from the one under way (compact 2-digit hours in English for 360 dp). */
-  fun ticks(now: Long, offsetS: Int): List<String> =
-    listOf(0, 6, 12, 18).map {
-      val ts = hourFrom(now) + it * 3600L
-      if (Lang.en) String.format(java.util.Locale.ROOT, "%02d", Math.floorMod(ts + offsetS, 86_400L) / 3600)
-      else HomeBoard.hourOnly(ts, offsetS)
-    }
+  /**
+   * The hours over the strips: every quarter of the 24 hours from the one under way, « 10 h », « 10:00 » in English as
+   * everywhere else in the app ([placeTicks] keeps the first and the last when four do not fit).
+   */
+  fun ticks(now: Long, offsetS: Int): List<String> = listOf(0, 6, 12, 18).map { HomeBoard.hourOnly(hourFrom(now) + it * 3600L, offsetS) }
 
   /**
    * Positions the tick labels along [totalWidth] px: keeps all ticks at their quarter when they fit with [minGap] px

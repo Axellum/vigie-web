@@ -1,0 +1,1 @@
+- Android: in English, a warning shows its issuer's English words when it published some, dates have their month in letters (« 28 Nov », « 28 nov. » in French) and a round hour reads « 17:00 »; the small widget says « No rain before 17:00 » (« Pas de pluie avant 17 h ») instead of « before around ».

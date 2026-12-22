@@ -86,7 +86,7 @@ class EnglishBoardsTest {
         hours = hrs,
       )
     val h48En = DetailsBoard.hours48(p48, baseHour, 320f)!!
-    assertEquals(listOf("11h", "17h", "23h", "05h"), h48En.hourLabels.map { it.second })
+    assertEquals(listOf("11:00", "17:00", "23:00", "05:00"), h48En.hourLabels.map { it.second })
     assertEquals("24${nb}h · hour by hour", h48En.title)
 
     LangRes.french()
@@ -116,7 +116,7 @@ class EnglishBoardsTest {
     assertEquals("ACTIVITIES", SeaBoard.activitiesHeader())
     assertEquals("next 24 h", SeaBoard.in24hLabel())
     assertEquals("Vigie rules, not for safety or navigation", SeaBoard.rulesNote())
-    assertEquals(listOf("10", "16", "22", "04"), SeaBoard.ticks(now, off))
+    assertEquals(listOf("10:00", "16:00", "22:00", "04:00"), SeaBoard.ticks(now, off))
     assertEquals("The 72 hours", SeaBoard.ribbonTitle())
     assertEquals("tiles at the chosen hour", SeaBoard.ribbonRight())
     assertEquals("Swell (m) · Vigie score", SeaBoard.ribbonSwellLabel())

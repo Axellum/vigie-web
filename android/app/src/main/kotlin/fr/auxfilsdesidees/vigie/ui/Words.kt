@@ -571,6 +571,15 @@ object Words {
     if (Lang.en) "${DAYS_SHORT_EN[Math.floorMod(key + 3, 7L).toInt()]} ${dayOfMonth(key)} ${MONTHS_EN[monthOf(key) - 1]}"
     else "${dayShort(key).lowercase(Locale.FRENCH)} ${dayOfMonth(key)} ${MONTHS[monthOf(key) - 1]}"
 
+  /**
+   * « 28 nov. », « 28 Nov » in English: a day and its month (1 to 12), the month in letters so that no reader takes the day
+   * for the month (« 03/12 » is the 3rd of December in France, the 12th of March in the United States).
+   */
+  fun dayMonth(day: Int, month: Int): String = "$day$NBSP${Lang.pick(MONTHS, MONTHS_EN)[month - 1]}"
+
+  /** [dayMonth] of a local day key. */
+  fun dayMonth(key: Long): String = dayMonth(dayOfMonth(key), monthOf(key))
+
   /** From this age on, a read is old: its time comes with its age, as [RainHour] no longer trusts it. */
   const val OLD_READ_S = RainHour.MAX_AGE_S
 

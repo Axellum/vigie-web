@@ -428,25 +428,48 @@ object HomeBoard {
       RainRate.Level.Light -> Lang.pick("faible", "light")
     }
 
-  /** After a dry hour: when the next rain comes, or until when it stays dry; empty when the forecast does not say. */
-  fun nextRain(p: PointNow, now: Long, after: Long): String {
-    val slots = rainSlots(p, now)
-    val wet = slots.firstOrNull { it.wet && it.to > after }
-    fun dayAndHour(ts: Long): Pair<String, String> = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " } to hm(ts, p.utcOffsetS)
-    if (wet != null) {
-      val (d, t) = dayAndHour(maxOf(wet.from, after))
-      return Lang.pick("Prochaine pluie ${d}vers $t", "Next rain ${d}around $t")
-    }
-    val last = slots.lastOrNull()
-    if (last != null && last.to > after) {
-      val (d, t) = dayAndHour(last.to)
-      return Lang.pick("Sec jusqu’à $d$t", "Dry until $d$t")
-    }
-    return ""
+  /**
+   * After a dry hour, the next rain ([wet]) or the end of the dry spell: its [day] (« demain  », with its space, empty for
+   * today) and its [time] (« 9 h »). Its two sentences are written from these, never read back from each other.
+   */
+  data class NextRain(val wet: Boolean, val day: String, val time: String) {
+    /** The tile's line: « Prochaine pluie demain vers 9 h », « Sec jusqu’à 21 h ». */
+    val sentence: String
+      get() = if (wet) Lang.pick("Prochaine pluie ${day}vers $time", "Next rain ${day}around $time") else Lang.pick("Sec jusqu’à $day$time", "Dry until $day$time")
+
+    /**
+     * The end of the small widget's one sentence after « Pas de pluie »: « avant demain vers 9 h », « avant 17 h » the same
+     * day (never « avant vers 17 h »), « jusqu’à 21 h ».
+     */
+    val widgetEnd: String
+      get() =
+        when {
+          !wet -> Lang.pick("jusqu’à $day$time", "until $day$time")
+          day.isEmpty() -> Lang.pick("avant $time", "before $time")
+          else -> Lang.pick("avant ${day}vers $time", "before ${day}around $time")
+        }
   }
 
-  /** The rain tile: its two lines, its bars (mm/h), and the hours written under them. */
-  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>)
+  /** After a dry hour: when the next rain comes, or until when it stays dry; null when the forecast does not say. */
+  fun nextRainAt(p: PointNow, now: Long, after: Long): NextRain? {
+    val slots = rainSlots(p, now)
+    val wet = slots.firstOrNull { it.wet && it.to > after }
+    fun at(isWet: Boolean, ts: Long) = NextRain(isWet, dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }, hm(ts, p.utcOffsetS))
+    if (wet != null) return at(true, maxOf(wet.from, after))
+    val last = slots.lastOrNull()
+    if (last != null && last.to > after) return at(false, last.to)
+    return null
+  }
+
+  /** [nextRainAt] as the tile writes it; empty when the forecast does not say. */
+  fun nextRain(p: PointNow, now: Long, after: Long): String = nextRainAt(p, now, after)?.sentence.orEmpty()
+
+  /**
+   * The rain tile: its two lines, its bars (mm/h), and the hours written under them. [short] is the small widget's one
+   * sentence for the same thing, when it says it shorter: a dry hour then a known next rain or end of the dry spell (« Pas de
+   * pluie » and « avant demain vers 9 h »), as the site's small widget.
+   */
+  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>, val short: Pair<String, String>? = null)
 
   private val STALE = Regex("""\(stale""", RegexOption.IGNORE_CASE)
 
@@ -479,6 +502,7 @@ object HomeBoard {
     // quarter hours for bars (the card's tile since vigie-api #167 and #195).
     fun day(ts: Long): String = dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }
     val hourEnd = hour.lastOrNull()?.takeIf { hour[0].known }?.let { it.at + it.minutes * 60L } ?: (now + 3600)
+    var short: Pair<String, String>? = null
     val sub =
       if (wet.isNotEmpty()) {
         val a = intensity(wet[0].r)
@@ -503,12 +527,17 @@ object HomeBoard {
               Bar(r, (sh.m / 60).toInt(), true, x.timeUtc)
             }
           if (sh.mm >= 0.05) "${mmText(sh.mm)} ${Lang.pick("jusqu’à", "until")} ${day(sh.to)}${hm(sh.to, p.utcOffsetS)}" else ""
-        } else nextRain(p, now, nowcastEnd(p) ?: (now + 3600))
+        } else {
+          val next = nextRainAt(p, now, nowcastEnd(p) ?: (now + 3600))
+          // The small widget says a dry hour and what comes after it in one sentence; not a dry half hour, said in full.
+          if (next != null && first < 0 && p.rainSoon?.halfHour != true) short = Lang.pick("Pas de pluie", "No rain") to next.widgetEnd
+          next?.sentence.orEmpty()
+        }
       }
     val marks =
       if (bars.isNotEmpty() && bars[0].known) listOf(0, (bars.size - 1) / 2, bars.size - 1).distinct().map { hm(bars[it].at, p.utcOffsetS) }
       else emptyList()
-    return RainTile(head, sub, bars, marks)
+    return RainTile(head, sub, bars, marks, short)
   }
 
   // ----------------------------------------------------------------------------------------------------------- season

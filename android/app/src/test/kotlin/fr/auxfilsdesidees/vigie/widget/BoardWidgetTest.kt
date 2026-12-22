@@ -76,10 +76,14 @@ class BoardWidgetTest {
 
   @Test
   fun `a dry hour and the next rain are said in one short sentence`() {
-    assertEquals("Pas de pluie" to "avant demain vers 9${nb}h", BoardWidget.say("Pas de pluie dans l’heure", "Prochaine pluie demain vers 9${nb}h"))
-    assertEquals("Pas de pluie" to "jusqu’à samedi 18${nb}h", BoardWidget.say("Pas de pluie dans l’heure", "Sec jusqu’à samedi 18${nb}h"))
-    assertEquals("Pas de pluie dans l’heure" to "", BoardWidget.say("Pas de pluie dans l’heure", ""))
-    assertEquals("Il pleut" to "forte", BoardWidget.say("Il pleut", "forte"))
+    // The hour to come dry by the radar; the hours rain at 17 h (index 2) as [point] has them.
+    val dry = BoardWidget.view("Bordeaux", snapshot(point(rain = RainNowcast(15, List(4) { 0.0 }, List(12) { 0.0 }, server))), server)
+    assertEquals("Pas de pluie dans l’heure" to "Prochaine pluie vers 17${nb}h", dry.rain!!.head to dry.rain!!.sub)
+    assertEquals("Pas de pluie" to "avant 17${nb}h", dry.sayHead to dry.saySub)
+    // Rain announced within the hour: the tile's two lines, as they are, and no short sentence.
+    val v = BoardWidget.view("Bordeaux", snapshot(), server)
+    assertEquals("Pluie dans 40${nb}min" to "faible, puis modérée", v.rain!!.head to v.rain!!.sub)
+    assertEquals("Pluie dans 40${nb}min" to "faible, puis modérée", v.sayHead to v.saySub)
   }
 
   @Test
@@ -88,6 +92,8 @@ class BoardWidgetTest {
     assertNotNull(v.age)
     assertEquals("Pluie de l’heure non lue", v.rain!!.head)
     assertTrue(v.rain!!.bars.isEmpty())
+    // An old read says nothing of the hour to come, not even the short sentence of a dry hour.
+    assertEquals("Pluie de l’heure non lue" to "", v.sayHead to v.saySub)
   }
 
   @Test

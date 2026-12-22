@@ -34,7 +34,7 @@ class RainWordsTest {
     assertEquals("Auj. 9${nb}h${nb}15", RainWords.toldWhen(sent.toldUtc, now, off))
     assertEquals("pluie vers 9${nb}h${nb}25 · envoyée", RainWords.toldWhat(sent, off))
     assertEquals("Hier 22${nb}h${nb}40", RainWords.toldWhen(now - 10 * 3600 - 35 * 60, now, off))
-    assertEquals("28/11 16${nb}h${nb}05", RainWords.toldWhen(now - 41 * 3600 - 10 * 60, now, off))
+    assertEquals("28${nb}nov. 16${nb}h${nb}05", RainWords.toldWhen(now - 41 * 3600 - 10 * 60, now, off))
     assertEquals("pluie vers 9${nb}h${nb}25 · nuit calme, pas envoyée", RainWords.toldWhat(sent.copy(outcome = "quiet"), off))
     assertEquals("pluie vers 9${nb}h${nb}25 · 6 déjà ce jour, pas envoyée", RainWords.toldWhat(sent.copy(outcome = "capped"), off))
   }
@@ -50,11 +50,11 @@ class RainWordsTest {
   }
 
   @Test
-  fun `toldWhen keeps ASCII day and month digits under Arabic numeral locale`() {
+  fun `toldWhen keeps ASCII day digits under Arabic numeral locale`() {
     val previous = Locale.getDefault()
     try {
       Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
-      assertEquals("28/11 16${nb}h${nb}05", RainWords.toldWhen(now - 41 * 3600 - 10 * 60, now, off))
+      assertEquals("28${nb}nov. 16${nb}h${nb}05", RainWords.toldWhen(now - 41 * 3600 - 10 * 60, now, off))
     } finally {
       Locale.setDefault(previous)
     }

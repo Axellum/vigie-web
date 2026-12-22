@@ -165,10 +165,13 @@ object Vigil {
 
   private val ISSUER_LEVEL = Regex("""^(vigilance|warning|avertissement)\s+(rouge|orange|jaune|verte|red|yellow|green)\s+""", RegexOption.IGNORE_CASE)
 
-  /** The site's name of the phenomenon, else the issuer's words without their level (« Vigilance jaune X » → « X »). */
+  /**
+   * The site's name of the phenomenon, else the issuer's words without their level (« Vigilance jaune X » → « X »), in the
+   * app's language when the issuer published it.
+   */
   fun label(w: Vigilance): String {
     if (w.phenomenon != "other") Lang.pick(PHENOMENA, PHENOMENA_EN)[w.phenomenon]?.let { return it }
-    val bare = w.event?.replace(ISSUER_LEVEL, "")?.trim()
+    val bare = w.inAppLanguage().event?.replace(ISSUER_LEVEL, "")?.trim()
     return if (bare.isNullOrEmpty()) Lang.pick("Autre", "Other") else bare.replaceFirstChar { it.uppercase() }
   }
 
@@ -274,8 +277,12 @@ object Vigil {
       "noaa_nws" to "NOAA NWS",
     )
 
+  /** The names that differ in English: the issuer's own name in each of its languages. */
+  private val SOURCES_EN = SOURCES + ("eccc" to "Environment Canada")
+
   /** « Météo-France, Vigicrues »: who issued the warnings shown. */
-  fun issuers(live: List<Vigilance>): String = live.map { it.issuer ?: SOURCES[it.source] ?: it.source ?: "?" }.distinct().joinToString(", ")
+  fun issuers(live: List<Vigilance>): String =
+    live.map { it.issuer ?: Lang.pick(SOURCES, SOURCES_EN)[it.source] ?: it.source ?: "?" }.distinct().joinToString(", ")
 
   /**
    * The issuers' own credits, word for word, each once: the API joins several with « | » (« Source: Météo-France… |

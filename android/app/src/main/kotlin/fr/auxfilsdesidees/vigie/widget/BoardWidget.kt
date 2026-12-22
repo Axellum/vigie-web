@@ -65,31 +65,20 @@ object BoardWidget {
         base.age != null -> Rain(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
         else -> Rain(tile.head, tile.sub, tile.bars, tile.marks)
       }
-    val (head, sub) = if (rain == null) base.rain.title to "" else say(rain.head, rain.sub)
+    // The sentence of the rain of the frise: the tile's two lines, but a dry hour followed by a known dry spell said in one
+    // sentence, short enough for a small widget (« Pas de pluie avant demain vers 9 h » rather than « Pas de pluie dans
+    // l’heure » and a « Prochaine pluie… » cut in the middle), as the site's small widget says it. The tile writes that sentence
+    // itself ([HomeBoard.RainTile.short]): the widget never reads the tile's words back, so new words of the tile cannot lose
+    // it. A rain of the hour not read (an old copy) keeps its own words.
+    val short = tile?.short?.takeIf { base.age == null }
+    val (head, sub) =
+      when {
+        rain == null -> base.rain.title to ""
+        short != null -> short
+        else -> rain.head to rain.sub
+      }
     return View(name, p, now, HomeBoard.now(p, now).kind, p.tempC, base.warnings, rain, head, sub, base.age)
   }
-
-  /**
-   * The sentence of the rain of the frise: the tile's two lines, but a dry hour followed by a known dry spell said in one
-   * sentence, short enough for a small widget (« Pas de pluie avant demain vers 9 h » rather than « Pas de pluie dans
-   * l’heure » and a « Prochaine pluie… » cut in the middle), as the site's small widget says it.
-   */
-  fun say(head: String, sub: String): Pair<String, String> =
-    when (head) {
-      "Pas de pluie dans l’heure" ->
-        when {
-          sub.startsWith("Prochaine pluie ") -> "Pas de pluie" to "avant ${sub.removePrefix("Prochaine pluie ")}"
-          sub.startsWith("Sec jusqu’à ") -> "Pas de pluie" to "jusqu’à ${sub.removePrefix("Sec jusqu’à ")}"
-          else -> head to sub
-        }
-      "No rain in the next hour" ->
-        when {
-          sub.startsWith("Next rain ") -> "No rain" to "before ${sub.removePrefix("Next rain ")}"
-          sub.startsWith("Dry until ") -> "No rain" to "until ${sub.removePrefix("Dry until ")}"
-          else -> head to sub
-        }
-      else -> head to sub
-    }
 
   // ---------------------------------------------------------------------------------------------- what a widget draws
 
