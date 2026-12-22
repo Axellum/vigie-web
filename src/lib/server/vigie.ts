@@ -124,6 +124,11 @@ import {
 	type SkiPistesAreaData
 } from '#lib/skiPistes.js';
 import {
+	hikingSheltersFromApi,
+	unavailableHikingShelters,
+	type HikingSheltersData
+} from '#lib/hikingShelters.js';
+import {
 	beachesMapFromApi,
 	firesFromApi,
 	forecastFromApi,
@@ -271,7 +276,9 @@ export const TTL_S = {
 	skiPistesIndex: 21_600,
 	skiPistesArea: 21_600,
 	// Compact beaches catalog (`/v1/beaches/map`): bundled in the API, kept 12 hours.
-	beachesMap: 43_200
+	beachesMap: 43_200,
+	// Compact mountain refuges & shelters catalog (`/v1/hiking/shelters/map`): bundled in the API, kept 12 hours.
+	hikingSheltersMap: 43_200
 } as const;
 
 const cache = new TtlCache(Date.now, 15_000, 200, 'main');
@@ -370,6 +377,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
+	if (pathname === '/v1/hiking/shelters/map') return 'hiking_shelters_map';
 	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
 	if (pathname === '/v1/ski/snow-summary') return 'ski_snow_summary';
 	if (pathname === '/v1/ski/pistes') return 'ski_pistes_index';
@@ -1132,6 +1140,25 @@ export function readBeachesMap(): Promise<Cached<BeachMapData>> {
 			}
 		},
 		// "unavailable" is kept a minute only: read again before it is shown, never served at once.
+		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
+	);
+}
+
+/** Offline French mountain refuges and shelters map catalogue (`/v1/hiking/shelters/map`, ADR 0110). */
+export function readHikingSheltersMap(): Promise<Cached<HikingSheltersData>> {
+	return cache.get(
+		'hiking-shelters-map',
+		(data) => (data.status === 'ok' ? TTL_S.hikingSheltersMap * 1000 : 60_000),
+		async () => {
+			try {
+				return hikingSheltersFromApi(await getJson('/v1/hiking/shelters/map', 30_000));
+			} catch (e) {
+				if (e instanceof ApiError) {
+					if (e.status === 404 || !cache.peek('hiking-shelters-map')) return unavailableHikingShelters();
+				}
+				throw e;
+			}
+		},
 		{ ...PAGE, staleWhileRefresh: (data) => data.status === 'ok' }
 	);
 }

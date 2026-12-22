@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LevelPill from '#lib/components/LevelPill.svelte';
+	import RouteElevationProfile from '#lib/components/RouteElevationProfile.svelte';
 	import { creditText } from '#lib/credits.js';
 	import { dateTime, number } from '#lib/format.js';
 	import { colon, countryName, translator, type Key, type Lang } from '#lib/i18n.js';
@@ -262,6 +263,12 @@
 		}).format(new Date(unixS * 1000));
 	}
 
+	function formatMinOfDay(minOfDay: number): string {
+		const h = Math.floor(minOfDay / 60);
+		const m = minOfDay % 60;
+		return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+	}
+
 	function formatDelta(deltaMin: number): string {
 		if (deltaMin === 0) return '0';
 		return deltaMin > 0 ? `+${deltaMin} min` : `${deltaMin} min`;
@@ -370,6 +377,10 @@
 		if (route.weather?.attributions) {
 			for (const c of route.weather.attributions) list.push(creditText(lang, c));
 		}
+		if (route.profile === 'foot' && route.slopesLayerOn) list.push(tr('route.hiking.slopesCredit'));
+		if (route.profile === 'foot' && route.sheltersLayerOn && route.shelters?.attribution) {
+			list.push(route.shelters.attribution);
+		}
 		list.push(tr('map.credit'));
 		return [...new Set(list.filter(Boolean))];
 	});
@@ -473,6 +484,16 @@
 							</button>
 						{/each}
 					</div>
+					<p class="muted small">{tr('route.hiking.paceHint')}</p>
+					<button
+						type="button"
+						class="chip mini-chip breaks-chip"
+						aria-pressed={route.includeBreaks}
+						data-testid="route-hiking-breaks"
+						onclick={() => route.setIncludeBreaks(!route.includeBreaks)}
+					>
+						{tr('route.hiking.breaks')}
+					</button>
 				{/if}
 			</div>
 
@@ -777,90 +798,270 @@
 		</div>
 	{/if}
 
-	<!-- 30-minute departure window comparison (Lot C) -->
+	<!-- Elevation profile SVG (hiking / traces with elevation) -->
+	{#if route.plan && route.elevationStats && route.elevationStats.minEleM !== null}
+		<RouteElevationProfile
+			{lang}
+			points={route.plan.points}
+			samples={route.plan.samples}
+			evaluations={route.hikingEvaluations}
+			stats={route.elevationStats}
+			colorMode={route.profileColorMode}
+			selectedIndex={route.selectedSampleIndex}
+			onmode={(m) => (route.profileColorMode = m)}
+			onselect={(idx) => {
+				route.selectedSampleIndex = idx;
+				const ev = route.hikingEvaluations.find((e) => e.index === idx);
+				if (ev && inRulerRange(ev.t)) onshowtime(ev.t);
+			}}
+		/>
+	{/if}
+
+	<!-- Departure window comparison (±30 min or full-day 06:00-18:00 mountain mode) -->
 	{#if route.windowResult}
 		{@const wr = route.windowResult}
 		<section class="sub-block" aria-labelledby="route-window-title" data-testid="route-window">
 			<div class="row-between">
 				<h3 id="route-window-title" class="eyebrow">{tr('route.windowTitle')}</h3>
 				<div class="chips">
-					<button
-						type="button"
-						class="chip mini-chip"
-						aria-pressed={route.windowMode === 'soon'}
-						onclick={() => {
-							route.windowMode = 'soon';
-							route.selectedDeltaMin = 0;
-						}}
-					>
-						{tr('route.windowModeSoon')}
-					</button>
-					<button
-						type="button"
-						class="chip mini-chip"
-						aria-pressed={route.windowMode === 'around'}
-						onclick={() => {
-							route.windowMode = 'around';
-							route.selectedDeltaMin = 0;
-						}}
-					>
-						{tr('route.windowModeAround')}
-					</button>
+					{#if route.profile === 'foot'}
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowView === '30m'}
+							data-testid="route-window-mode-30m"
+							onclick={() => route.setWindowView('30m')}
+						>
+							{tr('route.hiking.window30m')}
+						</button>
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowView === 'mountain_day'}
+							data-testid="route-window-mode-mountain"
+							onclick={() => route.setWindowView('mountain_day')}
+						>
+							{tr('route.hiking.windowDay')}
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowMode === 'soon'}
+							onclick={() => {
+								route.windowMode = 'soon';
+								route.selectedDeltaMin = 0;
+							}}
+						>
+							{tr('route.windowModeSoon')}
+						</button>
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowMode === 'around'}
+							onclick={() => {
+								route.windowMode = 'around';
+								route.selectedDeltaMin = 0;
+							}}
+						>
+							{tr('route.windowModeAround')}
+						</button>
+					{/if}
 				</div>
 			</div>
 
-			<p class="muted small" data-testid="route-window-resolutions">
-				{tr('route.windowRes', {
-					rain: tr(`route.res.${wr.rainResolution}` as Key),
-					gust: tr(`route.res.${wr.gustResolution}` as Key)
-				})}
-			</p>
-
-			<p class="small advisory" data-testid="route-window-advisory">
-				{#if wr.allIncomplete}
-					{tr('route.windowIncomplete')}
-				{:else if wr.bestDeltaMin !== null && wr.bestDeltaMin !== 0 && wr.avoidedHazard}
-					{tr('route.windowBest', {
-						delta: formatDelta(wr.bestDeltaMin),
-						time: formatClock(wr.baseDepartureUtc + wr.bestDeltaMin * 60)
-					})}
-				{:else}
-					{tr('route.windowCurrentBest')}
+			{#if route.profile === 'foot' && route.windowView === 'mountain_day' && route.mountainDayResult}
+				{@const md = route.mountainDayResult}
+				{#if md.cutoff.hasCutoff && md.cutoff.cutoffUtc !== null}
+					<p class="note small cutoff-banner" role="alert" data-testid="route-ridge-cutoff">
+						{tr('route.hiking.cutoff', { time: formatClock(md.cutoff.cutoffUtc) })}
+					</p>
 				{/if}
-			</p>
+				<p class="small advisory" data-testid="route-mountain-advisory">
+					{#if md.allIncomplete}
+						{tr('route.windowIncomplete')}
+					{:else if md.latestSafeDepartureMin === null}
+						{tr('route.hiking.noSafeSlot')}
+					{:else}
+						{#if md.bestDepartureMin !== null}
+							{tr('route.hiking.bestDep', { time: formatMinOfDay(md.bestDepartureMin) })} ·
+						{/if}
+						{tr('route.hiking.latestSafe', { time: formatMinOfDay(md.latestSafeDepartureMin) })}
+					{/if}
+				</p>
+				<div
+					class="mountain-slots"
+					role="group"
+					aria-label={tr('route.hiking.windowDay')}
+					data-testid="route-mountain-slots"
+				>
+					{#each md.slots as slot (slot.departureMin)}
+						<button
+							type="button"
+							class="mslot-btn"
+							class:best={md.bestDepartureMin === slot.departureMin && !slot.incomplete}
+							class:incomplete={slot.incomplete}
+							aria-pressed={route.effectiveDepartureUtc === slot.departureUtc}
+							data-dep-min={slot.departureMin}
+							onclick={() => {
+								route.selectMountainSlot(slot.departureUtc);
+								if (inRulerRange(slot.departureUtc)) onshowtime(slot.departureUtc);
+							}}
+						>
+							<span class="mslot-time data">{formatMinOfDay(slot.departureMin)}</span>
+							<span class="pill {riskPillClass(slot.risk)}">
+								{slot.incomplete ? tr('route.hiking.incomplete') : riskLabel(slot.risk)}
+							</span>
+						</button>
+					{/each}
+				</div>
+			{:else}
+				{#if route.profile === 'foot'}
+					<div class="chips">
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowMode === 'soon'}
+							onclick={() => {
+								route.windowMode = 'soon';
+								route.selectedDeltaMin = 0;
+							}}
+						>
+							{tr('route.windowModeSoon')}
+						</button>
+						<button
+							type="button"
+							class="chip mini-chip"
+							aria-pressed={route.windowMode === 'around'}
+							onclick={() => {
+								route.windowMode = 'around';
+								route.selectedDeltaMin = 0;
+							}}
+						>
+							{tr('route.windowModeAround')}
+						</button>
+					</div>
+				{/if}
+				<p class="muted small" data-testid="route-window-resolutions">
+					{tr('route.windowRes', {
+						rain: tr(`route.res.${wr.rainResolution}` as Key),
+						gust: tr(`route.res.${wr.gustResolution}` as Key)
+					})}
+				</p>
 
-			<div
-				class="window-slots"
-				role="group"
-				aria-label={tr('route.windowTitle')}
-				data-testid="route-window-slots"
-			>
-				{#each wr.slots as slot (slot.deltaMin)}
-					<button
-						type="button"
-						class="slot-btn"
-						class:best={wr.bestDeltaMin === slot.deltaMin && wr.avoidedHazard}
-						aria-pressed={route.selectedDeltaMin === slot.deltaMin}
-						data-delta={slot.deltaMin}
-						onclick={() => {
-							route.selectedDeltaMin = slot.deltaMin;
-							onshowtime(slot.departureUtc);
-						}}
-					>
-						<span class="slot-delta data">{formatDelta(slot.deltaMin)}</span>
-						<span class="slot-time data">{formatClock(slot.departureUtc)}</span>
-						<span class="pill {riskPillClass(slot.risk)}">{riskLabel(slot.risk)}</span>
-						<!-- The peak of rain and of gusts, each when known, the separator only between two. -->
-						{#if slot.peakRainMmH !== null || slot.peakGustKmh !== null}<span class="slot-metrics data muted">
-								{#if slot.peakRainMmH !== null}<span style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
-										>{number(lang, slot.peakRainMmH, 1)} mm/h</span
-									>{/if}{#if slot.peakRainMmH !== null && slot.peakGustKmh !== null}{' · '}{/if}{#if slot.peakGustKmh !== null}{Math.round(
-										slot.peakGustKmh
-									)} km/h{/if}
-							</span>{/if}
-					</button>
-				{/each}
+				<p class="small advisory" data-testid="route-window-advisory">
+					{#if wr.allIncomplete}
+						{tr('route.windowIncomplete')}
+					{:else if wr.bestDeltaMin !== null && wr.bestDeltaMin !== 0 && wr.avoidedHazard}
+						{tr('route.windowBest', {
+							delta: formatDelta(wr.bestDeltaMin),
+							time: formatClock(wr.baseDepartureUtc + wr.bestDeltaMin * 60)
+						})}
+					{:else}
+						{tr('route.windowCurrentBest')}
+					{/if}
+				</p>
+
+				<div
+					class="window-slots"
+					role="group"
+					aria-label={tr('route.windowTitle')}
+					data-testid="route-window-slots"
+				>
+					{#each wr.slots as slot (slot.deltaMin)}
+						<button
+							type="button"
+							class="slot-btn"
+							class:best={wr.bestDeltaMin === slot.deltaMin && wr.avoidedHazard}
+							aria-pressed={route.selectedDeltaMin === slot.deltaMin}
+							data-delta={slot.deltaMin}
+							onclick={() => {
+								route.selectedDeltaMin = slot.deltaMin;
+								onshowtime(slot.departureUtc);
+							}}
+						>
+							<span class="slot-delta data">{formatDelta(slot.deltaMin)}</span>
+							<span class="slot-time data">{formatClock(slot.departureUtc)}</span>
+							<span class="pill {riskPillClass(slot.risk)}">{riskLabel(slot.risk)}</span>
+							<!-- The peak of rain and of gusts, each when known, the separator only between two. -->
+							{#if slot.peakRainMmH !== null || slot.peakGustKmh !== null}<span
+									class="slot-metrics data muted"
+								>
+									{#if slot.peakRainMmH !== null}<span
+											style:color={rainTone(siteTheme.tone, slot.peakRainMmH)}
+											>{number(lang, slot.peakRainMmH, 1)} mm/h</span
+										>{/if}{#if slot.peakRainMmH !== null && slot.peakGustKmh !== null}{' · '}{/if}{#if slot.peakGustKmh !== null}{Math.round(
+											slot.peakGustKmh
+										)} km/h{/if}
+								</span>{/if}
+						</button>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	{/if}
+
+	<!-- Optional IGN hiking overlays & nearest refuge/shelter -->
+	{#if route.profile === 'foot' && route.plan}
+		<section
+			class="sub-block"
+			aria-labelledby="route-hiking-overlays-title"
+			data-testid="route-hiking-overlays"
+		>
+			<h3 id="route-hiking-overlays-title" class="eyebrow">{tr('route.hiking.overlaysTitle')}</h3>
+			<div class="chips">
+				<button
+					type="button"
+					class="chip mini-chip"
+					aria-pressed={route.slopesLayerOn}
+					data-testid="route-toggle-slopes"
+					onclick={() => route.setSlopesLayer(!route.slopesLayerOn)}
+				>
+					{tr('route.hiking.slopes')}
+				</button>
+				<button
+					type="button"
+					class="chip mini-chip"
+					aria-pressed={route.sheltersLayerOn}
+					data-testid="route-toggle-shelters"
+					onclick={() => void route.setSheltersLayer(!route.sheltersLayerOn)}
+				>
+					{tr('route.hiking.shelters')}
+				</button>
 			</div>
+
+			{#if route.sheltersLayerOn}
+				{#if route.sheltersStatus === 'loading'}
+					<p class="muted small" role="status">{tr('route.hiking.sheltersLoading')}</p>
+				{:else if route.sheltersStatus === 'unavailable'}
+					<p class="muted small" role="status">{tr('route.hiking.sheltersUnavailable')}</p>
+				{:else if route.nearestShelterResult}
+					{@const sh = route.nearestShelterResult}
+					<div class="shelter-card" data-testid="route-nearest-shelter">
+						<p class="eyebrow">{tr('route.hiking.nearestShelter')}</p>
+						<p class="small">
+							<strong>{sh.name ?? tr('route.hiking.shelterUnnamed')}</strong>
+							<span class="muted">
+								· {sh.kind === 'refuge'
+									? tr('route.hiking.shelterKindRefuge')
+									: tr('route.hiking.shelterKindShelter')}
+							</span>
+						</p>
+						<p class="small data">
+							{tr('route.hiking.shelterMeta', {
+								dist: formatDistance(sh.distM),
+								cardinal: sh.cardinal,
+								min: sh.bailoutMinEst
+							})}
+							{#if sh.elevationM !== null}· {sh.elevationM} m{/if}
+							{#if sh.dzM !== null}({sh.dzM >= 0 ? '+' : ''}{sh.dzM} m){/if}
+						</p>
+						<p class="muted small">{tr('route.hiking.shelterDisclaimer')}</p>
+					</div>
+				{:else}
+					<p class="muted small">{tr('route.hiking.sheltersNone')}</p>
+				{/if}
+			{/if}
 		</section>
 	{/if}
 
@@ -1488,5 +1689,56 @@
 		align-items: center;
 		gap: 6px;
 		cursor: pointer;
+	}
+	.breaks-chip {
+		align-self: flex-start;
+	}
+	.cutoff-banner {
+		margin: 0;
+		font-weight: 600;
+		border-left: 3px solid var(--sev-orange);
+		padding-left: 8px;
+	}
+	.mountain-slots {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+		gap: 4px;
+	}
+	.mslot-btn {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 5px 4px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--surface);
+		cursor: pointer;
+	}
+	.mslot-btn[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+	.mslot-btn.best {
+		box-shadow: inset 0 0 0 1px var(--calm-ink);
+	}
+	.mslot-btn.incomplete {
+		opacity: 0.58;
+	}
+	.mslot-time {
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.shelter-card {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		padding: 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--bg);
+	}
+	.shelter-card p {
+		margin: 0;
 	}
 </style>

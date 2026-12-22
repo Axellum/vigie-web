@@ -1,0 +1,43 @@
+{
+	"status": "ok",
+	"fields": ["id", "name", "kind", "detail", "lat", "lon", "elevation_m", "country"],
+	"count": 3,
+	"ign_bdtopo_read_utc": "2026-12-22T04:41:42.259Z",
+	"ign_rge_alti_read_utc": "2026-12-22T04:41:46Z",
+	"shelters": [
+		[
+			"fr-shelter-refuge-du-lac-blanc-76cf69",
+			"Refuge du Lac Blanc",
+			"refuge",
+			"Refuge gardé",
+			45.98173,
+			6.89188,
+			2350,
+			"FR"
+		],
+		[
+			"fr-shelter-refuge-du-col-de-balme-00c220",
+			"Refuge du Col de Balme",
+			"refuge",
+			"Refuge gardé",
+			46.02669,
+			6.96997,
+			2201,
+			"FR"
+		],
+		[
+			"fr-shelter-refuge-de-chaumailloux-97edd5",
+			"Refuge de Chaumailloux",
+			"refuge",
+			"Refuge non gardé",
+			44.80544,
+			5.51195,
+			1625,
+			"FR"
+		]
+	],
+	"derived": ["id", "representative_point", "distance_km", "country"],
+	"licence": "Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI)",
+	"attribution": "Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and straight-line distances worked out by Vigie",
+	"note": "Static catalogue of mountain refuges and shelters in France from IGN BD TOPO (zone_d_activite_ou_d_interet) with IGN RGE ALTI ground elevations. Distances are straight-line (not routed). Whether a refuge or shelter is open, guarded today, accessible, or has available capacity is not verified. Not for safety."
+}

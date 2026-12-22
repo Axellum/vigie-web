@@ -395,4 +395,80 @@ describe('RouteFamily actions and safety invariants', () => {
 		expect(rf.planStatus).toBe('ok');
 		expect(rf.weatherStatus).toBe('ok');
 	});
+
+	it('supports hiking breaks toggle, 06:00-18:00 mountain day view with 0 extra weather calls, and IGN shelters loading', async () => {
+		const gpx = `<?xml version="1.0"?><gpx><trk><trkseg>
+			<trkpt lat="45.980" lon="6.890"><ele>1460</ele></trkpt>
+			<trkpt lat="45.982" lon="6.892"><ele>2350</ele></trkpt>
+			<trkpt lat="45.990" lon="6.898"><ele>1875</ele></trkpt>
+		</trkseg></trk></gpx>`;
+		let weatherCalls = 0;
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url === '/api/route/weather') {
+				weatherCalls++;
+				return Response.json(makeWeather(0));
+			}
+			if (url === '/data/hiking/shelters.json') {
+				return Response.json({
+					status: 'ok',
+					count: 1,
+					ignBdtopoReadUtc: '2026-12-22T04:41:42.259Z',
+					ignRgeAltiReadUtc: '2026-12-22T04:41:46Z',
+					licence: 'Licence Ouverte 2.0 (IGN, BD TOPO and RGE ALTI)',
+					attribution: 'IGN credit',
+					note: 'Straight-line, not routed.',
+					shelters: [
+						{
+							id: 'fr-shelter-lac-blanc',
+							name: 'Refuge du Lac Blanc',
+							kind: 'refuge',
+							detail: 'Refuge gardé',
+							lat: 45.98173,
+							lon: 6.89188,
+							elevationM: 2350
+						}
+					]
+				});
+			}
+			return new Response(null, { status: 404 });
+		}) as unknown as typeof fetch;
+
+		const rf = new RouteFamily(fetcher);
+		rf.nowUtc = T0;
+		rf.profile = 'foot';
+		await rf.importTraceFile({ name: 'lac-blanc.gpx', size: gpx.length, text: async () => gpx });
+		expect(weatherCalls).toBe(1);
+		expect(rf.elevationStats?.minEleM).toBe(1460);
+		expect(rf.elevationStats?.maxEleM).toBe(2350);
+
+		const beforeBreaksS = rf.plan!.nominalDurationS;
+		rf.setIncludeBreaks(true);
+		await vi.waitFor(() => expect(rf.plan!.nominalDurationS).toBeGreaterThan(beforeBreaksS));
+		const callsAfterBreaks = weatherCalls;
+
+		// Switching to full-day mountain view and selecting a slot triggers ZERO extra weather calls.
+		rf.setWindowView('mountain_day');
+		expect(rf.mountainDayResult).not.toBeNull();
+		expect(rf.mountainDayResult!.slots).toHaveLength(25);
+		rf.selectMountainSlot(rf.mountainDayResult!.slots[4].departureUtc);
+		expect(weatherCalls).toBe(callsAfterBreaks);
+
+		// Shelters load lazily only when toggled on.
+		expect(rf.sheltersStatus).toBe('idle');
+		await rf.setSheltersLayer(true);
+		expect(rf.sheltersStatus).toBe('ok');
+		expect(rf.nearestShelterResult?.name).toBe('Refuge du Lac Blanc');
+		expect(rf.routeSheltersGeoJson?.features).toHaveLength(1);
+		expect(rf.routeBailoutLineGeoJson?.features).toHaveLength(1);
+	});
+
+	it('falls back gracefully to unavailable when /data/hiking/shelters.json fails', async () => {
+		const fetcher = vi.fn(async () => new Response(null, { status: 500 })) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		await rf.setSheltersLayer(true);
+		expect(rf.sheltersStatus).toBe('unavailable');
+		expect(rf.nearestShelterResult).toBeNull();
+		expect(rf.routeSheltersGeoJson).toBeNull();
+	});
 });
