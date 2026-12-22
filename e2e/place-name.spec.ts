@@ -44,3 +44,40 @@ test('a late answer for the place left does not name the one opened since', asyn
 	await page.waitForTimeout(500);
 	await expect(page.locator('.near .title h2')).toHaveText('Paris');
 });
+
+const follow = (page: Page) =>
+	page.addInitScript(() =>
+		localStorage.setItem(
+			'vigie-places',
+			JSON.stringify([
+				{ lat: 45.924, lon: 6.869, radiusKm: 50, name: 'Chamonix', profile: null },
+				{ lat: 43.48, lon: -1.56, radiusKm: 50, name: 'Biarritz', profile: null }
+			])
+		)
+	);
+
+test('the dock and the ribbon follow the place shown, whoever wrote the address', async ({ page }) => {
+	await follow(page);
+	// Without a place in it, the page writes the first one followed.
+	await page.goto('/home?lang=fr');
+	const mountain = page.getByTestId('site-dock').locator('[data-view="mountain"]');
+	const ribbon = page.getByRole('navigation', { name: 'Lieux favoris' });
+	await expect(mountain).toHaveAttribute('href', '/mountain#45.924,6.869,50');
+	await expect(ribbon.getByRole('link', { name: /Chamonix/ })).toHaveAttribute('aria-current', 'page');
+	// Then a link of the ribbon changes only the fragment.
+	await ribbon.getByRole('link', { name: /Biarritz/ }).click();
+	await expect(page.getByText(/Maintenant · Biarritz/i)).toBeVisible();
+	await expect(mountain).toHaveAttribute('href', '/mountain#43.48,-1.56,50');
+	await expect(ribbon.getByRole('link', { name: /Biarritz/ })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the link to the content moves the focus and keeps the place', async ({ page }) => {
+	await follow(page);
+	await page.goto('/home?lang=fr#43.48,-1.56,50');
+	await expect(page.getByText(/Maintenant · Biarritz/i)).toBeVisible();
+	await page.locator('a.skip').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('main')).toBeFocused();
+	await expect(page).toHaveURL(/#43\.48,-1\.56,50$/);
+	await expect(page.getByText(/Maintenant · Biarritz/i)).toBeVisible();
+});
