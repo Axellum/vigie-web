@@ -274,7 +274,7 @@
 		height: 15px;
 	}
 	.arrow.swell {
-		fill: var(--accent);
+		fill: var(--figure);
 	}
 	.arrow.wind,
 	.arrow.tide {
@@ -285,7 +285,7 @@
 		stroke-linejoin: round;
 	}
 	.arrow.tide {
-		stroke: var(--accent);
+		stroke: var(--figure);
 	}
 	/* The next 24 hours: the best slot in the colour of the verdict, a line every six hours of the spots' time zone. */
 	.timeline {

@@ -229,7 +229,7 @@
 		opacity: 0.7;
 	}
 	.note {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: var(--radius);
 		padding: 8px 10px;
 	}

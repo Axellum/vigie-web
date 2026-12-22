@@ -1089,7 +1089,7 @@
 	.baro-future,
 	.eaqi-line {
 		fill: none;
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2;
 	}
 	.feels,
@@ -1110,7 +1110,7 @@
 	}
 	.prob-line {
 		fill: none;
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 1.2;
 		stroke-dasharray: 3 2;
 		opacity: 0.85;
@@ -1125,7 +1125,7 @@
 		fill: color-mix(in srgb, var(--muted) 64%, transparent);
 	}
 	.baro-area {
-		fill: color-mix(in srgb, var(--accent) 12%, transparent);
+		fill: color-mix(in srgb, var(--figure) 12%, transparent);
 	}
 	.baro-past {
 		fill: none;
@@ -1144,8 +1144,8 @@
 		color: var(--calm-ink);
 	}
 	.trend-falling {
-		border-color: var(--accent);
-		color: var(--accent);
+		border-color: var(--figure);
+		color: var(--figure);
 	}
 	.solar-area {
 		fill: color-mix(in srgb, var(--sev-yellow) 22%, transparent);
@@ -1218,10 +1218,10 @@
 		stroke-width: 1.7;
 	}
 	.pol-pm25 {
-		stroke: var(--accent);
+		stroke: var(--figure);
 	}
 	.pol-pm25-bg {
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.pol-pm10 {
 		stroke: var(--wind-2);
@@ -1266,7 +1266,7 @@
 		flex: none;
 	}
 	.sw-accent {
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.sw-ink {
 		background: var(--ink);
@@ -1348,7 +1348,7 @@
 		border-radius: 3px;
 	}
 	.comp-fill.fc {
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.comp-fill.obs {
 		background: var(--wind-2);

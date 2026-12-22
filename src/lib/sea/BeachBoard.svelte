@@ -456,7 +456,7 @@
 		stroke-width: 1.5;
 	}
 	.open {
-		fill: color-mix(in srgb, var(--accent) 14%, transparent);
+		fill: color-mix(in srgb, var(--figure) 14%, transparent);
 	}
 	.card {
 		font: 600 10px var(--font-body);
@@ -554,7 +554,7 @@
 	}
 	.day .swell {
 		font-size: 18px;
-		color: var(--accent);
+		color: var(--figure);
 	}
 	.loupe {
 		grid-area: loupe;

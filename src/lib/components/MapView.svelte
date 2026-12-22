@@ -3217,10 +3217,10 @@
 		stroke: none;
 	}
 	:global(.vigie-pin .td) {
-		color: var(--accent);
+		color: var(--figure);
 	}
 	:global(.vigie-pin .sw) {
-		color: var(--accent);
+		color: var(--figure);
 		fill: currentColor;
 		stroke: none;
 	}

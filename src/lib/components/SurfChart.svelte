@@ -245,7 +245,7 @@
 	}
 	.wind {
 		fill: none;
-		stroke: var(--accent);
+		stroke: var(--figure);
 		stroke-width: 2;
 	}
 	.gust {

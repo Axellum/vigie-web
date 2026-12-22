@@ -141,8 +141,8 @@
 		border-radius: var(--radius);
 		background: linear-gradient(
 			160deg,
-			color-mix(in srgb, var(--accent) 22%, var(--surface)),
-			color-mix(in srgb, var(--accent) 6%, var(--surface)) 70%
+			color-mix(in srgb, var(--figure) 22%, var(--surface)),
+			color-mix(in srgb, var(--figure) 6%, var(--surface)) 70%
 		);
 	}
 	.count {
