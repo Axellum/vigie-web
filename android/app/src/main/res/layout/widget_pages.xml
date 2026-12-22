@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The empty list is a mark for the launcher: it leaves a vertical swipe to a widget only when it finds a list in it (see PagesDocument). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_pages"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -11,4 +10,9 @@
         android:layout_height="0dp"
         android:importantForAccessibility="no"
         android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/widget_pages_document"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

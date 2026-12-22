@@ -36,7 +36,7 @@ import fr.auxfilsdesidees.vigie.R
  *
  * The launcher of Android 17 keeps a vertical swipe for itself (the list of apps, the notifications) unless the widget is one
  * document and nothing else, or holds a list (`LauncherAppWidgetHostView.onLayout`): ours stands inside a layout of Glance, so
- * [R.layout.widget_pages] holds an empty list beside it. Without it no page moves, and only a launcher shows it.
+ * [R.layout.widget_pages] holds an empty list beside it. Without it no page moves, which only a launcher shows.
  */
 @RequiresApi(37)
 @SuppressLint("RestrictedApi")
@@ -55,7 +55,11 @@ internal object PagesDocument {
       RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(bytes)).build()).apply {
         for ((id, tap) in taps) setOnClickPendingIntent(id, tap)
       }
-    return RemoteViews(app, R.layout.widget_pages).apply { addView(R.id.widget_pages, document) }
+    // An update is played on the views already there: without the removal, each one would add its document over the last.
+    return RemoteViews(app, R.layout.widget_pages).apply {
+      removeAllViews(R.id.widget_pages_document)
+      addView(R.id.widget_pages_document, document)
+    }
   }
 
   private fun bytes(width: Int, height: Int, density: Float, ground: Bitmap?, pages: List<Page>, taps: MutableMap<Int, PendingIntent>): ByteArray {
