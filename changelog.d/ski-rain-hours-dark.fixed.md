@@ -1,0 +1,1 @@
+- The hours under the rain bars of a ski area are readable in the dark theme.

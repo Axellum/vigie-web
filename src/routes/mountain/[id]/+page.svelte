@@ -812,6 +812,9 @@
 	.hour p {
 		margin: 2px 0 0;
 	}
+	text.tick {
+		fill: var(--muted);
+	}
 	.bars {
 		width: 100%;
 		height: auto;
