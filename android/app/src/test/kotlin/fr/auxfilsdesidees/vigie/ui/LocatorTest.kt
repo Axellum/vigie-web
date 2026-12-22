@@ -25,6 +25,13 @@ class LocatorTest {
   }
 
   @Test
+  fun `a position has its own time, or now when it has none or one to come`() {
+    assertEquals(1_000L, Locator.fixUtc(1_000_999L, 9_000_000L))
+    assertEquals(9_000L, Locator.fixUtc(0L, 9_000_000L))
+    assertEquals(9_000L, Locator.fixUtc(9_000_001L, 9_000_000L))
+  }
+
+  @Test
   fun `pickLastKnown isolates SecurityException and chooses the freshest fix`() {
     val providers = listOf("network", "fused", "gps", "passive")
     val picked =

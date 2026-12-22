@@ -452,10 +452,14 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     locating = true
     locateError = null
     scope.launch {
-      val at = Locator.locate(context)
+      val at = Locator.fix(context)
       locating = false
-      if (at == null) locateError = R.string.locate_none
-      else pick(Place("", Geo.roundKm(at.latitude), Geo.roundKm(at.longitude), here = true))
+      if (at == null) {
+        locateError = R.string.locate_none
+      } else {
+        viewModel.located(at.atUtc)
+        pick(Place("", Geo.roundKm(at.lat), Geo.roundKm(at.lon), here = true))
+      }
     }
   }
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) locate() else locateError = R.string.locate_denied }

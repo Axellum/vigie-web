@@ -126,7 +126,7 @@
     <string name="locate_denied">Location denied: search for the place by name.</string>
     <string name="locate_none">Location unavailable: is the phone\'s location turned on?</string>
     <string name="my_position">Here, where you are</string>
-    <string name="locate_follows">\"Here\" follows your phone: its position is read each time Vigie opens, never in the background, and only leaves the phone rounded to 1 km.</string>
+    <string name="locate_follows">\"Here\" follows your phone: its position is read when Vigie opens, then every 5 minutes while it is on screen, never in the background, and only leaves the phone rounded to 1 km.</string>
 
     <string name="first_step">%1$d / 2</string>
     <string name="first_where">Where do you watch the sky?</string>

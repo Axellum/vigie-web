@@ -515,6 +515,10 @@ private fun CardHead(
       }
       // A read kept on the phone says how old it is: « Données d'hier 18 h 05 · Pas de réponse du serveur… », on its own line.
       if (read.ownLine && read.text.isNotEmpty()) Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium)
+      // « Ici » at an old position of the phone says when it was read: « Position de 14 h 05, il y a 2 h ».
+      LocalPlacesMenu.current?.app?.takeIf { snap.place.here }?.let { app ->
+        HereAge.note(app.hereReadUtc, wallNowUtc, app.locating)?.let { Text(it.text, color = if (it.quiet) VigieColors.Text3 else VigieColors.Warning, style = MaterialTheme.typography.labelMedium) }
+      }
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS)
       val showBanner =

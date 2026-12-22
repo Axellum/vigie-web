@@ -486,7 +486,9 @@ object BoardArt {
     }
     v.tempC?.let { textMid("${HomeBoard.fmt(it)}°", x, by + 13, pal.temperature(it), 24f, Weight.Bold, Paint.Align.LEFT) }
     pin(5f, by + 35, 10f, pal.t2, 2.2f)
-    textMid(fit(v.name, left - 13, 11f, Weight.Bold), 13f, by + 35, pal.text, 11f, Weight.Bold, Paint.Align.LEFT)
+    // « Ici à 14 h 05 · Biarritz » does not fit here: the town alone, rather than the date cut or « Ici » without it.
+    val name = v.town?.takeIf { measure(v.name, 11f, Weight.Bold) > left - 13 } ?: v.name
+    textMid(fit(name, left - 13, 11f, Weight.Bold), 13f, by + 35, pal.text, 11f, Weight.Bold, Paint.Align.LEFT)
     band(v, left + 6, 0f, w - left - 6, bandH, forecast, big = false)
     val ww = warningWidth(v, 10.5f)
     say(v, 0f, h - SAY, w - ww - 8)

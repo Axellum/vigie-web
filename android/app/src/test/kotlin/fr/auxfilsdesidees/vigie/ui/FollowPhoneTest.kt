@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -76,8 +77,11 @@ class FollowPhoneTest {
   private fun model(choices: Choices, at: Pair<Double, Double>?, clock: () -> Long = { nowMs }): Pair<HomeViewModel, Memory> {
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(choices) }
-    return HomeViewModel(repository, store, phone = { at }, clock = clock) to kv
+    return HomeViewModel(repository, store, phone = { at?.let(::fix) }, clock = clock) to kv
   }
+
+  /** The phone's position, worked out now. */
+  private fun fix(at: Pair<Double, Double>) = PhoneFix(at.first, at.second, nowMs / 1000)
 
   @Test
   fun `the phone abroad moves « Ici », names it, parks its far spots and reads it there`() = runTest {
@@ -133,7 +137,7 @@ class FollowPhoneTest {
     var phoneAsked = false
     val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
     val store = PlacesStore(Memory()).apply { save(Choices(listOf(fixed), 0)) }
-    val other = HomeViewModel(repository, store, phone = { phoneAsked = true; 14.44 to -60.88 })
+    val other = HomeViewModel(repository, store, phone = { phoneAsked = true; fix(14.44 to -60.88) })
     other.followPhone()
     advanceUntilIdle()
     assertFalse(phoneAsked)
@@ -173,7 +177,7 @@ class FollowPhoneTest {
     var pos = 14.44 to -60.88
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
-    val vm = HomeViewModel(repository, store, phone = { reads++; pos }, clock = { nowMs })
+    val vm = HomeViewModel(repository, store, phone = { reads++; fix(pos) }, clock = { nowMs })
 
     // First call runs even when clock is 0L.
     vm.followPhone()
@@ -201,7 +205,7 @@ class FollowPhoneTest {
     var reads = 0
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
-    val vm = HomeViewModel(repository, store, phone = { reads++; pos }, clock = { nowMs })
+    val vm = HomeViewModel(repository, store, phone = { reads++; pos?.let(::fix) }, clock = { nowMs })
 
     vm.followPhone()
     advanceUntilIdle()
@@ -221,7 +225,7 @@ class FollowPhoneTest {
       // 0.03° of longitude here, about 2.3 km: what the phone gives back and forth for the same place.
       var at = 47.75 to -3.34
       val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
-      val vm = HomeViewModel(repository, store, phone = { at }, clock = { nowMs })
+      val vm = HomeViewModel(repository, store, phone = { fix(at) }, clock = { nowMs })
       advanceUntilIdle()
       asked.clear()
       vm.followPhone()
@@ -244,7 +248,7 @@ class FollowPhoneTest {
     val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
     val kv = Memory()
     val store = PlacesStore(kv).apply { save(Choices(listOf(fixed), 0)) }
-    val vm = HomeViewModel(repository, store, phone = { reads++; 14.44 to -60.88 }, clock = { nowMs })
+    val vm = HomeViewModel(repository, store, phone = { reads++; fix(14.44 to -60.88) }, clock = { nowMs })
 
     nowMs = 10_000L
     assertTrue(vm.addPlace(Place("", 14.44, -60.88, here = true), emptyList()))
@@ -258,5 +262,176 @@ class FollowPhoneTest {
     vm.followPhone()
     advanceUntilIdle()
     assertEquals(1, reads)
+  }
+
+  // ----------------------------------------------------------------------------------------------- the app stays open
+
+  @Test
+  fun `with the app open, « Ici » follows at the refresh of every 5 minutes, and when the page is pulled down`() = runTest {
+    var at = 47.75 to -3.37
+    var reads = 0
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { reads++; fix(at) }, clock = { nowMs })
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, reads)
+
+    // Driving: 5 minutes later, the timer of the screen finds the phone about 8 km away.
+    at = 47.75 to -3.26
+    nowMs += HomeViewModel.RAIN_REFRESH_MS
+    asked.clear()
+    vm.refreshForRain()
+    advanceUntilIdle()
+    assertEquals(2, reads)
+    assertEquals(47.75 to -3.26, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
+    assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.26&cell=0.01&compact=false"))
+
+    // Pulled down two minutes later: the phone has gone on.
+    at = 47.75 to -3.15
+    nowMs += 2 * HomeViewModel.FOLLOW_COOLDOWN_MS
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(3, reads)
+    assertEquals(47.75 to -3.15, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
+
+    // Pulled down again and again: one position a minute at most.
+    at = 47.75 to -3.00
+    repeat(3) {
+      vm.refresh()
+      advanceUntilIdle()
+    }
+    assertEquals(3, reads)
+    assertEquals(47.75 to -3.15, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
+  }
+
+  @Test
+  fun `with the app open and another place shown, « Ici » follows all the same`() = runTest {
+    val paris = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(home, paris), 1)) }
+    val vm = HomeViewModel(repository, store, phone = { fix(14.44 to -60.88) }, clock = { nowMs })
+    vm.refreshForRain()
+    advanceUntilIdle()
+    assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
+    assertEquals("Paris", vm.app.value.choices.currentPlace!!.place.name)
+  }
+
+  // ------------------------------------------------------------------------------------------ the date of the position
+
+  @Test
+  fun `the date of the position is kept with « Ici », and stays when the phone gives none`() = runTest {
+    nowMs = 1_000_000_000L
+    var at: Pair<Double, Double>? = 14.44 to -60.88
+    val kv = Memory()
+    val store = PlacesStore(kv).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { at?.let(::fix) }, clock = { nowMs })
+    assertNull(vm.app.value.hereReadUtc)
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1_000_000L, vm.app.value.hereReadUtc)
+    assertEquals(1_000_000L, PlacesStore(kv).hereReadUtc())
+
+    // At the same place 5 minutes later: the position is of now, « Ici » stays.
+    nowMs += HomeViewModel.RAIN_REFRESH_MS
+    vm.refreshForRain()
+    advanceUntilIdle()
+    assertEquals(1_000_300L, vm.app.value.hereReadUtc)
+
+    // The location switched off: two hours later it is still the position of then.
+    at = null
+    nowMs += 2 * 3_600_000L
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1_000_300L, vm.app.value.hereReadUtc)
+    assertFalse(vm.app.value.locating)
+    assertEquals(1_000_300L, HomeViewModel(repository, PlacesStore(kv), clock = { nowMs }).app.value.hereReadUtc)
+  }
+
+  @Test
+  fun `an old position the system still has moves « Ici » only when it is newer than the one it has`() = runTest {
+    nowMs = 1_000_000_000L
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
+    var fix = PhoneFix(14.44, -60.88, 1_000_000L - 7200)
+    val vm = HomeViewModel(repository, store, phone = { fix }, clock = { nowMs })
+    // « Ici » of an earlier version has no date: the position of two hours ago is taken, with its hour.
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
+    assertEquals(1_000_000L - 7200, vm.app.value.hereReadUtc)
+
+    // An older one: not taken.
+    fix = PhoneFix(47.75, -3.37, 1_000_000L - 9000)
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(14.44, vm.app.value.choices.herePlace!!.place.lat, 1e-9)
+    assertEquals(1_000_000L - 7200, vm.app.value.hereReadUtc)
+  }
+
+  @Test
+  fun `a date ahead of the phone's clock does not hold « Ici » where it is`() = runTest {
+    nowMs = 1_000_000_000L
+    val store =
+      PlacesStore(Memory()).apply {
+        save(Choices(listOf(home), 0))
+        saveHereRead(2_000_000L)
+      }
+    val vm = HomeViewModel(repository, store, phone = { fix(14.44 to -60.88) }, clock = { nowMs })
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals("Ici · Sainte-Anne", vm.app.value.choices.herePlace!!.place.label)
+    assertEquals(1_000_000L, vm.app.value.hereReadUtc)
+  }
+
+  @Test
+  fun `the widgets lose the hour of an old position as soon as a new one says the phone is still there`() = runTest {
+    siteNames = false // no new name to draw either
+    nowMs = 1_000_000_000L
+    val store =
+      PlacesStore(Memory()).apply {
+        save(Choices(listOf(home), 0))
+        saveHereRead(1_000_000L - 3600)
+      }
+    var redrawn = 0
+    val vm = HomeViewModel(repository, store, onChange = { redrawn++ }, phone = { fix(47.75 to -3.37) }, clock = { nowMs })
+    advanceUntilIdle()
+    redrawn = 0
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, redrawn)
+    // Then every 5 minutes: nothing written on them changes with the position.
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(1, redrawn)
+  }
+
+  @Test
+  fun `« Ici » says it is looking for the phone while it is`() = runTest {
+    val answer = CompletableDeferred<PhoneFix?>()
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { answer.await() }, clock = { nowMs })
+    advanceUntilIdle()
+    assertFalse(vm.app.value.locating)
+    vm.followPhone()
+    assertTrue(vm.app.value.locating)
+    answer.completeExceptionally(IllegalStateException("no provider"))
+    advanceUntilIdle()
+    assertFalse(vm.app.value.locating)
+    assertEquals("Lorient", vm.app.value.choices.herePlace!!.place.name)
+  }
+
+  @Test
+  fun `« Utiliser ma position » dates « Ici » by the position found, and by nothing when none was`() = runTest {
+    nowMs = 1_000_000_000L
+    val fixed = FollowedPlace(Place("Paris", 48.8534, 2.3488), emptyList())
+    val (vm, kv) = model(Choices(listOf(fixed), 0), null)
+    vm.located(1_000_000L - 40)
+    assertTrue(vm.addPlace(Place("", 14.44, -60.88, here = true), emptyList()))
+    advanceUntilIdle()
+    assertEquals(1_000_000L - 40, vm.app.value.hereReadUtc)
+    assertEquals(1_000_000L - 40, PlacesStore(kv).hereReadUtc())
+    assertTrue(vm.addPlace(Place("", 47.75, -3.37, here = true), emptyList()))
+    advanceUntilIdle()
+    assertNull(vm.app.value.hereReadUtc)
   }
 }

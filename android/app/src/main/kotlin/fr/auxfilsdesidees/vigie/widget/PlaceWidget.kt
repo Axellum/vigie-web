@@ -25,6 +25,7 @@ import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.ui.HereAge
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 
 /**
@@ -98,10 +99,14 @@ class PlaceWidget : GlanceAppWidget() {
       val key = prefs[PLACE]
       val stamp = prefs[STAMP] ?: 0L
       if (key == null) return Content.NoPlace(stamp)
-      val choices = AppData.places(context).load()
+      val places = AppData.places(context)
+      val choices = places.load()
       val followed = choices.places.firstOrNull { it.key == key } ?: return Content.Gone(key, stamp, prefs[NAME])
-      val snapshot = AppData.repository(context).saved(followed.place, followed.spots) ?: return Content.Waiting(key, stamp, followed.place.label)
       val now = System.currentTimeMillis() / 1000
+      // « Ici » is read while the app is open only: once its position is old, its name says of when.
+      val name = HereAge.label(followed.place, places.hereReadUtc(), now)
+      val town = followed.place.name.takeIf { it.isNotBlank() && name != followed.place.label }
+      val snapshot = AppData.repository(context).saved(followed.place, followed.spots) ?: return Content.Waiting(key, stamp, name)
       val routeStore = RouteStore(AppData.settings(context))
       val activeRoute = routeStore.activePreDeparture(now)
       val firstRoute = routeStore.routes.value.firstOrNull()
@@ -125,7 +130,7 @@ class PlaceWidget : GlanceAppWidget() {
           activeRoute = activeRoute,
           firstRoute = firstRoute,
         )
-      return Content.Ready(key, stamp, BoardWidget.view(followed.place.label, snapshot, now), snapshot, now, ctx)
+      return Content.Ready(key, stamp, BoardWidget.view(name, snapshot, now, town), snapshot, now, ctx)
     }
   }
 }

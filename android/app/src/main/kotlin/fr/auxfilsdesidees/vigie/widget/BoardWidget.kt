@@ -50,12 +50,14 @@ object BoardWidget {
     val saySub: String,
     /** « Données de 21 h 37, il y a 2 h » once the read is old, null while it is fresh. */
     val age: String?,
+    /** The town alone, when [name] is « Ici » with the hour of an old position: what a place too narrow for it writes. */
+    val town: String? = null,
   ) {
     val offsetS: Int
       get() = point.utcOffsetS
   }
 
-  fun view(name: String, s: Snapshot, now: Long): View {
+  fun view(name: String, s: Snapshot, now: Long, town: String? = null): View {
     val p = s.point
     val base = WidgetModel.view(name, s, now)
     val tile = HomeBoard.rainTile(p, now)
@@ -77,7 +79,7 @@ object BoardWidget {
         short != null -> short
         else -> rain.head to rain.sub
       }
-    return View(name, p, now, HomeBoard.now(p, now).kind, p.tempC, base.warnings, rain, head, sub, base.age)
+    return View(name, p, now, HomeBoard.now(p, now).kind, p.tempC, base.warnings, rain, head, sub, base.age, town)
   }
 
   // ---------------------------------------------------------------------------------------------- what a widget draws
