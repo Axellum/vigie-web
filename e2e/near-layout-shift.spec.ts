@@ -82,3 +82,17 @@ test('the home page opened with a place does not jump while it loads', async ({ 
 	await page.waitForTimeout(1500);
 	await expectNoJump(page);
 });
+
+// The list is written before the map and shown under it on a phone; the sentence around a place is a line longer than the one for the
+// whole coast. Before their rooms, on a phone: 0.35 and 0.11 (22 December 2026).
+test('the sea page opened with a place does not jump while it loads', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	await slowly(page, context);
+	await page.goto('/sea/surf#46.15,-1.15,50');
+	await expect(page.getByTestId('list-count')).toContainText('du plus proche au plus loin', {
+		timeout: 60_000
+	});
+	await expect(page.locator('.mapzone canvas')).toBeVisible({ timeout: 60_000 });
+	await page.waitForTimeout(1500);
+	await expectNoJump(page);
+});

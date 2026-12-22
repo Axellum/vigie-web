@@ -299,10 +299,13 @@
 			{#if overview}
 				<section class="answer" aria-live="polite" aria-label={name}>
 					<h2 class="visually-hidden">{name}</h2>
-					<p class="sentence">
-						{sentence.before}{#if sentence.spot}<a href="/surf/{sentence.spot.id}">{sentence.spot.name}</a
-							>{/if}{sentence.after}
-					</p>
+					<!-- Another sentence once the place is read, not the same one with its words moved (a layout shift). -->
+					{#key me}
+						<p class="sentence">
+							{sentence.before}{#if sentence.spot}<a href="/surf/{sentence.spot.id}">{sentence.spot.name}</a
+								>{/if}{sentence.after}
+						</p>
+					{/key}
 					{#if rangeSaid}<p class="muted small">{t('windCurrent', { range: rangeSaid })}</p>{/if}
 					{#if data.rangeDenied}<p class="note small">{t('windDenied')}</p>{/if}
 					{#if overview.stale}<p class="note small">{t('stale')}</p>{/if}
@@ -868,6 +871,17 @@
 		font-size: 19px;
 		font-weight: 600;
 		line-height: 1.35;
+	}
+	/* A phone draws what has come of the page: the list is written before the map and shown under it, so it waits for the map's box
+	   rather than being pushed down by it. The server does not know the place of the address: the sentence around it takes a line
+	   more than the one for the whole coast, and its room is kept. */
+	@media (max-width: 899px) {
+		.sea-app:not(:has(.mapzone)) .details {
+			visibility: hidden;
+		}
+		.sentence {
+			min-height: 4.05em;
+		}
 	}
 	.answer p,
 	.where p,
