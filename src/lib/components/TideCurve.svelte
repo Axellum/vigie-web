@@ -174,7 +174,11 @@
 			<span class="hour-tick data" style:left="{(geometry.x(t) / W) * 100}%">{hourTickLabel(t)}</span>
 		{/each}
 		{#each days as t (t)}
-			<span class="day-label" style:left="{(geometry.x(t) / W) * 100}%">{weekday(t)}</span>
+			<span class="day-label"
+				><span class="day-space" style:flex-basis="{(geometry.x(t) / W) * 100}%"></span><span class="day-name"
+					>{weekday(t)}</span
+				></span
+			>
 		{/each}
 	</div>
 
@@ -213,6 +217,7 @@
 
 <style>
 	.tide {
+		container: tide / inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -332,11 +337,29 @@
 		height: 1.3em;
 		margin-top: -4px;
 	}
+	/* A day is named from its midnight on, or a little before when its name would pass the end of the axis (the space shrinks). */
 	.day-label {
 		position: absolute;
-		transform: translateX(4px);
+		inset: 0;
+		display: flex;
+	}
+	.day-space {
+		flex: 0 1 auto;
+	}
+	.day-name {
+		flex: none;
+		padding-left: 4px;
 		font-weight: 600;
 		white-space: nowrap;
+	}
+	/* On a narrow curve (a phone) the name of a day is wider than the six hours before "06 h": the days have a line of their own. */
+	@container tide (max-width: 740px) {
+		.axis {
+			height: 2.6em;
+		}
+		.day-label {
+			top: 1.3em;
+		}
 	}
 	.hour-tick {
 		position: absolute;

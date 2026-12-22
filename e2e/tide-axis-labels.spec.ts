@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Locator } from './test';
+
+test.use({ serviceWorkers: 'block' });
+
+const tide = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'tides.json'), 'utf-8'));
+
+const LONGEST = { fr: 'mercredi', en: 'Wednesday' };
+
+/** The labels of the axis that touch another one, or that pass a side of the axis. */
+const crowded = (axis: Locator) =>
+	axis.evaluate((el) => {
+		const side = el.getBoundingClientRect();
+		const labels = [...el.querySelectorAll('.hour-tick, .day-name')].map((e) => ({
+			text: e.textContent!.trim(),
+			box: e.getBoundingClientRect()
+		}));
+		const out: string[] = [];
+		labels.forEach(({ text, box: a }, i) => {
+			if (a.left < side.left - 1 || a.right > side.right + 1) out.push(`${text} passes the axis`);
+			for (const { text: other, box: b } of labels.slice(i + 1)) {
+				if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+					out.push(`${text} on ${other}`);
+			}
+		});
+		return {
+			days: el.querySelectorAll('.day-name').length,
+			hours: el.querySelectorAll('.hour-tick').length,
+			out,
+			lines: labels.some(({ box }) => box.top > labels[0].box.bottom - 2) ? 2 : 1
+		};
+	});
+
+for (const [name, width, height] of [
+	['a phone', 412, 915],
+	['a small phone', 360, 740],
+	['a computer', 1280, 900]
+] as const) {
+	// The names of the days are longer in English.
+	for (const lang of ['fr', 'en'] as const) {
+		test(`the days and the hours of the tide curve do not touch on ${name} (${lang})`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
+			await page.goto(`/near?lang=${lang}#48.649,-2.026,50`);
+			const section = page.getByRole('region', { name: lang === 'fr' ? 'Marée' : 'Tide' });
+			await section.getByText(lang === 'fr' ? 'Détail' : 'Detail').click();
+			const axis = section.locator('.axis');
+			await expect(axis.locator('.day-name').first()).toBeVisible();
+			// The longest name of a day, whatever the days of the recorded curve.
+			await axis.locator('.day-name').evaluateAll((names, longest) => {
+				for (const name of names) name.textContent = longest;
+			}, LONGEST[lang]);
+			const seen = await crowded(axis);
+			expect(seen.days).toBeGreaterThan(0);
+			expect(seen.hours).toBeGreaterThan(2);
+			expect(seen.out).toEqual([]);
+			// A wide curve has room for the days on the line of the hours.
+			expect(seen.lines).toBe(width >= 1280 ? 1 : 2);
+		});
+	}
+}
