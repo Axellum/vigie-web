@@ -33,7 +33,8 @@ class HeightsTogetherTest {
 
   private val area = SkiArea("ski-test-area", "Domaine d'essai", 45.25, 6.74, 3.0, footM = 1850, topM = 2750, lifts = 12)
 
-  private fun place(temp: Double, elevation: Int?, current: Boolean = true, tempHourly: Boolean = true): String =
+  /** [tempHourly]: true for a series, null for `"temp_hourly": null`, false for no key (a server before vigie-api #466). */
+  private fun place(temp: Double, elevation: Int?, current: Boolean = true, tempHourly: Boolean? = true): String =
     """{"lat":45.25,"lon":6.74,"utc_offset_s":3600,"weather_provider":"Météo-France (AROME, ARPEGE)","fallback_used":false,
     "current":${if (current) """{"temp_c":$temp,"feels_like_c":${temp - 6},"wind_kmh":30.0,"gust_kmh":55.0,"wind_deg":300,"weather_code":71}""" else "null"},
     "rain_nowcast":null,
@@ -41,8 +42,8 @@ class HeightsTogetherTest {
     "medium_hourly":null,
     "daily":${if (current) """[{"date":"2026-12-22","code":71,"tmin":${temp - 3},"tmax":${temp + 2},"snowfall_cm":6.0}]""" else "[]"}${
       when {
-        elevation == null || !tempHourly -> ""
-        current -> ""","temp_hourly":{"start_utc":1792000800,"interval_minutes":60,"temp_c":[$temp,${temp - 0.5}],"seams_utc":[]}"""
+        elevation == null || tempHourly == false -> ""
+        current && tempHourly == true -> ""","temp_hourly":{"start_utc":1792000800,"interval_minutes":60,"temp_c":[$temp,${temp - 0.5}],"seams_utc":[]}"""
         else -> ""","temp_hourly":null"""
       }
     }${if (elevation != null) ""","elevation_m":$elevation""" else ""}}"""
@@ -80,6 +81,20 @@ class HeightsTogetherTest {
     val ends = VigieParser.pointsAtHeights(answer(place(-6.1, 2750), place(0.0, 1850, current = false)), listOf(2750, 1850))!!
     assertNotNull(ends[0])
     assertNull(ends[1])
+    // An end not read is looked at for its weather first: without the key, it does not make the other end refused.
+    val unread = VigieParser.pointsAtHeights(answer(place(-6.1, 2750), place(0.0, 1850, current = false, tempHourly = false)), listOf(2750, 1850))!!
+    assertNotNull(unread[0])
+    assertNull(unread[1])
+  }
+
+  @Test
+  fun `an end read whose hour by hour temperature is null is taken, without the curve`() {
+    // vigie-api #466 writes null when no provider gave hourly temperatures: that server takes the heights all the same.
+    val ends = VigieParser.pointsAtHeights(answer(place(-6.1, 2750, tempHourly = null), place(1.2, 1850)), listOf(2750, 1850))!!
+    val top = VigieParser.point(ends[0]!!)
+    assertEquals(-6.1, top.tempC!!, 0.0)
+    assertNull(top.tempHourly)
+    assertNotNull(VigieParser.point(ends[1]!!).tempHourly)
   }
 
   @Test

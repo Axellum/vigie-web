@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.NearbyReader
+import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import kotlinx.coroutines.Dispatchers
@@ -34,10 +35,15 @@ class NearbyHeightsTest {
   private val top = NearbyReader.height(base, area, 2750)
   private val foot = NearbyReader.height(base, area, 1850)
 
-  private fun place(temp: Double, elevation: Int?, read: Boolean = true) =
+  /** The tab's gate on the test's clock: the default one reads the real clock, and a fifth turn would wait a real minute. */
+  private fun gate() = PointGate(max = NearbyReader.GATE, clock = { main.scheduler.currentTime })
+
+  private fun place(temp: Double, elevation: Int?, read: Boolean = true, tempHourly: Boolean = true) =
     """{"lat":45.25,"lon":6.74,"utc_offset_s":3600,"weather_provider":"Open-Meteo","fallback_used":false,
     "current":${if (read) """{"temp_c":$temp}""" else "null"},"rain_nowcast":null,"hourly":[],"medium_hourly":null,"daily":[]
-    ${if (elevation != null) ""","temp_hourly":${if (read) """{"start_utc":1000,"temp_c":[$temp]}""" else "null"},"elevation_m":$elevation""" else ""}}"""
+    ${if (elevation != null && tempHourly) ""","temp_hourly":${if (read) """{"start_utc":1000,"temp_c":[$temp]}""" else "null"}""" else ""}${
+      if (elevation != null) ""","elevation_m":$elevation""" else ""
+    }}"""
 
   private fun answer(vararg places: String) = """{"version":"1.0","server_utc":1000,"hours":72,"days":14,"places":[${places.joinToString(",")}]}"""
 
@@ -57,7 +63,7 @@ class NearbyHeightsTest {
   fun `a server that takes the heights gives the top and the foot in one read`() =
     runTest(main) {
       val asked = mutableListOf<String>()
-      val reader = NearbyReader(base, fetch = { url -> asked += url; answer(place(-6.1, 2750), place(1.2, 1850)) })
+      val reader = NearbyReader(base, gate = gate(), fetch = { url -> asked += url; answer(place(-6.1, 2750), place(1.2, 1850)) })
       val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
       vm.askEnds(area, 900L)
       advanceUntilIdle()
@@ -77,7 +83,7 @@ class NearbyHeightsTest {
     runTest(main) {
       val asked = mutableListOf<String>()
       val reader =
-        NearbyReader(base, fetch = { url -> asked += url; if ("/v1/points?" in url) throw ApiException(422) else point(url) })
+        NearbyReader(base, gate = gate(), fetch = { url -> asked += url; if ("/v1/points?" in url) throw ApiException(422) else point(url) })
       val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
       vm.askEnds(area, 900L)
       advanceUntilIdle()
@@ -92,11 +98,30 @@ class NearbyHeightsTest {
     }
 
   @Test
+  fun `a server that gives the heights without their hour by hour temperature is read as before`() =
+    runTest(main) {
+      // vigie-api #460 without #466: the places say their altitude but not temp_hourly, which the curve of the days needs.
+      val asked = mutableListOf<String>()
+      val reader =
+        NearbyReader(base, gate = gate(), fetch = { url ->
+          asked += url
+          if ("/v1/points?" in url) answer(place(-6.1, 2750, tempHourly = false), place(1.2, 1850, tempHourly = false)) else point(url)
+        })
+      val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
+      vm.askEnds(area, 900L)
+      advanceUntilIdle()
+      assertEquals(listOf(NearbyReader.heights(base, area, 2750, 1850), top.second, foot.second), asked)
+      assertEquals(-6.1, temp(vm, top.first)!!, 0.0)
+      assertEquals(1.2, temp(vm, foot.first)!!, 0.0)
+      assertFalse(reader.readsHeightsTogether)
+    }
+
+  @Test
   fun `a server that answers without the heights is read as before too`() =
     runTest(main) {
       val asked = mutableListOf<String>()
       val reader =
-        NearbyReader(base, fetch = { url -> asked += url; if ("/v1/points?" in url) answer(place(4.0, null), place(4.0, null)) else point(url) })
+        NearbyReader(base, gate = gate(), fetch = { url -> asked += url; if ("/v1/points?" in url) answer(place(4.0, null), place(4.0, null)) else point(url) })
       val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
       vm.askEnds(area, 900L)
       advanceUntilIdle()
@@ -111,7 +136,7 @@ class NearbyHeightsTest {
     runTest(main) {
       var calls = 0
       val reader =
-        NearbyReader(base, fetch = { calls++; answer(place(-6.1, 2750), place(1.2, 1850, read = calls > 1)) })
+        NearbyReader(base, gate = gate(), fetch = { calls++; answer(place(-6.1, 2750), place(1.2, 1850, read = calls > 1)) })
       val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
       vm.askEnds(area, 900L)
       runCurrent()
@@ -129,7 +154,7 @@ class NearbyHeightsTest {
   fun `an area with a top only is read at its top with its point`() =
     runTest(main) {
       val asked = mutableListOf<String>()
-      val reader = NearbyReader(base, fetch = { url -> asked += url; point(url) })
+      val reader = NearbyReader(base, gate = gate(), fetch = { url -> asked += url; point(url) })
       val vm = NearbyViewModel(reader, null, clock = { 1_000_000L }, work = main)
       vm.askEnds(area.copy(footM = null), 900L)
       advanceUntilIdle()
