@@ -1174,6 +1174,8 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     onBulletin = { url -> openExternalUri(context, url) },
     now = System.currentTimeMillis() / 1000,
     snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
+    topFailed = reads[topAsk.first]?.failed == true,
+    footFailed = footAsk?.let { reads[it.first]?.failed } == true,
   )
 }
 

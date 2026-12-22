@@ -59,9 +59,56 @@ class MountainSectionTest {
     // the larger precipitation of the two points, and each one's
     assertEquals(0.8, hs[0].mm!!, 1e-9)
     assertEquals(listOfNotNull(hs[5].topMm, hs[5].footMm).max(), hs[5].mm!!, 1e-9)
-    // without the foot, or with the foot the same point as the top, no section
-    assertTrue(MountainSection.hours(top, null, now).isEmpty())
+    // with the foot the same point as the top, or without either end, no section
     assertTrue(MountainSection.hours(top, top, now).isEmpty())
+    assertTrue(MountainSection.hours(null, null, now).isEmpty())
+  }
+
+  @Test
+  fun `the section is drawn as soon as one end is read, nothing of the other, and completed when it comes`() {
+    val withTop = MountainSection.hours(top, null, now)
+    val withFoot = MountainSection.hours(null, foot, now)
+    val both = MountainSection.hours(top, foot, now)
+    assertEquals(72, withTop.size)
+    assertEquals(72, withFoot.size)
+    assertTrue(MountainSection.draws(withTop, 1047, 2486))
+    assertTrue(MountainSection.draws(withFoot, 1047, 2486))
+    // the end read says what it says with both ends: the same hours, the same temperatures, the first one now
+    assertEquals(both.map { it.ts }, withTop.map { it.ts })
+    assertEquals(both.map { it.ts }, withFoot.map { it.ts })
+    assertEquals(now, withFoot[0].ts)
+    assertEquals(both.map { it.topC }, withTop.map { it.topC })
+    assertEquals(both.map { it.topFeelsC }, withTop.map { it.topFeelsC })
+    assertEquals(both.map { it.footC }, withFoot.map { it.footC })
+    assertEquals(both.map { it.footCode }, withFoot.map { it.footCode })
+    assertEquals(both.map { it.windKmh }, withTop.map { it.windKmh })
+    // nothing of the other end, never a value of the end read put in its place
+    assertTrue(withTop.all { it.footC == null && it.footFeelsC == null && it.footMm == null && it.footCode == null })
+    assertTrue(withFoot.all { it.topC == null && it.topFeelsC == null && it.topMm == null && it.topCode == null })
+    // the wind is the top's: none without it
+    assertTrue(withFoot.all { it.windKmh == null && it.gustKmh == null && it.windDeg == null })
+    // the tiles of the end read only, no tile for the other
+    assertEquals(listOf("Haut", "Vent (10${nb}m)"), MountainSection.tiles(withTop[0], 1047, 2486).map { it.key })
+    assertEquals(listOf("Pied"), MountainSection.tiles(withFoot[0], 1047, 2486).map { it.key })
+    // what falls is said of both ends together: nothing while one is not read (« Neige en haut » would say the foot dry)
+    val snowy = withTop.firstOrNull { MountainSection.phase(it) != null }
+    assertNotNull(snowy)
+    assertNull(MountainSection.phase(snowy!!, whole = false))
+    val said = MountainSection.phase(snowy)!!
+    assertFalse(said in MountainSection.aria(snowy, 1047, 2486, now, 3600, whole = false))
+    assertTrue(said in MountainSection.aria(snowy, 1047, 2486, now, 3600))
+    // the line under the section while an end is missing, gone once both are read
+    assertEquals("Lecture du pied en cours…", MountainSection.waiting(true, false, false, false))
+    assertEquals("Lecture du haut en cours…", MountainSection.waiting(false, true, false, false))
+    assertEquals("Pied non lu pour le moment.", MountainSection.waiting(true, false, false, true))
+    assertEquals("Haut non lu pour le moment.", MountainSection.waiting(false, true, true, false))
+    assertNull(MountainSection.waiting(true, true, false, false))
+    assertNull(MountainSection.waiting(true, true, true, true))
+    LangRes.english()
+    assertEquals("Reading the base…", MountainSection.waiting(true, false, false, false))
+    assertEquals("Reading the top…", MountainSection.waiting(false, true, false, false))
+    assertEquals("Top not read for now.", MountainSection.waiting(false, true, true, false))
+    assertEquals("Base not read for now.", MountainSection.waiting(true, false, false, true))
   }
 
   @Test
@@ -311,7 +358,8 @@ class MountainSectionTest {
   fun `no dash for a value unknown and no summit's wind, in any word of the section of either area, in both languages`() {
     for (english in listOf(false, true)) {
       if (english) LangRes.english() else LangRes.french()
-      listOf(Triple(top, foot, 1047 to 2486), Triple(vtTop, vtFoot, 886 to 3226)).forEach { (t, f, h) ->
+      // both ends, and one end alone (the section drawn before the other comes)
+      listOf(Triple(top, foot, 1047 to 2486), Triple(vtTop, vtFoot, 886 to 3226), Triple(top, null, 1047 to 2486), Triple(null, vtFoot, 886 to 3226)).forEach { (t, f, h) ->
         val (fm, tm) = h
         MountainSection.hours(t, f, now).forEach { hr ->
           val words =
@@ -325,6 +373,8 @@ class MountainSectionTest {
               MountainSection.aria(hr, fm, tm, now, 3600),
               MountainSection.bulletinUntil(bulletin, hr.ts, now, 3600),
               MountainSection.bulletinUntil(bulletin.copy(validUntilUtc = null), hr.ts, now, 3600),
+              MountainSection.waiting(t != null, f != null, false, false),
+              MountainSection.waiting(t != null, f != null, true, true),
             ) + MountainSection.tiles(hr, fm, tm).flatMap { listOfNotNull(it.key, it.value, it.unit, it.detail) }
           words.forEach { w ->
             assertFalse("dash in « $w »", '–' in w || '—' in w)
