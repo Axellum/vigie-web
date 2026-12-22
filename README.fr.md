@@ -32,7 +32,7 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
   l'adresse de la page), les vigilances officielles qui le couvrent, les dangers alentour, sa météo, la mer, les spots de
   surf, le ciel et l'air, dans des cartes qu'un profil (surf, montagne, jardin…) ordonne, avec le lieu résumé en une
   phrase ; le lieu reste dans le navigateur, seule une position arrondie à la grille météo (environ 5 km) est envoyée,
-  pour la météo et le nom du lieu ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
+  pour la météo ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
 - l'état de chaque source, sa licence et son crédit ;
 - des comptes, sur invitation, avec des passkeys (ni mot de passe, ni e-mail), quand le serveur a une base de données :
   export et suppression depuis la page du compte.
