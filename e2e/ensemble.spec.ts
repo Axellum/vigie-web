@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { openRow } from './near';
 
 // The ensemble forecast of Météo-France (PE-AROME) in the detail of the weather card: bars of the chance of 1 mm of rain for each
 // window of three hours of the next 24 hours, and chips from 10 %. The recorded answer (e2e/fixtures/point.json, a point in France,
@@ -23,8 +24,7 @@ for (const width of [375, 1280]) {
 		const errors = collectErrors(page);
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/near#42.306,9.15,300');
-		const weather = page.getByRole('region', { name: 'Météo', exact: true });
-		await weather.getByText('Détail').click();
+		const weather = await openRow(page, 'weather');
 		const ens = weather.getByRole('region', { name: 'Pluie probable, 24 prochaines heures' });
 		await expect(ens).toBeVisible({ timeout: 15_000 });
 
@@ -86,8 +86,7 @@ for (const width of [375, 1280]) {
 test('English, and nothing at all outside France', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/near?lang=en#42.306,9.15,300');
-	const weather = page.getByRole('region', { name: 'Weather', exact: true });
-	await weather.getByText('Detail').click();
+	const weather = await openRow(page, 'weather');
 	const ens = weather.getByRole('region', { name: 'Chance of rain, next 24 hours' });
 	await expect(ens).toBeVisible({ timeout: 15_000 });
 	await expect(ens.getByText('Rain ≥ 5 mm: 51% around 17:00')).toBeVisible();
@@ -96,8 +95,7 @@ test('English, and nothing at all outside France', async ({ page }) => {
 
 	// São Paulo: the API gives no probabilities, so the card has no such block (and no hole where it was).
 	await page.goto('/near?lang=en#-23.55,-46.63,300');
-	const there = page.getByRole('region', { name: 'Weather', exact: true });
-	await there.getByText('Detail').click();
+	const there = await openRow(page, 'weather');
 	await expect(there.getByText('Next days')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByRole('region', { name: 'Chance of rain, next 24 hours' })).toHaveCount(0);
 	expect(errors).toEqual([]);

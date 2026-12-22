@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator } from './test';
+import { openRow } from './near';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -46,8 +47,7 @@ for (const [name, width, height] of [
 			await page.setViewportSize({ width, height });
 			await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 			await page.goto(`/near?lang=${lang}#48.649,-2.026,50`);
-			const section = page.getByRole('region', { name: lang === 'fr' ? 'Marée' : 'Tide' });
-			await section.getByText(lang === 'fr' ? 'Détail' : 'Detail').click();
+			const section = await openRow(page, 'tide');
 			const axis = section.locator('.axis');
 			await expect(axis.locator('.day-name').first()).toBeVisible();
 			// The longest name of a day, whatever the days of the recorded curve.

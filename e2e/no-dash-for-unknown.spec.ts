@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { openRow } from './near';
 
 // An unknown value is left out, never written as a dash (the owner, 2026-12-20: the rule « aucun tiret pour une valeur
 // inconnue », as on the card). The recorded answer of the point (e2e/fixtures/point.json), with its values of now and of its days
@@ -28,14 +29,13 @@ test('the weather card of a place writes no dash for its values of now and of it
 }) => {
 	await unknown(page, true);
 	await page.goto('/near#42.306,9.15,300');
-	const weather = page.getByRole('region', { name: 'Météo', exact: true });
+	const weather = await openRow(page, 'weather');
 	await expect(weather.locator('.weather-origin')).toBeVisible({ timeout: 15_000 });
 	// The figures: none of now known, so none written, nor their labels.
 	expect(await weather.locator('.figs').innerText()).not.toMatch(DASH);
 	await expect(weather.locator('.figs')).not.toContainText('ressenti');
 	await expect(weather.locator('ul.days li')).toHaveCount(0);
 
-	await weather.getByText('Détail').click();
 	const ens = weather.getByRole('region', { name: 'Pluie probable, 24 prochaines heures' });
 	await expect(ens).toBeVisible({ timeout: 15_000 });
 	const now = weather.locator('.now.card');

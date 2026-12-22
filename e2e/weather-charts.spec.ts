@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { openRow } from './near';
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -20,8 +21,7 @@ for (const width of [375, 1280]) {
 		await page.setViewportSize({ width, height: 812 });
 		await page.goto('/near#42.306,9.15,300');
 
-		const weather = page.getByRole('region', { name: 'Météo', exact: true });
-		await weather.getByText('Détail').click();
+		const weather = await openRow(page, 'weather');
 
 		const charts = weather.getByTestId('weather-charts');
 		await expect(charts).toBeVisible({ timeout: 15_000 });
@@ -63,8 +63,7 @@ for (const width of [375, 1280]) {
 test('English labels and graceful hiding when hourly/air/measured data are null', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/near?lang=en#42.306,9.15,300');
-	const weather = page.getByRole('region', { name: 'Weather', exact: true });
-	await weather.getByText('Detail').click();
+	const weather = await openRow(page, 'weather');
 	const charts = weather.getByTestId('weather-charts');
 	await expect(charts).toBeVisible({ timeout: 15_000 });
 	await expect(charts.getByRole('tab', { name: 'Meteogram' })).toBeVisible();
@@ -74,8 +73,7 @@ test('English labels and graceful hiding when hourly/air/measured data are null'
 
 	// Far south coordinates: mock API returns null for hourly, pressure_history and air_hourly, and no station is nearby.
 	await page.goto('/near?lang=en#-54.8,-68.3,300');
-	const south = page.getByRole('region', { name: 'Weather', exact: true });
-	await south.getByText('Detail').click();
+	const south = await openRow(page, 'weather');
 	await expect(south.getByText('Next days')).toBeVisible({ timeout: 15_000 });
 	await expect(south.getByTestId('weather-charts')).toHaveCount(0);
 	expect(errors).toEqual([]);

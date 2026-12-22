@@ -201,7 +201,7 @@ export class PlaceState {
 	/** The last weather asked for (a newer one wins) and when it was asked (epoch seconds, the page's clock). */
 	#wanted: string | null = null;
 	#triedAt = 0;
-	/** The place (and sea) the weather on show is for: a kept place's status known late reads it again without a blank. */
+	/** The place the weather on show is for: a kept place's status known late reads it again without a blank. */
 	#shownFor: string | null = null;
 	/** When the weather on show was read (epoch seconds): said beside a kept place's rain, read again at PIAF's pace. */
 	readAt = $state<number | null>(null);
@@ -220,6 +220,10 @@ export class PlaceState {
 	);
 	/** The forecast on show (temperature, wind, days) is the kept place's own at about 1 km too. */
 	readonly shownFineForecast = $derived(this.shownFine && this.#fineForecastRead);
+	/** The sea of the place is asked and its answer not in: the weather on show was read without it. */
+	readonly seaPending = $derived(
+		this.withSea && (this.weather?.key !== this.weatherKey || this.weather?.status === 'loading')
+	);
 	readonly weatherSettled = $derived(
 		this.weather != null && this.weather.key === this.weatherKey && this.weather.status !== 'loading'
 	);
@@ -539,8 +543,8 @@ export class PlaceState {
 			untrack(() => {
 				if (this.weather?.key === key) return;
 				// The same place asked again at another node (its kept status arrived with the account's places, or was dropped):
-				// what is on show stays until the new answer.
-				const keep = this.weather?.status === 'ok' && this.#shownFor === this.#placeId(sea);
+				// what is on show stays until the new answer. So it does when the sea is asked of the same place.
+				const keep = this.weather?.status === 'ok' && this.#shownFor === this.#placeId();
 				void this.#loadWeather(key, at, sea, fine, keep);
 			});
 		});
@@ -716,8 +720,8 @@ export class PlaceState {
 		}
 	}
 
-	#placeId(sea: boolean): string | null {
-		return this.place ? `${this.place.lat},${this.place.lon},${sea}` : null;
+	#placeId(): string | null {
+		return this.place ? `${this.place.lat},${this.place.lon}` : null;
 	}
 
 	/**
@@ -725,7 +729,7 @@ export class PlaceState {
 	 * until the new answer is there, and a failure of the same reading keeps it too: its time of reading says how old it is.
 	 */
 	async #loadWeather(key: string, at: Place, sea: boolean, fine = false, keep = false) {
-		const place = this.#placeId(sea);
+		const place = this.#placeId();
 		this.#wanted = key;
 		this.#triedAt = Math.floor(Date.now() / 1000);
 		if (!keep) this.weather = { key, status: 'loading' };

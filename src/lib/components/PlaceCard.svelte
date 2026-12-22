@@ -26,6 +26,7 @@
 	import { rainTone } from '#lib/widget/stripTones.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import type { BlockSize } from '#lib/pageConfig.js';
+	import type { Topic } from '#lib/placeRows.js';
 	import type { Card } from '#lib/profiles.js';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
@@ -39,13 +40,24 @@
 	import { compass, skyLabel } from '#lib/weather.js';
 
 	// `placeName` says which place the card is of when a page shows several; `size` is the block's size on "my page":
-	// small is the summary alone, medium is the card as "near me" shows it, large has its detail open.
+	// small is the summary alone, medium has its detail folded, large has it open. `flat` is the card inside a row of "near me", which
+	// has its title and opens it; `topic` keeps one part of the card, the page showing the others in rows of their own.
 	let {
 		state: s,
 		name,
 		placeName,
-		size = 'm'
-	}: { state: PlaceState; name: Card; placeName?: string; size?: BlockSize } = $props();
+		size = 'm',
+		topic,
+		flat = false
+	}: {
+		state: PlaceState;
+		name: Card;
+		placeName?: string;
+		size?: BlockSize;
+		topic?: Topic;
+		flat?: boolean;
+	} = $props();
+	const has = (part: Topic) => !topic || topic === part;
 	const lang = $derived(s.lang);
 	const tr = $derived(translator(lang));
 	const fmt = $derived(placeFormat(lang, s.units));
@@ -54,6 +66,14 @@
 	// The distance to the centre of a commune of the sargassum bulletin: approximate, so in whole kilometres.
 	const communeKm = (v: number) => `${number(lang, Math.round(v), 0)} km`;
 
+	/** The title of a part of a card; the other parts keep the card's. */
+	const TOPIC_TITLE: Partial<Record<Topic, Key>> = {
+		drought: 'row.droughtTitle',
+		avalanche: 'row.avalancheTitle',
+		sargassum: 'row.sargassumTitle',
+		catnat: 'row.catnatTitle',
+		river: 'row.riverTitle'
+	};
 	const CARD_TITLE: Record<Card, Key> = {
 		official: 'card.official',
 		hazards: 'card.hazards',
@@ -88,7 +108,7 @@
 	{/if}
 {/snippet}
 {#snippet sargassumLine()}
-	{#if s.sargassum}
+	{#if s.sargassum && has('sargassum')}
 		<!-- The gases of the stranded sargassum (Martinique): the communes within the radius from "medium", else a quiet line. -->
 		{@const line = placeLine(lang, s.sargassumNear, s.radiusKm, communeKm)}
 		<p class="small" class:muted={!line.strong} data-testid="sargassum-line">
@@ -98,8 +118,36 @@
 		</p>
 	{/if}
 {/snippet}
+{#snippet warningsVerdict()}
+	<p class="verdict">
+		{s.here.length
+			? tr('card.inForce', { n: s.here.length })
+			: s.official === 'none' || s.official === 'unplaced'
+				? tr('card.noneHere')
+				: s.official === 'loading'
+					? tr('detail.loading')
+					: tr('point.placeFailed')}
+	</p>
+	{#if s.loading.length && !s.here.length}
+		<p class="muted small">
+			{tr('list.loadingWarnings', { countries: s.loading.map((cc) => countryName(lang, cc)).join(', ') })}
+		</p>
+	{/if}
+	{#if s.failed.length}
+		<p class="note">
+			{tr('list.failedWarnings', { countries: s.failed.map((cc) => countryName(lang, cc)).join(', ') })}
+		</p>
+	{/if}
+	<StaleWarnings {lang} countries={s.staleCountries} />
+	{#each s.unplaced as u (u.cc)}
+		<p class="muted small">
+			{tr('near.unplaced', { n: u.n, country: countryName(lang, u.cc) })}
+			<a href="/country/{u.cc.toLowerCase()}">{countryName(lang, u.cc)}</a>
+		</p>
+	{/each}
+{/snippet}
 {#snippet officialSummary()}
-	{#if s.official === 'nosource'}
+	{#if s.official === 'nosource' && has('warnings')}
 		<p class="verdict">{tr('card.noSourceHere')}</p>
 		<p class="small">
 			{s.country ? tr('near.noSourceIn', { country: countryName(lang, s.country) }) : tr('near.noSource')}
@@ -114,33 +162,8 @@
 		{/if}
 		{@render sargassumLine()}
 	{:else}
-		<p class="verdict">
-			{s.here.length
-				? tr('card.inForce', { n: s.here.length })
-				: s.official === 'none' || s.official === 'unplaced'
-					? tr('card.noneHere')
-					: s.official === 'loading'
-						? tr('detail.loading')
-						: tr('point.placeFailed')}
-		</p>
-		{#if s.loading.length && !s.here.length}
-			<p class="muted small">
-				{tr('list.loadingWarnings', { countries: s.loading.map((cc) => countryName(lang, cc)).join(', ') })}
-			</p>
-		{/if}
-		{#if s.failed.length}
-			<p class="note">
-				{tr('list.failedWarnings', { countries: s.failed.map((cc) => countryName(lang, cc)).join(', ') })}
-			</p>
-		{/if}
-		<StaleWarnings {lang} countries={s.staleCountries} />
-		{#each s.unplaced as u (u.cc)}
-			<p class="muted small">
-				{tr('near.unplaced', { n: u.n, country: countryName(lang, u.cc) })}
-				<a href="/country/{u.cc.toLowerCase()}">{countryName(lang, u.cc)}</a>
-			</p>
-		{/each}
-		{#if s.hasDrought}
+		{#if has('warnings')}{@render warningsVerdict()}{/if}
+		{#if s.hasDrought && has('drought')}
 			{@const dSummary = droughtSummary(
 				lang,
 				s.drought?.status ?? s.pointDrought?.status,
@@ -159,7 +182,7 @@
 			{/if}
 		{/if}
 		{@render sargassumLine()}
-		{#if s.avalancheSummary}
+		{#if s.avalancheSummary && has('avalanche')}
 			{@const av = s.avalancheSummary}
 			<p class="small">
 				{#if av.status === 'active' && av.maxLevel}
@@ -169,13 +192,13 @@
 				{/if}
 			</p>
 		{/if}
-		{#if s.catnat}
+		{#if s.catnat && has('catnat')}
 			<p class="small muted">{catnatSummary(lang, s.catnat)}</p>
 		{/if}
 	{/if}
 {/snippet}
 {#snippet officialDetails()}
-	{#if s.here.length}
+	{#if s.here.length && has('warnings')}
 		<div class="list">
 			{#each s.here as h (h.warning.cc + h.warning.id)}
 				<div class="item">
@@ -189,13 +212,13 @@
 			{/each}
 		</div>
 	{/if}
-	{#if s.hasDrought}
+	{#if s.hasDrought && has('drought')}
 		{#if s.droughtCellPart}
 			<p class="muted small" data-testid="drought-cell-part">{droughtText(lang, 'cellPartNote')}</p>
 		{/if}
 		<DroughtPanel {lang} status={s.pointDrought} detail={s.drought} />
 	{/if}
-	{#if s.sargassum}
+	{#if s.sargassum && has('sargassum')}
 		<SargassumPanel
 			{lang}
 			value={s.sargassum}
@@ -204,10 +227,10 @@
 			km={communeKm}
 		/>
 	{/if}
-	{#if s.avalanches}
+	{#if s.avalanches && has('avalanche')}
 		<AvalanchePanel {lang} value={s.avalanches} />
 	{/if}
-	{#if s.catnat}
+	{#if s.catnat && has('catnat')}
 		<CatNatPanel {lang} value={s.catnat} />
 	{/if}
 {/snippet}
@@ -356,9 +379,16 @@
 			measured={s.nearestMeasured}
 			now={s.now}
 			fine={s.shownFine}
-			parts={['now', 'rain', 'ensemble', 'charts', 'days', 'river']}
+			parts={topic
+				? ['now', 'rain', 'ensemble', 'charts', 'days']
+				: ['now', 'rain', 'ensemble', 'charts', 'days', 'river']}
 		/>{/if}
 {/snippet}
+
+{#snippet riverDetails()}
+	{#if s.w}<PointWeather {lang} {units} weather={s.w} parts={['river']} />{/if}
+{/snippet}
+{#snippet nothing()}{/snippet}
 
 <!-- Is it normal? (the normals of the month at the nearest Météo-France station) ----------------------- -->
 {#snippet climateSummary()}
@@ -413,7 +443,7 @@
 				</div>
 			{/if}
 		</div>
-	{:else if s.w}
+	{:else if s.w && !s.seaPending}
 		<p class="muted small">{tr('card.seaNone')}</p>
 	{:else}
 		{@render weatherState()}
@@ -537,7 +567,7 @@
 		official:
 				s.here.length || s.hasDrought || s.avalanches || s.catnat || s.sargassum ? officialDetails : undefined,
 		hazards: s.near.length || s.w?.fires ? hazardsDetails : undefined,
-		weather: s.w ? weatherDetails : undefined,
+		weather: topic === 'river' ? riverDetails : s.w ? weatherDetails : undefined,
 		climate: s.climate ? climateDetails : undefined,
 		sea: s.w?.marine ? seaDetails : undefined,
 		tide: s.tide.value ? tideDetails : undefined,
@@ -548,7 +578,7 @@
 	{@const summaries: Record<Card, Snippet> = {
 		official: officialSummary,
 		hazards: hazardsSummary,
-		weather: weatherSummary,
+		weather: topic === 'river' ? nothing : weatherSummary,
 		climate: climateSummary,
 		sea: seaSummary,
 		tide: tideSummary,
@@ -557,7 +587,8 @@
 		air: airSummary
 	}}
 	<NearCard
-		title={tr(CARD_TITLE[name], { km: s.radiusKm })}
+		title={tr((topic && TOPIC_TITLE[topic]) ?? CARD_TITLE[name], { km: s.radiusKm })}
+		{flat}
 		context={placeName}
 		badge={name === 'official' ? officialBadge : undefined}
 		summary={summaries[name]}
@@ -566,7 +597,7 @@
 		open={size === 'l' ||
 			(name === 'official' && s.here.length > 0) ||
 			(name === 'hazards' && s.near.length > 0)}
-		onopen={name === 'weather' ? () => (s.measuredWanted = true) : undefined}
+		onopen={name === 'weather' && topic !== 'river' ? () => (s.measuredWanted = true) : undefined}
 	/>
 {/snippet}
 {@render card()}

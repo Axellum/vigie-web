@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { openRow } from './near';
 import { readFileSync } from 'node:fs';
 
 // A place the visitor keeps is read at the node of the rain grid (about 1 km, `fine=1`), its rain of the hour in steps of 5
@@ -32,8 +33,7 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	await keep(page);
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
-	const weather = page.getByRole('region', { name: 'Météo', exact: true });
-	await weather.getByText('Détail').click();
+	const weather = await openRow(page, 'weather');
 	await expect(weather.getByText(/Pluie de l.heure au point 45[,.]92/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByText(/maille d.environ 5 km pour l.instant/)).toBeVisible();
 	// Without the forecast at the point, its hourly rain is the 5 km cell's, and said so.
@@ -73,8 +73,7 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 		await route.fulfill({ response, headers: { ...response.headers(), 'x-vigie-fine-forecast': '1' } });
 	});
 	await page.goto('/near?lang=fr#45.924,6.869,50');
-	const weather = page.getByRole('region', { name: 'Météo', exact: true });
-	await weather.getByText('Détail').click();
+	const weather = await openRow(page, 'weather');
 	// The hourly rain and the gusts are the point's too; only the chance of rain (with the UV and the later days) stays at 5 km.
 	await expect(
 		weather.getByText(
@@ -97,8 +96,7 @@ test('a place nobody keeps stays read at its 5 km cell, in quarter hours', async
 	await at(page);
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
-	const weather = page.getByRole('region', { name: 'Météo', exact: true });
-	await weather.getByText('Détail').click();
+	const weather = await openRow(page, 'weather');
 	await expect(weather.getByText(/maille d.environ 5 km\)/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" })).toHaveCount(
 		0

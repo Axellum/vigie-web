@@ -23,7 +23,7 @@ test('a position bears the same name on the home page, on the place page and on 
 	await page.goto(`/home${LYON}`);
 	await expect(page.getByText(/Maintenant · Lyon/i)).toBeVisible();
 	await page.goto(`/near${LYON}`);
-	await expect(page.locator('.near .title h2')).toHaveText('Lyon');
+	await expect(page.locator('.near h1')).toHaveText('Lyon');
 	await page.goto(`/${LYON}`);
 	await expect(page.getByRole('heading', { name: 'Lyon', exact: true }).first()).toBeVisible();
 	onlyNodes(urls);
@@ -37,10 +37,10 @@ test('a late answer for the place left does not name the one opened since', asyn
 		await route.continue().catch(() => {});
 	});
 	await page.goto(`/near${LYON}`);
-	await expect(page.locator('.near .title h2')).toHaveText('45,764° N, 4,836° E');
+	await expect(page.locator('.near h1')).toHaveText('45,764° N, 4,836° E');
 	await page.evaluate(() => (location.hash = '#48.857,2.352,50'));
-	await expect(page.locator('.near .title h2')).toHaveText('Paris');
+	await expect(page.locator('.near h1')).toHaveText('Paris');
 	free();
 	await page.waitForTimeout(500);
-	await expect(page.locator('.near .title h2')).toHaveText('Paris');
+	await expect(page.locator('.near h1')).toHaveText('Paris');
 });

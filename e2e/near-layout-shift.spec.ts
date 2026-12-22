@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from './test';
 
 // "Near me" opened with a place in its address does not jump while it loads: its room is kept from the first paint (src/app.html
-// marks the page, src/routes/near/+page.svelte draws CardSkeleton), the line of the sentence and the room of the climate's card
+// marks the page, src/routes/near/+page.svelte draws CardSkeleton), the line of the sentence and the rows still read
 // are kept until they come. Measured as web-vitals counts the CLS: the largest window of shifts less than 1 s apart, 5 s at
 // most. On a slow 4G and a CPU four times slower, at the size of each project (a Pixel 7, 412 px; a desktop, 1280 px). Before
 // these rooms: 0.40 at 412 px, 0.16 at 1280 px; with them: 0.02 and 0.01 (measured three times on 21 December 2026).
@@ -55,11 +55,11 @@ test('near me opened with a place does not jump while it loads', async ({ page, 
 	await slowly(page, context);
 
 	await page.goto('/near#48.857,2.352,30');
-	// Loaded: the sentence says the warnings and the weather, and the climate's card, the last to come, is there.
-	await expect(page.locator('.near .main > .said .sentence')).toContainText("Rien d'officiel ici", {
+	// Loaded: the sentence says the warnings and the weather, and the climate's row, the last to come, is there.
+	await expect(page.locator('.near .said .sentence')).toContainText("Rien d'officiel ici", {
 		timeout: 60_000
 	});
-	await expect(page.locator('.near .cards h3', { hasText: 'Est-ce normal' })).toBeVisible({
+	await expect(page.locator('.near details[data-row="climate"]')).toBeVisible({
 		timeout: 60_000
 	});
 	await expect(page.getByTestId('card-skeleton')).toHaveCount(0);
