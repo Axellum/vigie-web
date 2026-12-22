@@ -38,7 +38,6 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import fr.auxfilsdesidees.vigie.R
-import kotlin.math.floor
 
 /**
  * The rain-first widget ([ExpressWidget]): one page at a time, each as tall as the widget ([RainFirst], [RainArt]). Where the
@@ -59,7 +58,7 @@ internal fun RainFirstBody(content: Content, appWidgetId: Int, appearance: Widge
       else -> WidgetIntents.chooseIntent(context, appWidgetId)
     }
   val pad = if (ready != null) 0.dp else 10.dp
-  TranslucentShell(colors = colors, cornerDp = 24.dp, paddingH = pad, paddingV = pad, wholeClick = whole, surfaceSide = 640f) {
+  TranslucentShell(colors = colors, cornerDp = 24.dp, paddingH = pad, paddingV = pad, wholeClick = whole, surfaceSide = if (canSnap()) 640f else RainArt.GROUND) {
     when (content) {
       is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
       is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
@@ -76,19 +75,18 @@ internal fun canSnap(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= 37
 private fun RainFirstPages(ready: Content.Ready, colors: WidgetColors, shortcutCfg: ShortcutConfig, w: Float, h: Float, pictures: WidgetPictures, still: Boolean) {
   val context = LocalContext.current
   val french = isFrenchLocale(context)
+  // The pages are chosen for the size they are painted at: at another one a page could be missing, or say the hours twice.
+  val (pw, ph) = pictures.size(w, h)
   val shortcuts =
-    remember(shortcutCfg, ready.ctx) {
-      with(ready.ctx) { shortcutCfg.resolve(4, hasSpots, hasNearBeach, hasNearSki, hasSavedRoutes, hasAlerts) }
+    remember(shortcutCfg, ready.ctx, pw) {
+      with(ready.ctx) { shortcutCfg.resolve(((pw - 28) / 36).toInt().coerceIn(1, 4), hasSpots, hasNearBeach, hasNearSki, hasSavedRoutes, hasAlerts) }
     }
   val pages =
-    remember(ready, w, h, shortcuts.size, french) {
-      RainFirst.pages(ready.view, RainFirst.width(w), h >= RainFirst.STACK_FROM, ready.ctx.activeRoute, shortcuts.size, french)
+    remember(ready, pw, ph, shortcuts.size, french) {
+      RainFirst.pages(ready.view, RainFirst.width(pw), RainFirst.stacked(ready.view, ph), ready.ctx.activeRoute, shortcuts.size, french)
     }
-  // The two upright shapes a launcher asks for differ by a few dp: drawn at one size, their pictures are painted and sent once.
-  val pw = floor(w / STEP) * STEP
-  val ph = floor(h / STEP) * STEP
   if (still) {
-    val picture = remember(ready, colors) { RainArt.page(context, ready.view, pages, 0, w, h, colors) }
+    val picture = remember(ready, colors) { RainArt.page(context, ready.view, pages, 0, pw, ph, colors) }
     Image(ImageProvider(picture), RainArt.spoken(context, ready.view, pages.first()), GlanceModifier.fillMaxSize(), contentScale = ContentScale.Fit)
     return
   }
@@ -118,9 +116,6 @@ private fun RainFirstPages(ready: Content.Ready, colors: WidgetColors, shortcutC
 /** How far (dp) a snapping list goes past the right edge of the widget. */
 private const val PAST_EDGE = 40f
 
-/** The pages are drawn at sizes rounded down to this many dp. */
-private const val STEP = 8f
-
 private fun intent(context: Context, page: RainFirst.Page, key: String): Intent? =
   when (page) {
     is RainFirst.Page.Rain -> WidgetIntents.rainIntent(context, key)
@@ -149,7 +144,8 @@ private fun ShortcutsPage(ready: Content.Ready, shortcuts: List<WidgetShortcut>,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Image(ImageProvider(shortcutIconRes(s)), shortcutLabel(context, s), GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(ColorProvider(colors.accent)))
+        // Its name is read once: from the words under it, or from the icon where there is no room for them.
+        Image(ImageProvider(shortcutIconRes(s)), if (tall >= 58) null else shortcutLabel(context, s), GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(ColorProvider(colors.accent)))
         if (tall >= 58) {
           Spacer(GlanceModifier.height(4.dp))
           Text(shortcutLabel(context, s), style = TextStyle(color = ColorProvider(colors.text), fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center), maxLines = 1)

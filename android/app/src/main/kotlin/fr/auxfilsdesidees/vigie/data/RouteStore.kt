@@ -56,13 +56,9 @@ class RouteStore(private val prefs: KeyValue) {
     for (route in _routes.value) {
       for (schedule in route.schedules) {
         if (!schedule.enabled) continue
-        val zone = runCatching { ZoneId.of(schedule.timeZone) }.getOrDefault(ZoneId.systemDefault())
-        val localNow = ZonedDateTime.ofInstant(nowInstant, zone)
-        val isoWeekday = localNow.dayOfWeek.value
+        val isoWeekday = ZonedDateTime.ofInstant(nowInstant, zoneOf(schedule)).dayOfWeek.value
         if (isoWeekday !in schedule.weekdays) continue
-        val depTime = parseLocalTime(schedule.departureLocalTime) ?: continue
-        val depZdt = localNow.toLocalDate().atTime(depTime).atZone(zone)
-        val depEpoch = depZdt.toEpochSecond()
+        val depEpoch = departureUtc(schedule, nowUtc) ?: continue
         val windowStart = depEpoch - schedule.leadMinutes * 60L
         if (nowUtc in windowStart..depEpoch) {
           return route to schedule
@@ -83,12 +79,6 @@ class RouteStore(private val prefs: KeyValue) {
     }
   }
 
-  private fun parseLocalTime(raw: String): LocalTime? =
-    runCatching {
-      val parts = raw.split(':')
-      LocalTime.of(parts[0].toInt(), parts[1].toInt())
-    }.getOrNull()
-
   private fun loadFromPrefs(): List<SavedRoute> {
     val raw = prefs.read(KEY_ROUTES)?.takeIf { it.isNotBlank() } ?: return emptyList()
     val obj = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return emptyList()
@@ -104,5 +94,20 @@ class RouteStore(private val prefs: KeyValue) {
 
   companion object {
     const val KEY_ROUTES = "saved_routes_cache"
+
+    private fun zoneOf(schedule: RouteSchedule): ZoneId = runCatching { ZoneId.of(schedule.timeZone) }.getOrDefault(ZoneId.systemDefault())
+
+    /** The departure of [schedule] on the day of [nowUtc] in its own time zone (epoch seconds); null when its hour is not one. */
+    fun departureUtc(schedule: RouteSchedule, nowUtc: Long): Long? {
+      val time = parseLocalTime(schedule.departureLocalTime) ?: return null
+      val zone = zoneOf(schedule)
+      return ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zone).toLocalDate().atTime(time).atZone(zone).toEpochSecond()
+    }
+
+    private fun parseLocalTime(raw: String): LocalTime? =
+      runCatching {
+        val parts = raw.split(':')
+        LocalTime.of(parts[0].toInt(), parts[1].toInt())
+      }.getOrNull()
   }
 }

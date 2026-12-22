@@ -217,8 +217,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   time, each as tall as the widget: the rain, a warning, a route or gusts when there is one, the hours, the days, the
   shortcuts; from three rows the hours stand under the rain. On Android 17 the finger moves one whole page and the widget
   never rests between two (Glance's snap scrolling, 1.3 alpha); before, the pages follow each other in a free list. It is
-  drawn again when the hour it writes large is over, and not only every half hour. It has no clock: « Vigie · Horloge &
-  Flash » has one. Same choice of place, refresh and age as « Vigie · mon lieu ».
+  drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
+  cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
+  « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.
 - Notifications, without an account: in « Mes lieux et mes spots », each place has a bell (« dès le jaune », « orange
   et rouge », « rouge seulement », « jamais »). The first bell asks Android's permission (Android 13 and later), then
   the phone registers with the site (`/account/app/device`, see the site's `docs/configuration.md`) with its Firebase

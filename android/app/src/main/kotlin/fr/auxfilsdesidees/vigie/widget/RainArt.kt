@@ -23,6 +23,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
 import fr.auxfilsdesidees.vigie.widget.BoardArt.Weight
+import java.nio.ByteBuffer
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -51,7 +52,7 @@ internal object RainArt {
   /** The picture of [pages]`[index]` on a widget of [w] × [h] dp. */
   fun page(context: Context, v: BoardWidget.View, pages: List<RainFirst.Page>, index: Int, w: Float, h: Float, colors: WidgetColors): Bitmap {
     val bitmap =
-      BoardArt.drawCapped(context, w, h, 1f, colors.boardPalette(), maxPixels = budget(context, pages.size)) {
+      BoardArt.drawCapped(context, w, h, 1f, colors.boardPalette(), maxPixels = context.resources.displayMetrics.let { budget(it.widthPixels * it.heightPixels.toFloat(), pages.size, packed = canSnap()) }) {
         val right = if (pages.size > 1) DOTS else 14f
         Pen(this, context, v, colors, right).page(pages[index], w, h)
         dots(pages.size, index, w, h, colors)
@@ -60,13 +61,21 @@ internal object RainArt {
   }
 
   /**
-   * The pixels one page may take: the system refuses a widget whose pictures weigh more than one and a half screens. They are
-   * counted for the two shapes of the widget (upright and lying), with a tenth to spare.
+   * The pixels one page may take on a [screen] of so many: the system refuses a widget whose pictures weigh more than one and a
+   * half screens. Counted: the pages for two shapes of the widget (upright and lying: the two upright ones share theirs,
+   * [WidgetPictures.size]) and the ground behind each of the three, with a twentieth to spare.
    */
-  private fun budget(context: Context, pages: Int): Float {
-    val dm = context.resources.displayMetrics
-    return 1.5f * dm.widthPixels * dm.heightPixels * 0.9f / 2.2f / pages.coerceAtLeast(3)
-  }
+  internal fun budget(screen: Float, pages: Int, packed: Boolean = false): Float =
+    ((1.5f * screen * 0.95f - 3 * GROUND * GROUND) / 2.1f).let { if (packed) minOf(it, PACKED) else it } / pages.coerceAtLeast(3)
+
+  /**
+   * The pixels of all the pages of one shape where the widget snaps (Android 17): its pictures are packed in the message itself,
+   * for its three shapes at once, and a message holds one megabyte.
+   */
+  private const val PACKED = 2_200_000f
+
+  /** The longest side (px) of the ground behind the pages where the system counts the pictures. */
+  const val GROUND = 256f
 
   /** A soft shadow under all that is written: a see-through widget lies on any wallpaper. */
   private fun shadowed(bitmap: Bitmap, context: Context): Bitmap {
@@ -74,6 +83,13 @@ internal object RainArt {
     val at = IntArray(2)
     val blur = Paint().apply { maskFilter = BlurMaskFilter(2.5f * context.resources.displayMetrics.density, BlurMaskFilter.Blur.NORMAL) }
     val shade = source.extractAlpha(blur, at)
+    // In sixteen steps: as soft to the eye, and far lighter once packed for a widget sent whole ([PACKED]).
+    val steps = ByteBuffer.allocate(shade.byteCount)
+    shade.copyPixelsToBuffer(steps)
+    val bytes = steps.array()
+    for (i in bytes.indices) bytes[i] = (bytes[i].toInt() and 0xF0).toByte()
+    steps.rewind()
+    shade.copyPixelsFromBuffer(steps)
     val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(out)
     canvas.drawBitmap(shade, at[0].toFloat(), at[1].toFloat(), Paint().apply { color = 0xB0000000.toInt() })
@@ -117,7 +133,7 @@ internal object RainArt {
       val width = RainFirst.width(w)
       when (page) {
         is RainFirst.Page.Rain ->
-          if (h >= RainFirst.STACK_FROM) {
+          if (RainFirst.stacked(v, h)) {
             val under = if (h >= 2 * ROWS - 20) h / 2 else minOf(ROW * 1.15f, h * 0.36f)
             rain(page.headline, width, w, h - under)
             moved(0f, h - under) { copy(this).run { rule(w); hours(width, w, under) } }
@@ -236,10 +252,10 @@ internal object RainArt {
       }
     }
 
-    /** The third line of the rain page and its colour: the warning when it says more than the rain does. */
+    /** The third line of the rain page and its colour: the warning when it says more than the rain does, never in place of a line the hour needs. */
     private fun tail(l: RainFirst.Headline): Pair<String, Color> {
       val w = warning
-      return if (w != null && (w.high || (!l.wet && !l.needsTail))) w.words to level(w) else l.tail to second
+      return if (w != null && !l.needsTail && (w.high || !l.wet)) w.words to level(w) else l.tail to second
     }
 
     // ------------------------------------------------------------------------------------------------------- the rain
@@ -258,9 +274,10 @@ internal object RainArt {
 
     /** One cell: the hour and its bars, nothing else but the triangle. */
     private fun rainCell(l: RainFirst.Headline, w: Float, h: Float) {
-      val low = h < LOW || l.bars.isEmpty()
-      val k = scale(h, if (h < LOW) 62f else ROW, 0.8f, 1.5f)
-      val top = (h - (if (low) 62f else ROW) * k) / 2
+      val low = h < LOW
+      val bare = l.bars.isEmpty()
+      val k = scale(h, if (low) 62f else ROW, 0.8f, 1.5f)
+      val top = (h - (if (low) 62f else if (bare) 78f else ROW) * k) / 2
       val room = w - 7 - (if (right > 20f) 13f else 7f)
       val cx = 7 + room / 2
       // The smallest cells have no room for the triangle beside the words: an orange warning has its page anyway.
@@ -273,7 +290,10 @@ internal object RainArt {
       write(lead, x, top + 24 * k, size, second)
       if (sign > 0) triangle(x + wide + 3 * k, top + 14.5f * k, 11 * k)
       big(l.big, cx, top + 48 * k, room, 22 * k, colors.text, Paint.Align.CENTER)
-      if (!low) bars(l, 7 + room * 0.03f, top + 56 * k, room * 0.94f, 27 * k, null)
+      if (low) return
+      // Without bars, how old the reading is.
+      if (bare) line(RainFirst.ago(v) ?: l.tail, cx, top + 65 * k, room, 11 * k, 8f, second, align = Paint.Align.CENTER)
+      else bars(l, 7 + room * 0.03f, top + 56 * k, room * 0.94f, 27 * k, null)
     }
 
     /** Two cells in one row. */
@@ -417,6 +437,8 @@ internal object RainArt {
 
     fun hours(width: RainFirst.Width, w: Float, h: Float) {
       val cols = RainFirst.hours(v)
+      // A copy older than its hours, or an answer without any.
+      if (cols.isEmpty()) return
       if (h >= RainFirst.TALL_FROM && width != RainFirst.Width.One) return hoursTall(cols, w, h)
       val room = w - 10 - right
       // One cell has room for two hours: the next one, and three hours later (its weather now is a page of its own).

@@ -3,10 +3,12 @@ package fr.auxfilsdesidees.vigie.widget
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
@@ -135,6 +137,53 @@ class RainFirstTest {
   }
 
   @Test
+  fun `a copy of another day says which, and its age in one cell`() {
+    val yesterday = view(rates(1.0), readAt = now - 20 * 3600)
+    assertEquals("relevé d’hier 19 h 45", RainFirst.rain(yesterday).tail.plain().replace('\'', '’'))
+    assertEquals("il y a 20 h", RainFirst.ago(yesterday)?.plain())
+    assertEquals("il y a 3 j", RainFirst.ago(view(rates(1.0), readAt = now - 80 * 3600))?.plain())
+    assertEquals(null, RainFirst.ago(view(rates(1.0))))
+  }
+
+  /** The same view with its point changed. */
+  private fun BoardWidget.View.with(change: (PointNow) -> PointNow) = copy(point = change(point))
+
+  @Test
+  fun `a fresh answer the server kept from before gives no hour of rain`() {
+    // The API flags such a provider « (stale … ) » while its own time is fresh.
+    val v = view(rates(0.0, 0.0, 1.0)).with { it.copy(provider = "Météo-France (stale cache)") }
+    assertEquals(listOf("Pluie de l’heure", "non lue", "relevé ancien"), RainFirst.rain(v).words())
+    assertTrue(RainFirst.rain(v).bars.isEmpty())
+  }
+
+  private fun measured(rates: List<Double>, mmH: Double) =
+    view(rates).with { it.copy(rainSoon = it.rainSoon!!.copy(wetNow = true, wetNowSource = "radar", radarUtc = now - 300, radarMmH = mmH)) }
+
+  @Test
+  fun `a rain only the radar sees has no made-up end`() {
+    val l = RainFirst.rain(measured(rates(), 3.0))
+    assertEquals(listOf("Pluie", "en cours", "modérée, vue au radar"), l.words())
+    assertTrue(l.wet)
+    // Drawn again once the radar's image is too old to say so.
+    assertEquals(now - 300 + 1201, l.turns)
+    // The forecast sees it too, or a rain right after: its end is the forecast's.
+    assertEquals(listOf("Pluie jusqu’à", "15 h 50"), RainFirst.rain(measured(rates(.5), 3.0)).words().take(2))
+    assertEquals(listOf("Pluie jusqu’à", "16 h"), RainFirst.rain(measured(rates(0.0, .5, .5), 3.0)).words().take(2))
+  }
+
+  @Test
+  fun `a rain of the forecast already there when the radar's hour ends has no sharp start`() {
+    assertEquals(listOf("Au sec jusque vers", "16 h 45", "puis pluie"), RainFirst.rain(view(rates(), rainAt = 1..2)).words())
+  }
+
+  @Test
+  fun `a forecast that ends in the rain does not end it`() {
+    val l = RainFirst.rain(view(null, rainAt = 0..5, count = 6))
+    assertEquals(listOf("Pluie encore vers", "21 h", "selon la prévision"), l.words())
+    assertEquals(null, l.turns)
+  }
+
+  @Test
   fun `the hours are written in English too`() {
     LangRes.english()
     assertEquals(listOf("Rain at", "15:55", "until 16:10"), RainFirst.rain(view(rates(0.0, 0.0, 1.0, 1.0, 1.0))).words())
@@ -180,6 +229,34 @@ class RainFirstTest {
     assertEquals(listOf("Notice", "Rain"), kinds(view(rates(), rainAt = 3..4), RainFirst.Width.Wide, route = route).take(2))
     assertEquals(listOf("Rain", "Notice"), kinds(view(rates(1.0)), RainFirst.Width.Wide, route = route).take(2))
     assertEquals(listOf("Départ à", "8 h 05"), RainFirst.notices(view(rates()), route, true).single().words().take(2))
+  }
+
+  @Test
+  fun `the widget is drawn again when the route has left`() {
+    // 08:05 in Paris on that day, an hour ahead of UTC.
+    val leaves = now - Math.floorMod(now + 3600, 86_400L) + 8 * 3600 + 300
+    assertEquals(leaves, RouteStore.departureUtc(route.second, now))
+    val v = view(rates(), rainAt = 3..4)
+    assertEquals(listOf(hour + 3 * 3600, leaves + 1), RainFirst.turns(v, route))
+    assertEquals(listOf(hour + 3 * 3600), RainFirst.turns(v, null))
+    assertEquals(null, RouteStore.departureUtc(route.second.copy(departureLocalTime = "soon"), now))
+  }
+
+  @Test
+  fun `a tall widget without hours keeps its height for the rain`() {
+    assertTrue(RainFirst.stacked(view(rates()), 320f))
+    assertFalse(RainFirst.stacked(view(rates()), 206f))
+    val bare = view(rates(1.0), count = 0)
+    assertTrue(RainFirst.hours(bare).isEmpty())
+    assertFalse(RainFirst.stacked(bare, 420f))
+    assertFalse("Hours" in kinds(bare, RainFirst.Width.Wide))
+  }
+
+  @Test
+  fun `the pictures of a widget hold in what the system allows`() {
+    // A phone of 1080 × 2400: the pages of two shapes and three grounds, under one screen and a half.
+    val screen = 1080f * 2400f
+    for (pages in 1..RainFirst.MAX_PAGES) assertTrue(2 * pages * RainArt.budget(screen, pages) + 3 * RainArt.GROUND * RainArt.GROUND < 1.5f * screen)
   }
 
   @Test
