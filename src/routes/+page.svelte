@@ -929,6 +929,9 @@
 	// --- route weather: A->B (up to 7 waypoints), GPX/KML/GeoJSON, Google Maps link, 30-min window, saved routes ---
 	const route = new RouteFamily();
 	$effect(() => {
+		route.hiking = data.hiking;
+	});
+	$effect(() => {
 		route.nowUtc = towns.now;
 	});
 	$effect(() => {

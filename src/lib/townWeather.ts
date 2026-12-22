@@ -102,16 +102,19 @@ const HOUR_KEYS = [
 	't',
 	'tempC',
 	'feelsLikeC',
-	'dewPointC',
 	'precipMm',
 	'precipProbPct',
 	'windKmh',
 	'windGustKmh',
 	'windDeg',
 	'cloudCoverPct',
-	'shortwaveWm2',
 	'weatherCode',
-	'isDay',
+	'isDay'
+] as const satisfies readonly (keyof TownHour)[];
+/** What the hiking mode of a route reads besides, kept only on a server that shows it (`VIGIE_HIKING`). */
+const HIKING_HOUR_KEYS = [
+	'dewPointC',
+	'shortwaveWm2',
 	'freezingLevelM'
 ] as const satisfies readonly (keyof TownHour)[];
 
@@ -121,14 +124,22 @@ export const cellKey = (p: { lat: number; lon: number }) => {
 	return `${c.lat},${c.lon}`;
 };
 
-const pickTownHour = (h: HourlyWeatherPoint): TownHour => {
+const pickTownHour = (h: HourlyWeatherPoint, hiking: boolean): TownHour => {
 	const out = {} as Record<string, unknown>;
 	for (const k of HOUR_KEYS) out[k] = k === 't' ? h[k] : (h[k] ?? null);
+	if (hiking) for (const k of HIKING_HOUR_KEYS) out[k] = h[k] ?? null;
 	return out as unknown as TownHour;
 };
 
-/** The places of the API's `/v1/points`, read with the same rules as `/v1/point`: null for a place without weather. */
-export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; attribution: string | null } {
+/**
+ * The places of the API's `/v1/points`, read with the same rules as `/v1/point`: null for a place without weather. `hiking`: the
+ * hours keep what the hiking mode of a route reads too.
+ */
+export function townsFromApi(
+	body: unknown,
+	hiking = false
+): { places: (TownWeather | null)[]; attribution: string | null } {
+	const pick = (h: HourlyWeatherPoint) => pickTownHour(h, hiking);
 	const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
 	const places = (Array.isArray(b.places) ? b.places : []).map((raw): TownWeather | null => {
 		const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -142,8 +153,8 @@ export function townsFromApi(body: unknown): { places: (TownWeather | null)[]; a
 			current: w.current,
 			rain: w.rain,
 			daily: w.daily.slice(0, TOWN_DAYS),
-			hourly: (w.hourly ?? []).slice(0, TOWN_HOURS).map(pickTownHour),
-			mediumHourly: (w.mediumHourly ?? []).slice(0, TOWN_MEDIUM_HOURS_MAX).map(pickTownHour),
+			hourly: (w.hourly ?? []).slice(0, TOWN_HOURS).map(pick),
+			mediumHourly: (w.mediumHourly ?? []).slice(0, TOWN_MEDIUM_HOURS_MAX).map(pick),
 			...(w.stormHours?.length ? { stormHours: w.stormHours } : {})
 		};
 	});
