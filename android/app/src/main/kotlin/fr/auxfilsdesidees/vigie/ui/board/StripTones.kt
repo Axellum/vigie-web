@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.ui.graphics.Color
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 
 /*
@@ -94,7 +95,7 @@ internal class WindInk(val text: String, val colour: Color, val arrow: Color)
 internal fun windInk(pal: BoardPalette, v: Double?): WindInk? {
   if (v == null || v.isNaN()) return null
   val c = pal.stripTone(Step.Wind, v)
-  return WindInk(HomeBoard.fmt(v), c ?: pal.t2, c ?: pal.t3)
+  return WindInk(Units.windFigure(v), c ?: pal.t2, c ?: pal.t3)
 }
 
 /** A gust [g] as written in a strip ([text]): in the colour of its step and bold, else grey and not bold. */

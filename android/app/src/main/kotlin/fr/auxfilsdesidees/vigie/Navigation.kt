@@ -41,6 +41,7 @@ import fr.auxfilsdesidees.vigie.ui.HomeViewModel
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.PagesScreen
+import fr.auxfilsdesidees.vigie.ui.PhoneSize
 import fr.auxfilsdesidees.vigie.ui.PlacesScreen
 import fr.auxfilsdesidees.vigie.ui.SeaViewModel
 import fr.auxfilsdesidees.vigie.ui.SettingsScreen
@@ -314,7 +315,7 @@ fun MainNavigation(
         entry<AppColorsPage> { AppColorsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<MapPage> { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } }
+        entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
         entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
       },
   )

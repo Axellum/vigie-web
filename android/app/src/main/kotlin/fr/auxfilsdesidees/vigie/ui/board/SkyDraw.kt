@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
 import kotlin.math.abs
@@ -981,8 +982,8 @@ internal class WindWords(val speed: String, val unit: Boolean, val gustAfter: St
 /** What the case of wind [e] writes; null without a speed. */
 internal fun windWords(e: WindCase): WindWords? {
   val v = e.v ?: return null
-  val g = e.g?.takeIf { it >= v + 5 }?.let { HomeBoard.fmt(it) }
-  return WindWords(HomeBoard.fmt(v), e.first || e.day, g?.takeIf { e.first }?.let { "$NBSP_SKY${HomeBoard.gustsAbbr()}$NBSP_SKY$it" }, g?.takeIf { !e.first })
+  val g = e.g?.takeIf { it >= v + 5 }?.let { Units.windFigure(it) }
+  return WindWords(Units.windFigure(v), e.first || e.day, g?.takeIf { e.first }?.let { "$NBSP_SKY${HomeBoard.gustsAbbr()}$NBSP_SKY$it" }, g?.takeIf { !e.first })
 }
 
 /**
@@ -994,7 +995,7 @@ private fun DrawScope.windFigures(m: TextMeasurer, e: WindCase, cx: Float, mid: 
   val words = windWords(e) ?: return
   val text = buildAnnotatedString {
     append(words.speed)
-    if (words.unit) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("${NBSP_SKY}km/h") }
+    if (words.unit) withStyle(SpanStyle(color = unit, fontSize = (10f / size).em)) { append("$NBSP_SKY${Units.windUnit()}") }
     words.gustAfter?.let { withStyle(SpanStyle(color = gust, fontSize = (10f / size).em, fontWeight = FontWeight.Bold)) { append(it) } }
   }
   val shadow = if (halo) Shadow(SkyColours.halo, Offset.Zero, 2f * density) else null

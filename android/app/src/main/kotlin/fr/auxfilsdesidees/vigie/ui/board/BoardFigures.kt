@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import kotlin.math.floor
 
@@ -36,11 +37,11 @@ internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Floa
     }
   val boxes =
     wanted.map { (t, h, at) ->
-      val w = measure("${HomeBoard.fmt(h.c)}°", t.peak)
+      val w = measure(Units.deg(h.c), t.peak)
       if (t.peak) DayCurve.Box(at.x - w / 2, at.y - above, w, peak * 1.2f) else DayCurve.Box(at.x - w / 2, at.y + 7, w, bottom * 1.2f)
     }
   val placed = DayCurve.placeLabels(boxes, 0f, width)
-  return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, "${HomeBoard.fmt(h.c)}°", h.c) } }
+  return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, Units.deg(h.c), h.c) } }
 }
 
 /**
@@ -60,7 +61,7 @@ internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Floa
     val dip = day.minBy { f.hours[it].c }
     for ((i, isPeak) in if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
       val v = f.hours[i].c
-      val text = "${HomeBoard.fmt(v)}°"
+      val text = Units.deg(v)
       val size = if (isPeak) peak else bottom
       val w = measure(text, isPeak)
       val at = f.points[i]
@@ -81,7 +82,7 @@ internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Floa
 internal fun dayFigureBoxes(days: List<HomeBoard.DayColumn>, nc: Int, cw: Float, yOf: (Double) -> Float, peak: Float, bottom: Float, above: Float, down: Float = 7f): List<DayCurve.Box> =
   days.withIndex().drop(nc).flatMap { (i, d) ->
     val x = cw * (i + 0.5f)
-    listOf(figureBox("${HomeBoard.fmt(d.tmax)}°", peak, x, yOf(d.tmax) - above), figureBox("${HomeBoard.fmt(d.tmin)}°", bottom, x, yOf(d.tmin) + down))
+    listOf(figureBox(Units.deg(d.tmax), peak, x, yOf(d.tmax) - above), figureBox(Units.deg(d.tmin), bottom, x, yOf(d.tmin) + down))
   }
 
 /**
@@ -169,7 +170,7 @@ internal class Figure(val text: String, val value: Double, val x: Float, val top
  * ([BoardPalette.columnInk], its middle at 0.6 of its size, as the card's). [width]: the width of a text.
  */
 internal fun hourFigures(pal: BoardPalette, slots: List<HomeBoard.HourSlot>, pts: List<Offset>, height: Float, size: Float, above: Float, width: (String) -> Float): List<Figure> {
-  val texts = slots.map { "${HomeBoard.fmt(it.temp)}°" }
+  val texts = slots.map { Units.deg(it.temp) }
   val tops = labelTopsOf(pts, texts.map(width), above)
   return slots.mapIndexed { i, x -> Figure(texts[i], x.temp, pts[i].x, tops[i], size, true, pal.columnInk(x.temp, x.sun, x.day, tops[i] + size * 0.6f, height)) }
 }
@@ -208,8 +209,8 @@ internal fun dayFigures(
     val x = cw * (i + 0.5f)
     val hi = yOf(d.tmax) - above
     val lo = yOf(d.tmin) + 7
-    out += Figure("${HomeBoard.fmt(d.tmax)}°", d.tmax, x, hi, peak, true, inkOf(d.tmax, x, hi + peak * 0.6f, false), Offset(x, yOf(d.tmax)))
-    out += Figure("${HomeBoard.fmt(d.tmin)}°", d.tmin, x, lo, bottom, false, inkOf(d.tmin, x, lo + bottom * 0.6f, false), Offset(x, yOf(d.tmin)))
+    out += Figure(Units.deg(d.tmax), d.tmax, x, hi, peak, true, inkOf(d.tmax, x, hi + peak * 0.6f, false), Offset(x, yOf(d.tmax)))
+    out += Figure(Units.deg(d.tmin), d.tmin, x, lo, bottom, false, inkOf(d.tmin, x, lo + bottom * 0.6f, false), Offset(x, yOf(d.tmin)))
   }
   for (t in placed) {
     val x = t.box.x + t.box.w / 2

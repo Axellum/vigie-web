@@ -2,8 +2,10 @@ package fr.auxfilsdesidees.vigie
 
 import android.app.Application
 import android.content.res.Configuration
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.Http
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 
 /**
@@ -16,6 +18,8 @@ class VigieApplication : Application() {
     super.onCreate()
     Http.init(this)
     Lang.sync(this)
+    // Before a widget or a notification writes a figure without the app open.
+    Units.follow(AppSettingsStore.of(this).settings.value)
     VigieNotifications.syncForLanguageChange(this)
   }
 

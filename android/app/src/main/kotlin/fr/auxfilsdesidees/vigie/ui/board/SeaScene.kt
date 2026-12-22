@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachAirHour
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -213,7 +214,7 @@ object SeaScene {
       code?.let { add(Span(Words.weather(it))) }
       temp?.let {
         if (isNotEmpty()) add(Span(" · "))
-        add(Span("${HomeBoard.fmt(it)}°", it))
+        add(Span(Units.deg(it), it))
       }
     }
     val feels = if (future) null else w?.feelsLikeC
@@ -221,7 +222,7 @@ object SeaScene {
     val second = buildList {
       feels?.let {
         add(Span(Lang.pick("ressenti ", "feels like ")))
-        add(Span("${HomeBoard.fmt(it)}°", it))
+        add(Span(Units.deg(it), it))
       }
       rain?.let {
         if (isNotEmpty()) add(Span(" · "))
@@ -230,7 +231,7 @@ object SeaScene {
     }
     val third = listOfNotNull(
       sea?.waveM?.let { Lang.pick("Mer ${SeaBoard.seaState(it)}", "${SeaBoard.seaState(it).replaceFirstChar(Char::uppercase)} sea") },
-      sea?.waveM?.let { "${HomeBoard.fmt(it, 1)}${NBSP}m" },
+      sea?.waveM?.let { Units.sea(it) },
       sea?.wavePeriodS?.let { "${HomeBoard.fmt(it, 1)}${NBSP}s" },
     ).joinToString(" · ")
     val wind = sea?.windKmh ?: air?.windKmh
@@ -238,10 +239,10 @@ object SeaScene {
     val rel = relWord(sea?.windRelative)
     val fourth = listOfNotNull(
       wind?.let {
-        val v = "${HomeBoard.fmt(it)}${NBSP}km/h"
+        val v = Units.speed(it)
         if (rel != null) Lang.pick("vent $rel de $v", "$rel wind of $v") else Lang.pick("vent de $v", "wind of $v")
       },
-      gust?.let { Lang.pick("Rafales ${HomeBoard.fmt(it)}${NBSP}km/h", "Gusts ${HomeBoard.fmt(it)}${NBSP}km/h") },
+      gust?.let { Lang.pick("Rafales ${Units.speed(it)}", "Gusts ${Units.speed(it)}") },
     ).joinToString(" · ")
     return listOf(first, second, listOf(Span(third)), listOf(Span(fourth))).filter { l -> l.any { it.text.isNotBlank() } }
   }
@@ -256,7 +257,7 @@ object SeaScene {
     }
 
   /** The words of the tide gauge of the scene: « +1,2 m »; null without a tide. */
-  fun tideWord(m: Double?): String? = m?.let { "${if (it > 0) "+" else ""}${HomeBoard.fmt(it, 1)}${NBSP}m" }
+  fun tideWord(m: Double?): String? = m?.let { "${if (it > 0) "+" else ""}${Units.tide(it)}" }
 
   /** What the scene says to a screen reader: the same words as under it, read in one go. */
   fun aria(lines: List<List<Span>>): String = lines.joinToString(". ") { l -> l.joinToString("") { it.text } }
@@ -284,12 +285,12 @@ object SeaScene {
     val one = { v: Double?, d: Int -> v?.let { HomeBoard.fmt(it, d) } }
     val all =
       listOf(
-        Row(Lang.pick("Air", "Air"), "°C") { _, a -> a?.tempC?.let { Cell(one(it, 0)!!, "temp", it) } },
+        Row(Lang.pick("Air", "Air"), Units.tempUnit()) { _, a -> a?.tempC?.let { Cell(HomeBoard.fmt(Units.temp.of(it)), "temp", it) } },
         Row(Lang.pick("Pluie", "Rain"), "mm") { _, a -> a?.precipMm?.let { Cell(one(it, 1)!!, "rain", Math.round(it * 10) / 10.0) } },
-        Row(Lang.pick("Vent", "Wind"), "km/h") { s, a -> (s?.windKmh ?: a?.windKmh)?.let { Cell(one(it, 0)!!, "wind", it) } },
-        Row(Lang.pick("Rafales", "Gusts"), "km/h") { s, a -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(one(it, 0)!!, "gust", it) } },
-        Row(Lang.pick("Vagues", "Waves"), "m") { s, _ -> s?.waveM?.let { Cell(one(it, 1)!!, "waves", it) } },
-        Row(Lang.pick("Marée", "Tide"), "m") { s, _ -> s?.tideM?.let { Cell(one(it, 2)!!) } },
+        Row(Lang.pick("Vent", "Wind"), Units.windUnit()) { s, a -> (s?.windKmh ?: a?.windKmh)?.let { Cell(Units.windFigure(it), "wind", it) } },
+        Row(Lang.pick("Rafales", "Gusts"), Units.windUnit()) { s, a -> (s?.gustKmh ?: a?.gustKmh)?.let { Cell(Units.windFigure(it), "gust", it) } },
+        Row(Lang.pick("Vagues", "Waves"), Units.seaUnit()) { s, _ -> s?.waveM?.let { Cell(Units.seaFigure(it), "waves", it) } },
+        Row(Lang.pick("Marée", "Tide"), Units.seaUnit()) { s, _ -> s?.tideM?.let { Cell(Units.seaFigure(it, 2)) } },
       )
     val sea = hours.map { seaAt(b, it) }
     val air = hours.map { airAt(b, it) }

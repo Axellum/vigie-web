@@ -20,7 +20,6 @@ import kotlin.math.sqrt
  * Times are UTC seconds; [nowUtc] is the phone's clock.
  */
 object WidgetModel {
-  private const val NBSP = ' '
 
   /** One step of the rain bars: [pct] of the bars' height, and its tone. */
   data class Bar(val pct: Int, val tone: Tone)
@@ -191,9 +190,6 @@ object WidgetModel {
 
   /** One of eight points, where the wind comes from (the site's `compass`); empty when unknown. */
   fun compass(deg: Double?): String = if (deg == null) "" else Lang.pick(POINTS, POINTS_EN)[(((deg % 360 + 360) % 360) / 45).roundToInt() % 8]
-
-  /** « 37 km/h » with its no-break space: what the wind line writes after the number. */
-  const val KMH = "${NBSP}km/h"
 
   /** The days of the forecast from the place's today on, five at most, today first (the site's `daysView`). */
   internal fun days(p: PointNow, nowUtc: Long): List<DayView> {

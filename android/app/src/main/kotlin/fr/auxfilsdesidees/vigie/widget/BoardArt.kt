@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve
@@ -65,14 +66,14 @@ object BoardArt {
 
   internal fun feelsLine(feelsC: Double?, humidityPct: Double?, showHumidity: Boolean): String =
     listOfNotNull(
-      feelsC?.let { Lang.pick("ressenti ${HomeBoard.fmt(it)}°", "feels ${HomeBoard.fmt(it)}°") },
+      feelsC?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels ${Units.deg(it)}") },
       humidityPct?.takeIf { showHumidity }?.let { "${HomeBoard.fmt(it)} %" },
     ).joinToString(" · ")
 
   internal fun gustInlinePrefix(): String = Lang.pick(" · raf. ", " · gusts ")
 
   internal fun gustPeakParts(gustKmh: Double, timeText: String): Triple<String, String, String> =
-    Triple(Lang.pick("Rafales ", "Gusts "), HomeBoard.fmt(gustKmh), Lang.pick(" vers $timeText", " around $timeText"))
+    Triple(Lang.pick("Rafales ", "Gusts "), Units.windFigure(gustKmh), Lang.pick(" vers $timeText", " around $timeText"))
 
   /** The background of the widgets, the card's (its dark theme): `res/drawable/widget_board.xml` holds the same. */
   val Background = Color(0xFF19232E)
@@ -310,7 +311,7 @@ object BoardArt {
     val icon = (54 * k).roundToInt().toFloat()
     var x = icon + 8
     m.temp?.let {
-      val s = "${HomeBoard.fmt(it)}°"
+      val s = Units.deg(it)
       val size = (52 * k).roundToInt().toFloat()
       x += measure(s, size, Weight.Bold, -1f / size) + 8
     }
@@ -484,7 +485,7 @@ object BoardArt {
       familyIcon(v.kind, 13f.px, (by + 13).px, 26f.px, pal, IconStyle.Meridien)
       x = 29f
     }
-    v.tempC?.let { textMid("${HomeBoard.fmt(it)}°", x, by + 13, pal.temperature(it), 24f, Weight.Bold, Paint.Align.LEFT) }
+    v.tempC?.let { textMid(Units.deg(it), x, by + 13, pal.temperature(it), 24f, Weight.Bold, Paint.Align.LEFT) }
     pin(5f, by + 35, 10f, pal.t2, 2.2f)
     // « Ici à 14 h 05 · Biarritz » does not fit here: the town alone, rather than the date cut or « Ici » without it.
     val name = v.town?.takeIf { measure(v.name, 11f, Weight.Bold) > left - 13 } ?: v.name
@@ -505,7 +506,7 @@ object BoardArt {
       x += icon + 3
     }
     v.tempC?.let {
-      val s = "${HomeBoard.fmt(it)}°"
+      val s = Units.deg(it)
       textMid(s, x, cy, pal.temperature(it), icon, Weight.Bold, Paint.Align.LEFT)
       x += measure(s, icon, Weight.Bold)
     }
@@ -592,7 +593,7 @@ object BoardArt {
       text(label, cx, yLab, pal.t2, ls)
       familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal, IconStyle.Meridien)
       if (foot) rainFoot(x, cx, cw, footBase, footBar, h)
-      val high = "${HomeBoard.fmt(x.high)}°"
+      val high = Units.deg(x.high)
       val low = x.low
       when {
         low == null -> {
@@ -602,10 +603,10 @@ object BoardArt {
         }
         stacked -> {
           text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
-          text("${HomeBoard.fmt(low)}°", cx, yTemp + ts - 1, ink(low, yTemp + ts - 1, ts - 2.5f), ts - 2.5f, Weight.Medium)
+          text(Units.deg(low), cx, yTemp + ts - 1, ink(low, yTemp + ts - 1, ts - 2.5f), ts - 2.5f, Weight.Medium)
         }
         else -> {
-          val lowText = "${HomeBoard.fmt(low)}°"
+          val lowText = Units.deg(low)
           val a = measure(high, ts, Weight.Bold)
           val b = measure(lowText, ts - 2.5f, Weight.Medium)
           val left = cx - (a + 2 + b) / 2
@@ -729,7 +730,7 @@ object BoardArt {
     val icon = (54 * k).roundToInt().toFloat()
     familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal, IconStyle.Meridien)
     m.temp?.let {
-      val s = "${HomeBoard.fmt(it)}°"
+      val s = Units.deg(it)
       val size = (52 * k).roundToInt().toFloat()
       textMid(s, icon + 8, cy, pal.temperature(it), size, Weight.Bold, Paint.Align.LEFT, spacing = -1f / size)
     }
@@ -743,10 +744,10 @@ object BoardArt {
     val feels = feelsLine(m.feels, m.humidity, less < 2)
     if (feels.isNotEmpty()) lines += null to listOf(Run(feels, pal.t2, 12f, Weight.Medium))
     m.wind?.let { wind ->
-      val runs = arrayListOf(Run(HomeBoard.fmt(wind), pal.wind, 13f, Weight.Bold), Run(" km/h", pal.t2, 13f, Weight.Medium))
+      val runs = arrayListOf(Run(Units.windFigure(wind), pal.wind, 13f, Weight.Bold), Run(" ${Units.windUnit()}", pal.t2, 13f, Weight.Medium))
       if (m.gust != null && less < 1) {
         runs += Run(gustInlinePrefix(), pal.t2, 13f, Weight.Medium)
-        runs += Run(HomeBoard.fmt(m.gust), pal.wind, 13f, Weight.Bold)
+        runs += Run(Units.windFigure(m.gust), pal.wind, 13f, Weight.Bold)
       }
       lines += m.deg to runs
     }

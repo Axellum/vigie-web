@@ -66,9 +66,59 @@ enum class Idle(val key: String) {
   }
 }
 
+/** The size of the text, the card's `text_size`: how much larger the pages are drawn. */
+enum class TextSize(val key: String, val scale: Float) {
+  Normal("normal", 1f),
+  Large("large", 1.15f),
+  Larger("larger", 1.3f);
+
+  companion object {
+    fun of(key: String?): TextSize? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** The room beside the blocks and between them, the card's `density`: the dp added to the [side]s and to each [gap]. */
+enum class Room(val key: String, val side: Int, val gap: Int) {
+  Normal("normal", 0, 0),
+  Compact("compact", -6, -4),
+  Airy("airy", 6, 4);
+
+  companion object {
+    fun of(key: String?): Room? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** The unit the temperatures are written in: what [of] °C is worth in it, and a difference of °C ([gapOf]). */
+enum class TempUnit(val key: String, val label: String) {
+  C("c", "°C"),
+  F("f", "°F");
+
+  fun of(c: Double): Double = if (this == F) c * 1.8 + 32 else c
+
+  fun gapOf(c: Double): Double = if (this == F) c * 1.8 else c
+
+  companion object {
+    fun of(key: String?): TempUnit? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** The unit the waves, the swell and the tide are written in: what [of] metres are worth in it. */
+enum class HeightUnit(val key: String, val label: String) {
+  M("m", "m"),
+  Ft("ft", "ft");
+
+  fun of(m: Double): Double = if (this == Ft) m / 0.3048 else m
+
+  companion object {
+    fun of(key: String?): HeightUnit? = entries.firstOrNull { it.key == key }
+  }
+}
+
 /**
  * The pages in their [order], those [hidden], the one the app opens on ([start]); the [icons]; what a touch on an hour or a day
- * ([tapStrip]) and on the tile of the rain ([tapRain]) opens; what the app does left alone ([idle]) for [idleMinutes].
+ * ([tapStrip]) and on the tile of the rain ([tapRain]) opens; what the app does left alone ([idle]) for [idleMinutes]; the size of the
+ * [text], the [room] around the blocks, [still] when nothing moves by itself; the units of the [wind], of the temperatures ([temp]) and
+ * of the sea ([height]).
  */
 data class AppSettings(
   val order: List<AppPage> = AppPage.entries,
@@ -79,6 +129,12 @@ data class AppSettings(
   val tapRain: Tap = Tap.Details,
   val idle: Idle = Idle.Stay,
   val idleMinutes: Int = 1,
+  val text: TextSize = TextSize.Normal,
+  val room: Room = Room.Normal,
+  val still: Boolean = false,
+  val wind: WindUnit = WindUnit.Kmh,
+  val temp: TempUnit = TempUnit.C,
+  val height: HeightUnit = HeightUnit.M,
 ) {
   fun shows(page: AppPage): Boolean = page !in hidden
 
@@ -118,6 +174,12 @@ data class AppSettings(
           if (s.tapRain != DEFAULT.tapRain) put("tap_rain", s.tapRain.key)
           if (s.idle != DEFAULT.idle) put("idle", s.idle.key)
           if (s.idleMinutes != DEFAULT.idleMinutes) put("idle_minutes", s.idleMinutes)
+          if (s.text != DEFAULT.text) put("text_size", s.text.key)
+          if (s.room != DEFAULT.room) put("density", s.room.key)
+          if (s.wind != DEFAULT.wind) put("wind_unit", s.wind.key)
+          if (s.temp != DEFAULT.temp) put("temp_unit", s.temp.key)
+          if (s.height != DEFAULT.height) put("height_unit", s.height.key)
+          if (s.still) put("animations", "none")
         }
         .toString()
 
@@ -137,6 +199,12 @@ data class AppSettings(
         tapRain = Tap.of(key("tap_rain")) ?: DEFAULT.tapRain,
         idle = Idle.of(key("idle")) ?: DEFAULT.idle,
         idleMinutes = (o["idle_minutes"] as? JsonPrimitive)?.intOrNull?.takeIf { it in IDLE_MINUTES } ?: DEFAULT.idleMinutes,
+        text = TextSize.of(key("text_size")) ?: DEFAULT.text,
+        room = Room.of(key("density")) ?: DEFAULT.room,
+        wind = WindUnit.of(key("wind_unit")) ?: DEFAULT.wind,
+        temp = TempUnit.of(key("temp_unit")) ?: DEFAULT.temp,
+        height = HeightUnit.of(key("height_unit")) ?: DEFAULT.height,
+        still = key("animations") == "none",
       )
     }
   }

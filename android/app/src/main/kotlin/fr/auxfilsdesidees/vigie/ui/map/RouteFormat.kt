@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
@@ -43,10 +44,10 @@ internal object RouteFormat {
   fun duration(durationS: Int): String = Welcome.gap((durationS / 60).coerceAtLeast(1) * 60)
 
   /** A temperature, « 12 °C », the space before the unit unbreakable. */
-  fun temp(c: Double): String = "${HomeBoard.fmt(c)}${NBSP}°C"
+  fun temp(c: Double): String = "${HomeBoard.fmt(Units.temp.of(c))}$NBSP${Units.tempUnit()}"
 
   /** The temperatures along a route, « 3..12 °C ». */
-  fun tempRange(min: Double, max: Double): String = "${HomeBoard.fmt(min)}..${HomeBoard.fmt(max)}${NBSP}°C"
+  fun tempRange(min: Double, max: Double): String = "${HomeBoard.fmt(Units.temp.of(min))}..${HomeBoard.fmt(Units.temp.of(max))}$NBSP${Units.tempUnit()}"
 
   /** A value of a stop and where it comes from, « 1,2 mm/h (arome) »; the value alone when its source is not given. */
   fun withSource(value: String, source: String?): String = if (source.isNullOrBlank()) value else "$value ($source)"

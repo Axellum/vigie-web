@@ -251,24 +251,26 @@ internal fun PlaceNameDialog(f: FollowedPlace, onSave: (String, PlaceIcon) -> Un
   var name by rememberSaveable(f.key) { mutableStateOf(f.place.name) }
   var icon by rememberSaveable(f.key) { mutableStateOf((f.icon ?: PlaceIcon.Pin).key) }
   Dialog(onDismissRequest = onClose) {
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-      Modifier.fillMaxWidth().background(VigieColors.Bar.copy(alpha = 1f), shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Text(stringResource(R.string.place_edit_title), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-      NamingForm(
-        name,
-        { name = it },
-        PlaceIcon.of(icon) ?: PlaceIcon.Pin,
-        { icon = it.key },
-        stringResource(R.string.place_save),
-        onCancel = onClose,
-        onKeep = {
-          onSave(name, PlaceIcon.of(icon) ?: PlaceIcon.Pin)
-          onClose()
-        },
-      )
+    PageSize {
+      val shape = RoundedCornerShape(22.dp)
+      Column(
+        Modifier.fillMaxWidth().background(VigieColors.Bar.copy(alpha = 1f), shape).border(1.5.dp, VigieColors.GlassBorder, shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Text(stringResource(R.string.place_edit_title), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
+        NamingForm(
+          name,
+          { name = it },
+          PlaceIcon.of(icon) ?: PlaceIcon.Pin,
+          { icon = it.key },
+          stringResource(R.string.place_save),
+          onCancel = onClose,
+          onKeep = {
+            onSave(name, PlaceIcon.of(icon) ?: PlaceIcon.Pin)
+            onClose()
+          },
+        )
+      }
     }
   }
 }

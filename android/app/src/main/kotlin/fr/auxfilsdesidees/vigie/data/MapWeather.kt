@@ -96,10 +96,18 @@ data class Radar(
     get() = timeline.size > frames.size
 }
 
-/** The unit of the wind on the map, chosen in the card of the wind measured (the site's `WindUnit`): km/h or knots. */
-enum class WindUnit {
-  Kmh,
-  Kn,
+/** A unit of the wind, chosen in the settings and in the card of the wind measured on the map: what [of] a speed in km/h is worth in it. */
+enum class WindUnit(val key: String, val label: String, private val kmh: Double) {
+  Kmh("kmh", "km/h", 1.0),
+  Kn("kn", "kn", 1.852),
+  Ms("ms", "m/s", 3.6),
+  Mph("mph", "mph", 1.609344);
+
+  fun of(speedKmh: Double): Double = speedKmh / kmh
+
+  companion object {
+    fun of(key: String?): WindUnit? = entries.firstOrNull { it.key == key }
+  }
 }
 
 /** The wind measured at a station of Météo-France or at a buoy offshore (`/data/wind.json` of the site). */
@@ -161,10 +169,8 @@ object MapWeather {
   fun windStep(kmh: Double): Int = WIND_STEPS.indexOfFirst { kmh < it }.let { if (it == -1) 5 else it + 1 }
 
   /** A speed in the [unit] chosen, rounded to a whole number (the badges have room for three digits), as the site's `windValue`. */
-  fun windValue(kmh: Double, unit: WindUnit = WindUnit.Kmh): Int = (if (unit == WindUnit.Kn) kmh / KMH_PER_KNOT else kmh).roundToInt()
+  fun windValue(kmh: Double, unit: WindUnit = WindUnit.Kmh): Int = unit.of(kmh).roundToInt()
 
-  /** A knot is a nautical mile an hour: 1.852 km/h. */
-  const val KMH_PER_KNOT = 1.852
 
   fun gustShown(p: WindPoint): Boolean = p.gustKmh != null && p.gustKmh >= p.kmh + GUST_SHOWN_ABOVE_KMH
 

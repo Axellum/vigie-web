@@ -628,7 +628,7 @@
     <string name="map_tides_key_after">%1$d h après</string>
     <string name="map_tides_key_when_help">Chaque trait relie les endroits où la mer est haute à la même heure. En gris : la marée y est trop faible, ou n’y vient qu’une fois par jour.</string>
     <string name="map_tides_key_range_help">Le marnage : de combien l’eau monte entre la mer basse et la mer haute.</string>
-    <string name="map_tides_key_range_label">Marnage de moins de 1 mètre à plus de 12 mètres</string>
+    <string name="map_tides_key_range_label">Marnage de moins de %1$s à plus de %2$s</string>
     <string name="map_tides_gaps_title">Ce que la météo ajoute ou retire (%1$s)</string>
     <string name="map_tides_gaps_note">Marégraphe moins calcul, en moyenne sur 12 h : vent, pression, niveau de la saison. Le calcul ne les connaît pas.</string>
     <string name="map_tides_trip_title">Le trajet de cette pleine mer</string>
@@ -675,7 +675,7 @@
     <string name="settings_alerts_none">aucune</string>
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
-    <string name="settings_advanced_what">écran au repos</string>
+    <string name="settings_advanced_what">unités, repos</string>
     <string name="look_preview">Aperçu · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d j</string>
@@ -707,4 +707,21 @@
     <string name="idle_after">Au bout de</string>
     <string name="idle_minutes">%1$d min</string>
     <string name="idle_hint">Seulement tant que l\'écran est allumé, sur les pages de la barre.</string>
+    <string name="text_title">Taille du texte</string>
+    <string name="size_normal">Normale</string>
+    <string name="text_large">Grande</string>
+    <string name="text_larger">Très grande</string>
+    <string name="comfort_title">Taille et place</string>
+    <string name="room_title">Densité</string>
+    <string name="room_compact">Compacte</string>
+    <string name="room_airy">Aérée</string>
+    <string name="motion_title">Animations</string>
+    <string name="motion_auto">Selon les autres réglages</string>
+    <string name="motion_none">Aucune</string>
+    <string name="comfort_hint">La page entière est dessinée plus grand, moins sur un écran étroit ; la carte et les widgets gardent leur taille. Animations aucune : ni gouttes, ni éclairs, ni vagues, ni traînées du vent.</string>
+    <string name="units_title">Unités</string>
+    <string name="units_wind">Vent</string>
+    <string name="units_temp">Température</string>
+    <string name="units_height">Vagues et marée</string>
+    <string name="units_hint">La pluie reste en millimètres et les altitudes en mètres. Les couleurs et les alertes ne changent pas ; les notifications restent en km/h.</string>
 </resources>

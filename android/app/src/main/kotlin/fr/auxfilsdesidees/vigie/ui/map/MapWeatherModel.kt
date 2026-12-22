@@ -9,6 +9,7 @@ import fr.auxfilsdesidees.vigie.data.RadarFrame
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.WindMap
 import fr.auxfilsdesidees.vigie.data.WindUnit
+import fr.auxfilsdesidees.vigie.ui.Units
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -95,7 +96,7 @@ class MapWeatherModel(
         rain = kept?.read(RAIN_KEY) == ON,
         wind = kept?.read(WIND_KEY) == ON,
         timeline = kept?.read(TIMELINE_KEY) == ON,
-        unit = if (kept?.read(UNIT_KEY) == KNOTS) WindUnit.Kn else WindUnit.Kmh,
+        unit = keptUnit(),
       )
     )
   val state: StateFlow<State> = _state.asStateFlow()
@@ -129,9 +130,17 @@ class MapWeatherModel(
     sync()
   }
 
+  /** The unit chosen on the map, else the one of the settings; one that is neither (the settings changed since) is forgotten. */
+  private fun keptUnit(): WindUnit = WindUnit.of(kept?.read(UNIT_KEY))?.takeIf { it == WindUnit.Kmh || it == WindUnit.Kn || it == Units.wind } ?: Units.wind
+
+  /** The settings may have changed since the map was last open. */
+  fun followUnit() {
+    _state.update { it.copy(unit = keptUnit()) }
+  }
+
   /** The unit of the wind, kept on the phone as the site keeps it in the browser. */
   fun setUnit(unit: WindUnit) {
-    kept?.write(UNIT_KEY, if (unit == WindUnit.Kn) KNOTS else KMH)
+    kept?.write(UNIT_KEY, unit.key)
     _state.update { it.copy(unit = unit) }
   }
 
@@ -245,8 +254,6 @@ class MapWeatherModel(
     const val WIND_KEY = "map_wind"
     const val UNIT_KEY = "map_wind_unit"
     const val TIMELINE_KEY = "map_timeline"
-    private const val KMH = "kmh"
-    private const val KNOTS = "kn"
     private const val ON = "on"
     private const val OFF = "off"
   }
