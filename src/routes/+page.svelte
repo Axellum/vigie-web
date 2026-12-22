@@ -930,6 +930,10 @@
 	const route = new RouteFamily();
 	$effect(() => {
 		route.hiking = data.hiking;
+		if (data.hiking) return;
+		// A tab opened while the server showed the mode keeps none of its layers once it no longer does: their buttons are gone.
+		route.slopesLayerOn = route.sheltersLayerOn = route.terrain10mOn = route.includeBreaks = false;
+		route.windowView = '30m';
 	});
 	$effect(() => {
 		route.nowUtc = towns.now;
