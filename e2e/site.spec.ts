@@ -1030,6 +1030,12 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	await expect(page.getByRole('heading', { level: 1, name: 'Surf' })).toBeVisible();
 	await expect(page.locator('.spots a')).toHaveCount(overview.spots.length);
 	await expect(page.getByText(/Pas pour la sécurité ni pour la navigation/)).toBeVisible();
+	// The buttons answer once the page's scripts run.
+	const whole = page.getByRole('button', { name: 'Toute la côte' });
+	await expect(async () => {
+		await whole.click();
+		await expect(whole).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+	}).toPass();
 	await page.getByRole('link', { name: /Plage Sud \(Point d.Or\)/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: hossegor.spot.name })).toBeVisible();
 	const best = page.locator('section.best');
@@ -1167,11 +1173,33 @@ test('the surf map colours each spot by its rating now, and near a place the nea
 	await expect(row).toContainText('Plage de la Marbella');
 	await expect(row).toContainText(`${marbella.now.rating.points}/${marbella.now.rating.out_of}`);
 	await expect(row).toContainText(`Meilleur créneau`);
-	// Near the followed place, the five nearest spots.
-	const near = page.locator('section.block', { has: page.getByRole('heading', { name: 'Près de moi' }) });
-	await expect(near.getByText('Depuis Biarritz')).toBeVisible();
-	await expect(near.locator('.spots li')).toHaveCount(5);
-	await expect(near.locator('.spots li').first()).toContainText(/à \d/);
+	// The list opens on the ten spots nearest to the followed place; the others are one tap away, and nothing is lost.
+	const rows = page.locator('.spots li');
+	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
+	await expect(orders).toHaveText(['Près de Biarritz', 'Les mieux notés', 'Toute la côte']);
+	await expect(orders.first()).toHaveAttribute('aria-pressed', 'true');
+	const total = overview.spots.length;
+	await expect(page.getByTestId('list-count')).toHaveText(
+		`10 spots sur ${total}, du plus proche au plus loin`
+	);
+	await expect(rows.filter({ visible: true })).toHaveCount(10);
+	const km = (await rows.filter({ visible: true }).allInnerTexts()).map((text) =>
+		Number(/à ([\d,]+)\s*km/.exec(text)![1].replace(',', '.'))
+	);
+	expect(km).toEqual([...km].sort((a, b) => a - b));
+	await page.getByRole('button', { name: `Voir les ${total - 10} autres` }).click();
+	await expect(rows.filter({ visible: true })).toHaveCount(total);
+	// The best rated now first: the share of the points, a spot without a rating last.
+	await orders.nth(1).click();
+	await expect(rows.filter({ visible: true })).toHaveCount(10);
+	const share = (s: Json) => (s.now?.rating ? s.now.rating.points / s.now.rating.out_of : -1);
+	const top = Math.max(...overview.spots.map(share));
+	const first = overview.spots.find((s: Json) => share(s) === top);
+	await expect(rows.first().locator('a')).toHaveAttribute('href', `/surf/${first.id}`);
+	// Without a place, the best rated open the list and the position is offered.
+	await page.getByRole('button', { name: 'Retirer ce lieu' }).click();
+	await expect(orders).toHaveText(['Les mieux notés', 'Toute la côte']);
+	await expect(page.getByRole('button', { name: 'Autour de ma position' })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 

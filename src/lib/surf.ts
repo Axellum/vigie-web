@@ -3,6 +3,7 @@
 // rating, criterion by criterion. Every figure is the API's; a value it did not give is left out, never guessed.
 import type { Lang } from './i18n';
 import { distanceKm } from './near';
+import { nearestFirst } from './nearestFirst';
 
 export type Criterion = 'swell_height' | 'swell_period' | 'swell_direction' | 'wind' | 'tide';
 const CRITERIA: Criterion[] = ['swell_height', 'swell_period', 'swell_direction', 'wind', 'tide'];
@@ -350,6 +351,21 @@ export function spotsAround<T extends SurfSpot>(
 		.slice(0, max);
 }
 
+export type SurfOrder = 'near' | 'best' | 'all';
+
+/** The rows of the surf page in an order: the nearest first, the best share of points now first (a spot without a rating last), or
+ *  the API's own order, north to south. The distance is there whatever the order, once there is a place. */
+export function orderSurf(
+	spots: readonly SurfSpotNow[],
+	order: SurfOrder,
+	at: { lat: number; lon: number } | null
+): (SurfSpotNow & { km: number | null })[] {
+	if (order === 'near' && at) return nearestFirst(spots, at);
+	const rows = spots.map((s) => ({ ...s, km: at ? distanceKm(at, s) : null }));
+	const points = (s: SurfSpotNow) => share(s.now?.rating ?? null) ?? -1;
+	return order === 'best' ? rows.sort((a, b) => points(b) - points(a)) : rows;
+}
+
 /** The four bands of a rating's share of points, for its colour (0: under a quarter … 3: three quarters and more). */
 export function band(r: { points: number; outOf: number } | null): 0 | 1 | 2 | 3 | null {
 	const s = share(r);
@@ -475,7 +491,8 @@ const TEXT = {
 			'La houle, le vent et la marée heure par heure sur les spots de la côte basque, de l’Atlantique et de la Manche, et une note à nous, expliquée critère par critère.',
 		safety:
 			'Pas pour la sécurité ni pour la navigation : regarder la mer sur place, les drapeaux et les sauveteurs avant d’y aller.',
-		spots: 'Les spots, du nord au sud',
+		'count.best': '{shown} spots sur {total}, du mieux noté au moins bien noté à cette heure',
+		'countAll.best': '{total} spots, du mieux noté au moins bien noté à cette heure',
 		spotsNote:
 			'Les spots viennent d’OpenStreetMap et du GIP Littoral (plages surveillées) ; la direction vers laquelle chaque plage regarde et son ouverture au large sont calculées par Vigie à partir du trait de côte, et le fond provient des données SHOM là où il est cartographié. La marée et la houle qui conviennent à chaque spot ne sont pas connues : rien n’est deviné.',
 		unavailable: 'La prévision de surf ne répond pas pour le moment.',
@@ -541,12 +558,6 @@ const TEXT = {
 		'band.2': 'de la moitié aux trois quarts',
 		'band.3': 'trois quarts et plus',
 		'band.none': 'pas de note',
-		nearMe: 'Près de moi',
-		locate: 'Trier par distance depuis ma position',
-		locating: 'Position en cours…',
-		locateFailed: 'Position non disponible.',
-		from: 'Depuis {place}',
-		myPosition: 'ma position',
 		staleNote: 'Prévision gardée en cache : le fournisseur n’a pas répondu à la dernière demande.',
 		chart: 'Houle, vent et marée sur 3 jours',
 		chartNote:
@@ -580,7 +591,8 @@ const TEXT = {
 			'The swell, the wind and the tide hour by hour at spots on the Atlantic, Basque coast and the Channel, and a rating of ours, explained criterion by criterion.',
 		safety:
 			'Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards before going in.',
-		spots: 'The spots, north to south',
+		'count.best': '{shown} spots of {total}, the best rated now first',
+		'countAll.best': '{total} spots, the best rated now first',
 		spotsNote:
 			'The spots come from OpenStreetMap and GIP Littoral (lifeguarded beaches); the direction each beach faces and its open-water angle are worked out by Vigie from the coastline, and the seabed comes from SHOM data where mapped. The tide and swell each spot works best with are not known: nothing is guessed.',
 		unavailable: 'The surf forecast does not answer at the moment.',
@@ -646,12 +658,6 @@ const TEXT = {
 		'band.2': 'a half to three quarters',
 		'band.3': 'three quarters and more',
 		'band.none': 'no rating',
-		nearMe: 'Near me',
-		locate: 'Sort by distance from my position',
-		locating: 'Finding the position…',
-		locateFailed: 'Position not available.',
-		from: 'From {place}',
-		myPosition: 'my position',
 		staleNote: 'Forecast kept in cache: the provider did not answer the last request.',
 		chart: 'Swell, wind and tide over 3 days',
 		chartNote:

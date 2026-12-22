@@ -10,6 +10,7 @@ import {
 	ruleText,
 	share,
 	slotLabel,
+	orderSurf,
 	spotsAround,
 	surfForecastFromApi,
 	surfOverviewFromApi,
@@ -227,6 +228,26 @@ describe('every spot at once', () => {
 		expect(around.map((s) => s.km)).toEqual([...around.map((s) => s.km)].sort((a, b) => a - b));
 		expect(spotsAround(overview.spots, { lat: 45.76, lon: 4.84 }, 100)).toEqual([]); // Lyon
 		expect(spotsAround(overview.spots, biarritz, null).length).toBe(overview.spots.length);
+	});
+
+	it('orders the list of the surf page: the nearest, the best rated now, or the coast as the API gives it', () => {
+		const biarritz = { lat: 43.48, lon: -1.56 };
+		const ids = overview.spots.map((s) => s.id);
+		const near = orderSurf(overview.spots, 'near', biarritz);
+		expect(near.map((s) => s.km)).toEqual(near.map((s) => s.km).sort((a, b) => a! - b!));
+		const best = orderSurf(overview.spots, 'best', null).map((s) => share(s.now?.rating ?? null));
+		expect(best).toEqual([...best].sort((a, b) => (b ?? -1) - (a ?? -1)));
+		// A spot without a rating comes last, whatever its place in the API's list.
+		const mute = { ...overview.spots[0], id: 'mute', now: null };
+		expect(orderSurf([mute, ...overview.spots], 'best', biarritz).at(-1)?.id).toBe('mute');
+		expect(orderSurf(overview.spots, 'all', null).map((s) => s.id)).toEqual(ids);
+		for (const order of ['near', 'best', 'all'] as const) {
+			const rows = orderSurf(overview.spots, order, biarritz);
+			expect(rows.map((s) => s.id).sort()).toEqual([...ids].sort());
+			expect(rows.every((s) => s.km != null)).toBe(true);
+		}
+		// The page's own list is not reordered.
+		expect(overview.spots.map((s) => s.id)).toEqual(ids);
 	});
 
 	it('colours a rating by its share of the points', () => {

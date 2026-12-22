@@ -342,7 +342,7 @@
 				{/if}
 
 				<div class="links">
-					<p class="muted small"><a href="/surf">{t('surfPage')}</a></p>
+					<p class="muted small"><a href="/surf{list.fragment}">{t('surfPage')}</a></p>
 					<p class="muted small"><a href="/sea/places">{t('placesPage')}</a></p>
 					<p class="muted small"><a href="/sea/buoys">{buoysText(lang, 'seaPageLink')}</a></p>
 					<p class="muted small">
