@@ -6,6 +6,7 @@ vi.mock('$app/env/private', () => {
 	const out: Record<string, unknown> = {};
 	for (const key of [
 		'VIGIE_API_URL',
+		'VIGIE_HIKING',
 		'VIGIE_POINT_LOOKUPS_PER_DAY',
 		'VIGIE_ME_POINT_LOOKUPS_PER_DAY',
 		'VIGIE_TV_POINT_LOOKUPS_PER_DAY',

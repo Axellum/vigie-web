@@ -21,6 +21,7 @@ Public instance: <https://vigie.auxfilsdesidees.fr>
 
 ## What it shows
 
+- a home page for one place: what is in force, the weather now, the rain of the next hour and the next days;
 - a world map of the current hazards and, for the covered countries, of the official warnings, opening on "the point":
   what is red, then what counts, the API's events (`/v1/events`) the strongest first, orange and red before the rest;
   it follows the map (the world, or the area shown), each event unfolds into its official warnings or its hazards, and
@@ -32,9 +33,12 @@ Public instance: <https://vigie.auxfilsdesidees.fr>
   mountain, garden…) orders, with the place in one sentence; the place stays in the browser, only a position
   rounded to the weather grid (about 5 km) is sent, for the weather; places can be followed without an account,
   in the browser only;
+- the sea (surf spots, tides, buoys, places of the coast), the mountain (ski areas, avalanche bulletins), the sky (auroras,
+  eclipses) and the advice to travellers, each on its page;
+- pages for a screen on a wall and a small widget ([`docs/tv.md`](docs/tv.md), [`docs/widget.md`](docs/widget.md));
 - the state of each source, its licence and its credit;
-- accounts, by invitation, with passkeys (no password, no e-mail), when the server has a database: export and
-  deletion from the account page.
+- accounts without a password, when the server has a database: a passkey and, where the server sets them up, a code by
+  e-mail or Google; by invitation unless the server opens the sign-up; export and deletion from the account page.
 
 ## The Android app
 

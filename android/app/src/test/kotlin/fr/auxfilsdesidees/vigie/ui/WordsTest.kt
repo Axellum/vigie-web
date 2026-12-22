@@ -169,4 +169,52 @@ class WordsTest {
       Locale.setDefault(previous)
     }
   }
+
+  private val midnight = 1795388400L // 23/11/2026 at 0 h local
+
+  private fun day(rain: Map<Int, Double> = emptyMap(), code: Int = 61, gust: Pair<Int, Double>? = null): List<HourWeather> =
+    (0 until 24).map { i -> HourWeather(midnight + i * 3600, 7.0 + i % 6, rain[i] ?: 0.0, 10.0, if (gust?.first == i) gust.second else 20.0, 0.0, if (i in rain) code else 3, true) }
+
+  @Test
+  fun `a whole day in one sentence, from its hours`() {
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off))
+    assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off))
+    assertEquals("Averses entre 9${nb}h et 18${nb}h, 3${nb}mm, de 7° à 12°.", Words.wholeDay(day(mapOf(9 to 1.0, 13 to 1.0, 17 to 1.0)), off))
+    assertEquals("Quelques gouttes de 14${nb}h à 15${nb}h, de 7° à 12°.", Words.wholeDay(day(mapOf(14 to 0.2)), off))
+    assertEquals("Pluie de 22${nb}h à minuit, 2${nb}mm, de 7° à 12°.", Words.wholeDay(day(mapOf(22 to 1.0, 23 to 1.0)), off))
+    assertEquals("Pluie toute la journée, 24${nb}mm, de 7° à 12°.", Words.wholeDay(day((0..23).associateWith { 1.0 }), off))
+    assertEquals("Neige de 6${nb}h à 9${nb}h, de 7° à 12°.", Words.wholeDay(day((6..8).associateWith { 1.0 }, code = 73), off))
+    assertEquals("Sec toute la journée, de 7° à 12°, rafales à 62${nb}km/h vers 21${nb}h.", Words.wholeDay(day(gust = 21 to 62.0), off))
+  }
+
+  @Test
+  fun `the strongest gust is said only when every hour has its own`() {
+    val h = day(gust = 2 to 62.0).mapIndexed { i, x -> if (i > 14) x.copy(gustKmh = null) else x }
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(h, off))
+  }
+
+  @Test
+  fun `a day read in part claims nothing`() {
+    assertNull(Words.wholeDay(day().dropLast(1) + null, off))
+    assertNull(Words.wholeDay(day().map { if (it.timeUtc == midnight) it.copy(rainMm = null) else it }, off))
+    assertNull(Words.wholeDay(emptyList(), off))
+  }
+
+  @Test
+  fun `the title of a day, its wind and what a screen reader says`() {
+    assertEquals("Lundi 23${nb}novembre", Words.dayTitle(20_780L))
+    assertEquals("Mardi 1er${nb}décembre", Words.dayTitle(20_788L))
+    val d = Day("2026-11-23", 61, 7.0, 12.0, 4.0, 40.0, 15.0, windDeg = null, gustMax = 35.0)
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 35. Pas d'heure par heure si loin.", Words.dayWind(d, far = true))
+    assertEquals("Vent du jour : 15${nb}km/h. Pas d'heure par heure si loin.", Words.dayWind(d.copy(gustMax = 15.0), far = true))
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 35.", Words.dayWind(d, far = false))
+    // An hour of the day blows harder than the day: the day says no less.
+    assertEquals("Vent du jour : 15${nb}km/h, rafales 62.", Words.dayWind(d, far = false, hours = day(gust = 2 to 62.0)))
+    assertNull(Words.dayWind(d.copy(windMaxKmh = null), far = true))
+    assertNull(Words.dayWind(null, far = true))
+    assertEquals("Lundi 23${nb}novembre, ${Words.weather(61).replaceFirstChar { it.lowercase() }}, de 7° à 12°", Words.dayCell(20_780L, d))
+    assertEquals("Lundi 23${nb}novembre", Words.dayCell(20_780L, null))
+    assertEquals("Lundi · 14${nb}h, nuit claire, 9°", Words.hourCell(day()[14].copy(weatherCode = 0, isDay = false), midnight + 14 * 3600, off))
+    assertEquals("Lundi · 14${nb}h", Words.hourCell(null, midnight + 14 * 3600, off))
+  }
 }

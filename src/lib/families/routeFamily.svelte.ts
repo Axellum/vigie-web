@@ -403,6 +403,8 @@ export class RouteFamily {
 	windowMode = $state<WindowMode>('soon');
 	selectedDeltaMin = $state(0);
 
+	/** The hiking mode is shown by this server (`VIGIE_HIKING`): off, a route on foot keeps the simple walk and its three paces. */
+	hiking = $state(false);
 	// Hiking mode state (ADR 0110) — opt-in defaults keep existing car/bike/30-min behaviour intact.
 	includeBreaks = $state(false);
 	windowView = $state<'30m' | 'mountain_day'>('30m');
@@ -814,7 +816,7 @@ export class RouteFamily {
 		const preset = this.hikingPreset;
 		const timed = this.includeBreaks
 			? applyHikingTimingWithBreaks(this.plan.points, { preset })
-			: preset === 'brisk'
+			: this.hiking && preset === 'brisk'
 				? applyHikingTimingWithBreaks(this.plan.points, {
 						preset: 'brisk',
 						shortBreakEveryS: 0,

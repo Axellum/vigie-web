@@ -25,6 +25,7 @@ vi.mock('$app/env/private', () => ({
 	get VIGIE_POINT_FINE_FORECAST() {
 		return envState.fineForecast;
 	},
+	VIGIE_HIKING: undefined,
 	VIGIE_TOWN_LOOKUPS_PER_DAY: '3',
 	// Unset: the default share (the aurora of an alert reads it).
 	VIGIE_AURORA_LOOKUPS_PER_DAY: undefined

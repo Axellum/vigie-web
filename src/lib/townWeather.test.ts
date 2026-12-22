@@ -89,17 +89,14 @@ describe('townsFromApi', () => {
 				't',
 				'tempC',
 				'feelsLikeC',
-				'dewPointC',
 				'precipMm',
 				'precipProbPct',
 				'windKmh',
 				'windGustKmh',
 				'windDeg',
 				'cloudCoverPct',
-				'shortwaveWm2',
 				'weatherCode',
-				'isDay',
-				'freezingLevelM'
+				'isDay'
 			].sort()
 		);
 		expect(t.daily[0]).toMatchObject({ date: '2026-11-28', tmaxC: 10, tminC: 2 });
@@ -110,7 +107,7 @@ describe('townsFromApi', () => {
 		expect(townsFromApi({ places: 'x' })).toEqual({ places: [], attribution: null });
 	});
 
-	it('passes through cached hiking hourly fields and keeps absent ones null', () => {
+	it('keeps the hourly fields of the hiking mode on a server that shows it, absent ones null', () => {
 		const withFields = apiPlace({
 			hourly: [
 				{
@@ -135,7 +132,8 @@ describe('townsFromApi', () => {
 				}
 			]
 		});
-		const t = townsFromApi({ places: [withFields] }).places[0]!;
+		const t = townsFromApi({ places: [withFields] }, true).places[0]!;
+		expect(townsFromApi({ places: [withFields] }).places[0]!.hourly[0]).not.toHaveProperty('shortwaveWm2');
 		expect(t.hourly[0]).toMatchObject({
 			feelsLikeC: 6.2,
 			dewPointC: 3.1,

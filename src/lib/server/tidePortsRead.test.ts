@@ -6,6 +6,7 @@ vi.mock('$app/env/private', () => ({
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY: '1',
 	VIGIE_TV_POINT_LOOKUPS_PER_DAY: '1',
 	VIGIE_POINT_FINE_FORECAST: undefined,
+	VIGIE_HIKING: undefined,
 	VIGIE_TOWN_LOOKUPS_PER_DAY: '1',
 	VIGIE_AURORA_LOOKUPS_PER_DAY: undefined
 }));
