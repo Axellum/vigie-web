@@ -40,6 +40,35 @@ object RainFirst {
     }
   }
 
+  /** A piece of a bar as it is drawn, in dp from its left. */
+  data class Piece(val from: Float, val to: Float, val wet: Boolean)
+
+  /**
+   * What a bar [wide] dp wide is drawn of: the [parts] of it where it rains, and the dry minutes around them where they are wide
+   * enough to be seen. Two rains too near each other to be told apart on so thin a bar are one. No part known: rain all over it.
+   */
+  fun pieces(parts: List<Part>, wide: Float): List<Piece> {
+    val rains = ArrayList<Part>()
+    for (p in parts.map { it.on(wide) }) {
+      val last = rains.lastOrNull()
+      if (last != null && p.from - last.to < GAP) rains[rains.lastIndex] = Part(last.from, maxOf(last.to, p.to)) else rains += p
+    }
+    if (rains.isEmpty()) return listOf(Piece(0f, wide, true))
+    val out = ArrayList<Piece>()
+    fun dry(from: Float, to: Float) {
+      if (to - from >= DOT) out += Piece(from, to, false)
+    }
+    rains.forEachIndexed { i, r ->
+      dry(if (i == 0) 0f else rains[i - 1].to + GAP, r.from - GAP)
+      out += Piece(r.from, r.to, true)
+    }
+    dry(rains.last().to + GAP, wide)
+    return out
+  }
+
+  private const val GAP = 2f
+  private const val DOT = 3f
+
   /** The warning in force: its level (`YELLOW`, `ORANGE`, `RED`), its words (« Pluie jaune ») and its [hazard] alone (« Pluie »). */
   data class Warning(val level: String, val words: String, val hazard: String = words) {
     /** Orange and red are written in full wherever there is room; a yellow one beside a rain is its triangle alone. */
@@ -66,8 +95,8 @@ object RainFirst {
     val short: String = lead,
     /** When [big] is over (epoch seconds): from then on the widget must be drawn again. Null when nothing in it ends. */
     val turns: Long? = null,
-    /** From where to where each rain falls in its bar, for [bars] of an hour or more; none, the whole bar. */
-    val parts: List<Part> = emptyList(),
+    /** Where it rains in each bar, for [bars] of an hour or more: two showers of the same hour are two parts. None, the whole bar. */
+    val parts: List<List<Part>> = emptyList(),
   ) {
     /** What a screen reader says of it. */
     val spoken: String get() = listOf("$lead $big".trim(), tail).filter { it.isNotBlank() }.joinToString(", ")
@@ -236,8 +265,10 @@ object RainFirst {
     val parts =
       wet.mapIndexed { i, of ->
         val a = from + i * step
+        val runs = ArrayList<LongRange>()
+        for (s in of) if (runs.isNotEmpty() && runs.last().last == s.from) runs[runs.lastIndex] = runs.last().first..s.to else runs += s.from..s.to
         // A rain under way fills its bar from the start: the minutes gone by are no dry spell to come.
-        if (of.isEmpty()) Part(0f, 1f) else Part(if (of.first().from <= now) 0f else maxOf(0f, (of.first().from - a) / step.toFloat()), minOf(1f, (of.last().to - a) / step.toFloat()))
+        runs.map { Part(if (it.first <= now) 0f else maxOf(0f, (it.first - a) / step.toFloat()), minOf(1f, (it.last - a) / step.toFloat())) }
       }
     // The day of the rain in one word, never « après-demain », too long to be written large.
     val away = HomeBoard.localDay(at, p.utcOffsetS) - HomeBoard.localDay(now, p.utcOffsetS)
