@@ -400,10 +400,10 @@ class SeaMapViewModel(
    * when it changed. The pins come when the API answers.
    */
   fun load() {
-    if (loadJob?.isActive == true) return
     val langChanged = styleLangEn != null && styleLangEn != Lang.en
     // The pins keep the figures they were written with: the units of the settings may have changed since.
     if (!langChanged && overview != null && pinsUnits != Units.mark()) viewModelScope.launch { applyOverview() }
+    if (loadJob?.isActive == true) return
     if (!langChanged && _ui.value.style != null && overview != null && clock() - readAt < FRESH_MS) return
     loadJob =
       viewModelScope.launch {
