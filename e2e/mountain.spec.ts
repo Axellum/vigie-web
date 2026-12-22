@@ -179,7 +179,8 @@ test('the list of the ski areas keeps its place after "skip to content", and its
 	await expect(orders.first()).toHaveText('Près de votre lieu');
 	await page.locator('a.skip').focus();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/#main$/);
+	await expect(page.locator('main')).toBeFocused();
+	await expect(page).toHaveURL(/#45\.924,6\.869,50$/);
 	await expect(orders).toHaveCount(3);
 	await orders.nth(2).click();
 	await page.getByRole('link', { name: 'Les Grands Montets' }).click();

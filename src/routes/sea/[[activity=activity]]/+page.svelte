@@ -5,7 +5,7 @@
 	// which opens the spot's card; on the left of the map, the families of layers (the spots, the wind, the rain) and their
 	// choices. On a phone, the answer, then the map, then the list; the card is a sheet at the bottom of the screen.
 	// The verdicts are the API's, rules of Vigie; what it did not give is left out. Not for safety.
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
 	import Credits from '#lib/components/Credits.svelte';
@@ -59,6 +59,9 @@
 	const me = $derived(list.place);
 	const meSaid = $derived(me ? (me.name ?? t(me.here ? 'myPosition' : 'yourPlace')) : null);
 	let locating = $state<'idle' | 'busy' | 'failed'>('idle');
+	// A position may come 15 s later: once this page is left, it must not touch the address of another one.
+	let left = false;
+	onDestroy(() => (left = true));
 
 	const active = $derived<ActivityId>(data.activity ?? choice.activity ?? 'surf');
 	// The place of the address stays in it from one activity to the next.
@@ -96,6 +99,7 @@
 		locating = 'busy';
 		navigator.geolocation.getCurrentPosition(
 			(p) => {
+				if (left) return;
 				locating = 'idle';
 				list.order = null;
 				void setPlace({ lat: p.coords.latitude, lon: p.coords.longitude, name: null, here: true });

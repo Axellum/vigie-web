@@ -274,6 +274,23 @@ test('a place taken away, or the position, leaves the address, and the same plac
 	await expect(orders.first()).toHaveText('Près de Vannes');
 });
 
+test('a position that comes after the page was left does not touch the next page', async ({ page }) => {
+	await page.addInitScript(() => {
+		navigator.geolocation.getCurrentPosition = (found) => {
+			(window as unknown as { answer: () => void }).answer = () =>
+				found({ coords: { latitude: 43.48, longitude: -1.56 } } as GeolocationPosition);
+		};
+	});
+	await page.goto('/sea/surf#47.658,-2.76,50');
+	await page.getByRole('button', { name: 'Autour de ma position' }).click();
+	await page.waitForFunction(() => 'answer' in window);
+	await page.getByTestId('site-dock').locator('[data-view="mountain"]').click();
+	await expect(page.getByRole('group', { name: 'Ordre des domaines' })).toBeVisible();
+	await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+	await page.waitForTimeout(300);
+	await expect(page).toHaveURL(/\/mountain#47\.658,-2\.76,50$/);
+});
+
 test('the link to the content does not change the place', async ({ page }) => {
 	await twoPlaces(page);
 	await page.goto('/sea/surf#47.658,-2.76,50');
@@ -281,7 +298,8 @@ test('the link to the content does not change the place', async ({ page }) => {
 	await expect(orders.first()).toHaveText('Près de Vannes');
 	await page.locator('a.skip').focus();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/#main$/);
+	await expect(page.locator('main')).toBeFocused();
+	await expect(page).toHaveURL(/#47\.658,-2\.76,50$/);
 	await expect(orders.first()).toHaveText('Près de Vannes');
 	await expect(
 		page.getByRole('navigation', { name: 'Mon activité' }).getByRole('link', { name: /^Bateau/ })
