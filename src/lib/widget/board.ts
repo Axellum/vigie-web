@@ -479,7 +479,8 @@ export function rainBars(w: PointWeather | null, now: number): RainBar[] {
 	if (!rain || (!rates && !steps)) return [];
 	const minutes = rates ? 5 : (rain.stepMinutes ?? 15);
 	const start = num(rain.startUtc) ? rain.startUtc : null;
-	const series = rates ?? (steps as number[]).map((v) => (v * 60) / minutes);
+	// A rate that would be written 0 is no rain: the words never say « rain, up to 0 mm/h ».
+	const series = (rates ?? (steps as number[]).map((v) => (v * 60) / minutes)).map((r) => (r < 0.05 ? 0 : r));
 	const measured = measuredNow(rain, now);
 	return series
 		.map((r, i) => ({ r, minutes, known: start !== null, at: (start ?? now) + i * minutes * 60 }))

@@ -37,6 +37,25 @@ describe('the rain of the hour, said alike on every page', () => {
 		expect(rainOfHour(w, START + 900)).toEqual({ wet: false, peak: null });
 	});
 
+	it('is dry for rates that would be written 0', () => {
+		const w = weather({ expected60: false, maxMmH: 0.04, rate5mMmH: steps(0.04, 0.03), startUtc: START });
+		expect(rainOfHour(w, NOW)).toEqual({ wet: false, peak: null });
+		expect(
+			rainOfHour({ ...weather({ expected60: true, rate5mMmH: steps(0.05), startUtc: START }) }, NOW).wet
+		).toBe(true);
+	});
+
+	it('is unknown, not dry, once every step is past', () => {
+		const w = weather({
+			expected60: true,
+			maxMmH: 4,
+			rate5mMmH: Array(6).fill(4),
+			startUtc: START,
+			horizonMinutes: 30
+		});
+		expect(rainOfHour(w, START + 31 * 60)).toEqual({ wet: null, peak: null });
+	});
+
 	it('writes no figure for a shower seen within 5 km whose rate is not known', () => {
 		const w = weather({ ...radar, expected60: true, maxMmH: 0, rate5mMmH: steps(), wetNow: true });
 		expect(rainOfHour(w, NOW)).toEqual({ wet: true, peak: null });
