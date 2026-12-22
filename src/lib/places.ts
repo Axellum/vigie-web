@@ -82,23 +82,24 @@ export const NAMING_MAX_KM = 25;
  * The place that names a point, for the Android app's place "Ici" that follows the phone: among the places
  * within 1.5 km of the nearest one, the most populated, so that a city wins over its districts ("Paris"
  * rather than "Paris 04 Hôtel-de-Ville", "Marseille" rather than "Belsunce"); null when no place is within
- * 25 km. A flat distance is enough at that range.
+ * 25 km (`maxKm`: a farther place is no candidate, however populated). A flat distance is enough at that range.
  */
 export function nearestPlace(
 	entries: readonly (PlaceMatch | PlaceEntry)[],
 	lat: number,
-	lon: number
+	lon: number,
+	maxKm = NAMING_MAX_KM
 ): PlaceMatch | null {
 	const shrink = Math.cos((lat * Math.PI) / 180);
 	const near: { entry: PlaceMatch | PlaceEntry; km: number }[] = [];
 	let nearest = Infinity;
 	for (const entry of entries) {
 		const dLat = entry.lat - lat;
-		if (Math.abs(dLat) * KM_PER_DEGREE > NAMING_MAX_KM) continue;
+		if (Math.abs(dLat) * KM_PER_DEGREE > maxKm) continue;
 		let dLon = Math.abs(entry.lon - lon);
 		if (dLon > 180) dLon = 360 - dLon;
 		const km = Math.hypot(dLat, dLon * shrink) * KM_PER_DEGREE;
-		if (km > NAMING_MAX_KM) continue;
+		if (km > maxKm) continue;
 		near.push({ entry, km });
 		nearest = Math.min(nearest, km);
 	}
