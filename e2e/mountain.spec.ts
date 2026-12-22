@@ -133,14 +133,32 @@ test('a level that rises during the day: first 2, then 3, without an hour, the m
 	]);
 });
 
-test('the list of the ski areas by massif, the nearest to the place in the address first', async ({
+test('the list of the ski areas: the nearest to the place in the address first, the most snow, or by massif', async ({
 	page
 }) => {
 	await page.goto('/mountain?lang=fr#45.924,6.869,50');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Domaines skiables');
-	const near = page.getByRole('region', { name: 'Les plus proches de votre lieu' });
-	await expect(near.getByRole('link')).toHaveCount(3);
-	await expect(near.getByRole('link').first()).toHaveText('Brévent/Flégère (Chamonix)');
+	const list = page.getByRole('region', { name: 'Domaines', exact: true });
+	const orders = page.getByRole('group', { name: 'Ordre des domaines' }).getByRole('button');
+	await expect(orders).toHaveText(['Près de votre lieu', 'Le plus de neige', 'A à Z']);
+	await expect(orders.nth(0)).toHaveAttribute('aria-pressed', 'true');
+	// The 10 nearest with their distance, the others folded; the date of the snow model above them, as the API gives it.
+	await expect(list.getByRole('link')).toHaveCount(10);
+	await expect(list.getByRole('link').first()).toHaveText('Brévent/Flégère (Chamonix)');
+	await expect(list.locator('.row').first()).toContainText(/\d km$/);
+	await expect(list.getByText('Neige du modèle de Météo-France du 9 décembre 2026')).toBeVisible();
+	await list.getByRole('button', { name: /^Voir les \d+ autres$/ }).click();
+	const total = await list.getByRole('link').count();
+	expect(total).toBeGreaterThan(10);
+	await expect(page.getByTestId('list-count')).toHaveText(`${total} domaines, du plus proche au plus loin`);
+
+	await orders.nth(1).click();
+	await expect(list.getByRole('link').first()).toHaveText('Aiguille du Midi (Chamonix)');
+
+	// Every area by massif, as many as in the other orders.
+	await orders.nth(2).click();
+	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
+	await expect(list.getByRole('link')).toHaveCount(total);
 	const massif = page.getByRole('region', { name: 'Mont-Blanc' });
 	await expect(massif.getByRole('link', { name: 'Les Grands Montets' })).toHaveAttribute('href', AREA);
 	await expect(page.getByRole('region', { name: 'Haute-Tarentaise' })).toContainText('Tignes - Val d');

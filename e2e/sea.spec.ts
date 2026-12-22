@@ -133,7 +133,9 @@ test('an activity has its own address, is remembered in this browser only, and t
 	expect(errors).toEqual([]);
 });
 
-test('around a followed place the nearest spots come first, and the others are folded', async ({ page }) => {
+test('around a followed place the 10 nearest spots come first, the others and the other orders one tap away', async ({
+	page
+}) => {
 	await page.addInitScript(() =>
 		localStorage.setItem(
 			'vigie-places',
@@ -142,13 +144,83 @@ test('around a followed place the nearest spots come first, and the others are f
 	);
 	await page.goto('/sea/kite');
 	await expect(page.getByText('Autour de Biarritz')).toBeVisible();
-	const near = page.locator('.block > .spots > li');
-	await expect(near.first()).toContainText(/à \d/);
-	const folded = page.locator('details.far summary');
-	await expect(folded).toHaveText(/Plus loin \(\d+ spots\)/);
-	await page.getByRole('button', { name: 'Tous les spots' }).click();
+	const total = verdictsOf('kite').length;
+	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
+	await expect(orders).toHaveText(['Près de Biarritz', 'Les mieux notés', 'Toute la côte']);
+	await expect(orders.nth(0)).toHaveAttribute('aria-pressed', 'true');
+	for (const order of await orders.all())
+		expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+	// The nearest first, each with its distance; the others are in the page, folded.
+	const rows = page.locator('.block > .spots > li');
+	const shown = rows.filter({ visible: true });
+	const kms = async () =>
+		(await shown.allInnerTexts()).map((text) =>
+			Number(/à ([\d\s\u202f\u00a0]+(?:,\d)?) km/.exec(text)![1].replace(/\s/g, '').replace(',', '.'))
+		);
+	await expect(shown).toHaveCount(10);
+	await expect(rows).toHaveCount(total);
+	const nearest = await kms();
+	expect(nearest).toEqual([...nearest].sort((a, b) => a - b));
+	expect(nearest[0]).toBeLessThan(10);
+	const count = page.getByTestId('list-count');
+	await expect(count).toHaveText(`10 spots sur ${total}, du plus proche au plus loin`);
+	await page.getByRole('button', { name: `Voir les ${total - 10} autres` }).click();
+	await expect(shown).toHaveCount(total);
+	await expect(count).toHaveText(`${total} spots, du plus proche au plus loin`);
+	// The keyboard goes on from the first spot unfolded.
+	await expect(rows.nth(10).getByRole('link')).toBeFocused();
+
+	// The best verdicts first, folded again; the whole coast, from north to south.
+	await orders.nth(1).click();
+	await expect(orders.nth(1)).toHaveAttribute('aria-pressed', 'true');
+	await expect(orders.nth(0)).toHaveAttribute('aria-pressed', 'false');
+	await expect(shown).toHaveCount(10);
+	await orders.nth(2).click();
+	await expect(shown).toHaveCount(total);
+	const north = [...overview.spots].sort((a: Json, b: Json) => b.lat - a.lat)[0];
+	await expect(rows.first()).toContainText(north.name);
+
+	// Without the place: the best verdicts first, and the button to be found.
+	await orders.nth(0).click();
+	await page.getByRole('button', { name: 'Retirer ce lieu' }).click();
 	await expect(page.getByText('Pas de lieu choisi')).toBeVisible();
-	await expect(page.locator('.block > .spots > li')).toHaveCount(verdictsOf('kite').length);
+	await expect(page.getByRole('button', { name: 'Autour de ma position' })).toBeVisible();
+	await expect(orders).toHaveText(['Les mieux notés', 'Toute la côte']);
+	await expect(orders.first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the sea page takes the place of its address, keeps it from one activity to the next, and never sends it', async ({
+	page
+}) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(r.url() + (r.postData() ?? '')));
+	await page.goto('/sea/kite#43.662,-1.443,50');
+	const first = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button').first();
+	await expect(first).toHaveText('Près de votre lieu');
+	await expect(page.locator('.block > .spots > li').first()).toContainText('Soorts-Hossegor');
+	await page
+		.getByRole('navigation', { name: 'Mon activité' })
+		.getByRole('link', { name: /^Bateau/ })
+		.click();
+	await expect(page).toHaveURL(/\/sea\/boat#43\.662,-1\.443,50$/);
+	await expect(first).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('site-dock').locator('[data-view="mountain"]')).toHaveAttribute(
+		'href',
+		'/mountain#43.662,-1.443,50'
+	);
+	// The fragment is the browser's own: no request has the place.
+	expect(asked.filter((url) => url.split('#')[0].includes('43.662'))).toEqual([]);
+});
+
+test('without scripts the sea page still lists every spot', async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+	const page = await context.newPage();
+	await page.goto('/sea/surf');
+	await expect(page.locator('.block > .spots > li').filter({ visible: true })).toHaveCount(
+		verdictsOf('surf').length
+	);
+	await context.close();
 });
 
 test('the page works when the browser refuses its storage', async ({ page }) => {

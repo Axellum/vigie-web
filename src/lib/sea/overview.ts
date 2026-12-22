@@ -155,6 +155,18 @@ export function rankSpots(
 		);
 }
 
+export type SeaOrder = 'near' | 'best' | 'all';
+
+/** The rows of `rankSpots` in the order of the list: the nearest first, the best verdict first, or the coast from north to south. */
+export function orderSpots(rows: readonly SeaRow[], order: SeaOrder): SeaRow[] {
+	const list = [...rows];
+	if (order === 'near')
+		return list.sort(
+			(a, b) => (a.km ?? Infinity) - (b.km ?? Infinity) || a.spot.name.localeCompare(b.spot.name, 'fr')
+		);
+	return order === 'all' ? list.sort((a, b) => b.spot.lat - a.spot.lat) : list;
+}
+
 export interface Tally {
 	good: number;
 	possible: number;

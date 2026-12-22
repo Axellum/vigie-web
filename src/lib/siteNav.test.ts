@@ -75,7 +75,10 @@ describe('where a followed place leads', () => {
 		expect(placeTarget('/near', '#45.924,6.869,300')).toBe('#45.924,6.869,300');
 		expect(placeTarget('/home', '#45.924,6.869,300')).toBe('#45.924,6.869,300');
 		expect(placeTarget('/sources', '#45.924,6.869,300')).toBe('/home#45.924,6.869,300');
-		expect(placeTarget('/sea', '#1,2,300')).toBe('/home#1,2,300');
+		// The sea page puts the nearest spots first, whatever the activity; the pages under it read no place.
+		expect(placeTarget('/sea', '#1,2,300')).toBe('#1,2,300');
+		expect(placeTarget('/sea/shore-fishing', '#1,2,300')).toBe('#1,2,300');
+		expect(placeTarget('/sea/buoys', '#1,2,300')).toBe('/home#1,2,300');
 		// The list of the ski areas puts the nearest to the place first; the page of one area reads none.
 		expect(placeTarget('/mountain', '#1,2,300')).toBe('#1,2,300');
 		expect(placeTarget('/mountain/ski-x', '#1,2,300')).toBe('/home#1,2,300');

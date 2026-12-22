@@ -128,17 +128,25 @@ export interface MountainListArea {
 	topDepthCm: number | null;
 }
 
-/** The `count` areas of the list nearest to a place, within 60 km, the nearest first. */
-export function nearestAreas(
-	massifs: readonly { areas: readonly MountainListArea[] }[],
-	place: { lat: number; lon: number },
-	count = 3
-): (MountainListArea & { km: number })[] {
-	return massifs
-		.flatMap((g) => g.areas.map((a) => ({ ...a, km: distanceKm(place, a) })))
-		.filter((a) => a.km <= 60)
-		.sort((x, y) => x.km - y.km)
-		.slice(0, count);
+/** The areas of every massif in one list, each with the name of its massif. */
+export function flatAreas(
+	massifs: readonly { name: string; areas: readonly MountainListArea[] }[]
+): (MountainListArea & { massif: string })[] {
+	return massifs.flatMap((g) => g.areas.map((a) => ({ ...a, massif: g.name })));
+}
+
+/**
+ * The areas by the snow the model gives at their top, the most first; then those whose top is not known, by the snow at their
+ * foot: a depth at the foot is not a depth at the top. By name when two have as much.
+ */
+export function mostSnowFirst<T extends MountainListArea>(areas: readonly T[]): T[] {
+	const down = (a: number | null, b: number | null) => (b ?? -1) - (a ?? -1);
+	return [...areas].sort(
+		(x, y) =>
+			down(x.topDepthCm, y.topDepthCm) ||
+			down(x.footDepthCm, y.footDepthCm) ||
+			x.name.localeCompare(y.name, 'fr')
+	);
 }
 
 /** What the card of the bulletin says, from the answer of the area's massif (null when the API did not answer at all). */

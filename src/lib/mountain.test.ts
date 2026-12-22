@@ -4,7 +4,9 @@ import {
 	bulletinState,
 	dangerSplit,
 	distanceKm,
+	flatAreas,
 	heightOf,
+	mostSnowFirst,
 	namedAspects,
 	neighbourAreas,
 	sameMassif,
@@ -99,6 +101,38 @@ describe('the neighbours of an area', () => {
 
 	it('takes the areas of every massif around an area outside the massifs', () => {
 		expect(neighbourAreas(all, valais).map((a) => a.id)).toContain('montets');
+	});
+});
+
+describe('the list of the areas', () => {
+	const row = (id: string, footDepthCm: number | null, topDepthCm: number | null) => ({
+		id,
+		name: id,
+		lat: 45,
+		lon: 6,
+		footDepthCm,
+		topDepthCm
+	});
+
+	it('says the massif of each area once they are in one list', () => {
+		const flat = flatAreas([
+			{ name: 'Aravis', areas: [row('a', 1, 2)] },
+			{ name: 'Mont-Blanc', areas: [row('b', 1, 2), row('c', 1, 2)] }
+		]);
+		expect(flat.map((a) => `${a.massif}/${a.id}`)).toEqual(['Aravis/a', 'Mont-Blanc/b', 'Mont-Blanc/c']);
+	});
+
+	it('puts the most snow at the top first, and an area known at its foot only after them', () => {
+		const areas = [
+			row('foot', 300, null),
+			row('b', 10, 120),
+			row('bare', 0, 0),
+			row('a', 10, 120),
+			row('c', 40, 120),
+			row('high', null, 230)
+		];
+		expect(mostSnowFirst(areas).map((a) => a.id)).toEqual(['high', 'c', 'a', 'b', 'bare', 'foot']);
+		expect(areas[0].id).toBe('foot');
 	});
 });
 
