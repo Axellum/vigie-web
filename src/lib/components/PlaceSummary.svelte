@@ -51,9 +51,18 @@
 	let open = $state<Partial<Record<RowId, boolean>>>({});
 
 	function toggled(id: RowId, now: boolean) {
+		if ((open[id] ?? false) === now) return;
 		open[id] = now;
 		// The conditions at sea are asked on a touch: opening the row is that touch, and asks again a reading that failed.
 		if (now && id === 'sea') void s?.askSea();
+	}
+	/**
+	 * A row is opened by the touch itself, not by the `toggle` event the browser sends a moment later: a reading that arrived in
+	 * between drew the rows again, still closed, and the touch was lost.
+	 */
+	function touched(event: MouseEvent, id: RowId) {
+		event.preventDefault();
+		toggled(id, !open[id]);
 	}
 	/** The rows of a place in France while it loads. */
 	const ROOM = [5, 2, 2];
@@ -87,7 +96,8 @@
 						open={open[row.id] ?? false}
 						ontoggle={(e) => toggled(row.id, e.currentTarget.open)}
 					>
-						<summary class="row">{@render head(row)}<span class="chevron" aria-hidden="true">›</span></summary
+						<summary class="row" onclick={(e) => touched(e, row.id)}
+							>{@render head(row)}<span class="chevron" aria-hidden="true">›</span></summary
 						>
 						{#if open[row.id]}
 							<div class="detail">

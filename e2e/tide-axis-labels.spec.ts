@@ -32,6 +32,8 @@ const crowded = (axis: Locator) =>
 			days: el.querySelectorAll('.day-name').length,
 			hours: el.querySelectorAll('.hour-tick').length,
 			out,
+			// The curve under 740 px gives the days a line of their own (TideCurve.svelte).
+			wide: el.clientWidth > 740,
 			lines: labels.some(({ box }) => box.top > labels[0].box.bottom - 2) ? 2 : 1
 		};
 	});
@@ -58,8 +60,8 @@ for (const [name, width, height] of [
 			expect(seen.days).toBeGreaterThan(0);
 			expect(seen.hours).toBeGreaterThan(2);
 			expect(seen.out).toEqual([]);
-			// A wide curve has room for the days on the line of the hours.
-			expect(seen.lines).toBe(width >= 1280 ? 1 : 2);
+			// A wide curve has room for the days on the line of the hours; beside the map of the page it is not that wide.
+			expect(seen.lines).toBe(seen.wide ? 1 : 2);
 		});
 	}
 }
