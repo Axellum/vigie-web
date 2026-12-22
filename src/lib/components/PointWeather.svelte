@@ -483,7 +483,7 @@
 		min-width: 0;
 	}
 	.note {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: var(--radius);
 		padding: 8px 10px;
 		font-size: 14px;
@@ -537,7 +537,7 @@
 	.bar {
 		height: 44px;
 		border-bottom: 2px solid var(--line);
-		background: linear-gradient(to top, var(--accent) var(--h), transparent var(--h));
+		background: linear-gradient(to top, var(--figure) var(--h), transparent var(--h));
 		border-radius: 3px 3px 0 0;
 	}
 	.bar.no-rate {
@@ -610,15 +610,15 @@
 	}
 	.ens-chip {
 		border: 1px solid var(--line);
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: 14px;
 		padding: 2px 10px;
 		font-size: 13px;
 	}
-	/* From 50 %: a heavier outline and weight in the accent of the site, never a colour of the official warnings (the value is in the text). */
+	/* From 50 %: a heavier outline and weight in the colour of the figures, never a colour of the official warnings (the value is in the text). */
 	.ens-chip.strong {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
+		border-color: var(--figure);
+		box-shadow: inset 0 0 0 1px var(--figure);
 		font-weight: 600;
 	}
 	.st {

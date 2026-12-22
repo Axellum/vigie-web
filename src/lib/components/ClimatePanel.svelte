@@ -235,8 +235,8 @@
 		top: 6px;
 		height: 10px;
 		border-radius: 3px;
-		background: var(--accent-soft);
-		border: 1px solid var(--accent);
+		background: var(--figure-soft);
+		border: 1px solid var(--figure);
 	}
 	.mark {
 		position: absolute;
@@ -245,7 +245,7 @@
 		height: 22px;
 		margin-left: -1px;
 		border-radius: 1px;
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.mark.warm {
 		background: var(--sev-orange);

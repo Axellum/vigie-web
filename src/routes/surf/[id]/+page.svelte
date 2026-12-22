@@ -305,7 +305,7 @@
 	.meter span {
 		display: block;
 		height: 100%;
-		background: var(--accent);
+		background: var(--figure);
 	}
 	.criteria {
 		list-style: none;

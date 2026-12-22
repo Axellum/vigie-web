@@ -1431,9 +1431,9 @@
 		justify-content: space-between;
 		gap: 8px;
 		padding: 8px 10px;
-		border: 1px solid var(--accent);
+		border: 1px solid var(--figure);
 		border-radius: var(--radius);
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		font-size: 13px;
 		font-weight: 600;
 	}

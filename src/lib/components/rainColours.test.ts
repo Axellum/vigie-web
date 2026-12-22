@@ -196,8 +196,8 @@ describe('over the radar, the card of a town', () => {
 					expect(c, `${theme} ${from} over ${behind}`).toBeGreaterThanOrEqual(4.5);
 					worst = Math.min(worst, c);
 				}
-			// The worst case, said in the pull request: 4.74 in the light theme, 4.84 in the dark one.
-			expect(worst, theme).toBeCloseTo(theme === 'light' ? 4.74 : 4.84, 2);
+			// The worst case, said in the pull request: 4.74 in the light theme, 5.23 in the dark one.
+			expect(worst, theme).toBeCloseTo(theme === 'light' ? 4.74 : 5.23, 2);
 		}
 	});
 });

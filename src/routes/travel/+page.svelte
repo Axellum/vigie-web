@@ -249,7 +249,7 @@
 		margin: 0;
 	}
 	.note {
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 		border-radius: var(--radius);
 		padding: 8px 10px;
 		font-size: 14px;

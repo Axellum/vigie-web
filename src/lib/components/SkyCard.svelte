@@ -142,7 +142,7 @@
 		font-size: 12px;
 		padding: 1px 8px;
 		border-radius: 999px;
-		background: var(--accent-soft);
+		background: var(--figure-soft);
 	}
 	p {
 		margin: 0;

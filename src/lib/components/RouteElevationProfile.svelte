@@ -186,7 +186,7 @@
 
 			<!-- Soft area fill -->
 			{#if areaPath}
-				<path d={areaPath} fill="var(--accent-soft)" opacity="0.55" />
+				<path d={areaPath} fill="var(--figure-soft)" opacity="0.55" />
 			{/if}
 
 			<!-- Iso 0 °C reference line -->

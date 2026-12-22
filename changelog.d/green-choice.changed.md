@@ -1,0 +1,1 @@
+- What is chosen and the links are green, as in the Android app and the Home Assistant card; the drawings of the water, the wind and the snow stay blue.
