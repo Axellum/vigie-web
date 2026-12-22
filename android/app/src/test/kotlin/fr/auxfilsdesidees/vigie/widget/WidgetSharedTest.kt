@@ -70,6 +70,16 @@ class WidgetSharedTest {
   }
 
   @Test
+  fun `the two upright sizes are painted at one, the lying one at its own`() {
+    val pictures = WidgetPictures()
+    // As the Pixel 6 Pro asks for them, on both sides of a multiple of eight.
+    assertEquals(374f to 204f, pictures.size(374f, 204f))
+    assertEquals(374f to 204f, pictures.size(374f, 209f))
+    assertEquals(702f to 95f, pictures.size(702f, 95f))
+    assertEquals(374f to 204f, pictures.size(374f, 209f))
+  }
+
+  @Test
   fun `a new read paints its blocks again`() {
     val pictures = WidgetPictures()
     var paints = 0

@@ -146,14 +146,14 @@ object BoardArt {
    * at 256 px on the longest side (a smooth vertical gradient stretches cleanly) to save IPC memory.
    */
   @Synchronized
-  fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f): Bitmap? {
+  fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f, side: Float = 256f): Bitmap? {
     if (colors.surfaceTop.alpha <= 0.01f && colors.surfaceBottom.alpha <= 0.01f && colors.border.alpha <= 0.01f) {
       return null
     }
     if (wDp <= 2f || hDp <= 2f) return null
     val rawDensity = context.resources.displayMetrics.density
     val maxSide = maxOf(wDp, hDp) * rawDensity
-    val effDensity = if (maxSide > 256f) rawDensity * (256f / maxSide) else rawDensity
+    val effDensity = if (maxSide > side) rawDensity * (side / maxSide) else rawDensity
     val pw = (wDp * effDensity).roundToInt().coerceAtLeast(2)
     val ph = (hDp * effDensity).roundToInt().coerceAtLeast(2)
     val image = ImageBitmap(pw, ph)
@@ -903,10 +903,10 @@ object BoardArt {
   /** The texts of the card's columns, measured at the picture's density ([draw]). */
   private lateinit var measurer: TextMeasurer
 
-  private val Float.px: Float
+  internal val Float.px: Float
     get() = this * dpScale
 
-  private fun DrawScope.at(x: Float, y: Float, block: DrawScope.() -> Unit) = translate(x.px, y.px, block)
+  internal fun DrawScope.at(x: Float, y: Float, block: DrawScope.() -> Unit) = translate(x.px, y.px, block)
 
   private fun levelColour(level: String?): Color =
     when (level) {
@@ -932,7 +932,7 @@ object BoardArt {
 
   // ========================================================================================================== the texts
 
-  private enum class Weight { Regular, Medium, Bold }
+  enum class Weight { Regular, Medium, Bold }
 
   /** A piece of a line of words: its own colour, size and weight (a number in bold in a line of grey words). */
   private data class Run(val s: String, val colour: Color, val size: Float, val weight: Weight)
@@ -952,10 +952,10 @@ object BoardArt {
     }
 
   /** The width of [s], in the units of the drawing. */
-  private fun measure(s: String, size: Float, weight: Weight, spacing: Float = 0f): Float = paint(size, weight, spacing).measureText(s) / dpScale
+  internal fun measure(s: String, size: Float, weight: Weight, spacing: Float = 0f): Float = paint(size, weight, spacing).measureText(s) / dpScale
 
   /** [s] cut to [max], an ellipsis at its end. */
-  private fun fit(s: String, max: Float, size: Float, weight: Weight): String {
+  internal fun fit(s: String, max: Float, size: Float, weight: Weight): String {
     if (measure(s, size, weight) <= max) return s
     var n = s.length - 1
     while (n > 1 && measure(s.take(n).trimEnd() + "…", size, weight) > max) n--
@@ -963,7 +963,7 @@ object BoardArt {
   }
 
   /** Writes [s] on the [baseline], [x] its start, middle or end by [align]. */
-  private fun DrawScope.text(
+  internal fun DrawScope.text(
     s: String,
     x: Float,
     baseline: Float,
@@ -1018,7 +1018,7 @@ object BoardArt {
   ): Bitmap = drawCapped(context, w, h, scale, palette, maxPixels = 1_100_000f, block = block)
 
   @Synchronized
-  private fun drawCapped(
+  internal fun drawCapped(
     context: Context,
     w: Float,
     h: Float,
@@ -1050,7 +1050,7 @@ object BoardArt {
    * lived (on a Pixel 6 Pro, four widgets held 29 MB of pictures twice for about a minute after each read). Without shared
    * memory for it, the picture stays as it is.
    */
-  private fun shared(bitmap: Bitmap): Bitmap {
+  internal fun shared(bitmap: Bitmap): Bitmap {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return bitmap
     val out = runCatching { bitmap.asShared() }.getOrNull() ?: return bitmap
     if (out !== bitmap) bitmap.recycle()

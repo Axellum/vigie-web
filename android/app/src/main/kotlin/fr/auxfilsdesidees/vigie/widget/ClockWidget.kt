@@ -42,7 +42,7 @@ class ClockWidget : GlanceAppWidget() {
       val content = shared.content
       val appearance = WidgetPrefs.appearance(prefs)
       val shortcutCfg = WidgetPrefs.shortcuts(prefs)
-      DesignAdaptiveBody(content, appWidgetId, appearance, showClock = true, shortcutCfg = shortcutCfg)
+      DesignAdaptiveBody(content, appWidgetId, appearance, shortcutCfg)
     }
   }
 
@@ -57,7 +57,6 @@ class ClockWidget : GlanceAppWidget() {
         content = Content.Ready("", 0L, view, null, now, WidgetContextInfo(hasSpots = true, hasSavedRoutes = true)),
         appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
         appearance = WidgetAppearance(WidgetStyle.GlassDark, WidgetAppearance.DEFAULT_OPACITY_PCT),
-        showClock = true,
         shortcutCfg = ShortcutConfig(),
       )
     }

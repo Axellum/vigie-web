@@ -14,7 +14,7 @@ kotlin = "2.4.21"
 kotlinxSerialization = "1.13.0"
 nav3Core = "1.0.1"
 lifecycleViewmodelNav3 = "2.10.0"
-glance = "1.2.0"
+glance = "1.3.0-alpha02"
 work = "2.12.0"
 firebaseBom = "35.2.0"
 # Uploads the release build's R8 mapping, so the crash reports read with the names of the code.
