@@ -402,7 +402,7 @@
 	}
 	.dot.low {
 		background: var(--surface);
-		border: 2px solid var(--accent);
+		border: 2px solid var(--figure);
 	}
 	.when {
 		flex-basis: 100%;

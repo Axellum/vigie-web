@@ -42,6 +42,25 @@ describe('the green of what is chosen', () => {
 		);
 	});
 
+	it.each([
+		['light', light],
+		['dark', dark]
+	])('is a green, and the colour of the figures a blue, in the %s theme', (_, block) => {
+		const [, ag, ab] = [1, 3, 5].map((i) => parseInt(read(block, 'accent').slice(i, i + 2), 16));
+		const [, fg, fb] = [1, 3, 5].map((i) => parseInt(read(block, 'figure').slice(i, i + 2), 16));
+		expect(ag).toBeGreaterThan(ab);
+		expect(fb).toBeGreaterThan(fg);
+	});
+
+	it('does not draw the extremes of the tide nor the ruler of time', () => {
+		for (const name of ['TideCurve', 'TimeRuler']) {
+			const src = readFileSync(new URL(`./components/${name}.svelte`, import.meta.url), 'utf-8');
+			const drawn = src.match(/--ruler-\w+: [^;]*;|\.dot\.\w+ \{[^}]*\}|circle\.\w+ \{[^}]*\}/g) ?? [];
+			expect(drawn.length, name).toBeGreaterThan(1);
+			expect(drawn.join(' '), name).not.toContain('var(--accent)');
+		}
+	});
+
 	it('is the same in the dark theme chosen and in that of the system', () => {
 		for (const name of ['accent', 'accent-soft', 'figure', 'figure-soft', 'island-accent'])
 			expect(read(system, name)).toBe(read(dark, name));

@@ -615,7 +615,7 @@
 		padding: 2px 10px;
 		font-size: 13px;
 	}
-	/* From 50 %: a heavier outline and weight in the accent of the site, never a colour of the official warnings (the value is in the text). */
+	/* From 50 %: a heavier outline and weight in the colour of the figures, never a colour of the official warnings (the value is in the text). */
 	.ens-chip.strong {
 		border-color: var(--figure);
 		box-shadow: inset 0 0 0 1px var(--figure);
