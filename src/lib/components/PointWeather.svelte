@@ -216,7 +216,9 @@
 			<h3>{tr(halfHour ? 'w.rain30' : 'w.rain60')}</h3>
 			{#if halfHour}
 				<p>
-					{#if rain.wet}{@render rainSome('w.rainSome30', rain.peak)}{:else}{tr('w.rainNone30')}{/if}
+					{#if rain.wet}{@render rainSome('w.rainSome30', rain.peak)}{:else if rain.wet === false}{tr(
+							'w.rainNone30'
+						)}{:else}{tr('start.rainNone')}{/if}
 				</p>
 				<p class="muted small">{tr('w.rainRadarExtended')}</p>
 			{:else if rain.wet === false}
