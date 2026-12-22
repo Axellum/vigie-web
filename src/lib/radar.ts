@@ -23,7 +23,7 @@ export const RADAR_AREAS: Record<RadarArea, Box> = {
 
 /**
  * The finest tiles asked of a computed image, which the map enlarges when it is closer: a pixel of theirs is about that of the radar
- * (500 m over France and overseas, 2.4 km for North America's), so a closer tile holds nothing more, at four times the tiles a zoom.
+ * (500 m over France and overseas, 2.4 km for North America's), so a closer tile holds next to nothing more, at four times the tiles a zoom.
  */
 export const RADAR_COMPUTED_MAX_ZOOM: Record<RadarArea, number> = {
 	france: 8,

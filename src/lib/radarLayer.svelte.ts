@@ -141,8 +141,6 @@ export class RadarLayer {
 	readonly hasNowcast = $derived(this.timeline.length > this.observedCount);
 	/** The images the API computes between the observed ones (one a minute): drawn while playing, never on the slider. */
 	readonly #computed = $derived<RadarBetween[]>(savesData() ? [] : radarBetween(this.data));
-	/** Playing shows computed images between the measured ones: the card says so. */
-	readonly hasComputed = $derived(this.#computed.length > 0);
 	readonly nowcastAttribution = $derived(this.hasNowcast ? (this.nowcast?.attribution ?? null) : null);
 	/** The instants of the images, observed and forecast (epoch seconds), for the ruler of time. */
 	readonly times = $derived(this.timeline.map((f) => f.epoch));
@@ -196,6 +194,10 @@ export class RadarLayer {
 		return { epoch: between.epoch, kind: 'computed', leadMinutes: null };
 	});
 	readonly epoch = $derived(this.activeFrame?.epoch ?? null);
+	/** Playing shows computed images between the measured ones: the card says so, but for the minute none is asked. */
+	readonly hasComputed = $derived(
+		this.#computed.length > 0 && (!this.#held || this.activeFrame?.kind === 'computed')
+	);
 
 	/**
 	 * The image of another mosaic for the instant the card is on: the newest on "now", else the one nearest the instant the ruler

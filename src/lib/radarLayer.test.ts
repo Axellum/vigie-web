@@ -680,12 +680,15 @@ describe('RadarLayer', () => {
 			layer.choose(0);
 			layer.toggle();
 			expect(onMap()).toEqual([a, b]);
-			// Refused again meanwhile (a tile asked before): the minute starts again.
+			// Refused again half a minute later (a tile asked before): the minute starts again.
+			vi.advanceTimersByTime(COMPUTED_HOLD_MS / 2);
 			layer.holdComputed();
 			vi.advanceTimersByTime(COMPUTED_HOLD_MS - STEP_MS - LAST_STEP_MS);
 			expect(onMap()).toEqual([a, b]);
+			expect(layer.hasComputed).toBe(false);
 			vi.advanceTimersByTime(STEP_MS + 2 * LAST_STEP_MS);
 			expect(onMap()).toEqual([a, a + 60, a + 120, a + 180, a + 240, b]);
+			expect(layer.hasComputed).toBe(true);
 			layer.pause();
 		} finally {
 			vi.useRealTimers();

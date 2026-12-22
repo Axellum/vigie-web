@@ -457,10 +457,11 @@ test.describe('the server refuses the computed images', () => {
 		await expect.poll(() => refused, { timeout: 15_000 }).toBeGreaterThan(0);
 		await expect(slider).toHaveValue('2', { timeout: 20_000 });
 		const asked = refused;
-		// Two loops later, none was asked again, and the one shown was always a measure.
+		// One loop and a half later, none was asked again, and the card no longer says that it shows any.
 		for (const value of ['6', '2', '6']) {
 			await expect(slider).toHaveValue(value, { timeout: 20_000 });
 			await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+			await expect(page.getByTestId('radar-computed')).toHaveCount(0);
 		}
 		expect(refused).toBe(asked);
 	});
