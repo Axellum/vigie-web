@@ -245,7 +245,7 @@ test('a place taken away, or the position, leaves the address, and the same plac
 }) => {
 	await twoPlaces(page);
 	await context.grantPermissions(['geolocation']);
-	await context.setGeolocation({ latitude: 43.49123, longitude: -1.47456 });
+	await context.setGeolocation({ latitude: 43.48, longitude: -1.56 });
 	await page.goto('/sea/surf#47.658,-2.76,50');
 	const orders = page.getByRole('group', { name: 'Ordre des spots' }).getByRole('button');
 	const vannes = page
