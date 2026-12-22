@@ -663,6 +663,7 @@ describe('RadarLayer', () => {
 			// Refused while the next one is waited for: the one shown stays, the others leave the map, and the measure comes in its time.
 			layer.onMap('c')!.onComputedRefused!();
 			expect(layer.epoch).toBe(a + 60);
+			expect(layer.hasComputed).toBe(true); // it is still said to be computed
 			expect(onMap()).toEqual([a, a + 60, b]);
 			vi.advanceTimersByTime((4 * STEP_MS) / 5 - 1);
 			expect(layer.epoch).toBe(a + 60);
