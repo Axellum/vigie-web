@@ -45,7 +45,7 @@ export function viewOf(path: string): ViewId | null {
 }
 
 /** The pages that read a place from the address (`#lat,lon[,radius[,profile]]`) and follow it when it changes. */
-export const READS_PLACE = ['/home', '/near', '/mountain'];
+export const READS_PLACE = ['/home', '/home/day', '/near', '/mountain'];
 
 /** The views whose link in the dock keeps the place shown: the pages above and the map, which opens on the place of its address. */
 export const KEEPS_PLACE = ['/', ...READS_PLACE];

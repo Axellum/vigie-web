@@ -21,6 +21,7 @@ import {
 	answerImage,
 	answerNetworkFirst,
 	cacheNames,
+	copyKey,
 	cachesToDelete,
 	dataStrategy,
 	KEPT_AT,
@@ -123,7 +124,7 @@ async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promi
 	if (!lang) return undefined;
 	const cache = await caches.open(NAMES[kind](lang));
 	// The copies are kept by language already: the Vary of the site (Accept-Language, Cookie) has nothing left to tell.
-	return cache.match(request, { ignoreVary: true });
+	return cache.match(kind === 'pages' ? copyKey(url) : request, { ignoreVary: true });
 }
 
 /**
@@ -138,7 +139,9 @@ function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Prom
 		copy: () => copyOf(event.request, url, kind),
 		noteLang: (response) => noteLang(event, response),
 		keep: (lang, response) =>
-			keep(event, NAMES[kind](lang), event.request, response, kind === 'pages' ? MAX_PAGES : MAX_DATA)
+			kind === 'pages'
+				? keep(event, NAMES.pages(lang), copyKey(url), response, MAX_PAGES)
+				: keep(event, NAMES.data(lang), event.request, response, MAX_DATA)
 	});
 }
 

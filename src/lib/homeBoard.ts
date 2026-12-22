@@ -93,7 +93,7 @@ export function rainQuarters(bars: RainBar[], now: number): { from: number; mm: 
 	return out;
 }
 
-/** A day of the five, with what the daily answer adds to the columns of the widget. */
+/** A day of the home page, with what the daily answer adds to the columns of the widget. */
 export interface HomeDay extends DayColumn {
 	rainProbabilityPct: number | null;
 	snowCm: number | null;
@@ -104,9 +104,9 @@ export interface HomeDay extends DayColumn {
 	rainPeakMmH: number | null;
 }
 
-/** The next five days, today first (by the place's date); fewer than two days: none. */
+/** The next six days, today first (by the place's date); fewer than two days: none. */
 export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeDay[] {
-	return dayColumns(w, now, lang, 5).map((col) => {
+	return dayColumns(w, now, lang, 6).map((col) => {
 		const d = w?.daily.find((x) => x.date === col.date);
 		return {
 			...col,
@@ -120,14 +120,14 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 	});
 }
 
-/** The share of the widest rain of the five days a day's rain takes, for its bar (0 to 1). */
+/** The share of the widest rain of the days a day's rain takes, for its bar (0 to 1). */
 export function rainShare(days: HomeDay[], mm: number | null): number {
 	const top = Math.max(0, ...days.map((d) => d.mm ?? 0));
 	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
 }
 
 /**
- * The width of a day's rain bar, in whole percent of the widest rain of the five days; null for a day without one. A bar on the
+ * The width of a day's rain bar, in whole percent of the widest rain of the days; null for a day without one. A bar on the
  * wet days only (the owner, 2026-12-20: « C, jours mouillés seulement »): a day whose rain is written 0 mm, or unknown, has none,
  * and neither has a day whose rain would not show on it (under half a percent of the widest).
  */

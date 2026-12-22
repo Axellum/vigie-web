@@ -31,7 +31,7 @@ for (const scheme of ['dark', 'light'] as const)
 		await at(page);
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto('/home?lang=fr#45.924,6.869,50');
-		const days = page.getByRole('region', { name: '5 prochains jours' }).getByRole('listitem');
+		const days = page.getByRole('region', { name: 'Les jours' }).getByRole('listitem');
 		await expect(days).toHaveCount(5);
 		const P = boardPalette(scheme);
 

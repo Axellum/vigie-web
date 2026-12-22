@@ -149,6 +149,18 @@ export async function answerImage(request: Request, url: URL, worker: ImageWorke
 	}
 }
 
+/**
+ * The address a copy is kept and looked for under. The page of a day is the same answer whatever the day and the hour of its
+ * query, read in the browser: one copy stands for all of them, so that a day never opened still opens without a network.
+ */
+export function copyKey(url: URL): string {
+	if (!/^\/home\/day(\/__data\.json)?$/.test(url.pathname)) return url.href;
+	const key = new URL(url);
+	key.searchParams.delete('d');
+	key.searchParams.delete('h');
+	return key.href;
+}
+
 /** Whether an answer may be kept at all: a success that is not private (an account's, on a device that may be shared). */
 export function mayKeep(status: number, cacheControl: string | null): boolean {
 	return status >= 200 && status < 300 && !/no-store|private/i.test(cacheControl ?? '');

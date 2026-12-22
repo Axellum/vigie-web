@@ -269,6 +269,8 @@ export interface PointWeather {
 		 * of that hour, as on the card; null when no hour of the day is known.
 		 */
 		rainPeakMmH?: number | null;
+		/** The hours of sunshine of the day; null when not given. */
+		sunshineH?: number | null;
 	}[];
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
@@ -407,6 +409,9 @@ export interface PointWeather {
 	mediumHourly?: HourlyWeatherPoint[];
 	/** Optional temperature at the start of each hour over the 14 days (`temp_hourly`, °C); null when absent. */
 	tempHourly?: StepSeries | null;
+	/** Optional rain (mm) and weather code of each hour over the 14 days (`rain_hourly`, `code_hourly`); null when absent. */
+	rainHourly?: StepSeries | null;
+	codeHourly?: StepSeries | null;
 	/**
 	 * The stormy hours of the place, by the start of each hour, from the earliest (`stormHoursOf` of transform.ts): 1 possible,
 	 * 2 likely, 3 strong. Only the stormy ones; none: an empty list.

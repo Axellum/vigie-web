@@ -3,6 +3,7 @@ import {
 	ageOf,
 	answerImage,
 	answerNetworkFirst,
+	copyKey,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
@@ -246,6 +247,22 @@ describe('the route of a request in the service worker', () => {
 		expect(route('/widget', nav)).toBe('page');
 		expect(route('/sea/__data.json?x-sveltekit-invalidated=01')).toBe('page');
 		expect(route('/sitemap.xml')).toBe('other');
+	});
+});
+
+describe('the address a copy is kept under', () => {
+	const key = (path: string) =>
+		copyKey(new URL(path, 'https://vigie.example')).slice('https://vigie.example'.length);
+	it('is one for every day and hour of the page of a day', () => {
+		expect(key('/home/day?d=2026-12-24&h=16')).toBe('/home/day');
+		expect(key('/home/day/__data.json?d=2026-12-24&x-sveltekit-invalidated=01')).toBe(
+			'/home/day/__data.json?x-sveltekit-invalidated=01'
+		);
+		expect(key('/home/day?d=2026-12-24&lang=en')).toBe('/home/day?lang=en');
+	});
+	it('is the whole address of any other page', () => {
+		for (const path of ['/home?d=1', '/sea/kite?min=15&max=30', '/home/days?d=1'])
+			expect(key(path)).toBe(path);
 	});
 });
 
