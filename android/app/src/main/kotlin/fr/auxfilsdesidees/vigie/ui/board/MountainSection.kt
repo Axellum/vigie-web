@@ -67,10 +67,11 @@ internal object MountainSection {
    * feels-like and its wind are those of now, and its isotherm is judged on them ([NearbyBoard.freezingNow]'s rule).
    *
    * With one end read and the other not yet, the hours are those of the end read, every value of the other null: the section
-   * is drawn at once and completed when the other comes. The two reads take their turn at the share of `/v1/point` the tab has
-   * (four a minute, [fr.auxfilsdesidees.vigie.data.NearbyReader]): with three, the second area opened within the minute waited
-   * until a minute had gone for its other end (seen on 22/12/2026: the foot of Formiguères 49 s after its top); a third one
-   * still does. The wind stays the top's: without the top, none. Empty without either end, or with the foot the same point as
+   * is drawn at once and completed when the other comes. The two ends are one read of `/v1/points` at their heights, one turn
+   * at the share of `/v1/point` the tab has (four a minute, [fr.auxfilsdesidees.vigie.data.NearbyReader.readHeights]); from a
+   * server that does not take the heights, two reads of `/v1/point`, two turns: with three a minute, the second area opened
+   * within the minute waited until a minute had gone for its other end (seen on 22/12/2026: the foot of Formiguères 49 s after
+   * its top). The wind stays the top's: without the top, none. Empty without either end, or with the foot the same point as
    * the top.
    */
   fun hours(top: PointNow?, foot: PointNow?, now: Long): List<Hour> {

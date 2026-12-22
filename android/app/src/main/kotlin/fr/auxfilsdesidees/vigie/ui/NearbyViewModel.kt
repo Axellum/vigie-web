@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.NearbyReader
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.Stamped
+import fr.auxfilsdesidees.vigie.data.VigieParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,16 +62,8 @@ class NearbyViewModel(
     val (name, url) = ask
     if (jobs[name]?.isActive == true) return
     jobs[name] = viewModelScope.launch {
-      var at = _reads.value[name]?.takeIf { it.known }?.readUtc
-      if (at == null) {
-        reader.saved(name)?.let { copy ->
-          parsed(copy, parse)?.let { v ->
-            set(name) { it.copy(value = v.first, readUtc = copy.readUtc, known = true) }
-            at = copy.readUtc
-          }
-        }
-      }
-      if (at != null && clock() / 1000 - at!! < maxAgeS) return@launch
+      val at = shown(name, parse)
+      if (at != null && clock() / 1000 - at < maxAgeS) return@launch
       // A read that fails is tried again a little later, a few times: seen on 28/11/2026, the beaches of a place asked while the
       // API restarted never came, and the tab stayed « Mer » until the app was opened again. The copy, if any, stays meanwhile.
       for (wait in listOf(0L) + retryS) {
@@ -88,6 +82,86 @@ class NearbyViewModel(
         }
       }
     }
+  }
+
+  /**
+   * The weather of an area at its top and at its foot, which the Pistes page and the sheet of an area on the map draw in section:
+   * one read of `/v1/points` at the two altitudes ([askHeights]) when the area has both, else the top alone ([ask]).
+   */
+  fun askEnds(a: SkiArea, maxAgeS: Long) {
+    val base = baseUrl
+    val top = NearbyReader.height(base, a, a.topM)
+    val t = a.topM
+    val f = a.footM
+    if (t == null || f == null || f >= t) ask(top, maxAgeS, VigieParser::point)
+    else askHeights(top, NearbyReader.height(base, a, f), t, f, NearbyReader.heights(base, a, t, f), maxAgeS, VigieParser::point)
+  }
+
+  /**
+   * The top and the foot of an area ([top], [foot], from [NearbyReader.Asks.height]) asked together: their copies first, as [ask]
+   * shows them, then, when either is older than [maxAgeS], one read of `/v1/points` at their altitudes ([together]). An end the
+   * server could not read keeps its copy and is said failed, and the two are tried again as a failed read is. A server that does
+   * not take the altitudes: each end is asked on its own ([ask], two reads of `/v1/point`), as before.
+   */
+  fun askHeights(
+    top: Pair<String, String>,
+    foot: Pair<String, String>,
+    topM: Int,
+    footM: Int,
+    together: String,
+    maxAgeS: Long,
+    parse: (String) -> Any?,
+  ) {
+    if (!reader.readsHeightsTogether) {
+      ask(top, maxAgeS, parse)
+      ask(foot, maxAgeS, parse)
+      return
+    }
+    val names = listOf(top.first, foot.first)
+    val key = names.joinToString("+")
+    if (jobs[key]?.isActive == true || names.any { jobs[it]?.isActive == true }) return
+    jobs[key] = viewModelScope.launch {
+      val ats = names.map { shown(it, parse) }
+      if (ats.all { at -> at != null && clock() / 1000 - at < maxAgeS }) return@launch
+      for (wait in listOf(0L) + retryS) {
+        if (wait > 0) delay(wait * 1000)
+        names.forEach { n -> set(n) { it.copy(reading = true) } }
+        try {
+          // On [work], as the answers are parsed: the read splits two places of 72 hours and 14 days and writes them again.
+          val got = withContext(work) { reader.readHeights(top, foot, topM, footM, together) }
+          if (got == null) {
+            names.forEach { n -> set(n) { it.copy(reading = false) } }
+            ask(top, maxAgeS, parse)
+            ask(foot, maxAgeS, parse)
+            return@launch
+          }
+          var both = true
+          for ((name, s) in names.zip(listOf(got.first, got.second))) {
+            val v = s?.let { parsed(it, parse) }
+            if (s != null && v != null) set(name) { NearbyRead(v.first, s.readUtc, known = true) }
+            else {
+              both = false
+              set(name) { it.copy(reading = false, failed = true) }
+            }
+          }
+          if (both) return@launch
+        } catch (err: CancellationException) {
+          names.forEach { n -> set(n) { it.copy(reading = false) } }
+          throw err
+        } catch (err: Exception) {
+          names.forEach { n -> set(n) { it.copy(reading = false, failed = true) } }
+        }
+      }
+    }
+  }
+
+  /** Shows the copy of [name] kept on the phone, if not shown yet; when what is shown was read, or null when nothing is. */
+  private suspend fun shown(name: String, parse: (String) -> Any?): Long? {
+    _reads.value[name]?.takeIf { it.known }?.let { return it.readUtc }
+    val copy = reader.saved(name) ?: return null
+    val v = parsed(copy, parse) ?: return null
+    set(name) { it.copy(value = v.first, readUtc = copy.readUtc, known = true) }
+    return copy.readUtc
   }
 
   private val _askedArea = MutableStateFlow<String?>(null)

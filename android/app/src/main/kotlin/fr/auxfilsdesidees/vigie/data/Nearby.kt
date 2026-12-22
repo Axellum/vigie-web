@@ -290,8 +290,9 @@ data class Stamped(val text: String, val readUtc: Long)
 /**
  * Reads what the fourth tab shows and keeps each answer on the phone ([shelf]), to show it at once and without network.
  * Every read of `/v1/point` (the place with its sea, a beach, the top and the foot of an area) waits for its turn at [gate],
- * its own share of the ten a minute the public server allows: four, the top and the foot of two areas opened within a minute,
- * so that the Accueil, the Mer tab and the map keep theirs.
+ * its own share of the ten a minute the public server allows: four, so that the Accueil, the Mer tab and the map keep theirs.
+ * The top and the foot of an area are one read of `/v1/points` at their heights, one turn ([readHeights]); from a server
+ * that does not take the heights, two of `/v1/point`, two turns.
  * The other routes are not limited that way. The copies older than two days go ([prune]).
  */
 class NearbyReader(
@@ -310,6 +311,49 @@ class NearbyReader(
     val got = Stamped(fetch(url), clock() / 1000)
     shelf?.let { s -> onDisk { s.write(name, wrap(got)) } }
     return got
+  }
+
+  /** False once the server has said that `/v1/points` does not take an altitude: the ends of an area are then read as before. */
+  @Volatile private var heightsTogether = true
+
+  /** Whether the top and the foot of an area are asked in one read ([readHeights]): true until the server says it cannot. */
+  val readsHeightsTogether: Boolean
+    get() = heightsTogether
+
+  /**
+   * The top and the foot of an area in one read of `/v1/points` at their two altitudes ([together], from [Asks.heights]; vigie-api
+   * #460): one turn at the gate, as one read, where the two reads of `/v1/point` took two and the second area opened within the
+   * minute waited 40 to 54 s for one of its ends (seen on 22/12/2026). Each end is kept under its own name ([top], [foot], from
+   * [Asks.height]), as its read of `/v1/point` keeps it, so that the copies and the screen do not change. An end the server could
+   * not read is null, and its copy stays.
+   *
+   * Null when the server does not take the altitudes (it refuses the third number with a 422, as before vigie-api #460, or
+   * answers without them or without the hour by hour temperature, as before vigie-api #466): the caller reads each end with
+   * `/v1/point`, and so do the next reads while the app runs.
+   */
+  suspend fun readHeights(top: Pair<String, String>, foot: Pair<String, String>, topM: Int, footM: Int, together: String): Pair<Stamped?, Stamped?>? {
+    gate.take()
+    val text =
+      try {
+        fetch(together)
+      } catch (err: ApiException) {
+        if (err.status != 422) throw err
+        null
+      }
+    val ends = text?.let { VigieParser.pointsAtHeights(it, listOf(topM, footM)) }
+    if (ends == null) {
+      heightsTogether = false
+      return null
+    }
+    val now = clock() / 1000
+    val got = ends.map { t -> t?.let { Stamped(it, now) } }
+    shelf?.let { s ->
+      onDisk {
+        got[0]?.let { s.write(top.first, wrap(it)) }
+        got[1]?.let { s.write(foot.first, wrap(it)) }
+      }
+    }
+    return got[0] to got[1]
   }
 
   /** Removes the copies read more than [maxAgeS] seconds ago. */
@@ -390,6 +434,15 @@ class NearbyReader(
     /** An area at a height (its top or its foot): the weather the API works out for that height. */
     fun height(baseUrl: String, a: SkiArea, m: Int?) =
       "ski_${id(a.id)}_${m ?: "x"}" to "$baseUrl/v1/point?${listed(a.lat, a.lon)}&compact=false${if (m != null) "&elevation=$m" else ""}"
+
+    /**
+     * The top and the foot of an area in one read of `/v1/points` (vigie-api #460): the point of the public list, as [height]
+     * sends it, at each altitude, with the 72 hours and the 14 days `/v1/point` gives with `compact=false`.
+     */
+    fun heights(baseUrl: String, a: SkiArea, topM: Int, footM: Int): String {
+      val at = String.format(Locale.ROOT, "%.4f,%.4f", a.lat, a.lon)
+      return "$baseUrl/v1/points?at=$at,$topM&at=$at,$footM&hours=72&days=14"
+    }
 
     fun avalanches(baseUrl: String, a: SkiArea) = "avalanches_${id(a.id)}" to "$baseUrl/v1/avalanches?${listed(a.lat, a.lon)}"
   }

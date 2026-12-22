@@ -153,7 +153,6 @@ import fr.auxfilsdesidees.vigie.data.TideField
 import fr.auxfilsdesidees.vigie.data.TideFieldStyle
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
-import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.ActivityGlyph
@@ -1157,8 +1156,8 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   val avAsk = NearbyReader.avalanches(base, area)
   val snowAsk = area.footM?.let { f -> area.topM?.takeIf { f in 0 until it }?.let { t -> PlaceAsks.snow(base, area, f, t) } }
   LaunchedEffect(area.id) {
-    nearby.ask(topAsk, 15 * 60L, VigieParser::point)
-    footAsk?.let { nearby.ask(it, 15 * 60L, VigieParser::point) }
+    // The top and the foot in one read of `/v1/points`, as the Pistes page asks them.
+    nearby.askEnds(area, 15 * 60L)
     nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin)
     snowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) }
   }
