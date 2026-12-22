@@ -1,0 +1,2 @@
+- Removing a place from the Android app can no longer remove the account's home: a point only removes a place, the nearest one.
+- The Android app and the account now stay alike: removals and new names travel both ways, from whichever screen they are made, and removed places no longer come back. The cross of a place asks before removing it.

@@ -25,8 +25,7 @@ import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.AlertList
-import fr.auxfilsdesidees.vigie.notify.AccountPlace
-import fr.auxfilsdesidees.vigie.notify.AccountPlacesMerger
+import fr.auxfilsdesidees.vigie.notify.PlaceChanges
 import fr.auxfilsdesidees.vigie.notify.BellFailure
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.Bells
@@ -395,17 +394,36 @@ class HomeViewModel(
     return true
   }
 
-  /** Merges places synced from the Vigie account into local choices without overwriting « Ici » or local alerts. */
-  fun mergeAccountPlaces(remote: List<AccountPlace>) {
-    if (remote.isEmpty()) return
-    val before = _app.value.choices
-    val catalogue = (_catalogue.value as? CatalogueState.Ready)?.spots
-    val merged = AccountPlacesMerger.mergeIntoChoices(before, remote, catalogue)
-    if (merged == before) return
-    save(merged)
-    merged.places.forEach { f ->
-      if (f.key !in _app.value.states) load(f)
+  /**
+   * What a sync with the Vigie account changed: removals, new names and new places, without touching « Ici » or the local
+   * alerts of the places that stay. A new place gets the spots near it, as one added by hand.
+   */
+  suspend fun applyAccountPlaces(changes: PlaceChanges) {
+    val catalogue =
+      (_catalogue.value as? CatalogueState.Ready)?.spots ?: if (changes.add.isEmpty()) null else bonus { repository.catalogue() }
+    changes.remove.forEach { key ->
+      val index = _app.value.choices.places.indexOfFirst { it.key == key && !it.place.here }
+      if (index >= 0 && _app.value.choices.places.size > 1) removePlace(index)
     }
+    var next = _app.value.choices
+    changes.rename.forEach { (key, name) ->
+      val f = next.places.firstOrNull { it.key == key } ?: return@forEach
+      next = next.mark(key, name, f.icon ?: PlaceIcon.Pin)
+    }
+    changes.add.forEach { rp ->
+      val place = Place(name = rp.name, lat = rp.lat, lon = rp.lon)
+      if (next.places.any { it.key == place.pointKey }) return@forEach
+      val spots = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
+      next = next.copy(places = next.places + FollowedPlace(place, spots))
+      // The account's home is the phone's, unless the phone has one.
+      if (rp.kind == "home" && next.places.none { it.home }) next = next.mark(place.pointKey, rp.name, PlaceIcon.Home)
+    }
+    val before = _app.value.choices
+    if (next == before) return
+    save(next)
+    changes.rename.keys.forEach { key -> _app.value.states[key]?.let { setState(key, it.namedNow(key)) } }
+    next.places.forEach { f -> if (f.key !in _app.value.states) load(f) }
+    tell()
   }
 
   // ------------------------------------------------------------------------------------------- the place « Ici »

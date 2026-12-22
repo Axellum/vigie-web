@@ -79,6 +79,9 @@
     <!-- The settings page: the followed places and their spots -->
     <string name="settings_title">Mes lieux et mes spots</string>
     <string name="back">Retour</string>
+    <string name="place_remove_title">Retirer %1$s ?</string>
+    <string name="place_remove_text">Ses spots et ses alertes sur ce téléphone partent avec lui. S\'il est dans votre compte Vigie, il en sort aussi ; les alertes réglées sur le site pour ce lieu continuent. La maison du compte se retire sur le site.</string>
+    <string name="place_remove_confirm">Retirer</string>
     <string name="places_header">Lieux suivis</string>
     <string name="places_hint">Le lieu touché est celui de l\'Accueil, des Heures et de la Mer. Sur l\'Accueil, glissez pour passer d\'un lieu à l\'autre, ou touchez son nom. Le crayon change le nom et l\'icône d\'un lieu ; la maison en fait ma maison, en tête de la liste.</string>
     <string name="place_shown">affiché</string>

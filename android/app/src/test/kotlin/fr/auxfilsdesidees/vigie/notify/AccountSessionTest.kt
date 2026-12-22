@@ -122,88 +122,106 @@ class AccountSessionTest {
     assertEquals("open", cfg.signup)
   }
 
-  @Test
-  fun mergeIntoChoicesPreservesHereAndAlertsAndSkipsNearbyDuplicates() {
-    val here = FollowedPlace(Place("Brest", 48.39, -4.49, here = true), emptyList(), bell = Bell.ORANGE)
-    val paris = FollowedPlace(Place("Paris", 48.8566, 2.3522), emptyList(), bell = Bell.YELLOW)
-    val local = Choices(listOf(here, paris), current = 0)
-    val remote =
-      listOf(
-        // Within ~500 m of existing Paris: must not duplicate or drop Paris's bell.
-        AccountPlace("p1", "Paris Centre", "place", 48.857, 2.352, 25, null),
-        // Remote place matching « Ici » coordinates: still added as a saved place because « Ici » follows GPS.
-        AccountPlace("p2", "Brest", "place", 48.39, -4.49, 25, null),
-        // Brand-new remote place from the website.
-        AccountPlace("p3", "Lyon", "place", 45.764, 4.8357, 25, null),
-      )
+  private fun followed(name: String, lat: Double, lon: Double, here: Boolean = false) =
+    FollowedPlace(Place(name, lat, lon, here = here), emptyList())
 
-    val merged = AccountPlacesMerger.mergeIntoChoices(local, remote, catalogue = null)
-    assertEquals(4, merged.places.size)
-    assertTrue(merged.places[0].place.here)
-    assertEquals(Bell.ORANGE, merged.places[0].bell)
-    assertEquals("Paris", merged.places[1].place.name)
-    assertEquals(Bell.YELLOW, merged.places[1].bell)
-    assertEquals("Brest", merged.places[2].place.name)
-    assertFalse(merged.places[2].place.here)
-    assertEquals("Lyon", merged.places[3].place.name)
+  private fun remote(id: String, name: String, lat: Double, lon: Double, kind: String = "place") =
+    AccountPlace(id, name, kind, lat, lon, 25, null)
+
+  @Test
+  fun `a first sync adds each side to the other, without « Ici » or twins`() {
+    val plan =
+      PlacesSync.plan(
+        listOf(followed("Brest", 48.39, -4.49, here = true), followed("Paris", 48.8566, 2.3522), followed("Rennes", 48.1173, -1.6778)),
+        listOf(remote("p1", "Paris Centre", 48.857, 2.352), remote("p3", "Lyon", 45.764, 4.8357)),
+        emptyList(),
+      )
+    assertEquals(listOf("Rennes"), plan.addRemote.map { it.place.name })
+    assertEquals(listOf("Lyon"), plan.changes.add.map { it.name })
+    assertTrue(plan.changes.remove.isEmpty() && plan.changes.rename.isEmpty())
+    assertEquals(listOf("p1", "p3"), plan.base.map { it.id })
   }
 
   @Test
-  fun mergeLocalPlacesAndIncrementalPushRespectSessionAndLimits() = runTest {
+  fun `a removal and a new name travel both ways instead of coming back`() {
+    val a = followed("A", 48.0, -4.0)
+    val b = followed("B", 47.0, -3.0)
+    val c = followed("C", 46.0, -1.0)
+    val d = followed("D", 45.0, 0.0)
+    val base = listOf(a, b, c, d).mapIndexed { i, f -> SyncedPlace("p$i", f.place.pointKey, f.place.name, f.place.name) }
+    // On the phone: A removed, B renamed. In the account: C removed, D renamed.
+    val plan =
+      PlacesSync.plan(
+        listOf(followed("B phone", 47.0, -3.0), c, d),
+        listOf(remote("p0", "A", 48.0, -4.0), remote("p1", "B", 47.0, -3.0), remote("p3", "D site", 45.0, 0.0)),
+        base,
+      )
+    assertEquals(listOf("p0"), plan.removeRemote.map { it.id })
+    assertEquals(listOf("B phone"), plan.renameRemote.map { it.localName })
+    assertEquals(setOf(c.place.pointKey), plan.changes.remove)
+    assertEquals(mapOf(d.place.pointKey to "D site"), plan.changes.rename)
+    assertTrue(plan.addRemote.isEmpty() && plan.changes.add.isEmpty())
+  }
+
+  @Test
+  fun `the account's home removed on the phone stays on the account and does not come back`() {
+    val house = followed("Maison", 45.76, 4.84)
+    val other = followed("Autre", 48.0, 2.0)
+    val account = listOf(remote("h", "Maison", 45.76, 4.84, "home"), remote("o", "Autre", 48.0, 2.0))
+    val base = listOf(SyncedPlace("h", house.place.pointKey, "Maison", "Maison"), SyncedPlace("o", other.place.pointKey, "Autre", "Autre"))
+    val plan = PlacesSync.plan(listOf(other), account, base)
+    assertTrue(plan.removeRemote.isEmpty() && plan.changes.add.isEmpty())
+    val again = PlacesSync.plan(listOf(other), account, plan.base)
+    assertTrue(again.removeRemote.isEmpty() && again.changes.add.isEmpty() && again.addRemote.isEmpty())
+  }
+
+  @Test
+  fun `a phone that lost its list removes nothing`() {
+    val base = listOf(SyncedPlace("a", "48.0000,2.0000", "A", "A"), SyncedPlace("b", "47.0000,2.0000", "B", "B"))
+    val plan = PlacesSync.plan(emptyList(), listOf(remote("a", "A", 48.0, 2.0), remote("b", "B", 47.0, 2.0)), base)
+    assertTrue(plan.removeRemote.isEmpty())
+    assertEquals(2, plan.changes.add.size)
+  }
+
+  @Test
+  fun `a sync sends removals by id, keeps what failed for later and remembers the rest`() = runTest {
     val prefs = MemoryPrefs()
     val requests = mutableListOf<Triple<String, String, String?>>()
-    var full = false
+    var places = """[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778},{"id":"p2","name":"Nice","kind":"place","lat":43.71,"lon":7.262}]"""
+    var offline = false
     val server =
       AccountServer("https://vigie.example.test") { method, url, _, body ->
         requests += Triple(method, url, body)
         when {
           method == "POST" && url.endsWith("/auth/google") ->
             Answer(200, """{"token":"tok-places","created":false,"account":$sampleFreeAccount}""")
-          method == "PUT" && url.endsWith("/account") -> Answer(200, """{"ok":true}""")
-          method == "POST" && url.endsWith("/places") ->
-            if (body?.contains("\"places\"") == true) {
-              Answer(
-                200,
-                """{"added":1,"skippedFull":0,"maxPlaces":20,"enforced":false,"places":[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778,"radiusKm":25,"profile":null},{"id":"p2","name":"Nice","kind":"place","lat":43.7102,"lon":7.262,"radiusKm":25,"profile":null}]}""",
-              )
-            } else if (full) {
-              Answer(400, """{"error":"full"}""")
-            } else {
-              Answer(
-                201,
-                """{"id":"p3","maxPlaces":20,"enforced":false,"places":[{"id":"p3","name":"Bordeaux","kind":"place","lat":44.8378,"lon":-0.5792,"radiusKm":25,"profile":null}]}""",
-              )
-            }
-          method == "DELETE" && url.endsWith("/places") ->
-            Answer(200, """{"places":[],"maxPlaces":20,"enforced":false}""")
+          method == "PUT" -> Answer(200, """{"ok":true}""")
+          method == "GET" && url.endsWith("/account") -> Answer(200, sampleFreeAccount.dropLast(1) + ",\"places\":$places}")
+          method == "DELETE" && url.endsWith("/places") -> if (offline) Answer(503, "{}") else Answer(200, """{"places":[]}""")
+          method == "POST" && url.endsWith("/places") -> Answer(400, """{"error":"full"}""")
           else -> Answer(404, "{}")
         }
       }
-
     val session = AccountSession(prefs, server)
     session.signInWithGoogle("id-tok", "nonce")
 
-    val localPlaces =
-      listOf(
-        FollowedPlace(Place("Ici", 48.39, -4.49, here = true), emptyList()),
-        FollowedPlace(Place("Rennes", 48.1173, -1.6778), emptyList()),
-      )
-    val merged = session.mergeLocalPlaces(localPlaces)!!
-    assertEquals(1, merged.added)
-    assertEquals(0, merged.skippedFull)
-    assertEquals(listOf("Rennes", "Nice"), merged.places.map { it.name })
-    // « Ici » must never be pushed to the account places list.
-    val mergeBody = requests.first { it.first == "POST" && it.second.endsWith("/places") }.third.orEmpty()
-    assertTrue(mergeBody.contains("Rennes"))
-    assertFalse(mergeBody.contains("Ici"))
+    var local = listOf(followed("Ici", 48.39, -4.49, here = true), followed("Rennes", 48.1173, -1.6778))
+    val applied = mutableListOf<PlaceChanges>()
+    session.syncPlaces({ local }) { applied += it }
+    assertEquals(listOf("Nice"), applied.single().add.map { it.name })
 
-    // Incremental add: succeeds when under limit, returns false on 400 limit.
-    assertEquals(true, session.pushAddPlace(Place("Bordeaux", 44.8378, -0.5792)))
-    full = true
-    assertEquals(false, session.pushAddPlace(Place("Toulouse", 43.6047, 1.4442)))
+    // Nice removed on the phone while the server is down: asked again next time, and not brought back.
+    offline = true
+    session.syncPlaces({ local }) { applied += it }
+    offline = false
+    requests.clear()
+    session.syncPlaces({ local }) { applied += it }
+    assertTrue(requests.any { it.first == "DELETE" && it.third?.contains("\"p2\"") == true })
+    assertEquals(1, applied.size)
 
-    // Incremental remove sends DELETE /places with lat/lon.
-    session.pushRemovePlace(Place("Bordeaux", 44.8378, -0.5792))
-    assertTrue(requests.any { it.first == "DELETE" && it.second.endsWith("/places") && it.third?.contains("44.8378") == true })
+    // The account is full: counted, and tried again later.
+    places = """[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778}]"""
+    local = local + followed("Bordeaux", 44.8378, -0.5792)
+    assertEquals(1, session.syncPlaces({ local }) { applied += it }?.skippedFull)
   }
 }
