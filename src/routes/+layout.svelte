@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { currentAddress } from '#lib/address.js';
 	import '@fontsource/ibm-plex-sans/latin-400.css';
 	import '@fontsource/ibm-plex-sans/latin-500.css';
 	import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -33,6 +34,26 @@
 	// with when that copy was read. The screens for televisions say it on their own banner.
 	const copy = $derived(isBare ? null : page.data.copy);
 
+	// Without a network the service worker answers with what this browser kept, however old: the page says so, above all beside
+	// « no warning in force ». The home map, a frame without a header, is left out.
+	let offline = $state(false);
+	const readOnline = () => {
+		offline = !navigator.onLine;
+	};
+	$effect(readOnline);
+
+	/** To the content without its `#main` in the address, whose fragment is the place on many pages: it would be lost. */
+	function skip(event: MouseEvent) {
+		const main = document.getElementById('main');
+		if (!main) return;
+		event.preventDefault();
+		// Only for the time of the focus: a click on the page would give it to `main` otherwise, and the keys of the map wait for
+		// the page itself to have it.
+		main.tabIndex = -1;
+		main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+		main.focus();
+	}
+
 	// The heights of the sticky header and dock, for what must stay clear of them: a field reached with the keyboard, the
 	// sticky panel of the place's page.
 	let topHeight = $state(0);
@@ -44,7 +65,9 @@
 	});
 </script>
 
-{#if !isBare}<a class="skip" href="#main">{tr('nav.skip')}</a>{/if}
+<svelte:window ononline={readOnline} onoffline={readOnline} />
+
+{#if !isBare}<a class="skip" href="#main" onclick={skip}>{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
 	{#if !isHome && !isBare}
 		<header class="top" bind:offsetHeight={topHeight}>
@@ -56,7 +79,7 @@
 			<div class="tools">
 				<a
 					class="lang"
-					href={langHref(page.shallow?.url ?? page.url, other)}
+					href={langHref(currentAddress(), other)}
 					rel="nofollow"
 					hreflang={other}
 					lang={other}
@@ -76,6 +99,11 @@
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
+		{#if offline && !isHome && !isBare}
+			<div class="page-copy">
+				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
+			</div>
+		{/if}
 		{#if copy?.stale}
 			<div class="page-copy"><StaleCopy lang={data.lang} stale at={copy.at} /></div>
 		{/if}
@@ -226,6 +254,9 @@
 		font-size: 12.5px;
 		color: var(--muted);
 		border-bottom: 1px solid var(--line);
+	}
+	main:focus {
+		outline: none;
 	}
 	main {
 		flex: 1;

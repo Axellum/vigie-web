@@ -436,35 +436,42 @@ private fun CardHead(
         var open by remember { mutableStateOf(false) }
         Box(Modifier.weight(1f)) {
           Row(
-            Modifier.clip(RoundedCornerShape(10.dp))
+            Modifier.clip(RoundedCornerShape(8.dp))
               .then(if (menu != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.places_menu)) { open = true } else Modifier)
               .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Icon(painterResource(placeIcon(followed)), contentDescription = null, tint = if (followed?.home == true) VigieColors.Accent else VigieColors.Text3, modifier = Modifier.size(18.dp))
+            Icon(painterResource(placeIcon(followed)), contentDescription = null, tint = if (followed?.home == true) VigieColors.Text else VigieColors.Text3, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(
-              snap.place.label,
-              color = VigieColors.Text,
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
-            )
-            if (menu != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 2.dp).size(16.dp).rotate(90f))
-            if (dots != null && dots.count > 1) {
-              val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
-              Spacer(Modifier.width(8.dp))
-              PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
+            // The name whole, on two lines when it is long; under it, when the values were read and the places of the Accueil.
+            Column(Modifier.weight(1f, fill = false)) {
+              Text(
+                snap.place.label,
+                color = VigieColors.Text,
+                fontSize = 18.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+              )
+              val note = if (read.ownLine) "" else read.text
+              if (note.isNotEmpty() || (dots != null && dots.count > 1))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  if (note.isNotEmpty()) Text(note, color = read.color, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+                  if (dots != null && dots.count > 1) {
+                    val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
+                    PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
+                  }
+                }
             }
+            if (menu != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 2.dp).size(16.dp).rotate(90f))
           }
           if (menu != null) {
             DropdownMenu(
               expanded = open,
               onDismissRequest = { open = false },
               modifier = Modifier.widthIn(min = 300.dp, max = 380.dp),
-              shape = RoundedCornerShape(18.dp),
+              shape = RoundedCornerShape(12.dp),
               containerColor = VigieColors.Bar.copy(alpha = 1f),
             ) {
               PlacesMenuItems(
@@ -485,10 +492,6 @@ private fun CardHead(
               )
             }
           }
-        }
-        if (!read.ownLine && read.text.isNotEmpty()) {
-          Spacer(Modifier.width(8.dp))
-          Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
         Spacer(Modifier.width(6.dp))
         VigilMark(vigilReport, onWarnings)
@@ -668,9 +671,9 @@ private fun HomeTab(
         else dirText
       Row(
         Modifier.fillMaxWidth()
-          .clip(RoundedCornerShape(14.dp))
+          .clip(RoundedCornerShape(12.dp))
           .background(VigieColors.Ink.copy(alpha = 0.06f))
-          .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp))
+          .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp))
           .clickable { openSavedRoute(saved, dir) }
           .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -782,7 +785,7 @@ private const val UNSTAR_NOTE_MS = 6_000L
 @Composable
 private fun UnstarBar(text: String, onUndo: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(14.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(12.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(text, color = VigieColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))

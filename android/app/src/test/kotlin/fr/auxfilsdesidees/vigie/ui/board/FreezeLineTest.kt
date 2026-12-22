@@ -73,6 +73,8 @@ class FreezeLineTest {
     assertEquals(40f, b.y, 0f)
     assertEquals(19.2f, b.h, 1e-4f)
     assertTrue(figureBox("4°", 15f, 0f, 0f).w < figureBox("-4°", 15f, 0f, 0f).w)
+    // The minus the app writes counts as the one of the keyboard.
+    assertEquals(figureBox("-4°", 15f, 0f, 0f).w, figureBox("${HomeBoard.fmt(-4.0)}°", 15f, 0f, 0f).w, 0f)
   }
 
   @Test

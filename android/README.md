@@ -216,6 +216,14 @@ The user chooses the places and their spots; two home screen widgets show one of
   hour is dry). Taller it is drawn larger in the middle of the height, the rain at the foot of every column (its bar and
   its amount, « sec » for a dry day), with the days under the hours from about four rows; on one row of the grid, the weather now stands beside the band. Same choice of place, refresh, age and touch as
   « Vigie · mon lieu ».
+- The widget « Vigie · Ligne Express »: the rain of the hour first, its hour written large (« Pluie à 15 h 55 », « Au sec
+  jusqu'à 18 h »; the sketch chosen on 2026-12-22), from one cell of the home screen to the whole of it. One page at a
+  time, each as tall as the widget: the rain, a warning, a route or gusts when there is one, the hours, the days, the
+  shortcuts; from three rows the hours stand under the rain. On Android 17 the finger moves one whole page and the widget
+  never rests between two (Glance's snap scrolling, 1.3 alpha); before, the pages follow each other in a free list. It is
+  drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
+  cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
+  « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.
 - Notifications, without an account: in « Mes lieux et mes spots », each place has a bell (« dès le jaune », « orange
   et rouge », « rouge seulement », « jamais »). The first bell asks Android's permission (Android 13 and later), then
   the phone registers with the site (`/account/app/device`, see the site's `docs/configuration.md`) with its Firebase
@@ -432,6 +440,9 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `widget/BoardArt.kt` | both widgets drawn into one picture each: the frise, and the card's home page at a scale, its hours and days drawn by `ui/board/BoardColumns.kt` |
 | `widget/PlaceWidget.kt` | the place widget (Glance): its look by the room, its preview in the widget list; the frame and the picture both widgets share |
 | `widget/FriseWidget.kt` | the frise widget (Glance) |
+| `widget/RainFirst.kt` | what the widget « Ligne Express » says, page by page: the rain's hour, its end, its bars, the pages by the room (tested on the JVM) |
+| `widget/RainArt.kt` | its pages drawn, one picture each, for one cell, two cells, one row, two rows and more |
+| `widget/RainFirstContent.kt` | its pages put in the widget, one at a time where the launcher can |
 | `widget/WidgetRefresh.kt` | the half-hourly read and the redraw of the widgets; their receivers |
 | `widget/WidgetConfigActivity.kt` | the choice of the widget's place and of its next hours or days, when it is placed or reconfigured |
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |

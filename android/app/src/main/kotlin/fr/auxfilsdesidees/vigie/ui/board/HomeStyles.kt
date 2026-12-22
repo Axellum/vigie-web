@@ -800,9 +800,9 @@ private fun DropLegend(pal: BoardPalette) {
   val wind = Step.Wind.from.map { pal.stripTone(Step.Wind, it) ?: pal.t3 }
   Row(verticalAlignment = Alignment.CenterVertically) {
     Canvas(Modifier.size(10.dp)) { dropGlyph(0f, 0f, 10f, pal.stripTone(Step.Rain, 1.0) ?: pal.rainLight) }
-    Text("mm", color = pal.t4, fontSize = fs(10.5f), maxLines = 1, modifier = Modifier.padding(start = 3.dp))
+    Text("mm", color = pal.t4, fontSize = fs(10f), maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     Canvas(Modifier.padding(start = 8.dp, end = 3.dp).size(22.dp, 7.dp)) { drawRoundRect(Brush.horizontalGradient(wind), cornerRadius = CornerRadius(3.dp.toPx())) }
-    Text("km/h", color = pal.t4, fontSize = fs(10.5f), maxLines = 1)
+    Text("km/h", color = pal.t4, fontSize = fs(10f), maxLines = 1)
   }
 }
 

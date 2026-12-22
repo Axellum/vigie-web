@@ -33,8 +33,13 @@ class VigieColorsTest {
     assertFalse(VigieColors.light)
   }
 
-  /** The palette of the boards on [grounds]: its faintest text made to read at 4.5:1 there ([BoardPalette.current]). */
-  private fun board(base: BoardPalette, grounds: List<Color>) = base.copy(grounds = grounds, t4 = TempScale.readableOn(base.t4, grounds))
+  /** The palette of the boards in [p]: its faintest text made to read at 4.5:1 on its grounds, the sheet and the bars kept ([BoardPalette.current]). */
+  private fun board(base: BoardPalette, p: AppPalette) =
+    base.copy(
+      grounds = p.grounds,
+      t4 = TempScale.readableOn(base.t4, p.grounds),
+      choiceGrounds = listOf(p.sheet, TempScale.over(p.bar, p.skyTop), TempScale.over(p.bar, p.skyBottom)),
+    )
 
   @Test
   fun `every page reads the theme chosen, and the boards with it`() {
@@ -43,11 +48,11 @@ class VigieColorsTest {
     assertEquals(Color(0xFF12171C), VigieColors.Text)
     assertEquals(Color(0xFF12171C), VigieColors.Ink)
     assertEquals(Color(0xFFC22F2F), VigieColors.warning("RED"))
-    assertEquals(board(BoardPalette.Light, AppPalette.Light.grounds), BoardPalette.current)
+    assertEquals(board(BoardPalette.Light, AppPalette.Light), BoardPalette.current)
     VigieColors.palette = AppPalette.Night
     assertFalse(VigieColors.light)
     assertEquals(Color(0xFF0A1220), VigieColors.SkyTop)
-    assertEquals(board(BoardPalette.Dark, AppPalette.Night.grounds), BoardPalette.current)
+    assertEquals(board(BoardPalette.Dark, AppPalette.Night), BoardPalette.current)
   }
 
   @Test
@@ -74,12 +79,12 @@ class VigieColorsTest {
     assertEquals(Color(0xFFDEE4E1), p.text)
     assertEquals(AppPalette.Night.poor, p.poor)
     VigieColors.palette = p
-    assertEquals(board(BoardPalette.Dark, p.grounds).copy(accent = Color(0xFF7CD7C3)), BoardPalette.current)
+    assertEquals(board(BoardPalette.Dark, p).copy(accent = Color(0xFF7CD7C3)), BoardPalette.current)
     val light = paletteOf(AppTheme.You, light = true, scheme = lightColorScheme(primary = Color(0xFF006B5D)))
     assertTrue(light.light)
     assertEquals(AppPalette.Light.rain, light.rain)
     VigieColors.palette = light
-    assertEquals(board(BoardPalette.Light, light.grounds).copy(accent = Color(0xFF006B5D)), BoardPalette.current)
+    assertEquals(board(BoardPalette.Light, light).copy(accent = Color(0xFF006B5D)), BoardPalette.current)
   }
 
   @Test

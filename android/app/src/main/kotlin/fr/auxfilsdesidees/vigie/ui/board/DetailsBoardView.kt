@@ -51,9 +51,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.PageSentence
+import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.smoothPath
-import fr.auxfilsdesidees.vigie.ui.windArrow
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.ui.windArrow
 
 /**
  * The bar of pages of the Home Assistant card (« Accueil | Détails »), its narrow look: a track, the page shown in the green
@@ -62,7 +64,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 @Composable
 fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
   val pal = BoardPalette.current
-  val track = RoundedCornerShape(14.dp)
+  val track = RoundedCornerShape(12.dp)
   Row(
     modifier.fillMaxWidth().background(VigieColors.Ink.copy(alpha = 0.04f), track).border(1.5.dp, pal.rule, track).padding(3.dp),
     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -72,7 +74,7 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
       Box(
         Modifier.weight(1f)
           .height(30.dp)
-          .clip(RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(8.dp))
           .background(if (on) pal.accent else Color.Transparent)
           .clickable { onSelect(i) }
           .semantics {
@@ -105,6 +107,7 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rain
     val wide = DetailsBoard.wide(w)
     Column {
       Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PageSentence(PageWords.nextHours(p, now))
         DetailsBoard.chips(p, now)?.let { ChipsBlock(it, pal) }
         if (wide) {
           val half = DetailsBoard.half(w)
@@ -118,7 +121,7 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rain
         }
       }
       DetailsBoard.credits(p)?.let {
-        Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+        Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
       }
     }
   }
@@ -146,7 +149,7 @@ internal fun Bloc(title: String, right: String, pal: BoardPalette, content: @Com
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(title, pal) {
       if (right.isNotEmpty()) {
-        Text(right, color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+        Text(right, color = pal.t4, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
       }
     }
     content()
@@ -198,7 +201,7 @@ private fun ChipsBlock(c: DetailsBoard.Chips, pal: BoardPalette) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       c.chips.forEach { chip ->
         val tone = if (chip.wet) pal.rain else pal.green
-        val shape = RoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(12.dp)
         Row(
           Modifier.height(28.dp)
             .background(tone.copy(alpha = if (chip.wet) 0.16f else 0.1f), shape)
@@ -275,7 +278,7 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
   Bloc(q.title, if (bells != null) "" else q.right, pal) {
     if (bells != null && q.gusts != null) {
       Row(Modifier.width(w.dp).height(BELL_LINE.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Text(DetailsBoard.gustsUnitLabel(), color = pal.t4, fontSize = fs(10.5f), fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(DetailsBoard.gustsUnitLabel(), color = pal.t4, fontSize = fs(10f), fontWeight = FontWeight.Medium, maxLines = 1)
         BoardBell(bells.gusts, DetailsBoard.gustsBellLabel(bells.gusts), pal, BellTouch, bells.onGusts)
       }
     }
@@ -436,10 +439,10 @@ private fun SunDaysBlock(days: List<DetailsBoard.SunDay>, pal: BoardPalette) {
       days.forEach { d ->
         val col = when (d.tone) { 2 -> sun; 1 -> mixSrgb(pal.t3, sun, 0.55f); else -> pal.t3 }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Text(d.name, color = if (d.today) pal.accent else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+          Text(d.name, color = if (d.today) pal.text else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(Modifier.size(6.dp).background(col, CircleShape))
-            Text(d.text, color = col, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Text(d.text, color = col, fontSize = fs(11f), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
           }
         }
       }
@@ -460,7 +463,7 @@ private fun ChancesBlock(c: DetailsBoard.Chances, pal: BoardPalette) {
       c.rows.forEach { row ->
         val tone = when (row.tone) { "rain" -> pal.rain; "orange" -> pal.orange; "red" -> pal.red; "yellow" -> pal.yellow; else -> pal.t2 }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text(row.label, color = tone, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(c.labelWidth.dp))
+          Text(row.label, color = tone, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(c.labelWidth.dp))
           row.values.forEach { v ->
             Box(
               Modifier.weight(1f).height(24.dp).background(if (v != null) tone.copy(alpha = DetailsBoard.chanceAlpha(v)) else Color.Transparent, RoundedCornerShape(6.dp)),

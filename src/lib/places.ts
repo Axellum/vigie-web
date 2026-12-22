@@ -82,23 +82,28 @@ export const NAMING_MAX_KM = 25;
  * The place that names a point, for the Android app's place "Ici" that follows the phone: among the places
  * within 1.5 km of the nearest one, the most populated, so that a city wins over its districts ("Paris"
  * rather than "Paris 04 Hôtel-de-Ville", "Marseille" rather than "Belsunce"); null when no place is within
- * 25 km. A flat distance is enough at that range.
+ * 25 km (`maxKm`: a farther place is no candidate, however populated). A flat distance is enough at that range.
  */
-export function nearestPlace(entries: PlaceEntry[], lat: number, lon: number): PlaceMatch | null {
+export function nearestPlace(
+	entries: readonly (PlaceMatch | PlaceEntry)[],
+	lat: number,
+	lon: number,
+	maxKm = NAMING_MAX_KM
+): PlaceMatch | null {
 	const shrink = Math.cos((lat * Math.PI) / 180);
-	const near: { entry: PlaceEntry; km: number }[] = [];
+	const near: { entry: PlaceMatch | PlaceEntry; km: number }[] = [];
 	let nearest = Infinity;
 	for (const entry of entries) {
 		const dLat = entry.lat - lat;
-		if (Math.abs(dLat) * KM_PER_DEGREE > NAMING_MAX_KM) continue;
+		if (Math.abs(dLat) * KM_PER_DEGREE > maxKm) continue;
 		let dLon = Math.abs(entry.lon - lon);
 		if (dLon > 180) dLon = 360 - dLon;
 		const km = Math.hypot(dLat, dLon * shrink) * KM_PER_DEGREE;
-		if (km > NAMING_MAX_KM) continue;
+		if (km > maxKm) continue;
 		near.push({ entry, km });
 		nearest = Math.min(nearest, km);
 	}
-	let best: { entry: PlaceEntry; km: number } | null = null;
+	let best: { entry: PlaceMatch | PlaceEntry; km: number } | null = null;
 	for (const n of near) {
 		if (n.km > nearest + NAMING_SLACK_KM) continue;
 		const people = n.entry.population ?? 0;
@@ -106,8 +111,41 @@ export function nearestPlace(entries: PlaceEntry[], lat: number, lon: number): P
 		if (!best || people > bestPeople || (people === bestPeople && n.km < best.km)) best = n;
 	}
 	if (!best) return null;
-	const { keys: _keys, ...match } = best.entry;
+	return withoutKeys(best.entry);
+}
+
+/** A place as it is sent, without the folded names of the search. */
+function withoutKeys(entry: PlaceMatch | PlaceEntry): PlaceMatch {
+	const { keys: _keys, ...match } = entry as PlaceEntry;
 	return match;
+}
+
+/** The farthest a point of a cell of the weather grid (0.05°) may be from its node, km (at the equator, where it is widest). */
+const CELL_REACH_KM = Math.SQRT2 * 0.025 * KM_PER_DEGREE;
+
+/**
+ * The places among which the one that names a point is, for any point of the cell of the weather grid around the node `lat`, `lon`:
+ * the browser sends the node only and chooses (`nearestPlace`) with the exact point, which it keeps. A point of the cell is at most
+ * `CELL_REACH_KM` from the node, so its nearest place is within that of the node's nearest one, twice, and the slack is added.
+ */
+export function placesOfCell(entries: readonly PlaceEntry[], lat: number, lon: number): PlaceMatch[] {
+	const reach = NAMING_MAX_KM + CELL_REACH_KM;
+	const shrink = Math.cos((lat * Math.PI) / 180);
+	const near: { entry: PlaceEntry; km: number }[] = [];
+	let nearest = Infinity;
+	for (const entry of entries) {
+		const dLat = entry.lat - lat;
+		if (Math.abs(dLat) * KM_PER_DEGREE > reach) continue;
+		let dLon = Math.abs(entry.lon - lon);
+		if (dLon > 180) dLon = 360 - dLon;
+		const km = Math.hypot(dLat, dLon * shrink) * KM_PER_DEGREE;
+		if (km > reach) continue;
+		near.push({ entry, km });
+		nearest = Math.min(nearest, km);
+	}
+	// A tenth of a kilometre more: the distances of the point and of the node are not shrunk at quite the same latitude.
+	const limit = nearest + 2 * CELL_REACH_KM + NAMING_SLACK_KM + 0.1;
+	return near.filter((n) => n.km <= limit).map((n) => withoutKeys(n.entry));
 }
 
 /**

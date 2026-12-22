@@ -19,9 +19,8 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import fr.auxfilsdesidees.vigie.Lang
 
 /**
- * « Vigie · Ligne Express »: clean Design widget starting at 1 row (4×1) and expanding seamlessly to
- * 2, 3, or 4+ rows with progressively richer details. Vertical finger scrolling browses the Flash row,
- * 1-row Frise, quick shortcuts, all upcoming hours (up to 36h), and all upcoming days (up to 14d).
+ * « Vigie · Ligne Express »: the rain of the hour first, its hour written large, from one cell of the home screen to the whole
+ * of it ([RainFirst]). The finger goes to the hours, the days and the shortcuts, one whole page at a time where the launcher can.
  */
 class ExpressWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
@@ -41,9 +40,7 @@ class ExpressWidget : GlanceAppWidget() {
       LaunchedEffect(key, stamp, langEn) { shared.follow(key, stamp, langEn) { PlaceWidget.load(context, prefs) } }
       val content = shared.content
       val appearance = WidgetPrefs.appearance(prefs)
-      val showClock = WidgetPrefs.showClock(prefs, default = true)
-      val shortcutCfg = WidgetPrefs.shortcuts(prefs)
-      DesignAdaptiveBody(content, appWidgetId, appearance, showClock, shortcutCfg)
+      RainFirstBody(content, appWidgetId, appearance, WidgetPrefs.shortcuts(prefs), shared.pictures)
     }
   }
 
@@ -53,13 +50,15 @@ class ExpressWidget : GlanceAppWidget() {
     Lang.sync(context)
     val now = System.currentTimeMillis() / 1000
     val view = BoardWidget.sample(now, phoneOffsetS())
+    val pictures = WidgetPictures()
     provideContent {
-      DesignAdaptiveBody(
+      RainFirstBody(
         content = Content.Ready("", 0L, view, null, now, WidgetContextInfo(hasSpots = true, hasSavedRoutes = true)),
         appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID,
         appearance = WidgetAppearance(WidgetStyle.GlassDark, WidgetAppearance.DEFAULT_OPACITY_PCT),
-        showClock = true,
         shortcutCfg = ShortcutConfig(),
+        pictures = pictures,
+        still = true,
       )
     }
   }

@@ -774,7 +774,9 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 
 test('in Martinique the rain is the next half hour, said so, with whose radar it is', async ({ page }) => {
 	const errors = collectErrors(page);
-	// Fort-de-France: the mock API gives the half hour of the Antilles (ADR 0050 of the API) instead of the recorded hour.
+	// Fort-de-France: the mock API gives the half hour of the Antilles (ADR 0050 of the API) instead of the recorded hour. The
+	// page's clock is set to the recording: a half hour that is past says nothing of the rain.
+	await page.clock.install({ time: new Date(fixture('point').server_utc * 1000) });
 	await page.goto('/near#14.604,-61.073,300');
 	const weather = page.getByRole('region', { name: 'Météo', exact: true });
 	// The card's figure, then its detail.
@@ -1331,12 +1333,13 @@ test('near me orders its cards by profile and keeps followed places in the brows
 	await expect(cards.nth(1)).toHaveAccessibleName('Surf · spots à moins de 300 km');
 	await expect(cards.nth(1).getByText('Aucun spot de la liste à moins de 300 km.')).toBeVisible();
 	await expect(cards.nth(2)).toHaveAccessibleName('Mer');
-	// Followed: kept in this browser, offered again on the next visit with its radius and profile.
+	// Followed: kept in this browser with the name the page found, offered again on the next visit with its radius and profile.
+	await expect(page.getByRole('heading', { name: 'Corte' })).toBeVisible();
 	await page.getByRole('button', { name: 'Suivre ce lieu' }).click();
 	await expect(page.getByRole('button', { name: 'Ne plus suivre' })).toBeVisible();
 	const stored = await page.evaluate(() => localStorage.getItem('vigie-places'));
 	expect(JSON.parse(stored ?? '[]')).toEqual([
-		{ lat: 42.306, lon: 9.15, radiusKm: 300, name: null, profile: 'surf' }
+		{ lat: 42.306, lon: 9.15, radiusKm: 300, name: 'Corte', profile: 'surf' }
 	]);
 	expect((await page.context().cookies()).map((c) => c.name)).not.toContain('vigie-places');
 	await page.goto('/near');

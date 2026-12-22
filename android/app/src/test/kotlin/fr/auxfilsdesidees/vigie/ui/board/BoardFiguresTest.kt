@@ -190,12 +190,13 @@ class BoardFiguresTest {
   }
 
   @Test
-  fun `the drawn sky writes now in the colour of what it writes, its tenth included`() {
+  fun `the drawn sky writes now in the colour of what it writes`() {
     val pal = BoardPalette.Dark
     val p = brest.copy(tempC = 0.4)
     val sky = SkyHoursPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
-    // « 0,4° » is not frost, « 0° » is.
-    assertEquals(pal.temperature(0.4, 1), sky.labels[0].ink(pal))
+    // It writes « 0° », the colour of frost, not the one of 0,4°.
+    assertEquals("0°", sky.labels[0].text)
+    assertEquals(pal.temperature(0.4, 0), sky.labels[0].ink(pal))
     assertTrue(pal.temperature(0.4, 1) != pal.temperature(0.4, 0))
     assertTrue(sky.labels.drop(1).all { it.ink(pal) == pal.temperature(it.value) })
   }
@@ -227,13 +228,12 @@ class BoardFiguresTest {
   }
 
   @Test
-  fun `the drawn sky writes now with its tenth, the hours rounded`() {
+  fun `the drawn sky writes now as the hours, larger`() {
     val p = brest.copy(tempC = 3.4)
     val sky = SkyHoursPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
     val now = sky.labels[0]
-    assertEquals("${HomeBoard.fmt(3.4, 1)}°", now.text)
-    assertTrue(now.text.any { it == ',' || it == '.' })
-    assertEquals(1, now.digits)
+    assertEquals("3°", now.text)
+    assertEquals(0, now.digits)
     assertEquals(18f, now.size, 0f)
     assertTrue(sky.labels.drop(1).all { it.digits == 0 && it.size == 15f && it.text == "${HomeBoard.fmt(it.value)}°" })
   }

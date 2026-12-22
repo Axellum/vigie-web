@@ -139,11 +139,16 @@ const SHOWN_WITH = {
 	SpotBubble: ['now', 'rain', 'days', 'marine'],
 	TownBubble: ['now', 'rain']
 } as const;
+/** Rain the radar measures now without a rate, over steps that say none: it rains, and nobody knows how hard. */
 const withRain = (horizonMinutes: number): Point => ({
 	...withSea(),
 	rain: {
 		stepMinutes: 15,
-		mmPerStep: [0.2, 0.4, 0, 0],
+		mmPerStep: [0, 0, 0, 0],
+		startUtc: withSea().generated,
+		wetNow: true,
+		wetNowSource: 'radar',
+		radarUtc: withSea().generated,
 		expected60: true,
 		maxMmH: null,
 		attribution: null,

@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.ShortStep
 import fr.auxfilsdesidees.vigie.data.StormHour
@@ -73,7 +74,29 @@ object DetailsBoard {
    * dry period between two rains under 3 hours is a lull. Eight at most; null when nothing is known.
    */
   fun chips(p: PointNow, now: Long, until: Long = nextNoon(p, now)): Chips? {
-    class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>)
+    val runs = runsOf(p, now, until).ifEmpty { return null }
+    val chips =
+      runs.take(8).mapIndexed { k, r ->
+        val what = if (r.wet) r.word() else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
+        Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
+      }
+    val day = HomeBoard.dayWord(until, now, p.utcOffsetS, false)
+    val title =
+      if (Lang.en) "Rain until ${if (day.isEmpty()) "" else "$day "}noon"
+      else "La pluie d’ici ${if (day.isEmpty()) "" else "$day "}midi"
+    return Chips(title, chips)
+  }
+
+  /** A period of the rain to come, wet or dry; a wet one with the [kind] and the known rates ([rs]) of its slots. */
+  private class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>) {
+    /** « Pluie », « Bruine faible »: its kind, and whether every known rate of it is light. */
+    fun word(): String {
+      val word = kindWord(kind ?: "rain")
+      return if (rs.isNotEmpty() && RainRate.level(rs.max()) == RainRate.Level.Light) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
+    }
+  }
+
+  private fun runsOf(p: PointNow, now: Long, until: Long): List<Run> {
     val runs = ArrayList<Run>()
     for (s in HomeBoard.rainSlots(p, now)) {
       if (s.from >= until) break
@@ -97,21 +120,24 @@ object DetailsBoard {
       }
       i++
     }
-    if (runs.isEmpty()) return null
-    val chips =
-      runs.take(8).mapIndexed { k, r ->
-        val what =
-          if (r.wet) {
-            val word = kindWord(r.kind ?: "rain")
-            if (r.rs.isNotEmpty() && RainRate.level(r.rs.max()) == RainRate.Level.Light) Lang.pick("$word faible", "Light ${word.lowercase(Locale.ENGLISH)}") else word
-          } else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
-        Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
-      }
-    val day = HomeBoard.dayWord(until, now, p.utcOffsetS, false)
-    val title =
-      if (Lang.en) "Rain until ${if (day.isEmpty()) "" else "$day "}noon"
-      else "La pluie d’ici ${if (day.isEmpty()) "" else "$day "}midi"
-    return Chips(title, chips)
+    return runs
+  }
+
+  /**
+   * The next 12 hours in one sentence, from the periods of [chips] (the radar, AROME-PI, then the hours): « Sec ces 12 prochaines
+   * heures. », « Pluie faible jusqu'à 16 h 15. », « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». Null when the rain is not known
+   * from now on; where it is known for less than 12 hours, it says until when.
+   */
+  fun sentence(p: PointNow, now: Long): String? {
+    val until = now + 12 * 3600
+    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now } ?: return null
+    val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
+    // The first hour with no rain given ends what is known: nothing is said past it.
+    val known = HomeBoard.rainSlots(p, now).fold(now) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
+    val to = minOf(run.to, known)
+    val end = HomeBoard.hm(to, p.utcOffsetS)
+    val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
+    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour

@@ -116,7 +116,6 @@ data class ShortcutConfig(
 object WidgetPrefs {
   val STYLE = stringPreferencesKey("style")
   val OPACITY = intPreferencesKey("opacity")
-  val SHOW_CLOCK = booleanPreferencesKey("show_clock")
   val SHOW_SHORTCUTS = booleanPreferencesKey("show_shortcuts")
   val SHORTCUTS_AUTO = booleanPreferencesKey("shortcuts_auto")
   val SHORTCUTS_LIST = stringPreferencesKey("shortcuts_list")
@@ -127,8 +126,6 @@ object WidgetPrefs {
       style = WidgetStyle.of(prefs[STYLE]),
       opacityPct = WidgetAppearance.clampOpacity(prefs[OPACITY]),
     )
-
-  fun showClock(prefs: Preferences, default: Boolean = true): Boolean = prefs[SHOW_CLOCK] ?: default
 
   fun shortcuts(prefs: Preferences): ShortcutConfig =
     ShortcutConfig(

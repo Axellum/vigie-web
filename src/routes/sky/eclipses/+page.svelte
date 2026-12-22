@@ -175,7 +175,7 @@
 			<h2>{eclipseText(lang, 'here')}</h2>
 			<div class="row">
 				<PlaceSearch {lang} id="eclipse-place" onpick={(p, label) => choose(p, label)} />
-				<button type="button" onclick={locateMe} disabled={locate === 'busy'}
+				<button type="button" class="btn" onclick={locateMe} disabled={locate === 'busy'}
 					>{eclipseText(lang, 'myPosition')}</button
 				>
 			</div>

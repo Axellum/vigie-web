@@ -28,7 +28,7 @@ internal fun figureBox(txt: String, fs: Float, x: Float, top: Float): DayCurve.B
 }
 
 /** The width of a temperature [txt] written [fs] px tall, as the card reckons it ([figureBox]). */
-internal fun figureWidth(txt: String, fs: Float): Float = fs * (0.56f * txt.count { it in '0'..'9' } + (if (txt.startsWith('-')) 0.55f else 0f) + 0.38f) + 2
+internal fun figureWidth(txt: String, fs: Float): Float = fs * (0.56f * txt.count { it in '0'..'9' } + (if (txt.startsWith('−') || txt.startsWith('-')) 0.55f else 0f) + 0.38f) + 2
 
 /** The pieces of the line of 0 °C at [y], from 0 to [x1]: where no box of [holes] crosses it, 2 px off each box. */
 internal fun freezePieces(y: Float, x1: Float, holes: List<DayCurve.Box>): List<Pair<Float, Float>> {

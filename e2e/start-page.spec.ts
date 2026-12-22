@@ -23,7 +23,7 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 		[
 			/Avalanches 3\/5 · Mont-Blanc/,
 			/Orage probable.*2,59/,
-			/VigiEau\s: Vigilance/,
+			/Sécheresse\s: Vigilance/,
 			/Vigilances illisibles pour le moment/
 		],
 		{ timeout: 15_000 }
@@ -37,7 +37,10 @@ test('the home page sums a place up on one screen: alerts, now, rain of the hour
 		'href',
 		'/near#45.924,6.869,50'
 	);
-	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute('href', '/');
+	await expect(page.getByTestId('site-dock').locator('[data-view="map"]')).toHaveAttribute(
+		'href',
+		'/#45.924,6.869,50'
+	);
 
 	const now = page.getByRole('region', { name: /^Maintenant/ });
 	// Whole degrees, as the card writes them (4.4 and 2.8 °C recorded).

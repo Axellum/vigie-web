@@ -38,7 +38,8 @@ object HomeBoard {
         val r = (v * p).roundToLong() / p
         if (r == floor(r)) r.toLong().toString() else r.toString()
       }
-    return if (Lang.en) s else s.replace('.', ',')
+    val signed = s.replace('-', '−') // the minus sign, as [Words.degrees]
+    return if (Lang.en) signed else signed.replace('.', ',')
   }
 
   /** « 15 h 42 », « 15 h » on the hour, at the place; « 15:42 », « 15:00 » in English. */

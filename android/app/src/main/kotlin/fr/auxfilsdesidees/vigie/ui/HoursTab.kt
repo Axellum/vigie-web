@@ -266,7 +266,6 @@ private fun DrawScope.drawFrise(
   pal: BoardPalette,
 ) {
   val accent = pal.accent
-  val onAccent = pal.onPill
   val k = density
   val width = size.width
   val gx = LABEL_COLUMN * k
@@ -295,7 +294,7 @@ private fun DrawScope.drawFrise(
     if (i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600) {
       val x = gx + step * i
       drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
-      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)), true)
+      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
     }
   }
   val xc = xC(cursor)
@@ -309,7 +308,7 @@ private fun DrawScope.drawFrise(
   }
   for (tag in tags) {
     if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
-    if (tag.day) text(measurer, tag.s, tag.x, y(22f), accent) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
+    if (tag.day) text(measurer, tag.s, tag.x, y(22f), VigieColors.Text2) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
   }
 
   if (hasWeather) {
@@ -456,17 +455,18 @@ private fun DrawScope.drawFrise(
   if (seaRows) drawSeaRows(hours, step, spot, offsetS, gx, gw, t0, t1, lineX, xc, { xT(it) }, { yb(it) }, measurer, w)
   for (i in 0 until Frise.HOURS step 4) text(measurer, Words.hour(hours[i].timeUtc, offsetS), xC(i), yb(440f + sea), VigieColors.Text3, Anchor.Middle)
 
-  // the cursor and its pill
+  // the ring of the hour chosen and its pill
   // broken over the words of the row of the wind, on a day too far for its curve
   if (dayWind != null && hasWeather) {
-    drawLine(accent, Offset(xc, y(30f)), Offset(xc, y(190f)), 2 * k)
-    drawLine(accent, Offset(xc, y(232f)), Offset(xc, gridBottom), 2 * k)
-  } else drawLine(accent, Offset(xc, y(30f)), Offset(xc, gridBottom), 2 * k)
+    hourRing(xc, step, y(30f), y(190f), accent)
+    hourRing(xc, step, y(232f), gridBottom, accent)
+  } else hourRing(xc, step, y(30f), gridBottom, accent)
   val word = if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS)
-  val r = measurer.measure(word, TextStyle(color = onAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+  val r = measurer.measure(word, TextStyle(color = pal.chosenInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
   val cw = r.size.width + 16 * k
   val xl = (xc - cw / 2).coerceIn(6 * k, width - cw - 6 * k)
-  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent.copy(alpha = CHOSEN_VEIL), Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k), style = Stroke(1.5f * k))
   drawText(r, topLeft = Offset(xl + 8 * k, y(6f) + (22 * k - r.size.height) / 2))
 }
 
