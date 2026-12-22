@@ -335,10 +335,10 @@ class MountainSectionTest {
     val tiles = MountainSection.tiles(hs[0], 1047, 2486)
     assertEquals(listOf("Haut", "Pied", "Vent (10${nb}m)"), tiles.map { it.key })
     // the height under the value, the feels-like after it
-    assertEquals("2${nb}486${nb}m\nressenti -12°", tiles[0].detail)
+    assertEquals("2${nb}486${nb}m\nressenti −12°", tiles[0].detail)
     assertTrue(tiles[1].detail.startsWith("1${nb}047${nb}m\nressenti "))
     assertTrue(tiles[2].detail.contains("\nrafales "))
-    assertEquals("-8°", tiles[0].value)
+    assertEquals("−8°", tiles[0].value)
     assertEquals(-8.3, tiles[0].tempC!!, 1e-9)
     assertEquals("0°", tiles[1].value)
     assertEquals("km/h", tiles[2].unit)

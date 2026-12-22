@@ -29,8 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -185,10 +185,10 @@ private fun <T> OptionGroup(@StringRes title: Int, options: List<T>, chosen: T, 
         Canvas(Modifier.padding(start = 2.dp).size(18.dp)) {
           val r = size.height / 2
           val c = Offset(r, r)
-          drawCircle(if (on) VigieColors.Accent else VigieColors.Text3, r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
-          if (on) drawCircle(VigieColors.Accent, r - 5.dp.toPx(), c)
+          drawCircle(if (on) chosenEdge else VigieColors.Text3, r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+          if (on) drawCircle(chosenEdge, r - 5.dp.toPx(), c)
         }
-        Text(stringResource(label(o)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(label(o)), color = if (on) chosenWords else VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
       }
     }
   }
@@ -205,15 +205,15 @@ private fun StyleChoice(@StringRes title: Int, chosen: StripStyle, onChoose: (St
       Column(
         Modifier.weight(1f)
           .clip(shape)
-          .background(if (on) VigieColors.Accent.copy(alpha = 0.12f) else VigieColors.Ink.copy(alpha = 0.12f), shape)
-          .border(1.5.dp, if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.16f), shape)
+          .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.12f), shape)
+          .border(1.5.dp, if (on) chosenEdge else VigieColors.Ink.copy(alpha = 0.16f), shape)
           .selectable(selected = on, role = Role.RadioButton) { onChoose(s) }
           .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Canvas(Modifier.fillMaxWidth().height(34.dp)) { vignette(s) }
-        Text(stringResource(styleLabel(s)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(styleLabel(s)), color = if (on) chosenWords else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
       }
     }
   }

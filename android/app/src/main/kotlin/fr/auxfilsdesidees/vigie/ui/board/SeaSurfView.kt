@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -48,8 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.PI
@@ -65,34 +66,21 @@ import kotlin.math.sin
 @Composable
 internal fun SeaTabsView(tab: String, pal: BoardPalette, onTab: (String) -> Unit) = SeaSwitch(SeaSurf.tabs(), tab, pal, fill = true, onPick = onTab)
 
-/** The track of the card's switches (`--vc-piste`): the ink of the theme at 4 % over the card, as the bar of pages. */
-internal fun switchTrack(pal: BoardPalette): Color = TempScale.over(VigieColors.Ink.copy(alpha = 0.04f), pal.grounds.first())
-
-/** The words of the choice made, in the colour of the card (`--vc-sur`) on the text's (the card's `aria-pressed`). */
-internal fun pressedInk(pal: BoardPalette): Color = TempScale.readableOn(pal.grounds.first(), listOf(pal.text))
-
-/**
- * The card's switch (`.mc-switch`): a track, the choice made on the colour of the text; [fill] spreads it over the width (the
- * tabs of the beach), else it is as wide as its words (the unit of the wind).
- */
+/** The switch: a round chip a choice, the one made ringed in green ([chosenMark]); [fill] spreads them over the width (the tabs of the beach). */
 @Composable
 internal fun SeaSwitch(items: List<Pair<String, String>>, selected: String, pal: BoardPalette, fill: Boolean, onPick: (String) -> Unit) {
-  Row(
-    (if (fill) Modifier.fillMaxWidth() else Modifier).background(switchTrack(pal), RoundedCornerShape(12.dp)).padding(3.dp),
-    horizontalArrangement = Arrangement.spacedBy(3.dp),
-  ) {
+  Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items.forEach { (id, word) ->
       val on = id == selected
       Box(
         (if (fill) Modifier.weight(1f) else Modifier)
-          .clip(RoundedCornerShape(9.dp))
-          .background(if (on) pal.text else Color.Transparent)
+          .chosenMark(on, RoundedCornerShape(50))
           .clickable(role = Role.Tab) { onPick(id) }
           .semantics { this.selected = on }
-          .padding(horizontal = 12.dp, vertical = 7.dp),
+          .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
       ) {
-        Text(word, color = if (on) pressedInk(pal) else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(word, color = if (on) pal.chosenInk else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
       }
     }
   }
@@ -146,7 +134,7 @@ private fun KeysView(keys: List<SeaSurf.Key>, pal: BoardPalette, modifier: Modif
     keys.forEach { k ->
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(width = 14.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(if (k.tone == "text") pal.text else if (k.tone == "rain") pal.rain else pal.wind))
-        Text(k.text, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium)
+        Text(k.text, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
       }
     }
   }
@@ -184,7 +172,7 @@ private fun ChipsView(chips: List<SeaSurf.Chip>, pal: BoardPalette) {
       Text(
         text,
         color = pal.text,
-        fontSize = fs(12f),
+        fontSize = fs(13f),
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier.border(1.5.dp, pal.of(c.tone), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -237,12 +225,12 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionHeader(SeaSurf.cutTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
         CutView(c, cw, if (wide) 250f else 200f, pal)
-        p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+        p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
         // The survey's credit, whole, and that it is not for navigation (the API's `not_for_navigation`), under the section.
         p.floorCredit?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
       }
     }
-    if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
   val indicators: @Composable () -> Unit = {
     if (p.indicators.isNotEmpty()) {
@@ -276,10 +264,10 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
               Modifier.weight(1f).fillMaxHeight().border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
               verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold)
-              d.swell?.let { Text(it, color = pal.text, fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
-              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(12.5f), fontWeight = FontWeight.Medium) }
-              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(12.5f), fontWeight = FontWeight.SemiBold) }
+              Text(d.name, color = if (d.today) tileInk(pal, "accent") else pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Bold)
+              d.swell?.let { Text(it, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.SemiBold) }
+              d.wind?.let { Text(it, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+              d.best?.let { Text(it, color = tileInk(pal, d.bestTone), fontSize = fs(13f), fontWeight = FontWeight.SemiBold) }
             }
           }
         }
@@ -317,24 +305,22 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       frieze()
       days()
     }
-    Text(p.note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium)
-    credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    Text(p.note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+    credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
 }
 
 @Composable
 private fun ProfileButton(p: SeaSurf.Profile, pal: BoardPalette, modifier: Modifier, onClick: () -> Unit) {
-  // The card's `.mc-profiles button`: a thin border, the profile drawn on the colour of the text.
-  val shape = RoundedCornerShape(9.dp)
+  val shape = RoundedCornerShape(8.dp)
   Column(
-    modifier.clip(shape)
-      .then(if (p.on) Modifier.background(pal.text) else Modifier.border(1.dp, pal.rule, shape))
+    modifier.chosenMark(p.on, shape)
       .clickable(role = Role.Button, onClick = onClick)
       .semantics { selected = p.on }
       .padding(4.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    val ink = if (p.on) pressedInk(pal) else pal.t2
+    val ink = if (p.on) pal.chosenInk else pal.t2
     Canvas(Modifier.fillMaxWidth().height(30.dp)) {
       val n = p.heights.size
       val path = Path()
@@ -548,7 +534,7 @@ internal fun WindView(
     p.chart?.let { WindChartView(it, w, pal, SeaWind.chartAria(knots)) }
     p.table?.let { HoursTableView(it, pal, onChoose, sky = false) }
     activities()
-    credit?.let { Text(it, color = pal.t4, fontSize = fs(12f), fontWeight = FontWeight.Medium) }
+    credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
 }
 

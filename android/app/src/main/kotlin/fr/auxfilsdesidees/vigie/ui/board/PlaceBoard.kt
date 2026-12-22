@@ -76,7 +76,7 @@ internal object PlaceBoard {
   /** A height to the centimetre, its zeros kept (« 1,00 m » / « 1.00 m »). */
   fun fixed(v: Double, digits: Int): String {
     val s = String.format(java.util.Locale.ROOT, "%.${digits}f", v)
-    return if (Lang.en) s else s.replace('.', ',')
+    return (if (Lang.en) s else s.replace('.', ',')).replace('-', '−')
   }
 
   // Pure view-word helpers for PlaceBoardView.

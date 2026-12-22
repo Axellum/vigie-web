@@ -180,7 +180,7 @@ private fun welcomeVigilText(report: Vigil.Report): String? {
 /** The amber frame of the sketch, inside the glass card of the head. */
 @Composable
 private fun CardFrame(content: @Composable () -> Unit) {
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(12.dp)
   Column(
     Modifier.fillMaxWidth().background(VigieColors.Accent.copy(alpha = 0.08f), shape).border(1.5.dp, VigieColors.Accent, shape).padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),

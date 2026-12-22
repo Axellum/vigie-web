@@ -189,21 +189,25 @@ class WidgetFlashAndStyleTest {
     fun view(rain: RainNowcast?, vararg w: Vigilance) =
       BoardWidget.view("Brest", Snapshot(brest, if (rain == null) basePoint() else basePoint(rain = rain), emptyList(), false, vigilances = Vigilances(true, false, w.toList(), null)), now)
 
-    val rainy = WidgetFlash.pick(view(wet, warn), activeRoute = sampleRoute(), french = true)
+    val wetWarned = view(wet, warn)
+    val rainy = WidgetFlash.pick(wetWarned, activeRoute = sampleRoute(), french = true)
     assertEquals(WidgetFlash.Kind.RainSoon, rainy.kind)
-    assertEquals("Vent jaune", rainy.warning)
+    assertEquals("Vent jaune", WidgetFlash.warningBeside(rainy, wetWarned))
 
-    val route = WidgetFlash.pick(view(null, warn), activeRoute = sampleRoute(), french = true)
+    val dryWarned = view(null, warn)
+    val route = WidgetFlash.pick(dryWarned, activeRoute = sampleRoute(), french = true)
     assertEquals(WidgetFlash.Kind.RouteSoon, route.kind)
-    assertEquals("Vent jaune", route.warning)
+    assertEquals("Vent jaune", WidgetFlash.warningBeside(route, dryWarned))
 
     // Alone, the warning is the title: not said twice.
-    val alone = WidgetFlash.pick(view(null, warn), activeRoute = null, french = true)
+    val alone = WidgetFlash.pick(dryWarned, activeRoute = null, french = true)
     assertEquals(WidgetFlash.Kind.WarningLow, alone.kind)
     assertEquals("Vent jaune", alone.title)
-    assertNull(alone.warning)
+    assertNull(WidgetFlash.warningBeside(alone, dryWarned))
 
-    assertNull(WidgetFlash.pick(view(wet), activeRoute = null, french = true).warning)
+    // No warning in force: nothing beside the rain.
+    val calm = view(wet)
+    assertNull(WidgetFlash.warningBeside(WidgetFlash.pick(calm, activeRoute = null, french = true), calm))
   }
 
   @Test

@@ -343,16 +343,6 @@ private fun DesignCompactTopRow(
         }
         Spacer(GlanceModifier.height(1.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-          // One line only: the yellow triangle without its words, before the rain or the route.
-          flash.warning?.let { warning ->
-            Image(
-              ImageProvider(R.drawable.ic_warning),
-              contentDescription = warning,
-              modifier = GlanceModifier.size(12.dp),
-              colorFilter = ColorFilter.tint(ColorProvider(colors.tone("yellow"))),
-            )
-            Spacer(GlanceModifier.width(4.dp))
-          }
           val statusIcon =
             when (flash.kind) {
               WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
@@ -361,11 +351,20 @@ private fun DesignCompactTopRow(
               else -> null
             }
           if (statusIcon != null) {
+            // One line only: the yellow triangle without its words, before the rain or the route. Both signs are one picture:
+            // as an image of its own the triangle was missing on a Pixel 6 Pro (Android 17), whose home screen showed all the
+            // rest of the same widget. The cause was not found, no test on the JVM shows it.
+            val warning = WidgetFlash.warningBeside(flash, view)
+            val yellow = colors.tone("yellow")
+            val signs =
+              remember(statusIcon, accentColor, warning != null, yellow) {
+                BoardArt.signsBitmap(context, listOfNotNull(warning?.let { R.drawable.ic_warning to yellow }, statusIcon to accentColor))
+              }
             Image(
-              ImageProvider(statusIcon),
-              contentDescription = null,
-              modifier = GlanceModifier.size(12.dp),
-              colorFilter = ColorFilter.tint(ColorProvider(accentColor)),
+              ImageProvider(signs),
+              contentDescription = warning,
+              modifier = GlanceModifier.width(BoardArt.signsWidth(if (warning != null) 2 else 1).dp).height(BoardArt.SIGN.dp),
+              contentScale = ContentScale.FillBounds,
             )
             Spacer(GlanceModifier.width(4.dp))
           }
@@ -434,7 +433,7 @@ private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, col
         maxLines = 1,
       )
       // The warning has its own line: beside the detail, in a narrow widget, it left no room for the hour of a route.
-      flash.warning?.let { warning ->
+      WidgetFlash.warningBeside(flash, ready.view)?.let { warning ->
         Row(verticalAlignment = Alignment.CenterVertically) {
           Image(
             ImageProvider(R.drawable.ic_warning),
@@ -548,7 +547,7 @@ private fun DesignHoursRow(ready: Content.Ready, cols: List<BoardWidget.FriseCol
         if (rainLine) {
           Text(
             if (mm != null && mm >= 0.1) "${HomeBoard.fmt(mm, if (mm < 10) 1 else 0)} mm" else " ",
-            style = TextStyle(color = ColorProvider(colors.rainLight), fontSize = 9.5.sp, textAlign = TextAlign.Center),
+            style = TextStyle(color = ColorProvider(colors.rainInk(mm ?: 0.0)), fontSize = 9.5.sp, textAlign = TextAlign.Center),
             maxLines = 1,
           )
         }
@@ -588,7 +587,7 @@ private fun DesignDayLine(ready: Content.Ready, day: HomeBoard.DayColumn, colors
     val middle = listOfNotNull(rainTxt, windTxt).joinToString(" · ")
     Text(
       middle,
-      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainLight else colors.textMuted), fontSize = 10.5.sp),
+      style = TextStyle(color = ColorProvider(if (rainTxt != null) colors.rainInk(day.rainPeak ?: 0.0) else colors.textMuted), fontSize = 10.5.sp),
       modifier = GlanceModifier.defaultWeight(),
       maxLines = 1,
     )

@@ -194,7 +194,7 @@ internal fun SettingsScreen(
           Column(Modifier.weight(1f)) {
             Text(f.place.label, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
             val where = listOfNotNull(placeSub(f), if (shown) stringResource(R.string.place_shown) else null).joinToString(" · ")
-            Text(where, color = if (shown) VigieColors.Accent else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+            Text(where, color = if (shown) chosenWords else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
           }
           // The place « Ici » has the phone's name and picture.
           if (!f.place.here) {
@@ -471,7 +471,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     placeholder = { Text(stringResource(R.string.search_hint), color = VigieColors.Text3) },
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3) },
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
-    shape = RoundedCornerShape(14.dp),
+    shape = RoundedCornerShape(12.dp),
     colors =
       OutlinedTextFieldDefaults.colors(
         focusedTextColor = VigieColors.Text,
@@ -508,10 +508,10 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   if (current && search.hits.any { it.skiAreaId != null }) Credits(stringResource(R.string.credits_ski_areas))
 }
 
-/** A chosen line: an amber outline over a light amber tint (a tint alone reads grey over the dark glass). */
+/** A chosen line: ringed in green over its veil, as every choice. */
 private fun Modifier.chosen(on: Boolean): Modifier {
   val shape = RoundedCornerShape(12.dp)
-  return if (!on) clip(shape) else clip(shape).background(VigieColors.Accent.copy(alpha = 0.12f), shape).border(1.5.dp, VigieColors.Accent, shape)
+  return if (!on) clip(shape) else chosenMark(true, shape)
 }
 
 private fun samePoint(p: Place, h: PlaceHit): Boolean = p.name == h.name && p.lat == h.lat && p.lon == h.lon
@@ -680,11 +680,11 @@ private fun RegularRoutesSection(
   }
 }
 
-/** The small dots under the place name on the Accueil: one per followed place, the shown one in amber. */
+/** The small dots under the place name on the Accueil: one per followed place, the shown one in green. */
 @Composable
 internal fun PageDots(page: Int, count: Int, modifier: Modifier = Modifier) {
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
+    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) chosenEdge else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
   }
 }
 

@@ -42,8 +42,6 @@ object WidgetFlash {
     val routeId: String? = null,
     val routeDirection: RouteDirection? = null,
     val showRainBars: Boolean = false,
-    /** The YELLOW warning in force (« Vent jaune ») when the rain or a route comes before it: said beside them, never left out. */
-    val warning: String? = null,
   ) {
     /** Single-line summary for compact 4×1 layouts. */
     val singleLine: String
@@ -52,12 +50,19 @@ object WidgetFlash {
         else "$title · $detail"
   }
 
+  /** The words of the YELLOW warning in force (« Vent jaune »), or null. */
+  private fun yellow(w: WidgetModel.Warnings): String? = if (w.level == "YELLOW") BoardWidget.pill(w) else null
+
+  /** The YELLOW warning in force when the rain or a route came before it in [pick]: said beside them, never left out. */
+  fun warningBeside(flash: Item, view: BoardWidget.View): String? =
+    if (flash.kind == Kind.RainSoon || flash.kind == Kind.RouteSoon) yellow(view.warnings) else null
+
   /**
    * Picks the single most relevant status item right now, ordered by urgency:
    * 1. High official warning (RED / ORANGE)
    * 2. Rain within the hour (PIAF 5-min nowcast)
    * 3. Upcoming saved route inside its pre-departure window
-   * 4. Yellow official warning (also said beside the rain and the route: [Item.warning])
+   * 4. Yellow official warning (also said beside the rain and the route: [warningBeside])
    * 5. Strong gusts (>= 60 km/h) or active seasonal alert (avalanche, pollen, drought)
    * 6. Stale offline copy
    * 7. Calm summary (dry spell or quiet warning status)
@@ -69,7 +74,7 @@ object WidgetFlash {
   ): Item {
     val level = view.warnings.level
     val pill = BoardWidget.pill(view.warnings)
-    val yellow = pill?.takeIf { level == "YELLOW" }
+    val yellow = yellow(view.warnings)
 
     // 1. Official ORANGE or RED warning always comes first.
     if (pill != null && (level == "RED" || level == "ORANGE")) {
@@ -95,7 +100,6 @@ object WidgetFlash {
         tone = "rain",
         tap = Tap.RainDetails,
         showRainBars = true,
-        warning = yellow,
       )
     }
 
@@ -117,7 +121,6 @@ object WidgetFlash {
         tap = Tap.Route,
         routeId = route.id,
         routeDirection = schedule.direction,
-        warning = yellow,
       )
     }
 
