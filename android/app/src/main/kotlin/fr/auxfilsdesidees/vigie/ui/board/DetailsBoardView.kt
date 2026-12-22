@@ -62,7 +62,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 @Composable
 fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
   val pal = BoardPalette.current
-  val track = RoundedCornerShape(14.dp)
+  val track = RoundedCornerShape(12.dp)
   Row(
     modifier.fillMaxWidth().background(VigieColors.Ink.copy(alpha = 0.04f), track).border(1.5.dp, pal.rule, track).padding(3.dp),
     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -72,7 +72,7 @@ fun BoardPages(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
       Box(
         Modifier.weight(1f)
           .height(30.dp)
-          .clip(RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(8.dp))
           .background(if (on) pal.accent else Color.Transparent)
           .clickable { onSelect(i) }
           .semantics {
@@ -198,7 +198,7 @@ private fun ChipsBlock(c: DetailsBoard.Chips, pal: BoardPalette) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       c.chips.forEach { chip ->
         val tone = if (chip.wet) pal.rain else pal.green
-        val shape = RoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(12.dp)
         Row(
           Modifier.height(28.dp)
             .background(tone.copy(alpha = if (chip.wet) 0.16f else 0.1f), shape)
@@ -436,7 +436,7 @@ private fun SunDaysBlock(days: List<DetailsBoard.SunDay>, pal: BoardPalette) {
       days.forEach { d ->
         val col = when (d.tone) { 2 -> sun; 1 -> mixSrgb(pal.t3, sun, 0.55f); else -> pal.t3 }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Text(d.name, color = if (d.today) pal.accent else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+          Text(d.name, color = if (d.today) pal.text else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(Modifier.size(6.dp).background(col, CircleShape))
             Text(d.text, color = col, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)

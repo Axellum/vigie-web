@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -314,9 +315,8 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
       val words = Words.dayCell(d, day)
       Column(
         Modifier.width(BAND_DAY.dp)
-          .clip(shape)
-          .background(VigieColors.Ink.copy(alpha = if (on) 0.12f else 0.05f))
-          .then(if (on) Modifier.border(2.dp, pal.accent, shape) else Modifier)
+          .background(VigieColors.Ink.copy(alpha = 0.05f), shape)
+          .chosenMark(on, shape, rest = Color.Transparent)
           .clickable { goTo(d) }
           .clearAndSetSemantics {
             contentDescription = words
@@ -331,7 +331,7 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
       ) {
-        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.accent else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
         if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
         Text(day?.tmaxC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(day?.tminC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)

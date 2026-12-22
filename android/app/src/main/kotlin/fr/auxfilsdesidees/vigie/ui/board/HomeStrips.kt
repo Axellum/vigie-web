@@ -484,7 +484,7 @@ private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height:
         Modifier.offset(x = cells.left(i).dp)
           .width(cells.width(i).dp)
           .height(height.dp)
-          .clip(RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(8.dp))
           .clickable(role = Role.Button, onClickLabel = label) { cells.open(i) }
           .semantics { contentDescription = cells.label(i) }
       )

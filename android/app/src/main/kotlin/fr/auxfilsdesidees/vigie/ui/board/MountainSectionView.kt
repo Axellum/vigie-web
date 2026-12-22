@@ -74,6 +74,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.chosenMark
+import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.max
 import kotlin.math.min
@@ -206,8 +208,8 @@ internal fun MountainSectionView(
         Box(
           Modifier.padding(start = 6.dp)
             .height(26.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .border(1.dp, pal.rule, RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, pal.rule, RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) {
               if (playing) playing = false
               else {
@@ -567,22 +569,21 @@ private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, 
   val measurer = rememberTextMeasurer()
   val n = r.hours.size
   val pillW = SeaBoard.pillWidth(false)
-  val pillBg = pillGround(pal)
   val snow = if (pal.theme == TempScale.Theme.Light) MountainInk.snowBarLight else pal.iconRoles["vg"] ?: pal.text
   Column {
     // Above the ribbon in the order of the touches (`zIndex`), as on the Mer.
     Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = (r.x(index) - pillW / 2).coerceIn(0f, max(0f, r.w - pillW - SeaBoard.NOW_BUTTON))
-      Row(Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).chosenMark(true, RoundedCornerShape(50)), verticalAlignment = Alignment.CenterVertically) {
         PillArrow("◀", index > 0, pal)
-        Text(label, color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         PillArrow("▶", index < n - 1, pal)
       }
       val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
       ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
       ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
       Box(
-        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, pal.rule, RoundedCornerShape(9.dp)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
+        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(50)).border(1.dp, pal.rule, RoundedCornerShape(50)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -617,8 +618,7 @@ private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, 
       r.bars.forEach { b -> drawRoundRect(if (b.snow) snow else pal.rainOf(b.mm), Offset(b.x * k, (r.h - 2 - b.h) * k), Size(b.w * k, b.h * k), CornerRadius(1f * k)) }
       r.days.forEach { d -> textMid(measurer, d.text, d.x.coerceIn(12f, r.w - 12f), r.h + labels - 3, 11f, pal.t2) }
       val cx = r.x(index) * k
-      drawLine(pal.accent, Offset(cx, 0f), Offset(cx, r.h * k), 3f * k, cap = StrokeCap.Round)
-      drawCircle(pal.accent, 6f * k, Offset(cx, r.h / 2 * k))
+      hourRing(cx, r.w * k / n, 0f, r.h * k, pal.accent)
     }
   }
 }

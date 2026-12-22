@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.After
@@ -310,11 +311,12 @@ class SeaSurfTest {
       val halo = pal.grounds.first()
       for (ink in listOf(pal.text, pal.t2)) assertTrue(name, TempScale.contrast(TempScale.readableOn(ink, listOf(halo)), halo) >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
-      // The switches (tabs, unit) and the profiles: the choice made on the text's colour, the others on the track.
-      val pressed = TempScale.contrast(pressedInk(pal), pal.text)
-      assertTrue("$name pressed: ${"%.2f".format(pressed)}", pressed >= 4.5)
-      val track = TempScale.contrast(pal.t2, switchTrack(pal))
-      assertTrue("$name track: ${"%.2f".format(track)}", track >= 4.5)
+      // The choice made in green on its veil, over the cards, the sheets and the bars of the map.
+      val veil = pal.accent.copy(alpha = CHOSEN_VEIL)
+      for (g in pal.grounds + palette.sheet + TempScale.over(palette.bar, palette.skyTop) + TempScale.over(palette.bar, palette.skyBottom)) {
+        val chosen = TempScale.contrast(pal.chosenInk, TempScale.over(veil, g))
+        assertTrue("$name chosen: ${"%.2f".format(chosen)}", chosen >= 4.5)
+      }
     }
   }
 }

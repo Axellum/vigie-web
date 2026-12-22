@@ -72,6 +72,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
+import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
@@ -202,7 +204,7 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
   Canvas(
     Modifier.fillMaxWidth()
       .height(h.dp)
-      .clip(RoundedCornerShape(14.dp))
+      .clip(RoundedCornerShape(12.dp))
       .onGloballyPositioned { seen = !it.boundsInWindow().isEmpty }
       // A touch on the scene sets it moving again, taken from nothing else (the page still scrolls under the finger).
       .pointerInput(Unit) {
@@ -344,7 +346,10 @@ internal fun cellGround(pal: BoardPalette): Color = pal.text.copy(alpha = 0.06f)
 /** The grounds a figure of the table is read on: each of the board's under the column's ground. */
 internal fun cellGrounds(pal: BoardPalette): List<Color> = pal.grounds.map { TempScale.over(cellGround(pal), it) }
 
-/** The colour of a figure of the table on its column ([chosen]: the column of the hour chosen, drawn in the text's colour). */
+/** The same for the column of the hour chosen, under its veil of green. */
+internal fun chosenGrounds(pal: BoardPalette): List<Color> = cellGrounds(pal).map { TempScale.over(pal.accent.copy(alpha = CHOSEN_VEIL), it) }
+
+/** The colour of a figure of the table on its column ([chosen]: the column of the hour chosen, under its veil). */
 internal fun cellInk(pal: BoardPalette, c: SeaScene.Cell, chosen: Boolean): Color {
   val raw =
     when (c.kind) {
@@ -355,16 +360,16 @@ internal fun cellInk(pal: BoardPalette, c: SeaScene.Cell, chosen: Boolean): Colo
       "waves" -> c.v?.let { v -> SeaScene.waveStep(v).takeIf { it > 0 }?.let { Step.Wind.raw(pal.theme)[it - 1] } }
       else -> null
     }
-  return if (chosen) TempScale.readableOn(raw ?: chosenInk(pal), listOf(pal.text)) else TempScale.readableOn(raw ?: pal.text, cellGrounds(pal))
+  return TempScale.readableOn(raw ?: pal.text, if (chosen) chosenGrounds(pal) else cellGrounds(pal))
 }
 
-/** The text of the column of the hour chosen, on the text's colour. */
-internal fun chosenInk(pal: BoardPalette): Color = TempScale.readableOn(pal.onPill, listOf(pal.text))
+/** The hour of the column of the hour chosen, in the green of the choice. */
+internal fun chosenHour(pal: BoardPalette): Color = TempScale.readableOn(pal.accent, chosenGrounds(pal))
 
 /**
  * The table of the hours around the hour chosen (the card's `marineTable`): a column of the names of the rows, then a column an
- * hour (its hour, its sky unless [sky] is false, its figures, each in the colour of its step), the hour chosen in the colour of
- * the text; a touch on a column chooses its hour ([onChoose], its index on the ribbon).
+ * hour (its hour, its sky unless [sky] is false, its figures, each in the colour of its step), the hour chosen ringed
+ * in green; a touch on a column chooses its hour ([onChoose], its index on the ribbon).
  */
 @Composable
 internal fun HoursTableView(t: SeaScene.Table, pal: BoardPalette, onChoose: (Int) -> Unit, sky: Boolean = true) {
@@ -391,17 +396,18 @@ internal fun HoursTableView(t: SeaScene.Table, pal: BoardPalette, onChoose: (Int
     }
     t.columns.forEach { c ->
       val chosen = c.index == t.chosen
-      val shape = RoundedCornerShape(10.dp)
+      val shape = RoundedCornerShape(8.dp)
       Column(
         Modifier.weight(1f)
           .clip(shape)
-          .background(if (chosen) pal.text else cellGround(pal))
+          .background(cellGround(pal))
+          .chosenMark(chosen, shape, rest = Color.Transparent)
           .clickable(role = Role.Button, onClickLabel = c.label) { onChoose(c.index) }
           .semantics { selected = chosen; contentDescription = c.label }
           .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        val ink = if (chosen) chosenInk(pal) else pal.text
+        val ink = if (chosen) chosenHour(pal) else pal.text
         Box(Modifier.height(rowH), contentAlignment = Alignment.Center) { Text(c.hour, color = ink, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1) }
         if (sky) Box(Modifier.height(28.dp).width(28.dp), contentAlignment = Alignment.Center) { if (c.kind != null) FamilyIcon(c.kind, 24.dp, pal) }
         c.cells.forEach { cell ->

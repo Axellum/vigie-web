@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.CloudOdds
@@ -64,11 +65,11 @@ import fr.auxfilsdesidees.vigie.data.RiverReading
 import fr.auxfilsdesidees.vigie.data.SargassumGases
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /*
  * The « Lieu » tab in the card of the head (sketch A chosen by the author on 01/12/2026): a chip per view that has something to
@@ -186,16 +187,12 @@ private fun Rule(pal: BoardPalette) {
   Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(pal.rule))
 }
 
-/** A block's title: a glyph, its name, a note on the right (« station à 4,3 km »). */
+/** A block's title, as on every page: its name in grey capitals, a note on the right (« station à 4,3 km »). */
 @Composable
-private fun Title(glyph: String?, name: String, note: String, pal: BoardPalette) {
+private fun Title(name: String, note: String, pal: BoardPalette) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    if (glyph != null) {
-      Glyph(glyph, 15, pal.t3)
-      Spacer(Modifier.width(6.dp))
-    }
-    Text(name, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-    if (note.isNotEmpty()) Text(note, color = pal.t3, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+    Text(name.uppercase(NearbyBoard.upperLocale()), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    if (note.isNotEmpty()) Text(note, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
   }
 }
 
@@ -236,22 +233,21 @@ private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
       Rule(pal)
     }
     n.thermo?.let { t ->
-      Title(null, t.title, t.note, pal)
+      Title(t.title, t.note, pal)
       Thermometer(t, w, if (n.measured != null) 230f else 280f, pal)
       Rule(pal)
     }
     n.rain?.let { r ->
+      Title(PlaceBoard.rainOfDayTitle(), "", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(PlaceBoard.rainOfDayTitle(), color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(8.dp))
-        Text(r.today, color = pal.rain, fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(r.today, color = pal.rain, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text(r.right, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Bold)
       }
       RecordRuler(r.todayMm, r.recordMm, r.label, w, pal.rain, pal)
     }
     n.measured?.let { m ->
       Rule(pal)
-      Title("thermo", m.title, m.note, pal)
+      Title(m.title, m.note, pal)
       Text(
         buildAnnotatedString {
           withStyle(SpanStyle(color = m.tminC?.let { pal.temperature(it) } ?: pal.t3, fontWeight = FontWeight.Bold)) { append(m.tminC?.let { "${HomeBoard.fmt(it)}°" } ?: "–") }
@@ -379,7 +375,7 @@ private fun RecordRuler(value: Double, record: Double, label: String, w: Float, 
 private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     p.river?.let { r ->
-      Title("goutte", r.name, r.km ?: "", pal)
+      Title(r.name, r.km ?: "", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         r.height?.let { Text(it, color = pal.text, fontSize = fs(26f), fontWeight = FontWeight.Bold) }
         r.flow?.let {
@@ -394,7 +390,7 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
       }
       r.note?.let { Note(it, pal) }
       if (r.others.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().border(1.dp, pal.rule, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().border(1.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           r.others.forEach { o ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(o.name, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -407,7 +403,7 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
     }
     p.well?.let { g ->
       if (p.river != null) Rule(pal)
-      Title("vagues", PlaceBoard.groundwaterTitle(), "Hub'Eau", pal)
+      Title(PlaceBoard.groundwaterTitle(), "Hub'Eau", pal)
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(g.words, color = g.tone?.let { pal.placeTone(it) } ?: pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         g.depth?.let { Text(it, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold) }
@@ -479,12 +475,12 @@ private fun SeasonGauge(share: Double?, w: Float, pal: BoardPalette) {
 private fun RisksView(p: PlaceBoard.RisksPage, pal: BoardPalette, onLink: (String) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
     if (p.natural.isNotEmpty()) {
-      Title("danger", PlaceBoard.naturalRisksTitle(), "Géorisques", pal)
+      Title(PlaceBoard.naturalRisksTitle(), "Géorisques", pal)
       p.natural.forEach { RiskLine(it, pal) }
     }
     if (p.technological.isNotEmpty()) {
       if (p.natural.isNotEmpty()) Rule(pal)
-      Title("danger", PlaceBoard.techRisksTitle(), "", pal)
+      Title(PlaceBoard.techRisksTitle(), "", pal)
       p.technological.forEach { RiskLine(it, pal) }
     }
     p.reportUrl?.let { url ->
@@ -516,12 +512,7 @@ private fun RiskLine(r: PlaceBoard.RiskRow, pal: BoardPalette) {
 @Composable
 private fun SargassumView(p: PlaceBoard.SargPage, w: Float, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Glyph("vagues", 19, pal.t2, 2.2f)
-      Spacer(Modifier.width(8.dp))
-      Text(PlaceBoard.sargTitle(), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-      p.day?.let { Text(it, color = pal.t3, fontSize = fs(12.5f), fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.padding(start = 8.dp).widthIn(max = 130.dp)) }
-    }
+    Title(PlaceBoard.sargTitle(), p.day ?: "", pal)
     Text(PlaceBoard.sargSubtitle(), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     p.communes.forEach { c ->
       Column {
@@ -588,7 +579,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
     p.edges.forEach { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
     if (p.clouds.isNotEmpty()) {
       Rule(pal)
-      Text(PlaceBoard.cloudsAtMaxTitle(), color = pal.text, fontSize = fs(14f), fontWeight = FontWeight.Bold)
+      Title(PlaceBoard.cloudsAtMaxTitle(), "", pal)
       p.clouds.forEach { r ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -615,7 +606,7 @@ private fun EclipseView(p: PlaceBoard.EclipsePage, pal: BoardPalette) {
       }
       p.note?.let { Note(it, pal) }
     }
-    Box(Modifier.fillMaxWidth().border(1.5.dp, pal.yellow.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Box(Modifier.fillMaxWidth().border(1.5.dp, pal.yellow.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
       Text(PlaceBoard.eclipseWarning(), color = pal.yellow, fontSize = fs(14f), fontWeight = FontWeight.Bold)
     }
     Credit(p.credit, pal)

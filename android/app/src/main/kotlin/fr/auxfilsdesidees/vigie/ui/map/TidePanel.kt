@@ -75,8 +75,11 @@ import fr.auxfilsdesidees.vigie.data.TideForce
 import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TideView
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Frise
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.chosenEdge
+import fr.auxfilsdesidees.vigie.ui.chosenWords
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.TimeZone
 import kotlin.math.PI
@@ -151,7 +154,7 @@ internal fun tideViewName(view: TideView): Int =
  */
 @Composable
 internal fun TideBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap: Boolean, brief: Boolean, onMore: () -> Unit, modifier: Modifier) {
-  val shape = RoundedCornerShape(20.dp)
+  val shape = RoundedCornerShape(22.dp)
   Column(
     // Less glass than the other bars: the lines and the labels of the tides would show through the sentence.
     modifier
@@ -216,12 +219,13 @@ private fun ViewChoice(view: TideView, onView: (TideView) -> Unit, modifier: Mod
       Box(
         Modifier.weight(if (v == TideView.Now) 1.15f else 1f)
           .heightIn(min = 38.dp)
-          .clip(RoundedCornerShape(10.dp))
-          .background(if (on) VigieColors.Accent else Color.Transparent)
+          .clip(RoundedCornerShape(8.dp))
+          .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else Color.Transparent)
+          .border(1.5.dp, if (on) chosenEdge else Color.Transparent, RoundedCornerShape(8.dp))
           .selectable(selected = on, role = Role.RadioButton) { onView(v) },
         contentAlignment = Alignment.Center,
       ) {
-        Text(stringResource(tideViewName(v)), color = if (on) VigieColors.OnPill else VigieColors.Text, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(stringResource(tideViewName(v)), color = if (on) chosenWords else VigieColors.Text, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
       }
     }
   }

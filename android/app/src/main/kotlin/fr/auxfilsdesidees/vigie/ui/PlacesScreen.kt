@@ -471,7 +471,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     placeholder = { Text(stringResource(R.string.search_hint), color = VigieColors.Text3) },
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3) },
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
-    shape = RoundedCornerShape(14.dp),
+    shape = RoundedCornerShape(12.dp),
     colors =
       OutlinedTextFieldDefaults.colors(
         focusedTextColor = VigieColors.Text,

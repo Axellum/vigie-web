@@ -60,7 +60,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -77,9 +76,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.zIndex
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.ui.chosenMark
+import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -236,9 +238,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
         return@forEachIndexed
       }
       Box(
-        Modifier.clip(shape)
-          .background(if (on) pal.accent.copy(alpha = 0.14f) else Color.Transparent)
-          .border(1.5.dp, if (on) pal.accent else pal.rule, shape)
+        Modifier.chosenMark(on, shape)
           .clickable { onSelect(i) }
           .semantics {
             role = Role.Tab
@@ -246,7 +246,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
           }
           .padding(horizontal = 13.dp, vertical = 5.dp)
       ) {
-        Text(label, color = if (on) pal.accent else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (on) pal.chosenInk else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
       }
     }
   }
@@ -256,7 +256,7 @@ private fun BeachTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
 private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSelect: () -> Unit) {
   val shape = RoundedCornerShape(999.dp)
   Row(
-    Modifier.height(IntrinsicSize.Min).clip(shape).background(pal.accent.copy(alpha = 0.14f)).border(1.5.dp, pal.accent, shape),
+    Modifier.height(IntrinsicSize.Min).chosenMark(true, shape),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(
@@ -267,7 +267,7 @@ private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSele
         }
         .padding(start = 13.dp, end = 4.dp, top = 5.dp, bottom = 5.dp)
     ) {
-      Text(label, color = pal.accent, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1)
+      Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
     }
     Box(
       Modifier.padding(end = 3.dp).width(26.dp).fillMaxHeight().clip(shape).clickable(role = Role.Button, onClickLabel = star.label, onClick = star.onClick).semantics { contentDescription = star.label },
@@ -538,9 +538,6 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
   return out
 }
 
-/** The pill of the cursor: the green of the hour, darkened or lightened until its words read at 4.5 to 1 on it. */
-internal fun pillGround(pal: BoardPalette): Color = TempScale.readableOn(pal.accent, listOf(pal.onPill))
-
 /**
  * The ribbon of the 72 hours (the card's `marineRibbonBox`): a title, the pill of the hour chosen with an arrow each side (an
  * hour each) and « Maintenant » on its right, then the ribbon, where a finger, a touch or the arrows move the one cursor
@@ -572,7 +569,6 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       Triple(tide, r.wind.map(::line), r.gusts.map(::line))
     }
   val pillW = SeaBoard.pillWidth(wide)
-  val pillBg = pillGround(pal)
   val n = r.hours.size
   Column {
     SectionHeader(SeaBoard.ribbonTitle(), pal) {
@@ -583,18 +579,18 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
     Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = SeaBoard.pillLeft(r, index, wide)
       Row(
-        Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).clip(RoundedCornerShape(12.dp)).background(pillBg),
+        Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).chosenMark(true, RoundedCornerShape(50)),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         PillArrow("◀", index > 0, pal)
-        Text(label, color = pal.onPill, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         PillArrow("▶", index < n - 1, pal)
       }
       val (earlier, later) = SeaBoard.arrowTouches(left, pillW, r.w)
       ArrowTouch(earlier, SeaBoard.ribbonPrev(), index > 0) { onIndex(index - 1) }
       ArrowTouch(later, SeaBoard.ribbonNext(), index < n - 1) { onIndex(index + 1) }
       Box(
-        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, pal.rule, RoundedCornerShape(9.dp)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
+        Modifier.align(Alignment.TopEnd).height(23.dp).clip(RoundedCornerShape(50)).border(1.dp, pal.rule, RoundedCornerShape(50)).clickable(role = Role.Button) { onIndex(0) }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(SeaBoard.ribbonNow(), color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -653,7 +649,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
       // now (dotted), then the one cursor and its dots on the tide and the wind
       r.nowX?.let { x -> drawLine(pal.t2, Offset(x * k, (r.tideTop - 2) * k), Offset(x * k, r.bottom * k), strokeWidth = 1.5f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 3 * k))) }
       val cx = r.x(index) * k
-      drawLine(pal.accent, Offset(cx, 0f), Offset(cx, r.bottom * k), strokeWidth = 2.2f * k)
+      hourRing(cx, r.w * k / n, 0f, r.bottom * k, pal.accent)
       r.tideY[index]?.let { y ->
         drawCircle(halo, 7f * k, Offset(cx, y * k))
         drawCircle(pal.accent, 5f * k, Offset(cx, y * k))
@@ -673,7 +669,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
 @Composable
 internal fun PillArrow(glyph: String, on: Boolean, pal: BoardPalette) {
   Box(Modifier.width(SeaBoard.ARROW_W.dp).fillMaxHeight().clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-    Text(glyph, color = pal.onPill.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
+    Text(glyph, color = pal.chosenInk.copy(alpha = if (on) 1f else 0.35f), fontSize = fs(11f), maxLines = 1)
   }
 }
 

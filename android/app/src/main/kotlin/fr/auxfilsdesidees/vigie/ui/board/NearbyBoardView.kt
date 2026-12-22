@@ -49,7 +49,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.Lang
@@ -61,6 +60,8 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.AlertButton
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
+import java.util.Locale
 
 /*
  * The Plages and Pistes tab, in the card of the head (the sketches chosen by the author on 28/11/2026): chips (« Autour »
@@ -110,7 +111,7 @@ fun NearbyChips(chips: List<NearbyChip>, selected: Int, onSelect: (Int) -> Unit)
       val edge = if (on) pal.accent else pal.rule
       Row(
         Modifier.clip(shape)
-          .background(if (on) pal.accent.copy(alpha = 0.14f) else Color.Transparent)
+          .background(if (on) pal.accent.copy(alpha = CHOSEN_VEIL) else Color.Transparent)
           .then(
             if (c.more) Modifier.drawBehind { drawRoundRect(edge, style = Stroke(1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * density, 3 * density))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }
             else Modifier.border(1.5.dp, edge, shape)
@@ -125,7 +126,7 @@ fun NearbyChips(chips: List<NearbyChip>, selected: Int, onSelect: (Int) -> Unit)
         horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         if (c.kept) Icon(painterResource(R.drawable.ic_star), null, tint = pal.nearbyTone("sun"), modifier = Modifier.size(13.dp))
-        Text(c.label, color = if (on) pal.accent else if (c.more) pal.t3 else pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(c.label, color = if (on) pal.chosenInk else if (c.more) pal.t3 else pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
     }
   }
@@ -599,7 +600,7 @@ private fun LevelBlock(level: Int, b: AvalancheBulletin, pal: BoardPalette, modi
   Frame(modifier) {
     Title(NearbyBoard.avalanchesHereTitle(), "", pal)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Box(Modifier.size(36.dp).background(col, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(36.dp).background(col, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
         Text("$level", color = pal.onPill, fontSize = fs(20f), fontWeight = FontWeight.Bold)
       }
       Column(Modifier.weight(1f)) {

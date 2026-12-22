@@ -30,9 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -164,7 +164,7 @@ internal fun NamingForm(
       placeholder = { Text(stringResource(R.string.place_name_hint), color = VigieColors.Text3) },
       keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
       keyboardActions = KeyboardActions(onDone = { if (ready) onKeep() }),
-      shape = RoundedCornerShape(14.dp),
+      shape = RoundedCornerShape(12.dp),
       colors =
         OutlinedTextFieldDefaults.colors(
           focusedTextColor = VigieColors.Text,
@@ -199,13 +199,13 @@ internal fun NamingForm(
           Modifier.weight(1f)
             .heightIn(min = 44.dp)
             .clip(box)
-            .background(if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.06f), box)
-            .border(1.dp, if (on) VigieColors.Accent else VigieColors.Rule, box)
+            .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.06f), box)
+            .border(1.dp, if (on) chosenEdge else VigieColors.Rule, box)
             .selectable(selected = on, role = Role.RadioButton) { onIcon(choice) }
             .padding(vertical = 10.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Icon(painterResource(iconRes(choice)), stringResource(iconName(choice)), tint = if (on) VigieColors.OnPill else VigieColors.Text2, modifier = Modifier.size(22.dp))
+          Icon(painterResource(iconRes(choice)), stringResource(iconName(choice)), tint = if (on) chosenWords else VigieColors.Text2, modifier = Modifier.size(22.dp))
         }
       }
     }
@@ -215,7 +215,7 @@ internal fun NamingForm(
       Text(stringResource(R.string.place_home_note), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      val shape = RoundedCornerShape(14.dp)
+      val shape = RoundedCornerShape(12.dp)
       Text(
         stringResource(R.string.map_undo),
         color = VigieColors.Text,
@@ -282,11 +282,11 @@ internal fun PlacesMenuItems(app: AppState, shownKey: String?, onPick: (Int) -> 
   Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     app.choices.places.forEachIndexed { i, f ->
       val on = f.key == shownKey
-      val shape = RoundedCornerShape(14.dp)
+      val shape = RoundedCornerShape(12.dp)
       Row(
         Modifier.fillMaxWidth()
           .clip(shape)
-          .then(if (on) Modifier.background(VigieColors.Ink.copy(alpha = 0.06f), shape).border(1.5.dp, VigieColors.Accent, shape) else Modifier)
+          .then(if (on) Modifier.background(VigieColors.Ink.copy(alpha = 0.06f), shape).border(1.5.dp, chosenEdge, shape) else Modifier)
           .selectable(selected = on, role = Role.RadioButton) { onPick(i) }
           .heightIn(min = 56.dp)
           .padding(horizontal = 10.dp, vertical = 6.dp),

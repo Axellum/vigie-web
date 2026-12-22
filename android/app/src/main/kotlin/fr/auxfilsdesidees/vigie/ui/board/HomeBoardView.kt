@@ -271,7 +271,7 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
   val col = toneColour(pal, g.tone)
   val mini = z < 0.75f
   val small = z < 0.9f
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(12.dp)
   val gap = (if (mini) 3 else if (small) 4 else 5).dp
   val unit = fs(if (mini) 8.5f else 9.5f)
   Row(
@@ -422,7 +422,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
   val measurer = rememberTextMeasurer()
   val gw = w - 18 - 70
   val sh = h - 8
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth().height(h.dp).background(VigieColors.Ink.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -619,7 +619,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
 private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
   val col = pal.tone(s.tone)
   val neutral = s.tone == "neutre"
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
       .background(if (neutral) Color.Transparent else col.copy(alpha = 0.2f), shape)
@@ -653,7 +653,7 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
 /** What the chevron of a title that opens takes after it (its gap and its 12 px), in dp. */
 internal const val TITLE_CHEVRON = 14f
 
-/** The title of a block: its name in capitals on the left, a legend on the right; a small chevron after it where it [open]s something. */
+/** The title of a block: its name in capitals on the left, a legend on the right; a small green chevron after it where it [open]s something. */
 @Composable
 internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? = null, right: @Composable () -> Unit) {
   Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -662,7 +662,7 @@ internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? 
     else
       Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.day_open), onClick = open), verticalAlignment = Alignment.CenterVertically) {
         title()
-        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.t3, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
+        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
       }
     right()
   }

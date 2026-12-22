@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -87,7 +88,8 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
             Box(
               Modifier.weight(1f)
                 .clip(shape)
-                .background(if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.08f), shape)
+                .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.08f), shape)
+                .border(1.5.dp, if (on) chosenEdge else Color.Transparent, shape)
                 .selectable(selected = on, role = Role.RadioButton) { store.set(chosen.copy(mode = m)) }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = 6.dp),
@@ -95,7 +97,7 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
             ) {
               Text(
                 stringResource(modeLabel(m)),
-                color = if (on) VigieColors.OnPill else VigieColors.Text,
+                color = if (on) chosenWords else VigieColors.Text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
@@ -116,15 +118,15 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
 /** A theme to choose: a small page in its colours (its sky, two glass cards, the accent of the boards), its name and its word. */
 @Composable
 private fun ThemeCard(theme: AppTheme, p: AppPalette, on: Boolean, modifier: Modifier, onChoose: () -> Unit) {
-  val shape = RoundedCornerShape(14.dp)
-  val mini = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(12.dp)
+  val mini = RoundedCornerShape(8.dp)
   val card = RoundedCornerShape(5.dp)
   val accent = p.boardAccent ?: (if (p.light) BoardPalette.Light.accent else BoardPalette.Dark.accent)
   Column(
     modifier
       .clip(shape)
-      .background(if (on) VigieColors.Accent.copy(alpha = 0.10f) else VigieColors.Ink.copy(alpha = 0.05f), shape)
-      .border(if (on) 2.dp else 1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.05f), shape)
+      .border(if (on) 2.dp else 1.dp, if (on) chosenEdge else VigieColors.GlassBorder, shape)
       .selectable(selected = on, role = Role.RadioButton, onClick = onChoose)
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -138,7 +140,7 @@ private fun ThemeCard(theme: AppTheme, p: AppPalette, on: Boolean, modifier: Mod
       Box(Modifier.fillMaxWidth(0.7f).height(12.dp).background(p.glass, card).border(1.dp, p.glassBorder, card))
       Box(Modifier.width(26.dp).height(4.dp).background(accent, RoundedCornerShape(2.dp)))
     }
-    Text(stringResource(themeLabel(theme)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+    Text(stringResource(themeLabel(theme)), color = if (on) chosenWords else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
     Text(stringResource(themeTag(theme)), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
   }
 }

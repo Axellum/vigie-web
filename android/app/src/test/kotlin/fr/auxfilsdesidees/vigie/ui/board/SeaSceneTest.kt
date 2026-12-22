@@ -289,12 +289,12 @@ class SeaSceneTest {
       for (c in cells) {
         val on = cellGrounds(pal).minOf { TempScale.contrast(cellInk(pal, c, false), it) }
         assertTrue("$name ${c.kind} ${c.text}: ${"%.2f".format(on)}", on >= 4.5)
-        val chosen = TempScale.contrast(cellInk(pal, c, true), pal.text)
+        val chosen = chosenGrounds(pal).minOf { TempScale.contrast(cellInk(pal, c, true), it) }
         assertTrue("$name ${c.kind} ${c.text} chosen: ${"%.2f".format(chosen)}", chosen >= 4.5)
       }
-      // The hours on their columns, the hour chosen on the text's colour, the names of the rows on the board.
+      // The hours on their columns, the hour chosen on its veil, the names of the rows on the board.
       assertTrue(name, cellGrounds(pal).minOf { TempScale.contrast(pal.text, it) } >= 4.5)
-      assertTrue(name, TempScale.contrast(chosenInk(pal), pal.text) >= 4.5)
+      assertTrue(name, chosenGrounds(pal).minOf { TempScale.contrast(chosenHour(pal), it) } >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
       // The temperatures under the scene, on the board.
       for (t in temps) for (d in 0..1) {

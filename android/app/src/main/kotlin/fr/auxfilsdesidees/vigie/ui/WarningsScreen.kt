@@ -84,7 +84,7 @@ internal fun WarningBanner(
             stringResource(R.string.vigil_stale_unknown, readTime)
           else -> stringResource(R.string.vigil_unknown_short)
         }
-      val shape = RoundedCornerShape(18.dp)
+      val shape = RoundedCornerShape(22.dp)
       val label = stringResource(R.string.vigil_open)
       Column(
         Modifier.fillMaxWidth()
@@ -121,7 +121,7 @@ internal fun WarningBanner(
     Vigil.Status.LastKnownWarnings -> Unit
   }
   val color = VigieColors.warning(view.level)
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(22.dp)
   val until = view.until?.let { Vigil.until(it, nowUtc, offsetS) } ?: stringResource(R.string.vigil_no_end)
   val label = stringResource(R.string.vigil_open)
   Column(
@@ -439,7 +439,7 @@ internal fun hazardPresentation(report: HazardCoverage.Report): HazardCoveragePr
 @Composable
 internal fun HazardNotice(report: HazardCoverage.Report, onClick: () -> Unit) {
   val view = hazardPresentation(report)
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
       .clip(shape)

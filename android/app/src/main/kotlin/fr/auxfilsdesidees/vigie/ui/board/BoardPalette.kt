@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -68,6 +69,9 @@ internal data class BoardPalette(
 
   /** The colour of a temperature as written with [digits] decimals ([TempScale]); [t2] without one. */
   fun temperature(t: Double?, digits: Int = 0): Color = if (t == null) t2 else temps.of(t, digits)
+
+  /** The words of what is chosen: the green, readable on its veil over each ground ([CHOSEN_VEIL]). */
+  val chosenInk: Color by lazy { TempScale.readableOn(accent, grounds.map { TempScale.over(accent.copy(alpha = CHOSEN_VEIL), it) }) }
 
   /** The colour of the bar of a rain rate in mm per hour, on the one scale of the rain ([rainBar]). */
   fun rainOf(mmH: Double): Color = rainBar(theme, mmH)
