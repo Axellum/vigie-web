@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
 import fr.auxfilsdesidees.vigie.widget.BoardArt.Weight
@@ -222,7 +223,7 @@ internal object RainArt {
 
     private fun level(w: RainFirst.Warning) = colors.tone(if (w.level == "RED") "red" else if (w.level == "ORANGE") "orange" else "yellow")
 
-    private fun icon(kind: String?, x: Float, y: Float, side: Float) = with(BoardArt) { with(on) { familyIcon(kind, (x + side / 2).px, (y + side / 2).px, side.px, colors.boardPalette()) } }
+    private fun icon(kind: String?, x: Float, y: Float, side: Float) = with(BoardArt) { with(on) { familyIcon(kind, (x + side / 2).px, (y + side / 2).px, side.px, colors.boardPalette(), IconStyle.Meridien) } }
 
     private fun box(colour: Color, x: Float, y: Float, w: Float, h: Float, r: Float) =
       with(BoardArt) { with(on) { drawRoundRect(colour, Offset(x.px, y.px), Size(w.px, h.px), CornerRadius(r.px)) } }
