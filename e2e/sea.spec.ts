@@ -282,6 +282,8 @@ test('a position that comes after the page was left does not touch the next page
 		};
 	});
 	await page.goto('/sea/surf#47.658,-2.76,50');
+	// The place is read in the browser: once it is said, the page answers a touch.
+	await expect(page.getByRole('button', { name: 'Près de votre lieu' })).toBeVisible();
 	await page.getByRole('button', { name: 'Autour de ma position' }).click();
 	await page.waitForFunction(() => 'answer' in window);
 	await page.getByTestId('site-dock').locator('[data-view="mountain"]').click();
