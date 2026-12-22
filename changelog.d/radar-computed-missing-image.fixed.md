@@ -1,0 +1,1 @@
+- Rain radar: while playing, an image computed between two measured ones that turns out to be missing is skipped. The site answered 404 for it, which the map draws as an empty tile without a word: a sky without rain, for a tenth of a second. It is now a 410.

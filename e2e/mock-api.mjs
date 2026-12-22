@@ -417,7 +417,16 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'radar-tile.png')));
 		return;
 	}
-	if (/^\/v1\/radar\/north-america\/computed\/\d+\/\d+\/\d+\/\d+\/\d+\/\d+\.png$/.test(url.pathname)) {
+	const computedTile = /^\/v1\/radar\/north-america\/computed\/(\d+)\/\d+\/(\d+)\/\d+\/\d+\/\d+\.png$/.exec(
+		url.pathname
+	);
+	// The third image after each measured one is missing, as when the gateway has just purged one of the two.
+	if (computedTile && Number(computedTile[2]) - Number(computedTile[1]) === 180) {
+		res.writeHead(404, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ detail: 'no such computed radar tile' }));
+		return;
+	}
+	if (computedTile) {
 		res.writeHead(200, { 'content-type': 'image/png', 'x-radar-computed': '1' });
 		res.end(readFileSync(join(dir, 'radar-tile.png')));
 		return;

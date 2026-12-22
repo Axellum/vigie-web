@@ -2445,7 +2445,8 @@
 					// loaded in the new view, once MapLibre has drawn its first frame (its effect has run by then). A later move
 					// waits for its own frame.
 					radarLoaded.clear();
-					radarFailed.clear();
+					// Not `radarFailed`: MapLibre does not ask again for a tile in error that is still in view, so an image still mounted
+					// would pass for ready with a hole in it. The failure goes with its source (syncRadar).
 					radarViewPending = true;
 					const move = ++radarMoves;
 					map?.once('render', () => {
