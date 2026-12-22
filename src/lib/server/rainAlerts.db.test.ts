@@ -574,13 +574,13 @@ describe('the rules of a device', () => {
 		const nameOf = async (zone: string) =>
 			(await sql<{ name: string }[]>`select name from zones where id = ${zone}`)[0].name;
 		// The home saved after « Ici » was there: the rule is on the older of their two zones.
-		await send([home('ORANGE'), lorient]);
+		await send([home('YELLOW'), lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));
 		await sql`update alert_rules set last_event_utc = now(), dry_since = now() where device_id = ${d.id}`;
 		const first = await ruleRow(d.id);
 		expect(await nameOf(first.zone_id)).toBe('Lorient');
 
-		// The bell of the home on « jamais », its zone made again: the same rule, with what it was told.
+		// The bell of the home on « jamais »: the same rule, with what it was told.
 		await send([home('NONE'), lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));
 		expect(await ruleRow(d.id)).toMatchObject({ id: first.id, last_event_utc: first.last_event_utc });
@@ -598,6 +598,17 @@ describe('the rules of a device', () => {
 		const again = await ruleRow(d.id);
 		expect(again).toMatchObject({ id: first.id, last_event_utc: first.last_event_utc });
 		expect(await nameOf(again.zone_id)).toBe('Port de Lorient');
+		// Sent after « Ici » or before, its bell off: the rule still has the name of the home.
+		for (const places of [
+			[lorient, home('NONE')],
+			[home('YELLOW'), lorient]
+		]) {
+			await send(places);
+			await setDeviceRules(sql, d.id, rules(lorient));
+			const same = await ruleRow(d.id);
+			expect(same.id).toBe(first.id);
+			expect(await nameOf(same.zone_id)).toBe('Port de Lorient');
+		}
 		await removeAppDevice(sql, d.secret);
 	});
 

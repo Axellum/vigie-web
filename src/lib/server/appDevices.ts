@@ -97,16 +97,8 @@ function parsePlace(value: unknown): AppPlace | null {
 	return place;
 }
 
-/** Whether what `b` asks for is told by `a` already: the same circle, with a level as low or lower. */
-const covers = (a: AppPlace, b: AppPlace): boolean =>
-	a.lat === b.lat &&
-	a.lon === b.lon &&
-	a.radiusKm === b.radiusKm &&
-	(b.minLevel === 'NONE' ||
-		(a.minLevel !== 'NONE' && MIN_LEVELS.indexOf(a.minLevel) <= MIN_LEVELS.indexOf(b.minLevel)));
-
-/** The app's JSON, checked: the first problem otherwise. A place at the same point and radius as one before it is the same
- *  place, unless its bell follows more: « Ici » at a home kept for its rain alone, or told from orange on, keeps its own. */
+/** The app's JSON, checked: the first problem otherwise. Two places at the same point stay two: « Ici » at a home keeps its
+ *  own bell, and what it was told goes with it when it leaves. */
 export function parseAppDevice(body: unknown): AppDeviceInput | AppDeviceError {
 	const o = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
 	if (!o) return new AppDeviceError('body');
@@ -117,7 +109,7 @@ export function parseAppDevice(body: unknown): AppDeviceInput | AppDeviceError {
 	for (const item of list) {
 		const place = parsePlace(item);
 		if (!place) return new AppDeviceError('places');
-		if (!places.some((p) => covers(p, place))) places.push(place);
+		places.push(place);
 	}
 	return {
 		token: o.token,
@@ -183,6 +175,7 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 	const zones = await tx<
 		{
 			id: string;
+			name: string;
 			lat: number;
 			lon: number;
 			radius_km: number;
@@ -190,32 +183,43 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 			kinds: string[];
 			baseline_done: boolean;
 		}[]
-	>`select id, lat, lon, radius_km, min_level, kinds, baseline_done from zones where device_id = ${deviceId}`;
+	>`
+		select id, name, lat, lon, radius_km, min_level, kinds, baseline_done from zones
+		where device_id = ${deviceId} order by created_at, id`;
 	const same = (z: (typeof zones)[number], p: AppPlace) =>
 		z.lat === p.lat &&
 		z.lon === p.lon &&
 		z.radius_km === p.radiusKm &&
 		z.min_level === levelOf(p) &&
 		(z.kinds.length === 0) === (p.minLevel === 'NONE');
-	const staying = zones.filter((z) => places.some((p) => same(z, p)));
+	// Each place finds its own zone. Of two at one point, the place that stayed goes before the one that has just come, and
+	// a zone goes to its name first.
+	const own = new Map<AppPlace, (typeof zones)[number]>();
+	const staying: typeof zones = [];
+	const claim = (p: AppPlace, named: boolean) => {
+		const zone = zones.find((z) => !staying.includes(z) && same(z, p) && (!named || z.name === p.name));
+		if (own.has(p) || !zone) return;
+		own.set(p, zone);
+		staying.push(zone);
+	};
+	for (const moved of [false, true])
+		for (const named of [true, false])
+			for (const p of places) if ((p.moved === true) === moved) claim(p, named);
 	const bells = zones.filter((z) => z.kinds.length > 0);
 	const left = bells.filter((z) => !staying.includes(z));
-	// The place that moved is one of those that left; none did when it was at the point of another place, whose zone was
-	// then its own too, with what it had in silence.
+	// The place that moved is one of those that left; none did when it shared the zone of another place at its point (a
+	// phone whose zones date from when two places at one point were one), with what it had in silence.
 	const follows = (left.length ? left : bells).some((z) => z.baseline_done);
-	const kept = new Set<string>();
-	const now: { id: string; lat: number; lon: number }[] = [];
+	const now: { id: string; name: string; lat: number; lon: number }[] = [];
 	for (const p of places) {
-		const zone = zones.find((z) => !kept.has(z.id) && same(z, p));
+		const zone = own.get(p);
 		if (zone) {
-			kept.add(zone.id);
-			now.push(zone);
+			now.push({ ...zone, name: p.name });
 			await tx`update zones set name = ${p.name} where id = ${zone.id}`;
 			continue;
 		}
 		const id = randomUUID();
-		kept.add(id);
-		now.push({ id, lat: p.lat, lon: p.lon });
+		now.push({ id, name: p.name, lat: p.lat, lon: p.lon });
 		await tx.unsafe(
 			`insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, baseline_done, geom)
 			values ($1, $2, $3, 'circle', $4, $5, $6::float8, $7::float8, $8::int, $9,
@@ -224,12 +228,13 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 		);
 		if (follows && p.moved) await carryHistory(tx, deviceId, id, left.length ? staying.map((z) => z.id) : []);
 	}
-	const gone = zones.filter((z) => !kept.has(z.id));
+	const gone = zones.filter((z) => !staying.includes(z));
 	// A place whose bell changed (its radius or level) is a new zone at the same point: its alerts on criteria (rainAlerts.ts),
 	// which watch the point, follow it with what they were told. So do those on the zone of « Ici » at the point of a place
 	// that stays.
 	for (const z of gone) {
-		const next = now.find((m) => m.lat === z.lat && m.lon === z.lon);
+		const there = now.filter((m) => m.lat === z.lat && m.lon === z.lon);
+		const next = there.find((m) => m.name === z.name) ?? there[0];
 		if (next)
 			await tx`
 				update alert_rules r set zone_id = ${next.id} where r.zone_id = ${z.id}

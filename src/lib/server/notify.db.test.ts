@@ -1386,7 +1386,7 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 				if (parsed instanceof AppDeviceError) throw parsed;
 				return parsed;
 			};
-			// Two places at one point are one zone (parseAppDevice): the bells of both were set under the same warnings.
+			// The bells of both were set under the same warnings.
 			const secret = await registerAppDevice(sql, both(pau), 100);
 			const shown = phone();
 			await run(morning, bulletin(RECORDED_STAMP, morning));
@@ -1395,7 +1395,7 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			expect(told(shown)).toEqual([]);
 		});
 
-		describe('at the point of another place with another bell', () => {
+		describe('at the point of another place', () => {
 			// The app sends the town as the name of « Ici »: at home, both places have the same.
 			const phoneAndHome = async (minLevel: string, start: object) => {
 				const token = makeToken('bells');
@@ -1438,6 +1438,19 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 				await go(sabres);
 				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
 				expect(told(shown)).toEqual(['40-2', '40-3', '40-9']);
+			});
+
+			it('keeps what it was told when it passes by a home with the same bell', async () => {
+				const { shown, go } = await phoneAndHome('YELLOW', navarrenx);
+				await go(sabres);
+				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual(['40-2', '40-3', '40-9']);
+				await go(pau);
+				await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual([]);
+				await go(sabres);
+				await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+				expect(told(shown)).toEqual([]);
 			});
 
 			it('has its own level: a home told from orange on says nothing of the yellow, and one notification names them once', async () => {

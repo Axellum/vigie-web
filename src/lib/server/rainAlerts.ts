@@ -437,7 +437,7 @@ export async function setDeviceRules(sql: Sql, deviceId: string, rules: RuleInpu
 		const kept = new Set<string>();
 		for (const rule of rules) {
 			if (onPlace(rule)) {
-				// Two places may be at the point, « Ici » and a home with another bell: the rule stays on the zone it has.
+				// Two places may be at the point, a home and « Ici »: the rule stays on the zone it has.
 				const there = zones.filter((z) => z.lat === rule.lat && z.lon === rule.lon);
 				const has = (z: { id: string }) => existing.some((e) => e.zone_id === z.id && e.kind === rule.kind);
 				const zone = there.find(has) ?? there[0];

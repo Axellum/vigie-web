@@ -113,8 +113,8 @@ describe('what the app sends', () => {
 		expect(code({ ...ok, places: many })).toBe('places');
 	});
 
-	it('keeps a point to about 1 km, a radius of 10 km and every level by default, and one place per point', () => {
-		const parsed = device([lorient, { ...lorient, name: 'Lorient again', lat: 47.749 }], {
+	it('keeps a point to about 1 km, and a radius of 10 km and every level by default', () => {
+		const parsed = device([lorient], {
 			lang: 'en',
 			timeZone: 'Europe/Paris',
 			quietHours: true
@@ -126,16 +126,31 @@ describe('what the app sends', () => {
 		expect(device([], { timeZone: 'Mars/Olympus' }).timeZone).toBeNull();
 	});
 
-	it('keeps both places at one point when the second follows more than the first', () => {
-		const levels = (...minLevels: string[]) =>
-			device(minLevels.map((minLevel) => ({ ...lorient, minLevel }))).places.map((p) => p.minLevel);
-		// A home kept for its rain alone, or told from orange on, and « Ici » with every warning.
-		expect(levels('NONE', 'YELLOW')).toEqual(['NONE', 'YELLOW']);
-		expect(levels('ORANGE', 'YELLOW')).toEqual(['ORANGE', 'YELLOW']);
-		expect(levels('NONE', 'RED', 'ORANGE', 'YELLOW', 'NONE')).toEqual(['NONE', 'RED', 'ORANGE', 'YELLOW']);
-		// One place already told of what the other asks for is enough.
-		expect(levels('YELLOW', 'ORANGE', 'YELLOW', 'NONE')).toEqual(['YELLOW']);
-		expect(levels('NONE', 'NONE')).toEqual(['NONE']);
+	it('keeps for each of two places at one point its own zone, whatever their order and their bells', async () => {
+		const home = { ...lorient, name: 'Maison' };
+		const vannes = { name: 'Vannes', lat: 47.66, lon: -2.76 };
+		const secret = await registerAppDevice(sql, device([home, vannes]), 100);
+		const id = await idOf(secret);
+		const ids = async () => Object.fromEntries((await zonesOf(id)).map((z) => [z.name, z.id]));
+		await sql`update zones set baseline_done = true where device_id = ${id}`;
+		const before = await ids();
+
+		// « Ici » comes to the home, sent before it: it does not take its zone.
+		const here = { ...lorient, moved: true };
+		await updateAppDevice(sql, secret, device([here, home]));
+		const both = await ids();
+		expect(both.Maison).toBe(before.Maison);
+		expect(both.Lorient).not.toBe(before.Vannes);
+		// The same call again, then without the word of the app: the same zones.
+		await updateAppDevice(sql, secret, device([here, home]));
+		expect(await ids()).toEqual(both);
+		await updateAppDevice(sql, secret, device([lorient, home]));
+		expect(await ids()).toEqual(both);
+		// The bell of the home changes: only its own zone is made again.
+		await updateAppDevice(sql, secret, device([lorient, { ...home, minLevel: 'NONE' }]));
+		expect((await ids()).Lorient).toBe(both.Lorient);
+		expect((await ids()).Maison).not.toBe(both.Maison);
+		await removeAppDevice(sql, secret);
 	});
 
 	it('takes a place without official warning, for its alerts on criteria: a zone of no kind, matched by nothing', async () => {
