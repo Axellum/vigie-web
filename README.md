@@ -30,7 +30,7 @@ Public instance: <https://vigie.auxfilsdesidees.fr>
 - "near me": for a place (found by name, the browser's position, a click on the map, or the page's address), the official
   warnings that hold it, the hazards around it, its weather, sea, surf spots, sky and air, in cards that a profile (surf,
   mountain, garden…) orders, with the place in one sentence; the place stays in the browser, only a position
-  rounded to the weather grid (about 5 km) is sent, for the weather and the name of the place; places can be followed without an account,
+  rounded to the weather grid (about 5 km) is sent, for the weather; places can be followed without an account,
   in the browser only;
 - the state of each source, its licence and its credit;
 - accounts, by invitation, with passkeys (no password, no e-mail), when the server has a database: export and
