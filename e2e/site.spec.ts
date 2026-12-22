@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
+import { openRow, openSettings, row } from './near';
 import { closeLayers, closeSources, expandDrawer, jumpView, openLayers, openSources } from './layers';
 import { creditText } from '../src/lib/credits';
 
@@ -315,10 +316,10 @@ test('the ribbon of the top leads to a followed place in one click, with its tem
 	await expect(page).toHaveURL(/\/home#43\.48,-1\.56,100$/);
 	await expect(page.getByRole('region', { name: 'Maintenant · Biarritz' })).toBeVisible();
 	await page.goto('/near#45.924,6.869,300');
-	await expect(page.getByRole('heading', { level: 2, name: 'Chamonix' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Chamonix' })).toBeVisible();
 	await ribbon.getByRole('link', { name: /Biarritz/ }).click();
 	await expect(page).toHaveURL(/\/near#43\.48,-1\.56,100$/);
-	await expect(page.getByRole('heading', { level: 2, name: 'Biarritz' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Biarritz' })).toBeVisible();
 	await expect(ribbon.getByRole('link', { name: /Biarritz/ })).toHaveAttribute('aria-current', 'page');
 });
 
@@ -547,27 +548,23 @@ test('a massif is a line on the home map and the whole bulletin on "near me", ea
 	expect(count('drought'), 'home map').toBe(0);
 	// Near me: the bulletin in full is asked, once, and drawn.
 	await page.goto('/near?lang=fr#45.92,6.87,50');
-	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible({ timeout: 15_000 });
-	const card = page.locator('section.near-card').filter({ hasText: 'Avalanches : danger 3 · Marqué' });
-	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
+	const card = await openRow(page, 'avalanche');
+	await expect(card.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
 	await expect(card.getByText('Secteur : Mont-Blanc')).toBeVisible();
 	await page.waitForTimeout(1000);
 	expect(count('avalanches'), 'near me').toBe(1);
 });
 
-test('near me asks for the measured wind when the detail of the weather is opened, not before', async ({
+test('near me asks for the measured wind when the row of the weather is opened, not before', async ({
 	page
 }, info) => {
 	test.skip(info.project.name !== 'desktop', 'the requests do not depend on the viewport');
 	const count = countDetails(page);
 	await page.goto('/near?lang=fr#48.85,2.35,50');
-	const card = page
-		.locator('section.near-card')
-		.filter({ has: page.getByRole('heading', { name: /^Météo/ }) });
-	await expect(card.first()).toBeVisible({ timeout: 15_000 });
+	await expect(row(page, 'weather').locator('.answer')).toContainText('°', { timeout: 15_000 });
 	await page.waitForTimeout(1500);
 	expect(count('wind'), 'before opening').toBe(0);
-	await card.first().locator(':scope > details > summary').click();
+	await openRow(page, 'weather');
 	await expect.poll(() => count('wind'), { timeout: 10_000 }).toBe(1);
 	await page.waitForTimeout(1000);
 	expect(count('wind'), 'after opening').toBe(1);
@@ -614,16 +611,18 @@ test('near me shows the warnings and the weather of a place given in the address
 	).headline;
 	// Corte, in Haute-Corse.
 	await page.goto('/near#42.306,9.15,300');
-	await expect(page.getByRole('heading', { level: 1, name: 'Autour de moi' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Corte' })).toBeVisible();
+	// The warning shows without opening anything, in the row; the issuer's headline in its card.
+	await expect(row(page, 'warnings').locator('.answer .pill')).toHaveText('Rouge', { timeout: 15_000 });
+	await openRow(page, 'warnings');
 	await expect(page.getByText(headline).first()).toBeVisible({ timeout: 15_000 });
 	// The weather is the recorded answer, with its credit; the temperature in French notation.
+	const weather = await openRow(page, 'weather');
 	const temp = `${String(point.current.temp_c).replace('.', ',')} °C`;
 	await expect(page.getByText(temp, { exact: true }).first()).toBeVisible();
 	// The place in one sentence, the site's own: the issuer's words already name the level, said once.
-	await expect(page.getByText('Phrase calculée par Vigie à partir des cartes ci-dessous.')).toBeVisible();
-	// The sky of now and the sky of the day are told apart, in the detail of the weather card.
-	const weather = page.getByRole('region', { name: 'Météo' });
-	await weather.getByText('Détail').click();
+	await expect(page.getByText('Phrase calculée par Vigie à partir des lignes ci-dessous.')).toBeVisible();
+	// The sky of now and the sky of the day are told apart, in the card of the weather.
 	await expect(
 		weather.getByText('Ciel du jour : le temps le plus marqué prévu dans la journée')
 	).toBeVisible();
@@ -656,7 +655,7 @@ test('the sky page shows the oval, the Kp and, for a place, the estimate said to
 	// The "Sky" card of "Near me" says the aurora in a sentence (the mock answers its Tromso recording for any
 	// place), not NOAA's raw index; its credit goes with the page's folded credits.
 	await page.goto('/near#69.65,18.96,300');
-	const card = page.getByRole('region', { name: 'Ciel' });
+	const card = await openRow(page, 'sky');
 	await expect(card.getByText(/^Aurore possible, surtout entre/)).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByText('Estimation Vigie')).toBeVisible();
 	await page.getByText('Sources de cette page').click();
@@ -778,13 +777,12 @@ test('in Martinique the rain is the next half hour, said so, with whose radar it
 	// page's clock is set to the recording: a half hour that is past says nothing of the rain.
 	await page.clock.install({ time: new Date(fixture('point').server_utc * 1000) });
 	await page.goto('/near#14.604,-61.073,300');
-	const weather = page.getByRole('region', { name: 'Météo', exact: true });
+	const weather = await openRow(page, 'weather');
 	// The card's figure, then its detail.
 	await expect(weather.getByText('pluie dans la demi-heure', { exact: true })).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(weather.getByText("pluie dans l'heure", { exact: true })).toHaveCount(0);
-	await weather.getByText('Détail').click();
 	await expect(weather.getByRole('heading', { name: 'Pluie dans la demi-heure' })).toBeVisible();
 	await expect(weather.getByText('Pas de pluie prévue dans la demi-heure.').first()).toBeVisible();
 	await expect(weather.getByText(/Radar de Météo-France prolongé par Vigie/)).toBeVisible();
@@ -798,6 +796,8 @@ test('in Martinique the rain is the next half hour, said so, with whose radar it
 test('near me says when no source of official warnings covers the place', async ({ page }) => {
 	// São Paulo: Brazil has a border but no source.
 	await page.goto('/near#-23.55,-46.63,300');
+	await expect(row(page, 'warnings')).toContainText('pas de source', { timeout: 15_000 });
+	await openRow(page, 'warnings');
 	await expect(page.getByText(/Aucune source de vigilances officielles .* \(Brésil\)/)).toBeVisible({
 		timeout: 15_000
 	});
@@ -810,6 +810,7 @@ test('near me says when no source of official warnings covers the place', async 
 			const sentence = page.locator('span[lang="en"]', { hasText: brazil.reason.slice(0, 40) });
 			await expect(sentence).toHaveCount(0);
 			await page.goto('/near?lang=en#-23.55,-46.63,300');
+			await openRow(page, 'warnings');
 			await expect(sentence).toBeVisible({ timeout: 15_000 });
 		}
 	}
@@ -853,14 +854,14 @@ test('the weather answer checks its position and is cacheable', async ({ request
 test('near me tells the fires seen by satellite around the place, with their credit', async ({ page }) => {
 	const fires = point.fires_nearby;
 	await page.goto('/near#42.306,9.15,25');
-	// In a few words on the card of the hazards around, in full in its detail.
-	const hazards = page.getByRole('region', { name: 'Dangers à moins de 25 km' });
+	// In a few words, then in full, in the card of the hazards around.
+	await expect(row(page, 'hazards')).toContainText('Dangers à moins de 25 km');
+	const hazards = await openRow(page, 'hazards');
 	const said =
 		fires.count_24h === 0
 			? `Aucune détection en 24 h à moins de ${fires.radius_km} km.`
 			: `Détections en 24 h à moins de ${fires.radius_km} km`;
 	await expect(hazards.getByText(said).first()).toBeVisible({ timeout: 15_000 });
-	await hazards.getByText('Détail').click();
 	await expect(hazards.getByRole('heading', { level: 3, name: 'Feux vus par satellite' })).toBeVisible();
 	await page.getByText('Sources de cette page').click();
 	await expect(page.getByText(fires.attribution)).toBeVisible();
@@ -924,16 +925,15 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 	await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 	// Saint-Malo: the site asks the API for the position rounded to 0.05° (the only one the mock answers).
 	await page.goto('/near#48.649,-2.026,50');
-	const section = page.getByRole('region', { name: 'Marée' });
-	// Folded: the tide now and the next waters, said to be computed and not for navigation.
+	const section = await openRow(page, 'tide');
+	// The tide now and the next waters, said to be computed and not for navigation.
 	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
 	await expect(
 		section.getByText(tide.now.trend === 'rising' ? 'marée montante' : 'marée descendante', {
 			exact: true
 		})
 	).toBeVisible();
-	// Unfolded: the curve over two days.
-	await section.getByText('Détail').click();
+	// The curve over two days.
 	await expect(section.locator('.extremes li')).toHaveCount(
 		tide.extremes.filter(
 			(e: Json) => e.time_utc >= tide.heights[0].time_utc && e.time_utc <= tide.heights.at(-1).time_utc
@@ -980,11 +980,10 @@ test('near me shows the official tide prediction where the API has one, named wi
 		const answer = page.waitForResponse((r) => r.url().includes('/data/tides.json'));
 		await page.goto(`/near#${place.hash},50`);
 		expect((await answer).status(), place.hash).toBe(200);
-		const section = page.getByRole('region', { name: 'Marée' });
+		const section = await openRow(page, 'tide');
 		await expect(
 			section.getByText(`Prédiction officielle de ${place.note}, pas pour la navigation.`)
 		).toBeVisible();
-		await section.getByText('Détail').click();
 		await expect(section.getByTestId('tide-origin')).toHaveText(place.origin);
 		await expect(section.getByText(/marée astronomique que prédit le service/)).toBeVisible();
 		// Nothing says the tide is Vigie's model.
@@ -1000,9 +999,8 @@ test('near me keeps the words of the model where the API answers with its model'
 	// Brest: no service covers France, the API gives the model (`outside_coverage`).
 	await page.clock.install({ time: new Date(fixture('tides-brest').now.time_utc * 1000) });
 	await page.goto('/near#48.38,-4.49,50');
-	const section = page.getByRole('region', { name: 'Marée' });
+	const section = await openRow(page, 'tide');
 	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
-	await section.getByText('Détail').click();
 	await expect(section.getByTestId('tide-origin')).toHaveText(
 		/^Calculée par Vigie avec le modèle mondial EOT20, en un point à 3 km\./
 	);
@@ -1016,8 +1014,8 @@ test('near me shows no tide inland, where the model has no point', async ({ page
 	await page.goto('/near#42.306,9.15,300');
 	// "Nothing here" is an answer, not an error: the browser logs none.
 	expect((await answer).status()).toBe(204);
-	await expect(page.getByRole('region', { name: 'Météo' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Marée' })).toHaveCount(0);
+	await expect(row(page, 'weather')).toBeVisible();
+	await expect(row(page, 'tide')).toHaveCount(0);
 	await expect(page.getByText(creditText('fr', fixture('tides').attribution))).toHaveCount(0);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
@@ -1181,17 +1179,15 @@ test('near me, the surf profile puts the nearest spots first, and says when ther
 	page
 }) => {
 	await page.goto('/near#43.483,-1.559,25,surf');
-	const card = page.getByRole('region', { name: 'Surf · spots à moins de 25 km' });
+	const card = await openRow(page, 'surf');
 	await expect(card.locator('li')).toHaveCount(5);
 	await expect(card.locator('li a').first()).toHaveAttribute('href', /^\/surf\/[a-z0-9-]+$/);
 	await expect(card.getByText(/Maintenant\s: /).first()).toBeVisible();
-	await expect(page.locator('.near-card').first()).toHaveAttribute(
-		'aria-label',
-		'Surf · spots à moins de 25 km'
-	);
+	await expect(card).toHaveAttribute('aria-label', 'Surf · spots à moins de 25 km');
+	await expect(page.locator('[data-row]').first()).toHaveAttribute('data-row', 'surf');
 	await page.goto('/surf');
 	await page.goto('/near#45.76,4.84,50,sea');
-	const none = page.getByRole('region', { name: 'Surf · spots à moins de 50 km' });
+	const none = await openRow(page, 'surf');
 	await expect(none.getByText('Aucun spot de la liste à moins de 50 km.')).toBeVisible();
 	await expect(none.getByRole('link', { name: 'Voir tous les spots sur la carte' })).toHaveAttribute(
 		'href',
@@ -1206,8 +1202,7 @@ test('a spot the API does not know is not found, and the tide links to the surf 
 	expect((await request.get('/surf/nowhere')).status()).toBe(404);
 	await page.clock.install({ time: new Date(fixture('tides').now.time_utc * 1000) });
 	await page.goto('/near#48.649,-2.026,50');
-	const section = page.getByRole('region', { name: 'Marée' });
-	await section.getByText('Détail').click();
+	const section = await openRow(page, 'tide');
 	await expect(section.getByRole('link', { name: 'La prévision de surf des spots' })).toHaveAttribute(
 		'href',
 		'/surf'
@@ -1309,30 +1304,41 @@ test('a place found by name is chosen, with its warnings', async ({ page, reques
 		.first()
 		.click();
 	await expect(page).toHaveURL(/#42\.3\d*,9\.1\d*,300$/);
-	await expect(page.getByRole('heading', { level: 2, name: /Corte, Corse, France/ })).toBeVisible();
+	const name = page.getByRole('heading', { level: 1, name: /Corte, Corse, France/ });
+	await expect(name).toBeVisible();
+	// The search was folded with the focus in it: the keyboard goes on from the place's name.
+	await expect(name).toBeFocused();
 	await expect(page.getByRole('heading', { level: 3, name: 'Vigilances officielles' })).toBeVisible();
-	await expect(
-		page.getByRole('region', { name: 'Vigilances officielles' }).getByText(/\d+ en cours/)
-	).toBeVisible({
+	await expect((await openRow(page, 'warnings')).getByText(/\d+ en cours/)).toBeVisible({
 		timeout: 15_000
 	});
 });
 
-test('near me orders its cards by profile and keeps followed places in the browser only', async ({
-	page
-}) => {
+test('near me orders its rows by profile and keeps followed places in the browser only', async ({ page }) => {
 	const errors = collectErrors(page);
 	await page.goto('/near#42.306,9.15,300');
-	const cards = page.locator('.cards > section');
+	const rows = page.locator('[data-row]');
+	const groups = page.locator('.group h2');
 	// A warning in force comes first, whatever the profile.
-	await expect(cards.first()).toHaveAccessibleName('Vigilances officielles', { timeout: 15_000 });
+	await expect(rows.first()).toHaveAttribute('data-row', 'warnings', { timeout: 15_000 });
+	await expect(rows.first().locator('.pill')).toBeVisible({ timeout: 15_000 });
+	await expect(groups).toHaveText(['Ce qui peut gêner', 'Le temps', 'Autour']);
+	await openSettings(page);
 	await page.getByLabel('Profil').selectOption('surf');
 	await expect(page).toHaveURL(/#42\.306,9\.15,300,surf$/);
-	await expect(cards.first()).toHaveAccessibleName('Vigilances officielles');
-	// Then the surf spots (none within 300 km of Corsica: the card says so), then the sea.
-	await expect(cards.nth(1)).toHaveAccessibleName('Surf · spots à moins de 300 km');
-	await expect(cards.nth(1).getByText('Aucun spot de la liste à moins de 300 km.')).toBeVisible();
-	await expect(cards.nth(2)).toHaveAccessibleName('Mer');
+	await expect(rows.first()).toHaveAttribute('data-row', 'warnings');
+	// Then what is around, the surf spots first (none within 300 km of Corsica: the row and its card say so), the weather after.
+	await expect(groups).toHaveText(['Ce qui peut gêner', 'Autour', 'Le temps']);
+	const around = page.locator('section.group').nth(1).locator('[data-row]');
+	await expect(around.first()).toHaveAttribute('data-row', 'surf');
+	await expect(around.first()).toContainText('Surf · spots à moins de 300 km');
+	await expect(around.first().locator('.answer')).toHaveText('aucun spot');
+	const surf = await openRow(page, 'surf');
+	await expect(surf.getByText('Aucun spot de la liste à moins de 300 km.')).toBeVisible();
+	// Then the sea, which this profile asks for: the recorded point has none, and its row says so.
+	await expect(around.nth(1)).toHaveAttribute('data-row', 'sea');
+	await expect(around.nth(1).getByRole('heading', { level: 3, name: 'Mer', exact: true })).toBeVisible();
+	await expect(around.nth(1).locator('.answer')).toHaveText('pas de données ici');
 	// Followed: kept in this browser with the name the page found, offered again on the next visit with its radius and profile.
 	await expect(page.getByRole('heading', { name: 'Corte' })).toBeVisible();
 	await page.getByRole('button', { name: 'Suivre ce lieu' }).click();
@@ -1346,6 +1352,7 @@ test('near me orders its cards by profile and keeps followed places in the brows
 	const followed = page.getByRole('navigation', { name: 'Mes lieux' });
 	await followed.getByRole('link').first().click();
 	await expect(page).toHaveURL(/#42\.306,9\.15,300,surf$/);
+	await openSettings(page);
 	await expect(page.getByLabel('Profil')).toHaveValue('surf');
 	await page.getByRole('button', { name: 'Ne plus suivre' }).click();
 	expect(await page.evaluate(() => localStorage.getItem('vigie-places'))).toBeNull();
@@ -1548,6 +1555,8 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 		.first()
 		.click();
 
+	await expect(row(page, 'drought')).toContainText('Alerte renforcée', { timeout: 15_000 });
+	await openRow(page, 'drought');
 	await expect(page.getByRole('heading', { name: /Sécheresse \(VigiEau\)/ })).toBeVisible();
 	await expect(page.getByText('Golo — Travignano')).toBeVisible();
 	await expect(page.getByText('Alerte renforcée', { exact: true }).first()).toBeVisible();
@@ -1567,6 +1576,7 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 		.getByRole('button', { name: /^Corte/ })
 		.first()
 		.click();
+	await openRow(page, 'drought');
 	await expect(page.getByRole('heading', { name: /Drought restrictions \(VigiEau\)/ })).toBeVisible();
 	await expect(page.getByText('Reinforced alert', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('Valid until 30 Nov 2026')).toBeVisible();
@@ -1585,13 +1595,15 @@ test('where VigiEau answers for some water types only, the place tells them one 
 	);
 	// Near me: the same line, and the panel tells each type, the warning kept on the one VigiEau could not read.
 	await page.goto('/near?lang=fr#43.6,1.44,50');
+	await expect(row(page, 'drought')).toContainText('une partie des types d’eau n’a pas pu être lue', {
+		timeout: 15_000
+	});
+	const card = await openRow(page, 'drought');
 	const summary = page.getByTestId('drought-summary');
 	await expect(summary).toHaveText(
 		'Sécheresse (VigiEau) : aucune restriction pour eau potable, eaux superficielles ; indisponible pour eaux souterraines',
 		{ timeout: 15_000 }
 	);
-	const card = page.locator('section.near-card').filter({ has: summary });
-	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
 	await expect(card.getByTestId('drought-none-for')).toHaveText(
 		'Aucune restriction en cours pour : eau potable, eaux superficielles (rivières, plans d’eau).'
 	);
@@ -1604,13 +1616,12 @@ test('where VigiEau answers for some water types only, the place tells them one 
 	).toHaveCount(0);
 
 	await page.goto('/near?lang=en#43.6,1.44,50');
+	const cardEn = await openRow(page, 'drought');
 	const summaryEn = page.getByTestId('drought-summary');
 	await expect(summaryEn).toHaveText(
 		'Drought (VigiEau): no restriction for drinking water, surface water; unavailable for groundwater',
 		{ timeout: 15_000 }
 	);
-	const cardEn = page.locator('section.near-card').filter({ has: summaryEn });
-	await cardEn.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
 	await expect(cardEn.getByTestId('drought-none-for')).toHaveText(
 		'No restriction in force for: drinking water, surface water (rivers, lakes).'
 	);
@@ -1643,25 +1654,18 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 		expect(await outside.json()).toMatchObject({ status: 'outside_coverage' });
 	}
 	expect((await request.get('/data/pollens.json?lat=north&lon=1')).status()).toBe(400);
-	// The card that holds a line, with its detail opened (whether or not it was already).
-	const opened = async (text: string) => {
-		const card = page.locator('section.near-card').filter({ hasText: text });
-		await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
-		return card;
-	};
-
-	// Corte, in Haute-Corse: pollen in the air card, the decrees of the nearest commune in the official card.
+	// Corte, in Haute-Corse: pollen in the row of the air, the decrees of the nearest commune in theirs.
 	await page.goto('/near#42.306,9.15,300');
+	const air = await openRow(page, 'air');
+	const official = await openRow(page, 'catnat');
 	await expect(page.getByText('Pollens : Bouleau en tête, jusqu’à 96 grains/m³')).toBeVisible();
 	await expect(
 		page.getByText('Catastrophes naturelles : 3 reconnues depuis 1982, la dernière en 2011')
 	).toBeVisible();
-	const air = await opened('Pollens : Bouleau en tête');
 	await expect(air.getByRole('heading', { name: 'Pollens' })).toBeVisible();
 	await expect(air.getByRole('rowheader', { name: 'Bouleau' })).toBeVisible();
 	await expect(air.getByRole('rowheader', { name: 'Graminées' })).toBeVisible();
 	await expect(air.getByRole('rowheader', { name: 'Olivier' })).toHaveCount(0);
-	const official = await opened('Catastrophes naturelles : 3 reconnues');
 	await expect(official.getByRole('heading', { name: 'Catastrophes naturelles reconnues' })).toBeVisible();
 	await expect(
 		official.getByText(/Commune la plus proche du point arrondi\s: Casanova \(2B\), à 5 km/)
@@ -1670,12 +1674,12 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	await expect(page.getByText(/Arrêtés de catastrophe naturelle par commune/)).toBeAttached();
 	await expect(page.getByText(/CAMS ENSEMBLE/)).toBeAttached();
 	// No avalanche bulletin is asked in France.
-	await expect(page.getByRole('heading', { name: 'Bulletin d’avalanches' })).toHaveCount(0);
+	await expect(row(page, 'avalanche')).toHaveCount(0);
 
 	// Davos: the SLF bulletin, in English.
 	await page.goto('/near?lang=en#46.8,9.85,50');
-	await expect(page.getByText('Avalanches: danger 2 · Moderate')).toBeVisible();
-	const bulletin = await opened('Avalanches: danger 2 · Moderate');
+	const bulletin = await openRow(page, 'avalanche');
+	await expect(bulletin.getByText('Avalanches: danger 2 · Moderate')).toBeVisible();
 	await expect(bulletin.getByRole('heading', { name: 'Avalanche bulletin' })).toBeVisible();
 	await expect(bulletin.getByText('Area: Davos')).toBeVisible();
 	await expect(bulletin.getByText('Wind slab', { exact: true })).toBeVisible();
@@ -1685,12 +1689,12 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 		/slf\.ch/
 	);
 	// No French decrees in Switzerland.
-	await expect(page.getByRole('heading', { name: 'Recognised natural disasters' })).toHaveCount(0);
+	await expect(row(page, 'catnat')).toHaveCount(0);
 
 	// Chamonix: the Météo-France bulletin of the Mont-Blanc massif, in French, with its two bands of altitude.
 	await page.goto('/near?lang=fr#45.92,6.87,50');
-	await expect(page.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
-	const bra = await opened('Avalanches : danger 3 · Marqué');
+	const bra = await openRow(page, 'avalanche');
+	await expect(bra.getByText('Avalanches : danger 3 · Marqué')).toBeVisible();
 	await expect(bra.getByText('Secteur : Mont-Blanc')).toBeVisible();
 	await expect(bra.locator('.band')).toHaveText(['2 au-dessous de 2700 m', '3 au-dessus de 2700 m']);
 	await expect(bra.getByText('Neige soufflée', { exact: true })).toBeVisible();
@@ -1716,13 +1720,13 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 
 	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C.
 	await page.goto('/near#42.306,9.15,300');
-	const card = page.getByRole('region', { name: 'Est-ce normal ?' });
+	await expect(row(page, 'climate')).toContainText('2° de moins', { timeout: 15_000 });
+	const card = await openRow(page, 'climate');
 	await expect(card.getByText('Max du jour 19 °C : 2° au-dessous de la normale d’octobre')).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(card.getByRole('img', { name: /^Jauge du mois/ })).toBeVisible();
 	await expect(card.getByText('record 31° (2022)')).toBeVisible();
-	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
 	await expect(card.getByRole('heading', { name: 'Octobre à Corte (20)' })).toBeVisible();
 	await expect(card.getByText(/Station Météo-France Corte \(20\), à 3,8 km, altitude 350 m/)).toBeVisible();
 	await expect(card.getByRole('rowheader', { name: 'Max moyen' })).toBeVisible();
@@ -1738,6 +1742,6 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 
 	// Davos is outside the sheets: no card.
 	await page.goto('/near?lang=en#46.8,9.85,50');
-	await expect(page.getByText('Avalanches: danger 2 · Moderate')).toBeVisible({ timeout: 15_000 });
-	await expect(page.getByRole('region', { name: 'Is it normal?' })).toHaveCount(0);
+	await expect(row(page, 'avalanche')).toContainText('2 · Moderate', { timeout: 15_000 });
+	await expect(row(page, 'climate')).toHaveCount(0);
 });

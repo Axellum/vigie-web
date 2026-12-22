@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './test';
+import { openRow } from './near';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -11,8 +12,7 @@ test('the "Now" of the tide curve follows the clock, and is not told once its re
 }) => {
 	await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 	await page.goto('/near#48.649,-2.026,50');
-	const section = page.getByRole('region', { name: 'Marée' });
-	await section.getByText('Détail').click();
+	const section = await openRow(page, 'tide');
 	const pill = section.locator('.now-pill');
 	await expect(pill).toHaveText('Maintenant');
 	const dot = section.locator('.now-dot');

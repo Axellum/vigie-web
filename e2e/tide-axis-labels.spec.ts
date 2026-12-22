@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator } from './test';
+import { openRow } from './near';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -31,6 +32,8 @@ const crowded = (axis: Locator) =>
 			days: el.querySelectorAll('.day-name').length,
 			hours: el.querySelectorAll('.hour-tick').length,
 			out,
+			// The curve under 740 px gives the days a line of their own (TideCurve.svelte).
+			wide: el.clientWidth > 740,
 			lines: labels.some(({ box }) => box.top > labels[0].box.bottom - 2) ? 2 : 1
 		};
 	});
@@ -46,8 +49,7 @@ for (const [name, width, height] of [
 			await page.setViewportSize({ width, height });
 			await page.clock.install({ time: new Date(tide.now.time_utc * 1000) });
 			await page.goto(`/near?lang=${lang}#48.649,-2.026,50`);
-			const section = page.getByRole('region', { name: lang === 'fr' ? 'Marée' : 'Tide' });
-			await section.getByText(lang === 'fr' ? 'Détail' : 'Detail').click();
+			const section = await openRow(page, 'tide');
 			const axis = section.locator('.axis');
 			await expect(axis.locator('.day-name').first()).toBeVisible();
 			// The longest name of a day, whatever the days of the recorded curve.
@@ -58,8 +60,8 @@ for (const [name, width, height] of [
 			expect(seen.days).toBeGreaterThan(0);
 			expect(seen.hours).toBeGreaterThan(2);
 			expect(seen.out).toEqual([]);
-			// A wide curve has room for the days on the line of the hours.
-			expect(seen.lines).toBe(width >= 1280 ? 1 : 2);
+			// A wide curve has room for the days on the line of the hours; beside the map of the page it is not that wide.
+			expect(seen.lines).toBe(seen.wide ? 1 : 2);
 		});
 	}
 }

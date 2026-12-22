@@ -14,20 +14,19 @@
 
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
-	// "Near me": a place in one sentence, then its cards (official warnings, hazards around, weather, sea, tide,
-	// sky, air), in the order of the visitor's profile. The place is chosen in the browser (position, search, click
+	// "Near me": a place by its name, in one sentence, then its rows (PlaceSummary: official warnings, hazards around, weather, sea,
+	// tide, sky, air), in the order of the visitor's profile, each opening its card. The place is chosen in the browser (position, search, click
 	// on the map, the address of the page, or a followed place) and the matching is done here, on the data every
 	// visitor loads; only a position rounded to the weather grid leaves the browser. Followed places are kept in
 	// this browser only; the places of an account (its zones that are a point and a radius) come from the
 	// account, asked for by the browser, so that the page stays the same for everybody.
-	import { onMount } from 'svelte';
+	import { onMount, tick as settled } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import MapView from '#lib/components/MapView.svelte';
-	import CardSkeleton from '#lib/components/CardSkeleton.svelte';
-	import LazyNote from '#lib/components/LazyNote.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
+	import PlaceSummary from '#lib/components/PlaceSummary.svelte';
 	import {
 		follow,
 		MAX_FOLLOWED,
@@ -40,7 +39,7 @@
 		type FollowedPlace,
 		type AccountKept
 	} from '#lib/followed.js';
-	import { colon, translator, type Key } from '#lib/i18n.js';
+	import { translator, type Key } from '#lib/i18n.js';
 	import { parsePlace, placeHash, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
@@ -60,6 +59,8 @@
 	let locate = $state<'idle' | 'busy' | 'denied' | 'unsupported'>('idle');
 	let followed = $state<FollowedPlace[]>([]);
 	let followNote = $state<'full' | 'refused' | null>(null);
+	/** The search, the radius and the profile, folded once a place is chosen. */
+	let settings = $state(false);
 	/** The places of the account signed in; none for a visitor without one. */
 	let account = $state<AccountPlace[]>([]);
 	/** The places of the account's "My page": read at about 1 km too. */
@@ -82,7 +83,19 @@
 	const knownAt = (at: Place) =>
 		followed.find((p) => sameSpot(p, at)) ?? account.find((a) => sameKeptSpot(a, at));
 
+	let heading = $state<HTMLElement>();
+	let toolsBox = $state<HTMLElement>();
+	/** The panel closes under the search or the button just used: the keyboard and a screen reader go on from the place's name.
+	 *  A focus that has gone elsewhere meanwhile (a position may take 15 s) is left where it is. */
+	async function toHeading() {
+		const at = document.activeElement;
+		if (at && at !== document.body && !toolsBox?.contains(at)) return;
+		await settled();
+		heading?.focus();
+	}
+
 	function choose(next: Place, name: string | null = null) {
+		settings = false;
 		place = { lat: round3(next.lat), lon: round3(next.lon) };
 		const known = knownAt(place);
 		placeName = name ?? known?.name ?? null;
@@ -190,6 +203,7 @@
 		navigator.geolocation.getCurrentPosition(
 			(position) => {
 				locate = 'idle';
+				void toHeading();
 				choose({ lat: position.coords.latitude, lon: position.coords.longitude });
 			},
 			() => (locate = 'denied'),
@@ -228,6 +242,7 @@
 		hazards: data.hazards,
 		hazardsAttribution: data.hazardsAttribution,
 		hazardsDisclaimer: data.hazardsDisclaimer,
+		hazardsFailed: data.apiDown,
 		served: data.served,
 		uncovered: data.uncovered,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
@@ -240,27 +255,15 @@
 	);
 	const shownName = $derived(placeName ?? namer.name);
 	const { where } = $derived(placeFormat(lang));
-	const PlaceCard = $derived(lazyPlaceCard.current);
 	// The sentence comes with the warnings and the weather of the place: its line is kept while either is still read.
 	const sentenceComing = $derived(
 		s.official === 'loading' || s.weather == null || s.weather.status === 'loading'
 	);
-	/** The cards' room before they come (CardSkeleton, lines of text): seven cards, the first one across the column and of the
-	 *  height of the official warnings' card, as the cards of a place without a profile are. */
-	const ROOM = [5, 3, 3, 3, 3, 3, 3];
-	/** The room of the climate's card while it may still come: its size (about 250 px), not to push what follows when it comes. */
-	const CLIMATE_LINES = 8;
 </script>
 
 <Seo title={tr('near.title')} description={tr('near.description')} />
 
 <div class="page near">
-	<header class="intro">
-		<h1>{tr('near.title')}</h1>
-		<p class="muted">{tr('near.privacy')}</p>
-		{#if data.apiDown}<p class="note">{tr('error.api')}</p>{/if}
-	</header>
-
 	{#snippet chip(f: FollowedPlace | AccountPlace)}
 		<a
 			class="chip"
@@ -272,6 +275,98 @@
 			}}>{f.name ?? where(f)}</a
 		>
 	{/snippet}
+	{#snippet saidRoom()}
+		<!-- The line of the sentence, kept for it until it comes. -->
+		<div class="said" aria-hidden="true">
+			<p class="sentence">
+				<span class="bone text"></span><span class="rest"><span class="bone note"></span></span>
+			</p>
+			<p class="small"><span class="bone note"></span></p>
+		</div>
+	{/snippet}
+	{#snippet tools()}
+		<div class="tools" bind:this={toolsBox}>
+			<div class="search">
+				<PlaceSearch
+					{lang}
+					onpick={(p, label) => {
+						void toHeading();
+						choose(p, label);
+					}}
+				/>
+			</div>
+			<button type="button" class="btn quiet" onclick={locateMe} disabled={locate === 'busy'}>
+				{locate === 'busy' ? tr('near.locating') : tr('near.locate')}
+			</button>
+			<label class="field">
+				<span>{tr('near.radius')}</span>
+				<select value={radiusKm} onchange={(e) => setRadius(Number(e.currentTarget.value))}>
+					{#each RADII as r (r)}<option value={r}>{r} km</option>{/each}
+				</select>
+			</label>
+			{#if place}
+				<label class="field">
+					<span>{tr('profile.label')}</span>
+					<select value={profile ?? ''} onchange={(e) => setProfile(asProfile(e.currentTarget.value))}>
+						<option value="">{tr('profile.none')}</option>
+						{#each PROFILES as p (p)}<option value={p}>{tr(`profile.${p}` as Key)}</option>{/each}
+					</select>
+				</label>
+			{/if}
+		</div>
+		{#if locate === 'denied'}
+			<p class="note">{tr('near.denied')}</p>
+		{:else if locate === 'unsupported'}
+			<p class="note">{tr('near.unsupported')}</p>
+		{/if}
+	{/snippet}
+
+	<header class="intro">
+		<div class="title">
+			<!-- The place's name once there is one: "Near me" only while none is chosen. -->
+			<h1 bind:this={heading} tabindex="-1">
+				<span class="name">{place ? (shownName ?? where(place)) : tr('near.title')}</span>
+			</h1>
+			<!-- A zone of the account is followed already: following it in the browser too would show it twice. -->
+			{#if place && (!inAccount || isFollowed)}
+				<button type="button" class="btn quiet" aria-pressed={isFollowed} onclick={toggleFollow}>
+					{isFollowed ? tr('near.unfollow') : tr('near.follow')}
+				</button>
+			{/if}
+		</div>
+		{#if data.apiDown}<p class="note">{tr('error.api')}</p>{/if}
+		{#if place}
+			{#if s.sentence.length}
+				<div class="said">
+					<p class="sentence">
+						{s.sentence[0]}
+						{#if s.sentence.length > 1}<span class="rest">{s.sentence.slice(1).join(' ')}</span
+							>{:else if sentenceComing}<span class="rest" aria-hidden="true"
+								><span class="bone note"></span></span
+							>{/if}
+					</p>
+					<p class="muted small">{tr('near.sentenceNote')}</p>
+				</div>
+			{:else if sentenceComing}
+				{@render saidRoom()}
+			{/if}
+			{#if followNote === 'full'}
+				<p class="note">{tr('near.followFull', { n: MAX_FOLLOWED })}</p>
+			{:else if followNote === 'refused'}
+				<p class="note">{tr('near.followRefused')}</p>
+			{/if}
+			{#if inAccount}
+				<p class="muted small">
+					{tr('near.accountHere')}
+					<a href="/account#zones">{tr('near.manage')}</a>
+				</p>
+			{/if}
+			{#if accountNote === 'saveFailed'}<p class="note">{tr('near.profileSaveFailed')}</p>{/if}
+		{:else}
+			<div class="coming">{@render saidRoom()}</div>
+		{/if}
+	</header>
+
 	{#if followed.length || account.length}
 		<nav class="followed" aria-label={tr('near.followed')}>
 			<span class="small muted">{tr('near.followed')}</span>
@@ -284,99 +379,39 @@
 		</nav>
 	{/if}
 
-	<div class="tools">
-		<div class="search"><PlaceSearch {lang} onpick={(p, label) => choose(p, label)} /></div>
-		<button type="button" class="btn" onclick={locateMe} disabled={locate === 'busy'}>
-			{locate === 'busy' ? tr('near.locating') : tr('near.locate')}
-		</button>
-		<label class="field">
-			<span>{tr('near.radius')}</span>
-			<select value={radiusKm} onchange={(e) => setRadius(Number(e.currentTarget.value))}>
-				{#each RADII as r (r)}<option value={r}>{r} km</option>{/each}
-			</select>
-		</label>
-	</div>
-	{#if locate === 'denied'}
-		<p class="note">{tr('near.denied')}</p>
-	{:else if locate === 'unsupported'}
-		<p class="note">{tr('near.unsupported')}</p>
+	<!-- Before a place is chosen, how to choose it is the page; then it is one line. -->
+	{#if place}
+		<details class="fold settings" bind:open={settings}>
+			<summary>
+				<span class="label">{tr('near.change')}</span>
+				<span class="muted small"
+					>{radiusKm} km{#if profile}&nbsp;· {tr(`profile.${profile}` as Key)}{/if}</span
+				>
+			</summary>
+			<div class="inner">
+				{@render tools()}
+				<div class="about small">
+					<p>{tr(`profile.about.${profile ?? 'none'}` as Key)}</p>
+					<p class="muted">{tr('profile.rule')}</p>
+				</div>
+			</div>
+		</details>
+	{:else}
+		<div class="first">{@render tools()}</div>
+		<div class="coming" aria-hidden="true"><span class="bone line"></span></div>
 	{/if}
-
-	{#snippet saidRoom()}
-		<!-- The line of the sentence, kept for it until it comes. -->
-		<div class="said" aria-hidden="true">
-			<p class="sentence"><span class="bone text"></span></p>
-			<p class="small"><span class="bone note"></span></p>
-		</div>
-	{/snippet}
-	{#snippet cardsRoom()}
-		{#each ROOM as lines, i (i)}<CardSkeleton {lines} />{/each}
-	{/snippet}
 
 	<div class="layout">
 		<div class="main">
-			{#if !place}
+			{#if place}
+				<PlaceSummary {lang} state={s} card={lazyPlaceCard} />
+			{:else}
 				<p class="card choose">{tr('near.choose')}</p>
 				<!-- Opened with a place in its address, the page is marked by src/app.html before its first paint: the room of the
-				     place's title, sentence and cards stands here until its code has read the address, so that the map and what
-				     follows do not move then. Never shown otherwise. -->
+				     place's sentence and rows stands here until its code has read the address, so that the map and what follows do
+				     not move then. Never shown otherwise. -->
 				<div class="coming" aria-hidden="true">
-					<div class="title">
-						<span class="bone heading"></span><span class="bone field"></span><span class="bone btn"></span>
-					</div>
-					{@render saidRoom()}
-					<div class="cards">{@render cardsRoom()}</div>
-				</div>
-			{:else}
-				<div class="title">
-					<h2>{shownName ?? where(place)}</h2>
-					<label class="field">
-						<span>{tr('profile.label')}</span>
-						<select value={profile ?? ''} onchange={(e) => setProfile(asProfile(e.currentTarget.value))}>
-							<option value="">{tr('profile.none')}</option>
-							{#each PROFILES as p (p)}<option value={p}>{tr(`profile.${p}` as Key)}</option>{/each}
-						</select>
-					</label>
-					<!-- A zone of the account is followed already: following it in the browser too would show it twice. -->
-					{#if !inAccount || isFollowed}
-						<button type="button" class="btn quiet" aria-pressed={isFollowed} onclick={toggleFollow}>
-							{isFollowed ? tr('near.unfollow') : tr('near.follow')}
-						</button>
-					{/if}
-				</div>
-				{#if followNote === 'full'}
-					<p class="note">{tr('near.followFull', { n: MAX_FOLLOWED })}</p>
-				{:else if followNote === 'refused'}
-					<p class="note">{tr('near.followRefused')}</p>
-				{/if}
-				{#if inAccount}
-					<p class="muted small">
-						{tr('near.accountHere')}
-						<a href="/account#zones">{tr('near.manage')}</a>
-					</p>
-				{/if}
-				{#if accountNote === 'saveFailed'}<p class="note">{tr('near.profileSaveFailed')}</p>{/if}
-
-				{#if s.sentence.length}
-					<div class="said">
-						<p class="sentence">{s.sentence.join(' ')}</p>
-						<p class="muted small">{tr('sentence.note')}</p>
-					</div>
-				{:else if sentenceComing}
-					{@render saidRoom()}
-				{/if}
-
-				<div class="cards">
-					{#if PlaceCard}
-						<!-- A card that may still come keeps its room among the others (PlaceState.slots). -->
-						{#each s.slots as slot (slot.card)}
-							{#if slot.shown}<PlaceCard state={s} name={slot.card} />{:else}<CardSkeleton
-									lines={CLIMATE_LINES}
-								/>{/if}
-						{/each}
-					{:else}
-						<LazyNote code={lazyPlaceCard} {lang} warm={() => s.warmCards()} room={cardsRoom} />
-					{/if}
+					<PlaceSummary {lang} state={null} card={lazyPlaceCard} />
 				</div>
 			{/if}
 		</div>
@@ -395,15 +430,6 @@
 			</div>
 			<p class="muted small">{tr('near.pickHint')}</p>
 			{#if place}
-				<section class="card about">
-					<h3>
-						{tr('profile.label')}{colon(lang)}
-						{profile ? tr(`profile.${profile}` as Key) : tr('profile.none')}
-					</h3>
-					<p class="small">{tr(`profile.about.${profile ?? 'none'}` as Key)}</p>
-					<p class="muted small">{tr('profile.rule')}</p>
-				</section>
-				<p class="muted small">{tr('near.followedNote')}</p>
 				{#if data.accounts && !inAccount}
 					<p class="small">
 						<a href="/account/zones/new{placeHash(place, radiusKm, profile)}" rel="nofollow"
@@ -418,6 +444,14 @@
 		</aside>
 	</div>
 
+	<details class="fold">
+		<summary><span class="label">{tr('near.privacyTitle')}</span></summary>
+		<div class="inner small">
+			<p>{tr('near.privacy')}</p>
+			<p>{tr('near.followedNote')}</p>
+		</div>
+	</details>
+
 	{#if place}
 		<!-- The credits of what the page shows: the warnings found here, the hazards around, the weather, the tide. -->
 		<Credits {lang} credits={s.credits} />
@@ -425,14 +459,31 @@
 </div>
 
 <style>
-	/* Wider than the reading pages: the cards and the map side by side. */
+	/* Wider than the reading pages: the rows and the map side by side. */
 	.page.near {
-		max-width: 1240px;
+		max-width: 1120px;
+		gap: 16px;
 	}
 	.intro {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 10px;
+	}
+	.title {
+		display: flex;
+		gap: 10px 14px;
+		align-items: center;
+		justify-content: space-between;
+	}
+	h1 {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.title .btn {
+		flex: none;
+	}
+	.near .btn {
+		min-height: 44px;
 	}
 	.followed {
 		display: flex;
@@ -444,10 +495,50 @@
 		font-weight: 600;
 		margin-left: 4px;
 	}
+	.followed .chip {
+		min-height: 44px;
+		padding-inline: 14px;
+	}
 	.followed .chip[aria-current='true'] {
 		background: var(--accent-soft);
 		border-color: var(--accent);
 		color: var(--accent);
+	}
+	/* What stays at hand without taking the page: the place, the radius and the profile, and what is said of privacy. */
+	.fold {
+		border-block: 1px solid var(--line);
+	}
+	.fold > summary {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		min-height: 44px;
+		cursor: pointer;
+		list-style: none;
+		font-size: 14px;
+	}
+	.fold > summary::-webkit-details-marker {
+		display: none;
+	}
+	.fold > summary .label {
+		margin-right: auto;
+		color: var(--accent);
+	}
+	.fold > summary::after {
+		content: '›';
+		width: 10px;
+		color: var(--accent);
+		font-size: 20px;
+		line-height: 1;
+	}
+	.fold[open] > summary::after {
+		transform: rotate(90deg);
+	}
+	.fold .inner {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 4px 0 16px;
 	}
 	.tools {
 		display: flex;
@@ -456,7 +547,8 @@
 		align-items: flex-end;
 	}
 	.tools .search {
-		flex: 0 1 460px;
+		flex: 1 1 280px;
+		max-width: 460px;
 		min-width: 0;
 	}
 	.field {
@@ -467,6 +559,7 @@
 	}
 	.field select {
 		font: inherit;
+		min-height: 44px;
 		padding: 6px 8px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius);
@@ -479,15 +572,18 @@
 		align-items: start;
 	}
 	/* The room of a place opened by its address: shown from the first paint, when src/app.html marks the page, until the page
-	   has read the address (onMount); the invitation to choose a place stands in its stead otherwise. */
+	   has read the address (onMount); what invites to choose a place stands in its stead otherwise. */
 	.coming {
 		display: none;
 	}
 	:global(html[data-near-place]) .coming {
 		display: contents;
 	}
-	:global(html[data-near-place]) .choose {
+	:global(html[data-near-place]) :is(.choose, .first) {
 		display: none;
+	}
+	:global(html[data-near-place]) .name {
+		visibility: hidden;
 	}
 	.bone {
 		display: inline-block;
@@ -496,25 +592,20 @@
 		border-radius: 4px;
 		background: var(--line);
 	}
-	/* The size of the place's name, of the choice of a profile and of the button to follow it. */
-	.bone.heading {
-		height: 34px;
-		width: min(60%, 320px);
-		margin-right: auto;
-	}
-	.bone.field {
-		height: 34px;
-		width: 150px;
-	}
-	.bone.btn {
-		height: 38px;
-		width: 124px;
-	}
 	.bone.text {
 		width: 70%;
 	}
 	.bone.note {
 		width: 50%;
+	}
+	/* The size of the folded line of the settings. */
+	.bone.line {
+		display: block;
+		height: 46px;
+	}
+	/* The size of the button to follow the place. */
+	:global(html[data-near-place]) .title {
+		min-height: 44px;
 	}
 	@media (min-width: 960px) {
 		.layout {
@@ -533,26 +624,6 @@
 		gap: 14px;
 		min-width: 0;
 	}
-	.title {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px 14px;
-		align-items: center;
-	}
-	.title h2 {
-		font-size: 28px;
-		margin-right: auto;
-		overflow-wrap: anywhere;
-	}
-	/* On a phone the title has its line: the name comes after the position, and what follows it must not move then. */
-	@media (max-width: 640px) {
-		.title h2 {
-			flex: 1 0 100%;
-		}
-		.title .heading {
-			margin-right: 50%;
-		}
-	}
 	.said {
 		display: flex;
 		flex-direction: column;
@@ -561,31 +632,26 @@
 	.sentence {
 		font-family: var(--font-display);
 		font-weight: 600;
-		font-size: clamp(20px, 2.6vw, 27px);
-		line-height: 1.2;
+		font-size: clamp(20px, 2.6vw, 25px);
+		line-height: 1.25;
 		text-wrap: pretty;
 	}
-	.cards {
-		display: grid;
-		gap: 12px;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-	}
-	.cards > :global(:first-child),
-	.cards > :global(.near-card:has(> details[open])) {
-		grid-column: 1 / -1;
+	.sentence .rest {
+		display: block;
+		font-family: var(--font-body);
+		font-weight: 400;
+		font-size: 16px;
+		line-height: 1.5;
 	}
 	.map {
 		height: 300px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius);
+		border-radius: 12px;
 		overflow: hidden;
 	}
 	.about {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-	}
-	.about h3 {
-		font-size: 16px;
+		gap: 4px;
 	}
 </style>

@@ -1,16 +1,17 @@
 import { expect, test } from './test';
+import { openSettings } from './near';
 
 // The link to the other language keeps the page's query and fragment (src/lib/langHref.ts): « Autour de moi » keeps its
 // place, which is in the fragment, when the reader changes language.
 test('changing language on « Autour de moi » keeps the place', async ({ page }) => {
 	await page.goto('/near#48.857,2.352,30');
-	await expect(page.locator('.near .title h2')).toHaveText('Paris');
+	await expect(page.locator('.near h1')).toHaveText('Paris');
 	const link = page.locator('header.top a.lang');
 	await expect(link).toHaveAttribute('href', '?lang=en#48.857,2.352,30');
 	await link.click();
 	await expect(page).toHaveURL(/\/near\?lang=en#48\.857,2\.352,30$/);
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-	await expect(page.locator('.near .title h2')).toHaveText('Paris');
+	await expect(page.locator('.near h1')).toHaveText('Paris');
 });
 
 // The eclipses keep their place in the fragment too, and change it when the reader picks another: the link follows it.
@@ -36,6 +37,7 @@ test('the link to the other language follows the place located on « Autour de m
 	await page.goto('/near#48.857,2.352,30');
 	const link = page.locator('header.top a.lang');
 	await expect(link).toHaveAttribute('href', '?lang=en#48.857,2.352,30');
+	await openSettings(page);
 	await page.getByRole('button', { name: 'Me localiser' }).click();
 	await expect(page).toHaveURL(/#48\.39,-4\.49,/);
 	await expect(link).toHaveAttribute('href', /^\?lang=en#48\.39,-4\.49,/);

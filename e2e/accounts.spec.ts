@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from './test';
+import { openSettings } from './near';
 import { offlineBasemap } from './basemap-tiles';
 
 // Accounts: invitation, passkey, sign-in, export, deletion, notifications. The passkeys are made by Chromium's
@@ -1128,13 +1129,14 @@ test('a place of the account keeps its profile, and near me offers it once signe
 	await expect(places.getByText('Mon compte')).toBeVisible();
 	await places.getByRole('link', { name: 'Côte' }).click();
 	await expect(page).toHaveURL(/#43\.48,-1\.56,50,surf$/);
-	await expect(page.getByRole('heading', { level: 2, name: 'Côte' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Côte' })).toBeVisible();
 	await expect(page.getByText(/Ce lieu est une zone de votre compte/)).toBeVisible();
 	await expect(page.getByRole('link', { name: /Surveiller cet endroit/ })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Suivre ce lieu' })).toHaveCount(0);
 	const saved = page.waitForResponse(
 		(r) => r.url().endsWith('/account/places.json') && r.request().method() === 'POST'
 	);
+	await openSettings(page);
 	await page.getByLabel('Profil').selectOption('sky');
 	expect((await saved).status()).toBe(200);
 	const sql = postgres(DATABASE_URL, { max: 1 });

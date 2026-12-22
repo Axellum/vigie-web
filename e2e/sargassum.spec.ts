@@ -1,9 +1,10 @@
 import { expect, test } from './test';
+import { openRow, row } from './near';
 import { openLayers } from './layers';
 
 // The gases of the stranded sargassum in Martinique (Madininair, `/v1/sargassum/gases`): the bulletin of 2026-11-29 replayed by the
 // mock (16 sites in 7 communes, "medium" at Le Robert, Le François and Le Vauclin). A line and the communes in the detail of a
-// place's official card, a layer of the map with a marker per commune, a block on the travel page of Martinique.
+// place's page, a layer of the map with a marker per commune, a block on the travel page of Martinique.
 
 test('the site serves one bulletin for the whole island, grouped by commune', async ({ request }) => {
 	const answer = await request.get('/data/sargassum.json');
@@ -18,12 +19,12 @@ test('a place in Martinique names the communes from "medium" and lists them in t
 	page
 }) => {
 	await page.goto('/near#14.677,-60.94,25');
+	await expect(row(page, 'sargassum')).toContainText('gaz moyen');
+	const card = await openRow(page, 'sargassum');
 	const line = page.getByTestId('sargassum-line');
 	await expect(line).toHaveText(
 		'Sargasses (Madininair) : gaz moyen au Robert (2 km), au François et au Vauclin'
 	);
-	const card = page.getByRole('region', { name: 'Vigilances officielles' });
-	await card.locator(':scope > details').evaluate((d: HTMLDetailsElement) => (d.open = true));
 	const panel = card.getByTestId('sargassum-panel');
 	await expect(panel.getByRole('heading', { name: 'Gaz des sargasses échouées' })).toBeVisible();
 	await expect(panel.getByText('bulletin du dim. 29 novembre')).toBeVisible();
@@ -43,6 +44,7 @@ test('a place in Martinique names the communes from "medium" and lists them in t
 
 	// In English, the same line.
 	await page.goto('/near?lang=en#14.677,-60.94,25');
+	await openRow(page, 'sargassum');
 	await expect(page.getByTestId('sargassum-line')).toHaveText(
 		'Sargassum (Madininair): Medium gases at Le Robert (2 km), Le François and Le Vauclin'
 	);
@@ -54,8 +56,8 @@ test('a place outside Martinique does not ask for the bulletin', async ({ page }
 		if (r.url().includes('/data/sargassum.json')) asked = true;
 	});
 	await page.goto('/near#16.241,-61.533,25'); // Pointe-à-Pitre, Guadeloupe
-	await expect(page.getByRole('region', { name: 'Vigilances officielles' })).toBeVisible();
-	await expect(page.getByTestId('sargassum-line')).toHaveCount(0);
+	await expect(row(page, 'warnings')).toBeVisible();
+	await expect(row(page, 'sargassum')).toHaveCount(0);
 	expect(asked).toBe(false);
 });
 

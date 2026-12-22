@@ -10,6 +10,7 @@
 		details,
 		detailsLabel,
 		open = false,
+		flat = false,
 		onopen
 	}: {
 		title: string;
@@ -20,23 +21,34 @@
 		details?: Snippet;
 		detailsLabel: string;
 		open?: boolean;
+		/** Inside a row that has the title and opens it (PlaceSummary): no frame nor title, and the detail unfolded at once. */
+		flat?: boolean;
 		/** Told when the detail is open (at first, or by the visitor): what only the detail draws is asked for then. */
 		onopen?: () => void;
 	} = $props();
 	$effect(() => {
-		if (open && details) onopen?.();
+		if ((open || flat) && details) onopen?.();
 	});
 </script>
 
-<section class="card near-card" aria-label={context ? `${title} · ${context}` : title}>
-	<header>
-		<h3>
-			{title}{#if context}<span class="where">&nbsp;· {context}</span>{/if}
-		</h3>
-		{#if badge}{@render badge()}{/if}
-	</header>
+<section
+	class="near-card"
+	class:card={!flat}
+	class:flat
+	aria-label={context ? `${title} · ${context}` : title}
+>
+	{#if !flat}
+		<header>
+			<h3>
+				{title}{#if context}<span class="where">&nbsp;· {context}</span>{/if}
+			</h3>
+			{#if badge}{@render badge()}{/if}
+		</header>
+	{/if}
 	{@render summary()}
-	{#if details}
+	{#if details && flat}
+		<div class="inner">{@render details()}</div>
+	{:else if details}
 		<details
 			{open}
 			ontoggle={(e) => {
@@ -85,5 +97,11 @@
 		flex-direction: column;
 		gap: 10px;
 		min-width: 0;
+	}
+	.flat > .inner {
+		padding-top: 0;
+	}
+	.flat > .inner:empty {
+		display: none;
 	}
 </style>

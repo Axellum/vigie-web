@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
+import { row } from './near';
 
 // No route on these pages: they would turn the browser's cache off, and the worker would never answer from its copy (e2e/test.ts).
 test.use({ basemapRoutes: false });
@@ -68,7 +69,7 @@ test('a place and a medium widget opened once open again without a network', asy
 	// A place in France whose point is Météo-France's in the mock API, so that the medium widget is the Home Assistant card.
 	const place = '48.11,-1.68';
 	const widget = `/widget?size=medium&frame=bare#${place}/Rennes`;
-	const verdict = page.locator('.verdict', { hasText: /Aucune vigilance ici|en cours/ }).first();
+	const verdict = row(page, 'warnings').filter({ hasText: /aucune|Vert|Jaune|Orange|Rouge/ });
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => {
