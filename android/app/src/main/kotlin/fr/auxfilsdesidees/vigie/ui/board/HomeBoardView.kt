@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.R
 import androidx.compose.ui.semantics.Role
@@ -125,6 +126,9 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
 
 /** Opens the page of a day (days since 1970 at the place) on an hour (UTC seconds), or on its own when null. */
 internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
+
+/** What a screen reader says a touch on an hour, a day or their title opens. */
+internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
 /** The hours of a strip as things to touch: each opens its day on it. */
 internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
@@ -667,7 +671,7 @@ internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? 
     val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
     if (open == null) title()
     else
-      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.day_open), onClick = open), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(LocalOpenWords.current), onClick = open), verticalAlignment = Alignment.CenterVertically) {
         title()
         Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
       }

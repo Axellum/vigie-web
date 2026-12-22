@@ -102,6 +102,7 @@ import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeClock
+import fr.auxfilsdesidees.vigie.ui.board.LocalOpenWords
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.OpenDay
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
@@ -811,7 +812,10 @@ private fun HomeTab(
       }
     }
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
-    else HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay)
+    else
+      CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay)
+      }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   val shownVigils = Vigil.credited(vigilReport)

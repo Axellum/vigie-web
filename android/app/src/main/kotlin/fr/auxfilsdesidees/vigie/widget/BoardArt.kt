@@ -366,7 +366,7 @@ object BoardArt {
     val h = plan.height
     val bmp =
       drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 135_000f * pixelBudgetScale(context)) {
-        drawHourStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+        drawHourStrip(measurer, plan, pal, highlightFirst = highlightFirst, icons = IconStyle.Meridien)
       }
     return DrawnBlock(bmp, h, WidgetLayout.hourChunkTitle(slice, v.offsetS, french))
   }
@@ -390,7 +390,7 @@ object BoardArt {
     val h = plan.height
     val bmp =
       drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 145_000f * pixelBudgetScale(context)) {
-        drawDayStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+        drawDayStrip(measurer, plan, pal, highlightFirst = highlightFirst, icons = IconStyle.Meridien)
       }
     return DrawnBlock(bmp, h, WidgetLayout.dayChunkTitle(days))
   }
@@ -703,13 +703,13 @@ object BoardArt {
     if (plan.hours) {
       HomeBoard.hours(v.point, v.now, w)?.let {
         y += BoardWidget.GAP
-        at(0f, y) { drawHours(measurer, it, v.offsetS, w, pal) }
+        at(0f, y) { drawHours(measurer, it, v.offsetS, w, pal, IconStyle.Meridien) }
         y += plan.hoursHeight
       }
     }
     if (plan.days.isNotEmpty()) {
       y += BoardWidget.GAP
-      at(0f, y) { drawDays(measurer, plan.days, w, pal, DayCurve.prepare(v.point, plan.days, v.now)) }
+      at(0f, y) { drawDays(measurer, plan.days, w, pal, DayCurve.prepare(v.point, plan.days, v.now), IconStyle.Meridien) }
     }
   }
 

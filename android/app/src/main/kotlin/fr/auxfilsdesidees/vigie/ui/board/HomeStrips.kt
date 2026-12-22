@@ -65,8 +65,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Velocity
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import java.util.Locale
-import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -245,14 +245,14 @@ internal class HourPlan(p: PointNow, now: Long, val strip: HomeBoard.HourStrip, 
 }
 
 /** The hours strip, the whole of it (the scroll shows [HourPlan.strip] `shown` slots of it). */
-internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPalette, highlightFirst: Boolean = true) {
+internal fun DrawScope.drawHourStrip(m: TextMeasurer, h: HourPlan, pal: BoardPalette, highlightFirst: Boolean = true, icons: IconStyle = FamilyIcons.style) {
   val k = density
   val list = h.slots
   val cw = h.cw
   val height = h.height
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), highlightFirst && i == 0, 9f) }
   h.newDay.forEachIndexed { i, d -> if (d) dayLine(pal, cw * i, height) }
-  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
+  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal, icons) }
   h.bolts.forEach { (i, r) -> cardBolt(cw * (i + 1) - 15, 3f, 13f, stormColour(pal, r)) }
   // The clouds: an hour at its place in its slot, 4 px off the sides of the column, as the rain.
   if (h.dC > 0) {
@@ -367,7 +367,7 @@ internal class DayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayColum
 }
 
 /** The days strip, the whole of it. */
-internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalette, highlightFirst: Boolean = true) {
+internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalette, highlightFirst: Boolean = true, icons: IconStyle = FamilyIcons.style) {
   val k = density
   val days = h.days
   val cw = h.cw
@@ -378,7 +378,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
     label(m, if ((highlightFirst && i == 0) || h.tight) d.nameShort else d.name, cx, 3f, 13f, if (highlightFirst && i == 0) pal.accent else pal.text)
-    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal)
+    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal, icons)
   }
   // The clouds: a bin of 3 hours at its place in the day, 6 px off the sides of the column.
   if (h.dC > 0) h.bins.forEachIndexed { i, list -> list.forEach { b -> cloudStrokes(pal, h.xIn(i, b.k * 3 + 1.5), (cw - 12) / 8, 50f, b.sky) } }
@@ -477,7 +477,7 @@ internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (
 private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height: Float) {
   val density = LocalDensity.current.density
   val seen by remember(cells, w, density) { derivedStateOf { cells.seen(state.value / density, w) } }
-  val label = stringResource(R.string.day_open)
+  val label = stringResource(LocalOpenWords.current)
   for (i in seen) {
     key(i) {
       Box(

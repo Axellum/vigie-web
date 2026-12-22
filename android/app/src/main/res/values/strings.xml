@@ -62,6 +62,7 @@
     <string name="vigil_credit_fold">Replier les mentions</string>
     <string name="credits_vigil">Vigilances : %1$s, lues par l\'API de Vigie.</string>
     <string name="day_open">Ouvrir la journée</string>
+    <string name="details_open">Ouvrir les Détails</string>
     <string name="day_previous">Jour précédent</string>
     <string name="day_next">Jour suivant</string>
     <string name="readout_no_warning">aucune vigilance à cette heure</string>

@@ -58,6 +58,7 @@
     <string name="vigil_credit_fold">Hide attributions</string>
     <string name="credits_vigil">Warnings: %1$s, read by the Vigie API.</string>
     <string name="day_open">Open the day</string>
+    <string name="details_open">Open the details</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
     <string name="readout_no_warning">no warning at this hour</string>
