@@ -34,7 +34,7 @@ Instance publique : <https://vigie.auxfilsdesidees.fr>
   l'adresse de la page), les vigilances officielles qui le couvrent, les dangers alentour, sa météo, la mer, les spots de
   surf, le ciel et l'air, dans des cartes qu'un profil (surf, montagne, jardin…) ordonne, avec le lieu résumé en une
   phrase ; le lieu reste dans le navigateur, seule une position arrondie à la grille météo (environ 5 km) est envoyée,
-  pour la météo ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
+  pour la météo et le nom du lieu ; on peut suivre des lieux sans compte, dans le navigateur seulement ;
 - la mer (spots de surf, marées, bouées, lieux du littoral), la montagne (domaines skiables, bulletins d'avalanche), le
   ciel (aurores, éclipses) et les conseils aux voyageurs, chacun sur sa page ;
 - des pages pour un écran au mur et un petit widget ([`docs/tv.fr.md`](docs/tv.fr.md),
