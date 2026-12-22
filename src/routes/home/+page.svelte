@@ -188,7 +188,7 @@
 			c?.tempC != null ? tr('start.nowT', { t: f.deg(c.tempC) }) : null,
 			d?.mm != null && d.mm >= 0.1 ? tr('start.mmToday', { v: mmWords(lang, d.mm) }) : null,
 			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
-				? tr('board.gusts', { v: f.wind(d.gustMaxKmh) })
+				? tr('start.gustsToday', { v: f.wind(d.gustMaxKmh) })
 				: null
 		].filter((x) => x != null);
 	});
