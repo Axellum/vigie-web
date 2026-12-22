@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMPUTED_WAIT_MS, LAST_STEP_MS, LOAD_GUARD_MS, RadarLayer, STEP_MS } from './radarLayer.svelte';
+import {
+	COMPUTED_HOLD_MS,
+	COMPUTED_WAIT_MS,
+	LAST_STEP_MS,
+	LOAD_GUARD_MS,
+	RadarLayer,
+	STEP_MS
+} from './radarLayer.svelte';
 
 // The site's route gives the card the images in the form of `Radar` (radar.ts). The card follows the area the map is on:
 // it asks the site for that area's images, appends optional PIAF +1h nowcast frames on France, shows only those, and drops
@@ -589,8 +596,10 @@ describe('RadarLayer', () => {
 			expect(frames.map((f) => f.epoch)).toEqual([a, a + 60, a + 120, a + 180, a + 240, b]);
 			expect(frames[1]).toMatchObject({
 				kind: 'computed',
-				tiles: `/data/radar/europe/computed/${a}/${b}/${a + 60}/{z}/{x}/{y}.png`
+				tiles: `/data/radar/europe/computed/${a}/${b}/${a + 60}/{z}/{x}/{y}.png`,
+				maxZoom: 8 // enlarged by the map when it is closer; a measured image keeps the finest tiles of its list
 			});
+			expect(frames[0].maxZoom).toBeUndefined();
 			// The first and the third are here, the second misses a tile: it is skipped, in the same time. The fourth never comes: it is
 			// waited for a little, then the next measure comes in its time.
 			layer.markFrameReady(a + 60);
@@ -627,6 +636,81 @@ describe('RadarLayer', () => {
 			expect(layer.activeFrame?.kind).toBe('observed');
 		} finally {
 			vi.useRealTimers();
+		}
+	});
+
+	it('asks for no computed image for a minute once the server refused one, and goes from measure to measure meanwhile', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal('fetch', async (address: string) =>
+				address === '/data/radar/france/nowcast'
+					? new Response('no', { status: 404 })
+					: new Response(JSON.stringify({ ...list('europe'), computed: { stepS: 60, maxGapS: 900 } }))
+			);
+			const layer = new RadarLayer();
+			layer.move(FRANCE, 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			const [a, b] = list('europe').frames;
+			const onMap = () => layer.onMap('c')!.frames.map((f) => f.epoch);
+			// The map says again, at every change, which measured images are here.
+			const measured = () => [a, b].forEach((e) => layer.markFrameReady(e));
+			layer.toggle();
+			measured();
+			layer.markFrameReady(a + 60);
+			vi.advanceTimersByTime(STEP_MS / 5);
+			expect(layer.epoch).toBe(a + 60);
+			// Refused while the next one is waited for: the one shown stays, the others leave the map, and the measure comes in its time.
+			layer.onMap('c')!.onComputedRefused!();
+			expect(layer.epoch).toBe(a + 60);
+			expect(layer.hasComputed).toBe(true); // it is still said to be computed
+			expect(onMap()).toEqual([a, a + 60, b]);
+			vi.advanceTimersByTime((4 * STEP_MS) / 5 - 1);
+			expect(layer.epoch).toBe(a + 60);
+			vi.advanceTimersByTime(1);
+			expect(layer.epoch).toBe(b);
+			expect(onMap()).toEqual([a, b]);
+			// The loops of that minute wait for no computed image, whether the map moves or not; a pause does not end it.
+			vi.advanceTimersByTime(LAST_STEP_MS);
+			expect(layer.epoch).toBe(a);
+			layer.move([-5, 41.2, 9.8, 51.3], 6.2);
+			measured();
+			vi.advanceTimersByTime(STEP_MS);
+			expect(layer.epoch).toBe(b);
+			layer.pause();
+			layer.choose(0);
+			layer.toggle();
+			expect(onMap()).toEqual([a, b]);
+			// Refused again half a minute later (a tile asked before): the minute starts again.
+			vi.advanceTimersByTime(COMPUTED_HOLD_MS / 2);
+			layer.holdComputed();
+			vi.advanceTimersByTime(COMPUTED_HOLD_MS - STEP_MS - LAST_STEP_MS);
+			expect(onMap()).toEqual([a, b]);
+			expect(layer.hasComputed).toBe(false);
+			vi.advanceTimersByTime(STEP_MS + 2 * LAST_STEP_MS);
+			expect(onMap()).toEqual([a, a + 60, a + 120, a + 180, a + 240, b]);
+			expect(layer.hasComputed).toBe(true);
+			layer.pause();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("asks for North America's computed images at the zoom of its coarser grid, and never beyond the list's", async () => {
+		const answer = { ...list('north-america'), computed: { stepS: 60, maxGapS: 900 } };
+		for (const [listed, asked] of [
+			[10, 7],
+			[6, 6]
+		]) {
+			vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...answer, maxZoom: listed })));
+			const layer = new RadarLayer();
+			layer.move([-80, 40, -70, 47], 6);
+			layer.sync();
+			await vi.waitFor(() => expect(layer.status).toBe('ok'));
+			layer.toggle();
+			const computed = layer.onMap('c')!.frames.filter((f) => f.kind === 'computed');
+			expect(computed.map((f) => f.maxZoom)).toEqual([asked, asked, asked, asked]);
+			layer.pause();
 		}
 	});
 });
