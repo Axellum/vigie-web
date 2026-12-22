@@ -39,7 +39,7 @@ vi.mock('$app/env/private', () => {
 });
 
 const { collapseKey, resetFcm } = await import('./fcm');
-const { AppDeviceError, parseAppDevice, registerAppDevice } = await import('./appDevices');
+const { AppDeviceError, parseAppDevice, registerAppDevice, updateAppDevice } = await import('./appDevices');
 const { saveNativeDevice, saveSubscription } = await import('./push');
 const {
 	collectAlerts,
@@ -1179,6 +1179,246 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			})
 		);
 		expect(shown.map((m) => avis(m.tag))).toEqual(['64-1']);
+	});
+
+	describe('the place of the app that follows the phone', () => {
+		const morning = at('2026-12-20T09:27:00Z');
+		// Three points of the south-west: two in the Pyrénées-Atlantiques, one in the Landes, their circles of 10 km in
+		// their own département.
+		const pau = { name: 'Pau', lat: 43.3, lon: -0.37 };
+		const navarrenx = { name: 'Navarrenx', lat: 43.32, lon: -0.76 };
+		const sabres = { name: 'Sabres', lat: 44.15, lon: -0.74 };
+
+		const sent = (token: string, place: object, moved?: true) => {
+			const parsed = parseAppDevice({ token, lang: 'fr', places: [{ ...place, radiusKm: 10, moved }] });
+			if (parsed instanceof AppDeviceError) throw parsed;
+			return parsed;
+		};
+		/** A phone whose place « Ici » was in the Landes at the bulletin of 09:21:52, its baseline done. */
+		async function phoneInTheLandes() {
+			const token = makeToken('here');
+			const secret = await registerAppDevice(sql, sent(token, sabres), 100);
+			const shown = phone();
+			await run(morning, bulletin(RECORDED_STAMP, morning));
+			expect(shown).toEqual([]);
+			return {
+				shown,
+				go: (place: object, moved?: true) => updateAppDevice(sql, secret, sent(token, place, moved))
+			};
+		}
+		const told = (shown: { tag: string }[]) => {
+			const list = shown.map((m) => avis(m.tag)).sort();
+			shown.length = 0;
+			return list;
+		};
+		const next = (iso: string, stamp: string) => run(at(iso), bulletin(stamp, at(iso)));
+		const OF_64 = ['64-1', '64-2', '64-3', '64-5', '64-8', '64-9'];
+
+		it('is told what is already in force where it moved, once; not again in the same département nor on the way back', async () => {
+			const { shown, go } = await phoneInTheLandes();
+
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+
+			// 30 km further in the same département, then the bulletin of 15:00: the same warnings.
+			await go(navarrenx, true);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			await next('2026-12-20T15:05:00Z', '2026-12-20T15:00:00Z');
+			expect(told(shown)).toEqual([]);
+
+			// Back in the Landes after that bulletin: its warnings were in force, in silence, when the bell was new there.
+			await go(sabres, true);
+			await next('2026-12-20T15:10:00Z', '2026-12-20T15:00:00Z');
+			expect(told(shown)).toEqual([]);
+			// And in the Pyrénées-Atlantiques again after the next one: they were told already.
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			await go(pau, true);
+			await next('2026-12-20T21:10:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is told a warning that ended while it was away, when it is back', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			await go(sabres, true);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			shown.length = 0;
+
+			// The storms of the 64 end at the bulletin of 15:00, and come back at the one of 21:00.
+			const without = at('2026-12-20T15:05:00Z');
+			await run(
+				without,
+				bulletin('2026-12-20T15:00:00Z', without, { keep: (id) => !id.startsWith('MF-VIGILANCE-64-3-') })
+			);
+			await go(pau, true);
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual(['64-3']);
+		});
+
+		it('leaves on the server no trace of the points it left, but the warnings still in force there', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			const kept = async () => ({
+				sent: (
+					await sql<{ place: string; body: string }[]>`
+					select distinct place, body from notification_deliveries where device_id is not null`
+				).map((d) => [d.place, d.body]),
+				told: [
+					...new Set(
+						(
+							await sql<{ alert_key: string }[]>`
+								select alert_key from zone_alerts where device_id is not null`
+						).map((a) => avis(a.alert_key)!.slice(0, 2))
+					)
+				].sort()
+			});
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			expect(await kept()).toEqual({ sent: [['43.3,-0.37', 'Pau']], told: ['40', '64'] });
+
+			// Back in the Landes.
+			await go(sabres, true);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(await kept()).toEqual({ sent: [['43.3,-0.37', 'Pau']], told: ['40', '64'] });
+
+			// The warnings of the 64 end in the afternoon. A day later nothing says any more that the phone was there, not even
+			// a warning that could not be sent.
+			await sql`update zone_alerts set outcome = 'failed' where alert_key like '%MF-VIGILANCE-64-1-%'`;
+			const without64 = async (iso: string, stamp: string) =>
+				run(at(iso), bulletin(stamp, at(iso), { keep: (id) => !id.startsWith('MF-VIGILANCE-64-') }));
+			await without64('2026-12-20T15:05:00Z', '2026-12-20T15:00:00Z');
+			expect((await kept()).told).toEqual(['40', '64']);
+			await without64('2026-12-21T15:10:00Z', '2026-12-21T15:00:00Z');
+			expect(await kept()).toEqual({ sent: [], told: ['40'] });
+		});
+
+		it('is not told again a warning told in orange that goes on in yellow for days', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			// One warning, under the same key from one run to the next (a hazard computed by the site).
+			const wind = (iso: string, level: 'YELLOW' | 'ORANGE') => {
+				const [a] = bulletin(RECORDED_STAMP, morning).filter((x) => avis(x.key) === '64-1');
+				return run(at(iso), [{ ...a, level, expiresAt: at('2026-12-25T00:00:00Z') }]);
+			};
+			await go(pau, true);
+			await wind('2026-12-20T09:32:00Z', 'ORANGE');
+			expect(told(shown)).toEqual(['64-1']);
+			await go(navarrenx, true);
+			await wind('2026-12-20T09:37:00Z', 'YELLOW');
+			await wind('2026-12-21T10:00:00Z', 'YELLOW');
+			await wind('2026-12-21T10:05:00Z', 'YELLOW');
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is not told again a warning missing from one answer', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await go(navarrenx, true);
+			const gap = at('2026-12-20T09:37:00Z');
+			await run(gap, bulletin(RECORDED_STAMP, gap, { keep: (id) => !id.startsWith('MF-VIGILANCE-64-') }));
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('keeps what is still to be sent for the point it left until it is sent', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			const now = at('2026-12-20T09:32:00Z');
+			const alerts = bulletin(RECORDED_STAMP, now);
+			const waits = { jitter: () => 0, readServed: async () => ['FR'], dispatch: false };
+			await matchAndNotify(sql, {
+				...waits,
+				now: () => now,
+				readAlerts: async () => ({ alerts, complete: true })
+			});
+			expect(told(shown)).toEqual([]);
+			await go(navarrenx, true);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is told what another place only had in silence', async () => {
+			const token = makeToken('two');
+			const both = (here: object, moved?: true) => {
+				const parsed = parseAppDevice({
+					token,
+					lang: 'fr',
+					places: [
+						{ ...pau, radiusKm: 10 },
+						{ ...here, radiusKm: 10, moved }
+					]
+				});
+				if (parsed instanceof AppDeviceError) throw parsed;
+				return parsed;
+			};
+			const secret = await registerAppDevice(sql, both(sabres), 100);
+			const shown = phone();
+			await run(morning, bulletin(RECORDED_STAMP, morning));
+			expect(told(shown)).toEqual([]);
+
+			// The phone comes near Pau, whose bell was set with the warnings already in force: it was never told them.
+			await updateAppDevice(sql, secret, both(navarrenx, true));
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual(OF_64);
+			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is not told what it had in silence at the point of another place, which stays', async () => {
+			const token = makeToken('home');
+			const home = { name: 'Maison', lat: 43.3, lon: -0.37 };
+			const both = (here: object, moved?: true) => {
+				const parsed = parseAppDevice({
+					token,
+					lang: 'fr',
+					places: [
+						{ ...home, radiusKm: 10 },
+						{ ...here, radiusKm: 10, moved }
+					]
+				});
+				if (parsed instanceof AppDeviceError) throw parsed;
+				return parsed;
+			};
+			// Two places at one point are one zone (parseAppDevice): the bells of both were set under the same warnings.
+			const secret = await registerAppDevice(sql, both(pau), 100);
+			const shown = phone();
+			await run(morning, bulletin(RECORDED_STAMP, morning));
+			await updateAppDevice(sql, secret, both(navarrenx, true));
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('a warning told where it is, that leaves its circle and comes back, is told again as for any place', async () => {
+			const { shown } = await phoneInTheLandes();
+			await sql`update zones set created_at = ${at('2026-12-20T09:00:00Z')} where device_id is not null`;
+			// The storms of the 40 go on elsewhere: the same thread, away from the circle for one bulletin.
+			const away = at('2026-12-20T15:05:00Z');
+			const alerts = bulletin('2026-12-20T15:00:00Z', away);
+			const storms = alerts.filter((a) => avis(a.key) === '40-3');
+			expect(storms).toHaveLength(1);
+			const elsewhere = alerts.find((a) => avis(a.key) === '64-3')!;
+			await run(away, [
+				...alerts.filter((a) => a !== storms[0]),
+				{ ...elsewhere, key: storms[0].key, thread: storms[0].thread }
+			]);
+			expect(told(shown)).toEqual([]);
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual(['40-3']);
+		});
+
+		it('is compared in silence when the app does not say that it moved', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			expect(told(shown)).toEqual([]);
+		});
 	});
 
 	it('14. says when a warning falls beside the place of the zone, in its circle but not where the zone is', async () => {

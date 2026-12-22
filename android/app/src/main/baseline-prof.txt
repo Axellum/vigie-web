@@ -25492,7 +25492,6 @@ SPLfr/auxfilsdesidees/vigie/ui/Words;->kmh(Ljava/lang/Double;)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/ui/Words;->localHour(JI)I
 SPLfr/auxfilsdesidees/vigie/ui/Words;->mm(Ljava/lang/Double;)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/ui/Words;->near(Ljava/lang/String;)Ljava/lang/String;
-SPLfr/auxfilsdesidees/vigie/ui/Words;->next12Hours(Ljava/util/List;I)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/ui/Words;->placeWhere(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/ui/Words;->population(J)Ljava/lang/String;
 SPLfr/auxfilsdesidees/vigie/ui/Words;->readTime(JJI)Ljava/lang/String;

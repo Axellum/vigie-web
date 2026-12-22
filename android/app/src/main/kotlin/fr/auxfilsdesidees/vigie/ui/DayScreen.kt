@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -177,11 +178,9 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   }
   DayBand(days, shown, today, daily, goTo)
   val sentence =
-    if (shown == today) Words.next12Hours(hours.mapNotNull { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
+    if (shown == today) PageWords.nextHours(p, now) ?: daily[shown]?.let(Words::daySentence)
     else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
-  sentence?.let {
-    Text(it, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
-  }
+  PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
 
   // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
   // on a day the sea is not worked out for yet.
@@ -221,7 +220,7 @@ internal val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }
  * opaque ground: the body passes under it.
  */
 @Composable
-private fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -> Unit) {
+internal fun Pinned(head: @Composable (Modifier) -> Unit, body: @Composable () -> Unit) {
   val scroll = LocalPageScroll.current
   val bar = WindowInsets.safeDrawing.getTop(LocalDensity.current)
   // Where the block starts in the page and the heights, in px: known once laid out, the same at every scroll.
@@ -314,9 +313,8 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
       val words = Words.dayCell(d, day)
       Column(
         Modifier.width(BAND_DAY.dp)
-          .clip(shape)
-          .background(VigieColors.Ink.copy(alpha = if (on) 0.12f else 0.05f))
-          .then(if (on) Modifier.border(2.dp, pal.accent, shape) else Modifier)
+          .background(VigieColors.Ink.copy(alpha = 0.05f), shape)
+          .chosenMark(on, shape, rest = Color.Transparent)
           .clickable { goTo(d) }
           .clearAndSetSemantics {
             contentDescription = words
@@ -331,7 +329,7 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
       ) {
-        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.accent else pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
         if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
         Text(day?.tmaxC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
         Text(day?.tminC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)

@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The phone's position, approximate only (the « coarse » permission: a few hundred metres to a few kilometres). The
  * permission is asked when the user touches « Utiliser ma position »; once given, the position of the place « Ici » is
- * read again each time the app comes to the front, never in the background. No Google service: the system's own
+ * read again each time the app comes to the front, then every 5 minutes while it stays there, never in the background. No Google service: the system's own
  * location providers. The caller rounds it to about 1 km before anything leaves the phone.
  */
 object Locator {
@@ -40,6 +40,15 @@ object Locator {
       null
     }
   }
+
+  /**
+   * [locate] with the time of the position: the last known one, given when the location is off, may be hours old. A position
+   * without a time, or with one the phone's clock has not reached, is of now.
+   */
+  suspend fun fix(context: Context): PhoneFix? =
+    locate(context)?.let { PhoneFix(it.latitude, it.longitude, fixUtc(it.time, System.currentTimeMillis())) }
+
+  internal fun fixUtc(timeMs: Long, nowMs: Long): Long = (if (timeMs in 1..nowMs) timeMs else nowMs) / 1000
 
   /** The network first (enough for 1 km); on Android 12 and later, the fused or GPS provider also give a coarse position. */
   private fun provider(lm: LocationManager): String? {

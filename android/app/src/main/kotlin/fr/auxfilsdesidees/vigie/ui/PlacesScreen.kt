@@ -90,19 +90,17 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.launch
 
 /**
- * The page « Mes lieux et mes spots » (sketch A, chosen by the author): the followed places (touch one to show it,
+ * « Mes lieux », in the settings (sketch A, chosen by the author): the followed places (touch one to show it, drag it by its handle,
  * cross to stop following it), « Ajouter un lieu » by name or position, then the spots of the shown place (the star
  * marks the one drawn in the frise) and the nearest other spots to add.
  */
 @Composable
-internal fun SettingsScreen(
+internal fun PlacesScreen(
   viewModel: HomeViewModel,
   nearby: NearbyViewModel? = null,
   routeStore: RouteStore? = null,
   routeRepository: RouteRepository? = null,
   onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
-  onHomeLook: (() -> Unit)? = null,
-  onAppColors: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
@@ -172,14 +170,11 @@ internal fun SettingsScreen(
   LaunchedEffect(account) { account.open() }
 
   SkyPage {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = VigieColors.Text) }
-      Text(stringResource(R.string.settings_title), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
-    }
+    SettingsHead(R.string.places_title, onBack)
 
     Section(stringResource(R.string.places_header))
     Glass {
-      choices.places.forEachIndexed { i, f ->
+      OrderedRows(choices.places, { it.key }, { it.place.label }, viewModel::movePlace) { i, f ->
         val shown = i == choices.current
         Row(
           Modifier.fillMaxWidth()
@@ -194,7 +189,7 @@ internal fun SettingsScreen(
           Column(Modifier.weight(1f)) {
             Text(f.place.label, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
             val where = listOfNotNull(placeSub(f), if (shown) stringResource(R.string.place_shown) else null).joinToString(" · ")
-            Text(where, color = if (shown) VigieColors.Accent else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
+            Text(where, color = if (shown) chosenWords else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
           }
           // The place « Ici » has the phone's name and picture.
           if (!f.place.here) {
@@ -263,8 +258,6 @@ internal fun SettingsScreen(
         Text(stringResource(R.string.place_add_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
       }
     }
-    onHomeLook?.let { AccentAction(R.drawable.ic_tune, stringResource(R.string.look_open), it) }
-    onAppColors?.let { AccentAction(R.drawable.ic_palette, stringResource(R.string.colors_open), it) }
 
     if (canNotify) {
       NotificationsSection(bells, choices.belled.size, denied, viewModel::testBell)
@@ -373,7 +366,7 @@ internal fun SettingsScreen(
       Text(stringResource(R.string.spots_star_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
       Glass {
         if (f.spots.isEmpty()) Text(stringResource(R.string.spots_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
-        f.spots.forEachIndexed { k, id ->
+        OrderedRows(f.spots, { it }, { bySpot[it]?.name ?: it }, viewModel::moveSpot) { k, id ->
           val spot = bySpot[id]
           val name = spot?.name ?: id
           SpotLine(spot, name, f.place) {
@@ -383,7 +376,7 @@ internal fun SettingsScreen(
               Icon(
                 painterResource(R.drawable.ic_frise),
                 stringResource(if (starred) R.string.spot_starred else R.string.spot_star, name),
-                tint = if (starred) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.55f),
+                tint = if (starred) chosenEdge else VigieColors.Text3.copy(alpha = 0.55f),
               )
             }
             IconButton(onClick = { viewModel.unfollow(id) }) {
@@ -452,10 +445,14 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     locating = true
     locateError = null
     scope.launch {
-      val at = Locator.locate(context)
+      val at = Locator.fix(context)
       locating = false
-      if (at == null) locateError = R.string.locate_none
-      else pick(Place("", Geo.roundKm(at.latitude), Geo.roundKm(at.longitude), here = true))
+      if (at == null) {
+        locateError = R.string.locate_none
+      } else {
+        viewModel.located(at.atUtc)
+        pick(Place("", Geo.roundKm(at.lat), Geo.roundKm(at.lon), here = true))
+      }
     }
   }
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) locate() else locateError = R.string.locate_denied }
@@ -471,7 +468,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
     placeholder = { Text(stringResource(R.string.search_hint), color = VigieColors.Text3) },
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3) },
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
-    shape = RoundedCornerShape(14.dp),
+    shape = RoundedCornerShape(12.dp),
     colors =
       OutlinedTextFieldDefaults.colors(
         focusedTextColor = VigieColors.Text,
@@ -508,10 +505,10 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   if (current && search.hits.any { it.skiAreaId != null }) Credits(stringResource(R.string.credits_ski_areas))
 }
 
-/** A chosen line: an amber outline over a light amber tint (a tint alone reads grey over the dark glass). */
+/** A chosen line: ringed in green over its veil, as every choice. */
 private fun Modifier.chosen(on: Boolean): Modifier {
   val shape = RoundedCornerShape(12.dp)
-  return if (!on) clip(shape) else clip(shape).background(VigieColors.Accent.copy(alpha = 0.12f), shape).border(1.5.dp, VigieColors.Accent, shape)
+  return if (!on) clip(shape) else chosenMark(true, shape)
 }
 
 private fun samePoint(p: Place, h: PlaceHit): Boolean = p.name == h.name && p.lat == h.lat && p.lon == h.lon
@@ -680,11 +677,11 @@ private fun RegularRoutesSection(
   }
 }
 
-/** The small dots under the place name on the Accueil: one per followed place, the shown one in amber. */
+/** The small dots under the place name on the Accueil: one per followed place, the shown one in green. */
 @Composable
 internal fun PageDots(page: Int, count: Int, modifier: Modifier = Modifier) {
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) VigieColors.Accent else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
+    repeat(count) { i -> Box(Modifier.size(7.dp).background(if (i == page) chosenEdge else VigieColors.Text3.copy(alpha = 0.5f), CircleShape)) }
   }
 }
 

@@ -186,14 +186,14 @@ internal object AlertSheetWords {
 
   fun saveHereAddPlace(of: String): String =
     Lang.pick(
-      "Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
-      "Add a place in \"My places and spots\" to get $of.",
+      "Ajoutez un lieu dans « Mes lieux » pour être prévenu $of.",
+      "Add a place in \"My places\" to get $of.",
     )
 
   fun saveHereNoName(of: String): String =
     Lang.pick(
-      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu $of.",
-      "\"Here\" does not have a town name yet. Add the place in \"My places and spots\" to get $of.",
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux » pour être prévenu $of.",
+      "\"Here\" does not have a town name yet. Add the place in \"My places\" to get $of.",
     )
 
   fun saveHereNote(name: String): String =
@@ -270,7 +270,7 @@ internal fun RainButton(lead: Int?, onClick: () -> Unit) {
 /** The button of an alert, full width: amber with its bell to make it, outlined in amber once [on]. */
 @Composable
 internal fun AlertButton(label: String, on: Boolean, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
       .heightIn(min = 48.dp)
@@ -292,20 +292,20 @@ internal fun AlertButton(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun Chip(label: String, chosen: Boolean, enabled: Boolean = true, soon: Boolean = false, onClick: () -> Unit = {}) {
   val shape = RoundedCornerShape(50)
-  val border = if (chosen) VigieColors.Accent else VigieColors.Ink.copy(alpha = if (enabled) 0.28f else 0.14f)
+  val border = if (chosen) chosenEdge else VigieColors.Ink.copy(alpha = if (enabled) 0.28f else 0.14f)
   Box(
     Modifier.heightIn(min = 40.dp).clip(shape).clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
     Row(
-      Modifier.background(if (chosen) VigieColors.Accent.copy(alpha = 0.18f) else Color.Transparent, shape)
+      Modifier.background(if (chosen) chosenEdge.copy(alpha = CHOSEN_VEIL) else Color.Transparent, shape)
         .border(1.5.dp, border, shape)
         .padding(horizontal = 12.dp, vertical = 6.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
         label,
-        color = if (chosen) VigieColors.Accent else if (enabled) VigieColors.Text else VigieColors.Text3.copy(alpha = 0.7f),
+        color = if (chosen) chosenWords else if (enabled) VigieColors.Text else VigieColors.Text3.copy(alpha = 0.7f),
         fontSize = 14.sp,
         fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
@@ -321,7 +321,7 @@ internal fun Chip(label: String, chosen: Boolean, enabled: Boolean = true, soon:
 /** The big amber button of the sheets. */
 @Composable
 internal fun AmberButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Box(
     Modifier.fillMaxWidth()
       .heightIn(min = 50.dp)

@@ -114,8 +114,8 @@ private fun windText(pal: BoardPalette, w: WindInk, unitEm: Float): AnnotatedStr
   withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Medium, fontSize = unitEm.em)) { append(" km/h") }
 }
 
-/** The colour of the rain of a day: the class of the radar of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
-internal fun dayRainTone(pal: BoardPalette, peak: Double?): Color = pal.stripTone(Step.Rain, maxOf(peak ?: 0.0, 0.1)) ?: pal.rainLight
+/** The colour of the rain of a day: the class of its wettest hour [peak] (the first without one; the card's `dayRainTone`). */
+internal fun dayRainTone(pal: BoardPalette, peak: Double?): Color = pal.rainInk(peak ?: 0.0)
 
 // ------------------------------------------------------------------------------------------------------ the headers
 
@@ -153,12 +153,12 @@ private fun DrawScope.tileGlow(g: BoardPalette.GlowPaint, top: Float, height: Fl
 
 /**
  * The veil of the rain of a strip of « Nuages » inside its [n] columns, each [inset] px off its sides (the card's `stripVeil`),
- * drawn as the drawn sky's ([rainCurtain]): its zone [zone] px tall from [top], its foot 1 px over the bottom of the clip.
+ * drawn as the drawn sky's ([rainCurtain]) in the bars of the theme, which the legend of the days shows: its zone [zone] px tall from [top], its foot 1 px over the bottom of the clip.
  */
-private fun DrawScope.stripVeil(slices: List<RainSpan>, xOf: (Long) -> Float, n: Int, cw: Float, inset: Float, top: Float, zone: Float) {
+private fun DrawScope.stripVeil(pal: BoardPalette, slices: List<RainSpan>, xOf: (Long) -> Float, n: Int, cw: Float, inset: Float, top: Float, zone: Float) {
   if (slices.none { it.r >= 0.1 }) return
   val clip = veilClips(VeilClip(n, cw, inset, top, zone)).path
-  scale(density, Offset.Zero) { clipPath(clip) { rainCurtain(slices, xOf, top + zone + 1, zone) } }
+  scale(density, Offset.Zero) { clipPath(clip) { rainCurtain(slices, xOf, top + zone + 1, zone, pal::rainOf) } }
 }
 
 /** The clip of the veils of a strip ([stripVeil]): its [n] columns, [cw] wide, each [inset] px off its sides, [zone] px tall from [top]. */
@@ -324,7 +324,7 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
       }
     }
     // The rain: a veil slice by slice inside the columns, 4 px off their sides, as the drawn sky's.
-    stripVeil(h.slices, h::xOf, h.n, cw, 4f, h.yR, 30f)
+    stripVeil(pal, h.slices, h::xOf, h.n, cw, 4f, h.yR, 30f)
     // Its amount or its chance, the wind and its arrow, its gust under it: each in the colour of its step ([AiryHourPlan.cells]).
     h.cells(pal).forEachIndexed { i, cell ->
       val cx = cw * (i + 0.5f)
@@ -509,7 +509,7 @@ internal fun DrawScope.drawAiryDays(m: TextMeasurer, h: AiryDayPlan, pal: BoardP
     // and the gusts.
     val zone = 24f
     val yR = 182 + h.d + h.sh + h.up
-    stripVeil(h.hourly, h::xDay, h.n, cw, 6f, yR, zone)
+    stripVeil(pal, h.hourly, h::xDay, h.n, cw, 6f, yR, zone)
     days.forEachIndexed { i, d ->
       val cx = cw * (i + 0.5f)
       val c = cells[i]
@@ -762,7 +762,8 @@ private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Floa
  * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
  */
 @Composable
-internal fun HoursBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+  val p = remember(whole, now, look.hoursShown) { HomeBoard.firstHours(whole, now, look.hoursShown) }
   if (style == StripStyle.Sky) {
     val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
     if (sky != null) {
@@ -800,9 +801,9 @@ private fun DropLegend(pal: BoardPalette) {
   val wind = Step.Wind.from.map { pal.stripTone(Step.Wind, it) ?: pal.t3 }
   Row(verticalAlignment = Alignment.CenterVertically) {
     Canvas(Modifier.size(10.dp)) { dropGlyph(0f, 0f, 10f, pal.stripTone(Step.Rain, 1.0) ?: pal.rainLight) }
-    Text("mm", color = pal.t4, fontSize = fs(10.5f), maxLines = 1, modifier = Modifier.padding(start = 3.dp))
+    Text("mm", color = pal.t4, fontSize = fs(10f), maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     Canvas(Modifier.padding(start = 8.dp, end = 3.dp).size(22.dp, 7.dp)) { drawRoundRect(Brush.horizontalGradient(wind), cornerRadius = CornerRadius(3.dp.toPx())) }
-    Text("km/h", color = pal.t4, fontSize = fs(10.5f), maxLines = 1)
+    Text("km/h", color = pal.t4, fontSize = fs(10f), maxLines = 1)
   }
 }
 
@@ -812,7 +813,10 @@ private fun DropLegend(pal: BoardPalette) {
  * tighter, as the card measures it). « Classique »: the title alone, « max et min » from 352 px.
  */
 @Composable
-internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+  // The drawn sky starts tomorrow: a day more for as many cases.
+  val read = look.daysShown + if (style == StripStyle.Sky) 1 else 0
+  val p = remember(whole, now, read) { HomeBoard.firstDays(whole, now, read) }
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
   val chevron = if (onDay != null) TITLE_CHEVRON else 0f
@@ -822,7 +826,7 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
   fun level(n: Int, maxMin: Boolean): Int {
     fun width(text: String, size: Float, weight: FontWeight, spacing: Float = 0f) =
       measurer.measure(text, TextStyle(fontSize = with(density) { size.dp.toSp() }, fontWeight = weight, letterSpacing = spacing.em), softWrap = false).size.width / density.density
-    val scale = RADAR_COLOURS.size * 9f + (RADAR_COLOURS.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
+    val scale = RAIN_RGB.size * 9f + (RAIN_RGB.size - 1) * 2f + scaleLabels().sumOf { width(it, 10f, FontWeight.Normal).toDouble() }.toFloat() + 5 * 3f + width("mm/h", 10f, FontWeight.Normal) + 3
     val full = width(HomeBoard.daysTitle(n, true).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
     val short = width(HomeBoard.daysTitle(n, false).uppercase(Locale.FRENCH), 11f, FontWeight.Bold, 0.06f) + chevron
     return when {
@@ -849,7 +853,7 @@ internal fun DaysBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, styl
         val plan = remember(days, p, now, w) { AiryDayPlan(p, now, days, cw) }
         val maxMin = plan.curve == null
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
-        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2, SKY_RAIN.map { it.second }) }
+        SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2) }
         ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {

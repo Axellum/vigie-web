@@ -53,15 +53,20 @@ The user chooses the places and their spots; two home screen widgets show one of
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
-  gear in the head of the card opens « Mes lieux et mes spots »: the followed places (touch one to show it, cross to stop
+  gear in the head of the card opens « Réglages », then « Mes lieux »: the followed places (touch one to show it, drag it by its
+  handle, cross to stop
   following it, « Ajouter un lieu »), the spots of the shown place (the curve puts one first: the frise draws it) and the
   nearest other spots. Accueil and Détails swipe between the places; Heures and Mer show the place shown last. The
   search puts the places of France first (the site ranks equal matches by population).
 - « Ici » follows the phone: « Utiliser ma position » makes the place « Ici » (one at most), whose point is read again
-  each time the app comes to the front (approximate permission only, never in the background; Android itself blurs
-  it by a kilometre or two), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
+  each time the app comes to the front, then every 5 minutes while it stays there and when a page is pulled down, once a
+  minute at most once the phone gave one (approximate permission only, never in the background; Android itself blurs it by a kilometre or two;
+  « Ici » moves from 3.5 km on), rounded to about 1 km, and named by the site's nearest town (« Ici · Sainte-Anne »; « Ici »
   alone while the site names none). It keeps its key wherever it goes, so its page and its widgets follow it, and the
-  hours are those of the place. Its spots follow it too: those more than 60 km away wait aside and come back when the
+  hours are those of the place. Once its position is 30 minutes old (the app closed, the location off), the head of the
+  card says of when it is (« Position de 14 h 05, il y a 2 h ») and its widgets name it by that hour (« Ici à 14 h 05 ·
+  Sainte-Anne »). When it moves with a bell, the app tells the site so (`moved`), and the warnings already in force there are
+  notified once. Its spots follow it too: those more than 60 km away wait aside and come back when the
   phone does; in a new place without any of them, the nearest spots are followed. The « Ma position » of before (a
   point taken once) becomes « Ici » at the first start of this version, with its spots, its bell and its widgets.
 - Official warnings: those of the place's exact point (`/v1/vigilances`: an area that holds it, a river section within
@@ -212,7 +217,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   hour is dry). Taller it is drawn larger in the middle of the height, the rain at the foot of every column (its bar and
   its amount, « sec » for a dry day), with the days under the hours from about four rows; on one row of the grid, the weather now stands beside the band. Same choice of place, refresh, age and touch as
   « Vigie · mon lieu ».
-- Notifications, without an account: in « Mes lieux et mes spots », each place has a bell (« dès le jaune », « orange
+- The widget « Vigie · Ligne Express »: the rain of the hour first, its hour written large (« Pluie à 15 h 55 », « Au sec
+  jusqu'à 18 h »; the sketch chosen on 2026-12-22), from one cell of the home screen to the whole of it. One page at a
+  time, each as tall as the widget: the rain, a warning, a route or gusts when there is one, the hours, the days, the
+  shortcuts; from three rows the hours stand under the rain. On Android 17 the finger moves one whole page and the widget
+  never rests between two (Glance's snap scrolling, 1.3 alpha); before, the pages follow each other in a free list. It is
+  drawn again when the hour it writes large is over, and not only every half hour. A rain only the radar sees is « en
+  cours », with no made-up end. It has no clock: « Vigie · Horloge & Flash » has one. Same choice of place and refresh as
+  « Vigie · mon lieu »; an old copy says its age on the first page, in place of the hour.
+- Notifications, without an account: in « Mes lieux », each place has a bell (« dès le jaune », « orange
   et rouge », « rouge seulement », « jamais »). The first bell asks Android's permission (Android 13 and later), then
   the phone registers with the site (`/account/app/device`, see the site's `docs/configuration.md`) with its Firebase
   Cloud Messaging token, and gets a secret it keeps in its private preferences. Each change sends every place with a
@@ -287,7 +300,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (WorkManager).
 - Colours and words follow the visual charter shared by the Vigie tools (sky gradient, dark glass cards, one colour per
   meaning, a word always next to a colour).
-- « Couleurs de l'appli », under « Affichage de l'Accueil » in « Mes lieux et mes spots », chooses the theme of every page:
+- « Couleurs », under « Apparence » in « Réglages », chooses the theme of every page:
   « Ciel Vigie » (the charter, by default), « Nuit » (the widgets' dark glass), « Clair » (the light theme of the Home
   Assistant card) or Material You (the wallpaper's colours from Android 12, a water green before; light or dark as the
   phone, or always one of them). Every page reads `VigieColors`, a state set by `VigieTheme`; the drawn sky keeps its own
@@ -428,11 +441,15 @@ caption on top and the status bar cut; the notifications drawn on the first one 
 | `widget/BoardArt.kt` | both widgets drawn into one picture each: the frise, and the card's home page at a scale, its hours and days drawn by `ui/board/BoardColumns.kt` |
 | `widget/PlaceWidget.kt` | the place widget (Glance): its look by the room, its preview in the widget list; the frame and the picture both widgets share |
 | `widget/FriseWidget.kt` | the frise widget (Glance) |
+| `widget/RainFirst.kt` | what the widget « Ligne Express » says, page by page: the rain's hour, its end, its bars, the pages by the room (tested on the JVM) |
+| `widget/RainArt.kt` | its pages drawn, one picture each, for one cell, two cells, one row, two rows and more |
+| `widget/RainFirstContent.kt` | its pages put in the widget, one at a time where the launcher can |
 | `widget/WidgetRefresh.kt` | the half-hourly read and the redraw of the widgets; their receivers |
 | `widget/WidgetConfigActivity.kt` | the choice of the widget's place and of its next hours or days, when it is placed or reconfigured |
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
-| `ui/PlacesScreen.kt` | « Mes lieux et mes spots », and the place search shared with the first launch |
+| `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
+| `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
 | `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |
 | `notify/Bells.kt` | what the site is told about the bells and the alerts (rain, slots, snow), the requests, the sync; the place a notification names (tested on the JVM) |
 | `ui/RainAlerts.kt` | the rain alerts: the bell of the head, « Mes alertes », the sheet of a new alert or of a place, the buttons of the rain tile and of the Détails |

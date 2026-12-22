@@ -1,0 +1,314 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.HomeLookStore
+import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlin.math.roundToInt
+
+/** The head of a page of the settings: the arrow back and the title. */
+@Composable
+internal fun SettingsHead(@StringRes title: Int, onBack: () -> Unit) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = VigieColors.Text) }
+    Text(stringResource(title), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
+  }
+}
+
+/** A line that opens a page: its name, what is chosen now, the chevron. */
+@Composable
+internal fun LinkRow(label: String, value: String, onClick: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Text(value, color = VigieColors.Text3, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+  }
+}
+
+@Composable
+internal fun RowRule() {
+  HorizontalDivider(color = VigieColors.GlassBorder)
+}
+
+/** The switch of the settings, green when it is on (what is chosen). */
+@Composable
+internal fun GreenSwitch(on: Boolean, enabled: Boolean) {
+  val green = BoardPalette.current.accent
+  Switch(
+    checked = on,
+    onCheckedChange = null,
+    enabled = enabled,
+    colors =
+      SwitchDefaults.colors(
+        checkedThumbColor = BoardPalette.current.onPill,
+        checkedTrackColor = green,
+        checkedBorderColor = green,
+        uncheckedThumbColor = VigieColors.Text3,
+        uncheckedTrackColor = VigieColors.Track,
+        uncheckedBorderColor = VigieColors.Track,
+        disabledCheckedThumbColor = BoardPalette.current.onPill,
+        disabledCheckedTrackColor = green.copy(alpha = 0.6f),
+        disabledCheckedBorderColor = green.copy(alpha = 0.6f),
+      ),
+  )
+}
+
+/** One choice among a few, side by side: the one chosen ringed in green over its veil. */
+@Composable
+internal fun <T> Pills(options: List<T>, chosen: T, label: @Composable (T) -> String, onChoose: (T) -> Unit) {
+  Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    options.forEach { o ->
+      val on = o == chosen
+      val shape = RoundedCornerShape(12.dp)
+      Box(
+        Modifier.weight(1f)
+          .clip(shape)
+          .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.08f), shape)
+          .border(1.5.dp, if (on) chosenEdge else Color.Transparent, shape)
+          .selectable(selected = on, role = Role.RadioButton) { onChoose(o) }
+          .heightIn(min = 44.dp)
+          .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(label(o), color = if (on) chosenWords else VigieColors.Text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center)
+      }
+    }
+  }
+}
+
+/**
+ * Where a line of a list goes when it is dragged by [dy] px from [from]: past a neighbour once over half of its height. [heights]: those
+ * of the lines, in their order.
+ */
+internal fun dropIndex(heights: List<Int>, from: Int, dy: Float): Int {
+  var to = from
+  var gone = 0f
+  if (dy > 0) while (to < heights.lastIndex && dy > gone + heights[to + 1] / 2f) { gone += heights[to + 1]; to++ }
+  else while (to > 0 && -dy > gone + heights[to - 1] / 2f) { gone += heights[to - 1]; to-- }
+  return to
+}
+
+/**
+ * A list put in order by the handle of its lines: the line follows the finger, the others make room, [onMove] is told where it was let
+ * go. A screen reader moves a line up or down by its actions. [name]: what it says of the handle's line; [row]: the line, after its handle.
+ */
+@Composable
+internal fun <T> OrderedRows(items: List<T>, id: (T) -> String, name: @Composable (T) -> String, onMove: (Int, Int) -> Unit, row: @Composable (Int, T) -> Unit) {
+  val heights = remember { mutableStateMapOf<String, Int>() }
+  // The line held, by its name: a list changed meanwhile (the account) moves it, or takes it away.
+  var heldKey by remember { mutableStateOf<String?>(null) }
+  var dy by remember { mutableFloatStateOf(0f) }
+  val list by rememberUpdatedState(items)
+  val move by rememberUpdatedState(onMove)
+  fun heldAt() = heldKey?.let { k -> list.indexOfFirst { id(it) == k } } ?: -1
+  fun sizes() = list.map { heights[id(it)] ?: 0 }
+  Column {
+    items.forEachIndexed { i, item ->
+      val k = id(item)
+      key(k) {
+        val at by rememberUpdatedState(i)
+        DisposableEffect(Unit) { onDispose { if (heldKey == k) heldKey = null } }
+        val up = stringResource(R.string.order_up)
+        val down = stringResource(R.string.order_down)
+        val said = stringResource(R.string.order_move, name(item))
+        Column(
+          Modifier.zIndex(if (heldKey == k) 1f else 0f)
+            .onSizeChanged { heights[k] = it.height }
+            .graphicsLayer {
+              val held = heldAt()
+              if (held < 0) return@graphicsLayer
+              val h = sizes()
+              val to = dropIndex(h, held, dy)
+              translationY =
+                when {
+                  i == held -> dy
+                  i in (held + 1)..to -> -(h.getOrElse(held) { 0 }).toFloat()
+                  i in to until held -> h.getOrElse(held) { 0 }.toFloat()
+                  else -> 0f
+                }
+            }
+        ) {
+          if (i > 0) RowRule()
+          Row(
+            Modifier.fillMaxWidth().then(if (heldKey == k) Modifier.background(VigieColors.palette.grounds.first(), RoundedCornerShape(8.dp)) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            // A line alone has no order to change.
+            if (items.size > 1) Box(
+              Modifier.size(36.dp, 48.dp)
+                .pointerInput(Unit) {
+                  detectVerticalDragGestures(
+                    onDragStart = {
+                      heldKey = k
+                      dy = 0f
+                    },
+                    onDragEnd = {
+                      val from = heldAt()
+                      heldKey = null
+                      if (from >= 0) dropIndex(sizes(), from, dy).let { if (it != from) move(from, it) }
+                    },
+                    onDragCancel = { heldKey = null },
+                  ) { change, by ->
+                    change.consume()
+                    dy += by
+                  }
+                }
+                .semantics {
+                  contentDescription = said
+                  customActions =
+                    listOfNotNull(
+                      if (at > 0) CustomAccessibilityAction(up) { move(at, at - 1); true } else null,
+                      if (at < list.lastIndex) CustomAccessibilityAction(down) { move(at, at + 1); true } else null,
+                    )
+                },
+              contentAlignment = Alignment.Center,
+            ) {
+              val dot = VigieColors.Text3
+              Canvas(Modifier.size(10.dp, 18.dp)) {
+                for (r in 0..2) for (c in 0..1) drawCircle(dot, 1.6.dp.toPx(), Offset(size.width * (0.2f + 0.6f * c), size.height * (0.2f + 0.3f * r)))
+              }
+            }
+            Box(Modifier.weight(1f)) { row(i, item) }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** A setting on or off: its name and its switch, the whole row to tap; [enabled] false keeps it as it is (the last block). */
+@Composable
+internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(value = on, enabled = enabled, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, color = if (on) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Spacer(Modifier.width(8.dp))
+    GreenSwitch(on, enabled)
+  }
+}
+
+/** The height the small Accueil of the settings may take, in dp. */
+private const val PREVIEW_HEIGHT = 190
+
+/** Where the blocks of the small Accueil go to its second column, for the least height; their number for a single column. */
+internal fun previewSplit(heights: List<Int>): Int = (1..heights.size).minByOrNull { maxOf(heights.take(it).sum(), heights.drop(it).sum()) } ?: 0
+
+/**
+ * « APERÇU · BIARRITZ »: the Accueil of the place shown, as the settings make it, drawn small: the real blocks in their order, on two
+ * columns ([previewSplit]) to be read in little height, each laid out at the width of the
+ * page and scaled to hold in [PREVIEW_HEIGHT]. Nothing in it is touched, and a screen reader hears one name. Nothing before a first read.
+ */
+@Composable
+internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
+  val app by viewModel.app.collectAsStateWithLifecycle()
+  val place = app.choices.currentPlace ?: return
+  val snap = (app.stateOf(place) as? HomeState.Ready)?.snapshot ?: return
+  val now = rememberWallNowUtc()
+  val title = stringResource(R.string.look_preview, snap.place.label)
+  val shape = RoundedCornerShape(12.dp)
+  Column(
+    modifier.fillMaxWidth().border(1.5.dp, VigieColors.GlassBorder, shape).padding(10.dp).clearAndSetSemantics { contentDescription = title },
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Box(Modifier.fillMaxWidth()) { BlockTitle(title) }
+    val look by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
+    Layout(
+      content = { look.drawn.forEach { b -> key(b) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = setOf(b))) } } } },
+      modifier = Modifier.fillMaxWidth(),
+    ) { measurables, c ->
+      val gap = 8.dp.roundToPx()
+      val blocks = measurables.map { it.measure(Constraints(minWidth = c.maxWidth, maxWidth = c.maxWidth)) }.filter { it.height > 0 }
+      val split = previewSplit(blocks.map { it.height + gap })
+      val columns = listOf(blocks.take(split), blocks.drop(split)).filter { it.isNotEmpty() }
+      val tall = columns.maxOfOrNull { col -> col.sumOf { it.height + gap } - gap } ?: 0
+      // Two columns and the space between them hold in the width.
+      val k = minOf((c.maxWidth - 2f * gap) / (2f * c.maxWidth), PREVIEW_HEIGHT.dp.toPx() / tall.coerceAtLeast(1))
+      val wide = columns.size * c.maxWidth * k + (columns.size - 1) * 2 * gap
+      layout(c.maxWidth, (tall * k).roundToInt()) {
+        columns.forEachIndexed { n, col ->
+          val x = (c.maxWidth - wide) / 2 + n * (c.maxWidth * k + 2 * gap)
+          var y = 0f
+          col.forEach { block ->
+            block.placeWithLayer(x.roundToInt(), y.roundToInt()) {
+              scaleX = k
+              scaleY = k
+              transformOrigin = TransformOrigin(0f, 0f)
+            }
+            y += (block.height + gap) * k
+          }
+        }
+      }
+    }
+  }
+}

@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -217,7 +216,7 @@ internal fun FriseCard(
         }
       }
   ) {
-    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal.accent, pal.onPill)
+    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal)
   }
 }
 
@@ -248,14 +247,6 @@ private fun DrawScope.text(
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
 
-/** The colour of an hour's rain of [mm] on the frise, by its word ([RainRate]): light under 2 mm, moderate under 8, heavy from 8. */
-internal fun hourRainColour(mm: Double): Color =
-  when (RainRate.level(mm)) {
-    RainRate.Level.Heavy -> VigieColors.RainHeavy
-    RainRate.Level.Moderate -> VigieColors.Rain
-    RainRate.Level.Light -> VigieColors.RainLight
-  }
-
 private fun DrawScope.drawFrise(
   hours: List<FriseHour>,
   cursor: Int,
@@ -272,9 +263,9 @@ private fun DrawScope.drawFrise(
   measurer: TextMeasurer,
   w: FriseWords,
   dayWind: String?,
-  accent: Color,
-  onAccent: Color,
+  pal: BoardPalette,
 ) {
+  val accent = pal.accent
   val k = density
   val width = size.width
   val gx = LABEL_COLUMN * k
@@ -303,7 +294,7 @@ private fun DrawScope.drawFrise(
     if (i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600) {
       val x = gx + step * i
       drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
-      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)), true)
+      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
     }
   }
   val xc = xC(cursor)
@@ -317,7 +308,7 @@ private fun DrawScope.drawFrise(
   }
   for (tag in tags) {
     if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
-    if (tag.day) text(measurer, tag.s, tag.x, y(22f), accent) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
+    if (tag.day) text(measurer, tag.s, tag.x, y(22f), VigieColors.Text2) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
   }
 
   if (hasWeather) {
@@ -325,8 +316,7 @@ private fun DrawScope.drawFrise(
     rowName(w.sky, y(54f))
     for (i in 0 until Frise.HOURS step 3) {
       val h = hours[i + 1]
-      val sky = skyOf(h.weather?.weatherCode, !h.night) ?: continue
-      weatherIcon(sky, gx + step * (i + 1.5f), y(48f), 28 * k)
+      weatherIcon(h.weather?.weatherCode, !h.night, gx + step * (i + 1.5f), y(48f), 28 * k, pal)
     }
 
     // temperature: the curve coloured by the charter's ramp, on at least 4 °C so a flat day stays flat
@@ -376,10 +366,10 @@ private fun DrawScope.drawFrise(
         rains.forEachIndexed { i, mm ->
           if (mm == null || mm <= 0) return@forEachIndexed
           val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
-          val col = hourRainColour(mm)
+          val col = pal.rainOf(mm)
           drawRoundRect(col, Offset(xC(i) - lw / 2, y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
         }
-        text(measurer, Words.mm(total), gx + gw, y(146f), VigieColors.Rain, Anchor.End)
+        text(measurer, Words.mm(total), gx + gw, y(146f), pal.rainInk(known.max()), Anchor.End)
       } else if (known.size == rains.size) {
         text(measurer, w.dry, gx + gw / 2, y(170f), VigieColors.Text3, Anchor.Middle)
       }
@@ -464,17 +454,18 @@ private fun DrawScope.drawFrise(
   if (seaRows) drawSeaRows(hours, step, spot, offsetS, gx, gw, t0, t1, lineX, xc, { xT(it) }, { yb(it) }, measurer, w)
   for (i in 0 until Frise.HOURS step 4) text(measurer, Words.hour(hours[i].timeUtc, offsetS), xC(i), yb(440f + sea), VigieColors.Text3, Anchor.Middle)
 
-  // the cursor and its pill
+  // the ring of the hour chosen and its pill
   // broken over the words of the row of the wind, on a day too far for its curve
   if (dayWind != null && hasWeather) {
-    drawLine(accent, Offset(xc, y(30f)), Offset(xc, y(190f)), 2 * k)
-    drawLine(accent, Offset(xc, y(232f)), Offset(xc, gridBottom), 2 * k)
-  } else drawLine(accent, Offset(xc, y(30f)), Offset(xc, gridBottom), 2 * k)
+    hourRing(xc, step, y(30f), y(190f), accent)
+    hourRing(xc, step, y(232f), gridBottom, accent)
+  } else hourRing(xc, step, y(30f), gridBottom, accent)
   val word = if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS)
-  val r = measurer.measure(word, TextStyle(color = onAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+  val r = measurer.measure(word, TextStyle(color = pal.chosenInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
   val cw = r.size.width + 16 * k
   val xl = (xc - cw / 2).coerceIn(6 * k, width - cw - 6 * k)
-  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent.copy(alpha = CHOSEN_VEIL), Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k), style = Stroke(1.5f * k))
   drawText(r, topLeft = Offset(xl + 8 * k, y(6f) + (22 * k - r.size.height) / 2))
 }
 
@@ -612,11 +603,11 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
           wx?.rainMm?.let { rain ->
-            Icon(painterResource(R.drawable.ic_drop), null, tint = VigieColors.Rain, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.ic_drop), null, tint = BoardPalette.current.rainInk(rain), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(
               if (rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
-              color = if (rain > 0) VigieColors.Rain else VigieColors.Text,
+              color = if (rain > 0) BoardPalette.current.rainInk(rain) else VigieColors.Text,
               fontSize = 18.sp,
               maxLines = 1,
             )

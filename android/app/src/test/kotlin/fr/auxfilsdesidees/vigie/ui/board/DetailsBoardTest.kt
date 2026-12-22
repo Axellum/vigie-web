@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /**
@@ -345,5 +346,14 @@ class DetailsBoardTest {
     val c = DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows, null)), now, 403f, wide = true)!!
     assertEquals(104f, c.labelWidth, 0f)
     assertEquals(8, c.hours.size)
+  }
+
+  @Test
+  fun the_sentence_starts_with_the_first_step_of_arome_pi_without_a_nowcast() {
+    val p = brest.copy(rainSoon = null)
+    val first = p.shortTerm!!.steps.first { it.precipitation != null }.timeUtc
+    assertNotNull(DetailsBoard.sentence(p, first - 831))
+    // Known only from later on: nothing is said of the time before it.
+    assertNull(DetailsBoard.sentence(p, first - 901))
   }
 }

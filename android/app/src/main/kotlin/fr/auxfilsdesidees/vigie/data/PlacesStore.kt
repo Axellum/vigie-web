@@ -39,6 +39,15 @@ data class Choices(
 
   fun select(index: Int): Choices = copy(current = index.coerceIn(0, (places.size - 1).coerceAtLeast(0)))
 
+  /** The place at [from] moved to [to]; the place shown stays the one shown. */
+  fun move(from: Int, to: Int): Choices {
+    val next = moved(places, from, to)
+    return if (next === places) this else copy(places = next, current = next.indexOfFirst { it.key == currentPlace?.key }.coerceAtLeast(0))
+  }
+
+  /** The spot at [from] of the place at [index] moved to [to]: the first is the one the strip of the hours draws. */
+  fun moveSpot(index: Int, from: Int, to: Int): Choices = spots(index) { moved(it, from, to) }
+
   /** The place added at the end and shown; null when a place at the same point is already followed. */
   fun add(place: FollowedPlace): Choices? =
     if (places.any { it.key == place.key }) null else copy(places = places + place.copy(spots = place.spots.distinct()), current = places.size)
@@ -49,7 +58,7 @@ data class Choices(
    */
   fun keep(place: Place, icon: PlaceIcon, atUtc: Long): Choices? {
     val kept = FollowedPlace(place.copy(name = place.name.trim().take(NAME_MAX), here = false), emptyList(), icon = icon, keptUtc = atUtc)
-    return add(kept)?.homed(kept.key, kept.key)
+    return add(kept)?.let { if (kept.home) it.homed(kept.key, kept.key) else it }
   }
 
   /**
@@ -62,7 +71,9 @@ data class Choices(
     if (index < 0 || places[index].place.here) return this
     val clean = name.trim().take(NAME_MAX)
     val marked = places.mapIndexed { k, f -> if (k != index) f else f.copy(place = if (clean.isEmpty()) f.place else f.place.copy(name = clean), icon = icon) }
-    return copy(places = marked).homed(key, currentPlace?.key)
+    val next = copy(places = marked)
+    // First of the list when it becomes the house, not at each new name: the order is the user's.
+    return if (marked[index].home && !places[index].home) next.homed(key, currentPlace?.key) else next
   }
 
   /**
@@ -319,8 +330,17 @@ class PlacesStore(private val kv: KeyValue) {
 
   fun save(choices: Choices) = kv.write(KEY, encode(choices))
 
+  /**
+   * When the position the place « Ici » has was read (UTC s); null when unknown (kept by an earlier version of the app). Apart from
+   * the [Choices]: it changes every 5 minutes while the app is open, and is not a choice (« Annuler » compares them).
+   */
+  fun hereReadUtc(): Long? = kv.read(KEY_HERE_READ)?.toLongOrNull()
+
+  fun saveHereRead(utc: Long?) = kv.write(KEY_HERE_READ, utc?.toString().orEmpty())
+
   companion object {
     private const val KEY = "followed_places"
+    private const val KEY_HERE_READ = "here_read_utc"
 
     fun encode(c: Choices): String =
       buildJsonObject {

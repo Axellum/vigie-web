@@ -143,7 +143,7 @@ class EnglishAlertsTest {
     assertTrue(AlertSheetWords.credits().contains("NOAA (SWPC)"))
     assertEquals("Save this place for rain alerts", AlertSheetWords.rainSave().button)
     assertEquals("rain alerts", AlertSheetWords.rainSave().of)
-    assertTrue(AlertSheetWords.saveHereAddPlace("rain alerts").contains("My places and spots"))
+    assertTrue(AlertSheetWords.saveHereAddPlace("rain alerts").contains("My places"))
     assertTrue(AlertSheetWords.saveHereNoName("rain alerts").contains("\"Here\""))
     assertEquals("Lorient joins your places at today's point: it no longer follows the phone.", AlertSheetWords.saveHereNote("Lorient"))
     assertEquals("\"Here\" follows the phone: Vigie does not track it for rain. Save the place to be alerted.", AlertSheetWords.hereRainNote())
@@ -189,11 +189,11 @@ class EnglishAlertsTest {
     assertEquals("Enregistrer ce lieu pour être prévenu de la pluie", AlertSheetWords.rainSave().button)
     assertEquals("de la pluie", AlertSheetWords.rainSave().of)
     assertEquals(
-      "Ajoutez un lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.",
+      "Ajoutez un lieu dans « Mes lieux » pour être prévenu de la pluie.",
       AlertSheetWords.saveHereAddPlace("de la pluie"),
     )
     assertEquals(
-      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux et mes spots » pour être prévenu de la pluie.",
+      "« Ici » n'a pas encore de nom de ville. Ajoutez le lieu dans « Mes lieux » pour être prévenu de la pluie.",
       AlertSheetWords.saveHereNoName("de la pluie"),
     )
     assertEquals("Lorient rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.", AlertSheetWords.saveHereNote("Lorient"))

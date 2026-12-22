@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.R
 import androidx.compose.ui.semantics.Role
@@ -32,6 +33,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -103,21 +105,30 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (l.shows(HomeBlock.Now)) NowBlock(p, now, w, pal)
-      if (l.shows(HomeBlock.SkyBand)) SkyBand(p, now, w, 60f, pal)
-      if (l.shows(HomeBlock.RainHour)) {
-        val storm = HomeBoard.stormTile(p, now)
-        if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+      l.drawn.forEach { block ->
+        key(block) {
+          when (block) {
+            HomeBlock.Now -> NowBlock(p, now, w, pal)
+            HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
+            HomeBlock.RainHour -> {
+              val storm = HomeBoard.stormTile(p, now)
+              if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+            }
+            HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
+            HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
+            HomeBlock.Days -> DaysBlock(p, now, w, pal, l.days, l, onDay)
+          }
+        }
       }
-      if (l.shows(HomeBlock.Season)) HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-      if (l.shows(HomeBlock.Hours)) HoursBlock(p, now, w, pal, l.hours, l, onDay)
-      if (l.shows(HomeBlock.Days)) DaysBlock(p, now, w, pal, l.days, l, onDay)
     }
   }
 }
 
 /** Opens the page of a day (days since 1970 at the place) on an hour (UTC seconds), or on its own when null. */
 internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
+
+/** What a screen reader says a touch on an hour, a day or their title opens. */
+internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
 /** The hours of a strip as things to touch: each opens its day on it. */
 internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
@@ -181,7 +192,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
-      Text(date, color = pal.t2, fontSize = fs(14f), maxLines = 1, lineHeight = 1.15.em)
+      Text(date, color = pal.t2, fontSize = fs(13f), maxLines = 1, lineHeight = 1.15.em)
     }
   }
 }
@@ -247,7 +258,7 @@ private fun NowWords(m: HomeBoard.Now, k: Float, pal: BoardPalette) {
   m.label?.let {
     Text(it, color = pal.text, fontSize = fs((15 * minOf(k, 1.1f)).roundToInt().toFloat()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
   }
-  m.feels?.let { Text(feelsColoured(it, pal), color = pal.t2, fontSize = fs(12f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+  m.feels?.let { Text(feelsColoured(it, pal), color = pal.t2, fontSize = fs(11f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // ------------------------------------------------------------------------------------------------------------- gauges
@@ -271,7 +282,7 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
   val col = toneColour(pal, g.tone)
   val mini = z < 0.75f
   val small = z < 0.9f
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(12.dp)
   val gap = (if (mini) 3 else if (small) 4 else 5).dp
   val unit = fs(if (mini) 8.5f else 9.5f)
   Row(
@@ -422,7 +433,7 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
   val measurer = rememberTextMeasurer()
   val gw = w - 18 - 70
   val sh = h - 8
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth().height(h.dp).background(VigieColors.Ink.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -437,8 +448,8 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
       ) {
         Canvas(Modifier.size(30.dp)) { moonDisc(pal, 30f, moon, right) }
         val (lit, phase) = HomeBoard.moonWords(moon)
-        Text(lit, color = pal.text, fontSize = fs(12f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
-        Text(phase, color = pal.t3, fontSize = fs(9.5f), maxLines = 1, lineHeight = 1.1.em)
+        Text(lit, color = pal.text, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.1.em)
+        Text(phase, color = pal.t3, fontSize = fs(10f), maxLines = 1, lineHeight = 1.1.em)
       }
     }
   }
@@ -556,7 +567,7 @@ private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: ((
     Canvas(Modifier.size(24.dp)) { cardBolt(0f, 0f, 24f, col) }
     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
-      Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       alert?.invoke()
     }
   }
@@ -587,7 +598,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     Column(Modifier.widthIn(max = (w * 0.6f).roundToInt().dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       if (t.sub.isNotEmpty()) {
-        Text(t.sub, color = pal.t2, fontSize = fs(12f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+        Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
       }
       alert?.invoke()
     }
@@ -619,7 +630,7 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
 private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
   val col = pal.tone(s.tone)
   val neutral = s.tone == "neutre"
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
       .background(if (neutral) Color.Transparent else col.copy(alpha = 0.2f), shape)
@@ -630,7 +641,7 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
   ) {
     CardGlyph(s.glyph, 18.dp, col, 2.2f)
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-      val detailSize = fs(12f)
+      val detailSize = fs(11f)
       val line = buildAnnotatedString {
         withStyle(bold(pal.text)) { append(s.text) }
         if (s.detail.isNotEmpty()) withStyle(SpanStyle(color = pal.t2, fontWeight = FontWeight.Medium, fontSize = detailSize)) { append(" · ${s.detail}") }
@@ -653,16 +664,16 @@ private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
 /** What the chevron of a title that opens takes after it (its gap and its 12 px), in dp. */
 internal const val TITLE_CHEVRON = 14f
 
-/** The title of a block: its name in capitals on the left, a legend on the right; a small chevron after it where it [open]s something. */
+/** The title of a block: its name in capitals on the left, a legend on the right; a small green chevron after it where it [open]s something. */
 @Composable
 internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? = null, right: @Composable () -> Unit) {
   Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
     val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
     if (open == null) title()
     else
-      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.day_open), onClick = open), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(LocalOpenWords.current), onClick = open), verticalAlignment = Alignment.CenterVertically) {
         title()
-        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.t3, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
+        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
       }
     right()
   }

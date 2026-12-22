@@ -125,9 +125,9 @@ class StripCellsTest {
     val h = ClassicHourPlan(p, now, strip, w / strip.shown)
     val c = h.cells(dark)
     assertEquals("2,5", c[2].rain!!.text)
-    assertEquals("#59d486", hex(c[2].rain!!.colour)) // 2 mm/h: the fourth class of the radar
+    assertEquals("#9bc4ff", hex(c[2].rain!!.colour)) // 2 mm/h: the fourth class
     assertNull(c[2].chance) // the amount, not the chance
-    assertEquals("#98c5fc", hex(c[4].chance!!.colour)) // 70 %: the second step
+    assertEquals("#a0ccff", hex(c[4].chance!!.colour)) // 70 %: the second step
     assertEquals("#ccb7e9", hex(c[1].wind!!.colour)) // 45 km/h: the third step
     assertEquals(c[1].wind!!.colour, c[1].wind!!.arrow)
     assertEquals("${HomeBoard.gustsAbbr()}\u00A065", c[1].gust!!.text)
@@ -158,9 +158,9 @@ class StripCellsTest {
       assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
       assertEquals("#eaaecb", hex(c[1].gust!!.colour))
       assertEquals("3\u00A0mm", c[2].rain!!.text)
-      assertEquals("#fbab73", hex(c[2].rain!!.colour)) // its wettest hour 10 mm/h: the sixth class, not the third of 3 mm
+      assertEquals("#b0bdf1", hex(c[2].rain!!.colour)) // its wettest hour 10 mm/h: the sixth class, not the third of 3 mm
       assertEquals(dark.t4, c[2].sun!!.colour) // no sunshine: the faintest
-      if (roomy) assertEquals("#98c5fc", hex(c[2].chance!!.colour)) else assertNull(c[2].chance)
+      if (roomy) assertEquals("#a0ccff", hex(c[2].chance!!.colour)) else assertNull(c[2].chance)
       assertNull(c[3].wind)
       assertEquals("#93c8d6", hex(c[3].gust!!.colour)) // 25 km/h: the first step
       assertEquals(HomeBoard.dryWord(), c[3].rain!!.text)
@@ -187,7 +187,7 @@ class StripCellsTest {
     }
     assertTrue(chances > 0)
     assertEquals(h.hasA, amounts + chances > 0)
-    if (hourMm(h.slices, strip.slots[4].ts, strip.slots[4].ts + h.span) < 0.05) assertEquals("#98c5fc", hex(c[4].rain!!.colour))
+    if (hourMm(h.slices, strip.slots[4].ts, strip.slots[4].ts + h.span) < 0.05) assertEquals("#a0ccff", hex(c[4].rain!!.colour))
     if (hourMm(h.slices, strip.slots[3].ts, strip.slots[3].ts + h.span) < 0.05) assertEquals(dark.t3, c[3].rain!!.colour)
     assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
     assertEquals("${HomeBoard.gustsAbbr()}\u00A065", c[1].gust!!.text)

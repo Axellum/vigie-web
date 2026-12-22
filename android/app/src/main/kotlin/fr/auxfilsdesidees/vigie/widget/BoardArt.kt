@@ -28,9 +28,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.ContextCompat
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve
@@ -146,14 +147,14 @@ object BoardArt {
    * at 256 px on the longest side (a smooth vertical gradient stretches cleanly) to save IPC memory.
    */
   @Synchronized
-  fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f): Bitmap? {
+  fun surfaceBitmap(context: Context, wDp: Float, hDp: Float, colors: WidgetColors, cornerDp: Float = 24f, side: Float = 256f): Bitmap? {
     if (colors.surfaceTop.alpha <= 0.01f && colors.surfaceBottom.alpha <= 0.01f && colors.border.alpha <= 0.01f) {
       return null
     }
     if (wDp <= 2f || hDp <= 2f) return null
     val rawDensity = context.resources.displayMetrics.density
     val maxSide = maxOf(wDp, hDp) * rawDensity
-    val effDensity = if (maxSide > 256f) rawDensity * (256f / maxSide) else rawDensity
+    val effDensity = if (maxSide > side) rawDensity * (side / maxSide) else rawDensity
     val pw = (wDp * effDensity).roundToInt().coerceAtLeast(2)
     val ph = (hDp * effDensity).roundToInt().coerceAtLeast(2)
     val image = ImageBitmap(pw, ph)
@@ -199,7 +200,7 @@ object BoardArt {
     val at = Density(effDensity, 1f)
     val palette = colors.boardPalette()
     CanvasDrawScope().draw(at, LayoutDirection.Ltr, Canvas(image), Size(px.toFloat(), px.toFloat())) {
-      familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette)
+      familyIcon(kind, px / 2f, px / 2f, px * 0.92f, palette, IconStyle.Meridien)
     }
     val bmp = shared(image.asAndroidBitmap())
     iconCache[key] = bmp
@@ -208,6 +209,30 @@ object BoardArt {
       if (oldest != null) iconCache.remove(oldest)
     }
     return bmp
+  }
+
+  /** The side of a sign of [signsBitmap], and the room between two (dp). */
+  const val SIGN = 12f
+  private const val SIGN_GAP = 4f
+
+  /** The width of [count] signs side by side (dp). */
+  fun signsWidth(count: Int): Float = count * SIGN + (count - 1) * SIGN_GAP
+
+  /** The signs of a one-row widget side by side, each drawable in its colour, as one picture. */
+  fun signsBitmap(context: Context, signs: List<Pair<Int, Color>>): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val side = (SIGN * density).roundToInt()
+    val bitmap = Bitmap.createBitmap((signsWidth(signs.size) * density).roundToInt(), side, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    signs.forEachIndexed { i, (icon, colour) ->
+      val x = (i * (SIGN + SIGN_GAP) * density).roundToInt()
+      ContextCompat.getDrawable(context, icon)?.mutate()?.run {
+        setTint(colour.toArgb())
+        setBounds(x, 0, x + side, side)
+        draw(canvas)
+      }
+    }
+    return shared(bitmap)
   }
 
   /** Rendered modular technical block with its exact dp height for vertical LazyColumn widgets. */
@@ -341,7 +366,7 @@ object BoardArt {
     val h = plan.height
     val bmp =
       drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 135_000f * pixelBudgetScale(context)) {
-        drawHourStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+        drawHourStrip(measurer, plan, pal, highlightFirst = highlightFirst, icons = IconStyle.Meridien)
       }
     return DrawnBlock(bmp, h, WidgetLayout.hourChunkTitle(slice, v.offsetS, french))
   }
@@ -365,7 +390,7 @@ object BoardArt {
     val h = plan.height
     val bmp =
       drawCapped(context, safeW, h, 1f, colors.boardPalette(), maxPixels = 145_000f * pixelBudgetScale(context)) {
-        drawDayStrip(measurer, plan, pal, highlightFirst = highlightFirst)
+        drawDayStrip(measurer, plan, pal, highlightFirst = highlightFirst, icons = IconStyle.Meridien)
       }
     return DrawnBlock(bmp, h, WidgetLayout.dayChunkTitle(days))
   }
@@ -456,12 +481,14 @@ object BoardArt {
     val by = (bandH - 42) / 2
     var x = 0f
     if (v.kind != null) {
-      familyIcon(v.kind, 13f.px, (by + 13).px, 26f.px, pal)
+      familyIcon(v.kind, 13f.px, (by + 13).px, 26f.px, pal, IconStyle.Meridien)
       x = 29f
     }
     v.tempC?.let { textMid("${HomeBoard.fmt(it)}°", x, by + 13, pal.temperature(it), 24f, Weight.Bold, Paint.Align.LEFT) }
     pin(5f, by + 35, 10f, pal.t2, 2.2f)
-    textMid(fit(v.name, left - 13, 11f, Weight.Bold), 13f, by + 35, pal.text, 11f, Weight.Bold, Paint.Align.LEFT)
+    // « Ici à 14 h 05 · Biarritz » does not fit here: the town alone, rather than the date cut or « Ici » without it.
+    val name = v.town?.takeIf { measure(v.name, 11f, Weight.Bold) > left - 13 } ?: v.name
+    textMid(fit(name, left - 13, 11f, Weight.Bold), 13f, by + 35, pal.text, 11f, Weight.Bold, Paint.Align.LEFT)
     band(v, left + 6, 0f, w - left - 6, bandH, forecast, big = false)
     val ww = warningWidth(v, 10.5f)
     say(v, 0f, h - SAY, w - ww - 8)
@@ -474,7 +501,7 @@ object BoardArt {
     val icon = if (big) 36f else 30f
     var x = 0f
     if (v.kind != null) {
-      familyIcon(v.kind, (icon / 2).px, cy.px, icon.px, pal)
+      familyIcon(v.kind, (icon / 2).px, cy.px, icon.px, pal, IconStyle.Meridien)
       x += icon + 3
     }
     v.tempC?.let {
@@ -563,7 +590,7 @@ object BoardArt {
       fun ink(t: Double, baseline: Float, size: Float) = pal.baselineInk(t, x.sun, x.day, baseline, size, h)
       val label = x.name ?: x.ts?.let { t -> HomeBoard.hourOnly(t, offsetS).let { if (cw < 26) it.takeWhile { c -> c.isDigit() } else it } }.orEmpty()
       text(label, cx, yLab, pal.t2, ls)
-      familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal)
+      familyIcon(x.kind, cx.px, yIcon.px, ic.px, pal, IconStyle.Meridien)
       if (foot) rainFoot(x, cx, cw, footBase, footBar, h)
       val high = "${HomeBoard.fmt(x.high)}°"
       val low = x.low
@@ -571,7 +598,7 @@ object BoardArt {
         low == null -> {
           text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
           val mm = x.mm
-          if (!foot && room && mm != null && mm >= 0.1) text(HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx, yTemp + ts - 0.5f, pal.rainLight, ts - 3)
+          if (!foot && room && mm != null && mm >= 0.1) text(HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx, yTemp + ts - 0.5f, pal.rainInk(mm), ts - 3)
         }
         stacked -> {
           text(high, cx, yTemp, ink(x.high, yTemp, ts), ts)
@@ -601,7 +628,7 @@ object BoardArt {
     val k = minOf(1f, most / 24f)
     val bh = if (!wet) 2f else (if (day) HomeBoard.dayBar(mm) else HomeBoard.hourBar(mm, 1)) * k
     val bw = if (day) minOf(26f, cw * 0.55f) else minOf(18f, cw * 0.5f)
-    val colour = if (!wet) pal.hollow else pal.rainOf(if (day) RainRate.ofDay(mm) else mm)
+    val colour = if (!wet) pal.hollow else pal.rainOf(x.rate)
     drawRoundRect(colour, Offset((cx - bw / 2).px, (base - bh).px), Size(bw.px, bh.px), CornerRadius(minOf(4f, bh / 2).px))
     val words =
       when {
@@ -610,7 +637,7 @@ object BoardArt {
         day -> dryDayLabel()
         else -> return
       }
-    label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainLight else pal.t3)
+    label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainInk(x.rate) else pal.t3)
   }
 
   /** The sentence of the rain: the umbrella, when it comes and how strong (or until when it stays dry); the age of an old read. */
@@ -678,13 +705,13 @@ object BoardArt {
     if (plan.hours) {
       HomeBoard.hours(v.point, v.now, w)?.let {
         y += BoardWidget.GAP
-        at(0f, y) { drawHours(measurer, it, v.offsetS, w, pal) }
+        at(0f, y) { drawHours(measurer, it, v.offsetS, w, pal, IconStyle.Meridien) }
         y += plan.hoursHeight
       }
     }
     if (plan.days.isNotEmpty()) {
       y += BoardWidget.GAP
-      at(0f, y) { drawDays(measurer, plan.days, w, pal, DayCurve.prepare(v.point, plan.days, v.now)) }
+      at(0f, y) { drawDays(measurer, plan.days, w, pal, DayCurve.prepare(v.point, plan.days, v.now), IconStyle.Meridien) }
     }
   }
 
@@ -700,7 +727,7 @@ object BoardArt {
     val small = if (k < 0.9f) 11f else 12f
     val cy = BoardWidget.NOW / 2
     val icon = (54 * k).roundToInt().toFloat()
-    familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal)
+    familyIcon(m.kind, (icon / 2).px, cy.px, icon.px, pal, IconStyle.Meridien)
     m.temp?.let {
       val s = "${HomeBoard.fmt(it)}°"
       val size = (52 * k).roundToInt().toFloat()
@@ -879,10 +906,10 @@ object BoardArt {
   /** The texts of the card's columns, measured at the picture's density ([draw]). */
   private lateinit var measurer: TextMeasurer
 
-  private val Float.px: Float
+  internal val Float.px: Float
     get() = this * dpScale
 
-  private fun DrawScope.at(x: Float, y: Float, block: DrawScope.() -> Unit) = translate(x.px, y.px, block)
+  internal fun DrawScope.at(x: Float, y: Float, block: DrawScope.() -> Unit) = translate(x.px, y.px, block)
 
   private fun levelColour(level: String?): Color =
     when (level) {
@@ -908,7 +935,7 @@ object BoardArt {
 
   // ========================================================================================================== the texts
 
-  private enum class Weight { Regular, Medium, Bold }
+  enum class Weight { Regular, Medium, Bold }
 
   /** A piece of a line of words: its own colour, size and weight (a number in bold in a line of grey words). */
   private data class Run(val s: String, val colour: Color, val size: Float, val weight: Weight)
@@ -928,10 +955,10 @@ object BoardArt {
     }
 
   /** The width of [s], in the units of the drawing. */
-  private fun measure(s: String, size: Float, weight: Weight, spacing: Float = 0f): Float = paint(size, weight, spacing).measureText(s) / dpScale
+  internal fun measure(s: String, size: Float, weight: Weight, spacing: Float = 0f): Float = paint(size, weight, spacing).measureText(s) / dpScale
 
   /** [s] cut to [max], an ellipsis at its end. */
-  private fun fit(s: String, max: Float, size: Float, weight: Weight): String {
+  internal fun fit(s: String, max: Float, size: Float, weight: Weight): String {
     if (measure(s, size, weight) <= max) return s
     var n = s.length - 1
     while (n > 1 && measure(s.take(n).trimEnd() + "…", size, weight) > max) n--
@@ -939,7 +966,7 @@ object BoardArt {
   }
 
   /** Writes [s] on the [baseline], [x] its start, middle or end by [align]. */
-  private fun DrawScope.text(
+  internal fun DrawScope.text(
     s: String,
     x: Float,
     baseline: Float,
@@ -994,7 +1021,7 @@ object BoardArt {
   ): Bitmap = drawCapped(context, w, h, scale, palette, maxPixels = 1_100_000f, block = block)
 
   @Synchronized
-  private fun drawCapped(
+  internal fun drawCapped(
     context: Context,
     w: Float,
     h: Float,
@@ -1026,7 +1053,7 @@ object BoardArt {
    * lived (on a Pixel 6 Pro, four widgets held 29 MB of pictures twice for about a minute after each read). Without shared
    * memory for it, the picture stays as it is.
    */
-  private fun shared(bitmap: Bitmap): Bitmap {
+  internal fun shared(bitmap: Bitmap): Bitmap {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return bitmap
     val out = runCatching { bitmap.asShared() }.getOrNull() ?: return bitmap
     if (out !== bitmap) bitmap.recycle()

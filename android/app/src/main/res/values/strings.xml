@@ -62,6 +62,7 @@
     <string name="vigil_credit_fold">Replier les mentions</string>
     <string name="credits_vigil">Vigilances : %1$s, lues par l\'API de Vigie.</string>
     <string name="day_open">Ouvrir la journée</string>
+    <string name="details_open">Ouvrir les Détails</string>
     <string name="day_previous">Jour précédent</string>
     <string name="day_next">Jour suivant</string>
     <string name="readout_no_warning">aucune vigilance à cette heure</string>
@@ -89,13 +90,13 @@
     <string name="page_of">Lieu %1$d sur %2$d</string>
 
     <!-- The settings page: the followed places and their spots -->
-    <string name="settings_title">Mes lieux et mes spots</string>
+    <string name="settings_title">Réglages</string>
     <string name="back">Retour</string>
     <string name="place_remove_title">Retirer %1$s ?</string>
     <string name="place_remove_text">Ses spots et ses alertes sur ce téléphone partent avec lui. S\'il est dans votre compte Vigie, il en sort aussi ; les alertes réglées sur le site pour ce lieu continuent. La maison du compte, elle, y reste.</string>
     <string name="place_remove_confirm">Retirer</string>
     <string name="places_header">Lieux suivis</string>
-    <string name="places_hint">Le lieu touché est celui de l\'Accueil, des Heures et de la Mer. Sur l\'Accueil, glissez pour passer d\'un lieu à l\'autre, ou touchez son nom. Le crayon change le nom et l\'icône d\'un lieu ; la maison en fait ma maison, en tête de la liste.</string>
+    <string name="places_hint">Le lieu touché est celui de l\'Accueil, des Heures et de la Mer. Sur l\'Accueil, glissez pour passer d\'un lieu à l\'autre, ou touchez son nom. Le crayon change le nom et l\'icône d\'un lieu ; la maison en fait ma maison, mise en tête de la liste. La poignée change leur ordre.</string>
     <string name="place_shown">affiché</string>
     <string name="place_remove">Retirer %1$s</string>
     <string name="place_add">Ajouter un lieu</string>
@@ -133,7 +134,7 @@
     <string name="locate_denied">Position refusée : cherchez le lieu par son nom.</string>
     <string name="locate_none">Position indisponible : la localisation du téléphone est-elle activée ?</string>
     <string name="my_position">Ici, là où vous êtes</string>
-    <string name="locate_follows">« Ici » suit le téléphone : sa position est relue à chaque ouverture de Vigie, jamais en arrière-plan, et ne quitte le téléphone qu\'arrondie à 1 km.</string>
+    <string name="locate_follows">« Ici » suit le téléphone : sa position est relue à l\'ouverture de Vigie puis toutes les 5 minutes tant que l\'appli est à l\'écran, jamais en arrière-plan, et ne quitte le téléphone qu\'arrondie à 1 km.</string>
 
     <!-- The first launch, in two steps -->
     <string name="first_step">%1$d / 2</string>
@@ -512,10 +513,9 @@
     <string name="routes_home_card_sub">%1$s · départ %2$s</string>
     <string name="routes_home_card_open">Voir</string>
     <!-- The page « Affichage de l'Accueil » (the card's settings of 2026-12-13, vigie-api #275). -->
-    <string name="look_open">Affichage de l\'Accueil</string>
-    <string name="look_title">Affichage de l\'Accueil</string>
-    <string name="look_hours">Style des heures</string>
-    <string name="look_days">Style des jours</string>
+    <string name="look_title">Accueil</string>
+    <string name="look_hours">Dessin des heures</string>
+    <string name="look_days">Dessin des jours</string>
     <string name="look_clouds">Nuages</string>
     <string name="look_classic">Classique</string>
     <string name="look_sky">Ciel dessiné</string>
@@ -530,21 +530,19 @@
     <string name="look_wind_line">Courbe et rafales</string>
     <string name="look_sky_animation">Pluie et éclair animés</string>
     <string name="look_sky_animation_hint">Les gouttes tombent lentement jusqu\'au sol, l\'éclair illumine le nuage de temps en temps ; rien ne bouge si le téléphone demande moins d\'animations.</string>
-    <string name="look_styles_hint">Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\'écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\'écran Meridien dans une case par heure et par jour (à partir de demain), les nuages en haut, les températures dessus, l\'arc du soleil rempli de sa lumière, la pluie et le vent à son pied.</string>
-    <string name="look_blocks">Blocs de l\'Accueil</string>
-    <string name="look_blocks_order">dans cet ordre</string>
+    <string name="look_blocks">Blocs</string>
     <string name="look_block_now">Maintenant et ses jauges</string>
-    <string name="look_block_sky_band">Course du soleil et de la lune</string>
+    <string name="look_block_sky_band">Soleil et lune</string>
     <string name="look_block_rain_hour">Pluie de l\'heure (ou orage)</string>
     <string name="look_block_season">Ligne de la saison</string>
     <string name="look_block_hours">Heures</string>
     <string name="look_block_days">Jours</string>
     <string name="look_blocks_hint">Un bloc retiré laisse sa place aux autres ; il en reste toujours un.</string>
-    <string name="look_hint">Les mêmes réglages pour tous les lieux, gardés sur ce téléphone. Sans réglage, l\'Accueil est celui de la carte Home Assistant.</string>
+    <string name="look_styles_hint">Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\'écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\'écran Meridien dans une case par heure et par jour (à partir de demain), les nuages en haut, les températures dessus, l\'arc du soleil rempli de sa lumière, la pluie et le vent à son pied.</string>
+    <string name="look_hint">Les mêmes réglages pour tous les lieux, gardés sur ce téléphone.</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
-    <string name="colors_open">Couleurs de l\'appli</string>
-    <string name="colors_title">Couleurs de l\'appli</string>
+    <string name="colors_open">Couleurs</string>
     <string name="colors_intro">Le thème de toutes les pages de l\'appli. Le ciel dessiné de l\'Accueil reste un ciel de nuit ou de jour, quel que soit le thème.</string>
     <string name="colors_sky">Ciel Vigie</string>
     <string name="colors_sky_tag">le ciel bleu, par défaut</string>
@@ -650,6 +648,7 @@
     <string name="map_tides_port_next">Prochaines marées</string>
     <string name="map_tides_port_high">Pleine mer</string>
     <string name="map_tides_port_low">Basse mer</string>
+    <string name="map_tides_port_coefficient">Prochaine pleine mer : coefficient estimé %1$d, %2$s</string>
     <string name="map_tides_port_curve">Courbe de la marée %1$s</string>
     <string name="map_tides_port_weather">Météo de ce port</string>
     <string name="map_tides_port_none">La marée de ce port n’a pas pu être lue.</string>
@@ -663,4 +662,49 @@
     <string name="map_credits_tides_model">Marées · calcul Vigie avec %1$s</string>
     <string name="map_credits_tides_ports">Heures des ports, écarts et coefficients · calcul Vigie</string>
     <string name="map_credits_short_tides">Marées</string>
+    <!-- The settings (sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order. -->
+    <string name="places_title">Mes lieux</string>
+    <string name="appearance_title">Apparence</string>
+    <string name="pages_title">Pages</string>
+    <plurals name="settings_places"><item quantity="one">%1$d lieu</item><item quantity="many">%1$d lieux</item><item quantity="other">%1$d lieux</item></plurals>
+    <plurals name="settings_spots"><item quantity="one">%1$d plage</item><item quantity="many">%1$d plages</item><item quantity="other">%1$d plages</item></plurals>
+    <string name="settings_blocks">Blocs et leur ordre</string>
+    <string name="settings_blocks_count">%1$d sur %2$d</string>
+    <string name="settings_pages">Lesquelles, dans quel ordre</string>
+    <string name="settings_alerts">Alertes</string>
+    <string name="settings_alerts_none">aucune</string>
+    <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
+    <string name="settings_advanced">Avancé</string>
+    <string name="settings_advanced_what">écran au repos</string>
+    <string name="look_preview">Aperçu · %1$s</string>
+    <string name="look_hours_shown">%1$d h</string>
+    <string name="look_days_shown">%1$d j</string>
+    <string name="order_hint">glisser pour ranger</string>
+    <string name="order_move">Déplacer %1$s</string>
+    <string name="order_up">Monter</string>
+    <string name="order_down">Descendre</string>
+    <string name="tap_title">Ce qu\'ouvre un toucher</string>
+    <string name="tap_strip">Sur une heure ou un jour</string>
+    <string name="tap_rain">Sur la pluie</string>
+    <string name="tap_day">La journée</string>
+    <string name="tap_details">Les Détails</string>
+    <string name="tap_nothing">Rien</string>
+    <string name="icons_title">Icônes</string>
+    <string name="icons_meridien">Méridien</string>
+    <string name="icons_line">Trait</string>
+    <string name="icons_duo">Duo</string>
+    <string name="icons_badge">Pastille</string>
+    <string name="icons_hint">Les widgets et la carte gardent les icônes Méridien.</string>
+    <string name="pages_bar">Pages de la barre</string>
+    <string name="pages_sea">Mer, Plages ou Pistes</string>
+    <string name="pages_hint">L\'Accueil reste toujours. Une page qui n\'existe pas pour un lieu ne s\'y affiche pas ; une page retirée revient si une alerte l\'ouvre.</string>
+    <string name="pages_start">Page d\'ouverture</string>
+    <string name="idle_title">Écran au repos</string>
+    <string name="idle_what">Quand personne n\'y touche</string>
+    <string name="idle_stay">Rester sur la page</string>
+    <string name="idle_return">Revenir à la page d\'ouverture</string>
+    <string name="idle_cycle">Faire défiler les pages, 20 secondes chacune</string>
+    <string name="idle_after">Au bout de</string>
+    <string name="idle_minutes">%1$d min</string>
+    <string name="idle_hint">Seulement tant que l\'écran est allumé, sur les pages de la barre.</string>
 </resources>

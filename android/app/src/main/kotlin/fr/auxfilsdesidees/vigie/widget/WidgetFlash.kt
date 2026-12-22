@@ -42,8 +42,6 @@ object WidgetFlash {
     val routeId: String? = null,
     val routeDirection: RouteDirection? = null,
     val showRainBars: Boolean = false,
-    /** The YELLOW warning in force (« Vent jaune ») when the rain or a route comes before it: said beside them, never left out. */
-    val warning: String? = null,
   ) {
     /** Single-line summary for compact 4×1 layouts. */
     val singleLine: String
@@ -52,12 +50,19 @@ object WidgetFlash {
         else "$title · $detail"
   }
 
+  /** The words of the YELLOW warning in force (« Vent jaune »), or null. */
+  private fun yellow(w: WidgetModel.Warnings): String? = if (w.level == "YELLOW") BoardWidget.pill(w) else null
+
+  /** The YELLOW warning in force when the rain or a route came before it in [pick]: said beside them, never left out. */
+  fun warningBeside(flash: Item, view: BoardWidget.View): String? =
+    if (flash.kind == Kind.RainSoon || flash.kind == Kind.RouteSoon) yellow(view.warnings) else null
+
   /**
    * Picks the single most relevant status item right now, ordered by urgency:
    * 1. High official warning (RED / ORANGE)
    * 2. Rain within the hour (PIAF 5-min nowcast)
    * 3. Upcoming saved route inside its pre-departure window
-   * 4. Yellow official warning (also said beside the rain and the route: [Item.warning])
+   * 4. Yellow official warning (also said beside the rain and the route: [warningBeside])
    * 5. Strong gusts (>= 60 km/h) or active seasonal alert (avalanche, pollen, drought)
    * 6. Stale offline copy
    * 7. Calm summary (dry spell or quiet warning status)
@@ -69,7 +74,7 @@ object WidgetFlash {
   ): Item {
     val level = view.warnings.level
     val pill = BoardWidget.pill(view.warnings)
-    val yellow = pill?.takeIf { level == "YELLOW" }
+    val yellow = yellow(view.warnings)
 
     // 1. Official ORANGE or RED warning always comes first.
     if (pill != null && (level == "RED" || level == "ORANGE")) {
@@ -95,31 +100,11 @@ object WidgetFlash {
         tone = "rain",
         tap = Tap.RainDetails,
         showRainBars = true,
-        warning = yellow,
       )
     }
 
     // 3. Regular saved route inside its pre-departure lead window.
-    if (activeRoute != null) {
-      val (route, schedule) = activeRoute
-      val mode =
-        when (route.profile) {
-          RouteProfile.BIKE -> if (french) "Vélo" else "Bike"
-          RouteProfile.FOOT -> if (french) "Rando" else "Hike"
-          RouteProfile.CAR -> if (french) "Trajet" else "Trip"
-        }
-      return Item(
-        kind = Kind.RouteSoon,
-        title = route.name.ifBlank { mode },
-        detail = schedule.departureLocalTime,
-        badge = mode,
-        tone = "route",
-        tap = Tap.Route,
-        routeId = route.id,
-        routeDirection = schedule.direction,
-        warning = yellow,
-      )
-    }
+    if (activeRoute != null) return route(activeRoute, french)
 
     // 4. Official YELLOW warning.
     if (yellow != null) {
@@ -134,6 +119,63 @@ object WidgetFlash {
     }
 
     // 5. Strong upcoming gusts or non-neutral seasonal alert (avalanche, drought, pollen).
+    gustsOrSeason(view, french)?.let { return it }
+
+    // 6. Stale offline copy: show age honestly.
+    if (view.age != null) {
+      return Item(
+        kind = Kind.Stale,
+        title = view.age,
+        detail = null,
+        badge = null,
+        tone = "yellow",
+        tap = Tap.PlaceHome,
+      )
+    }
+
+    // 7. Calm weather: dry spell or quiet status.
+    val dryTitle =
+      listOf(view.sayHead, view.saySub).filter { it.isNotBlank() }.joinToString(" ").ifBlank {
+        if (french) "Temps calme" else "Quiet weather"
+      }
+    val quietBadge =
+      when (view.warnings.state) {
+        Vigil.State.None -> if (french) "Aucune vig." else "No warning"
+        else -> null
+      }
+    return Item(
+      kind = Kind.Calm,
+      title = dryTitle,
+      detail = null,
+      badge = quietBadge,
+      tone = if (view.warnings.state == Vigil.State.None) "green" else "neutral",
+      tap = Tap.PlaceHome,
+    )
+  }
+
+  /** The route [active] about to leave, inside its pre-departure window. */
+  fun route(active: Pair<SavedRoute, RouteSchedule>, french: Boolean = !Lang.en): Item {
+    val (route, schedule) = active
+    val mode =
+      when (route.profile) {
+        RouteProfile.BIKE -> if (french) "Vélo" else "Bike"
+        RouteProfile.FOOT -> if (french) "Rando" else "Hike"
+        RouteProfile.CAR -> if (french) "Trajet" else "Trip"
+      }
+    return Item(
+      kind = Kind.RouteSoon,
+      title = route.name.ifBlank { mode },
+      detail = schedule.departureLocalTime,
+      badge = mode,
+      tone = "route",
+      tap = Tap.Route,
+      routeId = route.id,
+      routeDirection = schedule.direction,
+    )
+  }
+
+  /** Strong gusts to come (from 60 km/h) or the season's alert (avalanche, drought, pollen), else null. */
+  fun gustsOrSeason(view: BoardWidget.View, french: Boolean = !Lang.en): Item? {
     val gustPeak = HomeBoard.gustPeak(view.point, view.now)
     if (gustPeak != null && gustPeak.first >= 60.0) {
       val (v, at) = gustPeak
@@ -169,37 +211,7 @@ object WidgetFlash {
         tap = Tap.PlaceHome,
       )
     }
-
-    // 6. Stale offline copy: show age honestly.
-    if (view.age != null) {
-      return Item(
-        kind = Kind.Stale,
-        title = view.age,
-        detail = null,
-        badge = null,
-        tone = "yellow",
-        tap = Tap.PlaceHome,
-      )
-    }
-
-    // 7. Calm weather: dry spell or quiet status.
-    val dryTitle =
-      listOf(view.sayHead, view.saySub).filter { it.isNotBlank() }.joinToString(" ").ifBlank {
-        if (french) "Temps calme" else "Quiet weather"
-      }
-    val quietBadge =
-      when (view.warnings.state) {
-        Vigil.State.None -> if (french) "Aucune vig." else "No warning"
-        else -> null
-      }
-    return Item(
-      kind = Kind.Calm,
-      title = dryTitle,
-      detail = null,
-      badge = quietBadge,
-      tone = if (view.warnings.state == Vigil.State.None) "green" else "neutral",
-      tap = Tap.PlaceHome,
-    )
+    return null
   }
 
   /** Short wind summary beside temperature (« 18 km/h O »), null when wind is missing. */

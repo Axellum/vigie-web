@@ -9,12 +9,19 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Main : NavKey
 
+/** « Réglages », opened by the gear. */
 @Serializable data object Settings : NavKey
 
-/** « Affichage de l'Accueil », opened from « Mes lieux et mes spots ». */
+/** « Mes lieux », in the settings, and from the menu of the places and « Choisir des spots ». */
+@Serializable data object PlacesPage : NavKey
+
+/** « Pages », in the settings. */
+@Serializable data object PagesPage : NavKey
+
+/** « Accueil », in the settings. */
 @Serializable data object HomeLookPage : NavKey
 
-/** « Couleurs de l'appli », opened from « Mes lieux et mes spots », under « Affichage de l'Accueil ». */
+/** « Apparence », in the settings. */
 @Serializable data object AppColorsPage : NavKey
 
 /** The official warnings of the place shown, in full (opened from the banner of the Accueil, or by a notification). */

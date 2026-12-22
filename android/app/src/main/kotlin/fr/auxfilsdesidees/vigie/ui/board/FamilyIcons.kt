@@ -3,6 +3,9 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -19,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -109,8 +113,8 @@ private fun SvgStyle.paint(v: String): Color? = when (v) { "none" -> null; "curr
 
 private fun idOf(url: String): String = url.removePrefix("url(#").removeSuffix(")")
 
-/** Draws an SVG [root] whose box is [box] wide, centred on ([cx], [cy]), [size] wide. */
-internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, size: Float, roles: Map<String, Color>, base: SvgStyle0) {
+/** Draws an SVG [root] whose box is [box] wide from [from] both ways, centred on ([cx], [cy]), [size] wide. */
+internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, size: Float, roles: Map<String, Color>, base: SvgStyle0, from: Float = 0f) {
   val masks = HashMap<String, SvgNode>()
   fun collect(n: SvgNode) {
     if (n.tag == "mask") n.attrs["id"]?.let { masks[it] = n }
@@ -121,6 +125,7 @@ internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, 
   withTransform({
     translate(cx - size / 2, cy - size / 2)
     scale(k, k, pivot = Offset.Zero)
+    if (from != 0f) translate(-from, -from)
   }) {
     fun erase(n: SvgNode, st: SvgStyle) {
       val s = st.under(n, roles)
@@ -158,19 +163,43 @@ internal fun DrawScope.drawSvg(root: SvgNode, box: Float, cx: Float, cy: Float, 
 internal class SvgStyle0(val fill: String, val stroke: String, val width: Float, val color: Color)
 
 internal object FamilyIcons {
-  private val icons = ConcurrentHashMap<String, SvgNode>()
+  private val icons = IconStyle.entries.associateWith { ConcurrentHashMap<String, SvgNode>() }
   private val glyphs = ConcurrentHashMap<String, SvgNode>()
 
   /** The drawing of an icon of the family by its name (`soleil`, `eclaircies`…), null for an unknown one. */
-  fun icon(name: String): SvgNode? = MERIDIEN_ICONS[name]?.let { raw -> icons.computeIfAbsent(name) { SvgReader.read(raw) } }
+  fun icon(name: String, style: IconStyle = IconStyle.Meridien): SvgNode? =
+    set(style)[name]?.let { raw -> icons.getValue(style).computeIfAbsent(name) { SvgReader.read(raw) } }
+
+  fun set(style: IconStyle): Map<String, String> =
+    when (style) {
+      IconStyle.Meridien -> MERIDIEN_ICONS
+      IconStyle.Line -> LINE_ICONS
+      IconStyle.Duo -> DUO_ICONS
+      IconStyle.Badge -> BADGE_ICONS
+    }
+
+  /** The width of the box of a style, and where it starts. */
+  fun box(style: IconStyle): Pair<Float, Float> =
+    when (style) {
+      IconStyle.Meridien -> 128f to 0f
+      IconStyle.Line, IconStyle.Duo -> 24f to 0f
+      IconStyle.Badge -> 32f to -4f
+    }
+
+  /** The style chosen in « Apparence », set by the theme of the app; a drawing that reads it is drawn again when it changes. */
+  var style: IconStyle by mutableStateOf(IconStyle.Meridien)
 
   fun glyph(name: String): SvgNode? = CARD_GLYPHS[name]?.let { raw -> glyphs.computeIfAbsent(name) { SvgReader.read(raw) } }
 }
 
-/** Draws the weather icon [kind] centred on ([cx], [cy]), [size] wide, in the colours of [palette]; nothing for null. */
-internal fun DrawScope.familyIcon(kind: String?, cx: Float, cy: Float, size: Float, palette: BoardPalette) {
-  val node = kind?.let(FamilyIcons::icon) ?: return
-  drawSvg(node, 128f, cx, cy, size, palette.iconRoles, SvgStyle0("currentColor", "none", 1f, palette.text))
+/**
+ * Draws the weather icon [kind] centred on ([cx], [cy]), [size] wide, in the colours of [palette]; nothing for null. In the [style]
+ * chosen for the app; the pictures kept (the widgets, the pills of the map) ask for the Meridien one.
+ */
+internal fun DrawScope.familyIcon(kind: String?, cx: Float, cy: Float, size: Float, palette: BoardPalette, style: IconStyle = FamilyIcons.style) {
+  val node = kind?.let { FamilyIcons.icon(it, style) } ?: return
+  val (box, from) = FamilyIcons.box(style)
+  drawSvg(node, box, cx, cy, size, palette.iconRoles, SvgStyle0("currentColor", "none", 1f, palette.text), from)
 }
 
 /** Draws the stroke glyph [name] of the card (a box of 24) centred on ([cx], [cy]), [size] wide. */
@@ -180,8 +209,8 @@ internal fun DrawScope.cardGlyph(name: String, cx: Float, cy: Float, size: Float
 }
 
 @Composable
-internal fun FamilyIcon(kind: String?, size: Dp, palette: BoardPalette, modifier: Modifier = Modifier) {
-  Canvas(modifier.size(size)) { familyIcon(kind, this.size.width / 2, this.size.height / 2, this.size.width, palette) }
+internal fun FamilyIcon(kind: String?, size: Dp, palette: BoardPalette, modifier: Modifier = Modifier, style: IconStyle = FamilyIcons.style) {
+  Canvas(modifier.size(size)) { familyIcon(kind, this.size.width / 2, this.size.height / 2, this.size.width, palette, style) }
 }
 
 @Composable

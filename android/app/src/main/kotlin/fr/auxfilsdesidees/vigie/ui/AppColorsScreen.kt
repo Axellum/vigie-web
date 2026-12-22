@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,41 +26,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppColorsStore
 import fr.auxfilsdesidees.vigie.data.AppMode
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.AppTheme
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.theme.previewPalette
 
 /**
- * « Couleurs de l'appli », opened from « Mes lieux et mes spots » under « Affichage de l'Accueil »: the theme of every page
+ * « Apparence », in the settings, the Accueil drawn small over it ([LookPreview]): the drawings of the weather icons, and the theme of every page
  * (« Ciel Vigie » by default, « Nuit », « Clair », Material You), each shown by a small picture in its colours, and for
  * Material You light or dark. Applied at once, kept on the phone ([AppColorsStore]).
  */
 @Composable
-internal fun AppColorsScreen(onBack: () -> Unit) {
+internal fun AppColorsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
   val context = LocalContext.current
   val store = AppColorsStore.of(context)
   val chosen by store.colors.collectAsStateWithLifecycle()
   val systemDark = isSystemInDarkTheme()
+  val appStore = AppSettingsStore.of(context)
+  val app by appStore.settings.collectAsStateWithLifecycle()
   SkyPage {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = VigieColors.Text) }
-      Text(stringResource(R.string.colors_title), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
-    }
-    Text(stringResource(R.string.colors_intro), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-
+    SettingsHead(R.string.appearance_title, onBack)
+    Pinned({ LookPreview(viewModel, it) }) {
+    BlockTitle(stringResource(R.string.colors_open))
     Glass {
       Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AppTheme.entries.chunked(2).forEach { pair ->
@@ -87,7 +88,8 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
             Box(
               Modifier.weight(1f)
                 .clip(shape)
-                .background(if (on) VigieColors.Accent else VigieColors.Ink.copy(alpha = 0.08f), shape)
+                .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.08f), shape)
+                .border(1.5.dp, if (on) chosenEdge else Color.Transparent, shape)
                 .selectable(selected = on, role = Role.RadioButton) { store.set(chosen.copy(mode = m)) }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = 6.dp),
@@ -95,7 +97,7 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
             ) {
               Text(
                 stringResource(modeLabel(m)),
-                color = if (on) VigieColors.OnPill else VigieColors.Text,
+                color = if (on) chosenWords else VigieColors.Text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
@@ -108,23 +110,59 @@ internal fun AppColorsScreen(onBack: () -> Unit) {
         }
       }
     }
+    Text(stringResource(R.string.colors_intro), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
+    BlockTitle(stringResource(R.string.icons_title))
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      IconStyle.entries.forEach { i -> IconCard(i, i == app.icons, Modifier.weight(1f)) { appStore.set(app.copy(icons = i)) } }
+    }
+    Text(stringResource(R.string.icons_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.colors_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    }
   }
 }
+
+/** A set of icons to choose: three of its drawings and its name. */
+@Composable
+private fun IconCard(style: IconStyle, on: Boolean, modifier: Modifier, onChoose: () -> Unit) {
+  val shape = RoundedCornerShape(12.dp)
+  val pal = BoardPalette.current
+  Column(
+    modifier
+      .clip(shape)
+      .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.05f), shape)
+      .border(1.5.dp, if (on) chosenEdge else VigieColors.GlassBorder, shape)
+      .selectable(selected = on, role = Role.RadioButton, onClick = onChoose)
+      .padding(vertical = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    listOf("eclaircies", "pluie", "lune").forEach { FamilyIcon(it, 30.dp, pal, style = style) }
+    Text(stringResource(iconsLabel(style)), color = if (on) chosenWords else VigieColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+  }
+}
+
+@StringRes
+internal fun iconsLabel(s: IconStyle): Int =
+  when (s) {
+    IconStyle.Meridien -> R.string.icons_meridien
+    IconStyle.Line -> R.string.icons_line
+    IconStyle.Duo -> R.string.icons_duo
+    IconStyle.Badge -> R.string.icons_badge
+  }
 
 /** A theme to choose: a small page in its colours (its sky, two glass cards, the accent of the boards), its name and its word. */
 @Composable
 private fun ThemeCard(theme: AppTheme, p: AppPalette, on: Boolean, modifier: Modifier, onChoose: () -> Unit) {
-  val shape = RoundedCornerShape(14.dp)
-  val mini = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(12.dp)
+  val mini = RoundedCornerShape(8.dp)
   val card = RoundedCornerShape(5.dp)
   val accent = p.boardAccent ?: (if (p.light) BoardPalette.Light.accent else BoardPalette.Dark.accent)
   Column(
     modifier
       .clip(shape)
-      .background(if (on) VigieColors.Accent.copy(alpha = 0.10f) else VigieColors.Ink.copy(alpha = 0.05f), shape)
-      .border(if (on) 2.dp else 1.dp, if (on) VigieColors.Accent else VigieColors.GlassBorder, shape)
+      .background(if (on) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.05f), shape)
+      .border(if (on) 2.dp else 1.dp, if (on) chosenEdge else VigieColors.GlassBorder, shape)
       .selectable(selected = on, role = Role.RadioButton, onClick = onChoose)
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -138,13 +176,13 @@ private fun ThemeCard(theme: AppTheme, p: AppPalette, on: Boolean, modifier: Mod
       Box(Modifier.fillMaxWidth(0.7f).height(12.dp).background(p.glass, card).border(1.dp, p.glassBorder, card))
       Box(Modifier.width(26.dp).height(4.dp).background(accent, RoundedCornerShape(2.dp)))
     }
-    Text(stringResource(themeLabel(theme)), color = if (on) VigieColors.Accent else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+    Text(stringResource(themeLabel(theme)), color = if (on) chosenWords else VigieColors.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
     Text(stringResource(themeTag(theme)), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
   }
 }
 
 @StringRes
-private fun themeLabel(t: AppTheme): Int =
+internal fun themeLabel(t: AppTheme): Int =
   when (t) {
     AppTheme.Sky -> R.string.colors_sky
     AppTheme.Night -> R.string.colors_night

@@ -50,12 +50,14 @@ object BoardWidget {
     val saySub: String,
     /** « Données de 21 h 37, il y a 2 h » once the read is old, null while it is fresh. */
     val age: String?,
+    /** The town alone, when [name] is « Ici » with the hour of an old position: what a place too narrow for it writes. */
+    val town: String? = null,
   ) {
     val offsetS: Int
       get() = point.utcOffsetS
   }
 
-  fun view(name: String, s: Snapshot, now: Long): View {
+  fun view(name: String, s: Snapshot, now: Long, town: String? = null): View {
     val p = s.point
     val base = WidgetModel.view(name, s, now)
     val tile = HomeBoard.rainTile(p, now)
@@ -77,7 +79,7 @@ object BoardWidget {
         short != null -> short
         else -> rain.head to rain.sub
       }
-    return View(name, p, now, HomeBoard.now(p, now).kind, p.tempC, base.warnings, rain, head, sub, base.age)
+    return View(name, p, now, HomeBoard.now(p, now).kind, p.tempC, base.warnings, rain, head, sub, base.age, town)
   }
 
   // ---------------------------------------------------------------------------------------------- what a widget draws
@@ -124,7 +126,10 @@ object BoardWidget {
    * A column of the frise: an hour ([ts], its temperature in [high], its rain in [mm]) or a day ([name], its highest and its
    * lowest), its icon and the sun that tints it.
    */
-  data class FriseColumn(val ts: Long?, val name: String?, val kind: String?, val sun: Double?, val day: Boolean, val high: Double, val low: Double?, val mm: Double?)
+  data class FriseColumn(val ts: Long?, val name: String?, val kind: String?, val sun: Double?, val day: Boolean, val high: Double, val low: Double?, val mm: Double?, val peak: Double? = null) {
+    /** The rate that colours its rain: an hour's own, a day's wettest hour. */
+    val rate: Double get() = (if (low != null) peak else mm) ?: 0.0
+  }
 
   /**
    * The columns of the frise: [count] hours one by one, or [count] days, from now; [afterBox]: the box of the hour stands
@@ -135,7 +140,7 @@ object BoardWidget {
     val skip = if (afterBox) 1 else 0
     if (forecast == Forecast.Days) {
       val days = HomeBoard.days(p, now, count + skip).let { d -> if (afterBox) d.filterNot { it.today } else d }.take(count)
-      return if (days.size < 2) emptyList() else days.map { FriseColumn(null, it.nameShort, it.kind, it.sun, true, it.tmax, it.tmin, it.rainMm) }
+      return if (days.size < 2) emptyList() else days.map { FriseColumn(null, it.nameShort, it.kind, it.sun, true, it.tmax, it.tmin, it.rainMm, it.rainPeak) }
     }
     return slots(p, now, 1).take(count + skip).drop(skip).map { FriseColumn(it.ts, null, it.kind, it.sun, it.day, it.temp, null, it.mm) }
   }

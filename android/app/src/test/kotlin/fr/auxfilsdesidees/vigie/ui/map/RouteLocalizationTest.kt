@@ -83,7 +83,7 @@ class RouteLocalizationTest {
   @Test
   fun `temperatures and the sources of a stop keep to the app's spacing and hide an unknown source`() {
     assertEquals("12${nb}°C", RouteFormat.temp(12.4))
-    assertEquals("-3..12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
+    assertEquals("−3..12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
     assertEquals("1.2${nb}mm/h (arome)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "arome"))
     // no source given: the value alone, never « (none) »
     assertEquals("1.2${nb}mm/h", RouteFormat.withSource(RouteFormat.rainRate(1.2), null))

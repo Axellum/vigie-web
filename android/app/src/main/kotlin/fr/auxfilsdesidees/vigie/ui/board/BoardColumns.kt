@@ -21,15 +21,15 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.windArrow
 
 /**
- * The colour of the bar of a day's rain of [mm]: hollow under 0.5 mm, else the colour of its amount spread over 6 hours
- * ([RainRate.ofDay], the card's): light under 12 mm, moderate under 48, heavy from 48.
+ * The colour of the bar of a day's rain of [mm]: hollow under 0.5 mm, else the class of its wettest hour [peak], never of its total;
+ * the first class when no hour of the day is known.
  */
-internal fun dayBarColour(pal: BoardPalette, mm: Double?): Color = if (mm != null && mm >= 0.5) pal.rainOf(RainRate.ofDay(mm)) else pal.hollow
+internal fun dayBarColour(pal: BoardPalette, mm: Double?, peak: Double?): Color = if (mm != null && mm >= 0.5) pal.rainOf(peak ?: 0.0) else pal.hollow
 
 /*
  * The columns of the card's home page, the hours and the days, drawn once for the app ([HomeBoardView], in a Canvas) and
@@ -46,7 +46,7 @@ internal fun daysHeight(days: List<HomeBoard.DayColumn>): Float =
   (if (days.any { it.chance != null }) 250f else 236f) + (if (days.any { it.sunshineH != null }) 14f else 0f)
 
 /** The next 24 hours in [w] (title left out): a column per slot, its icon, the temperature curve, the rain, its chance, the wind and gusts, the hour. */
-internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: Int, w: Float, pal: BoardPalette) {
+internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: Int, w: Float, pal: BoardPalette, icons: IconStyle = FamilyIcons.style) {
   val list = h.slots
   val n = list.size
   val cw = w / n
@@ -55,7 +55,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
   val yWind = if (hasP) 158f else 144f
   val k = density
   list.forEachIndexed { i, x -> column(pal, cw * i, cw, height, pal.glow(x.sun, x.day, height * k), i == 0, 9f) }
-  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal) }
+  list.forEachIndexed { i, x -> familyIcon(x.kind, cw * (i + 0.5f) * k, 14f * k, 24f * k, pal, icons) }
   // The curve: at least 4 °C from top to bottom, so that 2° never looks like a fall.
   val temps = list.map { it.temp }
   val mn = temps.min()
@@ -74,7 +74,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
     val bw = minOf(18f, cw * 0.7f)
     val cx = cw * (i + 0.5f)
     drawRoundRect(pal.rainOf(mm / h.step), Offset((cx - bw / 2) * k, (142 - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
-    label(m, HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx * k, 142 - bh - 2 - 11.7f, 10f, pal.rainLight)
+    label(m, HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx * k, 142 - bh - 2 - 11.7f, 10f, pal.rainInk(mm / h.step))
   }
   if (hasP) list.forEachIndexed { i, x -> x.chance?.let { label(m, "${HomeBoard.fmt(it)} %", cw * (i + 0.5f) * k, 144f, 10f, pal.t3, FontWeight.Medium) } }
   // The wind: its arrow and speed, the gust under it (yellow from 60, orange from 80).
@@ -101,7 +101,7 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
  * chance, wind. Where the answer gives the hours of sunshine, a line under the icon says them (« 7 h », « 30 min ») and
  * everything under it goes 14 px down, as in the card.
  */
-internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette, curve: DayCurve.Series? = null) {
+internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>, w: Float, pal: BoardPalette, curve: DayCurve.Series? = null, icons: IconStyle = FamilyIcons.style) {
   val n = days.size
   val cw = w / n
   val tight = cw < 50
@@ -120,7 +120,7 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
   days.forEachIndexed { i, d ->
     val cx = cw * (i + 0.5f) * k
     label(m, if (tight) d.nameShort else d.name, cx, 3f, 13f, if (i == 0) pal.accent else pal.text)
-    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal)
+    familyIcon(d.kind, cx, (3 + 15.2f + 1 + 15) * k, 30f * k, pal, icons)
     // The card's `.ds`: a line of 13 px under the icon (1 px apart), a dot of 5 px, 3 px, the hours in 11 px semi-bold.
     if (d.sunshineH != null) {
       val col =
@@ -146,11 +146,11 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
     val wet = mm != null && mm >= 0.5
     val bh = HomeBoard.dayBar(mm)
     val bw = minOf(26f, cw * 0.55f)
-    drawRoundRect(dayBarColour(pal, mm), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
+    drawRoundRect(dayBarColour(pal, mm, d.rainPeak), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
     var y = 202f + sh
     if (mm != null) {
       val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else HomeBoard.dryWord()
-      label(m, txt, cx * k, y, textSize, if (wet) pal.rainLight else pal.t3)
+      label(m, txt, cx * k, y, textSize, if (wet) pal.rainInk(d.rainPeak ?: 0.0) else pal.t3)
     }
     y += textSize * 1.17f + 2
     if (hasP) {

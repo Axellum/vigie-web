@@ -205,7 +205,7 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
       } to SkyColours.text
     }
 
-  /** The temperatures over their curve: now's to a tenth in the first case. */
+  /** The temperatures over their curve: now's larger, in the first case. */
   val temps: List<Double> = list.mapIndexed { i, x -> if (i == 0) p.tempC ?: x.temp else x.temp }
   val points: List<Offset> =
     temps.let { t ->
@@ -217,13 +217,12 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
     }
 
   /**
-   * The figures of the curve on the sky: now's with its tenth (18 px, 24 px over its point), the hours' rounded (15 px, 21 px
+   * The figures of the curve on the sky: now's (18 px, 24 px over its point), the hours' (15 px, 21 px
    * over), each in the colour of what it writes ([digits]).
    */
   val labels: List<SkyFigure> =
     points.mapIndexed { i, pt ->
-      val digits = if (i == 0) 1 else 0
-      SkyFigure("${HomeBoard.fmt(temps[i], digits)}°", temps[i], digits, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
+      SkyFigure("${HomeBoard.fmt(temps[i])}°", temps[i], 0, pt.x, pt.y - (if (i > 0) 21 else 24), if (i > 0) 15f else 18f)
     }
 
   /** The line of 0 °C where the curve goes through it, under the curve; it gives way to the figures written across it. */
@@ -254,9 +253,9 @@ internal class SkyHoursPlan private constructor(val p: PointNow, val now: Long, 
    * the first case by its strongest rate ([mm0]), each amount under a case by itself, from the first class (an amount of 0.05 to
    * 0.099 mm is written « 0,1 mm », in the first class too).
    */
-  fun rainInk0(pal: BoardPalette): Color = pal.stripTone(Step.Rain, max(0.1, slots.filter { it.to > now }.maxOfOrNull { it.r } ?: 0.0)) ?: pal.rainLight
+  fun rainInk0(pal: BoardPalette): Color = pal.rainInk(slots.filter { it.to > now }.maxOfOrNull { it.r } ?: 0.0)
 
-  fun rainInk(pal: BoardPalette, mm: Double): Color = pal.stripTone(Step.Rain, max(mm, 0.1)) ?: pal.rainLight
+  fun rainInk(pal: BoardPalette, mm: Double): Color = pal.rainInk(mm)
 
   /** The wind under each case: now's and the strongest gust of its quarter hours in the first. */
   val wind: List<WindCase> =

@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
@@ -38,7 +39,8 @@ object HomeBoard {
         val r = (v * p).roundToLong() / p
         if (r == floor(r)) r.toLong().toString() else r.toString()
       }
-    return if (Lang.en) s else s.replace('.', ',')
+    val signed = s.replace('-', '−') // the minus sign, as [Words.degrees]
+    return if (Lang.en) signed else signed.replace('.', ',')
   }
 
   /** « 15 h 42 », « 15 h » on the hour, at the place; « 15:42 », « 15:00 » in English. */
@@ -688,6 +690,8 @@ object HomeBoard {
     val date: String = "",
     /** Its fresh snow in cm (`snowfall_cm`), for the tiles of the classic style. */
     val snowCm: Double? = null,
+    /** Its wettest hour in mm ([dayRainPeaks], [dayRate]), whose class colours its rain; null when nothing of its rain is known. */
+    val rainPeak: Double? = null,
   )
 
   /** The hours of daylight of a local [day] (days since 1970 at the place), counted by 10 minutes; null without the place. */
@@ -729,6 +733,7 @@ object HomeBoard {
     val nowHour = now - Math.floorMod(now, 3600L)
     val list = p.days.filter { d -> (dayOf(d.date) ?: Long.MIN_VALUE) >= today && d.tmaxC != null && d.tminC != null }.take(max)
     if (list.size < 2) return emptyList()
+    val peaks = dayRainPeaks(p, now)
     return list.mapIndexed { i, d ->
       val day = dayOf(d.date)!!
       val hrs = p.hours.filter { localDay(it.timeUtc, off) == day && it.timeUtc >= nowHour }
@@ -758,6 +763,7 @@ object HomeBoard {
         share = share,
         date = d.date,
         snowCm = d.snowfallCm,
+        rainPeak = dayRate(d.rainMm, peaks[day]),
       )
     }
   }
@@ -1204,6 +1210,19 @@ object HomeBoard {
     return HourStrip(1, slotsOf(p, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
   }
 
+  /** [p] with the hours of the next [n] only (the setting of the Accueil); the answer itself when it has no more. */
+  fun firstHours(p: PointNow, now: Long, n: Int): PointNow {
+    val end = now - Math.floorMod(now, 3600L) + n * 3600L
+    return if (n >= HomeLook.DEFAULT.hoursShown || p.hours.none { it.timeUtc >= end }) p else p.copy(hours = p.hours.filter { it.timeUtc < end })
+  }
+
+  /** [p] with [n] days only, today the first; the answer itself when it has no more. */
+  fun firstDays(p: PointNow, now: Long, n: Int): PointNow {
+    val end = localDay(now, p.utcOffsetS) + n
+    fun kept(date: String) = (dayOf(date) ?: Long.MIN_VALUE) < end
+    return if (n >= HomeLook.DEFAULT.daysShown || p.days.all { kept(it.date) }) p else p.copy(days = p.days.filter { kept(it.date) })
+  }
+
   /** The days in view on the Accueil: a column of at least [DAY_COL], 4 to 9 of them (4 on a phone). */
   fun dayCols(w: Float): Int = (w / DAY_COL).toInt().coerceIn(4, 9)
 
@@ -1297,7 +1316,7 @@ object HomeBoard {
 
   /**
    * The wettest hour of each local day in mm in an hour (the card's `dayRainPeak`): `rain_hourly` of the answer, else the hours of
-   * `hourly` from the current hour. A day's rain takes the class of the radar of that hour: its total in the classes of a rate
+   * `hourly` from the current hour. A day's rain takes the class of that hour: its total in the classes of a rate
    * would end violet (40 mm in a day).
    */
   fun dayRainPeaks(p: PointNow, now: Long): Map<Long, Double> {
@@ -1315,8 +1334,14 @@ object HomeBoard {
     return out
   }
 
-  /** The wettest hour of each of [days] ([dayRainPeaks]); null a day none is known of. */
-  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayOf(d.date)?.let { m[it] } } }
+  /**
+   * The rate in mm/h that colours a day of [mm]: its wettest hour [peak], and never less than its total spread over its 24 hours. The
+   * hours known may miss the rain: those past today, those over 72 hours ahead at the foot and the top of a ski area.
+   */
+  fun dayRate(mm: Double?, peak: Double?): Double? = listOfNotNull(peak, mm?.let { it / 24 }).maxOrNull()
+
+  /** The rate that colours each of [days] ([dayRate]); null a day nothing is known of. */
+  fun dayRainPeaks(p: PointNow, now: Long, days: List<DayColumn>): List<Double?> = dayRainPeaks(p, now).let { m -> days.map { d -> dayRate(d.rainMm, dayOf(d.date)?.let { m[it] }) } }
 
   /** A bin of 3 hours of a day: the hours of the day it knows ([a] to [b], 0 to 24) and its mean rate over them in mm/h. */
   data class RainBin(val a: Double, val b: Double, val r: Double)
