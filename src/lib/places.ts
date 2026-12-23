@@ -148,16 +148,26 @@ export function placesOfCell(entries: readonly PlaceEntry[], lat: number, lon: n
 	return near.filter((n) => n.km <= limit).map((n) => withoutKeys(n.entry));
 }
 
+/** The countries of GeoNames that are France: the overseas departments and collectivities have a code of their own. */
+const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
+
+/** With France first, how many times its people a place of France counts: a namesake abroad larger than that stays before it. */
+const FRANCE_WEIGHT = 20;
+
 /**
  * The places whose name (or another name) matches the query: the same name first, then a name that starts
  * with it, then a word of the name that starts with it; the most populated first within each. "Paris,
- * Texas" or "Paris, US" keeps the places whose region or country matches the part after the comma.
+ * Texas" or "Paris, US" keeps the places whose region or country matches the part after the comma. With `franceFirst` (the search
+ * in French), the same places, those of France, overseas included, before the others of the same kind of match, unless the
+ * other one is far larger (`FRANCE_WEIGHT`): « Valence » is the one of the Drôme before the one of Spain, « Montréal » stays the
+ * city of Canada, not the village of the Aude, and « Bern » stays Bern, not Bernay.
  */
 export function searchPlaces(
 	entries: PlaceEntry[],
 	query: string,
 	countryNames: (cc: string) => string[] = () => [],
-	limit = 8
+	limit = 8,
+	franceFirst = false
 ): PlaceMatch[] {
 	const [rawName, rawWhere = ''] = query.split(',', 2);
 	const q = fold(rawName);
@@ -185,15 +195,19 @@ export function searchPlaces(
 		scored.push({ entry, score });
 	}
 	scored.sort((a, b) => b.score - a.score || (b.entry.population ?? 0) - (a.entry.population ?? 0));
-	const out: PlaceMatch[] = [];
+	const out: { match: PlaceMatch; score: number }[] = [];
 	const seen = new Set<string>();
-	for (const { entry } of scored) {
+	for (const { entry, score } of scored) {
 		const key = `${entry.name}|${entry.region}|${entry.cc}`;
 		if (seen.has(key)) continue;
 		seen.add(key);
 		const { keys: _keys, ...match } = entry;
-		out.push(match);
+		out.push({ match, score });
 		if (out.length >= limit) break;
 	}
-	return out;
+	if (franceFirst) {
+		const weight = (p: PlaceMatch) => (p.population ?? 0) * (FRANCE.has(p.cc) ? FRANCE_WEIGHT : 1);
+		out.sort((a, b) => b.score - a.score || weight(b.match) - weight(a.match));
+	}
+	return out.map((o) => o.match);
 }

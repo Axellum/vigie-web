@@ -87,7 +87,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
   (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or
   opens it. The kept places are drawn as pins with their name and no figure: a pin asks nothing until it is opened.
-- **Search by name** (`/data/places.json?q=`). The server keeps the GeoNames places of at least 500 people
+- **Search by name** (`/data/places.json?q=`, and `&first=fr` from the pages in French: the places of France first). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
   in memory, read from `data/places.tsv.gz` on the first search. Under them, as a group of their own, come the localities,

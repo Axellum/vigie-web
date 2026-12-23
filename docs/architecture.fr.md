@@ -56,7 +56,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   les spots de surf qu'il charge quand le lieu change), et chaque carte est `src/lib/components/PlaceCard.svelte`, pour
   qu'une autre page puisse montrer les mêmes cartes d'un lieu sans les copier. Ce que la météo résume déjà (la sécheresse,
   le bulletin d'avalanches) n'est demandé en entier que là où une carte le dessine (`src/lib/placeDetails.ts`).
-- **Recherche par nom** (`/data/places.json?q=`). Le serveur garde en mémoire les lieux GeoNames d'au moins 500
+- **Recherche par nom** (`/data/places.json?q=`, et `&first=fr` depuis les pages en français : les lieux de France d'abord). Le serveur garde en mémoire les lieux GeoNames d'au moins 500
   habitants (237 435, avec les autres noms des villes de 100 000 habitants ou plus, pour que « Genève » ou « Londres »
   soient trouvées, et le nom français des villes de 50 000 habitants ou plus et des régions, affiché en français), lus
   dans `data/places.tsv.gz` à la première recherche. Dessous, en groupe à part, viennent les localités, quartiers, plages,

@@ -45,6 +45,7 @@ export const variables = defineEnvVars({
 	VIGIE_ANDROID_APK_SHA256: { schema: (input) => input },
 	VIGIE_ANDROID_PACKAGE: { schema: (input) => input },
 	VIGIE_MAX_APP_DEVICES: { schema: (input) => input },
+	VIGIE_DEV_PAGES: { schema: (input) => input },
 	VIGIE_HIKING: { schema: (input) => input },
 	VIGIE_BASEMAP: { schema: (input) => input },
 	VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY: { schema: (input) => input },
