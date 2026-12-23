@@ -246,6 +246,17 @@ class HomeBoardPageTest {
   }
 
   @Test
+  fun `the rain is said under the storm that takes its place`() {
+    val storms = listOf(StormHour(hour + 3600, 0.5, "possible"))
+    val p = point(rain = piaf(0.0, 0.0, 1.0), storms = storms)
+    val rain = HomeBoard.rainTile(p, now)!!
+    assertEquals("${rain.head} · ${rain.sub}", HomeBoard.stormRain(p, now))
+    assertTrue(HomeBoard.stormRain(p, now)!!.startsWith("Pluie dans "))
+    // Without a nowcast nothing is said of it.
+    assertNull(HomeBoard.stormRain(point(storms = storms), now))
+  }
+
+  @Test
   fun `a number of strikes under 2 is singular in French, 1 only in English`() {
     fun sub(v: Double) = HomeBoard.stormTile(point(rain = piaf(0.0, 0.0, 1.0), storms = listOf(StormHour(hour + 3600, v, "possible"))), now)!!.sub
     assertEquals("Le plus fort maintenant · 1 éclair / 100${nb}km²", sub(1.0))

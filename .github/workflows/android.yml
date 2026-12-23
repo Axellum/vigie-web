@@ -1,6 +1,6 @@
 name: Android
 
-# The native app of android/: its unit tests, a debug build and a release build (R8), on every change to it. Not a
+# The native app of android/: its unit tests, a debug build, a release build (R8) and Android lint, on every change to it. Not a
 # required check: a pull request that does not touch android/ does not run it. The nodes of the API's grids
 # (e2e/fixtures/grid-nodes.json) and the avalanche region outlines (src/lib/data/avalanche-regions.json) are read by
 # the app's tests too: a change to either runs it.
@@ -62,10 +62,16 @@ jobs:
       - name: Unit tests, debug build and release build
         run: ./gradlew --console=plain testDebugUnitTest assembleDebug assembleRelease
 
-      - name: Keep the test reports when a test fails
+      # An error stops it (a warning does not): a call missing on Android 7, the oldest the app runs on, is seen here only.
+      - name: Android lint
+        run: ./gradlew --console=plain :app:lintRelease
+
+      - name: Keep the test and lint reports when one fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
-          path: android/app/build/reports/tests/
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results-release.*
           retention-days: 7

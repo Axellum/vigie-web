@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ internal fun RainFirstBody(content: Content, appWidgetId: Int, appearance: Widge
 }
 
 /** Whether the launcher plays a document of our own ([PagesDocument]): Android 17, tried on it only. */
+@ChecksSdkIntAtLeast(parameter = 0, api = 37)
 internal fun canSnap(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= 37
 
 @Composable

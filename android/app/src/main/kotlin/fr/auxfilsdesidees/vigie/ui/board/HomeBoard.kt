@@ -226,6 +226,24 @@ object HomeBoard {
     return hours.maxByOrNull { it.gustKmh!! }?.let { it.gustKmh!! to it.timeUtc }
   }
 
+  /**
+   * The gust to come when it is well above the one of now: 40 km/h or more, and 10 km/h more than now (« raf. 80 à 21 h », the hour
+   * it falls in, or « à 21 h 45 » within the hour under way). Null otherwise, and for a gust already under way. The quarter hours of AROME-PI end after five hours or so: the
+   * hours after them are read too, up to the twelfth.
+   */
+  fun gustAhead(p: PointNow, now: Long): String? {
+    val steps = p.shortTerm?.steps.orEmpty().filter { it.gustKmh != null }
+    val end = steps.maxOfOrNull { it.timeUtc + 900 } ?: 0
+    val near = steps.map { it.gustKmh!! to it.timeUtc }
+    val later = currentHours(p, now).take(12).filter { it.gustKmh != null && it.timeUtc >= end }.map { it.gustKmh!! to it.timeUtc }
+    // Those still to come only: the one under way would hide the next.
+    val (v, at) = (near + later).filter { it.second > now }.maxByOrNull { it.first } ?: return null
+    if (v < 40 || v < (p.gustKmh ?: p.windKmh ?: 0.0) + 10) return null
+    // The hour it falls in, or its own minute when that hour has begun.
+    val hour = at - Math.floorMod(at + p.utcOffsetS, 3600L)
+    return "${gustsAbbr()} ${Units.windFigure(v)} ${Lang.pick("à", "at")} ${hm(if (hour > now) hour else at, p.utcOffsetS)}"
+  }
+
   /** The trend of the pressure, the rule of the Vigie site: 1 hPa or more in 3 hours. « ↗ », « ↘ », « → » or nothing. */
   fun pressureTrend(p: PointNow, now: Long): String {
     val ph = p.pressureHistory
@@ -915,7 +933,8 @@ object HomeBoard {
   fun gauges(p: PointNow, now: Long): List<Gauge> {
     val out = ArrayList<Gauge>()
     p.windKmh?.let { v ->
-      val sub = listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "${gustsAbbr()} ${Units.windFigure(it)}" }).joinToString(" · ")
+      // A much stronger gust to come takes the place of the one of now; the dial beside it still shows where the wind comes from.
+      val sub = gustAhead(p, now) ?: listOfNotNull(p.windDeg?.let(::sector), p.gustKmh?.let { "${gustsAbbr()} ${Units.windFigure(it)}" }).joinToString(" · ")
       out += Gauge(GaugeKind.Wind, Units.windFigure(v), " ${Units.windUnit()}", sub, windTone(v), v, p.windDeg)
     }
     p.pressureHpa?.let { v ->
@@ -1181,6 +1200,9 @@ object HomeBoard {
       else if (pk <= now) "Le plus fort maintenant · $vt $bolts / 100${NBSP}km²" else "Le plus fort vers ${hm(pk, off)} · $vt $bolts / 100${NBSP}km²"
     return StormTile(head, sub, rank)
   }
+
+  /** The rain said under a storm: the two lines of the rain tile whose place it takes, in one. Null without a nowcast. */
+  fun stormRain(p: PointNow, now: Long): String? = rainTile(p, now)?.let { t -> listOf(t.head, t.sub).filter { it.isNotEmpty() }.joinToString(" · ") }
 
   // ------------------------------------------------------------------------------------------------- the hours strip
 

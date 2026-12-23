@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
+import android.os.Build
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -130,7 +131,9 @@ internal object RainArt {
 
   /** A soft shadow under all that is written: a see-through widget lies on any wallpaper. */
   private fun shadowed(bitmap: Bitmap, context: Context): Bitmap {
-    val source = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+    // Android 7 has no hardware pictures, nor the constant that names them.
+    val hardware = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE
+    val source = if (hardware) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
     val at = IntArray(2)
     val blur = Paint().apply { maskFilter = BlurMaskFilter(2.5f * context.resources.displayMetrics.density, BlurMaskFilter.Blur.NORMAL) }
     val shade = source.extractAlpha(blur, at)

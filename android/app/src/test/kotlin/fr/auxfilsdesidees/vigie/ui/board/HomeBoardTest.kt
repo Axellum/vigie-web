@@ -113,6 +113,31 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `the wind gauge says a much stronger gust to come, else the gust of now`() {
+    fun sub(gustNow: Double, vararg ahead: Double): String {
+      val st = ShortTerm(15, ahead.mapIndexed { i, g -> ShortStep(hour + 3600 + i * 900L, g, "none") })
+      return HomeBoard.gauges(point(hours().map { it.copy(gustKmh = 15.0) }, shortTerm = st).copy(windKmh = 20.0, gustKmh = gustNow, windDeg = 180.0), now).first().sub
+    }
+    // 12 h now, the peak at 13 h 15: said by the hour it falls in.
+    assertEquals("raf. 80 à 13\u00a0h", sub(39.0, 50.0, 80.0, 60.0))
+    // Not strong, or hardly above the gust of now: the one of now.
+    assertEquals("S · raf. 16", sub(16.0, 30.0, 35.0))
+    assertEquals("S · raf. 45", sub(45.0, 50.0, 54.0))
+    // Within the hour under way (12 h 20): at its own time, which does not move with the clock; the step under way hides nothing.
+    fun at(vararg steps: Pair<Long, Double>) =
+      HomeBoard.gauges(
+        point(hours().map { it.copy(gustKmh = 15.0) }, shortTerm = ShortTerm(15, steps.map { (t, g) -> ShortStep(hour + t, g, "none") })).copy(windKmh = 20.0, gustKmh = 35.0),
+        now,
+      ).first().sub
+    assertEquals("raf. 80 à 12\u00a0h\u00a045", at(900L to 30.0, 2700L to 80.0))
+    assertEquals("raf. 68 à 13\u00a0h", at(900L to 70.0, 3600L to 68.0))
+    // The quarter hours end before the strong gust of the hours: it is said all the same.
+    val hrs = hours().map { if (it.timeUtc == hour + 6 * 3600) it.copy(gustKmh = 90.0) else it }
+    val calm = ShortTerm(15, List(16) { ShortStep(hour + it * 900L, 20.0, "none") })
+    assertEquals("raf. 90 à 18\u00a0h", HomeBoard.gauges(point(hrs, shortTerm = calm).copy(windKmh = 20.0, gustKmh = 25.0), now).first().sub)
+  }
+
+  @Test
   fun `the pressure trend is the site's rule of one hPa in three hours`() {
     fun trend(old: Double, last: Double, age: Long = 0) =
       HomeBoard.pressureTrend(point(pressure = listOf(PressureReading(now - age - 3 * 3600, old), PressureReading(now - age, last))), now)

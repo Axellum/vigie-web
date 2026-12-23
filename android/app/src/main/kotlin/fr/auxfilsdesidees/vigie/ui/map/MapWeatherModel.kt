@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.MapWeather
@@ -252,7 +253,7 @@ class MapWeatherModel(
   companion object {
     const val RAIN_KEY = "map_rain"
     const val WIND_KEY = "map_wind"
-    const val UNIT_KEY = "map_wind_unit"
+    const val UNIT_KEY = AppSettingsStore.MAP_WIND_KEY
     const val TIMELINE_KEY = "map_timeline"
     private const val ON = "on"
     private const val OFF = "off"

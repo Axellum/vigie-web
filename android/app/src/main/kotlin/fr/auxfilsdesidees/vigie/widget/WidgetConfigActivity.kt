@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -217,7 +218,7 @@ private fun WidgetConfigScreen(
   var lightWallpaper by remember { mutableStateOf(false) }
   val chosenPlace = places.firstOrNull { it.key == selectedPlaceKey } ?: places.firstOrNull()
   val appearance = WidgetAppearance(style, opacityPct)
-  val previewColors = remember(appearance, context.resources.configuration.uiMode) { WidgetColors.resolve(context, appearance) }
+  val previewColors = remember(appearance, LocalConfiguration.current.uiMode) { WidgetColors.resolve(context, appearance) }
 
   SkyPage {
     Text(

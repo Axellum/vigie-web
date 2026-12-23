@@ -150,7 +150,7 @@ internal fun WarningBanner(
         color = VigieColors.Text2,
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.End,
-        maxLines = 2,
+        maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
       )
@@ -160,7 +160,7 @@ internal fun WarningBanner(
         view.labels.joinToString(" · "),
         color = VigieColors.Text,
         style = MaterialTheme.typography.bodyLarge,
-        maxLines = 2,
+        maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
       )
