@@ -1,0 +1,1 @@
+- Android app: a forecast storm no longer hides the rain on the Accueil; what the rain tile says is written under it.

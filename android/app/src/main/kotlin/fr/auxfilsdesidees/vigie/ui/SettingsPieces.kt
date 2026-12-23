@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -267,8 +268,11 @@ internal fun SwitchRow(label: String, on: Boolean, enabled: Boolean, onChange: (
   }
 }
 
-/** The height the small Accueil of the settings may take, in dp. */
+/** The height the small Accueil of the settings may take, in dp; less on a phone held sideways ([previewHeight]). */
 private const val PREVIEW_HEIGHT = 190
+
+/** Three tenths of a [screen] (dp) at most: it stays in view above the settings, which a phone held sideways must still show. */
+internal fun previewHeight(screen: Int): Int = minOf(PREVIEW_HEIGHT, screen * 3 / 10)
 
 /** Where the blocks of the small Accueil go to its second column, for the least height; their number for a single column. */
 internal fun previewSplit(heights: List<Int>): Int = (1..heights.size).minByOrNull { maxOf(heights.take(it).sum(), heights.drop(it).sum()) } ?: 0
@@ -276,7 +280,7 @@ internal fun previewSplit(heights: List<Int>): Int = (1..heights.size).minByOrNu
 /**
  * « APERÇU · BIARRITZ »: the Accueil of the place shown, as the settings make it, drawn small: the real blocks in their order, on two
  * columns ([previewSplit]) to be read in little height, each laid out at the width of the
- * page and scaled to hold in [PREVIEW_HEIGHT]. Nothing in it is touched, and a screen reader hears one name. Nothing before a first read.
+ * page and scaled to hold in [previewHeight]. Nothing in it is touched, and a screen reader hears one name. Nothing before a first read.
  */
 @Composable
 internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
@@ -295,6 +299,7 @@ internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
     val look by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
+    val height = previewHeight(LocalConfiguration.current.screenHeightDp)
     Layout(
       content = { look.drawn.forEach { b -> key(b, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = setOf(b))) } } } },
       modifier = Modifier.fillMaxWidth(),
@@ -305,7 +310,7 @@ internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier
       val columns = listOf(blocks.take(split), blocks.drop(split)).filter { it.isNotEmpty() }
       val tall = columns.maxOfOrNull { col -> col.sumOf { it.height + gap } - gap } ?: 0
       // Two columns and the space between them hold in the width.
-      val k = minOf((c.maxWidth - 2f * gap) / (2f * c.maxWidth), PREVIEW_HEIGHT.dp.toPx() / tall.coerceAtLeast(1))
+      val k = minOf((c.maxWidth - 2f * gap) / (2f * c.maxWidth), height.dp.toPx() / tall.coerceAtLeast(1))
       val wide = columns.size * c.maxWidth * k + (columns.size - 1) * 2 * gap
       layout(c.maxWidth, (tall * k).roundToInt()) {
         columns.forEachIndexed { n, col ->

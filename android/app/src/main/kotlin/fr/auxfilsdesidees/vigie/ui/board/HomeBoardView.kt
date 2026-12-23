@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -114,7 +116,7 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
             HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
             HomeBlock.RainHour -> {
               val storm = HomeBoard.stormTile(p, now)
-              if (storm != null) StormTileView(storm, pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+              if (storm != null) StormTileView(storm, HomeBoard.stormRain(p, now), pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
             }
             HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
             HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
@@ -311,7 +313,16 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
         overflow = TextOverflow.Ellipsis,
         autoSize = TextAutoSize.StepBased(minFontSize = size * 0.75f, maxFontSize = size, stepSize = 0.25.sp),
       )
-      if (g.sub.isNotEmpty()) Text(g.sub, color = pal.t3, fontSize = fs(if (mini) 8.5f else if (small) 9f else 9.5f), maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.1.em)
+      if (g.sub.isNotEmpty()) {
+        val word = fs(if (mini) 8.5f else if (small) 9f else 9.5f)
+        BasicText(
+          g.sub,
+          style = LocalTextStyle.current.merge(TextStyle(color = pal.t3, fontSize = word, lineHeight = 1.1.em)),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          autoSize = TextAutoSize.StepBased(minFontSize = word * 0.75f, maxFontSize = word, stepSize = 0.25.sp),
+        )
+      }
     }
   }
 }
@@ -552,7 +563,7 @@ private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon, 
  * 00:00 to 01:00 » in English, on a 360 dp phone) goes on two and the tile grows, as on the rain tile, rather than losing its hour.
  */
 @Composable
-private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
+private fun StormTileView(t: HomeBoard.StormTile, rain: String?, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
   val col = if (t.rank >= 3) pal.orange else pal.yellow
   val shape = RoundedCornerShape(12.dp)
   Row(
@@ -570,6 +581,8 @@ private fun StormTileView(t: HomeBoard.StormTile, pal: BoardPalette, onClick: ((
     Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(t.head, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.15.em)
       Text(t.sub, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+      // The storm takes the place of the rain tile, not of what it says.
+      rain?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em) }
       alert?.invoke()
     }
   }
@@ -669,15 +682,18 @@ internal const val TITLE_CHEVRON = 14f
 /** The title of a block: its name in capitals on the left, a legend on the right; a small green chevron after it where it [open]s something. */
 @Composable
 internal fun SectionHeader(left: String, pal: BoardPalette, open: (() -> Unit)? = null, right: @Composable () -> Unit) {
-  Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
-    if (open == null) title()
-    else
-      Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(LocalOpenWords.current), onClick = open), verticalAlignment = Alignment.CenterVertically) {
-        title()
-        Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
-      }
-    right()
+  // Laid out as at the usual size whatever the font scale of the phone, as the letters are: a taller line is cut by the 16 dp.
+  CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density)) {
+    Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+      val title = @Composable { Text(left.uppercase(Locale.FRENCH), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.06.em, maxLines = 1) }
+      if (open == null) title()
+      else
+        Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(LocalOpenWords.current), onClick = open), verticalAlignment = Alignment.CenterVertically) {
+          title()
+          Icon(painterResource(R.drawable.ic_chevron), null, tint = pal.accent, modifier = Modifier.offset(y = 2.5.dp).padding(start = (TITLE_CHEVRON - 12).dp).size(12.dp))
+        }
+      right()
+    }
   }
 }
 

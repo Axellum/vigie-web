@@ -565,10 +565,11 @@ private fun CardHead(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
               )
+              // On two lines with a very large text, rather than without its hour.
               val note = if (read.ownLine) "" else read.text
               if (note.isNotEmpty() || (dots != null && dots.count > 1))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                  if (note.isNotEmpty()) Text(note, color = read.color, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+                  if (note.isNotEmpty()) Text(note, color = read.color, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, modifier = Modifier.padding(end = 8.dp))
                   if (dots != null && dots.count > 1) {
                     val label = stringResource(R.string.page_of, dots.page + 1, dots.count)
                     PageDots(dots.page, dots.count, Modifier.semantics { contentDescription = label })
