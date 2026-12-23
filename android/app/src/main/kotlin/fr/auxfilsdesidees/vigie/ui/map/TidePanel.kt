@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +31,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -151,10 +156,20 @@ internal fun tideViewName(view: TideView): Int =
 /**
  * The bar of the tides at the foot of the map: the three questions, the answer in one sentence ([brief]: without it, on a map
  * sideways), the colours, the hour with Play and a slider over two days, and what the tides hold back. [onMore] opens the page that
- * explains them.
+ * explains them. [folded], only the hour, Play and the slider are left, so that the foot of the map is seen: its handle is touched or
+ * pulled, as the one of the sheets ([onFold]).
  */
 @Composable
-internal fun TideBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap: Boolean, brief: Boolean, onMore: () -> Unit, modifier: Modifier) {
+internal fun TideBar(
+  tide: TideFieldModel.State,
+  model: TideFieldModel,
+  lightMap: Boolean,
+  brief: Boolean,
+  folded: Boolean,
+  onFold: (Boolean) -> Unit,
+  onMore: () -> Unit,
+  modifier: Modifier,
+) {
   val shape = RoundedCornerShape(22.dp)
   Column(
     // Less glass than the other bars: the lines and the labels of the tides would show through the sentence.
@@ -162,11 +177,25 @@ internal fun TideBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap
       .clip(shape)
       .background(VigieColors.Bar.copy(alpha = 0.97f))
       .border(1.dp, VigieColors.GlassBorder, shape)
-      .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 4.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
+      .padding(start = 10.dp, end = 10.dp, bottom = 4.dp)
   ) {
-    ViewChoice(tide.view, model::setView)
+    FoldHandle(folded, onFold)
     val wait = waiting(tide)
+    if (folded) {
+      if (wait != null) TideNote(stringResource(wait), Modifier.padding(bottom = 8.dp))
+      else {
+        if (tide.lost) TideNote(stringResource(R.string.map_tides_failed))
+        TideTime(tide, model, said = true)
+      }
+    } else WholeBar(tide, model, lightMap, brief, wait, onMore)
+  }
+}
+
+/** The bar of the tides unfolded: see [TideBar]. */
+@Composable
+private fun WholeBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap: Boolean, brief: Boolean, wait: Int?, onMore: () -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ViewChoice(tide.view, model::setView)
     if (wait != null) TideNote(stringResource(wait))
     else {
       if (!brief) {
@@ -188,6 +217,34 @@ internal fun TideBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap
       TideTime(tide, model, said = brief)
     }
     Others(tide.restored, model::restoreOthers)
+  }
+}
+
+/** The handle at the head of the bar: touched, or pulled down to fold and up to unfold. */
+@Composable
+private fun FoldHandle(folded: Boolean, onFold: (Boolean) -> Unit) {
+  var pulled by remember { mutableFloatStateOf(0f) }
+  val pull = rememberDraggableState { pulled += it }
+  val label = stringResource(if (folded) R.string.map_tides_unfold else R.string.map_tides_fold)
+  Box(
+    Modifier.fillMaxWidth()
+      .height(28.dp)
+      .semantics { contentDescription = label }
+      .clickable(role = Role.Button) { onFold(!folded) }
+      .draggable(
+        pull,
+        Orientation.Vertical,
+        onDragStarted = { pulled = 0f },
+        onDragStopped = { if (abs(pulled) > PULL) onFold(pulled > 0) },
+      ),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      painterResource(R.drawable.ic_chevron),
+      contentDescription = null,
+      tint = VigieColors.Text2,
+      modifier = Modifier.size(22.dp).rotate(if (folded) -90f else 90f),
+    )
   }
 }
 
@@ -427,8 +484,8 @@ private fun TideTitle(text: String) {
 }
 
 @Composable
-private fun TideNote(text: String) {
-  Text(text, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 16.sp)
+private fun TideNote(text: String, modifier: Modifier = Modifier) {
+  Text(text, color = VigieColors.Text3, fontSize = 12.sp, lineHeight = 16.sp, modifier = modifier)
 }
 
 /** A name, a bar as long as its [share], a value. */

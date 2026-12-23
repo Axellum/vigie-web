@@ -277,6 +277,8 @@ fun SeaMapScreen(
   // The map's menu, over the foot of the map: open or not, on its first page (null) or one of its pages.
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   var page by rememberSaveable { mutableStateOf<MenuPage?>(null) }
+  // The bar of the tides taken down to its hours, to see the foot of the map.
+  var tideFolded by rememberSaveable { mutableStateOf(false) }
   // Where the wind's badges were laid out last: the view and the zoom (again after each move, and while zooming).
   var windView by remember { mutableStateOf<Pair<GeoBox, Double>?>(null) }
   // The phone's animations are off: nothing runs on the map by itself.
@@ -983,6 +985,8 @@ fun SeaMapScreen(
                   viewModel.tideField,
                   lightMap,
                   brief = wide,
+                  folded = tideFolded,
+                  onFold = { tideFolded = it },
                   onMore = {
                     menuOpen = true
                     page = MenuPage.Tides
@@ -2392,7 +2396,7 @@ private val TOP_BAR = 150.dp
 /** The finger's reach around a touch, for a pin or a town's name. */
 private val TOUCH = 14.dp
 /** A pull of the handle longer than this, in pixels, changes the sheet's size. */
-private const val PULL = 40f
+internal const val PULL = 40f
 private const val NOTE_MS = 6_000L
 /** The weather layers are asked again, when old, this often while the map is shown. */
 private const val SYNC_MS = 60_000L

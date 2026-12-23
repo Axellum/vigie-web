@@ -610,6 +610,8 @@
     <string name="map_tides_view_when">Quand ?</string>
     <string name="map_tides_view_range">Combien ?</string>
     <string name="map_tides_more">Comprendre ces marées</string>
+    <string name="map_tides_fold">Réduire le panneau des marées</string>
+    <string name="map_tides_unfold">Agrandir le panneau des marées</string>
     <string name="map_tides_back">Autres couches en retrait</string>
     <string name="map_tides_restore">Les remettre</string>
     <string name="map_tides_restored">Autres couches affichées</string>
