@@ -593,6 +593,8 @@
     <string name="map_tides_view_when">When?</string>
     <string name="map_tides_view_range">How much?</string>
     <string name="map_tides_more">Understand these tides</string>
+    <string name="map_tides_fold">Make the tides’ panel smaller</string>
+    <string name="map_tides_unfold">Make the tides’ panel larger</string>
     <string name="map_tides_back">Other layers held back</string>
     <string name="map_tides_restore">Bring them back</string>
     <string name="map_tides_restored">Other layers shown</string>
