@@ -101,6 +101,21 @@ describe('searchPlaces', () => {
 	});
 });
 
+describe('searchPlaces with France first', () => {
+	const first = (q: string, france: boolean) => searchPlaces(entries, q, names, 8, france);
+
+	it('puts the place of France before a more populated namesake abroad, with the same places in the list', () => {
+		expect(first('Valence', false)[0].cc).toBe('ES');
+		expect(first('Valence', true)[0]).toMatchObject({ name: 'Valence', cc: 'FR' });
+		const sorted = (list: { name: string; lat: number }[]) => list.map((p) => `${p.name} ${p.lat}`).sort();
+		expect(sorted(first('Valence', true))).toEqual(sorted(first('Valence', false)));
+	});
+
+	it('keeps the exact name first: a longer name of France does not pass it', () => {
+		for (const q of ['Bern', 'London', 'Tokyo']) expect(first(q, true)[0], q).toEqual(first(q, false)[0]);
+	});
+});
+
 describe('nearestPlace', () => {
 	const at = (lat: number, lon: number) => nearestPlace(entries, lat, lon);
 

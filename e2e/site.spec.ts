@@ -1775,3 +1775,16 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	await expect(row(page, 'avalanche')).toContainText('2 · Moderate', { timeout: 15_000 });
 	await expect(row(page, 'climate')).toHaveCount(0);
 });
+
+test('a search in French puts the places of France first, one in English does not', async ({
+	page,
+	request
+}) => {
+	const first = async (lang: string) =>
+		(await (await request.get(`/data/places.json?q=Valence&lang=${lang}`)).json()).places[0].cc;
+	expect(await first('fr')).toBe('FR');
+	expect(await first('en')).toBe('ES');
+	await page.goto('/near');
+	await page.locator('#place-search').fill('Valence');
+	await expect(page.locator('.search .results li').first()).toContainText('France');
+});

@@ -1,0 +1,1 @@
+- **The trial pages under `/dev` answer 404 on a public site.** They stay open with `npm run dev`, or with `VIGIE_DEV_PAGES=1`.

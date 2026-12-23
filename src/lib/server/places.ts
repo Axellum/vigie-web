@@ -44,10 +44,10 @@ function countryNames(cc: string): string[] {
 	return list;
 }
 
-/** The places matching a query; null when the places file could not be read. */
-export function findPlaces(query: string): PlaceMatch[] | null {
+/** The places matching a query, those of France first when asked (`searchPlaces`); null when the places file could not be read. */
+export function findPlaces(query: string, franceFirst = false): PlaceMatch[] | null {
 	const list = load();
-	return list ? searchPlaces(list, query.slice(0, 80), countryNames) : null;
+	return list ? searchPlaces(list, query.slice(0, 80), countryNames, undefined, franceFirst) : null;
 }
 
 /** The place that names a point, in a list of one (none when no place is near); null when the places file could not be read. */
