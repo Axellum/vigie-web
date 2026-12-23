@@ -162,9 +162,11 @@ class DetailsBoardTest {
     assertEquals(listOf(Triple(false, 0, "sec"), Triple(true, 2, "pluie"), Triple(false, 4, "sec")), q.runs.map { Triple(it.wet, it.i0, it.text) })
     assertEquals(listOf(0 to "12${nb}h${nb}15", 3 to "13${nb}h", 7 to "14${nb}h"), q.marks)
     // Strong gusts: the line of 75 km/h; hail and visibility said when not « none ».
-    val strong = st.copy(steps = st.steps.mapIndexed { i, s -> s.copy(gustKmh = if (i == 6) 85.0 else s.gustKmh) }, hailLevel = "small_hail", visibilityLevel = "none")
+    val strong = st.copy(steps = st.steps.mapIndexed { i, s -> s.copy(gustKmh = if (i == 6) 72.0 else s.gustKmh) }, hailLevel = "small_hail", visibilityLevel = "none")
     val q2 = DetailsBoard.quarter(point(shortTerm = strong), now, w)!!
-    assertTrue(q2.gusts!!.yTop != null)
+    // The scale goes from 10 to 80 km/h: 75 is a fourteenth of its height under the top, 80 would be on it, with no line.
+    val top = q2.gusts!!.points.let { p -> p[0].y + (75.0 - p[0].v) * (p[6].y - p[0].y) / (p[6].v - p[0].v) }
+    assertEquals(top, q2.gusts.yTop!!.toDouble(), 0.01)
     assertTrue(q2.gusts.unitOnLeft)
     assertEquals("grêle$nb: petite grêle", q2.right)
     // The app's line of the hail (G2): its word always, in orange when the model has hail; the visibility after it.

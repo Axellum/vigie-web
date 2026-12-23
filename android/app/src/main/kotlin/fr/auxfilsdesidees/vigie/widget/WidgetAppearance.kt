@@ -185,7 +185,7 @@ data class WidgetColors(
   /** The same as a figure is written on the widget ([BoardPalette.rainInk]). */
   fun rainInk(mmH: Double): Color = board.rainInk(mmH)
 
-  /** Color for a semantic tone key (`red`, `orange`, `yellow`, `rain`, `green`, `route`, `neutral`). */
+  /** Color for a semantic tone key (`red`, `orange`, `yellow`, `rain`, `green`, `route`, `neutral`, or a step of the wind, `wind1` to `wind6`). */
   fun tone(name: String): Color =
     when (name) {
       "red" -> red
@@ -194,7 +194,7 @@ data class WidgetColors(
       "rain" -> rain
       "green" -> good
       "route" -> accent
-      else -> textSecondary
+      else -> board.windStep(name) ?: textSecondary
     }
 
   /** Soft banner background matching a semantic tone. */
@@ -208,14 +208,15 @@ data class WidgetColors(
         "rain" -> rain
         "green" -> good
         "route" -> accent
-        else -> if (isLight) Color(0xFF0F172A) else Color.White
+        else -> board.windStep(toneName) ?: if (isLight) Color(0xFF0F172A) else Color.White
       }
     val alpha =
       when (toneName) {
         "red", "orange" -> if (isLight) 0.16f else 0.24f
         "rain", "yellow", "route" -> if (isLight) 0.13f else 0.18f
         "green" -> if (isLight) 0.11f else 0.14f
-        else -> if (isLight) 0.06f else 0.08f
+        "neutral" -> if (isLight) 0.06f else 0.08f
+        else -> if (isLight) 0.13f else 0.18f
       }
     return base.copy(alpha = alpha)
   }
@@ -229,7 +230,7 @@ data class WidgetColors(
         "rain" -> rain
         "green" -> good
         "route" -> accent
-        else -> if (isLight) Color(0xFF0F172A) else Color.White
+        else -> board.windStep(toneName) ?: if (isLight) Color(0xFF0F172A) else Color.White
       }
     val alpha = if (toneName == "neutral") 0.14f else if (isLight) 0.42f else 0.48f
     return base.copy(alpha = alpha)

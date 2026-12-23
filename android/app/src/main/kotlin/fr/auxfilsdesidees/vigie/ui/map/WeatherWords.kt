@@ -84,7 +84,7 @@ internal object WeatherWords {
 
   private fun hour(h: Long) = if (Lang.en) "${h.toString().padStart(2, '0')}:00" else "$h${NBSP}h"
 
-  /** A strength of the forecast wind's scale in the [unit] chosen: « 40 km/h et plus », « 22 nœuds et plus ». */
+  /** A strength of the forecast wind's scale in the [unit] chosen: « 39 km/h et plus », « 21 nœuds et plus ». */
   fun flowStrong(kmh: Int, unit: WindUnit = WindUnit.Kmh): String =
     Lang.pick("${speed(kmh.toDouble(), unit)} et plus", "${speed(kmh.toDouble(), unit)} and above")
 

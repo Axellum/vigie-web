@@ -101,7 +101,7 @@ object WindField {
   /** The inks of the trails over the dark plan and the photographs (the site's `--flow`, then the steps' own). */
   val INKS_DARK = intArrayOf(0xFFD2E1EA.toInt(), opaque(WindScale.DARK[2]), opaque(WindScale.DARK[4]))
 
-  /** Over the IGN's plan, a light map: deeper inks than the site's light theme so trails stay clear over pale terrain. */
+  /** Over the IGN's plan, a light map: the steps' inks of a light theme. */
   val INKS_LIGHT = intArrayOf(0xFF142E42.toInt(), opaque(WindScale.LIGHT[2]), opaque(WindScale.LIGHT[4]))
 
   private fun opaque(rgb: Int): Int = 0xFF000000.toInt() or rgb

@@ -14,6 +14,8 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.board.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -222,12 +224,28 @@ class WidgetFlashAndStyleTest {
   }
 
   @Test
+  fun `a step of the wind has the colour of its figures on a widget, never the grey of an unknown tone`() {
+    for (style in listOf(WidgetStyle.GlassDark, WidgetStyle.GlassLight)) {
+      val colors = WidgetColors.resolve(WidgetAppearance(style, 60), systemDark = true)
+      val inks =
+        WindScale.STEPS.mapIndexed { i, kmh ->
+          val ink = colors.boardPalette().stripTone(Step.Gust, kmh.toDouble())!!
+          assertEquals(ink, colors.tone("wind${i + 1}"))
+          assertEquals(ink, colors.bannerBorder("wind${i + 1}").copy(alpha = 1f))
+          ink
+        }
+      assertEquals(6, inks.toSet().size)
+      assertFalse(colors.textSecondary in inks)
+    }
+  }
+
+  @Test
   fun `strong gusts and calm weather fall through cleanly in FR and EN`() {
     val gusty = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 75.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
     val flashGust = WidgetFlash.pick(gusty, activeRoute = null, french = false)
     assertEquals(WidgetFlash.Kind.GustsOrSeason, flashGust.kind)
     assertTrue(flashGust.title.startsWith("Gusts "))
-    assertEquals("yellow", flashGust.tone)
+    assertEquals("wind6", flashGust.tone) // the colour of its step, not of a warning
 
     val calm = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 25.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
     val flashCalm = WidgetFlash.pick(calm, activeRoute = null, french = true)

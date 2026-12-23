@@ -63,7 +63,6 @@ import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
-import fr.auxfilsdesidees.vigie.ui.board.Step
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import kotlin.math.abs
@@ -621,10 +620,9 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
         Column(Modifier.weight(1.1f)) {
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
             wx?.windKmh?.let {
-              val ink = BoardPalette.current.stripTone(Step.Wind, it)
-              WindArrow(wx.windDeg, 16.dp, ink ?: VigieColors.Text2)
+              WindArrow(wx.windDeg, 16.dp, VigieColors.Wind)
               Spacer(Modifier.width(4.dp))
-              Text(Words.kmh(it), color = ink ?: VigieColors.Text, fontSize = 18.sp, maxLines = 1)
+              Text(Words.kmh(it), color = VigieColors.Text, fontSize = 18.sp, maxLines = 1)
             }
           }
           val parts = listOfNotNull(wx?.windDeg?.let(HomeBoard::sector), wx?.gustKmh?.let { "${HomeBoard.gustsAbbr()} ${Units.windFigure(it)}" })

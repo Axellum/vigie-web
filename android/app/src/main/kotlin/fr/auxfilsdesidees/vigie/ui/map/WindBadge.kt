@@ -15,7 +15,7 @@ import kotlin.math.max
 
 /**
  * A badge of the wind measured, drawn as the site draws it (`windBadgeSvg` of vigie-web): a round in the colour of its
- * step (a rounded square for a buoy), ringed with the surface's colour, the mean wind in bold in it, and the gust in small
+ * step on [fr.auxfilsdesidees.vigie.data.WindScale] (a rounded square for a buoy), ringed with the surface's colour, the mean wind in bold in it, and the gust in small
  * at its top right when it is well above the mean. The beak, toward where the wind goes, is a picture of its own, turned by
  * the map under the badge. Both are centred on the point, at the screen's density, which MapLibre reads from the bitmap.
  */
