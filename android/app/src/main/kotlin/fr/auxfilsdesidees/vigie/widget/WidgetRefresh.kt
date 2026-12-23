@@ -31,8 +31,10 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -59,7 +61,7 @@ object WidgetRefresh {
   private const val NOW = "vigie-widgets-now"
   private const val AGEING = "vigie-widgets-ageing"
 
-  /** A copy younger than this is not read again by the refresh (the app may just have read it). */
+  /** A copy younger than this is not read again by the refresh (the app may just have read it), but for its rain ([rainPace]). */
   internal const val FRESH_S = 15 * 60L
 
   internal fun networkConstraints(): Constraints =
@@ -96,6 +98,31 @@ object WidgetRefresh {
    */
   internal fun nextAgeingMs(readsUtc: Collection<Long>, nowMs: Long): Long? =
     readsUtc.filter { it > 0L }.map { (it + Words.OLD_READ_S) * 1000L }.filter { it > nowMs }.minOrNull()
+
+  /** How old a copy may get while the radar has rain in the hour to come, and how far ahead a forecast rain is watched. */
+  internal const val RAIN_S = 10 * 60L
+  internal const val AHEAD_S = 2 * 3600L
+
+  /**
+   * How often (s) a place is read for its rain: every [RAIN_S] when it rains or will within the hour, every [FRESH_S] when the
+   * forecast has rain within [AHEAD_S], for the radar may see it come sooner. Null, the half-hourly work is enough: a dry
+   * spell, a place without a radar (the forecast does not change by the minute), a read too old to say anything.
+   */
+  internal fun rainPace(p: PointNow, now: Long): Long? {
+    if (HomeBoard.nowcastStale(p, now)) return null
+    val first = HomeBoard.nowcastFirst(p, now) ?: return null
+    if (first >= 0) return RAIN_S
+    return FRESH_S.takeIf { HomeBoard.rainSlots(p, now).any { it.wet && it.to > now && it.from < now + AHEAD_S } }
+  }
+
+  /**
+   * When a place is read again for its rain (epoch s): [rainPace] after its read. A read that failed leaves that instant gone
+   * by: the next try is a whole pace later, not at once.
+   */
+  internal fun nextRainRead(p: PointNow, now: Long): Long? = rainPace(p, now)?.let { pace -> (p.serverUtc + pace).takeIf { it > now } ?: (now + pace) }
+
+  /** Whether the copy [p] is too young to be read again: the app may just have read it, and its rain asks nothing sooner. */
+  internal fun fresh(p: PointNow, now: Long): Boolean = now - p.serverUtc < (rainPace(p, now) ?: FRESH_S)
 
   /** The least wait (s) before a drawing asked by an hour written large: one over in ten seconds is redrawn in a minute. */
   internal const val TURN_MIN_S = 60L
@@ -154,26 +181,26 @@ object WidgetRefresh {
    * A copy younger than [Words.OLD_READ_S] is drawn without its age, and with the rain of its hour. When the first of those
    * the widgets show ([keys]) turns old, its places are read on a network that reaches the Internet, and every widget is
    * drawn again ([readThenDraw]), so that it says its age then, without network, rather than at the next half-hourly work,
-   * up to half an hour later. The same work comes earlier when an hour the rain-first widget writes large is over
-   * ([nextDrawingMs]); the other widgets write none, and a phone without this one is not woken for them.
+   * up to half an hour later. The same work comes earlier when the rain a widget announces begins or ends ([RainFirst.turns]:
+   * « Pluie à 15 h 55 » is false from 15:55 on) and, while there is rain, to read it again and move its bars
+   * ([nextRainRead]). A phone in deep sleep (Doze) is not woken: the system holds the work until it wakes, then runs it.
    * Each drawing replaces the time asked before.
    */
   private suspend fun scheduleAgeing(context: Context, keys: Set<String>) {
     if (keys.isEmpty()) return
     val repository = AppData.repository(context)
-    val copies = AppData.places(context).load().places.filter { it.key in keys }.mapNotNull { f -> repository.saved(f.place, f.spots)?.let { f.key to it } }
+    val copies = AppData.places(context).load().places.filter { it.key in keys }.mapNotNull { f -> repository.saved(f.place, f.spots) }
     val now = System.currentTimeMillis()
-    val large = shownPlaces(context) { it is ExpressWidget }
-    val route = if (large.isEmpty()) null else RouteStore(AppData.settings(context)).activePreDeparture(now / 1000)
-    val turns = copies.filter { it.first in large }.flatMap { (_, copy) -> RainFirst.turns(BoardWidget.view("", copy, now / 1000), route) }
-    val at = nextDrawingMs(nextAgeingMs(copies.map { it.second.point.serverUtc }, now), turns, now) ?: return
+    val route = RouteStore(AppData.settings(context)).activePreDeparture(now / 1000)
+    val turns = copies.flatMap { RainFirst.turns(BoardWidget.view("", it, now / 1000), route) + listOfNotNull(nextRainRead(it.point, now / 1000)) }
+    val at = nextDrawingMs(nextAgeingMs(copies.map { it.point.serverUtc }, now), turns, now) ?: return
     // REPLACE also stops this very work when it is the one drawing: it has drawn already, this is its last step.
     WorkManager.getInstance(context).enqueueUniqueWork(AGEING, ExistingWorkPolicy.REPLACE, ageingRequest(at - now))
   }
 
-  /** The places shown by the widgets on the home screen (their keys), or by those of one kind. */
-  private suspend fun shownPlaces(context: Context, kind: (GlanceAppWidget) -> Boolean = { true }): Set<String> =
-    activeWidgets(context).filter { kind(it.first) }.mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }.toSet()
+  /** The places shown by the widgets on the home screen (their keys). */
+  private suspend fun shownPlaces(context: Context): Set<String> =
+    activeWidgets(context).mapNotNull { (_, id) -> getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] }.toSet()
 
   /** A step after the drawing that may fail without undoing it. */
   private suspend fun quietly(step: suspend () -> Unit) {
@@ -449,7 +476,7 @@ object WidgetRefresh {
     val now = System.currentTimeMillis() / 1000
     for (followed in AppData.places(context).load().places.filter { it.key in keys }) {
       val copy = repository.saved(followed.place, followed.spots)
-      if (copy != null && now - copy.point.serverUtc < FRESH_S) continue
+      if (copy != null && fresh(copy.point, now)) continue
       try {
         repository.load(followed.place, followed.spots)
         read = true
