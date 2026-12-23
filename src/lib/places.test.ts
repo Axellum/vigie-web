@@ -112,7 +112,27 @@ describe('searchPlaces with France first', () => {
 	});
 
 	it('keeps the exact name first: a longer name of France does not pass it', () => {
-		for (const q of ['Bern', 'London', 'Tokyo']) expect(first(q, true)[0], q).toEqual(first(q, false)[0]);
+		expect(first('Bern', true).some((p) => p.cc === 'FR')).toBe(true);
+		expect(first('Bern', true)[0]).toMatchObject({ name: 'Bern', cc: 'CH' });
+	});
+
+	it('leaves a far larger city abroad before its small namesake of France', () => {
+		for (const [q, cc] of [
+			['Montréal', 'CA'],
+			['Cologne', 'DE'],
+			['Grenade', 'ES']
+		]) {
+			expect(first(q, true)[0].cc, q).toBe(cc);
+			expect(
+				first(q, true).some((p) => p.cc === 'FR'),
+				q
+			).toBe(true);
+		}
+	});
+
+	it('counts the overseas departments as France', () => {
+		for (const q of ['Saint-Pierre', 'Saint-Denis', 'Saint-Joseph'])
+			expect(first(q, true)[0].cc, q).toBe('RE');
 	});
 });
 

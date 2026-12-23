@@ -148,12 +148,19 @@ export function placesOfCell(entries: readonly PlaceEntry[], lat: number, lon: n
 	return near.filter((n) => n.km <= limit).map((n) => withoutKeys(n.entry));
 }
 
+/** The countries of GeoNames that are France: the overseas departments and collectivities have a code of their own. */
+const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
+
+/** With France first, how many times its people a place of France counts: a namesake abroad larger than that stays before it. */
+const FRANCE_WEIGHT = 20;
+
 /**
  * The places whose name (or another name) matches the query: the same name first, then a name that starts
  * with it, then a word of the name that starts with it; the most populated first within each. "Paris,
  * Texas" or "Paris, US" keeps the places whose region or country matches the part after the comma. With `franceFirst` (the search
- * in French, as in the Android app), the same places, those of France before the others of the same kind of match: « Valence » is
- * the one of the Drôme before the one of Spain, and « Bern » stays Bern, not Bernay.
+ * in French), the same places, those of France, overseas included, before the others of the same kind of match, unless the
+ * other one is far larger (`FRANCE_WEIGHT`): « Valence » is the one of the Drôme before the one of Spain, « Montréal » stays the
+ * city of Canada, not the village of the Aude, and « Bern » stays Bern, not Bernay.
  */
 export function searchPlaces(
 	entries: PlaceEntry[],
@@ -198,7 +205,9 @@ export function searchPlaces(
 		out.push({ match, score });
 		if (out.length >= limit) break;
 	}
-	if (franceFirst)
-		out.sort((a, b) => b.score - a.score || Number(b.match.cc === 'FR') - Number(a.match.cc === 'FR'));
+	if (franceFirst) {
+		const weight = (p: PlaceMatch) => (p.population ?? 0) * (FRANCE.has(p.cc) ? FRANCE_WEIGHT : 1);
+		out.sort((a, b) => b.score - a.score || weight(b.match) - weight(a.match));
+	}
 	return out.map((o) => o.match);
 }

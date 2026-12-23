@@ -9,7 +9,8 @@ import type { RequestHandler } from './$types';
 /**
  * Places whose name matches `q` (at least 2 letters), for the "near me" page: those of GeoNames, then the localities,
  * resorts and natural places of France that the IGN names and GeoNames does not hold (`source: "ign"`, a group of
- * their own); with `lang=fr`, those of France come first. Or, with `lat` and `lon`, the place that names that point (the Android app's place "Ici", which sends
+ * their own); with `first=fr`, those of France come first (not `lang`,
+ * which any address of the site keeps in a cookie). Or, with `lat` and `lon`, the place that names that point (the Android app's place "Ici", which sends
  * its position rounded to about 1 km), from GeoNames only. Or, with `cell=lat,lon`, the places that may name a point of that cell
  * of the weather grid (about 5 km): the pages of a place send the node only and choose with the point they keep.
  */
@@ -36,7 +37,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	} else {
 		const query = (url.searchParams.get('q') ?? '').trim();
 		if (query.length < 2) error(400, 'q needs at least 2 letters');
-		places = findPlaces(query, url.searchParams.get('lang') === 'fr');
+		places = findPlaces(query, url.searchParams.get('first') === 'fr');
 		if (places) {
 			const ign = await findIgnPlaces(query, places);
 			fromIgn = ign.places.length > 0;

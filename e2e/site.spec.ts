@@ -1780,10 +1780,11 @@ test('a search in French puts the places of France first, one in English does no
 	page,
 	request
 }) => {
-	const first = async (lang: string) =>
-		(await (await request.get(`/data/places.json?q=Valence&lang=${lang}`)).json()).places[0].cc;
-	expect(await first('fr')).toBe('FR');
-	expect(await first('en')).toBe('ES');
+	const french = await request.get('/data/places.json?q=Valence&first=fr');
+	expect((await french.json()).places[0].cc).toBe('FR');
+	// A search is no choice of a language: nothing is kept in a cookie.
+	expect(french.headers()['set-cookie']).toBeUndefined();
+	expect((await (await request.get('/data/places.json?q=Valence')).json()).places[0].cc).toBe('ES');
 	await page.goto('/near');
 	await page.locator('#place-search').fill('Valence');
 	await expect(page.locator('.search .results li').first()).toContainText('France');
