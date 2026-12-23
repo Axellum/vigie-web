@@ -10,8 +10,9 @@ interface TestMap {
 	getLayoutProperty(layer: string, name: string): string | undefined;
 	getZoom(): number;
 	isMoving(): boolean;
+	loaded(): boolean;
 	jumpTo(to: { center: [number, number]; zoom: number }): void;
-	getSource(id: string): { canvas: HTMLCanvasElement } | undefined;
+	getSource(id: string): { canvas: HTMLCanvasElement; coordinates: [number, number][] } | undefined;
 }
 const openTides = async (page: Page) => {
 	await page.goto('/?marees=1');
@@ -28,6 +29,18 @@ const drawn = (page: Page, id: string) =>
 		const there = map.getStyle()?.layers.some((l) => l.id === layer);
 		return Boolean(there) && map.getLayoutProperty(layer, 'visibility') !== 'none';
 	}, id);
+/** The map has reached the coasts of France and stands still: it goes there by itself, a moment after it has loaded. */
+const onTheCoasts = (page: Page) =>
+	expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const { vigieMap } = window as unknown as { vigieMap: TestMap };
+					return vigieMap.getZoom() > 4 && !vigieMap.isMoving();
+				}),
+			{ timeout: 15_000 }
+		)
+		.toBe(true);
 const fold = (page: Page) => page.getByTestId('context-drawer-toggle').click();
 
 test('the map answers three questions, one at a time, and keeps the last one asked', async ({ page }) => {
@@ -71,50 +84,61 @@ test('"now" follows the clock while nobody touches the page', async ({ page }) =
 	await page.clock.install();
 	await openTides(page);
 	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée montante, haute à/, { timeout: 15_000 });
-	// Once the map has reached the coasts of France and stands still: a map that moves draws its tides again anyway.
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const { vigieMap } = window as unknown as { vigieMap: TestMap };
-				return vigieMap.getZoom() > 4 && !vigieMap.isMoving();
-			})
-		)
-		.toBe(true);
+	// A map that moves draws its tides again anyway.
+	await onTheCoasts(page);
 	await page.waitForTimeout(500);
 	await page.clock.fastForward(4 * 3600_000);
 	await expect(pin(page, 'brest')).toHaveAccessibleName(/marée descendante, basse à/);
 });
 
 test('▶ goes from hour to hour, and the picture runs from one to the next', async ({ page }) => {
+	// The clock of the page, moved by hand: a slow machine draws two or three pictures an hour on the real one, a fast one twenty.
+	await page.clock.install();
 	await openTides(page);
-	await expect.poll(() => drawn(page, 'tide-field'), { timeout: 15_000 }).toBe(true);
+	await onTheCoasts(page);
+	// The picture of these coasts, not that of the world seen before them: it stands still until their grid is there.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const { vigieMap } = window as unknown as { vigieMap: TestMap };
+					const [west, east] = vigieMap.getSource('tide-field')?.coordinates ?? [];
+					return west ? east[0] - west[0] : 360;
+				}),
+			{ timeout: 15_000 }
+		)
+		.toBeLessThan(90);
+	// Stopped before ▶: ten seconds ahead, for the clock never to be past that instant already when the order arrives.
+	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000));
 	await page
 		.getByTestId('timeline-island')
 		.getByRole('button', { name: 'Faire avancer la carte' })
 		.filter({ visible: true })
 		.click();
-	// The different pictures seen under each hour of the panel: one an hour would be a jump.
-	const pictures = await page.evaluate(async () => {
-		const map = (window as unknown as { vigieMap: TestMap }).vigieMap;
-		const small = document.createElement('canvas');
-		small.width = small.height = 16;
-		const ctx = small.getContext('2d', { willReadFrequently: true })!;
-		const seen = new Map<string, Set<string>>();
-		const end = performance.now() + 4000;
-		while (performance.now() < end) {
-			await new Promise(requestAnimationFrame);
-			const canvas = map.getSource('tide-field')?.canvas;
-			const hour = document.querySelector('[data-testid="tide-when"]')?.textContent ?? '';
-			if (!canvas?.width) continue;
-			ctx.clearRect(0, 0, 16, 16);
-			ctx.drawImage(canvas, 0, 0, 16, 16);
-			if (!seen.has(hour)) seen.set(hour, new Set());
-			seen.get(hour)!.add(ctx.getImageData(0, 0, 16, 16).data.join());
-		}
-		return [...seen.values()].map((s) => s.size);
-	});
-	expect(pictures.length).toBeGreaterThanOrEqual(3);
-	expect(Math.max(...pictures)).toBeGreaterThanOrEqual(4);
+	// What is seen every tenth of a second: the hour of the panel, and the picture made small.
+	const look = () =>
+		page.evaluate(() => {
+			const small = document.createElement('canvas');
+			small.width = small.height = 16;
+			const ctx = small.getContext('2d', { willReadFrequently: true })!;
+			const { vigieMap } = window as unknown as { vigieMap: TestMap };
+			ctx.drawImage(vigieMap.getSource('tide-field')!.canvas, 0, 0, 16, 16);
+			return {
+				hour: document.querySelector('[data-testid="tide-when"]')?.textContent ?? '',
+				picture: ctx.getImageData(0, 0, 16, 16).data.join()
+			};
+		});
+	const pictures = new Map<string, Set<string>>();
+	for (let i = 0; i < 24; i++) {
+		// One picture drawn at each step (`runFor` would have the page draw the six of a real tenth of a second).
+		await page.clock.fastForward(100);
+		const { hour, picture } = await look();
+		pictures.set(hour, (pictures.get(hour) ?? new Set()).add(picture));
+	}
+	// 2.4 s at 0.7 s an hour: four hours at least, the first and the last of them cut short. One picture an hour would be a jump.
+	const whole = [...pictures.values()].slice(1, -1).map((seen) => seen.size);
+	expect(whole.length).toBeGreaterThanOrEqual(2);
+	expect(Math.min(...whole)).toBeGreaterThanOrEqual(4);
 });
 
 test('the other layers leave the sea to the tides, and come back when asked or with the tides off', async ({
@@ -161,9 +185,36 @@ test('a day of the two weeks takes the map to it', async ({ page }) => {
 	await expect(days.nth(12)).toBeFocused();
 });
 
+test('the ports and the coefficient do not wait for the tiles of the base map', async ({ page }) => {
+	const waiting: (() => void)[] = [];
+	await page.route(/^https:\/\/tiles\.openfreemap\.org\/.*\.pbf$/, async (route) => {
+		await new Promise<void>((go) => waiting.push(go));
+		await route.fallback();
+	});
+	// The map is made after the sea's answer: made before it, it would be moved to the coasts at once, and a move gives the view too.
+	const sea = page.waitForResponse('**/data/sea.json');
+	await page.route(/\/data\/basemap\/(light|dark)\.json$/, async (route) => {
+		await sea;
+		await route.fallback();
+	});
+	await openTides(page);
+	await expect(page.getByTestId('tide-coefficient')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('tide-days').getByRole('listitem')).toHaveCount(14);
+	await expect(pin(page, 'brest')).toBeAttached();
+	await expect.poll(() => waiting.length).toBeGreaterThan(0);
+	expect(await page.evaluate(() => (window as unknown as { vigieMap: TestMap }).vigieMap.loaded())).toBe(
+		false
+	);
+	// The tiles arrive: the map goes on as usual.
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	for (const go of waiting) go();
+	await onTheCoasts(page);
+});
+
 test('away from the coasts of France the panel says nothing it does not know', async ({ page }) => {
 	await openTides(page);
-	await expect(page.getByTestId('tide-coefficient')).toBeVisible();
+	await expect(page.getByTestId('tide-coefficient')).toBeVisible({ timeout: 15_000 });
+	await onTheCoasts(page);
 	await page.evaluate(() =>
 		(window as unknown as { vigieMap: TestMap }).vigieMap.jumpTo({ center: [-150, -20], zoom: 5 })
 	);

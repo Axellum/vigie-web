@@ -92,7 +92,7 @@ export class TideFieldLayer {
 		this.#draw();
 	}
 
-	/** The middle of the map, for the drawing of the Earth; null before the map has moved. */
+	/** The middle of the map, for the drawing of the Earth; null before there is a map. */
 	readonly centreLon = $derived(this.#mapView ? (this.#mapView[0] + this.#mapView[2]) / 2 : null);
 	/** The ports in view: their hours, the coefficients and the gauges are for these coasts. */
 	readonly near = $derived(this.#on ? portsInView(this.#mapView) : []);
@@ -130,9 +130,18 @@ export class TideFieldLayer {
 		}
 	}
 
+	/**
+	 * The page tells where the map is (`move`) once MapLibre says it has loaded, every tile of its base map included, or once it
+	 * has moved. The first view is read here, from the map itself: the ports, their hours and the coefficient need none of these
+	 * tiles, and came seconds late on a slow connection.
+	 */
 	attach(map: MlMap, ml: typeof import('maplibre-gl'), before?: TideBefore): void {
 		this.#attached = { map, ml, before };
 		untrack(() => {
+			if (!this.#mapView) {
+				const b = map.getBounds();
+				this.move([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+			}
 			this.#painter?.attach(map, ml, before);
 			this.#draw();
 		});
@@ -182,8 +191,10 @@ export class TideFieldLayer {
 		if (!playing && !this.#running) untrack(() => this.#draw());
 	}
 
+	/** Null: the page has not been told where the map is yet. The view read from the map, if any, stays. */
 	move(view: Box | null): void {
 		untrack(() => {
+			if (!view) return;
 			this.#mapView = view;
 			this.#box = snapTideBox(view, this.meta?.latBounds);
 			this.sync();

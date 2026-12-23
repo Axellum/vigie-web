@@ -1,0 +1,1 @@
+- Map of the tides: the hours of the ports and the coefficient no longer wait for the whole base map to arrive. On a slow connection they came seconds late, though they need none of it.
