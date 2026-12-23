@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -244,220 +245,223 @@ internal fun RouteTopPanel(
       }
     }
 
-    // 1-tap quick-launch chips for saved regular routes
-    if (savedRoutes.isNotEmpty() && !route.collapsed) {
-      Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Text(stringResource(R.string.route_saved_quick), color = VigieColors.Text3, fontSize = 11.sp)
-        savedRoutes.take(4).forEach { saved ->
-          val active = route.activeSavedRouteId == saved.id
-          val guessedDir = routeStore?.guessedDirection(saved) ?: RouteDirection.OUTBOUND
-          SmallPill(
-            label = saved.name,
-            selected = active,
-            onClick = { viewModel.openSavedRoute(saved, guessedDir) },
-          )
+    // Seven stops, a search open or large letters are taller than the screen: all of it scrolls under the title and its cross.
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      // 1-tap quick-launch chips for saved regular routes
+      if (savedRoutes.isNotEmpty() && !route.collapsed) {
+        Row(
+          Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(stringResource(R.string.route_saved_quick), color = VigieColors.Text3, fontSize = 11.sp)
+          savedRoutes.take(4).forEach { saved ->
+            val active = route.activeSavedRouteId == saved.id
+            val guessedDir = routeStore?.guessedDirection(saved) ?: RouteDirection.OUTBOUND
+            SmallPill(
+              label = saved.name,
+              selected = active,
+              onClick = { viewModel.openSavedRoute(saved, guessedDir) },
+            )
+          }
         }
       }
-    }
 
-    if (route.collapsed && route.plan != null) {
-      val summaryTitle = RouteFormat.collapsedRouteTitle(route.waypoints, stringResource(R.string.route_here))
-      if (summaryTitle != null || route.activeSavedRouteId != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          if (summaryTitle != null) {
-            Text(
-              summaryTitle,
-              color = VigieColors.Text2,
-              fontSize = 13.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f),
-            )
-          } else {
-            Spacer(Modifier.weight(1f))
+      if (route.collapsed && route.plan != null) {
+        val summaryTitle = RouteFormat.collapsedRouteTitle(route.waypoints, stringResource(R.string.route_here))
+        if (summaryTitle != null || route.activeSavedRouteId != null) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (summaryTitle != null) {
+              Text(
+                summaryTitle,
+                color = VigieColors.Text2,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+              )
+            } else {
+              Spacer(Modifier.weight(1f))
+            }
+            if (route.activeSavedRouteId != null) {
+              val dir = route.activeDirection
+              SmallPill(
+                label = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return),
+                selected = true,
+                onClick = {
+                  val saved = savedRoutes.firstOrNull { it.id == route.activeSavedRouteId } ?: return@SmallPill
+                  val nextDir = if (dir == RouteDirection.OUTBOUND) RouteDirection.RETURN else RouteDirection.OUTBOUND
+                  viewModel.openSavedRoute(saved, nextDir)
+                },
+              )
+            }
           }
-          if (route.activeSavedRouteId != null) {
-            val dir = route.activeDirection
-            SmallPill(
-              label = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return),
-              selected = true,
-              onClick = {
-                val saved = savedRoutes.firstOrNull { it.id == route.activeSavedRouteId } ?: return@SmallPill
-                val nextDir = if (dir == RouteDirection.OUTBOUND) RouteDirection.RETURN else RouteDirection.OUTBOUND
-                viewModel.openSavedRoute(saved, nextDir)
+        }
+      } else {
+        // Profile selector
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          ProfileChip(RouteProfile.CAR, R.drawable.ic_car, R.string.route_profile_car, route.profile == RouteProfile.CAR, Modifier.weight(1f)) {
+            viewModel.setRouteProfile(RouteProfile.CAR)
+          }
+          ProfileChip(RouteProfile.BIKE, R.drawable.ic_bike, R.string.route_profile_bike, route.profile == RouteProfile.BIKE, Modifier.weight(1f)) {
+            viewModel.setRouteProfile(RouteProfile.BIKE)
+          }
+          ProfileChip(RouteProfile.FOOT, R.drawable.ic_walk, R.string.route_profile_foot, route.profile == RouteProfile.FOOT, Modifier.weight(1f)) {
+            viewModel.setRouteProfile(RouteProfile.FOOT)
+          }
+        }
+        if (route.profile == RouteProfile.BIKE) {
+          Text(stringResource(R.string.route_bike_notice), color = VigieColors.Text3, fontSize = 11.5.sp, lineHeight = 14.sp)
+        }
+        if (route.profile == RouteProfile.FOOT) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HikingPace.entries.forEach { p ->
+              val labelRes =
+                when (p) {
+                  HikingPace.SLOW -> R.string.route_pace_slow
+                  HikingPace.NORMAL -> R.string.route_pace_normal
+                  HikingPace.FAST -> R.string.route_pace_fast
+                }
+              SmallPill(stringResource(labelRes), route.pace == p) { viewModel.setHikingPace(p) }
+            }
+          }
+        }
+
+        // Waypoints list (2..7)
+        route.waypoints.forEachIndexed { idx, wp ->
+          val hint =
+            when (idx) {
+              0 -> stringResource(R.string.route_start_hint)
+              route.waypoints.lastIndex -> stringResource(R.string.route_end_hint)
+              else -> stringResource(R.string.route_stop_hint, idx)
+            }
+          val display =
+            when {
+              wp.isHere -> stringResource(R.string.route_here)
+              !wp.label.isNullOrBlank() -> wp.label
+              wp.lat != 0.0 || wp.lon != 0.0 -> String.format(Locale.ROOT, "%.4f, %.4f", wp.lat, wp.lon)
+              else -> ""
+            }
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+              Modifier.weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(VigieColors.Ink.copy(alpha = 0.06f))
+                .border(
+                  1.dp,
+                  if (route.pickWaypointIndex == idx) chosenEdge else VigieColors.GlassBorder,
+                  RoundedCornerShape(8.dp),
+                )
+                .clickable { editingWaypointIdx = if (editingWaypointIdx == idx) null else idx }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+              Text(
+                display.ifEmpty { hint },
+                color = if (display.isEmpty()) VigieColors.Text3 else VigieColors.Text,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            SmallPill(stringResource(R.string.route_here), wp.isHere) {
+              viewModel.setWaypoint(idx, RouteWaypoint(0.0, 0.0, isHere = true))
+            }
+            SmallPill(stringResource(R.string.route_pick_map), route.pickWaypointIndex == idx) {
+              viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
+            }
+            if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
+              val removeLabel = stringResource(R.string.route_remove_stop, idx)
+              Box(
+                Modifier.minimumInteractiveComponentSize()
+                  .size(48.dp)
+                  .clip(CircleShape)
+                  .semantics { contentDescription = removeLabel }
+                  .clickable(role = Role.Button) { viewModel.removeWaypoint(idx) },
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
+              }
+            }
+          }
+          if (editingWaypointIdx == idx) {
+            WaypointSearchBox(
+              hint = hint,
+              search = viewModel::searchRouteLocations,
+              onPick = { hit ->
+                viewModel.setWaypoint(idx, RouteWaypoint(hit.lat, hit.lon, label = hit.label, isHere = false))
+                editingWaypointIdx = null
               },
             )
           }
         }
-      }
-    } else {
-      // Profile selector
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ProfileChip(RouteProfile.CAR, R.drawable.ic_car, R.string.route_profile_car, route.profile == RouteProfile.CAR, Modifier.weight(1f)) {
-          viewModel.setRouteProfile(RouteProfile.CAR)
-        }
-        ProfileChip(RouteProfile.BIKE, R.drawable.ic_bike, R.string.route_profile_bike, route.profile == RouteProfile.BIKE, Modifier.weight(1f)) {
-          viewModel.setRouteProfile(RouteProfile.BIKE)
-        }
-        ProfileChip(RouteProfile.FOOT, R.drawable.ic_walk, R.string.route_profile_foot, route.profile == RouteProfile.FOOT, Modifier.weight(1f)) {
-          viewModel.setRouteProfile(RouteProfile.FOOT)
-        }
-      }
-      if (route.profile == RouteProfile.BIKE) {
-        Text(stringResource(R.string.route_bike_notice), color = VigieColors.Text3, fontSize = 11.5.sp, lineHeight = 14.sp)
-      }
-      if (route.profile == RouteProfile.FOOT) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          HikingPace.entries.forEach { p ->
-            val labelRes =
-              when (p) {
-                HikingPace.SLOW -> R.string.route_pace_slow
-                HikingPace.NORMAL -> R.string.route_pace_normal
-                HikingPace.FAST -> R.string.route_pace_fast
-              }
-            SmallPill(stringResource(labelRes), route.pace == p) { viewModel.setHikingPace(p) }
-          }
-        }
-      }
 
-      // Waypoints list (2..7)
-      route.waypoints.forEachIndexed { idx, wp ->
-        val hint =
-          when (idx) {
-            0 -> stringResource(R.string.route_start_hint)
-            route.waypoints.lastIndex -> stringResource(R.string.route_end_hint)
-            else -> stringResource(R.string.route_stop_hint, idx)
-          }
-        val display =
-          when {
-            wp.isHere -> stringResource(R.string.route_here)
-            !wp.label.isNullOrBlank() -> wp.label
-            wp.lat != 0.0 || wp.lon != 0.0 -> String.format(Locale.ROOT, "%.4f, %.4f", wp.lat, wp.lon)
-            else -> ""
-          }
+        if (route.pickWaypointIndex != null) {
+          Text(stringResource(R.string.route_pick_hint), color = VigieColors.Accent, fontSize = 12.sp)
+        }
+
+        // Add stop / Swap / Departure offset / Calculate
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          if (route.waypoints.size < 7) {
+            SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+          }
+          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
+          Spacer(Modifier.weight(1f))
           Box(
-            Modifier.weight(1f)
-              .clip(RoundedCornerShape(8.dp))
-              .background(VigieColors.Ink.copy(alpha = 0.06f))
-              .border(
-                1.dp,
-                if (route.pickWaypointIndex == idx) chosenEdge else VigieColors.GlassBorder,
-                RoundedCornerShape(8.dp),
-              )
-              .clickable { editingWaypointIdx = if (editingWaypointIdx == idx) null else idx }
-              .padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.clip(RoundedCornerShape(12.dp))
+              .background(VigieColors.Accent)
+              .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
+              .padding(horizontal = 14.dp, vertical = 7.dp),
           ) {
             Text(
-              display.ifEmpty { hint },
-              color = if (display.isEmpty()) VigieColors.Text3 else VigieColors.Text,
+              stringResource(R.string.route_calculate),
+              color = VigieColors.OnPill,
               fontSize = 13.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
+              fontWeight = FontWeight.Bold,
             )
           }
-          SmallPill(stringResource(R.string.route_here), wp.isHere) {
-            viewModel.setWaypoint(idx, RouteWaypoint(0.0, 0.0, isHere = true))
-          }
-          SmallPill(stringResource(R.string.route_pick_map), route.pickWaypointIndex == idx) {
-            viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
-          }
-          if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
-            val removeLabel = stringResource(R.string.route_remove_stop, idx)
-            Box(
-              Modifier.minimumInteractiveComponentSize()
-                .size(48.dp)
-                .clip(CircleShape)
-                .semantics { contentDescription = removeLabel }
-                .clickable(role = Role.Button) { viewModel.removeWaypoint(idx) },
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
-            }
-          }
         }
-        if (editingWaypointIdx == idx) {
-          WaypointSearchBox(
-            hint = hint,
-            search = viewModel::searchRouteLocations,
-            onPick = { hit ->
-              viewModel.setWaypoint(idx, RouteWaypoint(hit.lat, hit.lon, label = hit.label, isHere = false))
-              editingWaypointIdx = null
-            },
-          )
-        }
-      }
 
-      if (route.pickWaypointIndex != null) {
-        Text(stringResource(R.string.route_pick_hint), color = VigieColors.Accent, fontSize = 12.sp)
-      }
-
-      // Add stop / Swap / Departure offset / Calculate
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (route.waypoints.size < 7) {
-          SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
-        }
-        SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
-        Spacer(Modifier.weight(1f))
-        Box(
-          Modifier.clip(RoundedCornerShape(12.dp))
-            .background(VigieColors.Accent)
-            .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+        Row(
+          Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+          listOf(0, 15, 30, 60, 180).forEach { mins ->
+            val label =
+              when {
+                mins == 0 -> stringResource(R.string.route_dep_now)
+                mins >= 60 -> stringResource(R.string.route_dep_plus_h, mins / 60)
+                else -> stringResource(R.string.route_dep_plus, mins)
+              }
+            SmallPill(label, route.departureOffsetFromNowMin == mins) {
+              viewModel.setDepartureOffsetMinutes(mins)
+            }
+          }
+        }
+      }
+
+      if (route.loadingImport || route.loadingPlan || route.loadingWeather) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
           Text(
-            stringResource(R.string.route_calculate),
-            color = VigieColors.OnPill,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
+            color = VigieColors.Text2,
+            fontSize = 12.sp,
           )
         }
       }
 
-      Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        listOf(0, 15, 30, 60, 180).forEach { mins ->
-          val label =
-            when {
-              mins == 0 -> stringResource(R.string.route_dep_now)
-              mins >= 60 -> stringResource(R.string.route_dep_plus_h, mins / 60)
-              else -> stringResource(R.string.route_dep_plus, mins)
-            }
-          SmallPill(label, route.departureOffsetFromNowMin == mins) {
-            viewModel.setDepartureOffsetMinutes(mins)
+      route.errorCode?.let { code ->
+        val msg =
+          when (code) {
+            "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
+            "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
+            "here_unavailable" -> stringResource(R.string.route_err_here)
+            "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
+            "weather_failed" -> stringResource(R.string.route_err_weather)
+            else -> stringResource(R.string.route_err_plan)
           }
-        }
+        Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
       }
-    }
-
-    if (route.loadingImport || route.loadingPlan || route.loadingWeather) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-        Text(
-          stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
-          color = VigieColors.Text2,
-          fontSize = 12.sp,
-        )
-      }
-    }
-
-    route.errorCode?.let { code ->
-      val msg =
-        when (code) {
-          "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
-          "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
-          "here_unavailable" -> stringResource(R.string.route_err_here)
-          "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
-          "weather_failed" -> stringResource(R.string.route_err_weather)
-          else -> stringResource(R.string.route_err_plan)
-        }
-      Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
     }
   }
 }
@@ -510,6 +514,9 @@ private fun WaypointSearchBox(
   }
 }
 
+/** The most of the screen's height the summary of a trip takes. */
+private const val SUMMARY_SHARE = 0.45f
+
 @Composable
 internal fun RouteBottomSummary(
   route: SeaMapViewModel.RouteUi,
@@ -531,6 +538,9 @@ internal fun RouteBottomSummary(
       .clip(shape)
       .background(VigieColors.Bar.copy(alpha = 0.96f))
       .border(1.dp, VigieColors.GlassBorder, shape)
+      // Never more than its share of the screen: the trip's panel is above it, and what does not fit scrolls.
+      .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * SUMMARY_SHARE)
+      .verticalScroll(rememberScrollState())
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
