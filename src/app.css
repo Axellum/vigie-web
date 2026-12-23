@@ -33,7 +33,7 @@
 	/* The wind, one scale of six steps on Beaufort's (`WIND_STEPS` of src/lib/wind.ts): grey under 20 km/h, then from 20, 29, 39, 50, 62
 	   and 75 km/h. The colours of the Home Assistant card. */
 	--wind-0: #5b6b7e;
-	--wind-1: #157f72;
+	--wind-1: #476b72;
 	--wind-2: #8a6a00;
 	--wind-3: #b45309;
 	--wind-4: #c42b2b;
@@ -110,7 +110,7 @@
 		--map-beach-ink: #f0e2b8;
 		--map-lift: #e6edf3;
 		--wind-0: #a9b8c6;
-		--wind-1: #6fcfc0;
+		--wind-1: #a6c8c4;
 		--wind-2: #e3cf63;
 		--wind-3: #f4a64a;
 		--wind-4: #f4795a;
@@ -174,7 +174,7 @@
 	--map-beach-ink: #f0e2b8;
 	--map-lift: #e6edf3;
 	--wind-0: #a9b8c6;
-	--wind-1: #6fcfc0;
+	--wind-1: #a6c8c4;
 	--wind-2: #e3cf63;
 	--wind-3: #f4a64a;
 	--wind-4: #f4795a;

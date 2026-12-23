@@ -43,7 +43,7 @@ function cssVar(theme: ToneTheme, name: string): string {
 describe('the steps of the figures of the strips, the card’s', () => {
 	it('colour a figure from the lower bound of each step, and none under the first or unknown', () => {
 		expect(scaleColour('dark', 'wind', 19.9)).toBeNull();
-		expect(scaleColour('dark', 'wind', 20)).toBe('#6fcfc0');
+		expect(scaleColour('dark', 'wind', 20)).toBe('#a6c8c4');
 		expect(scaleColour('dark', 'wind', 59)).toBe('#f4795a');
 		expect(scaleColour('light', 'gust', 75)).toBe('#a21caf');
 		expect(scaleColour('dark', 'rain', 0.09)).toBeNull();
@@ -148,8 +148,8 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		];
 		const light = ['#356d8b', '#2f6aa3', '#2563b4', '#1d56c0', '#1a48b8', '#3a35a8', '#a84300', '#b81d30'];
 		const wind = {
-			dark: ['#6fcfc0', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
-			light: ['#157f72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
+			dark: ['#a6c8c4', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
+			light: ['#476b72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
 		};
 		const sun = ['#E8C873', '#F2C14E', '#FFB020'],
 			snow = ['#c4b5fd', '#a78bfa', '#8b5cf6'];

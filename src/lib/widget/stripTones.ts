@@ -52,8 +52,8 @@ export const RAIN_LIGHT: string[] = [
 ];
 /** The wind's six steps from 20 km/h (`WIND_STEPS`, `--wind-1` to `--wind-6` of src/app.css; under 20 km/h, no colour). */
 const WIND_TONES = {
-	dark: ['#6fcfc0', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
-	light: ['#157f72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
+	dark: ['#a6c8c4', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
+	light: ['#476b72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
 };
 /** Three golds for the sunshine of a day, three lavenders for the fresh snow (apart from the blues of the rain). */
 const SUN_TONES = ['#E8C873', '#F2C14E', '#FFB020'];
