@@ -349,7 +349,7 @@ private fun TideTime(tide: TideFieldModel.State, model: TideFieldModel, said: Bo
     else Spacer(Modifier.weight(1f))
     val away = tide.chosen != null
     Box(
-      Modifier.size(48.dp).clip(CircleShape).alpha(if (away) 1f else 0.3f).clickable(enabled = away, role = Role.Button, onClick = model::chooseNow),
+      Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape).alpha(if (away) 1f else 0.3f).clickable(enabled = away, role = Role.Button, onClick = model::chooseNow),
       contentAlignment = Alignment.Center,
     ) {
       Icon(painterResource(R.drawable.ic_clock), stringResource(R.string.map_tides_to_now), tint = if (away) VigieColors.Accent else VigieColors.Text3, modifier = Modifier.size(20.dp))
