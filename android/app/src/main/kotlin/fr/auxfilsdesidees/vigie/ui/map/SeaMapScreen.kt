@@ -806,8 +806,9 @@ fun SeaMapScreen(
     val phoneBars = WindowInsets.systemBars
     val roomWidth = with(density) { (window.width - phoneBars.getLeft(this, LayoutDirection.Ltr) - phoneBars.getRight(this, LayoutDirection.Ltr)).toDp() }
     val roomHeight = with(density) { (window.height - phoneBars.getTop(this) - phoneBars.getBottom(this)).toDp() }
-    // Sideways, the menu stands between the search and the round buttons.
-    val barWidth = if (menuOpen) minOf(540.dp, roomWidth - MENU_WIDTH - MENU_SIDE) else 540.dp
+    // Sideways, the menu stands between the search and the round buttons, where the window is wide enough for both.
+    val besideMenu = roomWidth - MENU_WIDTH - MENU_SIDE
+    val barWidth = if (menuOpen && besideMenu >= 340.dp) minOf(540.dp, besideMenu) else 540.dp
     val buttons = WindowInsets.navigationBars.add(WindowInsets(bottom = FOOT_BUTTONS)).getBottom(density)
     val foot = WindowInsets(bottom = if (routeState.active) tripFoot(summary, buttons, wide = wide, typing = typing) else 0)
     Column(
@@ -824,7 +825,7 @@ fun SeaMapScreen(
           viewModel = viewModel,
           onMe = { lat, lon -> me = lat to lon },
           onNote = { msg -> note = Note(msg) },
-          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier),
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = minOf(520.dp, barWidth)) else Modifier),
         )
       } else {
         TopBar(
@@ -985,8 +986,8 @@ fun SeaMapScreen(
                   page = MenuPage.Towns
                 }
               }
-              // Sideways, a trip being asked takes its place.
-              if (weather.timeline && rainShown && !(routeState.active && wide)) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+              // On a phone held sideways, a trip being asked takes its place; a tablet has room for both.
+              if (weather.timeline && rainShown && !(routeState.active && wide && roomHeight < 480.dp)) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
               // Upright, the menu takes its place, and so does a trip being asked: there is no room for both.
               if (tide.on && !routeState.active && (wide || !menuOpen)) {
                 TideBar(
