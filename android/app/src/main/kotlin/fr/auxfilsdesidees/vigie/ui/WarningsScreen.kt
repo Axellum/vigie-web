@@ -58,7 +58,7 @@ import java.util.Locale
  * The banner of the Accueil (sketch A, chosen by the author): the highest official warning of the place, the names of its
  * phenomena, until when, « +1 » when others are in force; touched, it opens [WarningsScreen]. Without a warning, one
  * discreet line, in the words of the site's widget. When data is stale or offline, never claims green all-clear. [unfolded]: the
- * details show under the banner ([TownWarnings]) and a touch folds them.
+ * details show under the banner ([TownWarnings]) and a touch folds them. [onOpen] null: there is nothing more to see.
  */
 @Composable
 internal fun WarningBanner(
@@ -67,7 +67,7 @@ internal fun WarningBanner(
   offsetS: Int,
   readTime: String? = null,
   unfolded: Boolean = false,
-  onOpen: () -> Unit,
+  onOpen: (() -> Unit)?,
 ) {
   val view = report.view
   when (report.status) {
@@ -100,8 +100,7 @@ internal fun WarningBanner(
           .clip(shape)
           .background(VigieColors.Glass)
           .border(1.5.dp, VigieColors.GlassBorder, shape)
-          .clickable(role = Role.Button, onClick = onOpen)
-          .semantics { contentDescription = label }
+          .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen).semantics { contentDescription = label } else Modifier)
           .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
@@ -109,8 +108,7 @@ internal fun WarningBanner(
           Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
           Spacer(Modifier.width(8.dp))
           Text(text, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-          Spacer(Modifier.width(6.dp))
-          Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp).rotate(if (unfolded) 90f else 0f))
+          if (onOpen != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 6.dp).size(18.dp).rotate(if (unfolded) 90f else 0f))
         }
         if (report.expired.isNotEmpty()) {
           val labels = report.expired.map(Vigil::bannerLabel).distinct().joinToString(" · ")
@@ -139,7 +137,7 @@ internal fun WarningBanner(
       .background(VigieColors.Glass)
       .background(color.copy(alpha = 0.16f))
       .border(1.5.dp, color, shape)
-      .clickable(role = Role.Button, onClick = onOpen)
+      .clickable(enabled = onOpen != null, role = Role.Button) { onOpen?.invoke() }
       .semantics { contentDescription = label }
       .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -202,7 +200,7 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, f
   val cards = Vigil.credited(report)
   var open by rememberSaveable(key) { mutableStateOf(false) }
   val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
-  WarningBanner(report, now, off, readTime, unfolded = open && cards.isNotEmpty()) { open = !open }
+  WarningBanner(report, now, off, readTime, unfolded = open && cards.isNotEmpty(), onOpen = if (cards.isEmpty()) null else ({ open = !open }))
   if (!open || cards.isEmpty()) return
   cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
   Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(cards)))

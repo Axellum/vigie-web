@@ -88,8 +88,9 @@ class SeaMapSheetTest {
   @Test
   fun `warnings that cannot be read leave the weather, and are asked again at the next opening`() = runTest {
     var fails = true
+    var weather = 0
     val fetch: suspend (String) -> String = { url ->
-      if ("/v1/vigilances" !in url) fixture("point_lorient.json")
+      if ("/v1/vigilances" !in url) fixture("point_lorient.json").also { weather++ }
       else if (fails) throw java.io.IOException("offline")
       else fixture("vigilances_ajaccio.json")
     }
@@ -109,6 +110,8 @@ class SeaMapSheetTest {
     vm.open(SeaMapViewModel.Sheet.Town(town))
     advanceUntilIdle()
     assertNotNull(vm.towns.value.getValue(town.pointKey).warnings)
+    // The weather, still fresh, was not read a second time.
+    assertEquals(1, weather)
   }
 
   @Test

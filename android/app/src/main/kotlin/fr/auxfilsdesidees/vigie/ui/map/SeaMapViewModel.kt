@@ -163,7 +163,7 @@ class SeaMapViewModel(
 
   /**
    * The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. [warnings]: the
-   * official warnings read with it, null while they are not read or when they could not be.
+   * official warnings read with it, null while they are not read or when they could not be; [warningsAt]: when.
    */
   data class TownState(
     val point: PointNow? = null,
@@ -171,6 +171,7 @@ class SeaMapViewModel(
     val reading: Boolean = false,
     val failed: Boolean = false,
     val warnings: Vigilances? = null,
+    val warningsAt: Long = 0,
   )
 
   private val _sheet = MutableStateFlow<Sheet?>(null)
@@ -274,17 +275,20 @@ class SeaMapViewModel(
     val key = place.pointKey
     val known = _towns.value[key]
     // Warnings that could not be read are asked again when the sheet opens again: « not read » must not stay ten minutes.
-    if (known?.point != null && known.warnings != null && clock() - known.readAt < FRESH_MS) return
+    // The weather still fresh is not: its reads are counted, and those of the next town would wait.
+    val recent = known?.point?.takeIf { clock() - known.readAt < FRESH_MS }
+    if (recent != null && known.warnings?.unavailable == false) return
     _towns.update { it + (key to (it[key] ?: TownState()).copy(reading = true, failed = false)) }
     try {
       coroutineScope {
-        val pointTask = async { reader.point(place) }
+        val pointTask = async { recent ?: reader.point(place) }
         val warningsTask = async { orNull { reader.vigilances(place) } }
         // The weather shows as soon as it is there; the warnings, when they are late, come over it.
         val point = pointTask.await()
-        _towns.update { it + (key to TownState(point, clock(), reading = true)) }
+        val readAt = if (recent != null) known.readAt else clock()
+        _towns.update { it + (key to TownState(point, readAt, reading = true)) }
         val warnings = warningsTask.await()
-        _towns.update { it + (key to TownState(point, clock(), warnings = warnings)) }
+        _towns.update { it + (key to TownState(point, readAt, warnings = warnings, warningsAt = clock())) }
       }
       _towns.update { all -> if (all.size <= KEPT) all else all.entries.sortedByDescending { it.value.readAt }.take(KEPT).associate { it.key to it.value } }
     } catch (err: CancellationException) {
