@@ -42,6 +42,17 @@ class VigilTest {
   }
 
   @Test
+  fun `the time of the last update is said as the rest of the page, in the hour of the phone`() {
+    val paris = java.util.TimeZone.getTimeZone("Europe/Paris")
+    val said = "Mise à jour : mer. 23 déc., 16${nb}h${nb}00"
+    assertEquals("Licence Ouverte 2.0. $said", Vigil.updatedHere("Licence Ouverte 2.0. Last update: 2026-12-23T15:00:07Z", paris))
+    assertEquals(said, Vigil.updatedHere("Last update of the flow: 2026-12-23T15:00:29+00:00", paris))
+    // What is not a time is left as it is.
+    assertEquals("Last update: yesterday", Vigil.updatedHere("Last update: yesterday", paris))
+    assertEquals("Source: B", Vigil.updatedHere("Source: B", paris))
+  }
+
+  @Test
   fun `the issuers' credits are kept word for word, each once`() {
     val ajaccio = Vigil.view(fixture("vigilances_ajaccio.json"), now).live
     // two warnings of Météo-France carry the same credit: it is written once
