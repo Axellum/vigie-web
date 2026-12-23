@@ -1,5 +1,6 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Box } from './geo';
 import type { TideFieldMeta } from './tideField';
 import type { TideScene } from './tideFieldPainter';
 import { TideFieldLayer } from './tideFieldLayer.svelte';
@@ -34,6 +35,17 @@ const meta = {
 	validWindowDays: 7,
 	latBounds: [-80, 80]
 } as TideFieldMeta;
+/** A map that stands over a box: all the layer reads of it here. */
+const mapOver = ([west, south, east, north]: Box) =>
+	({
+		getBounds: () => ({
+			getWest: () => west,
+			getSouth: () => south,
+			getEast: () => east,
+			getNorth: () => north
+		})
+	}) as unknown as MlMap;
+const FRANCE: Box = [-6, 42, 3, 51];
 const scenes = () => painted.scenes as TideScene[];
 const last = () => scenes()[scenes().length - 1];
 
@@ -71,8 +83,8 @@ describe('the map of the tides, as the time goes', () => {
 			})
 		);
 		layer = new TideFieldLayer();
-		layer.attach({} as MlMap, {} as typeof import('maplibre-gl'));
-		layer.move([-6, 42, 3, 51]);
+		layer.attach(mapOver(FRANCE), {} as typeof import('maplibre-gl'));
+		layer.move(FRANCE);
 		layer.on = true;
 		// The painter and the readings, one after the other.
 		await vi.waitFor(() => expect(scenes().length).toBeGreaterThan(0));
@@ -95,6 +107,34 @@ describe('the map of the tides, as the time goes', () => {
 		layer.sync();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(last()).toMatchObject({ present: true, t: START + 60 + 3 * 3600, portsT: START + 60 + 3 * 3600 });
+	});
+
+	it('asks the ports of the first view without waiting for the page to say where the map is', async () => {
+		const ports = () => asked.filter((u) => u === '/data/tide-ports.json').length;
+		asked.length = 0;
+		const first = new TideFieldLayer();
+		// The page before its map: the tides are on, and it has no view to give.
+		first.move(null);
+		first.on = true;
+		await vi.advanceTimersByTimeAsync(0);
+		expect(first.near).toHaveLength(0);
+		expect(ports()).toBe(0);
+		first.attach(mapOver(FRANCE), {} as typeof import('maplibre-gl'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(first.near.length).toBeGreaterThan(0);
+		expect(first.ports).not.toBeNull();
+		expect(ports()).toBe(1);
+		// Said again by the page once the base map is there: nothing more is asked.
+		first.move(null);
+		expect(first.near.length).toBeGreaterThan(0);
+		first.move(FRANCE);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ports()).toBe(1);
+		// Another style of the map (the theme): the view the page gave since stays.
+		first.move([-160, -30, -140, -10]);
+		first.attach(mapOver(FRANCE), {} as typeof import('maplibre-gl'));
+		expect(first.near).toHaveLength(0);
+		first.destroy();
 	});
 
 	it('runs from one hour to the next, and a reading meanwhile does not stop it', async () => {
