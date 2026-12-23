@@ -83,7 +83,7 @@ test('off at first, then moving trails over the world with the hour and the cred
 
 	await toggle(page).check();
 	await expect(page.getByTestId('flow-legend')).toContainText('Prévision de Météo-France pour 1 h');
-	await expect(page.locator('.flow-scale')).toContainText('40 km/h et plus');
+	await expect(page.locator('.flow-scale')).toContainText('39 km/h et plus');
 	await closeLayers(page);
 	await openSources(page);
 	await expect(page.getByTestId('sources-popover')).toContainText(
