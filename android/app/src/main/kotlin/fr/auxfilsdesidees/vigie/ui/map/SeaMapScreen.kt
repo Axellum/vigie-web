@@ -1214,7 +1214,7 @@ private fun SheetView(
       }
       if (sheet !is SeaMapViewModel.Sheet.RouteStop && sheet !is SeaMapViewModel.Sheet.Point && sheet !is SeaMapViewModel.Sheet.Port) {
         Box(
-          Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
+          Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
           contentAlignment = Alignment.Center,
         ) {
           if (starring) CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
@@ -1227,7 +1227,7 @@ private fun SheetView(
             )
         }
       }
-      Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = viewModel::close), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = viewModel::close), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_sheet_close), tint = VigieColors.Text3, modifier = Modifier.size(22.dp))
       }
     }
@@ -1454,7 +1454,7 @@ private fun TopBar(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Round(R.drawable.ic_back, stringResource(R.string.back), onBack)
       Row(
-        Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp),
+        Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
@@ -1477,18 +1477,18 @@ private fun TopBar(
           )
         }
         if (text.isNotEmpty()) {
-          Icon(
-            painterResource(R.drawable.ic_close),
-            stringResource(R.string.map_search_clear),
-            tint = VigieColors.Text3,
-            modifier =
-              Modifier.size(20.dp).clickable(role = Role.Button) {
-                text = ""
-                closed = false
-                viewModel.search("")
-              },
-          )
-        }
+          // The cross 14 dp from the edge of the field, in the middle of all the end of the field: a cross of 20 dp is missed by a finger.
+          Box(
+            Modifier.size(width = 48.dp, height = 44.dp).clip(CircleShape).clickable(role = Role.Button) {
+              text = ""
+              closed = false
+              viewModel.search("")
+            },
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_search_clear), tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
+          }
+        } else Spacer(Modifier.size(14.dp))
       }
       trailing()
     }
@@ -1841,7 +1841,7 @@ private fun MenuRow(
       )
     }
     if (onOpen != null) {
-      Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(width = 48.dp, height = line).clip(CircleShape).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
       }
     } else Spacer(Modifier.size(8.dp))
