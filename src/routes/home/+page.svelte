@@ -57,7 +57,6 @@
 		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { RADAR_FRANCE } from '#lib/radar.js';
 	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
@@ -145,14 +144,6 @@
 	});
 
 	// --- the rain of the hour
-	/** Whether its five-minute steps are likely, before the answer says it: Météo-France's, over metropolitan France. */
-	const fineRain = $derived(
-		place != null &&
-			place.lon >= RADAR_FRANCE[0] &&
-			place.lat >= RADAR_FRANCE[1] &&
-			place.lon <= RADAR_FRANCE[2] &&
-			place.lat <= RADAR_FRANCE[3]
-	);
 	const bars = $derived(rainBars(w, now));
 	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
 	const half = $derived(rainHalfHour(w?.rain));
@@ -269,11 +260,7 @@
 		</section>
 	{:else}
 		<h1 class="sr">{title}</h1>
-		<div
-			class="grid"
-			class:waiting={!w && (s.weather == null || s.weather.status === 'loading')}
-			class:fine={fineRain}
-		>
+		<div class="grid" class:waiting={!w && (s.weather == null || s.weather.status === 'loading')}>
 			<section
 				class="tile alerts"
 				class:quiet={alerts.length === 0}
@@ -722,11 +709,8 @@
 	.waiting .now {
 		min-height: 154px;
 	}
+	/* The bars of the hour with their quarters under them. */
 	.waiting .rain {
-		min-height: 110px;
-	}
-	/* The five-minute steps of France, with their quarters under them. */
-	.waiting.fine .rain {
 		min-height: 168px;
 	}
 	.waiting .days {
