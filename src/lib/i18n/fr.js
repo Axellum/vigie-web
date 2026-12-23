@@ -882,7 +882,7 @@ export default {
 	'places.remove': 'Supprimer',
 	'places.removeAsk': 'Supprimer « {name} » ? Ses cartes quittent aussi votre page.',
 	'places.removeAskAlerts':
-		'Supprimer « {name} » ? Ses cartes quittent aussi votre page ; ses alertes continuent tant que vous ne supprimez pas sa zone sur la page Compte.',
+		'Supprimer « {name} » ? Ses cartes quittent aussi votre page, et ses alertes s’arrêtent.',
 	'places.removeYes': 'Oui, supprimer',
 	'places.removeNo': 'Non, garder',
 	'places.full': 'Vous gardez déjà {n} lieux, le maximum : supprimez-en un pour en ajouter.',

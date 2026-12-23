@@ -598,7 +598,44 @@ describe('the alerts of a place', () => {
 		expect(await zoneOf(home)).not.toBeNull();
 	});
 
-	it('leave a zone that is not a circle as it is, and stay when the place goes (the zone is the person’s)', async () => {
+	it('go with their place, and leave those of a place nearby and of a zone linked to no place', async () => {
+		const u = await user('alerts-gone');
+		const near = { ...spot, lat: spot.lat + 0.01 };
+		const [gone, kept] = [await addPlace(sql, u, spot), await addPlace(sql, u, { ...near, name: 'À côté' })];
+		await setAlerts(sql, u, gone, true);
+		await setAlerts(sql, u, kept, true);
+		const [goneZone, keptZone] = [(await zoneOf(gone))!, (await zoneOf(kept))!];
+		// A place deleted before this rule left its zone: it stays, at the very same point.
+		const left = await addZone(sql, u, {
+			kind: 'circle',
+			name: 'Ancienne',
+			lat: spot.lat,
+			lon: spot.lon,
+			radiusKm: 25,
+			minLevel: 'YELLOW',
+			kinds: ['VIGILANCE'],
+			profile: null
+		});
+		await sql`insert into zone_alerts (user_id, zone_id, alert_key, kind, level, title, url, outcome)
+			values (${u}, ${goneZone}, 'w:FR:gone', 'VIGILANCE', 'RED', 'Orages', '/', 'sent')`;
+		await removePlace(sql, u, gone);
+		expect((await listZones(sql, u)).map((z) => z.id).sort()).toEqual([keptZone, left].sort());
+		expect(await sql`select 1 from zone_alerts where zone_id = ${goneZone}`).toHaveLength(0);
+		expect(await zoneOf(kept)).toBe(keptZone);
+	});
+
+	it('stay while another place is linked to the same zone', async () => {
+		const u = await user('alerts-shared');
+		const [a, b] = [await addPlace(sql, u, spot), await addPlace(sql, u, spot)];
+		await setAlerts(sql, u, a, true);
+		await sql`update places set zone_id = ${await zoneOf(a)} where id = ${b}`;
+		await removePlace(sql, u, a);
+		expect(await listZones(sql, u)).toHaveLength(1);
+		await removePlace(sql, u, b);
+		expect(await listZones(sql, u)).toHaveLength(0);
+	});
+
+	it('leave a zone that is not a circle as it is, and there when the place goes', async () => {
 		const u = await user('alerts-kept');
 		const country = await addZone(sql, u, {
 			kind: 'country',
