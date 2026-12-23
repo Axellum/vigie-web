@@ -10,12 +10,12 @@ object WindScale {
   /** From what speed each step starts, km/h. */
   val STEPS = listOf(20, 29, 39, 50, 62, 75)
 
-  /** The colours of the steps (RGB) in a dark theme and in a light one: teal, yellow, orange, brick, pink, purple. */
-  val DARK = listOf(0x6FCFC0, 0xE3CF63, 0xF4A64A, 0xF4795A, 0xF0587A, 0xD45FC0)
-  val LIGHT = listOf(0x157F72, 0x8A6A00, 0xB45309, 0xC42B2B, 0xB3123F, 0xA21CAF)
+  /** The colours of the steps (RGB) in a dark theme and in a light one: grey blue (the owner, 2026-12-23), yellow, orange, brick, pink, purple. */
+  val DARK = listOf(0xA6C8C4, 0xE3CF63, 0xF4A64A, 0xF4795A, 0xF0587A, 0xD45FC0)
+  val LIGHT = listOf(0x476B72, 0x8A6A00, 0xB45309, 0xC42B2B, 0xB3123F, 0xA21CAF)
 
   /** The same hues, darker under white figures: the band of the drawn sky. The first one is a wind under the first step. */
-  val BAND = listOf(0x2E3A4E, 0x3A6C64, 0x6D6330, 0x845A28, 0x9C4D3A, 0xA83E55, 0x99448A)
+  val BAND = listOf(0x2E3A4E, 0x4C6266, 0x6D6330, 0x845A28, 0x9C4D3A, 0xA83E55, 0x99448A)
 
   /** A badge of the map under the first step (over the dark map). */
   const val CALM = 0xA9B8C6

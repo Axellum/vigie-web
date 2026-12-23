@@ -33,9 +33,9 @@ class WindScaleTest {
   @Test
   fun `the steps and the colours are the ones chosen, and the card's`() {
     assertEquals(listOf(20, 29, 39, 50, 62, 75), WindScale.STEPS)
-    assertEquals(listOf("#6fcfc0", "#e3cf63", "#f4a64a", "#f4795a", "#f0587a", "#d45fc0"), WindScale.DARK.map(::hex))
-    assertEquals(listOf("#157f72", "#8a6a00", "#b45309", "#c42b2b", "#b3123f", "#a21caf"), WindScale.LIGHT.map(::hex))
-    assertEquals(listOf("#2e3a4e", "#3a6c64", "#6d6330", "#845a28", "#9c4d3a", "#a83e55", "#99448a"), WindScale.BAND.map(::hex))
+    assertEquals(listOf("#a6c8c4", "#e3cf63", "#f4a64a", "#f4795a", "#f0587a", "#d45fc0"), WindScale.DARK.map(::hex))
+    assertEquals(listOf("#476b72", "#8a6a00", "#b45309", "#c42b2b", "#b3123f", "#a21caf"), WindScale.LIGHT.map(::hex))
+    assertEquals(listOf("#2e3a4e", "#4c6266", "#6d6330", "#845a28", "#9c4d3a", "#a83e55", "#99448a"), WindScale.BAND.map(::hex))
     assertEquals(card.numbers("steps"), WindScale.STEPS)
     assertEquals(card.colours("dark"), WindScale.DARK.map(::hex))
     assertEquals(card.colours("light"), WindScale.LIGHT.map(::hex))
@@ -75,6 +75,16 @@ class WindScaleTest {
     }
     val ink = TempScale.rgb(MapWeather.WIND_INK.removePrefix("#").toInt(16))
     for (c in MapWeather.WIND_COLOURS.map(TempScale::rgb)) assertTrue(hex(c.toArgb()), TempScale.contrast(ink, c) >= 4.5)
+  }
+
+  @Test
+  fun `the first step parts from the greys beside it`() {
+    // Both are soft: told apart by their hue, blue green against blue, as much as a badge or a figure shows it.
+    fun lead(c: Color) = c.green - c.blue
+    val first = TempScale.rgb(WindScale.DARK[0])
+    assertTrue(lead(first) > 0f)
+    assertTrue(lead(TempScale.rgb(WindScale.CALM)) < -0.05f)
+    assertTrue(lead(BoardPalette.Dark.t2) < -0.03f)
   }
 
   @Test

@@ -162,7 +162,7 @@ class StripCellsTest {
       assertEquals(dark.t4, c[2].sun!!.colour) // no sunshine: the faintest
       if (roomy) assertEquals("#a0ccff", hex(c[2].chance!!.colour)) else assertNull(c[2].chance)
       assertNull(c[3].wind)
-      assertEquals("#6fcfc0", hex(c[3].gust!!.colour)) // 25 km/h: the first step
+      assertEquals("#a6c8c4", hex(c[3].gust!!.colour)) // 25 km/h: the first step
       assertEquals(HomeBoard.dryWord(), c[3].rain!!.text)
       assertEquals(dark.t3, c[3].rain!!.colour)
       assertEquals(dark.t3, c[3].sun!!.colour) // 0.5 h: under the first step, the text's
