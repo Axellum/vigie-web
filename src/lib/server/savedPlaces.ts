@@ -264,15 +264,24 @@ export async function renamePlace(sql: Sql, userId: string, placeId: string, nam
 	});
 }
 
-/** Removes a place, and the blocks of the account's pages that showed it. */
+/**
+ * Removes a place, the blocks of the account's pages that showed it, and its alerts: the circle zone linked to it, with what was
+ * recorded for that zone. A zone another place is linked to stays, as every zone linked to none, and a zone that is not a circle.
+ */
 export async function removePlace(sql: Sql, userId: string, placeId: string): Promise<void> {
 	if (!UUID.test(placeId)) throw new PlaceError('unknown');
 	await sql.begin(async (tx) => {
-		const removed = await tx.unsafe('delete from places where id = $1 and user_id = $2 returning id', [
-			placeId,
-			userId
-		]);
+		const removed = await tx.unsafe<{ zone_id: string | null }[]>(
+			'delete from places where id = $1 and user_id = $2 returning zone_id',
+			[placeId, userId]
+		);
 		if (removed.length === 0) throw new PlaceError('unknown');
+		if (removed[0].zone_id)
+			await tx.unsafe(
+				`delete from zones z where z.id = $1 and z.user_id = $2 and z.kind = 'circle'
+					and not exists (select 1 from places p where p.zone_id = z.id)`,
+				[removed[0].zone_id, userId]
+			);
 		await stripBlocks(tx, userId);
 	});
 }

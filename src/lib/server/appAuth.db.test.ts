@@ -176,7 +176,7 @@ describe('shared places merge and entitlement limits', () => {
 		expect(await names()).toEqual(['Home', 'Twin']);
 	});
 
-	it('a renamed place renames its alert zone, which stays when the place goes', async () => {
+	it('a renamed place renames its alert zone, which goes with the place', async () => {
 		const userId = await createUser('Zones', 'zones-removal@example.org');
 		const id = await addPlace(sql, userId, {
 			name: 'Old',
@@ -192,8 +192,8 @@ describe('shared places merge and entitlement limits', () => {
 		await expect(
 			renamePlace(sql, userId, '00000000-0000-0000-0000-000000000000', 'x')
 		).rejects.toBeInstanceOf(PlaceError);
-		// The zone is the person's: it stays when the place goes, as the site says when it asks.
+		// Its alerts stop with the place, as the site says when it asks.
 		await removePlace(sql, userId, id);
-		expect((await zones()).map((z) => z.name)).toEqual(['New']);
+		expect((await zones()).map((z) => z.name)).toEqual([]);
 	});
 });
