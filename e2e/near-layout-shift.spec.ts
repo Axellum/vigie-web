@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from './test';
 
 // "Near me" opened with a place in its address does not jump while it loads: its room is kept from the first paint (src/app.html
@@ -29,8 +31,8 @@ async function slowly(page: Page, context: BrowserContext) {
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 }
 
-/** The CLS so far, as web-vitals counts it, is under the 0.1 of a good page. */
-async function expectNoJump(page: Page) {
+/** The CLS so far, as web-vitals counts it, is under the 0.1 of a good page, or `most`. */
+async function expectNoJump(page: Page, most = 0.1) {
 	const shifts = await page.evaluate(
 		() => (window as unknown as { __shifts: { t: number; value: number }[] }).__shifts
 	);
@@ -47,7 +49,7 @@ async function expectNoJump(page: Page) {
 		last = s.t;
 		cls = Math.max(cls, current);
 	}
-	expect(cls, `layout shifts: ${JSON.stringify(shifts)}`).toBeLessThan(0.1);
+	expect(cls, `layout shifts: ${JSON.stringify(shifts)}`).toBeLessThan(most);
 }
 
 test('near me opened with a place does not jump while it loads', async ({ page, context }) => {
@@ -71,16 +73,63 @@ test('near me opened with a place does not jump while it loads', async ({ page, 
 	await expect(page.locator('html')).not.toHaveAttribute('data-near-place');
 });
 
+/** The rain of the hour in steps of five minutes, as over France today: the recordings used here have quarters of an hour. */
+async function fiveMinuteRain(page: Page, now = Date.now() / 1000) {
+	await page.route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const startUtc = Math.floor(now / 300) * 300;
+			json.rain = { ...json.rain, startUtc, rate5mMmH: Array(12).fill(0) };
+			await route.fulfill({ response, json });
+		}
+	);
+}
+
 // Before the room of the tiles that wait for the weather: 0.5 at 412 px (22 December 2026).
 test('the home page opened with a place does not jump while it loads', async ({ page, context }) => {
 	test.setTimeout(90_000);
 	await slowly(page, context);
+	await fiveMinuteRain(page);
 	// La Rochelle, whose hours and days the mock moves to today: an answer of another day has neither, which no visitor gets.
 	await page.goto('/home#46.15,-1.15,50');
 	await expect(page.locator('.start .grid.waiting')).toHaveCount(0, { timeout: 60_000 });
 	await expect(page.locator('.start .now .hero')).toBeVisible({ timeout: 60_000 });
 	await page.waitForTimeout(1500);
 	await expectNoJump(page);
+});
+
+// A place under warnings: the first of them takes the place of the line that says they are being read. Biarritz on the site, on a
+// phone, before the room of a warning of two lines: 0.12 (23 December 2026).
+test('the home page of a place under warnings does not jump while it loads', async ({ page, context }) => {
+	test.setTimeout(90_000);
+	await slowly(page, context);
+	// On the day of the recording, whose days are still to come.
+	const { server_utc } = JSON.parse(
+		readFileSync(join(import.meta.dirname, 'fixtures', 'point.json'), 'utf-8')
+	);
+	await page.clock.setFixedTime(new Date(server_utc * 1000));
+	await fiveMinuteRain(page, server_utc);
+	// A warning whose words are as long as those of a department.
+	await page.route(
+		(url) => url.pathname.startsWith('/data/warnings'),
+		async (route) => {
+			const response = await route.fetch();
+			const words = 'Vigilance rouge pluie-inondation';
+			const body = (await response.text()).replaceAll(words, `Pyrénées-Atlantiques (64) : ${words}`);
+			await route.fulfill({ response, body });
+		}
+	);
+	await page.goto('/home#42.3,9.15');
+	await expect(
+		page.getByTestId('start-alerts').getByRole('link', { name: /Pyrénées-Atlantiques/ })
+	).toBeVisible({
+		timeout: 60_000
+	});
+	await expect(page.locator('.start .now .hero')).toBeVisible({ timeout: 60_000 });
+	await page.waitForTimeout(1500);
+	await expectNoJump(page, 0.05);
 });
 
 // The list is written before the map and shown under it on a phone; the sentence around a place is a line longer than the one for the

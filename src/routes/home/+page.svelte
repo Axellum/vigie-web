@@ -264,6 +264,7 @@
 			<section
 				class="tile alerts"
 				class:quiet={alerts.length === 0}
+				class:reading={s.official === 'loading'}
 				aria-label={tr('start.alerts')}
 				data-testid="start-alerts"
 			>
@@ -708,8 +709,9 @@
 	.waiting .now {
 		min-height: 154px;
 	}
+	/* The bars of the hour with their quarters under them. */
 	.waiting .rain {
-		min-height: 110px;
+		min-height: 168px;
 	}
 	.waiting .days {
 		min-height: 262px;
@@ -1109,8 +1111,18 @@
 			font-size: 12px;
 			font-weight: 500;
 		}
-		.alerts li.calm {
+		/* Alone on its line, an alert takes the whole of it: a warning is then two lines, not five in half the width. */
+		.alerts li.calm,
+		.alerts li:nth-child(odd):last-child,
+		.alerts li:nth-child(odd):has(+ .calm) {
 			grid-column: 1 / -1;
+		}
+		/* The room of a warning of two lines while the warnings are read. */
+		.alerts.reading li:only-child {
+			min-height: 64px;
+		}
+		.waiting .now {
+			min-height: 135px;
 		}
 		.see {
 			align-self: flex-start;
