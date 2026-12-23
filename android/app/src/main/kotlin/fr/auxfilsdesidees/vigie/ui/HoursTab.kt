@@ -1,6 +1,5 @@
 package fr.auxfilsdesidees.vigie.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -28,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -94,7 +95,7 @@ internal fun Mention(text: String) {
 // --------------------------------------------------------------------------------------------------------- the frise
 
 /** The words drawn inside the frise, read once from the resources. */
-private class FriseWords(
+private data class FriseWords(
   val sky: String,
   val temp: String,
   val rain: String,
@@ -165,7 +166,6 @@ internal fun FriseCard(
   val lanes = remember(report, t0) { Vigil.lanes(report.view.live, t0, t0 + Frise.HOURS * 3600L) }
   // The rows under the warnings move down by as many lanes as there are warnings to draw.
   val vb = vigilBlock(lanes.size)
-  val measurer = rememberTextMeasurer()
   val words =
     FriseWords(
       sky = stringResource(R.string.frise_sky),
@@ -194,7 +194,7 @@ internal fun FriseCard(
   val shape = RoundedCornerShape(22.dp)
   // The green of what is chosen, as the hour and the day under way of the strips and the cursor of the Sea.
   val pal = BoardPalette.current
-  Canvas(
+  Box(
     Modifier.fillMaxWidth()
       .height((446f + shift + vb + sea).dp)
       .background(VigieColors.Glass, shape)
@@ -216,7 +216,85 @@ internal fun FriseCard(
         }
       }
   ) {
-    drawFrise(hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, shift, vb, sea, measurer, words, dayWind, pal)
+    FriseGround(hours, spot, seaRows, lanes, offsetS, hasWeather, shift, vb, sea, words, dayWind, pal, Modifier.matchParentSize())
+    // The words are the same from one hour to the next, but for a few: all of them fit in the cache.
+    val measurer = rememberTextMeasurer(cacheSize = 48)
+    Spacer(
+      Modifier.matchParentSize().drawBehind {
+        drawFriseReading(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, measurer, words, dayWind, pal)
+      }
+    )
+  }
+}
+
+/**
+ * What the hour chosen does not change: the nights, the curves, the bars, the icons. In a layer of its own and skipped while its
+ * parameters are the same, so that it is drawn once and not again at each hour the finger passes.
+ */
+@Composable
+private fun FriseGround(
+  hours: List<FriseHour>,
+  spot: SpotHours?,
+  seaRows: Boolean,
+  lanes: List<Vigil.Lane>,
+  offsetS: Int,
+  hasWeather: Boolean,
+  shift: Float,
+  vb: Float,
+  sea: Float,
+  words: FriseWords,
+  dayWind: String?,
+  pal: BoardPalette,
+  modifier: Modifier,
+) {
+  val measurer = rememberTextMeasurer()
+  Spacer(
+    modifier.graphicsLayer().drawBehind {
+      drawFriseGround(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, spot, seaRows, lanes, offsetS, hasWeather, measurer, words, dayWind, pal)
+    }
+  )
+}
+
+/** Where things are on the frise, in px: its hours across, its rows down. */
+private class FriseGeometry(hours: List<FriseHour>, val k: Float, val width: Float, private val shift: Float, private val vb: Float, sea: Float) {
+  val gx = LABEL_COLUMN * k
+  val gw = width - (LABEL_COLUMN + RIGHT_PAD) * k
+  val step = gw / Frise.HOURS
+  val t0 = hours.first().timeUtc
+  val t1 = t0 + Frise.HOURS * 3600L
+  val gridTop = y(32f)
+  val gridBottom = yb(428f + sea)
+  val foot = yb(440f + sea)
+
+  fun xC(i: Int) = gx + step * (i + 0.5f)
+
+  fun xT(t: Long) = gx + gw * ((t - t0).toFloat() / (t1 - t0))
+
+  /** The top band and the weather rows. */
+  fun y(v: Float) = v * k
+
+  /** The official warnings, under the weather. */
+  fun yv(v: Float) = (v + shift) * k
+
+  /** The rows under the warnings. */
+  fun yb(v: Float) = (v + shift + vb) * k
+
+  /** The curve of [values] by hour in a band of [height] px from [top], [lo] at its foot and [hi] at its head. */
+  fun curve(values: List<Pair<Int, Double>>, lo: Double, hi: Double, top: Float, height: Float) =
+    values.map { (i, v) -> Offset(xC(i), top + height - ((v - lo) / (hi - lo)).toFloat() * height) }
+
+  /** The temperatures and their curve, on at least 4 °C so a flat day stays flat; null under two. */
+  fun temperatures(hours: List<FriseHour>): Pair<List<Pair<Int, Double>>, List<Offset>>? {
+    val temps = hours.mapIndexedNotNull { i, h -> h.weather?.tempC?.let { i to it } }
+    if (temps.size < 2) return null
+    var lo = temps.minOf { it.second }
+    var hi = temps.maxOf { it.second }
+    if (hi - lo < 4) {
+      val mid = (hi + lo) / 2
+      lo = mid - 2
+      hi = mid + 2
+    }
+    return temps to curve(temps, lo, hi, y(82f), 38 * k)
   }
 }
 
@@ -247,99 +325,56 @@ private fun DrawScope.text(
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
 
-private fun DrawScope.drawFrise(
+private fun DrawScope.rowName(measurer: TextMeasurer, word: String, baseline: Float) = text(measurer, word, 12 * density, baseline, VigieColors.Text2)
+
+private fun DrawScope.drawFriseGround(
+  g: FriseGeometry,
   hours: List<FriseHour>,
-  cursor: Int,
-  today: Boolean,
   spot: SpotHours?,
   seaRows: Boolean,
-  report: Vigil.Report,
   lanes: List<Vigil.Lane>,
   offsetS: Int,
   hasWeather: Boolean,
-  shift: Float,
-  vb: Float,
-  sea: Float,
   measurer: TextMeasurer,
   w: FriseWords,
   dayWind: String?,
   pal: BoardPalette,
 ) {
-  val accent = pal.accent
   val k = density
-  val width = size.width
-  val gx = LABEL_COLUMN * k
-  val gw = width - (LABEL_COLUMN + RIGHT_PAD) * k
-  val step = gw / Frise.HOURS
-  fun xC(i: Int) = gx + step * (i + 0.5f)
-  fun y(v: Float) = v * k // the top band and the weather rows
-  fun yv(v: Float) = (v + shift) * k // the official warnings, under the weather
-  fun yb(v: Float) = (v + shift + vb) * k // the rows under the warnings
-  val gridTop = y(32f)
-  val gridBottom = yb(428f + sea)
-  val t0 = hours.first().timeUtc
-  val t1 = t0 + Frise.HOURS * 3600L
-  fun xT(t: Long) = gx + gw * ((t - t0).toFloat() / (t1 - t0))
-  fun rowName(word: String, baseline: Float) = text(measurer, word, 12 * k, baseline, VigieColors.Text2)
+  val gx = g.gx
+  val gw = g.gw
+  val step = g.step
 
   // nights
   hours.forEachIndexed { i, h ->
-    if (h.night) drawRect(Color.Black.copy(alpha = 0.16f), Offset(gx + step * i, gridTop), Size(step + 0.4f * k, gridBottom - gridTop))
+    if (h.night) drawRect(Color.Black.copy(alpha = 0.16f), Offset(gx + step * i, g.gridTop), Size(step + 0.4f * k, g.gridBottom - g.gridTop))
   }
-
-  // hours of the top band, change of day
-  class Tag(val x: Float, val s: String, val day: Boolean)
-  val tags = mutableListOf<Tag>()
+  // change of day
   hours.forEachIndexed { i, h ->
-    if (i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600) {
+    if (dayStarts(i, h, offsetS)) {
       val x = gx + step * i
-      drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, y(30f)), Offset(x, gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
-      tags += Tag(x + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
+      drawLine(VigieColors.Ink.copy(alpha = 0.25f), Offset(x, g.y(30f)), Offset(x, g.gridBottom), k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 4 * k)))
     }
-  }
-  val xc = xC(cursor)
-  // A line of text of a row starts after the cursor when it stands at the start (« Maint. »), as the warnings' lanes do.
-  val lineX = if (xc < gx + 14 * k) xc + 5 * k else gx
-  for (i in 0 until Frise.HOURS step 4) {
-    val x = xC(i)
-    if (tags.any { it.day && abs(it.x + 14 * k - x) < 30 * k }) continue
-    if (abs(x - xc) < 40 * k) continue // the cursor's pill takes the place
-    tags += Tag(x, Words.hour(hours[i].timeUtc, offsetS), false)
-  }
-  for (tag in tags) {
-    if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
-    if (tag.day) text(measurer, tag.s, tag.x, y(22f), VigieColors.Text2) else text(measurer, tag.s, tag.x, y(22f), VigieColors.Text3, Anchor.Middle)
   }
 
   if (hasWeather) {
     // sky: one icon every three hours
-    rowName(w.sky, y(54f))
+    rowName(measurer, w.sky, g.y(54f))
     for (i in 0 until Frise.HOURS step 3) {
       val h = hours[i + 1]
-      weatherIcon(h.weather?.weatherCode, !h.night, gx + step * (i + 1.5f), y(48f), 28 * k, pal)
+      weatherIcon(h.weather?.weatherCode, !h.night, gx + step * (i + 1.5f), g.y(48f), 28 * k, pal)
     }
 
-    // temperature: the curve coloured by the charter's ramp, on at least 4 °C so a flat day stays flat
-    rowName(w.temp, y(106f))
-    val temps = hours.mapIndexedNotNull { i, h -> h.weather?.tempC?.let { i to it } }
-    if (temps.size >= 2) {
-      var lo = temps.minOf { it.second }
-      var hi = temps.maxOf { it.second }
-      if (hi - lo < 4) {
-        val mid = (hi + lo) / 2
-        lo = mid - 2
-        hi = mid + 2
-      }
-      val top = y(82f)
-      val hh = 38 * k
-      val pts = temps.map { (i, v) -> Offset(xC(i), top + hh - ((v - lo) / (hi - lo)).toFloat() * hh) }
+    // temperature: the curve coloured by the charter's ramp
+    rowName(measurer, w.temp, g.y(106f))
+    g.temperatures(hours)?.let { (temps, pts) ->
       val mean = VigieColors.temperature(temps.map { it.second }.average())
       val fill = smoothPath(pts).apply {
-        lineTo(pts.last().x, y(128f))
-        lineTo(pts.first().x, y(128f))
+        lineTo(pts.last().x, g.y(128f))
+        lineTo(pts.first().x, g.y(128f))
         close()
       }
-      drawPath(fill, Brush.verticalGradient(listOf(mean.copy(alpha = 0.34f), mean.copy(alpha = 0f)), startY = top, endY = y(128f)))
+      drawPath(fill, Brush.verticalGradient(listOf(mean.copy(alpha = 0.34f), mean.copy(alpha = 0f)), startY = g.y(82f), endY = g.y(128f)))
       val span = (pts.last().x - pts.first().x).coerceAtLeast(1f)
       val stops = temps.mapIndexed { j, (_, v) -> ((pts[j].x - pts.first().x) / span) to VigieColors.temperature(v) }.toTypedArray()
       drawPath(
@@ -347,15 +382,11 @@ private fun DrawScope.drawFrise(
         Brush.horizontalGradient(*stops, startX = pts.first().x, endX = pts.last().x),
         style = Stroke(3.5f * k, cap = StrokeCap.Round, join = StrokeJoin.Round),
       )
-      val jMax = temps.indices.maxBy { temps[it].second }
-      val jMin = temps.indices.minBy { temps[it].second }
-      text(measurer, Words.degrees(temps[jMax].second), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(temps[jMax].second), Anchor.Middle, avoid = xc)
-      if (jMin != jMax) text(measurer, Words.degrees(temps[jMin].second), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(temps[jMin].second), Anchor.Middle, avoid = xc)
     }
 
     // rain: pill bars on a square-root scale, the day's total; « sec » only when every hour is known and dry
-    rowName(w.rain, y(166f))
-    drawRect(VigieColors.Ink.copy(alpha = 0.1f), Offset(gx, y(179f)), Size(gw, 1.5f * k))
+    rowName(measurer, w.rain, g.y(166f))
+    drawRect(VigieColors.Ink.copy(alpha = 0.1f), Offset(gx, g.y(179f)), Size(gw, 1.5f * k))
     val rains = hours.map { it.weather?.rainMm }
     val known = rains.filterNotNull()
     if (known.isNotEmpty()) {
@@ -366,73 +397,136 @@ private fun DrawScope.drawFrise(
         rains.forEachIndexed { i, mm ->
           if (mm == null || mm <= 0) return@forEachIndexed
           val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
-          val col = pal.rainOf(mm)
-          drawRoundRect(col, Offset(xC(i) - lw / 2, y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
+          drawRoundRect(pal.rainOf(mm), Offset(g.xC(i) - lw / 2, g.y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
         }
-        text(measurer, Words.mm(total), gx + gw, y(146f), pal.rainInk(known.max()), Anchor.End)
+        text(measurer, Words.mm(total), gx + gw, g.y(146f), pal.rainInk(known.max()), Anchor.End)
       } else if (known.size == rains.size) {
-        text(measurer, w.dry, gx + gw / 2, y(170f), VigieColors.Text3, Anchor.Middle)
+        text(measurer, w.dry, gx + gw / 2, g.y(170f), VigieColors.Text3, Anchor.Middle)
       }
     }
 
-    // wind: the mean wind's curve from 0, the strongest gust, an arrow every three hours (pointing where it goes)
-    rowName(w.wind, y(214f))
+    // wind: the mean wind's curve from 0, an arrow every three hours (pointing where it goes)
+    rowName(measurer, w.wind, g.y(214f))
     val winds = hours.mapIndexedNotNull { i, h -> h.weather?.windKmh?.let { i to it } }
     if (winds.isEmpty() && dayWind != null) {
       val r = measurer.measure(dayWind, TextStyle(color = VigieColors.Text3, fontSize = 12.sp), constraints = Constraints(maxWidth = gw.toInt().coerceAtLeast(1)))
-      drawText(r, topLeft = Offset(gx, y(210f) - r.size.height / 2f))
+      drawText(r, topLeft = Offset(gx, g.y(210f) - r.size.height / 2f))
     }
     if (winds.size >= 2) {
-      val hi = max(1.0, winds.maxOf { it.second } * 1.05)
-      val top = y(196f)
-      val hh = 22 * k
-      val pts = winds.map { (i, v) -> Offset(xC(i), top + hh - (v / hi).toFloat() * hh) }
+      val top = g.y(196f)
+      val pts = g.curve(winds, 0.0, max(1.0, winds.maxOf { it.second } * 1.05), top, 22 * k)
       val fill = smoothPath(pts).apply {
-        lineTo(pts.last().x, y(222f))
-        lineTo(pts.first().x, y(222f))
+        lineTo(pts.last().x, g.y(222f))
+        lineTo(pts.first().x, g.y(222f))
         close()
       }
-      drawPath(fill, Brush.verticalGradient(listOf(VigieColors.Wind.copy(alpha = 0.34f), VigieColors.Wind.copy(alpha = 0f)), startY = top, endY = y(222f)))
+      drawPath(fill, Brush.verticalGradient(listOf(VigieColors.Wind.copy(alpha = 0.34f), VigieColors.Wind.copy(alpha = 0f)), startY = top, endY = g.y(222f)))
       drawPath(smoothPath(pts), VigieColors.Wind, style = Stroke(3 * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-    val gusts = hours.mapIndexedNotNull { i, h -> h.weather?.gustKmh?.let { i to it } }
-    if (gusts.isNotEmpty()) {
-      val (iG, g) = gusts.maxBy { it.second }
-      val xr = xC(iG).coerceIn(gx + 34 * k, gx + gw - 34 * k)
-      text(measurer, String.format(Locale.ROOT, w.gusts, Words.kmh(g)), xr, y(190f), VigieColors.Text, Anchor.Middle, avoid = xc)
     }
     for (i in 1 until Frise.HOURS step 3) {
       val deg = hours[i].weather?.windDeg ?: continue
-      windArrow(xC(i), y(236f), 12 * k, deg, VigieColors.Wind)
+      windArrow(g.xC(i), g.y(236f), 12 * k, deg, VigieColors.Wind)
     }
   } else {
     val r =
       measurer.measure(
         w.noWeather,
         TextStyle(color = VigieColors.Text3, fontSize = 12.sp),
-        constraints = Constraints(maxWidth = (width - 24 * k).toInt().coerceAtLeast(1)),
+        constraints = Constraints(maxWidth = (g.width - 24 * k).toInt().coerceAtLeast(1)),
       )
-    drawText(r, topLeft = Offset(12 * k, y(36f)))
+    drawText(r, topLeft = Offset(12 * k, g.y(36f)))
   }
 
-  // the official warnings of the place: one lane per warning over the hours it applies, its level and phenomenon written
-  // on it (the widget's words); a warning without hours (a river in flood) is on the banner of the Accueil, named here
-  rowName(w.vigil, yv(VIGIL_TOP + 14f))
+  // the official warnings of the place: one lane per warning over the hours it applies
+  rowName(measurer, w.vigil, g.yv(VIGIL_TOP + 14f))
+  lanes.take(VIGIL_LANES).forEachIndexed { j, lane ->
+    val x0 = g.xT(lane.start)
+    drawRoundRect(VigieColors.warning(lane.warning.level), Offset(x0, g.laneTop(j)), Size(g.laneEnd(lane) - x0, 16 * k), CornerRadius(6 * k))
+  }
+  if (lanes.size > VIGIL_LANES) {
+    text(measurer, "+${lanes.size - VIGIL_LANES}", 12 * k, g.yv(VIGIL_TOP + 14f + VIGIL_LANE * (VIGIL_LANES - 1)), VigieColors.Text3)
+  }
+
+  if (seaRows) drawSeaGround(g, hours, spot, measurer, w)
+  for (i in 0 until Frise.HOURS step 4) text(measurer, Words.hour(hours[i].timeUtc, offsetS), g.xC(i), g.foot, VigieColors.Text3, Anchor.Middle)
+}
+
+/** The hour [h], the [i]-th of the frise, is the first of a day begun on it. */
+private fun dayStarts(i: Int, h: FriseHour, offsetS: Int): Boolean = i > 0 && Math.floorMod(h.timeUtc + offsetS, 86_400L) < 3600
+
+private fun FriseGeometry.laneTop(j: Int) = yv(VIGIL_TOP + 2f + VIGIL_LANE * j)
+
+private fun FriseGeometry.laneEnd(lane: Vigil.Lane) = max(xT(lane.end), xT(lane.start) + 6 * k)
+
+/** The hour chosen, and the words that make way for it. */
+private fun DrawScope.drawFriseReading(
+  g: FriseGeometry,
+  hours: List<FriseHour>,
+  cursor: Int,
+  today: Boolean,
+  spot: SpotHours?,
+  seaRows: Boolean,
+  report: Vigil.Report,
+  lanes: List<Vigil.Lane>,
+  offsetS: Int,
+  hasWeather: Boolean,
+  measurer: TextMeasurer,
+  w: FriseWords,
+  dayWind: String?,
+  pal: BoardPalette,
+) {
+  val accent = pal.accent
+  val k = density
+  val gx = g.gx
+  val gw = g.gw
+  val xc = g.xC(cursor)
+  // A line of text of a row starts after the cursor when it stands at the start (« Maint. »), as the warnings' lanes do.
+  val lineX = if (xc < gx + 14 * k) xc + 5 * k else gx
+
+  // hours of the top band, change of day
+  class Tag(val x: Float, val s: String, val day: Boolean)
+  val tags = mutableListOf<Tag>()
+  hours.forEachIndexed { i, h ->
+    if (dayStarts(i, h, offsetS)) tags += Tag(gx + g.step * i + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
+  }
+  for (i in 0 until Frise.HOURS step 4) {
+    val x = g.xC(i)
+    if (tags.any { it.day && abs(it.x + 14 * k - x) < 30 * k }) continue
+    if (abs(x - xc) < 40 * k) continue // the cursor's pill takes the place
+    tags += Tag(x, Words.hour(hours[i].timeUtc, offsetS), false)
+  }
+  for (tag in tags) {
+    if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
+    if (tag.day) text(measurer, tag.s, tag.x, g.y(22f), VigieColors.Text2) else text(measurer, tag.s, tag.x, g.y(22f), VigieColors.Text3, Anchor.Middle)
+  }
+
+  if (hasWeather) {
+    // the highest and the lowest of the temperatures, the strongest gust
+    g.temperatures(hours)?.let { (temps, pts) ->
+      val jMax = temps.indices.maxBy { temps[it].second }
+      val jMin = temps.indices.minBy { temps[it].second }
+      text(measurer, Words.degrees(temps[jMax].second), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(temps[jMax].second), Anchor.Middle, avoid = xc)
+      if (jMin != jMax) text(measurer, Words.degrees(temps[jMin].second), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(temps[jMin].second), Anchor.Middle, avoid = xc)
+    }
+    val gusts = hours.mapIndexedNotNull { i, h -> h.weather?.gustKmh?.let { i to it } }
+    if (gusts.isNotEmpty()) {
+      val (iG, gust) = gusts.maxBy { it.second }
+      val xr = g.xC(iG).coerceIn(gx + 34 * k, gx + gw - 34 * k)
+      text(measurer, String.format(Locale.ROOT, w.gusts, Words.kmh(gust)), xr, g.y(190f), VigieColors.Text, Anchor.Middle, avoid = xc)
+    }
+  }
+
+  // the level and the phenomenon of each warning written on its lane (the widget's words); a warning without hours (a river
+  // in flood) is on the banner of the Accueil, named here
   if (lanes.isNotEmpty()) {
     lanes.take(VIGIL_LANES).forEachIndexed { j, lane ->
-      val top = yv(VIGIL_TOP + 2f + VIGIL_LANE * j)
-      val x0 = xT(lane.start)
-      val x1 = max(xT(lane.end), x0 + 6 * k)
-      drawRoundRect(VigieColors.warning(lane.warning.level), Offset(x0, top), Size(x1 - x0, 16 * k), CornerRadius(6 * k))
+      val top = g.laneTop(j)
+      val x0 = g.xT(lane.start)
       // the words start after the cursor when it stands at the start of the lane (a warning already in force, read now)
-      val cx = xC(cursor)
-      val tx = if (cx >= x0 && cx < x0 + 14 * k) cx + 5 * k else x0 + 6 * k
-      clipRect(x0, top, x1 - 4 * k, top + 16 * k) {
+      val tx = if (xc >= x0 && xc < x0 + 14 * k) xc + 5 * k else x0 + 6 * k
+      clipRect(x0, top, g.laneEnd(lane) - 4 * k, top + 16 * k) {
         text(measurer, "${Vigil.levelShort(lane.warning.level)} · ${Vigil.label(lane.warning)}", tx, top + 12 * k, VigieColors.OnPill, size = 11f, bold = true)
       }
-    }
-    if (lanes.size > VIGIL_LANES) {
-      text(measurer, "+${lanes.size - VIGIL_LANES}", 12 * k, yv(VIGIL_TOP + 14f + VIGIL_LANE * (VIGIL_LANES - 1)), VigieColors.Text3)
     }
   } else {
     val untimed = Vigil.untimed(report.view.live)
@@ -448,100 +542,95 @@ private fun DrawScope.drawFrise(
         Vigil.Status.ExpiredUnknown -> w.vigilExpiredUnknown to VigieColors.Text3
         Vigil.Status.StatusUnknown -> w.vigilUnknown to VigieColors.Text3
       }
-    text(measurer, line, lineX, yv(VIGIL_TOP + 14f), lineColor)
+    text(measurer, line, lineX, g.yv(VIGIL_TOP + 14f), lineColor)
   }
 
-  if (seaRows) drawSeaRows(hours, step, spot, offsetS, gx, gw, t0, t1, lineX, xc, { xT(it) }, { yb(it) }, measurer, w)
-  for (i in 0 until Frise.HOURS step 4) text(measurer, Words.hour(hours[i].timeUtc, offsetS), xC(i), yb(440f + sea), VigieColors.Text3, Anchor.Middle)
+  if (seaRows) drawSeaReading(g, spot, offsetS, lineX, xc, measurer, w)
 
   // the ring of the hour chosen and its pill
   // broken over the words of the row of the wind, on a day too far for its curve
   if (dayWind != null && hasWeather) {
-    hourRing(xc, step, y(30f), y(190f), accent)
-    hourRing(xc, step, y(232f), gridBottom, accent)
-  } else hourRing(xc, step, y(30f), gridBottom, accent)
+    hourRing(xc, g.step, g.y(30f), g.y(190f), accent)
+    hourRing(xc, g.step, g.y(232f), g.gridBottom, accent)
+  } else hourRing(xc, g.step, g.y(30f), g.gridBottom, accent)
   val word = if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS)
   val r = measurer.measure(word, TextStyle(color = pal.chosenInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
   val cw = r.size.width + 16 * k
-  val xl = (xc - cw / 2).coerceIn(6 * k, width - cw - 6 * k)
-  drawRoundRect(accent.copy(alpha = CHOSEN_VEIL), Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
-  drawRoundRect(accent, Offset(xl, y(6f)), Size(cw, 22 * k), CornerRadius(11 * k), style = Stroke(1.5f * k))
-  drawText(r, topLeft = Offset(xl + 8 * k, y(6f) + (22 * k - r.size.height) / 2))
+  val xl = (xc - cw / 2).coerceIn(6 * k, g.width - cw - 6 * k)
+  drawRoundRect(accent.copy(alpha = CHOSEN_VEIL), Offset(xl, g.y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
+  drawRoundRect(accent, Offset(xl, g.y(6f)), Size(cw, 22 * k), CornerRadius(11 * k), style = Stroke(1.5f * k))
+  drawText(r, topLeft = Offset(xl + 8 * k, g.y(6f) + (22 * k - r.size.height) / 2))
+}
+
+/** The tide of the favourite spot between the API's extremes: the height in px of a level, and the points of its curve. */
+private class TideCurve(val yT: (Double) -> Float, val pts: List<Offset>)
+
+private fun FriseGeometry.tide(spot: SpotHours?): TideCurve? {
+  val extremes = spot?.tide.orEmpty()
+  if (extremes.size < 2) return null
+  val lo = extremes.minOf { it.heightM }
+  val hi = extremes.maxOf { it.heightM }
+  val hh = 32 * k
+  val yT = { m: Double -> yb(258f) + hh - ((m - lo) / (if (hi > lo) hi - lo else 1.0)).toFloat() * hh }
+  val pts = (0..72).mapNotNull { j -> val t = t0 + (t1 - t0) * j / 72; Frise.tideHeight(extremes, t)?.let { Offset(xT(t), yT(it)) } }
+  return if (pts.size >= 2) TideCurve(yT, pts) else null
 }
 
 /** The rows of the sea under the warnings: the tide, the coastal warning and the three activities of the favourite spot. */
-private fun DrawScope.drawSeaRows(
-  hours: List<FriseHour>,
-  step: Float,
-  spot: SpotHours?,
-  offsetS: Int,
-  gx: Float,
-  gw: Float,
-  t0: Long,
-  t1: Long,
-  lineX: Float,
-  xc: Float,
-  xT: (Long) -> Float,
-  yb: (Float) -> Float,
-  measurer: TextMeasurer,
-  w: FriseWords,
-) {
+private fun DrawScope.drawSeaGround(g: FriseGeometry, hours: List<FriseHour>, spot: SpotHours?, measurer: TextMeasurer, w: FriseWords) {
   val k = density
-  fun rowName(word: String, baseline: Float) = text(measurer, word, 12 * k, baseline, VigieColors.Text2)
 
-  // tide of the favourite spot: half cosine between the API's extremes, their times written
-  rowName(w.tide, yb(276f))
-  val extremes = spot?.tide.orEmpty()
-  val tidePts =
-    if (extremes.size >= 2) {
-      val lo = extremes.minOf { it.heightM }
-      val hi = extremes.maxOf { it.heightM }
-      val top = yb(258f)
-      val hh = 32 * k
-      fun yT(m: Double) = top + hh - ((m - lo) / (if (hi > lo) hi - lo else 1.0)).toFloat() * hh
-      val pts = (0..72).mapNotNull { j -> val t = t0 + (t1 - t0) * j / 72; Frise.tideHeight(extremes, t)?.let { Offset(xT(t), yT(it)) } }
-      if (pts.size >= 2) {
-        val fill = smoothPath(pts).apply {
-          lineTo(pts.last().x, top + hh)
-          lineTo(pts.first().x, top + hh)
-          close()
-        }
-        drawPath(fill, Brush.verticalGradient(listOf(VigieColors.Water.copy(alpha = 0.42f), VigieColors.Water.copy(alpha = 0.04f)), startY = top, endY = top + hh))
-        drawPath(smoothPath(pts), VigieColors.Water, style = Stroke(2.5f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        for (e in extremes) {
-          if (e.timeUtc < t0 || e.timeUtc > t1) continue
-          val xe = xT(e.timeUtc).coerceIn(gx + 16 * k, gx + gw - 16 * k)
-          val ye = yT(e.heightM)
-          text(measurer, Words.clock(e.timeUtc, offsetS), xe, if (e.high) ye - 8 * k else ye + 18 * k, VigieColors.Text, Anchor.Middle, avoid = xc)
-        }
-      }
-      pts
-    } else emptyList()
-  if (tidePts.size < 2) text(measurer, if (spot == null) w.unread else w.noTide, lineX, yb(276f), VigieColors.Text3)
+  // tide of the favourite spot: half cosine between the API's extremes
+  rowName(measurer, w.tide, g.yb(276f))
+  g.tide(spot)?.let { tide ->
+    val top = g.yb(258f)
+    val foot = top + 32 * k
+    val fill = smoothPath(tide.pts).apply {
+      lineTo(tide.pts.last().x, foot)
+      lineTo(tide.pts.first().x, foot)
+      close()
+    }
+    drawPath(fill, Brush.verticalGradient(listOf(VigieColors.Water.copy(alpha = 0.42f), VigieColors.Water.copy(alpha = 0.04f)), startY = top, endY = foot))
+    drawPath(smoothPath(tide.pts), VigieColors.Water, style = Stroke(2.5f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
+  }
 
   // official coastal warning over the favourite spot: a bar per warning, its colour word written on it
-  rowName(w.coast, yb(332f))
-  when {
-    spot == null || !spot.vigilanceKnown -> text(measurer, w.unread, lineX, yb(332f), VigieColors.Text3)
-    spot.alerts.isEmpty() -> text(measurer, w.noAlert, lineX, yb(332f), VigieColors.Text3)
-    else ->
-      for (a in spot.alerts) {
-        val s = max(a.startUtc ?: t0, t0)
-        val e = min(a.endUtc ?: t1, t1)
-        if (e <= s) continue
-        drawRoundRect(VigieColors.warning(a.level), Offset(xT(s), yb(320f)), Size(xT(e) - xT(s), 16 * k), CornerRadius(6 * k))
-        text(measurer, Words.warningLevel(a.level), xT(s) + 6 * k, yb(332f), VigieColors.OnPill, size = 11f)
-      }
-  }
+  rowName(measurer, w.coast, g.yb(332f))
+  if (spot != null && spot.vigilanceKnown)
+    for (a in spot.alerts) {
+      val s = max(a.startUtc ?: g.t0, g.t0)
+      val e = min(a.endUtc ?: g.t1, g.t1)
+      if (e <= s) continue
+      drawRoundRect(VigieColors.warning(a.level), Offset(g.xT(s), g.yb(320f)), Size(g.xT(e) - g.xT(s), 16 * k), CornerRadius(6 * k))
+      text(measurer, Words.warningLevel(a.level), g.xT(s) + 6 * k, g.yb(332f), VigieColors.OnPill, size = 11f)
+    }
 
   // the three activities of the favourite spot, one cell per hour (night and unknown in grey)
   Frise.ACTIVITIES.forEachIndexed { r, id ->
-    rowName(Words.activityShort(id), yb(362f + 28 * r))
+    rowName(measurer, Words.activityShort(id), g.yb(362f + 28 * r))
     hours.forEachIndexed { i, h ->
       val v = h.verdicts[id]
       val col = if (v == null) VigieColors.Rule.copy(alpha = 0.55f) else VigieColors.verdict(v)
-      drawRoundRect(col, Offset(gx + i * step + 0.75f * k, yb(350f + 28 * r)), Size(step - 1.5f * k, 15 * k), CornerRadius(4 * k))
+      drawRoundRect(col, Offset(g.gx + i * g.step + 0.75f * k, g.yb(350f + 28 * r)), Size(g.step - 1.5f * k, 15 * k), CornerRadius(4 * k))
     }
+  }
+}
+
+/** The words of the rows of the sea that make way for the hour chosen: the times of the tide, what is not known. */
+private fun DrawScope.drawSeaReading(g: FriseGeometry, spot: SpotHours?, offsetS: Int, lineX: Float, xc: Float, measurer: TextMeasurer, w: FriseWords) {
+  val k = density
+  val tide = g.tide(spot)
+  if (tide == null) text(measurer, if (spot == null) w.unread else w.noTide, lineX, g.yb(276f), VigieColors.Text3)
+  else
+    for (e in spot?.tide.orEmpty()) {
+      if (e.timeUtc < g.t0 || e.timeUtc > g.t1) continue
+      val xe = g.xT(e.timeUtc).coerceIn(g.gx + 16 * k, g.gx + g.gw - 16 * k)
+      val ye = tide.yT(e.heightM)
+      text(measurer, Words.clock(e.timeUtc, offsetS), xe, if (e.high) ye - 8 * k else ye + 18 * k, VigieColors.Text, Anchor.Middle, avoid = xc)
+    }
+  when {
+    spot == null || !spot.vigilanceKnown -> text(measurer, w.unread, lineX, g.yb(332f), VigieColors.Text3)
+    spot.alerts.isEmpty() -> text(measurer, w.noAlert, lineX, g.yb(332f), VigieColors.Text3)
   }
 }
 
