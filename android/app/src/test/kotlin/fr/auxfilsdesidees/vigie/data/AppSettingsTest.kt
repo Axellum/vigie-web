@@ -21,6 +21,25 @@ class AppSettingsTest {
   }
 
   @Test
+  fun `a unit of the wind chosen in the settings replaces the one touched on the map before`() {
+    val kept = mutableMapOf(AppSettingsStore.MAP_WIND_KEY to "kn")
+    val kv =
+      object : KeyValue {
+        override fun read(key: String): String? = kept[key]
+
+        override fun write(key: String, value: String) {
+          kept[key] = value
+        }
+      }
+    val store = AppSettingsStore(kv)
+    // Another setting leaves the map alone.
+    store.set(store.settings.value.copy(temp = TempUnit.F))
+    assertEquals("kn", kept[AppSettingsStore.MAP_WIND_KEY])
+    store.set(store.settings.value.copy(wind = WindUnit.Mph))
+    assertEquals(null, WindUnit.of(kept[AppSettingsStore.MAP_WIND_KEY]))
+  }
+
+  @Test
   fun `every choice is read back`() {
     val s =
       AppSettings(

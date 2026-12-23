@@ -216,12 +216,17 @@ class AppSettingsStore(private val kv: KeyValue) {
   val settings: StateFlow<AppSettings> = state.asStateFlow()
 
   fun set(settings: AppSettings) {
+    // The unit chosen last wins: the one touched on the map before is forgotten when another is chosen in the settings.
+    if (settings.wind != state.value.wind) kv.write(MAP_WIND_KEY, "")
     state.value = settings
     kv.write(KEY, AppSettings.encode(settings))
   }
 
   companion object {
     private const val KEY = "app_settings"
+
+    /** The unit of the wind touched on the map, which the map prefers to the one of the settings. */
+    const val MAP_WIND_KEY = "map_wind_unit"
 
     @Volatile private var shared: AppSettingsStore? = null
 
