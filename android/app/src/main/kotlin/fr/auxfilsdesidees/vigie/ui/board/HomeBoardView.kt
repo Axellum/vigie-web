@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.R
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -332,7 +334,11 @@ private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette
   fun sz(n: Int) = (n * z).roundToInt().toFloat()
   val measurer = rememberTextMeasurer()
   when (g.kind) {
-    HomeBoard.GaugeKind.Wind -> sz(28).let { s -> Canvas(Modifier.size(s.dp)) { compass(measurer, pal, s, g.deg, col) } }
+    HomeBoard.GaugeKind.Wind -> sz(28).let { s ->
+      // Where the wind comes from, for a screen reader, when the words beside the dial leave it to the dial.
+      val from = g.deg?.let(HomeBoard::sector)?.takeUnless { g.sub.startsWith(it) }
+      Canvas(Modifier.size(s.dp).then(if (from != null) Modifier.semantics { contentDescription = from } else Modifier)) { compass(measurer, pal, s, g.deg, col) }
+    }
     HomeBoard.GaugeKind.Pressure -> sz(30).let { s -> Canvas(Modifier.size(s.dp, (s * 0.58f).roundToInt().dp)) { baroDial(pal, s, g.level) } }
     HomeBoard.GaugeKind.Humidity -> sz(24).let { s -> Canvas(Modifier.size(s.dp)) { dropGauge(s, g.level, col) } }
     HomeBoard.GaugeKind.Air -> sz(26).let { s -> Canvas(Modifier.size(s.dp)) { airRing(pal, s, g.level.toInt()) } }

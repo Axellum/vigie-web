@@ -228,17 +228,20 @@ object HomeBoard {
 
   /**
    * The gust to come when it is well above the one of now: 40 km/h or more, and 10 km/h more than now (« raf. 80 à 21 h », the hour
-   * it falls in). Null otherwise, and for a gust already under way. The quarter hours of AROME-PI end after five hours or so: the
+   * it falls in, or « à 21 h 45 » within the hour under way). Null otherwise, and for a gust already under way. The quarter hours of AROME-PI end after five hours or so: the
    * hours after them are read too, up to the twelfth.
    */
   fun gustAhead(p: PointNow, now: Long): String? {
-    val near = gustPeak(p, now) ?: return null
-    val end = p.shortTerm?.steps.orEmpty().filter { it.gustKmh != null }.maxOfOrNull { it.timeUtc + 900 } ?: 0
-    val later = currentHours(p, now).take(12).filter { it.gustKmh != null && it.timeUtc >= end }.maxByOrNull { it.gustKmh!! }
-    val (v, at) = later?.takeIf { it.gustKmh!! > near.first }?.let { it.gustKmh!! to it.timeUtc } ?: near
-    if (at <= now || v < 40 || v < (p.gustKmh ?: p.windKmh ?: 0.0) + 10) return null
+    val steps = p.shortTerm?.steps.orEmpty().filter { it.gustKmh != null }
+    val end = steps.maxOfOrNull { it.timeUtc + 900 } ?: 0
+    val near = steps.map { it.gustKmh!! to it.timeUtc }
+    val later = currentHours(p, now).take(12).filter { it.gustKmh != null && it.timeUtc >= end }.map { it.gustKmh!! to it.timeUtc }
+    // Those still to come only: the one under way would hide the next.
+    val (v, at) = (near + later).filter { it.second > now }.maxByOrNull { it.first } ?: return null
+    if (v < 40 || v < (p.gustKmh ?: p.windKmh ?: 0.0) + 10) return null
+    // The hour it falls in, or its own minute when that hour has begun.
     val hour = at - Math.floorMod(at + p.utcOffsetS, 3600L)
-    return "${gustsAbbr()} ${Units.windFigure(v)} ${Lang.pick("à", "at")} ${hm(maxOf(hour, now - Math.floorMod(now, 60L)), p.utcOffsetS)}"
+    return "${gustsAbbr()} ${Units.windFigure(v)} ${Lang.pick("à", "at")} ${hm(if (hour > now) hour else at, p.utcOffsetS)}"
   }
 
   /** The trend of the pressure, the rule of the Vigie site: 1 hPa or more in 3 hours. « ↗ », « ↘ », « → » or nothing. */
