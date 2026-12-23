@@ -105,6 +105,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -800,6 +801,14 @@ fun SeaMapScreen(
     // buttons. It is drawn over them, and what it hid there could not be reached.
     val summary = if (routeState.plan != null && sheet == null) routeBottomOverlayPx else 0
     val typing = WindowInsets.isImeVisible
+    // What the phone's own bars leave of the window: on a recent Android, the size of the configuration counts them.
+    val window = LocalWindowInfo.current.containerSize
+    val phoneBars = WindowInsets.systemBars
+    val roomWidth = with(density) { (window.width - phoneBars.getLeft(this, LayoutDirection.Ltr) - phoneBars.getRight(this, LayoutDirection.Ltr)).toDp() }
+    val roomHeight = with(density) { (window.height - phoneBars.getTop(this) - phoneBars.getBottom(this)).toDp() }
+    // Sideways, the menu stands between the search and the round buttons, where the window is wide enough for both.
+    val besideMenu = roomWidth - MENU_WIDTH - MENU_SIDE
+    val barWidth = if (menuOpen && besideMenu >= 340.dp) minOf(540.dp, besideMenu) else 540.dp
     val buttons = WindowInsets.navigationBars.add(WindowInsets(bottom = FOOT_BUTTONS)).getBottom(density)
     val foot = WindowInsets(bottom = if (routeState.active) tripFoot(summary, buttons, wide = wide, typing = typing) else 0)
     Column(
@@ -816,13 +825,13 @@ fun SeaMapScreen(
           viewModel = viewModel,
           onMe = { lat, lon -> me = lat to lon },
           onNote = { msg -> note = Note(msg) },
-          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier),
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = minOf(520.dp, barWidth)) else Modifier),
         )
       } else {
         TopBar(
           viewModel = viewModel,
           onBack = onBack,
-          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = 540.dp) else Modifier),
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = barWidth) else Modifier),
           trailing = { RouteEntryChip(active = false) { viewModel.setRouteMode(true) } },
         ) { hit ->
           menuOpen = false
@@ -935,7 +944,7 @@ fun SeaMapScreen(
           RouteBottomSummary(routeState, viewModel, onNote = { msg -> note = Note(msg) })
         } else {
           // Sideways, the menu has the map's height but for the bars, its lines a little closer: all of them fit.
-          val menuHeight = LocalConfiguration.current.screenHeightDp.let { if (wide) it.dp - 40.dp else it.dp * 0.62f }
+          val menuHeight = if (wide) roomHeight - 16.dp else LocalConfiguration.current.screenHeightDp.dp * 0.62f
           val menu: @Composable (Modifier) -> Unit = { m ->
             CompositionLocalProvider(LocalMenuLine provides if (wide) 44.dp else 48.dp) {
             MapMenu(
@@ -977,7 +986,8 @@ fun SeaMapScreen(
                   page = MenuPage.Towns
                 }
               }
-              if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+              // On a phone held sideways, a trip being asked takes its place; a tablet has room for both.
+              if (weather.timeline && rainShown && !(routeState.active && wide && roomHeight < 480.dp)) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
               // Upright, the menu takes its place, and so does a trip being asked: there is no room for both.
               if (tide.on && !routeState.active && (wide || !menuOpen)) {
                 TideBar(
@@ -2362,6 +2372,9 @@ private const val FAR = 1e6f
 
 /** The width of the map's menu. */
 private val MENU_WIDTH = 300.dp
+
+/** Sideways, what is right of the menu, the round buttons and the gaps, less the margin of the search. */
+private val MENU_SIDE = 68.dp
 
 /** The height of the two round buttons at the foot of the map, with their gaps. */
 private val FOOT_BUTTONS = 132.dp

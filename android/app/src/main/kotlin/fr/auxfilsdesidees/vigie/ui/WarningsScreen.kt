@@ -204,7 +204,7 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, f
   if (!open || cards.isEmpty()) return
   cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
   Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(cards)))
-  Vigil.fullCredits(cards, warnings?.disclaimer).forEach { Credits(it) }
+  Vigil.fullCredits(cards, warnings?.disclaimer, off).forEach { Credits(it) }
 }
 
 @Composable
@@ -301,10 +301,10 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val shown = Vigil.credited(report)
     if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
-      // their last update) stay one touch away, word for word.
+      // their last update) stay one touch away, word for word but for that date.
       BlockTitle(stringResource(R.string.vigil_sources))
       Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(shown)))
-      val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer)
+      val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer, off)
       if (full.isNotEmpty()) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         TextLink(stringResource(if (expanded) R.string.vigil_credit_fold else R.string.vigil_credit_full)) { expanded = !expanded }

@@ -516,7 +516,8 @@ private fun DrawScope.drawFriseReading(
     }
   }
 
-  // the level and the phenomenon of each warning written on its lane (the widget's words); a warning without hours (a river
+  // the level and the phenomenon of each warning written on its lane (the widget's words), or the phenomenon alone where they have no
+  // room, as the lane has the colour of the level; a warning without hours (a river
   // in flood) is on the banner of the Accueil, named here
   if (lanes.isNotEmpty()) {
     lanes.take(VIGIL_LANES).forEachIndexed { j, lane ->
@@ -524,8 +525,16 @@ private fun DrawScope.drawFriseReading(
       val x0 = g.xT(lane.start)
       // the words start after the cursor when it stands at the start of the lane (a warning already in force, read now)
       val tx = if (xc >= x0 && xc < x0 + 14 * k) xc + 5 * k else x0 + 6 * k
-      clipRect(x0, top, g.laneEnd(lane) - 4 * k, top + 16 * k) {
-        text(measurer, "${Vigil.levelShort(lane.warning.level)} · ${Vigil.label(lane.warning)}", tx, top + 12 * k, VigieColors.OnPill, size = 11f, bold = true)
+      val room = (g.laneEnd(lane) - 5 * k - tx).toInt()
+      // Under three letters or so, the colour alone.
+      if (room >= 22 * k) {
+        val style = TextStyle(color = VigieColors.OnPill, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        val label = Vigil.label(lane.warning)
+        val whole = measurer.measure("${Vigil.levelShort(lane.warning.level)} · $label", style, maxLines = 1, softWrap = false)
+        val r =
+          if (whole.size.width <= room) whole
+          else measurer.measure(label, style, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = room))
+        clipRect(x0, top, g.laneEnd(lane), top + 16 * k) { drawText(r, topLeft = Offset(tx, top + 12 * k - r.firstBaseline)) }
       }
     }
   } else {

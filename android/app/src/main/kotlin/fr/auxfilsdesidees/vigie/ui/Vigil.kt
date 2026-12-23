@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import java.time.OffsetDateTime
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -286,11 +287,23 @@ object Vigil {
 
   /**
    * The issuers' own credits, word for word, each once: the API joins several with « | » (« Source: Météo-France… |
-   * Source: Vigicrues… »), and the same one comes back on every warning of a source; then the API's disclaimer.
+   * Source: Vigicrues… »), and the same one comes back on every warning of a source; then the API's disclaimer. The time the API adds
+   * to them is said as the rest of the page, in the hour of the place ([updatedHere]).
    */
-  fun fullCredits(live: List<Vigilance>, disclaimer: String?): List<String> =
+  fun fullCredits(live: List<Vigilance>, disclaimer: String?, offsetS: Int): List<String> =
     (live.mapNotNull { it.attribution }.flatMap { it.split(" | ") } + listOfNotNull(disclaimer))
-      .map { it.trim() }
+      .map { updatedHere(it.trim(), offsetS) }
       .filter { it.isNotEmpty() }
       .distinct()
+
+  private val UPDATED = Regex("""Last update( of the flow)?: (\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-][\d:]+))""")
+
+  /** « Last update: 2026-12-23T15:00:07Z », written by the API in English and in universal time: « Dernière mise à jour : mer. 23 déc., 16 h 00 ». */
+  internal fun updatedHere(credit: String, offsetS: Int): String =
+    UPDATED.replace(credit) { m ->
+      val at = runCatching { OffsetDateTime.parse(m.groupValues[2]).toEpochSecond() }.getOrNull() ?: return@replace m.value
+      val said = "${dateShort(Words.dayKey(at, offsetS))}, ${Words.clock(at, offsetS)}"
+      val flow = m.groupValues[1]
+      Lang.pick(if (flow.isEmpty()) "Dernière mise à jour : $said" else "Dernière mise à jour des débits : $said", "Last update$flow: $said")
+    }
 }
