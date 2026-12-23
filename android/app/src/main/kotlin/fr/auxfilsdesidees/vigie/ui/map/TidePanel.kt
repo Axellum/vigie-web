@@ -182,7 +182,11 @@ internal fun TideBar(
     FoldHandle(folded, onFold)
     val wait = waiting(tide)
     if (folded) {
-      if (wait != null) TideNote(stringResource(wait), Modifier.padding(bottom = 8.dp)) else TideTime(tide, model, said = true)
+      if (wait != null) TideNote(stringResource(wait), Modifier.padding(bottom = 8.dp))
+      else {
+        if (tide.lost) TideNote(stringResource(R.string.map_tides_failed))
+        TideTime(tide, model, said = true)
+      }
     } else WholeBar(tide, model, lightMap, brief, wait, onMore)
   }
 }
