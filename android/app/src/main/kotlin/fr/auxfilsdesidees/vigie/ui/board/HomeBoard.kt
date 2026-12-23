@@ -500,17 +500,20 @@ object HomeBoard {
 
   /**
    * The tile, null without a nowcast. A reading older than half an hour (a copy kept without network) or flagged stale by the
-   * API says nothing of the hour to come: « Pluie de l’heure non lue », as the rest of the app (`RainHour`).
+   * API says nothing of the hour to come: « Pluie de l’heure non lue », as the rest of the app (`RainHour`). [clock]: the hour of
+   * the rain (« Pluie à 15 h 55 ») rather than the wait for it, which a picture left on the home screen makes false by the minute.
    */
-  fun rainTile(p: PointNow, now: Long): RainTile? {
+  fun rainTile(p: PointNow, now: Long, clock: Boolean = false): RainTile? {
     val first = nowcastFirst(p, now) ?: return null
     if (nowcastStale(p, now)) return RainTile(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
     val hour = nowcastBars(p, now)
     var bars = hour
     val wet = hour.filter { it.r > 0 }
     val snow = first >= 0 && kindAt(p, now, now + first * 60L) in SNOWY
+    val at = hour.firstOrNull { it.known && it.r > 0 && it.at > now }?.at ?: (now + first * 60L)
     var head =
-      if (Lang.en) when {
+      if (clock && first > 0) (if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")) + Lang.pick(" à ", " at ") + hm(at, p.utcOffsetS)
+      else if (Lang.en) when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "No rain in the next half hour" else "No rain in the next hour"
         first == 0 -> if (snow) "Snowing" else "Raining"
         else -> if (snow) "Snow in $first${NBSP}min" else "Rain in $first${NBSP}min"

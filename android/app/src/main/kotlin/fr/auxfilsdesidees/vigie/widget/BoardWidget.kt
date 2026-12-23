@@ -29,7 +29,7 @@ import kotlin.math.sqrt
  */
 object BoardWidget {
   /**
-   * The rain of the hour, the card's tile: [head] (« Pluie dans 40 min »), [sub] (« faible, puis modérée »), the steps still
+   * The rain of the hour, the card's tile with the hour of the rain: [head] (« Pluie à 15 h 55 »), [sub] (« faible, puis modérée »), the steps still
    * to come in mm/h and the hours written under them. An old read keeps the head « Pluie de l’heure non lue » and no bars.
    */
   data class Rain(val head: String, val sub: String, val bars: List<HomeBoard.Bar>, val marks: List<String>)
@@ -61,7 +61,7 @@ object BoardWidget {
   fun view(name: String, s: Snapshot, now: Long, town: String? = null): View {
     val p = s.point
     val base = WidgetModel.view(name, s, now)
-    val tile = HomeBoard.rainTile(p, now)
+    val tile = HomeBoard.rainTile(p, now, clock = true)
     val rain =
       when {
         tile == null -> null
