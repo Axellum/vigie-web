@@ -49,7 +49,9 @@
 	async function runSearch(q: string, ticket: number) {
 		search = 'busy';
 		try {
-			const response = await fetch(`/data/places.json?q=${encodeURIComponent(q)}`);
+			const response = await fetch(
+				`/data/places.json?q=${encodeURIComponent(q)}${lang === 'fr' ? '&first=fr' : ''}`
+			);
 			if (!response.ok) throw new Error(String(response.status));
 			const body = (await response.json()) as { places: PlaceMatch[] };
 			if (ticket !== asked) return;

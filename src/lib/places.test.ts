@@ -101,6 +101,41 @@ describe('searchPlaces', () => {
 	});
 });
 
+describe('searchPlaces with France first', () => {
+	const first = (q: string, france: boolean) => searchPlaces(entries, q, names, 8, france);
+
+	it('puts the place of France before a more populated namesake abroad, with the same places in the list', () => {
+		expect(first('Valence', false)[0].cc).toBe('ES');
+		expect(first('Valence', true)[0]).toMatchObject({ name: 'Valence', cc: 'FR' });
+		const sorted = (list: { name: string; lat: number }[]) => list.map((p) => `${p.name} ${p.lat}`).sort();
+		expect(sorted(first('Valence', true))).toEqual(sorted(first('Valence', false)));
+	});
+
+	it('keeps the exact name first: a longer name of France does not pass it', () => {
+		expect(first('Bern', true).some((p) => p.cc === 'FR')).toBe(true);
+		expect(first('Bern', true)[0]).toMatchObject({ name: 'Bern', cc: 'CH' });
+	});
+
+	it('leaves a far larger city abroad before its small namesake of France', () => {
+		for (const [q, cc] of [
+			['Montréal', 'CA'],
+			['Cologne', 'DE'],
+			['Grenade', 'ES']
+		]) {
+			expect(first(q, true)[0].cc, q).toBe(cc);
+			expect(
+				first(q, true).some((p) => p.cc === 'FR'),
+				q
+			).toBe(true);
+		}
+	});
+
+	it('counts the overseas departments as France', () => {
+		for (const q of ['Saint-Pierre', 'Saint-Denis', 'Saint-Joseph'])
+			expect(first(q, true)[0].cc, q).toBe('RE');
+	});
+});
+
 describe('nearestPlace', () => {
 	const at = (lat: number, lon: number) => nearestPlace(entries, lat, lon);
 

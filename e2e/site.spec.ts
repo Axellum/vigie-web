@@ -1775,3 +1775,17 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	await expect(row(page, 'avalanche')).toContainText('2 · Moderate', { timeout: 15_000 });
 	await expect(row(page, 'climate')).toHaveCount(0);
 });
+
+test('a search in French puts the places of France first, one in English does not', async ({
+	page,
+	request
+}) => {
+	const french = await request.get('/data/places.json?q=Valence&first=fr');
+	expect((await french.json()).places[0].cc).toBe('FR');
+	// A search is no choice of a language: nothing is kept in a cookie.
+	expect(french.headers()['set-cookie']).toBeUndefined();
+	expect((await (await request.get('/data/places.json?q=Valence')).json()).places[0].cc).toBe('ES');
+	await page.goto('/near');
+	await page.locator('#place-search').fill('Valence');
+	await expect(page.locator('.search .results li').first()).toContainText('France');
+});

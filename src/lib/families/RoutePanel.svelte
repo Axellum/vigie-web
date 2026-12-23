@@ -127,7 +127,9 @@
 
 	async function runPlaceSearch(index: number, q: string, ticket: number) {
 		try {
-			const res = await fetch(`/data/places.json?q=${encodeURIComponent(q)}`);
+			const res = await fetch(
+				`/data/places.json?q=${encodeURIComponent(q)}${lang === 'fr' ? '&first=fr' : ''}`
+			);
 			if (!res.ok) throw new Error(String(res.status));
 			const body = (await res.json()) as { places?: PlaceMatch[] };
 			if (tickets.get(index) !== ticket) return;
