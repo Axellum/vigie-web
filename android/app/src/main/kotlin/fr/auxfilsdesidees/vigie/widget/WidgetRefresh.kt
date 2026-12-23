@@ -14,6 +14,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -60,6 +61,7 @@ object WidgetRefresh {
   private const val PERIODIC = "vigie-widgets"
   private const val NOW = "vigie-widgets-now"
   private const val AGEING = "vigie-widgets-ageing"
+  private const val WAITING = "vigie-widgets-network"
 
   /** A copy younger than this is not read again by the refresh (the app may just have read it), but for its rain ([rainPace]). */
   internal const val FRESH_S = 15 * 60L
@@ -90,6 +92,22 @@ object WidgetRefresh {
       .setInitialDelay(delayMs.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
       .setInputData(workDataOf(RefreshWorker.AGEING to true))
       .build()
+
+  /**
+   * The read that waits for the network, asked by a refresh that had none. The system lets a sleeping phone (Doze) run the widgets'
+   * work, without network: they said the age of their copy, and went on saying it for up to half an hour once the phone was awake.
+   */
+  internal fun waitingRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<RefreshWorker>()
+      .setConstraints(networkConstraints())
+      .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+      .setInputData(workDataOf(RefreshWorker.WAITING to true))
+      .build()
+
+  /** One at a time: the refreshes of a night without network leave a single read for the morning. */
+  internal fun waitForNetwork(context: Context) {
+    WorkManager.getInstance(context).enqueueUniqueWork(WAITING, ExistingWorkPolicy.KEEP, waitingRequest())
+  }
 
   /**
    * When the first of the copies read at [readsUtc] (the server's times, in seconds) turns old after [nowMs], in epoch
@@ -183,7 +201,8 @@ object WidgetRefresh {
    * drawn again ([readThenDraw]), so that it says its age then, without network, rather than at the next half-hourly work,
    * up to half an hour later. The same work comes earlier when the rain a widget announces begins or ends ([RainFirst.turns]:
    * « Pluie à 15 h 55 » is false from 15:55 on) and, while there is rain, to read it again and move its bars
-   * ([nextRainRead]). A phone in deep sleep (Doze) is not woken: the system holds the work until it wakes, then runs it.
+   * ([nextRainRead]). A phone in deep sleep (Doze) is not woken: the system holds the work until it wakes, or lets it run without
+   * network ([waitingRequest]).
    * Each drawing replaces the time asked before.
    */
   private suspend fun scheduleAgeing(context: Context, keys: Set<String>) {
@@ -561,8 +580,11 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
   override suspend fun doWork(): Result {
     val app = applicationContext
     val placed = inputData.getInt(PLACED, AppWidgetManager.INVALID_APPWIDGET_ID)
+    val waiting = inputData.getBoolean(WAITING, false)
     return work(
-      ageing = inputData.getBoolean(AGEING, false),
+      ageing = waiting || inputData.getBoolean(AGEING, false),
+      waiting = waiting,
+      attempt = runAttemptCount,
       online = WidgetRefresh.online(app),
       refresh = { online, aged ->
         if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetRefresh.refreshPlaced(app, placed, online)
@@ -572,6 +594,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       warm = { MapWarm.warm(app) },
       // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
       hello = { Hello.once(app, Hello.WIDGET) },
+      waitForNetwork = { WidgetRefresh.waitForNetwork(app) },
     )
   }
 
@@ -582,11 +605,19 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     /** A copy turned old: its places are read first when online, then every widget is drawn ([WidgetRefresh.ageingRequest]). */
     const val AGEING = "ageing"
 
+    /** The read that waited for the network ([WidgetRefresh.waitingRequest]). */
+    const val WAITING = "waiting"
+
+    /** How many times the read that waited is tried on a network not yet found to reach the Internet, thirty seconds apart. */
+    internal const val TRIES = 4
+
     /**
      * What a run does, apart from Android (tested on the JVM). The widgets are refreshed: when a copy turned old ([ageing]),
      * read first on a network that reaches the Internet ([online]) and then drawn, else drawn first and then read; and on
-     * such a network the half-hourly work also reads the sea map and says the hello of the day. A success every time: a read
-     * that failed keeps its copy, with its age, and the next half hour tries again; a retry would only keep the phone awake.
+     * such a network the half-hourly work also reads the sea map and says the hello of the day. Not online, a read is left
+     * waiting for the network ([waitForNetwork]). That one ([waiting]) leaves no other: it is tried again while the network
+     * settles, [TRIES] times. Else a success every time: a read that failed keeps its copy, with its age, and the next half
+     * hour tries again; a retry would only keep the phone awake.
      */
     internal suspend fun work(
       ageing: Boolean,
@@ -594,8 +625,13 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       refresh: suspend (online: Boolean, aged: Boolean) -> Unit,
       warm: suspend () -> Unit,
       hello: suspend () -> Unit,
+      waiting: Boolean = false,
+      attempt: Int = 0,
+      waitForNetwork: () -> Unit = {},
     ): ListenableWorker.Result {
+      if (waiting && !online) return if (attempt + 1 < TRIES) ListenableWorker.Result.retry() else ListenableWorker.Result.success()
       refresh(online, ageing)
+      if (!online) waitForNetwork()
       if (online && !ageing) {
         warm()
         hello()

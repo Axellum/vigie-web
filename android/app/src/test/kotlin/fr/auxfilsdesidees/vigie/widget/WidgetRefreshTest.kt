@@ -35,6 +35,23 @@ class WidgetRefreshTest {
   }
 
   @Test
+  fun `a refresh without network leaves a read that waits for it, and that read leaves no other`() = runTest {
+    val steps = mutableListOf<String>()
+    suspend fun run(online: Boolean, waiting: Boolean = false, attempt: Int = 0) =
+      RefreshWorker.work(ageing = true, online, { on, _ -> steps += "refresh $on" }, {}, {}, waiting, attempt) { steps += "wait" }
+    assertEquals(ListenableWorker.Result.success(), run(online = false))
+    assertEquals(listOf("refresh false", "wait"), steps)
+    steps.clear()
+    // The network is there but not yet found to reach the Internet: tried again a few times, then left to the half-hourly work.
+    assertEquals(ListenableWorker.Result.retry(), run(online = false, waiting = true))
+    assertEquals(ListenableWorker.Result.success(), run(online = false, waiting = true, attempt = RefreshWorker.TRIES - 1))
+    assertEquals(emptyList<String>(), steps)
+    run(online = true, waiting = true)
+    assertEquals(listOf("refresh true"), steps)
+    assertEquals(NetworkType.CONNECTED, WidgetRefresh.waitingRequest().workSpec.constraints.requiredNetworkType)
+  }
+
+  @Test
   fun `without network the widgets are drawn from their copies, and nothing is read`() = runTest {
     val steps = mutableListOf<String>()
     WidgetRefresh.drawThenRead(online = false, draw = { steps += "draw" }, read = { steps += "read"; true })
