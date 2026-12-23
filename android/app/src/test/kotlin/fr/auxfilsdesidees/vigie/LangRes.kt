@@ -26,6 +26,9 @@ object LangRes {
     return { id -> name(id).let { n -> maps.firstNotNullOfOrNull { it[n] } } }
   }
 
+  /** A string as a resource file writes it, its escaped apostrophes undone. */
+  fun text(dir: String, name: String): String = strings(dir).getValue(name).replace("\\'", "'")
+
   /** The phone in English. */
   fun english() = Lang.sync(reader("values-en", "values"))
 
