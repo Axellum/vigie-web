@@ -438,30 +438,31 @@ internal fun RouteTopPanel(
           }
         }
       }
+    }
 
-      if (route.loadingImport || route.loadingPlan || route.loadingWeather) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-          Text(
-            stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
-            color = VigieColors.Text2,
-            fontSize = 12.sp,
-          )
+    // Under what scrolls, always in sight: the answer to « Calculer ».
+    if (route.loadingImport || route.loadingPlan || route.loadingWeather) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+        Text(
+          stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
+          color = VigieColors.Text2,
+          fontSize = 12.sp,
+        )
+      }
+    }
+
+    route.errorCode?.let { code ->
+      val msg =
+        when (code) {
+          "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
+          "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
+          "here_unavailable" -> stringResource(R.string.route_err_here)
+          "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
+          "weather_failed" -> stringResource(R.string.route_err_weather)
+          else -> stringResource(R.string.route_err_plan)
         }
-      }
-
-      route.errorCode?.let { code ->
-        val msg =
-          when (code) {
-            "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
-            "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
-            "here_unavailable" -> stringResource(R.string.route_err_here)
-            "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
-            "weather_failed" -> stringResource(R.string.route_err_weather)
-            else -> stringResource(R.string.route_err_plan)
-          }
-        Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
-      }
+      Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
     }
   }
 }
