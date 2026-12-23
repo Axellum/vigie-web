@@ -24,16 +24,21 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -210,6 +215,7 @@ import org.maplibre.android.maps.Style
  * draws it, or the town's weather as the Accueil. Its star follows it ([Favourites]): the Accueil, the Mer tab and the
  * widgets read it, and a note says where it went, with « Annuler » for six seconds.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeaMapScreen(
   viewModel: SeaMapViewModel,
@@ -787,7 +793,18 @@ fun SeaMapScreen(
 
     // Only the search at the top: every other control is under the menu's button, at the foot of the map.
     val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-    Column(Modifier.zIndex(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)) {
+    // It stops over what is at the foot of the map: the phone's bar or keyboard, and with a trip its summary or, upright, the two
+    // buttons. It is drawn over them, and what it hid there could not be reached.
+    val summary = if (routeState.plan != null && sheet == null) routeBottomOverlayPx else 0
+    val typing = WindowInsets.isImeVisible
+    val buttons = WindowInsets.navigationBars.add(WindowInsets(bottom = FOOT_BUTTONS)).getBottom(density)
+    val foot = WindowInsets(bottom = if (routeState.active) tripFoot(summary, buttons, wide = wide, typing = typing) else 0)
+    Column(
+      Modifier.zIndex(1f)
+        .fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).union(WindowInsets.ime).union(foot))
+        .padding(top = 6.dp)
+    ) {
       if (routeState.active) {
         RouteTopPanel(
           route = routeState,
@@ -796,13 +813,13 @@ fun SeaMapScreen(
           viewModel = viewModel,
           onMe = { lat, lon -> me = lat to lon },
           onNote = { msg -> note = Note(msg) },
-          modifier = if (wide) Modifier.widthIn(max = 520.dp) else Modifier,
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = 520.dp) else Modifier),
         )
       } else {
         TopBar(
           viewModel = viewModel,
           onBack = onBack,
-          modifier = if (wide) Modifier.widthIn(max = 540.dp) else Modifier,
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = 540.dp) else Modifier),
           trailing = { RouteEntryChip(active = false) { viewModel.setRouteMode(true) } },
         ) { hit ->
           menuOpen = false
@@ -818,7 +835,7 @@ fun SeaMapScreen(
           )
         }
       }
-      if (pickHint && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
+      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
       // The foot of the search, where the towns' pills may begin.
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {
@@ -1087,6 +1104,18 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
     }
   }
 }
+
+/**
+ * What the trip's panel leaves free at the foot of the map, in pixels: its [summary] when there is one, else, upright, the round
+ * [buttons]. While [typing] it may cover them: over a keyboard there is no room for both, and the lines being filled come first.
+ */
+internal fun tripFoot(summary: Int, buttons: Int, wide: Boolean, typing: Boolean): Int =
+  when {
+    typing -> 0
+    summary > 0 -> summary
+    wide -> 0
+    else -> buttons
+  }
 
 internal enum class SheetSize {
   Compact,
@@ -1462,7 +1491,8 @@ private fun TopBar(
     }
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {
-      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp)) {
+      // Over the keyboard, whatever is left of the screen: the last lines are reached by scrolling.
+      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
         if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
         search.hits.forEach { hit ->
           Row(
@@ -2325,6 +2355,9 @@ private const val FAR = 1e6f
 
 /** The width of the map's menu. */
 private val MENU_WIDTH = 300.dp
+
+/** The height of the two round buttons at the foot of the map, with their gaps. */
+private val FOOT_BUTTONS = 132.dp
 
 /** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
 private val LocalMenuLine = compositionLocalOf { 48.dp }
