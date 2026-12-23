@@ -48,11 +48,11 @@ class WeatherWordsTest {
     assertEquals(listOf("0,1", "0,5", "1", "2", "64"), listOf(0.1, 0.5, 1.0, 2.0, 64.0).map(WeatherWords::rate))
     assertEquals(listOf(0, 2, 5, 8), WeatherWords.radarMarks(9))
     assertEquals(listOf(0, 2), WeatherWords.radarMarks(3))
-    assertEquals(listOf(20, 30, 40, 60), WeatherWords.windMarks(WindUnit.Kmh))
+    assertEquals(listOf(20, 29, 39, 50, 62, 75), WeatherWords.windMarks(WindUnit.Kmh))
     // The same limits in knots, as the site's legend writes them.
-    assertEquals(listOf(11, 16, 22, 32), WeatherWords.windMarks(WindUnit.Kn))
-    assertEquals("Vitesse moyenne du vent en km/h : moins de 20, 20 à 30, 30 à 40, 40 à 60, 60 et plus.", WeatherWords.windLegend(WindUnit.Kmh))
-    assertEquals("Vitesse moyenne du vent en nœuds : moins de 11, 11 à 16, 16 à 22, 22 à 32, 32 et plus.", WeatherWords.windLegend(WindUnit.Kn))
+    assertEquals(listOf(11, 16, 21, 27, 33, 40), WeatherWords.windMarks(WindUnit.Kn))
+    assertEquals("Vitesse moyenne du vent en km/h : moins de 20, 20 à 29, 29 à 39, 39 à 50, 50 à 62, 62 à 75, 75 et plus.", WeatherWords.windLegend(WindUnit.Kmh))
+    assertEquals("Vitesse moyenne du vent en nœuds : moins de 11, 11 à 16, 16 à 21, 21 à 27, 27 à 33, 33 à 40, 40 et plus.", WeatherWords.windLegend(WindUnit.Kn))
   }
 
   @Test

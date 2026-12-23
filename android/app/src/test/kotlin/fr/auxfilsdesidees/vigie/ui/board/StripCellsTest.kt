@@ -128,10 +128,10 @@ class StripCellsTest {
     assertEquals("#9bc4ff", hex(c[2].rain!!.colour)) // 2 mm/h: the fourth class
     assertNull(c[2].chance) // the amount, not the chance
     assertEquals("#a0ccff", hex(c[4].chance!!.colour)) // 70 %: the second step
-    assertEquals("#ccb7e9", hex(c[1].wind!!.colour)) // 45 km/h: the third step
+    assertEquals("#f5af5c", hex(c[1].wind!!.colour)) // 45 km/h: the third step
     assertEquals(c[1].wind!!.colour, c[1].wind!!.arrow)
     assertEquals("${HomeBoard.gustsAbbr()}\u00A065", c[1].gust!!.text)
-    assertEquals("#eaaecb", hex(c[1].gust!!.colour)) // 65 km/h: the fourth step
+    assertEquals("#f8acbd", hex(c[1].gust!!.colour)) // 65 km/h: the fifth step
     assertTrue(c[1].gust!!.bold)
     assertNull(c[3].wind)
     assertNull(c[3].gust) // 55 km/h with no wind to be 5 km/h above (the card's since vigie-api #404)
@@ -155,14 +155,14 @@ class StripCellsTest {
       assertNull(c[1].rain)
       assertEquals("7 h", c[1].sun!!.text)
       assertEquals("#ffb020", hex(c[1].sun!!.colour)) // 6.6 h: the third step (from 6 h)
-      assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
-      assertEquals("#eaaecb", hex(c[1].gust!!.colour))
+      assertEquals("#f5af5c", hex(c[1].wind!!.colour))
+      assertEquals("#f8acbd", hex(c[1].gust!!.colour))
       assertEquals("3\u00A0mm", c[2].rain!!.text)
       assertEquals("#b0bdf1", hex(c[2].rain!!.colour)) // its wettest hour 10 mm/h: the sixth class, not the third of 3 mm
       assertEquals(dark.t4, c[2].sun!!.colour) // no sunshine: the faintest
       if (roomy) assertEquals("#a0ccff", hex(c[2].chance!!.colour)) else assertNull(c[2].chance)
       assertNull(c[3].wind)
-      assertEquals("#93c8d6", hex(c[3].gust!!.colour)) // 25 km/h: the first step
+      assertEquals("#6fcfc0", hex(c[3].gust!!.colour)) // 25 km/h: the first step
       assertEquals(HomeBoard.dryWord(), c[3].rain!!.text)
       assertEquals(dark.t3, c[3].rain!!.colour)
       assertEquals(dark.t3, c[3].sun!!.colour) // 0.5 h: under the first step, the text's
@@ -189,9 +189,9 @@ class StripCellsTest {
     assertEquals(h.hasA, amounts + chances > 0)
     if (hourMm(h.slices, strip.slots[4].ts, strip.slots[4].ts + h.span) < 0.05) assertEquals("#a0ccff", hex(c[4].rain!!.colour))
     if (hourMm(h.slices, strip.slots[3].ts, strip.slots[3].ts + h.span) < 0.05) assertEquals(dark.t3, c[3].rain!!.colour)
-    assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
+    assertEquals("#f5af5c", hex(c[1].wind!!.colour))
     assertEquals("${HomeBoard.gustsAbbr()}\u00A065", c[1].gust!!.text)
-    assertEquals("#eaaecb", hex(c[1].gust!!.colour))
+    assertEquals("#f8acbd", hex(c[1].gust!!.colour))
     assertNull(c[3].wind)
     assertNull(c[3].gust) // no wind for it to be 5 km/h above
   }
@@ -206,8 +206,8 @@ class StripCellsTest {
       if (mm == null) assertNull(c[i].rain) else if (mm >= 0.5) assertEquals(dayRainTone(dark, h.rainPeaks[i]), c[i].rain!!.colour) else assertEquals(dark.t3, c[i].rain!!.colour)
     }
     assertEquals(HomeBoard.dayRainPeaks(p, now, ds), h.rainPeaks)
-    assertEquals("#ccb7e9", hex(c[1].wind!!.colour))
-    assertEquals("#eaaecb", hex(c[1].gust!!.colour))
+    assertEquals("#f5af5c", hex(c[1].wind!!.colour))
+    assertEquals("#f8acbd", hex(c[1].gust!!.colour))
     assertNull(c[3].wind)
   }
 

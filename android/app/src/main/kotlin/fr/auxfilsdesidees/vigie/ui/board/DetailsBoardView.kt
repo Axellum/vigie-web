@@ -51,6 +51,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -289,12 +290,12 @@ private fun QuarterBlock(q: DetailsBoard.Quarter, w: Float, pal: BoardPalette, b
         val k = density
         val cw = w / q.n
         q.gusts?.let { g ->
-          val hot = pal.gust(g.peak.v) ?: pal.text
+          val hot = pal.stripTone(Step.Gust, g.peak.v) ?: pal.text
           if (bells == null) {
             if (g.unitOnLeft) textTop(measurer, DetailsBoard.gustsUnitLabel(), 0f, 0f, 10f, pal.t4, align = -1) else textTop(measurer, DetailsBoard.gustsUnitLabel(), w, 0f, 10f, pal.t4, align = 1)
           }
-          g.y80?.let { y ->
-            drawLine(pal.orange.copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
+          g.yTop?.let { y ->
+            drawLine((pal.stripTone(Step.Gust, WindScale.STEPS.last().toDouble()) ?: pal.orange).copy(alpha = 0.6f), Offset(0f, y * k), Offset(w * k, y * k), strokeWidth = k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * k, 4 * k)))
           }
           val pts = g.points.map { Offset(it.x * k, it.y * k) }
           val curve = smoothPath(pts)
@@ -370,13 +371,14 @@ private fun Hours48Block(h: DetailsBoard.Hours48, w: Float, pal: BoardPalette) {
         bar(pal.rainOf(x.mm), cw * (i + 0.5f) - bw / 2, 92f, bw, DetailsBoard.hour48Bar(x.mm), 3f, 1f)
       }
       h.hours.forEachIndexed { i, x ->
-        if (i % h.windEvery != 0 || x.wind == null) return@forEachIndexed
+        val ink = windInk(pal, x.wind)
+        if (i % h.windEvery != 0 || ink == null) return@forEachIndexed
         val cx = ((cw * (i + 0.5f) - 15).coerceIn(0f, maxOf(0f, w - 30)) + 15) * k
-        val speed = measurer.measure(Units.windFigure(x.wind), TextStyle(color = pal.wind, fontSize = 10f.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false)
+        val speed = measurer.measure(ink.text, TextStyle(color = ink.colour, fontSize = 10f.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false)
         val arrow = if (x.deg != null) 10f * k else 0f
         val left = cx - (arrow + speed.size.width) / 2
         val mid = (94 + 6) * k
-        if (x.deg != null) windArrow(left + 4.5f * k, mid, 9f * k, x.deg, pal.wind)
+        if (x.deg != null) windArrow(left + 4.5f * k, mid, 9f * k, x.deg, ink.arrow)
         drawText(speed, topLeft = Offset(left + arrow, mid - speed.size.height / 2f))
       }
       h.hourLabels.forEach { (i, text) ->

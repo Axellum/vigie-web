@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
@@ -81,8 +82,8 @@ internal data class BoardPalette(
   /** The same as a figure is written: readable on the strips ([stripTone]), the first class under it. */
   fun rainInk(mmH: Double): Color = stripTone(Step.Rain, maxOf(mmH, HomeBoard.RAIN_SCALE[0])) ?: rainLight
 
-  /** The strong gusts: orange from 80 km/h, yellow from 60, else none. */
-  fun gust(v: Double): Color? = if (v >= 80) orange else if (v >= 60) yellow else null
+  /** The colour of a step of the wind by the name of its tone ([WindScale.tone]: « wind1 » to « wind6 »); null for another tone. */
+  fun windStep(tone: String?): Color? = tone?.removePrefix("wind")?.toIntOrNull()?.let { stripTone(Step.Wind, WindScale.STEPS.getOrNull(it - 1)?.toDouble()) }
 
   /** The colour of a tone of the card (`vert`, `jaune`, `orange`, `rouge`, `neutre`). */
   fun tone(t: String): Color = when (t) { "vert" -> green; "jaune" -> yellow; "orange" -> orange; "rouge" -> red; else -> t2 }

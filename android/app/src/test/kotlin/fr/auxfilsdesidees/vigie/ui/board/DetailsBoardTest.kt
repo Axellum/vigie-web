@@ -153,7 +153,7 @@ class DetailsBoardTest {
     assertEquals("Jusqu’à 14${nb}h${nb}15 · par quart d’heure", q.title)
     assertEquals("", q.right) // nothing to say of the hail and the visibility under 420
     val g = q.gusts!!
-    assertNull(g.y80) // a scale of 10 to 60 km/h
+    assertNull(g.yTop) // a scale of 10 to 60 km/h
     assertEquals(55.0, g.peak.v, 0.0)
     assertEquals("55 à 13${nb}h", g.peakText)
     assertEquals(13.6f, g.peak.y, 0.01f)
@@ -161,10 +161,10 @@ class DetailsBoardTest {
     assertFalse(g.unitOnLeft)
     assertEquals(listOf(Triple(false, 0, "sec"), Triple(true, 2, "pluie"), Triple(false, 4, "sec")), q.runs.map { Triple(it.wet, it.i0, it.text) })
     assertEquals(listOf(0 to "12${nb}h${nb}15", 3 to "13${nb}h", 7 to "14${nb}h"), q.marks)
-    // Strong gusts: the line of 80 km/h; hail and visibility said when not « none ».
+    // Strong gusts: the line of 75 km/h; hail and visibility said when not « none ».
     val strong = st.copy(steps = st.steps.mapIndexed { i, s -> s.copy(gustKmh = if (i == 6) 85.0 else s.gustKmh) }, hailLevel = "small_hail", visibilityLevel = "none")
     val q2 = DetailsBoard.quarter(point(shortTerm = strong), now, w)!!
-    assertTrue(q2.gusts!!.y80 != null)
+    assertTrue(q2.gusts!!.yTop != null)
     assertTrue(q2.gusts.unitOnLeft)
     assertEquals("grêle$nb: petite grêle", q2.right)
     // The app's line of the hail (G2): its word always, in orange when the model has hail; the visibility after it.

@@ -92,17 +92,19 @@ object WindField {
   const val REFRESH_MS = 600_000L
   const val RETRY_MS = 60_000L
 
-  /** The trails take a colour from these speeds (km/h), the steps 4 and 5 of the measured wind's badges; below, the quiet ink. */
-  val STRONG_KMH = intArrayOf(40, 60)
+  /** The trails take a colour from these speeds (km/h), the steps 3 and 5 of [WindScale]; below, the quiet ink. */
+  val STRONG_KMH = intArrayOf(WindScale.STEPS[2], WindScale.STEPS[4])
 
   /** Pixels (dp) a trail's head moves per second for a wind of 1 m/s, the same at every zoom (10 m/s: 80 dp/s). */
   const val PX_PER_S = 8.0
 
-  /** The inks of the trails over the dark plan and the photographs (the site's `--flow`, `--wind-4`, `--wind-5`). */
-  val INKS_DARK = intArrayOf(0xFFD2E1EA.toInt(), 0xFF8D5FCF.toInt(), 0xFFD04A8C.toInt())
+  /** The inks of the trails over the dark plan and the photographs (the site's `--flow`, then the steps' own). */
+  val INKS_DARK = intArrayOf(0xFFD2E1EA.toInt(), opaque(WindScale.DARK[2]), opaque(WindScale.DARK[4]))
 
   /** Over the IGN's plan, a light map: deeper inks than the site's light theme so trails stay clear over pale terrain. */
-  val INKS_LIGHT = intArrayOf(0xFF142E42.toInt(), 0xFF5A2D91.toInt(), 0xFF9E1E6B.toInt())
+  val INKS_LIGHT = intArrayOf(0xFF142E42.toInt(), opaque(WindScale.LIGHT[2]), opaque(WindScale.LIGHT[4]))
+
+  private fun opaque(rgb: Int): Int = 0xFF000000.toInt() or rgb
 
   /** Opacity and width multipliers for forecast wind trails over a light base map (Plan IGN). */
   const val LIGHT_FLOW_ALPHA_SCALE = 1.6f
@@ -265,7 +267,7 @@ object WindField {
     return true
   }
 
-  /** 0 for the quiet ink, 1 from 40 km/h, 2 from 60 km/h. */
+  /** 0 for the quiet ink, 1 from 39 km/h, 2 from 62 km/h ([STRONG_KMH]). */
   fun flowClass(ms: Double): Int {
     val kmh = ms * 3.6
     return if (kmh >= STRONG_KMH[1]) 2 else if (kmh >= STRONG_KMH[0]) 1 else 0

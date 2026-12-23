@@ -148,7 +148,7 @@ class WindFlowTest {
     assertEquals(0x80D2E1EA.toInt(), mesh.colors[2])
     // The strongest: 1.5 dp wide, the third ink.
     assertEquals(-2.25f, mesh.xy[8] - 50f, 1e-4f)
-    assertEquals(0xA8D04A8C.toInt(), mesh.colors[4])
+    assertEquals(0xA8F0587A.toInt(), mesh.colors[4])
     assertEquals(listOf<Short>(0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7), mesh.indices.take(12))
   }
 

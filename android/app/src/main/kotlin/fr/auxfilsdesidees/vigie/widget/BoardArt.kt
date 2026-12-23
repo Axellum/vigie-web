@@ -42,6 +42,7 @@ import fr.auxfilsdesidees.vigie.ui.board.HourPlan
 import fr.auxfilsdesidees.vigie.ui.board.cardGlyph
 import fr.auxfilsdesidees.vigie.ui.board.column
 import fr.auxfilsdesidees.vigie.ui.board.drawDayStrip
+import fr.auxfilsdesidees.vigie.ui.board.Step
 import fr.auxfilsdesidees.vigie.ui.board.drawDays
 import fr.auxfilsdesidees.vigie.ui.board.drawHourStrip
 import fr.auxfilsdesidees.vigie.ui.board.drawHours
@@ -744,10 +745,10 @@ object BoardArt {
     val feels = feelsLine(m.feels, m.humidity, less < 2)
     if (feels.isNotEmpty()) lines += null to listOf(Run(feels, pal.t2, 12f, Weight.Medium))
     m.wind?.let { wind ->
-      val runs = arrayListOf(Run(Units.windFigure(wind), pal.wind, 13f, Weight.Bold), Run(" ${Units.windUnit()}", pal.t2, 13f, Weight.Medium))
+      val runs = arrayListOf(Run(Units.windFigure(wind), pal.stripTone(Step.Wind, wind) ?: pal.text, 13f, Weight.Bold), Run(" ${Units.windUnit()}", pal.t2, 13f, Weight.Medium))
       if (m.gust != null && less < 1) {
         runs += Run(gustInlinePrefix(), pal.t2, 13f, Weight.Medium)
-        runs += Run(Units.windFigure(m.gust), pal.wind, 13f, Weight.Bold)
+        runs += Run(Units.windFigure(m.gust), pal.stripTone(Step.Gust, m.gust) ?: pal.text, 13f, Weight.Bold)
       }
       lines += m.deg to runs
     }
@@ -757,7 +758,7 @@ object BoardArt {
       val mid = ly + heights[i] / 2
       var rx = x
       if (deg != null) {
-        windArrow((rx + 6.5f).px, mid.px, 13f.px, deg, pal.wind)
+        windArrow((rx + 6.5f).px, mid.px, 13f.px, deg, pal.stripTone(Step.Wind, m.wind) ?: pal.t3)
         rx += 13 + 4
       }
       writeRuns(runs, rx, mid, x + midW - rx)
@@ -803,7 +804,7 @@ object BoardArt {
     fun strong(s: String, c: Color) = Run(s, c, size, Weight.Bold)
     HomeBoard.gustPeak(p, now)?.let { (v, at) ->
       val (prefix, value, suffix) = gustPeakParts(v, HomeBoard.hm(at, off))
-      out += false to listOf(plain(prefix), strong(value, pal.gust(v) ?: pal.wind), plain(suffix))
+      out += false to listOf(plain(prefix), strong(value, pal.stripTone(Step.Gust, v) ?: pal.text), plain(suffix))
     }
     p.pressureHpa?.let { hpa ->
       val tr = HomeBoard.pressureTrend(p, now)

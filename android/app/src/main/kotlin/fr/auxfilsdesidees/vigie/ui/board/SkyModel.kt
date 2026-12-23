@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Color
 import fr.auxfilsdesidees.vigie.data.MoonPass
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -322,20 +323,10 @@ internal val SKY_RAIN = HomeBoard.RAIN_SCALE.toList().zip(RAIN_RGB.map(TempScale
 
 internal fun skyRainColour(r: Double): Color = SKY_RAIN.lastOrNull { r >= it.first }?.second ?: SKY_RAIN[0].second
 
-/** The force of the wind as the band's colour, with no green nor blue (the blue is the rain's): slate, ochre, orange, red, crimson. */
-private val WIND_FORCE =
-  listOf(
-    0.0 to Color(0xFF2E3A4E),
-    10.0 to Color(0xFF3A4861),
-    20.0 to Color(0xFF4D5A74),
-    30.0 to Color(0xFF7C6C3C),
-    40.0 to Color(0xFFA6732B),
-    50.0 to Color(0xFFBF612F),
-    60.0 to Color(0xFFC24A37),
-    80.0 to Color(0xFFA8305A),
-  )
+private val WIND_BAND = WindScale.BAND.map(TempScale::rgb)
 
-internal fun windForce(v: Double): Color = WIND_FORCE.lastOrNull { v >= it.first }?.second ?: WIND_FORCE[0].second
+/** The force of the wind as the band's colour: slate under 20 km/h, then the six steps of its figures, darker ([WindScale.BAND]). */
+internal fun windForce(v: Double): Color = WIND_BAND[WindScale.step(v)]
 
 /** The levels of the drops: from what rain (mm/h), their size and room (units of the screen), the share of the places drawn (%), the time of their fall (s). */
 internal val DROP_FROM = doubleArrayOf(0.0, 0.1, 1.0, 4.0, 16.0)

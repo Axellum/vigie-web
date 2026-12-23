@@ -23,6 +23,7 @@ internal object WindBadge {
   private val SURFACE = MapWeather.SURFACE.toColorInt()
   private val INK = "#e2e9ed".toColorInt()
   private val SHADOW = 0x4D000000
+  private const val OPAQUE = 0xFF000000.toInt()
 
   fun badge(p: WindPoint, radius: Int, unit: WindUnit, density: Float, densityDpi: Int): Bitmap {
     val d = density
@@ -44,7 +45,7 @@ internal object WindBadge {
     val c = side / 2f
     val fill =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = (MapWeather.WIND_COLOURS[step] ?: "#7cc39b").toColorInt()
+        color = OPAQUE or MapWeather.WIND_COLOURS[step]
         setShadowLayer(1.5f * d, 0f, d, SHADOW)
       }
     val ring =
@@ -67,7 +68,7 @@ internal object WindBadge {
         typeface = Typeface.DEFAULT_BOLD
         textSize = font
         textAlign = Paint.Align.CENTER
-        color = if (step == 1) MapWeather.WIND_INK_ON_1.toColorInt() else android.graphics.Color.WHITE
+        color = MapWeather.WIND_INK.toColorInt()
       }
     canvas.drawText(value.toString(), c, c + font * 0.36f, figure)
     gust?.let {
@@ -99,7 +100,7 @@ internal object WindBadge {
       .drawPath(
         path,
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-          color = (MapWeather.WIND_COLOURS[MapWeather.windStep(p.kmh)] ?: "#7cc39b").toColorInt()
+          color = OPAQUE or MapWeather.WIND_COLOURS[MapWeather.windStep(p.kmh)]
           setShadowLayer(1.5f * d, 0f, d, SHADOW)
         },
       )

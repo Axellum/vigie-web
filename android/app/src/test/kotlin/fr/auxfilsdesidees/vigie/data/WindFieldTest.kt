@@ -168,10 +168,10 @@ class WindFieldTest {
   }
 
   @Test
-  fun `the trails stay quiet below 40 km per hour, and keep an even density on every screen`() {
-    assertEquals(0, WindField.flowClass(39.9 / 3.6))
-    assertEquals(1, WindField.flowClass(40 / 3.6))
-    assertEquals(2, WindField.flowClass(60 / 3.6))
+  fun `the trails stay quiet below 39 km per hour, and keep an even density on every screen`() {
+    assertEquals(0, WindField.flowClass(38.9 / 3.6))
+    assertEquals(1, WindField.flowClass(39.1 / 3.6))
+    assertEquals(2, WindField.flowClass(62.1 / 3.6))
     assertEquals(0.2, WindField.flowAlpha(0.0), 1e-9)
     assertEquals(0.66, WindField.flowAlpha(30.0), 1e-9)
     assertTrue(WindField.flowAlpha(5.0) < WindField.flowAlpha(10.0))

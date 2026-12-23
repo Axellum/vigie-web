@@ -135,7 +135,7 @@ class MapWeatherTest {
 
   @Test
   fun `the colour steps, the gust and the size of a badge`() {
-    assertEquals(listOf(1, 2, 2, 3, 4, 4, 5), listOf(19.9, 20.0, 29.4, 30.0, 40.0, 59.9, 60.0).map(MapWeather::windStep))
+    assertEquals(listOf(0, 1, 1, 2, 3, 4, 5, 6), listOf(19.9, 20.0, 28.9, 29.0, 39.0, 61.9, 62.0, 75.0).map(MapWeather::windStep))
     val p = WindPoint("a", "A", 47.0, -3.0, 10, 29.9, 40.0, 190.0, 0, false)
     assertFalse(MapWeather.gustShown(p))
     assertTrue(MapWeather.gustShown(p.copy(gustKmh = 45.0)))

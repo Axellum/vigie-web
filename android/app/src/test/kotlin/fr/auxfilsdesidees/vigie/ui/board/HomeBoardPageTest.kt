@@ -107,10 +107,10 @@ class HomeBoardPageTest {
 
   @Test
   fun `the bands of the gauges are the card's`() {
-    assertEquals("vert", HomeBoard.windTone(10.0))
-    assertEquals("vent", HomeBoard.windTone(20.0))
-    assertEquals("jaune", HomeBoard.windTone(59.9))
-    assertEquals("rouge", HomeBoard.windTone(80.0))
+    assertEquals("t2", HomeBoard.windTone(19.9))
+    assertEquals("wind1", HomeBoard.windTone(20.0))
+    assertEquals("wind4", HomeBoard.windTone(61.9))
+    assertEquals("wind6", HomeBoard.windTone(80.0))
     assertEquals("vert", HomeBoard.uvTone(2.9))
     assertEquals("élevé", HomeBoard.uvWord(6.0))
     assertEquals("violet", HomeBoard.uvTone(11.0))
@@ -124,7 +124,7 @@ class HomeBoardPageTest {
     val history = listOf(PressureReading(now - 3 * 3600, 1015.0), PressureReading(now - 600, 1018.0))
     val g = HomeBoard.gauges(point(humidity = 78.0, pressure = 1018.0, aqi = 35.0, history = history), now)
     assertEquals(listOf(HomeBoard.GaugeKind.Wind, HomeBoard.GaugeKind.Pressure, HomeBoard.GaugeKind.Humidity, HomeBoard.GaugeKind.Air), g.map { it.kind })
-    assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Wind, "20", " km/h", "O · raf. 40", "vent", 20.0, 270.0), g[0])
+    assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Wind, "20", " km/h", "O · raf. 40", "wind1", 20.0, 270.0), g[0])
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Pressure, "1018$nb↗", "", "variable", "t2", 1018.0), g[1])
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Humidity, "78$nb%", "", "humide", "vent", 78.0), g[2])
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Air, "Assez bon", "", "air", "vert", 1.0), g[3])

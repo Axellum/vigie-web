@@ -316,7 +316,7 @@ object SeaScene {
     return Table(rows.map { it.name to it.unit }, columns, chosen)
   }
 
-  /** The steps of the height of the waves (the card's `SCALES.waves`), coloured as the wind's. */
+  /** The steps of the height of the waves (the card's `SCALES.waves`), in colours of their own ([waveTones]). */
   val WAVE_STEPS = doubleArrayOf(0.5, 1.25, 2.5, 4.0)
 
   /** The step of a height of waves on [WAVE_STEPS]: 0 under the first, 4 from the last. */
