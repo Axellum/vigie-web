@@ -366,7 +366,7 @@ function surfaceAt(layer: Layer, zoom: number, land: RGBA): RGBA | null {
 }
 
 /** The colours drawn over the map: each step of the wind (streaks, arrows, pills) and the red of warnings. */
-const OVERLAYS = ['--wind-1', '--wind-2', '--wind-3', '--wind-4', '--wind-5', '--sev-red'];
+const OVERLAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => `--wind-${i}`).concat('--sev-red');
 /** What the site painted over OpenFreeMap's land and water before the night blue (`--map-land`, `--map-water`). */
 const FORMER_LAND = '#1b2a33';
 const FORMER_WATER = '#0a141b';

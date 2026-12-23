@@ -148,13 +148,16 @@ export function windQueryBox(view: Box): Box {
 	];
 }
 
-/** The five steps of the colour of a badge, in km/h: below 20, 20 to 30, 30 to 40, 40 to 60, 60 and more. */
-export const WIND_STEPS = [20, 30, 40, 60] as const;
+/**
+ * The one scale of the wind, in km/h, on Beaufort's (force 4 to 9 and more): the lower bound of each of its six steps, those of the
+ * Home Assistant card. Badges, trails, legend and figures all take their colours from it; under the first, no colour.
+ */
+export const WIND_STEPS = [20, 29, 39, 50, 62, 75] as const;
 
-/** The step (1 to 5) of a mean wind, for its colour (`--wind-1` … `--wind-5`). */
-export function windStep(kmh: number): 1 | 2 | 3 | 4 | 5 {
+/** The step of a wind, for its colour: 0 under 20 km/h (`--wind-0`, grey), then 1 to 6 (`--wind-1` … `--wind-6`). */
+export function windStep(kmh: number): number {
 	const i = WIND_STEPS.findIndex((limit) => kmh < limit);
-	return (i === -1 ? 5 : i + 1) as 1 | 2 | 3 | 4 | 5;
+	return i === -1 ? WIND_STEPS.length : i;
 }
 
 /** A speed in the visitor's unit, rounded to a whole number (the badges have room for three digits). */
@@ -224,15 +227,13 @@ export interface WindOnMap {
 /**
  * The SVG of a badge, `2 * radius` wide plus room for the beak all round: a disc (a rounded square for a buoy) of the colour of
  * the mean wind, the mean in the visitor's unit, and a beak that points where the wind goes (none when calm). The colours are
- * the site's tokens (`--wind-1` … `--wind-5`), so a change of theme needs no new drawing.
+ * the site's tokens (`--wind-0` … `--wind-6`, the figure in `--on-wind`), so a change of theme needs no new drawing.
  */
 export function windBadgeSvg(p: WindPoint, unit: WindUnit, radius: number): string {
 	const r = radius;
 	const size = Math.ceil(2 * r * 1.9);
 	const c = size / 2;
-	const step = windStep(p.kmh);
-	const fill = `var(--wind-${step})`;
-	const ink = step === 1 ? 'var(--on-wind-1)' : '#fff';
+	const fill = `var(--wind-${windStep(p.kmh)})`;
 	const value = windValue(p.kmh, unit);
 	const beak =
 		p.fromDeg === null
@@ -244,6 +245,6 @@ export function windBadgeSvg(p: WindPoint, unit: WindUnit, radius: number): stri
 	const font = value >= 100 ? r * 0.82 : r * 0.98;
 	return (
 		`<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${beak}${shape}` +
-		`<text x="${c}" y="${c + font * 0.36}" text-anchor="middle" font-size="${font.toFixed(1)}" font-weight="700" fill="${ink}">${value}</text></svg>`
+		`<text x="${c}" y="${c + font * 0.36}" text-anchor="middle" font-size="${font.toFixed(1)}" font-weight="700" fill="var(--on-wind)">${value}</text></svg>`
 	);
 }

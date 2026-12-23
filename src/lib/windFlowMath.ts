@@ -84,9 +84,9 @@ export function sampleWind(
 // ============================================================================
 
 /** The speeds (km/h) from which a trail takes the colours of a strong wind: those of the legend (`FLOW_STRONG_KMH`). */
-export const TRAIL_STRONG_KMH = [40, 60] as const;
+export const TRAIL_STRONG_KMH = [39, 62] as const;
 
-/** 0 for the quiet ink, 1 from 40 km/h, 2 from 60 km/h. */
+/** 0 for the quiet ink, 1 from 39 km/h, 2 from 62 km/h. */
 export function flowClass(ms: number): 0 | 1 | 2 {
 	const kmh = ms * 3.6;
 	return kmh >= TRAIL_STRONG_KMH[1] ? 2 : kmh >= TRAIL_STRONG_KMH[0] ? 1 : 0;

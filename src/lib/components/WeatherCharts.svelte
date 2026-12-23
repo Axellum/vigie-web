@@ -1107,7 +1107,7 @@
 	}
 	.dew {
 		fill: none;
-		stroke: var(--wind-2);
+		stroke: var(--curve-teal);
 		stroke-width: 1.3;
 		stroke-dasharray: 2 2;
 	}
@@ -1175,7 +1175,7 @@
 		stroke: var(--sev-red);
 	}
 	.uv-stroke-extreme {
-		stroke: var(--wind-5);
+		stroke: var(--curve-magenta);
 	}
 	.uv-fill-low {
 		fill: var(--sev-green);
@@ -1190,7 +1190,7 @@
 		fill: var(--sev-red);
 	}
 	.uv-fill-extreme {
-		fill: var(--wind-5);
+		fill: var(--curve-magenta);
 	}
 	.uv-bg-low {
 		background: var(--sev-green);
@@ -1205,7 +1205,7 @@
 		background: var(--sev-red);
 	}
 	.uv-bg-extreme {
-		background: var(--wind-5);
+		background: var(--curve-magenta);
 	}
 	.uv-pill {
 		display: inline-block;
@@ -1227,16 +1227,16 @@
 		background: var(--figure);
 	}
 	.pol-pm10 {
-		stroke: var(--wind-2);
+		stroke: var(--curve-teal);
 	}
 	.pol-pm10-bg {
-		background: var(--wind-2);
+		background: var(--curve-teal);
 	}
 	.pol-o3 {
-		stroke: var(--wind-4);
+		stroke: var(--curve-violet);
 	}
 	.pol-o3-bg {
-		background: var(--wind-4);
+		background: var(--curve-violet);
 	}
 	.pol-no2 {
 		stroke: var(--sev-orange);
@@ -1279,7 +1279,7 @@
 		height: 0;
 	}
 	.sw-dew {
-		border-top: 2px dotted var(--wind-2);
+		border-top: 2px dotted var(--curve-teal);
 		height: 0;
 	}
 	.sw-rain {
@@ -1353,7 +1353,7 @@
 		background: var(--figure);
 	}
 	.comp-fill.obs {
-		background: var(--wind-2);
+		background: var(--curve-teal);
 	}
 	.comp-val {
 		text-align: right;

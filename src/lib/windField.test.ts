@@ -278,10 +278,10 @@ describe('how the trails look', () => {
 		expect(TRAIL_STRONG_KMH).toEqual(FLOW_STRONG_KMH);
 	});
 
-	it('stays quiet below 40 km/h, then takes the colours of the strong wind', () => {
-		expect(flowClass(39.9 / 3.6)).toBe(0);
-		expect(flowClass(40 / 3.6)).toBe(1);
-		expect(flowClass(60 / 3.6)).toBe(2);
+	it('stays quiet below 39 km/h, then takes the colours of the strong wind', () => {
+		expect(flowClass(38.9 / 3.6)).toBe(0);
+		expect(flowClass(39.1 / 3.6)).toBe(1);
+		expect(flowClass(62.1 / 3.6)).toBe(2);
 		expect(flowAlpha(0)).toBeCloseTo(0.2);
 		expect(flowAlpha(30)).toBeCloseTo(0.66);
 		expect(flowAlpha(5)).toBeLessThan(flowAlpha(10));

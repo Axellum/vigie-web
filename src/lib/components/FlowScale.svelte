@@ -39,7 +39,7 @@
 		width: 16px;
 		height: 2px;
 		border-radius: 1px;
-		background: var(--wind-4);
+		background: var(--wind-3);
 	}
 	.ink.stronger {
 		background: var(--wind-5);

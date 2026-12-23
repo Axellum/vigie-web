@@ -38,7 +38,7 @@ const DEG = Math.PI / 180;
 const GLOBE_COS_LIMIT = 0.25;
 
 export interface FlowColors {
-	/** The quiet ink of most of the wind, then the colours of 40 and 60 km/h and more. */
+	/** The quiet ink of most of the wind, then the colours of 39 and 62 km/h and more. */
 	quiet: string;
 	strong: string;
 	stronger: string;
