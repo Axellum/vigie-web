@@ -646,7 +646,7 @@ private fun CardHead(
       if (showBanner && (tab == Tab.Home || tab == Tab.Details)) {
         val ref = Vigil.referenceServerUtc(snap)
         val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
-        WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onWarnings)
+        WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onOpen = onWarnings)
       }
       val hazardReport = HazardCoverage.assess(p)
       val showHazardNotice =

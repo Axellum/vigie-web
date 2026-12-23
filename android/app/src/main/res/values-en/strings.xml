@@ -49,6 +49,7 @@
     <string name="vigil_no_end">no end time</string>
     <string name="vigil_open">View warning details</string>
     <string name="vigil_title">Warnings in %1$s</string>
+    <string name="vigil_hide">Hide the warnings</string>
     <string name="vigil_read">Read bulletin</string>
     <string name="vigil_fold">Hide bulletin</string>
     <string name="vigil_advice">Advice</string>

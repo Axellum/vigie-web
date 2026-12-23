@@ -56,10 +56,10 @@ object Vigil {
     snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.point.serverUtc
 
   /** Whether [snapshot] is too old or backed by a failed refresh to claim no warnings are in force. */
-  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean {
-    val ref = referenceServerUtc(snapshot)
-    return hasError || (ref > 0L && nowUtc - ref >= Words.OLD_READ_S)
-  }
+  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(referenceServerUtc(snapshot), nowUtc, hasError)
+
+  /** The same for a read the server dated [refUtc] (0 or less: undated). */
+  fun isStale(refUtc: Long, nowUtc: Long, hasError: Boolean): Boolean = hasError || (refUtc > 0L && nowUtc - refUtc >= Words.OLD_READ_S)
 
   fun rank(level: String?): Int =
     when (level) {

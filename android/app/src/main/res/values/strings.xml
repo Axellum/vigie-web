@@ -53,6 +53,7 @@
     <string name="vigil_no_end">sans heure de fin</string>
     <string name="vigil_open">Voir les vigilances en détail</string>
     <string name="vigil_title">Vigilances à %1$s</string>
+    <string name="vigil_hide">Replier les vigilances</string>
     <string name="vigil_read">Lire le bulletin</string>
     <string name="vigil_fold">Replier le bulletin</string>
     <string name="vigil_advice">Conseils</string>
