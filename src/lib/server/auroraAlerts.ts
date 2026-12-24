@@ -15,7 +15,6 @@
 // - Only the places saved by the app or the account are watched: the server never asks a phone where it is.
 // Everything is free while the app is tested; the subscription (lot 7) will be checked here, on the server.
 import {
-	auroraMessage,
 	cloudsProvider,
 	decideAurora,
 	DEFAULT_AURORA_LEVEL,
@@ -30,7 +29,7 @@ import type { Aurora } from '#lib/sky.js';
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { tellOwner } from './ruleAlerts';
+import { pointOf, tellOwner } from './ruleAlerts';
 import { getAuroraForAlert } from './vigie';
 
 const DEFAULT_INTERVAL_S = 900;
@@ -180,39 +179,24 @@ export async function runAuroraAlerts(
 			where r.id = x.id`;
 
 		for (const group of byOwner.values()) {
-			// The soonest window first, then by name.
-			group.sort((a, b) => a.told.told.start - b.told.told.start || a.told.place.localeCompare(b.told.place));
 			const owner = group[0].rule;
 			done.told += group.length;
-			const first = group[0];
 			const outcome = await tellOwner(tx, owner, {
 				at,
-				message: {
-					...auroraMessage(
-						owner.lang,
-						group.map((g) => g.told),
-						owner.time_zone,
-						nowS
-					),
-					// The sky page: NOAA's data, the oval and the estimate of a place.
-					url: '/sky',
-					// A new notification of the aurora replaces the last one on the device.
-					tag: 'aurora-visible',
-					kind: 'aurora_visible',
-					at: first.told.told.start,
-					// The app opens « Mes alertes » on its first place named.
-					place: owner.device_id ? `${first.rule.lat},${first.rule.lon}` : undefined
-				},
-				until: first.told.told.end,
-				wakes: group.every((g) => g.rule.aurora_night === true),
-				events: group.map(({ rule, told }) => ({
-					ruleId: rule.id,
-					kind: 'aurora_visible',
-					eventUtc: told.told.start,
-					endUtc: told.told.end,
-					amount: Math.round(told.told.chance * 100),
-					source: 'noaa_swpc',
-					readUtc: told.generatedUtc
+				tag: 'aurora-visible',
+				news: group.map(({ rule, told }) => ({
+					event: {
+						ruleId: rule.id,
+						kind: 'aurora_visible',
+						eventUtc: told.told.start,
+						endUtc: told.told.end,
+						amount: Math.round(told.told.chance * 100),
+						source: 'noaa_swpc',
+						readUtc: told.generatedUtc
+					},
+					until: told.told.end,
+					wakes: rule.aurora_night === true,
+					said: { ...told, point: pointOf(rule) }
 				}))
 			});
 			if (outcome === 'pending') done.queued++;

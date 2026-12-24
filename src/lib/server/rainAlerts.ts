@@ -22,7 +22,6 @@ import {
 	MAX_GAP_S,
 	RAIN_SOON_MAX,
 	rainCell,
-	rainMessage,
 	UNKNOWN_PLACE,
 	type RainSoonAnswer,
 	type RainSoonPlace,
@@ -43,7 +42,7 @@ import { MAX_ZONES } from '#lib/zones.js';
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { tellOwner, type RuleOutcome } from './ruleAlerts';
+import { pointOf, tellOwner, type RuleOutcome } from './ruleAlerts';
 import { getRainSoon } from './vigie';
 
 /** A reading the API made longer ago than this is not used for an alert. */
@@ -208,36 +207,24 @@ export async function runRainAlerts(
 				where r.id = x.id`;
 
 			for (const group of byOwner.values()) {
-				// The soonest rain first, then by name.
-				group.sort((a, b) => a.told.start - b.told.start || a.told.place.localeCompare(b.told.place));
 				const owner = group[0].rule;
 				done.told += group.length;
-				const first = group[0];
-				const news = group.map((g) => g.told);
 				const outcome = await tellOwner(tx, owner, {
 					at,
 					quiet: owner.quiet_hours && inQuietHours(owner.time_zone, at),
-					late: rainMessage(owner.lang, news, owner.time_zone, true),
-					message: {
-						...rainMessage(owner.lang, news, owner.time_zone),
-						// The home map: the radar and the rain to come.
-						url: '/',
-						// A new rain notification replaces the last one on the device.
-						tag: 'rain-soon',
-						kind: 'rain_soon',
-						at: first.told.start,
-						// The app opens its first place named.
-						place: owner.device_id ? `${first.rule.lat},${first.rule.lon}` : undefined
-					},
-					// Once the rain is there, its coming is no news.
-					until: first.told.start,
-					events: group.map(({ rule, told }) => ({
-						ruleId: rule.id,
-						kind: 'rain_soon',
-						eventUtc: told.start,
-						maxMmH: told.maxMmH,
-						source: told.source,
-						readUtc: told.generatedUtc
+					tag: 'rain-soon',
+					news: group.map(({ rule, told }) => ({
+						event: {
+							ruleId: rule.id,
+							kind: 'rain_soon',
+							eventUtc: told.start,
+							maxMmH: told.maxMmH,
+							source: told.source,
+							readUtc: told.generatedUtc
+						},
+						// Once the rain is there, its coming is no news.
+						until: told.start,
+						said: { ...told, point: pointOf(rule) }
 					}))
 				});
 				if (outcome === 'pending') done.queued++;

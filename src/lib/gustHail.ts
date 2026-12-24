@@ -254,8 +254,9 @@ export function gustHailMessage(
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
 	const kmh = (v: number) => number(lang, Math.round(v), 0);
-	const run = Math.max(...told.map((x) => x.runUtc));
-	const read = Math.max(...told.map((x) => x.generatedUtc));
+	// Told together, they can come from several readings: the times said are the oldest ones.
+	const run = Math.min(...told.map((x) => x.runUtc));
+	const read = Math.min(...told.map((x) => x.generatedUtc));
 	const credit = t(lang, 'gustAlert.credit', { run: clock(run), time: clock(read) });
 	const gust = (x: ToldGustHail) =>
 		x.episode.peakUtc - STEP_S <= nowS

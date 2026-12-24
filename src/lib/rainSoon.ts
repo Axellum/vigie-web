@@ -198,7 +198,8 @@ export function rainMessage(
 		when = told.map((r) => t(lang, 'rainAlert.placeAt', { place: r.place, time: clock(r.start) })).join(', ');
 	}
 	const sources = [...new Set(told.map((r) => sourceName(lang, r.source)).filter((s) => s !== null))];
-	const read = Math.max(...told.map((r) => r.generatedUtc));
+	// Told together, they can come from several readings: the time said is the oldest one's.
+	const read = Math.min(...told.map((r) => r.generatedUtc));
 	const credit = t(lang, sources.length ? 'rainAlert.credit' : 'rainAlert.creditNoSource', {
 		source: sources.join(t(lang, 'rainAlert.and')),
 		time: clock(read)

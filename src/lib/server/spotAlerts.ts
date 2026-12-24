@@ -22,9 +22,7 @@ import {
 	decideSlot,
 	decideSnow,
 	roundAt,
-	slotMessage,
 	slotSources,
-	snowMessage,
 	usableSnow,
 	type SnowAnswer,
 	type ToldSlot,
@@ -256,53 +254,38 @@ export async function runSpotAlerts(
 			where r.id = x.id`;
 
 		for (const group of byOwner.values()) {
-			group.sort((a, b) => a.eventUtc - b.eventUtc || a.rule.target_name.localeCompare(b.rule.target_name));
 			const owner = group[0].rule;
-			const kind = owner.kind;
 			done.told += group.length;
-			const first = group[0];
-			const words =
-				kind === 'activity_slot'
-					? slotMessage(
-							owner.lang,
-							group.map((g) => g.slot!),
-							owner.time_zone,
-							Math.max(...group.map((g) => g.readUtc)),
-							slotCredit,
-							nowS
-						)
-					: snowMessage(
-							owner.lang,
-							group.map((g) => g.snow!),
-							owner.time_zone,
-							nowS
-						);
-			const outcome = await tellOwner(tx, owner, {
-				at,
-				quiet: quietOf(owner),
-				message: {
-					...words,
-					// The site has a page per spot; the ski areas are only in the app.
-					url: kind === 'activity_slot' ? `/surf/${encodeURIComponent(first.rule.target_id)}` : '/',
-					// A new notification of the same kind replaces the last one on the device.
-					tag: kind === 'activity_slot' ? 'activity-slot' : 'fresh-snow',
-					kind,
-					at: first.eventUtc,
-					// The app opens the tab of its spot or area (Mer, Pistes).
-					target: owner.device_id ? first.rule.target_id : undefined,
-					activity: owner.device_id && first.rule.activity ? first.rule.activity : undefined
-				},
-				until: first.endUtc,
-				events: group.map((g) => ({
+			const about = { at, quiet: quietOf(owner) };
+			const news = <T>(g: Told, said: T) => ({
+				event: {
 					ruleId: g.rule.id,
-					kind,
+					kind: g.rule.kind,
 					eventUtc: g.eventUtc,
 					endUtc: g.endUtc,
 					amount: g.amount,
 					source: g.source,
 					readUtc: g.readUtc
-				}))
+				},
+				until: g.endUtc,
+				said: {
+					...said,
+					eventUtc: g.eventUtc,
+					id: g.rule.target_id
+				}
 			});
+			const outcome =
+				owner.kind === 'activity_slot'
+					? await tellOwner(tx, owner, {
+							...about,
+							tag: 'activity-slot',
+							news: group.map((g) => news(g, { ...g.slot!, readUtc: g.readUtc, credit: slotCredit }))
+						})
+					: await tellOwner(tx, owner, {
+							...about,
+							tag: 'fresh-snow',
+							news: group.map((g) => news(g, g.snow!))
+						});
 			if (outcome === 'pending') done.queued++;
 		}
 		return done;

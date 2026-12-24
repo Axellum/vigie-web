@@ -26,6 +26,7 @@ import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
+import { ruleWords, type KeptNews, type Reader, type RuleTag } from './ruleWords';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
@@ -299,8 +300,6 @@ const SEND_CONCURRENCY = 5;
 const MAX_DISPATCH_BATCHES = 10;
 const BASE_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 1_800_000;
-/** A notification that leaves this long after it was decided no longer says "in 14 min" nor "now" (`payload.late`). */
-const LATE_MS = 60_000;
 
 export interface DispatchOptions {
 	now?: () => Date;
@@ -356,6 +355,8 @@ interface DeliveryRow {
 	payload: Record<string, unknown>;
 	route_occurrence_id: string | number | null;
 	from_rule: boolean;
+	/** The rules it no longer tells: what they told ended before it could leave. */
+	gone?: string[];
 }
 
 async function markPendingZoneAlertsOutcome(
@@ -392,12 +393,18 @@ async function markRouteOccurrenceOutcome(
 			and status = 'pending'`;
 }
 
-/** The alert of a rule (ruleAlerts.ts): its history, and the last time its rules were heard. */
+/** The alert of a rule (ruleAlerts.ts): its history, and the last time its rules were heard. `gone`: the rules it no longer told
+ *  when it left. */
 async function markRuleAlertsOutcome(
 	tx: Query,
 	deliveryId: string,
-	outcome: 'sent' | 'failed' | 'none'
+	outcome: 'sent' | 'failed' | 'none',
+	gone: string[] = []
 ): Promise<void> {
+	if (gone.length)
+		await tx`
+			update alert_events set outcome = 'failed'
+			where delivery_id = ${deliveryId} and outcome = 'pending' and rule_id = any(${gone}::uuid[])`;
 	const told = await tx<{ rule_id: string; told_at: Date }[]>`
 		update alert_events set outcome = ${outcome}
 		where delivery_id = ${deliveryId} and outcome = 'pending'
@@ -408,16 +415,46 @@ async function markRuleAlertsOutcome(
 			where id = any(${told.map((e) => e.rule_id)}::uuid[])`;
 }
 
+/**
+ * What the alert of a rule says as it leaves (ruleWords.ts): what is still ahead, for the rules that are still there, and the
+ * rules it no longer tells (`gone`). Null when nothing is left to tell.
+ */
+async function ruleMessageNow(
+	sql: Sql,
+	row: DeliveryRow,
+	now: Date
+): Promise<{ message: Omit<PushMessage, 'tag'>; gone: string[] } | null> {
+	const { news, to, late, ...about } = row.payload as {
+		news?: KeptNews[];
+		to?: Omit<Reader, 'app'>;
+		late?: { title: string; body: string };
+	} & Partial<PushMessage>;
+	if (!news || !to) {
+		// Queued by the version before this one: its words were written then, those of after a minute apart.
+		const { title, body } = late && now.getTime() - row.created_at.getTime() > 60_000 ? late : row;
+		return { message: { ...about, title, body, url: row.url, place: row.place ?? undefined }, gone: [] };
+	}
+	const nowS = Math.floor(now.getTime() / 1000);
+	const rules = await sql<{ id: string }[]>`
+		select id from alert_rules where id = any(${news.map((n) => n.ruleId)}::uuid[])`;
+	const told = news.filter((n) => n.last > nowS && rules.some((r) => r.id === n.ruleId));
+	if (!told.length) return null;
+	return {
+		message: ruleWords(row.tag as RuleTag, { ...to, app: !!row.device_id }, told, nowS),
+		gone: news.filter((n) => !told.includes(n)).map((n) => n.ruleId)
+	};
+}
+
 /** Writes what became of a notification where what it tells is kept: a zone's history, a route's departure or a rule's. */
 async function markOutcome(
 	tx: Query,
 	row: Pick<
 		DeliveryRow,
-		'id' | 'user_id' | 'device_id' | 'alert_key' | 'route_occurrence_id' | 'from_rule'
+		'id' | 'user_id' | 'device_id' | 'alert_key' | 'route_occurrence_id' | 'from_rule' | 'gone'
 	> & { level: string },
 	outcome: 'sent' | 'failed' | 'none'
 ): Promise<void> {
-	if (row.from_rule) return markRuleAlertsOutcome(tx, row.id, outcome);
+	if (row.from_rule) return markRuleAlertsOutcome(tx, row.id, outcome, row.gone);
 	await markPendingZoneAlertsOutcome(tx, row, outcome);
 	await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, outcome === 'sent' ? 'alerted' : outcome);
 }
@@ -552,21 +589,33 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			if (opts?.signal?.aborted) return giveBack(row);
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
 			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
-			const late = payload.late as { title: string; body: string } | undefined;
-			const words = late && attemptNow.getTime() - row.created_at.getTime() > LATE_MS ? late : row;
+			const rule = row.from_rule ? await ruleMessageNow(sql, row, attemptNow) : undefined;
+			if (rule === null)
+				return recordOutcome(sql, opts ?? {}, async (tx) => {
+					const updated = await tx`
+						update notification_deliveries
+						set status = 'expired', updated_at = ${attemptNow}, claimed_at = null, last_error = 'expired'
+						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+						returning id`;
+					if (updated.length) await markOutcome(tx, row, 'failed');
+					return 0;
+				});
+			row.gone = rule?.gone;
+			const { title, body, url, place } = rule?.message ?? row;
+			const about: Record<string, unknown> = rule ? { ...rule.message } : payload;
 			const message: PushMessage = {
-				title: words.title,
-				body: words.body,
-				url: row.url,
+				title,
+				body,
+				url,
 				tag: row.tag,
 				level: row.level,
 				// What a rule told is kept by FCM and the browsers for a phone that is off, as a message without a lifetime is.
 				...(row.from_rule ? {} : { ttlSeconds }),
-				...(row.place ? { place: row.place } : {}),
-				...(typeof payload.kind === 'string' ? { kind: payload.kind } : {}),
-				...(typeof payload.target === 'string' ? { target: payload.target } : {}),
-				...(typeof payload.activity === 'string' ? { activity: payload.activity } : {}),
-				...(typeof payload.at === 'number' && Number.isFinite(payload.at) ? { at: payload.at } : {}),
+				...(place ? { place } : {}),
+				...(typeof about.kind === 'string' ? { kind: about.kind } : {}),
+				...(typeof about.target === 'string' ? { target: about.target } : {}),
+				...(typeof about.activity === 'string' ? { activity: about.activity } : {}),
+				...(typeof about.at === 'number' && Number.isFinite(about.at) ? { at: about.at } : {}),
 				...(typeof payload.offset_min === 'number' && Number.isFinite(payload.offset_min)
 					? { offsetMin: payload.offset_min }
 					: {})
