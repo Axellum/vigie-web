@@ -253,6 +253,12 @@ describe('the words of a notification', () => {
 
 	it('say rain now, and name several places with their times and sources', () => {
 		expect(rainMessage('fr', [{ ...lorient, start: T }], null).title).toBe('Pluie dès maintenant · Lorient');
+		// One that leaves late no longer counts the minutes.
+		expect(rainMessage('fr', [lorient], null, true)).toEqual({
+			title: 'Pluie vers 9\u00a0h\u00a025 · Lorient',
+			body: rainMessage('fr', [lorient], null).body
+		});
+		expect(rainMessage('en', [lorient], 'UTC', true).title).toBe('Rain around 08:25 · Lorient');
 		const many = rainMessage(
 			'fr',
 			[

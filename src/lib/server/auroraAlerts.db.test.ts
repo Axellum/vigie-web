@@ -42,7 +42,8 @@ vi.mock('$app/env/private', () => {
 const { parseAppDevice, registerAppDevice, deviceBySecret, AppDeviceError } = await import('./appDevices');
 const { listDeviceRules, parseRules, RuleError, setDeviceRules } = await import('./rainAlerts');
 const { auroraAlertsInterval, runAuroraAlerts } = await import('./auroraAlerts');
-const { ALERTS_PER_DAY } = await import('./spotAlerts');
+const { ALERTS_PER_DAY } = await import('./ruleAlerts');
+const { dispatchDeliveries } = await import('./notify');
 const { resetFcm } = await import('./fcm');
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
@@ -151,11 +152,13 @@ const reader = async (lat: number, lon: number) => {
 	if (!value) throw new Error('not recorded');
 	return { value: { ...value, generated: clock }, stale, fetchedAt: Date.now() };
 };
-/** One run at `clock`, then the clock moves 15 minutes. */
+/** One run at `clock` and what it queued sent, as the site does (hooks.server.ts), then the clock moves 15 minutes. */
 async function run() {
-	const done = await runAuroraAlerts(sql, reader, () => new Date(clock * 1000));
+	const now = () => new Date(clock * 1000);
+	const done = await runAuroraAlerts(sql, reader, now);
+	const sent = await dispatchDeliveries(sql, { now });
 	clock += 15 * MIN;
-	return done;
+	return { ...done, sent };
 }
 async function runs(n: number) {
 	for (let i = 0; i < n; i++) await run();

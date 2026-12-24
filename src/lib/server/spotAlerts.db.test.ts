@@ -41,7 +41,9 @@ const { parseAppDevice, registerAppDevice, removeAppDevice, deviceBySecret, AppD
 	await import('./appDevices');
 const { listDeviceRules, parseRules, RuleError, setDeviceRules, MAX_TARGET_RULES } =
 	await import('./rainAlerts');
-const { runSpotAlerts, spotAlertsInterval, ALERTS_PER_DAY } = await import('./spotAlerts');
+const { runSpotAlerts, spotAlertsInterval } = await import('./spotAlerts');
+const { ALERTS_PER_DAY } = await import('./ruleAlerts');
+const { dispatchDeliveries } = await import('./notify');
 const { snowAnswerFromApi } = await import('../spotAlerts');
 const { exportUser } = await import('./accounts');
 const { resetFcm } = await import('./fcm');
@@ -214,9 +216,12 @@ const readSnow = async () => {
 	return { value, stale: false, fetchedAt: Date.now() };
 };
 
+/** One run of the loop, then what it queued sent, as the site does (hooks.server.ts). */
 async function run(at = clock) {
 	clock = at;
-	return runSpotAlerts(sql, readOverview, readSnow, () => new Date(clock * 1000));
+	const now = () => new Date(clock * 1000);
+	const done = await runSpotAlerts(sql, readOverview, readSnow, now);
+	return { ...done, sent: await dispatchDeliveries(sql, { now }) };
 }
 
 // --- FCM, faked: what was sent, by token. ---

@@ -1223,6 +1223,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'notify.appTestBody': 'The alerts of your places will arrive like this one.',
 	'rainAlert.title': 'Rain in {minutes} min · {place}',
 	'rainAlert.titleNow': 'Rain now · {place}',
+	'rainAlert.titleAt': 'Rain around {time} · {place}',
 	'rainAlert.titleMany': 'Rain soon · {places}',
 	'rainAlert.when': 'Around {time}',
 	'rainAlert.whenUpTo': 'Around {time}, up to {mm} mm/h in the next {horizon} min',

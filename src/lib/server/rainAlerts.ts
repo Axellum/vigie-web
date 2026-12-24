@@ -2,12 +2,12 @@
 // (`rain_soon`). A rule belongs to an account or to a device of the app and watches one of its zones (migration 011). Every
 // VIGIE_RAIN_INTERVAL_S seconds (300, the rhythm of PIAF), the loop reads the rain soon of the rules' cells from the API, one
 // request per 100 distinct cells of 0.01° whatever the number of rules or visitors, decides for each rule (rainSoon.ts) and
-// sends what is news, through FCM to the app and Web Push to the browsers of an account.
+// queues what is news (ruleAlerts.ts), for the app through FCM and the browsers of an account through Web Push.
 //
 // - A place the API could not read now is paused: no alert, and never "dry" (its dry spell starts again).
 // - One notification per shower: a rain that starts after at least 30 minutes with no rain in sight; a forecast that moves is
 //   the same shower.
-// - One notification per owner and run, naming its places; `RAIN_ALERTS_PER_DAY` at most in 24 hours.
+// - One notification per owner and run, naming its places; `ALERTS_PER_DAY` at most in 24 hours, the other alerts' included.
 // - Quiet hours: nothing is sent from 22:00 to 07:00 when the account asked for them (a rain is never red), and always to a
 //   device of the app, which has no such choice (its bells' official warnings still come at night).
 // - The words say that Vigie calculated it, from which source, and when the source was read.
@@ -40,15 +40,12 @@ import {
 } from '#lib/auroraAlert.js';
 import { DEFAULT_GUST_KMH, GUST_THRESHOLDS, MAX_GAP_S as GUST_MAX_GAP_S } from '#lib/gustHail.js';
 import { MAX_ZONES } from '#lib/zones.js';
-import { sendToDevice } from './appDevices';
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { sendToUser, type PushMessage } from './push';
+import { tellOwner, type RuleOutcome } from './ruleAlerts';
 import { getRainSoon } from './vigie';
 
-/** The notifications of the rain soon an owner gets at most in 24 hours (a proposal, to be measured in lot 5). */
-export const RAIN_ALERTS_PER_DAY = 6;
 /** A reading the API made longer ago than this is not used for an alert. */
 const MAX_READING_AGE_S = 10 * 60;
 /** How long the history of the rules is kept. */
@@ -82,8 +79,6 @@ interface RuleRow {
 	time_zone: string | null;
 }
 
-type Outcome = 'sent' | 'quiet' | 'capped' | 'none' | 'failed';
-
 /** What a run did, for the log and the measures of § 6 of the plan. */
 export interface RainRun {
 	rules: number;
@@ -93,7 +88,8 @@ export interface RainRun {
 	/** The rules whose place could not be read now (paused). */
 	unknown: number;
 	told: number;
-	sent: number;
+	/** The notifications left to the outbox: sent right after the run (ruleAlerts.ts). */
+	queued: number;
 	ms: number;
 }
 
@@ -133,16 +129,6 @@ async function readCells(
 	return { readings, requests };
 }
 
-/** The notifications an owner was sent in the 24 hours before `now` (the rows of one notification share `told_at`). */
-async function sentInADay(tx: Query, rule: RuleRow, now: Date): Promise<number> {
-	const since = new Date(now.getTime() - 86_400_000);
-	const owner = rule.user_id ? tx`user_id = ${rule.user_id}` : tx`device_id = ${rule.device_id}`;
-	const [{ n }] = await tx<{ n: number }[]>`
-		select count(distinct told_at)::int as n from alert_events
-		where ${owner} and outcome = 'sent' and told_at > ${since}`;
-	return n;
-}
-
 /** One run: read, decide, keep, notify. One run at a time, whatever the number of processes of the site. */
 export async function runRainAlerts(
 	sql: Sql,
@@ -154,7 +140,7 @@ export async function runRainAlerts(
 		const [{ locked }] = await tx<
 			{ locked: boolean }[]
 		>`select pg_try_advisory_xact_lock(20261130) as locked`;
-		const done = { rules: 0, cells: 0, requests: 0, unknown: 0, told: 0, sent: 0 };
+		const done = { rules: 0, cells: 0, requests: 0, unknown: 0, told: 0, queued: 0 };
 		if (!locked) return done;
 		const rules = await tx<RuleRow[]>`
 			select r.id, r.user_id, r.device_id, r.lead_minutes, r.dry_since, r.last_event_utc, r.read_at,
@@ -226,17 +212,14 @@ export async function runRainAlerts(
 				group.sort((a, b) => a.told.start - b.told.start || a.told.place.localeCompare(b.told.place));
 				const owner = group[0].rule;
 				done.told += group.length;
-				let outcome: Outcome;
-				if (owner.quiet_hours && inQuietHours(owner.time_zone, at)) outcome = 'quiet';
-				else if ((await sentInADay(tx, owner, at)) >= RAIN_ALERTS_PER_DAY) outcome = 'capped';
-				else {
-					const first = group[0];
-					const message: PushMessage = {
-						...rainMessage(
-							owner.lang,
-							group.map((g) => g.told),
-							owner.time_zone
-						),
+				const first = group[0];
+				const news = group.map((g) => g.told);
+				const outcome = await tellOwner(tx, owner, {
+					at,
+					quiet: owner.quiet_hours && inQuietHours(owner.time_zone, at),
+					late: rainMessage(owner.lang, news, owner.time_zone, true),
+					message: {
+						...rainMessage(owner.lang, news, owner.time_zone),
 						// The home map: the radar and the rain to come.
 						url: '/',
 						// A new rain notification replaces the last one on the device.
@@ -245,24 +228,19 @@ export async function runRainAlerts(
 						at: first.told.start,
 						// The app opens its first place named.
 						place: owner.device_id ? `${first.rule.lat},${first.rule.lon}` : undefined
-					};
-					const result = owner.user_id
-						? await sendToUser(tx, owner.user_id, message)
-						: await sendToDevice(tx, owner.device_id!, message);
-					outcome = !result || result.sent + result.failed === 0 ? 'none' : result.sent ? 'sent' : 'failed';
-					if (result?.sent) done.sent++;
-				}
-				// A device FCM no longer knows was just forgotten, with its rules: nothing is kept for it.
-				for (const { rule, told } of group)
-					await tx`
-						insert into alert_events (rule_id, user_id, device_id, kind, event_utc, source, read_utc, max_mm_h, told_at,
-							outcome)
-						select ${rule.id}, ${rule.user_id}, ${rule.device_id}, 'rain_soon', ${new Date(told.start * 1000)},
-							${told.source}, ${new Date(told.generatedUtc * 1000)}, ${told.maxMmH}, ${at}, ${outcome}
-						where exists (select 1 from alert_rules where id = ${rule.id})
-						on conflict do nothing`;
-				if (outcome === 'sent')
-					await tx`update alert_rules set last_sent_at = ${at} where id in ${tx(group.map((g) => g.rule.id))}`;
+					},
+					// Once the rain is there, its coming is no news.
+					until: first.told.start,
+					events: group.map(({ rule, told }) => ({
+						ruleId: rule.id,
+						kind: 'rain_soon',
+						eventUtc: told.start,
+						maxMmH: told.maxMmH,
+						source: told.source,
+						readUtc: told.generatedUtc
+					}))
+				});
+				if (outcome === 'pending') done.queued++;
 			}
 		}
 		await tx`delete from alert_events where told_at < ${new Date(at.getTime() - HISTORY_DAYS * 86_400_000)}`;
@@ -535,7 +513,7 @@ export interface EventView {
 	/** The cm of snow, the km/h of the gust, the kg/m² of the hail or the % of chance of the aurora told. */
 	amount: number | null;
 	toldUtc: number;
-	outcome: Outcome;
+	outcome: Exclude<RuleOutcome, 'pending'>;
 	source: string | null;
 	readUtc: number | null;
 }
@@ -553,7 +531,7 @@ function ruleState(
 	return 'on';
 }
 
-/** The device's rules and what they told in the last 30 days, the latest first. */
+/** The device's rules and what they told in the last 30 days, the latest first; not one still on its way. */
 export async function listDeviceRules(
 	sql: Query,
 	deviceId: string,
@@ -594,7 +572,7 @@ export async function listDeviceRules(
 			event_end_utc: Date | null;
 			amount: number | null;
 			told_at: Date;
-			outcome: Outcome;
+			outcome: Exclude<RuleOutcome, 'pending'>;
 			source: string | null;
 			read_utc: Date | null;
 		}[]
@@ -602,7 +580,8 @@ export async function listDeviceRules(
 		select e.kind, coalesce(z.name, r.target_name) as name, r.activity, e.event_utc, e.event_end_utc, e.amount, e.told_at,
 			e.outcome, e.source, e.read_utc
 		from alert_events e join alert_rules r on r.id = e.rule_id left join zones z on z.id = r.zone_id
-		where e.device_id = ${deviceId} and e.told_at > ${new Date(now.getTime() - HISTORY_DAYS * 86_400_000)}
+		where e.device_id = ${deviceId} and e.outcome <> 'pending'
+			and e.told_at > ${new Date(now.getTime() - HISTORY_DAYS * 86_400_000)}
 		order by e.told_at desc, name limit 200`;
 	return {
 		rules: rules.map((r) => ({

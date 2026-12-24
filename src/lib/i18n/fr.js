@@ -1249,6 +1249,7 @@ export default {
 	// The rain soon at a place (rainSoon.ts): calculated by Vigie, never an official warning.
 	'rainAlert.title': 'Pluie dans {minutes} min · {place}',
 	'rainAlert.titleNow': 'Pluie dès maintenant · {place}',
+	'rainAlert.titleAt': 'Pluie vers {time} · {place}',
 	'rainAlert.titleMany': 'Pluie bientôt · {places}',
 	'rainAlert.when': 'Vers {time}',
 	'rainAlert.whenUpTo': "Vers {time}, jusqu'à {mm} mm/h dans les {horizon} min",

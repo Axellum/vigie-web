@@ -275,14 +275,16 @@ beforeAll(async () => {
 	await sql.unsafe(
 		'create table schema_migrations (id text primary key, applied_at timestamptz default now())'
 	);
-	for (const f of files.filter((f) => f !== `${KEPT}.sql`)) {
+	// In the order of the site: the migrations before 022, the rows of that time, 022, then the migrations after it.
+	const play = async (f: string) => {
 		await sql.unsafe(read(f));
 		await sql.unsafe('insert into schema_migrations (id) values ($1)', [f.replace(/\.sql$/, '')]);
-	}
+	};
+	const at = files.indexOf(`${KEPT}.sql`);
+	for (const f of files.slice(0, at)) await play(f);
 	before = await rowsOfBefore();
 	snapBefore = await snapshot();
-	await sql.unsafe(read(`${KEPT}.sql`));
-	await sql.unsafe('insert into schema_migrations (id) values ($1)', [KEPT]);
+	for (const f of files.slice(at)) await play(f);
 }, 120_000);
 
 afterAll(async () => {
@@ -292,8 +294,9 @@ afterAll(async () => {
 });
 
 describe('migration 022', () => {
-	it('is the last migration', () => {
-		expect(files.at(-1)).toBe(`${KEPT}.sql`);
+	it('is played in its turn, like every migration', async () => {
+		const played = await sql<{ id: string }[]>`select id from schema_migrations order by applied_at, id`;
+		expect(played.map((m) => `${m.id}.sql`)).toEqual(files);
 	});
 
 	it('rounds the places and the circles written before, and loses no row nor name', async () => {

@@ -30,7 +30,7 @@ import { isFrenchHolidayDate } from './frHolidays';
 import { collectAlerts, inQuietHours, type Alert } from './notify';
 import { webPushEnabled } from './push';
 import type { RouteDirection, RouteVigilanceLevel } from './routes';
-import { ALERTS_PER_DAY } from './spotAlerts';
+import { ALERTS_PER_DAY, sentInADay } from './ruleAlerts';
 import { fetchAlertPointsBatch, getRouteGustHailSoon, getRouteRainSoon, servedCodes } from './vigie';
 
 const DEFAULT_INTERVAL_S = 300;
@@ -233,16 +233,7 @@ async function sentInLast24h(
 	now: Date
 ): Promise<number> {
 	const since = new Date(now.getTime() - 86_400_000);
-	const [{ alert_count }] = userId
-		? await tx<{ alert_count: number }[]>`
-			select count(distinct told_at)::int as alert_count
-			from alert_events
-			where user_id = ${userId} and outcome = 'sent' and told_at > ${since}`
-		: await tx<{ alert_count: number }[]>`
-			select count(distinct told_at)::int as alert_count
-			from alert_events
-			where device_id = ${deviceId} and outcome = 'sent' and told_at > ${since}`;
-
+	const alerts = await sentInADay(tx, { user_id: userId, device_id: deviceId }, now);
 	const [{ route_count }] = userId
 		? await tx<{ route_count: number }[]>`
 			select count(*)::int as route_count
@@ -259,7 +250,7 @@ async function sentInLast24h(
 				and o.status in ('alerted', 'pending')
 				and o.evaluated_at > ${since}`;
 
-	return alert_count + route_count;
+	return alerts + route_count;
 }
 
 /** The title, body and summary of a route's notification, in the language of its device (exported for its test). */
