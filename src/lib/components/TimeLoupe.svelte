@@ -31,7 +31,7 @@
 	import { speed, speedLabel, temperature, type Units } from '#lib/units.js';
 	import { atNight, boardPalette, rainColour, tempColour, wmoKind } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
-	import { dayRainColour, LOUPE_NIGHT } from '#lib/widget/stripTones.js';
+	import { dayRainColour, LOUPE_NIGHT, stripTone } from '#lib/widget/stripTones.js';
 	import { hourLabel, iconSvg } from '#lib/widget/boardArt.js';
 
 	let {
@@ -462,6 +462,10 @@
 
 		// --- the gusts: AROME-PI's steps then the hours and 3h medium range, a dot a day after
 		const gy = (v: number) => Y.gust + Y.gustH - (Math.min(v, 100) / 100) * Y.gustH;
+		// A figure of the wind in the colour of its step, as the card's peak of the gusts; the curve keeps the wind's blue. By the
+		// site's theme, as the rain: until it is known (on the server), that blue; under the first step, the ink of a figure.
+		const windInk = (kind: 'wind' | 'gust', v: number) =>
+			siteTheme.tone == null ? P.wind : (stripTone(siteTheme.tone, kind, v, 'loupe') ?? P.t2);
 		let g = '';
 		const short = st ? (w.shortTerm?.steps ?? []).filter((p) => p.gustKmh != null && p.t <= st.to) : [];
 		for (const p of short) g += `${g ? 'L' : 'M'}${r1(x(p.t))} ${r1(gy(p.gustKmh as number))}`;
@@ -480,13 +484,17 @@
 				short.find((p) => p.gustKmh === gustMax)?.t ??
 				series.find((h) => h.t >= now && h.windGustKmh === gustMax)?.t;
 			if (peak != null)
-				s += txt(x(peak), gy(gustMax) - 3, 9.5, P.wind, gustFig(gustMax), { anchor: 'middle', weight: 700 });
+				s += txt(x(peak), gy(gustMax) - 3, 9.5, windInk('gust', gustMax), gustFig(gustMax), {
+					anchor: 'middle',
+					weight: 700
+				});
 		}
 		for (const e of days) {
 			if (e.d.windMaxKmh == null) continue;
 			const cx = (e.x0 + e.x1) / 2;
-			s += `<circle cx="${r1(cx)}" cy="${r1(gy(e.d.windMaxKmh))}" r="3" fill="${P.wind}"/>`;
-			s += txt(cx, gy(e.d.windMaxKmh) - 5, 9.5, P.wind, gustFig(e.d.windMaxKmh), { anchor: 'middle' });
+			const ink = windInk('wind', e.d.windMaxKmh);
+			s += `<circle cx="${r1(cx)}" cy="${r1(gy(e.d.windMaxKmh))}" r="3" fill="${ink}"/>`;
+			s += txt(cx, gy(e.d.windMaxKmh) - 5, 9.5, ink, gustFig(e.d.windMaxKmh), { anchor: 'middle' });
 		}
 
 		// --- the chance of rain: the ensemble's windows of three hours, then each day's

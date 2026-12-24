@@ -356,6 +356,9 @@
 							</div>
 						{/if}
 						{#if hour.windKmh != null}
+							{@const from = hour.windDeg != null ? compass(lang, hour.windDeg) : null}
+							{@const gust =
+								hour.gustKmh != null && gustWritten(hour.windKmh, hour.gustKmh) ? hour.gustKmh : null}
 							<div>
 								<p class="big mid">
 									{#if hour.windDeg != null}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
@@ -366,14 +369,11 @@
 									<b style:color={stripTone(tone, 'wind', hour.windKmh)}>{f.wind(hour.windKmh)}</b>
 								</p>
 								<p class="muted">
-									{[
-										hour.windDeg != null ? compass(lang, hour.windDeg) : null,
-										hour.gustKmh != null && gustWritten(hour.windKmh, hour.gustKmh)
-											? tr('board.gustsShort', { v: f.wind(hour.gustKmh).split(/\s/)[0] })
-											: null
-									]
-										.filter((x) => x != null)
-										.join(' · ')}
+									{#if from != null}{from}{/if}{#if from != null && gust != null}{' · '}{/if}{#if gust != null}<span
+											class="gust"
+											style:color={stripTone(tone, 'gust', gust)}
+											>{tr('board.gustsShort', { v: f.wind(gust).split(/\s/)[0] })}</span
+										>{/if}
 								</p>
 							</div>
 						{/if}

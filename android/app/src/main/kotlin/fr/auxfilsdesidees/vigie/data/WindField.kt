@@ -104,6 +104,9 @@ object WindField {
   /** Over the IGN's plan, a light map: the steps' inks of a light theme. */
   val INKS_LIGHT = intArrayOf(0xFF142E42.toInt(), opaque(WindScale.LIGHT[2]), opaque(WindScale.LIGHT[4]))
 
+  /** The inks of the legend: by the theme of the sheet it is written on, not by the map under it. The hues are the trails' own. */
+  fun legendInks(lightSheet: Boolean): IntArray = if (lightSheet) INKS_LIGHT else INKS_DARK
+
   private fun opaque(rgb: Int): Int = 0xFF000000.toInt() or rgb
 
   /** Opacity and width multipliers for forecast wind trails over a light base map (Plan IGN). */

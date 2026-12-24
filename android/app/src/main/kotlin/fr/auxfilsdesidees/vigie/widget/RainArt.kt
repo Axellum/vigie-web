@@ -463,7 +463,7 @@ internal object RainArt {
 
     private fun notice(l: RainFirst.Headline, width: RainFirst.Width, w: Float, h: Float) {
       val tone = colors.tone(l.tone)
-      val id = if (l.tone == "route") R.drawable.ic_route else R.drawable.ic_warning
+      val id = WidgetFlash.sign(l.tone)
       if (width == RainFirst.Width.One) {
         val k = scale(h, ROW, 0.62f, 1.5f)
         val top = (h - ROW * k) / 2

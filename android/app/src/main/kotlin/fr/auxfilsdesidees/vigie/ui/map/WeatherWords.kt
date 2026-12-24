@@ -57,7 +57,7 @@ internal object WeatherWords {
   /** The figures under the wind's legend, in the [unit] chosen: the limits of its seven colours. */
   fun windMarks(unit: WindUnit): List<Int> = WindScale.STEPS.map { MapWeather.windValue(it.toDouble(), unit) }
 
-  /** The wind's legend for a screen reader: « Vitesse moyenne du vent en nœuds : moins de 11, 11 à 16, … 32 et plus. ». */
+  /** The wind's legend for a screen reader: « Vitesse moyenne du vent en nœuds : moins de 11, 11 à 16, … 40 et plus. ». */
   fun windLegend(unit: WindUnit): String {
     val m = windMarks(unit)
     val steps = m.zipWithNext { a, b -> Lang.pick("$a à $b", "$a to $b") }
