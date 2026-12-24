@@ -4,6 +4,7 @@ import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
+import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
@@ -31,6 +32,23 @@ class WidgetRefreshTest {
     // A widget just placed is drawn at once from the copy; its read is of no use without network.
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.networkConstraints().requiredNetworkType)
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.nowRequest(21).workSpec.constraints.requiredNetworkType)
+  }
+
+  @Test
+  fun `a refresh without network leaves a read that waits for it, and that read leaves no other`() = runTest {
+    val steps = mutableListOf<String>()
+    suspend fun run(online: Boolean, waiting: Boolean = false, attempt: Int = 0) =
+      RefreshWorker.work(ageing = true, online, { on, _ -> steps += "refresh $on" }, {}, {}, waiting, attempt) { steps += "wait" }
+    assertEquals(ListenableWorker.Result.success(), run(online = false))
+    assertEquals(listOf("refresh false", "wait"), steps)
+    steps.clear()
+    // The network is there but not yet found to reach the Internet: tried again a few times, then left to the half-hourly work.
+    assertEquals(ListenableWorker.Result.retry(), run(online = false, waiting = true))
+    assertEquals(ListenableWorker.Result.success(), run(online = false, waiting = true, attempt = RefreshWorker.TRIES - 1))
+    assertEquals(emptyList<String>(), steps)
+    run(online = true, waiting = true)
+    assertEquals(listOf("refresh true"), steps)
+    assertEquals(NetworkType.CONNECTED, WidgetRefresh.waitingRequest().workSpec.constraints.requiredNetworkType)
   }
 
   @Test
@@ -152,6 +170,81 @@ class WidgetRefreshTest {
     assertNull(WidgetRefresh.nextAgeingMs(listOf(nowS - 40 * 60), now))
     assertNull(WidgetRefresh.nextAgeingMs(listOf(0L), now))
     assertNull(WidgetRefresh.nextAgeingMs(emptyList(), now))
+  }
+
+  /** A copy read at [read] whose radar gives [rates] by five minutes, and whose hours rain from [rainAt] on. */
+  private fun copy(read: Long, rates: List<Double>?, rainAt: Long? = null) =
+    point(read).copy(
+      rainSoon = rates?.let { RainNowcast(15, it.chunked(3).map { q -> q.average() / 4 }, it, read) },
+      hours = (0 until 12).map { i -> (read / 3600 * 3600 + i * 3600L).let { h -> HourWeather(h, 12.0, if (rainAt != null && h + 3600 > rainAt) 1.0 else 0.0, 20.0, 30.0, 250.0, 3, true, 40.0, 90.0) } },
+    )
+
+  private val dry = List(12) { 0.0 }
+
+  @Test
+  fun `a place is read every ten minutes while the radar has rain, every fifteen when some is forecast, else as ever`() {
+    val read = 1_795_737_600L
+    val now = read + 60
+    val wet = copy(read, List(12) { if (it >= 8) 1.0 else 0.0 })
+    assertEquals(10 * 60L, WidgetRefresh.rainPace(wet, now))
+    assertEquals(read + 600, WidgetRefresh.nextRainRead(wet, now))
+    assertFalse(WidgetRefresh.fresh(wet, read + 600))
+    assertTrue(WidgetRefresh.fresh(wet, read + 599))
+    // The read asked at ten minutes failed: the next try is ten minutes later, not at once.
+    assertEquals(read + 1200, WidgetRefresh.nextRainRead(wet, read + 600))
+    val soon = copy(read, dry, rainAt = read + 90 * 60)
+    assertEquals(15 * 60L, WidgetRefresh.rainPace(soon, now))
+    assertNull(WidgetRefresh.rainPace(copy(read, dry, rainAt = read + 4 * 3600), now))
+    assertNull(WidgetRefresh.rainPace(copy(read, dry), now))
+    assertTrue(WidgetRefresh.fresh(copy(read, dry), read + 14 * 60))
+    assertFalse(WidgetRefresh.fresh(copy(read, dry), read + 15 * 60))
+    // Without a radar the forecast does not change by the minute; an old copy says nothing, and is not asked for more often.
+    assertNull(WidgetRefresh.rainPace(copy(read, null, rainAt = read), now))
+    assertNull(WidgetRefresh.rainPace(wet, read + 31 * 60))
+  }
+
+  /** What a widget did over an hour and a half dry, two hours of rain, the rest dry, on a phone awake with a network; [oldest]: of a copy that shows rain. */
+  private data class Day(val reads: Int, val oldest: Long, val drawings: Int)
+
+  private fun afternoon(paced: Boolean): Day {
+    val start = 1_795_737_600L
+    val from = start + 90 * 60
+    val to = from + 2 * 3600
+    fun served(at: Long) = copy(at, List(12) { i -> if (at + i * 300 in from until to) 1.0 else 0.0 }, rainAt = null)
+    var held = served(start)
+    var periodic = start + 1800
+    var again: Long? = null
+    var reads = 1
+    var drawings = 1
+    var oldest = 0L
+    var t = start
+    while (t < start + 6 * 3600) {
+      t += 60
+      val due = t >= periodic || (again != null && t >= again)
+      if (t >= periodic) periodic += 1800
+      if (due) {
+        if (if (paced) !WidgetRefresh.fresh(held, t) else t - held.serverUtc >= WidgetRefresh.FRESH_S) {
+          held = served(t)
+          reads++
+        }
+        drawings++
+        val drawn = BoardWidget.view("", Snapshot(Place("Brest", 48.39, -4.49), held, emptyList(), false), t)
+        val turns = RainFirst.turns(drawn, null) + listOfNotNull(WidgetRefresh.nextRainRead(held, t))
+        again = if (paced) WidgetRefresh.nextDrawingMs(WidgetRefresh.nextAgeingMs(listOf(held.serverUtc), t * 1000), turns, t * 1000)?.let { it / 1000 } else null
+      }
+      if (t < to && held.rainSoon!!.rate5mMmH!!.any { it > 0 }) oldest = maxOf(oldest, t - held.serverUtc)
+    }
+    return Day(reads, oldest, drawings)
+  }
+
+  @Test
+  fun `around a rain the copy shown is never older than about ten minutes, for a few reads more`() {
+    val before = afternoon(paced = false)
+    val after = afternoon(paced = true)
+    println("widgets, six hours with two of rain: before $before, after $after")
+    assertTrue("$before", before.oldest >= 29 * 60)
+    assertTrue("$after", after.reads - before.reads in 6..16)
+    assertTrue("$after", after.oldest <= WidgetRefresh.RAIN_S)
   }
 
   private fun point(serverUtc: Long) =

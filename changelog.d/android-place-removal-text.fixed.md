@@ -1,0 +1,1 @@
+- **Android app**: the question before a place is removed says that its alerts set on the website stop with it, as they now do.

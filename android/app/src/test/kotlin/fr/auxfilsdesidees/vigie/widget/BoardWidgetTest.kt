@@ -64,11 +64,11 @@ class BoardWidgetTest {
   fun `the rain of the hour comes from the card's tile, its twelve bars and their hours`() {
     val v = BoardWidget.view("Bordeaux", snapshot(), server)
     val r = v.rain!!
-    assertEquals("Pluie dans 40${nb}min", r.head)
+    assertEquals("Pluie à 15${nb}h${nb}50", r.head)
     assertEquals("faible, puis modérée", r.sub)
     assertEquals(rates, r.bars.map { it.r })
     assertEquals(listOf("15${nb}h${nb}10", "15${nb}h${nb}35", "16${nb}h${nb}05"), r.marks)
-    assertEquals("Pluie dans 40${nb}min" to "faible, puis modérée", v.sayHead to v.saySub)
+    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.sayHead to v.saySub)
     assertNull(v.age)
     assertEquals(3600, v.offsetS)
     assertNotNull(v.kind)
@@ -82,8 +82,8 @@ class BoardWidgetTest {
     assertEquals("Pas de pluie" to "avant 17${nb}h", dry.sayHead to dry.saySub)
     // Rain announced within the hour: the tile's two lines, as they are, and no short sentence.
     val v = BoardWidget.view("Bordeaux", snapshot(), server)
-    assertEquals("Pluie dans 40${nb}min" to "faible, puis modérée", v.rain!!.head to v.rain!!.sub)
-    assertEquals("Pluie dans 40${nb}min" to "faible, puis modérée", v.sayHead to v.saySub)
+    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.rain!!.head to v.rain!!.sub)
+    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.sayHead to v.saySub)
   }
 
   @Test
@@ -111,7 +111,7 @@ class BoardWidgetTest {
     val rain = Vigilance("r", "meteofrance", "Météo-France", "YELLOW", "rain", null, "Gironde", false, null, server - 3600, end, null, null, null, null, null, null)
     val v = BoardWidget.view("Bordeaux", snapshot(vigilances = Vigilances(true, false, listOf(rain, wind), null)), server)
     assertEquals("Vent orange +1", BoardWidget.pill(v.warnings))
-    assertEquals("Bordeaux, 12°, Pluie dans 40${nb}min faible, puis modérée, Vent orange +1", BoardWidget.describe(v))
+    assertEquals("Bordeaux, 12°, Pluie à 15${nb}h${nb}50 faible, puis modérée, Vent orange +1", BoardWidget.describe(v))
     val one = BoardWidget.view("Bordeaux", snapshot(vigilances = Vigilances(true, false, listOf(wind), null)), server)
     assertEquals("Vent orange", BoardWidget.pill(one.warnings))
   }

@@ -42,15 +42,29 @@ class VigilTest {
   }
 
   @Test
+  fun `the time of the last update is said as the rest of the page, in the hour of the place`() {
+    val paris = 3600
+    val at = "mer. 23 déc., 16${nb}h${nb}00"
+    val said = "Dernière mise à jour : $at"
+    assertEquals("Licence Ouverte 2.0. $said", Vigil.updatedHere("Licence Ouverte 2.0. Last update: 2026-12-23T15:00:07Z", paris))
+    assertEquals("Dernière mise à jour des débits : $at", Vigil.updatedHere("Last update of the flow: 2026-12-23T15:00:29+00:00", paris))
+    // La Réunion, four hours ahead of UTC
+    assertEquals("Dernière mise à jour : mer. 23 déc., 19${nb}h${nb}00", Vigil.updatedHere("Last update: 2026-12-23T15:00:07Z", 4 * 3600))
+    // What is not a time is left as it is.
+    assertEquals("Last update: yesterday", Vigil.updatedHere("Last update: yesterday", paris))
+    assertEquals("Source: B", Vigil.updatedHere("Source: B", paris))
+  }
+
+  @Test
   fun `the issuers' credits are kept word for word, each once`() {
     val ajaccio = Vigil.view(fixture("vigilances_ajaccio.json"), now).live
     // two warnings of Météo-France carry the same credit: it is written once
-    assertEquals(1, Vigil.fullCredits(ajaccio, null).size)
-    assertTrue(Vigil.fullCredits(ajaccio, null).single().startsWith("Source: Météo-France"))
+    assertEquals(1, Vigil.fullCredits(ajaccio, null, off).size)
+    assertTrue(Vigil.fullCredits(ajaccio, null, off).single().startsWith("Source: Météo-France"))
     // a credit of two sources joined by « | » is cut in two; the disclaimer comes last
     val joined = warning("ORANGE", null, null).copy(attribution = "Source: A. Licence Ouverte 2.0 | Source: B")
-    assertEquals(listOf("Source: A. Licence Ouverte 2.0", "Source: B", "Note"), Vigil.fullCredits(listOf(joined, joined), "Note"))
-    assertTrue(Vigil.fullCredits(emptyList(), null).isEmpty())
+    assertEquals(listOf("Source: A. Licence Ouverte 2.0", "Source: B", "Note"), Vigil.fullCredits(listOf(joined, joined), "Note", off))
+    assertTrue(Vigil.fullCredits(emptyList(), null, off).isEmpty())
   }
 
   @Test

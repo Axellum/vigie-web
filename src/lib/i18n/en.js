@@ -865,8 +865,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'places.edit': 'Edit',
 	'places.remove': 'Delete',
 	'places.removeAsk': 'Delete "{name}"? Its cards leave your page too.',
-	'places.removeAskAlerts':
-		'Delete "{name}"? Its cards leave your page too; its alerts go on until you delete its zone on the Account page.',
+	'places.removeAskAlerts': 'Delete "{name}"? Its cards leave your page too, and its alerts stop.',
 	'places.removeYes': 'Yes, delete',
 	'places.removeNo': 'No, keep it',
 	'places.full': 'You already keep {n} places, the most allowed: delete one to add another.',

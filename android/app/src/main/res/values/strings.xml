@@ -53,6 +53,7 @@
     <string name="vigil_no_end">sans heure de fin</string>
     <string name="vigil_open">Voir les vigilances en détail</string>
     <string name="vigil_title">Vigilances à %1$s</string>
+    <string name="vigil_hide">Replier les vigilances</string>
     <string name="vigil_read">Lire le bulletin</string>
     <string name="vigil_fold">Replier le bulletin</string>
     <string name="vigil_advice">Conseils</string>
@@ -93,7 +94,7 @@
     <string name="settings_title">Réglages</string>
     <string name="back">Retour</string>
     <string name="place_remove_title">Retirer %1$s ?</string>
-    <string name="place_remove_text">Ses spots et ses alertes sur ce téléphone partent avec lui. S\'il est dans votre compte Vigie, il en sort aussi ; les alertes réglées sur le site pour ce lieu continuent. La maison du compte, elle, y reste.</string>
+    <string name="place_remove_text">Ses spots et ses alertes sur ce téléphone partent avec lui. S\'il est dans votre compte Vigie, il en sort aussi, et ses alertes réglées sur le site s\'arrêtent. La maison du compte, elle, y reste.</string>
     <string name="place_remove_confirm">Retirer</string>
     <string name="places_header">Lieux suivis</string>
     <string name="places_hint">Le lieu touché est celui de l\'Accueil, des Heures et de la Mer. Sur l\'Accueil, glissez pour passer d\'un lieu à l\'autre, ou touchez son nom. Le crayon change le nom et l\'icône d\'un lieu ; la maison en fait ma maison, mise en tête de la liste. La poignée change leur ordre.</string>
@@ -609,6 +610,8 @@
     <string name="map_tides_view_when">Quand ?</string>
     <string name="map_tides_view_range">Combien ?</string>
     <string name="map_tides_more">Comprendre ces marées</string>
+    <string name="map_tides_fold">Réduire le panneau des marées</string>
+    <string name="map_tides_unfold">Agrandir le panneau des marées</string>
     <string name="map_tides_back">Autres couches en retrait</string>
     <string name="map_tides_restore">Les remettre</string>
     <string name="map_tides_restored">Autres couches affichées</string>
