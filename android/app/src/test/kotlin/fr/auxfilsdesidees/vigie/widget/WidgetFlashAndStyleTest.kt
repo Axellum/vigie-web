@@ -16,6 +16,7 @@ import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -173,6 +174,23 @@ class WidgetFlashAndStyleTest {
     assertEquals(WidgetFlash.Tap.Warnings, flash.tap)
     assertEquals("orange", flash.tone)
     assertTrue(flash.title.contains("Vent orange"))
+  }
+
+  @Test
+  fun `a warning still in force stays on show from an old copy, with the time it was read`() {
+    val warn = Vigilance("w", "meteofrance", "Météo-France", "ORANGE", "wind", null, "Finistère", false, null, now - 3600, now + 12 * 3600, null, null, null, null, null, null)
+    val copy = Snapshot(brest, basePoint(), emptyList(), false, vigilances = Vigilances(true, false, listOf(warn), null))
+    val fresh = WidgetFlash.pick(BoardWidget.view("Brest", copy, now), french = true)
+    assertFalse(fresh.detail.orEmpty().startsWith("Données"))
+    val later = now + 8 * 3600
+    val v = BoardWidget.view("Brest", copy, later)
+    val old = WidgetFlash.pick(v, french = true)
+    assertEquals(WidgetFlash.Kind.WarningHigh, old.kind)
+    assertTrue(old.detail.orEmpty().startsWith("Données"))
+    assertEquals(v.age, RainFirst.notices(v, null, french = true).first().tail)
+    // Over, it goes, and the old copy tells no absence.
+    val over = BoardWidget.view("Brest", copy, now + 13 * 3600)
+    assertEquals(Vigil.State.Unread, over.warnings.state)
   }
 
   @Test
