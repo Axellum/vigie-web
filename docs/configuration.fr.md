@@ -237,6 +237,11 @@ Messaging :
 
 - la première comparaison d'une zone est sa référence : ce qui est en vigueur à ce moment-là n'est pas envoyé ;
 - une alerte est envoyée une fois par zone et par niveau, et de nouveau seulement quand son niveau monte ;
+- chaque notification, d'un avis officiel ou d'une alerte calculée par Vigie, est écrite dans la base avant de partir, et ce
+  qu'elle est devenue dès qu'elle est partie : une base redémarrée, même plus longtemps que ne dure un envoi, ou un site
+  arrêté par SIGTERM ne la perd pas et ne la renvoie pas. Il reste un cas : le processus tué net (une coupure de courant,
+  `SIGKILL`), ou arrêté pendant que la base est absente, dans l'instant entre les deux. Elle repart alors au bout de
+  90 secondes, plutôt que peut-être jamais, et remplace la première sur le téléphone ;
 - un avis officiel réémis par le bulletin suivant de son service, sous un nouvel identifiant (Météo-France y met l'heure
   de son bulletin), est le même avis, suivi par son pays, sa source, sa zone et son phénomène : il n'est pas renvoyé au
   même niveau ni à un niveau plus bas. Celui qu'un passage complet ne trouve plus est terminé : s'il revient, il est
