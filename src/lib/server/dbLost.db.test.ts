@@ -1,6 +1,6 @@
 // The connection to the database lost in the middle of a transaction (a restart of the database, a cut of its network): the
 // caller gets an error, nothing stays half written, the next caller finds a connection, and the process goes on. As
-// published, the driver (postgres 3.4.9) wrote the next statement of the transaction, or its rollback, to a connection
+// published, the driver (postgres 3.4.11) wrote the next statement of the transaction, or its rollback, to a connection
 // that was gone: an exception outside any promise, which stops Node. scripts/patch-postgres.mjs corrects it.
 // The site's client (db.ts) reaches a real PostgreSQL (PGlite) through a line that the tests cut.
 import { join } from 'node:path';
