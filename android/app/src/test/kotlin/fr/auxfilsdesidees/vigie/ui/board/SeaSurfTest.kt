@@ -116,6 +116,8 @@ class SeaSurfTest {
     assertEquals(listOf("red", "green", "orange"), p.chips.map { it.tone })
     assertEquals(listOf("Houle", "Vent", "Marée", "Fond"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
     assertEquals(listOf("6,3${nb}m · 13${nb}s", "36${nb}km/h", "−1,2${nb}m", "Sable"), p.tiles.map { it.value })
+    // The wind of a tile in the colour of its step, its arrow with it: 36 km/h, the second.
+    assertEquals("wind2", p.tiles[1].tone)
     assertEquals("NO · 254${nb}kW/m", p.tiles[0].detail.joinToString("") { it.text })
     assertEquals("rafales 79 · de mer", p.tiles[1].detail.joinToString("") { it.text })
     assertTrue(p.tiles[2].detail.joinToString("") { it.text }.startsWith("montante · pleine mer 1${nb}h${nb}30"))
@@ -218,6 +220,10 @@ class SeaSurfTest {
     val p = SeaWind.page(beach, now, hours, 0, w, offset, knots = false)
     assertEquals(listOf("Vent", "Rafales", "Écart des rafales", "Mer du vent"), p.tiles.map { t -> t.key.joinToString("") { it.text } })
     assertEquals(listOf("36${nb}km/h", "79${nb}km/h", "43${nb}km/h", "4${nb}m"), p.tiles.map { it.value })
+    // Each speed in the colour of its step; the gusts were orange whatever they were.
+    assertEquals(listOf("wind2", "wind6", "text", "text"), p.tiles.map { it.tone })
+    val light = SeaWind.page(beach.copy(hours = beach.hours.map { it.copy(windKmh = 8.0, gustKmh = 15.0) }), now, hours, 0, w, offset, knots = false)
+    assertEquals(listOf("text", "text"), light.tiles.take(2).map { it.tone })
     assertEquals(listOf("Vent de NO · 298°", "Houle de NO · 300°", "La plage regarde vers NO · 296°"), p.keys.map { it.text })
     val c = p.chart!!
     assertEquals(24, c.hours.size)
@@ -235,6 +241,7 @@ class SeaSurfTest {
     assertEquals("nd", kn.table!!.rows[1].second)
     assertEquals("20", kn.table.columns[0].cells[1]!!.text)
     // The colour of a speed is the one of its km/h, whatever the unit.
+    assertEquals(p.tiles.map { it.tone }, kn.tiles.map { it.tone })
     assertEquals(36.2, kn.table.columns[0].cells[1]!!.v!!, 0.0)
   }
 
@@ -303,7 +310,7 @@ class SeaSurfTest {
     for ((name, palette) in themes) {
       VigieColors.palette = palette
       val pal = BoardPalette.current
-      for (tone in listOf("text", "t2", "t3", "green", "yellow", "red", "orange", "wind", "rain", "accent")) {
+      for (tone in listOf("text", "t2", "t3", "green", "yellow", "red", "orange", "wind", "rain", "accent") + (1..6).map { "wind$it" }) {
         val c = pal.grounds.minOf { TempScale.contrast(tileInk(pal, tone), it) }
         assertTrue("$name $tone: ${"%.2f".format(c)}", c >= 4.5)
       }

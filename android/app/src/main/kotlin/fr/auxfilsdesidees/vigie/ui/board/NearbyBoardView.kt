@@ -88,12 +88,11 @@ internal fun BoardPalette.nearbyTone(t: String?, tempC: Double? = null): Color =
       "yellow", "jaune" -> yellow
       "orange" -> orange
       "red", "rouge" -> red
-      "wind" -> wind
       "rain" -> rain
       "t2" -> t2
       "t3" -> t3
       "sun" -> iconRoles["vs"] ?: yellow
-      else -> text
+      else -> windStep(t) ?: text
     }
 
 private fun parts(list: List<NearbyBoard.Part>, pal: BoardPalette): AnnotatedString = buildAnnotatedString {

@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -291,7 +292,7 @@ internal object MountainSection {
     height(footWordTile(), footM, h.footC, h.footFeelsC)
     h.windKmh?.let { w ->
       val more = listOfNotNull(h.windDeg?.let(SeaBoard::from), h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
-      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), "wind")
+      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), WindScale.tileTone(w))
     }
     return out
   }

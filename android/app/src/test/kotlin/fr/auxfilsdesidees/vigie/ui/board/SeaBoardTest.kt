@@ -67,6 +67,9 @@ class SeaBoardTest {
     assertEquals("14${nb}s · du nord-ouest", text(t[0].detail))
     assertEquals("11${nb}km/h", t[2].value)
     assertEquals("rafales 23 · d’est", text(t[2].detail))
+    // 11 km/h, under the first step: the ink of the text; its gust of 23, the first.
+    assertEquals("text", t[2].tone)
+    assertEquals("wind1", t[2].detail[1].tone)
     assertEquals("green", t[2].key[1].tone)
     // The baïnes run from 3 hours before the low water of 13 h 03: under way, until 16 h 03.
     assertEquals("En cours", t[3].value)

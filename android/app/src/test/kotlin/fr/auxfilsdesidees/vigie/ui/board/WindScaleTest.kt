@@ -56,6 +56,10 @@ class WindScaleTest {
       assertEquals(WindScale.STEPS, turns { gustInk(pal, it, "").colour })
       assertEquals(WindScale.STEPS, turns { toneColour(pal, HomeBoard.windTone(it)) })
       assertEquals(WindScale.STEPS, turns { tileInk(pal, SeaBoard.gustTone(it)) })
+      // The tiles of the Sea and Mountain pages, on both of their boards.
+      assertEquals(WindScale.STEPS, turns { tileInk(pal, WindScale.tileTone(it)) })
+      assertEquals(WindScale.STEPS, turns { pal.nearbyTone(WindScale.tileTone(it)) })
+      assertEquals(pal.text, pal.nearbyTone(WindScale.tileTone(19.9)))
       assertEquals(WindScale.STEPS, turns { cellInk(pal, SeaScene.Cell("", "wind", it), false) })
       assertEquals(WindScale.STEPS, turns { cellInk(pal, SeaScene.Cell("", "gust", it), false) })
       // One colour for one speed, whatever says it.

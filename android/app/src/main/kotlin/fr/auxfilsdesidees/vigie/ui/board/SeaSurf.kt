@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.abs
 import kotlin.math.floor
@@ -215,7 +216,7 @@ internal object SeaSurf {
       }
       h?.windKmh?.let { v ->
         val detail = listOfNotNull(h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") }, SeaScene.relWord(rel)).joinToString(" · ")
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), "wind", h.windFromDeg, parts(detail)))
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h.windFromDeg, parts(detail)))
       }
       tide?.let { tn ->
         // As the card (`marineTrend`): the next high or low water first, the hour's own trend only without one.

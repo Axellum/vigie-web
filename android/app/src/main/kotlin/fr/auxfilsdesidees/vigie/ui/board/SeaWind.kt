@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.ceil
@@ -56,8 +57,8 @@ internal object SeaWind {
     val mean = h?.windKmh
     val gust = h?.gustKmh
     val tiles = buildList {
-      mean?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), speed(it, knots), "wind", null, listOfNotNull(SeaScene.relWord(h.windRelative)?.let { r -> SeaBoard.Part(r) }))) }
-      gust?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Rafales", "Gusts"))), speed(it, knots), "orange", null, emptyList())) }
+      mean?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), speed(it, knots), WindScale.tileTone(it), null, listOfNotNull(SeaScene.relWord(h.windRelative)?.let { r -> SeaBoard.Part(r) }))) }
+      gust?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Rafales", "Gusts"))), speed(it, knots), WindScale.tileTone(it), null, emptyList())) }
       if (mean != null && gust != null) add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Écart des rafales", "Gust spread"))), speed(gust - mean, knots), "text", null, emptyList()))
       h?.windWaveM?.let { add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Mer du vent", "Wind sea"))), Units.sea(it), "text", null, emptyList())) }
     }

@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RatingBand
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TideSources
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
@@ -312,8 +313,8 @@ object NearbyBoard {
     m?.waveM?.let { out += Mini(Units.sea(it), Lang.pick("mer ", "sea ") + SeaBoard.seaState(it)) }
     m?.swellM?.let { h -> out += Mini(Units.sea(h), Lang.pick("houle", "swell") + (m.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: "")) }
     m?.waterC?.let { out += Mini(Units.deg(it), Lang.pick("eau", "water"), tempC = it) }
-    p.windKmh?.let { w -> out += Mini(Units.windFigure(w), Units.windUnit() + (p.windDeg?.let { " ${SeaBoard.from(it)}" } ?: ""), "wind") }
-    p.gustKmh?.let { out += Mini(Units.windFigure(it), DetailsBoard.gustsUnitLabel(), "wind") }
+    p.windKmh?.let { w -> out += Mini(Units.windFigure(w), Units.windUnit() + (p.windDeg?.let { " ${SeaBoard.from(it)}" } ?: ""), WindScale.tileTone(w)) }
+    p.gustKmh?.let { out += Mini(Units.windFigure(it), DetailsBoard.gustsUnitLabel(), WindScale.tileTone(it)) }
     p.uvIndex?.let { val (word, tone) = uv(it); out += Mini("UV ${HomeBoard.fmt(it)}", word, tone) }
     showers(p, now)?.let { s ->
       out +=
@@ -362,7 +363,7 @@ object NearbyBoard {
     m?.waterC?.let { out += Tile(Lang.pick("Eau", "Water"), Units.deg(it), detail = Lang.pick("en surface", "at surface"), tempC = it) }
     p.windKmh?.let { w ->
       val more = listOfNotNull(p.windDeg?.let(SeaBoard::from), p.gustKmh?.let { Lang.pick("raf. ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
-      out += Tile(Lang.pick("Vent", "Wind"), Units.windFigure(w), Units.windUnit(), more.joinToString(" · "), "wind")
+      out += Tile(Lang.pick("Vent", "Wind"), Units.windFigure(w), Units.windUnit(), more.joinToString(" · "), WindScale.tileTone(w))
     }
     p.tempC?.let { t ->
       val feels = p.feelsLikeC.takeIf { p.humidityPct == null }

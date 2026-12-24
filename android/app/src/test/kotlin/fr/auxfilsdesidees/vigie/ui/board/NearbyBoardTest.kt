@@ -251,6 +251,9 @@ class NearbyBoardTest {
     assertEquals("mer forte", minis[0].label)
     assertEquals("km/h d’est", minis[3].label)
     assertEquals("jusqu’à 22${nb}h", minis[6].label)
+    // 18 km/h has no step, its gust of 38 the second.
+    assertEquals(listOf("text", "wind2"), minis.subList(3, 5).map { it.tone })
+    assertEquals("wind5", NearbyBoard.beachTiles(p.copy(windKmh = 64.0), now, null, null).first { it.key == "Vent" }.tone)
     val tiles = NearbyBoard.beachTiles(p, now, BeachTide(true, now + 3600, now + 7 * 3600, 85), "excellent")
     val keys = tiles.map { it.key }
     assertEquals(listOf("Mer", "Houle", "Eau", "Vent", "Air", "UV", "Averses", "Courant"), keys.take(8))
