@@ -23,8 +23,9 @@ notes of the owner, no phone, and `gh pr` and `gh issue` refused (they ask Graph
    - `android/`: `bash scripts/cloud-setup.sh android`, then
      `LC_ALL=C.UTF-8 ./gradlew --console=plain testDebugUnitTest assembleDebug` in `android/` (some tests have accents in their name).
      If the SDK cannot be reached, the workflow `Android` of the pull request builds and tests it.
-4. **Read your own diff** (`git diff origin/main`) for what must not be public: a key, the place where somebody lives, an address or
-   a path of a private machine.
+4. **Commit**, files staged one by one, until `git status --short` is empty: a file that is not committed is not in the diff.
+   Then **read your own diff** (`git fetch origin`, `git diff origin/main...HEAD`) for what must not be public: a key, the place
+   where somebody lives, an address or a path of a private machine.
 5. **Pull request** against `main`: what changes, why, what was run and its result, what was not checked. A visible change comes with
    what was looked at, and how.
 6. **Review.** Give the whole diff and the claim of the pull request, not your opinion of it, to a subagent that did not write the
