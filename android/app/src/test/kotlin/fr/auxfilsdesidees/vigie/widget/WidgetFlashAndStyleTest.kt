@@ -248,15 +248,18 @@ class WidgetFlashAndStyleTest {
     assertTrue(flashGust.title.startsWith("Gusts "))
     assertEquals("wind6", flashGust.tone) // the colour of its step, not of a warning
     // Nor its sign: the wind's, on the banner and on the page of its own.
-    assertTrue(WidgetFlash.isWind(flashGust.tone))
+    assertEquals(R.drawable.ic_wind, WidgetFlash.bannerSign(flashGust))
     assertEquals(R.drawable.ic_wind, WidgetFlash.sign(RainFirst.notices(gusty, null, french = false).single().tone))
     // An official warning keeps the triangle, a route its own.
     for (tone in listOf("red", "orange", "yellow")) assertEquals(tone, R.drawable.ic_warning, WidgetFlash.sign(tone))
-    assertEquals(R.drawable.ic_route, WidgetFlash.sign(WidgetFlash.route(sampleRoute(), french = false).tone))
+    val leaving = WidgetFlash.route(sampleRoute(), french = false)
+    assertEquals(R.drawable.ic_route, WidgetFlash.sign(leaving.tone))
+    assertEquals(R.drawable.ic_route, WidgetFlash.bannerSign(leaving))
 
     val calm = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 25.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
     val flashCalm = WidgetFlash.pick(calm, activeRoute = null, french = true)
     assertEquals(WidgetFlash.Kind.Calm, flashCalm.kind)
+    assertEquals(R.drawable.ic_umbrella, WidgetFlash.bannerSign(flashCalm))
     assertEquals("green", flashCalm.tone)
     assertEquals("18 km/h O", WidgetFlash.windLine(calm))
     assertNull(flashCalm.routeId)

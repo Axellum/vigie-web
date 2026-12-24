@@ -380,13 +380,7 @@ private const val HEADER_GLYPH_FROM = 250f
 private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors, showBars: Boolean) {
   val context = LocalContext.current
   val toneColor = colors.tone(flash.tone)
-  val bannerIcon =
-    when (flash.kind) {
-      WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
-      WidgetFlash.Kind.RainSoon -> R.drawable.ic_umbrella
-      WidgetFlash.Kind.RouteSoon -> R.drawable.ic_route
-      else -> if (WidgetFlash.isWind(flash.tone)) R.drawable.ic_wind else R.drawable.ic_umbrella
-    }
+  val bannerIcon = WidgetFlash.bannerSign(flash)
 
   Row(
     GlanceModifier.fillMaxWidth()

@@ -21,13 +21,14 @@ const recorded = (): Point =>
 function loupe(theme: ToneTheme, gust: number, wind: number) {
 	const w = recorded();
 	const now = Date.parse(`${w.daily[0].date}T10:00:00Z`) / 1000;
-	w.shortTerm = null as unknown as Point['shortTerm'];
+	w.shortTerm = null;
 	const calm = <T extends { windGustKmh?: number | null }>(h: T): T => ({ ...h, windGustKmh: 1 });
-	w.hourly = w.hourly.map(calm);
+	const hourly = (w.hourly ?? []).map(calm);
 	w.mediumHourly = w.mediumHourly?.map(calm) ?? w.mediumHourly;
-	const at = w.hourly.findIndex((h) => h.t >= now + 3 * 3600);
+	const at = hourly.findIndex((h) => h.t >= now + 3 * 3600);
 	expect(at, 'an hour to come in the recording').toBeGreaterThanOrEqual(0);
-	w.hourly[at] = { ...w.hourly[at], windGustKmh: gust };
+	hourly[at] = { ...hourly[at], windGustKmh: gust };
+	w.hourly = hourly;
 	w.daily = w.daily.map((d) => ({ ...d, windMaxKmh: wind }));
 	return render(TimeLoupe, {
 		props: { lang: 'fr', w, now, units: DEFAULT_UNITS, dark: theme === 'dark' }

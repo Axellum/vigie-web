@@ -191,6 +191,13 @@ object WidgetFlash {
       else -> R.drawable.ic_warning
     }
 
+  /** The sign of the banner of the « Design » widget: that of its notice, the umbrella for the rain, the season and a quiet hour. */
+  fun bannerSign(item: Item): Int =
+    when (item.kind) {
+      Kind.WarningHigh, Kind.WarningLow, Kind.RouteSoon -> sign(item.tone)
+      else -> if (isWind(item.tone)) sign(item.tone) else R.drawable.ic_umbrella
+    }
+
   /** Strong gusts to come (from 60 km/h) or the season's alert (avalanche, drought, pollen), else null. */
   fun gustsOrSeason(view: BoardWidget.View, french: Boolean = !Lang.en): Item? {
     val gustPeak = HomeBoard.gustPeak(view.point, view.now)
