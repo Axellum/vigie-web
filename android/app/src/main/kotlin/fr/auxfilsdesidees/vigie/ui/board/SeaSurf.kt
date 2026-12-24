@@ -215,8 +215,9 @@ internal object SeaSurf {
         add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Houle", "Swell"))), m(sw, 1) + (h.swellPeriodS?.let { " · ${HomeBoard.fmt(it)}${NBSP}s" } ?: ""), "text", h.swellFromDeg, parts(detail)))
       }
       h?.windKmh?.let { v ->
-        val detail = listOfNotNull(h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") }, SeaScene.relWord(rel)).joinToString(" · ")
-        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h.windFromDeg, parts(detail)))
+        val gust = h.gustKmh?.let(SeaBoard::gustParts).orEmpty()
+        val detail = gust + parts(SeaScene.relWord(rel)?.let { if (gust.isEmpty()) it else " · $it" }.orEmpty())
+        add(SeaBoard.Tile(listOf(SeaBoard.Part(Lang.pick("Vent", "Wind"))), Units.speed(v), WindScale.tileTone(v), h.windFromDeg, detail))
       }
       tide?.let { tn ->
         // As the card (`marineTrend`): the next high or low water first, the hour's own trend only without one.

@@ -254,6 +254,21 @@ class BoardFiguresTest {
     assertEquals(31.0, air.detailTempC!!, 0.0)
   }
 
+  @Test
+  fun `the gust under the wind of a tile is written in the colour of its step`() {
+    for (pal in listOf(BoardPalette.Dark, BoardPalette.Light)) {
+      fun line(kmh: Double) = tileDetail(NearbyBoard.beachTiles(brest.copy(windKmh = 12.0, windDeg = 45.0, gustKmh = kmh), brest.serverUtc, null, null).first { it.key == "Vent" }, pal)
+      for (kmh in listOf(21.0, 45.0, 79.0)) {
+        val d = line(kmh)
+        val span = d.spanStyles.single()
+        assertEquals(HomeBoard.fmt(kmh), d.text.substring(span.start, span.end))
+        assertEquals(pal.stripTone(Step.Gust, kmh), span.item.color)
+      }
+      // 19.9 km/h, written 20, has no step: the ink of the line.
+      assertTrue(line(19.9).spanStyles.isEmpty())
+    }
+  }
+
   /**
    * The width of a figure is measured once for its measurer: the same text, size, weight and density again is not measured again;
    * another of them, or another measurer (made again with the density or the fonts), is.
