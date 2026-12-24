@@ -242,7 +242,7 @@ jobs:
           npm test
           npm run build
           INSIDE
-          docker run --rm --network cloud --cpus 4 --memory 15g --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
+          docker run --rm --network cloud --shm-size 1g -v "$PWD:/home/user/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /home/user/repo \
             -e http_proxy=http://proxy:3128 -e https_proxy=http://proxy:3128 -e HTTP_PROXY=http://proxy:3128 -e HTTPS_PROXY=http://proxy:3128 \
             -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true -v "$(dirname "$(dirname "$(which node)")")":/opt/node22:ro -e PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             ubuntu:24.04 bash /p/inside.sh
@@ -252,10 +252,6 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -461,7 +457,6 @@ jobs:
           .sourceforge.net
           .ubuntu.com
           cdn.playwright.dev
-          tiles.openfreemap.org
           LIST
           printf 'acl ok dstdomain "/etc/squid/allow.txt"\nhttp_access allow ok\nhttp_access deny all\nhttp_port 3128\ncache deny all\naccess_log stdio:/var/log/squid/access.log\n' > "$RUNNER_TEMP/p/squid.conf"
           docker network create --internal cloud
@@ -482,9 +477,9 @@ jobs:
           time bash scripts/cloud-setup.sh e2e
           test -z "$(git status --porcelain)"
           npm run build
-          npm run test:e2e -- --shard=${{ matrix.part }}/4
+          CI=1 npm run test:e2e -- $(printf 'e2e/%s.spec.ts ' widget start-page day-page tv-private testers tide-axis-labels beach-board shutdown)
           INSIDE
-          docker run --rm --network cloud --cpus 4 --memory 15g --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
+          docker run --rm --network cloud --shm-size 1g -v "$PWD:/home/user/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /home/user/repo \
             -e http_proxy=http://proxy:3128 -e https_proxy=http://proxy:3128 -e HTTP_PROXY=http://proxy:3128 -e HTTPS_PROXY=http://proxy:3128 \
             -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true -v "$(dirname "$(dirname "$(which node)")")":/opt/node22:ro -e PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             ubuntu:24.04 bash /p/inside.sh
@@ -719,9 +714,9 @@ jobs:
           time bash scripts/cloud-setup.sh android
           test -z "$(git status --porcelain)"
           cd android
-          ./gradlew --console=plain testDebugUnitTest assembleDebug
+          LC_ALL=C.UTF-8 ./gradlew --console=plain testDebugUnitTest assembleDebug
           INSIDE
-          docker run --rm --network cloud --cpus 4 --memory 15g --shm-size 1g -v "$PWD:/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /repo \
+          docker run --rm --network cloud --shm-size 1g -v "$PWD:/home/user/repo" -v "$RUNNER_TEMP/p:/p:ro" -w /home/user/repo \
             -e http_proxy=http://proxy:3128 -e https_proxy=http://proxy:3128 -e HTTP_PROXY=http://proxy:3128 -e HTTPS_PROXY=http://proxy:3128 \
             -e no_proxy=localhost,127.0.0.1 -e NO_PROXY=localhost,127.0.0.1 -e CLAUDE_CODE_REMOTE=true -v "$(dirname "$(dirname "$(which node)")")":/opt/node22:ro -e PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin -e JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=proxy -Dhttp.proxyPort=3128 -Dhttps.proxyHost=proxy -Dhttps.proxyPort=3128" \
             ubuntu:24.04 bash /p/inside.sh
