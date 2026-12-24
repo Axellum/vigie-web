@@ -199,20 +199,52 @@ export async function collectNamedIds(
 
 /**
  * The places grouped by type, in the order of `PLACE_TYPES`, each group keeping its order (nearest first when the API gave
- * distances), at most `perType` of each; the place `except` is left out (a page does not list itself).
+ * distances), at most `perType` of each; the place `except` is left out (a page does not list itself). `more` is how many the API
+ * counted beyond the ones shown (`byType`): a list cut at its limit holds fewer places than there are.
  */
 export function groupByType(
-	places: SeaPlace[],
+	lists: readonly Pick<SeaPlaceList, 'places' | 'byType'>[],
 	perType: number,
 	except: string | null = null
 ): { type: PlaceType; places: SeaPlace[]; more: number }[] {
 	const groups: { type: PlaceType; places: SeaPlace[]; more: number }[] = [];
 	for (const type of PLACE_TYPES) {
-		const all = places.filter((p) => p.type === type && p.id !== except);
-		if (all.length)
-			groups.push({ type, places: all.slice(0, perType), more: Math.max(0, all.length - perType) });
+		const read = lists.flatMap((l) => l.places).filter((p) => p.type === type);
+		const all = read.filter((p) => p.id !== except);
+		if (!all.length) continue;
+		const counted = lists.reduce((sum, l) => sum + l.byType[type], 0) - (read.length - all.length);
+		const places = all.slice(0, perType);
+		groups.push({ type, places, more: Math.max(0, Math.max(counted, all.length) - places.length) });
 	}
 	return groups;
+}
+
+/** How many bathing sites of a list have each class of water, best class first, the site `except` left out. Null when the list is cut
+ *  short (it would count the nearest ones only) or has no classed site. */
+export function waterAround(
+	list: SeaPlaceList,
+	except: string | null = null
+): { quality: Quality; count: number }[] | null {
+	if (list.offset > 0 || list.returned < list.count) return null;
+	const sites = list.places.filter((p) => p.type === 'bathing' && p.id !== except);
+	const classes = QUALITIES.map((quality) => ({
+		quality,
+		count: sites.filter((p) => p.quality === quality).length
+	})).filter((c) => c.count > 0);
+	return classes.length ? classes : null;
+}
+
+/** The nearest places with a name of the lists around a place, whatever their kind, the place `except` left out. */
+export function nearestNamed(
+	lists: readonly { places: SeaPlace[] }[],
+	max: number,
+	except: string | null = null
+): SeaPlace[] {
+	return lists
+		.flatMap((l) => l.places)
+		.filter((p) => hasName(p) && p.distanceKm != null && p.id !== except)
+		.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+		.slice(0, max);
 }
 
 /** A link to the place on OpenStreetMap, the map its position comes from: the one third-party address of a place page. */

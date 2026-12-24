@@ -15,7 +15,16 @@
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
 	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
-	import { dateLabel, licenceText, placesText, placeTitle, placeWhere } from '#lib/sea/places-text.js';
+	import {
+		dateLabel,
+		licenceText,
+		placeDescription,
+		placePageTitle,
+		placesText,
+		placeTitle,
+		placeWhere,
+		waterAroundText
+	} from '#lib/sea/places-text.js';
 	import SeaPlaceRow from '#lib/sea/SeaPlaceRow.svelte';
 	import { seaText } from '#lib/sea/text.js';
 
@@ -42,6 +51,8 @@
 	const rowsOf = (id: ActivityId) => (overview ? rankSpots(overview.spots, id, at) : []);
 	const around = $derived(spotsAround(rowsOf(active)));
 	const best = $derived(around.within[0] ?? null);
+	// Far from every judged spot (the Mediterranean, overseas) there is no activity to choose: one sentence says it.
+	const judged = $derived(ACTIVITY_IDS.some((id) => spotsAround(rowsOf(id)).within.length > 0));
 	const sentence = $derived(
 		around.within.length ? answerText(lang, answerOf(around.within, at), true) : null
 	);
@@ -54,11 +65,23 @@
 	const activityName = $derived(activityText(lang, `activity.${active}`));
 
 	const uses = $derived(place.uses?.length ? place.uses.map((u) => t(`use.${u}`)).join(', ') : null);
-	const description = $derived(t(`metaPlace.${place.type}`, { title }));
+	const description = $derived(placeDescription(lang, place, data.nearest));
 </script>
 
 <!-- A place without a name of its own ("slipway near Saint-Malo") is worth a visit, not a search result. -->
-<Seo title={`${title} · ${t('page')}`} {description} noindex={place.name == null} />
+<Seo title={placePageTitle(lang, place)} {description} noindex={place.name == null} />
+
+{#snippet nearestSpot()}
+	{#if around.nearest && around.nearest.km != null && around.nearest.spot.id !== best?.spot.id}
+		<p class="small">
+			{t('answerSpot', {
+				name: around.nearest.spot.name,
+				km: number(lang, around.nearest.km, around.nearest.km < 10 ? 1 : 0)
+			})}
+			<a href="/surf/{around.nearest.spot.id}">{t('answerSpotOpen', { name: around.nearest.spot.name })}</a>
+		</p>
+	{/if}
+{/snippet}
 
 <div class="page">
 	<header class="intro">
@@ -71,8 +94,12 @@
 
 	<section class="card answer" aria-labelledby="answer-title">
 		<h2 id="answer-title">{t('answerTitle')}</h2>
-		<p class="muted small">{t('answerHonest')}</p>
-		{#if overview}
+		{#if judged || !overview}<p class="muted small">{t('answerHonest')}</p>{/if}
+		{#if overview && !judged}
+			<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
+			{@render nearestSpot()}
+			{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
+		{:else if overview}
 			<div class="picks" role="group" aria-label={seaText(lang, 'myActivity')}>
 				{#each ACTIVITY_IDS as id (id)}
 					{@const best = bestOf(id)}
@@ -98,17 +125,7 @@
 					<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
 				{/if}
 				<!-- The nearest spot is said with its distance only. -->
-				{#if around.nearest && around.nearest.km != null && around.nearest.spot.id !== best?.spot.id}
-					<p class="small">
-						{t('answerSpot', {
-							name: around.nearest.spot.name,
-							km: number(lang, around.nearest.km, around.nearest.km < 10 ? 1 : 0)
-						})}
-						<a href="/surf/{around.nearest.spot.id}"
-							>{t('answerSpotOpen', { name: around.nearest.spot.name })}</a
-						>
-					</p>
-				{/if}
+				{@render nearestSpot()}
 				<p class="small"><a href="/sea/{SLUGS[active]}">{t('allSpots')} ({activityName.toLowerCase()})</a></p>
 				{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
 			</div>
@@ -143,7 +160,11 @@
 		{/if}
 	</section>
 
-	<TideSection {lang} at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }} />
+	<TideSection
+		{lang}
+		at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }}
+		given={data.tide}
+	/>
 
 	<section class="block" aria-labelledby="nearby-title">
 		<h2 id="nearby-title">{t('nearbyTitle')}</h2>
@@ -159,7 +180,14 @@
 							<SeaPlaceRow {lang} place={other} showKind={false} />
 						</li>{/each}
 				</ul>
-				{#if group.more}<p class="muted small">{t('nearbyMore', { count: group.more })}</p>{/if}
+				{#if group.more}<p class="muted small">
+						{t(group.more === 1 ? 'nearbyMoreOne' : 'nearbyMore', { count: group.more })}
+					</p>{/if}
+				{#if group.type === 'bathing' && data.water}
+					<p class="small">
+						{waterAroundText(lang, data.water, NEARBY_KM.common, place.type === 'bathing')}
+					</p>
+				{/if}
 			{/each}
 			{#if data.nearbyFailed}<p class="note small">{t('unavailable')}</p>{/if}
 		{/if}

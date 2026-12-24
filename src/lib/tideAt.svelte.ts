@@ -11,6 +11,13 @@ export const tideUrl = (at: { lat: number; lon: number }) => `/data/tides.json?l
 export const REFRESH_AFTER_S = 600;
 const RETRY_AFTER_S = 120;
 
+/** The tide of a position the page came with, read by the site's server: its curve, or null where the model has none, and when it was
+ *  read (epoch seconds). */
+export interface GivenTide {
+	curve: TideCurve | null;
+	at: number;
+}
+
 type TideState = { key: string; status: 'loading' | 'ok' | 'none' | 'error'; value?: TideCurve };
 
 export class TideAt {
@@ -26,12 +33,20 @@ export class TideAt {
 	readonly value = $derived(this.state?.status === 'ok' ? (this.state.value ?? null) : null);
 	readonly none = $derived(this.state?.status === 'none');
 
-	/** Load the tide of `at` unless it is the one already asked. Call it untracked from an effect. */
-	follow(at: { lat: number; lon: number } | null) {
+	/** Load the tide of `at` unless it is the one already asked; the one the page came with (`given`) is taken as it is, without a
+	 *  request. Call it untracked from an effect. */
+	follow(at: { lat: number; lon: number } | null, given?: GivenTide) {
 		if (!at) return;
 		const key = `${at.lat},${at.lon}`;
 		this.#at = at;
-		if (this.state?.key !== key) void this.#load(key, at.lat, at.lon, false);
+		// A tide that failed is taken from the page when the next one, of the same position, came with it.
+		if (this.state?.key === key && !(given && this.state.status === 'error')) return;
+		if (!given) {
+			void this.#load(key, at.lat, at.lon, false);
+			return;
+		}
+		this.loadedAt = given.at;
+		this.state = given.curve ? { key, status: 'ok', value: given.curve } : { key, status: 'none' };
 	}
 
 	/**
