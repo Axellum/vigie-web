@@ -58,7 +58,17 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
-import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS, type WarningsFeed } from './warningsFeed';
+import {
+	asOfClock,
+	keptWarnings,
+	staleWarnings,
+	warningsAsOf,
+	warningsFeed,
+	WARNINGS_REFRESH_MS,
+	type WarningsFeed
+} from './warningsFeed';
+import { wallNow } from './wallClock.svelte';
+import { unread } from './warningsRead';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
 export interface PlaceInput {
@@ -95,7 +105,17 @@ export interface PlaceInput {
 export const FINE_REFRESH_S = 300;
 
 /** `stale`: the site served the warnings from a copy it could not read again (`staleWarnings`). */
-type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData; stale?: boolean };
+type CountryState = {
+	status: 'loading' | 'ok' | 'error';
+	data?: WarningsData;
+	stale?: boolean;
+	freshAt?: number;
+	old?: boolean;
+	/** When they were last asked for (ms). */
+	triedAt?: number;
+};
+/** How long a page left open waits before it asks again for warnings too old to tell an absence. */
+const OLD_RETRY_MS = 10 * 60_000;
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -110,7 +130,10 @@ export class PlaceState {
 	skyCredit = $state<string | null>(null);
 
 	// --- official warnings of the countries around the place -------------------------------------------
-	readonly countries = new SvelteMap<string, CountryState>();
+	/** As they were read; the page shows `countries`, what they are worth now. */
+	readonly stored = new SvelteMap<string, CountryState>();
+	readonly #asOf = asOfClock<CountryState>();
+	readonly countries = $derived(this.#asOf(this.stored, wallNow()));
 	readonly nearCountries = $derived(this.place ? countriesNear(this.place, this.served) : []);
 	readonly results = $derived.by(() => {
 		const out = new Map<string, ReturnType<typeof warningsAt>>();
@@ -146,7 +169,16 @@ export class PlaceState {
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
 	);
-	readonly failed = $derived(this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'error'));
+	/** The countries around whose warnings are not known: the site could not read them, or the API could not read their sources. */
+	readonly failed = $derived(
+		this.nearCountries.filter((cc) => {
+			const state = this.countries.get(cc);
+			// An old reading that still holds warnings is told with its time instead (`staleCountries`).
+			return state?.status === 'error' || (unread(state) && !(state?.old && state.data?.warnings.length));
+		})
+	);
+	/** The API could not read the sources of the place's own country: no all-clear, whatever else is found. */
+	readonly unreadHere = $derived(this.country != null && unread(this.countries.get(this.country)));
 	/** The countries of the place whose warnings on show are an old copy: the card says so, with their time. */
 	readonly staleCountries = $derived(staleWarnings(this.nearCountries, (cc) => this.countries.get(cc)));
 	readonly official = $derived.by((): OfficialState => {
@@ -158,8 +190,10 @@ export class PlaceState {
 			return 'nosource';
 		if (this.here.length) return 'warnings';
 		if (this.loading.length || this.country === undefined) return 'loading';
-		if (this.failed.length) return 'failed';
-		return this.unplaced.length ? 'unplaced' : 'none';
+		if (this.nearCountries.some((cc) => this.countries.get(cc)?.status === 'error')) return 'failed';
+		if (this.unplaced.length) return 'unplaced';
+		// A neighbour whose sources did not answer is named beside (`failed`); the place's own country decides.
+		return this.unreadHere ? 'failed' : 'none';
 	});
 	readonly officialCredits = $derived([
 		...new Set(
@@ -538,6 +572,15 @@ export class PlaceState {
 		});
 
 		$effect(() => {
+			// Each minute, for the readings grown old while the page stayed open (`loadCountry` decides).
+			wallNow();
+			untrack(() => {
+				for (const cc of this.nearCountries)
+					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
+			});
+		});
+
+		$effect(() => {
 			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
 		});
 
@@ -717,19 +760,22 @@ export class PlaceState {
 
 	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
-		const previous = this.countries.get(cc);
-		if (previous && previous.status !== 'error') return;
-		this.countries.set(cc, { status: 'loading' });
+		const previous = this.stored.get(cc);
+		const now = Date.now();
+		// A page left open: past the bound the reading no longer tells an absence, so it is made again.
+		const past = previous?.status === 'ok' && warningsAsOf(previous, now).old === true;
+		if (previous && previous.status !== 'error' && !(past && now - (previous.triedAt ?? 0) >= OLD_RETRY_MS))
+			return;
+		// What is on show stays until the answer comes.
+		this.stored.set(cc, previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now });
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
 			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
-			this.countries.set(
-				cc,
-				reading ? { status: 'ok', data: reading.data, stale: reading.stale } : { status: 'error' }
-			);
+			const kept = keptWarnings(previous, reading, Date.now());
+			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
 		} catch {
-			this.countries.set(cc, { status: 'error' });
+			this.stored.set(cc, { status: 'error' });
 		}
 	}
 

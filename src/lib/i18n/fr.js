@@ -446,6 +446,8 @@ export default {
 		"Zoomez sur l'Europe, l'Amérique du Nord ou la Nouvelle-Zélande pour voir les vigilances officielles.",
 	'list.loadingWarnings': 'Chargement des vigilances : {countries}',
 	'list.failedWarnings': 'Vigilances indisponibles pour le moment : {countries}',
+	'list.oldWarnings': 'Vigilances pas relues depuis, état actuel non vérifié : {countries}. Lues le',
+	'point.lastRead': 'lu le {time}',
 	'list.staleWarnings': 'Vigilances de la dernière réponse reçue, la source ne répond pas : {countries}.',
 	'list.staleHazards': 'Alertes du monde de la dernière réponse reçue, la source ne répond pas.',
 	'list.loadingWarningsHere': 'Chargement des vigilances',

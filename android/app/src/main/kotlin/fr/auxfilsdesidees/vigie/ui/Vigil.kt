@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
+import fr.auxfilsdesidees.vigie.data.WarningsRead
 import java.time.OffsetDateTime
 import kotlin.math.abs
 import kotlin.math.max
@@ -56,8 +57,20 @@ object Vigil {
   fun referenceServerUtc(snapshot: Snapshot): Long =
     snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.point.serverUtc
 
+  /**
+   * When the warnings of [snapshot] were really read: earlier than [referenceServerUtc] once the age of the copy the API served
+   * and the time since then make, together, a read too old to count ([WarningsRead.MAX_AGE_S]).
+   */
+  fun readUtc(snapshot: Snapshot, nowUtc: Long): Long = readUtc(snapshot.vigilances, referenceServerUtc(snapshot), nowUtc)
+
+  /** The same for the answer [v] the server dated [utc]. */
+  fun readUtc(v: Vigilances?, utc: Long, nowUtc: Long): Long {
+    val read = utc - (v?.copyAgeS ?: 0L)
+    return if (read > 0L && nowUtc - read > WarningsRead.MAX_AGE_S) read else utc
+  }
+
   /** Whether [snapshot] is too old or backed by a failed refresh to claim no warnings are in force. */
-  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(referenceServerUtc(snapshot), nowUtc, hasError)
+  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(readUtc(snapshot, nowUtc), nowUtc, hasError)
 
   /** The same for a read the server dated [refUtc] (0 or less: undated). */
   fun isStale(refUtc: Long, nowUtc: Long, hasError: Boolean): Boolean = hasError || (refUtc > 0L && nowUtc - refUtc >= Words.OLD_READ_S)
@@ -119,11 +132,13 @@ object Vigil {
         }
       return Report(view, status, emptyList())
     }
-    if (v == null || v.unavailable) return Report(view, Status.Unread, emptyList())
-    if (!v.covered) return Report(view, Status.NoSource, emptyList())
+    if (v == null) return Report(view, Status.Unread, emptyList())
+    // What was found is told first: sources not read ([Vigilances.unavailable]) may still have left warnings in force.
     if (view.live.isNotEmpty()) return Report(view, Status.LastKnownWarnings, emptyList())
     val ended = expired(v, nowUtc)
-    return if (ended.isNotEmpty()) Report(view, Status.ExpiredUnknown, ended) else Report(view, Status.StatusUnknown, emptyList())
+    if (ended.isNotEmpty()) return Report(view, Status.ExpiredUnknown, ended)
+    val status = if (v.unavailable) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
+    return Report(view, status, emptyList())
   }
 
   /** Warnings whose issuers should be credited in the UI (live warnings, or expired ones under [Status.ExpiredUnknown]). */

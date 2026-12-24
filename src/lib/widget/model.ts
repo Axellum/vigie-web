@@ -98,14 +98,16 @@ export function vigilanceView(
 	state: OfficialState,
 	here: WarningHere[],
 	label: (w: WarningHere['warning']) => string | null,
-	now: number
+	now: number,
+	/** What is said once every warning of `here` is over: `failed` when the country's sources were not read. */
+	after: OfficialState = 'none'
 ): VigilanceView {
 	const live = here.filter((h) => {
 		const end = h.warning.ends ?? h.warning.expires;
 		return end == null || end > now;
 	});
 	if (state !== 'warnings' || live.length === 0)
-		return { state: state === 'warnings' ? 'none' : state, level: null, labels: [], until: null, more: 0 };
+		return { state: state === 'warnings' ? after : state, level: null, labels: [], until: null, more: 0 };
 	const top = Math.max(...live.map((h) => rank(h.warning.level)));
 	const highest = live.filter((h) => rank(h.warning.level) === top);
 	const labels = [...new Set(highest.map((h) => label(h.warning)).filter((l): l is string => !!l))];

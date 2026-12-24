@@ -51,11 +51,40 @@ function country(warnings: WarningSummary[]): WarningsData {
 	};
 }
 
+/** The country as the API gives it when its source did not answer: 200, and whatever it still has. */
+const unreadCountry = (warnings: WarningSummary[]) => ({
+	...country(warnings),
+	coverage: [
+		{
+			source: 'meteofrance',
+			sourceId: null,
+			country: 'FR',
+			status: 'unavailable',
+			warningsInFeed: null,
+			warningsNotMatchable: null,
+			fetchedAgeS: null,
+			note: null
+		}
+	]
+});
+
 const ok = (warnings: WarningSummary[]) => [
 	{ cc: 'FR', state: { status: 'ok' as const, data: country(warnings) } }
 ];
 
 describe('a followed place on the home page', () => {
+	it('never says "nothing in force" when the API could not read the sources of its country', () => {
+		const near = (cc: string, warnings: WarningSummary[] = []) => [
+			{ cc, state: { status: 'ok' as const, data: unreadCountry(warnings) } }
+		];
+		expect(placeStatus(place, ok([]), 'FR', ['FR'])).toEqual({ kind: 'none' });
+		expect(placeStatus(place, near('FR'), 'FR', ['FR'])).toEqual({ kind: 'failed' });
+		// What was found stays on show; a neighbour that was not read does not hide the answer of the place's own country.
+		expect(placeStatus(place, near('FR', [warning({})]), 'FR', ['FR']).kind).toBe('here');
+		expect(placeStatus(place, near('FR', [warning({ shape: null })]), 'FR', ['FR']).kind).toBe('country');
+		expect(placeStatus(place, [...ok([]), ...near('ES')], 'FR', ['FR', 'ES'])).toEqual({ kind: 'none' });
+	});
+
 	it('says the highest level in force there, until when, and what', () => {
 		const status = placeStatus(
 			place,

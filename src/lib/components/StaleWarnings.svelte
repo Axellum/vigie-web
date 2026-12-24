@@ -15,7 +15,10 @@
 
 {#each countries as c (c.cc)}
 	<p class="{tone} stale-warnings" data-country={c.cc}>
-		{tr('list.staleWarnings', { countries: countryName(lang, c.cc) })}
-		{#if c.generated != null}{tr('home.asOf')} <Time {lang} unix={c.generated} />{/if}
+		{#if c.readAt != null}
+			{tr('list.oldWarnings', { countries: countryName(lang, c.cc) })}
+			<Time {lang} unix={c.readAt} sentence />
+		{:else}{tr('list.staleWarnings', { countries: countryName(lang, c.cc) })}{/if}
+		{#if c.readAt == null && c.generated != null}{tr('home.asOf')} <Time {lang} unix={c.generated} />{/if}
 	</p>
 {/each}

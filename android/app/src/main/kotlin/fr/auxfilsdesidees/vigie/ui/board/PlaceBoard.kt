@@ -424,7 +424,7 @@ internal object PlaceBoard {
             "Flow $words ${monthName(wl.month)} normal ($valStr)",
           )
       }
-      if (vigilances != null && !vigilances.unavailable) {
+      if (vigilances != null && riversKnown(vigilances)) {
         val top = vigilances.items.filter { it.source == "vigicrues" && LEVEL_RANK[it.level] != null }.maxByOrNull { LEVEL_RANK[it.level]!! }
         notes +=
           if (top != null) Lang.pick("Vigicrues${NBSP}: vigilance ${LEVEL_WORD[top.level]}", "Vigicrues: ${LEVEL_WORD_EN[top.level]} warning")
@@ -467,9 +467,12 @@ internal object PlaceBoard {
         note = listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { if (`when` != null) "$it, $`when`" else it }, rank).joinToString(" · "),
       )
     }
-    val names = listOfNotNull("Vigicrues".takeIf { vigilances != null && !vigilances.unavailable }, "Hub'Eau (OFB, BRGM)")
+    val names = listOfNotNull("Vigicrues".takeIf { vigilances != null && riversKnown(vigilances) }, "Hub'Eau (OFB, BRGM)")
     return WaterPage(river, well, Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie"))
   }
+
+  /** Vigicrues was read, or a warning of it is known: its silence is told only when it was read. */
+  private fun riversKnown(v: Vigilances): Boolean = v.riversRead || v.items.any { it.source == "vigicrues" }
 
   // ------------------------------------------------------------------------------------------------------------ Risques
 

@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.WarningsRead
 import fr.auxfilsdesidees.vigie.ui.RainHour
 import fr.auxfilsdesidees.vigie.ui.Sky
 import fr.auxfilsdesidees.vigie.ui.Vigil
@@ -30,7 +31,16 @@ object WidgetModel {
   data class Rain(val status: RainHour.Status, val title: String, val short: String, val detail: String?, val bars: List<Bar>)
 
   /** The official warnings: a level and its words when there are some, else one quiet line. */
-  data class Warnings(val state: Vigil.State, val level: String?, val title: String, val until: String?, val detail: String, val more: Int) {
+  data class Warnings(
+    val state: Vigil.State,
+    val level: String?,
+    val title: String,
+    val until: String?,
+    val detail: String,
+    val more: Int,
+    /** « lue il y a 8 h » once the read is too old to pass as current ([WarningsRead.MAX_AGE_S]), null before. */
+    val ago: String? = null,
+  ) {
     /** The few words of the frise's header, beside the place: « Aucune vigilance », « Vigilances non lues »… */
     val short: String
       get() =
@@ -117,8 +127,18 @@ object WidgetModel {
   internal fun dayAt(p: PointNow, nowUtc: Long): Boolean? =
     (p.hours.firstOrNull { nowUtc >= it.timeUtc && nowUtc < it.timeUtc + 3600 } ?: p.hours.firstOrNull())?.isDay
 
+  /** « il y a 8 h », « il y a 3 j ». */
+  private fun ago(s: Long): String {
+    val (n, fr, en) = if (s < 48 * 3600) Triple(s / 3600, "h", "h") else Triple(s / 86_400, "j", "d")
+    return Lang.pick("lue il y a $n\u00A0$fr", "read $n\u00A0$en ago")
+  }
+
   internal fun warnings(s: Snapshot, nowUtc: Long): Warnings {
     val v = Vigil.view(s.vigilances, nowUtc)
+    val unread = Warnings(Vigil.State.Unread, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
+    // A copy this old no longer proves that nothing is in force; younger, the widget says its age beside.
+    val readUtc = Vigil.readUtc(s, nowUtc)
+    if (v.state == Vigil.State.None && readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) return unread
     return when (v.state) {
       Vigil.State.Warnings ->
         Warnings(
@@ -128,10 +148,11 @@ object WidgetModel {
           until = v.until?.let { Vigil.until(it, nowUtc, s.point.utcOffsetS) },
           detail = v.labels.joinToString(" · "),
           more = v.more,
+          ago = if (readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) ago(nowUtc - readUtc) else null,
         )
       Vigil.State.None -> Warnings(v.state, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0)
       Vigil.State.NoSource -> Warnings(v.state, null, Lang.pick("Pas de vigilance officielle lue ici", "No official warnings here"), null, "", 0)
-      Vigil.State.Unread -> Warnings(v.state, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
+      Vigil.State.Unread -> unread
     }
   }
 

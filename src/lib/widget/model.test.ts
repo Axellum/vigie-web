@@ -111,6 +111,10 @@ describe('the official warnings at the place', () => {
 
 	it('leaves out a warning that has ended', () => {
 		const view = vigilanceView('warnings', [warning({ ends: NOW - 60 })], label, NOW);
+		// Over, but the sources were not read since: no all-clear.
+		expect(vigilanceView('warnings', [warning({ ends: NOW - 60 })], label, NOW, 'failed').state).toBe(
+			'failed'
+		);
 		expect(view).toMatchObject({ state: 'none', level: null });
 	});
 

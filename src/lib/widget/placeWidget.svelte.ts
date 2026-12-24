@@ -10,9 +10,26 @@ import { byLevelThenTime } from '../levels';
 import { countriesNear, countryAt, snapToGrid, warningsAt, type Borders, type Place } from '../near';
 import { warningRow } from '../rows';
 import type { OfficialState } from '../sentence';
-import type { PointWeather, WarningsData } from '../types';
+import { keptOnFailure, PAGE_STALE_MIN_MS } from '../staleCopy';
+import { copyAgeMs } from '../swRoutes';
+import type { PointWeather } from '../types';
+import {
+	asOfClock,
+	keptWarnings,
+	warningsFeed,
+	WARNINGS_REFRESH_MS,
+	type KeptWarnings,
+	type WarningsFeed
+} from '../warningsFeed';
+import { wallNow } from '../wallClock.svelte';
+import { unread } from '../warningsRead';
 
-type Load<T> = { key: string; status: 'loading' | 'ok' | 'error' | 'budget'; value?: T } | null;
+type Load<T> = {
+	key: string;
+	status: 'loading' | 'ok' | 'error' | 'budget';
+	value?: T;
+	freshAt?: number;
+} | null;
 
 export interface PlaceWidgetInput {
 	place: Place | null;
@@ -20,10 +37,15 @@ export interface PlaceWidgetInput {
 	served: string[];
 }
 
+type CountryState = { status: 'loading' | 'ok' | 'error' } & Partial<KeptWarnings>;
+
 export class PlaceWidget {
 	readonly #input: () => PlaceWidgetInput;
 
-	readonly countries = new SvelteMap<string, { status: 'loading' | 'ok' | 'error'; data?: WarningsData }>();
+	/** As they were read; the page shows `countries`, what they are worth now. */
+	readonly stored = new SvelteMap<string, CountryState>();
+	readonly #asOf = asOfClock<CountryState>();
+	readonly countries = $derived(this.#asOf(this.stored, wallNow()));
 	readonly nearCountries = $derived(this.place ? countriesNear(this.place, this.served) : []);
 	readonly here = $derived.by(() => {
 		const place = this.place;
@@ -47,9 +69,32 @@ export class PlaceWidget {
 		if (this.here.length) return 'warnings';
 		const states = this.nearCountries.map((cc) => this.countries.get(cc)?.status);
 		if (states.includes('loading') || this.country === undefined) return 'loading';
-		if (states.includes('error')) return 'failed';
+		if (states.includes('error') || (this.country && unread(this.countries.get(this.country))))
+			return 'failed';
 		return 'none';
 	});
+	/** The warnings on show come from an old reading, not made again since: when (epoch seconds), to be said beside them. */
+	readonly oldReadAt = $derived.by((): number | null => {
+		const old = this.nearCountries
+			.map((cc) => this.countries.get(cc))
+			.filter((c) => c?.old && this.here.some((h) => h.warning.cc === c.data?.cc));
+		const times = old.flatMap((c) => (c?.readAt != null ? [c.readAt] : []));
+		return times.length ? Math.min(...times) : null;
+	});
+	/**
+	 * When what `official` tells was read (epoch seconds), the oldest reading of the country of the place and of the warnings over
+	 * it; null before that. A neighbour that could not be read does not age the rest.
+	 */
+	readonly readAt = $derived.by((): number | null => {
+		const own = this.country && this.served.includes(this.country) ? [this.country] : [];
+		const codes = new Set([...own, ...this.here.map((h) => h.warning.cc)]);
+		const times = [...codes].map((cc) => this.countries.get(cc)?.readAt);
+		return times.length && times.every((t) => t != null) ? Math.min(...times) : null;
+	});
+	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */
+	readonly officialAfter = $derived<OfficialState>(
+		this.country && unread(this.countries.get(this.country)) ? 'failed' : 'none'
+	);
 	readonly officialCredits = $derived([
 		...new Set(
 			this.nearCountries.flatMap((cc) => {
@@ -70,7 +115,7 @@ export class PlaceWidget {
 		$effect(() => {
 			const wanted = this.nearCountries;
 			untrack(() => {
-				for (const cc of wanted) if (!this.countries.has(cc)) void this.#loadCountry(cc);
+				for (const cc of wanted) if (!this.stored.has(cc)) void this.loadCountry(cc);
 			});
 		});
 
@@ -98,44 +143,51 @@ export class PlaceWidget {
 
 	/** Read everything again (the site's cache answers when nothing changed). */
 	refresh() {
-		for (const cc of this.nearCountries) void this.#loadCountry(cc, true);
+		for (const cc of this.nearCountries) void this.loadCountry(cc, true);
 		const at = this.cell;
 		if (!at) return;
 		const key = `${at.lat},${at.lon}`;
 		void this.#loadWeather(key, at, true);
 	}
 
-	async #loadCountry(cc: string, again = false) {
-		const previous = this.countries.get(cc);
-		// A new reading keeps the last good one on screen until it comes.
-		if (!again || !previous?.data) this.countries.set(cc, { status: 'loading' });
-		try {
-			const response = await fetch(`/data/warnings/${cc}.json`);
-			if (!response.ok) throw new Error(String(response.status));
-			this.countries.set(cc, { status: 'ok', data: (await response.json()) as WarningsData });
-		} catch {
-			if (!previous?.data) this.countries.set(cc, { status: 'error' });
-		}
+	/**
+	 * Reads a country's warnings (`feed`: the page's, or a test's). The last good reading stays on screen until the new one
+	 * comes; when it fails, past the bound of an old copy only what is still in force stays (`warningsAsOf`).
+	 */
+	async loadCountry(cc: string, again = false, feed: WarningsFeed = warningsFeed) {
+		const previous = this.stored.get(cc);
+		if (!again || !previous?.data) this.stored.set(cc, { status: 'loading' });
+		const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
+		const kept = keptWarnings(previous, reading, Date.now());
+		this.stored.set(cc, kept ? { status: 'ok', ...kept } : { status: 'error' });
 	}
 
 	async #loadWeather(key: string, at: Place, again = false) {
 		const kept = again && this.weather?.key === key && this.weather.value ? this.weather : null;
 		if (!kept) this.weather = { key, status: 'loading' };
+		// Not read again: the weather on show stays only while under the bound of an old copy.
+		const stays = () => kept != null && keptOnFailure(kept.freshAt, Date.now(), PAGE_STALE_MIN_MS);
 		try {
 			const response = await fetch(`/data/point.json?lat=${at.lat}&lon=${at.lon}`);
 			if (response.status === 503) {
 				const body = await response.json().catch(() => ({}));
 				if (body?.reason === 'budget') {
-					if (this.weather?.key === key && !kept) this.weather = { key, status: 'budget' };
+					if (this.weather?.key === key && !stays()) this.weather = { key, status: 'budget' };
 					return;
 				}
 			}
-			if (!response.ok) throw new Error(String(response.status));
+			const copyAge = copyAgeMs(response.headers, Date.now());
+			if (!response.ok || copyAge >= PAGE_STALE_MIN_MS) throw new Error(String(response.status));
 			const value = await response.json();
 			if (this.cell && `${this.cell.lat},${this.cell.lon}` === key)
-				this.weather = { key, status: 'ok', value };
+				this.weather = {
+					key,
+					status: 'ok',
+					value,
+					freshAt: value?.stale ? kept?.freshAt : Date.now() - copyAge
+				};
 		} catch {
-			if (this.weather?.key === key && !kept) this.weather = { key, status: 'error' };
+			if (this.weather?.key === key && !stays()) this.weather = { key, status: 'error' };
 		}
 	}
 }

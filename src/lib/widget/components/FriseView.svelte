@@ -72,7 +72,9 @@
 	const kind = $derived(current ? atNight(wmoKind(current.code), !night) : null);
 
 	// --- the warning, discreet ---
-	const vigilance = $derived(vigilanceView(widget.official, widget.here, labelOf(lang), now));
+	const vigilance = $derived(
+		vigilanceView(widget.official, widget.here, labelOf(lang), now, widget.officialAfter)
+	);
 	const warningWords = $derived(pillWords(lang, vigilance));
 	const quiet = $derived(
 		vigilance.state === 'none' || vigilance.state === 'unplaced'

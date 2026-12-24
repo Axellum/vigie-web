@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { freshAtOfLoad, keptOnFailure, pageStaleMs } from './staleCopy';
-import type { WarningsData } from './types';
-import { keptWarnings, WARNINGS_STALE_MS } from './warningsFeed';
+import type { Coverage, WarningsData } from './types';
+import { asOfClock, keptWarnings, warningsAsOf, WARNINGS_STALE_MS, type KeptWarnings } from './warningsFeed';
+import { unread } from './warningsRead';
 
 const H = 3600_000;
 const data: WarningsData = {
@@ -38,30 +39,112 @@ describe('keptWarnings', () => {
 	const fresh = { data, stale: false, fetchedAt: 1000 };
 
 	it('takes a fresh reading, and dates it', () => {
-		expect(keptWarnings(undefined, fresh, 1000)).toEqual({ data, stale: false, freshAt: 1000 });
+		expect(keptWarnings(undefined, fresh, 1000)).toEqual({
+			data,
+			stale: false,
+			freshAt: 1000,
+			old: false
+		});
 	});
 
-	it('takes an old copy of the site as old, keeping when it was last fresh', () => {
-		expect(keptWarnings({ data, freshAt: 500 }, { ...fresh, stale: true }, 1000)).toEqual({
-			data,
-			stale: true,
-			freshAt: 500
-		});
-		expect(keptWarnings(undefined, { ...fresh, stale: true }, 1000)?.freshAt).toBeUndefined();
+	it('dates an old copy of the site by the answer of the API it holds, never by when it came', () => {
+		const copy = { ...data, generated: 400 };
+		expect(
+			keptWarnings(undefined, { data: copy, stale: true, fetchedAt: 1_000_000 }, 1_000_000)
+		).toMatchObject({ stale: true, freshAt: 400_000 });
+	});
+
+	it('does not put an older copy in the place of a more recent reading', () => {
+		const red = { data, stale: false, freshAt: 5000 };
+		expect(keptWarnings(red, { ...fresh, fetchedAt: 4000 }, 6000)).toMatchObject({ data, freshAt: 5000 });
+		// But a clock that went back does not hold the old one for ever.
+		expect(keptWarnings(red, { ...fresh, fetchedAt: 4000 }, 4000)?.freshAt).toBe(4000);
 	});
 
 	it('keeps the warnings on show, said old, when they cannot be read again under the bound', () => {
 		expect(keptWarnings({ data, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS - 1)).toEqual({
 			data,
 			stale: true,
-			freshAt: 0
+			freshAt: 0,
+			old: false
 		});
 	});
 
-	it('takes them away past the bound, or when they were never read fresh', () => {
-		expect(keptWarnings({ data, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS)).toBeNull();
-		expect(keptWarnings({ data, stale: true, freshAt: undefined }, null, 1)).toBeNull();
+	it('keeps what it had read when the API loses its sources, and tells no absence from it', () => {
+		const lost = { ...data, coverage: [source('unavailable', null)] };
+		const held = { data: { ...data, warnings: [until('runs', 60)] }, stale: false, freshAt: 0 };
+		const kept = keptWarnings(held, { data: lost, stale: false, fetchedAt: 1000 }, 1000)!;
+		expect(kept.data.warnings).toHaveLength(1);
+		expect(unread(warningsAsOf(kept, 1000))).toBe(true);
+		// Over, there is nothing left to keep: the answer of the API is taken.
+		expect(keptWarnings(kept, { data: lost, stale: false, fetchedAt: 61_000 }, 61_000)?.data).toBe(lost);
+	});
+
+	it('keeps it beside what the sources that still answer tell', () => {
+		const flood = { ...until('flood', 90), source: 'vigicrues' };
+		const partly = {
+			...data,
+			coverage: [source('unavailable', null), { ...source('ok', 60), source: 'vigicrues' }],
+			warnings: [flood]
+		};
+		const red = { ...until('red', 60), source: 'meteofrance' };
+		const past = { ...until('past flood', 60), source: 'vigicrues' }; // Vigicrues answered: over for it
+		const held = { data: { ...data, warnings: [red, past] }, stale: false, freshAt: 0 };
+		const kept = keptWarnings(held, { data: partly, stale: false, fetchedAt: 1000 }, 1000)!;
+		expect(kept.data.warnings.map((w) => w.id)).toEqual(['red', 'flood']);
+		expect(warningsAsOf(kept, 1000)).toMatchObject({ old: true, readAt: 0 });
+	});
+
+	it('is null when nothing was ever read', () => {
 		expect(keptWarnings(undefined, null, 1)).toBeNull();
+	});
+});
+
+const until = (id: string, ends: number | null) =>
+	({ id, ends, expires: null }) as unknown as WarningsData['warnings'][number];
+const source = (status: Coverage['status'], fetchedAgeS: number | null): Coverage => ({
+	source: 'meteofrance',
+	sourceId: null,
+	country: 'FR',
+	status,
+	warningsInFeed: null,
+	warningsNotMatchable: null,
+	fetchedAgeS,
+	note: null
+});
+
+describe('warningsAsOf', () => {
+	const s = WARNINGS_STALE_MS / 1000;
+
+	it('tells no absence past the bound, though nothing was read again', () => {
+		const read = { data, stale: false, freshAt: 0, old: false };
+		expect(unread(warningsAsOf(read, WARNINGS_STALE_MS - 1))).toBe(false);
+		expect(unread(warningsAsOf(read, WARNINGS_STALE_MS))).toBe(true);
+	});
+
+	it('keeps those still in force past the bound, with when they were read', () => {
+		const held = { ...data, warnings: [until('over', s - 1), until('runs', s + 120), until('no end', null)] };
+		const old = warningsAsOf({ data: held, stale: false, freshAt: 60_000 }, WARNINGS_STALE_MS + 60_000);
+		expect(old).toMatchObject({ stale: true, old: true, readAt: 60 });
+		expect(old.data?.warnings.map((w) => w.id)).toEqual(['runs', 'no end']);
+		expect(warningsAsOf({ data: held, stale: false, freshAt: 60_000 }, 60_000).data).toBe(held);
+	});
+
+	it('counts the age of the copy the API holds, which grows too', () => {
+		const copy = { ...data, coverage: [source('stale', s - 60)], warnings: [until('runs', null)] };
+		const state: KeptWarnings = { data: copy, stale: false, freshAt: 20_000_000, old: false };
+		expect(warningsAsOf(state, 20_000_000).old).toBe(false);
+		expect(warningsAsOf(state, 20_061_000)).toMatchObject({ old: true, readAt: 20_000 - (s - 60) });
+	});
+
+	it('is the same object while nothing changes', () => {
+		const state = { data, stale: false, freshAt: 0 };
+		expect(warningsAsOf(state, 1)).toBe(warningsAsOf(state, 60_000));
+		const all = asOfClock<typeof state>();
+		const stored = new Map([['FR', state]]);
+		const first = all(stored, 1);
+		expect(all(stored, 60_000)).toBe(first);
+		expect(all(stored, WARNINGS_STALE_MS)).not.toBe(first);
 	});
 });
 

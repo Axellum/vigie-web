@@ -16,6 +16,7 @@ import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -173,6 +174,35 @@ class WidgetFlashAndStyleTest {
     assertEquals(WidgetFlash.Tap.Warnings, flash.tap)
     assertEquals("orange", flash.tone)
     assertTrue(flash.title.contains("Vent orange"))
+  }
+
+  @Test
+  fun `a warning still in force stays on show from an old copy, with the time it was read`() {
+    val warn = Vigilance("w", "meteofrance", "Météo-France", "ORANGE", "wind", null, "Finistère", false, null, now - 3600, now + 12 * 3600, null, null, null, null, null, null)
+    val copy = Snapshot(brest, basePoint(), emptyList(), false, vigilances = Vigilances(true, false, listOf(warn), null))
+    val fresh = WidgetFlash.pick(BoardWidget.view("Brest", copy, now), french = true)
+    assertEquals("Vent orange", fresh.title)
+    // Under three hours nothing changes: until when it lasts, no age.
+    val young = WidgetFlash.pick(BoardWidget.view("Brest", copy, now + 2 * 3600), french = true)
+    assertEquals("Vent orange", young.title)
+    assertTrue(young.detail.orEmpty().isNotEmpty())
+    val later = now + 8 * 3600
+    val v = BoardWidget.view("Brest", copy, later)
+    val old = WidgetFlash.pick(v, french = true)
+    assertEquals(WidgetFlash.Kind.WarningHigh, old.kind)
+    assertEquals("Vent orange · lue il y a 8\u00A0h", old.title)
+    assertEquals("lue il y a 8\u00A0h", RainFirst.notices(v, null, french = true).first().tail)
+    // A copy the API itself held for ten hours is as old as it is, though the phone has just read it.
+    val held = copy.copy(vigilances = Vigilances(true, true, listOf(warn), null, copyAgeS = 10 * 3600L))
+    assertTrue(WidgetFlash.pick(BoardWidget.view("Brest", held, now), french = true).title.endsWith("lue il y a 10\u00A0h"))
+    assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(held.vigilances, now, Vigil.isStale(held, now, false)).status)
+    // The two ages add up: 2 h at the API, then 2 h on the phone.
+    val none = copy.copy(vigilances = Vigilances(true, false, emptyList(), null, copyAgeS = 2 * 3600L))
+    assertEquals(Vigil.State.None, BoardWidget.view("Brest", none, now).warnings.state)
+    assertEquals(Vigil.State.Unread, BoardWidget.view("Brest", none, now + 2 * 3600).warnings.state)
+    // Over, it goes, and the old copy tells no absence.
+    val over = BoardWidget.view("Brest", copy, now + 13 * 3600)
+    assertEquals(Vigil.State.Unread, over.warnings.state)
   }
 
   @Test

@@ -492,7 +492,7 @@ object BoardArt {
     val name = v.town?.takeIf { measure(v.name, 11f, Weight.Bold) > left - 13 } ?: v.name
     textMid(fit(name, left - 13, 11f, Weight.Bold), 13f, by + 35, pal.text, 11f, Weight.Bold, Paint.Align.LEFT)
     band(v, left + 6, 0f, w - left - 6, bandH, forecast, big = false)
-    val ww = warningWidth(v, 10.5f)
+    val ww = warningWidth(v, 10.5f).let { if (v.warnings.ago != null) minOf(it, w * 0.62f) else it }
     say(v, 0f, h - SAY, w - ww - 8)
     warning(v, w - ww, h - SAY / 2, ww, 10.5f)
   }
@@ -671,7 +671,11 @@ object BoardArt {
     if (words != null) {
       val c = levelColour(v.warnings.level)
       cardGlyph("danger", (x + 6).px, cy.px, 12f.px, c, 2.3f)
-      textMid(fit(words, room - 15, size, Weight.Bold), x + 15, cy, c, size, Weight.Bold, Paint.Align.LEFT)
+      // Too long for the room: the hazard is cut, never how long ago an old warning was read.
+      val tail = v.warnings.ago?.let { " · $it" }.orEmpty()
+      val left = room - 15 - measure(tail, size, Weight.Bold)
+      val said = if (tail.isEmpty() || left < 24) fit(words, room - 15, size, Weight.Bold) else fit(words.removeSuffix(tail), left, size, Weight.Bold) + tail
+      textMid(said, x + 15, cy, c, size, Weight.Bold, Paint.Align.LEFT)
       return
     }
     var tx = x
@@ -686,7 +690,7 @@ object BoardArt {
 
   /** The page: the place and the warning, now, the rain tile, the season, the hours, the days; [w] the card's width. */
   private fun DrawScope.page(v: BoardWidget.View, plan: BoardWidget.CardPlan, w: Float) {
-    val ww = warningWidth(v, 11f)
+    val ww = warningWidth(v, 11f).let { if (v.warnings.ago != null) minOf(it, w * 0.62f) else it }
     val cy = BoardWidget.HEAD / 2
     pin(6f, cy, 12f, pal.t2, 2.2f)
     textMid(fit(v.name, w - 15 - ww - 12, 12.5f, Weight.Bold), 15f, cy, pal.text, 12.5f, Weight.Bold, Paint.Align.LEFT)

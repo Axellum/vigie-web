@@ -76,6 +76,10 @@ describe('the warnings of the place for the card', () => {
 		expect(w.vigilances.map((v) => v.level)).toEqual(['red', 'yellow']);
 		expect(cardWarnings('warnings', [here({ level: 'GREEN' })], 'fr', NOW, null).max_level).toBe('none');
 		expect(cardWarnings('none', [], 'fr', NOW, null).max_level).toBe('none');
+		// Nothing left in force, but the sources were not read: unknown, not none.
+		expect(
+			cardWarnings('warnings', [here({ level: 'GREEN' })], 'fr', NOW, null, 'failed').max_level
+		).toBeNull();
 	});
 
 	it('says when nothing can be told, and when no source covers the place', () => {

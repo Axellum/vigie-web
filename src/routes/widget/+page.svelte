@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { pointCredits } from '#lib/credits.js';
+	import { dateTime } from '#lib/format.js';
 	import { snapToGrid } from '#lib/near.js';
 	import { creditOf } from '#lib/tv/model.js';
 	import CardWidget from '#lib/widget/components/CardWidget.svelte';
@@ -9,9 +10,11 @@
 	import SpotView from '#lib/widget/components/SpotView.svelte';
 	import { fit } from '#lib/widget/fit.js';
 	import { HA_CARD_URL } from '#lib/widget/haCard.js';
+	import { keptOnFailure, PAGE_STALE_MIN_MS } from '#lib/staleCopy.js';
+	import { copyAgeMs } from '#lib/swRoutes.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, cardWarnings, type CardAnswer } from '#lib/widget/homeCard.js';
-	import { keepCard, keptWarnings, readKept } from '#lib/widget/keptCard.js';
+	import { keepCard, keptWarnings, readKept, warningsTooOld } from '#lib/widget/keptCard.js';
 	import { rainView, vigilanceView } from '#lib/widget/model.js';
 	import { boardSize, parseWidgetPlace } from '#lib/widget/params.js';
 	import { labelOf, postToHost, widgetSummary } from '#lib/widget/summary.js';
@@ -41,7 +44,13 @@
 	const usesCard = $derived(home || wantsCard);
 	// The faces drawn by the card read the whole answer of the API first (`/data/card.json`): the site keeps its own reading of
 	// it too, so that the weather the widget reads for its summary at the same moment costs the API nothing more.
-	let answer = $state<{ key: string; status: 'loading' | 'ok' | 'error'; value?: CardAnswer } | null>(null);
+	let answer = $state<{
+		key: string;
+		status: 'loading' | 'ok' | 'error';
+		value?: CardAnswer;
+		/** When the browser last read it fresh (ms), not from an old copy of the site. */
+		freshAt?: number;
+	} | null>(null);
 	const cell = $derived(place ? snapToGrid(place) : null);
 	const cellKey = $derived(cell ? `${cell.lat},${cell.lon}` : null);
 	const answered = $derived(answer != null && answer.key === cellKey && answer.status !== 'loading');
@@ -69,13 +78,24 @@
 		])
 	);
 
+	/** When the warnings on show were read, if that is too long ago for them to pass as current. */
+	const liveReadAt = $derived(
+		vigilanceView(widget.official, widget.here, labelOf(lang), now).state === 'warnings'
+			? widget.oldReadAt
+			: null
+	);
+
 	// The desktop app that shows the page reads its icon and its notifications from this.
 	const summary = $derived(
 		widgetSummary({
 			lang,
 			now,
 			name: place ? name : null,
-			vigilance: place ? vigilanceView(widget.official, widget.here, labelOf(lang), now) : null,
+			vigilance: place
+				? vigilanceView(widget.official, widget.here, labelOf(lang), now, widget.officialAfter)
+				: null,
+			vigilanceReadAt: liveReadAt ?? widget.readAt,
+			vigilanceOld: liveReadAt != null,
 			rain: place ? rainView(widget.w, now) : null,
 			weatherLoading: place != null && (widget.weather == null || widget.weather.status === 'loading'),
 			tempC: widget.w?.current?.tempC ?? null,
@@ -87,7 +107,10 @@
 		if (mounted) postToHost(summary);
 	});
 
-	/** Reads the whole answer of the cell for the card. A new reading keeps the last good one until it comes. */
+	/**
+	 * Reads the whole answer of the cell for the card. The last good one stays until the new one comes, and when it fails, only
+	 * while under the bound of an old copy.
+	 */
 	async function loadAnswer(again = false) {
 		const at = cell,
 			key = cellKey;
@@ -96,11 +119,14 @@
 		if (!kept) answer = { key, status: 'loading' };
 		try {
 			const response = await fetch(`/data/card.json?lat=${at.lat}&lon=${at.lon}`);
-			if (!response.ok) throw new Error(String(response.status));
+			const copyAge = copyAgeMs(response.headers, Date.now());
+			if (!response.ok || copyAge >= PAGE_STALE_MIN_MS) throw new Error(String(response.status));
 			const value = (await response.json()) as CardAnswer;
-			if (cellKey === key) answer = { key, status: 'ok', value };
+			if (cellKey === key)
+				answer = { key, status: 'ok', value, freshAt: value.stale ? kept?.freshAt : Date.now() - copyAge };
 		} catch {
-			if (cellKey === key && !kept) answer = { key, status: 'error' };
+			if (cellKey === key && !keptOnFailure(kept?.freshAt, Date.now(), PAGE_STALE_MIN_MS))
+				answer = { key, status: 'error' };
 		}
 	}
 	// The card is put on the page once its data are there: the answer, and the warnings matched against the place (or after a
@@ -119,7 +145,26 @@
 	const liveWarnings = $derived(
 		widget.official === 'loading'
 			? null
-			: cardWarnings(widget.official, widget.here, lang, now, widget.officialCredits.join(' · ') || null)
+			: cardWarnings(
+					widget.official,
+					widget.here,
+					lang,
+					now,
+					widget.officialCredits.join(' · ') || null,
+					widget.officialAfter
+				)
+	);
+	// The warnings of the kept copy, while the page's own still load: an old copy tells no absence, and says when it was read.
+	const lastReadAt = $derived(kept ? (kept.warningsReadAt ?? kept.at) : null);
+	const lastWarnings = $derived(
+		kept && lastReadAt != null ? keptWarnings(kept.warnings, now, lastReadAt) : null
+	);
+	const vigilanceReadAt = $derived(
+		widget.official !== 'loading' || !usesCard
+			? liveReadAt
+			: lastReadAt != null && lastWarnings?.vigilances.length && warningsTooOld(lastReadAt, now)
+				? lastReadAt
+				: null
 	);
 	const shown = $derived(fresh ?? kept?.answer ?? null);
 	// Something of the kept copy is on screen: its answer, or its warnings while the page's own still load.
@@ -134,8 +179,7 @@
 					name,
 					lang,
 					answer: shown,
-					warnings:
-						widget.official !== 'loading' ? liveWarnings : kept ? keptWarnings(kept.warnings, now) : null
+					warnings: widget.official !== 'loading' ? liveWarnings : lastWarnings
 				})
 			: null
 	);
@@ -148,7 +192,15 @@
 		const key = `${cellKey}|${lang}|${fresh.read_utc}|${JSON.stringify(warnings)}`;
 		if (key === keptKey) return;
 		keptKey = key;
-		keepCard({ version: 1, cell: cellKey, lang, at: now, answer: fresh, warnings: liveWarnings });
+		keepCard({
+			version: 1,
+			cell: cellKey,
+			lang,
+			at: now,
+			answer: fresh,
+			warnings: liveWarnings,
+			warningsReadAt: widget.readAt
+		});
 	});
 
 	/** Reads the spot again. The spot on screen stays there while the new reading comes, and if it does not come. */
@@ -209,11 +261,18 @@
 	{/if}
 </svelte:head>
 
+{#if mounted && vigilanceReadAt != null}
+	<!-- The card and the strip have no place for the age of a warning: said on a line of its own under them, which they leave free. -->
+	<p class="read-at {params.theme}" data-testid="widget-warnings-read-at">
+		{widgetText(lang, 'vigilanceReadAt', { time: dateTime(lang, vigilanceReadAt) })}
+	</p>
+{/if}
 {#if home}
 	<!-- The home and Day pages of the Home Assistant card, at its size; the summary for the desktop app is the widget's. No
 	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Day page. -->
 	<div
 		class="home"
+		class:footed={vigilanceReadAt != null}
 		data-ready={mounted && (cardReady || !place) ? 'yes' : 'no'}
 		data-kept={showsKept ? 'yes' : undefined}
 	>
@@ -233,6 +292,7 @@
 {:else}
 	<div
 		class="widget {params.theme} {size}"
+		class:footed={vigilanceReadAt != null}
 		class:board={params.frame === 'board'}
 		class:bare={params.frame === 'bare'}
 		class:carded={cardSize != null}
@@ -387,6 +447,27 @@
 		border-radius: 12px;
 	}
 	/* The home face: the card fills the page, on its own background (HomeCard.svelte). */
+	.read-at {
+		position: fixed;
+		z-index: 2;
+		inset: auto 0 0;
+		margin: 0;
+		padding: 3px 10px;
+		font:
+			600 11.5px/1.25 'Barlow Semi Condensed',
+			'Arial Narrow',
+			sans-serif;
+		text-align: center;
+		color: #fff;
+		background: #10151c;
+	}
+	.footed {
+		bottom: 20px !important;
+	}
+	.read-at.light {
+		color: #10151c;
+		background: #fff;
+	}
 	.home {
 		position: fixed;
 		inset: 0;

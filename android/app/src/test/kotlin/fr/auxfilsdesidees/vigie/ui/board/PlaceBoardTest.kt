@@ -141,6 +141,8 @@ class PlaceBoardTest {
     assertEquals("7,68${nb}m³/s", r.flow)
     assertEquals(PlaceBoard.Trend("↘", "baisse depuis avant-hier", "vert"), r.trend)
     assertEquals("Débit au-dessus de la normale de décembre (2${nb}m³/s) · Vigicrues${nb}: pas de vigilance", r.note)
+    // Vigicrues not read: no word on it, rather than « no warning ».
+    assertEquals("Débit au-dessus de la normale de décembre (2${nb}m³/s)", PlaceBoard.water(w, none.copy(riversRead = false), now, 3600).river!!.note)
     assertEquals(listOf("Le Petit Vistre ou Vistre de la Fontaine à Nîmes", "Le Vieux Vistre à Caissargues", "Le Vieux Vistre à Rodilhan"), r.others.map { it.name })
     assertEquals("3,9${nb}km", r.others[0].km)
     val g = p.well!!

@@ -592,7 +592,8 @@ data class Vigilance(
 
 /**
  * The official warnings of a place. [covered] false = no official source is read for the place (a country without one,
- * or the open sea); [unavailable] = every source of the place failed at the API, so an empty list proves nothing.
+ * or the open sea); [unavailable] = the sources of the place were not read at the API, or too long ago ([WarningsRead]), so an
+ * empty list proves nothing. [riversRead] = the same for Vigicrues alone: false, no word on its warnings.
  */
 data class Vigilances(
   val covered: Boolean,
@@ -600,6 +601,9 @@ data class Vigilances(
   val items: List<Vigilance>,
   val disclaimer: String?,
   val serverUtc: Long = 0L,
+  val riversRead: Boolean = true,
+  /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
+  val copyAgeS: Long? = null,
 )
 
 /**

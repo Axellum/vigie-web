@@ -81,7 +81,9 @@ export function cardWarnings(
 	here: WarningHere[],
 	lang: Lang,
 	now: number,
-	attribution: string | null
+	attribution: string | null,
+	/** What stands once no warning of `here` is left: anything but `none` is no all-clear. */
+	after: OfficialState = 'none'
 ): CardWarnings {
 	const live = here.filter((h) => {
 		const end = h.warning.ends ?? h.warning.expires;
@@ -114,7 +116,12 @@ export function cardWarnings(
 	let max: CardWarnings['max_level'] = null;
 	if (state === 'warnings' || state === 'none') {
 		const top = Math.max(-1, ...vigilances.map((v) => RANK[v.level]));
-		max = top >= RANK.yellow ? (['none', 'yellow', 'orange', 'red'] as const)[top] : 'none';
+		max =
+			top >= RANK.yellow
+				? (['none', 'yellow', 'orange', 'red'] as const)[top]
+				: state === 'warnings' && after !== 'none'
+					? null
+					: 'none';
 	}
 	return {
 		max_level: max,

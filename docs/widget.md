@@ -76,7 +76,7 @@ it stays. A copy of another cell, in another language, or older than twelve hour
 
 Inside WebView2 (`window.chrome.webview`), the page posts a message each time what it shows changes: `type`
 (`vigie-summary`), `version`, `ready` (false while the warnings or the weather of the place, or the spot, still load), `name`,
-`vigilance` (`state`, `level`, `labels`, `until`), `rain` (`status`, `inMin`, `forMin`, `maxMmH`), `tempC`, `spot`
+`vigilance` (`state`, `level`, `labels`, `until`, `readAt`, when they were read, and `old`, true only when that is over three hours ago), `rain` (`status`, `inMin`, `forMin`, `maxMmH`), `tempC`, `spot`
 (`name`, `activity`, `verdict`, `slot`) and `at`. The app colours its icon and writes its notifications from it, so
 that it never matches a place against the warnings itself. An ordinary browser has no such host and gets nothing.
 

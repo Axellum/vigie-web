@@ -196,10 +196,11 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, f
   val ref = warnings?.serverUtc?.takeIf { it > 0L } ?: point.serverUtc
   val now = Vigil.effectiveNowUtc(rememberWallNowUtc(), ref, fetchedAtUtc)
   val off = point.utcOffsetS
-  val report = Vigil.report(warnings, now, Vigil.isStale(ref, now, failed))
+  val read = Vigil.readUtc(warnings, ref, now)
+  val report = Vigil.report(warnings, now, Vigil.isStale(read, now, failed))
   val cards = Vigil.credited(report)
   var open by rememberSaveable(key) { mutableStateOf(false) }
-  val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
+  val readTime = if (read > 0L) Words.readTime(read, now, off) else null
   WarningBanner(report, now, off, readTime, unfolded = open && cards.isNotEmpty(), onOpen = if (cards.isEmpty()) null else ({ open = !open }))
   if (!open || cards.isEmpty()) return
   cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
@@ -256,7 +257,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val stale = Vigil.isStale(snap, now, state.error != null)
     val report = Vigil.report(snap.vigilances, now, stale)
     val view = report.view
-    val ref = Vigil.referenceServerUtc(snap)
+    val ref = Vigil.readUtc(snap, now)
     val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
     val read = readNote(state, wallNowUtc)
     if (read.text.isNotEmpty() || (state.error != null && !state.refreshing)) {

@@ -256,7 +256,9 @@ object BoardWidget {
         hazards.firstOrNull()?.let { "$it ${Words.warningLevel(level)}" } ?: Vigil.levelShort(level)
       }
     val more = w.more + (hazards.size - 1).coerceAtLeast(0)
-    return if (more > 0) "$base +$more" else base
+    val words = if (more > 0) "$base +$more" else base
+    // Read too long ago to pass as current: said with the warning itself, wherever it is written.
+    return if (w.ago != null) "$words · ${w.ago}" else words
   }
 
   /** What a screen reader says of the widget: the place, the temperature, the rain of the hour, the warnings. */

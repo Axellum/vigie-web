@@ -25,7 +25,16 @@ export interface WidgetSummary {
 	/** False while the warnings or the weather of the place, or the surf spot, are still loading. */
 	ready: boolean;
 	name: string | null;
-	vigilance: { state: OfficialState; level: Level | null; labels: string[]; until: number | null } | null;
+	vigilance: {
+		state: OfficialState;
+		level: Level | null;
+		labels: string[];
+		until: number | null;
+		/** Epoch seconds they were read, when known. */
+		readAt?: number;
+		/** Read too long ago to pass as current: to be said with `readAt`. */
+		old?: true;
+	} | null;
 	rain: {
 		status: RainView['status'];
 		inMin: number | null;
@@ -43,6 +52,9 @@ export function widgetSummary(input: {
 	now: number;
 	name: string | null;
 	vigilance: VigilanceView | null;
+	/** When the warnings were read, and whether that is too long ago for them to pass as current. */
+	vigilanceReadAt?: number | null;
+	vigilanceOld?: boolean;
 	rain: RainView | null;
 	weatherLoading: boolean;
 	tempC: number | null;
@@ -62,7 +74,9 @@ export function widgetSummary(input: {
 			state: vigilance.state,
 			level: vigilance.level,
 			labels: vigilance.labels,
-			until: vigilance.until
+			until: vigilance.until,
+			...(input.vigilanceReadAt != null ? { readAt: input.vigilanceReadAt } : {}),
+			...(input.vigilanceOld ? { old: true as const } : {})
 		},
 		rain: rain && { status: rain.status, inMin: rain.inMin, forMin: rain.forMin, maxMmH: rain.maxMmH },
 		tempC: input.tempC,

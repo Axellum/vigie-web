@@ -12,6 +12,7 @@
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -131,7 +132,11 @@
 	// or an avalanche danger never hides that the warnings could not be read.
 	const officialWord = $derived.by((): Key | null => {
 		if (s.official === 'warnings')
-			return alerts.some((a) => a.kind === 'warning') ? null : 'start.alert.none';
+			return alerts.some((a) => a.kind === 'warning')
+				? null
+				: s.unreadHere
+					? 'start.alert.failed'
+					: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',
@@ -298,6 +303,11 @@
 							<span class="dot"></span>{tr(officialWord)}
 						</li>{/if}
 				</ul>
+				{#if s.here.length || s.unplaced.length}<StaleWarnings
+						{lang}
+						countries={s.staleCountries}
+						tone="hint"
+					/>{/if}
 				<a class="see" href="/near{hash}">{tr('start.seePlace')} ›</a>
 			</section>
 
