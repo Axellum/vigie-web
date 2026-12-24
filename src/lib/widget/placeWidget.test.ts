@@ -99,6 +99,19 @@ describe('a warning read long ago', () => {
 		expect(w.oldReadAt).toBeNull();
 	});
 
+	it('is not aged by a neighbour that could not be read for hours', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const w = new PlaceWidget(() => ({ place: { lat: 48.573, lon: 7.752 }, served: Object.keys(BOXES) }));
+		w.borders = bordersJson as unknown as Borders;
+		expect(w.nearCountries).toEqual(expect.arrayContaining(['DE', 'FR']));
+		await readAll(w, feed(true));
+		vi.setSystemTime((T0 + 10 * 3600) * 1000);
+		await w.loadCountry('FR', true, feed(true));
+		await w.loadCountry('DE', true, feed(false));
+		expect(w.official).toBe('none');
+		expect(w.readAt).toBe(T0 + 10 * 3600);
+	});
+
 	it('is told without a time while the reading is recent', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: (T0 + 3600) * 1000 });
 		const w = widget();

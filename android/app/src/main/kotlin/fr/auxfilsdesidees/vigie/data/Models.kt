@@ -602,7 +602,7 @@ data class Vigilances(
   val disclaimer: String?,
   val serverUtc: Long = 0L,
   val riversRead: Boolean = true,
-  /** The age (s) of the most recent copy the API holds when none of its sources answered ([WarningsRead.copyAgeS]). */
+  /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
   val copyAgeS: Long? = null,
 )
 

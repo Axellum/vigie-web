@@ -196,6 +196,10 @@ class WidgetFlashAndStyleTest {
     val held = copy.copy(vigilances = Vigilances(true, true, listOf(warn), null, copyAgeS = 10 * 3600L))
     assertTrue(WidgetFlash.pick(BoardWidget.view("Brest", held, now), french = true).title.endsWith("lue il y a 10\u00A0h"))
     assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(held.vigilances, now, Vigil.isStale(held, now, false)).status)
+    // The two ages add up: 2 h at the API, then 2 h on the phone.
+    val none = copy.copy(vigilances = Vigilances(true, false, emptyList(), null, copyAgeS = 2 * 3600L))
+    assertEquals(Vigil.State.None, BoardWidget.view("Brest", none, now).warnings.state)
+    assertEquals(Vigil.State.Unread, BoardWidget.view("Brest", none, now + 2 * 3600).warnings.state)
     // Over, it goes, and the old copy tells no absence.
     val over = BoardWidget.view("Brest", copy, now + 13 * 3600)
     assertEquals(Vigil.State.Unread, over.warnings.state)

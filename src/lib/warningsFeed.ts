@@ -99,8 +99,26 @@ export function keptWarnings(
 	const freshAt = stale && data.generated != null ? Math.min(fetchedAt, data.generated * 1000) : fetchedAt;
 	if (before && before.freshAt <= now) {
 		if (before.freshAt > freshAt) return before;
-		const lost = !warningsRead(data.coverage) && data.warnings.length === 0;
-		if (lost && inForce(before.data, now).warnings.length > 0) return { ...before, old: true };
+		// The API lost its sources: what they had told stays, beside what the others tell now (a flood of Vigicrues).
+		if (!warningsRead(data.coverage) && (!data.warnings.length || copyAgeOf(data.coverage) == null)) {
+			const known = new Set(data.warnings.map((w) => w.id));
+			const answers = (source: string) => {
+				const lines = data.coverage.filter((c) => c.source === source);
+				return lines.length > 0 && lines.every((c) => c.status === 'ok');
+			};
+			const held = inForce(before.data, now).warnings.filter((w) => !known.has(w.id) && !answers(w.source));
+			if (held.length)
+				return {
+					...before,
+					old: true,
+					data: {
+						...before.data,
+						warnings: [...held, ...data.warnings],
+						shapes: { ...before.data.shapes, ...data.shapes },
+						attributions: [...new Set([...before.data.attributions, ...data.attributions])]
+					}
+				};
+		}
 	}
 	return { data, stale, freshAt, old: false };
 }

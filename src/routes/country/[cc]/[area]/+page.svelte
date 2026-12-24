@@ -3,6 +3,7 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import CountryWarnings from '#lib/components/CountryWarnings.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import { dateTimeWords } from '#lib/format.js';
 	import { countryName, translator } from '#lib/i18n.js';
 	import { byLevelThenTime } from '#lib/levels.js';
 	import { warningRow } from '#lib/rows.js';
@@ -14,8 +15,15 @@
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
 	/** Not read by the API, or the page was left open too long: an empty list then says nothing. */
-	const notRead = $derived(data.notRead || wallNow() / 1000 - data.now > WARNINGS_SOURCE_MAX_AGE_S);
-	const rows = $derived(data.warnings.map(warningRow).sort(byLevelThenTime));
+	const nowS = $derived(Math.floor(wallNow() / 1000));
+	const old = $derived(nowS - data.now > WARNINGS_SOURCE_MAX_AGE_S);
+	const notRead = $derived(data.notRead || old);
+	const now = $derived(old ? nowS : data.now);
+	/** Past that bound, those still in force stay, with when they were read. */
+	const warnings = $derived(
+		old ? data.warnings.filter((w) => (w.ends ?? w.expires ?? Infinity) > nowS) : data.warnings
+	);
+	const rows = $derived(warnings.map(warningRow).sort(byLevelThenTime));
 </script>
 
 <Seo
@@ -41,15 +49,18 @@
 		{/if}
 	</header>
 	{#if notRead}
-		<p class="note">{tr('list.failedWarnings', { countries: name })}</p>
+		<p class="note">
+			{tr('list.failedWarnings', { countries: name })}
+			{#if old && rows.length}{tr('point.lastRead', { time: dateTimeWords(lang, data.now) })}{/if}
+		</p>
 	{/if}
 	{#if rows.length === 0}
 		{#if !notRead}<p>{tr('country.none')}</p>{/if}
 	{:else}
-		<CountryWarnings {lang} cc={data.cc} warnings={data.warnings} frame={data.box} now={data.now} />
+		<CountryWarnings {lang} cc={data.cc} {warnings} frame={data.box} {now} />
 		<div class="list">
 			{#each rows as row (row.key)}
-				<AlertRow {lang} {row} now={data.now} />
+				<AlertRow {lang} {row} {now} />
 			{/each}
 		</div>
 		<Credits {lang} credits={data.credits} />

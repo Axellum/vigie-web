@@ -137,7 +137,7 @@ object WidgetModel {
     val v = Vigil.view(s.vigilances, nowUtc)
     val unread = Warnings(Vigil.State.Unread, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
     // A copy this old no longer proves that nothing is in force; younger, the widget says its age beside.
-    val readUtc = Vigil.readUtc(s)
+    val readUtc = Vigil.readUtc(s, nowUtc)
     if (v.state == Vigil.State.None && readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) return unread
     return when (v.state) {
       Vigil.State.Warnings ->

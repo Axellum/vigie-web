@@ -145,10 +145,14 @@ const several = (lang: Lang, key: 'hazards' | 'spots', n: number) =>
 
 function warnings(s: RowsInput): RowAnswer {
 	const { lang } = s;
-	const oldest = Math.min(...s.staleCountries.flatMap((c) => (c.readAt != null ? [c.readAt] : [])));
+	// The old reading of a neighbour whose warnings are elsewhere says nothing of this answer.
+	const stale = s.staleCountries.filter(
+		(c) => c.readAt == null || c.cc === s.country || s.here.some((h) => h.warning.cc === c.cc)
+	);
+	const oldest = Math.min(...stale.flatMap((c) => (c.readAt != null ? [c.readAt] : [])));
 	const note = notes([
 		s.official !== 'failed' && s.failed.length > 0 && t(lang, 'row.someFailed'),
-		s.staleCountries.length > 0 &&
+		stale.length > 0 &&
 			(Number.isFinite(oldest)
 				? t(lang, 'point.lastRead', { time: dateTimeWords(lang, oldest) })
 				: t(lang, 'row.stale'))

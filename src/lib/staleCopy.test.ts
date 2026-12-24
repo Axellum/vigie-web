@@ -80,6 +80,21 @@ describe('keptWarnings', () => {
 		expect(keptWarnings(kept, { data: lost, stale: false, fetchedAt: 61_000 }, 61_000)?.data).toBe(lost);
 	});
 
+	it('keeps it beside what the sources that still answer tell', () => {
+		const flood = { ...until('flood', 90), source: 'vigicrues' };
+		const partly = {
+			...data,
+			coverage: [source('unavailable', null), { ...source('ok', 60), source: 'vigicrues' }],
+			warnings: [flood]
+		};
+		const red = { ...until('red', 60), source: 'meteofrance' };
+		const past = { ...until('past flood', 60), source: 'vigicrues' }; // Vigicrues answered: over for it
+		const held = { data: { ...data, warnings: [red, past] }, stale: false, freshAt: 0 };
+		const kept = keptWarnings(held, { data: partly, stale: false, fetchedAt: 1000 }, 1000)!;
+		expect(kept.data.warnings.map((w) => w.id)).toEqual(['red', 'flood']);
+		expect(warningsAsOf(kept, 1000)).toMatchObject({ old: true, readAt: 0 });
+	});
+
 	it('is null when nothing was ever read', () => {
 		expect(keptWarnings(undefined, null, 1)).toBeNull();
 	});

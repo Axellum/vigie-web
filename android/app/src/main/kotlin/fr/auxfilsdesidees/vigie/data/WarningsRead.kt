@@ -35,12 +35,19 @@ object WarningsRead {
       .values
       .all { ofCountry -> ofCountry.filter(::general).ifEmpty { ofCountry }.any(::answered) }
 
-  /** The age of the most recent copy among the general sources, when none of them answered; null when there is none. */
-  fun copyAgeS(sources: List<Source>): Long? {
-    val telling = sources.filter(::general).ifEmpty { sources }
-    if (telling.any { it.status == "ok" }) return null
-    return telling.filter { it.status == "stale" }.mapNotNull { it.ageS }.minOrNull()
-  }
+  /**
+   * In each country, the age of the most recent copy among its general sources when none of them answered; the oldest of the
+   * countries, null when no copy is served.
+   */
+  fun copyAgeS(sources: List<Source>): Long? =
+    sources
+      .groupBy { it.country }
+      .values
+      .mapNotNull { ofCountry ->
+        val telling = ofCountry.filter(::general).ifEmpty { ofCountry }
+        if (telling.any { it.status == "ok" }) null else telling.filter { it.status == "stale" }.mapNotNull { it.ageS }.minOrNull()
+      }
+      .maxOrNull()
 
   /** The same for the rivers' warnings alone (Vigicrues). */
   fun riversRead(sources: List<Source>): Boolean = sources.isEmpty() || sources.any { it.source == RIVERS && answered(it) }

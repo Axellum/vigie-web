@@ -81,9 +81,14 @@ export class PlaceWidget {
 		const times = old.flatMap((c) => (c?.readAt != null ? [c.readAt] : []));
 		return times.length ? Math.min(...times) : null;
 	});
-	/** When the oldest of the warnings of the place was read (epoch seconds); null before that. */
+	/**
+	 * When what `official` tells was read (epoch seconds), the oldest reading of the country of the place and of the warnings over
+	 * it; null before that. A neighbour that could not be read does not age the rest.
+	 */
 	readonly readAt = $derived.by((): number | null => {
-		const times = this.nearCountries.map((cc) => this.countries.get(cc)?.readAt);
+		const own = this.country && this.served.includes(this.country) ? [this.country] : [];
+		const codes = new Set([...own, ...this.here.map((h) => h.warning.cc)]);
+		const times = [...codes].map((cc) => this.countries.get(cc)?.readAt);
 		return times.length && times.every((t) => t != null) ? Math.min(...times) : null;
 	});
 	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */

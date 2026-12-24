@@ -644,7 +644,7 @@ private fun CardHead(
           vigilReport.status == Vigil.Status.ExpiredUnknown ||
           vigilReport.status == Vigil.Status.StatusUnknown
       if (showBanner && (tab == Tab.Home || tab == Tab.Details)) {
-        val ref = Vigil.readUtc(snap)
+        val ref = Vigil.readUtc(snap, vigilNow)
         val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
         WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onOpen = onWarnings)
       }
