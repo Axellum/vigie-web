@@ -332,7 +332,8 @@ object NearbyBoard {
 
   /**
    * A tile of a beach kept: its name in capitals, its value (and unit), a line under it; [detailTempC] the temperature written in
-   * that line (the feels-like), in the colour of its temperature as the card writes it.
+   * that line (the feels-like), in the colour of its temperature as the card writes it; [detailGustKmh] the gust written there, in
+   * the colour of its step.
    */
   data class Tile(
     val key: String,
@@ -342,6 +343,7 @@ object NearbyBoard {
     val tone: String? = null,
     val tempC: Double? = null,
     val detailTempC: Double? = null,
+    val detailGustKmh: Double? = null,
   )
 
   /**
@@ -363,7 +365,7 @@ object NearbyBoard {
     m?.waterC?.let { out += Tile(Lang.pick("Eau", "Water"), Units.deg(it), detail = Lang.pick("en surface", "at surface"), tempC = it) }
     p.windKmh?.let { w ->
       val more = listOfNotNull(p.windDeg?.let(SeaBoard::from), p.gustKmh?.let { Lang.pick("raf. ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
-      out += Tile(Lang.pick("Vent", "Wind"), Units.windFigure(w), Units.windUnit(), more.joinToString(" · "), WindScale.tileTone(w))
+      out += Tile(Lang.pick("Vent", "Wind"), Units.windFigure(w), Units.windUnit(), more.joinToString(" · "), WindScale.tileTone(w), detailGustKmh = p.gustKmh)
     }
     p.tempC?.let { t ->
       val feels = p.feelsLikeC.takeIf { p.humidityPct == null }

@@ -24,7 +24,7 @@ fi
 
 # npm ci empties node_modules, so the mark of a finished install goes with it.
 stamp=node_modules/.cloud-setup
-wanted=$(cat package.json package-lock.json scripts/cloud-setup.sh | sha256sum)
+wanted=$(cat package.json package-lock.json scripts/patch-postgres.mjs scripts/cloud-setup.sh | sha256sum)
 if [ "$(cat "$stamp" 2>/dev/null)" = "$wanted" ]; then
   echo "node_modules: nothing to do"
 else

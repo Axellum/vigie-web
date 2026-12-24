@@ -338,6 +338,7 @@ class MountainSectionTest {
     assertEquals("2${nb}486${nb}m\nressenti −12°", tiles[0].detail)
     assertTrue(tiles[1].detail.startsWith("1${nb}047${nb}m\nressenti "))
     assertTrue(tiles[2].detail.contains("\nrafales "))
+    assertEquals(hs[0].gustKmh, tiles[2].detailGustKmh)
     assertEquals("−8°", tiles[0].value)
     assertEquals(-8.3, tiles[0].tempC!!, 1e-9)
     assertEquals("0°", tiles[1].value)

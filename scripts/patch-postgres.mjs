@@ -5,9 +5,12 @@
 // another caller waited, the connection is opened again for it and the lost transaction's next statements are written
 // outside any transaction. The edits below are the least that corrects it; src/lib/server/dbLost.db.test.ts fails without any
 // one of them. The 3.x versions after it (up to 3.4.11) have the same defect; 4.x is a rewrite that does not, and to move to
-// it is to remove this script, its test and its line in the Containerfile.
+// it is to remove this script, its test, its `postinstall` in package.json, and its lines in the Containerfile and in
+// scripts/cloud-setup.sh.
 //
-// An edit that no longer finds its text stops the installation: another version of the driver has to be looked at.
+// An edit that no longer finds its text stops the installation: another version of the driver has to be looked at. With
+// `--check` nothing is written, and a driver left as published is an error: the build of the image ends with it, since an
+// installation that skips the scripts (`ignore-scripts`) says nothing.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,9 +109,10 @@ export const EDITS = [
  * Applies the edits to the driver in `dir`; one already made is left as it is. Every text is looked for before anything is
  * written, so the driver is corrected whole or not at all.
  * @param {string} dir
- * @returns {number} how many edits were made
+ * @param {{ write?: boolean }} [options] `write: false` only counts the edits that are missing
+ * @returns {number} how many edits were made, or are missing
  */
-export function patchPostgres(dir) {
+export function patchPostgres(dir, { write = true } = {}) {
 	const { version } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'));
 	if (version !== VERSION)
 		throw new Error(
@@ -129,11 +133,20 @@ export function patchPostgres(dir) {
 		);
 		made++;
 	}
-	if (made) for (const [file, text] of files) writeFileSync(join(dir, file), text);
+	if (made && write) for (const [file, text] of files) writeFileSync(join(dir, file), text);
 	return made;
 }
 
+const INSTALLED = fileURLToPath(new URL('../node_modules/postgres', import.meta.url));
+
 if (process.argv.includes('--install')) {
-	const made = patchPostgres(fileURLToPath(new URL('../node_modules/postgres', import.meta.url)));
+	const made = patchPostgres(INSTALLED);
 	console.log(`postgres ${VERSION}: ${made ? `${made} corrections made` : 'already corrected'}`);
+} else if (process.argv.includes('--check')) {
+	const missing = patchPostgres(INSTALLED, { write: false });
+	if (missing)
+		throw new Error(
+			`postgres ${VERSION}: ${missing} of ${EDITS.length} corrections missing: scripts/patch-postgres.mjs did not run, or not whole`
+		);
+	console.log(`postgres ${VERSION}: corrected`);
 }

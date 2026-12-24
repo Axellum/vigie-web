@@ -729,6 +729,12 @@ private fun Rose(aspects: List<String>, colour: Color, pal: BoardPalette) {
   }
 }
 
-/** The line under the value of a tile of a beach kept: the feels-like written there in the colour of its temperature, as the card writes it (`tempSpan`). */
+/**
+ * The line under the value of a tile of a beach kept or of a ski area: the feels-like written there in the colour of its temperature,
+ * as the card writes it (`tempSpan`), the gust in the one of its step ([Step.Gust]); the words around, and a gust under the first
+ * step, in the ink of the line.
+ */
 internal fun tileDetail(t: NearbyBoard.Tile, pal: BoardPalette): AnnotatedString =
-  t.detailTempC?.let { coloured(t.detail, Units.deg(it), pal.temperature(it)) } ?: AnnotatedString(t.detail)
+  t.detailTempC?.let { coloured(t.detail, Units.deg(it), pal.temperature(it)) }
+    ?: t.detailGustKmh?.let { g -> pal.stripTone(Step.Gust, g)?.let { coloured(t.detail, Units.windFigure(g), it) } }
+    ?: AnnotatedString(t.detail)
