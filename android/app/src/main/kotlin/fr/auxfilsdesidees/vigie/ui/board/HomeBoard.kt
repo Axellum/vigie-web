@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
 import kotlin.math.PI
@@ -888,8 +889,6 @@ object HomeBoard {
   // ------------------------------------------------------------------------------------------------------ the gauges
 
   // The bands of colour of the gauges, validated by the author (2026-12-01); the UV's are the WHO's, the air's the site's.
-  private val WIND_FROM = doubleArrayOf(20.0, 40.0, 60.0, 80.0)
-  private val WIND_TONE = listOf("vert", "vent", "jaune", "orange", "rouge")
   val BARO_FROM = doubleArrayOf(990.0, 1005.0, 1020.0, 1035.0)
   val BARO_TONE = listOf("rouge", "pluie", "t2", "jaune", "orange")
   private val BARO_WORD = listOf("tempête", "pluie", "variable", "beau temps", "très sec")
@@ -908,8 +907,8 @@ object HomeBoard {
   /** How many of the bounds [from] a value reaches: the index of its band. */
   fun notch(from: DoubleArray, v: Double): Int = from.count { v >= it }
 
-  /** The tone of a wind speed: green under 20 km/h, the wind's blue under 40, yellow under 60, orange under 80, then red. */
-  fun windTone(kmh: Double): String = WIND_TONE[notch(WIND_FROM, kmh)]
+  /** The tone of a wind speed: its step on the one scale of the wind ([WindScale]), grey under the first. */
+  fun windTone(kmh: Double): String = WindScale.tone(kmh) ?: "t2"
 
   /** The UV index's band (0 to 4), its tone and its word. */
   fun uvBand(uv: Double): Int = notch(UV_FROM, uv)

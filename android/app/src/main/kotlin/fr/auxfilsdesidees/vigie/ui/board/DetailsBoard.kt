@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.data.RainRate
@@ -199,13 +200,13 @@ object DetailsBoard {
 
   /**
    * The gusts of the quarter hours as a curve down to [base] px (48, or 44 when the amounts of rain are under it): its points,
-   * the dashed line of 80 km/h when it is within the scale ([y80]), the peak and where its label goes (left edge at
+   * the dashed line of the last step of the wind (75 km/h) when it is within the scale ([yTop]), the peak and where its label goes (left edge at
    * [peakLeft], or its right edge at [peakRight]; top [peakTop]), the side of the unit (« rafales km/h », on the left when
    * the peak is on the right).
    */
   data class GustCurve(
     val points: List<GustPoint>,
-    val y80: Float?,
+    val yTop: Float?,
     val peak: GustPoint,
     val peakText: String,
     val peakLeft: Float?,
@@ -294,7 +295,7 @@ object DetailsBoard {
         val best = pts.reduce { a, b -> if (b.v > a.v) b else a }
         GustCurve(
           points = pts,
-          y80 = if (lo < 80 && 80 < hi) y(80.0) else null,
+          yTop = WindScale.STEPS.last().toDouble().let { if (lo < it && it < hi) y(it) else null },
           peak = best,
           peakText = "${Units.windFigure(best.v)} ${Lang.pick("à", "at")} ${HomeBoard.hm(best.ts, off)}",
           peakLeft = if (best.x > w - 100) null else maxOf(0f, best.x - 6),

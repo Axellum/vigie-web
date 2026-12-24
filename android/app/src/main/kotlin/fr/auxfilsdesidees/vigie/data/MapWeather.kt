@@ -152,21 +152,19 @@ object MapWeather {
   /** The radar is drawn a little see-through, as on the site. */
   const val RADAR_OPACITY = 0.85f
 
-  /** The five steps of a badge's colour, in km/h: below 20, 20 to 30, 30 to 40, 40 to 60, 60 and more. */
-  val WIND_STEPS = listOf(20, 30, 40, 60)
+  /** The colours of a badge (RGB) by [windStep]: grey under the first step of [WindScale], then its six steps. */
+  val WIND_COLOURS = listOf(WindScale.CALM) + WindScale.DARK
 
-  /** The site's `--wind-1` to `--wind-5` of the dark theme. */
-  val WIND_COLOURS = mapOf(1 to "#7cc39b", 2 to "#3a9bb5", 3 to "#4f7fd0", 4 to "#8d5fcf", 5 to "#d04a8c")
-  /** The figure on the lightest step (`--on-wind-1`); white on the others. */
-  const val WIND_INK_ON_1 = "#0c151b"
+  /** The figure on a badge: dark on each of [WIND_COLOURS]. */
+  const val WIND_INK = "#0c151b"
   /** The ring of a badge (`--surface` of the dark theme). */
   const val SURFACE = "#121e26"
 
   /** The gust is written beside the badge when it is at least this much above the mean (km/h). */
   const val GUST_SHOWN_ABOVE_KMH = 15
 
-  /** The step (1 to 5) of a mean wind, for its colour. */
-  fun windStep(kmh: Double): Int = WIND_STEPS.indexOfFirst { kmh < it }.let { if (it == -1) 5 else it + 1 }
+  /** The step (0 to 6) of a mean wind, for its colour. */
+  fun windStep(kmh: Double): Int = WindScale.step(kmh)
 
   /** A speed in the [unit] chosen, rounded to a whole number (the badges have room for three digits), as the site's `windValue`. */
   fun windValue(kmh: Double, unit: WindUnit = WindUnit.Kmh): Int = unit.of(kmh).roundToInt()

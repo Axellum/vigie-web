@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
@@ -188,7 +189,7 @@ object WidgetFlash {
         title = title,
         detail = detail,
         badge = null,
-        tone = if (v >= 80.0) "orange" else "yellow",
+        tone = WindScale.tone(v) ?: "neutral",
         tap = Tap.PlaceHome,
       )
     }

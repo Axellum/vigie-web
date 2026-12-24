@@ -120,7 +120,7 @@ class SkyModelTest {
   fun `the rain of the days by 3 hours, the wind by its force`() {
     val list = listOf(RainSpan(0, 3600, 1.0), RainSpan(3600, 7200, 3.0), RainSpan(10_800, 14_400, 2.0))
     assertEquals(listOf(RainSpan(0, 10_800, 2.0), RainSpan(10_800, 21_600, 2.0)), byThree(list, 0))
-    assertEquals(windForce(0.0), windForce(9.9))
+    assertEquals(windForce(0.0), windForce(19.9))
     assertTrue(windForce(85.0) != windForce(55.0))
     assertEquals(skyRainColour(0.1), skyRainColour(0.0))
   }

@@ -154,13 +154,13 @@ internal fun fs(px: Float): TextUnit = with(LocalDensity.current) { px.dp.toSp()
 
 internal fun bold(c: Color) = SpanStyle(color = c, fontWeight = FontWeight.Bold)
 
-/** The colour of a tone of the gauges: the card's palette keys, the wind's and the rain's blues and the violet included. */
+/** The colour of a tone of the gauges: the card's palette keys, the wind's and the rain's blues, the steps of the wind and the violet included. */
 internal fun toneColour(pal: BoardPalette, key: String): Color =
   when (key) {
     "vent" -> pal.wind
     "pluie" -> pal.rain
     "violet" -> pal.violet
-    else -> pal.tone(key)
+    else -> pal.windStep(key) ?: pal.tone(key)
   }
 
 // ---------------------------------------------------------------------------------------------------------------- clock

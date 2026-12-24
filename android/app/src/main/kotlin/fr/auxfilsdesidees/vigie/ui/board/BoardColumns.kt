@@ -78,18 +78,19 @@ internal fun DrawScope.drawHours(m: TextMeasurer, h: HomeBoard.Hours, offsetS: I
     label(m, HomeBoard.fmt(mm, if (mm < 10) 1 else 0), cx * k, 142 - bh - 2 - 11.7f, 10f, pal.rainInk(mm / h.step))
   }
   if (hasP) list.forEachIndexed { i, x -> x.chance?.let { label(m, "${HomeBoard.fmt(it)} %", cw * (i + 0.5f) * k, 144f, 10f, pal.t3, FontWeight.Medium) } }
-  // The wind: its arrow and speed, the gust under it (yellow from 60, orange from 80).
+  // The wind: its arrow and speed, the gust under it, each in the colour of its step.
   list.forEachIndexed { i, x ->
     val cx = cw * (i + 0.5f) * k
-    val speed = m.measure(Units.windFigure(x.wind), TextStyle(color = pal.wind, fontSize = 12f.dp.toSp(), fontWeight = FontWeight.Bold))
+    val ink = windInk(pal, x.wind) ?: return@forEachIndexed
+    val speed = m.measure(ink.text, TextStyle(color = ink.colour, fontSize = 12f.dp.toSp(), fontWeight = FontWeight.Bold))
     val arrow = if (x.deg != null) 11f * k + 2f * k else 0f
     val left = cx - (arrow + speed.size.width) / 2
     val mid = (yWind + 7.5f) * k
-    if (x.deg != null) windArrow(left + 5.5f * k, mid, 11f * k, x.deg, pal.wind)
+    if (x.deg != null) windArrow(left + 5.5f * k, mid, 11f * k, x.deg, ink.arrow)
     drawText(speed, topLeft = Offset(left + arrow, mid - speed.size.height / 2f))
     x.gust?.let { g ->
-      val c = pal.gust(g)
-      label(m, Units.windFigure(g), cx, yWind + 15f, 10f, c ?: pal.t3, if (c != null) FontWeight.Bold else FontWeight.Normal, 1.25f)
+      val gust = gustInk(pal, g, Units.windFigure(g))
+      label(m, gust.text, cx, yWind + 15f, 10f, gust.colour, if (gust.bold) FontWeight.Bold else FontWeight.Normal, 1.25f)
     }
   }
   // Under 36 dp a column has no room for « 21:00 »: in French « 21 h » fits, the card keeps it.
@@ -159,15 +160,16 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
       y += 11.7f + 2
     }
     y += 3
+    val ink = windInk(pal, d.windMax)
     val wind = buildAnnotatedString {
-      if (d.windMax != null) withStyle(bold(pal.wind)) { append(Units.windFigure(d.windMax)) }
-      if (d.gust != null) withStyle(SpanStyle(color = pal.t3, fontWeight = FontWeight.Normal, fontSize = (if (tight) 9f else 10f).dp.toSp())) { append("/${Units.windFigure(d.gust)}") }
+      if (ink != null) withStyle(bold(ink.colour)) { append(ink.text) }
+      if (d.gust != null) withStyle(SpanStyle(color = pal.stripTone(Step.Gust, d.gust) ?: pal.t3, fontWeight = FontWeight.Normal, fontSize = (if (tight) 9f else 10f).dp.toSp())) { append("/${Units.windFigure(d.gust)}") }
     }
     val r = m.measure(wind, TextStyle(fontSize = textSize.dp.toSp(), fontWeight = FontWeight.Bold), softWrap = false)
     val arrow = if (d.deg != null) (11f + (if (tight) 1f else 2f)) * k else 0f
     val left = cx * k - (arrow + r.size.width) / 2
     val mid = (y + textSize * 1.17f / 2) * k
-    if (d.deg != null) windArrow(left + 5.5f * k, mid, 11f * k, d.deg, pal.wind)
+    if (d.deg != null) windArrow(left + 5.5f * k, mid, 11f * k, d.deg, ink?.arrow ?: pal.t3)
     drawText(r, topLeft = Offset(left + arrow, mid - r.size.height / 2f))
   }
 }

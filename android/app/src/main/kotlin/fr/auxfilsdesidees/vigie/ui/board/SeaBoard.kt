@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -225,8 +226,8 @@ internal object SeaBoard {
     return tiles
   }
 
-  /** The strong gusts: orange from 80 km/h, yellow from 60, else the colour of the words around. */
-  fun gustTone(v: Double): String? = if (v >= 80) "orange" else if (v >= 60) "yellow" else null
+  /** The tone of a gust: its step on the scale of the wind, else the colour of the words around. */
+  fun gustTone(v: Double): String? = WindScale.tone(v)
 
   // ------------------------------------------------------------------------------------------------------ the activities
 

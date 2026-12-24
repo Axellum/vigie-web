@@ -358,7 +358,7 @@ internal fun cellInk(pal: BoardPalette, c: SeaScene.Cell, chosen: Boolean): Colo
       "rain" -> pal.stripTone(Step.Rain, c.v)
       "wind" -> pal.stripTone(Step.Wind, c.v)
       "gust" -> pal.stripTone(Step.Gust, c.v)
-      "waves" -> c.v?.let { v -> SeaScene.waveStep(v).takeIf { it > 0 }?.let { Step.Wind.raw(pal.theme)[it - 1] } }
+      "waves" -> c.v?.let { v -> SeaScene.waveStep(v).takeIf { it > 0 }?.let { waveTones(pal.theme)[it - 1] } }
       else -> null
     }
   return TempScale.readableOn(raw ?: pal.text, if (chosen) chosenGrounds(pal) else cellGrounds(pal))

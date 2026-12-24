@@ -40,7 +40,7 @@ class EnglishMapTest {
     )
     assertEquals("16${nb}knots", WeatherWords.speed(29.9, WindUnit.Kn))
     assertEquals("0.5", WeatherWords.rate(0.5))
-    assertEquals("Mean wind speed in knots: under 11, 11 to 16, 16 to 22, 22 to 32, 32 and above.", WeatherWords.windLegend(WindUnit.Kn))
+    assertEquals("Mean wind speed in knots: under 11, 11 to 16, 16 to 21, 21 to 27, 27 to 33, 33 to 40, 40 and above.", WeatherWords.windLegend(WindUnit.Kn))
     assertEquals("Rain radar, measured wind and forecast wind", WeatherWords.meteoFranceLayers(rain = true, wind = true, flow = true))
 
     val now = 1_795_878_600L // 28/11/2026 16:10 in France

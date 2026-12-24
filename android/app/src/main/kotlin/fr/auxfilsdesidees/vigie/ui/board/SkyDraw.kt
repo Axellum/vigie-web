@@ -944,7 +944,7 @@ internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyW
     SkyWind.Pills -> {
       list.forEachIndexed { i, e ->
         drawRoundRect(SkyColours.glass, Offset((x(i) + 4) * k, y * k), Size((w(i) - 8) * k, 24 * k), CornerRadius(12 * k))
-        val gc = e.g?.let { gustColour(pal, it) } ?: pal.t3
+        val gc = e.g?.let { pal.stripTone(Step.Gust, it) } ?: pal.t3
         windFigures(m, e, x(i) + w(i) / 2, y + 12, 13f, pal.t2, pal.t3, gc, pal.t3, 11f, false)
       }
     }
@@ -960,17 +960,14 @@ internal fun DrawScope.drawSkyWind(m: TextMeasurer, pal: BoardPalette, way: SkyW
       drawPath(Path().apply { smoothInto(this, pg, true); smoothInto(this, pw.reversed(), false); close() }, Color(0xFF9FB4CC).copy(alpha = 0.3f))
       drawPath(smoothPath(pw), Color(0xFFE8EEF6), style = Stroke(2.2f * k, cap = StrokeCap.Round))
       pw.forEach { drawCircle(Color(0xFFE8EEF6), 2.2f * k, it) }
-      list.forEachIndexed { i, e -> e.g?.let { gustColour(pal, it) }?.let { drawCircle(it, 2f * k, pg[i]) } }
+      list.forEachIndexed { i, e -> e.g?.let { pal.stripTone(Step.Gust, it) }?.let { drawCircle(it, 2f * k, pg[i]) } }
       list.forEachIndexed { i, e ->
-        val gc = e.g?.let { gustColour(pal, it) } ?: pal.t3
+        val gc = e.g?.let { pal.stripTone(Step.Gust, it) } ?: pal.t3
         windFigures(m, WindCase(e.v, e.g, e.deg, e.first, false), mid[i], y + 15 + 8, 12f, pal.t2, pal.t3, gc, pal.t3, 10f, false)
       }
     }
   }
 }
-
-/** The colour of a strong gust: yellow from 60 km/h, orange from 80 (the card's `gustColour`). */
-private fun gustColour(pal: BoardPalette, v: Double): Color? = if (v >= 80) pal.orange else if (v >= 60) pal.yellow else null
 
 /**
  * What a case of wind writes ([windWords]): its [speed], « km/h » after it or not ([unit]), and its gust, 5 km/h or more above

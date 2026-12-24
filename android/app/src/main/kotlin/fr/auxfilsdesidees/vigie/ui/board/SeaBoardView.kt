@@ -210,7 +210,7 @@ private fun BoardPalette.of(tone: String?): Color =
     "night" -> glowNight
     "accent" -> accent
     "sun" -> iconRoles.getValue("vs")
-    else -> text
+    else -> windStep(tone) ?: text
   }
 
 private fun parts(list: List<SeaBoard.Part>, pal: BoardPalette): AnnotatedString = buildAnnotatedString {

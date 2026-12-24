@@ -1,17 +1,21 @@
 {
- "_about": "The colours of the steps of the strips of the Home Assistant card (stripTone of vigie-card.js in Axellum/vigie-api, #403), the bounds of each kind (its `SCALES[kind].from`) and the colour at each, per theme, on the grounds of the strips; written by Node from the card.",
+ "_about": "The colours of the steps of the strips of the Home Assistant card (stripTone of vigie-card.js in Axellum/vigie-api, #403, the wind since #493), the bounds of each kind (its `SCALES[kind].from`) and the colour at each, per theme, on the grounds of the strips; written by Node from the card.",
  "from": {
   "wind": [
    20,
-   30,
-   40,
-   60
+   29,
+   39,
+   50,
+   62,
+   75
   ],
   "gust": [
    20,
-   30,
-   40,
-   60
+   29,
+   39,
+   50,
+   62,
+   75
   ],
   "rain": [
    0.1,
@@ -40,16 +44,20 @@
  },
  "dark": {
   "wind": [
-   "#93c8d6",
-   "#a7bfe8",
-   "#ccb7e9",
-   "#eaaecb"
+   "#A6C8C4",
+   "#E3CF63",
+   "#f5af5c",
+   "#f8af9c",
+   "#f8acbd",
+   "#eaafe0"
   ],
   "gust": [
-   "#93c8d6",
-   "#a7bfe8",
-   "#ccb7e9",
-   "#eaaecb"
+   "#A6C8C4",
+   "#E3CF63",
+   "#f5af5c",
+   "#f8af9c",
+   "#f8acbd",
+   "#eaafe0"
   ],
   "rain": [
    "#cfe6ff",
@@ -78,16 +86,20 @@
  },
  "light": {
   "wind": [
-   "#2c6f81",
-   "#2f5fa8",
-   "#6b3fa0",
-   "#b0287a"
+   "#476B72",
+   "#7c5f00",
+   "#a24b08",
+   "#ba2929",
+   "#B3123F",
+   "#A21CAF"
   ],
   "gust": [
-   "#2c6f81",
-   "#2f5fa8",
-   "#6b3fa0",
-   "#b0287a"
+   "#476B72",
+   "#7c5f00",
+   "#a24b08",
+   "#ba2929",
+   "#B3123F",
+   "#A21CAF"
   ],
   "rain": [
    "#326884",
@@ -113,5 +125,60 @@
    "#6d5aa3",
    "#6f4ac5"
   ]
+ },
+ "wind_scale": {
+  "steps": [
+   20,
+   29,
+   39,
+   50,
+   62,
+   75
+  ],
+  "dark": [
+   "#A6C8C4",
+   "#E3CF63",
+   "#F4A64A",
+   "#F4795A",
+   "#F0587A",
+   "#D45FC0"
+  ],
+  "light": [
+   "#476B72",
+   "#8A6A00",
+   "#B45309",
+   "#C42B2B",
+   "#B3123F",
+   "#A21CAF"
+  ],
+  "band": [
+   "#2E3A4E",
+   "#4c6266",
+   "#6d6330",
+   "#845a28",
+   "#9c4d3a",
+   "#a83e55",
+   "#99448a"
+  ],
+  "calm": "#A9B8C6",
+  "on": "#0c151b",
+  "flow": [
+   39,
+   62
+  ],
+  "waves": {
+   "dark": [
+    "#3a9bb5",
+    "#4f7fd0",
+    "#8d5fcf",
+    "#d04a8c"
+   ],
+   "light": [
+    "#3f9fb8",
+    "#2f5fa8",
+    "#6b3fa0",
+    "#b0287a"
+   ]
+  }
  }
 }

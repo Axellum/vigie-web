@@ -183,6 +183,7 @@ import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
+import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import java.util.TimeZone
@@ -1748,12 +1749,16 @@ private fun WindPage(weather: MapWeatherModel.State, flow: WindFieldModel.State,
   )
   if (weather.wind) {
     val legend = WeatherWords.windLegend(unit)
-    Column(Modifier.padding(end = 8.dp, top = 2.dp, bottom = 4.dp).semantics { contentDescription = legend }) {
-      Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
-        (1..5).forEach { step -> Box(Modifier.weight(1f).fillMaxHeight().background(hexColour(MapWeather.WIND_COLOURS.getValue(step)))) }
+    // The unit stands beside the bar: under it, seven steps leave no room between the last figure and « nœuds ».
+    Row(Modifier.padding(end = 8.dp, top = 2.dp, bottom = 4.dp).semantics { contentDescription = legend }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Column(Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+          MapWeather.WIND_COLOURS.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(TempScale.rgb(it))) }
+        }
+        Spacer(Modifier.height(2.dp))
+        Marks(WeatherWords.windMarks(unit).mapIndexed { i, v -> Mark((i + 1) / MapWeather.WIND_COLOURS.size.toFloat(), v.toString(), 0) })
       }
-      Spacer(Modifier.height(2.dp))
-      Marks(WeatherWords.windMarks(unit).mapIndexed { i, v -> Mark((i + 1) / 5f, v.toString(), 0) } + Mark(1f, WeatherWords.unitName(unit), 1))
+      Text(WeatherWords.unitName(unit), color = VigieColors.Text3, fontSize = held(10.5.sp, 1.3f), lineHeight = held(12.sp, 1.3f), maxLines = 1)
     }
     when {
       weather.windStatus == MapWeatherModel.Status.Failed && data == null -> MenuNote(stringResource(R.string.map_wind_failed), indent = false)

@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.data.Moment
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.WindPoint
 import fr.auxfilsdesidees.vigie.data.WindUnit
+import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -53,8 +54,8 @@ internal object WeatherWords {
   /** The marks under the radar's legend: the first class, about each step of the scale, and the last. */
   fun radarMarks(classes: Int): List<Int> = listOf(0, 2, 5, classes - 1).filter { it in 0 until classes }.distinct()
 
-  /** The figures under the wind's legend, in the [unit] chosen: the limits of its five colours. */
-  fun windMarks(unit: WindUnit): List<Int> = MapWeather.WIND_STEPS.map { MapWeather.windValue(it.toDouble(), unit) }
+  /** The figures under the wind's legend, in the [unit] chosen: the limits of its seven colours. */
+  fun windMarks(unit: WindUnit): List<Int> = WindScale.STEPS.map { MapWeather.windValue(it.toDouble(), unit) }
 
   /** The wind's legend for a screen reader: « Vitesse moyenne du vent en nœuds : moins de 11, 11 à 16, … 32 et plus. ». */
   fun windLegend(unit: WindUnit): String {
@@ -83,7 +84,7 @@ internal object WeatherWords {
 
   private fun hour(h: Long) = if (Lang.en) "${h.toString().padStart(2, '0')}:00" else "$h${NBSP}h"
 
-  /** A strength of the forecast wind's scale in the [unit] chosen: « 40 km/h et plus », « 22 nœuds et plus ». */
+  /** A strength of the forecast wind's scale in the [unit] chosen: « 39 km/h et plus », « 21 nœuds et plus ». */
   fun flowStrong(kmh: Int, unit: WindUnit = WindUnit.Kmh): String =
     Lang.pick("${speed(kmh.toDouble(), unit)} et plus", "${speed(kmh.toDouble(), unit)} and above")
 
