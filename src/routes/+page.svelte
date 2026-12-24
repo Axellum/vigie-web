@@ -64,7 +64,7 @@
 	import HomeTimelineIsland from '#lib/components/HomeTimelineIsland.svelte';
 	import HomeSourcesModal from '#lib/components/HomeSourcesModal.svelte';
 	import { HomeShellState } from '#lib/homeShell.svelte.js';
-	import { number } from '#lib/format.js';
+	import { dateTimeWords, number } from '#lib/format.js';
 	import { TideLayer } from '#lib/tideLayer.svelte.js';
 	import { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import { askedBack, othersStepBack, restoredWhile } from '#lib/tideBackoff.js';
@@ -344,6 +344,8 @@
 		stale?: boolean;
 		/** When the browser last read them fresh (`keptWarnings`). */
 		freshAt?: number;
+		/** Read too long ago to tell an absence. */
+		old?: boolean;
 		loadedAt: number;
 		boxes?: Map<string, Box>;
 	};
@@ -1545,10 +1547,10 @@
 			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
 			countries.set(cc, { status: 'ok', ...kept, loadedAt: reading.fetchedAt, boxes });
 		} else if (kept) {
-			// Not read again: the warnings on show stay, said old with their time, while under the bound.
+			// Not read again: the warnings on show stay, said old with their time; past the bound, those still in force.
 			countries.set(cc, { status: 'ok', ...kept, boxes: previous?.boxes, loadedAt: Date.now() });
 		} else {
-			// Past the bound, or never read fresh: they leave the map, and the list says that they could not be read.
+			// Never read: the list says that they could not be.
 			countries.set(cc, { status: 'error', loadedAt: Date.now() });
 		}
 	}
@@ -1563,7 +1565,11 @@
 
 	const loading = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'loading'));
 	const failedCountries = $derived(
-		visibleCountries.filter((cc) => countries.get(cc)?.status === 'error' || unread(countries.get(cc)))
+		visibleCountries.filter((cc) => {
+			const state = countries.get(cc);
+			// An old reading that still holds warnings is told with its time instead (`staleCountries`).
+			return state?.status === 'error' || (unread(state) && !(state?.old && state.data?.warnings.length));
+		})
 	);
 	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
@@ -1631,7 +1637,16 @@
 				borders ? countryAt(borders, p) : undefined,
 				data.served
 			);
-			return { p, status, line: placeLine(lang, status, now) };
+			// Warnings from an old reading are never told without its time.
+			const old = staleWarnings(placeCountries[i], (cc) => countries.get(cc)).find(
+				(c) => c.readAt != null && status.kind === 'here' && status.warnings.some((w) => w.cc === c.cc)
+			);
+			const line = placeLine(lang, status, now);
+			return {
+				p,
+				status,
+				line: old ? `${line} · ${tr('point.lastRead', { time: dateTimeWords(lang, old.readAt!) })}` : line
+			};
 		})
 	);
 	// "Nothing in force" and "no source" are not levels: they never take a level's colour.
@@ -2563,6 +2578,9 @@
 						placeId={townPicked.placeId ?? null}
 						{dark}
 						warnings={townWarnings}
+						staleWarnings={townWarnings?.vigilances.length
+							? staleWarnings(townCountries, (cc) => countries.get(cc))
+							: []}
 						onclose={() => (townPicked = null)}
 					/>
 				{:else}

@@ -27,23 +27,43 @@ export interface WarningsReading {
 export interface StaleWarnings {
 	cc: string;
 	generated: number | null;
+	/** When they were last read (epoch seconds), when that is too long ago to tell that nothing else is in force. */
+	readAt?: number;
 }
 
 /**
  * The countries among `codes` whose warnings on show are a copy the site could not read again (`stale`: the API did not answer),
- * in that order: the page says so with their time, never shows them as fresh.
+ * in that order: the page says so with their time, never shows them as fresh. An old reading that holds nothing any more is not one:
+ * its warnings are not known (`unread`).
  */
 export function staleWarnings(
 	codes: readonly string[],
-	read: (cc: string) => { stale?: boolean; data?: { generated: number | null } } | undefined
+	read: (cc: string) =>
+		| {
+				stale?: boolean;
+				old?: boolean;
+				freshAt?: number;
+				data?: { generated: number | null; warnings?: readonly unknown[] };
+		  }
+		| undefined
 ): StaleWarnings[] {
 	return codes.flatMap((cc) => {
 		const country = read(cc);
-		return country?.stale && country.data ? [{ cc, generated: country.data.generated }] : [];
+		if (!country?.stale || !country.data) return [];
+		const generated = country.data.generated;
+		if (!country.old) return [{ cc, generated }];
+		return country.data.warnings?.length ? [{ cc, generated, readAt: readAtOf(country) ?? undefined }] : [];
 	});
 }
 
-/** The oldest warnings a page keeps on show when it cannot read them again, from their last fresh reading (`pageStaleMs`). */
+/** When the warnings on show were last read, in epoch seconds: by this browser, else by the API. */
+export function readAtOf(
+	country: { freshAt?: number; data?: { generated: number | null } } | undefined
+): number | null {
+	return country?.freshAt != null ? Math.floor(country.freshAt / 1000) : (country?.data?.generated ?? null);
+}
+
+/** Past it, from their last fresh reading (`pageStaleMs`), the warnings on show no longer tell that nothing else is in force. */
 export const WARNINGS_STALE_MS = pageStaleMs(WARNINGS_REFRESH_MS);
 
 /** A country's warnings as a page keeps them: `freshAt`, when the browser last read them fresh (undefined: never). */
@@ -51,27 +71,47 @@ export interface KeptWarnings {
 	data: WarningsData;
 	stale: boolean;
 	freshAt: number | undefined;
+	/** Past the bound: what is still in force stays on show with its time, and its silence tells nothing (`unread`). */
+	old: boolean;
+}
+
+/** The warnings not over at `now` (ms); one whose issuer gives no end is not known to be over. */
+function inForce(data: WarningsData, now: number): WarningsData {
+	const warnings = data.warnings.filter((w) => {
+		const end = w.ends ?? w.expires;
+		return end == null || end * 1000 > now;
+	});
+	return { ...data, warnings };
 }
 
 /**
  * What a page shows of a country's warnings after reading them again: the new reading; when it failed, the warnings on show,
- * marked old, while they were last read fresh less than `WARNINGS_STALE_MS` ago; else nothing (the page says that they could
- * not be read). Never an old copy shown as fresh, nor kept past the bound.
+ * marked `stale`; past `WARNINGS_STALE_MS` since their last fresh reading, only those still in force, marked `old`. Null when
+ * nothing was ever read. The same bound for the copy the service worker gives without a network. Never an old copy shown as
+ * fresh, and never an absence told from one.
  */
 export function keptWarnings(
 	previous: Partial<KeptWarnings> | undefined,
 	reading: WarningsReading | null,
 	now: number
 ): KeptWarnings | null {
-	if (reading)
+	if (reading && now - reading.fetchedAt < WARNINGS_STALE_MS)
 		return {
 			data: reading.data,
 			stale: reading.stale,
-			freshAt: reading.stale ? previous?.freshAt : reading.fetchedAt
+			freshAt: reading.stale ? previous?.freshAt : reading.fetchedAt,
+			old: false
 		};
-	if (previous?.data && keptOnFailure(previous.freshAt, now, WARNINGS_STALE_MS))
-		return { data: previous.data, stale: true, freshAt: previous.freshAt };
-	return null;
+	if (reading)
+		return { data: inForce(reading.data, now), stale: true, freshAt: reading.fetchedAt, old: true };
+	if (!previous?.data) return null;
+	const old = !keptOnFailure(previous.freshAt, now, WARNINGS_STALE_MS);
+	return {
+		data: old ? inForce(previous.data, now) : previous.data,
+		stale: true,
+		freshAt: previous.freshAt,
+		old
+	};
 }
 
 /** The address of the answer for these countries: upper case, sorted, once each, so that the same set is one address. */
@@ -137,8 +177,8 @@ export class WarningsFeed {
 		try {
 			const response = await this.#fetch(warningsUrl(codes));
 			copyAge = copyAgeMs(response.headers, this.#now());
-			// Without a network the service worker gives its last copy, of any age: past the bound, it is no reading.
-			if (response.ok && copyAge < WARNINGS_STALE_MS) batch = (await response.json()) as Batch;
+			// Without a network the service worker gives its last copy, of any age: dated by when it was kept (`keptWarnings`).
+			if (response.ok) batch = (await response.json()) as Batch;
 		} catch {
 			batch = null;
 		}

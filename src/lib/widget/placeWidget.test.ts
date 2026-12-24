@@ -35,6 +35,79 @@ const readAll = (w: PlaceWidget, from: WarningsFeed, again = false) =>
 
 afterEach(() => vi.useRealTimers());
 
+/** A square around the place, and a warning over it that ends at `ends` (epoch seconds). */
+const inForce = (cc: string, ends: number | null): WarningsData => ({
+	...data(cc),
+	shapes: {
+		a: {
+			type: 'Polygon',
+			coordinates: [
+				[
+					[2, 48],
+					[3, 48],
+					[3, 49.5],
+					[2, 49.5],
+					[2, 48]
+				]
+			]
+		}
+	},
+	warnings: [
+		{
+			id: 'w',
+			apiId: null,
+			cc,
+			source: 'meteofrance',
+			level: 'RED',
+			levelOriginal: null,
+			phenomenon: 'wind',
+			area: 'a',
+			sent: null,
+			onset: null,
+			expires: ends,
+			ends: null,
+			shape: 'a',
+			texts: []
+		}
+	]
+});
+
+describe('a warning read long ago', () => {
+	const T0 = 1_797_800_000;
+	const kept = (body: WarningsData) =>
+		new WarningsFeed(async (url) => {
+			const codes = new URL(url, 'https://site.test').searchParams.get('cc')!.split(',');
+			return Response.json(
+				{ countries: Object.fromEntries(codes.map((cc) => [cc, cc === 'FR' ? body : data(cc)])) },
+				{ headers: { 'x-vigie-kept-at': String(T0 * 1000) } }
+			);
+		});
+
+	it('stays while it is in force, with the time it was read, then gives way to "not read"', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: (T0 + 8 * 3600) * 1000 });
+		const w = widget();
+		await readAll(w, kept(inForce('FR', T0 + 10 * 3600)));
+		expect(w.official).toBe('warnings');
+		expect(w.oldReadAt).toBe(T0);
+		// Failures do not make it younger, nor hide it.
+		await readAll(w, feed(false), true);
+		expect(w.official).toBe('warnings');
+		expect(w.oldReadAt).toBe(T0);
+		vi.setSystemTime((T0 + 11 * 3600) * 1000);
+		await readAll(w, feed(false), true);
+		expect(w.official).toBe('failed');
+		expect(w.oldReadAt).toBeNull();
+	});
+
+	it('is told without a time while the reading is recent', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: (T0 + 3600) * 1000 });
+		const w = widget();
+		await readAll(w, kept(inForce('FR', T0 + 10 * 3600)));
+		expect(w.official).toBe('warnings');
+		expect(w.oldReadAt).toBeNull();
+	});
+});
+
 describe('the warnings of the widget, left open for days', () => {
 	it('stay for a while when they cannot be read again, then are said not read', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: 1_797_800_000_000 });

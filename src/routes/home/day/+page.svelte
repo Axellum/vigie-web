@@ -9,6 +9,7 @@
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import {
 		addDays,
 		columnOf,
@@ -317,6 +318,7 @@
 						<a href={warningHref(x)}><span class="dot"></span>{warningTitle(x, lang)}</a>
 					</li>{/each}
 			</ul>
+			<StaleWarnings {lang} countries={s.staleCountries} tone="hint" />
 		{:else if officialWord}<p class="muted">{tr(officialWord)}</p>{/if}
 
 		{#if drawn}

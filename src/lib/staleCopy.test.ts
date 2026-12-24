@@ -38,14 +38,20 @@ describe('keptWarnings', () => {
 	const fresh = { data, stale: false, fetchedAt: 1000 };
 
 	it('takes a fresh reading, and dates it', () => {
-		expect(keptWarnings(undefined, fresh, 1000)).toEqual({ data, stale: false, freshAt: 1000 });
+		expect(keptWarnings(undefined, fresh, 1000)).toEqual({
+			data,
+			stale: false,
+			freshAt: 1000,
+			old: false
+		});
 	});
 
 	it('takes an old copy of the site as old, keeping when it was last fresh', () => {
 		expect(keptWarnings({ data, freshAt: 500 }, { ...fresh, stale: true }, 1000)).toEqual({
 			data,
 			stale: true,
-			freshAt: 500
+			freshAt: 500,
+			old: false
 		});
 		expect(keptWarnings(undefined, { ...fresh, stale: true }, 1000)?.freshAt).toBeUndefined();
 	});
@@ -54,13 +60,27 @@ describe('keptWarnings', () => {
 		expect(keptWarnings({ data, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS - 1)).toEqual({
 			data,
 			stale: true,
-			freshAt: 0
+			freshAt: 0,
+			old: false
 		});
 	});
 
-	it('takes them away past the bound, or when they were never read fresh', () => {
-		expect(keptWarnings({ data, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS)).toBeNull();
-		expect(keptWarnings({ data, stale: true, freshAt: undefined }, null, 1)).toBeNull();
+	it('says them old past the bound, or when they were never read fresh, and keeps only those still in force', () => {
+		const until = (id: string, ends: number | null) =>
+			({ id, ends, expires: null }) as unknown as WarningsData['warnings'][number];
+		const s = WARNINGS_STALE_MS / 1000;
+		const held = { ...data, warnings: [until('over', s - 1), until('runs', s + 60), until('no end', null)] };
+		const old = keptWarnings({ data: held, stale: false, freshAt: 0 }, null, WARNINGS_STALE_MS);
+		expect(old).toMatchObject({ stale: true, old: true, freshAt: 0 });
+		expect(old?.data.warnings.map((w) => w.id)).toEqual(['runs', 'no end']);
+		// The copy of the service worker is dated by when it was kept: the same bound.
+		expect(keptWarnings(undefined, { ...fresh, fetchedAt: 0 }, WARNINGS_STALE_MS)).toMatchObject({
+			stale: true,
+			old: true,
+			freshAt: 0
+		});
+		expect(keptWarnings({ data, stale: true, freshAt: undefined }, null, 1)?.old).toBe(true);
+		// Nothing was ever read.
 		expect(keptWarnings(undefined, null, 1)).toBeNull();
 	});
 });

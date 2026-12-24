@@ -11,6 +11,7 @@
 	import { onMount } from 'svelte';
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import { number, percentSign } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -26,6 +27,7 @@
 	import { rainTone } from '#lib/widget/stripTones.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, type CardAnswer, type CardData, type CardWarnings } from '#lib/widget/homeCard.js';
+	import type { StaleWarnings as StaleWarningsOf } from '#lib/warningsFeed.js';
 	import { BEACH_SPOT_KM, placePagePath, type TownPlaceKind } from '#lib/townPlaces.js';
 
 	let {
@@ -37,6 +39,7 @@
 		placeId = null,
 		dark,
 		warnings,
+		staleWarnings = [],
 		onclose
 	}: {
 		lang: Lang;
@@ -49,6 +52,8 @@
 		dark: boolean;
 		/** The town's official warnings for the card; null while they are read. */
 		warnings: CardWarnings | null;
+		/** Those that come from an old copy, said under the card, which has no place for it. */
+		staleWarnings?: StaleWarningsOf[];
 		onclose: () => void;
 	} = $props();
 	const tr = $derived(translator(lang));
@@ -263,6 +268,7 @@
 		{/if}
 		{#if data && drawsHome}
 			<div class="card"><HomeCard {name} {lang} {dark} {data} /></div>
+			<StaleWarnings {lang} countries={staleWarnings} />
 		{:else if weather}
 			<div class="own" data-testid="town-card-own">
 				<PointWeather {lang} {weather} parts={['now', 'rain', 'charts', 'days']} />

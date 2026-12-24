@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import bordersJson from './data/borders.json';
 import { BOXES } from './geo';
 import type { Borders, Place } from './near';
 import { PlaceState } from './placeState.svelte';
 import type { WarningsData } from './types';
-import { WarningsFeed } from './warningsFeed';
+import { WARNINGS_STALE_MS, WarningsFeed } from './warningsFeed';
 
 // The card of a place says when the warnings it shows come from a copy the site could not read again (`staleCountries`, drawn
 // by StaleWarnings): the country and the time of its bulletin.
@@ -90,5 +90,37 @@ describe('the warnings of a place whose sources the API could not read', () => {
 		const beside = read(neighbour);
 		expect(beside.official).toBe('none');
 		expect(beside.failed).toEqual([neighbour]);
+	});
+});
+
+describe('a page left open, or opened without a network', () => {
+	const T0 = 1_797_800_000_000;
+	afterEach(() => vi.useRealTimers());
+
+	it('reads again past the bound, and never tells an absence from an old reading', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 });
+		const ps = state(PARIS);
+		const all = (feed: WarningsFeed) => Promise.all(ps.nearCountries.map((cc) => ps.loadCountry(cc, feed)));
+		const answers = () =>
+			new WarningsFeed(async (url) => {
+				const codes = new URL(url, 'https://site.test').searchParams.get('cc')!.split(',');
+				return Response.json({ countries: Object.fromEntries(codes.map((cc) => [cc, data(cc)])) });
+			});
+		const down = new WarningsFeed(async () => {
+			throw new Error('offline');
+		});
+		await all(answers());
+		expect(ps.official).toBe('none');
+		// Under the bound the reading is not made again.
+		vi.setSystemTime(T0 + WARNINGS_STALE_MS - 1000);
+		await all(down);
+		expect(ps.countries.get('FR')?.stale).toBe(false);
+		vi.setSystemTime(T0 + WARNINGS_STALE_MS + 1000);
+		await all(down);
+		expect(ps.official).toBe('failed');
+		expect(ps.staleCountries).toEqual([]);
+		vi.setSystemTime(T0 + WARNINGS_STALE_MS + 11 * 60_000);
+		await all(answers());
+		expect(ps.official).toBe('none');
 	});
 });

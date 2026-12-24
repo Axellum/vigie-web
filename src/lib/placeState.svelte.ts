@@ -58,7 +58,15 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
-import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS, type WarningsFeed } from './warningsFeed';
+import { keptOnFailure } from './staleCopy';
+import {
+	keptWarnings,
+	staleWarnings,
+	warningsFeed,
+	WARNINGS_REFRESH_MS,
+	WARNINGS_STALE_MS,
+	type WarningsFeed
+} from './warningsFeed';
 import { unread } from './warningsRead';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
@@ -96,7 +104,17 @@ export interface PlaceInput {
 export const FINE_REFRESH_S = 300;
 
 /** `stale`: the site served the warnings from a copy it could not read again (`staleWarnings`). */
-type CountryState = { status: 'loading' | 'ok' | 'error'; data?: WarningsData; stale?: boolean };
+type CountryState = {
+	status: 'loading' | 'ok' | 'error';
+	data?: WarningsData;
+	stale?: boolean;
+	freshAt?: number;
+	old?: boolean;
+	/** When they were last asked for (ms). */
+	triedAt?: number;
+};
+/** How long a page left open waits before it asks again for warnings too old to tell an absence. */
+const OLD_RETRY_MS = 10 * 60_000;
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -151,7 +169,8 @@ export class PlaceState {
 	readonly failed = $derived(
 		this.nearCountries.filter((cc) => {
 			const state = this.countries.get(cc);
-			return state?.status === 'error' || unread(state);
+			// An old reading that still holds warnings is told with its time instead (`staleCountries`).
+			return state?.status === 'error' || (unread(state) && !(state?.old && state.data?.warnings.length));
 		})
 	);
 	/** The API could not read the sources of the place's own country: no all-clear, whatever else is found. */
@@ -549,6 +568,15 @@ export class PlaceState {
 		});
 
 		$effect(() => {
+			// Each minute of the page's clock, for the readings grown old while the page stayed open (`loadCountry` decides).
+			void this.now;
+			untrack(() => {
+				for (const cc of this.nearCountries)
+					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
+			});
+		});
+
+		$effect(() => {
 			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
 		});
 
@@ -729,16 +757,24 @@ export class PlaceState {
 	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.countries.get(cc);
-		if (previous && previous.status !== 'error') return;
-		this.countries.set(cc, { status: 'loading' });
+		const now = Date.now();
+		// A page left open: past the bound the reading no longer tells an absence, so it is made again.
+		const past =
+			previous?.status === 'ok' &&
+			!keptOnFailure(previous.freshAt ?? previous.triedAt, now, WARNINGS_STALE_MS);
+		if (previous && previous.status !== 'error' && !(past && now - (previous.triedAt ?? 0) >= OLD_RETRY_MS))
+			return;
+		// What is on show stays until the answer comes.
+		this.countries.set(
+			cc,
+			previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now }
+		);
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
 			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
-			this.countries.set(
-				cc,
-				reading ? { status: 'ok', data: reading.data, stale: reading.stale } : { status: 'error' }
-			);
+			const kept = keptWarnings(previous, reading, Date.now());
+			this.countries.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
 		} catch {
 			this.countries.set(cc, { status: 'error' });
 		}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { pointCredits } from '#lib/credits.js';
+	import { dateTimeWords } from '#lib/format.js';
 	import { snapToGrid } from '#lib/near.js';
 	import { creditOf } from '#lib/tv/model.js';
 	import CardWidget from '#lib/widget/components/CardWidget.svelte';
@@ -77,6 +78,13 @@
 		])
 	);
 
+	/** When the warnings on show were read, if that is too long ago for them to pass as current. */
+	const vigilanceReadAt = $derived(
+		vigilanceView(widget.official, widget.here, labelOf(lang), now).state === 'warnings'
+			? widget.oldReadAt
+			: null
+	);
+
 	// The desktop app that shows the page reads its icon and its notifications from this.
 	const summary = $derived(
 		widgetSummary({
@@ -86,6 +94,7 @@
 			vigilance: place
 				? vigilanceView(widget.official, widget.here, labelOf(lang), now, widget.officialAfter)
 				: null,
+			vigilanceReadAt,
 			rain: place ? rainView(widget.w, now) : null,
 			weatherLoading: place != null && (widget.weather == null || widget.weather.status === 'loading'),
 			tempC: widget.w?.current?.tempC ?? null,
@@ -232,6 +241,12 @@
 	{/if}
 </svelte:head>
 
+{#if mounted && vigilanceReadAt != null}
+	<!-- The card and the strip have no place for the age of a warning: said over their foot, only when it is an old one. -->
+	<p class="read-at {params.theme}" data-testid="widget-warnings-read-at">
+		{widgetText(lang, 'vigilanceReadAt', { time: dateTimeWords(lang, vigilanceReadAt) })}
+	</p>
+{/if}
 {#if home}
 	<!-- The home and Day pages of the Home Assistant card, at its size; the summary for the desktop app is the widget's. No
 	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Day page. -->
@@ -410,6 +425,24 @@
 		border-radius: 12px;
 	}
 	/* The home face: the card fills the page, on its own background (HomeCard.svelte). */
+	.read-at {
+		position: fixed;
+		z-index: 2;
+		inset: auto 0 0;
+		margin: 0;
+		padding: 3px 10px;
+		font:
+			600 11.5px/1.25 'Barlow Semi Condensed',
+			'Arial Narrow',
+			sans-serif;
+		text-align: center;
+		color: #fff;
+		background: #10151c;
+	}
+	.read-at.light {
+		color: #10151c;
+		background: #fff;
+	}
 	.home {
 		position: fixed;
 		inset: 0;

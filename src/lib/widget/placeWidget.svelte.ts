@@ -15,6 +15,7 @@ import { copyAgeMs } from '../swRoutes';
 import type { PointWeather } from '../types';
 import {
 	keptWarnings,
+	readAtOf,
 	warningsFeed,
 	WARNINGS_REFRESH_MS,
 	type KeptWarnings,
@@ -68,6 +69,14 @@ export class PlaceWidget {
 		if (states.includes('error') || (this.country && unread(this.countries.get(this.country))))
 			return 'failed';
 		return 'none';
+	});
+	/** The warnings on show come from an old reading, not made again since: when (epoch seconds), to be said beside them. */
+	readonly oldReadAt = $derived.by((): number | null => {
+		const old = this.nearCountries
+			.map((cc) => this.countries.get(cc))
+			.filter((c) => c?.old && this.here.some((h) => h.warning.cc === c.data?.cc));
+		const times = old.map(readAtOf).filter((t): t is number => t != null);
+		return times.length ? Math.min(...times) : null;
 	});
 	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */
 	readonly officialAfter = $derived<OfficialState>(
@@ -130,7 +139,7 @@ export class PlaceWidget {
 
 	/**
 	 * Reads a country's warnings (`feed`: the page's, or a test's). The last good reading stays on screen until the new one
-	 * comes, and when it fails, only while under the bound of an old copy (`keptWarnings`): past it, not read.
+	 * comes; when it fails, past the bound of an old copy only what is still in force stays (`keptWarnings`).
 	 */
 	async loadCountry(cc: string, again = false, feed: WarningsFeed = warningsFeed) {
 		const previous = this.countries.get(cc);

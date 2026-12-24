@@ -29,7 +29,17 @@ export function warningsRead(coverage: readonly Coverage[] | undefined): boolean
 	return (general.length ? general : coverage).some(answered);
 }
 
-/** The country answered, but none of its sources did: its warnings are unknown, whatever the list holds. */
-export function unread(state: { data?: Pick<WarningsData, 'coverage'> } | undefined): boolean {
-	return state?.data != null && !warningsRead(state.data.coverage);
+/** What a page keeps of a country's warnings. */
+interface Kept {
+	data?: Pick<WarningsData, 'coverage'>;
+	/** Last read too long ago, or never fresh, and not read again since (`keptWarnings`). */
+	old?: boolean;
+}
+
+/**
+ * The country's list tells no absence: none of its sources answered the API, or the page has only an old reading. What the list
+ * holds stays on show.
+ */
+export function unread(state: Kept | undefined): boolean {
+	return state?.data != null && (state.old === true || !warningsRead(state.data.coverage));
 }
