@@ -46,15 +46,10 @@ const {
 	updateAppDevice,
 	AppDeviceError
 } = await import('./appDevices');
-const {
-	listDeviceRules,
-	parseRules,
-	RAIN_ALERTS_PER_DAY,
-	rainInterval,
-	RuleError,
-	runRainAlerts,
-	setDeviceRules
-} = await import('./rainAlerts');
+const { listDeviceRules, parseRules, rainInterval, RuleError, runRainAlerts, setDeviceRules } =
+	await import('./rainAlerts');
+const { ALERTS_PER_DAY } = await import('./ruleAlerts');
+const { dispatchDeliveries } = await import('./notify');
 const { exportUser } = await import('./accounts');
 const { resetFcm } = await import('./fcm');
 
@@ -167,10 +162,13 @@ const reader = async (cells: { lat: number; lon: number }[]) => {
 	return { value, stale, fetchedAt: Date.now() };
 };
 /** One run at `clock`, then the clock moves 5 minutes. */
+/** One run of the loop, then what it queued sent, as the site does (hooks.server.ts). */
 async function run() {
-	const done = await runRainAlerts(sql, reader, () => new Date(clock * 1000));
+	const now = () => new Date(clock * 1000);
+	const done = await runRainAlerts(sql, reader, now);
+	const sent = await dispatchDeliveries(sql, { now });
 	clock += 5 * MIN;
-	return done;
+	return { ...done, sent };
 }
 /** `n` runs with the same weather. */
 async function runs(n: number) {
@@ -381,12 +379,12 @@ describe('a run', () => {
 		expect(kept.map((e) => e.outcome)).toEqual(['quiet']);
 		await removeAppDevice(sql, quiet.secret);
 
-		// The ceiling: RAIN_ALERTS_PER_DAY notifications in the last 24 hours.
+		// The ceiling: ALERTS_PER_DAY notifications in the last 24 hours.
 		clock = T;
 		const busy = await device([lorient]);
 		await setDeviceRules(sql, busy.id, rules(lorient));
 		const { id: ruleId } = await ruleRow(busy.id);
-		for (let i = 1; i <= RAIN_ALERTS_PER_DAY; i++) {
+		for (let i = 1; i <= ALERTS_PER_DAY; i++) {
 			const at = new Date((T - i * 3600) * 1000);
 			await sql`
 				insert into alert_events (rule_id, device_id, kind, event_utc, told_at, outcome)

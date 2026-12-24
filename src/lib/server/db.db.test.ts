@@ -23,6 +23,8 @@ const files = readdirSync(MIGRATIONS)
 	.filter((f) => f.endsWith('.sql'))
 	.sort();
 const LAST = files[files.length - 1].replace(/\.sql$/, '');
+/** The one that stops on rows of the site before it, for the first test. */
+const REFUSED = '022_kept_points_rounded';
 
 async function freePort(): Promise<number> {
 	return new Promise((resolve, reject) => {
@@ -43,8 +45,8 @@ afterEach(async () => {
 	vi.resetModules();
 });
 
-/** A database on `port`, with every migration but the last played, as a site of the version before left it. */
-async function database(port: number) {
+/** A database on `port`, with every migration before `next` played (all but the last), as a site of the version before left it. */
+async function database(port: number, next = LAST) {
 	const pg = await PGlite.create({ extensions: { postgis } });
 	const server = new PGLiteSocketServer({ db: pg, port, host: '127.0.0.1', maxConnections: 4 });
 	await server.start();
@@ -59,7 +61,7 @@ async function database(port: number) {
 	await sql.unsafe(
 		'create table schema_migrations (id text primary key, applied_at timestamptz default now())'
 	);
-	for (const f of files.slice(0, -1)) {
+	for (const f of files.slice(0, files.indexOf(`${next}.sql`))) {
 		await sql.unsafe(readFileSync(join(MIGRATIONS, f), 'utf-8'));
 		await sql.unsafe('insert into schema_migrations (id) values ($1)', [f.replace(/\.sql$/, '')]);
 	}
@@ -76,7 +78,7 @@ async function site() {
 describe('the migrations of the accounts', () => {
 	it('a migration the database refuses is tried once: then the error at once, nothing played again, until the site restarts', async () => {
 		const port = await freePort();
-		const sql = await database(port);
+		const sql = await database(port, REFUSED);
 		// A drawn zone across the 180th meridian, written before: migration 022 stops on it.
 		const [{ id: owner }] = await sql<{ id: string }[]>`
 			insert into users (id, name) values (gen_random_uuid(), 'Avant') returning id`;
@@ -89,7 +91,7 @@ describe('the migrations of the accounts', () => {
 
 		const first = await db().catch((e: unknown) => e);
 		expect(first).toBeInstanceOf(MigrationFailed);
-		expect((first as Error).message).toMatch(new RegExp(`migration ${LAST} failed.*180th meridian`));
+		expect((first as Error).message).toMatch(new RegExp(`migration ${REFUSED} failed.*180th meridian`));
 		expect(log).toHaveBeenCalledTimes(1);
 		expect(String(log.mock.calls[0][0])).toMatch(/not tried again until the site restarts/);
 
@@ -101,7 +103,7 @@ describe('the migrations of the accounts', () => {
 		expect(log).toHaveBeenCalledTimes(1);
 		const [{ n }] = await sql<
 			{ n: number }[]
-		>`select count(*)::int as n from schema_migrations where id = ${LAST}`;
+		>`select count(*)::int as n from schema_migrations where id = ${REFUSED}`;
 		expect(n).toBe(0);
 		const [{ zones }] = await sql<{ zones: number }[]>`select count(*)::int as zones from zones`;
 		expect(zones).toBe(0);
@@ -111,7 +113,7 @@ describe('the migrations of the accounts', () => {
 		const again = await site();
 		await expect(again.db()).resolves.toBeTruthy();
 		const [{ n: played }] = await sql<{ n: number }[]>`
-			select count(*)::int as n from schema_migrations where id = ${LAST}`;
+			select count(*)::int as n from schema_migrations where id = ${REFUSED}`;
 		expect(played).toBe(1);
 	}, 120_000);
 

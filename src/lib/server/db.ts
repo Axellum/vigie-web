@@ -24,6 +24,7 @@ import sessionDevices from './migrations/019_session_devices.sql?raw';
 import routes from './migrations/020_routes.sql?raw';
 import zoneAlertThreads from './migrations/021_zone_alert_threads.sql?raw';
 import keptPointsRounded from './migrations/022_kept_points_rounded.sql?raw';
+import ruleAlertOutbox from './migrations/023_rule_alert_outbox.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -47,7 +48,8 @@ const MIGRATIONS = [
 	{ id: '019_session_devices', sql: sessionDevices },
 	{ id: '020_routes', sql: routes },
 	{ id: '021_zone_alert_threads', sql: zoneAlertThreads },
-	{ id: '022_kept_points_rounded', sql: keptPointsRounded }
+	{ id: '022_kept_points_rounded', sql: keptPointsRounded },
+	{ id: '023_rule_alert_outbox', sql: ruleAlertOutbox }
 ];
 
 export type Sql = postgres.Sql;
@@ -84,6 +86,17 @@ const PASSING = new Set(['08', '40', '53', '57', '58']);
 /** True when the database refuses what it is asked: asked again, it would refuse again. */
 export function refused(e: unknown): e is postgres.PostgresError {
 	return e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2));
+}
+
+/**
+ * True when the database could not be asked, or could not do it now: asked again later, it may. The driver has codes of its
+ * own (CONNECTION_CLOSED, CONNECT_TIMEOUT), the errors of the network have a number (errno). False for a pool that closeDb
+ * closed, and for a fault in the query itself.
+ */
+export function unreachable(e: unknown): boolean {
+	if (e instanceof postgres.PostgresError) return !refused(e);
+	const { code, errno } = (e ?? {}) as { code?: unknown; errno?: unknown };
+	return code === 'CONNECTION_CLOSED' || code === 'CONNECT_TIMEOUT' || typeof errno === 'number';
 }
 
 export function accountsEnabled(): boolean {

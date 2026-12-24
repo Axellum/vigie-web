@@ -13,7 +13,8 @@ import {
 } from '$app/env/private';
 import { cleanUp } from '#lib/server/accounts.js';
 import { accountsEnabled, closeDb, db } from '#lib/server/db.js';
-import { dispatchDeliveries, matchAndNotify } from '#lib/server/notify.js';
+import { createDispatcher, type Dispatcher } from '#lib/server/dispatcher.js';
+import { matchAndNotify } from '#lib/server/notify.js';
 import { pushEnabled } from '#lib/server/push.js';
 import { settleSubscriptions } from '#lib/server/subscriptions.js';
 import { auroraAlertsInterval, runAuroraAlerts } from '#lib/server/auroraAlerts.js';
@@ -51,17 +52,21 @@ export const init: ServerInit = async () => {
 	// When the site is told to stop (SIGTERM, at each restart of its container), adapter-node closes the HTTP server: the
 	// requests under way get SHUTDOWN_TIMEOUT seconds, then their connections are cut, and it emits sveltekit:shutdown. It
 	// then waits for nothing else to keep the process busy, but a call to the API still waiting (up to 90 s) or an open pool
-	// would keep it alive until Podman killed it. So the loops below stop, the pool's connections close (the queries under
-	// way get 5 s) and the site exits: what still waits has nobody left to answer.
+	// would keep it alive until Podman killed it. So the loops below stop, the notifications that have just left are
+	// written as sent (3 s at most, or they would leave again at the next start), the pool's connections close (the queries
+	// under way get 5 s) and the site exits: what still waits has nobody left to answer.
 	const timers: NodeJS.Timeout[] = [];
-	process.once('sveltekit:shutdown', () => {
+	let dispatcher: Dispatcher | null = null;
+	const stop = async () => {
 		for (const timer of timers) clearTimeout(timer);
-		const closed = accountsEnabled()
-			? closeDb(5).catch((e) =>
-					console.error(`accounts: the database did not close (${(e as Error).message})`)
-				)
-			: Promise.resolve();
-		void closed.finally(() => process.exit(0));
+		if (!accountsEnabled()) return;
+		await dispatcher?.stop(3_000);
+		await closeDb(5);
+	};
+	process.once('sveltekit:shutdown', () => {
+		void stop()
+			.catch((e) => console.error(`accounts: the database did not close (${(e as Error).message})`))
+			.finally(() => process.exit(0));
 	});
 	if (!accountsEnabled()) return;
 	const run = () =>
@@ -81,21 +86,8 @@ export const init: ServerInit = async () => {
 	setAlertLoopInterval('notify', every / 1000);
 	const retryBaseMs = Math.min(30_000, every);
 	let matching = false;
-	let dispatching = false;
-	const dispatch = async (logIdle = true): Promise<number> => {
-		if (dispatching) return 0;
-		dispatching = true;
-		try {
-			const sent = await dispatchDeliveries(await db(), { baseDelayMs: retryBaseMs });
-			if (sent && logIdle) console.log(`notify: ${sent} queued notification(s) sent`);
-			return sent;
-		} catch (e) {
-			console.error(`notify: retry dispatch failed (${(e as Error).message})`);
-			return 0;
-		} finally {
-			dispatching = false;
-		}
-	};
+	dispatcher = createDispatcher(db, retryBaseMs);
+	const { dispatch } = dispatcher;
 	const match = async () => {
 		if (matching) return;
 		matching = true;
@@ -145,6 +137,7 @@ export const init: ServerInit = async () => {
 			const started = performance.now();
 			try {
 				const done = await runRainAlerts(await db());
+				if (done.queued) void dispatch(false);
 				recordAlertLoopRun('rain', 'ok', (performance.now() - started) / 1000, {
 					rules: done.rules,
 					requests: done.requests
@@ -152,7 +145,7 @@ export const init: ServerInit = async () => {
 				if (done.rules)
 					console.log(
 						`rain: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
-							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+							`${done.unknown} paused, ${done.told} told, ${done.queued} notification(s) queued`
 					);
 			} catch (e) {
 				recordAlertLoopRun('rain', 'error', (performance.now() - started) / 1000);
@@ -177,6 +170,7 @@ export const init: ServerInit = async () => {
 			const started = performance.now();
 			try {
 				const done = await runSpotAlerts(await db());
+				if (done.queued) void dispatch(false);
 				recordAlertLoopRun('spots', 'ok', (performance.now() - started) / 1000, {
 					rules: done.rules,
 					requests: done.requests
@@ -184,7 +178,7 @@ export const init: ServerInit = async () => {
 				if (done.rules)
 					console.log(
 						`spots: ${done.rules} rule(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
-							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+							`${done.unknown} paused, ${done.told} told, ${done.queued} notification(s) queued`
 					);
 			} catch (e) {
 				recordAlertLoopRun('spots', 'error', (performance.now() - started) / 1000);
@@ -209,6 +203,7 @@ export const init: ServerInit = async () => {
 			const started = performance.now();
 			try {
 				const done = await runGustAlerts(await db());
+				if (done.queued) void dispatch(false);
 				recordAlertLoopRun('gusts', 'ok', (performance.now() - started) / 1000, {
 					rules: done.rules,
 					requests: done.requests
@@ -216,7 +211,7 @@ export const init: ServerInit = async () => {
 				if (done.rules)
 					console.log(
 						`gusts: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
-							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+							`${done.unknown} paused, ${done.told} told, ${done.queued} notification(s) queued`
 					);
 			} catch (e) {
 				recordAlertLoopRun('gusts', 'error', (performance.now() - started) / 1000);
@@ -241,6 +236,7 @@ export const init: ServerInit = async () => {
 			const started = performance.now();
 			try {
 				const done = await runAuroraAlerts(await db());
+				if (done.queued) void dispatch(false);
 				recordAlertLoopRun('aurora', 'ok', (performance.now() - started) / 1000, {
 					rules: done.rules,
 					requests: done.requests
@@ -248,7 +244,7 @@ export const init: ServerInit = async () => {
 				if (done.rules)
 					console.log(
 						`aurora: ${done.rules} rule(s), ${done.cells} cell(s), ${done.requests} request(s) to the API, ${done.ms} ms; ` +
-							`${done.unknown} paused, ${done.told} told, ${done.sent} notification(s) sent`
+							`${done.unknown} paused, ${done.told} told, ${done.queued} notification(s) queued`
 					);
 			} catch (e) {
 				recordAlertLoopRun('aurora', 'error', (performance.now() - started) / 1000);

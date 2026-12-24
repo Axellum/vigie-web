@@ -4,7 +4,7 @@
 // a rule asks. A rule belongs to an account or to a device of the app and watches one of its zones (migration 014). Every
 // VIGIE_AURORA_ALERTS_INTERVAL_S seconds (900 by default) the loop reads the estimate of each cell of 0.05° that has a rule, once
 // whatever the number of rules on it, from the alerts' own share of requests (VIGIE_AURORA_LOOKUPS_PER_DAY), decides for
-// each rule and sends what is news, through FCM to the app and Web Push to the browsers of an account.
+// each rule and queues what is news (ruleAlerts.ts), for the app through FCM and the browsers of an account through Web Push.
 //
 // - A place whose estimate could not be made now (the API, NOAA's Kp, an answer too old) is paused: no alert.
 // - One notification per night: the end of the night told is kept, and a night that starts before it is the same one.
@@ -27,12 +27,10 @@ import {
 import type { Lang } from '#lib/i18n.js';
 import { snapToGrid } from '#lib/near.js';
 import type { Aurora } from '#lib/sky.js';
-import { sendToDevice } from './appDevices';
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { sendToUser, type PushMessage } from './push';
-import { ALERTS_PER_DAY } from './spotAlerts';
+import { tellOwner } from './ruleAlerts';
 import { getAuroraForAlert } from './vigie';
 
 const DEFAULT_INTERVAL_S = 900;
@@ -64,8 +62,6 @@ interface RuleRow {
 	time_zone: string | null;
 }
 
-type Outcome = 'sent' | 'quiet' | 'capped' | 'none' | 'failed';
-
 /** What a run did, for the log and the measures of § 6 of the plan. */
 export interface AuroraRun {
 	rules: number;
@@ -75,7 +71,8 @@ export interface AuroraRun {
 	/** The rules whose estimate could not be made now (paused). */
 	unknown: number;
 	told: number;
-	sent: number;
+	/** The notifications left to the outbox: sent right after the run (ruleAlerts.ts). */
+	queued: number;
 	ms: number;
 }
 
@@ -106,16 +103,6 @@ async function readCells(
 	return { readings, requests };
 }
 
-/** The notifications an owner was sent in the 24 hours before `now` (the rows of one notification share `told_at`). */
-async function sentInADay(tx: Query, rule: RuleRow, now: Date): Promise<number> {
-	const since = new Date(now.getTime() - 86_400_000);
-	const owner = rule.user_id ? tx`user_id = ${rule.user_id}` : tx`device_id = ${rule.device_id}`;
-	const [{ n }] = await tx<{ n: number }[]>`
-		select count(distinct told_at)::int as n from alert_events
-		where ${owner} and outcome = 'sent' and told_at > ${since}`;
-	return n;
-}
-
 /** One run: read, decide, keep, notify. One run at a time, whatever the number of processes of the site. */
 export async function runAuroraAlerts(
 	sql: Sql,
@@ -127,7 +114,7 @@ export async function runAuroraAlerts(
 		const [{ locked }] = await tx<
 			{ locked: boolean }[]
 		>`select pg_try_advisory_xact_lock(20261203) as locked`;
-		const done = { rules: 0, cells: 0, requests: 0, unknown: 0, told: 0, sent: 0 };
+		const done = { rules: 0, cells: 0, requests: 0, unknown: 0, told: 0, queued: 0 };
 		if (!locked) return done;
 		const rules = await tx<RuleRow[]>`
 			select r.id, r.user_id, r.device_id, r.aurora_level, r.aurora_night, r.last_event_utc, r.read_at, z.name, z.lat, z.lon,
@@ -197,11 +184,10 @@ export async function runAuroraAlerts(
 			group.sort((a, b) => a.told.told.start - b.told.told.start || a.told.place.localeCompare(b.told.place));
 			const owner = group[0].rule;
 			done.told += group.length;
-			let outcome: Outcome;
-			if ((await sentInADay(tx, owner, at)) >= ALERTS_PER_DAY) outcome = 'capped';
-			else {
-				const first = group[0];
-				const message: PushMessage = {
+			const first = group[0];
+			const outcome = await tellOwner(tx, owner, {
+				at,
+				message: {
 					...auroraMessage(
 						owner.lang,
 						group.map((g) => g.told),
@@ -216,25 +202,20 @@ export async function runAuroraAlerts(
 					at: first.told.told.start,
 					// The app opens « Mes alertes » on its first place named.
 					place: owner.device_id ? `${first.rule.lat},${first.rule.lon}` : undefined
-				};
-				const result = owner.user_id
-					? await sendToUser(tx, owner.user_id, message)
-					: await sendToDevice(tx, owner.device_id!, message);
-				outcome = !result || result.sent + result.failed === 0 ? 'none' : result.sent ? 'sent' : 'failed';
-				if (result?.sent) done.sent++;
-			}
-			// A device FCM no longer knows was just forgotten, with its rules: nothing is kept for it.
-			for (const { rule, told } of group)
-				await tx`
-					insert into alert_events (rule_id, user_id, device_id, kind, event_utc, event_end_utc, amount, source,
-						read_utc, told_at, outcome)
-					select ${rule.id}, ${rule.user_id}, ${rule.device_id}, 'aurora_visible', ${new Date(told.told.start * 1000)},
-						${new Date(told.told.end * 1000)}, ${Math.round(told.told.chance * 100)}, 'noaa_swpc',
-						${new Date(told.generatedUtc * 1000)}, ${at}, ${outcome}
-					where exists (select 1 from alert_rules where id = ${rule.id})
-					on conflict do nothing`;
-			if (outcome === 'sent')
-				await tx`update alert_rules set last_sent_at = ${at} where id in ${tx(group.map((g) => g.rule.id))}`;
+				},
+				until: first.told.told.end,
+				wakes: group.every((g) => g.rule.aurora_night === true),
+				events: group.map(({ rule, told }) => ({
+					ruleId: rule.id,
+					kind: 'aurora_visible',
+					eventUtc: told.told.start,
+					endUtc: told.told.end,
+					amount: Math.round(told.told.chance * 100),
+					source: 'noaa_swpc',
+					readUtc: told.generatedUtc
+				}))
+			});
+			if (outcome === 'pending') done.queued++;
 		}
 		return done;
 	});

@@ -40,7 +40,8 @@ vi.mock('$app/env/private', () => {
 const { parseAppDevice, registerAppDevice, deviceBySecret, AppDeviceError } = await import('./appDevices');
 const { listDeviceRules, parseRules, RuleError, setDeviceRules } = await import('./rainAlerts');
 const { gustAlertsInterval, runGustAlerts } = await import('./gustAlerts');
-const { ALERTS_PER_DAY } = await import('./spotAlerts');
+const { ALERTS_PER_DAY } = await import('./ruleAlerts');
+const { dispatchDeliveries } = await import('./notify');
 const { resetFcm } = await import('./fcm');
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
@@ -160,10 +161,13 @@ const reader = async (cells: { lat: number; lon: number }[]) => {
 	};
 };
 /** One run at `clock`, then the clock moves 5 minutes. */
+/** One run of the loop, then what it queued sent, as the site does (hooks.server.ts). */
 async function run() {
-	const done = await runGustAlerts(sql, reader, () => new Date(clock * 1000));
+	const now = () => new Date(clock * 1000);
+	const done = await runGustAlerts(sql, reader, now);
+	const sent = await dispatchDeliveries(sql, { now });
 	clock += 5 * MIN;
-	return done;
+	return { ...done, sent };
 }
 async function runs(n: number) {
 	for (let i = 0; i < n; i++) await run();

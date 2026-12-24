@@ -19,6 +19,7 @@ import postgres from 'postgres';
 import webpush from 'web-push';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CutLine } from './cutLine';
+import type { Sql } from './db';
 import type { Alert } from './notify';
 
 const env: Record<string, string | undefined> = {};
@@ -50,6 +51,7 @@ const {
 	resolveAlertExpiry,
 	warningAlerts
 } = await import('./notify');
+const { createDispatcher } = await import('./dispatcher');
 const { addZone } = await import('./zones');
 const { warningsFromApi } = await import('../transform');
 const { serializeBatches } = (await import(
@@ -654,7 +656,9 @@ describe('notify durable delivery outbox', () => {
 		expect(nextRetryDelayMs(1, 120_000, 0)).toBe(120_000);
 		expect(nextRetryDelayMs(1, null, 1)).toBe(33_000);
 
-		// Verify 018_notification_outbox down/up round-trip (rolling back 020_routes first because it references notification_deliveries).
+		// Verify 018_notification_outbox down/up round-trip (rolling back 023_rule_alert_outbox and 020_routes
+		// first because they reference notification_deliveries).
+		await sql.unsafe(read('down', '023_rule_alert_outbox.down.sql'));
 		await sql.unsafe(read('down', '020_routes.down.sql'));
 		await sql.unsafe(read('down', '018_notification_outbox.down.sql'));
 		expect(
@@ -670,6 +674,8 @@ describe('notify durable delivery outbox', () => {
 		await sql.unsafe(`insert into schema_migrations (id) values ('018_notification_outbox')`);
 		await sql.unsafe(read('020_routes.sql'));
 		await sql.unsafe(`insert into schema_migrations (id) values ('020_routes')`);
+		await sql.unsafe(read('023_rule_alert_outbox.sql'));
+		await sql.unsafe(`insert into schema_migrations (id) values ('023_rule_alert_outbox')`);
 		expect(
 			await sql`select 1 from information_schema.tables where table_name = 'notification_deliveries'`
 		).toHaveLength(1);
@@ -1640,6 +1646,131 @@ describe('the connection to the database lost while an alert is sent', () => {
 		expect(sent).toEqual([token]);
 		expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
 	}, 20_000);
+
+	it('the database stays away longer than all the waits: it is not sent again when it is back', async () => {
+		const { token } = await seedBaselinedDeviceZone();
+		let tries = 0;
+		vi.spyOn(console, 'error').mockImplementation(() => void tries++);
+		const sent = await queued(() => {
+			line.down = true;
+			line.cut('shut down');
+			setTimeout(() => (line.down = false), 1_500);
+		});
+		await dispatchDeliveries(cutSql, { now: () => t0, jitter: () => 0, recordRetryMs: [10, 10] });
+		expect(tries).toBeGreaterThan(2);
+		await pass(after(100));
+		expect(sent).toEqual([token]);
+		expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+	}, 20_000);
+
+	it('a pass ends when each of its notifications has: one that fails does not leave the others behind', async () => {
+		const refused = await seedBaselinedDeviceZone();
+		const slow = await seedBaselinedDeviceZone();
+		await queued();
+		const answer = vi.mocked(fetch).getMockImplementation()!;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init?: RequestInit) => {
+				if (String(init?.body).includes(slow.token)) await new Promise((r) => setTimeout(r, 400));
+				return answer(url, init);
+			})
+		);
+		// The database refuses to write what became of the first one.
+		await sql.unsafe(`
+			create function refuse_one() returns trigger language plpgsql as $$ begin
+				if new.status = 'sent' and new.device_id = '${refused.deviceId}' then raise check_violation; end if;
+				return new;
+			end $$;
+			create trigger refuse_one before update on notification_deliveries for each row execute function refuse_one();`);
+		try {
+			expect(await pass(t0)).toBeInstanceOf(Error);
+			expect(
+				await sql`select status from notification_deliveries where device_id = ${slow.deviceId}`
+			).toEqual([{ status: 'sent' }]);
+		} finally {
+			await sql.unsafe('drop trigger refuse_one on notification_deliveries; drop function refuse_one();');
+		}
+	});
+
+	describe('the site stops', () => {
+		it('while a notification leaves: it is written as sent, and what has not left leaves at the next start', async () => {
+			const devices = [];
+			for (let i = 0; i < 7; i++) devices.push(await seedBaselinedDeviceZone());
+			let stopped: Promise<void> | null = null;
+			const dispatcher = createDispatcher(async () => cutSql as Sql, 30_000);
+			const sent = await queued(() => (stopped ??= dispatcher.stop(3_000)));
+			await sql`update notification_deliveries set expires_at = now() + interval '1 hour', next_retry_at = now()`;
+			void dispatcher.dispatch();
+			await vi.waitFor(() => expect(stopped).not.toBeNull());
+			await stopped;
+			await cutSql.end({ timeout: 1 });
+			const left = sent.length;
+			expect(left).toBeGreaterThan(0);
+			// Five at a time: two had not left.
+			expect(left).toBeLessThan(devices.length);
+			expect(
+				await sql`select status, count(*)::int as n from notification_deliveries group by status order by status desc`
+			).toEqual([
+				{ status: 'sent', n: left },
+				{ status: 'pending', n: devices.length - left }
+			]);
+			expect(await dispatcher.dispatch()).toBe(0);
+			expect(sent).toHaveLength(left);
+
+			// The next start: those that had not left, at once.
+			await dispatchDeliveries(sql);
+			expect(sent.sort()).toEqual(devices.map((d) => d.token).sort());
+		});
+
+		it('as the database is back from a restart: it is written as sent without waiting for the next try', async () => {
+			const { token } = await seedBaselinedDeviceZone();
+			let pushed = () => {};
+			const left = new Promise<void>((resolve) => (pushed = resolve));
+			const sent = await queued(() => {
+				line.down = true;
+				line.cut('shut down');
+				pushed();
+			});
+			const stopping = new AbortController();
+			const done = dispatchDeliveries(cutSql, {
+				now: () => t0,
+				recordRetryMs: [100, 60_000],
+				signal: stopping.signal
+			});
+			await left;
+			await new Promise((r) => setTimeout(r, 600));
+			line.down = false;
+			stopping.abort();
+			await done;
+			expect(sent).toEqual([token]);
+			expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+		}, 10_000);
+
+		it('does not wait for a push that hangs longer than it is given', async () => {
+			await seedBaselinedDeviceZone();
+			await queued();
+			await sql`update notification_deliveries set expires_at = now() + interval '1 hour', next_retry_at = now()`;
+			let asked = false;
+			let answer = () => {};
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string | URL) => {
+					if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+					asked = true;
+					await new Promise<void>((resolve) => (answer = resolve));
+					return Response.json({ name: 'projects/vigie-test/messages/1' });
+				})
+			);
+			const dispatcher = createDispatcher(async () => cutSql as Sql, 30_000);
+			const pass = dispatcher.dispatch();
+			await vi.waitFor(() => expect(asked).toBe(true));
+			const started = performance.now();
+			await dispatcher.stop(200);
+			expect(performance.now() - started).toBeLessThan(1_000);
+			answer();
+			await pass;
+		});
+	});
 
 	it('the site stops while the database is away: it does not wait for it', async () => {
 		await seedBaselinedDeviceZone();
