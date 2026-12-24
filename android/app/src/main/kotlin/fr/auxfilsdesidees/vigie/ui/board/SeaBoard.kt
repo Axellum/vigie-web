@@ -181,10 +181,7 @@ internal object SeaBoard {
       val wWord = Lang.pick("Vent", "Wind")
       val key = if (rel != null && !(tight && rk == "cross_shore")) listOf(Part("$wWord "), Part(rel.first, rel.second, bold = true)) else listOf(Part(wWord))
       val detail = mutableListOf<Part>()
-      h0.gustKmh?.let { g ->
-        detail += Part(Lang.pick("rafales ", "gusts "))
-        detail += Part(Units.windFigure(g), gustTone(g), bold = true)
-      }
+      h0.gustKmh?.let { detail += gustParts(it) }
       dir(h0.windFromDeg)?.let { detail += Part(if (detail.isEmpty()) it else " · $it") }
       tiles += Tile(key, Units.speed(v), WindScale.tileTone(v), h0.windFromDeg, detail)
     }
@@ -228,6 +225,9 @@ internal object SeaBoard {
 
   /** The tone of a gust: its step on the scale of the wind, else the colour of the words around. */
   fun gustTone(v: Double): String? = WindScale.tone(v)
+
+  /** « rafales 45 » under the wind of a tile (Beach and Surf tabs), the figure in the colour of its step ([gustTone]). */
+  fun gustParts(v: Double): List<Part> = listOf(Part(Lang.pick("rafales ", "gusts ")), Part(Units.windFigure(v), gustTone(v), bold = true))
 
   // ------------------------------------------------------------------------------------------------------ the activities
 
