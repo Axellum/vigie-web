@@ -2085,10 +2085,11 @@ private fun FlowScale(unit: WindUnit, modifier: Modifier) {
   val strong = WeatherWords.flowStrong(WindField.STRONG_KMH[0], unit)
   val stronger = WeatherWords.flowStrong(WindField.STRONG_KMH[1], unit)
   val scale = stringResource(R.string.map_flow_scale, strong, stronger)
+  val inks = WindField.legendInks(VigieColors.light)
   Row(modifier.semantics(mergeDescendants = true) { contentDescription = scale }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
     listOf(1 to strong, 2 to stronger).forEach { (ink, text) ->
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 16.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(Color(WindField.INKS_DARK[ink])))
+        Box(Modifier.size(width = 16.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(Color(inks[ink])))
         Spacer(Modifier.size(6.dp))
         Text(text, color = VigieColors.Text3, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1)
       }

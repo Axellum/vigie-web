@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.widget
 
 import androidx.compose.ui.graphics.Color
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
@@ -246,6 +247,12 @@ class WidgetFlashAndStyleTest {
     assertEquals(WidgetFlash.Kind.GustsOrSeason, flashGust.kind)
     assertTrue(flashGust.title.startsWith("Gusts "))
     assertEquals("wind6", flashGust.tone) // the colour of its step, not of a warning
+    // Nor its sign: the wind's, on the banner and on the page of its own.
+    assertTrue(WidgetFlash.isWind(flashGust.tone))
+    assertEquals(R.drawable.ic_wind, WidgetFlash.sign(RainFirst.notices(gusty, null, french = false).single().tone))
+    // An official warning keeps the triangle, a route its own.
+    for (tone in listOf("red", "orange", "yellow")) assertEquals(tone, R.drawable.ic_warning, WidgetFlash.sign(tone))
+    assertEquals(R.drawable.ic_route, WidgetFlash.sign(WidgetFlash.route(sampleRoute(), french = false).tone))
 
     val calm = BoardWidget.view("Brest", Snapshot(brest, basePoint(gustMax = 25.0), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), now)
     val flashCalm = WidgetFlash.pick(calm, activeRoute = null, french = true)

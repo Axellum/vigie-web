@@ -23,6 +23,7 @@ import {
 	sampleWind,
 	TRAIL_STRONG_KMH
 } from './windFlowMath';
+import { WIND_STEPS } from './wind';
 import { frameOf, nearestHour, parseWindFieldChoice } from './windFieldLayer.svelte';
 
 // A real answer of the API and its three images (e2e/fixtures/index.json says which): ARPEGE and AROME, 2026-11-22 00 UTC.
@@ -276,6 +277,8 @@ describe('how the trails look', () => {
 	it('takes the colours of the strong wind at the speeds the legend says', () => {
 		// The trails keep their own copy, so that their code shares no file with the page's ($lib/windFlowMath).
 		expect(TRAIL_STRONG_KMH).toEqual(FLOW_STRONG_KMH);
+		// Two steps of the one scale of the wind, the third and the fifth.
+		expect(FLOW_STRONG_KMH).toEqual([WIND_STEPS[2], WIND_STEPS[4]]);
 	});
 
 	it('stays quiet below 39 km/h, then takes the colours of the strong wind', () => {

@@ -385,7 +385,7 @@ private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, col
       WidgetFlash.Kind.WarningHigh, WidgetFlash.Kind.WarningLow -> R.drawable.ic_warning
       WidgetFlash.Kind.RainSoon -> R.drawable.ic_umbrella
       WidgetFlash.Kind.RouteSoon -> R.drawable.ic_route
-      else -> R.drawable.ic_umbrella
+      else -> if (WidgetFlash.isWind(flash.tone)) R.drawable.ic_wind else R.drawable.ic_umbrella
     }
 
   Row(

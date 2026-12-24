@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toArgb
 import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -75,6 +76,18 @@ class WindScaleTest {
     }
     val ink = TempScale.rgb(MapWeather.WIND_INK.removePrefix("#").toInt(16))
     for (c in MapWeather.WIND_COLOURS.map(TempScale::rgb)) assertTrue(hex(c.toArgb()), TempScale.contrast(ink, c) >= 4.5)
+  }
+
+  @Test
+  fun `the legend of the forecast wind reads on its sheet, in a dark theme and in a light one`() {
+    // Its two marks are lines of 2 dp: 3 to 1, over whatever map shows through the sheet (97 % opaque).
+    for (p in listOf(AppPalette.Sky, AppPalette.Night, AppPalette.Light)) {
+      val inks = WindField.legendInks(p.light)
+      for (map in listOf(Color.Black, Color.White)) {
+        val sheet = TempScale.over(p.bar.copy(alpha = 0.97f), map)
+        for (k in 1..2) assertTrue("${hex(inks[k])} on ${hex(sheet.toArgb())}", TempScale.contrast(Color(inks[k]), sheet) >= 3.0)
+      }
+    }
   }
 
   @Test

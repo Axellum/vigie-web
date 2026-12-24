@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.widget
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
@@ -175,6 +176,20 @@ object WidgetFlash {
       routeDirection = schedule.direction,
     )
   }
+
+  /** Whether [tone] is a step of the wind ([WindScale.tone]): the gusts. */
+  fun isWind(tone: String): Boolean = tone.startsWith("wind")
+
+  /**
+   * The sign of a notice, by its [tone]: the route's, the wind's for the gusts, else the triangle. Gusts are a forecast, never an
+   * official warning, and in a light theme the brick of their fourth step is close to the red of one: they never wear its triangle.
+   */
+  fun sign(tone: String): Int =
+    when {
+      tone == "route" -> R.drawable.ic_route
+      isWind(tone) -> R.drawable.ic_wind
+      else -> R.drawable.ic_warning
+    }
 
   /** Strong gusts to come (from 60 km/h) or the season's alert (avalanche, drought, pollen), else null. */
   fun gustsOrSeason(view: BoardWidget.View, french: Boolean = !Lang.en): Item? {
