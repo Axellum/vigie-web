@@ -1,0 +1,8 @@
+• The tides on the map in three views: now, when and how much.
+• Touch an hour or a day to open its full page.
+• Wind: one scale of colours everywhere.
+• Widgets: the hour of the rain, and a fresher reading when the phone wakes up.
+• Official warnings in the sheet of a town.
+• "Here" follows you and tells the warnings in force where you arrive.
+• Removing a place also stops its alerts.
+• Map: panels fixed, on a phone held sideways too.

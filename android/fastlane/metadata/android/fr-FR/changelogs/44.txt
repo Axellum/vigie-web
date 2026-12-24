@@ -1,0 +1,8 @@
+• Carte des marées en trois vues : Maintenant, Quand ? et Combien ?
+• Touchez une heure ou un jour : sa page complète.
+• Vent : une seule échelle de couleurs partout.
+• Widgets : l'heure de la pluie, et une lecture plus fraîche au réveil du téléphone.
+• Vigilances officielles dans la fiche d'une ville.
+• « Ici » suit vos déplacements et signale les vigilances à l'arrivée.
+• Supprimer un lieu arrête aussi ses alertes.
+• Carte : panneaux corrigés, téléphone couché compris.
