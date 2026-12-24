@@ -22,9 +22,7 @@ import {
 	decideSlot,
 	decideSnow,
 	roundAt,
-	slotMessage,
 	slotSources,
-	snowMessage,
 	usableSnow,
 	type SnowAnswer,
 	type ToldSlot,
@@ -273,7 +271,6 @@ export async function runSpotAlerts(
 				said: {
 					...said,
 					eventUtc: g.eventUtc,
-					// The app opens the tab of its spot or area (Mer, Pistes).
 					id: g.rule.target_id
 				}
 			});
@@ -281,37 +278,13 @@ export async function runSpotAlerts(
 				owner.kind === 'activity_slot'
 					? await tellOwner(tx, owner, {
 							...about,
-							// A new notification of the same kind replaces the last one on the device.
 							tag: 'activity-slot',
-							news: group.map((g) => news(g, { ...g.slot!, readUtc: g.readUtc, credit: slotCredit })),
-							say: (said, sayS) => ({
-								...slotMessage(
-									owner.lang,
-									said,
-									owner.time_zone,
-									Math.min(...said.map((s) => s.readUtc)),
-									[...new Set(said.flatMap((s) => s.credit))],
-									sayS
-								),
-								url: `/surf/${encodeURIComponent(said[0].id)}`,
-								kind: 'activity_slot',
-								at: said[0].eventUtc,
-								target: owner.device_id ? said[0].id : undefined,
-								activity: owner.device_id ? said[0].activity : undefined
-							})
+							news: group.map((g) => news(g, { ...g.slot!, readUtc: g.readUtc, credit: slotCredit }))
 						})
 					: await tellOwner(tx, owner, {
 							...about,
 							tag: 'fresh-snow',
-							news: group.map((g) => news(g, g.snow!)),
-							say: (said, sayS) => ({
-								...snowMessage(owner.lang, said, owner.time_zone, sayS),
-								// The site has a page per spot; the ski areas are only in the app.
-								url: '/',
-								kind: 'fresh_snow',
-								at: said[0].eventUtc,
-								target: owner.device_id ? said[0].id : undefined
-							})
+							news: group.map((g) => news(g, g.snow!))
 						});
 			if (outcome === 'pending') done.queued++;
 		}

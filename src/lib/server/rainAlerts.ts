@@ -22,7 +22,6 @@ import {
 	MAX_GAP_S,
 	RAIN_SOON_MAX,
 	rainCell,
-	rainMessage,
 	UNKNOWN_PLACE,
 	type RainSoonAnswer,
 	type RainSoonPlace,
@@ -213,7 +212,6 @@ export async function runRainAlerts(
 				const outcome = await tellOwner(tx, owner, {
 					at,
 					quiet: owner.quiet_hours && inQuietHours(owner.time_zone, at),
-					// A new rain notification replaces the last one on the device.
 					tag: 'rain-soon',
 					news: group.map(({ rule, told }) => ({
 						event: {
@@ -227,16 +225,7 @@ export async function runRainAlerts(
 						// Once the rain is there, its coming is no news.
 						until: told.start,
 						said: { ...told, point: pointOf(rule) }
-					})),
-					say: (said, _, late) => ({
-						...rainMessage(owner.lang, said, owner.time_zone, late),
-						// The home map: the radar and the rain to come.
-						url: '/',
-						kind: 'rain_soon',
-						at: said[0].start,
-						// The app opens its first place named.
-						place: said[0].point
-					})
+					}))
 				});
 				if (outcome === 'pending') done.queued++;
 			}

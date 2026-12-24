@@ -15,7 +15,6 @@
 // - Only the places saved by the app or the account are watched: the server never asks a phone where it is.
 // Everything is free while the app is tested; the subscription (lot 7) will be checked here, on the server.
 import {
-	auroraMessage,
 	cloudsProvider,
 	decideAurora,
 	DEFAULT_AURORA_LEVEL,
@@ -184,7 +183,6 @@ export async function runAuroraAlerts(
 			done.told += group.length;
 			const outcome = await tellOwner(tx, owner, {
 				at,
-				// A new notification of the aurora replaces the last one on the device.
 				tag: 'aurora-visible',
 				news: group.map(({ rule, told }) => ({
 					event: {
@@ -199,16 +197,7 @@ export async function runAuroraAlerts(
 					until: told.told.end,
 					wakes: rule.aurora_night === true,
 					said: { ...told, point: pointOf(rule) }
-				})),
-				say: (said, sayS) => ({
-					...auroraMessage(owner.lang, said, owner.time_zone, sayS),
-					// The sky page: NOAA's data, the oval and the estimate of a place.
-					url: '/sky',
-					kind: 'aurora_visible',
-					at: said[0].told.start,
-					// The app opens « Mes alertes » on its first place named.
-					place: said[0].point
-				})
+				}))
 			});
 			if (outcome === 'pending') done.queued++;
 		}

@@ -21,7 +21,6 @@ import {
 	GUST_HAIL_CROSS_QUIET_HOURS,
 	GUST_HAIL_SOON_MAX,
 	gustCell,
-	gustHailMessage,
 	gustReading,
 	hailReading,
 	UNKNOWN_GUST_HAIL,
@@ -224,7 +223,6 @@ export async function runGustAlerts(
 			done.told += group.length;
 			const outcome = await tellOwner(tx, owner, {
 				at,
-				// A new notification of the gusts and the hail replaces the last one on the device.
 				tag: 'gust-hail-soon',
 				news: group.map(({ rule, told }) => ({
 					event: {
@@ -239,16 +237,7 @@ export async function runGustAlerts(
 					until: told.episode.end,
 					wakes: GUST_HAIL_CROSS_QUIET_HOURS,
 					said: { ...told, point: pointOf(rule) }
-				})),
-				say: (said, sayS, late) => ({
-					...gustHailMessage(owner.lang, said, owner.time_zone, late ? 0 : sayS),
-					// The home map: the forecast of the next hours.
-					url: '/',
-					kind: said[0].kind,
-					at: said[0].episode.start,
-					// The app opens its first place named, on Details.
-					place: said[0].point
-				})
+				}))
 			});
 			if (outcome === 'pending') done.queued++;
 		}

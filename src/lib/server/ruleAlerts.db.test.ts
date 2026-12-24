@@ -106,6 +106,8 @@ const sends: Sent[] = [];
 let onPush = () => {};
 /** FCM answers that it cannot take a message now. */
 let refusing = false;
+/** The same, for these phones alone. */
+let refusedTokens: string[] = [];
 let account: string;
 
 let line: CutLine;
@@ -133,6 +135,7 @@ beforeEach(async () => {
 	await sql`delete from users`;
 	sends.length = 0;
 	refusing = false;
+	refusedTokens = [];
 	onPush = () => {};
 	env.VIGIE_FCM_SERVICE_ACCOUNT = account;
 	env.VIGIE_FCM_BASE_URL = 'https://fcm.example.org';
@@ -140,8 +143,10 @@ beforeEach(async () => {
 		'fetch',
 		vi.fn(async (to: string | URL, init: RequestInit = {}) => {
 			if (String(to) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
-			if (refusing) return Response.json({ error: { status: 'UNAVAILABLE' } }, { status: 503 });
-			sends.push(JSON.parse(String(init.body)).message);
+			const { message } = JSON.parse(String(init.body)) as { message: Sent };
+			if (refusing || refusedTokens.includes(message.token))
+				return Response.json({ error: { status: 'UNAVAILABLE' } }, { status: 503 });
+			sends.push(message);
 			onPush();
 			return Response.json({ name: 'projects/vigie-test/messages/1' });
 		})
@@ -667,12 +672,137 @@ describe('an alert of a rule in the outbox', () => {
 		]);
 	});
 
-	it('says that both were sent when a phone of the account had the first', async () => {
+	it('no longer tells a place of the two once its rule is removed', async () => {
 		const id = await bothWaiting();
 		await sql`
-			update notification_deliveries set succeeded_targets = array[gen_random_uuid()] where status = 'pending'`;
-		await dispatchDeliveries(site, { now: () => at(rain, 16), jitter: () => 0 });
-		expect(await history(id, rain.t + 17 * MIN)).toEqual(['sent', 'sent']);
+			delete from alert_rules r using zones z where z.id = r.zone_id and r.device_id = ${id} and z.name = 'Lorient'`;
+		await dispatchDeliveries(site, { now: () => at(rain, 9), jitter: () => 0 });
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Pluie vers 9\u00a0h\u00a055 · Vannes');
+		expect(sends[0].data).toMatchObject({ place: '47.66,-2.76', at: String(rain.t + 40 * MIN) });
+	});
+
+	it('is not sent when one of the two is there and the rule of the other is removed', async () => {
+		const id = await bothWaiting();
+		await sql`
+			delete from alert_rules r using zones z where z.id = r.zone_id and r.device_id = ${id} and z.name = 'Vannes'`;
+		for (const later of [16, 17])
+			await dispatchDeliveries(site, { now: () => at(rain, later), jitter: () => 0 });
+		expect(sends).toHaveLength(0);
+		expect((await queue()).at(-1)).toMatchObject({ status: 'expired' });
+		expect(await history(id, rain.t + 17 * MIN)).toEqual(['failed']);
+	});
+
+	it('does not say "now" of a peak that is past, told with a newer one', async () => {
+		const gust = CASES.find((c) => c.kind === 'gusts_soon')!;
+		const peak = gusts.places[0].gust_max_at_utc;
+		const two: Case = {
+			...gust,
+			t: peak - 5 * MIN,
+			run: (db, now) =>
+				runGustAlerts(
+					db,
+					async (cells) =>
+						read({
+							...storm,
+							generatedUtc: now,
+							places: cells.map(() => ({ ...storm.places[0], runUtc: peak - H }))
+						}),
+					() => new Date(now * 1000)
+				)
+		};
+		const id = await device(two);
+		refusing = true;
+		await turn(two, two.t);
+		const [{ title }] = await sql<{ title: string }[]>`select title from notification_deliveries`;
+		expect(title).toContain('en ce moment');
+		await second(two, id);
+		refusing = false;
+		// The peak is over since five minutes, the gusts are not.
+		await turn(two, peak + 5 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Rafales · Lorient, Vannes');
+		expect(sends[0].notification.body).toMatch(/^Lorient\u00a0: rafales à \d+ km\/h vers /);
+	});
+
+	it('says the late words of a notification queued before the site was updated', async () => {
+		await device(rain);
+		refusing = true;
+		await turn(rain, rain.t);
+		await sql`
+			update notification_deliveries
+			set payload = ${sql.json({ kind: 'rain_soon', at: rain.t + 14 * MIN, late: { title: 'Pluie vers 9 h 29', body: 'Vers 9 h 29.' } })}`;
+		refusing = false;
+		await dispatchDeliveries(site, { now: () => at(rain, 5), jitter: () => 0 });
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification).toMatchObject({ title: 'Pluie vers 9 h 29', body: 'Vers 9 h 29.' });
+		expect(sends[0].data).toMatchObject({ kind: 'rain_soon', at: String(rain.t + 14 * MIN), url: '/' });
+	});
+
+	describe('for an account whose second phone cannot be reached', () => {
+		let user: string;
+		const tokens = ['a', 'b'].map((x) => `${x}:APA91b${x.repeat(140)}`);
+		const rule = (area: { id: string; name: string; lat: number; lon: number }) => sql`
+			insert into alert_rules (id, user_id, kind, target_id, target_name, target_lat, target_lon, threshold_cm)
+			values (gen_random_uuid(), ${user}, 'fresh_snow', ${area.id}, ${area.name}, ${area.lat}, ${area.lon}, 10)
+			returning id`;
+		const outcomes = async () =>
+			(
+				await sql<{ outcome: string }[]>`
+					select outcome from alert_events where user_id = ${user} and event_utc > ${at(snow, -60 * 24 * 7)}
+					order by told_at`
+			).map((e) => e.outcome);
+		beforeEach(async () => {
+			[{ id: user }] = await sql<{ id: string }[]>`
+				insert into users (id, name, lang) values (gen_random_uuid(), 'deux', 'fr') returning id`;
+			for (const token of tokens)
+				await sql`insert into push_subscriptions (id, user_id, fcm_token) values (gen_random_uuid(), ${user}, ${token})`;
+			await rule(cauterets);
+			refusedTokens = [tokens[1]];
+			await turn(snow, snow.t);
+			expect(sends.map((s) => s.token)).toEqual([tokens[0]]);
+			sends.length = 0;
+		});
+
+		it('tells that phone both, and says that both were sent', async () => {
+			await rule(luz);
+			await turn(snow, snow.t + 5 * MIN);
+			refusedTokens = [];
+			await turn(snow, snow.t + 10 * MIN);
+			expect(sends.map((s) => s.token)).toEqual(tokens);
+			for (const { notification } of sends) {
+				expect(`${notification.title} ${notification.body}`).toContain(cauterets.name);
+				expect(`${notification.title} ${notification.body}`).toContain(luz.name);
+			}
+			expect(await outcomes()).toEqual(['sent', 'sent']);
+			// The first phone had two.
+			expect(await sentInADay(sql, { user_id: user, device_id: null }, at(snow, 11))).toBe(2);
+		});
+
+		it('still tells that phone the first when the rule of the second is removed', async () => {
+			const [{ id: other }] = await rule(luz);
+			refusing = true;
+			await turn(snow, snow.t + 5 * MIN);
+			await sql`delete from alert_rules where id = ${other}`;
+			refusing = false;
+			refusedTokens = [];
+			await turn(snow, snow.t + 10 * MIN);
+			expect(new Set(sends.map((s) => s.token))).toContain(tokens[1]);
+			for (const { notification } of sends)
+				expect(`${notification.title} ${notification.body}`).not.toContain(luz.name);
+		});
+
+		it('counts the first in the ceiling of the day', async () => {
+			const [{ id: first }] = await sql<{ id: string }[]>`select id from alert_rules where user_id = ${user}`;
+			for (let i = 1; i < ALERTS_PER_DAY; i++)
+				await sql`
+					insert into alert_events (rule_id, user_id, kind, event_utc, told_at, outcome)
+					values (${first}, ${user}, 'fresh_snow', ${at(snow, -i * 60 - 60 * 24 * 14)}, ${at(snow, -i * 60)}, 'sent')`;
+			await rule(luz);
+			await turn(snow, snow.t + 5 * MIN);
+			expect(sends).toHaveLength(0);
+			expect(await outcomes()).toEqual(['sent', 'capped']);
+		});
 	});
 
 	it('is not told with the newer one once its rule is removed', async () => {

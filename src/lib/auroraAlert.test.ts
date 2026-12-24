@@ -167,5 +167,13 @@ describe('auroraMessage', () => {
 		expect(auroraMessage('fr', [{ ...one(), clouds: 'met-norway' }], NY, T).body).toContain(
 			'les nuages de MET Norway, lue à'
 		);
+		// Read at two times, the clouds can come from both.
+		const both = [one(), { ...one({}, 'Abisko'), clouds: 'met-norway' as const }];
+		expect(auroraMessage('fr', both, NY, T).body).toContain(
+			"les nuages d'Open-Meteo et de MET Norway, lue à"
+		);
+		expect(auroraMessage('en', both, NY, T).body).toContain(
+			'the clouds from Open-Meteo and from MET Norway, read at'
+		);
 	});
 });

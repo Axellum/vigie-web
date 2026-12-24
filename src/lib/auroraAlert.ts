@@ -126,15 +126,16 @@ export function auroraMessage(
 	const pct = (x: AuroraTold) => number(lang, Math.round(x.chance * 100), 0);
 	// Told together, they can come from several readings: the time said is the oldest one's.
 	const read = Math.min(...told.map((x) => x.generatedUtc));
-	const clouds = told.find((x) => x.told.withClouds)?.clouds ?? null;
-	const credit = told.some((x) => x.told.withClouds)
-		? clouds
-			? t(lang, 'auroraAlert.creditClouds', {
-					clouds: t(lang, clouds === 'met-norway' ? 'auroraAlert.byMetNorway' : 'auroraAlert.byOpenMeteo'),
-					time: clock(read)
-				})
-			: t(lang, 'auroraAlert.creditSky', { time: clock(read) })
-		: t(lang, 'auroraAlert.credit', { time: clock(read) });
+	const cloudy = told.filter((x) => x.told.withClouds);
+	const providers = [...new Set(cloudy.map((x) => x.clouds).filter((c) => c !== null))];
+	const clouds = providers
+		.map((c) => t(lang, c === 'met-norway' ? 'auroraAlert.byMetNorway' : 'auroraAlert.byOpenMeteo'))
+		.join(t(lang, 'rainAlert.and'));
+	const credit = !cloudy.length
+		? t(lang, 'auroraAlert.credit', { time: clock(read) })
+		: clouds
+			? t(lang, 'auroraAlert.creditClouds', { clouds, time: clock(read) })
+			: t(lang, 'auroraAlert.creditSky', { time: clock(read) });
 	const likely = told.every((x) => x.told.chance >= AURORA_FLOOR.likely);
 	const when = told.every((x) => x.told.start <= nowS) ? 'auroraAlert.now' : 'auroraAlert.tonight';
 	const what = `${t(lang, likely ? 'auroraAlert.likely' : 'auroraAlert.possible')} ${t(lang, when)}`;

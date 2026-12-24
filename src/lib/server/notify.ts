@@ -26,7 +26,7 @@ import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
-import type { LaterMessage } from './ruleAlerts';
+import { ruleWords, type KeptNews, type Reader, type RuleTag } from './ruleWords';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
@@ -349,12 +349,13 @@ interface DeliveryRow {
 	place: string | null;
 	succeeded_targets: string[];
 	attempts: number;
+	created_at: Date;
 	expires_at: Date;
 	claimed_at: Date;
 	payload: Record<string, unknown>;
 	route_occurrence_id: string | number | null;
 	from_rule: boolean;
-	/** The rules it no longer tells, whose news ended before it could leave. */
+	/** The rules it no longer tells: what they told ended before it could leave. */
 	gone?: string[];
 }
 
@@ -412,6 +413,36 @@ async function markRuleAlertsOutcome(
 		await tx`
 			update alert_rules set last_sent_at = ${told[0].told_at}
 			where id = any(${told.map((e) => e.rule_id)}::uuid[])`;
+}
+
+/**
+ * What the alert of a rule says as it leaves (ruleWords.ts): what is still ahead, for the rules that are still there, and the
+ * rules it no longer tells (`gone`). Null when nothing is left to tell.
+ */
+async function ruleMessageNow(
+	sql: Sql,
+	row: DeliveryRow,
+	now: Date
+): Promise<{ message: Omit<PushMessage, 'tag'>; gone: string[] } | null> {
+	const { news, to, late, ...about } = row.payload as {
+		news?: KeptNews[];
+		to?: Omit<Reader, 'app'>;
+		late?: { title: string; body: string };
+	} & Partial<PushMessage>;
+	if (!news || !to) {
+		// Queued by the version before this one: its words were written then, those of after a minute apart.
+		const { title, body } = late && now.getTime() - row.created_at.getTime() > 60_000 ? late : row;
+		return { message: { ...about, title, body, url: row.url, place: row.place ?? undefined }, gone: [] };
+	}
+	const nowS = Math.floor(now.getTime() / 1000);
+	const rules = await sql<{ id: string }[]>`
+		select id from alert_rules where id = any(${news.map((n) => n.ruleId)}::uuid[])`;
+	const told = news.filter((n) => n.last > nowS && rules.some((r) => r.id === n.ruleId));
+	if (!told.length) return null;
+	return {
+		message: ruleWords(row.tag as RuleTag, { ...to, app: !!row.device_id }, told, nowS),
+		gone: news.filter((n) => !told.includes(n)).map((n) => n.ruleId)
+	};
 }
 
 /** Writes what became of a notification where what it tells is kept: a zone's history, a route's departure or a rule's. */
@@ -530,7 +561,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				from due
 				where d.id = due.id
 				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
-					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
+					d.succeeded_targets, d.attempts, d.created_at, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
 					d.from_rule`;
 		});
 
@@ -558,14 +589,20 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			if (opts?.signal?.aborted) return giveBack(row);
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
 			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
-			// What the alert of a rule says by now (ruleAlerts.ts).
-			const later = ((payload.later ?? []) as LaterMessage[])
-				.filter((m) => m.from * 1000 <= attemptNow.getTime())
-				.at(-1);
-			// A device of the account that has it already was told them all.
-			if (!row.succeeded_targets.length) row.gone = later?.gone;
-			const { title, body, url, place } = later ?? row;
-			const about: Record<string, unknown> = later ? { ...later } : payload;
+			const rule = row.from_rule ? await ruleMessageNow(sql, row, attemptNow) : undefined;
+			if (rule === null)
+				return recordOutcome(sql, opts ?? {}, async (tx) => {
+					const updated = await tx`
+						update notification_deliveries
+						set status = 'expired', updated_at = ${attemptNow}, claimed_at = null, last_error = 'expired'
+						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
+						returning id`;
+					if (updated.length) await markOutcome(tx, row, 'failed');
+					return 0;
+				});
+			row.gone = rule?.gone;
+			const { title, body, url, place } = rule?.message ?? row;
+			const about: Record<string, unknown> = rule ? { ...rule.message } : payload;
 			const message: PushMessage = {
 				title,
 				body,
