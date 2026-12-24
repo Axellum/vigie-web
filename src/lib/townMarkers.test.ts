@@ -12,6 +12,7 @@ import {
 } from './townMarkers';
 import type { TownPlace } from './townPlaces';
 import { boardPalette } from './widget/board';
+import { SCALES, stripTone } from './widget/stripTones';
 
 // The beaches and ski areas of the list of the towns, given pills from the Home Assistant card's zooms (vigie-api#353), after every
 // town of the base map, the biggest ski areas first.
@@ -162,5 +163,28 @@ describe('the pill of a beach or a ski area', () => {
 		expect(pillWidth(reading, name, 'beach')).toBe(pillWidth(reading, name) + 13);
 		// A short name: the pill's figures set its width, the icon changes nothing.
 		expect(pillWidth(reading, 'Ux', 'beach')).toBe(pillWidth(reading, 'Ux'));
+	});
+});
+
+describe('the wind of a pill', () => {
+	const pill = (wind: number | null): TownPill => ({
+		id: 'x',
+		name: 'Brest',
+		raw: '',
+		lat: 48.39,
+		lon: -4.49,
+		reading: { kind: 'soleil', temp: 11, tempMin: null, rainMm: 0, wind, windDeg: null, day: true },
+		label: 'Brest'
+	});
+	const inkOf = (html: string) => /class="wd" style="color:(#[0-9a-f]{6})"/i.exec(html)?.[1];
+
+	it.each(['dark', 'light'] as const)('takes the colour of its step, as the card’s (%s)', (theme) => {
+		const P = boardPalette(theme);
+		const inks = SCALES.wind.from.map((v) => inkOf(pillHtml(pill(v), P, 'fr')));
+		expect(inks).toEqual(SCALES.wind.from.map((v) => stripTone(theme, 'wind', v)));
+		expect(new Set(inks).size).toBe(6);
+		// Under the first step, the colour of the text of the pill.
+		expect(inkOf(pillHtml(pill(19), P, 'fr'))).toBe(P.t2);
+		expect(pillHtml(pill(null), P, 'fr')).not.toContain('class="wd"');
 	});
 });
