@@ -10,6 +10,7 @@
 import { keptOnFailure, pageStaleMs } from './staleCopy';
 import { copyAgeMs } from './swRoutes';
 import type { WarningsData } from './types';
+import { copyAgeOf, warningsRead } from './warningsRead';
 
 /** How long a reading may stand in for a new request: the time the site keeps a country's warnings (`TTL_S.warnings`) as the map's. */
 export const WARNINGS_REFRESH_MS = 120_000;
@@ -42,7 +43,7 @@ export function staleWarnings(
 		| {
 				stale?: boolean;
 				old?: boolean;
-				freshAt?: number;
+				readAt?: number;
 				data?: { generated: number | null; warnings?: readonly unknown[] };
 		  }
 		| undefined
@@ -52,26 +53,20 @@ export function staleWarnings(
 		if (!country?.stale || !country.data) return [];
 		const generated = country.data.generated;
 		if (!country.old) return [{ cc, generated }];
-		return country.data.warnings?.length ? [{ cc, generated, readAt: readAtOf(country) ?? undefined }] : [];
+		return country.data.warnings?.length ? [{ cc, generated, readAt: country.readAt }] : [];
 	});
-}
-
-/** When the warnings on show were last read, in epoch seconds: by this browser, else by the API. */
-export function readAtOf(
-	country: { freshAt?: number; data?: { generated: number | null } } | undefined
-): number | null {
-	return country?.freshAt != null ? Math.floor(country.freshAt / 1000) : (country?.data?.generated ?? null);
 }
 
 /** Past it, from their last fresh reading (`pageStaleMs`), the warnings on show no longer tell that nothing else is in force. */
 export const WARNINGS_STALE_MS = pageStaleMs(WARNINGS_REFRESH_MS);
 
-/** A country's warnings as a page keeps them: `freshAt`, when the browser last read them fresh (undefined: never). */
+/** A country's warnings as a page keeps them (`warningsAsOf` tells what they are worth now). */
 export interface KeptWarnings {
 	data: WarningsData;
 	stale: boolean;
-	freshAt: number | undefined;
-	/** Past the bound: what is still in force stays on show with its time, and its silence tells nothing (`unread`). */
+	/** When they were last read fresh (ms): by the browser, or by the site when it served an old copy. */
+	freshAt: number;
+	/** The API has lost its sources since: what the page had read stays, and tells no absence whatever its age. */
 	old: boolean;
 }
 
@@ -85,32 +80,76 @@ function inForce(data: WarningsData, now: number): WarningsData {
 }
 
 /**
- * What a page shows of a country's warnings after reading them again: the new reading; when it failed, the warnings on show,
- * marked `stale`; past `WARNINGS_STALE_MS` since their last fresh reading, only those still in force, marked `old`. Null when
- * nothing was ever read. The same bound for the copy the service worker gives without a network. Never an old copy shown as
- * fresh, and never an absence told from one.
+ * What a page keeps of a country's warnings after reading them again: the new reading; what it had, marked `stale`, when that
+ * failed or gave an older copy (the service worker keeps one per set of countries), and marked `old` too when the API answered
+ * that it could read none of its sources, while a warning read before is still in force. Null when nothing was ever read.
  */
 export function keptWarnings(
 	previous: Partial<KeptWarnings> | undefined,
 	reading: WarningsReading | null,
 	now: number
 ): KeptWarnings | null {
-	if (reading && now - reading.fetchedAt < WARNINGS_STALE_MS)
-		return {
-			data: reading.data,
-			stale: reading.stale,
-			freshAt: reading.stale ? previous?.freshAt : reading.fetchedAt,
-			old: false
-		};
-	if (reading)
-		return { data: inForce(reading.data, now), stale: true, freshAt: reading.fetchedAt, old: true };
-	if (!previous?.data) return null;
-	const old = !keptOnFailure(previous.freshAt, now, WARNINGS_STALE_MS);
-	return {
-		data: old ? inForce(previous.data, now) : previous.data,
-		stale: true,
-		freshAt: previous.freshAt,
-		old
+	const before =
+		previous?.data && previous.freshAt != null
+			? { data: previous.data, stale: true, freshAt: previous.freshAt, old: previous.old ?? false }
+			: null;
+	if (!reading) return before;
+	const { data, stale, fetchedAt } = reading;
+	// An old copy of the site is as old as the answer of the API it holds.
+	const freshAt = stale && data.generated != null ? Math.min(fetchedAt, data.generated * 1000) : fetchedAt;
+	if (before && before.freshAt <= now) {
+		if (before.freshAt > freshAt) return before;
+		const lost = !warningsRead(data.coverage) && data.warnings.length === 0;
+		if (lost && inForce(before.data, now).warnings.length > 0) return { ...before, old: true };
+	}
+	return { data, stale, freshAt, old: false };
+}
+
+type Now<T> = T & {
+	/** When what is on show was last read (epoch seconds), by the site, or by the API when it serves an old copy of its source. */
+	readAt?: number;
+};
+const told = new WeakMap<object, { key: string; as: object }>();
+
+/**
+ * What a page may say, at `now` (ms), of the warnings it keeps. Past `WARNINGS_STALE_MS` since they were read (the age of the
+ * API's own copy of a source counts), they are `old`: only those still in force stay, with when they were read, and no absence is
+ * told (`unread`). The same object as long as nothing changes, so that nothing is drawn again for nothing.
+ */
+export function warningsAsOf<T extends Partial<KeptWarnings>>(state: T, now: number): Now<T> {
+	const { data, freshAt } = state;
+	if (!data || freshAt == null) return state;
+	const since = Math.max(0, now - freshAt) / 1000;
+	const copyAge = copyAgeOf(data.coverage);
+	const old =
+		state.old === true ||
+		!keptOnFailure(freshAt, now, WARNINGS_STALE_MS) ||
+		(copyAge != null && !warningsRead(data.coverage, since));
+	const kept = old || state.stale ? inForce(data, now) : data;
+	const key = `${old}|${kept.warnings.length}`;
+	const last = told.get(state);
+	if (last?.key === key) return last.as as Now<T>;
+	const as = {
+		...state,
+		data: kept.warnings.length === data.warnings.length ? data : kept,
+		stale: old || state.stale,
+		old,
+		readAt: Math.floor(freshAt / 1000 - (copyAge ?? 0))
+	};
+	told.set(state, { key, as });
+	return as;
+}
+
+/** `warningsAsOf` for every country a page keeps; the last map again when none changed. */
+export function asOfClock<T extends Partial<KeptWarnings>>(): (
+	stored: ReadonlyMap<string, T>,
+	now: number
+) => ReadonlyMap<string, Now<T>> {
+	let last: ReadonlyMap<string, Now<T>> = new Map();
+	return (stored, now) => {
+		const next = new Map([...stored].map(([cc, state]) => [cc, warningsAsOf(state, now)] as const));
+		if (next.size === last.size && [...next].every(([cc, state]) => last.get(cc) === state)) return last;
+		return (last = next);
 	};
 }
 

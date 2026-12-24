@@ -181,13 +181,21 @@ class WidgetFlashAndStyleTest {
     val warn = Vigilance("w", "meteofrance", "Météo-France", "ORANGE", "wind", null, "Finistère", false, null, now - 3600, now + 12 * 3600, null, null, null, null, null, null)
     val copy = Snapshot(brest, basePoint(), emptyList(), false, vigilances = Vigilances(true, false, listOf(warn), null))
     val fresh = WidgetFlash.pick(BoardWidget.view("Brest", copy, now), french = true)
-    assertFalse(fresh.detail.orEmpty().startsWith("Données"))
+    assertEquals("Vent orange", fresh.title)
+    // Under three hours nothing changes: until when it lasts, no age.
+    val young = WidgetFlash.pick(BoardWidget.view("Brest", copy, now + 2 * 3600), french = true)
+    assertEquals("Vent orange", young.title)
+    assertTrue(young.detail.orEmpty().isNotEmpty())
     val later = now + 8 * 3600
     val v = BoardWidget.view("Brest", copy, later)
     val old = WidgetFlash.pick(v, french = true)
     assertEquals(WidgetFlash.Kind.WarningHigh, old.kind)
-    assertTrue(old.detail.orEmpty().startsWith("Données"))
-    assertEquals(v.age, RainFirst.notices(v, null, french = true).first().tail)
+    assertEquals("Vent orange · lue il y a 8\u00A0h", old.title)
+    assertEquals("lue il y a 8\u00A0h", RainFirst.notices(v, null, french = true).first().tail)
+    // A copy the API itself held for ten hours is as old as it is, though the phone has just read it.
+    val held = copy.copy(vigilances = Vigilances(true, true, listOf(warn), null, copyAgeS = 10 * 3600L))
+    assertTrue(WidgetFlash.pick(BoardWidget.view("Brest", held, now), french = true).title.endsWith("lue il y a 10\u00A0h"))
+    assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(held.vigilances, now, Vigil.isStale(held, now, false)).status)
     // Over, it goes, and the old copy tells no absence.
     val over = BoardWidget.view("Brest", copy, now + 13 * 3600)
     assertEquals(Vigil.State.Unread, over.warnings.state)

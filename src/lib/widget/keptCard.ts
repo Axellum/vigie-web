@@ -5,6 +5,7 @@
 // the grid is kept, never the exact place; a copy of another cell, another language, or older than `KEPT_MAX_AGE_S` is not
 // drawn.
 import type { Lang } from '../i18n';
+import { WARNINGS_SOURCE_MAX_AGE_S } from '../warningsRead';
 import type { CardAnswer, CardWarnings } from './homeCard';
 
 /** Where the browser keeps it. */
@@ -22,6 +23,8 @@ export interface KeptCard {
 	answer: CardAnswer;
 	/** The warnings matched against the place when it was kept; null when they were not known. */
 	warnings: CardWarnings | null;
+	/** Epoch seconds those were read; a copy without it counts from when it was kept. */
+	warningsReadAt?: number | null;
 }
 
 /** What the page posts to the app that shows it, for it to keep. */
@@ -43,16 +46,21 @@ export function usableKept(raw: unknown, cell: string, lang: Lang, now: number):
 
 /**
  * The warnings of a kept copy as they stand now: a warning past its end is left out, and the highest level follows. When the
- * copy did not know them (`max_level` null), nothing is told.
+ * copy did not know them (`max_level` null), or was read too long ago to tell an absence (`readAt`), none is told.
  */
-export function keptWarnings(w: CardWarnings | null, now: number): CardWarnings | null {
+export function keptWarnings(w: CardWarnings | null, now: number, readAt = now): CardWarnings | null {
 	if (!w) return null;
 	const vigilances = w.vigilances.filter((v) => !v.expires || Date.parse(v.expires) / 1000 > now);
 	if (w.max_level == null) return { ...w, server_utc: now, vigilances };
 	const order = ['none', 'yellow', 'orange', 'red'] as const;
 	const top = Math.max(0, ...vigilances.map((v) => order.indexOf(v.level as (typeof order)[number])));
-	return { ...w, server_utc: now, vigilances, max_level: order[top] };
+	const max = top === 0 && warningsTooOld(readAt, now) ? null : order[top];
+	return { ...w, server_utc: now, vigilances, max_level: max };
 }
+
+/** Read too long ago (epoch seconds) to tell that nothing else is in force. */
+export const warningsTooOld = (readAt: number, now: number): boolean =>
+	now - readAt > WARNINGS_SOURCE_MAX_AGE_S;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 type Host = { vigieKeptCard?: unknown; chrome?: { webview?: { postMessage(message: unknown): void } } };

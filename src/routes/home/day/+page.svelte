@@ -319,7 +319,8 @@
 					</li>{/each}
 			</ul>
 			<StaleWarnings {lang} countries={s.staleCountries} tone="hint" />
-		{:else if officialWord}<p class="muted">{tr(officialWord)}</p>{/if}
+		{:else if officialWord}<p class="muted">{tr(officialWord)}</p>
+			{#if s.unplaced.length}<StaleWarnings {lang} countries={s.staleCountries} tone="hint" />{/if}{/if}
 
 		{#if drawn}
 			{@const t = start + cursor * 3600}

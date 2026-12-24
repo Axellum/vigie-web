@@ -10,15 +10,21 @@
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { slug } from '#lib/transform.js';
 	import { travel } from '#lib/travel.js';
-	import { unread } from '#lib/warningsRead.js';
+	import { wallNow } from '#lib/wallClock.svelte.js';
+	import { unread, WARNINGS_SOURCE_MAX_AGE_S } from '#lib/warningsRead.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
 	const warnings = $derived(data.warnings?.warnings ?? []);
-	/** The API answered without having read the country's sources: an empty list then says nothing. */
-	const notRead = $derived(unread({ data: data.warnings ?? undefined }));
+	/** The API answered without having read the country's sources, or the page was left open too long: an empty list then says nothing. */
+	const notRead = $derived(
+		unread({
+			data: data.warnings ?? undefined,
+			old: data.fetchedAt != null && wallNow() / 1000 - data.fetchedAt > WARNINGS_SOURCE_MAX_AGE_S
+		})
+	);
 
 	const counts = $derived(
 		Object.fromEntries(LEVELS.map((l) => [l, warnings.filter((w) => w.level === l).length]))

@@ -58,15 +58,16 @@ import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
-import { keptOnFailure } from './staleCopy';
 import {
+	asOfClock,
 	keptWarnings,
 	staleWarnings,
+	warningsAsOf,
 	warningsFeed,
 	WARNINGS_REFRESH_MS,
-	WARNINGS_STALE_MS,
 	type WarningsFeed
 } from './warningsFeed';
+import { wallNow } from './wallClock.svelte';
 import { unread } from './warningsRead';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
@@ -129,7 +130,10 @@ export class PlaceState {
 	skyCredit = $state<string | null>(null);
 
 	// --- official warnings of the countries around the place -------------------------------------------
-	readonly countries = new SvelteMap<string, CountryState>();
+	/** As they were read; the page shows `countries`, what they are worth now. */
+	readonly stored = new SvelteMap<string, CountryState>();
+	readonly #asOf = asOfClock<CountryState>();
+	readonly countries = $derived(this.#asOf(this.stored, wallNow()));
 	readonly nearCountries = $derived(this.place ? countriesNear(this.place, this.served) : []);
 	readonly results = $derived.by(() => {
 		const out = new Map<string, ReturnType<typeof warningsAt>>();
@@ -568,8 +572,8 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			// Each minute of the page's clock, for the readings grown old while the page stayed open (`loadCountry` decides).
-			void this.now;
+			// Each minute, for the readings grown old while the page stayed open (`loadCountry` decides).
+			wallNow();
 			untrack(() => {
 				for (const cc of this.nearCountries)
 					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
@@ -756,27 +760,22 @@ export class PlaceState {
 
 	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
-		const previous = this.countries.get(cc);
+		const previous = this.stored.get(cc);
 		const now = Date.now();
 		// A page left open: past the bound the reading no longer tells an absence, so it is made again.
-		const past =
-			previous?.status === 'ok' &&
-			!keptOnFailure(previous.freshAt ?? previous.triedAt, now, WARNINGS_STALE_MS);
+		const past = previous?.status === 'ok' && warningsAsOf(previous, now).old === true;
 		if (previous && previous.status !== 'error' && !(past && now - (previous.triedAt ?? 0) >= OLD_RETRY_MS))
 			return;
 		// What is on show stays until the answer comes.
-		this.countries.set(
-			cc,
-			previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now }
-		);
+		this.stored.set(cc, previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now });
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
 			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
 			const kept = keptWarnings(previous, reading, Date.now());
-			this.countries.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
+			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
 		} catch {
-			this.countries.set(cc, { status: 'error' });
+			this.stored.set(cc, { status: 'error' });
 		}
 	}
 

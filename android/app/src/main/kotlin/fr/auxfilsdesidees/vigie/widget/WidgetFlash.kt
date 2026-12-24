@@ -84,7 +84,7 @@ object WidgetFlash {
       return Item(
         kind = Kind.WarningHigh,
         title = pill,
-        detail = view.age ?: view.warnings.until, // from an old copy, when it was read counts more than its end
+        detail = view.warnings.until,
         badge = if (level == "RED") (if (french) "Rouge" else "Red") else (if (french) "Orange" else "Orange"),
         tone = if (level == "RED") "red" else "orange",
         tap = Tap.Warnings,
@@ -114,7 +114,7 @@ object WidgetFlash {
       return Item(
         kind = Kind.WarningLow,
         title = yellow,
-        detail = view.age ?: view.warnings.until, // from an old copy, when it was read counts more than its end
+        detail = view.warnings.until,
         badge = if (french) "Jaune" else "Yellow",
         tone = "yellow",
         tap = Tap.Warnings,

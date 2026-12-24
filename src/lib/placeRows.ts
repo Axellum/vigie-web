@@ -10,7 +10,7 @@ import {
 	droughtSeverityTone,
 	droughtWaterBreakdown
 } from './drought';
-import { number } from './format';
+import { dateTimeWords, number } from './format';
 import { t, tOr, type Key, type Lang } from './i18n';
 import { rank } from './levels';
 import { placeFormat } from './placeFormat';
@@ -145,9 +145,13 @@ const several = (lang: Lang, key: 'hazards' | 'spots', n: number) =>
 
 function warnings(s: RowsInput): RowAnswer {
 	const { lang } = s;
+	const oldest = Math.min(...s.staleCountries.flatMap((c) => (c.readAt != null ? [c.readAt] : [])));
 	const note = notes([
 		s.official !== 'failed' && s.failed.length > 0 && t(lang, 'row.someFailed'),
-		s.staleCountries.length > 0 && t(lang, 'row.stale')
+		s.staleCountries.length > 0 &&
+			(Number.isFinite(oldest)
+				? t(lang, 'point.lastRead', { time: dateTimeWords(lang, oldest) })
+				: t(lang, 'row.stale'))
 	]);
 	switch (s.official) {
 		case 'loading':

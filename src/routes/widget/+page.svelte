@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { pointCredits } from '#lib/credits.js';
-	import { dateTimeWords } from '#lib/format.js';
+	import { dateTime } from '#lib/format.js';
 	import { snapToGrid } from '#lib/near.js';
 	import { creditOf } from '#lib/tv/model.js';
 	import CardWidget from '#lib/widget/components/CardWidget.svelte';
@@ -14,7 +14,7 @@
 	import { copyAgeMs } from '#lib/swRoutes.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, cardWarnings, type CardAnswer } from '#lib/widget/homeCard.js';
-	import { keepCard, keptWarnings, readKept } from '#lib/widget/keptCard.js';
+	import { keepCard, keptWarnings, readKept, warningsTooOld } from '#lib/widget/keptCard.js';
 	import { rainView, vigilanceView } from '#lib/widget/model.js';
 	import { boardSize, parseWidgetPlace } from '#lib/widget/params.js';
 	import { labelOf, postToHost, widgetSummary } from '#lib/widget/summary.js';
@@ -79,7 +79,7 @@
 	);
 
 	/** When the warnings on show were read, if that is too long ago for them to pass as current. */
-	const vigilanceReadAt = $derived(
+	const liveReadAt = $derived(
 		vigilanceView(widget.official, widget.here, labelOf(lang), now).state === 'warnings'
 			? widget.oldReadAt
 			: null
@@ -94,7 +94,8 @@
 			vigilance: place
 				? vigilanceView(widget.official, widget.here, labelOf(lang), now, widget.officialAfter)
 				: null,
-			vigilanceReadAt,
+			vigilanceReadAt: liveReadAt ?? widget.readAt,
+			vigilanceOld: liveReadAt != null,
 			rain: place ? rainView(widget.w, now) : null,
 			weatherLoading: place != null && (widget.weather == null || widget.weather.status === 'loading'),
 			tempC: widget.w?.current?.tempC ?? null,
@@ -153,6 +154,18 @@
 					widget.officialAfter
 				)
 	);
+	// The warnings of the kept copy, while the page's own still load: an old copy tells no absence, and says when it was read.
+	const lastReadAt = $derived(kept ? (kept.warningsReadAt ?? kept.at) : null);
+	const lastWarnings = $derived(
+		kept && lastReadAt != null ? keptWarnings(kept.warnings, now, lastReadAt) : null
+	);
+	const vigilanceReadAt = $derived(
+		widget.official !== 'loading' || !usesCard
+			? liveReadAt
+			: lastReadAt != null && lastWarnings?.vigilances.length && warningsTooOld(lastReadAt, now)
+				? lastReadAt
+				: null
+	);
 	const shown = $derived(fresh ?? kept?.answer ?? null);
 	// Something of the kept copy is on screen: its answer, or its warnings while the page's own still load.
 	const showsKept = $derived(kept != null && (fresh == null || widget.official === 'loading'));
@@ -166,8 +179,7 @@
 					name,
 					lang,
 					answer: shown,
-					warnings:
-						widget.official !== 'loading' ? liveWarnings : kept ? keptWarnings(kept.warnings, now) : null
+					warnings: widget.official !== 'loading' ? liveWarnings : lastWarnings
 				})
 			: null
 	);
@@ -180,7 +192,15 @@
 		const key = `${cellKey}|${lang}|${fresh.read_utc}|${JSON.stringify(warnings)}`;
 		if (key === keptKey) return;
 		keptKey = key;
-		keepCard({ version: 1, cell: cellKey, lang, at: now, answer: fresh, warnings: liveWarnings });
+		keepCard({
+			version: 1,
+			cell: cellKey,
+			lang,
+			at: now,
+			answer: fresh,
+			warnings: liveWarnings,
+			warningsReadAt: widget.readAt
+		});
 	});
 
 	/** Reads the spot again. The spot on screen stays there while the new reading comes, and if it does not come. */
@@ -242,9 +262,9 @@
 </svelte:head>
 
 {#if mounted && vigilanceReadAt != null}
-	<!-- The card and the strip have no place for the age of a warning: said over their foot, only when it is an old one. -->
+	<!-- The card and the strip have no place for the age of a warning: said on a line of its own under them, which they leave free. -->
 	<p class="read-at {params.theme}" data-testid="widget-warnings-read-at">
-		{widgetText(lang, 'vigilanceReadAt', { time: dateTimeWords(lang, vigilanceReadAt) })}
+		{widgetText(lang, 'vigilanceReadAt', { time: dateTime(lang, vigilanceReadAt) })}
 	</p>
 {/if}
 {#if home}
@@ -252,6 +272,7 @@
 	     tooltip of credits: it covered the card in the flyout, and the card names its sources at the foot of its Day page. -->
 	<div
 		class="home"
+		class:footed={vigilanceReadAt != null}
 		data-ready={mounted && (cardReady || !place) ? 'yes' : 'no'}
 		data-kept={showsKept ? 'yes' : undefined}
 	>
@@ -271,6 +292,7 @@
 {:else}
 	<div
 		class="widget {params.theme} {size}"
+		class:footed={vigilanceReadAt != null}
 		class:board={params.frame === 'board'}
 		class:bare={params.frame === 'bare'}
 		class:carded={cardSize != null}
@@ -438,6 +460,9 @@
 		text-align: center;
 		color: #fff;
 		background: #10151c;
+	}
+	.footed {
+		bottom: 20px !important;
 	}
 	.read-at.light {
 		color: #10151c;

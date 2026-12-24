@@ -79,7 +79,14 @@
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
 	import { sourceName } from '#lib/sourceNames.js';
 	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
-	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
+	import {
+		asOfClock,
+		keptWarnings,
+		staleWarnings,
+		warningsFeed,
+		WARNINGS_REFRESH_MS
+	} from '#lib/warningsFeed.js';
+	import { wallNow } from '#lib/wallClock.svelte.js';
 	import { unread } from '#lib/warningsRead.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
@@ -342,14 +349,17 @@
 		data?: WarningsData;
 		/** Served from a copy the site could not read again (`staleWarnings`). */
 		stale?: boolean;
-		/** When the browser last read them fresh (`keptWarnings`). */
+		/** When they were last read fresh (`keptWarnings`). */
 		freshAt?: number;
 		/** Read too long ago to tell an absence. */
 		old?: boolean;
 		loadedAt: number;
 		boxes?: Map<string, Box>;
 	};
-	const countries = new SvelteMap<string, CountryState>();
+	/** As they were read; the page shows `countries`, what they are worth now. */
+	const stored = new SvelteMap<string, CountryState>();
+	const asOf = asOfClock<CountryState>();
+	const countries = $derived(asOf(stored, wallNow()));
 	let selection = $state<
 		| { kind: 'hazard'; id: string }
 		| { kind: 'zone'; cc: string; key: string }
@@ -1525,33 +1535,33 @@
 	});
 
 	async function loadCountry(cc: string) {
-		const previous = countries.get(cc);
+		const previous = stored.get(cc);
 		if (previous?.status === 'loading') return;
 		const age = previous ? Date.now() - previous.loadedAt : Infinity;
 		if (previous?.status === 'ok' && age < WARNINGS_REFRESH_MS) return;
 		if (previous?.status === 'error' && age < WARNINGS_RETRY_MS) return;
-		countries.set(cc, {
+		stored.set(cc, {
 			...(previous ?? {}),
 			status: previous?.data ? 'ok' : 'loading',
 			loadedAt: Date.now()
 		});
 		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
 		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
-		const kept = keptWarnings(countries.get(cc), reading, Date.now());
-		if (reading && kept) {
+		const kept = keptWarnings(stored.get(cc), reading, Date.now());
+		if (reading && kept?.data === reading.data) {
 			const boxes = new Map<string, Box>();
 			for (const [key, geometry] of Object.entries(reading.data.shapes)) {
 				const box = geometryBox(geometry);
 				if (box) boxes.set(key, box);
 			}
 			// Dated by when the browser received it: a reading shared with another asker is not newer than it is.
-			countries.set(cc, { status: 'ok', ...kept, loadedAt: reading.fetchedAt, boxes });
+			stored.set(cc, { status: 'ok', ...kept, loadedAt: reading.fetchedAt, boxes });
 		} else if (kept) {
-			// Not read again: the warnings on show stay, said old with their time; past the bound, those still in force.
-			countries.set(cc, { status: 'ok', ...kept, boxes: previous?.boxes, loadedAt: Date.now() });
+			// Not read again: the warnings on show stay, said old with their time.
+			stored.set(cc, { status: 'ok', ...kept, boxes: previous?.boxes, loadedAt: Date.now() });
 		} else {
 			// Never read: the list says that they could not be.
-			countries.set(cc, { status: 'error', loadedAt: Date.now() });
+			stored.set(cc, { status: 'error', loadedAt: Date.now() });
 		}
 	}
 
@@ -1631,15 +1641,20 @@
 	});
 	const cards = $derived(
 		places.map((p, i) => {
+			const country = borders ? countryAt(borders, p) : undefined;
 			const status = placeStatus(
 				p,
 				placeCountries[i].map((cc) => ({ cc, state: countries.get(cc) })),
-				borders ? countryAt(borders, p) : undefined,
+				country,
 				data.served
 			);
 			// Warnings from an old reading are never told without its time.
 			const old = staleWarnings(placeCountries[i], (cc) => countries.get(cc)).find(
-				(c) => c.readAt != null && status.kind === 'here' && status.warnings.some((w) => w.cc === c.cc)
+				(c) =>
+					c.readAt != null &&
+					(status.kind === 'here'
+						? status.warnings.some((w) => w.cc === c.cc)
+						: status.kind === 'country' && c.cc === country)
 			);
 			const line = placeLine(lang, status, now);
 			return {
@@ -2255,7 +2270,9 @@
 					hazardsDown = true;
 				}
 			}
-			for (const cc of visibleCountries) void loadCountry(cc);
+			// Those of the places followed and of the town on show too, wherever the map looks.
+			for (const cc of new Set([...visibleCountries, ...placeCountries.flat(), ...townCountries]))
+				void loadCountry(cc);
 		}, 60_000);
 		return () => {
 			clearInterval(tick);

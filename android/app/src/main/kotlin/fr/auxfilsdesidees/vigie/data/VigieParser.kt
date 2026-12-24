@@ -518,6 +518,7 @@ object VigieParser {
       disclaimer = root["disclaimer"].str(),
       serverUtc = root["server_utc"].long() ?: 0L,
       riversRead = WarningsRead.riversRead(sources),
+      copyAgeS = WarningsRead.copyAgeS(sources),
     )
   }
 

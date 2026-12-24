@@ -6,11 +6,15 @@
 	import { countryName, translator } from '#lib/i18n.js';
 	import { byLevelThenTime } from '#lib/levels.js';
 	import { warningRow } from '#lib/rows.js';
+	import { wallNow } from '#lib/wallClock.svelte.js';
+	import { WARNINGS_SOURCE_MAX_AGE_S } from '#lib/warningsRead.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
+	/** Not read by the API, or the page was left open too long: an empty list then says nothing. */
+	const notRead = $derived(data.notRead || wallNow() / 1000 - data.now > WARNINGS_SOURCE_MAX_AGE_S);
 	const rows = $derived(data.warnings.map(warningRow).sort(byLevelThenTime));
 </script>
 
@@ -36,11 +40,11 @@
 			</p>
 		{/if}
 	</header>
-	{#if data.notRead}
+	{#if notRead}
 		<p class="note">{tr('list.failedWarnings', { countries: name })}</p>
 	{/if}
 	{#if rows.length === 0}
-		{#if !data.notRead}<p>{tr('country.none')}</p>{/if}
+		{#if !notRead}<p>{tr('country.none')}</p>{/if}
 	{:else}
 		<CountryWarnings {lang} cc={data.cc} warnings={data.warnings} frame={data.box} now={data.now} />
 		<div class="list">

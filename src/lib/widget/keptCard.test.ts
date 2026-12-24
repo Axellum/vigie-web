@@ -73,6 +73,11 @@ describe('keptWarnings', () => {
 		expect(now.server_utc).toBe(NOW);
 		expect(keptWarnings({ ...w, vigilances: [w.vigilances[0]] }, NOW)!.max_level).toBe('none');
 	});
+	it('tells no absence when they were read over three hours ago, and keeps those in force', () => {
+		const old = NOW - 3 * 3600 - 1;
+		expect(keptWarnings({ ...w, max_level: 'none', vigilances: [] }, NOW, old)!.max_level).toBeNull();
+		expect(keptWarnings(w, NOW, old)!.max_level).toBe('yellow');
+	});
 	it('tells nothing when the copy did not know them', () => {
 		expect(keptWarnings(null, NOW)).toBeNull();
 		expect(keptWarnings({ ...w, max_level: null }, NOW)!.max_level).toBeNull();

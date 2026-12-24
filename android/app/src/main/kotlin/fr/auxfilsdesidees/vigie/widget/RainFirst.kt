@@ -348,7 +348,7 @@ object RainFirst {
     val warning = warning(v)
     if (warning?.high == true) {
       val item = WidgetFlash.pick(v, null, french)
-      out += Headline(v.warnings.title, warning.hazard, (v.age ?: v.warnings.until).orEmpty(), tone = item.tone, tap = item)
+      out += Headline(v.warnings.title, warning.hazard, (v.warnings.ago ?: v.warnings.until).orEmpty(), tone = item.tone, tap = item)
     }
     if (route != null) {
       val item = WidgetFlash.route(route, french)

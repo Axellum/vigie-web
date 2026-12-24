@@ -303,7 +303,11 @@
 							<span class="dot"></span>{tr(officialWord)}
 						</li>{/if}
 				</ul>
-				{#if s.here.length}<StaleWarnings {lang} countries={s.staleCountries} tone="hint" />{/if}
+				{#if s.here.length || s.unplaced.length}<StaleWarnings
+						{lang}
+						countries={s.staleCountries}
+						tone="hint"
+					/>{/if}
 				<a class="see" href="/near{hash}">{tr('start.seePlace')} ›</a>
 			</section>
 

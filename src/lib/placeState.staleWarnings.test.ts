@@ -44,6 +44,7 @@ const feedOf = (stale: boolean) =>
 	);
 
 describe('the warnings of a place from an old copy', () => {
+	afterEach(() => vi.useRealTimers());
 	it('are said country by country, with the time of their bulletin, as the site served them', async () => {
 		const fresh = state(PARIS);
 		expect(fresh.nearCountries).toContain('FR');
@@ -51,6 +52,7 @@ describe('the warnings of a place from an old copy', () => {
 		expect(fresh.countries.get('FR')?.status).toBe('ok');
 		expect(fresh.staleCountries).toEqual([]);
 
+		vi.useFakeTimers({ toFake: ['Date'], now: 1_797_800_060_000 });
 		const old = state(PARIS);
 		await old.loadCountry('FR', feedOf(true));
 		expect(old.staleCountries).toEqual([{ cc: 'FR', generated: 1_797_800_000 }]);
@@ -77,7 +79,7 @@ describe('the warnings of a place whose sources the API could not read', () => {
 	const read = (missing: string) => {
 		const ps = state({ lat: 48.58, lon: 7.75 });
 		for (const cc of ps.nearCountries)
-			ps.countries.set(cc, { status: 'ok', data: cc === missing ? unread(cc) : data(cc), stale: false });
+			ps.stored.set(cc, { status: 'ok', data: cc === missing ? unread(cc) : data(cc), stale: false });
 		return ps;
 	};
 
@@ -116,6 +118,8 @@ describe('a page left open, or opened without a network', () => {
 		await all(down);
 		expect(ps.countries.get('FR')?.stale).toBe(false);
 		vi.setSystemTime(T0 + WARNINGS_STALE_MS + 1000);
+		// Before any new reading: a tab opened again in the morning.
+		expect(ps.official).toBe('failed');
 		await all(down);
 		expect(ps.official).toBe('failed');
 		expect(ps.staleCountries).toEqual([]);

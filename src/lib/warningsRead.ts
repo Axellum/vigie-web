@@ -13,26 +13,40 @@ const SINGLE_HAZARD: ReadonlySet<string> = new Set(['vigicrues', 'tsunami']);
 /** The same for a service of the WMO's exchange, known by its id: NVE in Norway (floods, landslides, avalanches). */
 const SINGLE_HAZARD_IDS: ReadonlySet<string> = new Set(['no-nve-xx']);
 
-const answered = (c: Coverage): boolean =>
+const answered = (c: Coverage, sinceS: number): boolean =>
 	c.status === 'ok' ||
-	(c.status === 'stale' && c.fetchedAgeS != null && c.fetchedAgeS <= WARNINGS_SOURCE_MAX_AGE_S);
+	(c.status === 'stale' && c.fetchedAgeS != null && c.fetchedAgeS + sinceS <= WARNINGS_SOURCE_MAX_AGE_S);
 
-/**
- * True when at least one general source of the country answered, or its last copy is recent enough. The single-hazard sources
- * count only when the country has no other. Without any `coverage` nothing tells that a source failed: read.
- */
-export function warningsRead(coverage: readonly Coverage[] | undefined): boolean {
-	if (!coverage?.length) return true;
+/** The sources that tell of every hazard; those of a single hazard when the country has no other. */
+const telling = (coverage: readonly Coverage[]): readonly Coverage[] => {
 	const general = coverage.filter(
 		(c) => !SINGLE_HAZARD.has(c.source) && !SINGLE_HAZARD_IDS.has(c.sourceId ?? '')
 	);
-	return (general.length ? general : coverage).some(answered);
+	return general.length ? general : coverage;
+};
+
+/**
+ * True when at least one general source of the country answered, or its last copy is recent enough. The single-hazard sources
+ * count only when the country has no other. Without any `coverage` nothing tells that a source failed: read. `sinceS`: how long
+ * ago the API said it, which ages its copies too.
+ */
+export function warningsRead(coverage: readonly Coverage[] | undefined, sinceS = 0): boolean {
+	if (!coverage?.length) return true;
+	return telling(coverage).some((c) => answered(c, sinceS));
+}
+
+/** The age (s) of the most recent copy among the sources that tell, when none of them answered; null when there is none. */
+export function copyAgeOf(coverage: readonly Coverage[] | undefined): number | null {
+	const sources = telling(coverage ?? []);
+	if (sources.some((c) => c.status === 'ok')) return null;
+	const ages = sources.flatMap((c) => (c.status === 'stale' && c.fetchedAgeS != null ? [c.fetchedAgeS] : []));
+	return ages.length ? Math.min(...ages) : null;
 }
 
 /** What a page keeps of a country's warnings. */
 interface Kept {
 	data?: Pick<WarningsData, 'coverage'>;
-	/** Last read too long ago, or never fresh, and not read again since (`keptWarnings`). */
+	/** Last read too long ago, or never fresh, and not read again since (`warningsAsOf`). */
 	old?: boolean;
 }
 

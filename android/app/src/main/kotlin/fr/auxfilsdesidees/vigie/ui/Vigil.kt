@@ -56,8 +56,20 @@ object Vigil {
   fun referenceServerUtc(snapshot: Snapshot): Long =
     snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.point.serverUtc
 
+  /**
+   * When the warnings of [snapshot] were really read: earlier than [referenceServerUtc] when the API itself only holds a copy
+   * too old to count as read.
+   */
+  fun readUtc(snapshot: Snapshot): Long = readUtc(snapshot.vigilances, referenceServerUtc(snapshot))
+
+  /** The same for the answer [v] the server dated [utc]. */
+  fun readUtc(v: Vigilances?, utc: Long): Long {
+    val copy = v?.takeIf { it.unavailable }?.copyAgeS ?: 0L
+    return if (utc > copy) utc - copy else utc
+  }
+
   /** Whether [snapshot] is too old or backed by a failed refresh to claim no warnings are in force. */
-  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(referenceServerUtc(snapshot), nowUtc, hasError)
+  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(readUtc(snapshot), nowUtc, hasError)
 
   /** The same for a read the server dated [refUtc] (0 or less: undated). */
   fun isStale(refUtc: Long, nowUtc: Long, hasError: Boolean): Boolean = hasError || (refUtc > 0L && nowUtc - refUtc >= Words.OLD_READ_S)
