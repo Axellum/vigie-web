@@ -155,6 +155,9 @@ class WidgetModelTest {
 
     assertEquals("Aucune vigilance en cours", WidgetModel.view("Lorient", snapshot(), server).warnings.title)
     assertEquals("Vigilances non lues", WidgetModel.view("Lorient", snapshot(vigilances = null), server).warnings.title)
+    // A copy the phone could not read again for more than three hours no longer says that nothing is in force.
+    assertEquals(Vigil.State.None, WidgetModel.view("Lorient", snapshot(), server + 3 * 3600).warnings.state)
+    assertEquals("Vigilances non lues", WidgetModel.view("Lorient", snapshot(), server + 3 * 3600 + 1).warnings.title)
     assertEquals(
       "Pas de vigilance officielle lue ici",
       WidgetModel.view("Lorient", snapshot(vigilances = Vigilances(false, false, emptyList(), null)), server).warnings.title,

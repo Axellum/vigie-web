@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.WarningsRead
 import fr.auxfilsdesidees.vigie.ui.RainHour
 import fr.auxfilsdesidees.vigie.ui.Sky
 import fr.auxfilsdesidees.vigie.ui.Vigil
@@ -119,6 +120,10 @@ object WidgetModel {
 
   internal fun warnings(s: Snapshot, nowUtc: Long): Warnings {
     val v = Vigil.view(s.vigilances, nowUtc)
+    val unread = Warnings(Vigil.State.Unread, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
+    // A copy this old no longer proves that nothing is in force; younger, the widget says its age beside.
+    val readUtc = Vigil.referenceServerUtc(s)
+    if (v.state == Vigil.State.None && readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) return unread
     return when (v.state) {
       Vigil.State.Warnings ->
         Warnings(
@@ -131,7 +136,7 @@ object WidgetModel {
         )
       Vigil.State.None -> Warnings(v.state, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0)
       Vigil.State.NoSource -> Warnings(v.state, null, Lang.pick("Pas de vigilance officielle lue ici", "No official warnings here"), null, "", 0)
-      Vigil.State.Unread -> Warnings(v.state, null, Lang.pick("Vigilances non lues", "Warnings unread"), null, "", 0)
+      Vigil.State.Unread -> unread
     }
   }
 

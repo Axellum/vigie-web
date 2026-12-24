@@ -203,6 +203,32 @@ class VigieParserTest {
   }
 
   @Test
+  fun `the warnings are read only when a general source of the place answered, or not long ago`() {
+    fun v(vararg sources: String) = VigieParser.vigilances("""{"countries":["FR"],"vigilances":[],"coverage":[${sources.joinToString(",")}]}""")
+    fun source(name: String, status: String, age: Long? = null, country: String = "FR") =
+      """{"source":"$name","country":"$country","status":"$status","fetched_age_s":$age}"""
+
+    // The rivers alone say nothing of the wind; and their silence does not hide what Météo-France says.
+    val riversOnly = v(source("meteofrance", "unavailable"), source("vigicrues", "ok", 30))
+    assertTrue(riversOnly.unavailable)
+    assertTrue(riversOnly.riversRead)
+    val noRivers = v(source("meteofrance", "ok", 30), source("vigicrues", "unavailable"))
+    assertFalse(noRivers.unavailable)
+    assertFalse(noRivers.riversRead)
+    // The European relay stands in for the national source.
+    assertFalse(v(source("meteofrance", "unavailable"), source("meteoalarm", "ok", 30)).unavailable)
+    // An old copy, up to three hours; of unknown age, never.
+    assertFalse(v(source("meteofrance", "stale", 3 * 3600L)).unavailable)
+    assertTrue(v(source("meteofrance", "stale", 3 * 3600L + 1)).unavailable)
+    assertTrue(v(source("meteofrance", "stale")).unavailable)
+    // At a border, each country counts.
+    assertTrue(v(source("meteofrance", "ok", 30), source("meteoalarm", "unavailable", country = "ES")).unavailable)
+    // An answer without coverage says nothing of a failure.
+    assertFalse(v().unavailable)
+    assertTrue(v().riversRead)
+  }
+
+  @Test
   fun `the catalogue keeps every spot with its point`() {
     val spots = VigieParser.catalogue(fixture("overview_three_spots.json"))
     assertEquals(3, spots.size)

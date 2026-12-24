@@ -1,7 +1,7 @@
 // Whether the official warnings of a country were read, from what the API says of each of its sources (`coverage`). The API
 // answers 200 with an empty list when every source failed, and keeps the last copy of a source that no longer answers for as
 // long as it has one: "nothing in force" may only be said once the sources that would tell have been read, and recently.
-// Pure functions. The Android app follows the same rule (`WarningsRead` in VigieParser.kt).
+// Pure functions. The Android app follows the same rule (`data/WarningsRead.kt`).
 import type { Coverage, WarningsData } from './types';
 
 /** An older copy of a source no longer proves that nothing is in force: the site's own bound for an old copy (staleCopy.ts). */
