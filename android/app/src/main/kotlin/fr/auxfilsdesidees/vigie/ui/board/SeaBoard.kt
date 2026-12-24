@@ -186,7 +186,7 @@ internal object SeaBoard {
         detail += Part(Units.windFigure(g), gustTone(g), bold = true)
       }
       dir(h0.windFromDeg)?.let { detail += Part(if (detail.isEmpty()) it else " · $it") }
-      tiles += Tile(key, Units.speed(v), "wind", h0.windFromDeg, detail)
+      tiles += Tile(key, Units.speed(v), WindScale.tileTone(v), h0.windFromDeg, detail)
     }
     if (onBaineCoast(b)) {
       baineWindow(b, now)?.let { w ->

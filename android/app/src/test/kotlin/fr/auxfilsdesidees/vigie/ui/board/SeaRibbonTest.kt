@@ -324,7 +324,7 @@ class SeaRibbonTest {
         hours.indices.flatMap { i -> listOf(beach, sunny).flatMap { b -> SeaBoard.tiles(b, SeaBoard.ribbonTime(hours, i, now), offset) } }
           .flatMap { t -> listOf(t.tone) + (t.key + t.detail).mapNotNull { it.tone } }
           .toSet()
-      assertTrue(tones.toString(), tones.containsAll(listOf("text", "wind", "orange", "sun")))
+      assertTrue(tones.toString(), tones.containsAll(listOf("text", "orange", "sun")) && tones.any { it.matches(Regex("wind[1-6]")) } && "wind" !in tones)
       for (tone in tones + listOf("green", "red", "yellow")) {
         val worst = pal.grounds.minOf { TempScale.contrast(tileInk(pal, tone), it) }
         assertTrue("$name $tone: ${"%.2f".format(worst)}", worst >= 4.5)

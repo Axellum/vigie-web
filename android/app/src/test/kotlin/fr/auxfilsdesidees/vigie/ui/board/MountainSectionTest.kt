@@ -342,7 +342,9 @@ class MountainSectionTest {
     assertEquals(-8.3, tiles[0].tempC!!, 1e-9)
     assertEquals("0°", tiles[1].value)
     assertEquals("km/h", tiles[2].unit)
-    assertEquals("wind", tiles[2].tone)
+    // the wind in the colour of its step, the ink of the text under the first
+    fun blown(kmh: Double) = MountainSection.tiles(hs[0].copy(windKmh = kmh), 1047, 2486)[2].tone
+    assertEquals(listOf("text", "wind1", "wind4", "wind6"), listOf(19.9, 20.0, 55.0, 90.0).map(::blown))
     LangRes.english()
     assertEquals("Wind (10${nb}m)", MountainSection.windKey())
     assertEquals("Snow down to the base", MountainSection.phase(hs[0]))

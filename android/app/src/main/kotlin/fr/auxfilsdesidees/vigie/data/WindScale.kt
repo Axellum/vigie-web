@@ -25,4 +25,7 @@ object WindScale {
 
   /** The step of a speed as the name of a tone of the boards (« wind3 »); null under the first. */
   fun tone(kmh: Double): String? = step(kmh).takeIf { it > 0 }?.let { "wind$it" }
+
+  /** The same for the value of a tile: the ink of its text under the first step. */
+  fun tileTone(kmh: Double): String = tone(kmh) ?: "text"
 }
