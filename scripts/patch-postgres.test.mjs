@@ -39,6 +39,14 @@ test('the published driver gets every correction', (t) => {
 	assert.deepEqual(read(dir), read(INSTALLED));
 });
 
+test('the check counts what is missing and writes nothing', (t) => {
+	const dir = published(t);
+	const before = read(dir);
+	assert.equal(patchPostgres(dir, { write: false }), EDITS.length);
+	assert.deepEqual(read(dir), before);
+	assert.equal(patchPostgres(INSTALLED, { write: false }), 0);
+});
+
 test('a text that is not there any more stops the installation, and nothing is written', (t) => {
 	const dir = published(t);
 	const last = EDITS[EDITS.length - 1];
