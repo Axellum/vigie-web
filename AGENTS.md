@@ -12,7 +12,7 @@ data provider: the API does, once for everybody. Read [`README.md`](README.md) a
 ## Commands
 
 ```
-npm ci                      # install the pinned dependencies
+npm ci                      # install the pinned dependencies, and correct the PostgreSQL driver (scripts/patch-postgres.mjs)
 npm run dev                 # dev server (VIGIE_API_URL must point to an API)
 npm run check               # svelte-check (types)
 npm run format:check        # prettier

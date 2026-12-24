@@ -12,6 +12,7 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"start": "node build",
+		"postinstall": "node scripts/patch-postgres.mjs --install",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"format": "prettier --write .",
