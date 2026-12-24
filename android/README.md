@@ -422,6 +422,8 @@ without alpha). The screenshots are the app as it runs, taken on a phone that fo
 caption on top and the status bar cut; the notifications drawn on the first one use the very sentences the server sends
 (`src/lib/i18n.ts`). A sentence of the listing promises only what the app does today: change it with the app.
 
+The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 characters at most), in French and, under `en-US/`, in English.
+
 ## Layout
 
 | File | Role |

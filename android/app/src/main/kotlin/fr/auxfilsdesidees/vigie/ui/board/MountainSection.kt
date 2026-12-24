@@ -292,7 +292,7 @@ internal object MountainSection {
     height(footWordTile(), footM, h.footC, h.footFeelsC)
     h.windKmh?.let { w ->
       val more = listOfNotNull(h.windDeg?.let(SeaBoard::from), h.gustKmh?.let { Lang.pick("rafales ${Units.windFigure(it)}", "gusts ${Units.windFigure(it)}") })
-      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), WindScale.tileTone(w))
+      out += NearbyBoard.Tile(windKey(), Units.windFigure(w), Units.windUnit(), more.joinToString("\n"), WindScale.tileTone(w), detailGustKmh = h.gustKmh)
     }
     return out
   }

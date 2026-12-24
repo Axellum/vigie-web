@@ -120,6 +120,10 @@ class SeaSurfTest {
     assertEquals("wind2", p.tiles[1].tone)
     assertEquals("NO · 254${nb}kW/m", p.tiles[0].detail.joinToString("") { it.text })
     assertEquals("rafales 79 · de mer", p.tiles[1].detail.joinToString("") { it.text })
+    // The gust written small on the same scale, the words around in the ink of the line; without one, the side of the wind alone.
+    assertEquals(listOf(null, "wind6", null), p.tiles[1].detail.map { it.tone })
+    val still = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(gustKmh = null) }), now, now, offset)
+    assertEquals(listOf("de mer"), still.tiles[1].detail.map { it.text })
     assertTrue(p.tiles[2].detail.joinToString("") { it.text }.startsWith("montante · pleine mer 1${nb}h${nb}30"))
     assertEquals("levé 2020-2022", p.tiles[3].detail.joinToString("") { it.text })
     // The survey: its years as the API gives them, its credit whole with its licence, not for navigation, under the section.

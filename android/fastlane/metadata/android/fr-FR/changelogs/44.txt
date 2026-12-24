@@ -1,0 +1,7 @@
+• Vent : une seule échelle de couleurs partout, de l'Accueil aux widgets.
+• Widgets : l'heure de la pluie, et une lecture plus fraîche au réveil du téléphone.
+• Carte : les vigilances officielles dans la fiche d'une ville.
+• Marées : le panneau se replie pour voir le bas de la carte.
+• Trajet : plus rien de coupé, même avec plusieurs étapes.
+• Frise des heures plus fluide sous le doigt.
+• Supprimer un lieu arrête aussi ses alertes.

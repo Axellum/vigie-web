@@ -8,7 +8,8 @@ COPY package.json package-lock.json ./
 COPY scripts/patch-postgres.mjs ./scripts/
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+# The packages the image keeps: the build stops if the driver among them is not the corrected one.
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund && node scripts/patch-postgres.mjs --check
 
 FROM docker.io/library/node:22-slim
 LABEL org.opencontainers.image.title="Vigie Web" \
