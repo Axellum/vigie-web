@@ -3,8 +3,8 @@
 # Run it again at will: what is installed and has not changed since is skipped.
 #
 #   bash scripts/cloud-setup.sh            the pinned packages (npm ci)
-#   bash scripts/cloud-setup.sh e2e        also Playwright's Chromium, for npm run test:e2e (not the specs of the map, which
-#                                          read OpenFreeMap and find no way out of a cloud session: the CI runs them)
+#   bash scripts/cloud-setup.sh e2e        also Playwright's Chromium, for npm run test:e2e (not the specs of the map: behind
+#                                          a proxy playwright.config.ts keeps them from OpenFreeMap. The CI runs them)
 #   bash scripts/cloud-setup.sh android    also the Android SDK, for android/gradlew (a JDK 17 or newer must be there)
 #
 # It reaches the npm registry; `e2e` also cdn.playwright.dev and Ubuntu's archive, `android` also dl.google.com. A cloud
@@ -57,10 +57,12 @@ if [ "${1:-}" = android ]; then
     rm -f "$archive"
   fi
   # The platform and build tools of android/README.md.
-  if [ ! -d "$sdk/platforms/android-37.0" ] || [ ! -d "$sdk/build-tools/36.0.0" ]; then
+  if [ ! -f "$sdk/platforms/android-37.0/package.xml" ] || [ ! -f "$sdk/build-tools/36.0.0/package.xml" ]; then
     (yes || true) | "$manager" --licenses >/dev/null
     "$manager" --install "platforms;android-37.0" "build-tools;36.0.0"
   fi
-  echo "sdk.dir=$sdk" >android/local.properties
+  # Only the line of the SDK: this file may hold others (android/README.md).
+  others=$(grep -v '^sdk\.dir=' android/local.properties 2>/dev/null || true)
+  printf '%s\n' ${others:+"$others"} "sdk.dir=$sdk" >android/local.properties
   echo "Android SDK: $sdk (android/local.properties points at it)"
 fi
