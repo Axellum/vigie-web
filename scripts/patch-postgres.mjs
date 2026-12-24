@@ -5,7 +5,8 @@
 // another caller waited, the connection is opened again for it and the lost transaction's next statements are written
 // outside any transaction. The edits below are the least that corrects it; src/lib/server/dbLost.db.test.ts fails without any
 // one of them. The 3.x versions after it (up to 3.4.11) have the same defect; 4.x is a rewrite that does not, and to move to
-// it is to remove this script, its test and its lines in the Containerfile.
+// it is to remove this script, its test, its `postinstall` in package.json, and its lines in the Containerfile and in
+// scripts/cloud-setup.sh.
 //
 // An edit that no longer finds its text stops the installation: another version of the driver has to be looked at. With
 // `--check` nothing is written, and a driver left as published is an error: the build of the image ends with it, since an
@@ -145,7 +146,7 @@ if (process.argv.includes('--install')) {
 	const missing = patchPostgres(INSTALLED, { write: false });
 	if (missing)
 		throw new Error(
-			`postgres ${VERSION}: ${missing} corrections are missing, npm ci did not run scripts/patch-postgres.mjs`
+			`postgres ${VERSION}: ${missing} of ${EDITS.length} corrections missing: scripts/patch-postgres.mjs did not run, or not whole`
 		);
 	console.log(`postgres ${VERSION}: corrected`);
 }

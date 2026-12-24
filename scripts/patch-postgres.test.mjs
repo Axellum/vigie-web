@@ -1,6 +1,7 @@
 // Tests of scripts/patch-postgres.mjs: node --test scripts/ (no network). They need the installed packages.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -45,6 +46,25 @@ test('the check counts what is missing and writes nothing', (t) => {
 	assert.equal(patchPostgres(dir, { write: false }), EDITS.length);
 	assert.deepEqual(read(dir), before);
 	assert.equal(patchPostgres(INSTALLED, { write: false }), 0);
+});
+
+test('--check, the command of the image, refuses the published driver and accepts the corrected one', (t) => {
+	const root = mkdtempSync(join(tmpdir(), 'vigie-image-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const script = join(root, 'scripts', 'patch-postgres.mjs');
+	mkdirSync(join(root, 'scripts'));
+	cpSync(join(import.meta.dirname, 'patch-postgres.mjs'), script);
+	cpSync(published(t), join(root, 'node_modules', 'postgres'), { recursive: true });
+	const run = (option) => spawnSync(process.execPath, [script, option], { encoding: 'utf-8' });
+
+	const refused = run('--check');
+	assert.equal(refused.status, 1);
+	assert.match(refused.stderr, /6 of 6 corrections missing/);
+
+	assert.equal(run('--install').status, 0);
+	const accepted = run('--check');
+	assert.equal(accepted.status, 0);
+	assert.match(accepted.stdout, /: corrected/);
 });
 
 test('a text that is not there any more stops the installation, and nothing is written', (t) => {
