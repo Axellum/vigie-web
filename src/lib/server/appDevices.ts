@@ -314,7 +314,10 @@ export async function deliverToAppDevice(
 	if (!row) return null;
 	const result = await sendFcmDetailed(row.fcm_token, message);
 	if (result.disposition === 'sent') {
-		await sql`update app_devices set last_sent_at = now(), failures = 0 where id = ${deviceId}`;
+		// The push has left: a database lost now does not hide it from the caller, which would send it again.
+		await sql`update app_devices set last_sent_at = now(), failures = 0 where id = ${deviceId}`.catch(
+			(e: Error) => console.error(`push: a device of the app was reached, not noted (${e.message})`)
+		);
 	} else if (result.disposition === 'gone') {
 		await sql`delete from app_devices where id = ${deviceId}`;
 		console.error(`push: a device of the app was removed (${result.status})`);

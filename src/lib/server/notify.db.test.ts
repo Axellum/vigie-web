@@ -18,6 +18,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import webpush from 'web-push';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CutLine } from './cutLine';
 import type { Alert } from './notify';
 
 const env: Record<string, string | undefined> = {};
@@ -1525,5 +1526,136 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		// The Pyrénées-Atlantiques: in the circle, not where the town is. The notification says which area, and how far.
 		expect(of(account, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 25 km de la zone\u00a0: Labenne']);
 		expect(of(app, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 10 km de\u00a0: Tarnos']);
+	});
+});
+
+// The line to the database is cut around a push (a restart of the database): the alert leaves once, neither twice nor never.
+describe('the connection to the database lost while an alert is sent', () => {
+	let line: CutLine;
+	let cutSql: postgres.Sql;
+
+	beforeEach(async () => {
+		line = new CutLine(Number(new URL(dbUrl).port));
+		cutSql = postgres(await line.listen(), { max: 2, connect_timeout: 10, onnotice: () => {} });
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+	afterEach(async () => {
+		await cutSql.end({ timeout: 1 });
+		await line.close();
+	});
+
+	const t0 = new Date(Date.UTC(2026, 11, 4, 12, 0, 0));
+	const after = (seconds: number) => new Date(t0.getTime() + seconds * 1000);
+	/** One pass of the sending loop of the site; a pass that fails is logged, and the next one comes. */
+	const pass = (now: Date) =>
+		dispatchDeliveries(cutSql, { now: () => now, jitter: () => 0 }).catch((e: Error) => e);
+
+	/** An alert waits in the queue; `sent` holds the tokens of the phones that got it, `onPush` runs as a push leaves. */
+	async function queued(onPush: (sent: string[]) => void = () => {}) {
+		const sent: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				sent.push((JSON.parse(String(init.body)) as { message: { token: string } }).message.token);
+				onPush(sent);
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+		await matchAndNotify(sql, {
+			now: () => t0,
+			dispatch: false,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({
+				alerts: [makeAlert({ key: 'w:FR:cut', level: 'RED', expiresAt: after(3600) })],
+				complete: true
+			})
+		});
+		return sent;
+	}
+	const state = async () => {
+		const [row] = await sql<{ status: string; outcome: string }[]>`
+			select d.status, a.outcome from notification_deliveries d join zone_alerts a on a.alert_key = d.alert_key`;
+		return { ...row };
+	};
+
+	it.each([
+		['while it is claimed', { asked: "set status = 'sending'", how: 'closed' as const }, 0],
+		// The claim is written, and the site does not know it: it waits for the end of the claim.
+		['before the answer to its claim', { answered: 'COMMIT\0', how: 'closed' as const }, 100]
+	])('%s: nothing left yet, and it leaves later, once', async (_, trap, later) => {
+		const { token } = await seedBaselinedDeviceZone();
+		const sent = await queued();
+		line.trap = trap;
+		expect(await pass(t0)).toBeInstanceOf(Error);
+		expect(sent).toEqual([]);
+		expect(await pass(after(later))).toBe(1);
+		expect(sent).toEqual([token]);
+		expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+		expect(await pass(after(1000))).toBe(0);
+		expect(sent).toEqual([token]);
+	});
+
+	describe.each([
+		['as the phone is noted as reached', { asked: 'set last_sent_at', how: 'closed' as const }],
+		['as its outcome is written', { asked: "set status = 'sent'", how: 'closed' as const }],
+		['as its outcome is written, by a reset', { asked: "set status = 'sent'", how: 'reset' as const }],
+		['before the answer to its outcome', { answered: 'COMMIT\0', how: 'closed' as const }]
+	])('%s', (_, trap) => {
+		it('a phone of the app gets it once', async () => {
+			const { token } = await seedBaselinedDeviceZone();
+			const sent = await queued(() => (line.trap = trap));
+			await pass(t0);
+			expect(line.trap).toBeNull();
+			// After the end of the claim, when a delivery left without an outcome is taken again.
+			await pass(after(100));
+			await pass(after(1000));
+			expect(sent).toEqual([token]);
+			expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+		});
+
+		it('each phone of an account gets it once', async () => {
+			const { userId } = await seedBaselinedUserZone();
+			const tokens = [makeToken(), makeToken()];
+			for (const token of tokens) await saveNativeDevice(sql, userId, token);
+			const sent = await queued((all) => (line.trap = all.length === 2 ? trap : null));
+			await pass(t0);
+			expect(line.trap).toBeNull();
+			await pass(after(100));
+			await pass(after(1000));
+			expect(sent.sort()).toEqual(tokens.sort());
+			expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+		});
+	});
+
+	it('the database restarts for more than a second just after the push: it is not sent again', async () => {
+		const { token } = await seedBaselinedDeviceZone();
+		const sent = await queued(() => {
+			line.down = true;
+			line.cut('shut down');
+			setTimeout(() => (line.down = false), 1_500);
+		});
+		await pass(t0);
+		await pass(after(100));
+		expect(sent).toEqual([token]);
+		expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
+	}, 20_000);
+
+	it('the site stops while the database is away: it does not wait for it', async () => {
+		await seedBaselinedDeviceZone();
+		let pushed = () => {};
+		const left = new Promise<void>((resolve) => (pushed = resolve));
+		const sent = await queued(() => {
+			line.down = true;
+			line.cut('closed');
+			pushed();
+		});
+		const done = pass(t0);
+		await left;
+		const started = performance.now();
+		await cutSql.end({ timeout: 1 });
+		expect(await done).toBeInstanceOf(Error);
+		expect(performance.now() - started).toBeLessThan(4_000);
+		expect(sent).toHaveLength(1);
 	});
 });

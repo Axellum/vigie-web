@@ -251,11 +251,17 @@ export async function deliverToAccount(
 		console.error(`push: a device of an account failed (${res.status})`);
 	}
 
+	// The pushes have left: a database lost now does not hide them from the caller, which would send them again. A device that
+	// is gone and stays in the list says so again at the next push.
+	const notNoted = (e: Error) =>
+		console.error(`push: the devices of an account were reached, not noted (${e.message})`);
 	if (sentIds.length) {
-		await sql`update push_subscriptions set last_sent_at = now(), failures = 0 where id = any(${sentIds}::uuid[])`;
+		await sql`
+			update push_subscriptions set last_sent_at = now(), failures = 0
+			where id = any(${sentIds}::uuid[])`.catch(notNoted);
 	}
 	if (goneIds.length) {
-		await sql`delete from push_subscriptions where id = any(${goneIds}::uuid[])`;
+		await sql`delete from push_subscriptions where id = any(${goneIds}::uuid[])`.catch(notNoted);
 	}
 
 	return {

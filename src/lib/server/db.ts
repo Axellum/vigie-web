@@ -81,6 +81,11 @@ export class MigrationFailed extends Error {
  */
 const PASSING = new Set(['08', '40', '53', '57', '58']);
 
+/** True when the database refuses what it is asked: asked again, it would refuse again. */
+export function refused(e: unknown): e is postgres.PostgresError {
+	return e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2));
+}
+
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
 }
@@ -99,8 +104,7 @@ async function migrate(sql: Sql): Promise<void> {
 				await tx.unsafe(m.sql);
 			} catch (e) {
 				// The database refuses it: kept. Its connection lost, or the database unable to do it now: tried again.
-				if (e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2)))
-					throw new MigrationFailed(m.id, e);
+				if (refused(e)) throw new MigrationFailed(m.id, e);
 				throw e;
 			}
 			await tx.unsafe('insert into schema_migrations (id) values ($1)', [m.id]);
