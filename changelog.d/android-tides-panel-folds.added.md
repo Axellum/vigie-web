@@ -1,0 +1,1 @@
+- Android app: on the map, the panel of the tides folds down to its hours, by its handle, to leave the foot of the map in view.

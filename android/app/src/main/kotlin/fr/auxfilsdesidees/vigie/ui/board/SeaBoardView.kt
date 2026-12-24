@@ -279,7 +279,7 @@ private fun StarredTab(label: String, star: BeachStar, pal: BoardPalette, onSele
       Text(label, color = pal.chosenInk, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
     }
     Box(
-      Modifier.padding(end = 3.dp).width(26.dp).fillMaxHeight().clip(shape).clickable(role = Role.Button, onClickLabel = star.label, onClick = star.onClick).semantics { contentDescription = star.label },
+      Modifier.width(44.dp).fillMaxHeight().clip(shape).clickable(role = Role.Button, onClickLabel = star.label, onClick = star.onClick).semantics { contentDescription = star.label },
       contentAlignment = Alignment.Center,
     ) {
       Icon(painterResource(if (star.on) R.drawable.ic_star else R.drawable.ic_star_outline), null, tint = if (star.on) pal.yellow else pal.t2, modifier = Modifier.size(16.dp))

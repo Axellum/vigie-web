@@ -4,6 +4,8 @@ import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.ui.Vigil
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -42,7 +44,7 @@ class SeaMapSheetTest {
     val fetch: suspend (String) -> String = { url ->
       asked += url
       if (fails) throw java.io.IOException("offline")
-      fixture("point_lorient.json")
+      if ("/v1/vigilances" in url) fixture("vigilances_ajaccio.json") else fixture("point_lorient.json")
     }
     val gate = PointGate(clock = { now })
     val vm =
@@ -58,23 +60,80 @@ class SeaMapSheetTest {
     now = SeaMapViewModel.FRESH_MS - 1
     vm.open(SeaMapViewModel.Sheet.Town(town))
     advanceUntilIdle()
-    assertEquals(1, asked.size)
+    assertEquals(2, asked.size)
+    assertEquals(2, vm.towns.value.getValue(town.pointKey).warnings?.items?.size)
     // Ten minutes later, read again; a read that fails keeps the weather read before.
     now = SeaMapViewModel.FRESH_MS
     fails = true
     vm.open(SeaMapViewModel.Sheet.Town(town))
     advanceUntilIdle()
-    assertEquals(2, asked.size)
+    assertEquals(3, asked.size)
     val state = vm.towns.value.getValue(town.pointKey)
     assertTrue(state.failed)
     assertNotNull(state.point)
+    assertNotNull(state.warnings)
     // « Réessayer » reads it whatever its age.
     fails = false
     vm.retry()
     advanceUntilIdle()
-    assertEquals(3, asked.size)
+    assertEquals(5, asked.size)
     assertEquals(false, vm.towns.value.getValue(town.pointKey).failed)
-    assertTrue(asked.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
+    // The grid node, never the place itself. A weather that fails at once gives up the read of its warnings.
+    val (weather, warnings) = asked.partition { "/v1/point" in it }
+    assertEquals(3, weather.size)
+    assertTrue(weather.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
+    assertTrue(warnings.all { it.startsWith("https://api.test/v1/vigilances?lat=43.64&lon=-1.43&") })
+  }
+
+  @Test
+  fun `warnings that cannot be read leave the weather, and are asked again at the next opening`() = runTest {
+    var fails = true
+    var weather = 0
+    val fetch: suspend (String) -> String = { url ->
+      if ("/v1/vigilances" !in url) fixture("point_lorient.json").also { weather++ }
+      else if (fails) throw java.io.IOException("offline")
+      else fixture("vigilances_ajaccio.json")
+    }
+    val vm = SeaMapViewModel(SeaMapReader("https://api.test", "https://site.test", fetch = fetch), { emptyList() }, clock = { 0L }, work = UnconfinedTestDispatcher(testScheduler))
+    val town = Place("Capbreton", 43.642, -1.428)
+    vm.open(SeaMapViewModel.Sheet.Town(town))
+    advanceUntilIdle()
+    val unread = vm.towns.value.getValue(town.pointKey)
+    assertNotNull(unread.point)
+    assertNull(unread.warnings)
+    // The read is over and the weather is good: the sheet says « not read », never « none ».
+    assertEquals(false, unread.reading)
+    assertEquals(false, unread.failed)
+    assertEquals(Vigil.Status.Unread, Vigil.report(unread.warnings, 0, stale = false).status)
+    fails = false
+    vm.close()
+    vm.open(SeaMapViewModel.Sheet.Town(town))
+    advanceUntilIdle()
+    assertNotNull(vm.towns.value.getValue(town.pointKey).warnings)
+    // The weather, still fresh, was not read a second time.
+    assertEquals(1, weather)
+  }
+
+  @Test
+  fun `the weather shows without waiting for warnings that are late`() = runTest {
+    val late = CompletableDeferred<Unit>()
+    val fetch: suspend (String) -> String = { url ->
+      if ("/v1/vigilances" in url) {
+        late.await()
+        fixture("vigilances_ajaccio.json")
+      } else fixture("point_lorient.json")
+    }
+    val vm = SeaMapViewModel(SeaMapReader("https://api.test", "https://site.test", fetch = fetch), { emptyList() }, clock = { 0L }, work = UnconfinedTestDispatcher(testScheduler))
+    val town = Place("Capbreton", 43.642, -1.428)
+    vm.open(SeaMapViewModel.Sheet.Town(town))
+    advanceUntilIdle()
+    val waiting = vm.towns.value.getValue(town.pointKey)
+    assertNotNull(waiting.point)
+    assertTrue(waiting.reading)
+    late.complete(Unit)
+    advanceUntilIdle()
+    assertNotNull(vm.towns.value.getValue(town.pointKey).warnings)
+    assertEquals(false, vm.towns.value.getValue(town.pointKey).reading)
   }
 
   @Test

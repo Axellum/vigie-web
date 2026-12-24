@@ -192,7 +192,9 @@ as above with `vigie-db`. PostgreSQL stays on 18: a new major version needs a du
 podman exec -i vigie-db pg_restore -U vigie -d vigie --clean --if-exists < ~/vigie/backups/<file>
 ```
 
-The dumps are on the server's own disk: they protect against a mistake, not against the loss of the server.
+The dumps are on the server's own disk: they protect against a mistake, not against the loss of the server. For that, the
+latest one also goes to Google Drive every night, encrypted with GPG and kept less than 7 days
+(`oracle/bin/copier-comptes-drive`). One copy a day: what changed in the accounts since the last one is lost with the server.
 
 ### Off-site copy of the API's database
 
@@ -210,11 +212,11 @@ writes), compressed with zstd. Whatever the key asks for, only this runs, and `r
 terminal. The backup job checks each copy (`zstd -t`, `PRAGMA integrity_check`, an archive that is not empty) and
 keeps them 14 days.
 
-- The accounts' database is not copied there: its dumps stay on this server, so that a deleted account is still
-  gone from every copy within 7 days.
+- The accounts' database does not go with it: it has its own copy, encrypted and kept less than 7 days ("Backups" above),
+  so that a deleted account is still gone from every copy within 7 days.
 - `setup.sh` writes the admin account's keys over `authorized_keys` of `vigie`: after running it again, add this
   line back.
-- To restore a copy (not tried yet): `zstd -d vigie-api-<date>.db.zst -o vigie.db`, put `vigie.db` on this server,
+- To restore a copy (tried on another machine on 2026-12-20 and 2026-12-23): `zstd -d vigie-api-<date>.db.zst -o vigie.db`, put `vigie.db` on this server,
   then
 
 ```
@@ -223,3 +225,30 @@ podman run --rm -i -v vigie-api-data:/data --entrypoint sh localhost/vigie-api:c
   'cat >/data/vigie.db.new && rm -f /data/vigie.db-wal /data/vigie.db-shm && mv /data/vigie.db.new /data/vigie.db' <vigie.db
 systemctl --user start vigie-api
 ```
+
+### When the server is lost
+
+What has to exist somewhere else beforehand: the two copies above and a way to read them without the server, the private key
+of the accounts' copy, and every value the server was given by hand. The dumps hold none of these:
+
+- the Podman secrets: the FIRMS key, the admin token, the two VAPID keys and the Firebase service account. New VAPID keys lose
+  every browser's subscription; the password of the database is made again by `deploy.sh secrets`;
+- `~/vigie/api.env`, `web.env` and `caddy.env`, which `deploy.sh files` never writes, and `~/vigie/sites/`.
+
+Then, on the new server: "First install" up to `db`, the secrets, the three `.env` files, the accounts, the API's archive,
+`api`, `web`, `caddy`, and the DNS records last. To restore the accounts, before `web` starts for the first time (it would
+create the tables itself):
+
+```
+gpg --decrypt comptes-<date>.dump.gpg >accounts.dump      # where the private key is, then delete the clear file
+podman exec -i vigie-db pg_restore -U vigie -d vigie --single-transaction --exit-on-error <accounts.dump
+```
+
+Two checks that `status: ok` does not make:
+
+- `/v1/health` answers `ok` with every source it can read, and leaves out those switched off for want of a setting. Without the
+  keys and the addresses of `api.env`, 26 sources were off, the French warnings and radar first, and `status` was still `ok`:
+  read `disabled_sources`, where only `travel_au` belongs.
+- The rain and the weather of France come from the vigie-meteo gateway, another repository with its own keys
+  (`VIGIE_METEO_GATEWAY_URL`): the API alone does not bring them back. Without the self-hosted Open-Meteo, the public one
+  answers, within its daily limit.

@@ -24,16 +24,21 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -100,6 +105,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -163,6 +169,7 @@ import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.NamingForm
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
+import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
@@ -211,6 +218,7 @@ import org.maplibre.android.maps.Style
  * draws it, or the town's weather as the Accueil. Its star follows it ([Favourites]): the Accueil, the Mer tab and the
  * widgets read it, and a note says where it went, with « Annuler » for six seconds.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeaMapScreen(
   viewModel: SeaMapViewModel,
@@ -271,6 +279,8 @@ fun SeaMapScreen(
   // The map's menu, over the foot of the map: open or not, on its first page (null) or one of its pages.
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   var page by rememberSaveable { mutableStateOf<MenuPage?>(null) }
+  // The bar of the tides taken down to its hours, to see the foot of the map.
+  var tideFolded by rememberSaveable { mutableStateOf(false) }
   // Where the wind's badges were laid out last: the view and the zoom (again after each move, and while zooming).
   var windView by remember { mutableStateOf<Pair<GeoBox, Double>?>(null) }
   // The phone's animations are off: nothing runs on the map by itself.
@@ -788,7 +798,26 @@ fun SeaMapScreen(
 
     // Only the search at the top: every other control is under the menu's button, at the foot of the map.
     val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-    Column(Modifier.zIndex(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 6.dp)) {
+    // It stops over what is at the foot of the map: the phone's bar or keyboard, and with a trip its summary or, upright, the two
+    // buttons. It is drawn over them, and what it hid there could not be reached.
+    val summary = if (routeState.plan != null && sheet == null) routeBottomOverlayPx else 0
+    val typing = WindowInsets.isImeVisible
+    // What the phone's own bars leave of the window: on a recent Android, the size of the configuration counts them.
+    val window = LocalWindowInfo.current.containerSize
+    val phoneBars = WindowInsets.systemBars
+    val roomWidth = with(density) { (window.width - phoneBars.getLeft(this, LayoutDirection.Ltr) - phoneBars.getRight(this, LayoutDirection.Ltr)).toDp() }
+    val roomHeight = with(density) { (window.height - phoneBars.getTop(this) - phoneBars.getBottom(this)).toDp() }
+    // Sideways, the menu stands between the search and the round buttons, where the window is wide enough for both.
+    val besideMenu = roomWidth - MENU_WIDTH - MENU_SIDE
+    val barWidth = if (menuOpen && besideMenu >= 340.dp) minOf(540.dp, besideMenu) else 540.dp
+    val buttons = WindowInsets.navigationBars.add(WindowInsets(bottom = FOOT_BUTTONS)).getBottom(density)
+    val foot = WindowInsets(bottom = if (routeState.active) tripFoot(summary, buttons, wide = wide, typing = typing) else 0)
+    Column(
+      Modifier.zIndex(1f)
+        .fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).union(WindowInsets.ime).union(foot))
+        .padding(top = 6.dp)
+    ) {
       if (routeState.active) {
         RouteTopPanel(
           route = routeState,
@@ -797,13 +826,13 @@ fun SeaMapScreen(
           viewModel = viewModel,
           onMe = { lat, lon -> me = lat to lon },
           onNote = { msg -> note = Note(msg) },
-          modifier = if (wide) Modifier.widthIn(max = 520.dp) else Modifier,
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = minOf(520.dp, barWidth)) else Modifier),
         )
       } else {
         TopBar(
           viewModel = viewModel,
           onBack = onBack,
-          modifier = if (wide) Modifier.widthIn(max = 540.dp) else Modifier,
+          modifier = Modifier.weight(1f, fill = false).then(if (wide) Modifier.widthIn(max = barWidth) else Modifier),
           trailing = { RouteEntryChip(active = false) { viewModel.setRouteMode(true) } },
         ) { hit ->
           menuOpen = false
@@ -819,7 +848,7 @@ fun SeaMapScreen(
           )
         }
       }
-      if (pickHint && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
+      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
       // The foot of the search, where the towns' pills may begin.
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {
@@ -916,7 +945,7 @@ fun SeaMapScreen(
           RouteBottomSummary(routeState, viewModel, onNote = { msg -> note = Note(msg) })
         } else {
           // Sideways, the menu has the map's height but for the bars, its lines a little closer: all of them fit.
-          val menuHeight = LocalConfiguration.current.screenHeightDp.let { if (wide) it.dp - 40.dp else it.dp * 0.62f }
+          val menuHeight = if (wide) roomHeight - 16.dp else LocalConfiguration.current.screenHeightDp.dp * 0.62f
           val menu: @Composable (Modifier) -> Unit = { m ->
             CompositionLocalProvider(LocalMenuLine provides if (wide) 44.dp else 48.dp) {
             MapMenu(
@@ -958,7 +987,8 @@ fun SeaMapScreen(
                   page = MenuPage.Towns
                 }
               }
-              if (weather.timeline && rainShown) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+              // On a phone held sideways, a trip being asked takes its place; a tablet has room for both.
+              if (weather.timeline && rainShown && !(routeState.active && wide && roomHeight < 480.dp)) TimeBar(weather, viewModel.weather, Modifier.widthIn(max = 560.dp).fillMaxWidth())
               // Upright, the menu takes its place, and so does a trip being asked: there is no room for both.
               if (tide.on && !routeState.active && (wide || !menuOpen)) {
                 TideBar(
@@ -966,6 +996,8 @@ fun SeaMapScreen(
                   viewModel.tideField,
                   lightMap,
                   brief = wide,
+                  folded = tideFolded,
+                  onFold = { tideFolded = it },
                   onMore = {
                     menuOpen = true
                     page = MenuPage.Tides
@@ -1089,6 +1121,18 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
   }
 }
 
+/**
+ * What the trip's panel leaves free at the foot of the map, in pixels: its [summary] when there is one, else, upright, the round
+ * [buttons]. While [typing] it may cover them: over a keyboard there is no room for both, and the lines being filled come first.
+ */
+internal fun tripFoot(summary: Int, buttons: Int, wide: Boolean, typing: Boolean): Int =
+  when {
+    typing -> 0
+    summary > 0 -> summary
+    wide -> 0
+    else -> buttons
+  }
+
 internal enum class SheetSize {
   Compact,
   Short,
@@ -1185,7 +1229,7 @@ private fun SheetView(
       }
       if (sheet !is SeaMapViewModel.Sheet.RouteStop && sheet !is SeaMapViewModel.Sheet.Point && sheet !is SeaMapViewModel.Sheet.Port) {
         Box(
-          Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
+          Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !starring, role = Role.Button, onClick = onStar),
           contentAlignment = Alignment.Center,
         ) {
           if (starring) CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
@@ -1198,7 +1242,7 @@ private fun SheetView(
             )
         }
       }
-      Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = viewModel::close), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = viewModel::close), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_sheet_close), tint = VigieColors.Text3, modifier = Modifier.size(22.dp))
       }
     }
@@ -1389,6 +1433,8 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
   val p = t.point
   when {
     p != null -> {
+      // Not a word while they are being read: « not read » is said only once the read is over without them.
+      if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
       HomeBoardView(p, System.currentTimeMillis() / 1000)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
     }
@@ -1423,7 +1469,7 @@ private fun TopBar(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Round(R.drawable.ic_back, stringResource(R.string.back), onBack)
       Row(
-        Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp),
+        Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
@@ -1446,24 +1492,25 @@ private fun TopBar(
           )
         }
         if (text.isNotEmpty()) {
-          Icon(
-            painterResource(R.drawable.ic_close),
-            stringResource(R.string.map_search_clear),
-            tint = VigieColors.Text3,
-            modifier =
-              Modifier.size(20.dp).clickable(role = Role.Button) {
-                text = ""
-                closed = false
-                viewModel.search("")
-              },
-          )
-        }
+          // The cross 14 dp from the edge of the field, in the middle of all the end of the field: a cross of 20 dp is missed by a finger.
+          Box(
+            Modifier.size(width = 48.dp, height = 44.dp).clip(CircleShape).clickable(role = Role.Button) {
+              text = ""
+              closed = false
+              viewModel.search("")
+            },
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.map_search_clear), tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
+          }
+        } else Spacer(Modifier.size(14.dp))
       }
       trailing()
     }
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {
-      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp)) {
+      // Over the keyboard, whatever is left of the screen: the last lines are reached by scrolling.
+      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
         if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
         search.hits.forEach { hit ->
           Row(
@@ -1813,7 +1860,7 @@ private fun MenuRow(
       )
     }
     if (onOpen != null) {
-      Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(width = 48.dp, height = line).clip(CircleShape).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
       }
     } else Spacer(Modifier.size(8.dp))
@@ -2331,6 +2378,12 @@ private const val FAR = 1e6f
 /** The width of the map's menu. */
 private val MENU_WIDTH = 300.dp
 
+/** Sideways, what is right of the menu, the round buttons and the gaps, less the margin of the search. */
+private val MENU_SIDE = 68.dp
+
+/** The height of the two round buttons at the foot of the map, with their gaps. */
+private val FOOT_BUTTONS = 132.dp
+
 /** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
 private val LocalMenuLine = compositionLocalOf { 48.dp }
 
@@ -2361,7 +2414,7 @@ private val TOP_BAR = 150.dp
 /** The finger's reach around a touch, for a pin or a town's name. */
 private val TOUCH = 14.dp
 /** A pull of the handle longer than this, in pixels, changes the sheet's size. */
-private const val PULL = 40f
+internal const val PULL = 40f
 private const val NOTE_MS = 6_000L
 /** The weather layers are asked again, when old, this often while the map is shown. */
 private const val SYNC_MS = 60_000L

@@ -517,7 +517,7 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		await page.goto('/account');
 		await expect(page.getByText('Plage').first()).toBeVisible();
 
-		// Changing the radius of the place changes its zone; the question before a deletion says the alerts go on.
+		// Changing the radius of the place changes its zone; the question before a deletion says the alerts stop.
 		await page.goto('/me/places');
 		await page.setViewportSize({ width: 375, height: 812 });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -528,8 +528,22 @@ test('the alerts of a place are a zone: turned on, followed when the place chang
 		await expect(page.locator('.status')).toHaveText('Le lieu est modifié.');
 		expect((await zones())[0]).toMatchObject({ id: zone.id, radius_km: 50 });
 		await page.getByRole('button', { name: 'Supprimer Plage' }).click();
-		await expect(page.getByText('ses alertes continuent')).toBeVisible();
+		await expect(page.getByText('ses alertes s’arrêtent')).toBeVisible();
 		await page.getByRole('button', { name: 'Non, garder' }).click();
+
+		// Another place with its alerts, deleted: its zone goes with it, the one of the first place stays.
+		await sql.unsafe(`
+			with z as (insert into zones (id, user_id, name, kind, lat, lon, radius_km, kinds, geom)
+				values (gen_random_uuid(), '${user.id}', 'Port', 'circle', 43.68, -1.45, 25, '{VIGILANCE}',
+					ST_Buffer(ST_SetSRID(ST_MakePoint(-1.45, 43.68), 4326)::geography, 25000)::geography(Polygon, 4326)) returning id)
+			insert into places (id, user_id, name, kind, lat, lon, radius_km, zone_id, position)
+			select gen_random_uuid(), '${user.id}', 'Port', 'place', 43.68, -1.45, 25, id, 9 from z`);
+		await page.reload();
+		await page.getByRole('button', { name: 'Supprimer Port' }).click();
+		await page.getByRole('button', { name: 'Oui, supprimer' }).click();
+		await expect(page.locator('.status')).toContainText('supprimé');
+		await expect(page.getByRole('button', { name: 'Supprimer Port' })).toHaveCount(0);
+		expect((await zones()).map((z) => z.id)).toEqual([zone.id]);
 
 		// Off: the zone goes, the place stays.
 		await page.getByRole('button', { name: 'Alertes : oui · Plage' }).click();

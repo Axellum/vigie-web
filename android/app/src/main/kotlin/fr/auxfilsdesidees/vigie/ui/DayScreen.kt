@@ -172,7 +172,9 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
 
-  val goTo = { d: Long -> if (d != shown && d in days) onChoose(d, if (shown == today && cursor == start) null else Frise.sameHour(d, cursor, now, off)) }
+  val choose by rememberUpdatedState { d: Long -> if (d != shown && d in days) onChoose(d, if (shown == today && cursor == start) null else Frise.sameHour(d, cursor, now, off)) }
+  // One and the same at every hour chosen: the band of the days is then left alone while the finger slides on the frise.
+  val goTo = remember { { d: Long -> choose(d) } }
   Column(Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     DayTitle(shown, days, goTo)
   }

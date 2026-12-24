@@ -500,6 +500,9 @@ class SeaMapReader(
     return VigieParser.point(fetch("$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon)}&cell=0.01&compact=false"))
   }
 
+  /** The official warnings in force at [place] for its sheet, at the same 0.01° grid node. Without the gate: it shares `/v1/point` only. */
+  suspend fun vigilances(place: Place): Vigilances = VigieParser.vigilances(fetch(VigieRepository.vigilancesUrl(baseUrl, place)))
+
   /** The site's dark style, read now and kept for the next opening; an [Exception] when the answer is not a style. */
   suspend fun style(): String {
     val raw = fetch("$siteUrl/data/basemap/dark.json")

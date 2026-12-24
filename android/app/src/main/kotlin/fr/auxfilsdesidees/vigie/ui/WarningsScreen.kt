@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -47,14 +48,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 
 /**
  * The banner of the Accueil (sketch A, chosen by the author): the highest official warning of the place, the names of its
  * phenomena, until when, « +1 » when others are in force; touched, it opens [WarningsScreen]. Without a warning, one
- * discreet line, in the words of the site's widget. When data is stale or offline, never claims green all-clear.
+ * discreet line, in the words of the site's widget. When data is stale or offline, never claims green all-clear. [unfolded]: the
+ * details show under the banner ([TownWarnings]) and a touch folds them. [onOpen] null: there is nothing more to see.
  */
 @Composable
 internal fun WarningBanner(
@@ -62,7 +66,8 @@ internal fun WarningBanner(
   nowUtc: Long,
   offsetS: Int,
   readTime: String? = null,
-  onOpen: () -> Unit,
+  unfolded: Boolean = false,
+  onOpen: (() -> Unit)?,
 ) {
   val view = report.view
   when (report.status) {
@@ -89,14 +94,13 @@ internal fun WarningBanner(
           else -> stringResource(R.string.vigil_unknown_short)
         }
       val shape = RoundedCornerShape(22.dp)
-      val label = stringResource(R.string.vigil_open)
+      val label = stringResource(if (unfolded) R.string.vigil_hide else R.string.vigil_open)
       Column(
         Modifier.fillMaxWidth()
           .clip(shape)
           .background(VigieColors.Glass)
           .border(1.5.dp, VigieColors.GlassBorder, shape)
-          .clickable(role = Role.Button, onClick = onOpen)
-          .semantics { contentDescription = label }
+          .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen).semantics { contentDescription = label } else Modifier)
           .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
@@ -104,8 +108,7 @@ internal fun WarningBanner(
           Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
           Spacer(Modifier.width(8.dp))
           Text(text, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-          Spacer(Modifier.width(6.dp))
-          Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+          if (onOpen != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.padding(start = 6.dp).size(18.dp).rotate(if (unfolded) 90f else 0f))
         }
         if (report.expired.isNotEmpty()) {
           val labels = report.expired.map(Vigil::bannerLabel).distinct().joinToString(" · ")
@@ -127,14 +130,14 @@ internal fun WarningBanner(
   val color = VigieColors.warning(view.level)
   val shape = RoundedCornerShape(22.dp)
   val until = view.until?.let { Vigil.until(it, nowUtc, offsetS) } ?: stringResource(R.string.vigil_no_end)
-  val label = stringResource(R.string.vigil_open)
+  val label = stringResource(if (unfolded) R.string.vigil_hide else R.string.vigil_open)
   Column(
     Modifier.fillMaxWidth()
       .clip(shape)
       .background(VigieColors.Glass)
       .background(color.copy(alpha = 0.16f))
       .border(1.5.dp, color, shape)
-      .clickable(role = Role.Button, onClick = onOpen)
+      .clickable(enabled = onOpen != null, role = Role.Button) { onOpen?.invoke() }
       .semantics { contentDescription = label }
       .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -174,13 +177,34 @@ internal fun WarningBanner(
         )
       }
       Spacer(Modifier.width(6.dp))
-      Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
+      Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp).rotate(if (unfolded) 90f else 0f))
     }
     if (report.status == Vigil.Status.LastKnownWarnings) {
       val note = if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short)
       Text(note, color = VigieColors.Text2, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 28.dp))
     }
   }
+}
+
+/**
+ * The official warnings of a town, over its weather in the sheet of the map: the banner of the Accueil ([WarningBanner]). The town is not
+ * a place followed, so it has no page of its own: a touch unfolds the warnings under the banner, with their sources. [warnings] null: they
+ * could not be read. [fetchedAtUtc]: the phone's clock at the read; [failed]: the last read failed, what shows is older.
+ */
+@Composable
+internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, fetchedAtUtc: Long, failed: Boolean) {
+  val ref = warnings?.serverUtc?.takeIf { it > 0L } ?: point.serverUtc
+  val now = Vigil.effectiveNowUtc(rememberWallNowUtc(), ref, fetchedAtUtc)
+  val off = point.utcOffsetS
+  val report = Vigil.report(warnings, now, Vigil.isStale(ref, now, failed))
+  val cards = Vigil.credited(report)
+  var open by rememberSaveable(key) { mutableStateOf(false) }
+  val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
+  WarningBanner(report, now, off, readTime, unfolded = open && cards.isNotEmpty(), onOpen = if (cards.isEmpty()) null else ({ open = !open }))
+  if (!open || cards.isEmpty()) return
+  cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
+  Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(cards)))
+  Vigil.fullCredits(cards, warnings?.disclaimer, off).forEach { Credits(it) }
 }
 
 @Composable
@@ -277,10 +301,10 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val shown = Vigil.credited(report)
     if (shown.isNotEmpty()) {
       // One short French line, as the Home Assistant card writes it; the issuers' own credits (in English, with the date of
-      // their last update) stay one touch away, word for word.
+      // their last update) stay one touch away, word for word but for that date.
       BlockTitle(stringResource(R.string.vigil_sources))
       Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(shown)))
-      val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer)
+      val full = Vigil.fullCredits(shown, snap.vigilances?.disclaimer, off)
       if (full.isNotEmpty()) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         TextLink(stringResource(if (expanded) R.string.vigil_credit_fold else R.string.vigil_credit_full)) { expanded = !expanded }

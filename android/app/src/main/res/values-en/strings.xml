@@ -49,6 +49,7 @@
     <string name="vigil_no_end">no end time</string>
     <string name="vigil_open">View warning details</string>
     <string name="vigil_title">Warnings in %1$s</string>
+    <string name="vigil_hide">Hide the warnings</string>
     <string name="vigil_read">Read bulletin</string>
     <string name="vigil_fold">Hide bulletin</string>
     <string name="vigil_advice">Advice</string>
@@ -87,7 +88,7 @@
     <string name="settings_title">Settings</string>
     <string name="back">Back</string>
     <string name="place_remove_title">Remove %1$s?</string>
-    <string name="place_remove_text">Its spots and its alerts on this phone go with it. If it is in your Vigie account, it leaves it too; the alerts set on the website for this place go on. The account\'s home stays in it.</string>
+    <string name="place_remove_text">Its spots and its alerts on this phone go with it. If it is in your Vigie account, it leaves it too, and its alerts set on the website stop. The account\'s home stays in it.</string>
     <string name="place_remove_confirm">Remove</string>
     <string name="places_header">Followed places</string>
     <string name="places_hint">The selected place is shown on Home, Hours and Sea. On Home, swipe to switch between places, or touch its name. The pencil changes the name and the picture of a place; the house makes it my home, put first. The handle changes their order.</string>
@@ -592,6 +593,8 @@
     <string name="map_tides_view_when">When?</string>
     <string name="map_tides_view_range">How much?</string>
     <string name="map_tides_more">Understand these tides</string>
+    <string name="map_tides_fold">Make the tides’ panel smaller</string>
+    <string name="map_tides_unfold">Make the tides’ panel larger</string>
     <string name="map_tides_back">Other layers held back</string>
     <string name="map_tides_restore">Bring them back</string>
     <string name="map_tides_restored">Other layers shown</string>
