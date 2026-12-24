@@ -18,5 +18,8 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Local tooling
-.claude/
+# Local tooling, but for the skill the repository shares
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/cloud-change/
