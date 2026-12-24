@@ -690,6 +690,22 @@ describe('an alert of a rule in the outbox', () => {
 		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent']);
 	});
 
+	it('is not told with the newer one once its rain is there', async () => {
+		const id = await device(twoRains);
+		refusing = true;
+		await turn(twoRains, rain.t);
+		await second(twoRains, id);
+		await sql`
+			update alert_rules r set lead_minutes = 60, dry_since = ${at(rain, -40)}, read_at = ${at(rain, 12)}
+			from zones z where z.id = r.zone_id and r.device_id = ${id} and z.name = 'Vannes'`;
+		refusing = false;
+		// The run comes before the pass that finds the first one expired.
+		await turn(twoRains, rain.t + 16 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Pluie dans 24 min · Vannes');
+		expect(await history(id, rain.t + 17 * MIN)).toEqual(['sent', 'failed']);
+	});
+
 	it('takes the place of the one that waits in the ceiling of the day', async () => {
 		const id = await device(twoRains);
 		await sql`update alert_rules set lead_minutes = 60 where device_id = ${id}`;
@@ -721,6 +737,8 @@ describe('an alert of a rule in the outbox', () => {
 		await turn(rain, rain.t + 4 * MIN);
 		await turn(rain, rain.t + 8 * MIN);
 		expect(sends).toHaveLength(1);
+		// Once, not a line for each of the two.
+		expect(sends[0].notification.title).toBe('Pluie dans 10 min · Lorient');
 		expect(await queue()).toMatchObject([
 			{ status: 'cancelled', last_error: 'superseded' },
 			{ status: 'sent' }
