@@ -15,10 +15,13 @@ notes of the owner, no phone, and `gh pr` and `gh issue` refused (they ask Graph
 3. **Change and test.**
    - The site: `npm run check`, `npm run format:check`, `npm test`, `npm run build`,
      `node scripts/changelog.mjs --check --base origin/main`.
-   - A page: `bash scripts/cloud-setup.sh e2e`, then the specs that cover it (`CI=1 npm run test:e2e -- e2e/<name>.spec.ts`), and a
-     capture at 375 and 1280 px that you look at. The whole suite is long: the CI runs it. The specs of the map read OpenFreeMap: one
-     that fails for want of network here is for the CI to judge.
-   - `android/`: `bash scripts/cloud-setup.sh android`, then `./gradlew --console=plain testDebugUnitTest assembleDebug` in `android/`.
+   - A page without a map: `bash scripts/cloud-setup.sh e2e`, then the specs that cover it
+     (`CI=1 npm run test:e2e -- e2e/<name>.spec.ts`), and a capture at 375 and 1280 px that you look at.
+   - A page with a map: the base map (OpenFreeMap) does not load behind the proxy of a cloud session, so the specs that need it fail
+     there (`.wrap[data-ready]` never comes, or the console holds errors). The CI runs them; say in the pull request that you did not
+     see the map.
+   - `android/`: `bash scripts/cloud-setup.sh android`, then
+     `LC_ALL=C.UTF-8 ./gradlew --console=plain testDebugUnitTest assembleDebug` in `android/` (some tests have accents in their name).
      If the SDK cannot be reached, the workflow `Android` of the pull request builds and tests it.
 4. **Read your own diff** (`git diff origin/main`) for what must not be public: a key, the place where somebody lives, an address or
    a path of a private machine.

@@ -3,7 +3,8 @@
 # Run it again at will: what is installed and has not changed since is skipped.
 #
 #   bash scripts/cloud-setup.sh            the pinned packages (npm ci)
-#   bash scripts/cloud-setup.sh e2e        also Playwright's Chromium, for npm run test:e2e
+#   bash scripts/cloud-setup.sh e2e        also Playwright's Chromium, for npm run test:e2e (not the specs of the map, which
+#                                          read OpenFreeMap and find no way out of a cloud session: the CI runs them)
 #   bash scripts/cloud-setup.sh android    also the Android SDK, for android/gradlew (a JDK 17 or newer must be there)
 #
 # It reaches the npm registry; `e2e` also cdn.playwright.dev and Ubuntu's archive, `android` also dl.google.com. A cloud
