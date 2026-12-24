@@ -8,6 +8,7 @@
 // is shared only while it is younger than what the asker accepts, never when the server said it came from an old copy, and a
 // country the answer does not give is `null` (the asker keeps what it had, or shows nothing: never a guess).
 import { keptOnFailure, pageStaleMs } from './staleCopy';
+import { copyAgeMs } from './swRoutes';
 import type { WarningsData } from './types';
 
 /** How long a reading may stand in for a new request: the time the site keeps a country's warnings (`TTL_S.warnings`) as the map's. */
@@ -18,7 +19,7 @@ export interface WarningsReading {
 	data: WarningsData;
 	/** The site served it from an old copy: its refresh from the API failed. */
 	stale: boolean;
-	/** When the browser received it, in milliseconds (the browser's clock). */
+	/** When the browser received it, in milliseconds (the browser's clock); from the service worker's copy, when that was kept. */
 	fetchedAt: number;
 }
 
@@ -132,13 +133,16 @@ export class WarningsFeed {
 		this.#scheduled = false;
 		const codes = [...queue.keys()];
 		let batch: Batch | null = null;
+		let copyAge = 0;
 		try {
 			const response = await this.#fetch(warningsUrl(codes));
-			if (response.ok) batch = (await response.json()) as Batch;
+			copyAge = copyAgeMs(response.headers, this.#now());
+			// Without a network the service worker gives its last copy, of any age: past the bound, it is no reading.
+			if (response.ok && copyAge < WARNINGS_STALE_MS) batch = (await response.json()) as Batch;
 		} catch {
 			batch = null;
 		}
-		const received = this.#now();
+		const received = this.#now() - copyAge;
 		const failed = new Set(batch?.failed ?? []);
 		for (const [cc, resolve] of queue) {
 			const answer = batch?.countries?.[cc];

@@ -10,6 +10,7 @@
 	import { fit } from '#lib/widget/fit.js';
 	import { HA_CARD_URL } from '#lib/widget/haCard.js';
 	import { keptOnFailure, PAGE_STALE_MIN_MS } from '#lib/staleCopy.js';
+	import { copyAgeMs } from '#lib/swRoutes.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, cardWarnings, type CardAnswer } from '#lib/widget/homeCard.js';
 	import { keepCard, keptWarnings, readKept } from '#lib/widget/keptCard.js';
@@ -82,7 +83,9 @@
 			lang,
 			now,
 			name: place ? name : null,
-			vigilance: place ? vigilanceView(widget.official, widget.here, labelOf(lang), now) : null,
+			vigilance: place
+				? vigilanceView(widget.official, widget.here, labelOf(lang), now, widget.officialAfter)
+				: null,
 			rain: place ? rainView(widget.w, now) : null,
 			weatherLoading: place != null && (widget.weather == null || widget.weather.status === 'loading'),
 			tempC: widget.w?.current?.tempC ?? null,
@@ -106,10 +109,11 @@
 		if (!kept) answer = { key, status: 'loading' };
 		try {
 			const response = await fetch(`/data/card.json?lat=${at.lat}&lon=${at.lon}`);
-			if (!response.ok) throw new Error(String(response.status));
+			const copyAge = copyAgeMs(response.headers, Date.now());
+			if (!response.ok || copyAge >= PAGE_STALE_MIN_MS) throw new Error(String(response.status));
 			const value = (await response.json()) as CardAnswer;
 			if (cellKey === key)
-				answer = { key, status: 'ok', value, freshAt: value.stale ? kept?.freshAt : Date.now() };
+				answer = { key, status: 'ok', value, freshAt: value.stale ? kept?.freshAt : Date.now() - copyAge };
 		} catch {
 			if (cellKey === key && !keptOnFailure(kept?.freshAt, Date.now(), PAGE_STALE_MIN_MS))
 				answer = { key, status: 'error' };
@@ -131,7 +135,14 @@
 	const liveWarnings = $derived(
 		widget.official === 'loading'
 			? null
-			: cardWarnings(widget.official, widget.here, lang, now, widget.officialCredits.join(' · ') || null)
+			: cardWarnings(
+					widget.official,
+					widget.here,
+					lang,
+					now,
+					widget.officialCredits.join(' · ') || null,
+					widget.officialAfter
+				)
 	);
 	const shown = $derived(fresh ?? kept?.answer ?? null);
 	// Something of the kept copy is on screen: its answer, or its warnings while the page's own still load.

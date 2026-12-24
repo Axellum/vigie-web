@@ -11,6 +11,7 @@ import { countriesNear, countryAt, snapToGrid, warningsAt, type Borders, type Pl
 import { warningRow } from '../rows';
 import type { OfficialState } from '../sentence';
 import { keptOnFailure, PAGE_STALE_MIN_MS } from '../staleCopy';
+import { copyAgeMs } from '../swRoutes';
 import type { PointWeather } from '../types';
 import {
 	keptWarnings,
@@ -68,6 +69,10 @@ export class PlaceWidget {
 			return 'failed';
 		return 'none';
 	});
+	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */
+	readonly officialAfter = $derived<OfficialState>(
+		this.country && unread(this.countries.get(this.country)) ? 'failed' : 'none'
+	);
 	readonly officialCredits = $derived([
 		...new Set(
 			this.nearCountries.flatMap((cc) => {
@@ -149,14 +154,15 @@ export class PlaceWidget {
 					return;
 				}
 			}
-			if (!response.ok) throw new Error(String(response.status));
+			const copyAge = copyAgeMs(response.headers, Date.now());
+			if (!response.ok || copyAge >= PAGE_STALE_MIN_MS) throw new Error(String(response.status));
 			const value = await response.json();
 			if (this.cell && `${this.cell.lat},${this.cell.lon}` === key)
 				this.weather = {
 					key,
 					status: 'ok',
 					value,
-					freshAt: value?.stale ? kept?.freshAt : Date.now()
+					freshAt: value?.stale ? kept?.freshAt : Date.now() - copyAge
 				};
 		} catch {
 			if (this.weather?.key === key && !stays()) this.weather = { key, status: 'error' };

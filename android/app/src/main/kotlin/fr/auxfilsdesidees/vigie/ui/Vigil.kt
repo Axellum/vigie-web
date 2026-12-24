@@ -119,11 +119,13 @@ object Vigil {
         }
       return Report(view, status, emptyList())
     }
-    if (v == null || v.unavailable) return Report(view, Status.Unread, emptyList())
-    if (!v.covered) return Report(view, Status.NoSource, emptyList())
+    if (v == null) return Report(view, Status.Unread, emptyList())
+    // What was found is told first: sources not read ([Vigilances.unavailable]) may still have left warnings in force.
     if (view.live.isNotEmpty()) return Report(view, Status.LastKnownWarnings, emptyList())
     val ended = expired(v, nowUtc)
-    return if (ended.isNotEmpty()) Report(view, Status.ExpiredUnknown, ended) else Report(view, Status.StatusUnknown, emptyList())
+    if (ended.isNotEmpty()) return Report(view, Status.ExpiredUnknown, ended)
+    val status = if (v.unavailable) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
+    return Report(view, status, emptyList())
   }
 
   /** Warnings whose issuers should be credited in the UI (live warnings, or expired ones under [Status.ExpiredUnknown]). */

@@ -154,6 +154,8 @@ export class PlaceState {
 			return state?.status === 'error' || unread(state);
 		})
 	);
+	/** The API could not read the sources of the place's own country: no all-clear, whatever else is found. */
+	readonly unreadHere = $derived(this.country != null && unread(this.countries.get(this.country)));
 	/** The countries of the place whose warnings on show are an old copy: the card says so, with their time. */
 	readonly staleCountries = $derived(staleWarnings(this.nearCountries, (cc) => this.countries.get(cc)));
 	readonly official = $derived.by((): OfficialState => {
@@ -168,7 +170,7 @@ export class PlaceState {
 		if (this.nearCountries.some((cc) => this.countries.get(cc)?.status === 'error')) return 'failed';
 		if (this.unplaced.length) return 'unplaced';
 		// A neighbour whose sources did not answer is named beside (`failed`); the place's own country decides.
-		return unread(this.countries.get(this.country!)) ? 'failed' : 'none';
+		return this.unreadHere ? 'failed' : 'none';
 	});
 	readonly officialCredits = $derived([
 		...new Set(

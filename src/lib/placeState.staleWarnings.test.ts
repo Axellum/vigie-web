@@ -63,6 +63,7 @@ describe('the warnings of a place whose sources the API could not read', () => {
 		coverage: [
 			{
 				source: 'meteoalarm',
+				sourceId: null,
 				country: cc,
 				status: 'unavailable',
 				warningsInFeed: null,

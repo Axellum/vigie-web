@@ -243,6 +243,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 		const o = obj(c);
 		return {
 			source: str(o.source) ?? '',
+			sourceId: str(o.source_id),
 			country: str(o.country) ?? cc,
 			status: str(o.status) ?? 'unknown',
 			warningsInFeed: num(o.warnings_in_feed),

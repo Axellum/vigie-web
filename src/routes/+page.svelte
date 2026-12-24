@@ -1620,7 +1620,8 @@
 					: [];
 			})
 		);
-		return cardWarnings(state, here, lang, towns.now, [...credits].join(' · ') || null);
+		const after = country && unread(countries.get(country)) ? 'failed' : 'none';
+		return cardWarnings(state, here, lang, towns.now, [...credits].join(' · ') || null, after);
 	});
 	const cards = $derived(
 		places.map((p, i) => {

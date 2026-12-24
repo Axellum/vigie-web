@@ -130,6 +130,8 @@ export interface UncoveredCountry {
 
 export interface Coverage {
 	source: string;
+	/** Tells apart the services of one source (Norway has two). */
+	sourceId: string | null;
 	country: string;
 	status: string;
 	warningsInFeed: number | null;

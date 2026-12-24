@@ -223,6 +223,10 @@ class VigieParserTest {
     assertTrue(v(source("meteofrance", "stale")).unavailable)
     // At a border, each country counts.
     assertTrue(v(source("meteofrance", "ok", 30), source("meteoalarm", "unavailable", country = "ES")).unavailable)
+    // Norway's two services share a source name: the one of the floods and avalanches says nothing of the wind.
+    val norway = { id: String, status: String -> """{"source":"swic","source_id":"$id","country":"NO","status":"$status","fetched_age_s":30}""" }
+    assertTrue(v(norway("no-met-en", "unavailable"), norway("no-nve-xx", "ok")).unavailable)
+    assertFalse(v(norway("no-met-en", "ok"), norway("no-nve-xx", "unavailable")).unavailable)
     // An answer without coverage says nothing of a failure.
     assertFalse(v().unavailable)
     assertTrue(v().riversRead)

@@ -124,7 +124,7 @@
 	<p class="verdict">
 		{s.here.length
 			? tr('card.inForce', { n: s.here.length })
-			: s.official === 'none' || s.official === 'unplaced'
+			: s.official === 'none' || (s.official === 'unplaced' && !s.unreadHere)
 				? tr('card.noneHere')
 				: s.official === 'loading'
 					? tr('detail.loading')

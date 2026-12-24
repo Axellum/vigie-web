@@ -261,6 +261,16 @@ export function ageOf(headers: Pick<Headers, 'get'>, now: number): number {
 }
 
 /**
+ * How long ago, in milliseconds, the worker kept the answer a page received: 0 for one that comes from the network. Without a
+ * network the worker answers with its last copy whatever its age, and the body says nothing of it (`stale: false`): a page that
+ * tells how old its reading is, or drops it past a bound, counts from there.
+ */
+export function copyAgeMs(headers: Pick<Headers, 'get'>, now: number): number {
+	const kept = Number(headers.get(KEPT_AT));
+	return Number.isFinite(kept) && kept > 0 ? Math.max(0, now - kept) : 0;
+}
+
+/**
  * What to do with a request of `data` given the copy kept (its headers) and how the page asked: `copy` to answer with it,
  * `copy-then-refresh` to answer with it and fetch the next one, `network` to ask the network first (the copy, if any,
  * being the fallback). A page that asks the network itself (`cache: 'no-store'`, `'reload'`, `'no-cache'`) gets it.

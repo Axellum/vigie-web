@@ -5,6 +5,7 @@ import { unread, warningsRead, WARNINGS_SOURCE_MAX_AGE_S } from './warningsRead'
 
 const source = (name: string, status: string, fetchedAgeS: number | null = null): Coverage => ({
 	source: name,
+	sourceId: null,
 	country: 'FR',
 	status,
 	warningsInFeed: 0,
@@ -31,6 +32,12 @@ describe('whether the warnings of a country were read', () => {
 		// A country with no other source: they are its warnings.
 		expect(warningsRead([source('tsunami', 'ok', 30)])).toBe(true);
 		expect(warningsRead([source('tsunami', 'unavailable')])).toBe(false);
+	});
+
+	it('wants the weather service of Norway, not only the one of its floods and avalanches', () => {
+		const norway = (sourceId: string, status: string) => ({ ...source('swic', status, 30), sourceId });
+		expect(warningsRead([norway('no-met-en', 'unavailable'), norway('no-nve-xx', 'ok')])).toBe(false);
+		expect(warningsRead([norway('no-met-en', 'ok'), norway('no-nve-xx', 'unavailable')])).toBe(true);
 	});
 
 	it('takes the old copy of a source only while it is recent, and never one of unknown age', () => {

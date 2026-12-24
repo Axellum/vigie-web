@@ -471,7 +471,7 @@ object VigieParser {
     val root = Json.parseToJsonElement(text).obj()
     val sources =
       root["coverage"].arr().mapNotNull { it.objOrNull() }.map {
-        WarningsRead.Source(it["source"].str(), it["country"].str(), it["status"].str(), it["fetched_age_s"].long())
+        WarningsRead.Source(it["source"].str(), it["source_id"].str(), it["country"].str(), it["status"].str(), it["fetched_age_s"].long())
       }
     val items =
       root["vigilances"].arr().mapNotNull { it.objOrNull() }.map { v ->

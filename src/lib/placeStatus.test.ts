@@ -57,6 +57,7 @@ const unreadCountry = (warnings: WarningSummary[]) => ({
 	coverage: [
 		{
 			source: 'meteofrance',
+			sourceId: null,
 			country: 'FR',
 			status: 'unavailable',
 			warningsInFeed: null,

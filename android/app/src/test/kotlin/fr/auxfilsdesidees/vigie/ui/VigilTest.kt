@@ -165,6 +165,10 @@ class VigilTest {
     val live = Vigilances(true, false, listOf(warning("ORANGE", now - 3600, now + 3600)), null, now)
     assertEquals(Vigil.Status.Warnings, Vigil.report(live, now, stale = false).status)
     assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(live, now, stale = true).status)
+    // Sources not read may leave warnings that were found: they stay, old or not.
+    assertEquals(Vigil.Status.Warnings, Vigil.report(live.copy(unavailable = true), now, stale = false).status)
+    assertEquals(Vigil.Status.LastKnownWarnings, Vigil.report(live.copy(unavailable = true), now, stale = true).status)
+    assertEquals(Vigil.Status.ExpiredUnknown, Vigil.report(ended.copy(unavailable = true), now, stale = true).status)
 
     assertEquals(Vigil.Status.NoSource, Vigil.report(fixture("vigilances_rabat.json"), now, stale = true).status)
     assertEquals(Vigil.Status.Unread, Vigil.report(null, now, stale = true).status)
