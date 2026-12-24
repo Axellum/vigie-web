@@ -36,8 +36,11 @@
 			</p>
 		{/if}
 	</header>
+	{#if data.notRead}
+		<p class="note">{tr('list.failedWarnings', { countries: name })}</p>
+	{/if}
 	{#if rows.length === 0}
-		<p>{tr('country.none')}</p>
+		{#if !data.notRead}<p>{tr('country.none')}</p>{/if}
 	{:else}
 		<CountryWarnings {lang} cc={data.cc} warnings={data.warnings} frame={data.box} now={data.now} />
 		<div class="list">

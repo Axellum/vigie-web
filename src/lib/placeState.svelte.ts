@@ -59,6 +59,7 @@ import type { WindMap } from './wind';
 import { nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
 import { staleWarnings, warningsFeed, WARNINGS_REFRESH_MS, type WarningsFeed } from './warningsFeed';
+import { unread } from './warningsRead';
 
 /** What the state is made of: the place and its settings, and what every visitor loads with the page. */
 export interface PlaceInput {
@@ -146,7 +147,13 @@ export class PlaceState {
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
 	);
-	readonly failed = $derived(this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'error'));
+	/** The countries around whose warnings are not known: the site could not read them, or the API could not read their sources. */
+	readonly failed = $derived(
+		this.nearCountries.filter((cc) => {
+			const state = this.countries.get(cc);
+			return state?.status === 'error' || unread(state);
+		})
+	);
 	/** The countries of the place whose warnings on show are an old copy: the card says so, with their time. */
 	readonly staleCountries = $derived(staleWarnings(this.nearCountries, (cc) => this.countries.get(cc)));
 	readonly official = $derived.by((): OfficialState => {
@@ -158,8 +165,10 @@ export class PlaceState {
 			return 'nosource';
 		if (this.here.length) return 'warnings';
 		if (this.loading.length || this.country === undefined) return 'loading';
-		if (this.failed.length) return 'failed';
-		return this.unplaced.length ? 'unplaced' : 'none';
+		if (this.nearCountries.some((cc) => this.countries.get(cc)?.status === 'error')) return 'failed';
+		if (this.unplaced.length) return 'unplaced';
+		// A neighbour whose sources did not answer is named beside (`failed`); the place's own country decides.
+		return unread(this.countries.get(this.country!)) ? 'failed' : 'none';
 	});
 	readonly officialCredits = $derived([
 		...new Set(

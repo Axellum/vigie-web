@@ -9,6 +9,7 @@
 	import SpotView from '#lib/widget/components/SpotView.svelte';
 	import { fit } from '#lib/widget/fit.js';
 	import { HA_CARD_URL } from '#lib/widget/haCard.js';
+	import { keptOnFailure, PAGE_STALE_MIN_MS } from '#lib/staleCopy.js';
 	import { cardDrawsHome } from '#lib/widget/cardFit.js';
 	import { cardData, cardWarnings, type CardAnswer } from '#lib/widget/homeCard.js';
 	import { keepCard, keptWarnings, readKept } from '#lib/widget/keptCard.js';
@@ -41,7 +42,13 @@
 	const usesCard = $derived(home || wantsCard);
 	// The faces drawn by the card read the whole answer of the API first (`/data/card.json`): the site keeps its own reading of
 	// it too, so that the weather the widget reads for its summary at the same moment costs the API nothing more.
-	let answer = $state<{ key: string; status: 'loading' | 'ok' | 'error'; value?: CardAnswer } | null>(null);
+	let answer = $state<{
+		key: string;
+		status: 'loading' | 'ok' | 'error';
+		value?: CardAnswer;
+		/** When the browser last read it fresh (ms), not from an old copy of the site. */
+		freshAt?: number;
+	} | null>(null);
 	const cell = $derived(place ? snapToGrid(place) : null);
 	const cellKey = $derived(cell ? `${cell.lat},${cell.lon}` : null);
 	const answered = $derived(answer != null && answer.key === cellKey && answer.status !== 'loading');
@@ -87,7 +94,10 @@
 		if (mounted) postToHost(summary);
 	});
 
-	/** Reads the whole answer of the cell for the card. A new reading keeps the last good one until it comes. */
+	/**
+	 * Reads the whole answer of the cell for the card. The last good one stays until the new one comes, and when it fails, only
+	 * while under the bound of an old copy.
+	 */
 	async function loadAnswer(again = false) {
 		const at = cell,
 			key = cellKey;
@@ -98,9 +108,11 @@
 			const response = await fetch(`/data/card.json?lat=${at.lat}&lon=${at.lon}`);
 			if (!response.ok) throw new Error(String(response.status));
 			const value = (await response.json()) as CardAnswer;
-			if (cellKey === key) answer = { key, status: 'ok', value };
+			if (cellKey === key)
+				answer = { key, status: 'ok', value, freshAt: value.stale ? kept?.freshAt : Date.now() };
 		} catch {
-			if (cellKey === key && !kept) answer = { key, status: 'error' };
+			if (cellKey === key && !keptOnFailure(kept?.freshAt, Date.now(), PAGE_STALE_MIN_MS))
+				answer = { key, status: 'error' };
 		}
 	}
 	// The card is put on the page once its data are there: the answer, and the warnings matched against the place (or after a

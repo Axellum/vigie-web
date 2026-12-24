@@ -56,3 +56,38 @@ describe('the warnings of a place from an old copy', () => {
 		expect(old.staleCountries).toEqual([{ cc: 'FR', generated: 1_797_800_000 }]);
 	});
 });
+
+describe('the warnings of a place whose sources the API could not read', () => {
+	const unread = (cc: string): WarningsData => ({
+		...data(cc),
+		coverage: [
+			{
+				source: 'meteoalarm',
+				country: cc,
+				status: 'unavailable',
+				warningsInFeed: null,
+				warningsNotMatchable: null,
+				fetchedAgeS: null,
+				note: null
+			}
+		]
+	});
+	// Beside the Rhine: two countries around.
+	const read = (missing: string) => {
+		const ps = state({ lat: 48.58, lon: 7.75 });
+		for (const cc of ps.nearCountries)
+			ps.countries.set(cc, { status: 'ok', data: cc === missing ? unread(cc) : data(cc), stale: false });
+		return ps;
+	};
+
+	it('are said as failed for its own country, and named beside for a neighbour', () => {
+		const own = read('FR');
+		expect(own.official).toBe('failed');
+		expect(own.failed).toEqual(['FR']);
+
+		const neighbour = own.nearCountries.find((cc) => cc !== 'FR')!;
+		const beside = read(neighbour);
+		expect(beside.official).toBe('none');
+		expect(beside.failed).toEqual([neighbour]);
+	});
+});

@@ -3,6 +3,7 @@ import { countryBox } from '#lib/geo.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, getWarnings, isServed } from '#lib/server/vigie.js';
 import { slug } from '#lib/transform.js';
+import { unread } from '#lib/warningsRead.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -27,6 +28,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		cc,
 		area,
 		warnings,
+		/** The API answered without having read the country's sources: an empty list then says nothing. */
+		notRead: unread({ data: result?.value.data }),
 		credits,
 		box: countryBox(cc),
 		copy,

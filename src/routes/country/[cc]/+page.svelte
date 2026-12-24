@@ -10,12 +10,15 @@
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { slug } from '#lib/transform.js';
 	import { travel } from '#lib/travel.js';
+	import { unread } from '#lib/warningsRead.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
 	const warnings = $derived(data.warnings?.warnings ?? []);
+	/** The API answered without having read the country's sources: an empty list then says nothing. */
+	const notRead = $derived(unread({ data: data.warnings ?? undefined }));
 
 	const counts = $derived(
 		Object.fromEntries(LEVELS.map((l) => [l, warnings.filter((w) => w.level === l).length]))
@@ -41,7 +44,7 @@
 <!-- Without an answer from the API the number of warnings is unknown: the description does not give one. -->
 <Seo
 	title={tr('country.title', { country: name })}
-	description={!data.warnings
+	description={!data.warnings || (notRead && !warnings.length)
 		? tr('country.title', { country: name })
 		: warnings.length
 			? tr('country.description', { country: name, n: warnings.length })
@@ -79,8 +82,11 @@
 
 		<CountryWarnings {lang} cc={data.cc} {warnings} hazards={data.hazards} frame={data.box} now={data.now} />
 
+		{#if notRead}
+			<p class="note">{tr('list.failedWarnings', { countries: name })}</p>
+		{/if}
 		{#if warnings.length === 0}
-			<p>{tr('country.none')}</p>
+			{#if !notRead}<p>{tr('country.none')}</p>{/if}
 		{:else}
 			<section class="block">
 				<h2>{tr('country.areas')}</h2>

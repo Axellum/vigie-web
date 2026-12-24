@@ -80,6 +80,7 @@
 	import { sourceName } from '#lib/sourceNames.js';
 	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
 	import { keptWarnings, staleWarnings, warningsFeed, WARNINGS_REFRESH_MS } from '#lib/warningsFeed.js';
+	import { unread } from '#lib/warningsRead.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
@@ -1561,7 +1562,9 @@
 	});
 
 	const loading = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'loading'));
-	const failedCountries = $derived(visibleCountries.filter((cc) => countries.get(cc)?.status === 'error'));
+	const failedCountries = $derived(
+		visibleCountries.filter((cc) => countries.get(cc)?.status === 'error' || unread(countries.get(cc)))
+	);
 	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
@@ -1607,7 +1610,7 @@
 		else {
 			const states = townCountries.map((cc) => countries.get(cc)?.status);
 			if (states.includes('loading') || states.includes(undefined) || country === undefined) return null;
-			state = states.includes('error') ? 'failed' : 'none';
+			state = states.includes('error') || (country && unread(countries.get(country))) ? 'failed' : 'none';
 		}
 		const credits = new Set(
 			townCountries.flatMap((cc) => {

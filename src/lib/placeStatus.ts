@@ -6,6 +6,7 @@ import { maxLevel, rank } from './levels';
 import { warningsAt, type Place } from './near';
 import { untilPhrase, warningLabel } from './sentence';
 import type { Level, WarningsData, WarningSummary } from './types';
+import { unread } from './warningsRead';
 
 /** What the page knows of one country's warnings: nothing yet, loading, read, or failed. */
 export type CountryWarnings = { status: 'loading' | 'ok' | 'error'; data?: WarningsData } | undefined;
@@ -23,7 +24,8 @@ export type PlaceStatus =
 /**
  * The status of a place from the covered countries near it (`countriesNear`) and their states, and from the
  * country it is in (`countryAt`: undefined while the borders load, null outside every country). The same order as
- * "near me": no source, the warnings here, loading, failed, the country's warnings without an area, nothing.
+ * "near me": no source, the warnings here, loading, failed, the country's warnings without an area, not read by the API
+ * (`unread`: said as failed, never as nothing in force), nothing.
  */
 export function placeStatus(
 	place: Place,
@@ -53,6 +55,7 @@ export function placeStatus(
 	if (near.some(({ state }) => state?.status === 'error')) return { kind: 'failed' };
 	if (unplaced.length)
 		return { kind: 'country', level: maxLevel(unplaced.map((w) => w.level)), n: unplaced.length };
+	if (near.some(({ cc, state }) => cc === country && unread(state))) return { kind: 'failed' };
 	return { kind: 'none' };
 }
 

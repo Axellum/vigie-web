@@ -134,6 +134,8 @@ export interface Coverage {
 	status: string;
 	warningsInFeed: number | null;
 	warningsNotMatchable: number | null;
+	/** How long ago the API last read the source, in seconds, when it answered; null: not said. */
+	fetchedAgeS: number | null;
 	note: string | null;
 }
 
