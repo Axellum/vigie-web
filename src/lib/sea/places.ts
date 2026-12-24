@@ -234,11 +234,15 @@ export function waterAround(
 	return classes.length ? classes : null;
 }
 
-/** The nearest places with a name of the groups of a page, whatever their kind. */
-export function nearestNamed(groups: readonly { places: SeaPlace[] }[], max: number): SeaPlace[] {
-	return groups
-		.flatMap((g) => g.places)
-		.filter((p) => hasName(p) && p.distanceKm != null)
+/** The nearest places with a name of the lists around a place, whatever their kind, the place `except` left out. */
+export function nearestNamed(
+	lists: readonly { places: SeaPlace[] }[],
+	max: number,
+	except: string | null = null
+): SeaPlace[] {
+	return lists
+		.flatMap((l) => l.places)
+		.filter((p) => hasName(p) && p.distanceKm != null && p.id !== except)
 		.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
 		.slice(0, max);
 }

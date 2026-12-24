@@ -276,6 +276,7 @@ describe('the places around a place', () => {
 		];
 		expect(nearestNamed(groups, 2).map((p) => p.id)).toEqual(['slipway-d-0004', 'port-a-0001']);
 		expect(nearestNamed(groups, 1).map((p) => p.id)).toEqual(['slipway-d-0004']);
+		expect(nearestNamed(groups, 2, 'slipway-d-0004').map((p) => p.id)).toEqual(['port-a-0001']);
 	});
 
 	const row = (name: string, km: number | null): SeaRow => ({

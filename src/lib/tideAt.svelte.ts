@@ -39,7 +39,8 @@ export class TideAt {
 		if (!at) return;
 		const key = `${at.lat},${at.lon}`;
 		this.#at = at;
-		if (this.state?.key === key) return;
+		// A tide that failed is taken from the page when the next one, of the same position, came with it.
+		if (this.state?.key === key && !(given && this.state.status === 'error')) return;
 		if (!given) {
 			void this.#load(key, at.lat, at.lon, false);
 			return;

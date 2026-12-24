@@ -113,6 +113,19 @@ describe('the "now" of a tide curve', () => {
 		expect(tide.value).not.toBeNull();
 	});
 
+	it('takes the tide of the page after a failure at the same position', async () => {
+		fetchEarly.mockResolvedValue({ status: 502, ok: false });
+		const tide = new TideAt();
+		const at = { lat: 46, lon: -1 };
+		tide.follow(at);
+		await flush();
+		expect(tide.state?.status).toBe('error');
+		tide.follow(at);
+		expect(fetchEarly).toHaveBeenCalledTimes(1);
+		tide.follow(at, { curve: curve(T0), at: T0 });
+		expect(tide.value?.now?.t).toBe(T0);
+	});
+
 	it('is written by the server when it is given, and left to the browser when it is not', () => {
 		const at = { lat: 46, lon: -1 };
 		const html = (given?: { curve: TideCurve | null; at: number }) =>

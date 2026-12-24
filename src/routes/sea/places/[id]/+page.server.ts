@@ -4,6 +4,7 @@ import {
 	groupByType,
 	isPlaceId,
 	MAX_PAGE,
+	nearestNamed,
 	NEARBY_KM,
 	type SeaPlaceAnswer,
 	type SeaPlaceList,
@@ -18,10 +19,13 @@ import {
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
+import { within } from '#lib/server/within.js';
 import type { GivenTide } from '#lib/tideAt.svelte.js';
 import type { PageServerLoad } from './$types';
 
 const PER_TYPE = 4;
+/** The longest the page waits for the tide, which the browser can ask for by itself. */
+const TIDE_WAIT_MS = 1500;
 
 /** The answer of a call, or undefined when the API did not answer (any other error goes up). */
 async function settled<T>(call: Promise<T>): Promise<T | undefined> {
@@ -38,7 +42,8 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 // is a 404 too. If the overview or the neighbours do not answer, the page keeps what it has and says so, and is kept one minute
 // only so that the next visit asks again. An old copy of any of them is said by the layout, with when it was read (`copy`), and
 // the page is then kept 30 s; the overview's `stale` is what the API says of its providers. The tide is in the page itself, for
-// a reader without a script and for a search engine; when it does not come, the browser asks for it.
+// a reader without a script and for a search engine; when it does not come in time, the page leaves without it
+// and the browser asks for it.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (!isPlaceId(params.id)) error(404, 'No such place');
 	let found;
@@ -58,22 +63,22 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			getSeaPlaces({
 				types: ['port', 'anchorage', 'dive'],
 				near: { ...at, radiusKm: NEARBY_KM.rare },
-				limit: 13
+				limit: MAX_PAGE
 			})
 		),
 		settled(
-			// All of them: the classes of the water around are counted over every site, not over the nearest ones.
+			// All of them, like the kinds above, so that no kind is missing: the classes of the water around are counted over every site, not over the nearest ones.
 			getSeaPlaces({
 				types: ['slipway', 'bathing'],
 				near: { ...at, radiusKm: NEARBY_KM.common },
 				limit: MAX_PAGE
 			})
 		),
-		settled(getTides(at.lat, at.lon))
+		within(settled(getTides(at.lat, at.lon)), TIDE_WAIT_MS)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
-	const failed = !seaOverview || lists.length < 2;
+	const failed = !seaOverview || lists.length < 2 || tides === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
@@ -93,6 +98,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		overview: seaOverview,
 		tide,
 		groups: groupByType(lists, PER_TYPE, answer.place.id),
+		nearest: nearestNamed(lists, 2, answer.place.id),
 		water: common ? waterAround(common.value, answer.place.id) : null,
 		nearbyFailed: lists.length < 2,
 		// Attribution of what the neighbours came from: the sources of the page of a place may differ from its neighbours'.

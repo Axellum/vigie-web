@@ -14,7 +14,7 @@
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
-	import { nearestNamed, NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
+	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
 	import {
 		dateLabel,
 		licenceText,
@@ -65,7 +65,7 @@
 	const activityName = $derived(activityText(lang, `activity.${active}`));
 
 	const uses = $derived(place.uses?.length ? place.uses.map((u) => t(`use.${u}`)).join(', ') : null);
-	const description = $derived(placeDescription(lang, place, nearestNamed(data.groups, 2)));
+	const description = $derived(placeDescription(lang, place, data.nearest));
 </script>
 
 <!-- A place without a name of its own ("slipway near Saint-Malo") is worth a visit, not a search result. -->
