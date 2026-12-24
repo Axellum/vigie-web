@@ -22,7 +22,7 @@ import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
 import { deliverToAppDevice } from './appDevices';
-import type { Query, Sql } from './db';
+import { refused, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
@@ -292,6 +292,10 @@ export function inQuietHours(timeZone: string | null, now = new Date()): boolean
 type Outcome = 'sent' | 'quiet' | 'baseline' | 'none' | 'failed' | 'pending';
 
 const CLAIM_LEASE_MS = 90_000;
+/** The waits before the outcome of a push is written again: the time of a restart of the database, and well within a claim. */
+const RECORD_RETRY_MS = [250, 1_000, 3_000, 8_000, 15_000];
+/** The codes of the driver for a pool that closeDb closed. */
+const STOPPING = new Set(['CONNECTION_ENDED', 'CONNECTION_DESTROYED']);
 const DISPATCH_BATCH_SIZE = 20;
 const SEND_CONCURRENCY = 5;
 const MAX_DISPATCH_BATCHES = 10;
@@ -380,6 +384,26 @@ async function markRouteOccurrenceOutcome(
 		update route_alert_occurrences set status = ${status}
 		where id = ${routeOccurrenceId}
 			and status = 'pending'`;
+}
+
+/**
+ * Writes what became of a push that has left. Were it not written, the delivery would be sent again at the end of its claim:
+ * when the connection to the database is lost (the database restarts), it is written again after each of RECORD_RETRY_MS.
+ * `write` only touches a delivery this pass still claims, so one written already, its answer lost, is left as it is.
+ */
+async function recordOutcome(sql: Sql, write: (tx: Query) => Promise<number>): Promise<number> {
+	for (const wait of RECORD_RETRY_MS) {
+		try {
+			return await sql.begin(write);
+		} catch (e) {
+			// Not for what would fail again: the database refuses it, the site is stopping (its pool is closed), or a fault here.
+			const code = (e as { code?: unknown }).code;
+			if (refused(e) || typeof code !== 'string' || STOPPING.has(code)) throw e;
+			console.error(`notify: the outcome of a push is not written yet (${code})`);
+		}
+		await new Promise((resolve) => setTimeout(resolve, wait));
+	}
+	return sql.begin(write);
 }
 
 /**
@@ -475,7 +499,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			if (row.device_id) {
 				const res = await deliverToAppDevice(sql, row.device_id, message);
 				const doneAt = nowFn();
-				return sql.begin(async (tx) => {
+				return recordOutcome(sql, async (tx) => {
 					if (!res) {
 						const reason = fcmEnabled() ? 'device gone' : 'fcm disabled';
 						const updated = await tx`
@@ -538,7 +562,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				const doneAt = nowFn();
 				const allSucceeded = [...new Set([...row.succeeded_targets, ...res.sentIds])];
 				const firstSuccess = !row.succeeded_targets.length && res.sentIds.length > 0;
-				return sql.begin(async (tx) => {
+				return recordOutcome(sql, async (tx) => {
 					if (res.enabledTargetCount === 0 && allSucceeded.length === 0) {
 						const updated = await tx`
 							update notification_deliveries
