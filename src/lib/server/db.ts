@@ -24,6 +24,7 @@ import sessionDevices from './migrations/019_session_devices.sql?raw';
 import routes from './migrations/020_routes.sql?raw';
 import zoneAlertThreads from './migrations/021_zone_alert_threads.sql?raw';
 import keptPointsRounded from './migrations/022_kept_points_rounded.sql?raw';
+import ruleAlertOutbox from './migrations/023_rule_alert_outbox.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -47,7 +48,8 @@ const MIGRATIONS = [
 	{ id: '019_session_devices', sql: sessionDevices },
 	{ id: '020_routes', sql: routes },
 	{ id: '021_zone_alert_threads', sql: zoneAlertThreads },
-	{ id: '022_kept_points_rounded', sql: keptPointsRounded }
+	{ id: '022_kept_points_rounded', sql: keptPointsRounded },
+	{ id: '023_rule_alert_outbox', sql: ruleAlertOutbox }
 ];
 
 export type Sql = postgres.Sql;
@@ -86,6 +88,20 @@ export function refused(e: unknown): e is postgres.PostgresError {
 	return e instanceof postgres.PostgresError && !PASSING.has(String(e.code).slice(0, 2));
 }
 
+/**
+ * True when the database could not be asked, or could not do it now: asked again later, it may. The driver has codes of its
+ * own (CONNECTION_CLOSED, CONNECT_TIMEOUT), those of the network begin with E (ECONNREFUSED, also of the one error Node gives
+ * for a host with several addresses). False for a pool that closeDb closed, for a fault in the query itself, and for the
+ * errors of Node's own code (ERR_...).
+ */
+export function unreachable(e: unknown): boolean {
+	if (e instanceof postgres.PostgresError) return !refused(e);
+	const { code } = (e ?? {}) as { code?: unknown };
+	return (
+		code === 'CONNECTION_CLOSED' || code === 'CONNECT_TIMEOUT' || /^E(?!RR_)[A-Z0-9_]+$/.test(String(code))
+	);
+}
+
 export function accountsEnabled(): boolean {
 	return Boolean(DATABASE_URL);
 }
@@ -121,6 +137,9 @@ export async function db(): Promise<Sql> {
 		max: Number.isInteger(max) && max > 0 ? max : 5,
 		idle_timeout: 60,
 		connect_timeout: 10,
+		// The wait before a lost connection is opened again, in seconds: the driver's own grows to 20, long after the database is
+		// back. A site told to stop has 3 to write what has just left.
+		backoff: (tries) => (0.5 + Math.random() / 2) * Math.min(3 ** tries / 100, 1),
 		onnotice: () => {}
 	});
 	ready ??= migrate(client).catch((e) => {

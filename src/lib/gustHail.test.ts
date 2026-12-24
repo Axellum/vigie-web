@@ -287,6 +287,10 @@ describe('the words', () => {
 			title: 'Rafales à 80 km/h en ce moment · Lorient',
 			body: expect.stringMatching(/^Plus de 70 km\/h de 14\u00a0h à 14\u00a0h\u00a015\. /)
 		});
+		// One that leaves late says when, not "now".
+		const late = gustHailMessage('fr', [now], 'Europe/Paris');
+		expect(late.title).toMatch(/^Rafales à 80 km\/h vers 14\u00a0h/);
+		expect(late.body).toBe(gustHailMessage('fr', [now], 'Europe/Paris', NOW).body);
 	});
 
 	it('say small hail or hail', () => {

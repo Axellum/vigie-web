@@ -242,13 +242,14 @@ export interface ToldGustHail {
 /**
  * The title and body of a notification of the gusts and hail soon of one owner's rules, in their clock (Paris when unknown). It
  * says that Vigie calculated it from a model and that it is not a warning, the run read and when it was read (the licence of
- * AROME-PI asks for the date of the data).
+ * AROME-PI asks for the date of the data). Without `nowS`, it says every time and never "now": the words of a notification
+ * that could not leave at once.
  */
 export function gustHailMessage(
 	lang: Lang,
 	told: ToldGustHail[],
 	timeZone: string | null,
-	nowS: number
+	nowS = 0
 ): { title: string; body: string } {
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);

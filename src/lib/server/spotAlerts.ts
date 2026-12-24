@@ -3,8 +3,8 @@
 // belongs to an account or to a device of the app and names a spot or an area of the API by its id (migration 012). Every
 // VIGIE_SPOT_ALERTS_INTERVAL_S seconds (300 by default) the loop reads, only when a rule needs it, the verdicts of every spot in
 // one request (`/v1/activities/overview`, the site's cache shared with the pages) and the snow of every ski area in one request
-// (`/v1/ski/snowfall`), whatever the number of rules; it decides for each rule and sends what is news, through FCM to the app
-// and Web Push to the browsers of an account.
+// (`/v1/ski/snowfall`), whatever the number of rules; it decides for each rule and queues what is news (ruleAlerts.ts), for
+// the app through FCM and the browsers of an account through Web Push.
 //
 // - The slots are told in two rounds, at 19:00 (the slots of the next day) and at 07:00 (those of the day), Paris time; each
 //   rule chose its rounds. A round is done once per rule; it is tried again for 30 minutes while the verdicts cannot be read.
@@ -30,16 +30,12 @@ import {
 	type ToldSlot,
 	type ToldSnow
 } from '#lib/spotAlerts.js';
-import { sendToDevice } from './appDevices';
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { sendToUser, type PushMessage } from './push';
-import { RAIN_ALERTS_PER_DAY } from './rainAlerts';
+import { tellOwner } from './ruleAlerts';
 import { getActivitiesOverview, getSkiSnowfall } from './vigie';
 
-/** The notifications of the alerts on criteria an owner gets at most in 24 hours, whatever their kind. */
-export const ALERTS_PER_DAY = RAIN_ALERTS_PER_DAY;
 /** Verdicts the API made longer ago than this are not used for an alert. */
 export const MAX_OVERVIEW_AGE_S = 30 * 60;
 const DEFAULT_INTERVAL_S = 300;
@@ -75,7 +71,6 @@ interface RuleRow {
 	time_zone: string | null;
 }
 
-type Outcome = 'sent' | 'quiet' | 'capped' | 'none' | 'failed';
 type Status = 'ok' | 'outside' | 'unknown';
 
 /** What a run did, for the log and the measures of § 6 of the plan. */
@@ -86,7 +81,8 @@ export interface SpotRun {
 	/** The rules whose spot or area could not be read now (paused). */
 	unknown: number;
 	told: number;
-	sent: number;
+	/** The notifications left to the outbox: sent right after the run (ruleAlerts.ts). */
+	queued: number;
 	ms: number;
 }
 
@@ -106,16 +102,6 @@ async function readWith<T>(
 		console.error(`spots: the ${what} could not be read (${(err as Error).message})`);
 		return { got: null, asked: true };
 	}
-}
-
-/** The notifications an owner was sent in the 24 hours before `now` (the rows of one notification share `told_at`). */
-async function sentInADay(tx: Query, rule: RuleRow, now: Date): Promise<number> {
-	const since = new Date(now.getTime() - 86_400_000);
-	const owner = rule.user_id ? tx`user_id = ${rule.user_id}` : tx`device_id = ${rule.device_id}`;
-	const [{ n }] = await tx<{ n: number }[]>`
-		select count(distinct told_at)::int as n from alert_events
-		where ${owner} and outcome = 'sent' and told_at > ${since}`;
-	return n;
 }
 
 interface Told {
@@ -141,7 +127,7 @@ export async function runSpotAlerts(
 		const [{ locked }] = await tx<
 			{ locked: boolean }[]
 		>`select pg_try_advisory_xact_lock(20261201) as locked`;
-		const done = { rules: 0, requests: 0, unknown: 0, told: 0, sent: 0 };
+		const done = { rules: 0, requests: 0, unknown: 0, told: 0, queued: 0 };
 		if (!locked) return done;
 		const rules = await tx<RuleRow[]>`
 			select r.id, r.user_id, r.device_id, r.kind, r.target_id, r.target_name, r.target_lat, r.target_lon, r.activity,
@@ -274,28 +260,27 @@ export async function runSpotAlerts(
 			const owner = group[0].rule;
 			const kind = owner.kind;
 			done.told += group.length;
-			let outcome: Outcome;
-			if (owner.quiet_hours && inQuietHours(owner.time_zone, at)) outcome = 'quiet';
-			else if ((await sentInADay(tx, owner, at)) >= ALERTS_PER_DAY) outcome = 'capped';
-			else {
-				const first = group[0];
-				const words =
-					kind === 'activity_slot'
-						? slotMessage(
-								owner.lang,
-								group.map((g) => g.slot!),
-								owner.time_zone,
-								Math.max(...group.map((g) => g.readUtc)),
-								slotCredit,
-								nowS
-							)
-						: snowMessage(
-								owner.lang,
-								group.map((g) => g.snow!),
-								owner.time_zone,
-								nowS
-							);
-				const message: PushMessage = {
+			const first = group[0];
+			const words =
+				kind === 'activity_slot'
+					? slotMessage(
+							owner.lang,
+							group.map((g) => g.slot!),
+							owner.time_zone,
+							Math.max(...group.map((g) => g.readUtc)),
+							slotCredit,
+							nowS
+						)
+					: snowMessage(
+							owner.lang,
+							group.map((g) => g.snow!),
+							owner.time_zone,
+							nowS
+						);
+			const outcome = await tellOwner(tx, owner, {
+				at,
+				quiet: quietOf(owner),
+				message: {
 					...words,
 					// The site has a page per spot; the ski areas are only in the app.
 					url: kind === 'activity_slot' ? `/surf/${encodeURIComponent(first.rule.target_id)}` : '/',
@@ -306,25 +291,19 @@ export async function runSpotAlerts(
 					// The app opens the tab of its spot or area (Mer, Pistes).
 					target: owner.device_id ? first.rule.target_id : undefined,
 					activity: owner.device_id && first.rule.activity ? first.rule.activity : undefined
-				};
-				const result = owner.user_id
-					? await sendToUser(tx, owner.user_id, message)
-					: await sendToDevice(tx, owner.device_id!, message);
-				outcome = !result || result.sent + result.failed === 0 ? 'none' : result.sent ? 'sent' : 'failed';
-				if (result?.sent) done.sent++;
-			}
-			// A device FCM no longer knows was just forgotten, with its rules: nothing is kept for it.
-			for (const t of group)
-				await tx`
-					insert into alert_events (rule_id, user_id, device_id, kind, event_utc, event_end_utc, amount, source,
-						read_utc, told_at, outcome)
-					select ${t.rule.id}, ${t.rule.user_id}, ${t.rule.device_id}, ${kind}, ${new Date(t.eventUtc * 1000)},
-						${t.endUtc === null ? null : new Date(t.endUtc * 1000)}, ${t.amount}, ${t.source},
-						${new Date(t.readUtc * 1000)}, ${at}, ${outcome}
-					where exists (select 1 from alert_rules where id = ${t.rule.id})
-					on conflict do nothing`;
-			if (outcome === 'sent')
-				await tx`update alert_rules set last_sent_at = ${at} where id in ${tx(group.map((g) => g.rule.id))}`;
+				},
+				until: first.endUtc,
+				events: group.map((g) => ({
+					ruleId: g.rule.id,
+					kind,
+					eventUtc: g.eventUtc,
+					endUtc: g.endUtc,
+					amount: g.amount,
+					source: g.source,
+					readUtc: g.readUtc
+				}))
+			});
+			if (outcome === 'pending') done.queued++;
 		}
 		return done;
 	});

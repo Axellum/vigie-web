@@ -181,13 +181,15 @@ export interface AccountDeliveryResult {
 
 /**
  * Delivers one notification to an account's remaining devices outside any PostgreSQL transaction,
- * skipping `alreadySucceededIds`. Only permanent token errors delete subscriptions.
+ * skipping `alreadySucceededIds`. Only permanent token errors delete subscriptions. Once `signal` is aborted (the site stops),
+ * the devices not reached yet are left for another time, as after a passing failure.
  */
 export async function deliverToAccount(
 	sql: Sql,
 	userId: string,
 	message: PushMessage,
-	alreadySucceededIds: readonly string[] = []
+	alreadySucceededIds: readonly string[] = [],
+	signal?: AbortSignal
 ): Promise<AccountDeliveryResult> {
 	if (!pushEnabled()) {
 		return {
@@ -226,6 +228,10 @@ export async function deliverToAccount(
 
 	for (const row of enabled) {
 		if (doneSet.has(row.id)) continue;
+		if (signal?.aborted) {
+			transient = true;
+			break;
+		}
 		const res = row.fcm_token
 			? await sendFcmDetailed(row.fcm_token, message)
 			: await sendWebPushDetailed(row as WebRow, message, subject);

@@ -22,7 +22,7 @@ import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
 import { deliverToAppDevice } from './appDevices';
-import { refused, type Query, type Sql } from './db';
+import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
@@ -292,15 +292,15 @@ export function inQuietHours(timeZone: string | null, now = new Date()): boolean
 type Outcome = 'sent' | 'quiet' | 'baseline' | 'none' | 'failed' | 'pending';
 
 const CLAIM_LEASE_MS = 90_000;
-/** The waits before the outcome of a push is written again: the time of a restart of the database, and well within a claim. */
+/** The waits before the outcome of a push is written again: the time of a restart of the database, then every 15 seconds. */
 const RECORD_RETRY_MS = [250, 1_000, 3_000, 8_000, 15_000];
-/** The codes of the driver for a pool that closeDb closed. */
-const STOPPING = new Set(['CONNECTION_ENDED', 'CONNECTION_DESTROYED']);
 const DISPATCH_BATCH_SIZE = 20;
 const SEND_CONCURRENCY = 5;
 const MAX_DISPATCH_BATCHES = 10;
 const BASE_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 1_800_000;
+/** A notification that leaves this long after it was decided no longer says "in 14 min" nor "now" (`payload.late`). */
+const LATE_MS = 60_000;
 
 export interface DispatchOptions {
 	now?: () => Date;
@@ -309,6 +309,10 @@ export interface DispatchOptions {
 	maxBatches?: number;
 	baseDelayMs?: number;
 	jitter?: () => number;
+	/** The site is stopping: nothing more leaves, and what is claimed and has not left goes back to the queue. */
+	signal?: AbortSignal;
+	/** The waits before the outcome of a push is written again (RECORD_RETRY_MS), the last one repeated. */
+	recordRetryMs?: number[];
 }
 
 export interface MatchOptions extends DispatchOptions {
@@ -346,10 +350,12 @@ interface DeliveryRow {
 	place: string | null;
 	succeeded_targets: string[];
 	attempts: number;
+	created_at: Date;
 	expires_at: Date;
 	claimed_at: Date;
 	payload: Record<string, unknown>;
 	route_occurrence_id: string | number | null;
+	from_rule: boolean;
 }
 
 async function markPendingZoneAlertsOutcome(
@@ -386,24 +392,73 @@ async function markRouteOccurrenceOutcome(
 			and status = 'pending'`;
 }
 
+/** The alert of a rule (ruleAlerts.ts): its history, and the last time its rules were heard. */
+async function markRuleAlertsOutcome(
+	tx: Query,
+	deliveryId: string,
+	outcome: 'sent' | 'failed' | 'none'
+): Promise<void> {
+	const told = await tx<{ rule_id: string; told_at: Date }[]>`
+		update alert_events set outcome = ${outcome}
+		where delivery_id = ${deliveryId} and outcome = 'pending'
+		returning rule_id, told_at`;
+	if (outcome === 'sent' && told.length)
+		await tx`
+			update alert_rules set last_sent_at = ${told[0].told_at}
+			where id = any(${told.map((e) => e.rule_id)}::uuid[])`;
+}
+
+/** Writes what became of a notification where what it tells is kept: a zone's history, a route's departure or a rule's. */
+async function markOutcome(
+	tx: Query,
+	row: Pick<
+		DeliveryRow,
+		'id' | 'user_id' | 'device_id' | 'alert_key' | 'route_occurrence_id' | 'from_rule'
+	> & { level: string },
+	outcome: 'sent' | 'failed' | 'none'
+): Promise<void> {
+	if (row.from_rule) return markRuleAlertsOutcome(tx, row.id, outcome);
+	await markPendingZoneAlertsOutcome(tx, row, outcome);
+	await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, outcome === 'sent' ? 'alerted' : outcome);
+}
+
+/** Waits `ms`, or until the site stops. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			clearTimeout(timer);
+			signal?.removeEventListener('abort', done);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		signal?.addEventListener('abort', done);
+	});
+}
+
 /**
  * Writes what became of a push that has left. Were it not written, the delivery would be sent again at the end of its claim:
- * when the connection to the database is lost (the database restarts), it is written again after each of RECORD_RETRY_MS.
+ * while the database cannot be reached (it restarts, or it is away for longer), it is written again after each of
+ * RECORD_RETRY_MS, then at the last of these intervals until the database is back. The sending loop waits for it, so that no
+ * other pass takes the delivery meanwhile. When the site stops, it is tried at short intervals until the pool is closed.
  * `write` only touches a delivery this pass still claims, so one written already, its answer lost, is left as it is.
  */
-async function recordOutcome(sql: Sql, write: (tx: Query) => Promise<number>): Promise<number> {
-	for (const wait of RECORD_RETRY_MS) {
+async function recordOutcome(
+	sql: Sql,
+	{ signal, recordRetryMs: waits = RECORD_RETRY_MS }: DispatchOptions,
+	write: (tx: Query) => Promise<number>
+): Promise<number> {
+	for (let tries = 0; ; tries++) {
 		try {
 			return await sql.begin(write);
 		} catch (e) {
-			// Not for what would fail again: the database refuses it, the site is stopping (its pool is closed), or a fault here.
-			const code = (e as { code?: unknown }).code;
-			if (refused(e) || typeof code !== 'string' || STOPPING.has(code)) throw e;
-			console.error(`notify: the outcome of a push is not written yet (${code})`);
+			// Not for what would fail again: the database refuses it, the site closed its pool, or a fault here.
+			if (!unreachable(e)) throw e;
+			// Once a restart has lasted, one line every five minutes is enough.
+			if (tries < waits.length || tries % 20 === 0)
+				console.error(`notify: the outcome of a push is not written yet (${(e as { code: string }).code})`);
 		}
-		await new Promise((resolve) => setTimeout(resolve, wait));
+		await pause(waits[signal?.aborted ? 0 : Math.min(tries, waits.length - 1)], signal);
 	}
-	return sql.begin(write);
 }
 
 /**
@@ -428,31 +483,29 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 
 	let sentTotal = 0;
 
-	for (let batch = 0; batch < maxBatches; batch++) {
+	for (let batch = 0; batch < maxBatches && !opts?.signal?.aborted; batch++) {
 		const now = nowFn();
 		const staleBefore = new Date(now.getTime() - leaseMs);
 
 		const claimed = await sql.begin(async (tx) => {
-			const expired = await tx<
-				{
-					user_id: string | null;
-					device_id: string | null;
-					alert_key: string;
-					level: string;
-					route_occurrence_id: string | number | null;
-				}[]
-			>`
+			const expired = await tx<DeliveryRow[]>`
 				update notification_deliveries
 				set status = 'expired', updated_at = ${now}, claimed_at = null,
 					last_error = coalesce(last_error, 'expired')
 				where expires_at <= ${now}
 					and (status = 'pending' or (status = 'sending' and claimed_at < ${staleBefore}))
-				returning user_id, device_id, alert_key, level, route_occurrence_id`;
+				returning id, user_id, device_id, alert_key, level, route_occurrence_id, from_rule`;
 
 			for (const exp of expired) {
-				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
-				await markRouteOccurrenceOutcome(tx, exp.route_occurrence_id, 'failed');
+				await markOutcome(tx, exp, 'failed');
 			}
+			// The rules it tells were removed since, their history with them: it is not sent.
+			await tx`
+				update notification_deliveries d
+				set status = 'cancelled', updated_at = ${now}, claimed_at = null, last_error = 'rule removed'
+				where from_rule
+					and (status = 'pending' or (status = 'sending' and claimed_at < ${staleBefore}))
+					and not exists (select 1 from alert_events e where e.delivery_id = d.id)`;
 
 			return tx<DeliveryRow[]>`
 				with due as (
@@ -471,25 +524,48 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				from due
 				where d.id = due.id
 				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
-					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id`;
+					d.succeeded_targets, d.attempts, d.created_at, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
+					d.from_rule`;
 		});
 
 		if (!claimed.length) break;
 
-		const counts = await mapLimit(claimed, SEND_CONCURRENCY, async (row) => {
+		const giveBack = async (row: DeliveryRow): Promise<number> => {
+			await sql`
+				update notification_deliveries set status = 'pending', claimed_at = null
+				where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}`;
+			return 0;
+		};
+		const send = async (row: DeliveryRow): Promise<number> => {
+			if (opts?.signal?.aborted) return giveBack(row);
+			// The batch was claimed a while ago when the pushes before this one were slow, hours ago when the database went away
+			// meanwhile. The claim is taken again: not when the delivery expired, was cancelled, went to another pass, or tells
+			// rules that were removed. Left as it is, it is judged by the next pass at the end of its claim.
 			const attemptNow = nowFn();
+			const [held] = await sql<{ claimed_at: Date }[]>`
+				update notification_deliveries d set claimed_at = ${attemptNow}
+				where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at} and expires_at > ${attemptNow}
+					and (not from_rule or exists (select 1 from alert_events e where e.delivery_id = d.id))
+				returning claimed_at`;
+			if (!held) return 0;
+			row.claimed_at = held.claimed_at;
+			if (opts?.signal?.aborted) return giveBack(row);
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
 			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
+			const late = payload.late as { title: string; body: string } | undefined;
+			const words = late && attemptNow.getTime() - row.created_at.getTime() > LATE_MS ? late : row;
 			const message: PushMessage = {
-				title: row.title,
-				body: row.body,
+				title: words.title,
+				body: words.body,
 				url: row.url,
 				tag: row.tag,
 				level: row.level,
-				ttlSeconds,
+				// What a rule told is kept by FCM and the browsers for a phone that is off, as a message without a lifetime is.
+				...(row.from_rule ? {} : { ttlSeconds }),
 				...(row.place ? { place: row.place } : {}),
 				...(typeof payload.kind === 'string' ? { kind: payload.kind } : {}),
 				...(typeof payload.target === 'string' ? { target: payload.target } : {}),
+				...(typeof payload.activity === 'string' ? { activity: payload.activity } : {}),
 				...(typeof payload.at === 'number' && Number.isFinite(payload.at) ? { at: payload.at } : {}),
 				...(typeof payload.offset_min === 'number' && Number.isFinite(payload.offset_min)
 					? { offsetMin: payload.offset_min }
@@ -499,7 +575,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			if (row.device_id) {
 				const res = await deliverToAppDevice(sql, row.device_id, message);
 				const doneAt = nowFn();
-				return recordOutcome(sql, async (tx) => {
+				return recordOutcome(sql, opts ?? {}, async (tx) => {
 					if (!res) {
 						const reason = fcmEnabled() ? 'device gone' : 'fcm disabled';
 						const updated = await tx`
@@ -508,8 +584,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length) {
-							await markPendingZoneAlertsOutcome(tx, row, 'none');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'none');
+							await markOutcome(tx, row, 'none');
 						}
 						return 0;
 					}
@@ -521,8 +596,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length) {
-							await markPendingZoneAlertsOutcome(tx, row, 'sent');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
+							await markOutcome(tx, row, 'sent');
 							return 1;
 						}
 						return 0;
@@ -539,8 +613,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length) {
-							await markPendingZoneAlertsOutcome(tx, row, 'failed');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'failed');
+							await markOutcome(tx, row, 'failed');
 						}
 						return 0;
 					}
@@ -558,11 +631,11 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			}
 
 			if (row.user_id) {
-				const res = await deliverToAccount(sql, row.user_id, message, row.succeeded_targets);
+				const res = await deliverToAccount(sql, row.user_id, message, row.succeeded_targets, opts?.signal);
 				const doneAt = nowFn();
 				const allSucceeded = [...new Set([...row.succeeded_targets, ...res.sentIds])];
 				const firstSuccess = !row.succeeded_targets.length && res.sentIds.length > 0;
-				return recordOutcome(sql, async (tx) => {
+				return recordOutcome(sql, opts ?? {}, async (tx) => {
 					if (res.enabledTargetCount === 0 && allSucceeded.length === 0) {
 						const updated = await tx`
 							update notification_deliveries
@@ -570,8 +643,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length) {
-							await markPendingZoneAlertsOutcome(tx, row, 'none');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'none');
+							await markOutcome(tx, row, 'none');
 						}
 						return 0;
 					}
@@ -587,8 +659,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length && allSucceeded.length > 0) {
-							await markPendingZoneAlertsOutcome(tx, row, 'sent');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
+							await markOutcome(tx, row, 'sent');
 						}
 						return updated.length && firstSuccess ? 1 : 0;
 					}
@@ -600,8 +671,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 							where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 							returning id`;
 						if (updated.length) {
-							await markPendingZoneAlertsOutcome(tx, row, 'sent');
-							await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'alerted');
+							await markOutcome(tx, row, 'sent');
 						}
 						return updated.length && firstSuccess ? 1 : 0;
 					}
@@ -612,21 +682,43 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 						where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}
 						returning id`;
 					if (updated.length) {
-						await markPendingZoneAlertsOutcome(tx, row, 'failed');
-						await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, 'failed');
+						await markOutcome(tx, row, 'failed');
 					}
 					return 0;
 				});
 			}
 
 			return 0;
-		});
+		};
+		// Every one of the batch ends before the pass does, whatever becomes of the others: one that failed is taken again at the
+		// end of its claim, and no pass must begin while another still writes what it sent.
+		const failures: unknown[] = [];
+		const counts = await mapLimit(claimed, SEND_CONCURRENCY, (row) =>
+			send(row).catch((e: unknown) => {
+				failures.push(e);
+				return 0;
+			})
+		);
 
 		for (const c of counts) sentTotal += c;
+		if (failures.length) throw failures[0];
 		if (claimed.length < batchSize) break;
 	}
 
 	return sentTotal;
+}
+
+/**
+ * The place that follows a phone leaves no lasting trace of the points it went through: what was sent to a phone is kept for a
+ * day, not for the 30 of an account's.
+ */
+async function forgetSentToPhones(sql: Query, before: Date): Promise<void> {
+	await sql`
+		delete from notification_deliveries
+		where device_id is not null
+			and route_occurrence_id is null
+			and status in ('sent', 'failed', 'expired', 'cancelled')
+			and updated_at < ${before}`;
 }
 
 /** One run: match outside any long TX, enqueue deliveries in a short TX, and dispatch due outbox items. */
@@ -648,7 +740,8 @@ export async function matchAndNotify(
 		await sql`
 			update notification_deliveries
 			set status = 'cancelled', updated_at = ${now}, last_error = 'no zones'
-			where status = 'pending' and route_occurrence_id is null`;
+			where status = 'pending' and route_occurrence_id is null and not from_rule`;
+		await forgetSentToPhones(sql, new Date(now.getTime() - 86_400_000));
 		return { zones: 0, alerts: 0, matched: 0, sent: 0 };
 	}
 
@@ -697,15 +790,8 @@ export async function matchAndNotify(
 		>`select pg_try_advisory_xact_lock(20261026) as locked`;
 		if (!locked) return { zones: 0, alerts: 0, matched: 0 };
 
-		// The place that follows a phone leaves no lasting trace of the points it went through: what was sent to a phone is
-		// kept for a day, not for the 30 of an account's.
 		const dayAgo = new Date(now.getTime() - 86_400_000);
-		await tx`
-			delete from notification_deliveries
-			where device_id is not null
-				and route_occurrence_id is null
-				and status in ('sent', 'failed', 'expired', 'cancelled')
-				and updated_at < ${dayAgo}`;
+		await forgetSentToPhones(tx, dayAgo);
 
 		const zones = await tx<ZoneRow[]>`
 			select z.id, z.user_id, z.device_id, z.name, z.kind, z.lat, z.lon, z.country, z.area, z.min_level, z.kinds,
@@ -944,6 +1030,7 @@ export async function matchAndNotify(
 				set status = 'expired', updated_at = ${now}, last_error = 'alert ended'
 				where status = 'pending'
 					and route_occurrence_id is null
+					and not from_rule
 					and not (recipient_key || '|' || alert_key || '|' || level = any(${activeKeys}::text[]))
 				returning user_id, device_id, alert_key, level`;
 			for (const exp of ended) {
