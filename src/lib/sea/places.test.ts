@@ -6,6 +6,7 @@ import {
 	collectNamedIds,
 	groupByType,
 	isPlaceId,
+	nearestNamed,
 	osmLink,
 	PLACE_KM,
 	placeAnswerFromApi,
@@ -13,6 +14,7 @@ import {
 	placeListFromApi,
 	placesQueryString,
 	spotsAround,
+	waterAround,
 	type PlaceType,
 	type SeaPlace,
 	type SeaPlaceList
@@ -22,6 +24,25 @@ const fixture = (name: string): unknown =>
 	JSON.parse(
 		readFileSync(join(import.meta.dirname, '..', '..', '..', 'e2e', 'fixtures', `${name}.json`), 'utf-8')
 	);
+
+/** A list that holds all it counts. */
+const listOf = (places: SeaPlace[]): SeaPlaceList => ({
+	count: places.length,
+	returned: places.length,
+	limit: 500,
+	offset: 0,
+	byType: Object.fromEntries(
+		['port', 'slipway', 'anchorage', 'dive', 'bathing'].map((t) => [
+			t,
+			places.filter((p) => p.type === t).length
+		])
+	) as SeaPlaceList['byType'],
+	places,
+	built: null,
+	note: null,
+	licence: null,
+	attribution: null
+});
 
 const place = (over: Partial<SeaPlace> & { id: string; type: PlaceType }): SeaPlace => ({
 	name: 'A name',
@@ -200,14 +221,61 @@ describe('the places around a place', () => {
 			place({ id: 'bathing-c-0004', type: 'bathing' }),
 			place({ id: 'slipway-a-0005', type: 'slipway' })
 		];
-		const groups = groupByType(places, 2, 'bathing-b-0003');
+		const groups = groupByType([listOf(places)], 2, 'bathing-b-0003');
 		expect(groups.map((g) => g.type)).toEqual(['port', 'slipway', 'bathing']);
 		expect(groups[2].places.map((p) => p.id)).toEqual(['bathing-a-0001', 'bathing-c-0004']);
 		expect(groups[2].more).toBe(0);
-		const capped = groupByType(places, 1, null);
+		const capped = groupByType([listOf(places)], 1, null);
 		expect(capped[2].places.map((p) => p.id)).toEqual(['bathing-a-0001']);
 		expect(capped[2].more).toBe(2);
 		expect(groupByType([], 3)).toEqual([]);
+	});
+
+	it('counts the places not shown from the count of the API, not from a list cut at its limit', () => {
+		const cut = listOf([
+			place({ id: 'slipway-a-0001', type: 'slipway' }),
+			place({ id: 'slipway-b-0002', type: 'slipway' }),
+			place({ id: 'slipway-c-0003', type: 'slipway' })
+		]);
+		cut.byType.slipway = 39;
+		cut.count = 39;
+		expect(groupByType([cut], 2)[0].more).toBe(37);
+		// The place of the page is one of the 39: it is neither shown nor counted.
+		const without = groupByType([cut], 2, 'slipway-a-0001')[0];
+		expect(without.places.map((p) => p.id)).toEqual(['slipway-b-0002', 'slipway-c-0003']);
+		expect(without.more).toBe(36);
+	});
+
+	it('counts the classes of the water of every bathing site around, best first, and says nothing of a list cut short', () => {
+		const whole = placeListFromApi(fixture('sea-places-near-common'))!;
+		const all = waterAround(whole)!;
+		expect(all.map((c) => c.quality)).toEqual(['excellent', 'good', 'sufficient', 'poor']);
+		expect(all.reduce((sum, c) => sum + c.count, 0)).toBe(whole.byType.bathing);
+		// Bon Secours is one of them, of the class "poor": left out on its own page.
+		const others = waterAround(whole, 'bathing-bon-secours-4142')!;
+		const poor = (list: typeof all) => list.find((c) => c.quality === 'poor')?.count ?? 0;
+		expect(poor(others)).toBe(poor(all) - 1);
+		expect(waterAround({ ...whole, returned: whole.count - 1 })).toBeNull();
+		expect(waterAround(listOf([place({ id: 'slipway-a-0001', type: 'slipway' })]))).toBeNull();
+	});
+
+	it('names the nearest places that have a name and a distance, whatever their kind', () => {
+		const groups = [
+			{
+				places: [
+					place({ id: 'port-a-0001', type: 'port', distanceKm: 3 }),
+					place({ id: 'port-b-0002', type: 'port' })
+				]
+			},
+			{
+				places: [
+					place({ id: 'slipway-c-0003', type: 'slipway', name: null, distanceKm: 0.1 }),
+					place({ id: 'slipway-d-0004', type: 'slipway', distanceKm: 0.4 })
+				]
+			}
+		];
+		expect(nearestNamed(groups, 2).map((p) => p.id)).toEqual(['slipway-d-0004', 'port-a-0001']);
+		expect(nearestNamed(groups, 1).map((p) => p.id)).toEqual(['slipway-d-0004']);
 	});
 
 	const row = (name: string, km: number | null): SeaRow => ({

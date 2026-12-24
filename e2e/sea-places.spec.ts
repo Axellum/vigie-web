@@ -110,7 +110,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 }) => {
 	const errors = collectErrors(page);
 	await page.goto(PORT);
-	await expect(page).toHaveTitle(/Port de Saint-Malo · Lieux du littoral/);
+	await expect(page).toHaveTitle('Vigie · Port de Saint-Malo, près de Bas-Sablons · port du littoral');
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
 	await expect(page.getByText('Port', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
@@ -121,7 +121,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	);
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/Port de Saint-Malo.*pas une prévision/
+		/Port de Saint-Malo.*Usages : pêche.*À proximité : Les Bas Sablons.*pas une prévision/
 	);
 
 	// What it is: the API's uses, and the honest list of what is not known.
@@ -167,7 +167,12 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(around.getByRole('heading', { level: 3 })).toHaveText(['Ports', 'Cales', 'Baignade']);
 	await expect(around.locator('a[href="/sea/places/port-port-de-saint-malo-f697"]')).toHaveCount(0);
 	await expect(around.locator('a[href^="/sea/places/"]').first()).toContainText(/à \d/);
-	await expect(around.getByText(/^\+ \d+ autres$/).first()).toBeVisible();
+	// The API counts 9 ports, 39 slipways and 36 bathing sites around: what is not listed is counted from there, and the class of
+	// the water of every bathing site is counted in one sentence.
+	await expect(around.getByText(/^\+ \d+ autres$/)).toHaveText(['+ 4 autres', '+ 35 autres', '+ 32 autres']);
+	await expect(around).toContainText(
+		/Classe de l’eau des sites de baignade à moins de 10 km, sur 2021 à 2024 : excellente \(\d+\), bonne \(\d+\)/
+	);
 
 	// When the catalogue was built, its licences and its credits are in the page, in French: the English sentence of the API (its
 	// caveats) is not, the page says the same at the top and in each section in its own words, and a licence says in French what it covers.
@@ -202,6 +207,17 @@ test('a bathing site gives the class of its water as a word and says it is not t
 	expect(errors).toEqual([]);
 });
 
+test('the page the server sends holds what is of this place: its title, the class of its water, its tide', async ({
+	request
+}) => {
+	const html = await (await request.get(BATHING)).text();
+	expect(html).toContain('<title>Vigie · Bon Secours, Saint-Malo · baignade et qualité de l’eau</title>');
+	expect(html).toContain('Bon Secours, Saint-Malo : site de baignade. Classe de l’eau sur 2021 à 2024');
+	const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+	expect(main).toContain('Pleine mer');
+	expect(main).toContain('Basse mer');
+});
+
 test('far from every surf spot, the page says so and names the nearest one with its distance', async ({
 	page
 }) => {
@@ -217,6 +233,8 @@ test('far from every surf spot, the page says so and names the nearest one with 
 	);
 	// No verdict sign in the pills: there is nothing to say about this place.
 	await expect(answer.locator('.hint')).toHaveCount(0);
+	// Nor an activity to choose, since none has a verdict here.
+	await expect(answer.getByRole('button')).toHaveCount(0);
 	await expect(
 		page.locator('section', { has: page.getByRole('heading', { name: 'Ce que c’est' }) })
 	).toContainText('ni la profondeur, ni le courant, ni la visibilité, ni l’accès');

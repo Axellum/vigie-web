@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import TideCurveView from './components/TideCurve.svelte';
+import TideSection from './components/TideSection.svelte';
 import { TideAt } from './tideAt.svelte';
 import { tideReading, type TideCurve } from './tides';
 
@@ -92,6 +93,33 @@ describe('the "now" of a tide curve', () => {
 		tide.refreshIfOld(at10 + 3 * 60); // asked again after two minutes
 		expect(fetchNet).toHaveBeenCalledTimes(2);
 		expect(tideReading(tide.value!, T0 + 31 * 60)).toBeNull();
+	});
+
+	it('takes the tide the page came with without asking for it, and asks for that of the next place', async () => {
+		fetchEarly.mockResolvedValue(answer(T0));
+		const tide = new TideAt();
+		tide.follow({ lat: 46, lon: -1 }, { curve: curve(T0), at: T0 - 60 });
+		expect(tide.value?.now?.t).toBe(T0);
+		expect(tide.loadedAt).toBe(T0 - 60);
+		tide.follow({ lat: 46, lon: -1 });
+		expect(fetchEarly).not.toHaveBeenCalled();
+		tide.follow({ lat: 45, lon: 5 }, { curve: null, at: T0 });
+		expect(tide.none).toBe(true);
+		expect(tide.value).toBeNull();
+		expect(fetchEarly).not.toHaveBeenCalled();
+		tide.follow({ lat: 47, lon: -2 });
+		await flush();
+		expect(fetchEarly).toHaveBeenCalledTimes(1);
+		expect(tide.value).not.toBeNull();
+	});
+
+	it('is written by the server when it is given, and left to the browser when it is not', () => {
+		const at = { lat: 46, lon: -1 };
+		const html = (given?: { curve: TideCurve | null; at: number }) =>
+			render(TideSection, { props: { lang: 'fr', at, given } }).body;
+		expect(html({ curve: curve(T0), at: T0 })).toContain('Marée montante');
+		expect(html({ curve: null, at: T0 })).not.toContain('Marée');
+		expect(html()).not.toContain('Marée');
 	});
 
 	it('the view shows the pill and the point of "now" while the reading is of now, and neither once it is old', () => {

@@ -1,8 +1,9 @@
 // The words of the pages of the places of the coast (`/sea/places`, `/sea/places/<id>`), in French and English. The words of the
 // verdicts and of the activities are those of `activities.ts`, the ones around a spot's verdicts those of `text.ts`; only what a
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
+import { number } from '../format';
 import type { Lang } from '../i18n';
-import type { PlaceType, SeaPlace } from './places';
+import type { PlaceType, Quality, SeaPlace } from './places';
 
 const TEXT = {
 	fr: {
@@ -11,16 +12,26 @@ const TEXT = {
 		intro:
 			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de la France métropolitaine, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
 		meta: 'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade du littoral français, avec leur position. Un catalogue, pas une prévision.',
-		'metaPlace.port':
-			'{title} : port du littoral français, d’après le Sandre et OpenStreetMap. Un catalogue, pas une prévision.',
-		'metaPlace.slipway':
-			'{title} : cale de mise à l’eau d’après OpenStreetMap. Un catalogue, pas une prévision ni une autorisation.',
-		'metaPlace.anchorage':
-			'{title} : zone de mouillage d’après OpenStreetMap. Un catalogue, pas une prévision ni une autorisation.',
-		'metaPlace.dive':
-			'{title} : site de plongée d’après OpenStreetMap. Un catalogue, pas une prévision ni une autorisation.',
-		'metaPlace.bathing':
-			'{title} : site de baignade et classe de son eau sur 2021 à 2024. Le classement de la saison, pas l’eau d’aujourd’hui.',
+		'metaPlace.port': '{title} : port du littoral français.',
+		'metaPlace.slipway': '{title} : cale de mise à l’eau.',
+		'metaPlace.anchorage': '{title} : zone de mouillage.',
+		'metaPlace.dive': '{title} : site de plongée.',
+		'metaPlace.bathing': '{title} : site de baignade.',
+		metaClass: 'Classe de l’eau sur 2021 à 2024 : {quality}.',
+		metaNear: 'À proximité : {list}.',
+		metaKm: '{name} ({km} km)',
+		'metaCaveat.port': 'Un catalogue, pas une prévision.',
+		'metaCaveat.slipway': 'Un catalogue, pas une prévision ni une autorisation.',
+		'metaCaveat.anchorage': 'Un catalogue, pas une prévision ni une autorisation.',
+		'metaCaveat.dive': 'Un catalogue, pas une prévision ni une autorisation.',
+		'metaCaveat.bathing': 'Le classement des saisons, pas l’eau d’aujourd’hui.',
+		'head.port': 'port du littoral',
+		'head.slipway': 'cale de mise à l’eau',
+		'head.anchorage': 'mouillage',
+		'head.dive': 'site de plongée',
+		'head.bathing': 'site de baignade',
+		headClass: 'baignade et qualité de l’eau',
+		labelNear: '{name}, près de {near}',
 		'type.port': 'Port',
 		'type.slipway': 'Cale de mise à l’eau',
 		'type.anchorage': 'Mouillage',
@@ -99,6 +110,10 @@ const TEXT = {
 		nearbyTitle: 'Autour de ce lieu',
 		nearbyNone: 'Rien d’autre dans le catalogue à moins de {radius} km.',
 		nearbyMore: '+ {count} autres',
+		waterAround: 'Classe de l’eau des sites de baignade à moins de {radius} km, sur 2021 à 2024 : {list}.',
+		waterAroundOthers:
+			'Classe de l’eau des autres sites de baignade à moins de {radius} km, sur 2021 à 2024 : {list}.',
+		waterCount: '{quality} ({count})',
 		updated: 'Catalogue construit le {date}.',
 		'licenceRole.bathing quality': 'qualité des baignades',
 		licenceTitle: 'Données et licences'
@@ -109,16 +124,26 @@ const TEXT = {
 		intro:
 			'Ports, slipways, anchorages, dive sites and bathing sites of mainland France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
 		meta: 'Ports, slipways, anchorages, dive sites and bathing sites of the French coast, with their position. A catalogue, not a forecast.',
-		'metaPlace.port':
-			'{title}: a port of the French coast, from the Sandre and OpenStreetMap. A catalogue, not a forecast.',
-		'metaPlace.slipway':
-			'{title}: a slipway from OpenStreetMap. A catalogue, not a forecast nor a permission.',
-		'metaPlace.anchorage':
-			'{title}: an anchorage from OpenStreetMap. A catalogue, not a forecast nor a permission.',
-		'metaPlace.dive':
-			'{title}: a dive site from OpenStreetMap. A catalogue, not a forecast nor a permission.',
-		'metaPlace.bathing':
-			'{title}: a bathing site and the class of its water over 2021 to 2024. The class of the seasons, not the water of today.',
+		'metaPlace.port': '{title}: a port of the French coast.',
+		'metaPlace.slipway': '{title}: a slipway.',
+		'metaPlace.anchorage': '{title}: an anchorage.',
+		'metaPlace.dive': '{title}: a dive site.',
+		'metaPlace.bathing': '{title}: a bathing site.',
+		metaClass: 'Class of the water over 2021 to 2024: {quality}.',
+		metaNear: 'Nearby: {list}.',
+		metaKm: '{name} ({km} km)',
+		'metaCaveat.port': 'A catalogue, not a forecast.',
+		'metaCaveat.slipway': 'A catalogue, not a forecast nor a permission.',
+		'metaCaveat.anchorage': 'A catalogue, not a forecast nor a permission.',
+		'metaCaveat.dive': 'A catalogue, not a forecast nor a permission.',
+		'metaCaveat.bathing': 'The class of the seasons, not the water of today.',
+		'head.port': 'port of the French coast',
+		'head.slipway': 'slipway',
+		'head.anchorage': 'anchorage',
+		'head.dive': 'dive site',
+		'head.bathing': 'bathing site',
+		headClass: 'bathing and water quality',
+		labelNear: '{name}, near {near}',
 		'type.port': 'Port',
 		'type.slipway': 'Slipway',
 		'type.anchorage': 'Anchorage',
@@ -197,6 +222,10 @@ const TEXT = {
 		nearbyTitle: 'Around this place',
 		nearbyNone: 'Nothing else in the catalogue within {radius} km.',
 		nearbyMore: '+ {count} more',
+		waterAround: 'Class of the water of the bathing sites within {radius} km, over 2021 to 2024: {list}.',
+		waterAroundOthers:
+			'Class of the water of the other bathing sites within {radius} km, over 2021 to 2024: {list}.',
+		waterCount: '{quality} ({count})',
 		updated: 'Catalogue built on {date}.',
 		'licenceRole.bathing quality': 'bathing quality',
 		licenceTitle: 'Data and licences'
@@ -247,6 +276,76 @@ export function placeWhere(place: Pick<SeaPlace, 'name' | 'near' | 'commune'>): 
 	const parts = [place.commune, place.name && place.near && place.near !== place.commune ? place.near : null];
 	const text = parts.filter(Boolean).join(' · ');
 	return text || null;
+}
+
+/** Lower case, no accents, one space between words, a space at each end: to look for whole words. */
+const words = (text: string): string =>
+	` ${text
+		.normalize('NFKD')
+		.replace(/\p{M}/gu, '')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim()} `;
+const says = (text: string, part: string): boolean => words(text).includes(words(part));
+
+/** The name of a place with where it is, for a reader who has not opened the page: several beaches are called "Grande Plage". The
+ *  commune, else the nearest locality, unless the name already says it. */
+export function placeLabel(
+	lang: Lang,
+	place: Pick<SeaPlace, 'type' | 'name' | 'near' | 'commune' | 'lat' | 'lon'>
+): string {
+	if (!place.name) return placeTitle(lang, place);
+	if (place.commune) return says(place.name, place.commune) ? place.name : `${place.name}, ${place.commune}`;
+	if (!place.near || says(place.name, place.near)) return place.name;
+	return placesText(lang, 'labelNear', { name: place.name, near: place.near });
+}
+
+/** The class of the water when there is one: a site that is not classified has no class to announce. */
+const classOf = (place: SeaPlace): Quality | null =>
+	place.type === 'bathing' && place.quality && place.quality !== 'unclassified' ? place.quality : null;
+
+/** The title of the page of a place for a tab and a search result: its name, where it is, what it is. */
+export function placePageTitle(lang: Lang, place: SeaPlace): string {
+	const label = placeLabel(lang, place);
+	if (!place.name) return `${label} · ${placesText(lang, 'page')}`;
+	const kind = placesText(lang, classOf(place) ? 'headClass' : `head.${place.type}`);
+	return says(place.name, kind) ? label : `${label} · ${kind}`;
+}
+
+/** The description of the page of a place: what it is, what the catalogue knows of it, the nearest places with a name (`nearby`, their
+ *  distances the API's), and what it is not. */
+export function placeDescription(lang: Lang, place: SeaPlace, nearby: readonly SeaPlace[]): string {
+	const t = (key: string, vars: Record<string, string | number> = {}) => placesText(lang, key, vars);
+	const parts = [t(`metaPlace.${place.type}`, { title: placeLabel(lang, place) })];
+	if (place.uses?.length) parts.push(t('uses', { list: place.uses.map((u) => t(`use.${u}`)).join(', ') }));
+	const quality = classOf(place);
+	if (quality) parts.push(t('metaClass', { quality: t(`quality.${quality}`).toLowerCase() }));
+	const list = nearby.flatMap((p) =>
+		p.name && p.distanceKm != null
+			? [t('metaKm', { name: p.name, km: number(lang, p.distanceKm, p.distanceKm < 10 ? 1 : 0) })]
+			: []
+	);
+	if (list.length) parts.push(t('metaNear', { list: list.join(', ') }));
+	parts.push(t(`metaCaveat.${place.type}`));
+	return parts.join(' ');
+}
+
+/** The classes of water around a place in one sentence, best class first. */
+export function waterAroundText(
+	lang: Lang,
+	classes: readonly { quality: Quality; count: number }[],
+	radius: number,
+	others: boolean
+): string {
+	const list = classes
+		.map((c) =>
+			placesText(lang, 'waterCount', {
+				quality: placesText(lang, `quality.${c.quality}`).toLowerCase(),
+				count: c.count
+			})
+		)
+		.join(', ');
+	return placesText(lang, others ? 'waterAroundOthers' : 'waterAround', { radius, list });
 }
 
 export const typeLabel = (lang: Lang, type: PlaceType): string => placesText(lang, `type.${type}`);
