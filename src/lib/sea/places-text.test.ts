@@ -110,10 +110,10 @@ describe('the title and the description of the page of a place', () => {
 	it('tells apart the places that share a name: the commune, else the nearest locality', () => {
 		expect(placeLabel('fr', seaPlace({ commune: 'Le Palais' }))).toBe('Grande Plage, Le Palais');
 		expect(placeLabel('fr', seaPlace({ type: 'port', name: 'Port de Porscave', near: 'Porz Skaf' }))).toBe(
-			'Port de Porscave, près de Porz Skaf'
+			'Port de Porscave (Porz Skaf)'
 		);
 		expect(placeLabel('en', seaPlace({ type: 'port', name: 'Port de Porscave', near: 'Porz Skaf' }))).toBe(
-			'Port de Porscave, near Porz Skaf'
+			'Port de Porscave (Porz Skaf)'
 		);
 	});
 
@@ -142,7 +142,7 @@ describe('the title and the description of the page of a place', () => {
 			expect(placeDescription('fr', seaPlace({ ...at, quality }), [])).not.toContain('Classe');
 		}
 		expect(placePageTitle('en', seaPlace({ type: 'dive', name: 'Pythéas', near: 'Port-Vendres' }))).toBe(
-			'Pythéas, near Port-Vendres · dive site'
+			'Pythéas (Port-Vendres) · dive site'
 		);
 		expect(placePageTitle('fr', seaPlace({ type: 'slipway', name: 'Cale de mise à l’eau' }))).toBe(
 			'Cale de mise à l’eau'

@@ -31,7 +31,7 @@ const TEXT = {
 		'head.dive': 'site de plongée',
 		'head.bathing': 'site de baignade',
 		headClass: 'baignade et qualité de l’eau',
-		labelNear: '{name}, près de {near}',
+		labelNear: '{name} ({near})',
 		'type.port': 'Port',
 		'type.slipway': 'Cale de mise à l’eau',
 		'type.anchorage': 'Mouillage',
@@ -110,6 +110,7 @@ const TEXT = {
 		nearbyTitle: 'Autour de ce lieu',
 		nearbyNone: 'Rien d’autre dans le catalogue à moins de {radius} km.',
 		nearbyMore: '+ {count} autres',
+		nearbyMoreOne: '+ 1 autre',
 		waterAround: 'Classe de l’eau des sites de baignade à moins de {radius} km, sur 2021 à 2024 : {list}.',
 		waterAroundOthers:
 			'Classe de l’eau des autres sites de baignade à moins de {radius} km, sur 2021 à 2024 : {list}.',
@@ -143,7 +144,7 @@ const TEXT = {
 		'head.dive': 'dive site',
 		'head.bathing': 'bathing site',
 		headClass: 'bathing and water quality',
-		labelNear: '{name}, near {near}',
+		labelNear: '{name} ({near})',
 		'type.port': 'Port',
 		'type.slipway': 'Slipway',
 		'type.anchorage': 'Anchorage',
@@ -222,6 +223,7 @@ const TEXT = {
 		nearbyTitle: 'Around this place',
 		nearbyNone: 'Nothing else in the catalogue within {radius} km.',
 		nearbyMore: '+ {count} more',
+		nearbyMoreOne: '+ 1 more',
 		waterAround: 'Class of the water of the bathing sites within {radius} km, over 2021 to 2024: {list}.',
 		waterAroundOthers:
 			'Class of the water of the other bathing sites within {radius} km, over 2021 to 2024: {list}.',

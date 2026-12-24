@@ -110,7 +110,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 }) => {
 	const errors = collectErrors(page);
 	await page.goto(PORT);
-	await expect(page).toHaveTitle('Vigie · Port de Saint-Malo, près de Bas-Sablons · port du littoral');
+	await expect(page).toHaveTitle('Vigie · Port de Saint-Malo (Bas-Sablons) · port du littoral');
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
 	await expect(page.getByText('Port', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();

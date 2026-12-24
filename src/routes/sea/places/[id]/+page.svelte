@@ -180,7 +180,9 @@
 							<SeaPlaceRow {lang} place={other} showKind={false} />
 						</li>{/each}
 				</ul>
-				{#if group.more}<p class="muted small">{t('nearbyMore', { count: group.more })}</p>{/if}
+				{#if group.more}<p class="muted small">
+						{t(group.more === 1 ? 'nearbyMoreOne' : 'nearbyMore', { count: group.more })}
+					</p>{/if}
 				{#if group.type === 'bathing' && data.water}
 					<p class="small">
 						{waterAroundText(lang, data.water, NEARBY_KM.common, place.type === 'bathing')}
