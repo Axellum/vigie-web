@@ -36,21 +36,30 @@ export interface ToldEvent {
 	readUtc: number;
 }
 
+/** The point of a rule's place, for a device of the app: it opens there. */
+export const pointOf = (rule: { device_id: string | null; lat: number; lon: number }): string | undefined =>
+	rule.device_id ? `${rule.lat},${rule.lon}` : undefined;
+
 const DAY_MS = 86_400_000;
 const STEP_MS = 5 * 60_000;
 /** A push that fails is tried again for this long at most: its words name a day ("tomorrow") and a reading. */
 const RETRY_MAX_MS = 2 * 3_600_000;
+/** A notification that leaves this long after it was decided no longer says "in 14 min" nor "now". */
+const LATE_S = 60;
 
-/** The notifications an owner was sent, or has waiting, in the 24 hours before `now` (the rows of one share `told_at`). */
+/** The notifications an owner was sent, or has waiting, in the 24 hours before `now` (the rows of one share `told_at`), but for
+ *  those that a new one `replaces`. */
 export async function sentInADay(
 	tx: Query,
 	owner: { user_id: string | null; device_id: string | null },
-	now: Date
+	now: Date,
+	replaces: string[] = []
 ): Promise<number> {
 	const whose = owner.user_id ? tx`user_id = ${owner.user_id}` : tx`device_id = ${owner.device_id}`;
 	const [{ n }] = await tx<{ n: number }[]>`
 		select count(distinct told_at)::int as n from alert_events
-		where ${whose} and outcome in ('sent', 'pending') and told_at > ${new Date(now.getTime() - DAY_MS)}`;
+		where ${whose} and outcome in ('sent', 'pending') and told_at > ${new Date(now.getTime() - DAY_MS)}
+			and (delivery_id is null or delivery_id <> all(${replaces}::uuid[]))`;
 	return n;
 }
 
@@ -77,60 +86,134 @@ async function reachable(tx: Query, owner: RuleOwner): Promise<boolean> {
 	return there;
 }
 
+/** What one rule of an owner tells, as a run found it. */
+export interface RuleNews<T> {
+	event: ToldEvent;
+	/** The end of its news: `triedUntil`. */
+	until: number | null;
+	/** The rule asks to wake the person: the quiet hours do not end its tries. */
+	wakes?: boolean;
+	/** What the words of its kind need. */
+	said: T;
+}
+
+/** The same, kept with a notification that waits, until when it is tried (UTC epoch seconds). */
+interface KeptNews<T> {
+	event: ToldEvent;
+	said: T;
+	last: number;
+}
+
+type RuleMessage = Omit<PushMessage, 'tag'> & { kind: string };
+
+/** What a notification says instead when it leaves from `from` on (UTC epoch seconds), and the rules it no longer tells. */
+export interface LaterMessage extends RuleMessage {
+	from: number;
+	gone: string[];
+}
+
+/**
+ * What a notification of these news says if it leaves later: after a minute, words without "in 14 min" nor "now" (`late`); past
+ * the end of one of its news, the others alone.
+ */
+function sayLater<T>(
+	news: KeptNews<T>[],
+	now: RuleMessage,
+	nowS: number,
+	say: (said: T[], nowS: number, late: boolean) => RuleMessage
+): LaterMessage[] {
+	const ends = [...new Set(news.map((n) => n.last))].sort((a, b) => a - b);
+	// Past the last of them it expires.
+	ends.pop();
+	const later: LaterMessage[] = [];
+	let before = JSON.stringify(now);
+	for (const from of [nowS + LATE_S, ...ends].sort((a, b) => a - b)) {
+		const still = news.filter((n) => n.last > from);
+		const message = say(
+			still.map((n) => n.said),
+			from,
+			from >= nowS + LATE_S
+		);
+		if (JSON.stringify(message) === before) continue;
+		before = JSON.stringify(message);
+		later.push({
+			...message,
+			from,
+			gone: news.filter((n) => n.last <= from).map((n) => n.event.ruleId)
+		});
+	}
+	return later;
+}
+
 /**
  * Tells an owner what its rules found, in one notification: queued, or kept only in the history (the quiet hours, the ceiling of
- * the day, no device). In the transaction that writes the state of the rules.
+ * the day, no device). In the transaction that writes the state of the rules. A notification of the same tag that could not
+ * leave yet goes; what it told of other rules, and is still ahead, is told in the new one.
  */
-export async function tellOwner(
+export async function tellOwner<T extends { place: string }>(
 	tx: Query,
 	owner: RuleOwner,
 	what: {
 		at: Date;
 		/** The quiet hours keep it silent. */
 		quiet?: boolean;
-		message: PushMessage & { kind: string };
-		/** The same news without "in 14 min" nor "now", for a push that could not leave at once. */
-		late?: { title: string; body: string };
-		/** The end of its news: `triedUntil`. */
-		until: number | null;
-		/** The rule asks to wake the person: the quiet hours do not end its tries. */
-		wakes?: boolean;
-		events: ToldEvent[];
+		/** A new notification replaces the last one of its tag on the device. */
+		tag: string;
+		news: RuleNews<T>[];
+		/** The notification of these news, the soonest first, as it is said at `nowS`. `late`: it could not leave at once. */
+		say: (said: T[], nowS: number, late: boolean) => RuleMessage;
 	}
 ): Promise<RuleOutcome> {
-	const { at, message } = what;
+	const { at, tag, say } = what;
+	const nowS = Math.floor(at.getTime() / 1000);
+	const recipient = owner.user_id ? `u:${owner.user_id}` : `d:${owner.device_id}`;
+	const waiting = await tx<{ id: string; news: KeptNews<T>[] | null }[]>`
+		select id, payload -> 'news' as news from notification_deliveries
+		where recipient_key = ${recipient} and from_rule and tag = ${tag} and status = 'pending'
+		order by created_at desc
+		for update`;
+	const waited = waiting.flatMap((w) => w.news ?? []);
 	// A rule removed since the run read it (its device forgotten, its place gone) tells nothing. The others are held: the run
 	// has just written them.
 	const held = await tx<{ id: string }[]>`
-		select id from alert_rules where id = any(${what.events.map((e) => e.ruleId)}::uuid[])`;
-	const events = what.events.filter((e) => held.some((r) => r.id === e.ruleId));
+		select id from alert_rules
+		where id = any(${[...what.news, ...waited].map((n) => n.event.ruleId)}::uuid[])`;
+	const there = (n: { event: ToldEvent }) => held.some((r) => r.id === n.event.ruleId);
+	const found = what.news.filter(there);
+	const events = found.map((n) => n.event);
 	if (!events.length) return 'none';
+	const replaced = waiting.map((w) => w.id);
 	const outcome: RuleOutcome = what.quiet
 		? 'quiet'
-		: (await sentInADay(tx, owner, at)) >= ALERTS_PER_DAY
+		: (await sentInADay(tx, owner, at, replaced)) >= ALERTS_PER_DAY
 			? 'capped'
 			: (await reachable(tx, owner))
 				? 'pending'
 				: 'none';
 	let delivery: string | null = null;
 	if (outcome === 'pending') {
-		const recipient = owner.user_id ? `u:${owner.user_id}` : `d:${owner.device_id}`;
-		// It replaces the last one of its tag on the device: one still waiting would come after it, and replace it.
-		await tx`
-			with late as (
-				update notification_deliveries
-				set status = 'cancelled', updated_at = ${at}, last_error = 'superseded'
-				where recipient_key = ${recipient} and from_rule and tag = ${message.tag} and status = 'pending'
-				returning id
-			)
-			update alert_events e set outcome = 'failed' from late
-			where e.delivery_id = late.id and e.outcome = 'pending'`;
+		const news: KeptNews<T>[] = found.map(({ event, until, wakes, said }) => ({
+			event,
+			said,
+			last: Math.floor(triedUntil(at, until, owner.quiet_hours && !wakes && owner.time_zone).getTime() / 1000)
+		}));
+		// One line for each rule, the newest.
+		for (const n of waited)
+			if (n.last > nowS && there(n) && !news.some((k) => k.event.ruleId === n.event.ruleId)) news.push(n);
+		const kept = news.slice(found.length);
+		news.sort((a, b) => a.event.eventUtc - b.event.eventUtc || a.said.place.localeCompare(b.said.place));
+		const message = say(
+			news.map((n) => n.said),
+			nowS,
+			false
+		);
 		const payload = {
 			kind: message.kind,
 			...(message.at !== undefined ? { at: message.at } : {}),
 			...(message.target ? { target: message.target } : {}),
 			...(message.activity ? { activity: message.activity } : {}),
-			...(what.late ? { late: what.late } : {})
+			news,
+			later: sayLater(news, message, nowS, say)
 		};
 		// Never red: YELLOW is the channel of the other alerts on the phone.
 		[{ id: delivery }] = await tx<{ id: string }[]>`
@@ -140,11 +223,24 @@ export async function tellOwner(
 			)
 			values (
 				${owner.user_id}, ${owner.device_id}, ${recipient}, ${`rule:${message.kind}:${at.getTime()}`}, 'YELLOW',
-				${message.title}, ${message.body}, ${message.url}, ${message.tag}, ${message.place ?? null},
-				${tx.json(payload as postgres.JSONValue)}, true, ${at},
-				${triedUntil(at, what.until, owner.quiet_hours && !what.wakes && owner.time_zone)}, ${at}, ${at}
+				${message.title}, ${message.body}, ${message.url}, ${tag}, ${message.place ?? null},
+				${tx.json(payload as unknown as postgres.JSONValue)}, true, ${at},
+				${new Date(Math.max(...news.map((n) => n.last)) * 1000)}, ${at}, ${at}
 			)
 			returning id`;
+		// Told now, with the others: it counts once in the day.
+		for (const { event } of kept)
+			await tx`
+				update alert_events set delivery_id = ${delivery}, told_at = ${at}
+				where rule_id = ${event.ruleId} and event_utc = ${new Date(event.eventUtc * 1000)} and outcome = 'pending'`;
+		if (replaced.length) {
+			await tx`
+				update notification_deliveries set status = 'cancelled', updated_at = ${at}, last_error = 'superseded'
+				where id = any(${replaced}::uuid[])`;
+			await tx`
+				update alert_events set outcome = 'failed'
+				where delivery_id = any(${replaced}::uuid[]) and outcome = 'pending'`;
+		}
 	}
 	const time = (s: number | null | undefined) => (s == null ? null : new Date(s * 1000));
 	for (const e of events)

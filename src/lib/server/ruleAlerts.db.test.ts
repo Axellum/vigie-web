@@ -50,7 +50,7 @@ const { runGustAlerts } = await import('./gustAlerts');
 const { runAuroraAlerts } = await import('./auroraAlerts');
 const { runSpotAlerts } = await import('./spotAlerts');
 const { dispatchDeliveries, matchAndNotify } = await import('./notify');
-const { ALERTS_PER_DAY, triedUntil } = await import('./ruleAlerts');
+const { ALERTS_PER_DAY, sentInADay, triedUntil } = await import('./ruleAlerts');
 const { resetFcm } = await import('./fcm');
 const { serializeBatches } = (await import(
 	pathToFileURL(join(import.meta.dirname, '../../../e2e/pglite-batches.mjs')).href
@@ -167,6 +167,7 @@ const H = 3600;
 const lorient = { name: 'Lorient', lat: 47.7483, lon: -3.3702 };
 const tromso = { name: 'Tromsø', lat: 69.65, lon: 18.96 };
 const hossegor = { id: 'hossegor-la-centrale', name: 'Hossegor · La Centrale', lat: 43.6672, lon: -1.4426 };
+const biarritz = { id: 'biarritz-grande-plage', name: 'Biarritz · Grande Plage', lat: 43.4843, lon: -1.5586 };
 const read = <T>(value: T) => ({ value, stale: false, fetchedAt: Date.now() });
 
 const RAIN_T = 1_796_026_500; // 2026-11-30, 09:15 in Paris
@@ -177,6 +178,9 @@ const storm = gustHailFromApi(gusts, gusts.count);
 const night = auroraFromApi(recorded('sky-aurora'));
 const snowfall = recorded('ski-snowfall');
 const cauterets = snowfall.areas.find((a: { id: string }) => a.id === 'ski-cauterets-e610');
+/** The second area with the snow of the first. */
+const luz = { ...cauterets, id: snowfall.areas[1].id, name: snowfall.areas[1].name };
+const snowy = { ...snowfall, areas: [cauterets, luz] };
 const noSpot = async () => read({ generated: ROUND, spots: [] } as unknown as SeaOverview);
 
 interface Case {
@@ -267,24 +271,22 @@ const CASES: Case[] = [
 					read({
 						generated: at - 5 * MIN,
 						windRange: null,
-						spots: [
-							{
-								...hossegor,
-								place: null,
-								activities: [
-									{
-										id: 'surf',
-										available: true,
-										verdict: 'good',
-										reason: null,
-										slot: { start: TOMORROW_8, end: TOMORROW_8 + 3 * H },
-										now: 'poor'
-									}
-								],
-								warnings: 'ok',
-								coastalLevel: null
-							}
-						],
+						spots: [hossegor, biarritz].map((spot) => ({
+							...spot,
+							place: null,
+							activities: [
+								{
+									id: 'surf',
+									available: true,
+									verdict: 'good',
+									reason: null,
+									slot: { start: TOMORROW_8, end: TOMORROW_8 + 3 * H },
+									now: 'poor'
+								}
+							],
+							warnings: 'ok',
+							coastalLevel: null
+						})),
 						limits: null,
 						disclaimer: null,
 						stale: false,
@@ -315,7 +317,7 @@ const CASES: Case[] = [
 			runSpotAlerts(
 				db,
 				noSpot,
-				async () => read(snowAnswerFromApi(snowfall)!),
+				async () => read(snowAnswerFromApi(snowy)!),
 				() => new Date(at * 1000)
 			),
 		data: { url: '/', tag: 'fresh-snow', kind: 'fresh_snow', target: cauterets.id },
@@ -341,6 +343,34 @@ async function device(c: Case): Promise<string> {
 		update alert_rules set dry_since = ${new Date((c.t - 40 * MIN) * 1000)}, read_at = ${new Date((c.t - 5 * MIN) * 1000)}
 		where kind = 'rain_soon'`;
 	return id;
+}
+
+/** The same rule on a second place of the device, added since; its name. */
+async function second(c: Case, id: string): Promise<string> {
+	if ('target' in c.rule) {
+		const other = c.kind === 'activity_slot' ? biarritz : luz;
+		await sql`
+			insert into alert_rules (id, device_id, kind, target_id, target_name, target_lat, target_lon, activity, evening, morning,
+				threshold_cm)
+			select gen_random_uuid(), device_id, kind, ${other.id}, ${other.name}, ${other.lat}, ${other.lon}, activity, evening,
+				morning, threshold_cm
+			from alert_rules where device_id = ${id}`;
+		return other.name;
+	}
+	await sql`
+		with place as (
+			insert into zones (id, device_id, name, kind, min_level, kinds, lat, lon, radius_km, baseline_done, geom)
+			select gen_random_uuid(), device_id, 'Vannes', kind, min_level, kinds, 47.66, -2.76, radius_km, baseline_done,
+				geom
+			from zones where device_id = ${id}
+			returning id
+		)
+		insert into alert_rules (id, device_id, zone_id, kind, lead_minutes, threshold_kmh, aurora_level, aurora_night, dry_since,
+			read_at)
+		select gen_random_uuid(), device_id, place.id, kind, lead_minutes, threshold_kmh, aurora_level, aurora_night,
+			${new Date((c.t - 40 * MIN) * 1000)}, ${new Date((c.t - MIN) * 1000)}
+		from alert_rules, place where device_id = ${id}`;
+	return 'Vannes';
 }
 
 /** One turn of the loops of the site at `at`: the run of the alerts, then the sending of what waits. What fails is logged. */
@@ -538,6 +568,145 @@ describe('an alert of a rule in the outbox', () => {
 		});
 		expect(await queue()).toEqual([]);
 		expect(await history(id, nextDay)).toEqual(['sent']);
+	});
+
+	it.each(CASES)(
+		'is told with a newer one of its kind about another place, when it could not leave yet: $kind',
+		async (c) => {
+			const id = await device(c);
+			refusing = true;
+			await turn(c, c.t);
+			const [{ title }] = await sql<{ title: string }[]>`select title from notification_deliveries`;
+			const first = title.includes(' · ') ? title.split(' · ').slice(1).join(' · ') : cauterets.name;
+			const other = await second(c, id);
+			refusing = false;
+			await turn(c, c.t + 4 * MIN);
+			await turn(c, c.t + 8 * MIN);
+			expect(sends).toHaveLength(1);
+			const { title: said, body } = sends[0].notification;
+			expect(`${said} ${body}`).toContain(first);
+			expect(`${said} ${body}`).toContain(other);
+			expect(sends[0].data).toMatchObject({ tag: c.data.tag, kind: c.data.kind });
+			expect(await queue()).toEqual([
+				{ status: 'cancelled', last_error: 'superseded' },
+				{ status: 'sent', last_error: null }
+			]);
+			expect(await history(id, c.t + 10 * MIN)).toEqual(['sent', 'sent']);
+			// One notification left: it counts once in the day.
+			expect(await sentInADay(sql, { user_id: null, device_id: id }, at(c, 10))).toBe(1);
+		}
+	);
+
+	/** Rain at Lorient at 09:29, and at Vannes at 09:55, which only the readings from 09:19 on forecast. */
+	const twoRains: Case = {
+		...rain,
+		run: (db, now) =>
+			runRainAlerts(
+				db,
+				async (cells) =>
+					read({
+						generatedUtc: now,
+						places: cells.map((cell) => ({
+							...UNKNOWN_PLACE,
+							status: 'ok' as const,
+							source: 'meteofrance_piaf' as const,
+							horizonMinutes: 60,
+							wetNow: false,
+							rainStartsUtc:
+								cell.lon < -3 ? rain.t + 14 * MIN : now < rain.t + 4 * MIN ? null : rain.t + 40 * MIN,
+							maxMmH: 2.4
+						})),
+						attribution: 'Source: Météo-France'
+					}),
+				() => new Date(now * 1000)
+			)
+	};
+	/** Both rains told while no message can leave: at Lorient first, at Vannes four minutes later. */
+	async function bothWaiting(): Promise<string> {
+		const id = await device(twoRains);
+		await sql`update alert_rules set lead_minutes = 60 where device_id = ${id}`;
+		await second(twoRains, id);
+		refusing = true;
+		await turn(twoRains, rain.t);
+		await turn(twoRains, rain.t + 4 * MIN);
+		refusing = false;
+		return id;
+	}
+
+	it('says each place at its time when both leave together', async () => {
+		const id = await bothWaiting();
+		await turn(twoRains, rain.t + 9 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Pluie bientôt · Lorient, Vannes');
+		expect(sends[0].notification.body).toMatch(
+			/^Lorient vers 9\u00a0h\u00a029, Vannes vers 9\u00a0h\u00a055\. /
+		);
+		// The first was read at 09:15, the second at 09:19.
+		expect(sends[0].notification.body).toContain('9\u00a0h\u00a015');
+		expect(sends[0].notification.body).not.toContain('9\u00a0h\u00a019');
+		expect(sends[0].data).toMatchObject({ place: '47.75,-3.37', at: String(rain.t + 14 * MIN) });
+		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent', 'sent']);
+	});
+
+	it('drops the place whose rain is there, and still tells the other', async () => {
+		const id = await bothWaiting();
+		await dispatchDeliveries(site, { now: () => at(rain, 16), jitter: () => 0 });
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Pluie vers 9\u00a0h\u00a055 · Vannes');
+		expect(sends[0].notification.body).not.toContain('Lorient');
+		expect(sends[0].data).toMatchObject({ place: '47.66,-2.76', at: String(rain.t + 40 * MIN) });
+		// The history does not say of Lorient that it was sent.
+		expect(
+			await sql`
+				select z.name, e.outcome, r.last_sent_at is not null as heard
+				from alert_events e join alert_rules r on r.id = e.rule_id join zones z on z.id = r.zone_id
+				where e.device_id = ${id} order by z.name`
+		).toEqual([
+			{ name: 'Lorient', outcome: 'failed', heard: false },
+			{ name: 'Vannes', outcome: 'sent', heard: true }
+		]);
+	});
+
+	it('says that both were sent when a phone of the account had the first', async () => {
+		const id = await bothWaiting();
+		await sql`
+			update notification_deliveries set succeeded_targets = array[gen_random_uuid()] where status = 'pending'`;
+		await dispatchDeliveries(site, { now: () => at(rain, 16), jitter: () => 0 });
+		expect(await history(id, rain.t + 17 * MIN)).toEqual(['sent', 'sent']);
+	});
+
+	it('is not told with the newer one once its rule is removed', async () => {
+		const id = await device(twoRains);
+		await sql`update alert_rules set lead_minutes = 60 where device_id = ${id}`;
+		const other = await second(twoRains, id);
+		refusing = true;
+		await turn(twoRains, rain.t);
+		await sql`
+			delete from alert_rules r using zones z where z.id = r.zone_id and r.device_id = ${id} and z.name <> ${other}`;
+		refusing = false;
+		await turn(twoRains, rain.t + 4 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toMatch(/^Pluie dans \d+ min · Vannes$/);
+		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent']);
+	});
+
+	it('takes the place of the one that waits in the ceiling of the day', async () => {
+		const id = await device(twoRains);
+		await sql`update alert_rules set lead_minutes = 60 where device_id = ${id}`;
+		const [{ id: rule }] = await sql<{ id: string }[]>`select id from alert_rules where device_id = ${id}`;
+		await second(twoRains, id);
+		for (let i = 1; i < ALERTS_PER_DAY; i++)
+			await sql`
+				insert into alert_events (rule_id, device_id, kind, event_utc, told_at, outcome)
+				values (${rule}, ${id}, 'rain_soon', ${at(rain, -i * 60)}, ${at(rain, -i * 60)}, 'sent')`;
+		refusing = true;
+		await turn(twoRains, rain.t);
+		await turn(twoRains, rain.t + 4 * MIN);
+		refusing = false;
+		await turn(twoRains, rain.t + 9 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toBe('Pluie bientôt · Lorient, Vannes');
+		expect(await sentInADay(sql, { user_id: null, device_id: id }, at(rain, 10))).toBe(ALERTS_PER_DAY);
 	});
 
 	it('leaves the place to a newer one of its kind, when it could not leave yet', async () => {

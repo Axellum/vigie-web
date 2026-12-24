@@ -356,7 +356,8 @@ export function snowMessage(
 	const zone = timeZone || ROUND_ZONE;
 	const cm = (value: number) => number(lang, Math.round(value), 0);
 	const sources = [...new Set(told.map((s) => snowSource(lang, s.source)).filter((s) => s !== null))];
-	const read = Math.max(...told.map((s) => s.readUtc));
+	// Told together, they can come from several readings: the time said is the oldest one's.
+	const read = Math.min(...told.map((s) => s.readUtc));
 	const credit = t(lang, sources.length ? 'snowAlert.credit' : 'snowAlert.creditNoSource', {
 		source: sources.join(t(lang, 'rainAlert.and')),
 		time: clockLabel(lang, read, zone)

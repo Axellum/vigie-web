@@ -124,7 +124,8 @@ export function auroraMessage(
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
 	const pct = (x: AuroraTold) => number(lang, Math.round(x.chance * 100), 0);
-	const read = Math.max(...told.map((x) => x.generatedUtc));
+	// Told together, they can come from several readings: the time said is the oldest one's.
+	const read = Math.min(...told.map((x) => x.generatedUtc));
 	const clouds = told.find((x) => x.told.withClouds)?.clouds ?? null;
 	const credit = told.some((x) => x.told.withClouds)
 		? clouds

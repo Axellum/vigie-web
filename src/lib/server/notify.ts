@@ -26,6 +26,7 @@ import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
+import type { LaterMessage } from './ruleAlerts';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
@@ -299,8 +300,6 @@ const SEND_CONCURRENCY = 5;
 const MAX_DISPATCH_BATCHES = 10;
 const BASE_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 1_800_000;
-/** A notification that leaves this long after it was decided no longer says "in 14 min" nor "now" (`payload.late`). */
-const LATE_MS = 60_000;
 
 export interface DispatchOptions {
 	now?: () => Date;
@@ -350,12 +349,13 @@ interface DeliveryRow {
 	place: string | null;
 	succeeded_targets: string[];
 	attempts: number;
-	created_at: Date;
 	expires_at: Date;
 	claimed_at: Date;
 	payload: Record<string, unknown>;
 	route_occurrence_id: string | number | null;
 	from_rule: boolean;
+	/** The rules it no longer tells, whose news ended before it could leave. */
+	gone?: string[];
 }
 
 async function markPendingZoneAlertsOutcome(
@@ -392,12 +392,18 @@ async function markRouteOccurrenceOutcome(
 			and status = 'pending'`;
 }
 
-/** The alert of a rule (ruleAlerts.ts): its history, and the last time its rules were heard. */
+/** The alert of a rule (ruleAlerts.ts): its history, and the last time its rules were heard. `gone`: the rules it no longer told
+ *  when it left. */
 async function markRuleAlertsOutcome(
 	tx: Query,
 	deliveryId: string,
-	outcome: 'sent' | 'failed' | 'none'
+	outcome: 'sent' | 'failed' | 'none',
+	gone: string[] = []
 ): Promise<void> {
+	if (gone.length)
+		await tx`
+			update alert_events set outcome = 'failed'
+			where delivery_id = ${deliveryId} and outcome = 'pending' and rule_id = any(${gone}::uuid[])`;
 	const told = await tx<{ rule_id: string; told_at: Date }[]>`
 		update alert_events set outcome = ${outcome}
 		where delivery_id = ${deliveryId} and outcome = 'pending'
@@ -413,11 +419,11 @@ async function markOutcome(
 	tx: Query,
 	row: Pick<
 		DeliveryRow,
-		'id' | 'user_id' | 'device_id' | 'alert_key' | 'route_occurrence_id' | 'from_rule'
+		'id' | 'user_id' | 'device_id' | 'alert_key' | 'route_occurrence_id' | 'from_rule' | 'gone'
 	> & { level: string },
 	outcome: 'sent' | 'failed' | 'none'
 ): Promise<void> {
-	if (row.from_rule) return markRuleAlertsOutcome(tx, row.id, outcome);
+	if (row.from_rule) return markRuleAlertsOutcome(tx, row.id, outcome, row.gone);
 	await markPendingZoneAlertsOutcome(tx, row, outcome);
 	await markRouteOccurrenceOutcome(tx, row.route_occurrence_id, outcome === 'sent' ? 'alerted' : outcome);
 }
@@ -524,7 +530,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				from due
 				where d.id = due.id
 				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
-					d.succeeded_targets, d.attempts, d.created_at, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
+					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
 					d.from_rule`;
 		});
 
@@ -552,21 +558,27 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			if (opts?.signal?.aborted) return giveBack(row);
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
 			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
-			const late = payload.late as { title: string; body: string } | undefined;
-			const words = late && attemptNow.getTime() - row.created_at.getTime() > LATE_MS ? late : row;
+			// What the alert of a rule says by now (ruleAlerts.ts).
+			const later = ((payload.later ?? []) as LaterMessage[])
+				.filter((m) => m.from * 1000 <= attemptNow.getTime())
+				.at(-1);
+			// A device of the account that has it already was told them all.
+			if (!row.succeeded_targets.length) row.gone = later?.gone;
+			const { title, body, url, place } = later ?? row;
+			const about: Record<string, unknown> = later ? { ...later } : payload;
 			const message: PushMessage = {
-				title: words.title,
-				body: words.body,
-				url: row.url,
+				title,
+				body,
+				url,
 				tag: row.tag,
 				level: row.level,
 				// What a rule told is kept by FCM and the browsers for a phone that is off, as a message without a lifetime is.
 				...(row.from_rule ? {} : { ttlSeconds }),
-				...(row.place ? { place: row.place } : {}),
-				...(typeof payload.kind === 'string' ? { kind: payload.kind } : {}),
-				...(typeof payload.target === 'string' ? { target: payload.target } : {}),
-				...(typeof payload.activity === 'string' ? { activity: payload.activity } : {}),
-				...(typeof payload.at === 'number' && Number.isFinite(payload.at) ? { at: payload.at } : {}),
+				...(place ? { place } : {}),
+				...(typeof about.kind === 'string' ? { kind: about.kind } : {}),
+				...(typeof about.target === 'string' ? { target: about.target } : {}),
+				...(typeof about.activity === 'string' ? { activity: about.activity } : {}),
+				...(typeof about.at === 'number' && Number.isFinite(about.at) ? { at: about.at } : {}),
 				...(typeof payload.offset_min === 'number' && Number.isFinite(payload.offset_min)
 					? { offsetMin: payload.offset_min }
 					: {})

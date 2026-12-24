@@ -35,7 +35,7 @@ import {
 import type { Cached } from './cache';
 import type { Query, Sql } from './db';
 import { inQuietHours } from './notify';
-import { tellOwner } from './ruleAlerts';
+import { pointOf, tellOwner } from './ruleAlerts';
 import { getGustHailSoon } from './vigie';
 
 /** A reading the API made longer ago than this is not used for an alert. */
@@ -220,39 +220,35 @@ export async function runGustAlerts(
 			where r.id = x.id`;
 
 		for (const group of byOwner.values()) {
-			// The soonest episode first, then by name.
-			group.sort(
-				(a, b) => a.told.episode.start - b.told.episode.start || a.told.place.localeCompare(b.told.place)
-			);
 			const owner = group[0].rule;
 			done.told += group.length;
-			const first = group[0];
-			const news = group.map((g) => g.told);
 			const outcome = await tellOwner(tx, owner, {
 				at,
-				late: gustHailMessage(owner.lang, news, owner.time_zone),
-				message: {
-					...gustHailMessage(owner.lang, news, owner.time_zone, nowS),
+				// A new notification of the gusts and the hail replaces the last one on the device.
+				tag: 'gust-hail-soon',
+				news: group.map(({ rule, told }) => ({
+					event: {
+						ruleId: rule.id,
+						kind: rule.kind,
+						eventUtc: told.episode.start,
+						endUtc: told.episode.end,
+						amount: told.episode.peak,
+						source: 'meteofrance_shortterm',
+						readUtc: told.generatedUtc
+					},
+					until: told.episode.end,
+					wakes: GUST_HAIL_CROSS_QUIET_HOURS,
+					said: { ...told, point: pointOf(rule) }
+				})),
+				say: (said, sayS, late) => ({
+					...gustHailMessage(owner.lang, said, owner.time_zone, late ? 0 : sayS),
 					// The home map: the forecast of the next hours.
 					url: '/',
-					// A new notification of the gusts and the hail replaces the last one on the device.
-					tag: 'gust-hail-soon',
-					kind: first.told.kind,
-					at: first.told.episode.start,
+					kind: said[0].kind,
+					at: said[0].episode.start,
 					// The app opens its first place named, on Details.
-					place: owner.device_id ? `${first.rule.lat},${first.rule.lon}` : undefined
-				},
-				until: first.told.episode.end,
-				wakes: GUST_HAIL_CROSS_QUIET_HOURS,
-				events: group.map(({ rule, told }) => ({
-					ruleId: rule.id,
-					kind: rule.kind,
-					eventUtc: told.episode.start,
-					endUtc: told.episode.end,
-					amount: told.episode.peak,
-					source: 'meteofrance_shortterm',
-					readUtc: told.generatedUtc
-				}))
+					place: said[0].point
+				})
 			});
 			if (outcome === 'pending') done.queued++;
 		}
