@@ -46,7 +46,7 @@
 			>
 		</div>
 		<div class="bar" role="img" aria-label={legendText}>
-			{#each [1, 2, 3, 4, 5] as step (step)}<i style:background={`var(--wind-${step})`}></i>{/each}
+			{#each [0, ...WIND_STEPS] as from, step (from)}<i style:background={`var(--wind-${step})`}></i>{/each}
 		</div>
 		<div class="marks" aria-hidden="true">
 			{#each marks as m (m)}<span>{m}</span>{/each}
@@ -130,7 +130,7 @@
 	}
 	.marks {
 		display: grid;
-		grid-template-columns: repeat(5, 1fr);
+		grid-template-columns: repeat(7, 1fr);
 		font-size: 11px;
 		color: var(--muted);
 		line-height: 1.2;

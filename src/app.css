@@ -30,14 +30,23 @@
 	--map-beach: #e3b341;
 	--map-beach-ink: #6b5413;
 	--map-lift: #2b3640;
-	--wind-1: #8fc3a6;
-	--wind-2: #3f9fb8;
-	--wind-3: #2f5fa8;
-	--wind-4: #6b3fa0;
-	--wind-5: #b0287a;
+	/* The wind, one scale of six steps on Beaufort's (`WIND_STEPS` of src/lib/wind.ts): grey under 20 km/h, then from 20, 29, 39, 50, 62
+	   and 75 km/h. The colours of the Home Assistant card. */
+	--wind-0: #5b6b7e;
+	--wind-1: #476b72;
+	--wind-2: #8a6a00;
+	--wind-3: #b45309;
+	--wind-4: #c42b2b;
+	--wind-5: #b3123f;
+	--wind-6: #a21caf;
+	/* Curves that are not a strength of the wind (dew point, extreme UV, ozone, particles, the ruler's stretches). */
+	--curve-green: #8fc3a6;
+	--curve-teal: #3f9fb8;
+	--curve-violet: #6b3fa0;
+	--curve-magenta: #b0287a;
 	/* The trails of the forecast wind: a quiet ink of the base map's own tone, not a level colour. */
 	--flow: #23465b;
-	--on-wind-1: #12222c;
+	--on-wind: #ffffff;
 	--on-sev: #ffffff;
 	--on-yellow: #2a2200;
 	/* Nothing in force: a calm word, darker than the level green so that it reads on the surface. */
@@ -100,13 +109,19 @@
 		--map-beach: #e3b341;
 		--map-beach-ink: #f0e2b8;
 		--map-lift: #e6edf3;
-		--wind-1: #7cc39b;
-		--wind-2: #3a9bb5;
-		--wind-3: #4f7fd0;
-		--wind-4: #8d5fcf;
-		--wind-5: #d04a8c;
+		--wind-0: #a9b8c6;
+		--wind-1: #a6c8c4;
+		--wind-2: #e3cf63;
+		--wind-3: #f4a64a;
+		--wind-4: #f4795a;
+		--wind-5: #f0587a;
+		--wind-6: #d45fc0;
+		--curve-green: #7cc39b;
+		--curve-teal: #3a9bb5;
+		--curve-violet: #8d5fcf;
+		--curve-magenta: #d04a8c;
 		--flow: #d2e1ea;
-		--on-wind-1: #0c151b;
+		--on-wind: #0c151b;
 		--on-sev: #0c151b;
 		--on-yellow: #1d1800;
 		--calm-ink: #58c178;
@@ -158,13 +173,19 @@
 	--map-beach: #e3b341;
 	--map-beach-ink: #f0e2b8;
 	--map-lift: #e6edf3;
-	--wind-1: #7cc39b;
-	--wind-2: #3a9bb5;
-	--wind-3: #4f7fd0;
-	--wind-4: #8d5fcf;
-	--wind-5: #d04a8c;
+	--wind-0: #a9b8c6;
+	--wind-1: #a6c8c4;
+	--wind-2: #e3cf63;
+	--wind-3: #f4a64a;
+	--wind-4: #f4795a;
+	--wind-5: #f0587a;
+	--wind-6: #d45fc0;
+	--curve-green: #7cc39b;
+	--curve-teal: #3a9bb5;
+	--curve-violet: #8d5fcf;
+	--curve-magenta: #d04a8c;
 	--flow: #d2e1ea;
-	--on-wind-1: #0c151b;
+	--on-wind: #0c151b;
 	--on-sev: #0c151b;
 	--on-yellow: #1d1800;
 	--calm-ink: #58c178;

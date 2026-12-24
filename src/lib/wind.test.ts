@@ -113,8 +113,10 @@ describe('wind', () => {
 		expect(inBox([170, -30, -170, -10], -20, 0)).toBe(false);
 	});
 
-	it('colours by five steps and converts to knots', () => {
-		expect([0, 19.9, 20, 35, 45, 60, 120].map(windStep)).toEqual([1, 1, 2, 3, 4, 5, 5]);
+	it('colours by six steps, grey under the first, and converts to knots', () => {
+		expect([0, 19.9, 20, 28.9, 29, 39, 50, 61.9, 62, 75, 120].map(windStep)).toEqual([
+			0, 0, 1, 1, 2, 3, 4, 4, 5, 6, 6
+		]);
 		expect(windValue(57.6, 'kmh')).toBe(58);
 		expect(windValue(57.6, 'kn')).toBe(31);
 	});

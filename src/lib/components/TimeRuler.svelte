@@ -213,10 +213,10 @@
 
 <style>
 	.ruler {
-		/* The four stretches: the site's blue, two of the wind's colours, and emerald for medium-range, never a level colour. */
+		/* The four stretches: the site's blue, two colours of the curves, and emerald for medium-range, never a level colour. */
 		--ruler-5: var(--figure);
-		--ruler-15: var(--wind-4);
-		--ruler-60: var(--wind-1);
+		--ruler-15: var(--curve-violet);
+		--ruler-60: var(--curve-green);
 		--ruler-ext: #059669;
 		padding: 10px 18px 12px;
 		background: var(--surface);

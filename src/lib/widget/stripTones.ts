@@ -5,6 +5,7 @@
 // The site only reads them on its own grounds, each made readable there at 4.5:1 at least.
 
 import { rounded } from '../rounded';
+import { WIND_STEPS } from '../wind';
 
 /** `a` mixed toward `b` by `t` (0 to 1), as the card's `mix` (and `mix` of ./board, not imported: board reads this module). */
 export function mix(a: string, b: string, t: number): string {
@@ -49,10 +50,10 @@ export const RAIN_LIGHT: string[] = [
 	'#a84300',
 	'#b81d30'
 ];
-/** The wind's steps from 20 km/h (`--wind-2` to `--wind-5` of src/app.css; under 20 km/h, the first, no colour). */
+/** The wind's six steps from 20 km/h (`WIND_STEPS`, `--wind-1` to `--wind-6` of src/app.css; under 20 km/h, no colour). */
 const WIND_TONES = {
-	dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
-	light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a']
+	dark: ['#a6c8c4', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
+	light: ['#476b72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
 };
 /** Three golds for the sunshine of a day, three lavenders for the fresh snow (apart from the blues of the rain). */
 const SUN_TONES = ['#E8C873', '#F2C14E', '#FFB020'];
@@ -68,8 +69,8 @@ interface Scale {
 
 /** The steps of each kind of figure, the card's `SCALES` (but the temperature, on its ramp, and the sea's and the mountain's). */
 export const SCALES = {
-	wind: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
-	gust: { unit: 'km/h', from: [20, 30, 40, 60], ...WIND_TONES },
+	wind: { unit: 'km/h', from: [...WIND_STEPS], ...WIND_TONES },
+	gust: { unit: 'km/h', from: [...WIND_STEPS], ...WIND_TONES },
 	rain: {
 		unit: 'mm',
 		from: RAIN_SCALE.map(([m]) => m),

@@ -228,8 +228,8 @@ export function finestFirst(grids: FieldGrid[]): FieldGrid[] {
 // ============================================================================
 
 /**
- * The trails take a colour from these speeds (km/h), the steps 4 and 5 of the measured wind's badges; below, the quiet ink. The
+ * The trails take a colour from these speeds (km/h), the steps 3 and 5 of the scale of the wind (`WIND_STEPS`); below, the quiet ink. The
  * legend says them; $lib/windFlowMath colours the trails with its own copy (a test checks they are the same), so that the
  * trails' code, loaded only when there is a wind to draw, takes nothing from this file.
  */
-export const FLOW_STRONG_KMH = [40, 60] as const;
+export const FLOW_STRONG_KMH = [39, 62] as const;

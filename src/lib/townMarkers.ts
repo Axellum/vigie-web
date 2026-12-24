@@ -11,6 +11,7 @@ import type { TownReading } from './townWeather';
 import { rainShown, TOWNS_IN_VIEW } from './townWeather';
 import { boardPalette, tempColour, type BoardPalette } from './widget/board';
 import { fmt, iconSvg } from './widget/boardArt';
+import { stripTone, toneTheme } from './widget/stripTones';
 
 /**
  * A town of the base map in view, the most important first, or a beach or a ski area of the list of the towns (`kind`). `id` is
@@ -344,8 +345,8 @@ export const PLACE_GLYPH: Record<TownPlaceKind, string> = {
 };
 
 /**
- * The inside of a pill: the icon of the sky, the temperature in its colour, the rain of the next hours, a strong wind; its name,
- * after the icon of its kind for a beach or a ski area.
+ * The inside of a pill: the icon of the sky, the temperature in its colour, the rain of the next hours, a strong wind in the
+ * colour of its step (the card's `pillHtml`); its name, after the icon of its kind for a beach or a ski area.
  */
 export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
@@ -356,7 +357,7 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 		: '';
 	const wind =
 		r.wind != null
-			? `<span class="wd" style="color:${P.wind}">${ARROW(r.windDeg)}${Math.round(r.wind)}</span>`
+			? `<span class="wd" style="color:${stripTone(toneTheme(P.text), 'wind', r.wind) ?? P.t2}">${ARROW(r.windDeg)}${Math.round(r.wind)}</span>`
 			: '';
 	const low =
 		r.tempMin != null

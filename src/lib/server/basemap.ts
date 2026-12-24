@@ -86,7 +86,7 @@ export async function inlineTiles(style: Json, read: (url: string) => Promise<Js
  * same served style without editing copied JSON by hand. The `light` style is never touched.
  *
  * No surface is lighter than what keeps the colours drawn over the map at a contrast of 3: each step of the wind
- * (`--wind-1` to `--wind-5`) and the red of warnings (`--sev-red`). The darkest of them, `--wind-4`, decides: the land,
+ * (`--wind-0` to `--wind-6`) and the red of warnings (`--sev-red`). The violet of a strong wind before 2026-12-23 decided: the land,
  * the parks, the built-up areas, the glaciers, the buildings and the airports have the hue and the saturation chosen
  * for them, and the lightness that leaves it at 3 (`basemapContrast.test.ts` reads every case). Buildings are then
  * told from the land by their outline.

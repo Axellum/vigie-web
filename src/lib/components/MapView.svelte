@@ -2014,7 +2014,7 @@
 	let flowLoading = false;
 	const flowColors = (): FlowColors => ({
 		quiet: css('--flow'),
-		strong: css('--wind-4'),
+		strong: css('--wind-3'),
 		stronger: css('--wind-5')
 	});
 

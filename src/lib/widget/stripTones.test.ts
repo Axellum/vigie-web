@@ -43,9 +43,9 @@ function cssVar(theme: ToneTheme, name: string): string {
 describe('the steps of the figures of the strips, the card’s', () => {
 	it('colour a figure from the lower bound of each step, and none under the first or unknown', () => {
 		expect(scaleColour('dark', 'wind', 19.9)).toBeNull();
-		expect(scaleColour('dark', 'wind', 20)).toBe('#3a9bb5');
-		expect(scaleColour('dark', 'wind', 59)).toBe('#8d5fcf');
-		expect(scaleColour('light', 'gust', 60)).toBe('#b0287a');
+		expect(scaleColour('dark', 'wind', 20)).toBe('#a6c8c4');
+		expect(scaleColour('dark', 'wind', 59)).toBe('#f4795a');
+		expect(scaleColour('light', 'gust', 75)).toBe('#a21caf');
 		expect(scaleColour('dark', 'rain', 0.09)).toBeNull();
 		expect(scaleColour('light', 'rain', 0.1)).toBe('#356d8b');
 		expect(scaleColour('dark', 'rain', 0.1)).toBe('#CFE6FF');
@@ -84,12 +84,16 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			return new Function(`return ${card.slice(start, end)}`)();
 		};
 		const from = (kind: string) => {
-			const m = card.match(new RegExp(`\\n  ${kind}: \\{ unit: '[^']*', from: (\\[[^\\]]*\\])`));
+			const m = card.match(new RegExp(`\\n  ${kind}: \\{ unit: '[^']*', from: (\\[[^\\]]*\\]|WIND_STEPS)`));
 			expect(m, kind).not.toBeNull();
-			return JSON.parse(m![1]);
+			return m![1] === 'WIND_STEPS' ? literal('WIND_STEPS') : JSON.parse(m![1]);
 		};
 		const rain = literal('SKY_RAIN') as [number, string][];
-		const wind = literal('WIND_TONES') as Record<ToneTheme, string[]>;
+		const tones = literal('WIND_TONES') as Record<ToneTheme, string[]>;
+		const wind = {
+			dark: tones.dark.map((c) => c.toLowerCase()),
+			light: tones.light.map((c) => c.toLowerCase())
+		};
 		const sun = literal('SUN_TONES') as string[];
 		const snow = literal('SNOW_TONES') as string[];
 		expect(RAIN_SCALE).toEqual(rain);
@@ -144,15 +148,15 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		];
 		const light = ['#356d8b', '#2f6aa3', '#2563b4', '#1d56c0', '#1a48b8', '#3a35a8', '#a84300', '#b81d30'];
 		const wind = {
-			dark: ['#3a9bb5', '#4f7fd0', '#8d5fcf', '#d04a8c'],
-			light: ['#3f9fb8', '#2f5fa8', '#6b3fa0', '#b0287a']
+			dark: ['#a6c8c4', '#e3cf63', '#f4a64a', '#f4795a', '#f0587a', '#d45fc0'],
+			light: ['#476b72', '#8a6a00', '#b45309', '#c42b2b', '#b3123f', '#a21caf']
 		};
 		const sun = ['#E8C873', '#F2C14E', '#FFB020'],
 			snow = ['#c4b5fd', '#a78bfa', '#8b5cf6'];
 		expect(RAIN_SCALE).toEqual(rain);
 		expect(SCALES).toEqual({
-			wind: { unit: 'km/h', from: [20, 30, 40, 60], ...wind },
-			gust: { unit: 'km/h', from: [20, 30, 40, 60], ...wind },
+			wind: { unit: 'km/h', from: [20, 29, 39, 50, 62, 75], ...wind },
+			gust: { unit: 'km/h', from: [20, 29, 39, 50, 62, 75], ...wind },
 			rain: {
 				unit: 'mm',
 				from: rain.map(([m]) => m),
@@ -201,9 +205,15 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			}
 	});
 
-	it('take the wind’s colours of the site, from its second step (src/app.css)', () => {
-		for (const theme of themes)
-			expect(SCALES.wind[theme]).toEqual([2, 3, 4, 5].map((i) => cssVar(theme, `wind-${i}`)));
+	it('take the wind’s colours of the site (src/app.css), whose badges write a figure at 4.5:1 on each', () => {
+		for (const theme of themes) {
+			expect(SCALES.wind[theme]).toEqual([1, 2, 3, 4, 5, 6].map((i) => cssVar(theme, `wind-${i}`)));
+			for (let i = 0; i <= 6; i++)
+				expect(
+					contrast(cssVar(theme, `wind-${i}`), cssVar(theme, 'on-wind')),
+					`${theme} ${i}`
+				).toBeGreaterThanOrEqual(4.5);
+		}
 	});
 
 	it('are read on the grounds of the site: its surface, the tint of today and its page; the card of the columns', () => {
