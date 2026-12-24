@@ -213,15 +213,13 @@ export async function runRainAlerts(
 				const owner = group[0].rule;
 				done.told += group.length;
 				const first = group[0];
+				const news = group.map((g) => g.told);
 				const outcome = await tellOwner(tx, owner, {
 					at,
 					quiet: owner.quiet_hours && inQuietHours(owner.time_zone, at),
+					late: rainMessage(owner.lang, news, owner.time_zone, true),
 					message: {
-						...rainMessage(
-							owner.lang,
-							group.map((g) => g.told),
-							owner.time_zone
-						),
+						...rainMessage(owner.lang, news, owner.time_zone),
 						// The home map: the radar and the rain to come.
 						url: '/',
 						// A new rain notification replaces the last one on the device.

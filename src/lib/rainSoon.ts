@@ -164,12 +164,14 @@ function sourceName(lang: Lang, source: string | null): string | null {
 
 /**
  * The title and body of a notification of the rain soon, at one or several places of one owner, in their clock (Paris when
- * unknown). It says that Vigie calculated it, from which source, and when the source was read.
+ * unknown). It says that Vigie calculated it, from which source, and when the source was read. `late`: for a notification that
+ * could not leave at once, its title says the time of the rain, not in how many minutes.
  */
 export function rainMessage(
 	lang: Lang,
 	told: ToldRain[],
-	timeZone: string | null
+	timeZone: string | null,
+	late = false
 ): { title: string; body: string } {
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
@@ -178,8 +180,9 @@ export function rainMessage(
 	let when: string;
 	if (told.length === 1) {
 		const minutes = Math.round((first.start - first.generatedUtc) / 60);
-		title =
-			minutes <= 0
+		title = late
+			? t(lang, 'rainAlert.titleAt', { time: clock(first.start), place: first.place })
+			: minutes <= 0
 				? t(lang, 'rainAlert.titleNow', { place: first.place })
 				: t(lang, 'rainAlert.title', { minutes, place: first.place });
 		when =

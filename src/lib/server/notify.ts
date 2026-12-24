@@ -299,6 +299,8 @@ const SEND_CONCURRENCY = 5;
 const MAX_DISPATCH_BATCHES = 10;
 const BASE_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 1_800_000;
+/** A notification that leaves this long after it was decided no longer says "in 14 min" nor "now" (`payload.late`). */
+const LATE_MS = 60_000;
 
 export interface DispatchOptions {
 	now?: () => Date;
@@ -348,6 +350,7 @@ interface DeliveryRow {
 	place: string | null;
 	succeeded_targets: string[];
 	attempts: number;
+	created_at: Date;
 	expires_at: Date;
 	claimed_at: Date;
 	payload: Record<string, unknown>;
@@ -436,8 +439,8 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
  * Writes what became of a push that has left. Were it not written, the delivery would be sent again at the end of its claim:
  * while the database cannot be reached (it restarts, or it is away for longer), it is written again after each of
  * RECORD_RETRY_MS, then at the last of these intervals until the database is back. The sending loop waits for it, so that no
- * other pass takes the delivery meanwhile. When the site stops, it is tried at short intervals until the pool is closed. `write` only touches a delivery this pass still claims, so one
- * written already, its answer lost, is left as it is.
+ * other pass takes the delivery meanwhile. When the site stops, it is tried at short intervals until the pool is closed.
+ * `write` only touches a delivery this pass still claims, so one written already, its answer lost, is left as it is.
  */
 async function recordOutcome(
 	sql: Sql,
@@ -521,24 +524,39 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 				from due
 				where d.id = due.id
 				returning d.id, d.user_id, d.device_id, d.alert_key, d.level, d.title, d.body, d.url, d.tag, d.place,
-					d.succeeded_targets, d.attempts, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id, d.from_rule`;
+					d.succeeded_targets, d.attempts, d.created_at, d.expires_at, d.claimed_at, d.payload, d.route_occurrence_id,
+					d.from_rule`;
 		});
 
 		if (!claimed.length) break;
 
+		const giveBack = async (row: DeliveryRow): Promise<number> => {
+			await sql`
+				update notification_deliveries set status = 'pending', claimed_at = null
+				where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}`;
+			return 0;
+		};
 		const send = async (row: DeliveryRow): Promise<number> => {
-			if (opts?.signal?.aborted) {
-				await sql`
-					update notification_deliveries set status = 'pending', claimed_at = null
-					where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at}`;
-				return 0;
-			}
+			if (opts?.signal?.aborted) return giveBack(row);
+			// The batch was claimed a while ago when the pushes before this one were slow, hours ago when the database went away
+			// meanwhile. The claim is taken again: not when the delivery expired, was cancelled, went to another pass, or tells
+			// rules that were removed. Left as it is, it is judged by the next pass at the end of its claim.
 			const attemptNow = nowFn();
+			const [held] = await sql<{ claimed_at: Date }[]>`
+				update notification_deliveries d set claimed_at = ${attemptNow}
+				where id = ${row.id} and status = 'sending' and claimed_at = ${row.claimed_at} and expires_at > ${attemptNow}
+					and (not from_rule or exists (select 1 from alert_events e where e.delivery_id = d.id))
+				returning claimed_at`;
+			if (!held) return 0;
+			row.claimed_at = held.claimed_at;
+			if (opts?.signal?.aborted) return giveBack(row);
 			const ttlSeconds = Math.max(1, Math.floor((row.expires_at.getTime() - attemptNow.getTime()) / 1000));
 			const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
+			const late = payload.late as { title: string; body: string } | undefined;
+			const words = late && attemptNow.getTime() - row.created_at.getTime() > LATE_MS ? late : row;
 			const message: PushMessage = {
-				title: row.title,
-				body: row.body,
+				title: words.title,
+				body: words.body,
 				url: row.url,
 				tag: row.tag,
 				level: row.level,
@@ -613,7 +631,7 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 			}
 
 			if (row.user_id) {
-				const res = await deliverToAccount(sql, row.user_id, message, row.succeeded_targets);
+				const res = await deliverToAccount(sql, row.user_id, message, row.succeeded_targets, opts?.signal);
 				const doneAt = nowFn();
 				const allSucceeded = [...new Set([...row.succeeded_targets, ...res.sentIds])];
 				const firstSuccess = !row.succeeded_targets.length && res.sentIds.length > 0;

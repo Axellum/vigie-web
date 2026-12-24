@@ -227,15 +227,12 @@ export async function runGustAlerts(
 			const owner = group[0].rule;
 			done.told += group.length;
 			const first = group[0];
+			const news = group.map((g) => g.told);
 			const outcome = await tellOwner(tx, owner, {
 				at,
+				late: gustHailMessage(owner.lang, news, owner.time_zone),
 				message: {
-					...gustHailMessage(
-						owner.lang,
-						group.map((g) => g.told),
-						owner.time_zone,
-						nowS
-					),
+					...gustHailMessage(owner.lang, news, owner.time_zone, nowS),
 					// The home map: the forecast of the next hours.
 					url: '/',
 					// A new notification of the gusts and the hail replaces the last one on the device.

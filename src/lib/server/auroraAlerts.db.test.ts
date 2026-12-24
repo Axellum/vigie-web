@@ -152,8 +152,7 @@ const reader = async (lat: number, lon: number) => {
 	if (!value) throw new Error('not recorded');
 	return { value: { ...value, generated: clock }, stale, fetchedAt: Date.now() };
 };
-/** One run at `clock`, then the clock moves 15 minutes. */
-/** One run of the loop, then what it queued sent, as the site does (hooks.server.ts). */
+/** One run at `clock` and what it queued sent, as the site does (hooks.server.ts), then the clock moves 15 minutes. */
 async function run() {
 	const now = () => new Date(clock * 1000);
 	const done = await runAuroraAlerts(sql, reader, now);

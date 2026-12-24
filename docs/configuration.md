@@ -234,9 +234,9 @@ With the two VAPID keys, it is also sent as a Web Push notification to the brows
 - an alert is sent once per zone and level, and again only when its level rises;
 - every notification, of a warning or of an alert Vigie computes, is written in the database before it leaves, and what
   became of it as soon as it has left: a database restarted, even for longer than a send takes, or a site stopped with
-  SIGTERM neither loses it nor sends it again. One case is left: the process killed outright (a power cut, `SIGKILL`), or
-  stopped while the database is away, in the instant between the two. It is then sent again after 90 seconds, rather than
-  perhaps never, and on the phone it replaces the first;
+  SIGTERM neither loses it nor sends it again. What is left: the process killed outright (a power cut, `SIGKILL`), or
+  stopped while the database is away or while a push service takes more than 3 seconds to answer, in the instant between
+  the two. It is then sent again after 90 seconds, rather than perhaps never, and on the phone it replaces the first;
 - an official warning re-issued by the next bulletin of its service, under a new identifier (Météo-France puts the
   time of its bulletin in it), is the same warning, followed by its country, source, area and phenomenon: it is not
   sent again at the same or a lower level. One that a complete run no longer finds has ended: when it comes back, it

@@ -6,6 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
@@ -51,6 +52,9 @@ const { runSpotAlerts } = await import('./spotAlerts');
 const { dispatchDeliveries, matchAndNotify } = await import('./notify');
 const { ALERTS_PER_DAY, triedUntil } = await import('./ruleAlerts');
 const { resetFcm } = await import('./fcm');
+const { serializeBatches } = (await import(
+	pathToFileURL(join(import.meta.dirname, '../../../e2e/pglite-batches.mjs')).href
+)) as { serializeBatches: (s: PGLiteSocketServer) => void };
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
@@ -77,6 +81,7 @@ beforeAll(async () => {
 	pg = await PGlite.create({ extensions: { postgis } });
 	port = await freePort();
 	server = new PGLiteSocketServer({ db: pg, port, host: '127.0.0.1', maxConnections: 8 });
+	serializeBatches(server);
 	await server.start();
 	sql = postgres(`postgres://postgres@127.0.0.1:${port}/postgres`, { max: 1, onnotice: () => {} });
 	for (const f of readdirSync(MIGRATIONS).sort())
@@ -419,6 +424,67 @@ describe('an alert of a rule in the outbox', () => {
 		for (const later of [5, 10]) await turn(rain, rain.t + later * MIN);
 		expect(sends).toHaveLength(1);
 		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent']);
+		// No more "in 14 min", five minutes later.
+		expect(sends[0].notification.title).toBe('Pluie vers 9\u00a0h\u00a029 · Lorient');
+		expect(sends[0].notification.body).toMatch(/^Vers 9\u00a0h\u00a029, /);
+	});
+
+	it('says the time of the gusts, not "now", when it leaves late', async () => {
+		const gust = CASES.find((c) => c.kind === 'gusts_soon')!;
+		const peak = gusts.places[0].gust_max_at_utc;
+		const during: Case = {
+			...gust,
+			t: peak - 5 * MIN,
+			// The run that says so is an hour old.
+			run: (db, at) =>
+				runGustAlerts(
+					db,
+					async (cells) =>
+						read({
+							...storm,
+							generatedUtc: at,
+							places: cells.map(() => ({ ...storm.places[0], runUtc: peak - H }))
+						}),
+					() => new Date(at * 1000)
+				)
+		};
+		await device(during);
+		refusing = true;
+		await turn(during, during.t);
+		const [{ title }] = await sql<{ title: string }[]>`select title from notification_deliveries`;
+		expect(title).toContain('en ce moment');
+		refusing = false;
+		await turn(during, during.t + 4 * MIN);
+		expect(sends).toHaveLength(1);
+		expect(sends[0].notification.title).toMatch(/^Rafales à \d+ km\/h vers /);
+	});
+
+	it('is not sent when its rule is removed while the others of its batch leave', async () => {
+		for (let i = 0; i < 7; i++) await device(snow);
+		await snow.run(site, snow.t);
+		// Five leave at a time: as the first is on its way, the rules of all but these go.
+		let removed: Promise<unknown> | null = null;
+		const answer = vi.mocked(fetch).getMockImplementation()!;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (to: string | URL, init?: RequestInit) => {
+				const taken = await answer(to, init);
+				if (String(to) === SA_URI) return taken;
+				if (sends.length === 5)
+					removed = sql`
+						delete from alert_rules
+						where device_id not in (select id from app_devices where fcm_token = any(${sends.map((s) => s.token)}))`;
+				while (!removed) await new Promise((r) => setTimeout(r, 5));
+				await removed;
+				return taken;
+			})
+		);
+		await dispatchDeliveries(site, { now: () => at(snow, 0), jitter: () => 0 });
+		expect(sends).toHaveLength(5);
+		await dispatchDeliveries(site, { now: () => at(snow, 5), jitter: () => 0 });
+		expect(sends).toHaveLength(5);
+		expect(await queue()).toHaveLength(7);
+		expect((await queue()).filter((d) => d.last_error === 'rule removed')).toHaveLength(2);
 	});
 
 	it('is not sent any more once the rain is there', async () => {

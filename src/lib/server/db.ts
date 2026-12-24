@@ -90,13 +90,16 @@ export function refused(e: unknown): e is postgres.PostgresError {
 
 /**
  * True when the database could not be asked, or could not do it now: asked again later, it may. The driver has codes of its
- * own (CONNECTION_CLOSED, CONNECT_TIMEOUT), the errors of the network have a number (errno). False for a pool that closeDb
- * closed, and for a fault in the query itself.
+ * own (CONNECTION_CLOSED, CONNECT_TIMEOUT), those of the network begin with E (ECONNREFUSED, also of the one error Node gives
+ * for a host with several addresses). False for a pool that closeDb closed, for a fault in the query itself, and for the
+ * errors of Node's own code (ERR_...).
  */
 export function unreachable(e: unknown): boolean {
 	if (e instanceof postgres.PostgresError) return !refused(e);
-	const { code, errno } = (e ?? {}) as { code?: unknown; errno?: unknown };
-	return code === 'CONNECTION_CLOSED' || code === 'CONNECT_TIMEOUT' || typeof errno === 'number';
+	const { code } = (e ?? {}) as { code?: unknown };
+	return (
+		code === 'CONNECTION_CLOSED' || code === 'CONNECT_TIMEOUT' || /^E(?!RR_)[A-Z0-9_]+$/.test(String(code))
+	);
 }
 
 export function accountsEnabled(): boolean {
@@ -134,6 +137,9 @@ export async function db(): Promise<Sql> {
 		max: Number.isInteger(max) && max > 0 ? max : 5,
 		idle_timeout: 60,
 		connect_timeout: 10,
+		// The wait before a lost connection is opened again, in seconds: the driver's own grows to 20, long after the database is
+		// back. A site told to stop has 3 to write what has just left.
+		backoff: (tries) => (0.5 + Math.random() / 2) * Math.min(3 ** tries / 100, 1),
 		onnotice: () => {}
 	});
 	ready ??= migrate(client).catch((e) => {

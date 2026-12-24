@@ -1,6 +1,7 @@
 // The site stops by itself before Podman kills it. After SIGTERM adapter-node lets the requests in flight finish for
 // SHUTDOWN_TIMEOUT seconds, then the site writes what it has just sent and closes its database pool (dispatcher.stop, closeDb,
-// src/hooks.server.ts); Podman sends SIGKILL after StopTimeout. adapter-node's default of 30 s against Podman's 10 s ended a stop in SIGKILL whenever a request was in flight.
+// src/hooks.server.ts); Podman sends SIGKILL after StopTimeout. adapter-node's default of 30 s against Podman's 10 s ended a stop
+// in SIGKILL whenever a request was in flight.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

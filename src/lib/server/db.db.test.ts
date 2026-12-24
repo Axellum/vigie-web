@@ -2,13 +2,15 @@
 // the pages and the loops of the alerts that use the database next get the same error at once, and play nothing again; a
 // database that cannot be reached is tried again at the next use.
 import { readdirSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CutLine } from './cutLine';
 
 const env = vi.hoisted(() => ({ url: '' }));
 vi.mock('$app/env/private', () => ({
@@ -17,6 +19,10 @@ vi.mock('$app/env/private', () => ({
 	},
 	DATABASE_POOL_MAX: '2'
 }));
+
+const { serializeBatches } = (await import(
+	pathToFileURL(join(import.meta.dirname, '../../../e2e/pglite-batches.mjs')).href
+)) as { serializeBatches: (s: PGLiteSocketServer) => void };
 
 const MIGRATIONS = join(import.meta.dirname, 'migrations');
 const files = readdirSync(MIGRATIONS)
@@ -49,6 +55,7 @@ afterEach(async () => {
 async function database(port: number, next = LAST) {
 	const pg = await PGlite.create({ extensions: { postgis } });
 	const server = new PGLiteSocketServer({ db: pg, port, host: '127.0.0.1', maxConnections: 4 });
+	serializeBatches(server);
 	await server.start();
 	const sql = postgres(`postgres://postgres@127.0.0.1:${port}/postgres`, { max: 1, onnotice: () => {} });
 	open.push({
@@ -183,4 +190,66 @@ describe('the migrations of the accounts', () => {
 		await database(port);
 		await expect(db()).resolves.toBeTruthy();
 	}, 120_000);
+});
+
+describe('the database away', () => {
+	it('is told from a refusal and from a closed pool, whatever the error of the network looks like', async () => {
+		const { unreachable } = await site();
+		const failed = (options: object) =>
+			new Promise<Error>((resolve) => connect(options as { port: number }).once('error', resolve));
+		const port = await freePort();
+		// A host with two addresses (`localhost` often has): Node gives one error for both, without a number.
+		const two = await failed({
+			port,
+			host: 'database.example',
+			lookup: (_host: string, _options: object, done: (e: null, all: object[]) => void) =>
+				done(null, [
+					{ address: '127.0.0.1', family: 4 },
+					{ address: '::1', family: 6 }
+				])
+		});
+		expect(two).toBeInstanceOf(AggregateError);
+		expect((two as NodeJS.ErrnoException).errno).toBeUndefined();
+		expect(unreachable(two)).toBe(true);
+		expect(unreachable(await failed({ port, host: '127.0.0.1' }))).toBe(true);
+		const coded = (code: string, more = {}) => Object.assign(new Error(code), { code, ...more });
+		// A TLS connection cut before it is secure.
+		expect(unreachable(coded('ECONNRESET'))).toBe(true);
+		for (const code of ['CONNECTION_CLOSED', 'CONNECT_TIMEOUT'])
+			expect(unreachable(coded(code, { errno: code })), code).toBe(true);
+		for (const code of ['CONNECTION_ENDED', 'CONNECTION_DESTROYED', 'ERR_INVALID_ARG_TYPE'])
+			expect(unreachable(coded(code, { errno: code })), code).toBe(false);
+		expect(unreachable(new TypeError('a fault here'))).toBe(false);
+		expect(unreachable(undefined)).toBe(false);
+	});
+
+	it('for seconds, is found again within the time a stop of the site has to write what has just left', async () => {
+		const port = await freePort();
+		await database(port);
+		const line = new CutLine(port);
+		open.push({ close: () => line.close() });
+		env.url = await line.listen();
+		const { db } = await site();
+		const sql = await db();
+		line.down = true;
+		line.cut('shut down');
+		let back = 0;
+		// Two outcomes to write, each tried every 250 ms, as recordOutcome does when the site stops.
+		const written = Promise.all(
+			[1, 2].map(async () => {
+				while (true) {
+					const done = await sql`select 1`.then(
+						() => true,
+						() => false
+					);
+					if (done) return performance.now() - back;
+					await new Promise((r) => setTimeout(r, 250));
+				}
+			})
+		);
+		await new Promise((r) => setTimeout(r, 6_000));
+		back = performance.now();
+		line.down = false;
+		expect(Math.max(...(await written))).toBeLessThan(2_500);
+	}, 60_000);
 });

@@ -160,8 +160,7 @@ const reader = async (cells: { lat: number; lon: number }[]) => {
 		fetchedAt: Date.now()
 	};
 };
-/** One run at `clock`, then the clock moves 5 minutes. */
-/** One run of the loop, then what it queued sent, as the site does (hooks.server.ts). */
+/** One run at `clock` and what it queued sent, as the site does (hooks.server.ts), then the clock moves 5 minutes. */
 async function run() {
 	const now = () => new Date(clock * 1000);
 	const done = await runGustAlerts(sql, reader, now);

@@ -1663,6 +1663,61 @@ describe('the connection to the database lost while an alert is sent', () => {
 		expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
 	}, 20_000);
 
+	it('what is left of a batch after a long absence is judged again: expired, cancelled or taken by another, it does not leave', async () => {
+		const devices = [];
+		for (let i = 0; i < 9; i++) devices.push(await seedBaselinedDeviceZone());
+		const sent = await queued();
+		const answer = vi.mocked(fetch).getMockImplementation()!;
+		let clock = t0;
+		let gone = () => {};
+		const five = new Promise<void>((resolve) => (gone = resolve));
+		// The first five leave together (SEND_CONCURRENCY), then the database goes, for three hours on the clock of the site.
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init?: RequestInit) => {
+				const taken = await answer(url, init);
+				if (String(url) === SA_URI) return taken;
+				if (sent.length === 5) {
+					line.down = true;
+					line.cut('shut down');
+					clock = after(3 * 3600);
+					// Meanwhile, and as seen by the other connection: of the four left, one ended an hour ago.
+					const left = await sql<{ id: string }[]>`
+						update notification_deliveries set expires_at = ${after(24 * 3600)}
+						where device_id not in (select id from app_devices where fcm_token = any(${sent})) returning id`;
+					await sql`update notification_deliveries set expires_at = ${after(2 * 3600)} where id = ${left[0].id}`;
+					await sql`update notification_deliveries set status = 'cancelled' where id = ${left[1].id}`;
+					await sql`update notification_deliveries set claimed_at = ${after(3 * 3600 - 1)} where id = ${left[2].id}`;
+					setTimeout(() => (line.down = false), 300);
+					gone();
+				}
+				await five;
+				return taken;
+			})
+		);
+		await dispatchDeliveries(cutSql, { now: () => clock, jitter: () => 0 });
+		// The fourth is still good to tell.
+		expect(sent).toHaveLength(6);
+		expect(new Set(sent).size).toBe(6);
+		expect(
+			await sql`select status, count(*)::int as n from notification_deliveries group by status order by status`
+		).toEqual([
+			{ status: 'cancelled', n: 1 },
+			{ status: 'sending', n: 2 },
+			{ status: 'sent', n: 6 }
+		]);
+		// The end of their claims: the one that ended says so, the one whose other pass was lost leaves.
+		await pass(after(3 * 3600 + 100));
+		expect(sent).toHaveLength(7);
+		expect(
+			await sql`select status, count(*)::int as n from notification_deliveries group by status order by status`
+		).toEqual([
+			{ status: 'cancelled', n: 1 },
+			{ status: 'expired', n: 1 },
+			{ status: 'sent', n: 7 }
+		]);
+	}, 20_000);
+
 	it('a pass ends when each of its notifications has: one that fails does not leave the others behind', async () => {
 		const refused = await seedBaselinedDeviceZone();
 		const slow = await seedBaselinedDeviceZone();
@@ -1720,6 +1775,25 @@ describe('the connection to the database lost while an alert is sent', () => {
 			// The next start: those that had not left, at once.
 			await dispatchDeliveries(sql);
 			expect(sent.sort()).toEqual(devices.map((d) => d.token).sort());
+		});
+
+		it('between two devices of an account: the second gets it at the next start, the first not again', async () => {
+			const { userId } = await seedBaselinedUserZone();
+			const tokens = [makeToken(), makeToken(), makeToken()];
+			for (const token of tokens) await saveNativeDevice(sql, userId, token);
+			let stopped: Promise<void> | null = null;
+			const dispatcher = createDispatcher(async () => cutSql as Sql, 1);
+			const sent = await queued(() => (stopped ??= dispatcher.stop(3_000)));
+			await sql`update notification_deliveries set expires_at = now() + interval '1 hour', next_retry_at = now()`;
+			await dispatcher.dispatch();
+			await stopped;
+			expect(sent).toHaveLength(1);
+			expect(
+				await sql`select status, cardinality(succeeded_targets) as n from notification_deliveries`
+			).toEqual([{ status: 'pending', n: 1 }]);
+			await dispatchDeliveries(sql);
+			expect(sent.sort()).toEqual(tokens.sort());
+			expect(await state()).toEqual({ status: 'sent', outcome: 'sent' });
 		});
 
 		it('as the database is back from a restart: it is written as sent without waiting for the next try', async () => {

@@ -89,6 +89,8 @@ export async function tellOwner(
 		/** The quiet hours keep it silent. */
 		quiet?: boolean;
 		message: PushMessage & { kind: string };
+		/** The same news without "in 14 min" nor "now", for a push that could not leave at once. */
+		late?: { title: string; body: string };
 		/** The end of its news: `triedUntil`. */
 		until: number | null;
 		/** The rule asks to wake the person: the quiet hours do not end its tries. */
@@ -127,7 +129,8 @@ export async function tellOwner(
 			kind: message.kind,
 			...(message.at !== undefined ? { at: message.at } : {}),
 			...(message.target ? { target: message.target } : {}),
-			...(message.activity ? { activity: message.activity } : {})
+			...(message.activity ? { activity: message.activity } : {}),
+			...(what.late ? { late: what.late } : {})
 		};
 		// Never red: YELLOW is the channel of the other alerts on the phone.
 		[{ id: delivery }] = await tx<{ id: string }[]>`
