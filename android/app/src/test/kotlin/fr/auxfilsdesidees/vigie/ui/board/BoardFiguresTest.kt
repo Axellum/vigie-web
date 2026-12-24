@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.math.sin
 
@@ -27,6 +29,9 @@ class BoardFiguresTest {
   private val brest = fixture("point_brest_details.json")
   private val paris = fixture("point_paris_temp_hourly.json")
   private val w = 360f
+
+  @Before
+  fun french() = LangRes.french()
 
   /** Brest, its hours on a wave from [a] - 6 to [a] + 6 °C, its days from [a] - 5 to [a] + 6. */
   private fun wave(a: Double): PointNow {
