@@ -364,6 +364,15 @@
 		return tr('route.err.generic');
 	});
 
+	const saveErrorText = $derived.by(() => {
+		if (!route.saveError) return null;
+		if (route.saveError === 'full') return tr('route.saveErr.full');
+		if (route.saveError === 'invalid') return tr('route.saveErr.invalid');
+		if (route.saveError === 'slow') return tr('route.saveErr.slow');
+		if (route.saveError === 'unauthorized') return tr('route.saveErr.signedOut');
+		return tr('route.saveErr.failed');
+	});
+
 	const DEPARTURE_PRESETS: { minutes: number; label: string }[] = [
 		{ minutes: 15, label: '15 min' },
 		{ minutes: 30, label: '30 min' },
@@ -1225,6 +1234,14 @@
 								{route.saveStatus === 'saving' ? tr('route.savedSaving') : tr('route.savedSave')}
 							</button>
 						</form>
+						{#if saveErrorText}
+							<p class="error small" role="alert" data-testid="route-save-error">
+								{saveErrorText}
+								{#if route.saveError === 'unauthorized'}
+									<a href="/login">{tr('route.savedSignInLink')}</a>
+								{/if}
+							</p>
+						{/if}
 					{:else}
 						<p class="muted small">{tr('route.savedCannotSave')}</p>
 					{/if}
