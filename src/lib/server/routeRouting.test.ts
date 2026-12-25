@@ -337,7 +337,7 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 		const down = () => new Response(null, { status: 503 });
 
 		async function plan(
-			answers: { ign?: () => Response; brouter?: () => Response; valhalla?: () => Response },
+			answers: Partial<Record<'ign' | 'brouter' | 'valhalla' | 'ors', () => Response>>,
 			stops: { lat: number; lon: number }[],
 			profile: 'car' | 'bike' | 'foot'
 		) {
@@ -355,7 +355,9 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 						? answers.ign
 						: url.startsWith('http://127.0.0.1:17777')
 							? answers.brouter
-							: answers.valhalla;
+							: url.startsWith('http://127.0.0.1:8002')
+								? answers.valhalla
+								: answers.ors;
 					if (!answer) throw new Error(`unexpected request to ${url}`);
 					return answer();
 				})
@@ -374,6 +376,45 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			const noPath = { code: 'upstream', status: 502 };
 			await expect(plan({ ign: ignNoPath }, [BREST, OUESSANT], 'car')).rejects.toMatchObject(noPath);
 			await expect(plan({ ign: ignNoPath }, [FORT_DE_FRANCE, BREST], 'car')).rejects.toMatchObject(noPath);
+		});
+
+		it('is not said just across the border, where the IGN plans routes: the sea or the length is in the way', async () => {
+			const noPath = { code: 'upstream', status: 502 };
+			const [MONACO, GENEVA, BASTIA] = [
+				{ lat: 43.74, lon: 7.42 },
+				{ lat: 46.2, lon: 6.14 },
+				{ lat: 42.7, lon: 9.45 }
+			];
+			await expect(plan({ ign: ignNoPath }, [MONACO, BASTIA], 'car')).rejects.toMatchObject(noPath);
+			await expect(plan({ ign: ignNoPath }, [LILLE, GENEVA], 'foot')).rejects.toMatchObject(noPath);
+			// San Sebastián is as near, but the IGN joins it to no road of its own.
+			const [SAN_SEBASTIAN, BAYONNE] = [
+				{ lat: 43.32, lon: -1.98 },
+				{ lat: 43.49, lon: -1.47 }
+			];
+			await expect(plan({ ign: ignNoPath }, [SAN_SEBASTIAN, BAYONNE], 'car')).rejects.toMatchObject(
+				NOT_COVERED
+			);
+		});
+
+		it('still asks openrouteservice by bike, when it is set and the others have no map', async () => {
+			env.VIGIE_ORS_API_KEY = 'ors-test-key';
+			const route = () =>
+				Response.json({
+					features: [
+						{
+							geometry: {
+								coordinates: [
+									[-9.14, 38.72, 10],
+									[-9.38, 38.8, 200]
+								]
+							},
+							properties: { summary: { distance: 28000, duration: 5400 } }
+						}
+					]
+				});
+			const answers = { brouter: brouterNoMap, valhalla: valhallaNoRoad, ors: route };
+			expect((await plan(answers, [LISBON, SINTRA], 'bike')).engine).toBe('ors');
 		});
 
 		it('is not said of a fault of the IGN, abroad or not', async () => {

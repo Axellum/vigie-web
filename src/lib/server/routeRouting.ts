@@ -12,7 +12,7 @@ import {
 	VIGIE_ROUTING_LOOKUPS_PER_DAY,
 	VIGIE_VALHALLA_URL
 } from '$app/env/private';
-import { countryAt, distanceKm, type Borders } from '#lib/near.js';
+import { countryAt, distanceKm, edgeDistanceKm, type Borders } from '#lib/near.js';
 import { FRANCE } from '#lib/places.js';
 import {
 	applyHikingTiming,
@@ -86,6 +86,8 @@ const IGN_MIN_ELE_M = -500;
 const IGN_MAX_ELE_M = 9000;
 const IGN_NODATA = -99999;
 const IGN_MAX_RPS = 4;
+/** The IGN still joins a stop this far across the border to its own roads, km: Geneva is at 4, Lausanne at 13, San Sebastián, which it does not, at 16. */
+const IGN_REACH_ABROAD_KM = 15;
 const ORS_MAX_PER_MIN = 35;
 const ORS_MAX_PER_DAY = 1800;
 /** Valhalla's « No suitable edges near location »: its maps hold no road within reach of a stop. */
@@ -120,16 +122,20 @@ export function inIgnCoverage(waypoints: readonly RouteWaypoint[]): boolean {
 
 let borders: Borders | null = null;
 /**
- * Whether one of the stops is in another country. The box of metropolitan France also holds Brussels, Bern and Milan, and the
- * IGN answers the same 404 « No path found » for them as for a French island: only the borders tell the two apart. A stop out
- * at sea is in no country, and is not taken for one abroad.
+ * Whether one of the stops is in another country, beyond the reach of the IGN's roads. The box of metropolitan France also holds
+ * Brussels, Bern and Milan, and the IGN answers the same 404 « No path found » for them as for a French island: only the borders
+ * tell the two apart. Just across the border (Monaco, Geneva) the IGN does plan routes, so that a 404 there has another cause,
+ * the sea or the length. A stop out at sea is in no country, and is not taken for one abroad.
  */
 async function hasStopAbroad(waypoints: readonly RouteWaypoint[]): Promise<boolean> {
 	borders ??= (await import('#lib/data/borders.json')).default as unknown as Borders;
 	const world = borders;
+	const france = [...FRANCE].flatMap((cc) => world[cc] ?? []);
 	return waypoints.some((w) => {
 		const cc = countryAt(world, w);
-		return cc !== null && !FRANCE.has(cc);
+		if (cc === null || FRANCE.has(cc)) return false;
+		const km = edgeDistanceKm({ type: 'MultiPolygon', coordinates: france }, w);
+		return km === null || km > IGN_REACH_ABROAD_KM;
 	});
 }
 

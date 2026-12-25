@@ -65,8 +65,9 @@ internal object RouteFormat {
 
   /**
    * Why a route could not be planned or its weather read, by the code of the server or of the app. The routes are planned in
-   * France only, and the server says so for a point far from it (`routing_unavailable`); nearer, a town of Italy or Germany,
-   * its engine finds no road (`upstream`), which may also be a passing fault: both words say where it works.
+   * France only, and the server says so for a point its engines have no map of (`routing_unavailable`); a route it finds no
+   * path for, or one from a server that does not tell the two apart, is `upstream`, which may also be a passing fault: both
+   * words say where it works.
    */
   @StringRes
   fun planErrorRes(code: String): Int =

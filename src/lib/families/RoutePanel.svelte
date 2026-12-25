@@ -750,7 +750,7 @@
 			data-testid={route.planError === 'bike_routing_unavailable' ? 'route-bike-error' : 'route-plan-error'}
 		>
 			<p class="error small">{planErrorText}</p>
-			{#if route.planError === 'bike_routing_unavailable'}
+			{#if route.planError === 'bike_routing_unavailable' || (route.planError === 'routing_unavailable' && route.profile === 'bike')}
 				<button type="button" class="btn quiet small-btn" onclick={() => fileInput?.click()}>
 					{tr('route.importTrace')}
 				</button>
