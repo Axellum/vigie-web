@@ -97,7 +97,7 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 			},
 			{
 				name: 'Météo-France, stations',
-				what: ['Le vent mesuré', 'The wind measured'],
+				what: ['Le vent et le brouillard mesurés', 'The wind and the fog measured'],
 				where: FRANCE,
 				url: 'https://meteofrance.com/'
 			}

@@ -271,7 +271,7 @@
 			<StaleWarnings {lang} countries={staleWarnings} />
 		{:else if weather}
 			<div class="own" data-testid="town-card-own">
-				<PointWeather {lang} {weather} parts={['now', 'rain', 'charts', 'days']} />
+				<PointWeather {lang} {weather} place={{ lat, lon }} parts={['now', 'rain', 'charts', 'days']} />
 			</div>
 		{/if}
 		{#if weather && hasMore}

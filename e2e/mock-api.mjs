@@ -1196,7 +1196,7 @@ const answer = (req, res) => {
 				radar_near_mm_h: dijon ? 2 : 0
 			};
 		}
-		// Reims (a place no other test asks for): the point recorded at Chamonix, with a fog made up for the test, measured 8 km away
+		// Reims (a place no other test asks for): the point recorded at Chamonix, with a fog made up for the test, measured 8 km north of it
 		// 10 minutes before the answer (vigie-api ADR 0123; e2e/measured-fog.spec.ts). No recorded answer has one.
 		if (Math.abs(lat - 49.25) < 0.01 && Math.abs(lon - 4.05) < 0.01)
 			body = {
@@ -1206,7 +1206,9 @@ const answer = (req, res) => {
 					station_id: '00000000',
 					station_name: 'TEST STATION',
 					station_alt_m: 95,
-					distance_km: 8.2,
+					station_lat: 49.322,
+					station_lon: 4.05,
+					distance_km: 8.0,
 					visibility_m: 300,
 					measured_utc: read('point-chamonix.json').server_utc - 600,
 					stale: false,

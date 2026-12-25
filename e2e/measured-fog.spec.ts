@@ -23,6 +23,26 @@ test('a fog measured near the place is one line under the sky, which stays as it
 	await expect(page.getByTestId('measured-fog')).toHaveCount(0);
 });
 
+test('the distance is the one of the place itself, not of the node of the grid its weather is read at', async ({
+	page
+}) => {
+	await at(page, 1);
+	// Read at the node 49.25, 8 km from the station; the place is 2 km nearer.
+	await page.goto('/home?lang=fr#49.27,4.05,50');
+	await expect(page.getByTestId('measured-fog')).toHaveText(/^Brouillard mesuré à 6\s?km/, {
+		timeout: 15_000
+	});
+});
+
+test('the line goes away on a page left open once the measure is too old', async ({ page }) => {
+	await at(page, 1);
+	await page.goto(`/home?lang=fr${REIMS}`);
+	await expect(page.getByTestId('measured-fog')).toBeVisible({ timeout: 15_000 });
+	await at(page, 21);
+	await page.evaluate(() => dispatchEvent(new Event('pageshow')));
+	await expect(page.getByTestId('measured-fog')).toHaveCount(0);
+});
+
 test('a measure older than 30 minutes is not shown', async ({ page }) => {
 	await at(page, 21);
 	await page.goto(`/home?lang=fr${REIMS}`);

@@ -362,7 +362,7 @@
 							{/if}
 						</div>
 					</div>
-					<FogLine {lang} weather={w} />
+					<FogLine {lang} weather={w} {place} />
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
 				{:else if s.weather}

@@ -347,7 +347,7 @@
 							>{/if}
 					</p>
 					<p class="muted small">{tr('near.sentenceNote')}</p>
-					<FogLine {lang} weather={s.w} />
+					<FogLine {lang} weather={s.w} place={s.place} />
 				</div>
 			{:else if sentenceComing}
 				{@render saidRoom()}

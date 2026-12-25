@@ -161,7 +161,7 @@
 				{/if}
 			</div>
 		</div>
-		<FogLine {lang} weather={w} />
+		<FogLine {lang} weather={w} place={s.place} />
 
 		{#if w.provider || w.stale}
 			<p class="s origin">

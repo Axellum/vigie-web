@@ -13,6 +13,7 @@
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
 	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import type { Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
@@ -65,7 +66,7 @@
 		measured = null,
 		now,
 		fine = false,
-		fog = true
+		place = null
 	}: {
 		lang: Lang;
 		weather: PointWeather & { stale?: boolean };
@@ -75,8 +76,8 @@
 		now?: number;
 		/** A place the visitor keeps, read at about 1 km: its rain of the hour in steps of 5 minutes where PIAF gives them. */
 		fine?: boolean;
-		/** The line of the measured fog: not twice in a card whose summary has it. */
-		fog?: boolean;
+		/** The place itself, for the line of the measured fog; without it the line is not drawn (a card whose summary has it). */
+		place?: Place | null;
 	} = $props();
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
@@ -178,7 +179,7 @@
 				<span class="sky">
 					<span class="muted small">{tr('w.now')}</span>
 					{#if known(current.code)}<strong>{skyLabel(lang, current.code)}</strong>{/if}
-					{#if fog}<FogLine {lang} {weather} />{/if}
+					<FogLine {lang} {weather} {place} />
 					{#if current.feelsLikeC != null}
 						<span class="muted">{tr('w.feels', { t: fmt.temp(current.feelsLikeC) })}</span>
 					{/if}

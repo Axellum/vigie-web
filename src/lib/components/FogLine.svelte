@@ -4,16 +4,29 @@
 	import { number } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { fogNow } from '#lib/measuredFog.js';
+	import { distanceKm, type Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS } from '#lib/units.js';
 	import { wallNow } from '#lib/wallClock.svelte.js';
 
-	let { lang, weather }: { lang: Lang; weather: PointWeather | null | undefined } = $props();
+	let {
+		lang,
+		weather,
+		place
+	}: {
+		lang: Lang;
+		weather: PointWeather | null | undefined;
+		/**
+		 * The place itself. The weather is asked at a node of the grid, up to 3.5 km from it, and so is the API's own distance: the
+		 * one written is worked out here, in the browser, where the exact place stays.
+		 */
+		place: Place | null | undefined;
+	} = $props();
 	const tr = $derived(translator(lang));
-	const fog = $derived(fogNow(weather, wallNow() / 1000));
+	const fog = $derived(place && fogNow(weather, wallNow() / 1000));
 	const time = $derived(fog && placeFormat(lang, DEFAULT_UNITS).hour(fog.measuredUtc, weather?.utcOffsetS));
-	const km = $derived(fog && Math.round(fog.distanceKm));
+	const km = $derived(fog && place && Math.round(distanceKm(place, fog.station)));
 </script>
 
 {#if fog && time}

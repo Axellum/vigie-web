@@ -332,7 +332,7 @@
 			{/if}
 		</div>
 		<!-- In a row of « Le Lieu », the page says it already, under its sentence. -->
-		{#if !flat}<FogLine {lang} weather={w} />{/if}
+		{#if !flat}<FogLine {lang} weather={w} place={s.place} />{/if}
 		{#if w.daily.some((d) => d.date > todayAt(w, s.now))}
 			<ul class="days">
 				{#each w.daily.filter((d) => d.date > todayAt(w, s.now)).slice(0, 3) as d (d.date)}
@@ -386,7 +386,6 @@
 			measured={s.nearestMeasured}
 			now={s.now}
 			fine={s.shownFine}
-			fog={false}
 			parts={topic
 				? ['now', 'rain', 'ensemble', 'charts', 'days']
 				: ['now', 'rain', 'ensemble', 'charts', 'days', 'river']}

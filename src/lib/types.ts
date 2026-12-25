@@ -330,7 +330,7 @@ export interface PointWeather {
 	 * neither "no fog" nor why. A measure at the station, never a forecast. Absent from an older answer.
 	 */
 	measuredFog?: {
-		distanceKm: number;
+		station: { lat: number; lon: number };
 		/** When it was measured (epoch seconds UTC), and how long the API says it may be shown. */
 		measuredUtc: number;
 		maxAgeMinutes: number;

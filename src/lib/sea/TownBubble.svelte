@@ -93,7 +93,7 @@
 
 	<div class="body">
 		{#if weather.status === 'ok'}
-			<PointWeather {lang} weather={weather.value} parts={['now', 'rain']} />
+			<PointWeather {lang} weather={weather.value} place={town} parts={['now', 'rain']} />
 			{#if days.length}
 				<section class="days" aria-labelledby="town-days-title">
 					<h3 id="town-days-title">{tr('w.days')}</h3>

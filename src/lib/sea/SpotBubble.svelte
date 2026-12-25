@@ -557,7 +557,7 @@
 		<details class="fold">
 			<summary>{t('tab.weather')}</summary>
 			{#if weather.status === 'ok'}
-				<PointWeather {lang} weather={weather.value} parts={['now', 'rain', 'days', 'marine']} />
+				<PointWeather {lang} weather={weather.value} place={spot} parts={['now', 'rain', 'days', 'marine']} />
 			{:else if weather.status === 'budget'}
 				<p class="note">{t('weather.budget')}</p>
 			{:else if weather.status === 'failed'}
