@@ -223,3 +223,18 @@ external-endpoints:
       - type: ntfy
         failure-threshold: 2
         description: "Home Assistant n'envoie plus son battement (automatisations arrêtées, HA coupé ou tunnel coupé) depuis 30 à 45 min"
+
+  # Pushed at 08:00, 14:00 and 20:00 by om_verifier_synchro.py (vigie-meteo, deploy/oracle): a model or a variable of the
+  # self-hosted Open-Meteo sync that has received nothing for 48 h. The list is on the probe's page and in the journal
+  # (journalctl -u om-verifier-synchro.service). Add this block before enabling that timer, or its push fails.
+  - name: Synchro Open-Meteo
+    group: Oracle
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 13h
+    alerts:
+      - type: ntfy
+        failure-threshold: 1
+        # A second model stopping while the probe is already red sends nothing new: the daily reminder keeps it in sight.
+        minimum-reminder-interval: 24h
+        description: "Une donnée d'Open-Meteo ne se met plus à jour depuis 48 h (liste sur la page de surveillance)"
