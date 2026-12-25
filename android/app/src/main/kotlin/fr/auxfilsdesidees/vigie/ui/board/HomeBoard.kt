@@ -1414,8 +1414,16 @@ object HomeBoard {
     }
   }
 
+  /**
+   * The total from which a forecast day is said to have rain, mm: under it, it is dry. The one bound of the site, the app and the
+   * card. An hour, a 3-hour rain and the measure of a station have their own.
+   */
+  const val WET_DAY_MM = 0.5
+
+  fun wetDay(mm: Double?): Boolean = mm != null && mm >= WET_DAY_MM
+
   /** The text of the rain of a day whose hours are not known (it never looks dry): « 3,5 mm », « sec » under 0.5 mm; null without its amount. */
-  fun dayRainText(mm: Double?): String? = mm?.let { if (it >= 0.5) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else dryWord() }
+  fun dayRainText(mm: Double?): String? = mm?.let { if (wetDay(it)) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else dryWord() }
 
   /** « sec », « dry »: a day or a column without rain. */
   fun dryWord(): String = Lang.pick("sec", "dry")

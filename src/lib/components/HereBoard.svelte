@@ -34,7 +34,7 @@
 		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, wetDay } from '#lib/widget/stripTones.js';
 
 	let { state: s, dark }: { state: PlaceState; dark: boolean } = $props();
 	const lang = $derived(s.lang);
@@ -147,13 +147,13 @@
 					>
 				{/if}
 				<!-- The line of today with something of it known only: never its word alone. -->
-				{#if today && (today.tminC != null || today.tmaxC != null || (today.rainMm != null && today.rainMm >= 0.1))}
+				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
 					<span
 						>{today.tminC != null && today.tmaxC != null
 							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
 							: today.tminC != null || today.tmaxC != null
 								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
-								: tr('board.todayWord')}{#if today.rainMm != null && today.rainMm >= 0.1}
+								: tr('board.todayWord')}{#if wetDay(today.rainMm)}
 							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span
 					>

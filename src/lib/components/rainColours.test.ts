@@ -468,7 +468,7 @@ const WRITINGS: [file: string, writing: string, colour: string][] = [
 	[
 		'src/lib/components/TownTip.svelte',
 		'`${fmt(lang, today.rainMm, 1)} mm`',
-		'style:color={today.rainMm >= 0.5 ? dayRainTone(tone, today.rainPeakMmH) : undefined}'
+		'style:color={wetDay(today.rainMm) ? dayRainTone(tone, today.rainPeakMmH) : undefined}'
 	],
 	[
 		'src/lib/components/TownTip.svelte',

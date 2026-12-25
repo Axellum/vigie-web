@@ -332,6 +332,13 @@ export function rainTone(
 }
 
 /**
+ * The total from which a forecast day is said to have rain, mm: under it, it is dry. The one bound of the site, the app and the
+ * card. An hour, a 3-hour rain and the measure of a station have their own.
+ */
+export const WET_DAY_MM = 0.5;
+export const wetDay = (mm: number | null | undefined): mm is number => num(mm) && mm >= WET_DAY_MM;
+
+/**
  * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of its wettest hour
  * (`dayRainTone`); none below, nor unknown, nor before the theme is known. Given the day itself, so that its total and its
  * wettest hour are not mistaken for each other where it is written.
@@ -341,6 +348,4 @@ export const dayRainColour = (
 	day: { rainMm?: number | null; rainPeakMmH?: number | null } | null | undefined,
 	where: ToneGround = 'page'
 ): string | null =>
-	theme != null && num(day?.rainMm) && (day.rainMm as number) >= 0.5
-		? dayRainTone(theme, day.rainPeakMmH, where)
-		: null;
+	theme != null && wetDay(day?.rainMm) ? dayRainTone(theme, day?.rainPeakMmH, where) : null;

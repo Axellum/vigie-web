@@ -11,6 +11,7 @@ import { sunIsUp } from './tv/sun';
 import type { HourlyWeatherPoint, PointWeather } from './types';
 import { atNight, wmoKind } from './widget/board';
 import type { IconKind } from './widget/familyIcons';
+import { WET_DAY_MM } from './widget/stripTones';
 
 /** Towns asked in one request: the API's limit (`/v1/points` takes 1 to 40 places). A view with more is asked in several. */
 export const TOWNS_PER_REQUEST = 40;
@@ -32,7 +33,7 @@ export const TOWN_MEDIUM_HOURS_MAX = 40;
 const MEDIUM_MATCH_MAX_S = 10_800;
 /** Below this zoom the base map names countries, not towns: no pill. */
 export const TOWNS_MIN_ZOOM = 3;
-/** The rain of the next 3 hours (or of the day) from which a pill shows its drop, mm. */
+/** The rain of the next 3 hours from which a pill shows its drop, mm; a whole day has the bound of a wet day (`WET_DAY_MM`). */
 export const RAIN_SHOWN_MM = 0.2;
 /** The gust, or the mean wind, from which a pill shows the wind, km/h. */
 export const GUST_SHOWN_KMH = 45;
@@ -244,6 +245,8 @@ export interface TownReading {
 	windDeg: number | null;
 	/** Day or night at the moment; null when it is not known (no sun or moon is then drawn for it). */
 	day: boolean | null;
+	/** Set when the reading is of a whole day: its rain is the day's total. */
+	wholeDay?: boolean;
 }
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -324,7 +327,8 @@ function readDailySummary(t: TownWeather, date: string): TownReading | null {
 		rainMm: finite(d.rainMm) ? d.rainMm : null,
 		wind: finite(d.windMaxKmh) && d.windMaxKmh >= WIND_SHOWN_KMH ? d.windMaxKmh : null,
 		windDeg: null,
-		day: true
+		day: true,
+		wholeDay: true
 	};
 }
 
@@ -430,7 +434,7 @@ export function readAt(t: TownWeather, m: Moment, nowS: number): TownReading | n
 
 /** Whether a pill shows its drop: never for a rain that is not known. */
 export const rainShown = (r: TownReading): r is TownReading & { rainMm: number } =>
-	r.rainMm !== null && r.rainMm >= RAIN_SHOWN_MM;
+	r.rainMm !== null && r.rainMm >= (r.wholeDay ? WET_DAY_MM : RAIN_SHOWN_MM);
 
 /**
  * The words of the pill of a town on the map, read aloud: its name, its temperature, its rain when it is shown and its wind,

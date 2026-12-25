@@ -111,6 +111,8 @@ data class TownReading(
   /** Where the wind comes from, degrees. */
   val windDeg: Double?,
   val day: Boolean,
+  /** The reading is of a whole day: its rain is the day's total. */
+  val wholeDay: Boolean = false,
 )
 
 /**
@@ -133,7 +135,7 @@ object TownWeather {
   const val REFRESH_MS = 900_000L
   const val RETRY_MS = 60_000L
 
-  /** The rain of the next 3 hours (or of the day) from which a pill shows its drop, mm. */
+  /** The rain of the next 3 hours from which a pill shows its drop, mm; a whole day has the bound of a wet day ([HomeBoard.WET_DAY_MM]). */
   const val RAIN_SHOWN_MM = 0.2
 
   /** The gust, or the mean wind, from which a pill shows the wind, km/h. */
@@ -238,6 +240,7 @@ object TownWeather {
         wind = d.windMaxKmh?.takeIf { it >= WIND_SHOWN_KMH },
         windDeg = null,
         day = true,
+        wholeDay = true,
       )
     }
     val at = momentTime(m, nowS, t.utcOffsetS) ?: return null
@@ -309,7 +312,7 @@ object TownWeather {
   }
 
   /** Whether a pill shows its drop. */
-  fun rainShown(r: TownReading): Boolean = r.rainMm >= RAIN_SHOWN_MM
+  fun rainShown(r: TownReading): Boolean = r.rainMm >= if (r.wholeDay) HomeBoard.WET_DAY_MM else RAIN_SHOWN_MM
 
   /** The picture of a pill: the same for the same reading, name and kind, drawn once. */
   fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town): String {

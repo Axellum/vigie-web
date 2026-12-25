@@ -14,7 +14,7 @@
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { skyLabel } from '#lib/weather.js';
-	import { dayRainColour } from '#lib/widget/stripTones.js';
+	import { dayRainColour, wetDay } from '#lib/widget/stripTones.js';
 	import type { SeaPin } from './map.js';
 	import { seaText } from './text.js';
 	import { NEAREST_MAX_KM, nearestPins, type Town } from './town.js';
@@ -111,7 +111,7 @@
 												>{deg(d.tminC)}</span
 											>{/if}</span
 									>{/if}
-								{#if d.rainMm != null && d.rainMm >= 0.1}
+								{#if wetDay(d.rainMm)}
 									<span class="rain" style:color={dayRainColour(tone, d)}
 										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
 									>

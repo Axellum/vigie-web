@@ -580,10 +580,10 @@ internal object RainArt {
       if (h >= RainFirst.TALL_FROM && width != RainFirst.Width.One) return daysTall(all, w, h)
       val room = w - 10 - right
       // One cell: today and tomorrow, their highest only.
-      if (width == RainFirst.Width.One) return columns(minOf(2, all.size), 6f, w - 20, h) { i, _ -> all[i].let { d -> Cell(d.nameShort, d.kind, Units.deg(d.tmax), null, colors.temperature(d.tmax), mm(d.rainMm), colors.rainInk(d.rainPeak ?: PLAIN)) } }
+      if (width == RainFirst.Width.One) return columns(minOf(2, all.size), 6f, w - 20, h) { i, _ -> all[i].let { d -> Cell(d.nameShort, d.kind, Units.deg(d.tmax), null, colors.temperature(d.tmax), RainFirst.dayMm(d.rainMm), colors.rainInk(d.rainPeak ?: PLAIN)) } }
       val list = all.take(floor(room / (if (width == RainFirst.Width.Wide) 56 else 47)).toInt().coerceIn(1, 7))
       val unit = if (width == RainFirst.Width.Wide) "\u00A0mm" else ""
-      columns(list.size, 10f, room, h) { i, _ -> list[i].let { d -> Cell(dayName(d), d.kind, Units.deg(d.tmax), Units.deg(d.tmin), colors.text, mm(d.rainMm)?.plus(unit), colors.rainInk(d.rainPeak ?: PLAIN)) } }
+      columns(list.size, 10f, room, h) { i, _ -> list[i].let { d -> Cell(dayName(d), d.kind, Units.deg(d.tmax), Units.deg(d.tmin), colors.text, RainFirst.dayMm(d.rainMm)?.plus(unit), colors.rainInk(d.rainPeak ?: PLAIN)) } }
     }
 
     /** The days over two rows or more: a line each, from its lowest to its highest on one scale. */
@@ -620,7 +620,7 @@ internal object RainArt {
               drawRoundRect(tint, Offset(a.px, (y + row / 2 - 3).px), Size((b - a).px, 6f.px), CornerRadius(3f.px))
             }
           }
-          val rain = mm(d.rainMm)
+          val rain = RainFirst.dayMm(d.rainMm)
           write(if (rain != null) "$rain\u00A0mm" else "–", end, base, 12.5f, if (rain != null) colors.rainInk(d.rainPeak ?: PLAIN) else muted, if (rain != null) Weight.Bold else Weight.Regular, Paint.Align.RIGHT)
         } else write(lo, hiX - measure(hi, 14.5f, Weight.Bold) - 5, base, 14f, muted, Weight.Regular, Paint.Align.RIGHT)
       }
@@ -642,7 +642,7 @@ internal object RainArt {
         }
       RainFirst.Page.Days ->
         RainFirst.days(v).take(6).joinToString(", ", prefix = context.getString(R.string.widget_page_days) + ": ") { d ->
-          "${d.name} ${Lang.pick("de", "from")} ${Units.deg(d.tmin)} ${Lang.pick("à", "to")} ${Units.deg(d.tmax)}" + (d.rainMm?.takeIf { it >= 0.1 }?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
+          "${d.name} ${Lang.pick("de", "from")} ${Units.deg(d.tmin)} ${Lang.pick("à", "to")} ${Units.deg(d.tmax)}" + (d.rainMm?.takeIf(HomeBoard::wetDay)?.let { " ${HomeBoard.fmt(it, 1)} mm" }.orEmpty())
         }
       RainFirst.Page.Shortcuts -> ""
     }

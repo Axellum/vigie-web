@@ -196,6 +196,17 @@ describe('readAt', () => {
 		expect(readAt(town(), { kind: 'day', days: 3 }, NOW)?.wind).toBe(41);
 	});
 
+	it('draws the drop of a whole day from the bound of a wet day, that of a moment from 0.2 mm in 3 hours', () => {
+		const day = (rainMm: number) => {
+			const t = town();
+			return readAt({ ...t, daily: t.daily.map((d) => ({ ...d, rainMm })) }, { kind: 'day', days: 2 }, NOW)!;
+		};
+		expect(rainShown(day(0.4))).toBe(false);
+		expect(rainShown(day(0.5))).toBe(true);
+		const now = readAt(town(), { kind: 'now' }, NOW)!;
+		expect(rainShown({ ...now, rainMm: 0.2 })).toBe(true);
+	});
+
 	it('gives nothing for a moment the forecast does not reach', () => {
 		expect(readAt(town(), { kind: 'hour', t: HOUR0 + 16 * 86_400 }, NOW)).toBeNull();
 		expect(

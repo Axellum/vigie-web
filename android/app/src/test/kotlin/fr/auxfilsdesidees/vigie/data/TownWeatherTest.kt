@@ -84,10 +84,19 @@ class TownWeatherTest {
     // Tomorrow at 8 h: before sunrise, the moon.
     assertEquals("lune", TownWeather.readAt(town(0), Moment.Local(1, 8), nowS)?.kind)
     // Monday 1 December at Chamonix: the highest and the lowest of the day.
-    assertEquals(TownReading("eclaircies", 9.3, 0.1, 0.0, null, null, true), TownWeather.readAt(town(1), Moment.Day(3), nowS))
+    assertEquals(TownReading("eclaircies", 9.3, 0.1, 0.0, null, null, true, wholeDay = true), TownWeather.readAt(town(1), Moment.Day(3), nowS))
     // Beyond the forecast: nothing.
     assertNull(TownWeather.readAt(town(1), Moment.Day(9), nowS))
     assertNull(TownWeather.readAt(town(1), Moment.Hour(nowS + 50 * 3600), nowS))
+  }
+
+  @Test
+  fun `the drop of a whole day from the bound of a wet day, that of a moment from 0,2 mm in 3 hours`() {
+    val t = town(1)
+    fun day(mm: Double) = TownWeather.readAt(t.copy(days = t.days.map { it.copy(rainMm = mm) }), Moment.Day(3), nowS)!!
+    assertFalse(TownWeather.rainShown(day(0.4)))
+    assertTrue(TownWeather.rainShown(day(0.5)))
+    assertTrue(TownWeather.rainShown(TownReading("bruine", 13.0, null, 0.2, null, null, true)))
   }
 
   @Test

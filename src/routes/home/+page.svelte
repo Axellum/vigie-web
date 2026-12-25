@@ -58,7 +58,7 @@
 		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone, wetDay } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -198,7 +198,7 @@
 	const figures = $derived.by(() => {
 		const d = todayOf(w, now);
 		// A figure and its unit stay on one line.
-		const mm = d?.rainMm != null && d.rainMm >= 0.1 ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
+		const mm = d && wetDay(d.rainMm) ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
 		const gust =
 			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
 				? f.wind(d.gustMaxKmh).replace(' ', '\u00a0')

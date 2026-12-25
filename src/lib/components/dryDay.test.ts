@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlaceState } from '../placeState.svelte';
+import { siteTheme } from '../siteTheme.svelte';
+import type { TownWeather } from '../townWeather';
+import { pointFromApi } from '../transform';
+import type { PointWeather as Point } from '../types';
+import { WET_DAY_MM, wetDay } from '../widget/stripTones';
+import HereBoard from './HereBoard.svelte';
+import TownTip from './TownTip.svelte';
+
+// One bound for « a dry day » on the whole site: a forecast of 0.3 mm was « sec » on the strip of the days and « 0,3 mm » on the
+// card of the same town.
+const recorded = (): Point =>
+	pointFromApi(JSON.parse(readFileSync(join(process.cwd(), 'e2e', 'fixtures', 'point.json'), 'utf-8')));
+const text = (body: string) =>
+	body
+		.replace(/<!--[^]*?-->/g, '')
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\u00a0|&nbsp;/g, ' ')
+		.replace(/\s+/g, ' ');
+
+describe('a forecast day under 0.5 mm is dry', () => {
+	const base = recorded();
+	const NOW = Date.parse(`${base.daily[0].date}T12:00:00Z`) / 1000 - (base.utcOffsetS ?? 0);
+	const withRain = (rainMm: number): Point => {
+		const w = recorded();
+		w.daily[0] = { ...w.daily[0], rainMm };
+		return w;
+	};
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW * 1000);
+		siteTheme.set('light');
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		siteTheme.set(null);
+	});
+
+	it('has one bound, an unknown rain being neither', () => {
+		expect(WET_DAY_MM).toBe(0.5);
+		expect([null, undefined, 0, 0.4, 0.5].map((mm) => wetDay(mm))).toEqual([
+			false,
+			false,
+			false,
+			false,
+			true
+		]);
+	});
+
+	it('on the short card of a town', () => {
+		const tip = (mm: number) => {
+			const p = withRain(mm);
+			const weather = { ...p, hourly: [] } as unknown as TownWeather;
+			const props = { lang: 'fr' as const, name: 'Paris', weather, now: NOW, dark: false, left: 0, top: 0 };
+			return text(render(TownTip, { props }).body);
+		};
+		expect(tip(0.4)).toMatch(/Aujourd’hui.* sec /);
+		expect(tip(0.4)).not.toContain('0,4 mm');
+		expect(tip(0.5)).toContain('0,5 mm');
+	});
+
+	it('on the board of a place', () => {
+		const board = (mm: number) => {
+			const state = { lang: 'fr', units: 'metric', w: withRain(mm), order: [], tide: null, readAt: NOW };
+			return text(render(HereBoard, { props: { state: state as unknown as PlaceState, dark: false } }).body);
+		};
+		expect(board(0.4)).not.toMatch(/· 0,4 mm/);
+		expect(board(0.6)).toMatch(/· 0,6 mm/);
+	});
+
+	// The two others are drawn once their page is mounted, which this render does not do: their bound is read in their source.
+	it.each(['src/lib/sea/TownBubble.svelte', 'src/routes/home/+page.svelte'])('in %s', (file) => {
+		const src = readFileSync(join(process.cwd(), file), 'utf-8');
+		expect(src).toContain('wetDay(d.rainMm)');
+		expect(src).not.toMatch(/d\.rainMm >= 0\.\d/);
+	});
+});
