@@ -380,6 +380,34 @@ class AlertRulesTests(unittest.TestCase):
         ]
         self.assertEqual(critical, ["ContainerOomKill"])
 
+    def test_the_host_rings_when_short_of_memory_not_for_a_half_full_swap(self) -> None:
+        # 25/12/2026: the old rule rang at 60% of the swap, with 74% of the memory available and no program waiting.
+        # Totals are 1 and each metric is a share, so the PromQL (numbers, and, or, comparisons) reads as Python.
+        def rings(name: str, **shares: float) -> bool:
+            block = rule_block(name)
+            expr = " ".join(re.search(r"expr: \|?(.+?)\n\s+for: 2m\n\s+keep_firing_for: 10m\n", block, re.S).group(1).split())
+            expr = expr.replace("rate(node_pressure_memory_waiting_seconds_total[5m])", "waiting")
+            for metric, share in {"MemAvailable": "available", "SwapFree": "(1 - swap)", "MemTotal": "1", "SwapTotal": "1"}.items():
+                expr = expr.replace(f"node_memory_{metric}_bytes", share)
+            self.assertNotIn("node_", expr)
+            return bool(eval(expr, {"__builtins__": {}}, shares))
+
+        for available, swap, expected in (
+            (0.74, 0.60, False),  # that day
+            (0.74, 1.00, False),
+            (0.16, 0.00, False),
+            (0.14, 0.00, True),
+            (0.29, 0.92, True),
+            (0.29, 0.88, False),
+            (0.31, 1.00, False),
+        ):
+            with self.subTest(available=available, swap=swap):
+                self.assertEqual(rings("HostMemoryLow", available=available, swap=swap), expected)
+        for waiting, expected in ((0.0, False), (0.14, False), (0.19, False), (0.21, True)):
+            with self.subTest(waiting=waiting):
+                self.assertEqual(rings("HostMemoryPressure", waiting=waiting), expected)
+        self.assertEqual(rule_blocks("HostSwapHigh"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

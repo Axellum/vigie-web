@@ -117,15 +117,38 @@ groups:
           summary: 'Host I/O PSI > 40% over 10m'
           description: 'Linux I/O pressure stall time (some) is {{ $value | humanizePercentage }}.'
 
-      - alert: HostSwapHigh
-        expr: (1 - node_memory_SwapFree_bytes / (node_memory_SwapTotal_bytes > 0)) > 0.50
-        for: 5m
+      # Memory: how much is available and whether programs wait for it, not how full the swap is. Linux parks there what
+      # is no longer used: on 25/12/2026 the old rule (swap > 50%) rang at 60% with 74% of the memory available and no
+      # waiting. Measured from 07 to 25/12/2026: never below 70% available, never above 14% of the time spent waiting (short
+      # peaks, 17 min above 10%). Worst fall in one hour: 10% of the memory, so 15% leaves time to act.
+      # A nearly full swap still counts, but only once the available memory has fallen too. keep_firing_for: a value that
+      # wavers around a threshold is one alert, not a message each time it crosses. Only the summary reaches the phone.
+      - alert: HostMemoryLow
+        expr: |
+          node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.15
+          or (
+            node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.30
+            and (1 - node_memory_SwapFree_bytes / (node_memory_SwapTotal_bytes > 0)) >= 0.90
+          )
+        for: 2m
+        keep_firing_for: 10m
         labels:
           severity: warning
           service: oracle-host
         annotations:
-          summary: 'Host swap usage > 50%'
-          description: 'Host swap utilization is {{ $value | humanizePercentage }}.'
+          summary: 'Host memory is low: {{ $value | humanizePercentage }} available (rings below 15%, or below 30% with the swap 90% full)'
+          description: 'Available memory is {{ $value | humanizePercentage }}.'
+
+      - alert: HostMemoryPressure
+        expr: rate(node_pressure_memory_waiting_seconds_total[5m]) >= 0.20
+        for: 2m
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+          service: oracle-host
+        annotations:
+          summary: 'Programs wait for memory {{ $value | humanizePercentage }} of the time (5m)'
+          description: 'Linux memory pressure stall time (some) is {{ $value | humanizePercentage }} over 5m.'
 
       - alert: RootDiskHigh
         expr: (1 - node_filesystem_avail_bytes{mountpoint="/"} / (node_filesystem_size_bytes{mountpoint="/"} > 0)) > 0.80
