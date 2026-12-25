@@ -185,13 +185,7 @@ internal object RainArt {
 
     fun page(page: RainFirst.Page, w: Float, h: Float) {
       val width = RainFirst.width(w)
-      // Under the bars or the hours, whose last line ends above it at every size ([BoardWidget.readAt]).
-      if (page is RainFirst.Page.Rain) {
-        BoardWidget.readAt(v, narrow = width == RainFirst.Width.One)?.let {
-          if (width == RainFirst.Width.One) line(it, (w - 6) / 2, h - 2.5f, w - 30, READ_SIZE, 7f, second, align = Paint.Align.CENTER)
-          else line(it, w - 22, h - 2.5f, w * 0.5f, READ_SIZE, 7f, second, align = Paint.Align.RIGHT)
-        }
-      }
+      if (page != RainFirst.Page.Shortcuts) foot(width, w, h)
       when (page) {
         is RainFirst.Page.Rain ->
           if (RainFirst.stacked(v, h)) {
@@ -206,6 +200,18 @@ internal object RainArt {
         RainFirst.Page.Shortcuts -> Unit
       }
     }
+
+    /** When the data was read, at the foot of every page ([BoardWidget.readAt]): the hour alone where the day does not hold. */
+    private fun foot(width: RainFirst.Width, w: Float, h: Float) {
+      val one = width == RainFirst.Width.One
+      val room = if (one) w - 26 else w * 0.5f // within the round corners
+      val said = BoardWidget.readAt(v, narrow = one) ?: return
+      val held = if (measure(said, 7f, Weight.Medium) <= room) said else HomeBoard.hm(v.point.serverUtc, v.offsetS)
+      line(held, if (one) (w - 8) / 2 else w - 22, h - 2.5f, room, READ_SIZE, 7f, second, align = if (one) Paint.Align.CENTER else Paint.Align.RIGHT)
+    }
+
+    /** How far up a block whose last line ends at [bottom] goes to leave the [foot] its room; the lowest widgets keep their first line whole. */
+    private fun up(bottom: Float, h: Float) = (bottom + FOOT - h).coerceIn(0f, 5f)
 
     private fun copy(scope: DrawScope) = Pen(scope, context, v, colors, right)
 
@@ -345,7 +351,7 @@ internal object RainArt {
       val low = h < LOW
       val bare = l.bars.isEmpty()
       val k = scale(h, if (low) 62f else ROW, 0.8f, 1.5f)
-      val top = (h - (if (low) 62f else if (bare) 78f else ROW) * k) / 2
+      val top = ((h - (if (low) 62f else if (bare) 78f else ROW) * k) / 2).let { it - up(it + (if (low) 48 else if (bare) 65 else 83) * k, h) }
       val room = w - 7 - (if (right > 20f) 13f else 7f)
       val cx = 7 + room / 2
       // The smallest cells have no room for the triangle beside the words: an orange warning has its page anyway.
@@ -367,7 +373,7 @@ internal object RainArt {
     /** Two cells in one row. */
     private fun rainTwoCells(l: RainFirst.Headline, w: Float, h: Float) {
       val k = scale(h, ROW, 0.8f, 1.45f)
-      val top = (h - ROW * k) / 2
+      val top = ((h - ROW * k) / 2).let { it - up(it + 84 * k, h) }
       val room = w - 12 - right
       val end = 12 + room
       val temp = v.tempC?.let { Units.deg(it) }
@@ -382,7 +388,7 @@ internal object RainArt {
     /** Two cells on a grid of low rows: the hour, and its bars on the same line. */
     private fun rainTwoLow(l: RainFirst.Headline, w: Float, h: Float) {
       val k = scale(h, 62f, 0.8f, 1.25f)
-      val top = (h - 62 * k) / 2
+      val top = ((h - 62 * k) / 2).let { it - up(it + 50 * k, h) }
       val room = w - 12 - right
       val lead = line(lead(l, room - 18 * k, 10f), 12f, top + 25 * k, room - 18 * k, 12 * k, 9.5f, second)
       if (warning != null) triangle(12 + lead + 5, top + 14.5f * k, 13 * k)
@@ -394,7 +400,7 @@ internal object RainArt {
     private fun rainRow(l: RainFirst.Headline, w: Float, h: Float) {
       val low = h < LOW
       val k = if (low) scale(h, 66f, 0.72f, 1.1f) else scale(h, ROW, 0.82f, 1.45f)
-      val top = (h - (if (low) 74f else ROW) * k) / 2 - (if (low) 3 * k else 0f)
+      val top = ((h - (if (low) 74f else ROW) * k) / 2 - (if (low) 3 * k else 0f)).let { it - up(it + (if (low) 65 else 83) * k, h) }
       val room = w - 16 - right - 2
       val words = room * if (l.bars.isEmpty()) 0.68f else 0.46f
       val (tail, tone) = tail(l)
@@ -463,7 +469,7 @@ internal object RainArt {
       val taken = lines(tail, left, under, room, 12.5f * k, 10.5f, 14 * k, tone)
       val y = under + (if (one) 10 else 12) * k + 14 * k * (taken - 1).coerceAtLeast(0)
       if (l.bars.isEmpty()) moved(0f, y) { copy(this).hours(RainFirst.width(w), w, h - y - 9) }
-      else bars(l, left, y, room, h - y - 28 * k, if (one) 9.5f else 11f, ends = true)
+      else (if (one) 9.5f else 11f).let { bars(l, left, y, room, h - y - maxOf(28 * k, it + 6 + FOOT), it, ends = true) }
     }
 
     // ---------------------------------------------------------------------------------------- a warning, a route, gusts
@@ -473,7 +479,7 @@ internal object RainArt {
       val id = WidgetFlash.sign(l.tone)
       if (width == RainFirst.Width.One) {
         val k = scale(h, ROW, 0.62f, 1.5f)
-        val top = (h - ROW * k) / 2
+        val top = ((h - ROW * k) / 2).let { it - up(it + 77 * k, h) }
         val cx = (w - 6) / 2
         drawable(id, cx - 13 * k, top + 12 * k, 26 * k, tone)
         big(l.big, cx, top + 60 * k, w - 22, 19 * k, colors.text, Paint.Align.CENTER)
@@ -481,7 +487,7 @@ internal object RainArt {
         return
       }
       val k = scale(h, ROW, 0.7f, 1.7f)
-      val top = (h - ROW * k) / 2
+      val top = ((h - ROW * k) / 2).let { it - up(it + 82 * k, h) }
       val side = 40 * k
       val room = w - 16 - right - side - 12
       line(l.lead, 16f, top + 29 * k, room, 12.5f * k, 10f, tone, Weight.Bold)
@@ -494,7 +500,7 @@ internal object RainArt {
 
     private fun now(w: Float, h: Float) {
       val k = scale(h, ROW, 0.6f, 1.6f)
-      val top = (h - ROW * k) / 2
+      val top = ((h - ROW * k) / 2).let { it - up(it + 85 * k, h) }
       val cx = (w - 6) / 2
       icon(v.kind, cx - 21 * k, top + 6 * k, 42 * k)
       v.tempC?.let { write(Units.deg(it), cx + 2, top + 69 * k, 24 * k, colors.temperature(it), Weight.Bold, Paint.Align.CENTER) }
@@ -525,7 +531,7 @@ internal object RainArt {
       val low = h < LOW
       val of = if (low) 72f else ROW
       val k = scale(h, of, 0.66f, 1.45f)
-      val top = (h - of * k) / 2 + (if (low) -1f else 0f)
+      val top = ((h - of * k) / 2 + (if (low) -1f else 0f)).let { it - up(it + (if (low) 68 else 84) * k, h) }
       val cw = room / n
       val side = minOf(29 * k, cw - 6)
       for (i in 0 until n) {
@@ -633,6 +639,9 @@ internal object RainArt {
       }
     }
   }
+
+  /** The room (dp) of when the data was read, at the foot of a page. */
+  private const val FOOT = 8.8f
 
   /** The letters of the large hour are set a little closer (em). */
   private const val TIGHT = -0.03f

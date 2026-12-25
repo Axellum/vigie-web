@@ -564,7 +564,11 @@ internal fun RouteBottomSummary(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
       if (plan.canSave) {
-        SmallPill(stringResource(R.string.route_save_action), false) { showSaveDialog = true }
+        SmallPill(stringResource(R.string.route_save_action), false) {
+          // The answer of a try left meanwhile is not said of this one.
+          saveError = null
+          showSaveDialog = true
+        }
       }
     }
 
