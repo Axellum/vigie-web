@@ -310,7 +310,7 @@ the secret waits encrypted with the code until the app picks it up (`src/lib/ser
 | `GET /account/app/account`       | With `Authorization: Bearer <secret>`: `{name, quietHours, zones: [{name, minLevel}]}` of the account.    |
 | `PUT /account/app/account`       | `{token}`: a new FCM token for the phone.                                                                 |
 | `DELETE /account/app/account`    | Unlinks the phone. Removing it from the account page does the same: the secret then answers 401.          |
-| `POST /account/app/account/test` | A test notification (10 an hour for a phone).                                                             |
+| `POST /account/app/account/test` | A test notification (10 an hour for an account, its page's included).                                     |
 
 One address may ask 20 codes every 5 minutes; an account may enter 10 codes every 15 minutes. A code not used is
 forgotten by the daily clean-up once expired.

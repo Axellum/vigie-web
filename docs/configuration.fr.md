@@ -319,7 +319,7 @@ sont gardés sous forme de SHA-256 ; le secret attend chiffré avec le code jus
 | `GET /account/app/account`       | Avec `Authorization: Bearer <secret>` : `{name, quietHours, zones: [{name, minLevel}]}` du compte.                       |
 | `PUT /account/app/account`       | `{token}` : un nouveau jeton FCM pour le téléphone.                                                                      |
 | `DELETE /account/app/account`    | Délie le téléphone. Le retirer depuis la page du compte fait la même chose : le secret répond alors 401.                 |
-| `POST /account/app/account/test` | Une notification de test (10 par heure pour un téléphone).                                                               |
+| `POST /account/app/account/test` | Une notification de test (10 par heure pour un compte, celles de sa page comprises).                                     |
 
 Une adresse peut demander 20 codes toutes les 5 minutes ; un compte peut saisir 10 codes toutes les 15 minutes. Un code
 non utilisé est oublié par le nettoyage quotidien une fois expiré.

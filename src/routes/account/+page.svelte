@@ -73,7 +73,8 @@
 			return result === 'ok' ? null : result === 'denied' ? 'push.denied' : 'push.failed';
 		});
 	const turnOff = () => pushAction(async () => (await disablePush(), null));
-	const sendTest = () => pushAction(async () => ((await testPush()) ? 'push.testSent' : 'push.testFailed'));
+	const TEST_NOTES = { sent: 'push.testSent', failed: 'push.testFailed', slow: 'push.testSlow' } as const;
+	const sendTest = () => pushAction(async () => TEST_NOTES[await testPush()]);
 
 	// The address of the account: a code sent to the new one, then typed here.
 	type EmailAnswer = {

@@ -1206,6 +1206,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'push.test': 'Send a test notification',
 	'push.testSent': 'Test notification sent.',
 	'push.testFailed': 'Sending failed.',
+	'push.testSlow': 'Too many tests: try again in an hour.',
 	'push.denied': 'Notifications are blocked for this site in the browser’s settings.',
 	'push.failed': 'Turning them on failed.',
 	'push.devices': 'Devices that receive the alerts',
