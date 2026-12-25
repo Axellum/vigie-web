@@ -53,7 +53,6 @@
 			</div>
 		{/if}
 	</div>
-	<p class="muted small">{tr('site.disclaimer')}</p>
 </div>
 
 <style>

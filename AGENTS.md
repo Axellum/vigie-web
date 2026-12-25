@@ -31,9 +31,15 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
 2. **Official warnings keep the issuer's words.** Headline, description and instruction are shown as the
    API returns them, in the language the issuer wrote. Never translate, shorten or reword them; the site's
    own labels (level, phenomenon) are marked as derived.
-3. **Credit every source.** Every map, list and page that shows data shows the `attribution` the API gave
-   for it, and the base map credit. The warning that Vigie does not replace official warnings stays
-   visible on every page.
+3. **Credit every source, in one place.** The page `/sources` names every source: who, what, where, how
+   often, with the credit the API gives it and its licence (`src/lib/server/sources.ts`). Every other page has the
+   same single small link to it (`SourcesAccess.svelte`) and no other credit, except where a licence asks for one
+   beside the data (`creditsBeside` in `src/lib/credits.ts`): Open-Meteo (a link), MeteoAlarm, Copernicus Marine,
+   the avalanche bulletins of the Alps, and the base map (shown 5 seconds, then folded behind its "i"). An official
+   warning keeps its source with it; the map's window lists the credits of what it shows; a television screen and a
+   widget, which cannot follow a link, keep theirs. A new source is added to `/sources` in the same pull request, after
+   reading where its licence wants the credit. The date of the data stays beside them. The warning that Vigie does
+   not replace official warnings stays visible on every page, once.
 4. **Sober by design.** The site reads the API only from its server, through the cache of
    `src/lib/server/vigie.ts` (one request per key in flight, a TTL per kind of data). Public pages and
    `/data/*` answers carry `Cache-Control` so that a proxy can serve them. The number of requests to the

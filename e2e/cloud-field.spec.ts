@@ -29,15 +29,13 @@ test('the forecast clouds are relayed by the site, their images only when the AP
 	expect((await request.get('/data/cloud-field/france/nope.png')).status()).toBe(404);
 });
 
-test('the trial page draws the clouds, with a switch per tier and the credit of the run', async ({
-	page
-}) => {
+test('the trial page draws the clouds, with a switch per tier and the hour of the run', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	await page.goto('/dev/nuages');
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 	const legend = page.getByTestId('cloud-legend');
-	await expect(legend).toContainText('Météo-France, modèle AROME, calcul du 29/11');
+	await expect(legend).toContainText('Calcul du 29/11');
 	await expect(page.getByTestId('cloud-cost')).toBeVisible({ timeout: 20_000 });
 	await expect(page.getByTestId('cloud-hour')).toContainText('AROME');
 
@@ -66,7 +64,7 @@ test('the clouds on the home map: a row of the weather family, at the moment of 
 	await openLayers(page, 'Météo');
 	await page.getByTestId('clouds-toggle').check();
 	const legend = page.getByTestId('cloud-legend');
-	await expect(legend).toContainText('Météo-France, modèle AROME, calcul du 29/11');
+	await expect(legend).toContainText('Calcul du 29/11');
 	await expect(page.getByTestId('cloud-hour')).toContainText('Prévision AROME pour');
 	// At the end of the ruler (+48 h) there is no image: the legend says so rather than show another hour's.
 	await closeLayers(page);

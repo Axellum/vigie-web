@@ -110,7 +110,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   then 0.25°); from zoom 7.5, each detection. Each level is cut into fixed tiles (`src/lib/fires.ts`), served by
   `/data/fires/<level>/<x>_<y>.json` and cached 10 minutes, so the requests to the API depend on the tiles
   looked at, not on the visitors. The near-me weather adds the API's summary of the fires within 50 km. NASA's
-  credit and disclaimer are shown with the data.
+  credit and disclaimer are on the page of the sources, and in the map's window while its fires are drawn.
 - **Rain radar** (Météo-France, through the API, `GET /v1/radar/france`), a card over the map while it is on France
   (`src/lib/radar.ts`, `radarLayer.svelte.ts`, `components/RadarCard.svelte`): the last 35 minutes (8 images, 5 minutes
   apart), Play, a slider, the legend. The list of images is `/data/radar.json` (kept 5 minutes, asked at most once every 5);

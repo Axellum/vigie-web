@@ -418,6 +418,10 @@ async function verifyLot1Acceptance(
 			await expect(drawer).toBeVisible();
 			await expect(timeline).toBeVisible();
 			await expect(creditsBar).toBeVisible();
+			// The warning is read whole beside the link to the sources, on a phone too.
+			expect(
+				await creditsBar.locator('.disclaimer-short').evaluate((el) => el.scrollWidth - el.clientWidth)
+			).toBeLessThanOrEqual(0);
 
 			const searchBox = (await searchPill.boundingBox())!;
 			const actionsBox = (await actionsPill.boundingBox())!;

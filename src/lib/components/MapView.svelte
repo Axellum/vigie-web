@@ -291,6 +291,8 @@
 	let ready = $state(false);
 	// The map is taken away: code loaded after that (the painters of the rain and the wind) is not used.
 	let gone = false;
+	/** Folds the credit of the base map, once it was shown long enough. */
+	let creditTimer: ReturnType<typeof setTimeout> | undefined;
 	// The base map has drawn its first tiles: until then, the map says it is loading (on a slow phone connection,
 	// its first tiles take a few seconds).
 	let drawn = $state(false);
@@ -2175,6 +2177,14 @@
 						'AttributionControl.ToggleAttribution': tr('map.attribution')
 					}
 				});
+				// The credit of the base map is read for five seconds, as OpenStreetMap asks, then folded behind its « i ».
+				map.once('load', () => {
+					creditTimer = setTimeout(() => {
+						const credit = container.querySelector('.maplibregl-ctrl-attrib');
+						credit?.classList.remove('maplibregl-compact-show');
+						credit?.removeAttribute('open');
+					}, 5000);
+				});
 				// For the end-to-end tests only (a browser driven by them says so): the map, to read the order of its layers.
 				if (navigator.webdriver) (window as unknown as { vigieMap?: MlMap }).vigieMap = map;
 				map.touchZoomRotate.disableRotation();
@@ -2510,6 +2520,7 @@
 	onDestroy(() => {
 		gone = true;
 		cancelHold();
+		clearTimeout(creditTimer);
 		for (const t of pendingClicks) clearTimeout(t);
 		pendingClicks.clear();
 		for (const m of keptMarkers) m.remove();

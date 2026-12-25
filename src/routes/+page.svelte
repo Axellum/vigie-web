@@ -2806,7 +2806,7 @@
 							{#if selectedHazard.hasForecast}
 								{#if forecast?.status === 'ok' && forecast.value}
 									{#if ForecastDetails}
-										<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+										<ForecastDetails {lang} forecast={forecast.value} />
 									{:else}
 										<LazyNote code={lazy.forecastDetails} {lang} />
 									{/if}

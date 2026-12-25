@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SourcesAccess from '#lib/components/SourcesAccess.svelte';
 	import { currentAddress } from '#lib/address.js';
 	import '@fontsource/ibm-plex-sans/latin-400.css';
 	import '@fontsource/ibm-plex-sans/latin-500.css';
@@ -111,17 +112,11 @@
 	</main>
 	{#if !isMap}
 		<footer class="foot">
+			<p><SourcesAccess lang={data.lang} /></p>
 			<p>
-				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
-				<a href="/sources">{tr('nav.sources')}</a> ·
-				<a href="/near">{tr('nav.near')}</a> ·
-				<a href="/sea">{tr('nav.sea')}</a> ·
-				<a href="/sky">{tr('nav.sky')}</a> ·
-				<a href="/travel">{tr('nav.travel')}</a> ·
-				<a href="/screens">{tr('nav.screens')}</a>
+				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
 			</p>
-			<p class="credit">{tr('map.credit')}</p>
 		</footer>
 	{/if}
 	{#if withDock}

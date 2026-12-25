@@ -1,6 +1,8 @@
 // The page « Nos sources »: who gives what, where and how often, by subject. The exact credits their licences ask
 // for are below on the same page, from the API. `every` is only what the source or its documentation states.
+import { creditInLang } from '#lib/credits.js';
 import type { Lang } from '#lib/i18n.js';
+import API_CREDITS from './apiCredits.json' with { type: 'json' };
 
 type Text = [fr: string, en: string];
 type Every = { min: number } | { h: number } | 'bulletin' | 'computed';
@@ -360,4 +362,22 @@ export function sourceSubjects(lang: Lang): SourceSubject[] {
 			url: x.url
 		}))
 	}));
+}
+
+/** The credits the API's sources write in their own answers, and the sentences they ask for: outside its table of credits. */
+const WRITTEN_BY_THE_SOURCE = [
+	'© GeoBasis-DE / BKG (Daten modifiziert)',
+	'Copyright Meteorological Service of New Zealand Limited. Licensed under Creative Commons BY 4.0',
+	'Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.',
+	'The information presented through LANCE, GIBS, Worldview, and FIRMS are provided “as is” and users bear all responsibility and liability for their use of data. Due to the spatial resolution and other characteristics of these data, their use for tactical decision-making or informing about conditions at a local scale are not advised.'
+];
+
+/**
+ * Every credit the sources ask for, in their exact words (French where the words are Vigie's own): the API's whole table
+ * (scripts/record-api-credits.mjs), what the sources write themselves, then what the API says now that the table lacks.
+ */
+export function exactCredits(lang: Lang, live: string[] = [], year = new Date().getFullYear()): string[] {
+	const table = API_CREDITS.filter((c) => c.key !== 'wmo:*').map((c) => c.text);
+	const lines = [...table, ...WRITTEN_BY_THE_SOURCE, ...live];
+	return [...new Set(lines.map((line) => creditInLang(lang, line).replaceAll('[Year]', String(year))))];
 }

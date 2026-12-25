@@ -82,7 +82,7 @@ test('a place the API does not know makes no address, and a typo in the other va
 	await expect(page.locator('#screen-address')).toHaveValue(new RegExp(`/tv\\?spot=${SPOT}&lang=fr$`));
 });
 
-test('the page speaks English, takes that language for the screen, and the footer and the sitemap lead to it', async ({
+test('the page speaks English, takes that language for the screen, and the sitemap leads to it', async ({
 	page,
 	request
 }) => {
@@ -91,7 +91,6 @@ test('the page speaks English, takes that language for the screen, and the foote
 		'A weather and sea screen for a television'
 	);
 	await expect(page.locator('#screen-address')).toHaveValue(new RegExp(`&lang=en$`));
-	await expect(page.locator('footer a[href="/screens"]')).toHaveText('TV screens');
 	const xml = await (await request.get('/sitemap.xml')).text();
 	expect(xml).toContain('/screens</loc>');
 });

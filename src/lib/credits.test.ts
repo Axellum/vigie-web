@@ -2,8 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localizedTextField } from './basemap';
-import { coverageCount, creditInLang, creditLines, creditText, pointCredits, sourceName } from './credits';
+import {
+	coverageCount,
+	creditInLang,
+	creditLines,
+	creditsBeside,
+	creditText,
+	pointCredits,
+	sourceName
+} from './credits';
 import { CREDITS_FR } from './creditsFr';
+import API_CREDITS from './server/apiCredits.json' with { type: 'json' };
 import { pointFromApi, warningsFromApi } from './transform';
 
 const fixture = (name: string): unknown =>
@@ -26,6 +35,26 @@ describe('credits', () => {
 		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
 	});
 
+	it('keeps beside the data only the credits asked for there, and the hour of the data', () => {
+		const alarm = 'Source: EUMETNET – MeteoAlarm (https://meteoalarm.org/en/live/), warnings';
+		const delays = 'Time delays between this website and the www.meteoalarm.org website are possible.';
+		const swell =
+			'Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017';
+		const slf = 'Source: WSL Institute for Snow and Avalanche Research SLF (https://www.slf.ch). CC BY 4.0';
+		const flow = 'Last update of the flow: 2026-10-20T13:57:55+00:00';
+		expect(creditsBeside(['Source: NOAA | ' + swell, slf, flow, 'Issued by NWS Tucson AZ'])).toEqual([
+			swell,
+			slf,
+			flow
+		]);
+		// One European country: MeteoAlarm asks for the name of its service.
+		expect(creditsBeside([alarm, 'Issued by Met Éireann', delays])).toEqual([
+			alarm,
+			'Issued by Met Éireann',
+			delays
+		]);
+	});
+
 	it("has a French text for every credit of the API whose words are Vigie's own, and for no other", () => {
 		// The API's table of credits, recorded from vigie-api (scripts/record-api-credits.mjs). A credit in Vigie's own words ("ours")
 		// shown in English to a French reader is a gap. The words a provider prescribes or names ("provider", "suggested") stay as
@@ -34,7 +63,7 @@ describe('credits', () => {
 		// The credits the API puts on the warnings of the services of the WMO registry are recorded too ("wmo:<service>"), and the
 		// template of the credit of a service it has no record of ("wmo:*"): said in French by a rule, its issuer as the registry
 		// gives it. Every other credit has its own French text, so that the rule never stands in for a missing one.
-		const table = fixture('api-credits') as { key: string; wording: string; text: string }[];
+		const table = API_CREDITS;
 		const ours = table.filter((c) => c.wording.startsWith('ours'));
 		expect(ours.length).toBeGreaterThan(120);
 		expect(ours.filter((c) => c.key.startsWith('wmo:')).length).toBeGreaterThan(30);

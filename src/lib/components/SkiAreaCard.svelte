@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { creditInLang, creditLines } from '#lib/credits.js';
+	import Credits from './Credits.svelte';
 	import { calendarDay, number, percent } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
@@ -111,7 +111,6 @@
 	}
 
 	const nearHref = $derived(`/near${placeHash({ lat: area.lat, lon: area.lon }, 15)}`);
-	const credits = $derived(creditLines([attribution]).map((line) => creditInLang(lang, line)));
 	const uniqueNotes = $derived([
 		...new Set([tr('ski.disclaimer'), note?.trim() || null].filter((x): x is string => Boolean(x)))
 	]);
@@ -245,9 +244,6 @@
 					{:else}
 						<p class="muted small">{tr('ski.summitFailed')}</p>
 					{/if}
-					{#if summit.data.attribution}
-						<p class="muted small">{creditInLang(lang, summit.data.attribution)}</p>
-					{/if}
 				</div>
 			{/if}
 		</div>
@@ -265,9 +261,7 @@
 		{#each uniqueNotes as text (text)}
 			<p class="muted small">{text}</p>
 		{/each}
-		{#each credits as line (line)}
-			<p class="muted small">{line}</p>
-		{/each}
+		<Credits {lang} credits={[attribution]} />
 	</footer>
 </article>
 

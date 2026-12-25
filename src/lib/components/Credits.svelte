@@ -1,37 +1,33 @@
 <script lang="ts">
-	// The credits the sources of a page ask for, folded under one line at the end of the page: always in the
-	// page (their licences ask for them), one click away: in French those whose words are Vigie's own, the others as the
-	// API gives them (their provider prescribes their words).
-	import { creditInLang, creditLines } from '#lib/credits.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	// The credits of a page are on /sources, one link away on every page (SourcesAccess). Beside the data stay only those whose
+	// licence asks for it there, and the hour the source gives to its data.
+	import { creditInLang, creditsBeside } from '#lib/credits.js';
+	import type { Lang } from '#lib/i18n.js';
 
 	let { lang, credits }: { lang: Lang; credits: (string | null | undefined)[] } = $props();
-	const tr = $derived(translator(lang));
-	const lines = $derived(creditLines(credits).map((line) => creditInLang(lang, line)));
+	const lines = $derived(creditsBeside(credits).map((line) => creditInLang(lang, line)));
+	/** The words and the addresses of a line, in turn: an address is a link. */
+	const parts = (line: string) => line.split(/(https:\/\/[^\s),;]*[^\s),;.])/);
 </script>
 
 {#if lines.length}
-	<details class="credits">
-		<summary>{tr('credits.summary')}</summary>
-		{#each lines as line (line)}<p class="credit">{line}</p>{/each}
-	</details>
+	<div class="credits">
+		{#each lines as line (line)}
+			<p class="credit" data-testid="credit-beside">
+				{#each parts(line) as part, i (i)}{#if i % 2}<a href={part} rel="noopener">{part}</a
+						>{:else}{part}{/if}{/each}
+			</p>
+		{/each}
+	</div>
 {/if}
 
 <style>
 	.credits {
-		border-top: 1px solid var(--line);
-		padding-top: 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
-	summary {
-		cursor: pointer;
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--muted);
-	}
-	summary:hover {
-		color: var(--ink);
-	}
-	p {
-		margin: 8px 0 0;
+	.credits p {
+		margin: 0;
 	}
 </style>

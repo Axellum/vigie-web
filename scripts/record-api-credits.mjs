@@ -1,4 +1,4 @@
-// Records the API's credits into e2e/fixtures/api-credits.json (key, whose words, text), which src/lib/credits.test.ts reads: a
+// Records the API's credits into src/lib/server/apiCredits.json (key, whose words, text), which the page /sources shows and src/lib/credits.test.ts reads: a
 // credit whose words are Vigie's own ("ours") must have its French text in src/lib/creditsFr.ts. They are the table of credits
 // (`CREDITS` of vigie-api's app/attribution.py), then the credits of the services of the WMO registry the API puts on their
 // warnings (`TERMS` of app/collectors/swic_terms.py, keyed "wmo:<service>"; those that take a text of the table are not
@@ -28,6 +28,6 @@ const code = [
 	'print(json.dumps(table, ensure_ascii=False))'
 ].join('\n');
 const table = JSON.parse(execFileSync(python, ['-I', '-c', code, api], { encoding: 'utf-8' }));
-const out = join(import.meta.dirname, '..', 'e2e', 'fixtures', 'api-credits.json');
+const out = join(import.meta.dirname, '..', 'src', 'lib', 'server', 'apiCredits.json');
 writeFileSync(out, `${JSON.stringify(table, null, '\t')}\n`);
 console.log(`${table.length} credits written to ${out}`);

@@ -71,11 +71,9 @@
 			{frame ? tr('clouds.at', { model, time: windTime(lang, frame.validUtc) }) : tr('clouds.none')}
 		</p>
 		<p class="note">{tr('clouds.notSatellite')}</p>
-		<p class="credit" title={field.attribution ?? undefined}>
-			{field.runUtc !== null
-				? tr('clouds.credit', { model, run: cloudRunLabel(lang, field.runUtc) })
-				: tr('clouds.creditNoRun', { model })}
-		</p>
+		{#if field.runUtc !== null}
+			<p class="credit">{tr('clouds.run', { run: cloudRunLabel(lang, field.runUtc) })}</p>
+		{/if}
 	{/if}
 </section>
 

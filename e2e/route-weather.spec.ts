@@ -101,8 +101,6 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('route-disclaimer')).toContainText('Calculé par Vigie');
 	await expect(page.getByTestId('route-disclaimer')).toContainText('vigilances officielles');
-	await expect(page.getByTestId('route-credits')).toContainText('IGN');
-	await expect(page.getByTestId('route-credits')).toContainText('OpenFreeMap');
 
 	// France precipitation_probability_pct == null is left out with its word: never « 0 % », never a dash.
 	await expect(page.getByTestId('route-stop-0')).toBeVisible();

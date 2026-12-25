@@ -8,6 +8,7 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
+	import SourcesAccess from '#lib/components/SourcesAccess.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import FlowScale from '#lib/components/FlowScale.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
@@ -378,6 +379,8 @@
 					rainField.on ? rainField.field?.attribution : null
 				]}
 			/>
+			<!-- A page that is a map in a frame has no footer: its link to the sources is here. -->
+			<p class="small"><SourcesAccess {lang} /></p>
 		</div>
 	</div>
 

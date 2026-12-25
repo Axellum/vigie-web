@@ -215,11 +215,11 @@ test('the rain family says where the radar is, and the forecast rain with its le
 	await page.getByTestId('rain-field-leads').getByRole('button', { name: '+6 h' }).click();
 	await expect(page.getByTestId('rain-field-legend')).toContainText('+6 h');
 	await expect(rainButton.locator('.count')).toHaveText('2');
-	// Folded, the layers leave a badge on the map: a forecast, not a radar. Its source joins the credits.
+	// Folded, the layers leave a badge on the map: a forecast, not a radar.
 	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Fermer les couches' }).click();
 	await expect(page.getByTestId('rain-field-badge')).toContainText('Prévision, pas un radar.');
-	await expect(page.locator('details.credits')).toContainText('Licence Ouverte 2.0');
+	await expect(page.locator('a[href="/sources"]').first()).toBeAttached();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 

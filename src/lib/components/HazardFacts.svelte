@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { creditText } from '#lib/credits.js';
 	import { number } from '#lib/format.js';
 	import { tOr, translator, type Lang } from '#lib/i18n.js';
 	import type { Hazard } from '#lib/types.js';
@@ -66,9 +65,6 @@
 </dl>
 {#if gdacs}
 	<p class="credit">{tr('detail.gdacs')}</p>
-{/if}
-{#if hazard.attribution}
-	<p class="credit">{creditText(lang, hazard.attribution)}</p>
 {/if}
 {#if hasFireNear && disclaimer}
 	<p class="credit">{disclaimer}</p>
