@@ -427,7 +427,7 @@ soit le nombre de règles, par le même cache que les pages (15 minutes) et sur 
 
 Ce qu'une règle a dit est gardé 30 jours.
 
-Ces notifications ne nomment ni leurs sources ni l'heure de la lecture : celles-ci, et le rappel qu'une alerte de Vigie n'est
+Ces notifications ne nomment ni leurs sources ni l'heure de la lecture : les sources, et le rappel qu'une alerte de Vigie n'est
 pas une vigilance officielle, sont sur la page ouverte au toucher et sur `/sources`. Celle qui part 15 minutes ou plus après
 avoir été trouvée dit quand elle a été calculée.
 

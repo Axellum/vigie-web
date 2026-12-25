@@ -1091,7 +1091,9 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 				if (typeof f.properties[k] === 'number') f.properties[k] = (f.properties[k] as number) + shift;
 			opts.change?.(String(f.properties.identifier), f.properties);
 		}
-		return warningAlerts(warningsFromApi('FR', body).data, now);
+		// The API read it lately.
+		const { data } = warningsFromApi('FR', body);
+		return warningAlerts({ ...data, generated: Math.floor(now.getTime() / 1000) }, now);
 	}
 
 	async function accountZoneAtLabenne() {

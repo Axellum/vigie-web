@@ -200,7 +200,10 @@ export interface RouteAlertDeps {
 		hours?: number
 	) => Promise<{ places: Map<string, TownWeather | null>; attribution: string | null }>;
 	readServed?: () => Promise<string[]>;
-	readAlerts?: (countries: string[], now: Date) => Promise<{ alerts: Alert[]; complete: boolean }>;
+	readAlerts?: (
+		countries: string[],
+		now: Date
+	) => Promise<{ alerts: Alert[]; complete: boolean; unread?: string[] }>;
 	pauseMs?: number;
 }
 
@@ -272,8 +275,10 @@ export function buildNotificationText(params: {
 	hailHit: boolean;
 	vigilances: Alert[];
 	recommendedOffsetMin: number | null;
-	/** Part of the route could not be read, or not every official warning. */
+	/** Part of the forecast of the route could not be read. */
 	partial: boolean;
+	/** The official warnings of a country of the route could not be read. */
+	warningsUnread: boolean;
 }): { title: string; body: string; summary: string } {
 	const {
 		lang,
@@ -288,7 +293,8 @@ export function buildNotificationText(params: {
 		hailHit,
 		vigilances,
 		recommendedOffsetMin,
-		partial
+		partial,
+		warningsUnread
 	} = params;
 	const depLabel = clockLabel(lang, departureUtc, timeZone);
 	const top = vigilances.length
@@ -334,8 +340,12 @@ export function buildNotificationText(params: {
 		body.push(text(lang, 'routeAlert.shift', { time, shift }));
 	}
 	if (short.length > 2) body.push(text(lang, 'routeAlert.also', { what: short.slice(2).join(', ') }));
-	if (top) body.push(text(lang, 'routeAlert.official', { title: top.title(lang) }));
+	if (top)
+		body.push(
+			text(lang, top.old ? 'routeAlert.officialOld' : 'routeAlert.official', { title: top.title(lang) })
+		);
 	if (partial) body.push(text(lang, 'routeAlert.partial'));
+	if (warningsUnread) body.push(text(lang, 'routeAlert.unread'));
 
 	return { title, body: body.join(' '), summary };
 }
@@ -551,13 +561,17 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 		for (const cc of coveredInView(item.row.box as Box, served)) countries.add(cc);
 	}
 	let vigilances: Alert[] = [];
+	/** The countries whose official warnings could not be read; null: not known which. */
+	let unread: ReadonlySet<string> | null = served.length ? new Set() : null;
 	if (countries.size > 0) {
 		try {
 			const res = await (deps.readAlerts ?? collectAlerts)([...countries], at);
 			vigilances = res.alerts.filter((a) => a.kind === 'VIGILANCE');
 			alertsComplete = alertsComplete && res.complete;
+			unread = new Set(res.unread);
 		} catch {
 			alertsComplete = false;
+			unread = null;
 		}
 	}
 
@@ -623,6 +637,8 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			let gustHit = false;
 			let hailHit = false;
 			let hasUnknown = false;
+			/** A step without the rain or the gusts this route watches. */
+			let partial = false;
 			const series: RoutePointSeries[] = [];
 
 			for (const s of samples) {
@@ -655,6 +671,9 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 
 				if (rainMmH === null || gustKmh === null) {
 					hasUnknown = true;
+				}
+				if ((row.rain_enabled && rainMmH === null) || (row.gust_threshold_kmh !== null && gustKmh === null)) {
+					partial = true;
 				}
 				if (rainMmH !== null) {
 					maxRainMmH = maxRainMmH === null ? rainMmH : Math.max(maxRainMmH, rainMmH);
@@ -794,7 +813,11 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				hailHit,
 				vigilances: routeVigilances,
 				recommendedOffsetMin,
-				partial: hasUnknown || (row.vigilance_min_level !== null && !alertsComplete)
+				partial,
+				warningsUnread:
+					row.vigilance_min_level !== null &&
+					(unread === null ||
+						(row.box !== null && coveredInView(row.box as Box, served).some((cc) => unread!.has(cc))))
 			});
 
 			if (!row.has_target) {
@@ -811,6 +834,9 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				kind: 'route_alert',
 				target: `${row.route_id}:${row.direction}`,
 				at: suggestedAt,
+				// For one that leaves later than it was calculated (dispatchDeliveries).
+				found: nowS,
+				old_note: text(row.lang, 'ruleAlert.old', { time: clockLabel(row.lang, nowS, tz) }),
 				...(recommendedOffsetMin !== null ? { offset_min: recommendedOffsetMin } : {})
 			};
 

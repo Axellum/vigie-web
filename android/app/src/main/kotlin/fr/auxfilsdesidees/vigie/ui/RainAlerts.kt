@@ -226,13 +226,13 @@ internal object AlertSheetWords {
       "Alertes calculées par Vigie d'après la prévision immédiate de Météo-France (PIAF, France métropolitaine et Corse) et son " +
         "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, le modèle AROME-PI de Météo-France pour les rafales et " +
         "la grêle, les prévisions d'Open-Meteo et de Copernicus Marine pour les créneaux, les modèles de Météo-France (AROME, " +
-        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) pour les aurores. " +
+        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo ou de MET Norway pour les aurores. " +
         "Une prévision, pas une " +
         "vigilance officielle ni un conseil de sécurité : elles ne remplacent pas les vigilances.",
       "Alerts computed by Vigie from Météo-France's immediate forecast (PIAF, mainland France and Corsica) and its radar extended " +
         "by Vigie (Martinique, Guadeloupe) for rain, Météo-France's AROME-PI model for gusts and hail, Open-Meteo and Copernicus " +
         "Marine forecasts for activity slots, Météo-France (AROME, ARPEGE) or Open-Meteo models for snow, and Vigie's estimate " +
-        "from NOAA (SWPC) forecast Kp for aurora. A forecast, not an official warning or safety advice: they do not replace " +
+        "from NOAA (SWPC) forecast Kp and the clouds of Open-Meteo or MET Norway for aurora. A forecast, not an official warning or safety advice: they do not replace " +
         "official warnings.",
     )
 

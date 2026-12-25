@@ -22,7 +22,7 @@ import {
 	MAX_GAP_S,
 	RAIN_SOON_MAX,
 	rainCell,
-	showerPeak,
+	showerOf,
 	UNKNOWN_PLACE,
 	type RainSoonAnswer,
 	type RainSoonPlace,
@@ -193,8 +193,7 @@ export async function runRainAlerts(
 					place: r.name,
 					start: tell,
 					generatedUtc,
-					end: place.rainEndsUtc,
-					peakMmH: showerPeak(place, tell, place.rainEndsUtc)
+					...showerOf(place, tell)
 				};
 				byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told, place }]);
 			}

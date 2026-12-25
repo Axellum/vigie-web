@@ -413,7 +413,7 @@ the pages (15 minutes) and from a share of its own, `VIGIE_AURORA_LOOKUPS_PER_DA
 
 What a rule told is kept 30 days.
 
-These notifications name neither their sources nor the time of the reading: these, and the reminder that an alert of Vigie is
+These notifications name neither their sources nor the time of the reading: the sources, and the reminder that an alert of Vigie is
 not an official warning, are on the page a touch opens and on `/sources`. One that leaves 15 minutes or more after it was
 found says when it was calculated.
 

@@ -287,7 +287,14 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="muted small">{tr('w.st.note')}</p>
+			<p class="muted small">
+				{tr('w.st.note')}
+				{#if weather.shortTerm?.runUtc != null}
+					{tr('w.st.run', {
+						run: clock(lang, weather.shortTerm.runUtc, lang === 'fr' ? 'Europe/Paris' : 'UTC')
+					})}
+				{/if}
+			</p>
 		</section>
 	{/if}
 

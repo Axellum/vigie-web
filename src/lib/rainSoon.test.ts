@@ -10,7 +10,7 @@ import {
 	decide,
 	rainCell,
 	rainMessage,
-	showerPeak,
+	showerOf,
 	rainSoonFromApi,
 	type RainSoonPlace,
 	type RuleState
@@ -281,18 +281,51 @@ describe('the words of a notification', () => {
 		});
 	});
 
-	it('take the strength of the shower told, not of a later one', () => {
-		const place = {
-			...UNKNOWN_PLACE,
-			status: 'ok' as const,
-			startUtc: T,
-			intervalMinutes: 5,
-			rate5mMmH: [0, 0, 1.2, 1.6, 0, 0, 12, 12],
-			maxMmH: 12
-		};
-		expect(showerPeak(place, T + 10 * MIN, T + 20 * MIN)).toBe(1.6);
-		expect(showerPeak(place, T + 10 * MIN, null)).toBe(12);
-		// Without the steps, the answer's own maximum.
-		expect(showerPeak({ ...place, rate5mMmH: [] }, T + 10 * MIN, T + 20 * MIN)).toBe(12);
+	it('say of a rain already there that its end is not known', () => {
+		const now = { ...lorient, start: T, end: null };
+		expect(rainMessage('fr', [now], null).body).toBe('Modérée, fin non connue.');
+		expect(rainMessage('fr', [{ ...now, peakMmH: null }], null).body).toBe('Fin non connue.');
+	});
+});
+
+describe('the rain told', () => {
+	const steps = (...rate5mMmH: number[]) => ({
+		...UNKNOWN_PLACE,
+		status: 'ok' as const,
+		startUtc: T,
+		intervalMinutes: 5,
+		rate5mMmH,
+		maxMmH: Math.max(...rate5mMmH)
+	});
+
+	it('is its own, not a later one after more than 30 dry minutes', () => {
+		const place = steps(0, 0, 1.2, 1.6, 0, 0, 0, 0, 0, 0, 0, 12, 12);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 20 * MIN, peakMmH: 1.6 });
+	});
+
+	it('goes on through a lull too short for a new alert', () => {
+		const place = steps(0, 0, 1, 0, 14, 14, 0, 0);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 30 * MIN, peakMmH: 14 });
+		const half = steps(0, 3, 0, 0, 0, 0, 0, 0, 14, 0);
+		expect(showerOf(half, T + 5 * MIN)).toEqual({ end: T + 45 * MIN, peakMmH: 14 });
+	});
+
+	it('begins with a step under the wet rate that the radar beside sees raining', () => {
+		const now = { ...steps(0.6, 0, 0, 12, 12, 0), rainEndsUtc: T + 5 * MIN };
+		expect(showerOf(now, T)).toEqual({ end: T + 25 * MIN, peakMmH: 12 });
+		expect(showerOf({ ...now, rate5mMmH: [0.6, 0, 0] }, T)).toEqual({ end: T + 5 * MIN, peakMmH: 0.6 });
+	});
+
+	it('has no end when it lasts to the last step', () => {
+		expect(showerOf(steps(0, 2, 3), T + 5 * MIN)).toEqual({ end: null, peakMmH: 3 });
+	});
+
+	it('has no strength nor end when the radar alone sees it', () => {
+		expect(showerOf(steps(0, 0, 0, 12), T)).toEqual({ end: null, peakMmH: null });
+	});
+
+	it('is what the answer says of it without its steps', () => {
+		const place = { ...steps(), maxMmH: 2.4, rainEndsUtc: T + 20 * MIN };
+		expect(showerOf(place, T)).toEqual({ end: T + 20 * MIN, peakMmH: 2.4 });
 	});
 });

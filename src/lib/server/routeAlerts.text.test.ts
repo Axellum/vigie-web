@@ -15,7 +15,8 @@ const base = {
 	hailHit: false,
 	vigilances: [],
 	recommendedOffsetMin: null,
-	partial: false
+	partial: false,
+	warningsUnread: false
 };
 
 describe('the text of a route notification', () => {
@@ -75,5 +76,17 @@ describe('the text of a route notification', () => {
 			body: 'Paris – Brest, aller. Aussi\u00a0: pluie faible. Vigilance officielle\u00a0: «\u00a0Vigilance orange pluie-inondation\u00a0».',
 			summary: "Vigilance orange pluie-inondation, grêle possible, pluie jusqu'à 1 mm/h"
 		});
+	});
+
+	it('says when the warning comes from an old copy, and when the warnings could not be read', () => {
+		const old = { level: 'ORANGE', title: () => 'Vent', old: true } as unknown as Alert;
+		const body = (over: object) =>
+			buildNotificationText({ ...base, lang: 'fr', maxRainMmH: 1, ...over }).body;
+		expect(body({ vigilances: [old] })).toBe(
+			'Paris – Brest, aller. Vigilance officielle, copie ancienne à vérifier\u00a0: «\u00a0Vent\u00a0».'
+		);
+		expect(body({ warningsUnread: true })).toBe(
+			'Paris – Brest, aller. Vigilances officielles non toutes lues.'
+		);
 	});
 });

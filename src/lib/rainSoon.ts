@@ -152,21 +152,38 @@ export interface ToldRain {
 	generatedUtc: number;
 	/** The end of that rain; null or absent when the forecast does not see it. */
 	end?: number | null;
-	/** Its highest rate, its own and not that of a later shower (`showerPeak`); null or absent when not known. */
+	/** Its highest rate, its own and not that of a later one (`showerOf`); null or absent when not known. */
 	peakMmH?: number | null;
 }
 
-/** The highest rate of the rain from `start` to `end` (null: to the last step); the answer's own maximum without its steps. */
-export function showerPeak(place: RainSoonPlace, start: number, end: number | null): number | null {
+/** The rate above which the API holds a step wet (`wet_rate_mm_h` of its answer). */
+const WET_FROM_MM_H = 0.7;
+
+/**
+ * The end and the highest rate of the rain that starts at `start`, from the steps of the answer. A lull no longer than
+ * the dry spell a new alert asks for (`DRY_BEFORE_S`) is part of it: what comes after it would not be told. `end` is null when it lasts
+ * to the last step. Both are null for a rain the radar measures and the forecast does not have.
+ */
+export function showerOf(
+	place: RainSoonPlace,
+	start: number
+): { end: number | null; peakMmH: number | null } {
 	const from = place.startUtc;
 	const stepS = (place.intervalMinutes ?? 0) * 60;
-	if (from == null || stepS <= 0 || !place.rate5mMmH?.length) return place.maxMmH;
-	const during = place.rate5mMmH.filter((_, i) => {
-		const at = from + i * stepS;
-		return at + stepS > start && (end === null || at < end);
-	});
-	const peak = Math.max(0, ...during);
-	return peak > 0 ? peak : place.maxMmH;
+	const rates = place.rate5mMmH ?? [];
+	if (from == null || stepS <= 0 || !rates.length) return { end: place.rainEndsUtc, peakMmH: place.maxMmH };
+	const wet = (i: number) => (rates[i] ?? 0) > WET_FROM_MM_H;
+	let first = Math.max(0, Math.floor((start - from) / stepS));
+	if (!wet(first) && wet(first + 1)) first++;
+	// Under the wet rate, the API still gives an end when the radar beside sees the rain: the step is wet all the same.
+	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: null };
+	let last = first;
+	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++)
+		if (wet(i)) last = i;
+	return {
+		end: last >= rates.length - 1 ? null : from + (last + 1) * stepS,
+		peakMmH: Math.max(0, ...rates.slice(first, last + 1)) || null
+	};
 }
 
 /**
@@ -196,29 +213,14 @@ export function rainMessage(
 		: minutes <= 0
 			? t(lang, 'rainAlert.titleNow', { place })
 			: t(lang, 'rainAlert.title', { minutes, place });
-	const span =
-		end == null || end <= start
-			? { said: 'From' as const, from: clock(start), to: '' }
-			: minutes <= 0
-				? { said: 'Until' as const, from: '', to: clock(end) }
-				: { said: 'FromTo' as const, from: clock(start), to: clock(end) };
-	const body = peakMmH
-		? t(lang, `rainAlert.strong${span.said}`, {
-				strength: t(lang, `rainAlert.strength.${rainStrength(peakMmH)}`),
-				from: span.from,
-				to: span.to
-			})
-		: t(
-				lang,
-				span.said === 'From'
-					? 'rainAlert.from'
-					: span.said === 'Until'
-						? 'rainAlert.until'
-						: 'rainAlert.fromTo',
-				{
-					from: span.from,
-					to: span.to
-				}
-			);
+	const params = {
+		strength: peakMmH ? t(lang, `rainAlert.strength.${rainStrength(peakMmH)}`) : '',
+		from: clock(start),
+		to: end == null ? '' : clock(end)
+	};
+	const known = end != null && end > start;
+	// Already raining, its start is over: until when, or that it is not known.
+	const span = minutes <= 0 ? (known ? 'Until' : 'NoEnd') : known ? 'FromTo' : 'From';
+	const body = t(lang, peakMmH ? `rainAlert.strong${span}` : `rainAlert.only${span}`, params);
 	return { title, body };
 }

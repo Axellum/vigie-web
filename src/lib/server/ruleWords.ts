@@ -52,7 +52,7 @@ export type RuleMessage = Omit<PushMessage, 'tag'> & { kind: string };
 /** News told this long after they were found no longer say "in 14 min" nor "now". */
 const LATE_S = 60;
 /** News told this long after they were found say when that was: what they tell may have changed since. */
-const OLD_S = 15 * 60;
+export const OLD_S = 15 * 60;
 
 const WORDS: {
 	[K in RuleTag]: (to: Reader, said: Said[K][], nowS: number, late: boolean) => RuleMessage;

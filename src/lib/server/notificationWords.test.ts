@@ -72,7 +72,8 @@ const route = (lang: Lang) =>
 		hailHit: true,
 		vigilances: [],
 		recommendedOffsetMin: 20,
-		partial: true
+		partial: true,
+		warningsUnread: false
 	});
 
 const CREDIT =

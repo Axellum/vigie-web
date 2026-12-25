@@ -172,6 +172,13 @@ describe('collectAlerts says whether the source of a warning was read again', ()
 		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(true);
 		down = true;
 		vi.setSystemTime(T0 + 120_000);
-		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(false);
+		const lately = await collectAlerts(['FR'], new Date(), loop);
+		expect(lately.alerts[0]).toMatchObject({ reread: false, old: false });
+		expect(lately.unread).toEqual([]);
+		// Four hours later, the same copy is an old one.
+		vi.setSystemTime(T0 + 4 * 3_600_000);
+		const late = await collectAlerts(['FR'], new Date(), loop);
+		expect(late.alerts.every((a) => a.old)).toBe(true);
+		expect(late.unread).toEqual(['FR']);
 	});
 });
