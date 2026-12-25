@@ -12,6 +12,7 @@ import {
 	rainMessage,
 	showerOf,
 	rainSoonFromApi,
+	tellableStart,
 	type RainSoonPlace,
 	type RuleState
 } from './rainSoon';
@@ -36,7 +37,9 @@ describe('the answer of /v1/rain/soon', () => {
 			maxMmH: 2.4,
 			startUtc: fixture.places[0].start_utc,
 			intervalMinutes: 5,
-			rate5mMmH: fixture.places[0].rate_5m_mm_h
+			rate5mMmH: fixture.places[0].rate_5m_mm_h,
+			radarMmH: null,
+			radarNearMmH: null
 		});
 		expect(corte).toEqual(UNKNOWN_PLACE);
 		expect(brest).toMatchObject({
@@ -78,7 +81,9 @@ describe('the answer of /v1/rain/soon', () => {
 			maxMmH: 0,
 			startUtc: null,
 			intervalMinutes: null,
-			rate5mMmH: []
+			rate5mMmH: [],
+			radarMmH: null,
+			radarNearMmH: null
 		});
 	});
 
@@ -182,6 +187,60 @@ describe('a new shower', () => {
 	it('is told as rain now when it starts between two readings after a dry spell', () => {
 		const { told } = runs([...Array(7).fill(dry), { ...wet, rainStartsUtc: T + 35 * MIN }]);
 		expect(told.at(-1)).toBe(T + 35 * MIN);
+	});
+});
+
+describe('a rain worth telling', () => {
+	/** Steps of 5 minutes from `T`, read at `T` + 2 minutes; `radar`: the rate at the place, the highest within 1 km. */
+	const read = (rate5mMmH: number[], radar?: [number, number], over: Partial<RainSoonPlace> = {}) =>
+		tellableStart(
+			{
+				...dry,
+				startUtc: T,
+				intervalMinutes: 5,
+				rate5mMmH,
+				...(radar && { wetNow: true, radarMmH: radar[0], radarNearMmH: radar[1] }),
+				...over
+			},
+			T + 2 * MIN
+		);
+
+	it('is 2 mm/h or more: the first such step, not the light rain before it', () => {
+		expect(read([0, 1.9, 1.9, 0])).toBeNull();
+		expect(read([0, 1, 1, 2, 5])).toBe(T + 15 * MIN);
+	});
+
+	it('is, now, what the radar measures at the place', () => {
+		// A few drops there, or a shower 1 km away: not told, whatever the forecast's step of now says.
+		expect(read([0, 0, 0], [0.1, 0.1])).toBeNull();
+		expect(read([3, 0, 0], [0, 6])).toBeNull();
+		expect(read([0, 0, 0], [2, 2])).toBe(T);
+		// The radar measures no rain: the step of now is not one, the next ones count.
+		expect(read([3, 0, 4], undefined, { radarMmH: 0, radarNearMmH: 0 })).toBe(T + 10 * MIN);
+	});
+
+	it('is, now, the forecast’s step when the radar sees a shower farther away only, or was not read', () => {
+		expect(read([3, 0, 0], [0, 0.4])).toBe(T);
+		expect(read([1, 0, 0], [0, 0.4])).toBeNull();
+		expect(read([3, 0, 0], undefined, { wetNow: true })).toBe(T);
+	});
+
+	it('may come before the steps', () => {
+		const place = { ...wet, startUtc: T + 5 * MIN, intervalMinutes: 5, rate5mMmH: [0, 3], radarMmH: 4 };
+		expect(tellableStart(place, T)).toBe(T);
+		expect(tellableStart({ ...place, radarMmH: 1 }, T)).toBe(T + 10 * MIN);
+	});
+
+	it('is judged on the highest rate of an answer without its steps', () => {
+		expect(tellableStart(rainAt(T + 10 * MIN), T)).toBe(T + 10 * MIN);
+		expect(tellableStart({ ...rainAt(T + 10 * MIN), maxMmH: 1.9 }, T)).toBeNull();
+	});
+
+	it('is told after a long light rain, which does not hide it', () => {
+		const light = { ...wet, startUtc: T, intervalMinutes: 5, rate5mMmH: Array(24).fill(1), radarMmH: 1 };
+		const heavier = { ...light, rate5mMmH: Array(24).fill(1).fill(6, 9) };
+		// Read at T + 35: 6 mm/h from T + 45.
+		expect(runs([...Array(7).fill(light), heavier]).told).toEqual([...Array(7).fill(null), T + 45 * MIN]);
 	});
 });
 
@@ -310,6 +369,28 @@ describe('the rain told', () => {
 		expect(showerOf(half, T + 5 * MIN)).toEqual({ end: T + 45 * MIN, peakMmH: 14 });
 	});
 
+	it('is not as strong as a later shower that will be told on its own', () => {
+		// 2 mm/h, then 35 minutes of light rain, then 10 mm/h.
+		const place = steps(0, 0, 2, 1, 1, 1, 1, 1, 1, 1, 10, 0);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 55 * MIN, peakMmH: 2 });
+		expect(showerOf(place, T + 50 * MIN)).toEqual({ end: T + 55 * MIN, peakMmH: 10 });
+	});
+
+	it('counts the 30 minutes from its last step worth telling, or from the radar’s rain', () => {
+		expect(showerOf(steps(2, 2, 2, 2, 2, 1, 1, 1, 10, 0), T).peakMmH).toBe(10);
+		const radar = (...rates: number[]) => ({ ...steps(...rates), wetNow: true, radarMmH: 4 });
+		// 35 minutes under 2 mm/h after the radar's rain: the 10 mm/h will be told on its own.
+		expect(showerOf(radar(0, 1, 1, 1, 1, 1, 1, 1, 10), T, T + MIN).peakMmH).toBe(4);
+		expect(showerOf(radar(0, 1, 1, 1, 1, 1, 1, 10), T, T + MIN).peakMmH).toBe(10);
+		// The rain starts before the steps.
+		expect(showerOf(radar(1, 1, 1, 1, 1, 1, 1, 10), T - 5 * MIN, T - MIN).peakMmH).toBe(4);
+	});
+
+	it('is as strong as what the forecast brings late behind the radar’s rain', () => {
+		const late = { ...steps(0, 0, 10, 10, 4, 0), wetNow: true, radarMmH: 4 };
+		expect(showerOf(late, T, T + MIN)).toEqual({ end: null, peakMmH: 10 });
+	});
+
 	it('begins with a step under the wet rate that the radar beside sees raining', () => {
 		const now = { ...steps(0.6, 0, 0, 12, 12, 0), rainEndsUtc: T + 5 * MIN };
 		expect(showerOf(now, T)).toEqual({ end: T + 25 * MIN, peakMmH: 12 });
@@ -322,6 +403,14 @@ describe('the rain told', () => {
 
 	it('has no strength nor end when the radar alone sees it', () => {
 		expect(showerOf(steps(0, 0, 0, 12), T)).toEqual({ end: null, peakMmH: null });
+	});
+
+	it('is as strong as the radar measures it when it is already there', () => {
+		const now = { ...steps(1, 1, 0), wetNow: true, radarMmH: 5 };
+		expect(showerOf(now, T, T + MIN)).toEqual({ end: T + 10 * MIN, peakMmH: 5 });
+		expect(showerOf({ ...now, rate5mMmH: [0, 0, 0] }, T, T + MIN)).toEqual({ end: null, peakMmH: 5 });
+		// Not for a rain ahead.
+		expect(showerOf({ ...now, rate5mMmH: [1, 3, 0] }, T + 5 * MIN, T + MIN).peakMmH).toBe(3);
 	});
 
 	it('is what the answer says of it without its steps', () => {

@@ -7,8 +7,9 @@ import fr.auxfilsdesidees.vigie.notify.RuleSeen
 
 /**
  * The words of the rain alerts (« Mes alertes » and its sheets, sketches B1, C1 and D chosen on 30/11/2026). The rules they
- * describe are the server's (`rainAlerts.ts` and `rainSoon.ts` of the site): once per shower after 30 dry minutes, nothing
- * from 22:00 to 07:00 for a phone, 6 at most a day, a rule paused when the nowcast could not be read.
+ * describe are the server's (`rainAlerts.ts` and `rainSoon.ts` of the site): once per shower of 2 mm/h or
+ * more, after 30 minutes without one, nothing from 22:00 to 07:00 for a phone, 6 at most a day, a rule paused when the
+ * nowcast could not be read.
  */
 object RainWords {
   private const val NBSP = ' '
@@ -74,18 +75,18 @@ object RainWords {
   /** The summary of the sheet that makes an alert (C1): what will happen, in one sentence. */
   fun summary(minutes: Int, place: String): String =
     Lang.pick(
-      "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse (après au moins 30${NBSP}min " +
-        "sans pluie). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour.",
-      "Alerts about $minutes${NBSP}min before rain in $place, once per shower (after at least 30${NBSP}min dry). " +
+      "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse. Pas pour une pluie " +
+        "faible (moins de 2${NBSP}mm/h). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour.",
+      "Alerts about $minutes${NBSP}min before rain in $place, once per shower. Not for light rain (under 2${NBSP}mm/h). " +
         "Quiet from 22:00 to 07:00, up to 6 alerts per day.",
     )
 
   /** The summary of the sheet of a place (D). */
   val RULES: String
     get() = Lang.pick(
-      "Une fois par averse, après au moins 30${NBSP}min sans pluie. Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour. " +
+      "Une fois par averse, sauf pluie faible (moins de 2${NBSP}mm/h). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour. " +
         "Si la prévision n'est pas lue, l'alerte se met en pause et le dit.",
-      "Once per shower, after at least 30${NBSP}min dry. Quiet from 22:00 to 07:00, up to 6 alerts per day. " +
+      "Once per shower, except light rain (under 2${NBSP}mm/h). Quiet from 22:00 to 07:00, up to 6 alerts per day. " +
         "If the forecast cannot be read, the alert pauses and says so.",
     )
 
