@@ -250,7 +250,9 @@ Messaging :
 - un avis dont la zone touche le cercle d'une zone sans en contenir le centre nomme sa zone et le rayon
   (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … ») ;
 - les heures calmes (une option du compte, de 22 h 00 à 7 h 00 dans le fuseau horaire de l'appareil) : seules les
-  alertes rouges sont envoyées ;
+  alertes rouges sont envoyées. Une vigilance officielle orange arrivée pendant ces heures est envoyée une fois à 7 h si
+  elle est encore en cours et si sa source a été relue ; tant qu'elle ne l'a pas été, chaque passage regarde de nouveau.
+  Pas si une rouge du même avis a été envoyée entre-temps ;
 - 5 appareils au plus par compte, navigateurs et appli ensemble ; un appareil que le service push dit disparu (404, 410 ;
   pour FCM, `UNREGISTERED`), ou qui échoue 5 fois de suite, est oublié. Un échec du serveur lui-même (FCM refuse son
   jeton d'accès) ne compte pas contre l'appareil ;

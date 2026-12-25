@@ -226,7 +226,7 @@
     </plurals>
     <string name="account_zone">%1$s · %2$s</string>
     <string name="account_no_zone">Your account does not follow any zone yet: add one on the website.</string>
-    <string name="account_quiet">Quiet hours: from 10 pm to 7 am, red alerts only.</string>
+    <string name="account_quiet">Quiet hours: from 10 pm to 7 am, red alerts only. An orange warning still in force is sent at 7 am.</string>
     <string name="account_busy">One moment…</string>
     <string name="account_note_signed_in">Signed in to your Vigie account.</string>
     <string name="account_note_created">Account created and signed in on this phone.</string>

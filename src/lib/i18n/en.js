@@ -1206,7 +1206,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'push.deviceAppBare': 'Android app',
 	'push.lastSent': 'last sent',
 	'push.thisDevice': 'this device',
-	'push.quiet': 'Quiet hours: from 22:00 to 07:00, red alerts only',
+	'push.quiet':
+		'Quiet hours: from 22:00 to 07:00, red alerts only; an orange warning still in force is sent at 07:00',
 	'push.save': 'Save',
 	'push.saved': 'Saved.',
 	'push.history': 'Alerts of your zones (last 30 days)',

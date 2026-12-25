@@ -1864,3 +1864,181 @@ describe('the connection to the database lost while an alert is sent', () => {
 		expect(sent).toHaveLength(1);
 	});
 });
+
+describe('an orange warning of the quiet hours, in the morning', () => {
+	/** A time of the night of 4 to 5 December 2026 in Paris (UTC+1), in hours: 23 is 4 December, 7 is 5 December. */
+	const paris = (hour: number, minute = 0) =>
+		new Date(Date.UTC(2026, 11, hour >= 12 ? 4 : 5, hour - 1, minute, 0));
+	const THREAD = 'w:FR:meteofrance:landes:wind';
+	const orange = (overrides: Partial<Alert> = {}) =>
+		makeAlert({
+			key: 'w:FR:night-1',
+			level: 'ORANGE',
+			thread: THREAD,
+			reread: true,
+			expiresAt: paris(11),
+			...overrides
+		});
+	let titles: string[];
+
+	/** An account in the quiet hours, whose one zone is France, with one device that takes everything. */
+	async function seed(minLevel = 'YELLOW') {
+		const [{ id: userId }] = await sql<{ id: string }[]>`
+			insert into users (id, name, lang, quiet_hours, time_zone)
+			values (gen_random_uuid(), 'Night', 'en', true, 'Europe/Paris') returning id`;
+		await sql`
+			insert into zones (id, user_id, name, kind, country, min_level, kinds, baseline_done)
+			values (gen_random_uuid(), ${userId}, 'France', 'country', 'FR', ${minLevel}, '{VIGILANCE,EARTHQUAKE}', true)`;
+		await saveNativeDevice(sql, userId, makeToken('night'));
+		titles = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
+				titles.push(JSON.parse(String(init.body)).message.notification.title);
+				return Response.json({ name: 'projects/vigie-test/messages/1' });
+			})
+		);
+		return userId;
+	}
+	const run = (at: Date, alerts: Alert[], complete = true) =>
+		matchAndNotify(sql, {
+			now: () => at,
+			jitter: () => 0,
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts, complete })
+		});
+	const outcomes = async () =>
+		(
+			await sql<{ alert_key: string; level: string; outcome: string }[]>`
+			select alert_key, level, outcome from zone_alerts order by matched_at, alert_key, level`
+		).map((r) => `${r.alert_key} ${r.level} ${r.outcome}`);
+
+	it('is sent at 7:00 when it is still in force, once', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(6, 58), [orange()]);
+		expect(titles).toEqual([]);
+		await run(paris(7), [orange()]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
+		await run(paris(7, 2), [orange()]);
+		await run(paris(9), [orange()]);
+		expect(titles).toHaveLength(1);
+		expect(await outcomes()).toEqual(['w:FR:night-1 ORANGE sent']);
+	});
+
+	it('is sent once when each bulletin gives it a new identifier', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(5), [orange({ key: 'w:FR:night-2' })]);
+		await run(paris(7), [orange({ key: 'w:FR:night-2' })]);
+		await run(paris(7, 2), [orange({ key: 'w:FR:night-2' })]);
+		await run(paris(10), [orange({ key: 'w:FR:night-3' })]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
+	});
+
+	it('is never sent when it ended in the night', async () => {
+		await seed();
+		await run(paris(23), [orange({ expiresAt: paris(6) })]);
+		await run(paris(5), []);
+		await run(paris(7), []);
+		// Still listed by its service past its end: over all the same.
+		await run(paris(7, 2), [orange({ expiresAt: paris(6) })]);
+		expect(titles).toEqual([]);
+	});
+
+	it('is not sent as long as its source was not read again, then is', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(7), [orange({ reread: false })]);
+		await run(paris(7, 2), [], false);
+		expect(titles).toEqual([]);
+		await run(paris(7, 4), [orange()]);
+		expect(titles).toHaveLength(1);
+	});
+
+	it('is not sent when it came down to yellow, and a yellow of the night stays kept', async () => {
+		await seed();
+		const yellow = orange({ level: 'YELLOW', title: () => 'Alert YELLOW' });
+		await run(paris(22, 30), [yellow]);
+		await run(paris(23), [orange()]);
+		await run(paris(7), [yellow]);
+		await run(paris(7, 2), [yellow]);
+		expect(titles).toEqual([]);
+	});
+
+	it('a red warning that follows a kept orange still wakes, and that orange is not sent after it', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(2), [orange({ key: 'w:FR:night-2', level: 'RED', title: () => 'Alert RED' })]);
+		expect(titles).toEqual(['Red · Alert RED']);
+		await run(paris(5), [orange({ key: 'w:FR:night-3' })]);
+		await run(paris(5, 2), [orange({ key: 'w:FR:night-3' })]);
+		await run(paris(7), [orange({ key: 'w:FR:night-3' })]);
+		await run(paris(7, 2), [orange({ key: 'w:FR:night-3' })]);
+		expect(titles).toEqual(['Red · Alert RED']);
+	});
+
+	it('is sent though the same area was told another orange of the same kind, now over, days before', async () => {
+		await seed();
+		const before = (days: number, hour: number) => new Date(paris(hour).getTime() - days * 86_400_000);
+		const old = orange({ key: 'w:FR:old', expiresAt: before(10, 20) });
+		await run(before(10, 14), [old]);
+		await run(before(10, 21), []);
+		expect(titles).toHaveLength(1);
+		await run(paris(23), [orange()]);
+		await run(paris(6, 58), [orange()]);
+		await run(paris(7), [orange()]);
+		await run(paris(7, 2), [orange()]);
+		await run(paris(10), [orange()]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('is sent each morning of two nights with a warning of their own', async () => {
+		await seed();
+		const next = (d: Date) => new Date(d.getTime() + 86_400_000);
+		const second = orange({ key: 'w:FR:second', expiresAt: next(paris(11)) });
+		await run(paris(23), [orange()]);
+		await run(paris(7), [orange()]);
+		await run(paris(11, 30), []);
+		expect(titles).toHaveLength(1);
+		await run(next(paris(23)), [second]);
+		await run(next(paris(7)), [second]);
+		await run(next(paris(7, 2)), [second]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('is sent once when two bulletins of the same warning are in force', async () => {
+		await seed();
+		const both = [orange(), orange({ key: 'w:FR:night-2' })];
+		await run(paris(23), [both[0]]);
+		await run(paris(3), both);
+		await run(paris(7), both);
+		await run(paris(7, 2), both);
+		expect(titles).toHaveLength(1);
+	});
+
+	it('is not delayed by an earlier bulletin that is over but still listed', async () => {
+		await seed();
+		const both = [orange({ expiresAt: paris(6, 59) }), orange({ key: 'w:FR:night-2' })];
+		await run(paris(23), both);
+		await run(paris(7), both);
+		expect(titles).toHaveLength(1);
+	});
+
+	it('an earthquake of the night is not told in the morning', async () => {
+		await seed();
+		const quake = orange({ key: 'h:quake', kind: 'EARTHQUAKE', thread: undefined, reread: undefined });
+		await run(paris(3), [quake]);
+		await run(paris(7), [quake]);
+		expect(titles).toEqual([]);
+	});
+
+	it('an orange told before the quiet hours is not told again', async () => {
+		await seed();
+		await run(paris(21, 30), [orange()]);
+		await run(paris(23), [orange()]);
+		await run(paris(7), [orange()]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
+	});
+});
