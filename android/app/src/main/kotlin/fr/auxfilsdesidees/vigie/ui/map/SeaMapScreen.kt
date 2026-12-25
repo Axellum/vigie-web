@@ -131,6 +131,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.BundledMap
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Choices
@@ -141,12 +142,14 @@ import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapWeather
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PlaceIcon
+import fr.auxfilsdesidees.vigie.data.PlaceMarks
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Radar
@@ -158,6 +161,7 @@ import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
+import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.ui.ActivityGlyph
@@ -172,6 +176,7 @@ import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.BeachPartView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -919,6 +924,8 @@ fun SeaMapScreen(
           if (ui.activity == MapActivity.Ski) stringResource(R.string.map_credits_ski) to OSM_COPYRIGHT else null,
           if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
           if (placesShown) stringResource(R.string.map_credits_town_places) to OSM_COPYRIGHT else null,
+          towns.markCredits[TownKind.Beach]?.takeIf { placesShown }?.let { stringResource(R.string.map_credits_beach_tides, it) to null },
+          if (placesShown && TownKind.SkiArea in towns.markCredits) stringResource(R.string.map_credits_ski_snow) to LICENCE_OUVERTE else null,
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
           if (piaf) stringResource(R.string.map_credits_piaf) to null else null,
@@ -1054,6 +1061,8 @@ fun SeaMapScreen(
           viewModel,
           tide = tide,
           nearby = nearby,
+          // The list of the tides holds every beach by the sea: one it leaves out is by a lake or a river.
+          tidal = (shown as? SeaMapViewModel.Sheet.Town)?.place?.let { towns.tides.isEmpty() || PlaceMarks.beachId(it.lat, it.lon) in towns.tides } ?: true,
           followed = followed,
           starring = starring,
           tall = tall,
@@ -1169,6 +1178,7 @@ private fun SheetView(
   viewModel: SeaMapViewModel,
   tide: TideFieldModel.State,
   nearby: NearbyViewModel? = null,
+  tidal: Boolean = true,
   followed: Boolean,
   starring: Boolean,
   tall: Boolean,
@@ -1271,6 +1281,7 @@ private fun SheetView(
               viewModel.openSkiArea(skiId, sheet.place)
             }
           }
+          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, tidal, nearby)
           TownBody(sheet.place, viewModel)
         }
         is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, tall, viewModel) else TownBody(sheet.place, viewModel)
@@ -1319,6 +1330,32 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
     topFailed = reads[topAsk.first]?.failed == true,
     footFailed = footAsk?.let { reads[it.first]?.failed } == true,
+  )
+}
+
+/**
+ * What a beach adds over its weather, as the Home Assistant card and the site do ([BeachPartView]): its sea, its tide and its
+ * bathing water, read as the Plages page reads them. [tidal] false: a beach of a lake or a river, which has no tide.
+ */
+@Composable
+private fun BeachSheetPart(place: Place, tidal: Boolean, nearby: NearbyViewModel) {
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val beach = remember(place) { NearBeach(PlaceMarks.beachId(place.lat, place.lon), place.name, place.lat, place.lon, sea = tidal, distanceKm = 0.0) }
+  val base = nearby.baseUrl
+  val pointAsk = NearbyReader.beach(base, beach)
+  val tideAsk = NearbyReader.tide(base, beach).takeIf { tidal }
+  val bathAsk = NearbyReader.bathing(base, beach).takeIf { NearbyParser.hasBathingSites(place.lat, place.lon) }
+  LaunchedEffect(beach.id, tidal) {
+    nearby.ask(pointAsk, 15 * 60L, VigieParser::point)
+    tideAsk?.let { nearby.ask(it, 30 * 60L, NearbyParser::tide) }
+    bathAsk?.let { nearby.ask(it, 24 * 60 * 60L) { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) } }
+  }
+  val point = reads[pointAsk.first].of<PointNow>() ?: return
+  BeachPartView(
+    point = point,
+    tide = tideAsk?.let { reads[it.first].of<BeachTide>() },
+    quality = bathAsk?.let { reads[it.first].of<String>() },
+    now = rememberWallNowUtc(),
   )
 }
 

@@ -166,7 +166,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
+  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (its next two
+  waters, its waves, its water, its UV, the class of its bathing water; `BeachPartView`). Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
   joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
   where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill

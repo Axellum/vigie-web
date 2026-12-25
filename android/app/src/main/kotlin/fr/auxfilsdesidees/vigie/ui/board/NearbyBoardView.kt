@@ -326,21 +326,44 @@ fun BeachBoardView(
         if (point == null) Status(status, pal)
         else {
           PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
-          val tiles = NearbyBoard.beachTiles(point, now, tide, quality)
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            tiles.chunked(3).forEach { row ->
-              Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-              }
-            }
-          }
+          Tiles(NearbyBoard.beachTiles(point, now, tide, quality), pal)
           HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
           Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide, quality != null), pal)
         }
       }
+    }
+  }
+}
+
+/** The tiles, three a row. */
+@Composable
+private fun Tiles(tiles: List<NearbyBoard.Tile>, pal: BoardPalette) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    tiles.chunked(3).forEach { row ->
+      Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        row.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+      }
+    }
+  }
+}
+
+/**
+ * « À la plage », over the weather of a beach in the map's sheet: its next high and low waters, its waves, its water, its UV and
+ * the class of its bathing water ([NearbyBoard.beachSheetTiles]), and their credit. Nothing while nothing of it is known.
+ */
+@Composable
+fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long) {
+  val pal = BoardPalette.current
+  val tiles = NearbyBoard.beachSheetTiles(point, now, tide, quality)
+  if (tiles.isEmpty()) return
+  ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Title(NearbyBoard.atBeachTitle(), "", pal)
+      Tiles(tiles, pal)
+      Credit(NearbyBoard.beachPartCredit(seaCredit(point), tide, quality != null), pal)
     }
   }
 }

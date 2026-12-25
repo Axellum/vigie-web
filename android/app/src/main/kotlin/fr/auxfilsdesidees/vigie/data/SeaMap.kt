@@ -626,6 +626,22 @@ class SeaMapReader(
       null
     }
 
+  /** The turns of the sea at every beach of France (`/data/beach-tides.json`), on the site; null when they cannot be read. */
+  suspend fun beachTides(): PlaceStates<List<TideExtreme>>? = placeStates("beach-tides.json", PlaceMarks::tides)
+
+  /** The snow of the day of every ski area (`/data/ski.json`), on the site; null when it cannot be read. */
+  suspend fun skiSnow(): PlaceStates<SnowMark>? = placeStates("ski.json", PlaceMarks::snow)
+
+  private suspend fun <T> placeStates(file: String, parse: (String) -> PlaceStates<T>?): PlaceStates<T>? =
+    try {
+      val raw = fetch("$siteUrl/data/$file")
+      onDisk { parse(raw) }
+    } catch (err: kotlinx.coroutines.CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      null
+    }
+
   /** The figures of the hour are a bonus: without them the pins keep their verdict. */
   suspend fun surf(): String? =
     try {

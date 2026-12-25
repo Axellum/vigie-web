@@ -522,9 +522,9 @@ internal object MapLayers {
     val used = HashSet<String>()
     val missing = HashMap<String, Bitmap>()
     for (p in list) {
-      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind)
+      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)
       used += key
-      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, metrics.density, metrics.densityDpi)
+      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, p.mark, metrics.density, metrics.densityDpi)
     }
     if (missing.isNotEmpty()) style.addImages(missing)
     drawn += missing.keys

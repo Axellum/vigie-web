@@ -267,6 +267,20 @@ class NearbyBoardTest {
   }
 
   @Test
+  fun `the map's sheet of a beach has its two next waters first, then its waves, its water, its UV and its bathing water`() {
+    val now = evening
+    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
+    val p = point(29.0, -4 * 3600, listOf(Day("2026-11-28", 1, 25.0, 29.0, 2.4, uvMax = 7.0)), marine = sea, uv = 7.2)
+    val tiles = NearbyBoard.beachSheetTiles(p, now, BeachTide(false, now + 7 * 3600, now + 3600, 85), "excellent")
+    assertEquals(listOf("Basse mer", "Pleine mer", "Mer", "Eau", "UV", "Baignade"), tiles.map { it.key })
+    assertEquals(listOf("descend · coef. 85", "ensuite"), tiles.take(2).map { it.detail })
+    // A lake: no tide, no waves; what is not known has no tile, never a dash.
+    assertEquals(listOf("UV"), NearbyBoard.beachSheetTiles(p.copy(marine = null), now, null, null).map { it.key })
+    assertEquals(emptyList<String>(), NearbyBoard.beachSheetTiles(p.copy(marine = null, uvIndex = null), now, null, "unclassified?").map { it.key })
+    assertEquals("Eau de baignade : ministère de la Santé", NearbyBoard.beachPartCredit(null, null, true))
+  }
+
+  @Test
   fun `the tide of a beach is credited to what its answer says it is computed with, in French and in English`() {
     fun credit(model: String?) = NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model), false)
     // The model as the API writes it (`/v1/tides`, vigie-api ADR 0105), then the French and the English words of the credit.
