@@ -579,6 +579,7 @@ export default {
 		'Carte mondiale des vigilances officielles (météo, crues) et des catastrophes (séismes, cyclones, volcans, feux), avec la source de chaque alerte. Projet personnel, sans valeur officielle.',
 	'hazard.title': '{category} : {title}',
 	'sources.title': 'Nos sources',
+	'sources.home': 'Sources et crédits',
 	'sources.intro':
 		'Vigie réunit en un seul endroit ce que publient les services officiels, les satellites et la recherche.',
 	'sources.all': 'Licences, mentions et état des services',

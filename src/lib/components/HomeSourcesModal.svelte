@@ -60,7 +60,7 @@
 			onclick={(e) => e.stopPropagation()}
 		>
 			<header class="modal-head">
-				<h2 id="home-sources-title">{tr('sources.title')}</h2>
+				<h2 id="home-sources-title">{tr('sources.home')}</h2>
 				<button type="button" class="close-btn" aria-label={tr('shell.close')} onclick={onclosesources}>
 					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 				</button>

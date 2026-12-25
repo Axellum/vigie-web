@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sourceSubjects } from './sources';
 
 describe('the sources by subject', () => {
-	it('are the same in both languages, each with its words and an official address', () => {
+	it('are the same in both languages, each with its words and a secure address', () => {
 		const [fr, en] = [sourceSubjects('fr'), sourceSubjects('en')];
 		const shape = (x: typeof fr) => x.map((s) => [s.key, s.sources.map((y) => y.url)]);
 		expect(shape(fr)).toEqual(shape(en));
@@ -15,7 +15,7 @@ describe('the sources by subject', () => {
 		}
 	});
 
-	it('say a rhythm only where one is known', () => {
+	it('give a rhythm in words, or none', () => {
 		const of = (key: string, name: string) =>
 			sourceSubjects('fr')
 				.find((s) => s.key === key)

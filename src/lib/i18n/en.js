@@ -569,6 +569,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.',
 	'hazard.title': '{category}: {title}',
 	'sources.title': 'Our sources',
+	'sources.home': 'Sources and credits',
 	'sources.intro':
 		'Vigie brings together in one place what official services, satellites and research publish.',
 	'sources.all': 'Licences, credits and state of the services',

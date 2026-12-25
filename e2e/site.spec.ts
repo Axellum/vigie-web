@@ -378,7 +378,7 @@ test('the sources page says who gives what, by subject, and fits a phone', async
 	const subjects = page.getByTestId('sources-subjects');
 	await expect(subjects.getByRole('heading', { level: 2 })).toHaveCount(9);
 	const radar = subjects.getByRole('listitem').filter({ hasText: 'Météo-France, radars' });
-	await expect(radar).toContainText('France et outre-mer');
+	await expect(radar).toContainText('France, Antilles, Réunion');
 	await expect(radar).toContainText(/5\smin/);
 	await expect(subjects.getByRole('link', { name: 'Open-Meteo', exact: true })).toHaveAttribute(
 		'href',

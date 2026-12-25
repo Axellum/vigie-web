@@ -25,9 +25,9 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 		title: ['La pluie', 'The rain'],
 		sources: [
 			{
-				name: ['Météo-France, radars', 'Météo-France, radars'],
+				name: 'Météo-France, radars',
 				what: ['La pluie qui tombe', 'The rain falling now'],
-				where: ['France et outre-mer', 'France and overseas'],
+				where: ['France, Antilles, Réunion, Nouvelle-Calédonie', 'France, Antilles, Réunion, New Caledonia'],
 				every: { min: 5 },
 				url: MF
 			},
@@ -47,14 +47,14 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 			},
 			{
 				name: ['Environnement Canada', 'Environment Canada'],
-				what: ['Le radar américain', 'The American radars'],
+				what: ['Les radars du Canada et des États-Unis', 'The radars of Canada and the United States'],
 				where: NORTH_AMERICA,
 				every: { min: 6 },
 				url: 'https://weather.gc.ca/'
 			},
 			{
 				name: 'NASA GPM IMERG',
-				what: ['La pluie vue par satellite', 'The rain seen by satellite'],
+				what: ['La pluie vue par satellite, 4 à 6 h après', 'The rain seen by satellite, 4 to 6 h later'],
 				where: WORLD,
 				every: { min: 30 },
 				url: 'https://gpm.nasa.gov/data/imerg'
@@ -80,7 +80,10 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 			},
 			{
 				name: 'Open-Meteo',
-				what: ['Le temps partout ailleurs', 'The weather everywhere else'],
+				what: [
+					'Le temps ailleurs, et la suite des jours en France',
+					'The weather elsewhere, and the later days in France'
+				],
 				where: WORLD,
 				url: 'https://open-meteo.com/'
 			},
@@ -89,6 +92,12 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				what: ['Le secours si une source tombe', 'The fallback when a source is down'],
 				where: WORLD,
 				url: 'https://api.met.no/'
+			},
+			{
+				name: 'Météo-France, stations',
+				what: ['Le vent mesuré', 'The wind measured'],
+				where: FRANCE,
+				url: 'https://meteofrance.com/'
 			}
 		]
 	},
@@ -112,10 +121,17 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 			},
 			{
 				name: 'MeteoAlarm',
-				what: ['Les vigilances des voisins', "Our neighbours' warnings"],
+				what: ['Les vigilances des pays voisins', "Our neighbours' warnings"],
 				where: EUROPE,
 				every: 'bulletin',
 				url: 'https://meteoalarm.org/'
+			},
+			{
+				name: 'DWD',
+				what: ["Les vigilances de l'Allemagne", 'The warnings of Germany'],
+				where: ['Allemagne', 'Germany'],
+				every: 'bulletin',
+				url: 'https://www.dwd.de/'
 			},
 			{
 				name: ['NOAA, Environnement Canada', 'NOAA, Environment Canada'],
@@ -123,6 +139,13 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				where: NORTH_AMERICA,
 				every: 'bulletin',
 				url: 'https://www.weather.gov/'
+			},
+			{
+				name: 'MetService',
+				what: ['Les vigilances', 'The warnings'],
+				where: ['Nouvelle-Zélande', 'New Zealand'],
+				every: 'bulletin',
+				url: 'https://www.metservice.com/'
 			},
 			{
 				name: ["Registre de l'OMM", 'WMO registry'],
@@ -188,13 +211,13 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 			{
 				name: 'Avalanche.report',
 				what: ["Bulletin d'avalanche", 'Avalanche bulletin'],
-				where: ['Tyrol et Trentin', 'Tyrol and Trentino'],
+				where: ['Tyrol, Tyrol du Sud, Trentin', 'Tyrol, South Tyrol, Trentino'],
 				every: 'bulletin',
 				url: 'https://avalanche.report/'
 			},
 			{
 				name: 'IGN',
-				what: ['Le relief', 'The relief'],
+				what: ['Le relief, les refuges, les photos aériennes', 'The relief, the refuges, the aerial photos'],
 				where: FRANCE,
 				url: 'https://www.ign.fr/'
 			}
@@ -209,6 +232,18 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				what: ['Les séismes', 'The earthquakes'],
 				where: WORLD,
 				url: 'https://earthquake.usgs.gov/'
+			},
+			{
+				name: ['USGS, volcans', 'USGS, volcanoes'],
+				what: ['Les volcans en alerte', 'The volcanoes on alert'],
+				where: ['États-Unis', 'United States'],
+				url: 'https://www.usgs.gov/programs/VHP'
+			},
+			{
+				name: 'NOAA, JTWC',
+				what: ['Les cyclones et les tsunamis', 'The cyclones and the tsunamis'],
+				where: WORLD,
+				url: 'https://www.nhc.noaa.gov/'
 			},
 			{
 				name: 'GDACS',
@@ -236,14 +271,8 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 		title: ['Autour de chez vous', 'Around your home'],
 		sources: [
 			{
-				name: 'Atmo France',
-				what: ['Les pollens', 'The pollen'],
-				where: FRANCE,
-				url: 'https://www.atmo-france.org/'
-			},
-			{
 				name: 'Copernicus CAMS',
-				what: ["La qualité de l'air", 'The air quality'],
+				what: ["La qualité de l'air, et les pollens en Europe", 'The air quality, and the pollen in Europe'],
 				where: WORLD,
 				url: 'https://atmosphere.copernicus.eu/'
 			},
@@ -254,10 +283,10 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				url: 'https://vigieau.gouv.fr/'
 			},
 			{
-				name: 'Géorisques',
-				what: ['Les catastrophes passées', 'The past disasters'],
+				name: ['Arrêtés CatNat, GASPAR', 'CatNat decrees, GASPAR'],
+				what: ['Les catastrophes naturelles reconnues', 'The recognised natural disasters'],
 				where: FRANCE,
-				url: 'https://www.georisques.gouv.fr/'
+				url: 'https://www.data.gouv.fr/datasets/arretes-de-catastrophe-naturelle-par-commune'
 			}
 		]
 	},
@@ -288,7 +317,7 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 		sources: [
 			{
 				name: 'OpenStreetMap',
-				what: ['Le fond de carte, les plages', 'The base map, the beaches'],
+				what: ['Le fond de carte, les spots, des plages', 'The base map, the spots, some beaches'],
 				where: WORLD,
 				url: 'https://www.openstreetmap.org/copyright'
 			},
