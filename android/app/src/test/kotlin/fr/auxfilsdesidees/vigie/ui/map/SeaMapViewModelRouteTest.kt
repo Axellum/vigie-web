@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteSample
 import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
@@ -300,5 +301,21 @@ class SeaMapViewModelRouteTest {
     // maxVertical = 900 * 0.72 = 648; desiredTop=400, desiredBottom=550 -> scaled down proportionally
     assertEquals(true, pad.top + pad.bottom <= 648)
     assertEquals(true, pad.bottom > pad.top)
+  }
+
+  @Test
+  fun `a route out of France says where the routes are planned`() {
+    assertEquals(R.string.route_err_france_only, RouteFormat.planErrorRes("routing_unavailable"))
+    assertEquals(R.string.route_err_upstream, RouteFormat.planErrorRes("upstream"))
+    assertEquals(R.string.route_err_here, RouteFormat.planErrorRes("here_unavailable"))
+    assertEquals(R.string.route_err_plan, RouteFormat.planErrorRes("network"))
+  }
+
+  @Test
+  fun `a warning without a title is said by its hazard and its level`() {
+    val bare = RouteWarning("1", "YELLOW", "flood", null, null, null, null, null, null, null, null)
+    assertEquals("Vigilance jaune · Crues, inondations", warningWords(bare))
+    assertEquals("Vigilance jaune", warningWords(bare.copy(phenomenon = "unheard")))
+    assertEquals("Vigilance jaune avalanches", warningWords(bare.copy(headline = "Vigilance jaune avalanches")))
   }
 }

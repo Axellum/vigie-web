@@ -258,18 +258,6 @@ object BoardArt {
     return DrawnBlock(bmp, h)
   }
 
-  /**
-   * Whether now's facts are worth drawing in a widget room of [wDp] × [hDp]: beside now, always; under it, only when the
-   * rain tile still shows under them without scrolling (on the Pixel a widget two rows tall, 181 dp of room, keeps now and
-   * the rain, as it did when the facts stood beside now).
-   */
-  @Synchronized
-  internal fun nowFactsFit(v: BoardWidget.View, wDp: Float, hDp: Float): Boolean {
-    val under = factsUnder(v.point, v.now, wDp.coerceAtLeast(180f)) ?: return true
-    val rain = if (v.rain != null) BoardWidget.GAP + BoardWidget.TILE else 0f
-    return hDp >= NOW_BLOCK + under.height + rain
-  }
-
   /** The height of the block of now with its facts beside it (the card's). */
   private const val NOW_BLOCK = BoardWidget.HEAD + BoardWidget.HEAD_GAP + BoardWidget.NOW
 
@@ -412,6 +400,26 @@ object BoardArt {
       if (oneRow) friseLine(v, wDp.coerceAtLeast(140f), hDp.coerceAtLeast(48f), forecast)
       else friseSmall(v, wDp.coerceAtLeast(140f), hDp.coerceAtLeast(48f), forecast)
     }
+
+  /** The compact row of the next hours or days (the frise's columns), [hDp] high: what a card shows of the forecast without scrolling. */
+  @Synchronized
+  internal fun forecastRowBitmap(context: Context, v: BoardWidget.View, wDp: Float, hDp: Float, forecast: BoardWidget.Forecast, colors: WidgetColors): DrawnBlock? {
+    val safeW = wDp.coerceAtLeast(180f)
+    val cols = BoardWidget.friseColumns(v.point, v.now, forecast, WidgetLayout.rowColumns(safeW), afterBox = v.rain != null)
+    if (cols.isEmpty()) return null
+    val bmp =
+      drawCapped(context, safeW, hDp, 1f, colors.boardPalette(), maxPixels = 110_000f * pixelBudgetScale(context)) {
+        friseColumns(cols, safeW, hDp, big = hDp >= ROW_BIG_FROM, offsetS = v.offsetS)
+      }
+    return DrawnBlock(bmp, hDp)
+  }
+
+  /** From this height the columns are drawn large, with the rain of each under it. */
+  private const val ROW_BIG_FROM = 84f
+
+  /** The height of now's block without the facts under it, and what those add; the facts beside it add nothing. */
+  @Synchronized
+  internal fun nowHeights(v: BoardWidget.View, wDp: Float): Pair<Float, Float> = NOW_BLOCK to (factsUnder(v.point, v.now, wDp.coerceAtLeast(180f))?.height ?: 0f)
 
   /** Renders compact 5-minute PIAF rain bars for the Flash banner. */
   @Synchronized

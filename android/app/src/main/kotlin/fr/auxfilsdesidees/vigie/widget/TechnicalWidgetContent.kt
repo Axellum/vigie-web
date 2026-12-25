@@ -100,9 +100,6 @@ private fun TechnicalAdaptiveReady(
   val context = LocalContext.current
   val french = isFrenchLocale(context)
   val view = ready.view
-  val showFacts =
-    (tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows) &&
-      remember(view, roomW, roomH) { BoardArt.nowFactsFit(view, roomW, roomH) }
   val hourChunks = remember(view, roomW) { WidgetLayout.hourStripChunks(view.point, view.now, roomW, maxChunks = 4) }
   val dayChunks = remember(view, roomW) { WidgetLayout.dayStripChunks(view.point, view.now, roomW, maxChunks = 3) }
   val daysFirst = forecast == BoardWidget.Forecast.Days && dayChunks.isNotEmpty()
@@ -133,13 +130,37 @@ private fun TechnicalAdaptiveReady(
       pictures.of(view, listOf("season", roomW, colors, french)) { BoardArt.seasonPillBitmap(context, view, roomW, colors) }
     }
 
+  // What the card shows without scrolling ([WidgetLayout.fold]).
+  val tall = tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows
+  val fold =
+    remember(view, roomW, roomH, rainBlock, seasonBlock, hourBlocks, dayBlocks, daysFirst) {
+      val (now, facts) = BoardArt.nowHeights(view, roomW)
+      val first = (if (daysFirst) dayBlocks else hourBlocks).firstOrNull()
+      WidgetLayout.fold(
+        room = roomH,
+        now = now,
+        facts = facts,
+        rain = rainBlock?.let { it.heightDp + BLOCK_GAP } ?: 0f,
+        season = seasonBlock?.let { it.heightDp + SEASON_GAP } ?: 0f,
+        strip = first?.let { it.heightDp + STRIP_WORDS } ?: 0f,
+      )
+    }
+  // The frise is there for the forecast: it keeps its own drawing as long as the card has no room for any.
   val useFriseHero =
     tier == WidgetLayout.HeightTier.OneRow ||
-      (!preferFullCard && tier == WidgetLayout.HeightTier.TwoRows)
+      (!preferFullCard && (tier == WidgetLayout.HeightTier.TwoRows || !fold.forecast))
+  val showFacts = tall && fold.facts
+  val seasonFirst = !tall || fold.season
+  val rowBlock =
+    fold.rowDp?.takeIf { tall }?.let { h ->
+      remember(view, roomW, h, forecast, colors.isLight, french) {
+        pictures.of(view, listOf("row", roomW, h, forecast, colors, french)) { BoardArt.forecastRowBitmap(context, view, roomW, h, forecast, colors) }
+      }
+    }
 
   LazyColumn(GlanceModifier.fillMaxSize()) {
     if (useFriseHero) {
-      // 1-row (both widgets) or 2-row Frise: crisp full-bleed frise filling 100% of the initial viewport.
+      // 1-row (both widgets), or a Frise too low for a card with its forecast: crisp full-bleed frise filling 100% of the initial viewport.
       item(itemId = 10L) {
         val heroBmp =
           remember(view, roomW, roomH, tier, forecast, colors.isLight, french) {
@@ -185,12 +206,18 @@ private fun TechnicalAdaptiveReady(
       }
       if (rainBlock != null) {
         item(itemId = 20L) {
-          TechnicalImageBlock(rainBlock, WidgetIntents.rainIntent(context, ready.key), topPad = 8.dp)
+          TechnicalImageBlock(rainBlock, WidgetIntents.rainIntent(context, ready.key), topPad = BLOCK_GAP.dp)
         }
       }
-      if (seasonBlock != null) {
+      if (seasonBlock != null && seasonFirst) {
         item(itemId = 25L) {
-          TechnicalImageBlock(seasonBlock, WidgetIntents.placeIntent(context, ready.key), topPad = 7.dp)
+          TechnicalImageBlock(seasonBlock, WidgetIntents.placeIntent(context, ready.key), topPad = SEASON_GAP.dp)
+        }
+      }
+      if (rowBlock != null) {
+        item(itemId = 27L) {
+          val tap = if (forecast == BoardWidget.Forecast.Hours) WidgetIntents.hoursIntent(context, ready.key) else WidgetIntents.placeIntent(context, ready.key)
+          TechnicalImageBlock(rowBlock, tap, topPad = WidgetLayout.ROW_GAP.dp)
         }
       }
     }
@@ -232,6 +259,22 @@ private fun TechnicalAdaptiveReady(
       }
     }
 
+    // What left its room to the row of the forecast is under the strips.
+    if (!useFriseHero && tall && !showFacts) {
+      item(itemId = 300L) {
+        val fullNow =
+          remember(view, roomW, colors.isLight, french) {
+            pictures.of(view, listOf("now", roomW, true, colors, french)) { BoardArt.nowBlockBitmap(context, view, roomW, facts = true, colors = colors) }
+          }
+        TechnicalImageBlock(fullNow, WidgetIntents.placeIntent(context, ready.key), topPad = 10.dp)
+      }
+    }
+    if (!useFriseHero && seasonBlock != null && !seasonFirst) {
+      item(itemId = 320L) {
+        TechnicalImageBlock(seasonBlock, WidgetIntents.placeIntent(context, ready.key), topPad = SEASON_GAP.dp)
+      }
+    }
+
     // For compact hero modes, also surface full Now + facts at the bottom of the scroll deck.
     if (useFriseHero) {
       item(itemId = 300L) {
@@ -251,6 +294,11 @@ private fun TechnicalAdaptiveReady(
     }
   }
 }
+
+/** The gaps (dp) over the rain tile and the season, and the height of a strip's heading and title. */
+private const val BLOCK_GAP = 8f
+private const val SEASON_GAP = 7f
+private const val STRIP_WORDS = 42f
 
 @Composable
 private fun TechnicalSectionHeader(title: String, colors: WidgetColors) {

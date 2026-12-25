@@ -3,7 +3,11 @@ package fr.auxfilsdesidees.vigie.widget
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -65,6 +69,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.MainActivity
@@ -419,6 +424,8 @@ private fun WidgetConfigScreen(
       }
     }
 
+    KeepUpToDate()
+
     Button(
       onClick = onSave,
       modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -429,6 +436,32 @@ private fun WidgetConfigScreen(
     }
 
     Spacer(Modifier.height(12.dp))
+  }
+}
+
+/**
+ * In battery saver Android holds the work of an app that is not exempt from it, and the widgets keep what they show until it
+ * ends: said here with the way to the phone's settings, as long as the app is not exempt. The phones of Xiaomi also stop the
+ * app for good unless it may start on its own.
+ */
+@Composable
+private fun KeepUpToDate() {
+  val context = LocalContext.current
+  fun exempt() = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+  var free by remember { mutableStateOf(exempt()) }
+  LifecycleResumeEffect(Unit) {
+    free = exempt()
+    onPauseOrDispose {}
+  }
+  val autostart = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+  if (free && !autostart) return
+  Glass {
+    Text(stringResource(R.string.widget_keep_title), color = VigieColors.Text, style = MaterialTheme.typography.titleSmall)
+    if (!free) Text(stringResource(R.string.widget_keep_saver), color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall)
+    if (autostart) Text(stringResource(R.string.widget_keep_autostart), color = VigieColors.Text2, style = MaterialTheme.typography.bodySmall)
+    AccentAction(R.drawable.ic_settings, stringResource(R.string.widget_keep_open)) {
+      runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+    }
   }
 }
 
@@ -501,8 +534,14 @@ private fun LiveWidgetPreview(
               Text(stringResource(R.string.widget_preview_date_long), style = TextStyle(color = colors.textSecondary, fontSize = 12.sp, shadow = textShadow))
             }
           } else {
-            Column {
-              Text(placeName, style = TextStyle(color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, shadow = textShadow), maxLines = 1)
+            // A long name gives way to the weather beside it, which was cut (« ressenti 11° · »).
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+              Text(
+                placeName,
+                style = TextStyle(color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, shadow = textShadow),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
           Column(horizontalAlignment = Alignment.End) {

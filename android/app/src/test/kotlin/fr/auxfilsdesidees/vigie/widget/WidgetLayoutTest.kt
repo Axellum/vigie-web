@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -162,5 +163,28 @@ class WidgetLayoutTest {
       )
     assertNull(WidgetLayout.factsSummary(bare, now, french = true))
     assertNull(WidgetLayout.extraFactsSummary(bare, now, french = true))
+  }
+
+  /** A card of [room] with now, its facts under it, the rain tile and a strip of 226 dp with its words. */
+  private fun fold(room: Float, season: Float = 0f) = WidgetLayout.fold(room, now = 94f, facts = 39f, rain = 64f, season = season, strip = 226f)
+
+  @Test
+  fun `a card too low for the strip shows a row of the forecast, now's facts leave it their room`() {
+    // Four cells by three on a phone 392 dp wide: the title of the strip alone was in sight.
+    assertEquals(WidgetLayout.Fold(facts = false, season = true, rowDp = 73f), fold(239f))
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = 95f), fold(300f))
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = 110f), fold(400f))
+    // The season goes too when the row needs its room.
+    assertEquals(WidgetLayout.Fold(facts = false, season = false, rowDp = 73f), fold(239f, season = 41f))
+  }
+
+  @Test
+  fun `the strip that fits needs no row, and a card with room for neither keeps now and the rain`() {
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = null, strip = true), fold(423f))
+    assertTrue(fold(423f).forecast)
+    assertTrue(fold(239f).forecast)
+    assertFalse(fold(181f).forecast)
+    assertEquals(WidgetLayout.Fold(facts = false, season = true, rowDp = null), fold(181f))
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = null), WidgetLayout.fold(200f, 94f, 0f, 64f, 0f, 226f))
   }
 }
