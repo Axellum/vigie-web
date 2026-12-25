@@ -1,8 +1,9 @@
 import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
+import { sourceSubjects } from '#lib/server/sources.js';
 import { ApiError, getHazards, getProviders } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ setHeaders }) => {
+export const load: PageServerLoad = async ({ setHeaders, locals }) => {
 	let providers: { name: string; healthy: boolean | null }[] | null = null;
 	let credits: string[] = [];
 	const reads: Reading[] = [];
@@ -28,5 +29,5 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	}
 	const copy = pageCopy(...reads);
 	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=60') });
-	return { providers, credits, copy };
+	return { subjects: sourceSubjects(locals.lang), providers, credits, copy };
 };

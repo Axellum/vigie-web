@@ -360,13 +360,31 @@ test('the site speaks English on demand', async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	// The choice is kept in a cookie for the next pages.
 	await page.goto('/sources');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sources and credits');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Our sources');
 });
 
 test('the sources page lists the providers of the API', async ({ page }) => {
 	const providers = fixture('providers') as unknown as Json[];
 	await page.goto('/sources');
-	for (const p of providers.slice(0, 3)) await expect(page.getByText(p.name, { exact: true })).toBeVisible();
+	const all = page.getByTestId('sources-all');
+	await expect(all.getByText(providers[0].name, { exact: true })).toBeHidden();
+	await all.locator('summary').click();
+	for (const p of providers.slice(0, 3)) await expect(all.getByText(p.name, { exact: true })).toBeVisible();
+});
+
+test('the sources page says who gives what, by subject, and fits a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto('/sources');
+	const subjects = page.getByTestId('sources-subjects');
+	await expect(subjects.getByRole('heading', { level: 2 })).toHaveCount(9);
+	const radar = subjects.getByRole('listitem').filter({ hasText: 'Météo-France, radars' });
+	await expect(radar).toContainText('France et outre-mer');
+	await expect(radar).toContainText(/5\smin/);
+	await expect(subjects.getByRole('link', { name: 'Open-Meteo', exact: true })).toHaveAttribute(
+		'href',
+		'https://open-meteo.com/'
+	);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('a country with no source, an unknown alert and a down source', async ({ page, request }) => {

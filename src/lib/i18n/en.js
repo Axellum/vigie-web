@@ -568,8 +568,11 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'home.description':
 		'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.',
 	'hazard.title': '{category}: {title}',
-	'sources.title': 'Sources and credits',
+	'sources.title': 'Our sources',
 	'sources.intro':
+		'Vigie brings together in one place what official services, satellites and research publish.',
+	'sources.all': 'Licences, credits and state of the services',
+	'sources.once':
 		'Vigie Web contacts no source: it reads the Vigie API, which asks each source once for everybody and keeps its answers in a cache.',
 	'sources.state': 'State of the sources',
 	'sources.healthy': 'Answering',
