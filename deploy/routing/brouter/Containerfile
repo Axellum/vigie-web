@@ -1,0 +1,17 @@
+# BRouter, with a log that says when a route was asked, for which profile and how long it took, and nothing of where.
+# Used by docker-compose.yml.
+FROM docker.io/library/eclipse-temurin:21-jre-alpine
+# GNU sed: the one of Alpine cannot write line by line (-u), and the log would come late, or not at all.
+RUN apk add --no-cache curl unzip sed
+WORKDIR /opt/brouter
+RUN curl -fsSL https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip -o brouter.zip \
+ && echo '023fec3ba997758e8cd7ab9e1bae52e962af3f00b57683e3de86b84ffad01532  brouter.zip' | sha256sum -c - \
+ && unzip -q brouter.zip \
+ && rm brouter.zip \
+ && mv brouter-1.7.10/* /opt/brouter/ \
+ && rmdir brouter-1.7.10 \
+ && mkdir -p /opt/brouter/default_profiles \
+ && cp -a /opt/brouter/profiles2/* /opt/brouter/default_profiles/
+COPY log.sed start.sh /opt/brouter/
+EXPOSE 17777
+ENTRYPOINT ["sh", "/opt/brouter/start.sh"]

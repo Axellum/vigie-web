@@ -165,6 +165,36 @@ jobs:
           done
           docker exec db psql -U vigie -d vigie -Atc "select postgis_full_version()" | grep -q 'POSTGIS="3'
 
+  brouter:
+    name: BRouter image builds, answers and logs no position
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build BRouter
+        run: docker build -t vigie-brouter -f deploy/routing/brouter/Containerfile deploy/routing/brouter
+      # The image holds no map: BRouter answers that it has none, and logs the request all the same. The last request makes
+      # a fault, whose words quote the stop. A number with four decimals is a position: the times of the log have three.
+      - name: Ask it for routes, then look for their stops in its log
+        run: |
+          docker run -d --name brouter -p 127.0.0.1:17777:17777 -e JAVA_OPTS=-Xmx512m vigie-brouter
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:17777/ && break; sleep 1; done
+          ask() { curl -s -w '\n%{http_code}\n' "http://127.0.0.1:17777/brouter?lonlats=$1&profile=$2&alternativeidx=0&format=geojson"; }
+          x=1.11111 y=44.44444
+          ask "$x,$y%7C$x,$x" fastbike | grep 'datafile .* not found'
+          ask "$x%2C$y%7C$x%2C$x" hiking-mountain
+          ask "$x,${y}x%7C$x,$x" fastbike
+          docker stop -t 10 brouter
+          docker logs brouter >brouter.log 2>&1
+          cat brouter.log
+          test "$(grep -c -E ' ms=[0-9]+ -> profile=fastbike$' brouter.log)" = 2
+          grep -q -E ' ms=[0-9]+ -> profile=hiking-mountain$' brouter.log
+          grep -q NumberFormatException brouter.log
+          if grep -n -E 'lonlats| ip=|[0-9][.][0-9]{4}' brouter.log; then echo 'a position or an address is in the log'; exit 1; fi
+      - name: Look for the reason in the log of a start that fails
+        run: docker run --rm -e JAVA_OPTS=-XnoSuchOption vigie-brouter 2>&1 | grep 'Unrecognized option'
+
   caddy:
     name: Caddy of the rented server builds and accepts its Caddyfile
     runs-on: ubuntu-latest

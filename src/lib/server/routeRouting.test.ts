@@ -397,6 +397,36 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			);
 		});
 
+		it('writes nothing to the log of the site when a route fails, and no stop in the words of the error', async () => {
+			const said = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+				vi.spyOn(console, level).mockImplementation(() => {})
+			);
+			const failures: [Parameters<typeof plan>, string][] = [
+				[[{ ign: ignNoPath }, [LILLE, BRUSSELS], 'car'], 'routing_unavailable'],
+				[[{ ign: down }, [LILLE, BREST], 'car'], 'upstream'],
+				[[{ valhalla: valhallaNoRoad }, [LONDON, SINTRA], 'car'], 'routing_unavailable'],
+				[[{ valhalla: down }, [LONDON, SINTRA], 'car'], 'upstream'],
+				[
+					[{ brouter: brouterNoMap, valhalla: valhallaNoRoad }, [LISBON, SINTRA], 'bike'],
+					'routing_unavailable'
+				],
+				[[{ brouter: brouterKilled }, [LISBON, SINTRA], 'foot'], 'upstream']
+			];
+			// One after the other: they share the environment and the answers.
+			for (const [asked, code] of failures) {
+				const error = await plan(...asked).then(
+					() => null,
+					(reason: Error & { code?: string }) => reason
+				);
+				expect(error?.code).toBe(code);
+				expect(`${error?.message} ${error?.cause ?? ''}`).not.toMatch(/\d\.\d/);
+			}
+			for (const spy of said) {
+				expect(spy).not.toHaveBeenCalled();
+				spy.mockRestore();
+			}
+		});
+
 		it('still asks openrouteservice by bike, when it is set and the others have no map', async () => {
 			env.VIGIE_ORS_API_KEY = 'ors-test-key';
 			const route = () =>
