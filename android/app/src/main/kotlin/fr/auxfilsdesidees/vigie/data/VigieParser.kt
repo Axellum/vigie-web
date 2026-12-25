@@ -101,6 +101,7 @@ object VigieParser {
           hailLevel = st["hail"].objOrNull()?.get("level").str(),
           visibilityLevel = st["visibility"].objOrNull()?.get("level").str(),
           attribution = st["attribution"].str(),
+          runUtc = st["run_utc"].long(),
         )
       }
     val probabilities =

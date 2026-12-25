@@ -294,7 +294,7 @@ describe('the slots', () => {
 		expect(message.token).toBe(d.input.token);
 		expect(message.notification).toEqual({
 			title: 'Surf\u00a0: bon demain de 8\u00a0h à 11\u00a0h · Hossegor · La Centrale',
-			body: 'Un créneau «\u00a0bon\u00a0» de 3 h, de jour. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 18\u00a0h\u00a056 (Open-Meteo, Copernicus Marine).'
+			body: "3 h d'affilée, de jour."
 		});
 		expect(message.data).toEqual({
 			url: '/surf/hossegor-la-centrale',
@@ -366,8 +366,7 @@ describe('the slots', () => {
 		expect(await run(MORNING + 120)).toMatchObject({ told: 2, sent: 1 });
 		expect(titles()).toEqual(['Créneaux · Hossegor · La Centrale surf, Capbreton · La Piste surf']);
 		expect((sends[0].message.notification as { body: string }).body).toBe(
-			"Hossegor · La Centrale\u00a0: surf aujourd'hui de 8\u00a0h à 11\u00a0h\u00a0; Capbreton · La Piste\u00a0: surf aujourd'hui de 9\u00a0h à 12\u00a0h. " +
-				'Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6\u00a0h\u00a057 (Open-Meteo, Copernicus Marine).'
+			"Hossegor · La Centrale\u00a0: surf aujourd'hui de 8\u00a0h à 11\u00a0h\u00a0; Capbreton · La Piste\u00a0: surf aujourd'hui de 9\u00a0h à 12\u00a0h."
 		);
 	});
 
@@ -416,8 +415,8 @@ describe('the fresh snow', () => {
 		expect(await run()).toMatchObject({ rules: 3, requests: 1, unknown: 1, told: 1, sent: 1 });
 		expect(overviewReads).toBe(0);
 		expect(sends[0].message.notification).toEqual({
-			title: "22 cm de neige fraîche d'ici mercredi matin · Cauterets",
-			body: "En haut du domaine (2 420 m), dans les 48 h. Calculé par Vigie d'après le modèle de Météo-France (AROME, ARPEGE), lu à 18\u00a0h\u00a022."
+			title: '22 cm de neige fraîche · Cauterets',
+			body: "D'ici mercredi matin, en haut du domaine (2 420 m)."
 		});
 		expect(sends[0].message.data).toMatchObject({
 			url: '/',
@@ -450,10 +449,7 @@ describe('the fresh snow', () => {
 		expect(sends).toHaveLength(1);
 		// Tuesday 07:05: the morning tells it (its snow, moved with the clock, starts later than the first one).
 		await run(MORNING + 300);
-		expect(titles()).toEqual([
-			"22 cm de neige fraîche d'ici mercredi matin · Cauterets",
-			"18 cm de neige fraîche d'ici demain après-midi · Cauterets"
-		]);
+		expect(titles()).toEqual(['22 cm de neige fraîche · Cauterets', '18 cm de neige fraîche · Cauterets']);
 		expect((await listDeviceRules(sql, d.id, new Date(clock * 1000))).history).toMatchObject([
 			{ kind: 'fresh_snow', place: 'Cauterets', amount: 18, outcome: 'sent', source: 'meteofrance' },
 			{ kind: 'fresh_snow', place: 'Cauterets', amount: 22, outcome: 'sent', source: 'meteofrance' }
@@ -489,7 +485,7 @@ describe('the fresh snow', () => {
 				${cauterets.lon}, 20)`;
 		expect(await run()).toMatchObject({ told: 1, sent: 1 });
 		expect(sends.map((s) => s.token)).toEqual([token]);
-		expect(titles()).toEqual(['22 cm of fresh snow by Wednesday morning · Cauterets']);
+		expect(titles()).toEqual(['22 cm of fresh snow · Cauterets']);
 		// No spot or area for the app of an account: it has no such tab of its own.
 		expect((sends[0].message.data as Record<string, string>).target).toBeUndefined();
 		const exported = await exportUser(sql, userId);

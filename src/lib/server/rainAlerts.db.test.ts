@@ -268,9 +268,7 @@ describe('a run', () => {
 		// 08:55 UTC is 09:55 in Paris.
 		expect(message.notification).toEqual({
 			title: 'Pluie dans 10 min · Lorient',
-			body:
-				"Vers 10\u00a0h\u00a005, jusqu'à 2,4 mm/h dans les 60 min. " +
-				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9\u00a0h\u00a055."
+			body: 'Modérée, à partir de 10\u00a0h\u00a005.'
 		});
 		expect(message.data).toEqual({
 			url: '/',
@@ -412,9 +410,7 @@ describe('a run', () => {
 		expect(sends).toHaveLength(1);
 		expect(sends[0].message.notification).toEqual({
 			title: 'Rain soon · Lorient, Brest',
-			body:
-				'Lorient around 09:55, Brest around 10:00. ' +
-				'Calculated by Vigie from Météo-France’s nowcast (PIAF), read at 09:50.'
+			body: 'Lorient around 09:55, Brest around 10:00.'
 		});
 		const told = await sql`select outcome, told_at from alert_events where device_id = ${two.id}`;
 		expect(told.map((e) => e.outcome)).toEqual(['sent', 'sent']);

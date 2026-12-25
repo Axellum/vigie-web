@@ -339,8 +339,8 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
   zéro), pour un lieu hors de la prévision immédiate (`outside`), ni d'après une lecture de plus de 10 minutes ;
 - 6 fois au plus en 24 heures pour un appareil ou un compte ; rien pendant la nuit calme (la pluie n'est jamais rouge) :
   le choix du compte, et toujours pour un appareil de l'appli, qui n'a pas ce choix (de 22 h à 7 h dans son fuseau) ;
-- une notification par appareil ou compte et par passage, avec les lieux, l'heure de la pluie, son intensité la plus forte
-  et « calculé par Vigie d'après <source>, lecture de <heure> » : le texte est celui de Vigie, pas celui d'un émetteur.
+- une notification par appareil ou compte et par passage, avec les lieux, l'heure de la pluie, sa force (faible,
+  modérée, forte) et sa fin si la prévision la voit. Le texte est celui de Vigie, pas celui d'un émetteur.
 
 Ce qu'une règle a dit est gardé 30 jours. Seul un lieu enregistré avec son point est suivi, jamais la position du
 téléphone lui-même. L'appli fixe les règles de ses lieux avec son secret, comme pour `/account/app/device` :
@@ -374,8 +374,7 @@ règles.
   officiels n'ont pas pu être lus, ni pour un domaine sans lecture des 3 dernières heures : la règle apparaît en pause. Un
   spot ou un domaine que l'API ne donne plus, ou une activité qu'elle ne peut pas juger là, apparaît hors zone.
 - 6 notifications au plus en 24 heures pour un appareil ou un compte, pluie imminente comprise ; une notification par
-  appareil ou compte, type et passage, avec les spots ou domaines, « règle de Vigie, pas un conseil de sécurité » ou
-  « calculé par Vigie d'après <source> », et l'heure de la lecture. L'appli reçoit l'identifiant du spot ou du domaine
+  appareil ou compte, type et passage, avec les spots ou domaines, les heures ou la neige. L'appli reçoit l'identifiant du spot ou du domaine
   pour ouvrir son onglet.
 
 Ce qu'une règle a dit est gardé 30 jours, comme pour la pluie imminente. Un appareil a au plus 20 règles de ce genre.
@@ -399,8 +398,7 @@ par requête : les requêtes dépendent des lieux suivis, pas du nombre de règl
 - Jamais pendant la nuit calme (de 22 h à 7 h ; toujours pour un appareil de l'appli) : rien n'est dit et rien ne change,
   si bien que le premier passage du matin dit un épisode encore à venir.
 - 6 notifications au plus en 24 heures pour un appareil ou un compte, les autres alertes comprises ; une notification par
-  appareil ou compte et par passage, avec les lieux, le pic des rafales ou l'heure de la grêle, la période, et « calculé
-  par Vigie d'après AROME-PI (Météo-France), prévision de <passage> lue à <heure>. Pas une vigilance. »
+  appareil ou compte et par passage, avec les lieux, le pic des rafales ou l'heure de la grêle, et la période.
 
 Ce qu'une règle a dit est gardé 30 jours. Un lieu a au plus une règle de chaque type.
 
@@ -424,12 +422,14 @@ soit le nombre de règles, par le même cache que les pages (15 minutes) et sur 
   l'appli) : elle peut alors sonner la nuit, toujours une fois par nuit et par lieu. Sinon, des aurores qui deviennent
   possibles après 22 h ne sont pas annoncées.
 - 6 notifications au plus en 24 heures pour un appareil ou un compte, les autres alertes comprises ; une notification
-  par appareil ou compte et par passage, avec les lieux, les meilleures heures, la chance et le ciel, et « Estimation de
-  Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'<source>, lue à <heure>. Pas une prévision officielle. »
-  Quand les nuages de la nuit ne sont pas connus, la chance est celle d'un ciel clair et les mots le disent (« si le ciel
+  par appareil ou compte et par passage, avec les lieux, les meilleures heures, la chance et le ciel. Quand les nuages de la nuit ne sont pas connus, la chance est celle d'un ciel clair et les mots le disent (« si le ciel
   est dégagé »).
 
 Ce qu'une règle a dit est gardé 30 jours.
+
+Ces notifications ne nomment ni leurs sources ni l'heure de la lecture : les sources, et le rappel qu'une alerte de Vigie n'est
+pas une vigilance officielle, sont sur la page ouverte au toucher et sur `/sources`. Celle qui part 15 minutes ou plus après
+avoir été trouvée dit quand elle a été calculée.
 
 Tant que l'appli n'a pas d'écran pour cela, la personne qui fait tourner le site peut mettre la pluie imminente sur une
 zone (d'un compte ou d'un téléphone) dans le conteneur du site ; les positions ne sont jamais affichées :

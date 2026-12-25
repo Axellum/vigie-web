@@ -440,205 +440,221 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		expect(occ).toEqual({ status: 'unknown', attempts: 3 });
 	});
 
-	it('intersects PostGIS corridor vigilances, runs 30m window, survives matchAndNotify, and syncs dispatchDeliveries', async () => {
-		const uid = await makeUser('corridor-user');
-		await saveNativeDevice(sql, uid, makeToken('corridor'));
+	it.each([
+		['DE', false],
+		['FR', true]
+	])(
+		'intersects PostGIS corridor vigilances, runs 30m window, survives matchAndNotify, and syncs dispatchDeliveries (warnings of %s unread, said: %s)',
+		async (unread, said) => {
+			const uid = await makeUser('corridor-user');
+			await saveNativeDevice(sql, uid, makeToken('corridor'));
 
-		const route = await createRoute(
-			sql,
-			{ userId: uid },
-			{
-				name: 'Paris -> Versailles',
-				profile: 'bike',
-				waypoints: [
-					{ lat: 48.85, lon: 2.35 },
-					{ lat: 48.8, lon: 2.13 }
-				],
-				geomCoords: [
-					[2.35, 48.85],
-					[2.13, 48.8]
-				],
-				distanceM: 18_000,
-				nominalDurationS: 3600,
-				samples: [makeSample(0, 48.85, 2.35, 0), makeSample(1, 48.8, 2.13, 3600)],
-				schedule: {
-					direction: 'outbound',
-					enabled: true,
-					weekdays: [1, 2, 3, 4, 5, 6, 7],
-					skipFrHolidays: false,
-					departureLocalTime: '14:00',
-					timeZone: 'Europe/Paris',
-					leadMinutes: 45,
-					rainEnabled: true,
-					gustThresholdKmh: 35,
-					hailEnabled: true,
-					vigilanceMinLevel: 'YELLOW',
-					suggestWindow30m: true,
-					allowDuringQuietHours: true
+			const route = await createRoute(
+				sql,
+				{ userId: uid },
+				{
+					name: 'Paris -> Versailles',
+					profile: 'bike',
+					waypoints: [
+						{ lat: 48.85, lon: 2.35 },
+						{ lat: 48.8, lon: 2.13 }
+					],
+					geomCoords: [
+						[2.35, 48.85],
+						[2.13, 48.8]
+					],
+					distanceM: 18_000,
+					nominalDurationS: 3600,
+					samples: [makeSample(0, 48.85, 2.35, 0), makeSample(1, 48.8, 2.13, 3600)],
+					schedule: {
+						direction: 'outbound',
+						enabled: true,
+						weekdays: [1, 2, 3, 4, 5, 6, 7],
+						skipFrHolidays: false,
+						departureLocalTime: '14:00',
+						timeZone: 'Europe/Paris',
+						leadMinutes: 45,
+						rainEnabled: true,
+						gustThresholdKmh: 35,
+						hailEnabled: true,
+						vigilanceMinLevel: 'YELLOW',
+						suggestWindow30m: true,
+						allowDuringQuietHours: true
+					}
 				}
-			}
-		);
+			);
 
-		const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
-		const nowS = tDep - 600;
-		const start5m = nowS - (nowS % 300);
+			const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
+			const nowS = tDep - 600;
+			const start5m = nowS - (nowS % 300);
 
-		// Rain is active from nowS through tDep + 15m (covering -10, -5, 0, +5, +10), clearing at tDep + 15m -> +15m wins!
-		const rate5m = Array.from({ length: 24 }, (_, idx) => {
-			const stepStart = start5m + idx * 300;
-			return stepStart >= start5m && stepStart < tDep + 900 ? 5.0 : 0;
-		});
+			// Rain is active from nowS through tDep + 15m (covering -10, -5, 0, +5, +10), clearing at tDep + 15m -> +15m wins!
+			const rate5m = Array.from({ length: 24 }, (_, idx) => {
+				const stepStart = start5m + idx * 300;
+				return stepStart >= start5m && stepStart < tDep + 900 ? 5.0 : 0;
+			});
 
-		// Official ORANGE vigilance polygon overlapping route corridor (2.1..2.4, 48.78..48.88).
-		const orangeAlert: Alert = {
-			key: 'w:FR:test-orange',
-			kind: 'VIGILANCE',
-			level: 'ORANGE',
-			cc: 'FR',
-			areaSlug: 'paris',
-			url: '/warning/fr/test',
-			box: [2.1, 48.78, 2.4, 48.88],
-			geometry: {
-				type: 'Polygon',
-				coordinates: [
-					[
-						[2.1, 48.78],
-						[2.4, 48.78],
-						[2.4, 48.88],
-						[2.1, 48.88],
-						[2.1, 48.78]
+			// Official ORANGE vigilance polygon overlapping route corridor (2.1..2.4, 48.78..48.88).
+			const orangeAlert: Alert = {
+				key: 'w:FR:test-orange',
+				kind: 'VIGILANCE',
+				level: 'ORANGE',
+				cc: 'FR',
+				areaSlug: 'paris',
+				url: '/warning/fr/test',
+				box: [2.1, 48.78, 2.4, 48.88],
+				geometry: {
+					type: 'Polygon',
+					coordinates: [
+						[
+							[2.1, 48.78],
+							[2.4, 48.78],
+							[2.4, 48.88],
+							[2.1, 48.88],
+							[2.1, 48.78]
+						]
 					]
-				]
-			},
-			expiresAt: new Date((tDep + 7200) * 1000),
-			title: () => 'Vigilance orange orages'
-		};
+				},
+				expiresAt: new Date((tDep + 7200) * 1000),
+				title: () => 'Vigilance orange orages'
+			};
 
-		const run = await runRouteAlerts(sql, {
-			now: () => new Date(nowS * 1000),
-			pauseMs: 0,
-			readRainSoon: async (cells) => ({
-				places: new Map(
-					cells.map((c) => [
-						cellKey001(c.lat, c.lon),
-						{
-							status: 'ok',
-							source: 'meteofrance_piaf',
-							horizonMinutes: 120,
-							wetNow: false,
-							rainStartsUtc: tDep,
-							rainEndsUtc: tDep + 900,
-							maxMmH: 5.0,
-							startUtc: start5m,
-							intervalMinutes: 5,
-							rate5mMmH: rate5m
-						}
-					])
-				),
-				attribution: 'Météo-France',
-				generatedUtc: nowS
-			}),
-			readGustHailSoon: async (cells) => ({
-				places: new Map(
-					cells.map((c) => [
-						cellKey005(c.lat, c.lon),
-						{
-							status: 'ok',
-							source: 'meteofrance_shortterm',
-							runUtc: nowS - 600,
-							stepEndUtc: Array.from({ length: 24 }, (_, k) => start5m + (k + 1) * 900),
-							gustKmh: Array(24).fill(25),
-							hailKgM2: Array(24).fill(0),
-							rainMm: Array(24).fill(0)
-						}
-					])
-				),
-				attribution: 'Météo-France',
-				generatedUtc: nowS,
-				hailSmallKgM2: 8
-			}),
-			readAlertPoints: async (cells) => ({
-				places: new Map(
-					cells.map((c) => [cellKey005(c.lat, c.lon), makeHourlyTown(c.lat, c.lon, start5m - 3600, 0, 20)])
-				),
-				attribution: 'Météo-France'
-			}),
-			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts: [orangeAlert], complete: true })
-		});
+			const run = await runRouteAlerts(sql, {
+				now: () => new Date(nowS * 1000),
+				pauseMs: 0,
+				readRainSoon: async (cells) => ({
+					places: new Map(
+						cells.map((c) => [
+							cellKey001(c.lat, c.lon),
+							{
+								status: 'ok',
+								source: 'meteofrance_piaf',
+								horizonMinutes: 120,
+								wetNow: false,
+								rainStartsUtc: tDep,
+								rainEndsUtc: tDep + 900,
+								maxMmH: 5.0,
+								startUtc: start5m,
+								intervalMinutes: 5,
+								rate5mMmH: rate5m
+							}
+						])
+					),
+					attribution: 'Météo-France',
+					generatedUtc: nowS
+				}),
+				readGustHailSoon: async (cells) => ({
+					places: new Map(
+						cells.map((c) => [
+							cellKey005(c.lat, c.lon),
+							{
+								status: 'ok',
+								source: 'meteofrance_shortterm',
+								runUtc: nowS - 600,
+								stepEndUtc: Array.from({ length: 24 }, (_, k) => start5m + (k + 1) * 900),
+								gustKmh: Array(24).fill(25),
+								hailKgM2: Array(24).fill(0),
+								rainMm: Array(24).fill(0)
+							}
+						])
+					),
+					attribution: 'Météo-France',
+					generatedUtc: nowS,
+					hailSmallKgM2: 8
+				}),
+				readAlertPoints: async (cells) => ({
+					places: new Map(
+						cells.map((c) => [cellKey005(c.lat, c.lon), makeHourlyTown(c.lat, c.lon, start5m - 3600, 0, 20)])
+					),
+					attribution: 'Météo-France'
+				}),
+				readServed: async () => ['FR'],
+				readAlerts: async () => ({ alerts: [orangeAlert], complete: false, unread: [unread] })
+			});
 
-		expect(run.alerted).toBe(1);
+			expect(run.alerted).toBe(1);
 
-		const [deliveryBefore] = await sql<
-			{ status: string; level: string; payload: Record<string, unknown>; route_occurrence_id: string }[]
-		>`
+			const [deliveryBefore] = await sql<
+				{ status: string; level: string; payload: Record<string, unknown>; route_occurrence_id: string }[]
+			>`
 			select status, level, payload, route_occurrence_id::text from notification_deliveries`;
-		expect(deliveryBefore.status).toBe('pending');
-		expect(deliveryBefore.level).toBe('ORANGE');
-		expect(deliveryBefore.payload.kind).toBe('route_alert');
-		expect(deliveryBefore.payload.target).toBe(`${route.id}:outbound`);
-		expect(deliveryBefore.payload.offset_min).toBe(15);
+			expect(deliveryBefore.status).toBe('pending');
+			expect(deliveryBefore.level).toBe('ORANGE');
+			expect(deliveryBefore.payload.kind).toBe('route_alert');
+			expect(deliveryBefore.payload.target).toBe(`${route.id}:outbound`);
+			expect(deliveryBefore.payload.offset_min).toBe(15);
 
-		// CRITICAL: matchAndNotify() with 0 zones MUST NOT cancel pending route deliveries!
-		await matchAndNotify(sql, { now: () => new Date(nowS * 1000), dispatch: false });
-		const [afterEmptyMatch] = await sql<{ status: string }[]>`
+			// CRITICAL: matchAndNotify() with 0 zones MUST NOT cancel pending route deliveries!
+			await matchAndNotify(sql, { now: () => new Date(nowS * 1000), dispatch: false });
+			const [afterEmptyMatch] = await sql<{ status: string }[]>`
 			select status from notification_deliveries`;
-		expect(afterEmptyMatch.status).toBe('pending');
+			expect(afterEmptyMatch.status).toBe('pending');
 
-		// CRITICAL: matchAndNotify() with zones present and complete=true MUST NOT expire pending route deliveries!
-		await sql`insert into zones (id, user_id, name, kind, country, kinds)
+			// CRITICAL: matchAndNotify() with zones present and complete=true MUST NOT expire pending route deliveries!
+			await sql`insert into zones (id, user_id, name, kind, country, kinds)
 			values (gen_random_uuid(), ${uid}, 'France', 'country', 'FR', '{VIGILANCE}')`;
-		await matchAndNotify(sql, {
-			now: () => new Date(nowS * 1000),
-			dispatch: false,
-			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts: [], complete: true })
-		});
-		const [afterFullMatch] = await sql<{ status: string }[]>`
+			await matchAndNotify(sql, {
+				now: () => new Date(nowS * 1000),
+				dispatch: false,
+				readServed: async () => ['FR'],
+				readAlerts: async () => ({ alerts: [], complete: true })
+			});
+			const [afterFullMatch] = await sql<{ status: string }[]>`
 			select status from notification_deliveries`;
-		expect(afterFullMatch.status).toBe('pending');
+			expect(afterFullMatch.status).toBe('pending');
 
-		// Verify fcmMessage() puts offset_min into data and dispatchDeliveries transitions occurrence to 'alerted'.
-		const fcmPayloads: Record<string, unknown>[] = [];
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (input: string | URL, init?: RequestInit) => {
-				const url = String(input);
-				if (url.includes('oauth2.example.org')) {
-					return new Response(JSON.stringify({ access_token: 'tok-test', expires_in: 3600 }), {
-						status: 200
-					});
-				}
-				if (init?.body) fcmPayloads.push(JSON.parse(String(init.body)));
-				return new Response(JSON.stringify({ name: 'projects/vigie-test/messages/1' }), { status: 200 });
-			})
-		);
+			// Verify fcmMessage() puts offset_min into data and dispatchDeliveries transitions occurrence to 'alerted'.
+			const fcmPayloads: Record<string, unknown>[] = [];
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (input: string | URL, init?: RequestInit) => {
+					const url = String(input);
+					if (url.includes('oauth2.example.org')) {
+						return new Response(JSON.stringify({ access_token: 'tok-test', expires_in: 3600 }), {
+							status: 200
+						});
+					}
+					if (init?.body) fcmPayloads.push(JSON.parse(String(init.body)));
+					return new Response(JSON.stringify({ name: 'projects/vigie-test/messages/1' }), { status: 200 });
+				})
+			);
 
-		const sent = await dispatchDeliveries(sql, { now: () => new Date((nowS + 10) * 1000) });
-		expect(sent).toBe(1);
-		expect(fcmPayloads).toHaveLength(1);
-		const msgData = (fcmPayloads[0].message as Record<string, unknown>).data as Record<string, unknown>;
-		expect(msgData.kind).toBe('route_alert');
-		expect(msgData.target).toBe(`${route.id}:outbound`);
-		expect(msgData.offset_min).toBe('15');
+			// Calculated 15 minutes before it leaves.
+			await sql`
+			update notification_deliveries set payload = payload || ${sql.json({ found: nowS + 10 - 900 })}
+			where route_occurrence_id is not null`;
+			const sent = await dispatchDeliveries(sql, { now: () => new Date((nowS + 10) * 1000) });
+			expect(sent).toBe(1);
+			expect(fcmPayloads).toHaveLength(1);
+			const msgData = (fcmPayloads[0].message as Record<string, unknown>).data as Record<string, unknown>;
+			const { notification } = fcmPayloads[0].message as { notification: { title: string; body: string } };
+			expect(notification.title).toMatch(/orange/);
+			// The hazards could not be read, or another country's warnings: not this route's affair.
+			expect(/non toutes lues|Not all official/.test(notification.body)).toBe(said);
+			expect(notification.body).not.toMatch(/incomplète|incomplete/);
+			expect(notification.body).toMatch(/(Alerte calculée à|Alert calculated at) .+\.$/);
+			expect(msgData.kind).toBe('route_alert');
+			expect(msgData.target).toBe(`${route.id}:outbound`);
+			expect(msgData.offset_min).toBe('15');
 
-		const [occAfter] = await sql<{ status: string; recommended_offset_min: number | null }[]>`
+			const [occAfter] = await sql<{ status: string; recommended_offset_min: number | null }[]>`
 			select status, recommended_offset_min from route_alert_occurrences where route_id = ${route.id}`;
-		expect(occAfter).toEqual({ status: 'alerted', recommended_offset_min: 15 });
+			expect(occAfter).toEqual({ status: 'alerted', recommended_offset_min: 15 });
 
-		// Also verify fcmMessage direct helper preserves offsetMin.
-		const built = fcmMessage('tok', {
-			title: 'T',
-			body: 'B',
-			url: '/',
-			tag: 'tag',
-			kind: 'route_alert',
-			target: 'id:outbound',
-			at: 12345,
-			offsetMin: -10
-		});
-		expect((built.message as { data: Record<string, string> }).data.offset_min).toBe('-10');
-	});
+			// Also verify fcmMessage direct helper preserves offsetMin.
+			const built = fcmMessage('tok', {
+				title: 'T',
+				body: 'B',
+				url: '/',
+				tag: 'tag',
+				kind: 'route_alert',
+				target: 'id:outbound',
+				at: 12345,
+				offsetMin: -10
+			});
+			expect((built.message as { data: Record<string, string> }).data.offset_min).toBe('-10');
+		}
+	);
 
 	it('transitions route_alert_occurrences to none, failed (permanent), and failed (expired)', async () => {
 		const uid = await makeUser('transitions-user');

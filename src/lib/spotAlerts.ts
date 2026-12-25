@@ -244,8 +244,6 @@ export interface ToldSnow {
 	cm: number;
 	until: number | null;
 	elevationM: number | null;
-	source: string | null;
-	readUtc: number;
 }
 
 /** The sources of the activities named in the overview's credit line, in the order they are written. */
@@ -277,21 +275,16 @@ function dayWord(lang: Lang, unix: number, nowS: number, zone: string): string {
 
 /**
  * The title and body of a notification of the good slots of one owner's rules, told in one round, in their clock (Paris when
- * unknown). It says that it is a rule of Vigie and not safety advice, from which sources, and when they were read.
+ * unknown). That it is a rule of Vigie and not safety advice, and from which sources, is on the page it opens.
  */
 export function slotMessage(
 	lang: Lang,
 	told: ToldSlot[],
 	timeZone: string | null,
-	readUtc: number,
-	sources: string[],
 	nowS: number
 ): { title: string; body: string } {
 	const zone = timeZone || ROUND_ZONE;
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
-	const credit = sources.length
-		? t(lang, 'slotAlert.credit', { sources: sources.join(', '), time: clock(readUtc) })
-		: t(lang, 'slotAlert.creditNoSource', { time: clock(readUtc) });
 	const first = told[0];
 	if (told.length === 1) {
 		const hours = Math.round((first.end - first.start) / 3600);
@@ -303,7 +296,7 @@ export function slotMessage(
 				to: clock(first.end),
 				place: first.place
 			}),
-			body: `${t(lang, 'slotAlert.length', { hours })} ${credit}`
+			body: t(lang, 'slotAlert.length', { hours })
 		};
 	}
 	const items = told.map((s) =>
@@ -319,7 +312,7 @@ export function slotMessage(
 		title: t(lang, 'slotAlert.titleMany', {
 			items: told.map((s) => `${s.place} ${t(lang, `slotAlert.activityLower.${s.activity}`)}`).join(', ')
 		}),
-		body: `${items.join(t(lang, 'slotAlert.sep'))}. ${credit}`
+		body: `${items.join(t(lang, 'slotAlert.sep'))}.`
 	};
 }
 
@@ -340,12 +333,6 @@ function byWhen(lang: Lang, until: number, nowS: number, zone: string): string {
 	return t(lang, 'snowAlert.dayPart', { day: name, part: t(lang, `snowAlert.part.${part}`) });
 }
 
-function snowSource(lang: Lang, source: string | null): string | null {
-	if (source === 'meteofrance') return t(lang, 'snowAlert.source.meteofrance');
-	if (source === 'open-meteo') return t(lang, 'snowAlert.source.openMeteo');
-	return null;
-}
-
 /** The title and body of a notification of fresh snow at one or several ski areas of one owner, in their clock. */
 export function snowMessage(
 	lang: Lang,
@@ -355,35 +342,24 @@ export function snowMessage(
 ): { title: string; body: string } {
 	const zone = timeZone || ROUND_ZONE;
 	const cm = (value: number) => number(lang, Math.round(value), 0);
-	const sources = [...new Set(told.map((s) => snowSource(lang, s.source)).filter((s) => s !== null))];
-	// Told together, they can come from several readings: the time said is the oldest one's.
-	const read = Math.min(...told.map((s) => s.readUtc));
-	const credit = t(lang, sources.length ? 'snowAlert.credit' : 'snowAlert.creditNoSource', {
-		source: sources.join(t(lang, 'rainAlert.and')),
-		time: clockLabel(lang, read, zone)
-	});
 	const first = told[0];
 	if (told.length === 1) {
+		const when =
+			first.until !== null
+				? t(lang, 'snowAlert.by', { when: byWhen(lang, first.until, nowS, zone) })
+				: t(lang, 'snowAlert.in48h');
 		return {
-			title:
-				first.until !== null
-					? t(lang, 'snowAlert.title', {
-							cm: cm(first.cm),
-							when: byWhen(lang, first.until, nowS, zone),
-							place: first.place
-						})
-					: t(lang, 'snowAlert.titleNoEnd', { cm: cm(first.cm), place: first.place }),
-			body: `${
+			title: t(lang, 'snowAlert.title', { cm: cm(first.cm), place: first.place }),
+			body:
 				first.elevationM !== null
-					? t(lang, 'snowAlert.where', { m: number(lang, first.elevationM, 0) })
-					: t(lang, 'snowAlert.whereNoHeight')
-			} ${credit}`
+					? t(lang, 'snowAlert.where', { when, m: number(lang, first.elevationM, 0) })
+					: t(lang, 'snowAlert.whereNoHeight', { when })
 		};
 	}
 	return {
 		title: t(lang, 'snowAlert.titleMany', {
 			items: told.map((s) => `${s.place} ${cm(s.cm)} cm`).join(', ')
 		}),
-		body: `${t(lang, 'snowAlert.whereMany')} ${credit}`
+		body: t(lang, 'snowAlert.whereMany')
 	};
 }

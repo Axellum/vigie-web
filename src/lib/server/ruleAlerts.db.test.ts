@@ -461,7 +461,7 @@ describe('an alert of a rule in the outbox', () => {
 		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent']);
 		// No more "in 14 min", five minutes later.
 		expect(sends[0].notification.title).toBe('Pluie vers 9\u00a0h\u00a029 · Lorient');
-		expect(sends[0].notification.body).toMatch(/^Vers 9\u00a0h\u00a029, /);
+		expect(sends[0].notification.body).toBe('Modérée, à partir de 9\u00a0h\u00a029.');
 	});
 
 	it('says the time of the gusts, not "now", when it leaves late', async () => {
@@ -643,12 +643,7 @@ describe('an alert of a rule in the outbox', () => {
 		await turn(twoRains, rain.t + 9 * MIN);
 		expect(sends).toHaveLength(1);
 		expect(sends[0].notification.title).toBe('Pluie bientôt · Lorient, Vannes');
-		expect(sends[0].notification.body).toMatch(
-			/^Lorient vers 9\u00a0h\u00a029, Vannes vers 9\u00a0h\u00a055\. /
-		);
-		// The first was read at 09:15, the second at 09:19.
-		expect(sends[0].notification.body).toContain('9\u00a0h\u00a015');
-		expect(sends[0].notification.body).not.toContain('9\u00a0h\u00a019');
+		expect(sends[0].notification.body).toBe('Lorient vers 9\u00a0h\u00a029, Vannes vers 9\u00a0h\u00a055.');
 		expect(sends[0].data).toMatchObject({ place: '47.75,-3.37', at: String(rain.t + 14 * MIN) });
 		expect(await history(id, rain.t + 10 * MIN)).toEqual(['sent', 'sent']);
 	});

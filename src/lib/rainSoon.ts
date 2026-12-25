@@ -7,8 +7,8 @@
 // - A rain is told when it starts within the rule's lead time after at least 30 minutes with no rain in sight, and once:
 //   a forecast that moves (10:20, then 10:25) is the same shower.
 import { t, type Lang } from './i18n';
-import { number } from './format';
 import { RAIN_GRID_DEG, snapToGrid } from './near';
+import { rainStrength } from './rainBounds';
 import { clockLabel } from './widget/model';
 
 /** The places the API answers at most in one request. */
@@ -150,22 +150,46 @@ export interface ToldRain {
 	place: string;
 	start: number;
 	generatedUtc: number;
-	source: string | null;
-	horizonMinutes: number | null;
-	maxMmH: number | null;
+	/** The end of that rain; null or absent when the forecast does not see it. */
+	end?: number | null;
+	/** Its highest rate, its own and not that of a later one (`showerOf`); null or absent when not known. */
+	peakMmH?: number | null;
 }
 
-function sourceName(lang: Lang, source: string | null): string | null {
-	if (source === 'meteofrance_piaf') return t(lang, 'rainAlert.source.piaf');
-	if (source === 'meteofrance_radar_nowcast') return t(lang, 'rainAlert.source.radar');
-	// A source the site does not know yet keeps the API's own name.
-	return source;
+/** The rate above which the API holds a step wet (`wet_rate_mm_h` of its answer). */
+const WET_FROM_MM_H = 0.7;
+
+/**
+ * The end and the highest rate of the rain that starts at `start`, from the steps of the answer. A lull no longer than
+ * the dry spell a new alert asks for (`DRY_BEFORE_S`) is part of it: what comes after it would not be told. `end` is null when it lasts
+ * to the last step. Both are null for a rain the radar measures and the forecast does not have.
+ */
+export function showerOf(
+	place: RainSoonPlace,
+	start: number
+): { end: number | null; peakMmH: number | null } {
+	const from = place.startUtc;
+	const stepS = (place.intervalMinutes ?? 0) * 60;
+	const rates = place.rate5mMmH ?? [];
+	if (from == null || stepS <= 0 || !rates.length) return { end: place.rainEndsUtc, peakMmH: place.maxMmH };
+	const wet = (i: number) => (rates[i] ?? 0) > WET_FROM_MM_H;
+	let first = Math.max(0, Math.floor((start - from) / stepS));
+	if (!wet(first) && wet(first + 1)) first++;
+	// Under the wet rate, the API still gives an end when the radar beside sees the rain: the step is wet all the same.
+	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: null };
+	let last = first;
+	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++)
+		if (wet(i)) last = i;
+	return {
+		end: last >= rates.length - 1 ? null : from + (last + 1) * stepS,
+		peakMmH: Math.max(0, ...rates.slice(first, last + 1)) || null
+	};
 }
 
 /**
  * The title and body of a notification of the rain soon, at one or several places of one owner, in their clock (Paris when
- * unknown). It says that Vigie calculated it, from which source, and when the source was read. `late`: for a notification that
- * could not leave at once, its title says the time of the rain, not in how many minutes.
+ * unknown): when, how strong and until when. Its source and what it is worth are on the page it opens. `late`: for a
+ * notification that could not leave at once, its title says the time of the rain, not in how many minutes.
  */
 export function rainMessage(
 	lang: Lang,
@@ -175,34 +199,28 @@ export function rainMessage(
 ): { title: string; body: string } {
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
-	const first = told[0];
-	let title: string;
-	let when: string;
-	if (told.length === 1) {
-		const minutes = Math.round((first.start - first.generatedUtc) / 60);
-		title = late
-			? t(lang, 'rainAlert.titleAt', { time: clock(first.start), place: first.place })
-			: minutes <= 0
-				? t(lang, 'rainAlert.titleNow', { place: first.place })
-				: t(lang, 'rainAlert.title', { minutes, place: first.place });
-		when =
-			first.maxMmH !== null && first.horizonMinutes !== null
-				? t(lang, 'rainAlert.whenUpTo', {
-						time: clock(first.start),
-						mm: number(lang, first.maxMmH),
-						horizon: first.horizonMinutes
-					})
-				: t(lang, 'rainAlert.when', { time: clock(first.start) });
-	} else {
-		title = t(lang, 'rainAlert.titleMany', { places: told.map((r) => r.place).join(', ') });
-		when = told.map((r) => t(lang, 'rainAlert.placeAt', { place: r.place, time: clock(r.start) })).join(', ');
+	if (told.length > 1) {
+		const items = told.map((r) => t(lang, 'rainAlert.placeAt', { place: r.place, time: clock(r.start) }));
+		return {
+			title: t(lang, 'rainAlert.titleMany', { places: told.map((r) => r.place).join(', ') }),
+			body: `${items.join(', ')}.`
+		};
 	}
-	const sources = [...new Set(told.map((r) => sourceName(lang, r.source)).filter((s) => s !== null))];
-	// Told together, they can come from several readings: the time said is the oldest one's.
-	const read = Math.min(...told.map((r) => r.generatedUtc));
-	const credit = t(lang, sources.length ? 'rainAlert.credit' : 'rainAlert.creditNoSource', {
-		source: sources.join(t(lang, 'rainAlert.and')),
-		time: clock(read)
-	});
-	return { title, body: `${when}. ${credit}` };
+	const { place, start, generatedUtc, end, peakMmH } = told[0];
+	const minutes = Math.round((start - generatedUtc) / 60);
+	const title = late
+		? t(lang, 'rainAlert.titleAt', { time: clock(start), place })
+		: minutes <= 0
+			? t(lang, 'rainAlert.titleNow', { place })
+			: t(lang, 'rainAlert.title', { minutes, place });
+	const params = {
+		strength: peakMmH ? t(lang, `rainAlert.strength.${rainStrength(peakMmH)}`) : '',
+		from: clock(start),
+		to: end == null ? '' : clock(end)
+	};
+	const known = end != null && end > start;
+	// Already raining, its start is over: until when, or that it is not known.
+	const span = minutes <= 0 ? (known ? 'Until' : 'NoEnd') : known ? 'FromTo' : 'From';
+	const body = t(lang, peakMmH ? `rainAlert.strong${span}` : `rainAlert.only${span}`, params);
+	return { title, body };
 }

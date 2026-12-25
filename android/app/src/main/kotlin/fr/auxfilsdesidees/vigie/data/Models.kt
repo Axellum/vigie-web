@@ -461,6 +461,8 @@ data class ShortTerm(
   val hailLevel: String? = null,
   val visibilityLevel: String? = null,
   val attribution: String? = null,
+  /** The run of the model (`run_utc`): its licence asks for the date of the data. */
+  val runUtc: Long? = null,
 )
 
 /** One step of AROME-PI: its strongest gust, its precipitation (`none`, `rain`, `snow`, `drizzle`, `freezing`…) and its rain. */

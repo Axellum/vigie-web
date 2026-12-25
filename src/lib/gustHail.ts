@@ -235,15 +235,13 @@ export interface ToldGustHail {
 	episode: Episode;
 	/** The gust threshold of the rule. */
 	thresholdKmh: number | null;
-	runUtc: number;
 	generatedUtc: number;
 }
 
 /**
- * The title and body of a notification of the gusts and hail soon of one owner's rules, in their clock (Paris when unknown). It
- * says that Vigie calculated it from a model and that it is not a warning, the run read and when it was read (the licence of
- * AROME-PI asks for the date of the data). Without `nowS`, it says every time and never "now": the words of a notification
- * that could not leave at once.
+ * The title and body of a notification of the gusts and hail soon of one owner's rules, in their clock (Paris when unknown). The
+ * source, its date (the licence of AROME-PI asks for it) and that it is not a warning are on the page it opens. Without `nowS`,
+ * it says every time and never "now": the words of a notification that could not leave at once.
  */
 export function gustHailMessage(
 	lang: Lang,
@@ -254,10 +252,6 @@ export function gustHailMessage(
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
 	const kmh = (v: number) => number(lang, Math.round(v), 0);
-	// Told together, they can come from several readings: the times said are the oldest ones.
-	const run = Math.min(...told.map((x) => x.runUtc));
-	const read = Math.min(...told.map((x) => x.generatedUtc));
-	const credit = t(lang, 'gustAlert.credit', { run: clock(run), time: clock(read) });
 	const gust = (x: ToldGustHail) =>
 		x.episode.peakUtc - STEP_S <= nowS
 			? t(lang, 'gustAlert.gustNow', { kmh: kmh(x.episode.peak) })
@@ -273,18 +267,18 @@ export function gustHailMessage(
 		if (x.kind === 'gusts_soon')
 			return {
 				title: `${gust(x)} · ${x.place}`,
-				body: `${t(lang, 'gustAlert.gustSpan', {
+				body: t(lang, 'gustAlert.gustSpan', {
 					threshold: kmh(x.thresholdKmh ?? DEFAULT_GUST_KMH),
 					from: clock(Math.max(x.episode.start, nowS)),
 					to: clock(x.episode.end)
-				})} ${credit}`
+				})
 			};
 		return {
 			title: `${hail(x)} · ${x.place}`,
-			body: `${t(lang, x.episode.hail ? 'gustAlert.hailSpan' : 'gustAlert.smallHailSpan', {
+			body: t(lang, x.episode.hail ? 'gustAlert.hailSpan' : 'gustAlert.smallHailSpan', {
 				from: clock(Math.max(x.episode.start, nowS)),
 				to: clock(x.episode.end)
-			})} ${credit}`
+			})
 		};
 	}
 	const kinds = new Set(told.map((x) => x.kind));
@@ -305,5 +299,5 @@ export function gustHailMessage(
 			);
 		return t(lang, 'gustAlert.item', { place, what: parts.join(t(lang, 'gustAlert.and')) });
 	});
-	return { title, body: `${items.join(t(lang, 'gustAlert.sep'))}. ${credit}` };
+	return { title, body: `${items.join(t(lang, 'gustAlert.sep'))}.` };
 }

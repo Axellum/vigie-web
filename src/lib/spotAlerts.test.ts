@@ -154,18 +154,16 @@ describe('the snow of the ski areas', () => {
 });
 
 describe('the words', () => {
-	it('of a slot say the activity, the day, the hours, the place, that it is a rule, and when it was read', () => {
+	it('of a slot say the activity, the day, the hours, the place, and how long', () => {
 		const one = slotMessage(
 			'fr',
 			[{ place: 'Hossegor', activity: 'surf', start: TUESDAY_8, end: TUESDAY_8 + 3 * H }],
 			'Europe/Paris',
-			EVENING - 300,
-			['Open-Meteo', 'Copernicus Marine'],
 			EVENING
 		);
 		expect(one).toEqual({
 			title: 'Surf\u00a0: bon demain de 8\u00a0h à 11\u00a0h · Hossegor',
-			body: 'Un créneau «\u00a0bon\u00a0» de 3 h, de jour. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 18\u00a0h\u00a055 (Open-Meteo, Copernicus Marine).'
+			body: "3 h d'affilée, de jour."
 		});
 		const many = slotMessage(
 			'fr',
@@ -174,27 +172,23 @@ describe('the words', () => {
 				{ place: 'Capbreton', activity: 'boat', start: TUESDAY_8 + H, end: TUESDAY_8 + 7 * H }
 			],
 			'Europe/Paris',
-			MORNING - 300,
-			[],
 			MORNING
 		);
 		expect(many.title).toBe('Créneaux · Hossegor surf, Capbreton bateau');
 		expect(many.body).toBe(
-			"Hossegor\u00a0: surf aujourd'hui de 8\u00a0h à 11\u00a0h\u00a0; Capbreton\u00a0: bateau aujourd'hui de 9\u00a0h à 15\u00a0h. Règle de Vigie, pas un conseil de sécurité\u00a0; prévision lue à 6\u00a0h\u00a055."
+			"Hossegor\u00a0: surf aujourd'hui de 8\u00a0h à 11\u00a0h\u00a0; Capbreton\u00a0: bateau aujourd'hui de 9\u00a0h à 15\u00a0h."
 		);
 		expect(
 			slotMessage(
 				'en',
 				[{ place: 'Hossegor', activity: 'shore_fishing', start: TUESDAY_8, end: TUESDAY_8 + 2 * H }],
 				null,
-				EVENING,
-				['Open-Meteo'],
 				EVENING
 			).title
 		).toBe('Shore fishing: good tomorrow from 08:00 to 10:00 · Hossegor');
 	});
 
-	it('of the snow say how much, by when, where, from which model, and when it was read', () => {
+	it('of the snow say how much, where and by when', () => {
 		const answer = snowAnswerFromApi(fixture)!;
 		const [cauterets, luz] = answer.areas;
 		const now = fixture.generated_utc; // Monday 18:22 in Paris
@@ -202,24 +196,27 @@ describe('the words', () => {
 			place: a.name,
 			cm: a.snow48Cm!,
 			until: a.snowUntilUtc,
-			elevationM: a.elevationM,
-			source: a.source,
-			readUtc: a.readUtc!
+			elevationM: a.elevationM
 		});
 		// The last hour with snow ends at midnight on Wednesday, Paris time.
 		expect(snowMessage('fr', [told(cauterets)], 'Europe/Paris', now)).toEqual({
-			title: "22 cm de neige fraîche d'ici mercredi matin · Cauterets",
-			body: "En haut du domaine (2 420 m), dans les 48 h. Calculé par Vigie d'après le modèle de Météo-France (AROME, ARPEGE), lu à 18\u00a0h\u00a022."
+			title: '22 cm de neige fraîche · Cauterets',
+			body: "D'ici mercredi matin, en haut du domaine (2 420 m)."
 		});
-		expect(snowMessage('en', [told(cauterets)], 'Europe/Paris', now).title).toBe(
-			'22 cm of fresh snow by Wednesday morning · Cauterets'
-		);
+		expect(snowMessage('en', [told(cauterets)], 'Europe/Paris', now)).toEqual({
+			title: '22 cm of fresh snow · Cauterets',
+			body: 'By Wednesday morning, at the top of the area (2,420 m).'
+		});
 		// The snow of Luz Ardiden ends on Tuesday at 14:00 in Paris: "tomorrow afternoon".
-		expect(snowMessage('fr', [told(luz)], 'Europe/Paris', now).title).toBe(
-			"6 cm de neige fraîche d'ici demain après-midi · Luz Ardiden"
-		);
+		expect(snowMessage('fr', [told(luz)], 'Europe/Paris', now)).toMatchObject({
+			title: '6 cm de neige fraîche · Luz Ardiden',
+			body: expect.stringMatching(/^D'ici demain après-midi, /)
+		});
+		expect(
+			snowMessage('fr', [{ ...told(luz), until: null, elevationM: null }], 'Europe/Paris', now).body
+		).toBe('Dans les 48 h, en haut du domaine.');
 		const many = snowMessage('fr', [told(cauterets), told(luz)], 'Europe/Paris', now);
 		expect(many.title).toBe('Neige fraîche · Cauterets 22 cm, Luz Ardiden 6 cm');
-		expect(many.body).toMatch(/^En haut des domaines, dans les 48 h\. Calculé par Vigie d'après le modèle/);
+		expect(many.body).toBe('Dans les 48 h, en haut des domaines.');
 	});
 });

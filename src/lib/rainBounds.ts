@@ -6,3 +6,7 @@
 export const RAIN_MODERATE_FROM_MM_H = 2;
 /** A rate of rain is heavy from this, mm/h. */
 export const RAIN_HEAVY_FROM_MM_H = 8;
+
+/** The word of a rain rate that is not nil. */
+export const rainStrength = (mmH: number): 'light' | 'moderate' | 'heavy' =>
+	mmH >= RAIN_HEAVY_FROM_MM_H ? 'heavy' : mmH >= RAIN_MODERATE_FROM_MM_H ? 'moderate' : 'light';

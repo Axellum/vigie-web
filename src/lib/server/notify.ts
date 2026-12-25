@@ -22,12 +22,13 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
+import { WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
 import { deliverToAppDevice } from './appDevices';
 import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
 import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
-import { ruleWords, type KeptNews, type Reader, type RuleTag } from './ruleWords';
+import { OLD_S, ruleWords, type KeptNews, type Reader, type RuleTag } from './ruleWords';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
@@ -58,6 +59,8 @@ export interface Alert {
 	 * a hazard, whose list tells neither the state of its sources nor an end.
 	 */
 	reread?: boolean;
+	/** An official warning known only from a copy too old to be sure of (`warningsRead`, 3 hours): its notification says so. */
+	old?: boolean;
 }
 
 /** An alert's thread: its own key when it has none. */
@@ -145,6 +148,10 @@ export function resolveAlertExpiry(
 	return new Date(endS * 1000);
 }
 
+/** How long ago the API gave an answer; a recorded one (`allowStaleSnapshot`) is taken as given now. */
+const ageS = (generatedS: number | null, now: Date, allowStaleSnapshot: boolean): number =>
+	generatedS == null || allowStaleSnapshot ? 0 : Math.max(0, now.getTime() / 1000 - generatedS);
+
 /** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
 export function warningAlerts(
 	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'> & Partial<Pick<WarningsData, 'coverage'>>,
@@ -159,6 +166,14 @@ export function warningAlerts(
 		const lines = (data.coverage ?? []).filter((c) => c.source === source);
 		return lines.length > 0 && lines.every((c) => c.status === 'ok');
 	};
+	const sinceS = ageS(data.generated, now, allowStaleSnapshot);
+	// The site's own copy ages too, the API being away: what it says of its sources is as old as it is.
+	const old = (source: string) =>
+		sinceS > WARNINGS_SOURCE_MAX_AGE_S ||
+		!warningsRead(
+			data.coverage?.filter((c) => c.source === source),
+			sinceS
+		);
 	for (const w of data.warnings) {
 		const level = notifiable(w.level);
 		if (!level) continue;
@@ -180,22 +195,25 @@ export function warningAlerts(
 			// phenomenon do not. Without both, the warning is its own thread.
 			thread: areaSlug && w.phenomenon ? `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}` : key,
 			area: w.area,
-			reread: !stale && answered(w.source)
+			reread: !stale && answered(w.source),
+			old: old(w.source)
 		});
 	}
 	return found;
 }
 
 /**
- * The alerts in force, as the site's cache has them; `complete` is false when a source could not be read. `maxAgeMs`: the
+ * The alerts in force, as the site's cache has them; `complete` is false when a source could not be read, `unread` the
+ * countries whose official warnings were not, or not lately. `maxAgeMs`: the
  * hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
  */
 export async function collectAlerts(
 	countries: string[],
 	now = new Date(),
 	opts?: { allowStaleSnapshot?: boolean; maxAgeMs?: number }
-): Promise<{ alerts: Alert[]; complete: boolean }> {
+): Promise<{ alerts: Alert[]; complete: boolean; unread: string[] }> {
 	const alerts: Alert[] = [];
+	const unread: string[] = [];
 	let complete = true;
 	const allowStaleSnapshot = opts?.allowStaleSnapshot ?? isMockSnapshotSource();
 	const fresh = { maxAgeMs: opts?.maxAgeMs };
@@ -226,9 +244,13 @@ export async function collectAlerts(
 		try {
 			const result = await getWarnings(cc, fresh);
 			if (!result) return { found, ok: true };
-			found.push(...warningAlerts(result.value.data, now, allowStaleSnapshot, result.stale));
+			const { data } = result.value;
+			found.push(...warningAlerts(data, now, allowStaleSnapshot, result.stale));
+			const sinceS = ageS(data.generated, now, allowStaleSnapshot);
+			if (sinceS > WARNINGS_SOURCE_MAX_AGE_S || !warningsRead(data.coverage, sinceS)) unread.push(cc);
 			return { found, ok: true };
 		} catch {
+			unread.push(cc);
 			return { found: [], ok: false };
 		}
 	});
@@ -236,7 +258,7 @@ export async function collectAlerts(
 		alerts.push(...r.found);
 		if (!r.ok) complete = false;
 	}
-	return { alerts, complete };
+	return { alerts, complete, unread };
 }
 
 /** The pairs (zone, alert) that match by country or area, before any geometry. */
@@ -615,7 +637,11 @@ export async function dispatchDeliveries(sql: Sql, opts?: DispatchOptions): Prom
 					return 0;
 				});
 			row.gone = rule?.gone;
-			const { title, body, url, place } = rule?.message ?? row;
+			const { title, url, place } = rule?.message ?? row;
+			let { body } = rule?.message ?? row;
+			// A route's alert keeps its words; it says when it was calculated once that is a while ago, as a rule's does.
+			if (typeof payload.found === 'number' && typeof payload.old_note === 'string')
+				if (attemptNow.getTime() / 1000 - payload.found >= OLD_S) body = `${body} ${payload.old_note}`;
 			const about: Record<string, unknown> = rule ? { ...rule.message } : payload;
 			const message: PushMessage = {
 				title,
@@ -1041,20 +1067,17 @@ export async function matchAndNotify(
 				const names = [...new Set(news.map((g) => g.zone.name))].join(', ');
 				const first = news[0].zone;
 				const title = `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`;
-				// An account's zones are named « Zone : … »; the app's places by their names alone. A warning whose area
-				// takes in the circles but none of their centres names its area, and how far: « Pyrénées-Atlantiques, à
-				// moins de 25 km de la zone : … », not the zone as if it were there.
-				const near = alert.kind === 'VIGILANCE' && alert.area && news.every((g) => g.beside);
+				// An official warning says that it is one: the alerts Vigie calculates never do. When its area takes in the
+				// circles but none of their centres, it names its area, and how far: « Pyrénées-Atlantiques, à moins de 25 km
+				// de : … », not the zone as if it were there. Read from an old copy, it says so. Of the other hazards, an
+				// account's zones are named « Zone : … », the app's places by their names alone.
+				const official = alert.kind === 'VIGILANCE';
+				const near = official && alert.area && news.every((g) => g.beside);
 				const km = Math.max(...news.map((g) => g.zone.radius_km ?? 0));
-				const body = near
-					? t(lang, person.user_id ? 'notify.bodyNear' : 'notify.near', {
-							area: alert.area!,
-							km,
-							zones: names
-						})
-					: person.user_id
-						? t(lang, 'notify.body', { zones: names })
-						: names;
+				let body = person.user_id && !official ? t(lang, 'notify.body', { zones: names }) : names;
+				if (near) body = t(lang, 'notify.near', { area: alert.area!, km, zones: names });
+				if (official) body = t(lang, 'notify.official', { where: body });
+				if (official && alert.old) body = t(lang, 'notify.oldCopy', { text: body });
 				// The app opens the warnings of its first place the alert falls in.
 				const place = !person.user_id && first.lat != null ? `${first.lat},${first.lon}` : null;
 

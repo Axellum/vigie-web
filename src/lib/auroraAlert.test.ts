@@ -8,7 +8,6 @@ import {
 	AURORA_MAX_AGE_S,
 	AURORA_MIN_LEFT_S,
 	auroraMessage,
-	cloudsProvider,
 	decideAurora,
 	usableAurora,
 	type ToldAurora
@@ -106,74 +105,38 @@ describe('auroraMessage', () => {
 	const one = (over: Partial<ToldAurora['told']> = {}, place = 'Tromsø'): ToldAurora => ({
 		place,
 		told: { ...decideAurora(null, night, 'possible', T, false).tell!, ...over },
-		generatedUtc: T,
-		clouds: cloudsProvider(recorded.attribution)
+		generatedUtc: T
 	});
 
-	it('says the best hours, the chance, the sky, the source and that it is an estimate', () => {
+	it('says the best hours, the chance and the sky', () => {
 		expect(auroraMessage('fr', [one()], NY, T)).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø',
-			body:
-				'Meilleures heures de 20\u00a0h à 21\u00a0h\u00a0: chance de 32\u00a0%, ciel en partie dégagé. ' +
-				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo, lue à 17\u00a0h\u00a007. " +
-				'Pas une prévision officielle.'
+			body: 'De 20\u00a0h à 21\u00a0h, 32\u00a0% de chances, ciel en partie dégagé.'
 		});
 		expect(auroraMessage('en', [one({ chance: 0.56, cloudCover: 10 })], NY, T)).toEqual({
 			title: 'Aurora likely tonight · Tromsø',
-			body:
-				'Best hours from 20:00 to 21:00: a chance of 56%, clear sky. ' +
-				"Vigie's estimate from the Kp forecast by NOAA (SWPC) and the clouds from Open-Meteo, read at 17:07. " +
-				'Not an official forecast.'
+			body: 'From 20:00 to 21:00, a 56% chance, clear sky.'
 		});
 	});
 
 	it('says when the clouds of the night are not known, and when the best hours have begun', () => {
 		expect(auroraMessage('fr', [one({ withClouds: false, cloudCover: null })], NY, T)).toEqual({
-			title: 'Aurores possibles cette nuit si le ciel est dégagé · Tromsø',
-			body:
-				'Meilleures heures de 20\u00a0h à 21\u00a0h\u00a0: chance de 32\u00a0% par ciel clair\u00a0; les nuages de la nuit ne sont pas connus. ' +
-				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC), lue à 17\u00a0h\u00a007. Pas une prévision officielle."
+			title: 'Aurores possibles cette nuit · Tromsø',
+			body: 'De 20\u00a0h à 21\u00a0h, 32\u00a0% de chances si le ciel est dégagé (nuages non connus).'
 		});
 		const inside = night.best!.start + 600;
-		expect(auroraMessage('fr', [one({ cloudCover: 80 })], NY, inside)).toMatchObject({
+		expect(auroraMessage('fr', [one({ cloudCover: 80 })], NY, inside)).toEqual({
 			title: 'Aurores possibles dès maintenant · Tromsø',
-			body: expect.stringMatching(
-				/^Meilleures heures jusqu'à 21\u00a0h\u00a0: chance de 32\u00a0%, ciel plutôt couvert\. /
-			)
+			body: "Jusqu'à 21\u00a0h, 32\u00a0% de chances, ciel plutôt couvert."
 		});
 	});
 
 	it('names every place of one owner, the soonest first as given', () => {
 		const later = one({ start: night.best!.start + H, end: night.best!.end + 2 * H, chance: 0.21 }, 'Abisko');
-		const clear = { ...one({ withClouds: false, cloudCover: null }, 'Kiruna'), clouds: null };
+		const clear = one({ withClouds: false, cloudCover: null }, 'Kiruna');
 		expect(auroraMessage('fr', [one(), later, clear], NY, T)).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø, Abisko, Kiruna',
-			body:
-				'Tromsø\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%\u00a0; Abisko\u00a0: de 21\u00a0h à 23\u00a0h, 21\u00a0%\u00a0; Kiruna\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0% par ciel clair. ' +
-				"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo, lue à 17\u00a0h\u00a007. " +
-				'Pas une prévision officielle.'
+			body: 'Tromsø\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%\u00a0; Abisko\u00a0: de 21\u00a0h à 23\u00a0h, 21\u00a0%\u00a0; Kiruna\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0% si le ciel est dégagé.'
 		});
-	});
-
-	it('names the provider of the clouds from the credit', () => {
-		expect(cloudsProvider(recorded.attribution)).toBe('open-meteo');
-		expect(cloudsProvider('Source: NOAA SWPC | Weather data by MET Norway')).toBe('met-norway');
-		expect(cloudsProvider('Source: NOAA SWPC')).toBeNull();
-		expect(cloudsProvider(null)).toBeNull();
-		const unnamed = { ...one(), clouds: null };
-		expect(auroraMessage('fr', [unnamed], NY, T).body).toContain(
-			"d'après le Kp prévu par la NOAA (SWPC) et les nuages prévus, lue à 17\u00a0h\u00a007."
-		);
-		expect(auroraMessage('fr', [{ ...one(), clouds: 'met-norway' }], NY, T).body).toContain(
-			'les nuages de MET Norway, lue à'
-		);
-		// Read at two times, the clouds can come from both.
-		const both = [one(), { ...one({}, 'Abisko'), clouds: 'met-norway' as const }];
-		expect(auroraMessage('fr', both, NY, T).body).toContain(
-			"les nuages d'Open-Meteo et de MET Norway, lue à"
-		);
-		expect(auroraMessage('en', both, NY, T).body).toContain(
-			'the clouds from Open-Meteo and from MET Norway, read at'
-		);
 	});
 });

@@ -126,6 +126,7 @@ fun DetailsBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, rain
       DetailsBoard.credits(p)?.let {
         Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
       }
+      AlertSources(pal)
     }
   }
 }

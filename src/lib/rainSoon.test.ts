@@ -10,6 +10,7 @@ import {
 	decide,
 	rainCell,
 	rainMessage,
+	showerOf,
 	rainSoonFromApi,
 	type RainSoonPlace,
 	type RuleState
@@ -227,32 +228,42 @@ describe('the words of a notification', () => {
 		place: 'Lorient',
 		start: T + 10 * MIN,
 		generatedUtc: T + 2 * MIN,
-		source: 'meteofrance_piaf',
-		horizonMinutes: 60,
-		maxMmH: 2.4
+		end: T + 31 * MIN,
+		peakMmH: 2.4
 	};
+	const body = (over: object) => rainMessage('fr', [{ ...lorient, ...over }], 'Europe/Paris').body;
 
-	it('say when, how much, that Vigie calculated it, from which source and when it was read, in the person’s clock', () => {
+	it('say when, how strong and until when, in the person’s clock', () => {
 		// T is 2026-11-30 08:15 UTC: 09:15 in Paris, 04:15 in Martinique.
 		expect(new Date(T * 1000).toISOString()).toBe('2026-11-30T08:15:00.000Z');
 		expect(rainMessage('fr', [lorient], 'Europe/Paris')).toEqual({
 			title: 'Pluie dans 8 min · Lorient',
-			body:
-				"Vers 9\u00a0h\u00a025, jusqu'à 2,4 mm/h dans les 60 min. " +
-				"Calculé par Vigie d'après la prévision immédiate de Météo-France (PIAF), lecture de 9\u00a0h\u00a017."
+			body: 'Modérée, de 9\u00a0h\u00a025 à 9\u00a0h\u00a046 environ.'
 		});
 		expect(rainMessage('en', [lorient], 'America/Martinique')).toEqual({
 			title: 'Rain in 8 min · Lorient',
-			body:
-				'Around 04:25, up to 2.4 mm/h in the next 60 min. ' +
-				'Calculated by Vigie from Météo-France’s nowcast (PIAF), read at 04:17.'
+			body: 'Moderate, from 04:25 to about 04:46.'
 		});
 		// Paris when the time zone is unknown.
-		expect(rainMessage('fr', [lorient], null).body).toContain('Vers 9\u00a0h\u00a025');
+		expect(rainMessage('fr', [lorient], null).body).toContain('de 9\u00a0h\u00a025');
 	});
 
-	it('say rain now, and name several places with their times and sources', () => {
-		expect(rainMessage('fr', [{ ...lorient, start: T }], null).title).toBe('Pluie dès maintenant · Lorient');
+	it('say light, moderate or heavy, and no strength nor end that is not known', () => {
+		expect(body({ peakMmH: 1.9 })).toMatch(/^Faible, /);
+		expect(body({ peakMmH: 2 })).toMatch(/^Modérée, /);
+		expect(body({ peakMmH: 8 })).toMatch(/^Forte, /);
+		expect(body({ end: null })).toBe('Modérée, à partir de 9\u00a0h\u00a025.');
+		expect(body({ peakMmH: null })).toBe('De 9\u00a0h\u00a025 à 9\u00a0h\u00a046 environ.');
+		// One queued by the version before, which kept neither.
+		expect(body({ end: undefined, peakMmH: undefined })).toBe('À partir de 9\u00a0h\u00a025.');
+	});
+
+	it('say rain now, and name several places with their times', () => {
+		const now = rainMessage('fr', [{ ...lorient, start: T }], null);
+		expect(now).toEqual({
+			title: 'Pluie dès maintenant · Lorient',
+			body: "Modérée, jusqu'à 9\u00a0h\u00a046 environ."
+		});
 		// One that leaves late no longer counts the minutes.
 		expect(rainMessage('fr', [lorient], null, true)).toEqual({
 			title: 'Pluie vers 9\u00a0h\u00a025 · Lorient',
@@ -261,30 +272,60 @@ describe('the words of a notification', () => {
 		expect(rainMessage('en', [lorient], 'UTC', true).title).toBe('Rain around 08:25 · Lorient');
 		const many = rainMessage(
 			'fr',
-			[
-				lorient,
-				{
-					...lorient,
-					place: 'Fort-de-France',
-					start: T + 15 * MIN,
-					source: 'meteofrance_radar_nowcast',
-					horizonMinutes: 30
-				}
-			],
+			[lorient, { ...lorient, place: 'Fort-de-France', start: T + 15 * MIN }],
 			'Europe/Paris'
 		);
-		expect(many.title).toBe('Pluie bientôt · Lorient, Fort-de-France');
-		expect(many.body).toBe(
-			'Lorient vers 9\u00a0h\u00a025, Fort-de-France vers 9\u00a0h\u00a030. Calculé par Vigie ' +
-				"d'après la prévision immédiate de Météo-France (PIAF) et le radar de Météo-France prolongé par Vigie, lecture de 9\u00a0h\u00a017."
-		);
+		expect(many).toEqual({
+			title: 'Pluie bientôt · Lorient, Fort-de-France',
+			body: 'Lorient vers 9\u00a0h\u00a025, Fort-de-France vers 9\u00a0h\u00a030.'
+		});
 	});
 
-	it('keep the API’s name of a source the site does not know, and say nothing of a rate not given', () => {
-		const odd = rainMessage('en', [{ ...lorient, source: 'new_source', maxMmH: null }], 'UTC');
-		expect(odd.body).toBe('Around 08:25. Calculated by Vigie from new_source, read at 08:17.');
-		expect(rainMessage('en', [{ ...lorient, source: null }], 'UTC').body).toContain(
-			'Calculated by Vigie, read at 08:17.'
-		);
+	it('say of a rain already there that its end is not known', () => {
+		const now = { ...lorient, start: T, end: null };
+		expect(rainMessage('fr', [now], null).body).toBe('Modérée, fin non connue.');
+		expect(rainMessage('fr', [{ ...now, peakMmH: null }], null).body).toBe('Fin non connue.');
+	});
+});
+
+describe('the rain told', () => {
+	const steps = (...rate5mMmH: number[]) => ({
+		...UNKNOWN_PLACE,
+		status: 'ok' as const,
+		startUtc: T,
+		intervalMinutes: 5,
+		rate5mMmH,
+		maxMmH: Math.max(...rate5mMmH)
+	});
+
+	it('is its own, not a later one after more than 30 dry minutes', () => {
+		const place = steps(0, 0, 1.2, 1.6, 0, 0, 0, 0, 0, 0, 0, 12, 12);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 20 * MIN, peakMmH: 1.6 });
+	});
+
+	it('goes on through a lull too short for a new alert', () => {
+		const place = steps(0, 0, 1, 0, 14, 14, 0, 0);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 30 * MIN, peakMmH: 14 });
+		const half = steps(0, 3, 0, 0, 0, 0, 0, 0, 14, 0);
+		expect(showerOf(half, T + 5 * MIN)).toEqual({ end: T + 45 * MIN, peakMmH: 14 });
+	});
+
+	it('begins with a step under the wet rate that the radar beside sees raining', () => {
+		const now = { ...steps(0.6, 0, 0, 12, 12, 0), rainEndsUtc: T + 5 * MIN };
+		expect(showerOf(now, T)).toEqual({ end: T + 25 * MIN, peakMmH: 12 });
+		expect(showerOf({ ...now, rate5mMmH: [0.6, 0, 0] }, T)).toEqual({ end: T + 5 * MIN, peakMmH: 0.6 });
+	});
+
+	it('has no end when it lasts to the last step', () => {
+		expect(showerOf(steps(0, 2, 3), T + 5 * MIN)).toEqual({ end: null, peakMmH: 3 });
+	});
+
+	it('has no strength nor end when the radar alone sees it', () => {
+		expect(showerOf(steps(0, 0, 0, 12), T)).toEqual({ end: null, peakMmH: null });
+	});
+
+	it('is what the answer says of it without its steps', () => {
+		const place = { ...steps(), maxMmH: 2.4, rainEndsUtc: T + 20 * MIN };
+		expect(showerOf(place, T)).toEqual({ end: T + 20 * MIN, peakMmH: 2.4 });
 	});
 });

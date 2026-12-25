@@ -549,7 +549,7 @@ object DetailsBoard {
       "OpenStreetMap", "USGS", "EMSC", "NOAA", "ECMWF", "DWD",
     )
 
-  /** The foot of the page: who the values are from, and the models (« Données : Météo-France, … (PIAF, AROME-PI) · … »). */
+  /** The foot of the page: who the values are from, and the models (« Données : Météo-France, … (PIAF, AROME-PI de 13 h) · … »). */
   fun credits(p: PointNow): String? {
     val text = listOfNotNull(p.rainSoon?.attribution, p.shortTerm?.attribution, p.probabilities?.attribution, p.weatherAttribution).joinToString(" ")
     val names = PROVIDERS.filter { text.contains(it) }
@@ -557,7 +557,10 @@ object DetailsBoard {
       listOfNotNull(
         Lang.pick("radar prolongé par Vigie", "radar extended by Vigie").takeIf { p.rainSoon?.halfHour == true },
         "PIAF".takeIf { p.rainSoon?.attribution?.contains("PIAF") == true },
-        "AROME-PI".takeIf { p.shortTerm?.steps.orEmpty().isNotEmpty() },
+        p.shortTerm?.takeIf { it.steps.isNotEmpty() }?.let { st ->
+          val run = st.runUtc?.let { HomeBoard.hm(it, p.utcOffsetS) } ?: return@let "AROME-PI"
+          Lang.pick("AROME-PI de $run", "AROME-PI of $run")
+        },
         "PE-AROME".takeIf { p.probabilities?.windows.orEmpty().isNotEmpty() },
       )
     val extra = if (models.isEmpty()) "" else " (${models.joinToString(", ")})"

@@ -154,6 +154,17 @@ describe('collectAlerts says whether the source of a warning was read again', ()
 		expect(alerts.map((a) => a.reread)).toEqual([expected]);
 	});
 
+	it.each([
+		['answered', line('ok'), false],
+		['has a copy of two hours', { ...line('stale'), fetched_age_s: 2 * 3600 }, false],
+		['has a copy of four hours', { ...line('stale'), fetched_age_s: 4 * 3600 }, true]
+	])('the warning is an old one or not when its source %s', async (_, given, expected) => {
+		coverage = [given];
+		const { collectAlerts } = await import('./notify');
+		const { alerts } = await collectAlerts(['FR'], new Date(), { maxAgeMs: 60_000 });
+		expect(alerts.map((x) => x.old)).toEqual([expected]);
+	});
+
 	it('the site serves its own last copy, the API being away', async () => {
 		coverage = [line('ok')];
 		const { collectAlerts } = await import('./notify');
@@ -161,6 +172,13 @@ describe('collectAlerts says whether the source of a warning was read again', ()
 		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(true);
 		down = true;
 		vi.setSystemTime(T0 + 120_000);
-		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(false);
+		const lately = await collectAlerts(['FR'], new Date(), loop);
+		expect(lately.alerts[0]).toMatchObject({ reread: false, old: false });
+		expect(lately.unread).toEqual([]);
+		// Four hours later, the same copy is an old one.
+		vi.setSystemTime(T0 + 4 * 3_600_000);
+		const late = await collectAlerts(['FR'], new Date(), loop);
+		expect(late.alerts.every((a) => a.old)).toBe(true);
+		expect(late.unread).toEqual(['FR']);
 	});
 });

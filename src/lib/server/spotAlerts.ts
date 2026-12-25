@@ -226,9 +226,7 @@ export async function runSpotAlerts(
 								place: r.target_name,
 								cm: reading.snow48Cm,
 								until: reading.snowUntilUtc,
-								elevationM: reading.elevationM,
-								source: reading.source,
-								readUtc: reading.readUtc
+								elevationM: reading.elevationM
 							}
 						};
 				}
@@ -279,7 +277,7 @@ export async function runSpotAlerts(
 					? await tellOwner(tx, owner, {
 							...about,
 							tag: 'activity-slot',
-							news: group.map((g) => news(g, { ...g.slot!, readUtc: g.readUtc, credit: slotCredit }))
+							news: group.map((g) => news(g, g.slot!))
 						})
 					: await tellOwner(tx, owner, {
 							...about,

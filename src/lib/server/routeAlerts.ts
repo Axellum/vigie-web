@@ -6,8 +6,9 @@
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
 import type { GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
-import type { Lang } from '#lib/i18n.js';
+import { t as text, type Lang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
+import { rainStrength } from '#lib/rainBounds.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
 	lookupGustHailStep,
@@ -199,7 +200,10 @@ export interface RouteAlertDeps {
 		hours?: number
 	) => Promise<{ places: Map<string, TownWeather | null>; attribution: string | null }>;
 	readServed?: () => Promise<string[]>;
-	readAlerts?: (countries: string[], now: Date) => Promise<{ alerts: Alert[]; complete: boolean }>;
+	readAlerts?: (
+		countries: string[],
+		now: Date
+	) => Promise<{ alerts: Alert[]; complete: boolean; unread?: string[] }>;
 	pauseMs?: number;
 }
 
@@ -253,7 +257,11 @@ async function sentInLast24h(
 	return alerts + route_count;
 }
 
-/** The title, body and summary of a route's notification, in the language of its device (exported for its test). */
+/**
+ * The title, body and summary of a route's notification, in the language of its device (exported for its test). The title says
+ * the departure and the two gravest dangers, the body the route, when to leave, the other dangers and the official warning in its
+ * issuer's words. From which models it comes, and that it replaces no official warning, is on the page it opens.
+ */
 export function buildNotificationText(params: {
 	lang: Lang;
 	routeName: string;
@@ -267,7 +275,10 @@ export function buildNotificationText(params: {
 	hailHit: boolean;
 	vigilances: Alert[];
 	recommendedOffsetMin: number | null;
-	sources: Set<string>;
+	/** Part of the forecast of the route could not be read. */
+	partial: boolean;
+	/** The official warnings of a country of the route could not be read. */
+	warningsUnread: boolean;
 }): { title: string; body: string; summary: string } {
 	const {
 		lang,
@@ -282,27 +293,27 @@ export function buildNotificationText(params: {
 		hailHit,
 		vigilances,
 		recommendedOffsetMin,
-		sources
+		partial,
+		warningsUnread
 	} = params;
 	const depLabel = clockLabel(lang, departureUtc, timeZone);
-	const dirLabel =
-		lang === 'fr'
-			? direction === 'return'
-				? 'retour'
-				: 'aller'
-			: direction === 'return'
-				? 'return'
-				: 'outbound';
+	const top = vigilances.length
+		? vigilances.reduce((best, a) => (rank(a.level) > rank(best.level) ? a : best))
+		: null;
 
+	// The summary kept with the departure, and the same dangers in the few words of the title.
+	const short: string[] = [];
 	const hazards: string[] = [];
-	if (vigilances.length > 0) {
-		const top = vigilances.reduce((best, a) => (rank(a.level) > rank(best.level) ? a : best));
+	if (top) {
 		hazards.push(top.title(lang));
+		short.push(text(lang, `routeAlert.warning.${top.level}`));
 	}
 	if (hailHit) {
 		hazards.push(lang === 'fr' ? 'grêle possible' : 'possible hail');
+		short.push(text(lang, 'routeAlert.hail'));
 	}
 	if (rainHit && maxRainMmH !== null) {
+		short.push(text(lang, `routeAlert.rain.${rainStrength(maxRainMmH)}`));
 		hazards.push(
 			lang === 'fr'
 				? `pluie jusqu'à ${number(lang, maxRainMmH, 1)} mm/h`
@@ -310,6 +321,7 @@ export function buildNotificationText(params: {
 		);
 	}
 	if (gustHit && maxGustKmh !== null) {
+		short.push(text(lang, 'routeAlert.gusts', { kmh: Math.round(maxGustKmh) }));
 		hazards.push(
 			lang === 'fr'
 				? `rafales jusqu'à ${Math.round(maxGustKmh)} km/h`
@@ -318,28 +330,24 @@ export function buildNotificationText(params: {
 	}
 
 	const summary = hazards.join(', ');
-	const title =
-		lang === 'fr'
-			? `Trajet ${routeName} (${dirLabel} ${depLabel})`
-			: `Route ${routeName} (${dirLabel} ${depLabel})`;
-
-	let slotNote = '';
-	if (recommendedOffsetMin !== null && recommendedOffsetMin !== 0) {
-		const shifted = clockLabel(lang, departureUtc + recommendedOffsetMin * 60, timeZone);
-		const sign = recommendedOffsetMin > 0 ? `+${recommendedOffsetMin}` : String(recommendedOffsetMin);
-		slotNote =
-			lang === 'fr'
-				? ` Créneau conseillé\u00a0: ${shifted} (${sign} min).`
-				: ` Suggested departure: ${shifted} (${sign} min).`;
+	const title = text(lang, 'routeAlert.title', { time: depLabel, what: short.slice(0, 2).join(', ') });
+	const body = [
+		text(lang, direction === 'return' ? 'routeAlert.return' : 'routeAlert.outbound', { route: routeName })
+	];
+	if (recommendedOffsetMin) {
+		const time = clockLabel(lang, departureUtc + recommendedOffsetMin * 60, timeZone);
+		const shift = recommendedOffsetMin > 0 ? `+${recommendedOffsetMin}` : String(recommendedOffsetMin);
+		body.push(text(lang, 'routeAlert.shift', { time, shift }));
 	}
+	if (short.length > 2) body.push(text(lang, 'routeAlert.also', { what: short.slice(2).join(', ') }));
+	if (top)
+		body.push(
+			text(lang, top.old ? 'routeAlert.officialOld' : 'routeAlert.official', { title: top.title(lang) })
+		);
+	if (partial) body.push(text(lang, 'routeAlert.partial'));
+	if (warningsUnread) body.push(text(lang, 'routeAlert.unread'));
 
-	const sourceList = sources.size > 0 ? [...sources].join(', ') : 'Vigie';
-	const disclaimer =
-		lang === 'fr'
-			? `Calculé par Vigie d'après ${sourceList} — ne remplace pas les vigilances officielles.`
-			: `Calculated by Vigie from model forecasts (${sourceList}) — does not replace official warnings.`;
-
-	return { title, body: `${summary}.${slotNote} ${disclaimer}`, summary };
+	return { title, body: body.join(' '), summary };
 }
 
 /**
@@ -553,13 +561,17 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 		for (const cc of coveredInView(item.row.box as Box, served)) countries.add(cc);
 	}
 	let vigilances: Alert[] = [];
+	/** The countries whose official warnings could not be read; null: not known which. */
+	let unread: ReadonlySet<string> | null = served.length ? new Set() : null;
 	if (countries.size > 0) {
 		try {
 			const res = await (deps.readAlerts ?? collectAlerts)([...countries], at);
 			vigilances = res.alerts.filter((a) => a.kind === 'VIGILANCE');
 			alertsComplete = alertsComplete && res.complete;
+			unread = new Set(res.unread);
 		} catch {
 			alertsComplete = false;
+			unread = null;
 		}
 	}
 
@@ -625,7 +637,8 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			let gustHit = false;
 			let hailHit = false;
 			let hasUnknown = false;
-			const sources = new Set<string>();
+			/** A step without the rain or the gusts this route watches. */
+			let partial = false;
 			const series: RoutePointSeries[] = [];
 
 			for (const s of samples) {
@@ -641,13 +654,10 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				let rainMmH: number | null = null;
 				if (rain5m) {
 					rainMmH = rain5m.mmH;
-					sources.add(rain5m.source === 'antilles_radar' ? 'Antilles radar' : 'PIAF');
 				} else if (gh15m && gh15m.rainMmH !== null) {
 					rainMmH = gh15m.rainMmH;
-					sources.add('AROME-PI');
 				} else if (hourly && hourly.precipMm !== null) {
 					rainMmH = hourly.precipMm;
-					sources.add(town?.provider?.includes('meteofrance') ? 'AROME' : 'Open-Meteo');
 				}
 
 				let gustKmh: number | null = null;
@@ -655,14 +665,15 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				if (gh15m) {
 					gustKmh = gh15m.gustKmh;
 					hailKgM2 = gh15m.hailKgM2;
-					sources.add('AROME-PI');
 				} else if (hourly && hourly.windGustKmh !== null) {
 					gustKmh = hourly.windGustKmh;
-					sources.add(town?.provider?.includes('meteofrance') ? 'AROME' : 'Open-Meteo');
 				}
 
 				if (rainMmH === null || gustKmh === null) {
 					hasUnknown = true;
+				}
+				if ((row.rain_enabled && rainMmH === null) || (row.gust_threshold_kmh !== null && gustKmh === null)) {
+					partial = true;
 				}
 				if (rainMmH !== null) {
 					maxRainMmH = maxRainMmH === null ? rainMmH : Math.max(maxRainMmH, rainMmH);
@@ -802,7 +813,11 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				hailHit,
 				vigilances: routeVigilances,
 				recommendedOffsetMin,
-				sources
+				partial,
+				warningsUnread:
+					row.vigilance_min_level !== null &&
+					(unread === null ||
+						(row.box !== null && coveredInView(row.box as Box, served).some((cc) => unread!.has(cc))))
 			});
 
 			if (!row.has_target) {
@@ -819,6 +834,9 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				kind: 'route_alert',
 				target: `${row.route_id}:${row.direction}`,
 				at: suggestedAt,
+				// For one that leaves later than it was calculated (dispatchDeliveries).
+				found: nowS,
+				old_note: text(row.lang, 'ruleAlert.old', { time: clockLabel(row.lang, nowS, tz) }),
 				...(recommendedOffsetMin !== null ? { offset_min: recommendedOffsetMin } : {})
 			};
 
