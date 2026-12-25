@@ -1,8 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.WindScale
@@ -217,6 +219,23 @@ object HomeBoard {
     var label = p.weatherCode?.let { Lang.pick(WMO, WMO_EN)[it] }
     if (isDay == false && p.weatherCode == 0) label = Lang.pick("Nuit claire", "Clear night")
     return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, label, p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
+  }
+
+  /** A measure a little ahead of the phone's clock is kept; further ahead, the clock is wrong and its age is not known. */
+  private const val FOG_AHEAD_S = 300L
+
+  /**
+   * « Brouillard mesuré à 8 km, à 7 h 36 »: the fog a ground station near [place] measures, null unless its measure is recent.
+   * It is a measure somewhere else: its distance and its hour stay with it, and the icon and the words of now do not follow it.
+   * The weather is asked at a node of the grid and the API's own distance starts there: this one is counted from the place itself.
+   */
+  fun fogLine(p: PointNow, place: Place, now: Long): String? {
+    val fog = p.measuredFog ?: return null
+    if (now - fog.measuredUtc !in -FOG_AHEAD_S..fog.maxAgeMinutes * 60L) return null
+    val km = Geo.km(place.lat, place.lon, fog.lat, fog.lon).roundToInt()
+    val at = hm(fog.measuredUtc, p.utcOffsetS)
+    return if (km > 0) Lang.pick("Brouillard mesuré à $km${NBSP}km, à $at", "Fog measured $km${NBSP}km away, at $at")
+    else Lang.pick("Brouillard mesuré à moins de 1${NBSP}km, à $at", "Fog measured less than 1${NBSP}km away, at $at")
   }
 
   /** The highest gust of the next hours: AROME-PI's 15-minute steps where there are, else the next 12 hours. */

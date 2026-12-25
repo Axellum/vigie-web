@@ -40,6 +40,20 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads a measured fog, and nothing for any other status or without the place or the hour of the measure`() {
+    // Made up for the test: no station measured this fog.
+    fun fog(status: String = "fog", lat: String = "49.322", at: String = "1795353000", age: String = "30") =
+      VigieParser.point("""{"server_utc":1795353506,"measured_fog":{"status":"$status","station_lat":$lat,"station_lon":4.05,"distance_km":9.9,"visibility_m":300,"measured_utc":$at,"max_age_minutes":$age}}""").measuredFog
+    assertEquals(MeasuredFog(49.322, 4.05, 1_795_353_000L, 30), fog())
+    for (status in listOf("no_fog", "precipitation", "no_measure", "unavailable")) assertNull(status, fog(status = status))
+    assertNull(fog(lat = "null"))
+    assertNull(fog(at = "null"))
+    assertNull(fog(age = "null"))
+    assertNull(VigieParser.point("""{"server_utc":10,"measured_fog":null}""").measuredFog)
+    assertNull(VigieParser.point("""{"server_utc":10}""").measuredFog)
+  }
+
+  @Test
   fun `overview keeps only the followed spots, in the followed order`() {
     val ids = listOf("plouharnel-la-grande-plage", "missing-spot", "le-pouldu-plage-du-kerou")
     val (spots, stale) = VigieParser.overview(fixture("overview_three_spots.json"), ids)

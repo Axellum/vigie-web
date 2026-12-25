@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.gapDp
 import java.util.Locale
@@ -101,10 +102,10 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
- * when null.
+ * when null. [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = look ?: kept
@@ -114,7 +115,11 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
       l.drawn.forEach { block ->
         key(block) {
           when (block) {
-            HomeBlock.Now -> NowBlock(p, now, w, pal)
+            HomeBlock.Now ->
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NowBlock(p, now, w, pal)
+                place?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
+              }
             HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
             HomeBlock.RainHour -> {
               val storm = HomeBoard.stormTile(p, now)

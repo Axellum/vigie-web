@@ -4,6 +4,8 @@ import fr.auxfilsdesidees.vigie.data.Avalanche
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.MeasuredFog
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Pollen
 import fr.auxfilsdesidees.vigie.data.PollenDay
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -102,6 +104,27 @@ class HomeBoardTest {
     val day = HomeBoard.now(point(hours(isDay = { true }), code = 0), now)
     assertEquals("soleil", day.kind)
     assertEquals("Ciel clair", day.label)
+  }
+
+  @Test
+  fun `a measured fog says its distance from the place itself and its hour, while its measure is recent`() {
+    val reims = Place("Reims", 49.25, 4.05)
+    // The weather is read at a node of the grid, further from the station than the place: the distance is not counted from it.
+    fun line(ageS: Long, fog: MeasuredFog = MeasuredFog(49.322, 4.05, now - ageS, 30), place: Place = reims) =
+      HomeBoard.fogLine(point().copy(lat = 49.23, lon = 4.05, measuredFog = fog), place, now)
+    assertEquals("Brouillard mesuré à 8${nb}km, à 12${nb}h${nb}06", line(14 * 60))
+    assertEquals("Brouillard mesuré à moins de 1${nb}km, à 12${nb}h${nb}06", line(14 * 60, place = Place("Station", 49.32, 4.05)))
+    assertTrue(line(1800) != null)
+    assertNull(line(1801))
+    assertTrue(line(-300) != null)
+    assertNull(line(-301))
+    assertNull(HomeBoard.fogLine(point(), reims, now))
+  }
+
+  @Test
+  fun `a measured fog changes neither the icon nor the words of now`() {
+    val p = point(hours(), code = 0)
+    assertEquals(HomeBoard.now(p, now), HomeBoard.now(p.copy(measuredFog = MeasuredFog(44.9, -0.58, now - 60, 30)), now))
   }
 
   @Test

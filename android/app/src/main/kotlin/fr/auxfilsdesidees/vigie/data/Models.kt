@@ -283,7 +283,12 @@ data class PointNow(
   val hazardsSourcesOk: Int? = null,
   /** `hazards_sources_total` of `/v1/point`: total hazard sources expected (`>= 0`), or null. */
   val hazardsSourcesTotal: Int? = null,
+  /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
+  val measuredFog: MeasuredFog? = null,
 )
+
+/** A fog measured at a ground station near the place, not a forecast: where the station is, when it measured, how long that may be said. */
+data class MeasuredFog(val lat: Double, val lon: Double, val measuredUtc: Long, val maxAgeMinutes: Int)
 
 /**
  * `rain_hourly` of `/v1/point` (`compact=false`): the rain in mm of each step of [intervalMinutes] from [startUtc], the hour

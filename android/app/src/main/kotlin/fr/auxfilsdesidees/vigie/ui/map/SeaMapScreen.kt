@@ -182,6 +182,7 @@ import fr.auxfilsdesidees.vigie.ui.chosenWords
 import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
+import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -1435,7 +1436,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
     p != null -> {
       // Not a word while they are being read: « not read » is said only once the read is over without them.
       if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
-      HomeBoardView(p, System.currentTimeMillis() / 1000)
+      HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
     }
     t.failed -> {
