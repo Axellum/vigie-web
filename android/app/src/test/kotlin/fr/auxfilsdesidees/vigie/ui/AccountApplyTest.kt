@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -38,10 +39,10 @@ class AccountApplyTest {
 
   private fun remote(name: String, lat: Double, lon: Double) = AccountPlace(name, name, "place", lat, lon, 25, null)
 
-  private fun model(vararg places: FollowedPlace): Pair<HomeViewModel, Memory> {
+  private fun model(vararg places: FollowedPlace, reads: VigieRepository = repository): Pair<HomeViewModel, Memory> {
     val kv = Memory()
     PlacesStore(kv).save(Choices(places.toList(), 0))
-    return HomeViewModel(repository, PlacesStore(kv)) to kv
+    return HomeViewModel(reads, PlacesStore(kv)) to kv
   }
 
   @Before
@@ -57,7 +58,7 @@ class AccountApplyTest {
   @Test
   fun `the only place is replaced, the new one being added before the old one goes`() = runTest {
     val (vm, kv) = model(a)
-    vm.applyAccountPlaces(PlaceChanges(remove = setOf(a.place.pointKey), add = listOf(remote("C", 46.0, 2.0))))
+    vm.applyAccountPlaces(PlaceChanges(remove = setOf(a.place.pointKey), add = listOf(remote("C", 46.0, 2.0)))) { true }
     assertEquals(listOf("C"), PlacesStore(kv).load().places.map { it.place.name })
   }
 
@@ -65,7 +66,7 @@ class AccountApplyTest {
   fun `a long name from the site is kept whole, and a moved place takes its new point`() = runTest {
     val (vm, kv) = model(a, b)
     val long = "x".repeat(50)
-    vm.applyAccountPlaces(PlaceChanges(rename = mapOf(a.place.pointKey to long), move = mapOf(b.place.pointKey to remote("Moved", 45.0, 3.0))))
+    vm.applyAccountPlaces(PlaceChanges(rename = mapOf(a.place.pointKey to long), move = mapOf(b.place.pointKey to remote("Moved", 45.0, 3.0)))) { true }
     val saved = PlacesStore(kv).load().places
     assertEquals(long, saved[0].place.name)
     assertEquals("Moved", saved[1].place.name)
@@ -76,14 +77,14 @@ class AccountApplyTest {
   fun `a window behind another one starts from what is saved`() = runTest {
     val (vm, kv) = model(a)
     PlacesStore(kv).save(Choices(listOf(a, b), 0))
-    vm.applyAccountPlaces(PlaceChanges(add = listOf(remote("C", 46.0, 2.0))))
+    vm.applyAccountPlaces(PlaceChanges(add = listOf(remote("C", 46.0, 2.0)))) { true }
     assertEquals(listOf("A", "B", "C"), PlacesStore(kv).load().places.map { it.place.name })
   }
 
   @Test
   fun `a place moved onto a removed one takes its point, once`() = runTest {
     val (vm, kv) = model(a, b)
-    vm.applyAccountPlaces(PlaceChanges(remove = setOf(b.place.pointKey), move = mapOf(a.place.pointKey to remote("A", 47.0, 2.0))))
+    vm.applyAccountPlaces(PlaceChanges(remove = setOf(b.place.pointKey), move = mapOf(a.place.pointKey to remote("A", 47.0, 2.0)))) { true }
     val saved = PlacesStore(kv).load().places
     assertEquals(listOf("A"), saved.map { it.place.name })
     assertEquals(47.0, saved[0].place.lat, 0.0)
@@ -93,7 +94,19 @@ class AccountApplyTest {
   fun `a moved place keeps the spots chosen while the catalogue is not read`() = runTest {
     val chosen = a.copy(spots = listOf("x", "y"))
     val (vm, kv) = model(chosen)
-    vm.applyAccountPlaces(PlaceChanges(move = mapOf(a.place.pointKey to remote("A", 48.01, 2.0))))
+    vm.applyAccountPlaces(PlaceChanges(move = mapOf(a.place.pointKey to remote("A", 48.01, 2.0)))) { true }
     assertEquals(listOf("x", "y"), PlacesStore(kv).load().places[0].spots)
+  }
+
+  @Test
+  fun `a sign-out while the spots are read keeps the account's places off the phone`() = runTest {
+    var signedIn = true
+    // The person signs out while the site answers.
+    val reader = VigieRepository(baseUrl = "https://api.test", siteUrl = "https://site.test") { signedIn = false; "{}" }
+    val (vm, kv) = model(a, reads = reader)
+    signedIn = true
+    vm.applyAccountPlaces(PlaceChanges(add = listOf(remote("C", 46.0, 2.0)))) { signedIn }
+    assertFalse("the catalogue was read", signedIn)
+    assertEquals(listOf("A"), PlacesStore(kv).load().places.map { it.place.name })
   }
 }
