@@ -1,0 +1,1 @@
+- The server's monitoring now says when the self-hosted Open-Meteo stops receiving a model or a variable.
