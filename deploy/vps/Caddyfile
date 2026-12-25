@@ -1,9 +1,45 @@
 # Caddy for Vigie Web on the rented server (~/vigie/Caddyfile, installed by deploy.sh files).
-# No access log: without an account, the site keeps nothing about its visitors (about page).
+# No access log, and nothing about a visitor in what Caddy says of itself, in its log or in its metrics: without an account,
+# the site keeps nothing about its visitors (caddy/check-log.mjs checks it on the image).
 # The image is Caddy with the rate limit module (caddy/Containerfile, deploy.sh caddy).
+
+# The fields that tell of a visitor. A network error names both ends of the connection: the far one goes.
+(no_visitor) {
+	fields {
+		request delete
+		remote_ip delete
+		remote_port delete
+		remote_addr delete
+		remote delete
+		uri delete
+		user_agent delete
+		filename delete
+		error regexp "->\S+" "->*:"
+	}
+}
+
 {
 	admin 127.0.0.1:2019
 	metrics
+	# Failures, limits reached and certificates: what happened, when and how long it took, never to whom nor on which page.
+	log default {
+		exclude http.log.error http.stdlib
+		format filter {
+			wrap json
+			import no_visitor
+		}
+	}
+	# The message of these two is the text of the error, which may name the visitor and which no filter reads: a line without
+	# it, with the status (502: the site or the API does not answer; their own journals and probes say which).
+	log failures {
+		include http.log.error http.stdlib
+		format filter {
+			wrap json {
+				message_key ""
+			}
+			import no_visitor
+		}
+	}
 }
 
 # The API's reads, open to everybody under /v1 (Home Assistant, the Tab5, other clients): GET, HEAD and the
@@ -28,6 +64,8 @@
 		# address that no visitor has.
 		@limited not remote_ip {$VIGIE_RATE_LIMIT_EXEMPT:192.0.2.1}
 		rate_limit @limited {
+			# Caddy's own metrics already count the answers 429.
+			disable_metrics
 			zone api {
 				key {http.request.remote.host}
 				window 1m
