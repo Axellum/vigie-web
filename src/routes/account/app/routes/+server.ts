@@ -19,6 +19,7 @@ import {
 	parseScheduleInput,
 	parseWaypoints,
 	RouteError,
+	takeRouteSave,
 	updateRoute,
 	upsertRouteSchedule,
 	type RouteDirection,
@@ -81,7 +82,11 @@ async function resolveAuth(request: Request): Promise<AppRouteAuth | Response> {
 	return json({ error: 'unauthorized' }, { status: 401, headers: APP_NO_STORE });
 }
 
-function routePatchFromBody(body: Record<string, unknown>): UpdateRouteInput | null {
+function routePatchFromBody(
+	body: Record<string, unknown>,
+	owner: RouteOwner,
+	address: string
+): UpdateRouteInput | null {
 	const patch: UpdateRouteInput = {};
 	if (typeof body.name === 'string') {
 		const trimmed = body.name.trim().slice(0, 60);
@@ -98,6 +103,7 @@ function routePatchFromBody(body: Record<string, unknown>): UpdateRouteInput | n
 		patch.waypoints = wps;
 	}
 	if (body.geomCoords !== undefined || body.points !== undefined || body.geometry !== undefined) {
+		takeRouteSave(owner, address);
 		const coords = parseGeomCoords(body.geomCoords ?? body.points ?? body.geometry);
 		if (!coords) return null;
 		patch.geomCoords = coords;
@@ -134,7 +140,7 @@ export const GET: RequestHandler = async ({ request }) => {
 	);
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const auth = await resolveAuth(request);
 	if (auth instanceof Response) return auth;
 
@@ -201,6 +207,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
+		takeRouteSave(auth.owner, getClientAddress());
 		const input = parseCreateRouteInput(body);
 		if (!input) {
 			return json({ error: 'invalid' }, { status: 400, headers: APP_NO_STORE });
@@ -218,14 +225,13 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 	} catch (err) {
 		if (err instanceof RouteError) {
-			const status = err.code === 'unknown' ? 404 : 400;
-			return json({ error: err.code }, { status, headers: APP_NO_STORE });
+			return json({ error: err.code }, { status: err.status, headers: APP_NO_STORE });
 		}
 		throw err;
 	}
 };
 
-export const PUT: RequestHandler = async ({ request }) => {
+export const PUT: RequestHandler = async ({ request, getClientAddress }) => {
 	const auth = await resolveAuth(request);
 	if (auth instanceof Response) return auth;
 
@@ -262,7 +268,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 			);
 		}
 
-		const patch = routePatchFromBody(body);
+		const patch = routePatchFromBody(body, auth.owner, getClientAddress());
 		if (!patch) {
 			return json({ error: 'invalid' }, { status: 400, headers: APP_NO_STORE });
 		}
@@ -279,8 +285,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 		);
 	} catch (err) {
 		if (err instanceof RouteError) {
-			const status = err.code === 'unknown' ? 404 : 400;
-			return json({ error: err.code }, { status, headers: APP_NO_STORE });
+			return json({ error: err.code }, { status: err.status, headers: APP_NO_STORE });
 		}
 		throw err;
 	}
@@ -334,8 +339,7 @@ export const DELETE: RequestHandler = async ({ request }) => {
 		);
 	} catch (err) {
 		if (err instanceof RouteError) {
-			const status = err.code === 'unknown' ? 404 : 400;
-			return json({ error: err.code }, { status, headers: APP_NO_STORE });
+			return json({ error: err.code }, { status: err.status, headers: APP_NO_STORE });
 		}
 		throw err;
 	}
