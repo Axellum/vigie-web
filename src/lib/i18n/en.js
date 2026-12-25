@@ -2120,7 +2120,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'shell.language': 'Language',
 	'shell.theme': 'Theme',
 	'shell.close': 'Close',
-	'shell.sources': 'Sources',
 	'shell.allSources': 'All sources & licences',
 	'shell.disclaimerShort': 'Vigie does not replace official warnings',
 	'shell.installApp': 'Install app',

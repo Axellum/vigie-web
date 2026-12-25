@@ -847,7 +847,7 @@ test('the weather answer checks its position and is cacheable', async ({ request
 	expect(body.daily.length).toBe(point.daily.length);
 });
 
-test('near me tells the fires seen by satellite around the place, with their credit', async ({ page }) => {
+test('near me tells the fires seen by satellite around the place', async ({ page }) => {
 	const fires = point.fires_nearby;
 	await page.goto('/near#42.306,9.15,25');
 	// In a few words, then in full, in the card of the hazards around.
@@ -1790,11 +1790,15 @@ test('every page has one same small link to the sources, says once that Vigie is
 	await expect(page.getByText(/The FES2022 Tide product was funded by CNES/)).toBeVisible();
 });
 
-test('the credit of the base map is shown, then folds behind its button', async ({ page }) => {
+test('the credit of the base map is shown once on the screen, then folds behind its button', async ({ page }) => {
 	await page.goto('/sky');
 	const credit = page.locator('.maplibregl-ctrl-attrib');
 	await expect(credit).toHaveClass(/maplibregl-compact-show/, { timeout: 15_000 });
 	await expect(credit).toContainText('OpenStreetMap');
+	// Lower on the page, it waits to be on the screen before its five seconds count.
+	await page.waitForTimeout(5500);
+	await expect(credit).toHaveClass(/maplibregl-compact-show/);
+	await credit.scrollIntoViewIfNeeded();
 	await expect(credit).not.toHaveClass(/maplibregl-compact-show/, { timeout: 15_000 });
 	await credit.locator('summary').click();
 	await expect(credit).toHaveClass(/maplibregl-compact-show/);

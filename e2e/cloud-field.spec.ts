@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './test';
-import { closeLayers, expandTimeline, openLayers } from './layers';
+import { closeLayers, closeSources, expandTimeline, openLayers, openSources } from './layers';
 
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'cloud-field.json'), 'utf-8'));
 
@@ -66,8 +66,11 @@ test('the clouds on the home map: a row of the weather family, at the moment of 
 	const legend = page.getByTestId('cloud-legend');
 	await expect(legend).toContainText('Calcul du 29/11');
 	await expect(page.getByTestId('cloud-hour')).toContainText('Prévision AROME pour');
-	// At the end of the ruler (+48 h) there is no image: the legend says so rather than show another hour's.
 	await closeLayers(page);
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText('modèle AROME, couverture nuageuse');
+	await closeSources(page);
+	// At the end of the ruler (+48 h) there is no image: the legend says so rather than show another hour's.
 	await expandTimeline(page);
 	const ruler = page.getByTestId('map-ruler').getByRole('slider');
 	await ruler.focus();

@@ -41,6 +41,12 @@
 		color: var(--surface);
 		font: 700 0.85em/1 var(--font-body);
 	}
+	/* The narrowest phones: the icon goes before a word of the warning beside it does. */
+	@media (max-width: 374px) {
+		.access:has(button) .i {
+			display: none;
+		}
+	}
 	button {
 		padding: 0;
 		border: 0;

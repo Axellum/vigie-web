@@ -2156,7 +2156,6 @@ export default {
 	'shell.language': 'Langue',
 	'shell.theme': 'Thème',
 	'shell.close': 'Fermer',
-	'shell.sources': 'Sources',
 	'shell.allSources': 'Toutes les sources et licences',
 	'shell.disclaimerShort': 'Vigie ne remplace pas les alertes officielles',
 	'shell.installApp': 'Installer l’application',

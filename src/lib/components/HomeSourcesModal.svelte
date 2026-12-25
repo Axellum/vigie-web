@@ -110,6 +110,13 @@
 		flex: none;
 		white-space: nowrap;
 	}
+	@media (max-width: 374px) {
+		.bottom-credits-bar.bottom-credits-bar {
+			gap: 4px;
+			padding: 0 3px;
+			font-size: 10px;
+		}
+	}
 	@media (max-width: 520px) {
 		.bottom-credits-bar {
 			gap: 6px;

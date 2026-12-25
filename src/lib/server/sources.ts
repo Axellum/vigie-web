@@ -324,6 +324,15 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				url: 'https://www.openstreetmap.org/copyright'
 			},
 			{
+				name: ['IGN, moteurs d’OpenStreetMap', 'IGN, OpenStreetMap engines'],
+				what: [
+					'Les itinéraires (Géoplateforme, BRouter, Valhalla, openrouteservice)',
+					'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)'
+				],
+				where: WORLD,
+				url: 'https://geoservices.ign.fr/'
+			},
+			{
 				name: 'OpenMapTiles, OpenFreeMap',
 				what: ['Le dessin de la carte', 'The drawing of the map'],
 				where: WORLD,
@@ -366,6 +375,8 @@ export function sourceSubjects(lang: Lang): SourceSubject[] {
 
 /** The credits the API's sources write in their own answers, and the sentences they ask for: outside its table of credits. */
 const WRITTEN_BY_THE_SOURCE = [
+	'IGN Géoplateforme (BAN, BD TOPO®), Licence Ouverte 2.0',
+	'OpenStreetMap (ODbL) · BRouter, Valhalla, openrouteservice',
 	'© GeoBasis-DE / BKG (Daten modifiziert)',
 	'Copyright Meteorological Service of New Zealand Limited. Licensed under Creative Commons BY 4.0',
 	'Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.',

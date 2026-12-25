@@ -16,6 +16,7 @@
 		note = null,
 		hasPistes = false,
 		onopenpistes,
+		onsummitcredit,
 		onclose
 	}: {
 		lang: Lang;
@@ -25,6 +26,8 @@
 		note?: string | null;
 		hasPistes?: boolean;
 		onopenpistes?: () => void;
+		/** The credit of the weather of the summit once read, for the window of the sources. */
+		onsummitcredit?: (credit: string | null) => void;
 		onclose?: () => void;
 	} = $props();
 
@@ -75,6 +78,7 @@
 			summitAbort?.abort();
 			summitAbort = null;
 			summit = { status: 'idle' };
+			onsummitcredit?.(null);
 		});
 	});
 
@@ -104,6 +108,7 @@
 			const parsed = (await res.json()) as PointWeather;
 			if (controller.signal.aborted) return;
 			summit = { status: 'ok', data: parsed };
+			onsummitcredit?.(parsed.attribution ?? null);
 		} catch (e) {
 			if ((e as { name?: string })?.name === 'AbortError') return;
 			summit = { status: 'error' };

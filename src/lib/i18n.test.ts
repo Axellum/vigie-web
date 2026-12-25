@@ -29,7 +29,6 @@ const SHELL_KEYS: Key[] = [
 	'shell.language',
 	'shell.theme',
 	'shell.close',
-	'shell.sources',
 	'shell.allSources',
 	'shell.disclaimerShort',
 	'shell.installApp',
