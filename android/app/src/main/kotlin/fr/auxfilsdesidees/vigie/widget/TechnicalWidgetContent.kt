@@ -61,8 +61,11 @@ internal fun TechnicalAdaptiveBody(
     colors = colors,
     cornerDp = corner,
     paddingH = padH,
-    paddingV = padV,
+    // On one row the content goes up by 3 dp: under it, when the data was read.
+    paddingV = if (tier == WidgetLayout.HeightTier.OneRow) padV - 3.dp else padV,
+    paddingBottom = if (tier == WidgetLayout.HeightTier.OneRow) padV + 3.dp else padV,
     wholeClick = fallbackClick,
+    view = (content as? Content.Ready)?.view,
   ) {
     when (content) {
       is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)

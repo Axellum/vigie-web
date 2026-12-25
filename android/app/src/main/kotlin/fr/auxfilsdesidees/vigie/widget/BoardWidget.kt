@@ -261,6 +261,18 @@ object BoardWidget {
     return if (w.ago != null) "$words · ${w.ago}" else words
   }
 
+  /**
+   * When the data was read, always written on a widget, fresh or not: « Relevé ven. 11 h 13 », « ven. 11 h 13 » on a [narrow]
+   * one. A phone that stops the app (HyperOS without its « démarrage automatique ») starts it for no refresh: the widget then
+   * keeps its last drawing, and an age written once old would never come. The day too: a drawing may stay longer than one.
+   */
+  fun readAt(v: View, narrow: Boolean): String? {
+    val read = v.point.serverUtc.takeIf { it > 0 } ?: return null
+    val day = Words.dayShort(Words.dayKey(read, v.offsetS)).let { if (Lang.en) it else it.lowercase(java.util.Locale.FRENCH) }
+    val at = "$day ${Words.clock(read, v.offsetS)}"
+    return if (narrow) at else Lang.pick("Relevé $at", "Read $at")
+  }
+
   /** What a screen reader says of the widget: the place, the temperature, the rain of the hour, the warnings. */
   fun describe(v: View): String =
     listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, v.age ?: listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")

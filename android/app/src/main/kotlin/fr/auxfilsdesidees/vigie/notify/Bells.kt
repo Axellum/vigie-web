@@ -505,6 +505,16 @@ class BellSync(
     return requireNotNull(secret) { "Missing device secret after registration" }
   }
 
+  /**
+   * The secret after the server refused the one kept here (it forgot the phone): the phone registers again, with its places
+   * and their bells. A server that still knows it keeps it, its places told again.
+   */
+  suspend fun renewSecret(choices: Choices, timeZone: String?): String {
+    val tok = token()
+    tell(secret, Bells.body(tok, timeZone, choices.sent))
+    return requireNotNull(secret) { "Missing device secret after registration" }
+  }
+
   suspend fun sync(choices: Choices, timeZone: String?): BellState {
     val known = secret
     // The alerts on the spots and the areas need the phone on the server, with no place: nothing at all, it forgets the phone,

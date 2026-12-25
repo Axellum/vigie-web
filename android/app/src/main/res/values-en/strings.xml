@@ -486,6 +486,11 @@
     <string name="route_save_confirm">Save</string>
     <string name="route_save_ok">Route saved.</string>
     <string name="route_save_ephemeral">This temporary bike route cannot be saved permanently.</string>
+    <string name="route_save_full">You already have the maximum number of routes. Delete one in “My places”.</string>
+    <string name="route_save_invalid">The Vigie server refused this route. Check the departure time, for example 08:00.</string>
+    <string name="route_save_signed_out">Your session has expired: sign in again in “My places”.</string>
+    <string name="route_save_offline">No answer from the Vigie server. Check the connection, then try again.</string>
+    <string name="route_save_failed">This route could not be saved. Try again later.</string>
     <string name="route_save_no_notify">Notifications must be available to set an alert without an account.</string>
     <string name="routes_header">My regular routes</string>
     <string name="routes_empty">No regular routes saved yet. Create one from the map (Route button).</string>

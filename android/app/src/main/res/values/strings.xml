@@ -503,6 +503,11 @@
     <string name="route_save_confirm">Enregistrer</string>
     <string name="route_save_ok">Trajet enregistré.</string>
     <string name="route_save_ephemeral">Ce trajet vélo provisoire ne peut pas être enregistré durablement.</string>
+    <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans « Mes lieux ».</string>
+    <string name="route_save_invalid">Le serveur de Vigie a refusé ce trajet. Vérifiez l\'heure de départ, par exemple 08:00.</string>
+    <string name="route_save_signed_out">Votre session a expiré : reconnectez-vous dans « Mes lieux ».</string>
+    <string name="route_save_offline">Pas de réponse du serveur de Vigie. Vérifiez la connexion, puis réessayez.</string>
+    <string name="route_save_failed">Ce trajet n\'a pas pu être enregistré. Réessayez plus tard.</string>
     <string name="route_save_no_notify">Les notifications doivent être disponibles pour créer une alerte sans compte.</string>
     <string name="routes_header">Mes trajets réguliers</string>
     <string name="routes_empty">Aucun trajet régulier enregistré. Créez-en un depuis la carte (bouton Trajet).</string>

@@ -1062,22 +1062,30 @@ class SeaMapViewModel(
     }
   }
 
+  /**
+   * Saves the route shown. A secret the server refuses (it forgot this phone) is asked again once from [renew], and the route
+   * saved with the new one.
+   */
   suspend fun saveCurrentRoute(
     name: String,
     schedule: RouteSchedule?,
     bearerSecret: String,
+    renew: suspend () -> String? = { null },
   ): Result<SavedRoute> {
     val cur = _route.value
     val plan = cur.plan ?: return Result.failure(IllegalStateException("No computed route"))
     if (!plan.canSave) return Result.failure(RouteApiException(422, "ephemeral_route"))
     _route.update { it.copy(savingRoute = true) }
     return try {
-      val saved = routeRepository.createRoute(bearerSecret, name, plan, cur.waypoints, schedule)
-        ?: return Result.failure(RouteApiException(401, "unauthorized"))
+      val saved =
+        routeRepository.createRoute(bearerSecret, name, plan, cur.waypoints, schedule)
+          ?: renew()?.let { routeRepository.createRoute(it, name, plan, cur.waypoints, schedule) }
+          ?: throw RouteApiException(401, "unauthorized")
       routeStore?.upsert(saved)
       _route.update { it.copy(savingRoute = false, activeSavedRouteId = saved.id) }
       Result.success(saved)
     } catch (err: CancellationException) {
+      _route.update { it.copy(savingRoute = false) }
       throw err
     } catch (err: Exception) {
       _route.update { it.copy(savingRoute = false) }

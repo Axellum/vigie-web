@@ -185,6 +185,13 @@ internal object RainArt {
 
     fun page(page: RainFirst.Page, w: Float, h: Float) {
       val width = RainFirst.width(w)
+      // Under the bars or the hours, whose last line ends above it at every size ([BoardWidget.readAt]).
+      if (page is RainFirst.Page.Rain) {
+        BoardWidget.readAt(v, narrow = width == RainFirst.Width.One)?.let {
+          if (width == RainFirst.Width.One) line(it, (w - 6) / 2, h - 2.5f, w - 30, READ_SIZE, 7f, second, align = Paint.Align.CENTER)
+          else line(it, w - 22, h - 2.5f, w * 0.5f, READ_SIZE, 7f, second, align = Paint.Align.RIGHT)
+        }
+      }
       when (page) {
         is RainFirst.Page.Rain ->
           if (RainFirst.stacked(v, h)) {
