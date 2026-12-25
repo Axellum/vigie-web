@@ -6,12 +6,14 @@
 	// the table of days stays empty. A block the API did not give is left out.
 	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
+	import FogLine from '#lib/components/FogLine.svelte';
 	import FireRadar from '#lib/components/FireRadar.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
 	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import type { Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
@@ -63,7 +65,8 @@
 		units = DEFAULT_UNITS,
 		measured = null,
 		now,
-		fine = false
+		fine = false,
+		place = null
 	}: {
 		lang: Lang;
 		weather: PointWeather & { stale?: boolean };
@@ -73,6 +76,8 @@
 		now?: number;
 		/** A place the visitor keeps, read at about 1 km: its rain of the hour in steps of 5 minutes where PIAF gives them. */
 		fine?: boolean;
+		/** The place itself, for the line of the measured fog; without it the line is not drawn (a card whose summary has it). */
+		place?: Place | null;
 	} = $props();
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
@@ -174,6 +179,7 @@
 				<span class="sky">
 					<span class="muted small">{tr('w.now')}</span>
 					{#if known(current.code)}<strong>{skyLabel(lang, current.code)}</strong>{/if}
+					<FogLine {lang} {weather} {place} />
 					{#if current.feelsLikeC != null}
 						<span class="muted">{tr('w.feels', { t: fmt.temp(current.feelsLikeC) })}</span>
 					{/if}

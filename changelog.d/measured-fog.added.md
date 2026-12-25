@@ -1,0 +1,1 @@
+- One short line under the sky of now, "Fog measured 8 km away, at 07:36", only while the nearest usable ground station of Météo-France measures fog (France). It is a measure at that station, not a forecast: the icon and the words of the sky do not change.

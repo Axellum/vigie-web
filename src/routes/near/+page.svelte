@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+	import FogLine from '#lib/components/FogLine.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	// "Near me": a place by its name, in one sentence, then its rows (PlaceSummary: official warnings, hazards around, weather, sea,
 	// tide, sky, air), in the order of the visitor's profile, each opening its card. The place is chosen in the browser (position, search, click
@@ -346,6 +347,7 @@
 							>{/if}
 					</p>
 					<p class="muted small">{tr('near.sentenceNote')}</p>
+					<FogLine {lang} weather={s.w} place={s.place} />
 				</div>
 			{:else if sentenceComing}
 				{@render saidRoom()}
