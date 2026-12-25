@@ -14,6 +14,7 @@ import {
 	parseScheduleInput,
 	parseWaypoints,
 	RouteError,
+	takeRouteSave,
 	updateRoute,
 	upsertRouteSchedule,
 	createRoute,
@@ -58,7 +59,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 	);
 };
 
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
 	if (!accountsEnabled()) {
 		return json({ error: 'disabled' }, { status: 404, headers: APP_NO_STORE });
 	}
@@ -79,6 +80,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 
 	try {
 		if (action === 'create') {
+			takeRouteSave(owner, getClientAddress());
 			const input = parseCreateRouteInput(body);
 			if (!input) return json({ error: 'invalid' }, { status: 400, headers: APP_NO_STORE });
 			const route = await createRoute(sql, owner, input, maxRoutes);
@@ -111,6 +113,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 				patch.waypoints = wps;
 			}
 			if (body.geomCoords !== undefined || body.points !== undefined || body.geometry !== undefined) {
+				takeRouteSave(owner, getClientAddress());
 				const coords = parseGeomCoords(body.geomCoords ?? body.points ?? body.geometry);
 				if (!coords) return json({ error: 'invalid' }, { status: 400, headers: APP_NO_STORE });
 				patch.geomCoords = coords;
@@ -174,8 +177,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 		return json({ error: 'bad_action' }, { status: 400, headers: APP_NO_STORE });
 	} catch (err) {
 		if (err instanceof RouteError) {
-			const status = err.code === 'unknown' ? 404 : 400;
-			return json({ error: err.code }, { status, headers: APP_NO_STORE });
+			return json({ error: err.code }, { status: err.status, headers: APP_NO_STORE });
 		}
 		throw err;
 	}

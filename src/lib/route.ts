@@ -738,8 +738,19 @@ function perpendicularDeg(
  */
 export function simplifyDouglasPeucker<T extends { lat: number; lon: number }>(
 	points: readonly T[],
-	toleranceDeg = 0.0007
-): T[] {
+	toleranceDeg?: number
+): T[];
+/** Takes the distances it measures from `work.left`, shared by several calls; null when there are not enough. */
+export function simplifyDouglasPeucker<T extends { lat: number; lon: number }>(
+	points: readonly T[],
+	toleranceDeg: number,
+	work: { left: number }
+): T[] | null;
+export function simplifyDouglasPeucker<T extends { lat: number; lon: number }>(
+	points: readonly T[],
+	toleranceDeg = 0.0007,
+	work = { left: Infinity }
+): T[] | null {
 	if (points.length <= 2) return [...points];
 	const keep = new Uint8Array(points.length);
 	keep[0] = 1;
@@ -748,6 +759,7 @@ export function simplifyDouglasPeucker<T extends { lat: number; lon: number }>(
 	while (stack.length > 0) {
 		const [start, end] = stack.pop()!;
 		if (end - start <= 1) continue;
+		if ((work.left -= end - start) < 0) return null;
 		let maxDist = -1;
 		let maxIdx = -1;
 		for (let i = start + 1; i < end; i++) {
