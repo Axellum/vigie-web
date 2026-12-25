@@ -73,7 +73,7 @@ class EnglishWordsTabsTest {
     assertEquals("Off", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22:00"))
     assertEquals(
-      "Alerts about 15${nb}min before rain in Lorient, once per shower (after at least 30${nb}min dry). Quiet from 22:00 to 07:00, up to 6 alerts per day.",
+      "Alerts about 15${nb}min before rain in Lorient, once per shower. Not for light rain (under 2${nb}mm/h). Quiet from 22:00 to 07:00, up to 6 alerts per day.",
       RainWords.summary(15, "Lorient"),
     )
 
@@ -85,7 +85,7 @@ class EnglishWordsTabsTest {
     assertEquals("Coupée", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22${nb}h"))
     assertEquals(
-      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse (après au moins 30${nb}min sans pluie). Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
+      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse. Pas pour une pluie faible (moins de 2${nb}mm/h). Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
       RainWords.summary(15, "Lorient"),
     )
   }

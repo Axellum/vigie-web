@@ -249,6 +249,34 @@ const ruleRow = async (deviceId: string) =>
 	)[0];
 
 describe('a run', () => {
+	it('tells no light rain, and tells the shower that comes behind it', async () => {
+		const d = await device([lorient]);
+		await setDeviceRules(sql, d.id, rules(lorient));
+		/** Read at `clock`: 1 mm/h now, then `next` from the third step on. */
+		const steps = (next: number): RainSoonPlace => ({
+			...dry,
+			wetNow: true,
+			rainStartsUtc: clock,
+			maxMmH: Math.max(1, next),
+			startUtc: clock,
+			intervalMinutes: 5,
+			rate5mMmH: [1, 1, ...Array(10).fill(next)],
+			radarMmH: 0.4,
+			radarNearMmH: 0.6
+		});
+		for (let i = 0; i < 8; i++) {
+			weather.set(cell(lorient), steps(1));
+			await run();
+		}
+		expect(sends).toHaveLength(0);
+		weather.set(cell(lorient), steps(9));
+		expect(await run()).toMatchObject({ told: 1, sent: 1 });
+		expect(sends[0].message.notification).toEqual({
+			title: 'Pluie dans 10 min · Lorient',
+			body: expect.stringMatching(/^Forte, /)
+		});
+	});
+
 	it('tells a rain in 10 minutes once, after 30 dry minutes, and not the rain in sight when the rule is made', async () => {
 		const d = await device([lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));

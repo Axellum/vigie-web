@@ -1636,7 +1636,7 @@ test('transient FCM 503 recovers on retry without deleting the device or duplica
 });
 
 // The rain soon of the app (/account/app/alerts, rainAlerts.ts): a device puts the rule on its places, the loop reads
-// e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower in 5 to 10 minutes; Corte: unknown; Brest: dry) every 5 seconds here.
+// e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower of 2 mm/h or more in 10 to 15 minutes, light rain before it; Corte: unknown; Brest: dry) every 5 seconds here.
 // A new rule does not tell the rain already in sight; after 40 dry minutes (written in the rules, as if the places had been
 // read dry that long) Lorient's shower is told once through FCM (e2e/mock-push.mjs), never Corte's unknown, and not again for
 // the same shower. The device is given a time zone where it is day, so that the quiet hours of the night do not hold the
@@ -1708,7 +1708,7 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 		await dryForAWhile();
 		await expect.poll(async () => (await rain()).length, { timeout: 30_000 }).toBe(1);
 		const [told] = await rain();
-		expect(told.notification.title).toMatch(/^Pluie dans ([5-9]|10) min · Lorient$/);
+		expect(told.notification.title).toMatch(/^Pluie dans 1[0-5] min · Lorient$/);
 		expect(told.notification.body).toMatch(
 			/^Modérée, (de \d+\sh(\s\d\d)? à \d+\sh(\s\d\d)? environ|à partir de \d+\sh(\s\d\d)?)\.$/
 		);

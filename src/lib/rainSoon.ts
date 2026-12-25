@@ -4,16 +4,18 @@
 //
 // - A place the API could not read (`unknown`), or answered with fields that do not fit, is never read as dry: no alert,
 //   and the dry spell that would let the next rain be told starts again.
-// - A rain is told when it starts within the rule's lead time after at least 30 minutes with no rain in sight, and once:
-//   a forecast that moves (10:20, then 10:25) is the same shower.
+// - Only a rain of 2 mm/h or more is told (`tellableStart`): a few drops are not worth a notification, and must not hide the
+//   shower behind them.
+// - It is told when it starts within the rule's lead time after at least 30 minutes with none in sight, and once: a forecast
+//   that moves (10:20, then 10:25) is the same shower.
 import { t, type Lang } from './i18n';
 import { RAIN_GRID_DEG, snapToGrid } from './near';
-import { rainStrength } from './rainBounds';
+import { RAIN_MODERATE_FROM_MM_H, rainStrength } from './rainBounds';
 import { clockLabel } from './widget/model';
 
 /** The places the API answers at most in one request. */
 export const RAIN_SOON_MAX = 100;
-/** A dry spell this long before the rain makes it a new shower (plan of the alerts, § 2). */
+/** This long with no rain worth telling makes the next one a new shower (plan of the alerts, § 2). */
 export const DRY_BEFORE_S = 30 * 60;
 /** Two readings further apart than this do not make a dry spell: what came between them is not known. */
 export const MAX_GAP_S = 15 * 60;
@@ -39,6 +41,10 @@ export interface RainSoonPlace {
 	intervalMinutes?: number | null;
 	/** 5-minute precipitation rates in mm/h (`[]` on `outside`/`unknown` or when absent). */
 	rate5mMmH?: number[];
+	/** The rate the latest radar image measures at the place (mm/h); null or absent when it was not read. */
+	radarMmH?: number | null;
+	/** The highest rate that image measures within 1 km (mm/h); null or absent when it was not read. */
+	radarNearMmH?: number | null;
 }
 
 export interface RainSoonAnswer {
@@ -80,7 +86,9 @@ function placeFromApi(raw: unknown): RainSoonPlace {
 		maxMmH: num(o.max_mm_h),
 		startUtc: num(o.start_utc),
 		intervalMinutes: num(o.interval_minutes),
-		rate5mMmH: numArray(o.rate_5m_mm_h)
+		rate5mMmH: numArray(o.rate_5m_mm_h),
+		radarMmH: num(o.radar_mm_h),
+		radarNearMmH: num(o.radar_near_mm_h)
 	};
 }
 
@@ -104,12 +112,47 @@ export function rainCell(lat: number, lon: number): { lat: number; lon: number }
 
 /** What a rule keeps between two runs (UTC epoch seconds). */
 export interface RuleState {
-	/** Since when every reading said there was no rain in sight; null otherwise. */
+	/** Since when every reading said there was no rain worth telling in sight; null otherwise. */
 	drySince: number | null;
 	/** The start of the last shower told (or kept quiet). */
 	lastEventUtc: number | null;
 	/** The time of the last reading that was 'ok'. */
 	readAt: number | null;
+}
+
+/** A rain is worth telling from this rate, mm/h: moderate rain. */
+export const TELL_FROM_MM_H = RAIN_MODERATE_FROM_MM_H;
+/** The radar sees rain at the place from this rate there, or that one within 1 km (`radar_wet_*_mm_h` of the API's answer). */
+const RADAR_WET_AT_MM_H = 0.1;
+const RADAR_WET_NEAR_MM_H = 0.5;
+
+/** The rate of the rain now, `forecast` being the forecast's step of now: the radar's where it sees rain, else that step. */
+function rateNow(place: RainSoonPlace, forecast: number): number {
+	if (!place.wetNow) return 0;
+	const at = place.radarMmH ?? null;
+	if (at === null) return forecast;
+	const seen = at >= RADAR_WET_AT_MM_H || (place.radarNearMmH ?? 0) >= RADAR_WET_NEAR_MM_H;
+	return seen ? at : forecast;
+}
+
+/**
+ * When the first rain worth telling starts (UTC epoch seconds), null when none is in sight: now, or the first step ahead of
+ * `TELL_FROM_MM_H` or more. Without its steps, an answer is judged on its highest rate.
+ */
+export function tellableStart(place: RainSoonPlace, generatedUtc: number): number | null {
+	const from = place.startUtc;
+	const stepS = (place.intervalMinutes ?? 0) * 60;
+	const rates = place.rate5mMmH ?? [];
+	if (from == null || stepS <= 0 || !rates.length) {
+		if (Math.max(place.maxMmH ?? 0, rateNow(place, 0)) < TELL_FROM_MM_H) return null;
+		return place.wetNow ? Math.min(place.rainStartsUtc ?? generatedUtc, generatedUtc) : place.rainStartsUtc;
+	}
+	// The step of now; -1 when the steps start after now.
+	const now = Math.max(-1, Math.floor((generatedUtc - from) / stepS));
+	if (rateNow(place, rates[now] ?? 0) >= TELL_FROM_MM_H)
+		return now < 0 ? generatedUtc : Math.min(from + now * stepS, generatedUtc);
+	const ahead = rates.findIndex((rate, i) => i > now && rate >= TELL_FROM_MM_H);
+	return ahead < 0 ? null : from + ahead * stepS;
 }
 
 /** One run of a rule: its next state, and the start of the rain to tell (null: nothing to tell). */
@@ -126,10 +169,7 @@ export function decide(
 		prev.drySince !== null && prev.readAt !== null && generatedUtc - prev.readAt <= MAX_GAP_S
 			? prev.drySince
 			: null;
-	// Rain now starts with the current step; else the first wet step ahead, if any.
-	const starts = place.wetNow
-		? Math.min(place.rainStartsUtc ?? generatedUtc, generatedUtc)
-		: place.rainStartsUtc;
+	const starts = tellableStart(place, generatedUtc);
 	if (starts === null || starts - generatedUtc > leadMinutes * 60)
 		return {
 			state: { drySince: dry ?? generatedUtc, lastEventUtc: prev.lastEventUtc, readAt: generatedUtc },
@@ -162,27 +202,32 @@ const WET_FROM_MM_H = 0.7;
 /**
  * The end and the highest rate of the rain that starts at `start`, from the steps of the answer. A lull no longer than
  * the dry spell a new alert asks for (`DRY_BEFORE_S`) is part of it: what comes after it would not be told. `end` is null when it lasts
- * to the last step. Both are null for a rain the radar measures and the forecast does not have.
+ * to the last step, and for a rain the radar measures and the forecast does not have. With `generatedUtc`, the rate the radar
+ * measures counts for a rain already there.
  */
 export function showerOf(
 	place: RainSoonPlace,
-	start: number
+	start: number,
+	generatedUtc?: number
 ): { end: number | null; peakMmH: number | null } {
 	const from = place.startUtc;
 	const stepS = (place.intervalMinutes ?? 0) * 60;
 	const rates = place.rate5mMmH ?? [];
-	if (from == null || stepS <= 0 || !rates.length) return { end: place.rainEndsUtc, peakMmH: place.maxMmH };
+	const measured =
+		place.wetNow && generatedUtc !== undefined && start <= generatedUtc ? (place.radarMmH ?? 0) : 0;
+	if (from == null || stepS <= 0 || !rates.length)
+		return { end: place.rainEndsUtc, peakMmH: Math.max(measured, place.maxMmH ?? 0) || null };
 	const wet = (i: number) => (rates[i] ?? 0) > WET_FROM_MM_H;
 	let first = Math.max(0, Math.floor((start - from) / stepS));
 	if (!wet(first) && wet(first + 1)) first++;
 	// Under the wet rate, the API still gives an end when the radar beside sees the rain: the step is wet all the same.
-	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: null };
+	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: measured || null };
 	let last = first;
 	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++)
 		if (wet(i)) last = i;
 	return {
 		end: last >= rates.length - 1 ? null : from + (last + 1) * stepS,
-		peakMmH: Math.max(0, ...rates.slice(first, last + 1)) || null
+		peakMmH: Math.max(measured, ...rates.slice(first, last + 1)) || null
 	};
 }
 

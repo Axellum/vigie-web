@@ -323,8 +323,8 @@ can be sent), the server reads the API's `GET /v1/rain/soon` for the places that
 100 cells in one request: the requests depend on the places followed, not on the visitors (2,000 rules on 1,000 cells
 made 10 requests in a test). It tells:
 
-- once per shower: rain that starts after at least 30 minutes of dry readings, when its start comes within the rule's
-  lead time (15 minutes by default; 5, 10, 15, 20 or 30); not again while it rains; a new rule does not tell the rain
+- once per shower: rain of 2 mm/h or more (moderate) that starts after at least 30 minutes of readings with none in
+  sight, when its start comes within the rule's lead time (15 minutes by default; 5, 10, 15, 20 or 30); lighter rain is not told; a new rule does not tell the rain
   already in view;
 - never from a place the API could not read (`unknown`: the rule shows as paused, and its dry spell starts again), from
   a place outside the nowcast (`outside`), or from a reading older than 10 minutes;

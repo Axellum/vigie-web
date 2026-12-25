@@ -516,7 +516,7 @@ const answer = (req, res) => {
 		return;
 	}
 	// The rain soon of the alerts (`/v1/rain/soon`, ADR 0063 of the API): the answer made by the API's own code, its steps moved to
-	// the current 5-minute boundary and read now (so Lorient's shower always starts in 5 to 10 minutes); a cell it does not hold is
+	// the current 5-minute boundary and read now (so Lorient's rain always starts in 5 to 10 minutes, and reaches 2 mm/h 5 minutes later); a cell it does not hold is
 	// `outside`. 1 to 100 places, in the order asked, as the API.
 	if (url.pathname === '/v1/rain/soon') {
 		const at = url.searchParams.getAll('at').map((v) => v.split(',').map(Number));
