@@ -326,6 +326,16 @@ export interface PointWeather {
 		attribution: string | null;
 	} | null;
 	/**
+	 * The fog the nearest usable ground station measures (vigie-api ADR 0123), only when it measures some: null says nothing,
+	 * neither "no fog" nor why. A measure at the station, never a forecast. Absent from an older answer.
+	 */
+	measuredFog?: {
+		distanceKm: number;
+		/** When it was measured (epoch seconds UTC), and how long the API says it may be shown. */
+		measuredUtc: number;
+		maxAgeMinutes: number;
+	} | null;
+	/**
 	 * What Météo-France's AROME-PI model forecasts for the next hours, as levels (France only, null elsewhere). A model
 	 * forecast, never a warning: the API keeps it out of the local alert level.
 	 */

@@ -1196,6 +1196,28 @@ const answer = (req, res) => {
 				radar_near_mm_h: dijon ? 2 : 0
 			};
 		}
+		// Reims (a place no other test asks for): the point recorded at Chamonix, with a fog made up for the test, measured 8 km away
+		// 10 minutes before the answer (vigie-api ADR 0123; e2e/measured-fog.spec.ts). No recorded answer has one.
+		if (Math.abs(lat - 49.25) < 0.01 && Math.abs(lon - 4.05) < 0.01)
+			body = {
+				...read('point-chamonix.json'),
+				measured_fog: {
+					status: 'fog',
+					station_id: '00000000',
+					station_name: 'TEST STATION',
+					station_alt_m: 95,
+					distance_km: 8.2,
+					visibility_m: 300,
+					measured_utc: read('point-chamonix.json').server_utc - 600,
+					stale: false,
+					fog_below_m: 1000,
+					max_distance_km: 20,
+					max_altitude_gap_m: 50,
+					max_age_minutes: 30,
+					derived: ['status', 'distance_km'],
+					attribution: 'Source: Météo-France, observations infrahoraires 6 min (Licence Ouverte 2.0)'
+				}
+			};
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.

@@ -5,6 +5,7 @@ import { geometryBox } from './geo';
 import { asLevel } from './levels';
 import { avalancheStatusFromApi } from './avalanches';
 import { droughtStatusFromApi } from './drought';
+import { measuredFogFromApi } from './measuredFog';
 import type {
 	AirHourlyPoint,
 	BeachFlag,
@@ -588,6 +589,7 @@ export function pointFromApi(body: unknown): PointWeather {
 			radarMmH: num(rain.radar_mm_h),
 			radarNearMmH: num(rain.radar_near_mm_h)
 		},
+		measuredFog: measuredFogFromApi(p.measured_fog),
 		shortTerm: shortTerm && {
 			runUtc: num(shortTerm.run_utc),
 			gust: {

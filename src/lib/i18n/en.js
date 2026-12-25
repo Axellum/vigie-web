@@ -727,6 +727,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.seaRetry': 'Try again',
 	'near.marine': 'Sea conditions (waves, swell, current)',
 	'w.now': 'Now',
+	'w.fog': 'Fog measured {km} km away, at {time}',
+	'w.fogNear': 'Fog measured less than 1 km away, at {time}',
 	'w.feels': 'feels like {t}',
 	'w.wind': 'Wind',
 	'w.gust': 'gusts {v}',

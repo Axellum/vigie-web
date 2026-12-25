@@ -9,6 +9,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
+	import FogLine from '#lib/components/FogLine.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
@@ -361,6 +362,7 @@
 							{/if}
 						</div>
 					</div>
+					<FogLine {lang} weather={w} />
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
 				{:else if s.weather}

@@ -16,6 +16,7 @@
 	import NearSky from '#lib/components/NearSky.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import FogLine from '#lib/components/FogLine.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import TideCurve from '#lib/components/TideCurve.svelte';
@@ -330,6 +331,8 @@
 				</div>
 			{/if}
 		</div>
+		<!-- In a row of « Le Lieu », the page says it already, under its sentence. -->
+		{#if !flat}<FogLine {lang} weather={w} />{/if}
 		{#if w.daily.some((d) => d.date > todayAt(w, s.now))}
 			<ul class="days">
 				{#each w.daily.filter((d) => d.date > todayAt(w, s.now)).slice(0, 3) as d (d.date)}
@@ -383,6 +386,7 @@
 			measured={s.nearestMeasured}
 			now={s.now}
 			fine={s.shownFine}
+			fog={false}
 			parts={topic
 				? ['now', 'rain', 'ensemble', 'charts', 'days']
 				: ['now', 'rain', 'ensemble', 'charts', 'days', 'river']}

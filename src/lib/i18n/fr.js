@@ -739,6 +739,8 @@ export default {
 	'near.seaRetry': 'Réessayer',
 	'near.marine': 'Conditions en mer (vagues, houle, courant)',
 	'w.now': 'Maintenant',
+	'w.fog': 'Brouillard mesuré à {km} km, à {time}',
+	'w.fogNear': 'Brouillard mesuré à moins de 1 km, à {time}',
 	'w.feels': 'ressenti {t}',
 	'w.wind': 'Vent',
 	'w.gust': 'rafales {v}',
