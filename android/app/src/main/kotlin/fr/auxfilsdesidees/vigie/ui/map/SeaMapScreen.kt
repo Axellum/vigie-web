@@ -236,6 +236,7 @@ fun SeaMapScreen(
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
   val tide by viewModel.tideField.state.collectAsStateWithLifecycle()
+  val tideOnNow by rememberUpdatedState(tide.on)
   val routeState by viewModel.route.collectAsStateWithLifecycle()
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -417,6 +418,8 @@ fun SeaMapScreen(
     if (covers[part] == cover) return
     if (cover == null) covers.remove(part) else covers[part] = cover
     tidePainter?.placeAgain()
+    // The towns too, at the rest of the map that follows a drawing: one that the panel hid comes back.
+    if (tideOnNow) map?.triggerRepaint()
   }
   LaunchedEffect(mapView) {
     mapView.addOnDidFinishRenderingFrameListener { _, _, _ -> if (styleNow != null) timing.mark("first frame with the style") }
@@ -426,7 +429,9 @@ fun SeaMapScreen(
       val s = styleNow ?: return@addOnDidBecomeIdleListener
       val c = m.cameraPosition
       val extra = extraPlacesNow
-      val seen = listOf(s, c.target, c.zoom, extra.size)
+      // With the tides, whose labels are placed again around the panels, a town that a panel hid comes back once it is folded.
+      val panels = if (tideOnNow) covers.values.toSet() else emptySet()
+      val seen = listOf(s, c.target, c.zoom, extra.size, panels)
       if (seen == townsSeen[0]) return@addOnDidBecomeIdleListener
       townsSeen[0] = seen
       viewModel.townWeather.towns(
@@ -522,6 +527,7 @@ fun SeaMapScreen(
   LaunchedEffect(ui.backgroundFailed) { if (ui.backgroundFailed != null) note = Note(resources.getString(R.string.map_background_failed), null) }
   val starredPins = remember(ui.activity, followedSpots, keptNearby) { if (ui.activity == MapActivity.Ski) keptNearby.toSet() else followedSpots }
   // While the tides are on, the other layers step back, their choices kept: the colours and the lines of the sea are read alone.
+  // The towns stay: they are on the land, and make room for the labels of the ports.
   // Not over a trip, whose form and summary take the place of their bar: nothing would bring the others back.
   val alone = tide.alone && !routeState.active
   // The radar's bar goes with its images: they do not run on unseen.
@@ -535,7 +541,7 @@ fun SeaMapScreen(
   LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
   // layer turned on over a trip, where nothing is held back: for these tides only.
-  val chosenLayers = listOf(weather.rain, weather.wind, flow.on, towns.on)
+  val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
   var layersBefore by remember { mutableStateOf(chosenLayers to ui.activity) }
   LaunchedEffect(chosenLayers, ui.activity) {
     val (before, activity) = layersBefore
@@ -562,7 +568,7 @@ fun SeaMapScreen(
   }
   // The towns' pills at the moment chosen; none while the layer is off.
   val pills = remember(towns) { towns.pills }
-  LaunchedEffect(style, pills, alone) { style?.let { MapLayers.showTowns(it, pills.takeUnless { alone }, context) } }
+  LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
   // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
   // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
   // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
@@ -895,7 +901,7 @@ fun SeaMapScreen(
     ) {
       val rainShown = weather.rain && weather.area != null && !alone
       val meteo = WeatherWords.meteoFranceLayers(rain = rainShown, wind = weather.wind && !alone, flow = flowGrids != null)
-      val townsShown = towns.on && towns.near && !alone
+      val townsShown = towns.on && towns.near
       // Beaches and ski areas among the towns' pills are OpenStreetMap's and the IGN's: credited whatever the base map.
       val placesShown = townsShown && extraPlaces.isNotEmpty()
       val piaf = rainShown && weather.radar?.hasNowcast == true
@@ -982,7 +988,8 @@ fun SeaMapScreen(
           if (menuOpen && !wide) menu(Modifier.align(Alignment.End))
           Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).onGloballyPositioned { setCover(LEFT, it.cover()) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              if (townsShown && towns.moment > 0) {
+              // Said as well while the tides are of another hour: the towns keep the moment of their own bar.
+              if (townsShown && (towns.moment > 0 || (tide.on && tide.chosen != null))) {
                 TownMomentBadge(towns) {
                   menuOpen = true
                   page = MenuPage.Towns

@@ -185,7 +185,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   carry their own hours or range, and a touch on one opens its curve. The bar at the foot says it in one sentence, with the
   key, ▶ and the slider (hour by hour, two days). Its « i » opens the page of the menu: what the weather adds at the tide
   gauges, why the tide is this strong (the Moon and the Sun seen from above) and two weeks of estimated coefficients,
-  which are not the official ones of the SHOM. While the tides are drawn the other layers step back, « Les remettre »
+  which are not the official ones of the SHOM. While the tides are drawn the other layers but the towns step back, « Les remettre »
   brings them back, and none of the choices kept on the phone change; turned on from close, the map steps back to show a
   whole sea. Everything is worked out on the phone from the grid (FES2022, AVISO), away from the main thread.
 - The hours tab: for today, the 24 hours from now; for the next two days, from 6 h. Rows: sky, temperature, rain and

@@ -106,14 +106,16 @@ internal object TownPicker {
     return Candidate(name, name, lat, lon, 1e6 + level * 1e4 + (if (typo.contains("capitale")) 0 else 5000))
   }
 
+  /** What the band of a beach or of a ski area adds to the width of its pill, dp (the card's `PLACE_MARK_W`). */
+  const val MARK_W = 25f
+
   /** The width of a pill with what it shows, dp (the drawing's own measures, a little generous), or of its name when wider. */
   fun pillWidth(r: TownReading?, name: String, kind: TownKind = TownKind.Town): Float {
-    var w = 62f
+    var w = 62f + (if (kind == TownKind.Town) 0f else MARK_W)
     if (r?.tempMin != null) w += 22
     if (r != null && TownWeather.rainShown(r)) w += 36
     if (r?.wind != null) w += 34
-    val extraIcon = if (kind != TownKind.Town) 13f else 0f
-    return max(w, min(150f, name.length * 6.6f + 8)) + extraIcon
+    return max(w, min(150f, name.length * 6.6f + 8))
   }
 
   /** A point on the screen, dp. */
@@ -313,7 +315,9 @@ internal object TownPicker {
 /**
  * A town's pill, drawn as the site draws it (`.vigie-town` of `MapView.svelte`, the sketch B chosen on 2026-11-28): the icon of
  * the sky and the temperature in its colour in a dark pill; the lowest of the day for a day; a drop and the millimetres when it
- * rains in the next hours, the gust and where it blows when it is strong; the town's name under it. The card's dark palette
+ * rains in the next hours, the gust and where it blows when it is strong; the town's name under it. A beach and a ski area start
+ * with a band of a colour of their own, as on the Home Assistant card (`PLACE_MARKS`): a white flag on blue, snowy peaks. The flag
+ * is no bathing flag: the list has not its colour, and none is drawn that could be read as one. The card's dark palette
  * ([BoardPalette.Dark]); drawn at the screen's density, which MapLibre reads from the bitmap. Its point is [OFFSET] dp above the
  * bottom of the picture.
  */
@@ -335,8 +339,26 @@ internal object TownPillArt {
 
   private val DROP by lazy { PathParser.createPathFromPathData("M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z") }
   private val ARROW by lazy { PathParser.createPathFromPathData("M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z") }
-  private val WAVES by lazy { PathParser.createPathFromPathData("M1 6 Q3.5 3.5 6 6 T11 6 M1 10 Q3.5 7.5 6 10 T11 10") }
-  private val MOUNTAIN by lazy { PathParser.createPathFromPathData("M1 12 L5.5 3 L9 9 L10.5 6.5 L13.5 12 Z") }
+  // The marks of the card, each path with its colour and the width of its stroke: the pole and the cloth of a flag; the far peak, the
+  // near one and the foot of its snow. In boxes of 14 x 15 and 20 x 15.
+  private class Stroke(data: String, val colour: Int, val width: Float, val filled: Boolean = true) {
+    val path: android.graphics.Path by lazy { PathParser.createPathFromPathData(data) }
+  }
+
+  private const val WHITE = 0xFFFFFFFF.toInt()
+  private const val BEACH_BAND = 0xFF1D86C4.toInt()
+  private const val SKI_BAND = 0xFF5C7BB0.toInt()
+  private const val FAR_PEAK = 0xFFB9C8E2.toInt()
+  private val FLAG = listOf(Stroke("M2.6 13.6V1.6", WHITE, 1.7f, filled = false), Stroke("M3 2L12.8 5 3 8.6Z", WHITE, 0.8f))
+  private val PEAKS =
+    listOf(
+      Stroke("M8.6 14L13.8 5.8 19 14Z", FAR_PEAK, 0.9f),
+      Stroke("M1 14L7.6 2.2 13.6 14Z", WHITE, 0.9f),
+      Stroke("M7.6 2.4L5 7 6.6 8 7.7 6.9 8.9 8.1 10 7.1Z", SKI_BAND, 0f),
+    )
+
+  /** The width of the band at the head of a pill, dp. */
+  private const val BAND = 26f
   private val medium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
   fun draw(town: TownInView, r: TownReading, density: Float, densityDpi: Int): Bitmap {
@@ -348,15 +370,15 @@ internal object TownPillArt {
     val wind = r.wind?.let { paint(11.5f * d, medium, (P.stripTone(Step.Wind, it) ?: P.t2).toArgb()) to Units.windFigure(it) }
     // The pill's row: padding 3, icon 24, the temperature, then each part 3 apart; a part with a rule before it (margin 2, rule 1, padding 4).
     val part = (3 + 2 + 1 + 4 + 10 + 1) * d
-    var pillW = (3 + 24 + 3) * d + temp.measureText(tempText) + 8 * d
+    val head = (if (town.kind == TownKind.Town) 3f else 3f + TownPicker.MARK_W) * d
+    var pillW = head + (24 + 3) * d + temp.measureText(tempText) + 8 * d
     low?.let { (p, s) -> pillW += 3 * d + p.measureText(s) }
     rain?.let { (p, s) -> pillW += part + p.measureText(s) }
     wind?.let { (p, s) -> pillW += part + p.measureText(s) }
     val namePaint = paint(11.5f * d, medium, INK)
     val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
     val nameW = namePaint.measureText(name)
-    val kindIconW = if (town.kind != TownKind.Town) 13f * d else 0f
-    val inner = max(pillW, nameW + kindIconW)
+    val inner = max(pillW, nameW)
     val m = MARGIN * d
     val width = ceil(inner + 2 * m).toInt()
     val height = ceil((PILL + 1 + NAME) * d + 2 * m).toInt()
@@ -368,9 +390,11 @@ internal object TownPillArt {
     val pill = RectF(left + d / 2, top + d / 2, left + pillW - d / 2, top + PILL * d - d / 2)
     val radius = PILL * d / 2
     canvas.drawRoundRect(pill, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FILL; setShadowLayer(1.5f * d, 0f, d, SHADOW) })
-    canvas.drawRoundRect(pill, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LINE; style = Paint.Style.STROKE; strokeWidth = d })
     val cy = top + PILL * d / 2
-    var x = left + 3 * d
+    if (town.kind != TownKind.Town) band(canvas, town.kind, pill, radius, cy, d)
+    val edge = when (town.kind) { TownKind.Town -> LINE; TownKind.Beach -> BEACH_BAND; TownKind.SkiArea -> SKI_BAND }
+    canvas.drawRoundRect(pill, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = edge; style = Paint.Style.STROKE; strokeWidth = d })
+    var x = left + head
     CanvasDrawScope().draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(width.toFloat(), height.toFloat())) {
       familyIcon(r.kind, x + 12 * d, cy, 24 * d, P, fr.auxfilsdesidees.vigie.data.IconStyle.Meridien)
     }
@@ -387,31 +411,40 @@ internal object TownPillArt {
       glyph(canvas, ARROW, 16f, 16f, x, cy, d, p.color, r.windDeg?.let { TownWeather.windStep(it) + 180f })
       write(canvas, s, p, x + 11 * d, cy)
     }
-    // The name under the pill, preceded by waves (beach) or a peak (ski area), haloed to read on any background.
+    // The name under the pill, haloed to read on any background.
     val nameY = top + (PILL + 1) * d + NAME * d / 2 - (namePaint.ascent() + namePaint.descent()) / 2
-    val rowW = kindIconW + nameW
-    val startX = (width - rowW) / 2
-    if (town.kind != TownKind.Town) {
-      val path = if (town.kind == TownKind.Beach) WAVES else MOUNTAIN
-      val iconColor = if (town.kind == TownKind.Beach) P.rain.toArgb() else INK
-      canvas.save()
-      canvas.translate(startX, top + (PILL + 1.5f) * d)
-      canvas.scale(0.8f * d, 0.8f * d)
-      canvas.drawPath(
-        path,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-          color = iconColor
-          style = if (town.kind == TownKind.Beach) Paint.Style.STROKE else Paint.Style.FILL
-          strokeWidth = 1.6f
-          strokeCap = Paint.Cap.ROUND
-        },
-      )
-      canvas.restore()
-    }
-    val nameX = startX + kindIconW
+    val nameX = (width - nameW) / 2
     canvas.drawText(name, nameX, nameY, TextPaint(namePaint).apply { color = SURFACE; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
     canvas.drawText(name, nameX, nameY, namePaint)
     return bitmap
+  }
+
+  /** The band of a beach or of a ski area over the left end of its [pill], with its mark. */
+  private fun band(canvas: Canvas, kind: TownKind, pill: RectF, radius: Float, cy: Float, d: Float) {
+    val beach = kind == TownKind.Beach
+    canvas.save()
+    canvas.clipRect(pill.left - d, pill.top - d, pill.left + BAND * d, pill.bottom + d)
+    canvas.drawRoundRect(pill, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (beach) BEACH_BAND else SKI_BAND })
+    canvas.restore()
+    // The card's sizes: 14 dp high, a little right of the middle, where the round end leaves its room.
+    val k = 14f / 15f * d
+    val w = (if (beach) 14f else 20f) * k
+    canvas.save()
+    canvas.translate(pill.left + (BAND * d - w) / 2 + 1f * d, cy - 7f * d)
+    canvas.scale(k, k)
+    for (part in if (beach) FLAG else PEAKS) {
+      canvas.drawPath(
+        part.path,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          color = part.colour
+          strokeWidth = part.width
+          strokeCap = Paint.Cap.ROUND
+          strokeJoin = Paint.Join.ROUND
+          style = if (!part.filled) Paint.Style.STROKE else if (part.width > 0) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL
+        },
+      )
+    }
+    canvas.restore()
   }
 
   private fun paint(size: Float, face: Typeface, colour: Int) =
