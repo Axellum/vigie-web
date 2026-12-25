@@ -502,6 +502,8 @@ const DATA: Record<string, Case> = {
 	'wind.json': { url: () => '/data/wind.json?bbox=-6,41,10,52' }
 };
 const DATA_NOT_HERE: Record<string, string> = {
+	// Its reading comes with an answer that may not be usable (`getBeachTides`), not as one reading with its time.
+	'beach-tides.json': 'an old copy is kept 30 s: tested in beachTidesRoute.test.ts',
 	// Its towns are read cell by cell (`getTowns`), not as one reading with its time: an old copy of one of them is said in its
 	// answer and keeps it 30 s, tested in staleRoutes.test.ts (the answer) and vigie.test.ts (`getTowns`).
 	'towns.json': 'the towns, read cell by cell: tested elsewhere'

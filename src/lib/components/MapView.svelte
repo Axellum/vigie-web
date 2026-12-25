@@ -3341,36 +3341,79 @@
 		height: 11px;
 		fill: currentColor;
 	}
-	/* The band at the head of a beach's pill or of a ski area's, with its mark (the colours of the Home Assistant card). */
+	/* The band at the head of a beach's pill or of a ski area's (`placeBand`), the same on the Home Assistant card and in the app. */
 	:global(.vigie-town[data-place-kind='beach']) {
-		--mark: #1d86c4;
+		--mark: #2f93d6;
+		--band: #3f7f96;
 	}
 	:global(.vigie-town[data-place-kind='ski_area']) {
-		--mark: #5c7bb0;
+		--mark: #6f8fc6;
+		--band: linear-gradient(#6f8fc6, #4d6ba6);
 	}
 	:global(.vigie-town[data-place-kind] .pl) {
 		padding-left: 0;
 		border-color: var(--mark);
 	}
 	:global(.vigie-town .pm) {
+		position: relative;
 		display: flex;
 		flex: none;
 		align-items: center;
 		justify-content: center;
+		gap: 1px;
 		align-self: stretch;
-		width: 25px;
+		box-sizing: border-box;
+		width: 27px;
+		padding-left: 3px;
 		border-radius: 12px 0 0 12px;
-		background: var(--mark);
+		background: var(--band);
+		overflow: hidden;
 	}
-	:global(.vigie-town .pm svg) {
+	:global(.vigie-town[data-place-kind='ski_area'] .pm) {
+		width: 30px;
+	}
+	/* The sand, and the sea as high as the tide is full. */
+	:global(.vigie-town .pm.sea) {
+		width: 37px;
+		background: linear-gradient(#e9c47c, #d3a052);
+	}
+	:global(.vigie-town .pm > i) {
+		position: absolute;
+		inset: auto 0 0;
+		box-sizing: border-box;
+		border-top: 2px solid #eaf6ff;
+		background: linear-gradient(#3aa0e6, #1668ae);
+	}
+	:global(.vigie-town .pm > svg) {
+		position: relative;
 		display: block;
-		width: 13px;
-		height: 14px;
-		margin-left: 3px;
+		flex: none;
+		fill: none;
 	}
-	:global(.vigie-town[data-place-kind='ski_area'] .pm svg) {
-		width: 18px;
-		margin-left: 2px;
+	/* The hour of the next high or low water, or the depth of the snow, under the weather. */
+	:global(.vigie-town .pl.two) {
+		height: 40px;
+		border-radius: 14px;
+	}
+	:global(.vigie-town .pl.two .pm) {
+		border-radius: 13px 0 0 13px;
+	}
+	:global(.vigie-town .co) {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1px;
+	}
+	:global(.vigie-town .l1) {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		height: 20px;
+	}
+	:global(.vigie-town .l2) {
+		padding-left: 3px;
+		color: color-mix(in srgb, var(--ink) 88%, transparent);
+		font: 600 11.5px/13px var(--font-body);
 	}
 	:global(.vigie-town .nm) {
 		max-width: 140px;

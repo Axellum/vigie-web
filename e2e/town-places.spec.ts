@@ -113,7 +113,10 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'ski_area');
 	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\)\s: −?\d+°/);
-	await expect(pill.locator('.pl > .pm:first-child svg')).toHaveCount(1);
+	await expect(pill.locator('.pl > .pm:first-child > svg')).toHaveCount(1);
+	// The snow of the day (fixtures/ski-snow-summary.json), read once: under the weather, and in words.
+	await expect(pill.locator('.l2')).toHaveText(/^neige \d/);
+	await expect(pill).toHaveAccessibleName(/, neige au sommet \d/);
 	// Each list once a visit, whatever the moves of the map (the zooms of each kind are checked in townLayerPlaces.test.ts).
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
@@ -145,6 +148,11 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
 	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\)\s: −?\d+°/);
+	// The tide (e2e/mock-api.mjs: low water two hours ago): the sea a quarter full on the sand, rising to the hour under the weather.
+	await expect(pill.locator('.pm.sea > i')).toHaveAttribute('style', /height: ?(2|3)\d%/);
+	await expect(pill.locator('[data-way]')).toHaveAttribute('data-way', 'up');
+	await expect(pill.locator('.l2')).toHaveText(/^haute \d/);
+	await expect(pill).toHaveAccessibleName(/, la mer monte, haute à \d/);
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
 	const card = await openCard(page, 'Plage Notre-Dame', info.project.name === 'mobile');
@@ -166,6 +174,9 @@ test('a beach with no surf spot within 5 km has its pill and a card without a bu
 	const pill = place(page, 'Bains Militaires');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
+	// Hardly any tide there: the flag alone, on one line.
+	await expect(pill.locator('.pm > svg')).toHaveCount(1);
+	await expect(pill.locator('.sea, .l2')).toHaveCount(0);
 	const card = await openCard(page, 'Bains Militaires', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · plage · Bains Militaires');
 	// The card is whole (its own reading of the cell) and has no button to a page of the place.

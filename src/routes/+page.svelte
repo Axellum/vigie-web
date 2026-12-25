@@ -73,6 +73,7 @@
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
 	import { islandSentence, MARTINIQUE_BOX, sargassumText } from '#lib/sargassum.js';
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
+	import { pillLine, placeSaid } from '#lib/placeMarks.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
@@ -687,7 +688,9 @@
 			const name = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
-			return { ...p, label: pillLabel(lang, name, r) };
+			if (!p.kind) return { ...p, label: pillLabel(lang, name, r) };
+			const said = [pillLabel(lang, name, r), placeSaid(lang, p)].filter(Boolean).join(', ');
+			return { ...p, label: said, line: pillLine(lang, p) };
 		}) ?? null
 	);
 	// The short card under the pointer (not on a touch screen, where a tap opens the whole card), the whole card once clicked.

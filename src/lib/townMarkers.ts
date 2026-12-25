@@ -1,11 +1,12 @@
 // The pills of the "Weather" layer on a MapLibre map (MapView): which towns of the base map get one, where, and the names of the
 // base map they cover, which it stops writing (a pill writes its town's name under it). The towns are read from the tiles, not
 // from the labels on screen: the labels change as the pills hide them, the tiles do not. The beaches and the ski areas of the
-// API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, a band with their mark at the head of their pill; they come
-// after every town, so that they only take the room the towns leave.
+// API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, with a band at the head of their pill that
+// shows the tide or the snow (placeMarks.ts); they come after every town, so that they only take the room the towns leave.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
+import type { SnowMark, TideMark } from './placeMarks';
 import type { TownPlace, TownPlaceKind } from './townPlaces';
 import type { TownReading } from './townWeather';
 import { rainShown, TOWNS_IN_VIEW } from './townWeather';
@@ -35,6 +36,12 @@ export interface TownPill extends TownInView {
 	reading: TownReading | null;
 	/** What a screen reader says of it. */
 	label: string;
+	/** The sea at a beach at the moment shown; null or absent without a tide, or while it is not known. */
+	tide?: TideMark | null;
+	/** The snow of a ski area; null or absent while it is not known. Its depth is of today, and null on another day. */
+	snow?: SnowMark | null;
+	/** The second line of a beach or a ski area, in the page's language (`pillLine`); null or absent: a pill of one line. */
+	line?: string | null;
 }
 
 /** The zoom from which the base map names each kind of place (its `label_city`, `label_town`, `label_village` layers). */
@@ -105,8 +112,9 @@ export function placesInView(
 	}
 	return out;
 }
-/** A pill and its name under it, px: the box kept free around each when they are laid out. */
+/** A pill and its name under it, px: the box kept free around each when they are laid out; and one of two lines. */
 const PILL_H = 38;
+const PILL_TWO_H = 52;
 const PILL_GAP = 0;
 /** The town's point is under its pill, above its name (the name is 13 px high). */
 const POINT_FROM_BOTTOM = 7;
@@ -114,20 +122,41 @@ const POINT_FROM_BOTTOM = 7;
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** The width of a pill with what it shows, px (compact footprint so medium/small towns fit comfortably). */
-export function pillWidth(r: TownReading | null, name: string, kind?: TownPlaceKind): number {
-	let w = 54 + (kind ? PLACE_MARK_W : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
+export function pillWidth(
+	r: TownReading | null,
+	name: string,
+	band = 0,
+	/** The second line of a beach or a ski area. */
+	line: string | null | undefined = null
+): number {
+	let w = 54; // the icon, the temperature and the padding
 	if (r?.tempMin != null) w += 20;
 	if (r && rainShown(r)) w += 32;
 	if (r?.wind != null) w += 30;
-	return Math.max(w, Math.min(126, name.length * 5.6 + 6));
+	if (line) w = Math.max(w, line.length * 5.8 + 14);
+	return Math.max(w + band, Math.min(126, name.length * 5.6 + 6));
+}
+
+/** The width of the band at the head of a pill, px: the flag and the way of the sea, the flag alone, the peaks; 0 for a town. */
+export const bandWidth = (kind: TownPlaceKind | undefined, tide: boolean): number =>
+	!kind ? 0 : kind === 'ski_area' ? 30 : tide ? 37 : 27;
+
+/** The room a pill takes with its name, px, before what it shows is known (its largest for a beach or a ski area) or once it is. */
+function pillSize(t: TownInView | TownPill): { w: number; h: number } {
+	if (!('reading' in t))
+		return { w: pillWidth(null, t.name, bandWidth(t.kind, true)), h: t.kind ? PILL_TWO_H : PILL_H };
+	return {
+		w: pillWidth(t.reading, t.name, bandWidth(t.kind, !!t.tide), t.line),
+		h: t.line ? PILL_TWO_H : PILL_H
+	};
 }
 
 type Box = [number, number, number, number];
 const touch = (a: Box, b: Box) =>
 	a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
-const boxAt = (x: number, y: number, w: number): Box => [
+const boxAt = (x: number, y: number, { w, h }: { w: number; h: number }): Box => [
 	x - w / 2,
-	y + POINT_FROM_BOTTOM - PILL_H,
+	y + POINT_FROM_BOTTOM - h,
 	x + w / 2,
 	y + POINT_FROM_BOTTOM
 ];
@@ -197,7 +226,7 @@ export class TownMarkers {
 			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order });
 		}
 		const list = [...seen.values()].sort(byImportance);
-		return this.#layout(list, (t) => pillWidth(null, t.name, t.kind))
+		return this.#layout(list, (t) => pillSize(t))
 			.slice(0, TOWNS_IN_VIEW)
 			.map(({ town }) => {
 				const out: TownInView = {
@@ -219,13 +248,13 @@ export class TownMarkers {
 	 */
 	#layout<T extends TownInView>(
 		list: T[],
-		widthOf: (t: T) => number,
+		sizeOf: (t: T) => { w: number; h: number },
 		avoid: Box[] = []
 	): { town: T; box: Box }[] {
 		const kept: { town: T; box: Box }[] = [];
 		for (const town of list) {
 			const xy = this.map.project([town.lon, town.lat]);
-			const box = boxAt(xy.x, xy.y, widthOf(town));
+			const box = boxAt(xy.x, xy.y, sizeOf(town));
 			if (kept.some((k) => touch(k.box, box)) || avoid.some((a) => touch(a, box))) continue;
 			kept.push({ town, box });
 		}
@@ -241,7 +270,7 @@ export class TownMarkers {
 		const shown = pills
 			? this.#layout(
 					pills.filter((p) => p.reading),
-					(p) => pillWidth(p.reading, p.name, p.kind),
+					(p) => pillSize(p),
 					avoid
 				)
 			: [];
@@ -252,7 +281,7 @@ export class TownMarkers {
 			this.#markers.delete(id);
 		}
 		for (const [id, pill] of wanted) {
-			const key = `${theme}|${lang}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}`;
+			const key = `${theme}|${lang}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}|${JSON.stringify([pill.tide, pill.snow, pill.line])}`;
 			const known = this.#markers.get(id);
 			if (known?.key === key) continue;
 			const el = known?.el ?? document.createElement('button');
@@ -335,23 +364,42 @@ const ARROW = (from: number | null) =>
 		? ''
 		: `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>`;
 
+// The dark outline of the flag and of the arrow, which keeps them legible on the sand and on the water.
+const EDGE = 'stroke="#0b2b45" stroke-opacity=".75" stroke-linecap="round" stroke-linejoin="round"';
+const FLAG =
+	`<svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M2.6 14.6V1.8" ${EDGE} stroke-width="3.6"/><path d="M3 2L12.6 5.2 3 8.8Z" ${EDGE} stroke-width="2.4"/>` +
+	'<path d="M2.6 14.6V1.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M3 2L12.6 5.2 3 8.8Z" fill="#fff"/></svg>';
+const WAY_PATH = 'd="M6.5 15.5V4M2.2 8.2L6.5 3.6 10.8 8.2"';
+const way = (rising: boolean) =>
+	`<svg class="way" data-way="${rising ? 'up' : 'down'}" width="13" height="18" viewBox="0 0 13 18" aria-hidden="true"><g${rising ? '' : ' transform="rotate(180 6.5 9)"'}><path ${WAY_PATH} ${EDGE} stroke-width="5"/><path ${WAY_PATH} stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+const PEAKS = 'M9.4 15L14.8 6.4 20.5 15ZM1 15L8.3 2 14.8 15Z';
+
 /**
- * The mark at the head of the pill of a beach or of a ski area, white on a band of a colour of their own: a flag, snowy peaks. The
- * same drawing as on the Home Assistant card (`PLACE_MARKS`) and in the Android app. The flag is no bathing flag: the list has not
- * its colour, and none is drawn that could be read as one.
+ * The band at the head of the pill of a beach or of a ski area, the same drawing on the site, in the Android app and on the Home
+ * Assistant card. A beach: its flag before the sea, which stands as high on the sand as the tide is full, and the way it goes; the
+ * flag alone on a plain band where there is no tide to tell. It is no bathing flag: it is always white, the colour of the day is not
+ * known. A ski area: its peaks, white from the top as far down as the snow comes, dashed when it is not known.
  */
-export const PLACE_MARK: Record<TownPlaceKind, string> = {
-	beach:
-		'<svg viewBox="0 0 14 15" aria-hidden="true"><path d="M2.6 13.6V1.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M3 2L12.8 5 3 8.6Z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>',
-	ski_area:
-		'<svg viewBox="0 0 20 15" aria-hidden="true"><path d="M8.6 14L13.8 5.8 19 14Z" fill="#b9c8e2" stroke="#b9c8e2" stroke-width=".9" stroke-linejoin="round"/><path d="M1 14L7.6 2.2 13.6 14Z" fill="#fff" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M7.6 2.4L5 7 6.6 8 7.7 6.9 8.9 8.1 10 7.1Z" fill="#5c7bb0"/></svg>'
-};
-/** What the band adds to the width of a pill, px. */
-const PLACE_MARK_W = 25;
+export function placeBand(kind: TownPlaceKind, p: Pick<TownPill, 'tide' | 'snow'>): string {
+	if (kind === 'beach')
+		return p.tide
+			? `<span class="pm sea"><i style="height:${Math.round(12 + p.tide.full * 76)}%"></i>${FLAG}${way(p.tide.rising)}</span>`
+			: `<span class="pm">${FLAG}</span>`;
+	const fill = p.snow?.fill;
+	const peaks =
+		fill == null
+			? `<path d="${PEAKS}" stroke="#dfe7f5" stroke-width="1.3" stroke-dasharray="2.2 1.6" stroke-linejoin="round"/>`
+			: `<path d="${PEAKS}" fill="#2c3d63" stroke="#fff" stroke-linejoin="round"/>` +
+				// A picture in the picture shows no more than its own height: the snow stops there.
+				`<svg width="21.5" height="${(1.4 + (fill > 0 ? 14 * (0.3 + 0.7 * fill) : 0)).toFixed(1)}"><path d="${PEAKS}" fill="#fff"/></svg>` +
+				'<path d="M8.3 2L14.8 15" stroke="#4d6ba6" stroke-width=".9"/>';
+	return `<span class="pm"><svg width="22" height="17" viewBox="0 0 21.5 16" aria-hidden="true">${peaks}</svg></span>`;
+}
 
 /**
  * The inside of a pill: the icon of the sky, the temperature in its colour, the rain of the next hours, a strong wind in the
- * colour of its step (the card's `pillHtml`); its name under it. A beach and a ski area have their mark first.
+ * colour of its step (the card's `pillHtml`); its name under it. A beach and a ski area have their band first (`placeBand`), and under the
+ * weather the hour of the next high or low water, or the depth of the snow.
  */
 export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
@@ -368,8 +416,11 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 		r.tempMin != null
 			? `<span class="lo" style="color:${tempColour(P, r.tempMin)}">${fmt(lang, r.tempMin)}°</span>`
 			: '';
+	const weather = `${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}`;
+	const band = pill.kind ? placeBand(pill.kind, pill) : '';
 	return (
-		`<span class="pl">${pill.kind ? `<span class="pm">${PLACE_MARK[pill.kind]}</span>` : ''}${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}</span>` +
-		`<span class="nm">${esc(pill.name)}</span>`
+		(pill.line
+			? `<span class="pl two">${band}<span class="co"><span class="l1">${weather}</span><span class="l2">${pill.line}</span></span></span>`
+			: `<span class="pl">${band}${weather}</span>`) + `<span class="nm">${esc(pill.name)}</span>`
 	);
 }

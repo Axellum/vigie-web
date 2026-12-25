@@ -628,6 +628,30 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'beaches-map.json')));
 		return;
 	}
+	// The high and low waters of the beaches (`GET /v1/beaches/tides`), around the clock of the run: low water two hours ago and high
+	// water in four hours and twelve minutes on the ocean; a few centimetres of tide on the Mediterranean.
+	if (url.pathname === '/v1/beaches/tides') {
+		const now = Math.floor(Date.now() / 1000);
+		const curve = (low, high) =>
+			Array.from({ length: 11 }, (_, i) => [i * 372 - 120, i % 2, i % 2 ? high : low]);
+		const beaches = townPlaces
+			.filter(([, , kind]) => kind === 'beach')
+			.map(([lat, lon, , placeId]) => [placeId, lat, lon, lon < 0 ? 0 : 1]);
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				status: 'ok',
+				start_utc: now,
+				end_utc: now + 54 * 3600,
+				count: beaches.length,
+				curves: [curve(-180, 200), curve(-6, 8)],
+				fields: ['place_id', 'lat', 'lon', 'curve'],
+				beaches,
+				attribution: 'Tide: FES2022b, as recorded for the tests.'
+			})
+		);
+		return;
+	}
 	// Offline French mountain refuges & shelters catalog (`GET /v1/hiking/shelters/map`, ADR 0110).
 	if (url.pathname === '/v1/hiking/shelters/map') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
