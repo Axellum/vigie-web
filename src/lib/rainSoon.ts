@@ -221,19 +221,29 @@ export function showerOf(
 	if (from == null || stepS <= 0 || !rates.length)
 		return { end: place.rainEndsUtc, peakMmH: Math.max(measured, place.maxMmH ?? 0) || null };
 	const wet = (i: number) => (rates[i] ?? 0) > WET_FROM_MM_H;
-	let first = Math.max(0, Math.floor((start - from) / stepS));
+	const startStep = Math.max(-1, Math.floor((start - from) / stepS)); // -1: before the steps
+	// The last step worth telling of this shower, and the first of the next one, told on its own.
+	let strong = startStep;
+	let next = rates.length;
+	for (let i = startStep + 1; i < rates.length; i++) {
+		if (rates[i] < TELL_FROM_MM_H) continue;
+		if ((i - strong - 1) * stepS > DRY_BEFORE_S) {
+			next = i;
+			break;
+		}
+		strong = i;
+	}
+	let first = Math.max(0, startStep);
 	if (!wet(first) && wet(first + 1)) first++;
 	// Under the wet rate, the API still gives an end when the radar beside sees the rain: the step is wet all the same.
-	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: measured || null };
-	let last = first;
-	let strong = first;
-	let next = rates.length;
-	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++) {
-		if (wet(i)) last = i;
-		if (next < rates.length || rates[i] < TELL_FROM_MM_H) continue;
-		if ((i - strong - 1) * stepS > DRY_BEFORE_S) next = i;
-		else strong = i;
+	if (!wet(first) && place.rainEndsUtc === null) {
+		// The radar is ahead of the forecast: the rate comes from both, the end from neither.
+		const peakMmH = measured ? Math.max(measured, ...rates.slice(first, strong + 1)) : null;
+		return { end: null, peakMmH };
 	}
+	let last = first;
+	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++)
+		if (wet(i)) last = i;
 	return {
 		end: last >= rates.length - 1 ? null : from + (last + 1) * stepS,
 		peakMmH: Math.max(measured, ...rates.slice(first, Math.min(last + 1, next))) || null

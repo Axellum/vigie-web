@@ -376,6 +376,21 @@ describe('the rain told', () => {
 		expect(showerOf(place, T + 50 * MIN)).toEqual({ end: T + 55 * MIN, peakMmH: 10 });
 	});
 
+	it('counts the 30 minutes from its last step worth telling, or from the radar’s rain', () => {
+		expect(showerOf(steps(2, 2, 2, 2, 2, 1, 1, 1, 10, 0), T).peakMmH).toBe(10);
+		const radar = (...rates: number[]) => ({ ...steps(...rates), wetNow: true, radarMmH: 4 });
+		// 35 minutes under 2 mm/h after the radar's rain: the 10 mm/h will be told on its own.
+		expect(showerOf(radar(0, 1, 1, 1, 1, 1, 1, 1, 10), T, T + MIN).peakMmH).toBe(4);
+		expect(showerOf(radar(0, 1, 1, 1, 1, 1, 1, 10), T, T + MIN).peakMmH).toBe(10);
+		// The rain starts before the steps.
+		expect(showerOf(radar(1, 1, 1, 1, 1, 1, 1, 10), T - 5 * MIN, T - MIN).peakMmH).toBe(4);
+	});
+
+	it('is as strong as what the forecast brings late behind the radar’s rain', () => {
+		const late = { ...steps(0, 0, 10, 10, 4, 0), wetNow: true, radarMmH: 4 };
+		expect(showerOf(late, T, T + MIN)).toEqual({ end: null, peakMmH: 10 });
+	});
+
 	it('begins with a step under the wet rate that the radar beside sees raining', () => {
 		const now = { ...steps(0.6, 0, 0, 12, 12, 0), rainEndsUtc: T + 5 * MIN };
 		expect(showerOf(now, T)).toEqual({ end: T + 25 * MIN, peakMmH: 12 });
