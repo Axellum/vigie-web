@@ -22,10 +22,10 @@ vi.mock('$app/env/private', () => {
 
 const T0 = Date.UTC(2026, 11, 20, 12, 0, 0);
 
-function warnings(nowS: number) {
+function warnings(nowS: number, coverage?: object[]) {
 	return {
 		type: 'FeatureCollection',
-		metadata: { server_utc: nowS },
+		metadata: { server_utc: nowS, coverage },
 		features: [
 			{
 				type: 'Feature',
@@ -108,5 +108,59 @@ describe('collectAlerts with maxAgeMs', () => {
 		const later = await collectAlerts(['FR'], new Date(), loop);
 		expect(later.alerts).toHaveLength(1);
 		expect(count('/v1/vigilances.geojson')).toBe(2);
+	});
+});
+
+describe('collectAlerts says whether the source of a warning was read again', () => {
+	let coverage: object[] | undefined;
+	let down = false;
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(T0);
+		vi.resetModules();
+		env.VIGIE_API_URL = 'https://api.vigie.example.org';
+		down = false;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string | URL) => {
+				const s = String(url);
+				if (s.includes('/v1/geojson/hazards'))
+					return Response.json({ type: 'FeatureCollection', metadata: {}, features: [] });
+				if (s.includes('/v1/vigilances/countries'))
+					return Response.json([{ country: 'FR', sources: ['meteoalarm'] }]);
+				if (s.includes('/v1/vigilances.geojson') && !down)
+					return Response.json(warnings(Math.floor(Date.now() / 1000), coverage));
+				return new Response(null, { status: 503 });
+			})
+		);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	const line = (status: string, source = 'meteoalarm') => ({ source, country: 'FR', status });
+	it.each([
+		['its source answered', [line('ok'), line('unavailable', 'vigicrues')], true],
+		['the API serves an old copy of it', [line('stale'), line('ok', 'vigicrues')], false],
+		['one of its services did not answer', [line('ok'), line('unavailable')], false],
+		['the API says nothing of it', undefined, false]
+	])('%s', async (_, given, expected) => {
+		coverage = given;
+		const { collectAlerts } = await import('./notify');
+		const { alerts } = await collectAlerts(['FR'], new Date(), { maxAgeMs: 60_000 });
+		expect(alerts.map((a) => a.reread)).toEqual([expected]);
+	});
+
+	it('the site serves its own last copy, the API being away', async () => {
+		coverage = [line('ok')];
+		const { collectAlerts } = await import('./notify');
+		const loop = { maxAgeMs: 60_000 };
+		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(true);
+		down = true;
+		vi.setSystemTime(T0 + 120_000);
+		expect((await collectAlerts(['FR'], new Date(), loop)).alerts[0].reread).toBe(false);
 	});
 });

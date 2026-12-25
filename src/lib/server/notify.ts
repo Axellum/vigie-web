@@ -52,6 +52,11 @@ export interface Alert {
 	thread?: string;
 	/** The name of an official warning's area (a département, a river section), as the issuer gives it. */
 	area?: string | null;
+	/**
+	 * An official warning whose source answered at this reading: neither the site's copy nor the API's is an old one. Not said of
+	 * a hazard, whose list tells neither the state of its sources nor an end.
+	 */
+	reread?: boolean;
 }
 
 /** An alert's thread: its own key when it has none. */
@@ -141,11 +146,18 @@ export function resolveAlertExpiry(
 
 /** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
 export function warningAlerts(
-	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'>,
+	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'> & Partial<Pick<WarningsData, 'coverage'>>,
 	now = new Date(),
-	allowStaleSnapshot = false
+	allowStaleSnapshot = false,
+	/** The site could not read the API again and serves its last copy. */
+	stale = false
 ): Alert[] {
 	const found: Alert[] = [];
+	/** Every service of the warning's source answered the API. */
+	const answered = (source: string) => {
+		const lines = (data.coverage ?? []).filter((c) => c.source === source);
+		return lines.length > 0 && lines.every((c) => c.status === 'ok');
+	};
 	for (const w of data.warnings) {
 		const level = notifiable(w.level);
 		if (!level) continue;
@@ -166,7 +178,8 @@ export function warningAlerts(
 			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
 			// phenomenon do not. Without both, the warning is its own thread.
 			thread: areaSlug && w.phenomenon ? `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}` : key,
-			area: w.area
+			area: w.area,
+			reread: !stale && answered(w.source)
 		});
 	}
 	return found;
@@ -212,7 +225,7 @@ export async function collectAlerts(
 		try {
 			const result = await getWarnings(cc, fresh);
 			if (!result) return { found, ok: true };
-			found.push(...warningAlerts(result.value.data, now, allowStaleSnapshot));
+			found.push(...warningAlerts(result.value.data, now, allowStaleSnapshot, result.stale));
 			return { found, ok: true };
 		} catch {
 			return { found: [], ok: false };
@@ -867,6 +880,9 @@ export async function matchAndNotify(
 		// Exclude outcome = 'failed' so temporarily failed alerts can be retried.
 		const told = new Map<string, number>();
 		const going = new Map<string, number>();
+		// The same without the orange warnings the quiet hours kept: in the morning, those still in force are to be told.
+		const toldAloud = new Map<string, number>();
+		const goingAloud = new Map<string, number>();
 		const zoneIds = zones.map((z) => z.id);
 		const checkedAt = new Map(zones.map((z) => [z.id, z.checked_at ?? null]));
 		const previous = await tx<
@@ -877,28 +893,54 @@ export async function matchAndNotify(
 				thread: string | null;
 				level: Level;
 				seen_at: Date | null;
+				matched_at: Date;
+				outcome: Outcome;
 				carried: boolean;
 			}[]
 		>`
-			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at,
+			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at, a.matched_at, a.outcome,
 				a.device_id is not null and a.matched_at < z.created_at as carried
 			from zone_alerts a join zones z on z.id = a.zone_id
 			where a.zone_id = any(${zoneIds}::uuid[])
 				and a.outcome <> 'failed'`;
+		// When an orange or a red of each thread was last told: an orange kept before that has nothing more to say (the red that
+		// followed it woke the person).
+		const strongAt = new Map<string, number>();
+		for (const p of previous) {
+			if (p.outcome === 'quiet' || rank(p.level) < rank('ORANGE')) continue;
+			const g = `${p.zone_id}|${p.thread ?? p.alert_key}`;
+			strongAt.set(g, Math.max(strongAt.get(g) ?? 0, p.matched_at.getTime()));
+		}
+		const raise = (m: Map<string, number>, k: string, level: Level) =>
+			m.set(k, Math.max(m.get(k) ?? -1, rank(level)));
 		for (const p of previous) {
 			const k = `${p.zone_id}|${p.alert_key}`;
-			told.set(k, Math.max(told.get(k) ?? -1, rank(p.level)));
+			const kept =
+				p.outcome === 'quiet' &&
+				p.level === 'ORANGE' &&
+				(strongAt.get(`${p.zone_id}|${p.thread ?? p.alert_key}`) ?? 0) < p.matched_at.getTime();
+			raise(told, k, p.level);
+			if (!kept) raise(toldAloud, k, p.level);
 			const since = checkedAt.get(p.zone_id);
 			if (p.thread && p.seen_at && (!since || p.seen_at.getTime() >= since.getTime())) {
 				const g = `${p.zone_id}|${p.thread}`;
-				going.set(g, Math.max(going.get(g) ?? -1, rank(p.level)));
+				raise(going, g, p.level);
+				if (!kept) raise(goingAloud, g, p.level);
 			}
 		}
-		const fresh = pairs.filter(
-			([z, a]) =>
-				(told.get(`${z.id}|${a.key}`) ?? -1) < rank(a.level) &&
-				(going.get(`${z.id}|${threadOf(a)}`) ?? -1) < rank(a.level)
-		);
+		const isNews = (z: ZoneRow, a: Alert, byKey: Map<string, number>, byThread: Map<string, number>) =>
+			(byKey.get(`${z.id}|${a.key}`) ?? -1) < rank(a.level) &&
+			(byThread.get(`${z.id}|${threadOf(a)}`) ?? -1) < rank(a.level);
+		const quietNow = (z: ZoneRow) => z.quiet_hours && inQuietHours(z.time_zone, now);
+		// The quiet hours are over: an orange official warning they kept is told if it is still in force, once its source was
+		// read again. Until then it stays kept, and the next pass looks again.
+		const ofTheNight = (z: ZoneRow, a: Alert) =>
+			a.kind === 'VIGILANCE' &&
+			a.level === 'ORANGE' &&
+			a.reread === true &&
+			!quietNow(z) &&
+			isNews(z, a, toldAloud, goingAloud);
+		const fresh = pairs.filter(([z, a]) => isNews(z, a, told, going) || ofTheNight(z, a));
 
 		// One notification per person (an account, or a device of the app) and alert, naming every zone it falls in.
 		const owner = (z: ZoneRow) => (z.user_id ? `u:${z.user_id}` : `d:${z.device_id}`);
@@ -914,7 +956,7 @@ export async function matchAndNotify(
 			const news = group.filter((g) => g.zone.baseline_done);
 			let outcome: Outcome = 'baseline';
 			if (news.length) {
-				if (person.quiet_hours && alert.level !== 'RED' && inQuietHours(person.time_zone, now)) {
+				if (alert.level !== 'RED' && quietNow(person)) {
 					outcome = 'quiet';
 				} else if (alert.expiresAt.getTime() <= now.getTime()) {
 					// Already expired before delivery: do not queue retries.
@@ -941,7 +983,7 @@ export async function matchAndNotify(
 							outcome = excluded.outcome,
 							thread = excluded.thread,
 							seen_at = excluded.seen_at
-						where zone_alerts.outcome = 'failed'`;
+						where zone_alerts.outcome in ('failed', 'quiet')`;
 			}
 
 			const recipientKey = owner(person);

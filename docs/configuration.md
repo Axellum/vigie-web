@@ -243,7 +243,9 @@ With the two VAPID keys, it is also sent as a Web Push notification to the brows
   is sent;
 - a warning whose area takes in the circle of a zone, but not its centre, names its area and the radius
   (« Pyrénées-Atlantiques, à moins de 25 km de la zone : … »);
-- quiet hours (an option of the account, 22:00 to 07:00 in the device's time zone): only red alerts are sent;
+- quiet hours (an option of the account, 22:00 to 07:00 in the device's time zone): only red alerts are sent.
+  An orange official warning that came during them is sent once at 07:00 if it is still in force and its source was read
+  again; as long as it was not, each pass looks again. Not when a red one of the same warning was sent in the meantime;
 - 5 devices at most per account, browsers and app together; a device the push service says is gone (404, 410;
   for FCM, `UNREGISTERED`), or that fails 5 times in a row, is forgotten. A failure of the server itself (FCM
   refuses its access token) does not count against the device;

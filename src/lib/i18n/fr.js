@@ -1231,7 +1231,8 @@ export default {
 	'push.deviceAppBare': 'Appli Android',
 	'push.lastSent': 'dernier envoi',
 	'push.thisDevice': 'cet appareil',
-	'push.quiet': 'Heures calmes : de 22 h à 7 h, seulement les alertes rouges',
+	'push.quiet':
+		'Heures calmes : de 22 h à 7 h, seulement les alertes rouges ; une vigilance orange encore en cours est envoyée à 7 h',
 	'push.save': 'Enregistrer',
 	'push.saved': 'Enregistré.',
 	'push.history': 'Alertes de vos zones (30 derniers jours)',
