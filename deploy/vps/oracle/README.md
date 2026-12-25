@@ -66,8 +66,9 @@ sudo systemctl start archive-before-purge.service; journalctl -u archive-before-
 sudo systemctl enable --now archive-before-purge.timer
 ```
 
-The journal must show `done: ... new ones sent, 0 unreadable`. Nothing raises an alert if the service fails later on: its
-journal is the place to look. A file of the last ten minutes waits for the next run, as a calculation may still be adding to it.
+The journal must show `done: ... new ones sent, 0 unreadable`. The service ends in failure, after sending what it could, when
+a data folder is missing or a file still on the disk cannot be read. Nothing raises an alert then: its journal is the place to
+look. A file of the last ten minutes waits for the next run, as a calculation may still be adding to it.
 To undo (what is in the bucket stays):
 
 ```sh
@@ -232,7 +233,7 @@ The user-level units and scripts running under `vigie` on Oracle match the files
 | `systemd/surveiller-disques.service`, `.timer`    | `/etc/systemd/system/`                  | Every 15 minutes                                                                                                                                                                                                                                                                                         |
 | `surveillance/ntfy-relay/relay.py`                | `/opt/surveillance/ntfy-relay/relay.py` | vmalert to ntfy: repeats a firing `warning` every 6 h and a `critical` every hour; a `warning` goes out at low priority from 23:00 to 07:00 (Paris time), a `critical` as urgent at any hour                                                                                                             |
 | `surveillance/vmagent/scrape.yml`                 | `/opt/surveillance/vmagent/scrape.yml`  | Local scrape targets of `vmagent`                                                                                                                                                                                                                                                                        |
-| `bin/archive-before-purge`                        | `/usr/local/bin/archive-before-purge`   | Keeps, in the same bucket, the weather data erased before it is scored: **not installed yet**, see below                                                                                                                                                                                                 |
+| `bin/archive-before-purge`                        | `/usr/local/bin/archive-before-purge`   | Keeps, in the same bucket, the weather data erased before it is scored: **not installed yet**, see above                                                                                                                                                                                                 |
 | `systemd/archive-before-purge.service`, `.timer`  | `/etc/systemd/system/`                  | Every hour (at :40); **not installed yet**                                                                                                                                                                                                                                                               |
 | `data/overseas-rain-stations.csv`                 | `/usr/local/share/vigie-before-purge/`  | Météo-France stations of the overseas departments (Licence Ouverte 2.0); **not installed yet**                                                                                                                                                                                                           |
 | `tests/test_archive_before_purge.py`              | —                                       | Run by CI, with made-up data folders and a stubbed upload                                                                                                                                                                                                                                                |

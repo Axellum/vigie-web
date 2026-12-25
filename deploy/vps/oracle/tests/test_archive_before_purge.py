@@ -23,7 +23,6 @@ from typing import Any
 import unittest
 from unittest import mock
 import zipfile
-import zlib
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "archive-before-purge"
 RUN = 1_798_200_000  # 2026-12-25 12:00 UTC
@@ -89,6 +88,7 @@ class ArchiveBeforePurge(unittest.TestCase):
         npz(self.gateway / "pearp" / f"{RUN}.npz", {"geometry": npy("<f8", (1,), "d", [2.0])})
         npz(self.api / "lightning-shadow" / "2026-12-25" / f"{RUN}.npz", {"strikes": npy("<i4", (1,), "i", [3])})
         (self.api / "rain-shadow" / "2026-12-25").mkdir(parents=True)
+        (self.api / "daily-minimum-shadow").mkdir()
         (self.api / "rain-shadow" / "latest.npz").write_bytes(b"not a numbered file")
         # AROME-PI: 8 x 8 nodes at 0.01 degree from (41, -6), pooled by 4 x 4 into 2 x 2 blocks, 2 steps.
         cells = [k * 100 + j * 10 + i for k in range(2) for j in range(2) for i in range(2)]
@@ -191,22 +191,49 @@ class ArchiveBeforePurge(unittest.TestCase):
         self.assertEqual([list(tar) for tar in tars], [[name]])
         self.assertEqual(tars[0][name], shadow.read_bytes())
 
-    def test_a_damaged_stream_does_not_end_the_run(self) -> None:
-        with mock.patch.object(self.module, "aromepi_extract", side_effect=zlib.error("invalid block type")):
-            code, tars = self.run_archiver()
-        self.assertEqual((code, len(tars[0])), (0, 5))
-
     def test_dry_run_sends_and_writes_nothing(self) -> None:
         code, tars = self.run_archiver(["--dry-run"])
         self.assertEqual((code, tars), (0, []))
         self.assertFalse(self.state.exists())
 
-    def test_a_file_purged_while_reading_is_left_for_later(self) -> None:
-        (self.gateway / "aromepi" / f"{RUN}.npz").write_bytes(b"half a file")
-        code, tars = self.run_archiver()
-        self.assertEqual(code, 0)
-        self.assertNotIn(f"gateway/aromepi-stations/2026-12-25/{RUN}.npz", tars[0])
-        self.assertNotIn(f"gateway/aromepi-stations/2026-12-25/{RUN}.npz", self.state.read_text(encoding="utf-8").split())
+    def test_a_file_that_cannot_be_read_fails_the_run_after_the_others_have_left(self) -> None:
+        source = self.gateway / "aromepi" / f"{RUN}.npz"
+        name = f"gateway/aromepi-stations/2026-12-25/{RUN}.npz"
+        flat = {"geometry": npy("<f8", (6,), "d", [41.0, -6.0, 0.0, 0.0, 8, 8])}  # a step of zero: a division by zero
+        no_hail = {"geometry": npy("<f8", (6,), "d", [41.0, -6.0, 0.01, 0.01, 8, 8])}
+        for damaged in (lambda: source.write_bytes(b"half a file"), lambda: npz(source, no_hail), lambda: npz(source, flat)):
+            self.state.unlink(missing_ok=True)
+            damaged()
+            code, tars = self.run_archiver()
+            self.assertEqual((code, len(tars[0])), (1, 5))
+            self.assertNotIn(name, self.state.read_text(encoding="utf-8").split())
+        self.assertEqual(self.run_archiver()[0], 1)  # and again at the next run, as long as the file is there
+
+    def test_a_file_purged_while_reading_is_no_failure(self) -> None:
+        def purged(path: Path, epoch: int, stations: Any) -> bytes:
+            path.unlink()
+            raise FileNotFoundError(path)
+
+        with mock.patch.object(self.module, "aromepi_extract", side_effect=purged):
+            code, tars = self.run_archiver()
+        self.assertEqual((code, len(tars[0])), (0, 5))
+
+    def test_a_missing_data_folder_fails_the_run_after_the_others_have_left(self) -> None:
+        shutil.rmtree(self.gateway / "aromepi")
+        shutil.rmtree(self.api / "rain-shadow")
+        with mock.patch.object(self.module, "log") as log:
+            code, tars = self.run_archiver()
+        self.assertEqual((code, len(tars[0])), (1, 5))
+        errors = [c.args[0] for c in log.call_args_list if c.args[0].startswith("ERROR")]
+        self.assertEqual(errors, [f"ERROR: data folder not found: {path}"
+                                  for path in (self.gateway / "aromepi", self.api / "rain-shadow")])
+        self.assertEqual(self.run_archiver(["--dry-run"])[0], 1)
+
+    def test_a_missing_folder_does_not_make_what_was_sent_forgotten(self) -> None:
+        self.run_archiver()
+        (self.gateway / "pearp").rename(self.tmp / "pearp-moved")
+        self.assertEqual(self.run_archiver()[0], 1)
+        self.assertIn(f"gateway/pearp/{RUN}.npz", self.state.read_text(encoding="utf-8").split())
 
 
 if __name__ == "__main__":

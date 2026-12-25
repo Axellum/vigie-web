@@ -14,6 +14,8 @@ AROME-PI and AROME overseas maps are cut down to the rain gauges of Météo-Fran
 be about 44 and 110 GB a year. From AROME-PI only the hail, the visibility and the type of precipitation are kept (rain and
 gusts stay in the public archive of Open-Meteo); from AROME overseas, every value.
 
+A run ends in failure, after sending what it could, when a data folder is missing or a file still there cannot be read.
+
 One tar per run goes to ``archives/before-purge/<day>/`` of the bucket, through ``pousser-archive-oci`` (already installed,
 it reads the upload address from the secrets of the host). The names sent are remembered, so a file leaves once. Python 3
 standard library only: the host has no NumPy.
@@ -37,7 +39,6 @@ import tempfile
 import time
 from typing import Any, Callable
 import zipfile
-import zlib
 
 GATEWAY_DIR = "/var/lib/docker/volumes/oracle_meteo_api_data/_data"
 API_DIR = "/home/vigie/.local/share/containers/storage/volumes/vigie-api-data/_data"
@@ -51,10 +52,12 @@ SETTLE_S = 600
 # The order of the values of AROME overseas (vigie-meteo, app/aromeom_grid.py); the pressure is stored minus 1000 hPa.
 OVERSEAS_VARIABLES = ("temperature_c", "humidity_pct", "wind_kmh", "wind_direction_deg", "gust_kmh", "pressure_hpa_minus_1000",
                       "cloud_cover_pct", "precip_mm")
-BROKEN = (OSError, EOFError, ValueError, KeyError, SyntaxError, struct.error, zipfile.BadZipFile, zlib.error)
+# The folders read. One that is gone (volume moved, name changed) must not pass for "nothing new".
+GATEWAY_FOLDERS = ("aromepi", "aromeom", "pearp", "pearome", "rain-shadow")
+API_FOLDERS = ("rain-shadow", "lightning-shadow", "daily-minimum-shadow")
 
 Station = tuple[int, float, float]
-Item = tuple[str, float, Callable[[], bytes]]  # name in the tar, date of the source, what to store
+Item = tuple[str, float, Callable[[], bytes], Path]  # name in the tar, date of the source, what to store, the source
 
 
 def log(message: str) -> None:
@@ -239,7 +242,7 @@ def dated(root: Path, folder: str, prefix: str) -> list[Item]:
     items: list[Item] = []
     for day in sorted(base.iterdir()) if base.is_dir() else []:
         if day.is_dir() and not day.is_symlink():
-            items += [(f"{prefix}/{folder}/{day.name}/{p.name}", mtime_of(p), reader(p)) for p in numbered(day)]
+            items += [(f"{prefix}/{folder}/{day.name}/{p.name}", mtime_of(p), reader(p), p) for p in numbered(day)]
     return [item for item in items if time.time() - item[1] >= SETTLE_S]
 
 
@@ -249,17 +252,17 @@ def collect(gateway: Path, api: Path, gauges: list[Station], overseas: list[Stat
     for path in numbered(gateway / "aromepi"):  # 3 hours on the server
         epoch = int(path.stem)
         items.append((f"gateway/aromepi-stations/{day_of(epoch)}/{path.name}", mtime_of(path),
-                      lambda p=path, e=epoch: aromepi_extract(p, e, gauges)))
+                      lambda p=path, e=epoch: aromepi_extract(p, e, gauges), path))
     base = gateway / "aromeom"
     for run in sorted(base.iterdir()) if base.is_dir() else []:  # 12 hours
         if run.name.isdigit() and (run / "meta.json").is_file():  # `<epoch>.part` is a run being written
             epoch = int(run.name)
             items.append((f"gateway/aromeom-stations/{day_of(epoch)}/{run.name}.npz", mtime_of(run / "meta.json"),
-                          lambda p=run, e=epoch: aromeom_extract(p, e, overseas)))
+                          lambda p=run, e=epoch: aromeom_extract(p, e, overseas), run))
     for folder in ("pearp", "pearome"):  # 12 and 18 hours
-        items += [(f"gateway/{folder}/{p.name}", mtime_of(p), reader(p)) for p in numbered(gateway / folder)]
+        items += [(f"gateway/{folder}/{p.name}", mtime_of(p), reader(p), p) for p in numbered(gateway / folder)]
     items += dated(gateway, "rain-shadow", "gateway")  # 30 days and more
-    for folder in ("rain-shadow", "lightning-shadow", "daily-minimum-shadow"):
+    for folder in API_FOLDERS:
         items += dated(api, folder, "api")
     return items
 
@@ -297,34 +300,35 @@ def send(tar_path: Path, names: list[str], push: str, serial: int) -> str:
 
 def archive(args: argparse.Namespace) -> int:
     gateway, api, state_file = Path(args.gateway), Path(args.api), Path(args.state)
-    for root in (gateway, api):
-        if not root.is_dir():
-            log(f"ERROR: data folder not found: {root}")
-            return 1
+    missing = [root / folder for root, folders in ((gateway, GATEWAY_FOLDERS), (api, API_FOLDERS)) for folder in folders
+               if not (root / folder).is_dir()]
+    for path in missing:
+        log(f"ERROR: data folder not found: {path}")
     items = collect(gateway, api, load_gauges(Path(args.gauges)), load_overseas(Path(args.overseas)))
     sent = read_state(state_file)
     todo = [item for item in items if item[0] not in sent]
     if args.dry_run:
         counts: dict[str, int] = {}
-        for name, _, _ in todo:
+        for name, *_ in todo:
             kind = "/".join(name.split("/")[:2])
             counts[kind] = counts.get(kind, 0) + 1
         for kind, count in sorted(counts.items()):
             log(f"would send {count:6d}  {kind}")
         log(f"dry run: {len(todo)} of {len(items)} files would be sent, nothing was")
-        return 0
-    unread, serial = 0, 0
+        return 1 if missing else 0
+    unread: list[Path] = []
+    serial = 0
     with tempfile.TemporaryDirectory(prefix="before-purge-", dir=args.tmp) as tmp:
         tar_path = Path(tmp) / "batch.tar"
         batch: list[str] = []
         size = 0
         archive_file = tarfile.open(tar_path, "w")
         try:
-            for index, (name, mtime, produce) in enumerate(todo):
+            for index, (name, mtime, produce, source) in enumerate(todo):
                 try:
                     data = produce()
-                except BROKEN as error:  # purged since it was listed, or unreadable: the next run tries again
-                    unread += 1
+                except Exception as error:  # whatever is wrong with one file, the others still leave; the next run tries again
+                    unread.append(source)
                     log(f"WARNING: {name}: {type(error).__name__}: {error}")
                 else:
                     info = tarfile.TarInfo(name)
@@ -345,9 +349,13 @@ def archive(args: argparse.Namespace) -> int:
             return 1
         finally:
             archive_file.close()
-    write_state(state_file, sent & {name for name, _, _ in items})  # forget what the server has erased
-    log(f"done: {len(items)} files on the server, {len(todo) - unread} new ones sent, {unread} unreadable")
-    return 0
+    if not missing:  # forget what the server has erased
+        write_state(state_file, sent & {name for name, *_ in items})
+    log(f"done: {len(items)} files on the server, {len(todo) - len(unread)} new ones sent, {len(unread)} unreadable")
+    still_there = sum(source.exists() for source in unread)  # one purged while it was read is no failure
+    if still_there:
+        log(f"ERROR: {still_there} files still on the server could not be read")
+    return 1 if still_there or missing else 0
 
 
 def main(argv: list[str] | None = None) -> int:
