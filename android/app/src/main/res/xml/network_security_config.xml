@@ -2,9 +2,10 @@
 <!-- The roots the app trusts: the phone's own, and Let's Encrypt's two (ISRG Root X1 and X2, res/raw, as published on
      https://letsencrypt.org/certificates/). The site's certificate comes from Let's Encrypt; Android 7.0 does not carry
      ISRG Root X1 (it came with 7.1.1), so without them the app reached nothing there ("Pas de réponse du serveur de
-     Vigie"). Added to the phone's roots, never in place of them; nothing else changes (no clear text, no user roots). -->
+     Vigie"). Added to the phone's roots, never in place of them; no user roots. No clear text either, said here because
+     Android refuses it by itself only from version 9, and the app runs from 7.0. -->
 <network-security-config>
-    <base-config>
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/isrg_root_x1" />
