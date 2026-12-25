@@ -368,7 +368,7 @@
 		if (!route.saveError) return null;
 		if (route.saveError === 'full') return tr('route.saveErr.full');
 		if (route.saveError === 'invalid') return tr('route.saveErr.invalid');
-		if (route.saveError === 'slow') return tr('error.tooMany');
+		if (route.saveError === 'slow') return tr('route.saveErr.slow');
 		if (route.saveError === 'unauthorized') return tr('route.saveErr.signedOut');
 		return tr('route.saveErr.failed');
 	});

@@ -2076,6 +2076,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.savedCannotSave': 'This temporary preview cannot be saved.',
 	'route.saveErr.full': 'You already have the maximum number of routes. Delete one, then try again.',
 	'route.saveErr.invalid': 'The Vigie server refused this route: it cannot be saved as it is.',
+	'route.saveErr.slow': 'Too many requests for now. Try again later.',
 	'route.saveErr.signedOut': 'Your session has expired: sign in again to save this route.',
 	'route.saveErr.failed': 'This route could not be saved. Try again.',
 	'route.savedDelete': 'Delete',

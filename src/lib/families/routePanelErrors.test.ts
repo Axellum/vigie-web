@@ -83,8 +83,20 @@ describe('the words of a route that could not be saved', () => {
 			'ne peut pas être enregistré tel quel',
 			'cannot be saved as it is'
 		],
-		['HTTP 429', 429, null, 'Trop de demandes', 'Too many requests'],
-		['slow', 400, { error: 'slow' }, 'Trop de demandes', 'Too many requests'],
+		[
+			'HTTP 429',
+			429,
+			null,
+			'Trop de demandes pour le moment. Réessayez plus tard.',
+			'Too many requests for now. Try again later.'
+		],
+		[
+			'slow',
+			400,
+			{ error: 'slow' },
+			'Trop de demandes pour le moment. Réessayez plus tard.',
+			'Too many requests for now. Try again later.'
+		],
 		['signed out', 401, { error: 'unauthorized' }, 'Votre session a expiré', 'Your session has expired'],
 		['a fault', 500, { message: 'Internal Error' }, 'n’a pas pu être enregistré', 'could not be saved'],
 		['a code it does not know', 400, { error: 'other' }, 'n’a pas pu être enregistré', 'could not be saved']

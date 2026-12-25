@@ -642,6 +642,23 @@ describe('RouteFamily, a route that cannot be saved', () => {
 		expect(rf.saveError).toBeNull();
 	});
 
+	it('forgets that the number is reached once a saved route is deleted, not when the deletion fails', async () => {
+		const rf = await planned(full(), new Response(null, { status: 500 }), Response.json({ routes: [] }));
+		await rf.saveCurrentRoute('Home');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBe('full');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBeNull();
+	});
+
+	it('keeps another reason when a saved route is deleted', async () => {
+		const refused = Response.json({ error: 'invalid' }, { status: 400 });
+		const rf = await planned(refused, Response.json({ routes: [] }));
+		await rf.saveCurrentRoute('Home');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBe('invalid');
+	});
+
 	it('keeps it when only the departure or the weather changes', async () => {
 		const rf = await planned(full());
 		await rf.saveCurrentRoute('Home');

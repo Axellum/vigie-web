@@ -441,7 +441,7 @@ export class RouteFamily {
 	} | null>(null);
 	/**
 	 * Why the route shown could not be saved: the server's code (`full`, `invalid`…), `slow` (too many requests), `unauthorized`
-	 * (signed out) or `save_failed`. Null once the route is no longer the one that failed.
+	 * (signed out) or `save_failed`. Null once the route is no longer the one that failed, or once a deletion made room (`full`).
 	 */
 	readonly saveError = $derived.by((): string | null => {
 		const failed = this.#saveFailure;
@@ -1294,6 +1294,8 @@ export class RouteFamily {
 		const body = (await res.json()) as { routes: SavedRouteDto[] };
 		this.savedRoutes = body.routes ?? [];
 		if (this.activeSavedRouteId === routeId) this.activeSavedRouteId = null;
+		// There is room again: the reason is no longer true.
+		if (this.#saveFailure?.code === 'full') this.#saveFailure = null;
 	}
 
 	async upsertSchedule(routeId: string, schedule: ScheduleUpsertInput): Promise<boolean> {
