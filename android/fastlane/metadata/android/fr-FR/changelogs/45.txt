@@ -1,0 +1,6 @@
+• Widgets : les prochaines heures visibles sans défiler, l'heure du relevé, et un aperçu dans la liste.
+• Widgets : l'appli dit comment les garder à jour en économie de batterie.
+• Trajets habituels : enregistrés même sans alerte, avec la raison si ça échoue.
+• Trajets : un seul appui pour écrire une ville ; hors de France, l'appli le dit.
+• Noms de lieux et de trajets entiers.
+• Vigilance sur un trajet : couleur et texte plus clairs.
