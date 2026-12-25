@@ -14,15 +14,17 @@
 	{#if lang === 'fr'}
 		<p>
 			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous allumez la
-			cloche d'un lieu dans l'appli Android&nbsp;: voir <a href="#appli">plus bas</a>. Cette page dit ce que
-			le site garde sur les personnes qui ont un compte. Un compte se crée avec votre adresse e-mail (un code
-			qu'on vous y envoie) ou votre compte Google, ou sur invitation.
+			cloche d'un lieu ou gardez un trajet régulier dans l'appli Android&nbsp;: voir
+			<a href="#appli">plus bas</a>. Cette page dit ce que le site garde sur les personnes qui ont un compte.
+			Un compte se crée avec votre adresse e-mail (un code qu'on vous y envoie) ou votre compte Google, ou sur
+			invitation. Pour le supprimer&nbsp;: <a href="#delete-account">comment faire</a>.
 		</p>
 		<h2>Ce qui est gardé</h2>
 		<ul>
 			<li>
-				<b>Votre compte</b>&nbsp;: le nom que vous avez choisi (pas forcément le vrai), la langue du site, les
-				unités choisies (température, vent, hauteurs), la date de création et la date de dernière utilisation.
+				<b>Votre compte</b>&nbsp;: un nom, que vous pouvez changer (au départ, ce qui précède le @ de votre
+				adresse, ou celui que vous avez choisi), la langue du site, les unités choisies (température, vent,
+				hauteurs), la date de création et la date de dernière utilisation.
 			</li>
 			<li>
 				<b>Votre adresse e-mail</b>&nbsp;: celle avec laquelle vous vous connectez, et la date où elle a été
@@ -44,8 +46,10 @@
 				partie secrète reste sur votre appareil&nbsp;; le site ne la voit jamais.
 			</li>
 			<li>
-				<b>Vos sessions</b>&nbsp;: une empreinte (SHA-256) du jeton de connexion de chaque appareil, et sa
-				date de fin. Le jeton lui-même n'est que dans le cookie de votre navigateur.
+				<b>Vos sessions</b>&nbsp;: une empreinte (SHA-256) du jeton de connexion de chaque appareil, si c'est
+				un navigateur ou l'appli Android, pour l'appli la marque et le modèle du téléphone, et ses dates de
+				création, de dernière utilisation et de fin. Le jeton lui-même n'est que dans le cookie de votre
+				navigateur, ou dans l'appli.
 			</li>
 			<li>
 				<b>Vos zones</b>&nbsp;: leur nom, leur forme (un point et un rayon, les coins d'une zone dessinée,
@@ -56,14 +60,16 @@
 			</li>
 			<li>
 				<b>Vos trajets réguliers</b>&nbsp;: si vous enregistrez un trajet pour recevoir une alerte avant le
-				départ, le site garde le nom, le mode (voiture, vélo, pied), les points d'étape nécessaires au calcul
-				de l'itinéraire et de sa météo, le tracé simplifié, les points d'échantillonnage arrondis à la grille
-				météo (seules ces mailles arrondies sont envoyées à l'API Vigie), les horaires et seuils choisis,
-				ainsi que les déclenchements des 30 derniers jours. Chaque trajet reste strictement privé (<code
-					>is_private = true</code
-				>, jamais exposé publiquement). Quand vous cherchez une adresse ou collez un lien Google Maps sur le
-				mode « Trajet », la requête passe en <code>POST</code> par le serveur sans aucune journalisation des adresses
-				ou liens.
+				départ, le site garde le nom, le mode (voiture, vélo, pied), les étapes, le tracé simplifié, des
+				points le long du tracé pour la météo (seules les mailles arrondies de la grille météo sont envoyées à
+				l'API Vigie), les horaires et seuils choisis, ainsi que les déclenchements des 30 derniers jours.
+				Chaque trajet reste strictement privé (<code>is_private = true</code>, jamais exposé publiquement).
+				Quand vous cherchez une adresse ou collez un lien Google Maps sur le mode « Trajet », la requête passe
+				en <code>POST</code> par le serveur sans aucune journalisation des adresses ou liens. Les étapes sont gardées
+				à l'endroit exact que vous donnez, avec leur nom ou leur adresse, et non arrondies comme vos lieux&nbsp;:
+				un départ peut être votre domicile. Pour trouver une adresse ou calculer un trajet, le serveur envoie l'adresse
+				ou les étapes à l'IGN (Géoplateforme) ou, pour certains trajets à vélo, à openrouteservice, sans dire qui
+				demande&nbsp;; il garde la réponse en mémoire un jour.
 			</li>
 			<li>
 				<b>Vos lieux et votre page</b>&nbsp;: les lieux que « Ma page » garde pour vous (un nom, un point
@@ -111,8 +117,9 @@
 			</li>
 		</ul>
 		<p>
-			Pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni partagée, ni utilisée
-			pour de la publicité ou de la mesure d'audience.
+			Pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni utilisée pour de la
+			publicité ou de la mesure d'audience. Elles ne partent que vers les services cités sur cette page, pour
+			ce qui y est dit.
 		</p>
 		<p>
 			Un code part par Brevo, le service d'envoi d'e-mails du site, qui voit votre adresse, le message et
@@ -162,11 +169,13 @@
 		<p>
 			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue quand l'appli
 			s'ouvre, puis toutes les cinq minutes tant qu'elle reste à l'écran et quand vous actualisez la page,
-			jamais en arrière-plan. Elle ne quitte le téléphone qu'arrondie à environ un kilomètre, pour lire la
-			météo de ce point et le nom de la ville la plus proche, comme un lieu cherché par son nom. Si « Ici » a
-			une cloche, le point gardé pour elle suit le téléphone de la même façon et le point quitté est effacé.
-			Les notifications envoyées pour lui le sont au bout d'un jour. Les alertes en cours là-bas, avec le nom
-			de leur zone, restent gardées jusqu'à un jour après leur fin, pour ne pas vous les redire.
+			jamais en arrière-plan. Pour lire la météo de ce point et le nom de la ville la plus proche, elle ne
+			quitte le téléphone qu'arrondie à environ un kilomètre, comme un lieu cherché par son nom. Si vous
+			faites partir un trajet d'« Ici », la position approximative donnée par Android part telle quelle, comme
+			les autres étapes, et reste avec le trajet si vous l'enregistrez. Si « Ici » a une cloche, le point
+			gardé pour elle suit le téléphone de la même façon et le point quitté est effacé. Les notifications
+			envoyées pour lui le sont au bout d'un jour. Les alertes en cours là-bas, avec le nom de leur zone,
+			restent gardées jusqu'à un jour après leur fin, pour ne pas vous les redire.
 		</p>
 		<p>
 			Si vous demandez la pluie imminente pour un lieu, le site garde en plus, pour ce lieu, le délai d'avance
@@ -199,9 +208,20 @@
 			vers votre compte lors de la connexion.
 		</p>
 		<p>
-			Éteindre toutes les cloches efface tout cela tout de suite. Sinon, le téléphone est oublié avec ses
-			lieux quand Google dit que l'appli n'y est plus, après 5 envois échoués de suite, ou après 60 jours sans
+			Éteindre toutes les cloches et les autres alertes efface tout cela tout de suite, sauf si vous avez un
+			trajet régulier&nbsp;: les lieux sont effacés, mais le téléphone reste connu pour ce trajet. Sinon, le
+			téléphone est oublié avec ses lieux quand Google dit que l'appli n'y est plus, ou après 60 jours sans
 			que l'appli se manifeste.
+		</p>
+		<p>
+			Pour dessiner la carte, l'appli demande des images directement à OpenFreeMap et à l'IGN, et quand vous
+			lui donnez un lien court de Google Maps, elle l'ouvre chez Google. Ces services voient alors l'adresse
+			IP du téléphone et ce qui est demandé.
+		</p>
+		<p>
+			Si la sauvegarde d'Android est active sur votre téléphone, vos réglages, vos lieux et vos trajets de
+			l'appli en font partie, dans votre propre compte Google. La connexion au compte Vigie et le jeton des
+			notifications n'y sont pas.
 		</p>
 		<p id="compteur">
 			Une fois par jour, l'appli et ses widgets disent bonjour au site, chacun de son côté, avec trois choses
@@ -224,8 +244,8 @@
 			<li>Un code envoyé par e-mail&nbsp;: un jour (il ne sert que 10 minutes).</li>
 			<li>L'abonnement et son historique&nbsp;: autant que le compte.</li>
 			<li>
-				Un appareil&nbsp;: jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou après 5
-				envois échoués de suite.
+				Un appareil&nbsp;: jusqu'à ce que vous le retiriez, que son navigateur s'en désabonne, ou que son
+				service de notification dise qu'il n'existe plus.
 			</li>
 			<li>Les alertes de vos zones&nbsp;: 30 jours, ou tant que l'alerte est en cours.</li>
 			<li>
@@ -266,10 +286,32 @@
 		<p>
 			Depuis <a href="/account">votre compte</a>, vous pouvez télécharger tout ce que le site garde sur vous
 			et supprimer le compte&nbsp;: la suppression efface tout de suite le compte, son adresse e-mail et le
-			lien avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses appareils et ses
-			alertes, et les sauvegardes l'oublient sous 7 jours. Vous pouvez aussi saisir la CNIL (<a
+			lien avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses trajets, ses
+			appareils et ses alertes, et les sauvegardes l'oublient sous 7 jours. Vous pouvez aussi saisir la CNIL (<a
 				href="https://www.cnil.fr">cnil.fr</a
 			>).
+		</p>
+		<h2 id="delete-account">Supprimer votre compte Vigie</h2>
+		<p>
+			Ceci vaut pour le site et pour l'appli Android Vigie, publiés par Axel Duviella&nbsp;: le compte est le
+			même.
+		</p>
+		<ol>
+			<li>
+				<a href="/login">Connectez-vous</a> sur le site, dans n'importe quel navigateur, avec votre adresse e-mail
+				(un code), votre compte Google ou une passkey.
+			</li>
+			<li>Ouvrez <a href="/account">votre compte</a> et allez tout en bas, à « Supprimer le compte ».</li>
+			<li>Cochez « Je veux supprimer mon compte », puis touchez « Supprimer le compte ».</li>
+		</ol>
+		<p>
+			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes sous 7 jours. Ne restent
+			que les rapports de plantage chez Google, 90 jours, qui ne disent pas de quel compte ils viennent. Les
+			cloches et les alertes que l'appli a demandées pour votre téléphone marchent sans compte&nbsp;:
+			éteignez-les dans l'appli. Si vous la désinstallez sans les éteindre, elles s'effacent 60 jours au plus
+			après son dernier passage. Si vous ne pouvez plus vous connecter, écrivez au contact des <a
+				href="/about">mentions légales</a
+			>.
 		</p>
 		<h2>Où</h2>
 		<p>
@@ -279,15 +321,17 @@
 	{:else}
 		<p>
 			Without an account, Vigie keeps nothing about you (see <a href="/about">About</a>), unless you turn on
-			the bell of a place in the Android app: see <a href="#app">below</a>. This page says what the site keeps
-			about the people who have an account. An account is made with your e-mail address (a code sent to it) or
-			your Google account, or by invitation.
+			the bell of a place or keep a regular route in the Android app: see <a href="#app">below</a>. This page
+			says what the site keeps about the people who have an account. An account is made with your e-mail
+			address (a code sent to it) or your Google account, or by invitation. To delete it:
+			<a href="#delete-account">how to</a>.
 		</p>
 		<h2>What is kept</h2>
 		<ul>
 			<li>
-				<b>Your account</b>: the name you chose (not necessarily your real one), the language of the site, the
-				units you chose (temperature, wind, heights), the date it was created and the date it was last used.
+				<b>Your account</b>: a name you can change (at first what comes before the @ of your address, or the
+				one you chose), the language of the site, the units you chose (temperature, wind, heights), the date
+				it was created and the date it was last used.
 			</li>
 			<li>
 				<b>Your e-mail address</b>: the one you sign in with, and the date it was checked. It is used to sign
@@ -308,8 +352,9 @@
 				the site never sees it.
 			</li>
 			<li>
-				<b>Your sessions</b>: a fingerprint (SHA-256) of the sign-in token of each device, and its end date.
-				The token itself is only in your browser's cookie.
+				<b>Your sessions</b>: a fingerprint (SHA-256) of the sign-in token of each device, whether it is a
+				browser or the Android app, for the app the brand and model of the phone, and the dates it was
+				created, was last used and ends. The token itself is only in your browser's cookie, or in the app.
 			</li>
 			<li>
 				<b>Your zones</b>: their name, their shape (a point and a radius, the corners of a drawn zone, kept to
@@ -320,12 +365,16 @@
 			</li>
 			<li>
 				<b>Your regular routes</b>: if you save a route for pre-departure alerts, the site keeps its name,
-				profile (car, bike, foot), the anchor waypoints needed to compute the route and its weather, the
-				simplified geometry, the weather grid samples (only snapped grid cells are sent to the Vigie API),
-				your schedules and thresholds, and the alert occurrences of the last 30 days. Every saved route stays
-				strictly private (<code>is_private = true</code>, never shown on any public page). When you search an
-				address or paste a Google Maps link in "Route" mode, the request goes over <code>POST</code>
-				through the server without logging the URL or address.
+				profile (car, bike, foot), the stops, the simplified line, points along it for the weather (only the
+				rounded cells of the weather grid are sent to the Vigie API), your schedules and thresholds, and the
+				alert occurrences of the last 30 days. Every saved route stays strictly private (<code
+					>is_private = true</code
+				>, never shown on any public page). When you search an address or paste a Google Maps link in "Route"
+				mode, the request goes over <code>POST</code>
+				through the server without logging the URL or address. The stops are kept at the exact place you give, with
+				their name or address, not rounded as your places are: a start may be your home. To find an address or compute
+				a route, the server sends the address or the stops to the IGN (Géoplateforme) or, for some bike routes,
+				to openrouteservice, without saying who asks; it keeps the answer in memory for a day.
 			</li>
 			<li>
 				<b>Your places and your page</b>: the places "My page" keeps for you (a name, a point rounded to about
@@ -369,8 +418,8 @@
 			</li>
 		</ul>
 		<p>
-			No password, no IP address in the database. No data is sold, shared, or used for advertising or audience
-			measurement.
+			No password, no IP address in the database. No data is sold, or used for advertising or audience
+			measurement. It only goes to the services named on this page, for what is said there.
 		</p>
 		<p>
 			A code leaves through Brevo, the site's e-mail sending service, which sees your address, the message and
@@ -418,11 +467,12 @@
 		<p>
 			The app's place « Ici » follows the phone: its approximate position is read again when the app opens,
 			then every five minutes while it stays on screen and when you refresh the page, never in the background.
-			It leaves the phone only rounded to about a kilometre, to read the weather of that point and the name of
-			the nearest town, as for a place searched by its name. If « Ici » has a bell, the point kept for it
-			follows the phone the same way, and the point it left is erased. The notifications sent for it are
-			erased after a day. The alerts in force there, with the name of their area, are kept until a day after
-			their end, so that you are not told them again.
+			To read the weather of that point and the name of the nearest town, it leaves the phone only rounded to
+			about a kilometre, as for a place searched by its name. If you start a route from « Ici », the
+			approximate position Android gives leaves as it is, as the other stops do, and stays with the route if
+			you save it. If « Ici » has a bell, the point kept for it follows the phone the same way, and the point
+			it left is erased. The notifications sent for it are erased after a day. The alerts in force there, with
+			the name of their area, are kept until a day after their end, so that you are not told them again.
 		</p>
 		<p>
 			If you ask for rain soon on a place, the site also keeps, for that place, the lead time wanted and its
@@ -453,9 +503,18 @@
 			60 days of inactivity from the app, and can be merged into your account when you sign in.
 		</p>
 		<p>
-			Turning every bell off erases all this at once. Otherwise the phone is forgotten with its places when
-			Google says the app is no longer there, after 5 failed sendings in a row, or after 60 days without a
-			sign from the app.
+			Turning every bell and the other alerts off erases all this at once, unless you have a regular route:
+			the places are erased, but the phone stays known for that route. Otherwise the phone is forgotten with
+			its places when Google says the app is no longer there, or after 60 days without a sign from the app.
+		</p>
+		<p>
+			To draw the map, the app asks OpenFreeMap and the IGN for images directly, and when you give it a short
+			Google Maps link, it opens it at Google. These services then see the phone's IP address and what is
+			asked.
+		</p>
+		<p>
+			If Android's backup is on for your phone, the app's settings, places and routes are part of it, in your
+			own Google account. The sign-in to the Vigie account and the notification token are not.
 		</p>
 		<p id="count">
 			Once a day, the app and its widgets each say hello to the site with three things only: "Android", the
@@ -475,7 +534,8 @@
 			<li>A code sent by e-mail: one day (it works for 10 minutes only).</li>
 			<li>The subscription and its history: as long as the account.</li>
 			<li>
-				A device: until you remove it, its browser unsubscribes it, or after 5 failed sendings in a row.
+				A device: until you remove it, its browser unsubscribes it, or its notification service says that it
+				no longer exists.
 			</li>
 			<li>The alerts of your zones: 30 days, or as long as the alert is in force.</li>
 			<li>The rain soon of a zone: as long as the zone; the showers told: 30 days.</li>
@@ -505,9 +565,30 @@
 		<p>
 			From <a href="/account">your account</a>, you can download everything the site keeps about you and
 			delete the account: deleting erases the account, its e-mail address and the link with Google, its
-			passkeys, its sessions, its zones, its places and pages, its devices and its alerts at once, and the
-			backups forget it within 7 days. You can also complain to the French data protection authority, the CNIL
-			(<a href="https://www.cnil.fr">cnil.fr</a>).
+			passkeys, its sessions, its zones, its places and pages, its routes, its devices and its alerts at once,
+			and the backups forget it within 7 days. You can also complain to the French data protection authority,
+			the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
+		</p>
+		<h2 id="delete-account">Delete your Vigie account</h2>
+		<p>
+			This holds for the site and for the Android app Vigie, published by Axel Duviella: the account is the
+			same.
+		</p>
+		<ol>
+			<li>
+				<a href="/login">Sign in</a> on the site, in any browser, with your e-mail address (a code), your Google
+				account or a passkey.
+			</li>
+			<li>Open <a href="/account">your account</a> and go to the very bottom, to "Delete the account".</li>
+			<li>Tick "I want to delete my account", then press "Delete the account".</li>
+		</ol>
+		<p>
+			Everything attached to the account is erased at once, and from the backups within 7 days. Only the crash
+			reports remain at Google, for 90 days; they do not say which account they come from. The bells and
+			alerts the app asked for on your phone work without an account: turn them off in the app. If you
+			uninstall it without doing so, they are erased 60 days at most after its last sign. If you can no longer
+			sign in, write to the contact of the
+			<a href="/about">legal notice</a>.
 		</p>
 		<h2>Where</h2>
 		<p>
@@ -516,3 +597,14 @@
 		</p>
 	{/if}
 </div>
+
+<style>
+	ol {
+		margin: 0;
+	}
+	/* The address of this section is given outside the site: its title must not land under the header, whose height is only
+	   known once the page has run. */
+	#delete-account {
+		scroll-margin-top: 7rem;
+	}
+</style>
