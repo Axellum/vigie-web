@@ -27,7 +27,7 @@
 		stripStart
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
-	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
+	import { homeAlerts, homeDays, rainQuarters, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { number, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -488,14 +488,12 @@
 									></span></span
 								>
 								<span class="facts data">
-									{#if wetDay(d.mm)}<span
+									{#if rainSaid(d) === 'amount'}<span
 											style:color={dayRainColour(siteTheme.tone, {
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{:else if d.mm != null && !(d.snowCm != null && d.snowCm > 0)}<span class="muted"
-											>{tr('day.dry')}</span
-										>{/if}
+										>{:else if rainSaid(d) === 'dry'}<span class="muted">{tr('day.dry')}</span>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span
 											class="snow"
 											style:color={stripTone(tone, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span

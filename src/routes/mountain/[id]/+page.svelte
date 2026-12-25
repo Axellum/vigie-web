@@ -20,7 +20,7 @@
 	} from '#lib/avalanches.js';
 	import { pointCredits } from '#lib/credits.js';
 	import { percent, dateTimeWords, dayWords } from '#lib/format.js';
-	import { homeDays, rainBarWidth } from '#lib/homeBoard.js';
+	import { homeDays, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
 	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
 	import { snapToGrid } from '#lib/near.js';
@@ -41,7 +41,7 @@
 		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainColour, rainTone, stripTone, tempTone, wetDay } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -402,13 +402,13 @@
 									<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
 								>
 								<span class="muted small data"
-									>{#if wetDay(d.mm)}<span
+									>{#if rainSaid(d) === 'amount'}<span
 											style:color={dayRainColour(siteTheme.tone, {
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{:else if d.mm != null && !(d.snowCm != null && d.snowCm > 0)}<span>{tr('day.dry')}</span
-										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span
+										>{/if}{#if rainSaid(d) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
 										>{/if}</span

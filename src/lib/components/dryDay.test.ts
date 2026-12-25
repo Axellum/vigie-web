@@ -9,6 +9,7 @@ import { pointFromApi } from '../transform';
 import type { PointWeather as Point } from '../types';
 import { WET_DAY_MM, wetDay } from '../widget/stripTones';
 import HereBoard from './HereBoard.svelte';
+import PointWeather from './PointWeather.svelte';
 import TownTip from './TownTip.svelte';
 
 // One bound for « a dry day » on the whole site: a forecast of 0.3 mm was « sec » on the strip of the days and « 0,3 mm » on the
@@ -70,6 +71,18 @@ describe('a forecast day under 0.5 mm is dry', () => {
 		};
 		expect(board(0.4)).not.toMatch(/· 0,4 mm/);
 		expect(board(0.6)).toMatch(/· 0,6 mm/);
+	});
+
+	it('in the table of the days of a place, a day of light snow being said neither', () => {
+		const table = (rainMm: number, snowfallCm: number | null) => {
+			const weather = withRain(rainMm);
+			weather.daily = [{ ...weather.daily[0], snowfallCm }];
+			return text(render(PointWeather, { props: { lang: 'fr', weather, parts: ['days'], now: NOW } }).body);
+		};
+		expect(table(0.4, null)).toMatch(/ sec /);
+		expect(table(0.4, null)).not.toContain('0,4 mm');
+		expect(table(0.5, null)).toContain('0,5 mm');
+		expect(table(0.4, 0.4)).not.toMatch(/ sec | 0,4 mm/);
 	});
 
 	// The two others are drawn once their page is mounted, which this render does not do: their bound is read in their source.

@@ -369,7 +369,7 @@
 									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
-									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm)}{tr(
+									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm) && !d.snowfallCm}{tr(
 											'day.dry'
 										)}{/if}</td
 								>

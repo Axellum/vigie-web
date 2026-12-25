@@ -127,6 +127,10 @@ export function rainShare(days: HomeDay[], mm: number | null): number {
 	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
 }
 
+/** What the tile of a day says of its rain: its amount, that it is dry, or nothing (unknown, or a day of snow with hardly any water). */
+export const rainSaid = (d: Pick<HomeDay, 'mm' | 'snowCm'>): 'amount' | 'dry' | null =>
+	wetDay(d.mm) ? 'amount' : num(d.mm) && !(num(d.snowCm) && d.snowCm > 0) ? 'dry' : null;
+
 /**
  * The width of a day's rain bar, in whole percent of the widest rain of the days; null for a day without one. A bar on the
  * wet days only (the owner, 2026-12-20: « C, jours mouillés seulement »): a day said dry (`wetDay`), or whose rain is unknown, has none,

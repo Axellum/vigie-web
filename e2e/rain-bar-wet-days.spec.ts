@@ -62,10 +62,15 @@ for (const where of ['home', 'massif'] as const)
 				const today = new Date((chamonix.server_utc + 60 + (json.utcOffsetS ?? 0)) * 1000)
 					.toISOString()
 					.slice(0, 10);
-				const days = json.daily as { date: string; rainMm: number | null; rainPeakMmH?: number | null }[];
+				const days = json.daily as {
+					date: string;
+					rainMm: number | null;
+					rainPeakMmH?: number | null;
+					snowfallCm?: number | null;
+				}[];
 				const i0 = days.findIndex((d) => d.date === today);
 				[0.5, 0.4, 0, 0, 0].forEach((mm, k) =>
-					Object.assign(days[i0 + k], { rainMm: mm, rainPeakMmH: null })
+					Object.assign(days[i0 + k], { rainMm: mm, rainPeakMmH: null, snowfallCm: 0 })
 				);
 				await route.fulfill({ response, json });
 			}

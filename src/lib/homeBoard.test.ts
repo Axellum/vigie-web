@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { homeAlerts, homeDays, rainBarWidth, rainQuarters, rainShare, type HomeDay } from './homeBoard';
+import {
+	homeAlerts,
+	homeDays,
+	rainBarWidth,
+	rainQuarters,
+	rainSaid,
+	rainShare,
+	type HomeDay
+} from './homeBoard';
 import type { PointWeather, WarningSummary } from './types';
 import { todayOf, type RainBar } from './widget/board';
 import { wetDay } from './widget/stripTones';
@@ -198,6 +206,18 @@ describe('rainBarWidth', () => {
 	it('has none for a rain that would not show on its bar', () => {
 		const days = week(150, 0.5, 0.8, 1.5);
 		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([100, null, 1, 1]);
+	});
+
+	it('says the amount of a wet day, « dry » under it, and nothing when it is unknown or on a day of light snow', () => {
+		const said = (mm: number | null, snowCm: number | null = null) => rainSaid({ mm, snowCm });
+		expect([said(0.5), said(0.4), said(0), said(0.3, 0), said(null)]).toEqual([
+			'amount',
+			'dry',
+			'dry',
+			'dry',
+			null
+		]);
+		expect([said(0.3, 0.4), said(0, 1), said(2, 3)]).toEqual([null, null, 'amount']);
 	});
 
 	it('draws a bar exactly for the days said to have rain', () => {
