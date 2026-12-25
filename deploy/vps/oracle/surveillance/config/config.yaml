@@ -67,6 +67,19 @@ endpoints:
       - type: ntfy
         description: 'La page auxfilsdesidees.fr ne répond plus'
 
+  # Owner's private pages (25/12/2026): without a password they must answer 401. A 200 means they are open to everybody,
+  # any other status that they are down.
+  - name: Mot de passe du tableau
+    group: Vigie public
+    url: 'https://auxfilsdesidees.fr/prive/'
+    interval: 5m
+    conditions:
+      - '[STATUS] == 401'
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: 'La partie privée ne demande plus son mot de passe, ou ne répond plus'
+
   # La maison, par le tunnel WireGuard (tout tombe ensemble = box ou Internet de la maison coupés)
   - name: Freebox
     group: Maison
@@ -153,6 +166,17 @@ external-endpoints:
       - type: ntfy
         failure-threshold: 2
         description: "Un disque d'Oracle dépasse son seuil (/ 90 %, monde 95 %) 2 mesures de suite (30 min) ou le volume Open-Meteo monde est démonté"
+  # Pushed every minute by tableau-prive.service (private repository trafic-github) once the owner's dashboard page has been
+  # rebuilt. Rings at the second missed check, 10 to 15 min after the last push.
+  - name: Tableau de bord
+    group: Oracle
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 5m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: "Le tableau de bord privé n'est plus refait depuis 10 à 15 min"
   # Poussée par /usr/local/bin/tirer-sauvegarde-vigie chaque nuit vers 06 h 15
   - name: Vigie API
     group: Sauvegardes
