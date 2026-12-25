@@ -46,7 +46,8 @@ what it sent is listed in `/var/lib/vigie-before-purge/sent.txt`.
 About 10 MB a day, 3.5 to 4 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
 their history again on request: neither is copied here. A tar holds the same folder layout as the data folders.
 
-Installing it (not done yet; production, only with the owner's go-ahead). From a checkout of this repository:
+Installed on 25/12/2026. To install or update it (production, only with the owner's go-ahead), from a checkout of this
+repository:
 
 ```sh
 scp deploy/vps/oracle/bin/archive-before-purge deploy/vps/oracle/systemd/archive-before-purge.service \
@@ -233,12 +234,12 @@ The user-level units and scripts running under `vigie` on Oracle match the files
 | `systemd/surveiller-disques.service`, `.timer`    | `/etc/systemd/system/`                  | Every 15 minutes                                                                                                                                                                                                                                                                                         |
 | `surveillance/ntfy-relay/relay.py`                | `/opt/surveillance/ntfy-relay/relay.py` | vmalert to ntfy: repeats a firing `warning` every 6 h and a `critical` every hour; a `warning` goes out at low priority from 23:00 to 07:00 (Paris time), a `critical` as urgent at any hour                                                                                                             |
 | `surveillance/vmagent/scrape.yml`                 | `/opt/surveillance/vmagent/scrape.yml`  | Local scrape targets of `vmagent`                                                                                                                                                                                                                                                                        |
-| `bin/archive-before-purge`                        | `/usr/local/bin/archive-before-purge`   | Keeps, in the same bucket, the weather data erased before it is scored: **not installed yet**, see above                                                                                                                                                                                                 |
-| `systemd/archive-before-purge.service`, `.timer`  | `/etc/systemd/system/`                  | Every hour (at :40); **not installed yet**                                                                                                                                                                                                                                                               |
-| `data/overseas-rain-stations.csv`                 | `/usr/local/share/vigie-before-purge/`  | Météo-France stations of the overseas departments (Licence Ouverte 2.0); **not installed yet**                                                                                                                                                                                                           |
+| `bin/archive-before-purge`                        | `/usr/local/bin/archive-before-purge`   | Keeps, in the same bucket, the weather data erased before it is scored: see above                                                                                                                                                                                                                        |
+| `systemd/archive-before-purge.service`, `.timer`  | `/etc/systemd/system/`                  | Every hour (at :40)                                                                                                                                                                                                                                                                                      |
+| `data/overseas-rain-stations.csv`                 | `/usr/local/share/vigie-before-purge/`  | Météo-France stations of the overseas departments (Licence Ouverte 2.0)                                                                                                                                                                                                                                  |
 | `tests/test_archive_before_purge.py`              | —                                       | Run by CI, with made-up data folders and a stubbed upload                                                                                                                                                                                                                                                |
 
-These files are byte for byte the live ones, except those marked **not installed yet**.
+These files are byte for byte the live ones.
 
 ## Private addresses
 
