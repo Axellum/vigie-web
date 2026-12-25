@@ -99,6 +99,7 @@ class ArchiveBeforePurge(unittest.TestCase):
             "visibility_m": npy("<u2", (2, 2, 2), "H", [v + 1000 for v in cells]),
             "ptype": npy("|u1", (2, 2, 2), "B", cells),
             "gust_kmh": npy("|u1", (2, 2, 2), "B", [v + 40 for v in cells]),
+            "rain_mm": npy("<f2", (2, 2, 2), "e", [v / 4 for v in cells]),
         })
         # AROME overseas: one window of 3 x 3 nodes, 2 steps, 8 values each.
         run = self.gateway / "aromeom" / str(RUN)
@@ -178,6 +179,7 @@ class ArchiveBeforePurge(unittest.TestCase):
             self.assertEqual(read(archive.read("visibility_m.npy"), "H")[1], [1000, 1011, 1100, 1111])
             self.assertEqual(read(archive.read("ptype.npy"), "B")[1], [0, 11, 100, 111])
             self.assertEqual(read(archive.read("gust_kmh.npy"), "B")[1], [40, 51, 140, 151])
+            self.assertEqual(read(archive.read("rain_mm.npy"), "e")[1], [0.0, 2.75, 25.0, 27.75])
         om_path = self.tmp / "om.npz"
         om_path.write_bytes(tar[f"gateway/aromeom-stations/2026-12-25/{RUN}.npz"])
         with zipfile.ZipFile(om_path) as archive:
@@ -186,6 +188,20 @@ class ArchiveBeforePurge(unittest.TestCase):
             self.assertEqual(shape, (2, 1, 8))
             # node j = 1, i = 2 (14.325, -62.05)
             self.assertEqual(values, [float(k * 1000 + 100 + 20 + v) for k in range(2) for v in range(8)])
+
+    def test_a_run_without_a_rain_map_still_leaves(self) -> None:
+        path = self.gateway / "aromepi" / f"{RUN}.npz"
+        with zipfile.ZipFile(path) as archive:
+            arrays = {name[:-4]: archive.read(name) for name in archive.namelist() if name != "rain_mm.npy"}
+        npz(path, arrays)
+        age(path)
+        code, tars = self.run_archiver()
+        self.assertEqual(code, 0)
+        kept = self.tmp / "pi.npz"
+        kept.write_bytes(tars[0][f"gateway/aromepi-stations/2026-12-25/{RUN}.npz"])
+        with zipfile.ZipFile(kept) as archive:
+            self.assertIn("gust_kmh.npy", archive.namelist())
+            self.assertNotIn("rain_mm.npy", archive.namelist())
 
     def test_failed_upload_marks_nothing(self) -> None:
         code, tars = self.run_archiver(fail=True)

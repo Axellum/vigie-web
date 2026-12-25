@@ -11,8 +11,8 @@ What is kept on the server for only a while, and is copied here:
 * API ``rain-shadow/`` and ``lightning-shadow/`` (30 days), ``daily-minimum-shadow/`` (120 days).
 
 AROME-PI and AROME overseas maps are cut down to the rain gauges of Météo-France before they are kept: the whole maps would
-be about 44 and 110 GB a year. From AROME-PI the hail, the visibility, the type of precipitation and the gusts are kept (not
-the rain); from AROME overseas, every value.
+be about 44 and 110 GB a year. From AROME-PI the hail, the visibility, the type of precipitation, the gusts and the rain are
+kept; from AROME overseas, every value.
 
 A run ends in failure, after sending what it could, when a data folder is missing or a file still there cannot be read. Each
 run is reported to Gatus (with the token of ``/etc/surveillance/secrets.env``), which rings the phone when runs fail or stop.
@@ -139,7 +139,7 @@ def load_overseas(path: Path) -> list[Station]:
 
 
 def aromepi_extract(path: Path, epoch: int, stations: list[Station]) -> bytes:
-    """Hail, visibility, type of precipitation and gusts of one AROME-PI run, ``[step, station]``."""
+    """Hail, visibility, type of precipitation, gusts and rain of one AROME-PI run, ``[step, station]``."""
     with zipfile.ZipFile(path) as archive:
         geometry = archive.read("geometry.npy")
         offset = npy_read(geometry)[2]
@@ -156,7 +156,9 @@ def aromepi_extract(path: Path, epoch: int, stations: list[Station]) -> bytes:
         if not cells:
             raise ValueError("no station on the map")
         arrays = station_arrays(cells)
-        for key in ("hail", "visibility_m", "ptype", "gust_kmh"):
+        for key in ("hail", "visibility_m", "ptype", "gust_kmh", "rain_mm"):
+            if key == "rain_mm" and key + ".npy" not in archive.namelist():
+                continue  # the gateway accepts a run without a rain map
             raw = archive.read(key + ".npy")
             descr, (steps, rows, cols), offset = npy_read(raw)
             size = int(descr[2:])
