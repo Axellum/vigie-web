@@ -29,8 +29,6 @@ const SHELL_KEYS: Key[] = [
 	'shell.language',
 	'shell.theme',
 	'shell.close',
-	'shell.sources',
-	'shell.sourcesCount',
 	'shell.allSources',
 	'shell.disclaimerShort',
 	'shell.installApp',
@@ -115,8 +113,6 @@ describe('i18n', () => {
 		}
 		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actif(s)');
 		expect(t('en', 'shell.layersCount', { count: 3 })).toBe('3 active');
-		expect(t('fr', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
-		expect(t('en', 'shell.sourcesCount', { count: 4 })).toBe('4 source(s)');
 	});
 
 	it('provides non-empty FR and EN translations for all 14-day timeline keys', () => {

@@ -1,20 +1,13 @@
 <script lang="ts">
 	// What a hazard's forecast says, in words: a storm's forecast positions and coastal warnings, a tsunami's
 	// estimated arrival times. Every value is the source's; the labels of the warnings are its own words.
-	import { creditText } from '#lib/credits.js';
 	import { number } from '#lib/format.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import type { HazardForecast } from '#lib/types.js';
 	import Time from './Time.svelte';
 
 	// `level` is the level of the section's heading: 2 on a hazard's own page, 3 under the side panel's title.
-	// `credited` is the credit already shown above (the hazard's): the same words are not repeated.
-	let {
-		lang,
-		forecast,
-		level = 3,
-		credited = null
-	}: { lang: Lang; forecast: HazardForecast; level?: 2 | 3; credited?: string | null } = $props();
+	let { lang, forecast, level = 3 }: { lang: Lang; forecast: HazardForecast; level?: 2 | 3 } = $props();
 	const tr = $derived(translator(lang));
 
 	type Props = Record<string, unknown>;
@@ -140,9 +133,6 @@
 		<p class="muted">
 			{tr('fc.none')}{#if forecast.reason}{colon(lang)} {forecast.reason}{/if}
 		</p>
-	{/if}
-	{#if forecast.attribution && forecast.attribution !== credited}
-		<p class="credit">{creditText(lang, forecast.attribution)}</p>
 	{/if}
 </section>
 

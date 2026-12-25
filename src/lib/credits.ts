@@ -14,6 +14,24 @@ export function creditLines(credits: (string | null | undefined)[]): string[] {
 	return [...new Set(lines.filter(Boolean))];
 }
 
+/**
+ * The credits kept beside the data (AGENTS.md, rule 3), Open-Meteo apart: its link is on every page. MeteoAlarm asks for its name,
+ * its link and its sentence on delays in any redistribution (terms of 15/03/2024, §5), Copernicus Marine for its credit on the home
+ * page or on the page that gives access to its products (licence, §2.4); the avalanche bulletins of the Alps by prudence.
+ */
+const BESIDE = [/meteoalarm\.org/, /Copernicus Marine/, /slf\.ch/, /avalanche\.report/];
+/** MeteoAlarm asks for the name of the service too, when its warnings are of a single country. */
+const ISSUER = /^Issued by /;
+
+/** What a page still says beside its data: the credits asked for there, and the hour a source gives to its data. */
+export function creditsBeside(credits: (string | null | undefined)[]): string[] {
+	const lines = creditLines(credits);
+	const european = lines.some((line) => /meteoalarm\.org/.test(line));
+	return lines.filter(
+		(line) => DATED.test(line) || (european && ISSUER.test(line)) || BESIDE.some((asked) => asked.test(line))
+	);
+}
+
 /** A credit, which may hold several joined by " | ", in the reader's language (`creditInLang` for each). */
 export function creditText(lang: Lang, text: string): string {
 	return text

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import RouteElevationProfile from '#lib/components/RouteElevationProfile.svelte';
-	import { creditText } from '#lib/credits.js';
 	import { dateTime, number, clock, clockOf, minus } from '#lib/format.js';
 	import { colon, countryName, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -363,23 +362,6 @@
 		if (route.planError === 'budget') return tr('route.err.budget');
 		if (route.planError === 'trace_error') return tr('route.err.trace');
 		return tr('route.err.generic');
-	});
-
-	const combinedCredits = $derived.by(() => {
-		const list: string[] = [];
-		if (route.plan?.attribution) list.push(route.plan.attribution);
-		if (route.weather?.attributions) {
-			for (const c of route.weather.attributions) list.push(creditText(lang, c));
-		}
-		if (route.profile === 'foot' && route.slopesLayerOn) list.push(tr('route.hiking.slopesCredit'));
-		if (route.profile === 'foot' && route.sheltersLayerOn && route.shelters?.attribution) {
-			list.push(route.shelters.attribution);
-		}
-		if (route.profile === 'foot' && route.terrain10mOn && route.terrain10m?.attribution) {
-			list.push(route.terrain10m.attribution);
-		}
-		list.push(tr('map.credit'));
-		return [...new Set(list.filter(Boolean))];
 	});
 
 	const DEPARTURE_PRESETS: { minutes: number; label: string }[] = [
@@ -1391,16 +1373,6 @@
 				{/if}
 			{/if}
 		</section>
-	{/if}
-
-	<!-- Combined attributions -->
-	{#if combinedCredits.length > 0}
-		<div class="sub-block" data-testid="route-credits">
-			<h3 class="eyebrow">{tr('route.creditsTitle')}</h3>
-			{#each combinedCredits as c (c)}
-				<p class="credit">{c}</p>
-			{/each}
-		</div>
 	{/if}
 </section>
 

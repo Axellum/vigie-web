@@ -418,6 +418,10 @@ async function verifyLot1Acceptance(
 			await expect(drawer).toBeVisible();
 			await expect(timeline).toBeVisible();
 			await expect(creditsBar).toBeVisible();
+			// The warning is read whole beside the link to the sources, on a phone too.
+			expect(
+				await creditsBar.locator('.disclaimer-short').evaluate((el) => el.scrollWidth - el.clientWidth)
+			).toBeLessThanOrEqual(0);
 
 			const searchBox = (await searchPill.boundingBox())!;
 			const actionsBox = (await actionsPill.boundingBox())!;
@@ -678,6 +682,8 @@ test('Lot 1 regression: top pills never overlap at 320px/720px and PlaceSearch d
 	const errors = collectErrors(page);
 	for (const size of [
 		{ width: 320, height: 640 },
+		{ width: 344, height: 740 },
+		{ width: 360, height: 740 },
 		{ width: 720, height: 800 }
 	]) {
 		await page.setViewportSize(size);
@@ -691,6 +697,9 @@ test('Lot 1 regression: top pills never overlap at 320px/720px and PlaceSearch d
 		expect(actionsBox.x).toBeGreaterThanOrEqual(0);
 		expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(size.width);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+		// The warning is read whole beside the link to the sources.
+		const cut = page.locator('.disclaimer-short');
+		expect(await cut.evaluate((el) => el.scrollWidth - el.clientWidth), `${size.width} px`).toBe(0);
 	}
 
 	await page.setViewportSize({ width: 375, height: 812 });

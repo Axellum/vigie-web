@@ -155,19 +155,7 @@
 					</li>
 				{/each}
 			{/if}
-			{#if compact}
-				<li class="credit-row">
-					<p class="credit">
-						{tr('near.placesCredit')}{#if ign.length}<br />{tr('near.ignCredit')}{/if}
-					</p>
-				</li>
-			{/if}
 		</ul>
-		{#if !compact}
-			<p class="credit">
-				{tr('near.placesCredit')}{#if ign.length}<br />{tr('near.ignCredit')}{/if}
-			</p>
-		{/if}
 	{:else if search === 'busy'}
 		{#if compact}
 			<div class="status-dropdown" role="status">
@@ -263,10 +251,6 @@
 		border-radius: var(--island-radius, 14px);
 		box-shadow: var(--island-shadow, 0 8px 24px rgba(0, 0, 0, 0.22));
 		color: var(--island-ink, var(--ink));
-	}
-	.search.compact .credit-row {
-		padding: 8px 11px;
-		background: var(--island-bg-subtle, var(--bg));
 	}
 	.status-dropdown {
 		position: absolute;

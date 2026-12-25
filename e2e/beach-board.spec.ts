@@ -52,9 +52,6 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 	await days.nth(2).click();
 	await expect(loupe).toContainText('Où la courbe du modèle s’arrête');
 	await expect(loupe).toContainText('pas pour la navigation');
-	// The credit of the tide model is in the credits of the page.
-	await expect(page.getByText(/EOT20/).first()).toBeAttached();
-
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width
 	);

@@ -63,9 +63,6 @@ test('the catalogue says what it is before anything else, and counts each kind w
 	await expect(page.getByLabel('Un nom ou une commune')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Autour de ma position' })).toBeVisible();
 	await expect(page.locator('a[href="/sea"]').first()).toBeVisible();
-	// The credits the sources ask for are in the page, folded.
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText('© les contributeurs d’OpenStreetMap', { exact: false })).toBeVisible();
 	expect(await fits(page)).toBe(true);
 	expect(errors).toEqual([]);
 });
@@ -185,8 +182,6 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	).toBeVisible();
 	await expect(page.getByText('not a forecast', { exact: false })).toHaveCount(0);
 	await expect(page.getByText('bathing quality', { exact: false })).toHaveCount(0);
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText('Sandre', { exact: false }).first()).toBeVisible();
 	expect(await fits(page)).toBe(true);
 	expect(errors).toEqual([]);
 });

@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { creditInLang, creditLines } from '#lib/credits.js';
+	import Credits from './Credits.svelte';
 	import { calendarDay, number, clockOf } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
-	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
 		decodeHorizonB64,
 		difficultyColor,
@@ -171,11 +170,7 @@
 		return { w, h, padT, plotH, padL, plotW, areaPath, sunPt };
 	});
 
-	const credits = $derived(
-		creditLines([area.attribution, terrain3d ? IGN_RGE_ALTI_ATTRIBUTION : null, weatherAttribution]).map(
-			(line) => creditInLang(lang, line)
-		)
-	);
+	const credits = $derived([area.attribution, weatherAttribution]);
 </script>
 
 <article class="pistes-panel" data-testid="ski-pistes-panel">
@@ -548,9 +543,7 @@
 
 	<footer class="panel-foot">
 		<p class="muted tiny" data-testid="ski-pistes-disclaimer">{tr('ski.pistes.disclaimer')}</p>
-		{#each credits as line (line)}
-			<p class="muted tiny">{line}</p>
-		{/each}
+		<Credits {lang} {credits} />
 	</footer>
 </article>
 

@@ -69,7 +69,6 @@ test('the search adds, under the towns, the localities and resorts the IGN names
 	await expect(results.locator('li.ign').filter({ hasText: 'Tignes le Lac' })).toContainText(
 		'lieu-dit de Tignes, Savoie, France'
 	);
-	await expect(page.locator('.search .credit')).toContainText('IGN, Géoplateforme');
 	// A place GeoNames does not hold, chosen like any other.
 	await page.locator('#place-search').fill('Hossegor');
 	await results.locator('li.ign button').filter({ hasText: 'Soorts-Hossegor' }).first().click();
@@ -205,7 +204,9 @@ test('the country page counts the warnings by level', async ({ page }) => {
 	}
 });
 
-test('the country page tells its sources in its own words, and folds their credits', async ({ page }) => {
+test('the country page tells its sources in its own words, and keeps the credit MeteoAlarm asks for', async ({
+	page
+}) => {
 	await page.goto('/country/fr');
 	const sources = page.locator('ul.coverage');
 	await expect(sources.getByText('Vigicrues')).toBeVisible();
@@ -213,10 +214,10 @@ test('the country page tells its sources in its own words, and folds their credi
 	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
-	const credit = page.getByText(/^Source\s: Vigicrues/);
-	await expect(credit).toBeHidden();
-	await page.getByText('Sources de cette page').click();
-	await expect(credit).toBeVisible();
+	// Their credits are on /sources, one link away; MeteoAlarm asks for its own beside its warnings.
+	await expect(page.getByText(/^Source\s: Vigicrues/)).toHaveCount(0);
+	await expect(page.getByTestId('credit-beside').filter({ hasText: 'MeteoAlarm' }).first()).toBeVisible();
+	await expect(page.locator('footer a[href="/sources"]')).toHaveCount(1);
 });
 
 // One test per screen and per language, four pages each (five in French, with the drawer of the map). A single test for all of
@@ -256,7 +257,7 @@ for (const screen of ["the project's screen", 'a screen 320 px wide'])
 test('the dock holds the views, its menu the other pages, on a screen 320 px wide', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
 	await page.goto('/sources?lang=en');
-	// The dock holds the views; the other pages are in its menu, and the pages of the map's families stay in the footer.
+	// The dock holds the views; the other pages are in its menu.
 	const dock = page.getByRole('navigation', { name: 'Vigie' });
 	await expect(dock.getByRole('link')).toHaveText([/Home/, /Map/, /Sea/, /Mountain/, /The place/]);
 	await expect(dock.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', '/home');
@@ -285,8 +286,6 @@ test('the dock holds the views, its menu the other pages, on a screen 320 px wid
 	await expect(
 		page.getByRole('navigation', { name: 'Vigie' }).getByRole('link', { name: 'About' })
 	).toBeHidden();
-	for (const name of ['Near me', 'Sea', 'Sky', 'Travel'])
-		await expect(page.locator('footer').getByRole('link', { name, exact: true })).toBeVisible();
 });
 
 test('the ribbon of the top leads to a followed place in one click, with its temperature', async ({
@@ -650,11 +649,10 @@ test('near me shows the warnings and the weather of a place given in the address
 	).toBeVisible();
 	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74 km\/h/)).toBeVisible();
 	await expect(weather.getByText('pas une alerte', { exact: false })).toBeVisible();
-	// The credits are folded at the end of the page, one click away.
-	const credit = page.getByText('Weather data by Open-Meteo.com (https://open-meteo.com/)');
-	await expect(credit).toBeHidden();
-	await page.getByText('Sources de cette page').click();
-	await expect(credit).toBeVisible();
+	// The sources are one link away, the same on every page; Open-Meteo, which asks for a link beside its data, by name.
+	await expect(page.locator('footer a[href="/sources"]')).toHaveText('nos autres sources ›');
+	await expect(page.locator('footer a[href="https://open-meteo.com/"]')).toBeVisible();
+	await expect(page.getByText(/^Weather data by Open-Meteo/)).toHaveCount(0);
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -671,13 +669,11 @@ test('the sky page shows the oval, the Kp and, for a place, the estimate said to
 	await expect(page.getByRole('img', { name: 'Indice Kp, observé puis prévu (NOAA)' })).toBeVisible();
 	await expect(page.getByText(/Prévision OVATION de la NOAA pour/)).toBeVisible();
 	// The "Sky" card of "Near me" says the aurora in a sentence (the mock answers its Tromso recording for any
-	// place), not NOAA's raw index; its credit goes with the page's folded credits.
+	// place), not NOAA's raw index.
 	await page.goto('/near#69.65,18.96,300');
 	const card = await openRow(page, 'sky');
 	await expect(card.getByText(/^Aurore possible, surtout entre/)).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByText('Estimation Vigie')).toBeVisible();
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(/^Source\s: NOAA Space Weather Prediction Center/)).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -709,10 +705,6 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 		})
 	).toBeVisible();
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
-	await page.getByText('Sources de cette page').click();
-	await expect(
-		page.getByText(/^Source\s: Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
-	).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
 	await page.getByRole('cell', { name: 'Ouganda' }).click();
 
@@ -733,13 +725,6 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	await expect(page.getByRole('link', { name: /^Level 2 - Ebola Bundibugyo/ })).toBeVisible();
 	await expect(page.getByText('niveau 2 du CDC')).toBeVisible();
 	await expect(page.getByRole('link', { name: /Auswärtiges Amt/ })).toBeVisible();
-	await page.getByText('Sources de cette page').click();
-	await expect(
-		page.getByText(/^Source\s: Centre européen de prévention et de contrôle des maladies/)
-	).toBeVisible();
-	await expect(
-		page.getByText(/^Source\s: Centers for Disease Control and Prevention des États-Unis \(CDC\)/)
-	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -775,13 +760,6 @@ test("the eclipse page lists NASA's eclipses and says what a place will see", as
 	await expect(page.getByText(/la prévision des nuages reste incertaine/)).toBeVisible();
 	await expect(page.getByText(/seront indiqués dans les 48 heures/)).toHaveCount(0);
 	await expect(page.getByText(/Ne regardez jamais le Soleil sans lunettes spéciales éclipse/)).toBeVisible();
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText("Eclipse Predictions by Fred Espenak, NASA's GSFC")).toBeVisible();
-	// Vigie's own words in French, the sentence Copernicus prescribes as it is.
-	await expect(page.getByText(/prévision d’ensemble ECMWF IFS \(CC BY 4\.0\)/)).toBeVisible();
-	await expect(
-		page.getByText(/réanalyse ERA5, «\sGenerated using Copernicus Climate Change Service information/)
-	).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -869,7 +847,7 @@ test('the weather answer checks its position and is cacheable', async ({ request
 	expect(body.daily.length).toBe(point.daily.length);
 });
 
-test('near me tells the fires seen by satellite around the place, with their credit', async ({ page }) => {
+test('near me tells the fires seen by satellite around the place', async ({ page }) => {
 	const fires = point.fires_nearby;
 	await page.goto('/near#42.306,9.15,25');
 	// In a few words, then in full, in the card of the hazards around.
@@ -881,9 +859,6 @@ test('near me tells the fires seen by satellite around the place, with their cre
 			: `Détections en 24 h à moins de ${fires.radius_km} km`;
 	await expect(hazards.getByText(said).first()).toBeVisible({ timeout: 15_000 });
 	await expect(hazards.getByRole('heading', { level: 3, name: 'Feux vus par satellite' })).toBeVisible();
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(fires.attribution)).toBeVisible();
-	await expect(page.getByText(fires.disclaimer)).toBeVisible();
 });
 
 test('the fires seen by satellite are off until asked, then drawn with their credit', async ({ page }) => {
@@ -963,11 +938,6 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 	);
 	await expect(section.getByText(/n.est pas le coefficient officiel/)).toBeVisible();
 	await expect(section.getByText(/Pas pour la navigation/)).toBeVisible();
-	// Its credit goes with the others of the page, folded at the end, in French (its words are Vigie's).
-	const credit = page.getByText(creditText('fr', tide.attribution));
-	await expect(credit).toBeHidden();
-	await page.getByText('Sources de cette page').click();
-	await expect(credit).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -1006,8 +976,6 @@ test('near me shows the official tide prediction where the API has one, named wi
 		await expect(section.getByText(/marée astronomique que prédit le service/)).toBeVisible();
 		// Nothing says the tide is Vigie's model.
 		await expect(section.getByText(/Calculée par Vigie|modèle mondial|EOT20/)).toHaveCount(0);
-		await page.getByText('Sources de cette page').click();
-		await expect(page.getByText(creditText('fr', tide.attribution))).toBeVisible();
 	}
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
@@ -1083,8 +1051,7 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	const hour = page.locator('details.hour').first();
 	await hour.locator('summary').click();
 	await expect(hour.locator('.criteria li')).toHaveCount(5);
-	// The credits of the swell, the spots and the tide, folded at the end.
-	await page.getByText('Sources de cette page').click();
+	// Copernicus Marine asks for its credit on the page that gives access to its data.
 	await expect(page.getByText(/Generated using E\.U\. Copernicus Marine Service Information/)).toBeVisible();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -1156,11 +1123,6 @@ test('a spot says whether to go for surf, kite, boat and shore fishing, hour by 
 	// The rules of Vigie, in French while they are the words translated.
 	await section.getByText('Les règles de Vigie').click();
 	await expect(section.getByText(/^vent dans la plage voulue \(par défaut 12 à 25 nœuds\)/)).toBeVisible();
-
-	// The credits of the verdicts and of the buoys list are in the page.
-	await page.getByText('Sources de cette page').click();
-	await expect(page.getByText(/Candhis, Cerema/)).toBeVisible();
-	await expect(page.getByText(/Weather data by Open-Meteo\.com/).first()).toBeVisible();
 
 	// A phone: nothing wider than the screen.
 	await page.setViewportSize({ width: 375, height: 812 });
@@ -1424,8 +1386,6 @@ test('a storm shows its forecast in the panel and on its page', async ({ page })
 		'href',
 		isaias.advisory_url
 	);
-	// The source is credited once, not once for the hazard and once for its forecast.
-	await expect(page.getByText(creditText('fr', isaias.attribution))).toHaveCount(1);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -1578,7 +1538,6 @@ test('a surf spot displays the 6-minute Météo-France coastal station alongside
 	await expect(page.getByText(/BIARRITZ-PAYS-BASQUE \(ANGLET\), à 24 km/)).toBeVisible();
 	await expect(page.getByText('18 km/h E (100°)')).toBeVisible();
 	await expect(page.getByText('Comparaison avec la prévision')).toBeVisible();
-	await expect(page.getByText(/observations infrahoraires 6 min/)).toBeAttached();
 
 	await page.goto('/surf/soorts-hossegor-plage-sud-point-d-or?lang=en');
 	await expect(page.getByText('Coastal weather station (6 min)')).toBeVisible();
@@ -1586,7 +1545,7 @@ test('a surf spot displays the 6-minute Météo-France coastal station alongside
 	await expect(page.getByText('Comparison with forecast')).toBeVisible();
 });
 
-test('VigiEau drought restrictions show in France with Etalab credit and stay hidden outside coverage', async ({
+test('VigiEau drought restrictions show in France and stay hidden outside coverage', async ({
 	page,
 	request
 }) => {
@@ -1614,7 +1573,6 @@ test('VigiEau drought restrictions show in France with Etalab credit and stay hi
 	// The decree's end is the day the API gives (2026-11-30T00:00:00.000Z), written as a date.
 	await expect(page.getByText('Valable jusqu’au 30 nov. 2026')).toBeVisible();
 	await expect(page.locator('section.drought').first()).not.toContainText(/T00:00|\.000Z/);
-	await expect(page.getByText(/VigiEau, Ministère de la Transition écologique/)).toBeAttached();
 
 	await page.goto('/near?lang=en', { waitUntil: 'networkidle' });
 	await page.getByLabel('Find a place').fill('Corte');
@@ -1677,19 +1635,16 @@ test('where VigiEau answers for some water types only, the place tells them one 
 	expect(errors).toEqual([]);
 });
 
-test('an active wildfire alert renders near_places fire items and NASA FIRMS disclaimer', async ({
-	page
-}) => {
+test('an active wildfire alert renders near_places fire items and the FIRMS disclaimer', async ({ page }) => {
 	await page.goto('/alert/gdacs_wf_fiji_2026?lang=en');
 	await expect(page.getByText('Forest fire - Vanua Levu')).toBeVisible();
 	await expect(page.getByText(/Active fire.*active fire \(satellite\)/)).toBeVisible();
-	await expect(page.getByText(/NASA's Fire Information for Resource Management System/)).toBeVisible();
 	await expect(
 		page.getByText(/Due to the spatial resolution and other characteristics of these data/)
 	).toBeVisible();
 });
 
-test('pollen, recognised natural disasters and avalanche bulletins show where they exist, with their credits', async ({
+test('pollen, recognised natural disasters and avalanche bulletins show where they exist', async ({
 	page,
 	request
 }) => {
@@ -1717,8 +1672,6 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 		official.getByText(/Commune la plus proche du point arrondi\s: Casanova \(2B\), à 5 km/)
 	).toBeVisible();
 	await expect(official.getByText(/arrêté du 18 nov\. 2011/)).toBeVisible();
-	await expect(page.getByText(/Arrêtés de catastrophe naturelle par commune/)).toBeAttached();
-	await expect(page.getByText(/CAMS ENSEMBLE/)).toBeAttached();
 	// No avalanche bulletin is asked in France.
 	await expect(row(page, 'avalanche')).toHaveCount(0);
 
@@ -1734,6 +1687,8 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 		'href',
 		/slf\.ch/
 	);
+	// The credit of the SLF stays beside its bulletin.
+	await expect(page.getByTestId('credit-beside').filter({ hasText: 'SLF' })).toBeVisible();
 	// No French decrees in Switzerland.
 	await expect(row(page, 'catnat')).toHaveCount(0);
 
@@ -1750,7 +1705,6 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 		'href',
 		'https://meteofrance.com/meteo-montagne'
 	);
-	await expect(page.getByText(/bulletin d'estimation du risque d'avalanche/)).toBeAttached();
 });
 
 test('"Is it normal?" sets the day against the normals and records of the nearest Météo-France station', async ({
@@ -1781,7 +1735,6 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	await expect(card.getByText(/record 31 °C le 22 oct\. 2022/)).toBeVisible();
 	// The station of Corte opened in 2015: its records are said to count from then.
 	await expect(card.getByText(/records depuis 2015\./)).toBeVisible();
-	await expect(page.getByText(/Fiches climatologiques/)).toBeAttached();
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);
@@ -1806,4 +1759,50 @@ test('a search in French puts the places of France first, one in English does no
 	await page.goto('/near');
 	await page.locator('#place-search').fill('Valence');
 	await expect(page.locator('.search .results li').first()).toContainText('France');
+});
+
+test('every page has one same small link to the sources, says once that Vigie is not official, and /sources holds the credits', async ({
+	page
+}) => {
+	for (const path of [
+		'/near',
+		'/countries',
+		'/country/fr',
+		'/mountain',
+		'/sea',
+		'/surf',
+		'/sky',
+		'/travel',
+		'/about'
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('link', { name: 'nos autres sources ›' }), path).toHaveCount(1);
+		await expect(page.getByText(/Vigie ne remplace pas les alertes officielles/), path).toHaveCount(1);
+	}
+	await page.goto('/sources');
+	await page.getByTestId('sources-all').locator('summary').first().click();
+	for (const words of [
+		'Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017',
+		'Weather data by Open-Meteo.com (https://open-meteo.com/)',
+		"Eclipse Predictions by Fred Espenak, NASA's GSFC"
+	])
+		await expect(page.getByText(words)).toBeVisible();
+	await expect(page.getByText(/The FES2022 Tide product was funded by CNES/)).toBeVisible();
+});
+
+test('the credit of the base map is shown once on the screen, then folds behind its button', async ({
+	page
+}) => {
+	await page.goto('/sky');
+	const credit = page.locator('.maplibregl-ctrl-attrib');
+	await expect(credit).toHaveClass(/maplibregl-compact-show/, { timeout: 15_000 });
+	await expect(credit).toContainText('OpenStreetMap');
+	// Lower on the page, it waits to be on the screen before its five seconds count.
+	await page.waitForTimeout(5500);
+	await expect(credit).toHaveClass(/maplibregl-compact-show/);
+	await credit.scrollIntoViewIfNeeded();
+	await expect(credit).not.toHaveClass(/maplibregl-compact-show/, { timeout: 15_000 });
+	await credit.locator('summary').click();
+	await expect(credit).toHaveClass(/maplibregl-compact-show/);
+	await expect(credit.getByText('OpenStreetMap')).toBeVisible();
 });

@@ -1959,6 +1959,8 @@
 		)
 	] as string[]);
 
+	/** The credit of the weather of a summit, asked in the card of a ski area. */
+	let summitCredit = $state<string | null>(null);
 	const allCredits = $derived.by(() => {
 		const list: (string | null | undefined)[] = [...credits];
 		if (hereOn) {
@@ -2013,7 +2015,11 @@
 		if (skiOn && skiSummary?.attribution) list.push(skiSummary.attribution);
 		if (skiPistesSession?.status === 'ok' && skiPistesSession.data?.attribution)
 			list.push(skiPistesSession.data.attribution);
+		if (skiPistesSession?.status === 'ok')
+			list.push(skiPistesSession.topWeather?.attribution, skiPistesSession.footWeather?.attribution);
 		if (skiTerrain3d) list.push(IGN_RGE_ALTI_ATTRIBUTION);
+		if (selection?.kind === 'skiArea') list.push(summitCredit);
+		if (!othersBack && clouds.on) list.push(clouds.field?.attribution);
 		return list;
 	});
 	const allDisclaimers = $derived(
@@ -2673,6 +2679,7 @@
 							note={skiSummary?.note}
 							hasPistes={skiPilotIds.has(selectedSkiArea.id)}
 							onopenpistes={() => void openSkiPistes(selectedSkiArea)}
+							onsummitcredit={(credit) => (summitCredit = credit)}
 							onclose={() => (selection = null)}
 						/>
 					{:else}
@@ -2806,7 +2813,7 @@
 							{#if selectedHazard.hasForecast}
 								{#if forecast?.status === 'ok' && forecast.value}
 									{#if ForecastDetails}
-										<ForecastDetails {lang} forecast={forecast.value} credited={selectedHazard.attribution} />
+										<ForecastDetails {lang} forecast={forecast.value} />
 									{:else}
 										<LazyNote code={lazy.forecastDetails} {lang} />
 									{/if}

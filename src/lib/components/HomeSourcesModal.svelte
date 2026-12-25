@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SourcesAccess from './SourcesAccess.svelte';
 	import { creditInLang, creditLines } from '#lib/credits.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 
@@ -24,26 +25,12 @@
 		creditLines([...credits, tr('map.credit')]).map((line) => creditInLang(lang, line))
 	);
 	const uniqueDisclaimers = $derived([...new Set(disclaimers.map((d) => d.trim()).filter(Boolean))]);
-	const summaryText = $derived(
-		allLines.length > 0 ? tr('shell.sourcesCount', { count: allLines.length }) : tr('nav.sources')
-	);
 </script>
 
 <div class="bottom-credits-bar" data-testid="bottom-credits-bar">
 	<span class="disclaimer-short">{tr('shell.disclaimerShort')}</span>
 	<span class="sep" aria-hidden="true">·</span>
-	<span class="sources-summary">{summaryText}</span>
-	<button
-		type="button"
-		class="sources-btn"
-		data-testid="sources-popover-btn"
-		aria-expanded={sourcesOpen}
-		aria-controls="home-sources-popover"
-		onclick={ontogglesources}
-	>
-		<span aria-hidden="true">ⓘ</span>
-		<span>{tr('shell.sources')}</span>
-	</button>
+	<SourcesAccess {lang} open={sourcesOpen} onopen={ontogglesources} />
 </div>
 
 {#if sourcesOpen}
@@ -119,35 +106,26 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.sep,
-	.sources-summary {
+	.sep {
 		flex: none;
 		white-space: nowrap;
 	}
-	@media (max-width: 520px) {
-		.sep,
-		.sources-summary {
-			display: none;
+	@media (max-width: 374px) {
+		.bottom-credits-bar.bottom-credits-bar {
+			gap: 4px;
+			padding: 0 3px;
+			font-size: 10px;
 		}
 	}
-	.sources-btn {
-		flex: none;
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 2px 7px;
-		border: 1px solid var(--island-border);
-		border-radius: 999px;
-		background: var(--island-bg-subtle);
-		color: var(--island-ink);
-		font-size: 11px;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-	.sources-btn:hover {
-		border-color: var(--island-accent);
-		color: var(--island-accent);
+	@media (max-width: 520px) {
+		.bottom-credits-bar {
+			gap: 6px;
+			padding: 0 6px;
+			font-size: 11px;
+		}
+		.sep {
+			display: none;
+		}
 	}
 	.modal-backdrop {
 		position: fixed;

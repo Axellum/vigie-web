@@ -120,8 +120,11 @@ function portTide(params) {
 		attribution: 'Tides: EOT20 (DGFI-TUM, CC BY 4.0).'
 	};
 }
-/** The credit of the list of the towns, as the API words it (fixtures/api-credits.json). */
-const townsListCredit = read('api-credits.json').find((c) => c.key === 'towns_list').text;
+/** The credit of the list of the towns, as the API words it (src/lib/server/apiCredits.json). */
+const apiCredits = JSON.parse(
+	readFileSync(new URL('../src/lib/server/apiCredits.json', import.meta.url), 'utf-8')
+);
+const townsListCredit = apiCredits.find((c) => c.key === 'towns_list').text;
 const today = new Set([
 	'sky-aurora.json',
 	'sky-aurora-oval.json',
@@ -185,7 +188,7 @@ const radarOverseas = {
 // The radars of other services (the API's ADR 0068), not recorded either (not deployed yet): the same list, with their source, box,
 // step and credit as the API gives them, their credits from its table (Europe's credits Météo-France too since its ADR 0088: the
 // mosaic joins both).
-const apiCredit = (key) => read('api-credits.json').find((c) => c.key === key).text;
+const apiCredit = (key) => apiCredits.find((c) => c.key === key).text;
 const radarWorld = {
 	europe: {
 		bounds: [-39.54, 31.74, 57.82, 73.93],

@@ -1,0 +1,1 @@
+- The credits of the sources are on one page, "Our sources", in their exact words. Every other page has one small link to it, and keeps beside its data only the credits a licence asks for there: Open-Meteo, MeteoAlarm, Copernicus Marine, the avalanche bulletins of the Alps and the base map, whose credit folds after 5 seconds.

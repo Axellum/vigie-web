@@ -30,7 +30,7 @@
 		<article class="card body">
 			<HazardFacts {lang} hazard={h} disclaimer={data.hazardsDisclaimer} />
 			{#if data.forecast}
-				<ForecastDetails {lang} forecast={data.forecast} level={2} credited={h.attribution} />
+				<ForecastDetails {lang} forecast={data.forecast} level={2} />
 			{:else if h.hasForecast}
 				<p class="muted">{tr('fc.failed')}</p>
 			{/if}
@@ -55,7 +55,6 @@
 			{/each}
 		</section>
 	{/if}
-	<p class="muted small">{tr('site.disclaimer')}</p>
 </div>
 
 <style>

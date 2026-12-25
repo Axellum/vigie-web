@@ -376,5 +376,15 @@ export const CREDITS_FR: Record<string, string> = {
 		'Source : South African Weather Service (SAWS). Conditions de réutilisation non vérifiées',
 	// wmo_swic
 	"Warnings of a national meteorological service, from the registry of the WMO Severe Weather Information Centre (https://severeweather.wmo.int). The issuer's own terms apply to each warning":
-		'Vigilances d’un service météorologique national, d’après le registre du Severe Weather Information Centre de l’OMM (https://severeweather.wmo.int). Les conditions de l’émetteur s’appliquent à chaque vigilance'
+		'Vigilances d’un service météorologique national, d’après le registre du Severe Weather Information Centre de l’OMM (https://severeweather.wmo.int). Les conditions de l’émetteur s’appliquent à chaque vigilance',
+	'Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product [Year] (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie':
+		'Source : Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). « Contains modified EUMETSAT Meteosat product [Year] » (Lightning Imager, CC BY 4.0). L’heure et le lieu de chaque éclair sont calculés par Vigie',
+	'Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation by Vigie':
+		'Source : Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), ramené à une grille sur la France et utilisé dans un calcul de Vigie',
+	'Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and straight-line distances worked out by Vigie':
+		'Refuges et abris de montagne de France : IGN, BD TOPO (zone_d_activite_ou_d_interet) et RGE ALTI (altitudes du sol), lus par la Géoplateforme (data.geopf.fr) le 22/12/2026, Licence Ouverte 2.0 ; points représentatifs et distances à vol d’oiseau calculés par Vigie',
+	'Forecast: NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), cut to France and used in a calculation by Vigie. Not endorsed by NOAA':
+		'Prévision : NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), découpée sur la France et utilisée dans un calcul de Vigie. Non approuvé par la NOAA',
+	'Downhill ski pistes and lifts: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); profiles, slope, aspect, 360° horizon, wind shelter and lift matching worked out by Vigie':
+		'Pistes de ski alpin et remontées : © les contributeurs d’OpenStreetMap, ODbL 1.0 (https://www.openstreetmap.org/copyright) ; profils, pente, orientation, horizon à 360°, abri du vent et remontées associées calculés par Vigie'
 };

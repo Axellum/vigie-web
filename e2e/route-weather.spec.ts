@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { expandTimeline, openLayers } from './layers';
+import { closeSources, expandTimeline, openLayers, openSources } from './layers';
 
 // The close tiles of the base map from the recordings, and the IGN's tiles as empty ones (e2e/basemap-tiles.ts). The relief of
 // France is on by default: its tiles came from the IGN's own server, which now and then answers one with a 404 (a shading tile
@@ -101,8 +101,10 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('route-disclaimer')).toContainText('Calculé par Vigie');
 	await expect(page.getByTestId('route-disclaimer')).toContainText('vigilances officielles');
-	await expect(page.getByTestId('route-credits')).toContainText('IGN');
-	await expect(page.getByTestId('route-credits')).toContainText('OpenFreeMap');
+
+	await openSources(page);
+	await expect(page.getByTestId('sources-popover')).toContainText('IGN Géoplateforme (BD TOPO®)');
+	await closeSources(page);
 
 	// France precipitation_probability_pct == null is left out with its word: never « 0 % », never a dash.
 	await expect(page.getByTestId('route-stop-0')).toBeVisible();

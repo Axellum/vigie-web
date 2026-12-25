@@ -12,7 +12,7 @@
 	{
 		"key": "cams",
 		"wording": "provider",
-		"text": "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service)"
+		"text": "Air quality: CAMS ENSEMBLE data provider (Copernicus Atmosphere Monitoring Service). Contains modified Copernicus Atmosphere Monitoring Service information [Year]; neither the European Commission nor the European Centre for Medium-Range Weather Forecasts is responsible for any use that may be made of it"
 	},
 	{
 		"key": "candhis_stations",
@@ -63,6 +63,16 @@
 		"key": "dwd_icon_wave",
 		"wording": "provider",
 		"text": "Generated using ICON Wave forecast from the German Weather Service DWD"
+	},
+	{
+		"key": "dwd_lightning",
+		"wording": "ours",
+		"text": "Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product [Year] (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie"
+	},
+	{
+		"key": "dwd_rain_forecast",
+		"wording": "ours",
+		"text": "Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation by Vigie"
 	},
 	{
 		"key": "dwd_stations",
@@ -123,6 +133,11 @@
 		"key": "euregio_avalanche",
 		"wording": "ours",
 		"text": "Source: Avalanche.report — Avalanche Warning Service Tirol, Südtirol, Trentino (https://avalanche.report). CC BY 4.0 DEED"
+	},
+	{
+		"key": "fes2022b",
+		"wording": "provider",
+		"text": "The FES2022 Tide product was funded by CNES, produced by LEGOS, NOVELTIS and CLS and made freely available by AVISO (https://doi.org/10.24400/527896/A01-2024.004), under the AVISO License Agreement (https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf); adapted by Vigie (cells and constituents selected or resampled, constants rounded). Not for navigation"
 	},
 	{
 		"key": "fmi_sea_level",
@@ -203,6 +218,11 @@
 		"key": "ign_bdtopo",
 		"wording": "ours",
 		"text": "Beaches, lifts and coastline: IGN, BD TOPO, read through the Géoplateforme (data.geopf.fr) on 2026-11-28, Licence Ouverte 2.0; whether a beach is by the sea, the lifts of each ski area and its lowest and highest points worked out by Vigie"
+	},
+	{
+		"key": "ign_bdtopo_shelters",
+		"wording": "ours",
+		"text": "Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and straight-line distances worked out by Vigie"
 	},
 	{
 		"key": "ign_rge_alti",
@@ -405,6 +425,11 @@
 		"text": "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."
 	},
 	{
+		"key": "noaa_gfs",
+		"wording": "ours",
+		"text": "Forecast: NOAA Global Forecast System (GFS, https://registry.opendata.aws/noaa-gfs-bdp-pds/), cut to France and used in a calculation by Vigie. Not endorsed by NOAA"
+	},
+	{
 		"key": "noaa_ndbc",
 		"wording": "ours (follows the NWS disclaimer: no credit required, no implied endorsement)",
 		"text": "Source: NOAA National Weather Service, National Data Buoy Center (https://www.ndbc.noaa.gov), latest buoy observation (measured_at, UTC); the choice of the buoy, its distance and its age are calculated by Vigie. Not endorsed by NOAA or the NWS"
@@ -448,6 +473,11 @@
 		"key": "osm_places",
 		"wording": "ours",
 		"text": "Places and localities: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); chosen, merged and named after the nearest locality by Vigie"
+	},
+	{
+		"key": "osm_ski_pistes",
+		"wording": "ours",
+		"text": "Downhill ski pistes and lifts: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); profiles, slope, aspect, 360° horizon, wind shelter and lift matching worked out by Vigie"
 	},
 	{
 		"key": "osm_spots",

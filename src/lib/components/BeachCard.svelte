@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { creditInLang, creditLines } from '#lib/credits.js';
+	import Credits from './Credits.svelte';
 	import { number } from '#lib/format.js';
 	import { countryName, translator, type Lang } from '#lib/i18n.js';
 	import { distanceKm, placeHash } from '#lib/near.js';
@@ -51,7 +51,6 @@
 	});
 
 	const nearHref = $derived(`/near${placeHash({ lat: beach.lat, lon: beach.lon }, 15)}`);
-	const credits = $derived(creditLines([attribution]).map((line) => creditInLang(lang, line)));
 </script>
 
 <article class="beach-card" data-testid="beach-card">
@@ -97,14 +96,10 @@
 		<a class="card-link" href={nearHref}>{tr('ski.openNear')}</a>
 	</div>
 
-	{#if note || credits.length}
-		<footer class="card-foot">
-			{#if note}<p class="muted small">{note}</p>{/if}
-			{#each credits as line (line)}
-				<p class="muted small">{line}</p>
-			{/each}
-		</footer>
+	{#if note}
+		<footer class="card-foot"><p class="muted small">{note}</p></footer>
 	{/if}
+	<Credits {lang} credits={[attribution]} />
 </article>
 
 <style>
