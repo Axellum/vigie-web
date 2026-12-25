@@ -12,15 +12,18 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
 import tarfile
 import tempfile
+import time
 from typing import Any
 import unittest
 from unittest import mock
 import zipfile
+import zlib
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "archive-before-purge"
 RUN = 1_798_200_000  # 2026-12-25 12:00 UTC
@@ -33,6 +36,12 @@ def load() -> Any:
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
     return module
+
+
+def age(path: Path) -> None:
+    """Written an hour ago: nothing is being added to it any more."""
+    past = time.time() - 3600
+    os.utime(path, (past, past))
 
 
 def npy(descr: str, shape: tuple[int, ...], code: str, values: list[Any]) -> bytes:
@@ -97,6 +106,9 @@ class ArchiveBeforePurge(unittest.TestCase):
         values = [k * 1000 + j * 100 + i * 10 + v for k in range(2) for j in range(3) for i in range(3) for v in range(8)]
         (run / "antilles.npy").write_bytes(npy("<f2", (2, 3, 3, 8), "e", values))
         (self.gateway / "aromeom" / f"{RUN + 21600}.part").mkdir()
+        for path in self.tmp.rglob("*"):
+            if path.is_file():
+                age(path)
 
     def run_archiver(self, extra: list[str] | None = None, fail: bool = False) -> tuple[int, list[dict[str, bytes]]]:
         """(exit code, content of each tar sent)."""
@@ -132,7 +144,9 @@ class ArchiveBeforePurge(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(list((self.tmp / "work").iterdir()), [])
         self.assertEqual(self.run_archiver()[1], [])
-        npz(self.gateway / "rain-shadow" / "2026-12-25" / f"{RUN + 300}.npz", {"chances": npy("|u1", (1,), "B", [9])})
+        later = self.gateway / "rain-shadow" / "2026-12-25" / f"{RUN + 300}.npz"
+        npz(later, {"chances": npy("|u1", (1,), "B", [9])})
+        age(later)
         self.assertEqual([list(tar) for tar in self.run_archiver()[1]], [["gateway/rain-shadow/2026-12-25/1798200300.npz"]])
 
     def test_forgets_what_the_server_has_erased(self) -> None:
@@ -165,6 +179,22 @@ class ArchiveBeforePurge(unittest.TestCase):
         self.assertEqual((code, tars), (1, []))
         self.assertFalse(self.state.exists())
         self.assertEqual(len(self.run_archiver()[1][0]), 6)
+
+    def test_a_file_that_may_still_be_added_to_waits(self) -> None:
+        name = f"api/rain-shadow/2026-12-25/{RUN}.npz"
+        shadow = self.api / "rain-shadow" / "2026-12-25" / f"{RUN}.npz"
+        npz(shadow, {"chances": npy("|u1", (1,), "B", [1])})  # written just now, one calculation more to come
+        self.assertNotIn(name, self.run_archiver()[1][0])
+        npz(shadow, {"chances": npy("|u1", (1,), "B", [1]), "chances_aloft": npy("|u1", (1,), "B", [2])})
+        age(shadow)
+        tars = self.run_archiver()[1]
+        self.assertEqual([list(tar) for tar in tars], [[name]])
+        self.assertEqual(tars[0][name], shadow.read_bytes())
+
+    def test_a_damaged_stream_does_not_end_the_run(self) -> None:
+        with mock.patch.object(self.module, "aromepi_extract", side_effect=zlib.error("invalid block type")):
+            code, tars = self.run_archiver()
+        self.assertEqual((code, len(tars[0])), (0, 5))
 
     def test_dry_run_sends_and_writes_nothing(self) -> None:
         code, tars = self.run_archiver(["--dry-run"])

@@ -62,11 +62,13 @@ sudo install -m 0644 ~/meteo-france-api/app/data/rain-gauges.npz /tmp/overseas-r
 sudo install -m 0644 /tmp/archive-before-purge.service /tmp/archive-before-purge.timer /etc/systemd/system/
 sudo /usr/local/bin/archive-before-purge --dry-run      # counts what would go; sends and writes nothing
 sudo systemctl daemon-reload
-sudo systemctl start archive-before-purge.service && journalctl -u archive-before-purge.service -n 20 --no-pager
+sudo systemctl start archive-before-purge.service; journalctl -u archive-before-purge.service -n 20 --no-pager
 sudo systemctl enable --now archive-before-purge.timer
 ```
 
-The journal must end with `done: ... new ones sent, 0 unreadable`. To undo (what is in the bucket stays):
+The journal must show `done: ... new ones sent, 0 unreadable`. Nothing raises an alert if the service fails later on: its
+journal is the place to look. A file of the last ten minutes waits for the next run, as a calculation may still be adding to it.
+To undo (what is in the bucket stays):
 
 ```sh
 sudo systemctl disable --now archive-before-purge.timer

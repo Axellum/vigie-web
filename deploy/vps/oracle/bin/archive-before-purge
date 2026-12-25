@@ -34,8 +34,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from typing import Any, Callable
 import zipfile
+import zlib
 
 GATEWAY_DIR = "/var/lib/docker/volumes/oracle_meteo_api_data/_data"
 API_DIR = "/home/vigie/.local/share/containers/storage/volumes/vigie-api-data/_data"
@@ -44,10 +46,12 @@ STATE_FILE = "/var/lib/vigie-before-purge/sent.txt"
 PUSH_BIN = "/usr/local/bin/pousser-archive-oci"
 PREFIX = "archives/before-purge"  # "archives/" is not purged by the rule of the bucket
 BATCH_BYTES = 50_000_000  # one upload is limited to 120 s by pousser-archive-oci
+# A calculation run in silence adds to its file in the seconds after writing it (vigie-api, app/services/rain_shadow.py).
+SETTLE_S = 600
 # The order of the values of AROME overseas (vigie-meteo, app/aromeom_grid.py); the pressure is stored minus 1000 hPa.
 OVERSEAS_VARIABLES = ("temperature_c", "humidity_pct", "wind_kmh", "wind_direction_deg", "gust_kmh", "pressure_hpa_minus_1000",
                       "cloud_cover_pct", "precip_mm")
-BROKEN = (OSError, ValueError, KeyError, SyntaxError, struct.error, zipfile.BadZipFile)
+BROKEN = (OSError, EOFError, ValueError, KeyError, SyntaxError, struct.error, zipfile.BadZipFile, zlib.error)
 
 Station = tuple[int, float, float]
 Item = tuple[str, float, Callable[[], bytes]]  # name in the tar, date of the source, what to store
@@ -230,31 +234,33 @@ def mtime_of(path: Path) -> float:
 
 
 def dated(root: Path, folder: str, prefix: str) -> list[Item]:
-    """``<folder>/<day>/<epoch>.npz``."""
+    """``<folder>/<day>/<epoch>.npz``, left to a later run while it may still be added to."""
     base = root / folder
     items: list[Item] = []
     for day in sorted(base.iterdir()) if base.is_dir() else []:
         if day.is_dir() and not day.is_symlink():
             items += [(f"{prefix}/{folder}/{day.name}/{p.name}", mtime_of(p), reader(p)) for p in numbered(day)]
-    return items
+    return [item for item in items if time.time() - item[1] >= SETTLE_S]
 
 
 def collect(gateway: Path, api: Path, gauges: list[Station], overseas: list[Station]) -> list[Item]:
-    items = dated(gateway, "rain-shadow", "gateway")
-    for folder in ("pearome", "pearp"):
-        items += [(f"gateway/{folder}/{p.name}", mtime_of(p), reader(p)) for p in numbered(gateway / folder)]
-    for folder in ("rain-shadow", "lightning-shadow", "daily-minimum-shadow"):
-        items += dated(api, folder, "api")
-    for path in numbered(gateway / "aromepi"):
+    """What is kept the shortest first: a failed upload ends the run, and what is left waits for the next one."""
+    items: list[Item] = []
+    for path in numbered(gateway / "aromepi"):  # 3 hours on the server
         epoch = int(path.stem)
         items.append((f"gateway/aromepi-stations/{day_of(epoch)}/{path.name}", mtime_of(path),
                       lambda p=path, e=epoch: aromepi_extract(p, e, gauges)))
     base = gateway / "aromeom"
-    for run in sorted(base.iterdir()) if base.is_dir() else []:
+    for run in sorted(base.iterdir()) if base.is_dir() else []:  # 12 hours
         if run.name.isdigit() and (run / "meta.json").is_file():  # `<epoch>.part` is a run being written
             epoch = int(run.name)
             items.append((f"gateway/aromeom-stations/{day_of(epoch)}/{run.name}.npz", mtime_of(run / "meta.json"),
                           lambda p=run, e=epoch: aromeom_extract(p, e, overseas)))
+    for folder in ("pearp", "pearome"):  # 12 and 18 hours
+        items += [(f"gateway/{folder}/{p.name}", mtime_of(p), reader(p)) for p in numbered(gateway / folder)]
+    items += dated(gateway, "rain-shadow", "gateway")  # 30 days and more
+    for folder in ("rain-shadow", "lightning-shadow", "daily-minimum-shadow"):
+        items += dated(api, folder, "api")
     return items
 
 
