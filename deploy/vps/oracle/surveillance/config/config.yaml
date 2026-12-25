@@ -238,3 +238,15 @@ external-endpoints:
         # A second model stopping while the probe is already red sends nothing new: the daily reminder keeps it in sight.
         minimum-reminder-interval: 24h
         description: "Une donnée d'Open-Meteo ne se met plus à jour depuis 48 h (liste sur la page de surveillance)"
+
+  # Pushed hourly by archive-before-purge (archive-before-purge.timer): what the server erases is copied to the bucket.
+  # AROME-PI lasts three hours on the server, so the second failed run rings. Add this block before updating the script.
+  - name: Archive avant purge
+    group: Sauvegardes
+    token: '${ORACLE_GATUS_PUSH_TOKEN}'
+    heartbeat:
+      interval: 90m
+    alerts:
+      - type: ntfy
+        failure-threshold: 2
+        description: "La copie de ce qu'Oracle efface échoue ou ne tourne plus : des données météo vont être perdues (journalctl -u archive-before-purge.service)"

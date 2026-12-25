@@ -7,6 +7,8 @@ After=network-online.target docker.service
 Type=oneshot
 User=root
 Group=root
+# For ORACLE_GATUS_PUSH_TOKEN: the script reports each run to Gatus.
+EnvironmentFile=/etc/surveillance/secrets.env
 ExecStart=/usr/local/bin/archive-before-purge
 Nice=10
 IOSchedulingClass=idle
