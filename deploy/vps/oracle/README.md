@@ -14,7 +14,7 @@ Backup scripts, systemd units, and monitoring configuration running on the Oracl
 | `systemd/copier-comptes-drive.service`   | `/etc/systemd/system/copier-comptes-drive.service`   | Systemd oneshot unit running `copier-comptes-drive` as `root` with `/etc/surveillance/secrets.env`                                                                                                                                                                                                                                                                                                                    |
 | `systemd/copier-comptes-drive.timer`     | `/etc/systemd/system/copier-comptes-drive.timer`     | Daily timer (`06:45` + 5m jitter)                                                                                                                                                                                                                                                                                                                                                                                     |
 | `surveillance/compose.yaml`              | `/opt/surveillance/compose.yaml`                     | Docker Compose definition for Gatus, VictoriaMetrics, `vmagent`, `vmalert`, `ntfy-relay`, `node-exporter`, and Grafana                                                                                                                                                                                                                                                                                                |
-| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints (`Sauvegardes / Vigie API`, `Sauvegardes / Comptes Vigie`, `Oracle / Synchro Open-Meteo`)                                                                                                                                                                                                                                                                               |
+| `surveillance/config/config.yaml`        | `/opt/surveillance/config/config.yaml`               | Gatus probes and external heartbeat endpoints (`Sauvegardes / Vigie API`, `Sauvegardes / Comptes Vigie`, `Oracle / Synchro Open-Meteo`, `Sauvegardes / Archive avant purge`)                                                                                                                                                                                                                                          |
 | `surveillance/vmalert/alerts.yml`        | `/opt/surveillance/vmalert/alerts.yml`               | `vmalert` alerting rules evaluated against VictoriaMetrics, including providers down for a large share of the last hours (only while the source is asked; French sources: one alert per family)                                                                                                                                                                                                                       |
 | `tests/test_backup_scripts.py`           | —                                                    | Simulated-failure tests (Gatus reports, purges and the dates they count from, dry-run), run by CI                                                                                                                                                                                                                                                                                                                     |
 | `tests/test_alert_rules.py`              | —                                                    | Checks that the core provider alert fires within an hour and that provider alerts never ring at night; checks that every provider rule counts a source only while it is asked (a source left alone after failing never alerts); replays the French family rules on the recorded week of 12-19/12/2026 through the code of `ntfy-relay`; checks that the Gatus probe of the French sources no longer alerts; run by CI |
@@ -35,15 +35,15 @@ Some weather data is erased before it can be scored against measurements. `bin/a
 `archives/before-purge/<day>/` of the bucket, as one tar per run, through `pousser-archive-oci`. It only reads the data folders;
 what it sent is listed in `/var/lib/vigie-before-purge/sent.txt`.
 
-| What                                                          | Kept on the host      | Kept per day (25/12/2026 sizes) |
-| ------------------------------------------------------------- | --------------------- | ------------------------------- |
-| Rain calculations run in silence (gateway and API)            | 30 days               | about 6 MB                      |
-| Lightning seen by satellite, daily minimum, run in silence    | 30 and 120 days       | about 0.5 MB                    |
-| PE-AROME and PE-ARPEGE maps                                   | the last 3 and 2 runs | about 1.3 MB                    |
-| AROME-PI hail, visibility, precipitation type, at rain gauges | the last 3 hours      | about 1.4 MB                    |
-| AROME overseas, every value, at the overseas stations         | 12 hours              | about 0.8 MB                    |
+| What                                                         | Kept on the host      | Kept per day (25/12/2026 sizes) |
+| ------------------------------------------------------------ | --------------------- | ------------------------------- |
+| Rain calculations run in silence (gateway and API)           | 30 days               | about 6 MB                      |
+| Lightning seen by satellite, daily minimum, run in silence   | 30 and 120 days       | about 0.5 MB                    |
+| PE-AROME and PE-ARPEGE maps                                  | the last 3 and 2 runs | about 1.3 MB                    |
+| AROME-PI hail, visibility, precipitation type, gusts, gauges | the last 3 hours      | about 2.1 MB                    |
+| AROME overseas, every value, at the overseas stations        | 12 hours              | about 0.8 MB                    |
 
-About 10 MB a day, 3.5 to 4 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
+About 11 MB a day, around 4 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
 their history again on request: neither is copied here. A tar holds the same folder layout as the data folders.
 
 Installed on 25/12/2026. To install or update it (production, only with the owner's go-ahead), from a checkout of this
@@ -51,10 +51,23 @@ repository:
 
 ```sh
 scp deploy/vps/oracle/bin/archive-before-purge deploy/vps/oracle/systemd/archive-before-purge.service \
-  deploy/vps/oracle/systemd/archive-before-purge.timer deploy/vps/oracle/data/overseas-rain-stations.csv <host>:/tmp/
+  deploy/vps/oracle/systemd/archive-before-purge.timer deploy/vps/oracle/data/overseas-rain-stations.csv \
+  deploy/vps/oracle/surveillance/config/config.yaml <host>:/tmp/
 ```
 
-Then on the host (the rain gauges are read from the gateway's own checkout):
+Then on the host, first the probe the script reports to (the live file keeps its addresses: only the block is added):
+
+```sh
+sudo grep -c 'name: Archive avant purge' /opt/surveillance/config/config.yaml   # 0: go on; 1: the probe is there, skip this block
+sudo cp -a /opt/surveillance/config/config.yaml /opt/surveillance/config/config.yaml.bak-$(date +%Y%m%d)
+sudo cat /opt/surveillance/config/config.yaml > config.new.yaml
+{ echo; sed -n '/^  # Pushed hourly by archive-before-purge/,/^        description:/p' /tmp/config.yaml; } >> config.new.yaml
+sudo diff -u /opt/surveillance/config/config.yaml config.new.yaml              # the new probe, nothing else
+sudo install -o root -g root -m 0644 config.new.yaml /opt/surveillance/config/config.yaml && rm config.new.yaml
+(cd /opt/surveillance && sudo docker restart gatus)
+```
+
+Then the script (the rain gauges are read from the gateway's own checkout):
 
 ```sh
 sudo install -m 0755 /tmp/archive-before-purge /usr/local/bin/archive-before-purge
@@ -65,12 +78,26 @@ sudo /usr/local/bin/archive-before-purge --dry-run      # counts what would go; 
 sudo systemctl daemon-reload
 sudo systemctl start archive-before-purge.service; journalctl -u archive-before-purge.service -n 20 --no-pager
 sudo systemctl enable --now archive-before-purge.timer
+curl -s http://127.0.0.1:3001/api/v1/endpoints/statuses | grep -o 'sauvegardes_archive-avant-purge'   # the run above was reported
 ```
 
 The journal must show `done: ... new ones sent, 0 unreadable`. The service ends in failure, after sending what it could, when
-a data folder is missing or a file still on the disk cannot be read. Nothing raises an alert then: its journal is the place to
-look. A file of the last ten minutes waits for the next run, as a calculation may still be adding to it.
-To undo (what is in the bucket stays):
+a data folder is missing or a file still on the disk cannot be read. Each run is reported to Gatus (`Sauvegardes / Archive avant
+purge`): the phone rings after two runs in failure, or when none has reported for about three hours. A file of the last ten
+minutes waits for the next run, as a calculation may still be adding to it.
+
+Trying the alert, without harm: the two runs below fail because their upload command is `/bin/false`, and write nothing (their
+state file is a throwaway one). The phone rings after the second.
+
+```sh
+for n in 1 2; do sudo systemd-run --unit=test-archive-alert-$n --collect --wait --pipe -p EnvironmentFile=/etc/surveillance/secrets.env \
+  /usr/local/bin/archive-before-purge --state /tmp/test-archive-alert.txt --push /bin/false; done
+```
+
+Both end with `ERROR: upload failed`. Two real runs then close the alert (`sudo systemctl start archive-before-purge.service`,
+twice), and ntfy sends the resolved message.
+
+To undo (what is in the bucket stays; also take the probe's block out of the Gatus file and restart Gatus, or it will ring):
 
 ```sh
 sudo systemctl disable --now archive-before-purge.timer

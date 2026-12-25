@@ -11,10 +11,11 @@ What is kept on the server for only a while, and is copied here:
 * API ``rain-shadow/`` and ``lightning-shadow/`` (30 days), ``daily-minimum-shadow/`` (120 days).
 
 AROME-PI and AROME overseas maps are cut down to the rain gauges of Météo-France before they are kept: the whole maps would
-be about 44 and 110 GB a year. From AROME-PI only the hail, the visibility and the type of precipitation are kept (rain and
-gusts stay in the public archive of Open-Meteo); from AROME overseas, every value.
+be about 44 and 110 GB a year. From AROME-PI the hail, the visibility, the type of precipitation and the gusts are kept (not
+the rain); from AROME overseas, every value.
 
-A run ends in failure, after sending what it could, when a data folder is missing or a file still there cannot be read.
+A run ends in failure, after sending what it could, when a data folder is missing or a file still there cannot be read. Each
+run is reported to Gatus (with the token of ``/etc/surveillance/secrets.env``), which rings the phone when runs fail or stop.
 
 One tar per run goes to ``archives/before-purge/<day>/`` of the bucket, through ``pousser-archive-oci`` (already installed,
 it reads the upload address from the secrets of the host). The names sent are remembered, so a file leaves once. Python 3
@@ -38,6 +39,8 @@ import tarfile
 import tempfile
 import time
 from typing import Any, Callable
+import urllib.parse
+import urllib.request
 import zipfile
 
 GATEWAY_DIR = "/var/lib/docker/volumes/oracle_meteo_api_data/_data"
@@ -46,6 +49,8 @@ SHARE_DIR = "/usr/local/share/vigie-before-purge"
 STATE_FILE = "/var/lib/vigie-before-purge/sent.txt"
 PUSH_BIN = "/usr/local/bin/pousser-archive-oci"
 PREFIX = "archives/before-purge"  # "archives/" is not purged by the rule of the bucket
+# The probe of Gatus on the host ("Sauvegardes / Archive avant purge", surveillance/config/config.yaml).
+GATUS_URL = "http://127.0.0.1:3001/api/v1/endpoints/sauvegardes_archive-avant-purge/external"
 BATCH_BYTES = 50_000_000  # one upload is limited to 120 s by pousser-archive-oci
 # A calculation run in silence adds to its file in the seconds after writing it (vigie-api, app/services/rain_shadow.py).
 SETTLE_S = 600
@@ -134,7 +139,7 @@ def load_overseas(path: Path) -> list[Station]:
 
 
 def aromepi_extract(path: Path, epoch: int, stations: list[Station]) -> bytes:
-    """Hail, visibility and type of precipitation of one AROME-PI run, ``[step, station]``."""
+    """Hail, visibility, type of precipitation and gusts of one AROME-PI run, ``[step, station]``."""
     with zipfile.ZipFile(path) as archive:
         geometry = archive.read("geometry.npy")
         offset = npy_read(geometry)[2]
@@ -151,7 +156,7 @@ def aromepi_extract(path: Path, epoch: int, stations: list[Station]) -> bytes:
         if not cells:
             raise ValueError("no station on the map")
         arrays = station_arrays(cells)
-        for key in ("hail", "visibility_m", "ptype"):
+        for key in ("hail", "visibility_m", "ptype", "gust_kmh"):
             raw = archive.read(key + ".npy")
             descr, (steps, rows, cols), offset = npy_read(raw)
             size = int(descr[2:])
@@ -358,6 +363,20 @@ def archive(args: argparse.Namespace) -> int:
     return 1 if still_there or missing else 0
 
 
+def tell_gatus(url: str, error: str) -> None:
+    """Report a run, ``error`` empty when it went well. Gatus being away never fails the run."""
+    token = os.environ.get("ORACLE_GATUS_PUSH_TOKEN")
+    if not token:
+        log("WARNING: no ORACLE_GATUS_PUSH_TOKEN, nothing reported to Gatus")
+        return
+    query = urllib.parse.urlencode({"success": "false" if error else "true", "error": error})
+    request = urllib.request.Request(f"{url}?{query}", method="POST", headers={"Authorization": f"Bearer {token}"})
+    try:
+        urllib.request.urlopen(request, timeout=10).close()
+    except OSError as problem:
+        log(f"WARNING: Gatus not told: {problem}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Keep off the server the weather data Vigie erases before it is scored")
     parser.add_argument("--gateway", default=GATEWAY_DIR)
@@ -367,8 +386,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state", default=STATE_FILE)
     parser.add_argument("--push", default=PUSH_BIN)
     parser.add_argument("--tmp", default="/var/tmp")
+    parser.add_argument("--gatus", default=GATUS_URL)
     parser.add_argument("--dry-run", action="store_true", help="list what would be sent; send and write nothing")
-    return archive(parser.parse_args(argv))
+    args = parser.parse_args(argv)
+    if args.dry_run:
+        return archive(args)
+    try:
+        code = archive(args)
+    except Exception:
+        tell_gatus(args.gatus, "crashed, see the journal")
+        raise
+    tell_gatus(args.gatus, "failed, see the journal" if code else "")
+    return code
 
 
 if __name__ == "__main__":

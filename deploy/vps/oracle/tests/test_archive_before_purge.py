@@ -22,6 +22,7 @@ import time
 from typing import Any
 import unittest
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 import zipfile
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "archive-before-purge"
@@ -97,6 +98,7 @@ class ArchiveBeforePurge(unittest.TestCase):
             "hail": npy("<f2", (2, 2, 2), "e", cells),
             "visibility_m": npy("<u2", (2, 2, 2), "H", [v + 1000 for v in cells]),
             "ptype": npy("|u1", (2, 2, 2), "B", cells),
+            "gust_kmh": npy("|u1", (2, 2, 2), "B", [v + 40 for v in cells]),
         })
         # AROME overseas: one window of 3 x 3 nodes, 2 steps, 8 values each.
         run = self.gateway / "aromeom" / str(RUN)
@@ -113,6 +115,7 @@ class ArchiveBeforePurge(unittest.TestCase):
     def run_archiver(self, extra: list[str] | None = None, fail: bool = False) -> tuple[int, list[dict[str, bytes]]]:
         """(exit code, content of each tar sent)."""
         sent: list[dict[str, bytes]] = []
+        self.reports: list[Any] = []
 
         def upload(push: str, path: Path, key: str) -> None:
             if fail:
@@ -123,8 +126,17 @@ class ArchiveBeforePurge(unittest.TestCase):
 
         argv = ["--gateway", str(self.gateway), "--api", str(self.api), "--gauges", str(self.gauges), "--overseas", str(self.overseas),
                 "--state", str(self.state), "--tmp", str(self.tmp / "work"), *(extra or [])]
-        with mock.patch.object(self.module, "upload", upload):
+        def urlopen(request: Any, timeout: float = 0) -> Any:
+            self.reports.append(request)
+            return mock.MagicMock()
+
+        with mock.patch.object(self.module, "upload", upload), mock.patch.object(self.module.urllib.request, "urlopen", urlopen), \
+                mock.patch.dict(os.environ, {"ORACLE_GATUS_PUSH_TOKEN": "test-token"}):
             return self.module.main(argv), sent
+
+    def reported(self) -> list[str]:
+        """The ``success`` of each report sent to Gatus by the last run."""
+        return [parse_qs(urlsplit(r.full_url).query, keep_blank_values=True)["success"][0] for r in self.reports]
 
     def snapshot(self) -> list[tuple[str, int, float]]:
         return sorted((str(p), p.stat().st_size, p.stat().st_mtime) for root in (self.gateway, self.api) for p in root.rglob("*"))
@@ -165,6 +177,7 @@ class ArchiveBeforePurge(unittest.TestCase):
             self.assertEqual((shape, hail), ((2, 2), [0.0, 11.0, 100.0, 111.0]))  # block (0, 0) then (1, 1), at each step
             self.assertEqual(read(archive.read("visibility_m.npy"), "H")[1], [1000, 1011, 1100, 1111])
             self.assertEqual(read(archive.read("ptype.npy"), "B")[1], [0, 11, 100, 111])
+            self.assertEqual(read(archive.read("gust_kmh.npy"), "B")[1], [40, 51, 140, 151])
         om_path = self.tmp / "om.npz"
         om_path.write_bytes(tar[f"gateway/aromeom-stations/2026-12-25/{RUN}.npz"])
         with zipfile.ZipFile(om_path) as archive:
@@ -190,6 +203,41 @@ class ArchiveBeforePurge(unittest.TestCase):
         tars = self.run_archiver()[1]
         self.assertEqual([list(tar) for tar in tars], [[name]])
         self.assertEqual(tars[0][name], shadow.read_bytes())
+
+    def test_each_run_is_reported_to_gatus(self) -> None:
+        self.run_archiver()
+        self.assertEqual(self.reported(), ["true"])
+        request = self.reports[0]
+        self.assertEqual((request.get_method(), request.get_header("Authorization")), ("POST", "Bearer test-token"))
+        self.assertIn("/api/v1/endpoints/sauvegardes_archive-avant-purge/external?", request.full_url)
+        self.state.unlink()
+        self.run_archiver(fail=True)
+        self.assertEqual(self.reported(), ["false"])
+        self.run_archiver(["--dry-run"])
+        self.assertEqual(self.reported(), [])
+
+    def test_a_crash_is_reported_too(self) -> None:
+        self.gauges.write_bytes(b"not a zip")
+        with self.assertRaises(zipfile.BadZipFile):
+            self.run_archiver()
+        self.assertEqual(self.reported(), ["false"])
+
+    def test_gatus_away_does_not_fail_the_run(self) -> None:
+        argv = ["--gatus", "http://127.0.0.1:9/nothing"]
+        with mock.patch.object(self.module.urllib.request, "urlopen", side_effect=ConnectionRefusedError("refused")), \
+                mock.patch.dict(os.environ, {"ORACLE_GATUS_PUSH_TOKEN": "test-token"}), mock.patch.object(self.module, "log") as log:
+            self.module.tell_gatus(argv[1], "")
+        self.assertIn("Gatus not told", log.call_args.args[0])
+        with mock.patch.dict(os.environ, clear=True), mock.patch.object(self.module, "log") as log:
+            self.module.tell_gatus(argv[1], "")
+        self.assertIn("no ORACLE_GATUS_PUSH_TOKEN", log.call_args.args[0])
+
+    def test_the_gatus_probe_the_script_pushes_to_exists(self) -> None:
+        config = (SCRIPT.parents[1] / "surveillance" / "config" / "config.yaml").read_text(encoding="utf-8")
+        block = config.split("  - name: Archive avant purge\n", 1)[1]
+        self.assertIn("group: Sauvegardes\n", block)
+        self.assertIn("token: '${ORACLE_GATUS_PUSH_TOKEN}'", block)
+        self.assertIn("sauvegardes_archive-avant-purge", self.module.GATUS_URL)
 
     def test_dry_run_sends_and_writes_nothing(self) -> None:
         code, tars = self.run_archiver(["--dry-run"])
