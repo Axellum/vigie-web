@@ -13,8 +13,9 @@
 	<h1>{tr('privacy.title')}</h1>
 	{#if lang === 'fr'}
 		<p>
-			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous allumez la
-			cloche d'un lieu ou gardez un trajet régulier dans l'appli Android&nbsp;: voir
+			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous demandez
+			une alerte (la cloche d'un lieu, un créneau, la neige…) ou gardez un trajet régulier dans l'appli
+			Android&nbsp;: voir
 			<a href="#appli">plus bas</a>. Cette page dit ce que le site garde sur les personnes qui ont un compte.
 			Un compte se crée avec votre adresse e-mail (un code qu'on vous y envoie) ou votre compte Google, ou sur
 			invitation. Pour le supprimer&nbsp;: <a href="#delete-account">comment faire</a>.
@@ -118,8 +119,8 @@
 		</ul>
 		<p>
 			Pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni utilisée pour de la
-			publicité ou de la mesure d'audience. Elles ne partent que vers les services cités sur cette page, pour
-			ce qui y est dit.
+			publicité ou de la mesure d'audience. Vos données ne partent que vers les services cités sur cette page,
+			pour ce qui y est dit.
 		</p>
 		<p>
 			Un code part par Brevo, le service d'envoi d'e-mails du site, qui voit votre adresse, le message et
@@ -145,9 +146,9 @@
 		<p>
 			Dans l'appli Android, une notification passe par Google (Firebase Cloud Messaging), comme pour toute
 			appli Android, et elle n'est <b>pas</b> chiffrée pour votre appareil&nbsp;: Google voit son titre (le niveau
-			et le titre de l'alerte) et son texte (les noms de vos zones). Choisissez des noms de zone qui ne disent rien
-			de vous si cela vous gêne. Vous pouvez arrêter les notifications de l'appli depuis votre compte ou dans les
-			réglages d'Android.
+			et le titre de l'alerte) et son texte (les noms de vos zones et de vos trajets). Choisissez des noms de zone
+			qui ne disent rien de vous si cela vous gêne. Vous pouvez arrêter les notifications de l'appli depuis votre
+			compte ou dans les réglages d'Android.
 		</p>
 		<p>
 			Si l'appli Android plante, un rapport de plantage part vers Google (Firebase Crashlytics)&nbsp;:
@@ -164,7 +165,8 @@
 			bas voulu&nbsp;; la langue, le fuseau horaire et le choix d'heures calmes&nbsp;; les dates d'ajout, de
 			dernier passage de l'appli et de dernier envoi, et le nombre d'envois échoués de suite&nbsp;; les
 			alertes qui ont touché ces lieux, 30 jours. Rien qui dise qui vous êtes&nbsp;: ni nom, ni compte, ni
-			adresse IP. Les notifications passent par Google comme ci-dessus, avec les noms de vos lieux.
+			adresse IP. Les notifications passent par Google comme ci-dessus, avec les noms de vos lieux et de vos
+			trajets.
 		</p>
 		<p>
 			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue quand l'appli
@@ -220,8 +222,8 @@
 		</p>
 		<p>
 			Si la sauvegarde d'Android est active sur votre téléphone, vos réglages, vos lieux et vos trajets de
-			l'appli en font partie, dans votre propre compte Google. La connexion au compte Vigie et le jeton des
-			notifications n'y sont pas.
+			l'appli en font partie, dans votre propre compte Google. La connexion au compte Vigie et le secret des
+			alertes n'y sont pas.
 		</p>
 		<p id="compteur">
 			Une fois par jour, l'appli et ses widgets disent bonjour au site, chacun de son côté, avec trois choses
@@ -234,7 +236,10 @@
 		<h2>Combien de temps</h2>
 		<ul>
 			<li>Le compte&nbsp;: jusqu'à ce que vous le supprimiez, ou deux ans sans aucune utilisation.</li>
-			<li>Une session&nbsp;: 30 jours après sa dernière utilisation.</li>
+			<li>
+				Une session&nbsp;: au plus 30 jours après sa dernière utilisation dans un navigateur, 90 jours dans
+				l'appli Android.
+			</li>
 			<li>Une invitation&nbsp;: 30 jours après sa date d'expiration.</li>
 			<li>
 				Un code de secours&nbsp;: jusqu'à ce que vous en fassiez d'autres, ou 30 jours après son utilisation.
@@ -305,12 +310,14 @@
 			<li>Cochez « Je veux supprimer mon compte », puis touchez « Supprimer le compte ».</li>
 		</ol>
 		<p>
-			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes sous 7 jours. Ne restent
-			que les rapports de plantage chez Google, 90 jours, qui ne disent pas de quel compte ils viennent. Les
-			cloches et les alertes que l'appli a demandées pour votre téléphone marchent sans compte&nbsp;:
-			éteignez-les dans l'appli. Si vous la désinstallez sans les éteindre, elles s'effacent 60 jours au plus
-			après son dernier passage. Si vous ne pouvez plus vous connecter, écrivez au contact des <a
-				href="/about">mentions légales</a
+			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes sous 7 jours. Restent,
+			hors du site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; les rapports de plantage
+			chez Google, 90 jours, qui ne disent pas de quel compte ils viennent&nbsp;; et ce que l'appli garde dans
+			votre téléphone et dans sa sauvegarde Android, que vous effacez vous-même. Les cloches, les alertes et
+			les trajets que l'appli a enregistrés sans compte restent&nbsp;: éteignez-les ou supprimez-les dans
+			l'appli. Si vous la désinstallez sans le faire, ils s'effacent 60 jours au plus après son dernier
+			passage. Si vous ne pouvez plus vous connecter, écrivez au contact des <a href="/about"
+				>mentions légales</a
 			>.
 		</p>
 		<h2>Où</h2>
@@ -320,10 +327,11 @@
 		</p>
 	{:else}
 		<p>
-			Without an account, Vigie keeps nothing about you (see <a href="/about">About</a>), unless you turn on
-			the bell of a place or keep a regular route in the Android app: see <a href="#app">below</a>. This page
-			says what the site keeps about the people who have an account. An account is made with your e-mail
-			address (a code sent to it) or your Google account, or by invitation. To delete it:
+			Without an account, Vigie keeps nothing about you (see <a href="/about">About</a>), unless you ask for
+			an alert (the bell of a place, a slot, snow…) or keep a regular route in the Android app: see
+			<a href="#app">below</a>. This page says what the site keeps about the people who have an account. An
+			account is made with your e-mail address (a code sent to it) or your Google account, or by invitation.
+			To delete it:
 			<a href="#delete-account">how to</a>.
 		</p>
 		<h2>What is kept</h2>
@@ -444,8 +452,8 @@
 		<p>
 			In the Android app, a notification goes through Google (Firebase Cloud Messaging), as for any Android
 			app, and it is <b>not</b> encrypted for your device: Google sees its title (the level and title of the alert)
-			and its text (the names of your zones). Choose zone names that say nothing about you if that bothers you.
-			You can stop the app's notifications from your account or in Android's settings.
+			and its text (the names of your zones and routes). Choose zone names that say nothing about you if that bothers
+			you. You can stop the app's notifications from your account or in Android's settings.
 		</p>
 		<p>
 			If the Android app crashes, a crash report goes to Google (Firebase Crashlytics): the place in the code
@@ -462,7 +470,7 @@
 			and the choice of quiet hours; the dates it was added, last seen from the app and last sent to, and the
 			number of failed sendings in a row; the alerts that fell in these places, 30 days. Nothing that says who
 			you are: no name, no account, no IP address. The notifications go through Google as above, with the
-			names of your places.
+			names of your places and routes.
 		</p>
 		<p>
 			The app's place « Ici » follows the phone: its approximate position is read again when the app opens,
@@ -514,7 +522,7 @@
 		</p>
 		<p>
 			If Android's backup is on for your phone, the app's settings, places and routes are part of it, in your
-			own Google account. The sign-in to the Vigie account and the notification token are not.
+			own Google account. The sign-in to the Vigie account and the secret of the alerts are not.
 		</p>
 		<p id="count">
 			Once a day, the app and its widgets each say hello to the site with three things only: "Android", the
@@ -526,7 +534,7 @@
 		<h2>For how long</h2>
 		<ul>
 			<li>The account: until you delete it, or two years without any use.</li>
-			<li>A session: 30 days after it was last used.</li>
+			<li>A session: at most 30 days after its last use in a browser, 90 days in the Android app.</li>
 			<li>An invitation: 30 days after it expired.</li>
 			<li>A recovery code: until you make new ones, or 30 days after it was used.</li>
 			<li>The check of a passkey in progress: 5 minutes.</li>
@@ -583,11 +591,12 @@
 			<li>Tick "I want to delete my account", then press "Delete the account".</li>
 		</ol>
 		<p>
-			Everything attached to the account is erased at once, and from the backups within 7 days. Only the crash
-			reports remain at Google, for 90 days; they do not say which account they come from. The bells and
-			alerts the app asked for on your phone work without an account: turn them off in the app. If you
-			uninstall it without doing so, they are erased 60 days at most after its last sign. If you can no longer
-			sign in, write to the contact of the
+			Everything attached to the account is erased at once, and from the backups within 7 days. What remains
+			is outside the site: the record of the codes sent, at Brevo, for a month; the crash reports at Google,
+			for 90 days, which do not say which account they come from; and what the app keeps on your phone and in
+			its Android backup, which you erase yourself. The bells, alerts and routes the app saved without an
+			account stay: turn them off or delete them in the app. If you uninstall it without doing so, they are
+			erased 60 days at most after its last sign. If you can no longer sign in, write to the contact of the
 			<a href="/about">legal notice</a>.
 		</p>
 		<h2>Where</h2>
