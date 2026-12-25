@@ -1,0 +1,11 @@
+[Unit]
+Description=Every hour: keep what Vigie is about to erase
+
+[Timer]
+# AROME-PI keeps 3 hourly runs and AROME overseas 12 hours: an hour is enough, with room for a missed run or two.
+OnCalendar=*-*-* *:40:00
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

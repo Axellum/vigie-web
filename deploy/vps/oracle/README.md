@@ -29,6 +29,55 @@ The simulated-failure tests run in CI (job `Types, format, unit and end-to-end t
 python -m unittest -v deploy/vps/oracle/tests/test_backup_scripts.py deploy/vps/oracle/tests/test_alert_rules.py
 ```
 
+## Keeping what the server erases
+
+Some weather data is erased before it can be scored against measurements. `bin/archive-before-purge` copies it, once an hour, to
+`archives/before-purge/<day>/` of the bucket, as one tar per run, through `pousser-archive-oci`. It only reads the data folders;
+what it sent is listed in `/var/lib/vigie-before-purge/sent.txt`.
+
+| What                                                          | Kept on the host      | Kept per day (25/12/2026 sizes) |
+| ------------------------------------------------------------- | --------------------- | ------------------------------- |
+| Rain calculations run in silence (gateway and API)            | 30 days               | about 6 MB                      |
+| Lightning seen by satellite, daily minimum, run in silence    | 30 and 120 days       | about 0.5 MB                    |
+| PE-AROME and PE-ARPEGE maps                                   | the last 3 and 2 runs | about 1.3 MB                    |
+| AROME-PI hail, visibility, precipitation type, at rain gauges | the last 3 hours      | about 1.4 MB                    |
+| AROME overseas, every value, at the overseas stations         | 12 hours              | about 0.8 MB                    |
+
+About 10 MB a day, 3.5 to 4 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
+their history again on request: neither is copied here. A tar holds the same folder layout as the data folders.
+
+Installing it (not done yet; production, only with the owner's go-ahead). From a checkout of this repository:
+
+```sh
+scp deploy/vps/oracle/bin/archive-before-purge deploy/vps/oracle/systemd/archive-before-purge.service \
+  deploy/vps/oracle/systemd/archive-before-purge.timer deploy/vps/oracle/data/overseas-rain-stations.csv <host>:/tmp/
+```
+
+Then on the host (the rain gauges are read from the gateway's own checkout):
+
+```sh
+sudo install -m 0755 /tmp/archive-before-purge /usr/local/bin/archive-before-purge
+sudo install -d -m 0755 /usr/local/share/vigie-before-purge
+sudo install -m 0644 ~/meteo-france-api/app/data/rain-gauges.npz /tmp/overseas-rain-stations.csv /usr/local/share/vigie-before-purge/
+sudo install -m 0644 /tmp/archive-before-purge.service /tmp/archive-before-purge.timer /etc/systemd/system/
+sudo /usr/local/bin/archive-before-purge --dry-run      # counts what would go; sends and writes nothing
+sudo systemctl daemon-reload
+sudo systemctl start archive-before-purge.service; journalctl -u archive-before-purge.service -n 20 --no-pager
+sudo systemctl enable --now archive-before-purge.timer
+```
+
+The journal must show `done: ... new ones sent, 0 unreadable`. The service ends in failure, after sending what it could, when
+a data folder is missing or a file still on the disk cannot be read. Nothing raises an alert then: its journal is the place to
+look. A file of the last ten minutes waits for the next run, as a calculation may still be adding to it.
+To undo (what is in the bucket stays):
+
+```sh
+sudo systemctl disable --now archive-before-purge.timer
+sudo rm /etc/systemd/system/archive-before-purge.service /etc/systemd/system/archive-before-purge.timer /usr/local/bin/archive-before-purge
+sudo rm -r /usr/local/share/vigie-before-purge /var/lib/vigie-before-purge
+sudo systemctl daemon-reload
+```
+
 ## Deploying on Oracle
 
 Production: only with the owner's go-ahead, one step at a time. The commands below run on the host.
@@ -184,8 +233,12 @@ The user-level units and scripts running under `vigie` on Oracle match the files
 | `systemd/surveiller-disques.service`, `.timer`    | `/etc/systemd/system/`                  | Every 15 minutes                                                                                                                                                                                                                                                                                         |
 | `surveillance/ntfy-relay/relay.py`                | `/opt/surveillance/ntfy-relay/relay.py` | vmalert to ntfy: repeats a firing `warning` every 6 h and a `critical` every hour; a `warning` goes out at low priority from 23:00 to 07:00 (Paris time), a `critical` as urgent at any hour                                                                                                             |
 | `surveillance/vmagent/scrape.yml`                 | `/opt/surveillance/vmagent/scrape.yml`  | Local scrape targets of `vmagent`                                                                                                                                                                                                                                                                        |
+| `bin/archive-before-purge`                        | `/usr/local/bin/archive-before-purge`   | Keeps, in the same bucket, the weather data erased before it is scored: **not installed yet**, see above                                                                                                                                                                                                 |
+| `systemd/archive-before-purge.service`, `.timer`  | `/etc/systemd/system/`                  | Every hour (at :40); **not installed yet**                                                                                                                                                                                                                                                               |
+| `data/overseas-rain-stations.csv`                 | `/usr/local/share/vigie-before-purge/`  | Météo-France stations of the overseas departments (Licence Ouverte 2.0); **not installed yet**                                                                                                                                                                                                           |
+| `tests/test_archive_before_purge.py`              | —                                       | Run by CI, with made-up data folders and a stubbed upload                                                                                                                                                                                                                                                |
 
-These files are byte for byte the live ones.
+These files are byte for byte the live ones, except those marked **not installed yet**.
 
 ## Private addresses
 

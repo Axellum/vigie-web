@@ -1,0 +1,21 @@
+[Unit]
+Description=Keep off the server the weather data Vigie erases before it is scored
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/archive-before-purge
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=512M
+ProtectSystem=strict
+# Read only: the data of the gateway and of the API. The state file and the temporary tar are the only writes.
+ReadOnlyPaths=/var/lib/docker/volumes/oracle_meteo_api_data/_data /home/vigie/.local/share/containers/storage/volumes/vigie-api-data/_data /etc/surveillance
+ReadWritePaths=/var/tmp
+StateDirectory=vigie-before-purge
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=900
