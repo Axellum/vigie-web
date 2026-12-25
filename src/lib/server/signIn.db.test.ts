@@ -13,7 +13,7 @@ import { postgis } from '@electric-sql/pglite-postgis';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import postgres from 'postgres';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanUp, deleteUser, exportUser } from './accounts';
 import {
 	checkCode,
@@ -252,16 +252,20 @@ describe('a code sent by e-mail', () => {
 		expect(sent).toHaveLength(0);
 	});
 
-	it('is spent when the relay refuses it, and says so', async () => {
+	it('is spent when the relay refuses it, and says so, without the address in the journal', async () => {
 		const refusing = sending({
 			mailer: {
 				send: async () => {
-					throw new Error('550 relay refused');
+					throw new Error('550 relay refused <refus@exemple.fr>');
 				}
 			}
 		});
+		const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const e = await failure(sendCode(sql, 'refus@exemple.fr', { lang: 'fr' }, refusing));
+		const lines = journal.mock.calls.map((args) => args.join(' '));
+		journal.mockRestore();
 		expect(e.code).toBe('sending');
+		expect(lines).toEqual(['[mail] sending a code failed (Error)']);
 		const [row] =
 			await sql`select expires_at <= now() as spent from email_codes where email = 'refus@exemple.fr'`;
 		expect(row.spent).toBe(true);

@@ -51,6 +51,24 @@ describe('the reason a message did not leave', () => {
 		expect(mailFailure(e)).toBe('EENVELOPE, RCPT TO, 450');
 	});
 
+	it('takes only a reply code and an enhanced code for one, whatever the relay writes there', async () => {
+		expect(mailFailure(await failure(await refusing('550 5.39.80.12 blocked')))).toBe(
+			'EENVELOPE, RCPT TO, 550'
+		);
+		expect(mailFailure(Object.assign(new Error('x'), { code: 'EENVELOPE', responseCode: 33612345678 }))).toBe(
+			'EENVELOPE'
+		);
+	});
+
+	it('says which wait ran out', () => {
+		const e = Object.assign(new Error('Greeting never received'), {
+			code: 'ETIMEDOUT',
+			command: 'CONN',
+			timeoutType: 'GREETING_TIMEOUT'
+		});
+		expect(mailFailure(e)).toBe('ETIMEDOUT, GREETING_TIMEOUT, CONN');
+	});
+
 	it('names what kept the relay from being reached', async () => {
 		const url = await refusing('250 ok');
 		await new Promise<void>((done) => relay!.close(() => done()));
