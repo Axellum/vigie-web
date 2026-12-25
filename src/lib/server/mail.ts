@@ -33,6 +33,24 @@ export function smtpMailer(url: string, from: string): Mailer {
 	};
 }
 
+/**
+ * Why a message did not leave, in codes only, for the journal: the kind of failure, which wait ran out, the command and the
+ * relay's reply codes (`EENVELOPE, RCPT TO, 550 5.1.1`). Never the words of the error: a relay often repeats in them the
+ * address it refuses.
+ */
+export function mailFailure(e: unknown): string {
+	if (!(e instanceof Error)) return 'unknown error';
+	const { code, originalCode, timeoutType, command, responseCode, response } = e as Error &
+		Record<string, unknown>;
+	const enhanced =
+		typeof response === 'string' ? /^\d{3}[ -]([245]\.\d{1,3}\.\d{1,3})(?=\s|$)/.exec(response)?.[1] : null;
+	// A reply code has three digits: a relay that breaks the protocol does not get to write anything else here.
+	const reply = Number(responseCode) >= 100 && Number(responseCode) <= 599 ? Number(responseCode) : null;
+	const word = (v: unknown) => (typeof v === 'string' && /^[A-Z][A-Z0-9_ -]{0,59}$/.test(v) ? v : null);
+	const codes = [word(code), word(originalCode), word(timeoutType), word(command)];
+	return [...codes, [reply, enhanced].filter(Boolean).join(' ')].filter(Boolean).join(', ') || e.name;
+}
+
 /** The messages written to a folder, for the tests: nothing leaves the machine. */
 export function outboxMailer(dir: string, from: string): Mailer {
 	return {
