@@ -17,7 +17,7 @@ export const APP_NO_STORE = {
 
 /** Sign-in attempts from the app (Google or passkey): 30 an hour per network address. */
 export const appAuthTries = new AddressLimits(30, 3_600_000);
-/** Test notifications sent from the app: 10 an hour per account. */
+/** Test notifications asked for by an account, from the app or its page: 10 an hour per account. */
 export const appTestTries = new AddressLimits(10, 3_600_000);
 
 export function appLang(raw: unknown, fallback: Lang = 'fr'): Lang {

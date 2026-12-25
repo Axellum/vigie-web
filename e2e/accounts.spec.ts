@@ -1369,6 +1369,10 @@ test('the Android app: a device by its token, a test through FCM, forgotten when
 	const exported = await (await page.request.get('/account/export.json')).json();
 	expect(exported.notification_devices.map((d: { fcm_token: string }) => d.fcm_token)).toEqual([token]);
 
+	// An account has 10 tests an hour, whatever the device: two are used above.
+	for (let i = 0; i < 8; i++) expect((await push({ action: 'test', token })).status()).toBe(200);
+	expect((await push({ action: 'test', token })).status()).toBe(429);
+
 	expect((await push({ action: 'unsubscribe', token })).ok()).toBe(true);
 	await page.goto('/account');
 	await expect(page.getByText('Aucun appareil pour l’instant.')).toBeVisible();
@@ -2146,6 +2150,19 @@ test('the Android app signs in to an account, redeems a gift code, syncs FCM, an
 	expect(await tested.json()).toEqual({ sent: 1, failed: 0 });
 	const [testNotif] = await messages(request, fcmToken);
 	expect(testNotif.notification.body).toBe('Les alertes de vos zones arriveront comme celle-ci.');
+
+	// The account's 10 tests an hour are shared: one is used above, four more from the app, five from the account page.
+	const fromApp = () =>
+		request.post('/account/app/account/test', { data: { token: fcmToken }, headers: auth });
+	const fromPage = () =>
+		page.request.post('/account/push', {
+			data: { action: 'test', token: fcmToken },
+			headers: { origin: SITE, ...PROXY }
+		});
+	for (let i = 0; i < 4; i++) expect((await fromApp()).status()).toBe(200);
+	for (let i = 0; i < 5; i++) expect((await fromPage()).status()).toBe(200);
+	expect((await fromPage()).status()).toBe(429);
+	expect((await fromApp()).status()).toBe(429);
 
 	// Passkey options are served for Android Credential Manager.
 	const pkOpts = await request.post('/account/app/auth/passkey/options', { data: {}, headers: PROXY });

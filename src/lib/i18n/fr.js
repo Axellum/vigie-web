@@ -1229,6 +1229,7 @@ export default {
 	'push.test': 'Envoyer une notification d’essai',
 	'push.testSent': 'Notification d’essai envoyée.',
 	'push.testFailed': 'L’envoi a échoué.',
+	'push.testSlow': 'Trop d’essais : réessayez dans une heure.',
 	'push.denied': 'Les notifications sont bloquées pour ce site dans les réglages du navigateur.',
 	'push.failed': 'L’activation a échoué.',
 	'push.devices': 'Appareils qui reçoivent les alertes',

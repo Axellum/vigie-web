@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { sessionUser } from '#lib/server/accounts.js';
+import { appTestTries } from '#lib/server/appAuth.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
 import { fcmEnabled, isFcmToken } from '#lib/server/fcm.js';
 import {
@@ -61,6 +62,7 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
 		case 'test': {
 			const device = deviceOf(body);
 			if (!device) error(400, 'Unknown device');
+			if (!appTestTries.take(user.id)) error(429, 'Too many tests for this account');
 			const lang = user.lang;
 			const result = await sendToUser(
 				sql,
