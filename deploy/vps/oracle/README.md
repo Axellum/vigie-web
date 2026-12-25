@@ -35,15 +35,15 @@ Some weather data is erased before it can be scored against measurements. `bin/a
 `archives/before-purge/<day>/` of the bucket, as one tar per run, through `pousser-archive-oci`. It only reads the data folders;
 what it sent is listed in `/var/lib/vigie-before-purge/sent.txt`.
 
-| What                                                         | Kept on the host      | Kept per day (25/12/2026 sizes) |
-| ------------------------------------------------------------ | --------------------- | ------------------------------- |
-| Rain calculations run in silence (gateway and API)           | 30 days               | about 6 MB                      |
-| Lightning seen by satellite, daily minimum, run in silence   | 30 and 120 days       | about 0.5 MB                    |
-| PE-AROME and PE-ARPEGE maps                                  | the last 3 and 2 runs | about 1.3 MB                    |
-| AROME-PI hail, visibility, precipitation type, gusts, gauges | the last 3 hours      | about 2.1 MB                    |
-| AROME overseas, every value, at the overseas stations        | 12 hours              | about 0.8 MB                    |
+| What                                                       | Kept on the host      | Kept per day (25/12/2026 sizes) |
+| ---------------------------------------------------------- | --------------------- | ------------------------------- |
+| Rain calculations run in silence (gateway and API)         | 30 days               | about 6 MB                      |
+| Lightning seen by satellite, daily minimum, run in silence | 30 and 120 days       | about 0.5 MB                    |
+| PE-AROME and PE-ARPEGE maps                                | the last 3 and 2 runs | about 1.3 MB                    |
+| AROME-PI hail, visibility, type, gusts and rain, at gauges | the last 3 hours      | about 2.8 MB                    |
+| AROME overseas, every value, at the overseas stations      | 12 hours              | about 0.8 MB                    |
 
-About 11 MB a day, around 4 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
+About 12 MB a day, 4 to 4.5 GB a year. The served answers of the forecast bench are not erased, and the wave buoys (CANDHIS) give
 their history again on request: neither is copied here. A tar holds the same folder layout as the data folders.
 
 Installed on 25/12/2026. To install or update it (production, only with the owner's go-ahead), from a checkout of this
