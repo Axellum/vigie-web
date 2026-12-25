@@ -947,6 +947,7 @@ export async function matchAndNotify(
 			a.kind === 'VIGILANCE' &&
 			a.level === 'ORANGE' &&
 			a.reread === true &&
+			a.expiresAt.getTime() > now.getTime() &&
 			!quietNow(z) &&
 			isNews(z, a, toldAloud, goingAloud);
 		// Two bulletins of one thread, both in force: one of them is told.

@@ -2018,6 +2018,14 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		expect(titles).toHaveLength(1);
 	});
 
+	it('is not delayed by an earlier bulletin that is over but still listed', async () => {
+		await seed();
+		const both = [orange({ expiresAt: paris(6, 59) }), orange({ key: 'w:FR:night-2' })];
+		await run(paris(23), both);
+		await run(paris(7), both);
+		expect(titles).toHaveLength(1);
+	});
+
 	it('an earthquake of the night is not told in the morning', async () => {
 		await seed();
 		const quake = orange({ key: 'h:quake', kind: 'EARTHQUAKE', thread: undefined, reread: undefined });
