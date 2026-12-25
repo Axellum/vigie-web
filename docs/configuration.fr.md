@@ -333,8 +333,8 @@ cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieu
 1 000 cellules ont fait 10 requêtes dans un test). Elle prévient :
 
 - une fois par averse : une pluie de 2 mm/h ou plus (modérée) qui commence après au moins 30 minutes de lectures sans
-  une telle pluie en vue, quand son début entre dans le délai de la règle (15 minutes par défaut ; 5, 10, 15, 20 ou
-  30) ; une pluie plus faible n'est pas dite, et une longue pluie l'est de nouveau si elle se renforce après 30
+  une telle pluie en vue, quand son début entre dans le délai de la règle (15 minutes par défaut ; 5, 10, 15, 20 ou 30) ;
+  une pluie plus faible n'est pas dite, et une longue pluie l'est de nouveau si elle se renforce après 30
   minutes de ce genre ; une règle nouvelle ne dit pas la pluie déjà en vue ;
 - jamais pour un lieu que l'API n'a pas pu lire (`unknown` : la règle apparaît en pause, et sa période sèche repart de
   zéro), pour un lieu hors de la prévision immédiate (`outside`), ni d'après une lecture de plus de 10 minutes ;
