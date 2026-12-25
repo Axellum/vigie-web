@@ -324,7 +324,8 @@ can be sent), the server reads the API's `GET /v1/rain/soon` for the places that
 made 10 requests in a test). It tells:
 
 - once per shower: rain of 2 mm/h or more (moderate) that starts after at least 30 minutes of readings with none in
-  sight, when its start comes within the rule's lead time (15 minutes by default; 5, 10, 15, 20 or 30); lighter rain is not told; a new rule does not tell the rain
+  sight, when its start comes within the rule's lead time (15 minutes by default; 5, 10, 15, 20 or 30); lighter rain
+  is not told, and a long rain is told again if it picks up after such 30 minutes; a new rule does not tell the rain
   already in view;
 - never from a place the API could not read (`unknown`: the rule shows as paused, and its dry spell starts again), from
   a place outside the nowcast (`outside`), or from a reading older than 10 minutes;

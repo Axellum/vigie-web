@@ -217,7 +217,7 @@ export async function runRainAlerts(
 							ruleId: rule.id,
 							kind: 'rain_soon',
 							eventUtc: told.start,
-							maxMmH: place.maxMmH,
+							maxMmH: told.peakMmH ?? place.maxMmH,
 							source: place.source,
 							readUtc: told.generatedUtc
 						},

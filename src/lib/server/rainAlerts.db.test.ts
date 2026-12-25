@@ -249,6 +249,30 @@ const ruleRow = async (deviceId: string) =>
 	)[0];
 
 describe('a run', () => {
+	it('says, and keeps, how strong the radar measures a rain the forecast does not have', async () => {
+		const d = await device([lorient]);
+		await setDeviceRules(sql, d.id, rules(lorient));
+		weather.set(cell(lorient), dry);
+		await runs(8);
+		weather.set(cell(lorient), {
+			...dry,
+			wetNow: true,
+			rainStartsUtc: clock,
+			startUtc: clock,
+			intervalMinutes: 5,
+			rate5mMmH: Array(12).fill(0),
+			radarMmH: 4,
+			radarNearMmH: 6
+		});
+		expect(await run()).toMatchObject({ told: 1, sent: 1 });
+		expect(sends[0].message.notification).toEqual({
+			title: 'Pluie dès maintenant · Lorient',
+			body: 'Modérée, fin non connue.'
+		});
+		const [kept] = await sql`select max_mm_h from alert_events where device_id = ${d.id}`;
+		expect(Number(kept.max_mm_h)).toBe(4);
+	});
+
 	it('tells no light rain, and tells the shower that comes behind it', async () => {
 		const d = await device([lorient]);
 		await setDeviceRules(sql, d.id, rules(lorient));

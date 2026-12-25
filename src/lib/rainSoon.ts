@@ -126,7 +126,10 @@ export const TELL_FROM_MM_H = RAIN_MODERATE_FROM_MM_H;
 const RADAR_WET_AT_MM_H = 0.1;
 const RADAR_WET_NEAR_MM_H = 0.5;
 
-/** The rate of the rain now, `forecast` being the forecast's step of now: the radar's where it sees rain, else that step. */
+/**
+ * The rate of the rain now, `forecast` being the forecast's step of now: the radar's where it sees rain, else that step. A shower
+ * within 1 km counts for what falls at the place, not for its own rate: this is the rule that was measured against rain gauges.
+ */
 function rateNow(place: RainSoonPlace, forecast: number): number {
 	if (!place.wetNow) return 0;
 	const at = place.radarMmH ?? null;
@@ -201,9 +204,9 @@ const WET_FROM_MM_H = 0.7;
 
 /**
  * The end and the highest rate of the rain that starts at `start`, from the steps of the answer. A lull no longer than
- * the dry spell a new alert asks for (`DRY_BEFORE_S`) is part of it: what comes after it would not be told. `end` is null when it lasts
- * to the last step, and for a rain the radar measures and the forecast does not have. With `generatedUtc`, the rate the radar
- * measures counts for a rain already there.
+ * `DRY_BEFORE_S` is part of it. Its strength leaves out a shower that comes after longer than that under `TELL_FROM_MM_H`: it
+ * will be told on its own. `end` is null when it lasts to the last step, and for a rain the radar measures and the forecast
+ * does not have. With `generatedUtc`, the rate the radar measures counts for a rain already there.
  */
 export function showerOf(
 	place: RainSoonPlace,
@@ -223,11 +226,17 @@ export function showerOf(
 	// Under the wet rate, the API still gives an end when the radar beside sees the rain: the step is wet all the same.
 	if (!wet(first) && place.rainEndsUtc === null) return { end: null, peakMmH: measured || null };
 	let last = first;
-	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++)
+	let strong = first;
+	let next = rates.length;
+	for (let i = first + 1; i < rates.length && (i - last - 1) * stepS <= DRY_BEFORE_S; i++) {
 		if (wet(i)) last = i;
+		if (next < rates.length || rates[i] < TELL_FROM_MM_H) continue;
+		if ((i - strong - 1) * stepS > DRY_BEFORE_S) next = i;
+		else strong = i;
+	}
 	return {
 		end: last >= rates.length - 1 ? null : from + (last + 1) * stepS,
-		peakMmH: Math.max(measured, ...rates.slice(first, last + 1)) || null
+		peakMmH: Math.max(measured, ...rates.slice(first, Math.min(last + 1, next))) || null
 	};
 }
 

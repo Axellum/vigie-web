@@ -369,6 +369,13 @@ describe('the rain told', () => {
 		expect(showerOf(half, T + 5 * MIN)).toEqual({ end: T + 45 * MIN, peakMmH: 14 });
 	});
 
+	it('is not as strong as a later shower that will be told on its own', () => {
+		// 2 mm/h, then 35 minutes of light rain, then 10 mm/h.
+		const place = steps(0, 0, 2, 1, 1, 1, 1, 1, 1, 1, 10, 0);
+		expect(showerOf(place, T + 10 * MIN)).toEqual({ end: T + 55 * MIN, peakMmH: 2 });
+		expect(showerOf(place, T + 50 * MIN)).toEqual({ end: T + 55 * MIN, peakMmH: 10 });
+	});
+
 	it('begins with a step under the wet rate that the radar beside sees raining', () => {
 		const now = { ...steps(0.6, 0, 0, 12, 12, 0), rainEndsUtc: T + 5 * MIN };
 		expect(showerOf(now, T)).toEqual({ end: T + 25 * MIN, peakMmH: 12 });
