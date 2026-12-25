@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { homeAlerts, homeDays, rainBarWidth, rainQuarters, rainShare, type HomeDay } from './homeBoard';
-import { placeFormat } from './placeFormat';
 import type { PointWeather, WarningSummary } from './types';
 import { todayOf, type RainBar } from './widget/board';
+import { wetDay } from './widget/stripTones';
 
 const warning = (level: WarningSummary['level'], id = 'w1'): WarningSummary => ({
 	id,
@@ -189,24 +189,21 @@ describe('rainBarWidth', () => {
 		expect(rainBarWidth(days, null)).toBeNull();
 	});
 
-	it('has none for a rain written 0 mm, even the widest of a dry week', () => {
-		const days = week(0.05, 0.04, 0, null, 0);
+	it('has none for a dry day, even the widest of a dry week', () => {
+		const days = week(0.5, 0.4, 0, null, 0);
 		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([100, null, null, null, null]);
-		expect(rainBarWidth(week(0.04), 0.04)).toBeNull();
+		expect(rainBarWidth(week(0.4), 0.4)).toBeNull();
 	});
 
 	it('has none for a rain that would not show on its bar', () => {
-		const days = week(30, 0.1, 0.15, 0.2);
+		const days = week(150, 0.5, 0.8, 1.5);
 		expect(days.map((d) => rainBarWidth(days, d.mm))).toEqual([100, null, 1, 1]);
 	});
 
-	it('draws a bar exactly for the rains written more than 0 mm, in French and in English', () => {
-		for (const lang of ['fr', 'en'] as const) {
-			const f = placeFormat(lang);
-			for (let k = 0; k <= 300; k++) {
-				const mm = k / 1000;
-				expect(rainBarWidth(week(mm), mm) != null, `${mm} mm`).toBe(f.unit(mm, 'mm', 1) !== '0 mm');
-			}
+	it('draws a bar exactly for the days said to have rain', () => {
+		for (let k = 0; k <= 300; k++) {
+			const mm = k / 100;
+			expect(rainBarWidth(week(mm), mm) != null, `${mm} mm`).toBe(wetDay(mm));
 		}
 	});
 });

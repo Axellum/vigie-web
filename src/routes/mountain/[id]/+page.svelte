@@ -41,7 +41,7 @@
 		stormKey
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone, wetDay } from '#lib/widget/stripTones.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let { data } = $props();
@@ -402,11 +402,12 @@
 									<span style:color={tempTone(theme, d.tmax)}>{f.deg(d.tmax)}°</span></span
 								>
 								<span class="muted small data"
-									>{#if d.mm != null}<span
+									>{#if wetDay(d.mm)}<span
 											style:color={dayRainColour(siteTheme.tone, {
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
+										>{:else if d.mm != null && !(d.snowCm != null && d.snowCm > 0)}<span>{tr('day.dry')}</span
 										>{/if}{#if d.mm != null && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span

@@ -488,11 +488,13 @@
 									></span></span
 								>
 								<span class="facts data">
-									{#if d.mm != null}<span
+									{#if wetDay(d.mm)}<span
 											style:color={dayRainColour(siteTheme.tone, {
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
+										>{:else if d.mm != null && !(d.snowCm != null && d.snowCm > 0)}<span class="muted"
+											>{tr('day.dry')}</span
 										>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span
 											class="snow"
