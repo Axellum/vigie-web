@@ -37,6 +37,10 @@ jobs:
       - name: Weather archive of the rented server, observations of the reference stations
         run: python3 -m unittest -v deploy/vps/oracle/tests/test_archiver_observations.py
 
+      # What the rented server erases before it is scored, copied off it: made-up data folders, stubbed upload.
+      - name: Weather archive of the rented server, what is erased before it is scored
+        run: python3 -m unittest -v deploy/vps/oracle/tests/test_archive_before_purge.py
+
       # A pull request adds a file to changelog.d/ and leaves CHANGELOG.md alone (a release or assemble branch edits it).
       - name: Changelog fragments apply, and CHANGELOG.md is not edited by hand
         env:
