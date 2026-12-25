@@ -8,7 +8,7 @@ import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Lang } from '#lib/i18n.js';
 import { digest } from './accounts';
 import type { Sql } from './db';
-import { codeMessage, type Mailer } from './mail';
+import { codeMessage, mailFailure, type Mailer } from './mail';
 import { recordMailSend } from './metrics';
 import { AddressLimits } from './signup';
 import {
@@ -89,7 +89,7 @@ export async function sendCode(
 		recordMailSend('error');
 		// The row stays, spent, so that a relay that refuses is not asked again and again.
 		await sql`update email_codes set expires_at = now() where id = ${id}`;
-		console.error('[mail] sending a code failed:', e instanceof Error ? e.message : e);
+		console.error(`[mail] sending a code failed (${mailFailure(e)})`);
 		throw new SignInError('sending');
 	}
 	return { id, email };
