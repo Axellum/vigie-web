@@ -208,6 +208,10 @@ object Vigil {
     if (Lang.en) (if (rank(level) < 0) "Warning" else "${levelShort(level)} warning")
     else if (rank(level) < 0) "Vigilance" else "Vigilance ${Words.warningLevel(level)}"
 
+  /** « Vigilance jaune · Crues, inondations »: a warning that came without a title of its own, by its [phenomenon] and its [level]. */
+  fun plainTitle(phenomenon: String?, level: String?): String =
+    listOfNotNull(levelTitle(level), Lang.pick(PHENOMENA, PHENOMENA_EN)[phenomenon]).joinToString(" · ")
+
   /** « Orange », the word of a level's pill. */
   fun levelShort(level: String?): String = Words.warningLevel(level).replaceFirstChar { it.uppercase() }
 

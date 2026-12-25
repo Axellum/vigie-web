@@ -1,0 +1,6 @@
+• Widgets: the next hours in sight without scrolling, the time of the reading, and a picture in the list.
+• Widgets: the app says how to keep them up to date in battery saver.
+• Regular routes: saved even without an alert, with the reason when it fails.
+• Routes: one touch to write a town; out of France, the app says so.
+• Whole names for places and routes.
+• Warnings on a route: clearer colour and words.

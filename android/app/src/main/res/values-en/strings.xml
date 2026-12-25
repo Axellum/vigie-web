@@ -443,11 +443,13 @@
     <string name="route_import_unresolved">Address to refine or confirm via search / map pick.</string>
     <string name="route_import_confirm">Calculate weather</string>
     <string name="route_import_cancel">Cancel</string>
-    <string name="route_err_bike_unavailable">Bike routing unavailable: import a GPX, KML or GeoJSON file.</string>
+    <string name="route_err_bike_unavailable">Bike routing unavailable, or a route out of France: import a GPX, KML or GeoJSON file.</string>
     <string name="route_err_gmaps">Could not read route link or file.</string>
     <string name="route_err_here">\"Here\" location unavailable: enable location or pick a point.</string>
     <string name="route_err_waypoints">Provide at least a valid start and destination.</string>
     <string name="route_err_plan">Could not calculate this route.</string>
+    <string name="route_err_france_only">For now, Vigie plans routes in France only (not in New Caledonia or Polynesia).</string>
+    <string name="route_err_upstream">Could not calculate this route. Check that every point is in France, then try again.</string>
     <string name="route_err_weather">Route weather is unavailable right now.</string>
     <string name="route_disclaimer">Calculated by Vigie from model forecasts — does not replace official warnings.</string>
     <string name="route_credits_toggle">Sources and credits</string>
@@ -715,4 +717,8 @@
     <string name="units_temp">Temperature</string>
     <string name="units_height">Waves and tide</string>
     <string name="units_hint">The rain stays in millimetres and the altitudes in metres. The colours and the alerts do not change; the notifications stay in km/h.</string>
+    <string name="widget_keep_title">Keep this widget up to date</string>
+    <string name="widget_keep_saver">In battery saver, Android stops the updates of the widgets. To keep them, open the app\'s settings, then “Battery”, and choose unrestricted use.</string>
+    <string name="widget_keep_autostart">On this phone, also turn on “Autostart”: without it, the widget may stay frozen.</string>
+    <string name="widget_keep_open">App settings</string>
 </resources>

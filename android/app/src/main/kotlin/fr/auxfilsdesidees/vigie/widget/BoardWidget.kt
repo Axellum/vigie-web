@@ -146,6 +146,10 @@ object BoardWidget {
     return slots(p, now, 1).take(count + skip).drop(skip).map { FriseColumn(it.ts, null, it.kind, it.sun, it.day, it.temp, null, it.mm) }
   }
 
+  /** The forecast that has columns to draw: the [asked] one, else the other (an old answer has days left and no more hours), else none. */
+  fun drawable(p: PointNow, now: Long, asked: Forecast, afterBox: Boolean): Forecast? =
+    (listOf(asked) + Forecast.entries).firstOrNull { friseColumns(p, now, it, 4, afterBox).isNotEmpty() }
+
   /**
    * The slots of [step] hours (1 or 3) as the card cuts them ([HomeBoard.hours]): its step comes from the width it is given,
    * so the width that makes it pick [step] is passed (34 per hour by the hour, anything narrow by three hours).

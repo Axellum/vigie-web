@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
@@ -76,6 +78,7 @@ import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRiskLevel
 import fr.auxfilsdesidees.vigie.data.RouteSchedule
 import fr.auxfilsdesidees.vigie.data.RouteStore
+import fr.auxfilsdesidees.vigie.data.RouteWarning
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
 import fr.auxfilsdesidees.vigie.data.SavedRoute
@@ -84,6 +87,7 @@ import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Locator
+import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.chosenEdge
 import fr.auxfilsdesidees.vigie.ui.chosenWords
@@ -143,6 +147,7 @@ internal fun RouteTopPanel(
   val resources = LocalResources.current
   val scope = rememberCoroutineScope()
   val shape = RoundedCornerShape(22.dp)
+  // The stop being written: its field takes the keyboard as soon as it is drawn, so whatever else is touched closes it.
   var editingWaypointIdx by remember { mutableStateOf<Int?>(null) }
 
   val openDoc =
@@ -211,6 +216,8 @@ internal fun RouteTopPanel(
         color = VigieColors.Text,
         fontSize = 15.sp,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
       )
       if (route.plan != null) {
@@ -224,6 +231,8 @@ internal fun RouteTopPanel(
         label = stringResource(R.string.route_import_trace),
         selected = false,
         iconRes = R.drawable.ic_upload,
+        // Beside « Modifier l'itinéraire », its words left the title no room (« Traje / t »).
+        iconOnly = route.plan != null,
         onClick = {
           openDoc.launch(
             arrayOf(
@@ -370,9 +379,11 @@ internal fun RouteTopPanel(
               )
             }
             SmallPill(stringResource(R.string.route_here), wp.isHere) {
+              editingWaypointIdx = null
               viewModel.setWaypoint(idx, RouteWaypoint(0.0, 0.0, isHere = true))
             }
             SmallPill(stringResource(R.string.route_pick_map), route.pickWaypointIndex == idx) {
+              editingWaypointIdx = null
               viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
             }
             if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
@@ -382,7 +393,10 @@ internal fun RouteTopPanel(
                   .size(48.dp)
                   .clip(CircleShape)
                   .semantics { contentDescription = removeLabel }
-                  .clickable(role = Role.Button) { viewModel.removeWaypoint(idx) },
+                  .clickable(role = Role.Button) {
+                    editingWaypointIdx = null
+                    viewModel.removeWaypoint(idx)
+                  },
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
@@ -410,12 +424,18 @@ internal fun RouteTopPanel(
           if (route.waypoints.size < 7) {
             SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
           }
-          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
+          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
+            editingWaypointIdx = null
+            viewModel.swapWaypoints()
+          }
           Spacer(Modifier.weight(1f))
           Box(
             Modifier.clip(RoundedCornerShape(12.dp))
               .background(VigieColors.Accent)
-              .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
+              .clickable(enabled = !route.loadingPlan && !route.loadingWeather) {
+                editingWaypointIdx = null
+                launchCalculate()
+              }
               .padding(horizontal = 14.dp, vertical = 7.dp),
           ) {
             Text(
@@ -459,16 +479,7 @@ internal fun RouteTopPanel(
     }
 
     route.errorCode?.let { code ->
-      val msg =
-        when (code) {
-          "bike_routing_unavailable" -> stringResource(R.string.route_err_bike_unavailable)
-          "gmaps_unreadable" -> stringResource(R.string.route_err_gmaps)
-          "here_unavailable" -> stringResource(R.string.route_err_here)
-          "missing_waypoints" -> stringResource(R.string.route_err_waypoints)
-          "weather_failed" -> stringResource(R.string.route_err_weather)
-          else -> stringResource(R.string.route_err_plan)
-        }
-      Text(msg, color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
+      Text(stringResource(RouteFormat.planErrorRes(code)), color = VigieColors.Warning, fontSize = 12.sp, lineHeight = 15.sp)
     }
   }
 }
@@ -481,6 +492,9 @@ private fun WaypointSearchBox(
 ) {
   var q by remember { mutableStateOf("") }
   var hits by remember { mutableStateOf<List<RouteGeocodeHit>>(emptyList()) }
+  // One touch on the line of a stop is enough to write: the field it opens takes the keyboard.
+  val field = remember { FocusRequester() }
+  LaunchedEffect(Unit) { field.requestFocus() }
   LaunchedEffect(q) {
     if (q.trim().length < 2) {
       hits = emptyList()
@@ -506,7 +520,7 @@ private fun WaypointSearchBox(
         if (q.isEmpty()) Text(hint, color = VigieColors.Text3, fontSize = 13.sp)
         inner()
       },
-      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+      modifier = Modifier.fillMaxWidth().focusRequester(field).padding(vertical = 4.dp),
     )
     hits.forEach { hit ->
       Text(
@@ -607,10 +621,7 @@ internal fun RouteBottomSummary(
     val warnings = route.weather?.warnings.orEmpty()
     if (warnings.isNotEmpty()) {
       warnings.take(2).map { it.inAppLanguage() }.forEach { w ->
-        val txt = w.headline ?: listOfNotNull(w.event, w.level).joinToString(" · ")
-        if (txt.isNotBlank()) {
-          Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        WarningLine(warningWords(w), w.level, 12f, maxLines = 2)
       }
     }
 
@@ -715,6 +726,23 @@ internal fun RouteBottomSummary(
   }
 }
 
+/** The title a warning came with, else its own event, else its hazard and its level (« YELLOW » was shown as it is). */
+internal fun warningWords(w: RouteWarning): String =
+  w.headline?.takeIf { it.isNotBlank() } ?: w.event?.takeIf { it.isNotBlank() } ?: Vigil.plainTitle(w.phenomenon, w.level)
+
+/**
+ * An official warning on the way: its sign in the colour of its level, then its words. The sign is a picture: a phone set to
+ * high contrast text writes every letter black or white, and « ⚠ » with them.
+ */
+@Composable
+private fun WarningLine(words: String, level: String?, size: Float, maxLines: Int = Int.MAX_VALUE) {
+  val colour = if (level in listOf("YELLOW", "ORANGE", "RED")) VigieColors.warning(level) else VigieColors.Warning
+  Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = colour, modifier = Modifier.padding(top = 1.dp).size(14.dp))
+    Text(words, color = colour, fontSize = size.sp, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+  }
+}
+
 @Composable
 private fun WindowSlotChip(
   slot: RouteWindowSlot,
@@ -800,8 +828,7 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
       Text(stringResource(R.string.route_stop_hail, RouteFormat.hail(hail)), color = VigieColors.Warning, fontSize = 13.sp)
     }
     weather?.warnings?.map { it.inAppLanguage() }?.forEach { w ->
-      val txt = w.headline ?: w.event ?: return@forEach
-      Text("⚠ $txt", color = VigieColors.Warning, fontSize = 12.5.sp)
+      WarningLine(warningWords(w), w.level, 12.5f)
     }
     Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp)
   }
@@ -1077,7 +1104,7 @@ private fun ProfileChip(
 }
 
 @Composable
-private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, onClick: () -> Unit) {
+private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, iconOnly: Boolean = false, onClick: () -> Unit) {
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.clip(shape)
@@ -1089,9 +1116,14 @@ private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, on
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     if (iconRes != null) {
-      Icon(painterResource(iconRes), null, tint = if (selected) chosenWords else VigieColors.Text2, modifier = Modifier.size(13.dp))
+      Icon(
+        painterResource(iconRes),
+        contentDescription = if (iconOnly) label else null,
+        tint = if (selected) chosenWords else VigieColors.Text2,
+        modifier = Modifier.size(if (iconOnly) 18.dp else 13.dp),
+      )
     }
-    Text(label, color = if (selected) chosenWords else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    if (!iconOnly) Text(label, color = if (selected) chosenWords else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
   }
 }
 

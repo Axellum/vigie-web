@@ -112,6 +112,43 @@ object WidgetLayout {
     return days.chunked(perChunk).filter { it.size >= 2 }.take(maxChunks)
   }
 
+  /**
+   * What a card shows without scrolling, under now and the rain: now's facts, the season, and of the forecast its whole
+   * [strip], or a compact row of [rowDp].
+   */
+  data class Fold(val facts: Boolean, val season: Boolean, val rowDp: Float?, val strip: Boolean = false) {
+    val forecast: Boolean get() = strip || rowDp != null
+  }
+
+  const val ROW_MIN = 58f
+  const val ROW_MAX = 110f
+
+  /**
+   * How a card of [room] dp of height is filled. The full strip of the hours ([strip], its heading included) is taller than
+   * what now and the rain leave on most widgets: its title alone was seen at the foot, as if there were no forecast. Where it
+   * does not fit, a compact row of the forecast takes what is left; now's [facts], then the [season], leave it their room when
+   * it needs it, and go under the strips; [facts] of 0 stand beside now and never go. No row (null) where the strip fits, or
+   * where even that is too little. [strip] is null when no strip is drawn, [row] false when there is no forecast at all.
+   */
+  fun fold(room: Float, now: Float, facts: Float, rain: Float, season: Float, strip: Float?, row: Boolean = true): Fold {
+    val base = now + rain
+    if (strip != null && room >= base + facts + season + strip) return Fold(facts = true, season = true, rowDp = null, strip = true)
+    for ((f, s) in if (row) listOf(true to true, false to true, false to false) else emptyList()) {
+      val left = room - base - (if (f) facts else 0f) - (if (s) season else 0f) - ROW_GAP
+      if (left >= ROW_MIN) return Fold(f || facts == 0f, s, minOf(left, ROW_MAX))
+    }
+    return Fold(facts = room >= base + facts, season = true, rowDp = null)
+  }
+
+  /** The gap over the compact row. */
+  const val ROW_GAP = 8f
+
+  /**
+   * How many columns the compact row of the forecast has in [widthDp]: 42 dp each at least by the hour, 46 by [days], whose
+   * two temperatures then stand side by side and leave its room to the rain under them.
+   */
+  fun rowColumns(widthDp: Float, days: Boolean): Int = (widthDp / (if (days) 46f else 42f)).toInt().coerceIn(3, 8)
+
   /** Compact weather facts line surfaced from 3+ rows on Design widgets (feels-like, humidity, gusts, pressure, sun). */
   fun factsSummary(p: PointNow, now: Long, french: Boolean = !Lang.en): String? {
     val parts = ArrayList<String>(4)

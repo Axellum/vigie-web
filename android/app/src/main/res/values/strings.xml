@@ -460,11 +460,13 @@
     <string name="route_import_unresolved">Adresse à préciser ou confirmer par recherche / appui carte.</string>
     <string name="route_import_confirm">Calculer la météo</string>
     <string name="route_import_cancel">Annuler</string>
-    <string name="route_err_bike_unavailable">Routage vélo indisponible : importez un fichier GPX, KML ou GeoJSON.</string>
+    <string name="route_err_bike_unavailable">Itinéraire vélo indisponible, ou trajet hors de France : importez un fichier GPX, KML ou GeoJSON.</string>
     <string name="route_err_gmaps">Lien ou fichier de trajet illisible.</string>
     <string name="route_err_here">Position « Ici » indisponible : activez la localisation ou choisissez un point.</string>
     <string name="route_err_waypoints">Renseignez au moins un départ et une arrivée valides.</string>
     <string name="route_err_plan">Impossible de calculer cet itinéraire.</string>
+    <string name="route_err_france_only">Pour l\'instant, Vigie calcule les trajets en France seulement (sans la Nouvelle-Calédonie ni la Polynésie).</string>
+    <string name="route_err_upstream">Impossible de calculer cet itinéraire. Vérifiez que tous les points sont en France, puis réessayez.</string>
     <string name="route_err_weather">Météo du trajet indisponible pour l\'instant.</string>
     <string name="route_disclaimer">Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.</string>
     <string name="route_credits_toggle">Sources et mentions</string>
@@ -732,4 +734,8 @@
     <string name="units_temp">Température</string>
     <string name="units_height">Vagues et marée</string>
     <string name="units_hint">La pluie reste en millimètres et les altitudes en mètres. Les couleurs et les alertes ne changent pas ; les notifications restent en km/h.</string>
+    <string name="widget_keep_title">Tenir ce widget à jour</string>
+    <string name="widget_keep_saver">En économie de batterie, Android arrête les mises à jour des widgets. Pour les garder, ouvrez les réglages de l\'appli, puis « Batterie », et choisissez l\'utilisation sans restriction.</string>
+    <string name="widget_keep_autostart">Sur ce téléphone, activez aussi « Démarrage automatique » : sans lui, le widget peut rester figé.</string>
+    <string name="widget_keep_open">Réglages de l\'appli</string>
 </resources>

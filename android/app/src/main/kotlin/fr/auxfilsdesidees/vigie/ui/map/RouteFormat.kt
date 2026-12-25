@@ -63,6 +63,24 @@ internal object RouteFormat {
       RouteProfile.FOOT -> R.string.route_profile_foot
     }
 
+  /**
+   * Why a route could not be planned or its weather read, by the code of the server or of the app. The routes are planned in
+   * France only, and the server says so for a point far from it (`routing_unavailable`); nearer, a town of Italy or Germany,
+   * its engine finds no road (`upstream`), which may also be a passing fault: both words say where it works.
+   */
+  @StringRes
+  fun planErrorRes(code: String): Int =
+    when (code) {
+      "bike_routing_unavailable" -> R.string.route_err_bike_unavailable
+      "gmaps_unreadable" -> R.string.route_err_gmaps
+      "here_unavailable" -> R.string.route_err_here
+      "missing_waypoints" -> R.string.route_err_waypoints
+      "weather_failed" -> R.string.route_err_weather
+      "routing_unavailable" -> R.string.route_err_france_only
+      "upstream" -> R.string.route_err_upstream
+      else -> R.string.route_err_plan
+    }
+
   /** Why a route could not be saved, in the words of its window; [signedIn], the refusal is of the account's session. */
   @StringRes
   fun saveErrorRes(err: Throwable, signedIn: Boolean): Int =
