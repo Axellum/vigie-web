@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.data.Avalanche
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.MeasuredFog
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Pollen
 import fr.auxfilsdesidees.vigie.data.PollenDay
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -89,6 +91,13 @@ class HomeBoardEnglishTest {
     assertEquals("Overcast", HomeBoard.now(point(hours(isDay = { true }), code = 3), now).label)
     LangRes.french()
     assertEquals("Nuit claire", HomeBoard.now(point(hours(isDay = { false }), code = 0), now).label)
+  }
+
+  @Test
+  fun `a measured fog speaks English`() {
+    val p = point().copy(measuredFog = MeasuredFog(49.322, 4.05, now - 14 * 60, 30))
+    assertEquals("Fog measured 8\u00A0km away, at 12:06", HomeBoard.fogLine(p, Place("Reims", 49.25, 4.05), now))
+    assertEquals("Fog measured less than 1\u00A0km away, at 12:06", HomeBoard.fogLine(p, Place("Station", 49.32, 4.05), now))
   }
 
   @Test

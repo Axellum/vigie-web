@@ -145,6 +145,7 @@ object VigieParser {
       probabilities = probabilities,
       weatherAttribution = root["weather_attribution"].str(),
       marine = root["marine"].objOrNull()?.let(::marine),
+      measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
       elevationM = coordinates?.get("elevation_m").dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
@@ -229,6 +230,17 @@ object VigieParser {
 
   /** How far the altitude the API used may be from the one asked: it snaps it to its grid of heights (50 m by default). */
   const val HEIGHT_SLACK_M = 50
+
+  /** `measured_fog` of `/v1/point`: only a fog with the place of its station and its time; any other status shows nothing. */
+  private fun measuredFog(f: JsonObject): MeasuredFog? {
+    if (f["status"].str() != "fog") return null
+    return MeasuredFog(
+      lat = f["station_lat"].dbl() ?: return null,
+      lon = f["station_lon"].dbl() ?: return null,
+      measuredUtc = f["measured_utc"].long() ?: return null,
+      maxAgeMinutes = f["max_age_minutes"].int() ?: return null,
+    )
+  }
 
   /** `marine` of `/v1/point`; null when it holds neither waves nor water (a point the sea models do not reach). */
   private fun marine(m: JsonObject): Marine? {

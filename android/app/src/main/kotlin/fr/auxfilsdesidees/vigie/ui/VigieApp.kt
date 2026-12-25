@@ -821,7 +821,7 @@ private fun HomeTab(
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
-        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay)
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place)
       }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
