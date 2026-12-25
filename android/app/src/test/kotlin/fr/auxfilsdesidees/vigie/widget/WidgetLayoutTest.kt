@@ -176,6 +176,20 @@ class WidgetLayoutTest {
     assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = 110f), fold(400f))
     // The season goes too when the row needs its room.
     assertEquals(WidgetLayout.Fold(facts = false, season = false, rowDp = 73f), fold(239f, season = 41f))
+    // Facts beside now take no room: they stay.
+    assertEquals(WidgetLayout.Fold(facts = true, season = false, rowDp = 73f), WidgetLayout.fold(239f, 94f, 0f, 64f, 41f, 226f))
+  }
+
+  @Test
+  fun `without a strip the row stands alone, without any forecast nothing leaves its room`() {
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = 95f), WidgetLayout.fold(300f, 94f, 39f, 64f, 0f, strip = null))
+    assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = null), WidgetLayout.fold(300f, 94f, 39f, 64f, 41f, strip = null, row = false))
+  }
+
+  @Test
+  fun `a day of the row is wide enough for its rain`() {
+    for (w in 180..420) assertTrue("$w", w.toFloat() / WidgetLayout.rowColumns(w.toFloat(), days = true) >= 46f)
+    assertEquals(8, WidgetLayout.rowColumns(364f, days = false))
   }
 
   @Test

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -405,13 +406,14 @@ object BoardArt {
   @Synchronized
   internal fun forecastRowBitmap(context: Context, v: BoardWidget.View, wDp: Float, hDp: Float, forecast: BoardWidget.Forecast, colors: WidgetColors): DrawnBlock? {
     val safeW = wDp.coerceAtLeast(180f)
-    val cols = BoardWidget.friseColumns(v.point, v.now, forecast, WidgetLayout.rowColumns(safeW), afterBox = v.rain != null)
+    val cols = BoardWidget.friseColumns(v.point, v.now, forecast, WidgetLayout.rowColumns(safeW, days = forecast == BoardWidget.Forecast.Days), afterBox = v.rain != null)
     if (cols.isEmpty()) return null
     val bmp =
       drawCapped(context, safeW, hDp, 1f, colors.boardPalette(), maxPixels = 110_000f * pixelBudgetScale(context)) {
         friseColumns(cols, safeW, hDp, big = hDp >= ROW_BIG_FROM, offsetS = v.offsetS)
       }
-    return DrawnBlock(bmp, hDp)
+    val title = context.getString(if (forecast == BoardWidget.Forecast.Days) R.string.widget_page_days else R.string.widget_page_hours)
+    return DrawnBlock(bmp, hDp, title)
   }
 
   /** From this height the columns are drawn large, with the rain of each under it. */

@@ -147,6 +147,7 @@ internal fun RouteTopPanel(
   val resources = LocalResources.current
   val scope = rememberCoroutineScope()
   val shape = RoundedCornerShape(22.dp)
+  // The stop being written: its field takes the keyboard as soon as it is drawn, so whatever else is touched closes it.
   var editingWaypointIdx by remember { mutableStateOf<Int?>(null) }
 
   val openDoc =
@@ -378,9 +379,11 @@ internal fun RouteTopPanel(
               )
             }
             SmallPill(stringResource(R.string.route_here), wp.isHere) {
+              editingWaypointIdx = null
               viewModel.setWaypoint(idx, RouteWaypoint(0.0, 0.0, isHere = true))
             }
             SmallPill(stringResource(R.string.route_pick_map), route.pickWaypointIndex == idx) {
+              editingWaypointIdx = null
               viewModel.startPickWaypoint(if (route.pickWaypointIndex == idx) null else idx)
             }
             if (route.waypoints.size > 2 && idx in 1 until route.waypoints.lastIndex) {
@@ -390,7 +393,10 @@ internal fun RouteTopPanel(
                   .size(48.dp)
                   .clip(CircleShape)
                   .semantics { contentDescription = removeLabel }
-                  .clickable(role = Role.Button) { viewModel.removeWaypoint(idx) },
+                  .clickable(role = Role.Button) {
+                    editingWaypointIdx = null
+                    viewModel.removeWaypoint(idx)
+                  },
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
@@ -418,12 +424,18 @@ internal fun RouteTopPanel(
           if (route.waypoints.size < 7) {
             SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
           }
-          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) { viewModel.swapWaypoints() }
+          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
+            editingWaypointIdx = null
+            viewModel.swapWaypoints()
+          }
           Spacer(Modifier.weight(1f))
           Box(
             Modifier.clip(RoundedCornerShape(12.dp))
               .background(VigieColors.Accent)
-              .clickable(enabled = !route.loadingPlan && !route.loadingWeather) { launchCalculate() }
+              .clickable(enabled = !route.loadingPlan && !route.loadingWeather) {
+                editingWaypointIdx = null
+                launchCalculate()
+              }
               .padding(horizontal = 14.dp, vertical = 7.dp),
           ) {
             Text(

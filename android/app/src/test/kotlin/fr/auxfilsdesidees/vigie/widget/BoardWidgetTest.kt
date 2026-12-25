@@ -266,4 +266,16 @@ class BoardWidgetTest {
       Locale.setDefault(previous)
     }
   }
+
+  @Test
+  fun `the row draws the forecast that is left`() {
+    val now = 1_750_000_000L
+    val p = BoardWidget.sample(now, 7200).point
+    assertEquals(BoardWidget.Forecast.Hours, BoardWidget.drawable(p, now, BoardWidget.Forecast.Hours, afterBox = true))
+    assertEquals(BoardWidget.Forecast.Days, BoardWidget.drawable(p, now, BoardWidget.Forecast.Days, afterBox = true))
+    // Three days old, the answer has days and no more hours; and a place without days keeps its hours.
+    assertEquals(BoardWidget.Forecast.Days, BoardWidget.drawable(p, now + 3 * 86_400L, BoardWidget.Forecast.Hours, afterBox = true))
+    assertEquals(BoardWidget.Forecast.Hours, BoardWidget.drawable(p.copy(days = emptyList()), now, BoardWidget.Forecast.Days, afterBox = true))
+    assertEquals(null, BoardWidget.drawable(p.copy(days = emptyList(), hours = emptyList()), now, BoardWidget.Forecast.Hours, afterBox = true))
+  }
 }

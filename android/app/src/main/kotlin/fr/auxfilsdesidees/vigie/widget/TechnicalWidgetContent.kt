@@ -132,17 +132,22 @@ private fun TechnicalAdaptiveReady(
 
   // What the card shows without scrolling ([WidgetLayout.fold]).
   val tall = tier == WidgetLayout.HeightTier.ThreeRows || tier == WidgetLayout.HeightTier.FourPlusRows
+  val rowForecast =
+    remember(view, daysFirst) {
+      BoardWidget.drawable(view.point, view.now, if (daysFirst) BoardWidget.Forecast.Days else BoardWidget.Forecast.Hours, afterBox = view.rain != null)
+    }
   val fold =
     remember(view, roomW, roomH, rainBlock, seasonBlock, hourBlocks, dayBlocks, daysFirst) {
       val (now, facts) = BoardArt.nowHeights(view, roomW)
-      val first = (if (daysFirst) dayBlocks else hourBlocks).firstOrNull()
+      val first = (if (daysFirst) dayBlocks + hourBlocks else hourBlocks + dayBlocks).firstOrNull()
       WidgetLayout.fold(
         room = roomH,
         now = now,
         facts = facts,
         rain = rainBlock?.let { it.heightDp + BLOCK_GAP } ?: 0f,
         season = seasonBlock?.let { it.heightDp + SEASON_GAP } ?: 0f,
-        strip = first?.let { it.heightDp + STRIP_WORDS } ?: 0f,
+        strip = first?.let { it.heightDp + STRIP_WORDS },
+        row = rowForecast != null,
       )
     }
   // The frise is there for the forecast: it keeps its own drawing as long as the card has no room for any.
@@ -153,8 +158,8 @@ private fun TechnicalAdaptiveReady(
   val seasonFirst = !tall || fold.season
   val rowBlock =
     fold.rowDp?.takeIf { tall }?.let { h ->
-      remember(view, roomW, h, forecast, colors.isLight, french) {
-        pictures.of(view, listOf("row", roomW, h, forecast, colors, french)) { BoardArt.forecastRowBitmap(context, view, roomW, h, forecast, colors) }
+      remember(view, roomW, h, rowForecast, colors.isLight, french) {
+        rowForecast?.let { f -> pictures.of(view, listOf("row", roomW, h, f, colors, french)) { BoardArt.forecastRowBitmap(context, view, roomW, h, f, colors) } }
       }
     }
 
@@ -216,7 +221,7 @@ private fun TechnicalAdaptiveReady(
       }
       if (rowBlock != null) {
         item(itemId = 27L) {
-          val tap = if (forecast == BoardWidget.Forecast.Hours) WidgetIntents.hoursIntent(context, ready.key) else WidgetIntents.placeIntent(context, ready.key)
+          val tap = if (rowForecast == BoardWidget.Forecast.Hours) WidgetIntents.hoursIntent(context, ready.key) else WidgetIntents.placeIntent(context, ready.key)
           TechnicalImageBlock(rowBlock, tap, topPad = WidgetLayout.ROW_GAP.dp)
         }
       }

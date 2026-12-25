@@ -443,12 +443,12 @@
     <string name="route_import_unresolved">Address to refine or confirm via search / map pick.</string>
     <string name="route_import_confirm">Calculate weather</string>
     <string name="route_import_cancel">Cancel</string>
-    <string name="route_err_bike_unavailable">Bike routing unavailable: import a GPX, KML or GeoJSON file.</string>
+    <string name="route_err_bike_unavailable">Bike routing unavailable, or a route out of France: import a GPX, KML or GeoJSON file.</string>
     <string name="route_err_gmaps">Could not read route link or file.</string>
     <string name="route_err_here">\"Here\" location unavailable: enable location or pick a point.</string>
     <string name="route_err_waypoints">Provide at least a valid start and destination.</string>
     <string name="route_err_plan">Could not calculate this route.</string>
-    <string name="route_err_france_only">For now, Vigie plans routes in France only.</string>
+    <string name="route_err_france_only">For now, Vigie plans routes in France only (not in New Caledonia or Polynesia).</string>
     <string name="route_err_upstream">Could not calculate this route. Check that every point is in France, then try again.</string>
     <string name="route_err_weather">Route weather is unavailable right now.</string>
     <string name="route_disclaimer">Calculated by Vigie from model forecasts — does not replace official warnings.</string>
