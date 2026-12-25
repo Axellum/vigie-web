@@ -417,31 +417,28 @@ class AccountSession(
 
   suspend fun passkeyRegisterOptions(): PasskeyChallenge? {
     val known = token ?: return null
-    return server.passkeyRegisterOptions(known).also { if (it == null) forget() }
+    return server.passkeyRegisterOptions(known).also { if (it == null) forget(known) }
   }
 
   suspend fun finishAddPasskey(id: String, responseJson: String): AccountState {
     val known = token ?: return AccountState.SignedOut
-    val updated = server.verifyPasskeyRegister(known, id, responseJson) ?: return forget()
-    prefs.write(KEY_ACCOUNT, updated.second)
-    return AccountState.SignedIn(updated.first)
+    val updated = server.verifyPasskeyRegister(known, id, responseJson) ?: return forget(known)
+    return keep(known, updated)
   }
 
   /** Refreshes the account snapshot and syncs the phone's FCM push token if available and changed. */
   suspend fun refresh(): AccountState {
     val known = token ?: return AccountState.SignedOut
     syncPushTokenIfAvailable(known)
-    val loaded = server.account(known) ?: return forget()
-    prefs.write(KEY_ACCOUNT, loaded.second)
-    return AccountState.SignedIn(loaded.first)
+    val loaded = server.account(known) ?: return forget(known)
+    return keep(known, loaded)
   }
 
   /** Redeems a gift subscription code and updates the cached account snapshot. */
   suspend fun redeemCode(code: String): AccountState {
     val known = token ?: return AccountState.SignedOut
-    val updated = server.redeemCode(known, code) ?: return forget()
-    prefs.write(KEY_ACCOUNT, updated.second)
-    return AccountState.SignedIn(updated.first)
+    val updated = server.redeemCode(known, code) ?: return forget(known)
+    return keep(known, updated)
   }
 
   /** The person removed the place at [key]: the only way a place leaves the account from this phone. */
@@ -456,19 +453,25 @@ class AccountSession(
   /**
    * Makes the phone's places and the account's agree, both ways: additions, removals and new names ([PlacesSync]). The
    * phone's changes go to [apply] before the new agreement is kept, so that a sync cut short is done again, not half
-   * forgotten. Null when signed out, or when the account's answer has no list of places. A call to the server that fails
-   * is left for the next sync.
+   * forgotten. [apply] is given what says whether the session is still the same, to ask again after a wait of its own.
+   * Null when signed out, or when the account's answer has no list of places. A call to the server that fails is left for
+   * the next sync.
    */
-  suspend fun syncPlaces(local: () -> List<FollowedPlace>, apply: suspend (PlaceChanges) -> Unit): PlacesSyncResult? =
+  suspend fun syncPlaces(
+    local: () -> List<FollowedPlace>,
+    apply: suspend (PlaceChanges, stillSignedIn: () -> Boolean) -> Unit,
+  ): PlacesSyncResult? =
     syncing.withLock {
       val known = token ?: return@withLock null
       val loaded = server.account(known)
       if (loaded == null) {
-        forget()
+        forget(known)
         return@withLock null
       }
       // An answer without the list is not an account without places.
       if ((runCatching { Json.parseToJsonElement(loaded.second) }.getOrNull() as? JsonObject)?.containsKey("places") != true) return@withLock null
+      // Signed out while the server answered: what it said is no longer this phone's.
+      if (token != known) return@withLock null
       prefs.write(KEY_ACCOUNT, loaded.second)
       val mine = local()
       val removed = removedKeys()
@@ -498,8 +501,8 @@ class AccountSession(
         }
       }
 
-      if (!plan.changes.isEmpty) apply(plan.changes)
-      // A sign-out during the calls leaves nothing behind.
+      // A sign-out during the calls leaves nothing behind, neither the account's places nor what was agreed with it.
+      if (token == known && !plan.changes.isEmpty) apply(plan.changes) { token == known }
       if (token == known) {
         prefs.write(KEY_PLACES, PlacesSync.encode(agreed.values.toList()))
         // Only the removals the server has not taken yet stay, and those made during the calls.
@@ -522,18 +525,15 @@ class AccountSession(
   suspend fun mergeDeviceRoutes(deviceSecret: String): List<SavedRoute>? {
     val known = token ?: return null
     val merged = server.mergeDeviceRoutes(known, deviceSecret)
-    if (merged == null) {
-      forget()
-      return null
-    }
-    return merged
+    if (merged == null) forget(known)
+    return merged?.takeIf { token == known }
   }
 
   /** Sends a test push notification; returns null when the session was revoked remotely (401). */
   suspend fun testPush(): Int? {
     val known = token ?: return null
     val currentFcm = syncPushTokenIfAvailable(known)
-    return server.testPush(known, currentFcm).also { if (it == null) forget() }
+    return server.testPush(known, currentFcm).also { if (it == null) forget(known) }
   }
 
   /** Signs out on the server first, removing the phone's FCM push registration when known. */
@@ -561,7 +561,7 @@ class AccountSession(
     if (current != prefs.read(KEY_FCM)) {
       val ok = server.setPushToken(sessionToken, current)
       if (!ok) return null
-      prefs.write(KEY_FCM, current)
+      if (token == sessionToken) prefs.write(KEY_FCM, current)
     }
     return current
   }
@@ -572,6 +572,19 @@ class AccountSession(
     prefs.write("account_wait", "")
     prefs.write("account_expires", "")
   }
+
+  /**
+   * Keeps what the server answered to the session [known], unless the person signed out, or into another account, while it
+   * answered: a late answer says nothing about the account of now.
+   */
+  private fun keep(known: String, answer: Pair<AccountProfile, String>): AccountState {
+    if (token != known) return state()
+    prefs.write(KEY_ACCOUNT, answer.second)
+    return AccountState.SignedIn(answer.first)
+  }
+
+  /** The server no longer knows the session [known]: forgotten, unless another one took its place while it answered. */
+  private fun forget(known: String): AccountState = if (token == known) forget() else state()
 
   private fun forget(): AccountState {
     clearLegacyKeys()

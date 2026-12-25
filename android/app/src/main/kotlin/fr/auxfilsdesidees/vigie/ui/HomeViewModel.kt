@@ -426,12 +426,14 @@ class HomeViewModel(
 
   /**
    * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
-   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand.
+   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand. Nothing
+   * changes when the person signed out ([stillSignedIn]) while the spots were read.
    */
-  suspend fun applyAccountPlaces(changes: PlaceChanges) {
+  suspend fun applyAccountPlaces(changes: PlaceChanges, stillSignedIn: () -> Boolean) {
     val catalogue =
       (_catalogue.value as? CatalogueState.Ready)?.spots
         ?: if (changes.add.isEmpty() && changes.move.isEmpty()) null else bonus { repository.catalogue() }
+    if (!stillSignedIn()) return
     fun spotsAt(rp: AccountPlace) = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
     // Start from what is saved: this window may be behind another one.
     val stored = store.load()

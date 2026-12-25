@@ -54,7 +54,7 @@ class AccountViewModel(
   private val session: AccountSession,
   private val describe: (Exception) -> String,
   private val localPlaces: () -> List<FollowedPlace> = { emptyList() },
-  private val applyPlaces: suspend (PlaceChanges) -> Unit = {},
+  private val applyPlaces: suspend (PlaceChanges, () -> Boolean) -> Unit = { _, _ -> },
   private val deviceSecret: () -> String? = { null },
   private val onRemoteRoutes: (List<SavedRoute>) -> Unit = {},
 ) : ViewModel() {
@@ -304,7 +304,10 @@ class AccountViewModel(
           it.copy(
             state = after,
             busy = false,
-            note = if (skipped) AccountNote.PLACES_LIMIT_REACHED else AccountNote.PLACES_SYNCED,
+            note =
+              if (after is AccountState.SignedOut) AccountNote.REVOKED
+              else if (skipped) AccountNote.PLACES_LIMIT_REACHED
+              else AccountNote.PLACES_SYNCED,
             error = null,
           )
         }
@@ -335,7 +338,7 @@ class AccountViewModel(
     if (secret != null) {
       runCatching { session.mergeDeviceRoutes(secret) }.getOrNull()?.let(onRemoteRoutes)
     }
-    val synced = runCatching { session.syncPlaces(localPlaces, applyPlaces) }.getOrNull() ?: return signedIn to false
+    val synced = runCatching { session.syncPlaces(localPlaces, applyPlaces) }.getOrNull() ?: return session.state() to false
     val refreshed = runCatching { session.refresh() }.getOrDefault(signedIn)
     return refreshed to (synced.skippedFull > 0)
   }
