@@ -235,4 +235,6 @@ external-endpoints:
     alerts:
       - type: ntfy
         failure-threshold: 1
+        # A second model stopping while the probe is already red sends nothing new: the daily reminder keeps it in sight.
+        minimum-reminder-interval: 24h
         description: "Une donnée d'Open-Meteo ne se met plus à jour depuis 48 h (liste sur la page de surveillance)"
