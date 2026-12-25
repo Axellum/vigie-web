@@ -224,6 +224,20 @@ class BellsTest {
     assertNull(site.secret)
   }
 
+  @Test
+  fun `a secret the server refuses is renewed, with the bells of the phone`() = runTest {
+    val prefs = Memory()
+    val site = Site()
+    val c = Choices(listOf(lorient), 0).bell(0, Bell.YELLOW)
+    val phone = sync(prefs, site)
+    phone.ensureSecret(null)
+    site.secret = null // forgotten: the secret stays on the phone, and is given as if it were good
+    assertEquals("secret-1", phone.ensureSecret(null))
+    assertEquals("secret-2", phone.renewSecret(c, null))
+    assertEquals("secret-2", prefs.map[BellSync.KEY_SECRET])
+    assertEquals(1, ((Json.parseToJsonElement(site.body!!) as JsonObject)["places"] as JsonArray).size)
+  }
+
   // -------------------------------------------------------------------------------- « Ici » has moved: said once taken
 
   private fun at(place: FollowedPlace, name: String, lat: Double, lon: Double) = place.copy(place = place.place.copy(name = name, lat = lat, lon = lon))

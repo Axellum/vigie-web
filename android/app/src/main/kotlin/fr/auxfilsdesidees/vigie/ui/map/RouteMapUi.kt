@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,8 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.CriterionResolution
 import fr.auxfilsdesidees.vigie.data.HikingPace
 import fr.auxfilsdesidees.vigie.data.RouteDirection
@@ -89,6 +94,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -531,6 +537,8 @@ internal fun RouteBottomSummary(
   val scope = rememberCoroutineScope()
   val shape = RoundedCornerShape(22.dp)
   var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+  var saving by remember { mutableStateOf(false) }
+  var saveError by remember { mutableStateOf<String?>(null) }
   var showCredits by rememberSaveable { mutableStateOf(false) }
 
   Column(
@@ -556,7 +564,11 @@ internal fun RouteBottomSummary(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
       if (plan.canSave) {
-        SmallPill(stringResource(R.string.route_save_action), false) { showSaveDialog = true }
+        SmallPill(stringResource(R.string.route_save_action), false) {
+          // The answer of a try left meanwhile is not said of this one.
+          saveError = null
+          showSaveDialog = true
+        }
       }
     }
 
@@ -656,34 +668,47 @@ internal fun RouteBottomSummary(
     RouteSaveDialog(
       defaultName =
         listOfNotNull(
-            route.waypoints.firstOrNull()?.label?.takeIf { it.isNotBlank() },
-            route.waypoints.lastOrNull()?.label?.takeIf { it.isNotBlank() },
+            route.waypoints.firstOrNull()?.label?.let(RouteFormat::townOf)?.takeIf { it.isNotBlank() },
+            route.waypoints.lastOrNull()?.label?.let(RouteFormat::townOf)?.takeIf { it.isNotBlank() },
           )
           .joinToString(" → ")
           .ifBlank { stringResource(R.string.route_chip) },
       signedIn = PhoneAccount.signedIn(context),
       canNotify = VigieNotifications.available(context),
-      onDismiss = { showSaveDialog = false },
+      saving = saving,
+      error = saveError,
+      onDismiss = {
+        showSaveDialog = false
+        saveError = null
+      },
       onSave = { name, schedule ->
+        saving = true
+        saveError = null
         scope.launch {
-          val sessionToken = PhoneAccount.session(context).token
-          val bearer =
-            sessionToken
-              ?: runCatching { PhoneBells.ensureRouteDevice(context) }.getOrNull()
-          if (bearer == null) {
-            onNote(resources.getString(R.string.route_save_no_notify))
+          // What goes wrong is said in the window itself: a note of the map stays hidden behind it.
+          try {
+            val sessionToken = PhoneAccount.session(context).token
+            val bearer = sessionToken ?: PhoneBells.ensureRouteDevice(context)
+            if (bearer == null) {
+              saveError = resources.getString(R.string.route_save_no_notify)
+              return@launch
+            }
+            viewModel
+              .saveCurrentRoute(name, schedule, bearer) { if (sessionToken == null) PhoneBells.renewRouteDevice(context) else null }
+              .getOrThrow()
+            if (sessionToken == null) PhoneBells.routeSaved(context)
+            onNote(resources.getString(R.string.route_save_ok))
             showSaveDialog = false
-            return@launch
+          } catch (err: CancellationException) {
+            throw err
+          } catch (err: ApiException) {
+            // The registration of the phone was refused (too many tries, a full server).
+            saveError = PhoneBells.describe(err)
+          } catch (err: Exception) {
+            saveError = resources.getString(RouteFormat.saveErrorRes(err, PhoneAccount.signedIn(context)))
+          } finally {
+            saving = false
           }
-          viewModel
-            .saveCurrentRoute(name, schedule, bearer)
-            .onSuccess {
-              onNote(resources.getString(R.string.route_save_ok))
-              showSaveDialog = false
-            }
-            .onFailure {
-              onNote(resources.getString(R.string.route_save_ephemeral))
-            }
         }
       },
     )
@@ -889,6 +914,8 @@ private fun RouteSaveDialog(
   defaultName: String,
   signedIn: Boolean,
   canNotify: Boolean,
+  saving: Boolean,
+  error: String?,
   onDismiss: () -> Unit,
   onSave: (String, RouteSchedule?) -> Unit,
 ) {
@@ -968,10 +995,22 @@ private fun RouteSaveDialog(
             Text(stringResource(R.string.route_save_window), color = VigieColors.Text2, fontSize = 12.5.sp)
           }
         }
+        if (error != null) {
+          // The window scrolls: the reason comes into sight by itself, and a screen reader says it.
+          val sight = remember { BringIntoViewRequester() }
+          LaunchedEffect(error) { sight.bringIntoView() }
+          Text(
+            error,
+            color = VigieColors.Warning,
+            fontSize = 13.sp,
+            modifier = Modifier.bringIntoViewRequester(sight).semantics { liveRegion = LiveRegionMode.Polite },
+          )
+        }
       }
     },
     confirmButton = {
       TextButton(
+        enabled = !saving,
         onClick = {
           if (!signedIn && canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !VigieNotifications.allowed(context)) {
             askPerm.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.RouteApiException
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RoutePoint3D
 import fr.auxfilsdesidees.vigie.data.RouteProfile
@@ -12,6 +14,7 @@ import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.notify.Answer
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -104,6 +108,80 @@ class SeaMapViewModelRouteTest {
     assertNotNull(savedBody)
     assertTrue(savedBody!!.contains("48.85"))
     assertTrue(!savedBody!!.contains("\"lat\":0.0,\"lon\":0.0"))
+  }
+
+  @Test
+  fun `a route refused for a secret the server forgot is saved with the renewed one`() = runTest {
+    val secrets = mutableListOf<String?>()
+    val repo =
+      RouteRepository("https://vigie.test") { method, url, secret, _ ->
+        when {
+          method == "POST" && url.endsWith("/api/route/plan") ->
+            Answer(
+              200,
+              """{"distanceM":5000,"nominalDurationS":600,"engine":"ign:car","profile":"car","canSave":true,"attribution":"IGN","points":[{"lat":48.85,"lon":2.35,"distM":0.0,"offsetS":0},{"lat":48.88,"lon":2.39,"distM":5000.0,"offsetS":600}],"samples":[{"index":0,"lat":48.85,"lon":2.35,"distM":0.0,"offsetS":0,"cell005":"48.85,2.35","cell001":"48.85,2.35"},{"index":1,"lat":48.88,"lon":2.39,"distM":5000.0,"offsetS":600,"cell005":"48.9,2.4","cell001":"48.88,2.39"}]}""",
+            )
+          method == "POST" && url.endsWith("/api/route/weather") ->
+            Answer(
+              200,
+              """{"samples":[{"index":0,"t":1800000000,"tempC":12.0,"rainMmH":0.0,"rainSource":"piaf","gustKmh":20.0,"gustSource":"arome_pi","warnings":[],"risk":"calm"},{"index":1,"t":1800000600,"tempC":12.0,"rainMmH":0.0,"rainSource":"piaf","gustKmh":20.0,"gustSource":"arome_pi","warnings":[],"risk":"calm"}],"warnings":[],"attributions":["Météo-France"]}""",
+            )
+          method == "POST" && url.endsWith("/account/app/routes") -> {
+            secrets += secret
+            if (secret != "new") Answer(401, """{"error":"unauthorized"}""")
+            else Answer(
+              201,
+              """{"route":{"id":"r-1","name":"Home Work","profile":"car","waypoints":[{"lat":48.85,"lon":2.35},{"lat":48.88,"lon":2.39}],"distanceM":5000,"nominalDurationS":600,"samples":[],"geomCoords":[[2.35,48.85],[2.39,48.88]],"schedules":[]},"routes":[]}""",
+            )
+          }
+          else -> Answer(404, "{}")
+        }
+      }
+
+    val store = RouteStore(MemoryPrefs())
+    val vm =
+      SeaMapViewModel(
+        reader = SeaMapReader("https://api.test", "https://vigie.test") { "{}" },
+        searchPlaces = { emptyList() },
+        clock = { 1_800_000_000_000L },
+        work = testDispatcher,
+        routeRepository = repo,
+        mapsResolver = GoogleMapsResolver.forTest(),
+        routeStore = store,
+      )
+
+    vm.setWaypoint(0, RouteWaypoint(48.85, 2.35, label = "Home"))
+    vm.setWaypoint(1, RouteWaypoint(48.88, 2.39, label = "Work"))
+    vm.calculateRoute()
+    advanceUntilIdle()
+
+    // Nothing to renew (a session of the account): the refusal is given, and the window can be used again.
+    val refused = vm.saveCurrentRoute("Home Work", null, "old")
+    assertEquals(401, (refused.exceptionOrNull() as RouteApiException).status)
+    assertFalse(vm.route.value.savingRoute)
+    assertFalse(store.hasRoutes())
+
+    val saved = vm.saveCurrentRoute("Home Work", null, "old") { "new" }
+    assertTrue(saved.isSuccess)
+    assertEquals(listOf<String?>("old", "old", "new"), secrets)
+    assertTrue(store.hasRoutes())
+    assertFalse(vm.route.value.savingRoute)
+  }
+
+  @Test
+  fun `the name proposed for a route has the towns without their regions`() {
+    assertEquals("Gap", RouteFormat.townOf("Gap (Provence-Alpes-Côte d'Azur)"))
+    assertEquals("12 rue de la Gare, Gap", RouteFormat.townOf("12 rue de la Gare, Gap"))
+  }
+
+  @Test
+  fun `each reason a route is not saved has its own words`() {
+    assertEquals(R.string.route_save_ephemeral, RouteFormat.saveErrorRes(RouteApiException(422, "ephemeral_route"), false))
+    assertEquals(R.string.route_save_full, RouteFormat.saveErrorRes(RouteApiException(400, "full"), false))
+    assertEquals(R.string.route_save_invalid, RouteFormat.saveErrorRes(RouteApiException(400, "invalid"), false))
+    assertEquals(R.string.route_save_signed_out, RouteFormat.saveErrorRes(RouteApiException(401, "unauthorized"), true))
+    assertEquals(R.string.route_save_failed, RouteFormat.saveErrorRes(RouteApiException(401, "unauthorized"), false))
+    assertEquals(R.string.route_save_offline, RouteFormat.saveErrorRes(IOException(), false))
   }
 
   @Test

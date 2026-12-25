@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import androidx.annotation.StringRes
+import fr.auxfilsdesidees.vigie.data.RouteApiException
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.Lang
@@ -9,6 +11,7 @@ import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
 import fr.auxfilsdesidees.vigie.ui.Welcome
 import fr.auxfilsdesidees.vigie.ui.Words
+import java.io.IOException
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -59,6 +62,21 @@ internal object RouteFormat {
       RouteProfile.BIKE -> R.string.route_profile_bike
       RouteProfile.FOOT -> R.string.route_profile_foot
     }
+
+  /** Why a route could not be saved, in the words of its window; [signedIn], the refusal is of the account's session. */
+  @StringRes
+  fun saveErrorRes(err: Throwable, signedIn: Boolean): Int =
+    when {
+      err is RouteApiException && err.code == "ephemeral_route" -> R.string.route_save_ephemeral
+      err is RouteApiException && err.code == "full" -> R.string.route_save_full
+      err is RouteApiException && err.status == 400 -> R.string.route_save_invalid
+      err is RouteApiException && err.status == 401 && signedIn -> R.string.route_save_signed_out
+      err is IOException -> R.string.route_save_offline
+      else -> R.string.route_save_failed
+    }
+
+  /** « Gap » of « Gap (Provence-Alpes-Côte d'Azur) »: the names of two towns with their regions are cut at 60 letters. */
+  fun townOf(label: String): String = label.replace(Regex(""" \([^()]*\)$"""), "").trim()
 
   /** Subtitle of a saved route row, its profile's word ([profileRes]) and its length: « Vélo · 12 km », « Bike · 12 km ». */
   fun savedRouteSubtitle(profileWord: String, distanceM: Int): String = "$profileWord · ${Words.km(distanceM / 1000.0)}"

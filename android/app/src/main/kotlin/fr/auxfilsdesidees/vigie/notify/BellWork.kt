@@ -73,13 +73,29 @@ object PhoneBells {
 
   /**
    * Provisions an anonymous `device_secret` (`POST /account/app/device` with `places = []`) before saving a route
-   * while signed out, and keeps the daily WorkManager alive to avoid 60-day inactivity purge.
+   * while signed out. The daily work waits for [routeSaved]: its first run comes at once, and with no route and no bell yet
+   * it made the server forget the phone just registered, before the route reached it.
    */
   suspend fun ensureRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
     VigieNotifications.makeChannels(context)
-    val s = sync(context).ensureSecret(TimeZone.getDefault().id)
+    return sync(context).ensureSecret(TimeZone.getDefault().id)
+  }
+
+  /** A route saved while signed out is in the phone's store: the daily work tells the server the phone is alive (60 days). */
+  fun routeSaved(context: Context) {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+  }
+
+  /**
+   * The server refused the secret of [ensureRouteDevice]: it forgot this phone (60 days without news).
+   * The phone registers again ([BellSync.renewSecret]); its alerts, forgotten with it, are told again in the background.
+   */
+  suspend fun renewRouteDevice(context: Context): String? {
+    if (!VigieNotifications.available(context)) return null
+    val choices = AppData.places(context).load()
+    val s = sync(context).renewSecret(choices, TimeZone.getDefault().id)
+    if (choices.needsServer) later(context)
     return s
   }
 

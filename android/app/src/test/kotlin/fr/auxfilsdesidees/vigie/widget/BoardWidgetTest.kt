@@ -236,6 +236,18 @@ class BoardWidgetTest {
   }
 
   @Test
+  fun `a widget always says when its data was read, fresh or old, with the day`() {
+    val fresh = BoardWidget.view("Bordeaux", snapshot(), server)
+    assertNull(fresh.age)
+    val said = BoardWidget.readAt(fresh, narrow = false)!!
+    assertTrue(said, Regex("^Relevé (lun|mar|mer|jeu|ven|sam|dim)\\. \\d{1,2}\u00A0h\u00A0\\d{2}$").matches(said))
+    assertEquals(said.removePrefix("Relevé "), BoardWidget.readAt(fresh, narrow = true))
+    // The time of the read, not of the drawing: drawn again two days later, it says the same.
+    assertEquals(said, BoardWidget.readAt(BoardWidget.view("Bordeaux", snapshot(), server + 2 * 86_400), narrow = false))
+    assertNull(BoardWidget.readAt(BoardWidget.view("Bordeaux", snapshot(point().copy(serverUtc = 0)), server), narrow = false))
+  }
+
+  @Test
   fun `a civil date is written without java time`() {
     assertEquals("1970-01-01", BoardWidget.isoDate(0))
     assertEquals("2000-02-29", BoardWidget.isoDate(11_016))

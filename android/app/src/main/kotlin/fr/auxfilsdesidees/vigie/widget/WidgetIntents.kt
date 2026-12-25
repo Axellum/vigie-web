@@ -200,7 +200,7 @@ internal fun shortcutLabel(context: Context, shortcut: WidgetShortcut): String =
 /**
  * Shared translucent card shell for all Vigie widgets.
  * Renders the chosen style + opacity gradient with 1 dp glass border (or zero background in Transparent mode),
- * then places the widget's content on top.
+ * then places the widget's content on top, and in the margin under it when the data of [view] was read ([BoardWidget.readAt]).
  */
 @Composable
 internal fun TranslucentShell(
@@ -208,8 +208,10 @@ internal fun TranslucentShell(
   cornerDp: Dp = 24.dp,
   paddingH: Dp = 12.dp,
   paddingV: Dp = 10.dp,
+  paddingBottom: Dp = paddingV,
   wholeClick: Intent? = null,
   surfaceSide: Float? = 256f,
+  view: BoardWidget.View? = null,
   body: @Composable () -> Unit,
 ) {
   val context = LocalContext.current
@@ -232,11 +234,22 @@ internal fun TranslucentShell(
         contentScale = ContentScale.FillBounds,
       )
     }
-    Box(GlanceModifier.fillMaxSize().padding(horizontal = paddingH, vertical = paddingV)) {
+    Box(GlanceModifier.fillMaxSize().padding(start = paddingH, end = paddingH, top = paddingV, bottom = paddingBottom)) {
       body()
+    }
+    val read = view?.let { BoardWidget.readAt(it, narrow = size.width.value < RainFirst.TWO_CELLS_FROM) }
+    if (read != null) {
+      // Written in dp: larger letters of the phone would push it out of the margin, onto the content.
+      val letters = (READ_SIZE / context.resources.configuration.fontScale).sp
+      Box(GlanceModifier.fillMaxSize().padding(end = 22.dp), contentAlignment = Alignment.BottomEnd) {
+        Text(read, style = TextStyle(color = ColorProvider(if (RainArt.shaded(colors)) colors.text else colors.textSecondary), fontSize = letters), maxLines = 1)
+      }
     }
   }
 }
+
+/** The letters (dp) of when the data was read: they hold in the margin under the content. */
+internal const val READ_SIZE = 8.5f
 
 /** Native Android [android.widget.TextClock] embedded via [AndroidRemoteViews]: updates every minute with zero battery use. */
 @Composable

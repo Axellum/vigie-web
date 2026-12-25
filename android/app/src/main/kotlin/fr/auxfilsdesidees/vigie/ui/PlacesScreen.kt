@@ -181,7 +181,7 @@ internal fun PlacesScreen(
             .chosen(shown)
             .clickable { viewModel.select(i) }
             .heightIn(min = 56.dp)
-            .padding(start = 10.dp),
+            .padding(start = 10.dp, top = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(painterResource(placeIcon(f)), contentDescription = null, tint = placeTint(f), modifier = Modifier.size(20.dp))
@@ -190,17 +190,25 @@ internal fun PlacesScreen(
             Text(f.place.label, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
             val where = listOfNotNull(placeSub(f), if (shown) stringResource(R.string.place_shown) else null).joinToString(" · ")
             Text(where, color = if (shown) chosenWords else VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
-          }
-          // The place « Ici » has the phone's name and picture.
-          if (!f.place.here) {
-            IconButton(onClick = { editing = f.key }) {
-              Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, f.place.label), tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
-            }
-          }
-          if (canNotify) BellPill(f.bell, f.place.label) { bellFor = i }
-          if (choices.places.size > 1) {
-            IconButton(onClick = { removing = f.key }) {
-              Icon(painterResource(R.drawable.ic_close), stringResource(R.string.place_remove, f.place.label), tint = VigieColors.Text3)
+            // The bell and the buttons on their own line: beside the name, they left it so little room that « Brest » was cut in two.
+            // The place « Ici » has the phone's name and picture.
+            val named = !f.place.here
+            val several = choices.places.size > 1
+            if (canNotify || named || several) {
+              Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (canNotify) BellPill(f.bell, f.place.label) { bellFor = i }
+                Spacer(Modifier.weight(1f))
+                if (named) {
+                  IconButton(onClick = { editing = f.key }) {
+                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, f.place.label), tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
+                  }
+                }
+                if (several) {
+                  IconButton(onClick = { removing = f.key }) {
+                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.place_remove, f.place.label), tint = VigieColors.Text3)
+                  }
+                }
+              }
             }
           }
         }
@@ -639,14 +647,18 @@ private fun RegularRoutesSection(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
             Text(saved.name, color = VigieColors.Text, style = MaterialTheme.typography.titleMedium)
-            Text(
-              RouteFormat.savedRouteSubtitle(stringResource(RouteFormat.profileRes(saved.profile)), saved.distanceM),
-              color = VigieColors.Text3,
-              style = MaterialTheme.typography.labelMedium,
-            )
-          }
-          TextButton(onClick = { onOpenRoute(saved, RouteDirection.OUTBOUND) }) {
-            Text(stringResource(R.string.routes_open_map), color = VigieColors.Accent)
+            // « Voir sur la carte » under the name, not beside it: it cut the names of the two towns in the middle of a word.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                RouteFormat.savedRouteSubtitle(stringResource(RouteFormat.profileRes(saved.profile)), saved.distanceM),
+                color = VigieColors.Text3,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
+              )
+              TextButton(onClick = { onOpenRoute(saved, RouteDirection.OUTBOUND) }) {
+                Text(stringResource(R.string.routes_open_map), color = VigieColors.Accent)
+              }
+            }
           }
           IconButton(onClick = { onDeleteRoute(saved) }) {
             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.routes_delete, saved.name), tint = VigieColors.Text3)

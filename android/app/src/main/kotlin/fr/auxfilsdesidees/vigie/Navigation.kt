@@ -136,9 +136,14 @@ fun MainNavigation(
 
   // Sync saved regular routes from the server once on start when signed in or holding an anonymous device secret.
   LaunchedEffect(routeStore, routeRepository) {
-    val bearer = PhoneAccount.session(context).token ?: PhoneBells.secret(context)
+    val token = PhoneAccount.session(context).token
+    val bearer = token ?: PhoneBells.secret(context)
     if (bearer != null) {
-      runCatching { routeRepository.listSavedRoutes(bearer) }.getOrNull()?.let(routeStore::replaceAll)
+      runCatching { routeRepository.listSavedRoutes(bearer) }.getOrNull()?.let {
+        routeStore.replaceAll(it)
+        // Saved on the server while its answer was lost: the daily work was not started then.
+        if (token == null && it.isNotEmpty()) PhoneBells.routeSaved(context)
+      }
     }
   }
 
