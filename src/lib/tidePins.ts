@@ -119,7 +119,9 @@ export class TidePins {
 	constructor(
 		private readonly map: MlMap,
 		private readonly ml: typeof import('maplibre-gl'),
-		private readonly onpick: (port: TidePort) => void
+		private readonly onpick: (port: TidePort) => void,
+		/** The ports drawn have moved to another side, came or went. */
+		private readonly onplaced: () => void = () => {}
 	) {}
 
 	/** The boxes of the labels around each port, for the words of the map to stay clear of them. */
@@ -186,7 +188,10 @@ export class TidePins {
 		this.layout(wider);
 	}
 
-	/** What the page answers at the corners and the middle of a box: the map, or a panel or another layer's label over it. */
+	/**
+	 * What the page answers at the corners and the middle of a box: the map, or a panel or another layer's label over it. A town's
+	 * pill does not count: it is laid out after the ports and makes room for them.
+	 */
 	readonly #covered = (box: PixelBox): boolean => {
 		const container = this.map.getContainer();
 		const { left, top } = container.getBoundingClientRect();
@@ -201,13 +206,17 @@ export class TidePins {
 			const at = document.elementFromPoint(left + x, top + y);
 			// Out of the window, nothing answers: nobody sees whether it is covered.
 			if (!at) return false;
-			return !container.contains(at) || at.closest('.maplibregl-marker:not(.vigie-tide-pin)') !== null;
+			return (
+				!container.contains(at) || at.closest('.maplibregl-marker:not(.vigie-tide-pin, .vigie-town)') !== null
+			);
 		});
 	};
 
 	/** Chooses the sides again: after a move of the map, or when a text changed. Returns whether one changed. */
 	layout(again = true): boolean {
-		if (again || !this.#places.length) {
+		const placed = again || !this.#places.length;
+		const had = this.#places.length > 0;
+		if (placed) {
 			const { clientWidth, clientHeight } = this.map.getContainer();
 			this.#places = placePins(
 				[...this.#pins.values()].map((p) => ({
@@ -227,12 +236,15 @@ export class TidePins {
 			changed ||= pin.el.dataset.side !== side;
 			pin.el.dataset.side = side;
 		}
+		if (placed && (had || this.#places.length)) this.onplaced();
 		return changed;
 	}
 
 	clear(): void {
 		for (const pin of this.#pins.values()) pin.marker.remove();
+		const had = this.#places.length > 0;
 		this.#pins.clear();
 		this.#places = [];
+		if (had) this.onplaced();
 	}
 }

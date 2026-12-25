@@ -286,7 +286,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'flow.off': 'The forecast wind is not available at the moment.',
 	'wind.credit': 'Wind: Météo-France',
 	'tide.zoomIn': 'Zoom in to see the tide point by point along the coasts.',
-	'tide.back': 'Alerts, weather and other layers held back while the tides are on ·',
+	'tide.back': 'Alerts, rain, wind and other layers held back while the tides are on ·',
 	'tide.restore': 'Bring them back',
 	'tide.restored': 'The other layers are shown again with the tides ·',
 	'tide.hold': 'Hold them back',

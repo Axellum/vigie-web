@@ -1,7 +1,7 @@
 // The pills of the "Weather" layer on a MapLibre map (MapView): which towns of the base map get one, where, and the names of the
 // base map they cover, which it stops writing (a pill writes its town's name under it). The towns are read from the tiles, not
 // from the labels on screen: the labels change as the pills hide them, the tiles do not. The beaches and the ski areas of the
-// API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, an icon before their name; they come
+// API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, a band with their mark at the head of their pill; they come
 // after every town, so that they only take the room the towns leave.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
@@ -115,12 +115,11 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 
 /** The width of a pill with what it shows, px (compact footprint so medium/small towns fit comfortably). */
 export function pillWidth(r: TownReading | null, name: string, kind?: TownPlaceKind): number {
-	let w = 54; // the icon, the temperature and the padding
+	let w = 54 + (kind ? PLACE_MARK_W : 0); // the icon, the temperature and the padding; the band of a beach or a ski area
 	if (r?.tempMin != null) w += 20;
 	if (r && rainShown(r)) w += 32;
 	if (r?.wind != null) w += 30;
-	// A beach or a ski area: its icon before its name.
-	return Math.max(w, Math.min(126 + (kind ? 13 : 0), name.length * 5.6 + 6 + (kind ? 13 : 0)));
+	return Math.max(w, Math.min(126, name.length * 5.6 + 6));
 }
 
 type Box = [number, number, number, number];
@@ -336,17 +335,23 @@ const ARROW = (from: number | null) =>
 		? ''
 		: `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${Math.round(from + 180)}deg)" aria-hidden="true"><path d="M8 1.5 L12.5 12 L8 9.6 L3.5 12 Z"/></svg>`;
 
-/** The icon before the name of a beach (waves) or a ski area (a peak, as the map's "Mountain" button). */
-export const PLACE_GLYPH: Record<TownPlaceKind, string> = {
+/**
+ * The mark at the head of the pill of a beach or of a ski area, white on a band of a colour of their own: a flag, snowy peaks. The
+ * same drawing as on the Home Assistant card (`PLACE_MARKS`) and in the Android app. The flag is no bathing flag: the list has not
+ * its colour, and none is drawn that could be read as one.
+ */
+export const PLACE_MARK: Record<TownPlaceKind, string> = {
 	beach:
-		'<svg class="pk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.4M2 13.5c2-1.6 4-1.6 6 0s4 1.6 6 0 3-1.2 4-.4"/></svg>',
+		'<svg viewBox="0 0 14 15" aria-hidden="true"><path d="M2.6 13.6V1.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M3 2L12.8 5 3 8.6Z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>',
 	ski_area:
-		'<svg class="pk" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16.5L10 3.5l7.5 13zM6.8 9.2L10 10.8 13.2 9.2"/></svg>'
+		'<svg viewBox="0 0 20 15" aria-hidden="true"><path d="M8.6 14L13.8 5.8 19 14Z" fill="#b9c8e2" stroke="#b9c8e2" stroke-width=".9" stroke-linejoin="round"/><path d="M1 14L7.6 2.2 13.6 14Z" fill="#fff" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M7.6 2.4L5 7 6.6 8 7.7 6.9 8.9 8.1 10 7.1Z" fill="#5c7bb0"/></svg>'
 };
+/** What the band adds to the width of a pill, px. */
+const PLACE_MARK_W = 25;
 
 /**
  * The inside of a pill: the icon of the sky, the temperature in its colour, the rain of the next hours, a strong wind in the
- * colour of its step (the card's `pillHtml`); its name, after the icon of its kind for a beach or a ski area.
+ * colour of its step (the card's `pillHtml`); its name under it. A beach and a ski area have their mark first.
  */
 export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
@@ -364,7 +369,7 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 			? `<span class="lo" style="color:${tempColour(P, r.tempMin)}">${fmt(lang, r.tempMin)}°</span>`
 			: '';
 	return (
-		`<span class="pl">${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}</span>` +
-		`<span class="nm">${pill.kind ? PLACE_GLYPH[pill.kind] : ''}${esc(pill.name)}</span>`
+		`<span class="pl">${pill.kind ? `<span class="pm">${PLACE_MARK[pill.kind]}</span>` : ''}${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}</span>` +
+		`<span class="nm">${esc(pill.name)}</span>`
 	);
 }

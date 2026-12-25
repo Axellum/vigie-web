@@ -65,7 +65,7 @@ test('the rain steps back while the tides are on, and comes back with the visito
 	await expect(page.getByTestId('tides-back-note')).toHaveCount(0);
 	await page.getByTestId('tide-toggle').check();
 	await expect(page.getByTestId('tides-back-note')).toContainText(
-		'Alertes, météo et autres couches en retrait pendant les marées'
+		'Alertes, pluie, vent et autres couches en retrait pendant les marées'
 	);
 	await expect(page.getByTestId('rain-field-badge')).toHaveCount(0);
 	expect(await keptRainChoice(page)).toBe(kept);
@@ -224,7 +224,7 @@ test('the rain steps back in English too', async ({ page }) => {
 	await closeLayers(page);
 	await page.getByTestId('tide-toggle').check();
 	await expect(page.getByTestId('tides-back-note')).toContainText(
-		'Alerts, weather and other layers held back while the tides are on'
+		'Alerts, rain, wind and other layers held back while the tides are on'
 	);
 	await expect(page.getByTestId('tides-restore')).toHaveText('Bring them back');
 });

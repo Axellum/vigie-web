@@ -292,7 +292,7 @@ export default {
 	'flow.off': 'Le vent prévu n’est pas disponible pour le moment.',
 	'wind.credit': 'Vent : Météo-France',
 	'tide.zoomIn': 'Rapprochez la carte pour voir la marée point par point le long des côtes.',
-	'tide.back': 'Alertes, météo et autres couches en retrait pendant les marées ·',
+	'tide.back': 'Alertes, pluie, vent et autres couches en retrait pendant les marées ·',
 	'tide.restore': 'Les remettre',
 	'tide.restored': 'Les autres couches sont de nouveau affichées avec les marées ·',
 	'tide.hold': 'Les remettre en retrait',

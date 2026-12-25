@@ -462,7 +462,7 @@
 		tideField.setLang(lang);
 	});
 	$effect(() => () => tideField.destroy());
-	// The other layers step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched. Asked for by
+	// The other layers but the towns step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched. Asked for by
 	// the visitor, they stay beside the tides: the choice is kept in this browser, until they are held back again. An alert
 	// opened brings them back for these tides only, and writes nothing.
 	const TIDE_OTHERS_KEY = 'vigie-tide-others';
@@ -1984,7 +1984,7 @@
 		}
 		if (travelOn && trips.attribution) list.push(trips.attribution);
 		if (!othersBack && showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
-		if (!othersBack && towns.on) list.push(...towns.attributions);
+		if (towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
 		list.push(...tideField.attributions);
 		if (sargassum.attribution) list.push(sargassum.attribution);
@@ -2111,8 +2111,8 @@
 	// The layers the tides hold back that the visitor has on. One more while the tides are drawn: they are asked for, and all
 	// come back, as by the button. An alert opened from the lists: they come back too, for these tides only.
 	const heldLayers = $derived(
-		[showFires, towns.on, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean)
-			.length + [rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
+		[showFires, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean).length +
+			[rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
 	);
 	let heldBefore = Infinity;
 	$effect(() => {
@@ -2130,10 +2130,8 @@
 			id: 'weather',
 			labelKey: 'frame.family.weather',
 			icon: 'weather',
-			active: towns.on && !othersBack,
-			onclick: () => {
-				if (!broughtBack(towns.on)) towns.on = !towns.on;
-			}
+			active: towns.on,
+			onclick: () => (towns.on = !towns.on)
 		},
 		{
 			id: 'rain',
@@ -2449,7 +2447,7 @@
 			})}
 			wind={wind.data && !othersBack ? { points: wind.data.points, unit: wind.unit } : null}
 			flow={othersBack ? null : flow.grids}
-			towns={quietTowns || othersBack ? null : townPills}
+			towns={quietTowns ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			townPlaces={towns.places}

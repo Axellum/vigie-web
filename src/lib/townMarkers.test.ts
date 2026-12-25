@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	byImportance,
 	PLACE_FROM_ZOOM,
-	PLACE_GLYPH,
+	PLACE_MARK,
 	PLACE_ORDER,
 	pillHtml,
 	pillWidth,
@@ -150,19 +150,21 @@ describe('the pill of a beach or a ski area', () => {
 	});
 	const P = boardPalette('light');
 
-	it('writes the icon of its kind before its name, as a town’s pill otherwise', () => {
+	it('starts with the mark of its kind, as a town’s pill otherwise', () => {
 		const html = pillHtml(pill('beach'), P, 'fr');
-		expect(html).toContain(`<span class="nm">${PLACE_GLYPH.beach}Grande Plage</span>`);
-		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain(`${PLACE_GLYPH.ski_area}Grande Plage`);
+		expect(html).toContain(`<span class="pl"><span class="pm">${PLACE_MARK.beach}</span>`);
+		expect(html).toContain('<span class="nm">Grande Plage</span>');
+		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain(`<span class="pm">${PLACE_MARK.ski_area}</span>`);
+		expect(pillHtml(pill(), P, 'fr')).not.toContain('class="pm"');
 		expect(pillHtml(pill(), P, 'fr')).toContain('<span class="nm">Grande Plage</span>');
-		expect(PLACE_GLYPH.beach).not.toBe(PLACE_GLYPH.ski_area);
+		// Never the green, yellow or red of a bathing flag, which the list does not know.
+		expect(new Set(PLACE_MARK.beach.match(/#[0-9a-f]{3,6}/g))).toEqual(new Set(['#fff']));
 	});
 
-	it('is wider by its icon when its name is the widest part', () => {
+	it('is wider by its band, unless its name is wider still', () => {
 		const name = 'Plage de la Côte des Basques';
-		expect(pillWidth(reading, name, 'beach')).toBe(pillWidth(reading, name) + 13);
-		// A short name: the pill's figures set its width, the icon changes nothing.
-		expect(pillWidth(reading, 'Ux', 'beach')).toBe(pillWidth(reading, 'Ux'));
+		expect(pillWidth(reading, name, 'beach')).toBe(pillWidth(reading, name));
+		expect(pillWidth(reading, 'Ux', 'beach')).toBe(pillWidth(reading, 'Ux') + 25);
 	});
 });
 
