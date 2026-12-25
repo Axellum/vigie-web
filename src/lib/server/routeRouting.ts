@@ -12,7 +12,8 @@ import {
 	VIGIE_ROUTING_LOOKUPS_PER_DAY,
 	VIGIE_VALHALLA_URL
 } from '$app/env/private';
-import { distanceKm } from '#lib/near.js';
+import { countryAt, distanceKm, edgeDistanceKm, type Borders } from '#lib/near.js';
+import { FRANCE } from '#lib/places.js';
 import {
 	applyHikingTiming,
 	sampleRoute,
@@ -43,6 +44,15 @@ export class RoutingError extends Error {
 	) {
 		super(message);
 	}
+}
+
+/** No engine has a map of the place: the visitor is told so, never to try again later. */
+function notCovered(engine: string): RoutingError {
+	return new RoutingError('routing_unavailable', 422, `${engine} has no map of this area`);
+}
+
+function isNotCovered(err: unknown): boolean {
+	return err instanceof RoutingError && err.code === 'routing_unavailable';
 }
 
 export interface PlannedRoute {
@@ -76,8 +86,12 @@ const IGN_MIN_ELE_M = -500;
 const IGN_MAX_ELE_M = 9000;
 const IGN_NODATA = -99999;
 const IGN_MAX_RPS = 4;
+/** The IGN still joins a stop this far across the border to its own roads, km: Geneva is at 4, Lausanne at 13, San Sebastián, which it does not, at 16. */
+const IGN_REACH_ABROAD_KM = 15;
 const ORS_MAX_PER_MIN = 35;
 const ORS_MAX_PER_DAY = 1800;
+/** Valhalla's « No suitable edges near location »: its maps hold no road within reach of a stop. */
+const VALHALLA_NO_ROAD_NEAR = 171;
 
 const IGN_ATTRIBUTION = 'IGN Géoplateforme (BD TOPO®), Licence Ouverte 2.0';
 const IGN_GEOCODE_ATTRIBUTION = 'IGN Géoplateforme (BAN / BD TOPO®), Licence Ouverte 2.0';
@@ -104,6 +118,25 @@ export function inIgnCoverage(waypoints: readonly RouteWaypoint[]): boolean {
 			([west, south, east, north]) => w.lon >= west && w.lon <= east && w.lat >= south && w.lat <= north
 		)
 	);
+}
+
+let borders: Borders | null = null;
+/**
+ * Whether one of the stops is in another country, beyond the reach of the IGN's roads. The box of metropolitan France also holds
+ * Brussels, Bern and Milan, and the IGN answers the same 404 « No path found » for them as for a French island: only the borders
+ * tell the two apart. Just across the border (Monaco, Geneva) the IGN does plan routes, so that a 404 there has another cause,
+ * the sea or the length. A stop out at sea is in no country, and is not taken for one abroad.
+ */
+async function hasStopAbroad(waypoints: readonly RouteWaypoint[]): Promise<boolean> {
+	borders ??= (await import('#lib/data/borders.json')).default as unknown as Borders;
+	const world = borders;
+	const france = [...FRANCE].flatMap((cc) => world[cc] ?? []);
+	return waypoints.some((w) => {
+		const cc = countryAt(world, w);
+		if (cc === null || FRANCE.has(cc)) return false;
+		const km = edgeDistanceKm({ type: 'MultiPolygon', coordinates: france }, w);
+		return km === null || km > IGN_REACH_ABROAD_KM;
+	});
 }
 
 function readUrlSetting(raw: string | undefined, fallback: string): string | null {
@@ -416,6 +449,7 @@ async function fetchIgnRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('ign', 'route', 'error', (performance.now() - started) / 1000);
+		if (response.status === 404 && (await hasStopAbroad(waypoints))) throw notCovered('IGN routing');
 		throw new RoutingError('upstream', 502, `IGN routing answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -511,6 +545,8 @@ async function fetchBrouterRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('brouter', 'route', 'error', (performance.now() - started) / 1000);
+		// BRouter reads its maps by squares of 5 degrees, and names the one it does not have.
+		if (/^datafile \S+ not found/.test(await response.text().catch(() => ''))) throw notCovered('BRouter');
 		throw new RoutingError('upstream', 502, `BRouter answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -603,6 +639,8 @@ async function fetchValhallaRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('valhalla', 'route', 'error', (performance.now() - started) / 1000);
+		const fault = (await response.json().catch(() => null)) as { error_code?: unknown } | null;
+		if (fault?.error_code === VALHALLA_NO_ROAD_NEAR) throw notCovered('Valhalla');
 		throw new RoutingError('upstream', 502, `Valhalla answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -785,21 +823,21 @@ export async function planRoute(
 			try {
 				return await fetchBrouterRoute(waypoints, profile as 'bike' | 'foot', pace);
 			} catch (err) {
-				if (profile === 'bike') {
-					if (valhallaOn) {
-						try {
-							return await fetchValhallaRoute(waypoints, 'bike', pace);
-						} catch {
-							// Fall through to ephemeral ORS or clean 422 bike_routing_unavailable.
-						}
+				// Out of coverage only when every engine says so: the fault of one of them may pass.
+				let fault = isNotCovered(err) ? null : err;
+				if (valhallaOn) {
+					try {
+						return await fetchValhallaRoute(waypoints, profile, pace);
+					} catch (second) {
+						if (!isNotCovered(second)) fault = second;
 					}
-					if (orsOn && ephemeral) return fetchOrsBikeRoute(waypoints);
+				}
+				if (profile === 'bike' && orsOn && ephemeral) return fetchOrsBikeRoute(waypoints);
+				if (fault === null) throw notCovered('Every engine');
+				if (profile === 'bike') {
 					throw new RoutingError('bike_routing_unavailable', 422, 'Bike routing engine failed');
 				}
-				if (profile === 'foot' && valhallaOn) {
-					return fetchValhallaRoute(waypoints, 'foot', pace);
-				}
-				throw err;
+				throw fault;
 			}
 		}
 		if (engineChoice === 'valhalla') {
@@ -808,6 +846,7 @@ export async function planRoute(
 			} catch (err) {
 				if (profile === 'bike') {
 					if (orsOn && ephemeral) return fetchOrsBikeRoute(waypoints);
+					if (isNotCovered(err)) throw err;
 					throw new RoutingError('bike_routing_unavailable', 422, 'Bike routing engine failed');
 				}
 				throw err;

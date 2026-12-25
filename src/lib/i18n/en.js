@@ -2059,7 +2059,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.paused': 'Daily route forecast quota reached: partial data.',
 	'route.err.bikeUnavailable':
 		'Dedicated bike routing is not available on this server. For safety, no car/pedestrian fallback is used; import a GPX, KML, or GeoJSON trace instead.',
-	'route.err.routingUnavailable': 'Routing is not available for this area.',
+	'route.err.routingUnavailable':
+		'Route not covered: Vigie plans routes mostly in France, and not in this area.',
 	'route.err.budget': 'Daily quota reached: please try again later.',
 	'route.err.generic': 'Could not compute this route right now.',
 	'route.err.trace': 'Invalid or oversized GPX/KML/GeoJSON trace.',
