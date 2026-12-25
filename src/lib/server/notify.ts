@@ -11,6 +11,7 @@
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
 //   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
+//   An orange official warning they kept is told once they are over, if it is still in force and its source was read again.
 // - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
 import { VIGIE_API_URL, VIGIE_FCM_BASE_URL, VIGIE_PUSH_EXTRA_HOSTS } from '$app/env/private';
 import type { Geometry } from 'geojson';
@@ -911,6 +912,14 @@ export async function matchAndNotify(
 			const g = `${p.zone_id}|${p.thread ?? p.alert_key}`;
 			strongAt.set(g, Math.max(strongAt.get(g) ?? 0, p.matched_at.getTime()));
 		}
+		// When an orange of each thread was last kept. It is only written when the one before had ended: what was told before it
+		// belongs to that one, though the end of a run marks every row of the thread as seen.
+		const keptAt = new Map<string, number>();
+		for (const p of previous) {
+			if (p.outcome !== 'quiet' || p.level !== 'ORANGE') continue;
+			const g = `${p.zone_id}|${p.thread ?? p.alert_key}`;
+			keptAt.set(g, Math.max(keptAt.get(g) ?? 0, p.matched_at.getTime()));
+		}
 		const raise = (m: Map<string, number>, k: string, level: Level) =>
 			m.set(k, Math.max(m.get(k) ?? -1, rank(level)));
 		for (const p of previous) {
@@ -925,7 +934,7 @@ export async function matchAndNotify(
 			if (p.thread && p.seen_at && (!since || p.seen_at.getTime() >= since.getTime())) {
 				const g = `${p.zone_id}|${p.thread}`;
 				raise(going, g, p.level);
-				if (!kept) raise(goingAloud, g, p.level);
+				if (!kept && p.matched_at.getTime() >= (keptAt.get(g) ?? 0)) raise(goingAloud, g, p.level);
 			}
 		}
 		const isNews = (z: ZoneRow, a: Alert, byKey: Map<string, number>, byThread: Map<string, number>) =>
@@ -940,7 +949,15 @@ export async function matchAndNotify(
 			a.reread === true &&
 			!quietNow(z) &&
 			isNews(z, a, toldAloud, goingAloud);
-		const fresh = pairs.filter(([z, a]) => isNews(z, a, told, going) || ofTheNight(z, a));
+		// Two bulletins of one thread, both in force: one of them is told.
+		const morning = new Set<string>();
+		const fresh = pairs.filter(([z, a]) => {
+			if (isNews(z, a, told, going)) return true;
+			const g = `${z.id}|${threadOf(a)}`;
+			if (morning.has(g) || !ofTheNight(z, a)) return false;
+			morning.add(g);
+			return true;
+		});
 
 		// One notification per person (an account, or a device of the app) and alert, naming every zone it falls in.
 		const owner = (z: ZoneRow) => (z.user_id ? `u:${z.user_id}` : `d:${z.device_id}`);

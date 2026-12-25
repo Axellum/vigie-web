@@ -239,7 +239,7 @@
     </plurals>
     <string name="account_zone">%1$s · %2$s</string>
     <string name="account_no_zone">Le compte ne suit encore aucune zone : ajoutez-en une sur le site.</string>
-    <string name="account_quiet">Heures calmes : de 22 h à 7 h, seulement les alertes rouges.</string>
+    <string name="account_quiet">Heures calmes : de 22 h à 7 h, seulement les alertes rouges. Une vigilance orange encore en cours est envoyée à 7 h.</string>
     <string name="account_busy">Un instant…</string>
     <string name="account_note_signed_in">Connecté à votre compte Vigie.</string>
     <string name="account_note_created">Compte créé et connecté sur ce téléphone.</string>

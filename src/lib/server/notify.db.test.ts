@@ -1967,7 +1967,7 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		expect(titles).toEqual([]);
 	});
 
-	it('a red warning still wakes, and the orange it came from or falls back to is not sent after it', async () => {
+	it('a red warning that follows a kept orange still wakes, and that orange is not sent after it', async () => {
 		await seed();
 		await run(paris(23), [orange()]);
 		await run(paris(2), [orange({ key: 'w:FR:night-2', level: 'RED', title: () => 'Alert RED' })]);
@@ -1977,6 +1977,45 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await run(paris(7), [orange({ key: 'w:FR:night-3' })]);
 		await run(paris(7, 2), [orange({ key: 'w:FR:night-3' })]);
 		expect(titles).toEqual(['Red · Alert RED']);
+	});
+
+	it('is sent though the same area was told another orange of the same kind, now over, days before', async () => {
+		await seed();
+		const before = (days: number, hour: number) => new Date(paris(hour).getTime() - days * 86_400_000);
+		const old = orange({ key: 'w:FR:old', expiresAt: before(10, 20) });
+		await run(before(10, 14), [old]);
+		await run(before(10, 21), []);
+		expect(titles).toHaveLength(1);
+		await run(paris(23), [orange()]);
+		await run(paris(6, 58), [orange()]);
+		await run(paris(7), [orange()]);
+		await run(paris(7, 2), [orange()]);
+		await run(paris(10), [orange()]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('is sent each morning of two nights with a warning of their own', async () => {
+		await seed();
+		const next = (d: Date) => new Date(d.getTime() + 86_400_000);
+		const second = orange({ key: 'w:FR:second', expiresAt: next(paris(11)) });
+		await run(paris(23), [orange()]);
+		await run(paris(7), [orange()]);
+		await run(paris(11, 30), []);
+		expect(titles).toHaveLength(1);
+		await run(next(paris(23)), [second]);
+		await run(next(paris(7)), [second]);
+		await run(next(paris(7, 2)), [second]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('is sent once when two bulletins of the same warning are in force', async () => {
+		await seed();
+		const both = [orange(), orange({ key: 'w:FR:night-2' })];
+		await run(paris(23), [both[0]]);
+		await run(paris(3), both);
+		await run(paris(7), both);
+		await run(paris(7, 2), both);
+		expect(titles).toHaveLength(1);
 	});
 
 	it('an earthquake of the night is not told in the morning', async () => {
