@@ -248,7 +248,7 @@ class NearbyBoardTest {
     val p = point(29.0, -4 * 3600, listOf(Day("2026-11-28", 1, 25.0, 29.0, 2.4, uvMax = 7.0)), hours, sea, uv = 7.2)
     val minis = NearbyBoard.seaAround(p, now)
     assertEquals(listOf("1,7${nb}m", "1,5${nb}m", "29°", "18", "38", "UV 7", "sec"), minis.take(7).map { it.value })
-    assertEquals("mer forte", minis[0].label)
+    assertEquals("mer agitée", minis[0].label)
     assertEquals("km/h d’est", minis[3].label)
     assertEquals("jusqu’à 22${nb}h", minis[6].label)
     // 18 km/h has no step, its gust of 38 the second.

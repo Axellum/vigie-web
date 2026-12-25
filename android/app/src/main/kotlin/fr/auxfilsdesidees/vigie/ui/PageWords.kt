@@ -25,7 +25,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 internal object PageWords {
   private const val NBSP = '\u00A0'
 
-  /** « Mer très forte, vagues de 3,8 m, vent de 28 km/h. » */
+  /** « Mer forte, vagues de 3,8 m, vent de 28 km/h. » */
   fun sea(waveM: Double?, windKmh: Double?, knots: Boolean? = null): String? {
     val waves = waveM?.let {
       val m = Units.sea(it)

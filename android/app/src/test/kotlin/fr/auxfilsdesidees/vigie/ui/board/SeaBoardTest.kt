@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.AlertTarget
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
@@ -60,9 +61,35 @@ class SeaBoardTest {
   }
 
   @Test
+  fun `the state of the sea is the scale of the WMO, a bound taking the lower state`() {
+    // World Meteorological Organization, code table 3700; the French names of Météo-France's marine guide (October 2022, page 33).
+    val scale =
+      listOf(
+        Triple(0.1, "calme", "calm"),
+        Triple(0.5, "belle", "smooth"),
+        Triple(1.25, "peu agitée", "slight"),
+        Triple(2.5, "agitée", "moderate"),
+        Triple(4.0, "forte", "rough"),
+        Triple(6.0, "très forte", "very rough"),
+        Triple(9.0, "grosse", "high"),
+        Triple(14.0, "très grosse", "very high"),
+        Triple(14.1, "énorme", "phenomenal"),
+      )
+    assertEquals(scale.map { it.second }, scale.map { SeaBoard.seaState(it.first) })
+    // Just above a bound, the next state.
+    assertEquals(scale.drop(1).map { it.second }, scale.dropLast(1).map { SeaBoard.seaState(it.first + 0.01) })
+    try {
+      LangRes.english()
+      assertEquals(scale.map { it.third }, scale.map { SeaBoard.seaState(it.first) })
+    } finally {
+      LangRes.french()
+    }
+  }
+
+  @Test
   fun `six tiles, the words shorter level by level`() {
     val t = SeaBoard.tiles(beach, now, offset)
-    assertEquals(listOf("Vagues · très forte", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Plage surveillée"), t.map { text(it.key) })
+    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Plage surveillée"), t.map { text(it.key) })
     assertEquals("2,5${nb}m", t[0].value)
     assertEquals("14${nb}s · du nord-ouest", text(t[0].detail))
     assertEquals("11${nb}km/h", t[2].value)
@@ -100,7 +127,7 @@ class SeaBoardTest {
   fun `no baïnes on rock, and the sun fills the tiles left`() {
     val rock = beach.copy(spot = beach.spot.copy(bottom = "rock", lifeguarded = false), bathing = null)
     val t = SeaBoard.tiles(rock, now, offset)
-    assertEquals(listOf("Vagues · très forte", "Houle", "Vent de terre", "Coucher du soleil"), t.map { text(it.key) })
+    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Coucher du soleil"), t.map { text(it.key) })
     assertFalse(SeaBoard.onBaineCoast(rock))
     assertEquals("sun", t[3].tone)
   }
