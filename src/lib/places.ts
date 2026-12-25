@@ -149,7 +149,7 @@ export function placesOfCell(entries: readonly PlaceEntry[], lat: number, lon: n
 }
 
 /** The countries of GeoNames that are France: the overseas departments and collectivities have a code of their own. */
-const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
+export const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
 
 /** With France first, how many times its people a place of France counts: a namesake abroad larger than that stays before it. */
 const FRANCE_WEIGHT = 20;

@@ -1008,7 +1008,7 @@ export class RouteFamily {
 				this.weather = null;
 				this.weatherStatus = 'idle';
 				this.planStatus = 'error';
-				this.planError = errBody?.error ?? 'routing_unavailable';
+				this.planError = errBody?.error ?? 'upstream';
 				return;
 			}
 			const planned = (await res.json()) as PlannedRouteResponse;
@@ -1023,7 +1023,8 @@ export class RouteFamily {
 			this.weather = null;
 			this.weatherStatus = 'idle';
 			this.planStatus = 'error';
-			this.planError = 'routing_unavailable';
+			// No answer at all: a fault of the network says nothing of the area.
+			this.planError = 'upstream';
 		}
 	}
 

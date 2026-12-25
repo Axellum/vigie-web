@@ -299,6 +299,27 @@ describe('RouteFamily actions and safety invariants', () => {
 		expect(rf.plan).toBeNull();
 	});
 
+	it('says an area is not covered only when the server says so, never for a network that fails', async () => {
+		let answer: () => Response = () => Response.json({ error: 'routing_unavailable' }, { status: 422 });
+		const rf = new RouteFamily((async () => answer()) as unknown as typeof fetch);
+		rf.nowUtc = T0;
+		rf.setWaypoint(0, { lat: 50.63, lon: 3.06, label: 'Lille' });
+		rf.setWaypoint(1, { lat: 50.85, lon: 4.35, label: 'Brussels' });
+		await rf.computeRoute();
+		expect(rf.planError).toBe('routing_unavailable');
+
+		answer = () => {
+			throw new TypeError('Failed to fetch');
+		};
+		await rf.computeRoute();
+		expect(rf.planStatus).toBe('error');
+		expect(rf.planError).toBe('upstream');
+
+		answer = () => new Response('<html>', { status: 502 });
+		await rf.computeRoute();
+		expect(rf.planError).toBe('upstream');
+	});
+
 	it('imports local GPX trace and computes weather without calling /api/route/plan', async () => {
 		const weather = makeWeather(0);
 		const fetcher = vi.fn(async (input: RequestInfo | URL) => {

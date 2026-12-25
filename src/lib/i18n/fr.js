@@ -2094,7 +2094,8 @@ export default {
 	'route.paused': 'Le quota journalier de prévisions trajet est atteint : données partielles.',
 	'route.err.bikeUnavailable':
 		'Le routage vélo dédié n’est pas disponible sur ce serveur. Aucun repli voiture/piéton n’est effectué par sécurité ; importez une trace GPX, KML ou GeoJSON.',
-	'route.err.routingUnavailable': 'Le calcul d’itinéraire n’est pas disponible pour ce secteur.',
+	'route.err.routingUnavailable':
+		'Trajet non couvert : Vigie calcule les itinéraires surtout en France, et pas dans ce secteur.',
 	'route.err.budget': 'Quota journalier atteint : réessayez plus tard.',
 	'route.err.generic': 'Impossible de calculer ce trajet pour le moment.',
 	'route.err.trace': 'Trace GPX/KML/GeoJSON invalide ou trop volumineuse.',

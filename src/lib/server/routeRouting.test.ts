@@ -313,4 +313,100 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			status: 422
 		});
 	});
+
+	describe('a stop no engine has a map of', () => {
+		const LILLE = { lat: 50.63, lon: 3.06 };
+		const BRUSSELS = { lat: 50.85, lon: 4.35 };
+		const BREST = { lat: 48.39, lon: -4.49 };
+		const OUESSANT = { lat: 48.46, lon: -5.1 };
+		const FORT_DE_FRANCE = { lat: 14.62, lon: -61.07 };
+		const LISBON = { lat: 38.72, lon: -9.14 };
+		const SINTRA = { lat: 38.8, lon: -9.38 };
+		const LONDON = { lat: 51.51, lon: -0.13 };
+
+		// The answers of the engines as they were read on 25 December 2026.
+		const ignNoPath = () => Response.json({ error: { message: ' No path found ' } }, { status: 404 });
+		const valhallaNoRoad = () =>
+			Response.json(
+				{ error_code: 171, error: 'No suitable edges near location', status_code: 400 },
+				{ status: 400 }
+			);
+		const brouterNoMap = () => new Response('datafile W10_N35.rd5 not found\n', { status: 400 });
+		const brouterKilled = () =>
+			new Response('operation killed by thread-priority-watchdog after 2 seconds', { status: 400 });
+		const down = () => new Response(null, { status: 503 });
+
+		async function plan(
+			answers: { ign?: () => Response; brouter?: () => Response; valhalla?: () => Response },
+			stops: { lat: number; lon: number }[],
+			profile: 'car' | 'bike' | 'foot'
+		) {
+			// A failure is kept for a few seconds: each case starts from an empty cache.
+			vi.resetModules();
+			delete env.VIGIE_VALHALLA_URL;
+			env.VIGIE_IGN_ROUTING_URL = 'https://ign.example/itineraire';
+			if (answers.brouter) env.VIGIE_BROUTER_URL = 'http://127.0.0.1:17777';
+			if (answers.valhalla) env.VIGIE_VALHALLA_URL = 'http://127.0.0.1:8002';
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (input: string | URL) => {
+					const url = String(input);
+					const answer = url.startsWith('https://ign.example')
+						? answers.ign
+						: url.startsWith('http://127.0.0.1:17777')
+							? answers.brouter
+							: answers.valhalla;
+					if (!answer) throw new Error(`unexpected request to ${url}`);
+					return answer();
+				})
+			);
+			const { planRoute } = await import('./routeRouting');
+			return planRoute(stops, profile);
+		}
+		const NOT_COVERED = { code: 'routing_unavailable', status: 422 };
+
+		it('is said not covered by car and on foot, in the box of France but across its border', async () => {
+			await expect(plan({ ign: ignNoPath }, [LILLE, BRUSSELS], 'car')).rejects.toMatchObject(NOT_COVERED);
+			await expect(plan({ ign: ignNoPath }, [BRUSSELS, LILLE], 'foot')).rejects.toMatchObject(NOT_COVERED);
+		});
+
+		it('is not said of French places the IGN finds no path between: an island, the overseas', async () => {
+			const noPath = { code: 'upstream', status: 502 };
+			await expect(plan({ ign: ignNoPath }, [BREST, OUESSANT], 'car')).rejects.toMatchObject(noPath);
+			await expect(plan({ ign: ignNoPath }, [FORT_DE_FRANCE, BREST], 'car')).rejects.toMatchObject(noPath);
+		});
+
+		it('is not said of a fault of the IGN, abroad or not', async () => {
+			await expect(plan({ ign: down }, [LILLE, BRUSSELS], 'car')).rejects.toMatchObject({
+				code: 'upstream',
+				status: 502
+			});
+		});
+
+		it('is said not covered by car where Valhalla holds no road, not when it is down', async () => {
+			await expect(plan({ valhalla: valhallaNoRoad }, [LONDON, LILLE], 'car')).rejects.toMatchObject(
+				NOT_COVERED
+			);
+			await expect(plan({ valhalla: down }, [LONDON, LILLE], 'car')).rejects.toMatchObject({
+				code: 'upstream',
+				status: 502
+			});
+		});
+
+		it.each(['bike', 'foot'] as const)(
+			'is said not covered (%s) only when every engine says so',
+			async (p) => {
+				const stops = [LISBON, SINTRA];
+				const fault = p === 'bike' ? { code: 'bike_routing_unavailable', status: 422 } : { code: 'upstream' };
+				await expect(plan({ brouter: brouterNoMap }, stops, p)).rejects.toMatchObject(NOT_COVERED);
+				await expect(
+					plan({ brouter: brouterNoMap, valhalla: valhallaNoRoad }, stops, p)
+				).rejects.toMatchObject(NOT_COVERED);
+				await expect(plan({ brouter: brouterNoMap, valhalla: down }, stops, p)).rejects.toMatchObject(fault);
+				await expect(
+					plan({ brouter: brouterKilled, valhalla: valhallaNoRoad }, stops, p)
+				).rejects.toMatchObject(fault);
+			}
+		);
+	});
 });
