@@ -191,7 +191,9 @@ jobs:
           test "$(grep -c -E ' ms=[0-9]+ -> profile=fastbike$' brouter.log)" = 2
           grep -q -E ' ms=[0-9]+ -> profile=hiking-mountain$' brouter.log
           grep -q NumberFormatException brouter.log
-          if grep -n -E 'lonlats|[0-9][.][0-9]{4}' brouter.log; then echo 'a position is in the log'; exit 1; fi
+          if grep -n -E 'lonlats| ip=|[0-9][.][0-9]{4}' brouter.log; then echo 'a position or an address is in the log'; exit 1; fi
+      - name: Look for the reason in the log of a start that fails
+        run: docker run --rm -e JAVA_OPTS=-XnoSuchOption vigie-brouter 2>&1 | grep 'Unrecognized option'
 
   caddy:
     name: Caddy of the rented server builds and accepts its Caddyfile

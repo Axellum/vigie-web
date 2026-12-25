@@ -4,7 +4,7 @@
 
 # A request: « <time> new ip=/192.0.2.4 ms=812 -> GET /brouter?lonlats=...&profile=fastbike&... HTTP/1.1 ».
 / ms=[0-9]+ -> /{
-	s/ ip=.* ms=/ ms=/
+	s/ ip=.* ms=([0-9]+ -> )/ ms=\1/
 	/[?&]profile=[A-Za-z_-]+/!s/ -> .*$/ -> no profile/
 	s/ -> .*[?&]profile=([A-Za-z_-]+).*$/ -> profile=\1/
 	b
@@ -18,5 +18,6 @@
 s/^(RouteServer got exception[^:]*: |Caused by: |[[:space:]]*Suppressed: )([A-Za-z0-9_.$]+).*$/\1\2/
 s/^([A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)+): .*$/\1/
 
-# Anything else.
-s/-?[0-9]{1,3}\.[0-9]{2,}/*/g
+# Anything else: no decimal number, and no long one (BRouter counts in millionths of a degree).
+s/-?[0-9]+(\.|%2[Ee])[0-9]+/*/g
+s/-?[0-9]{6,}/*/g

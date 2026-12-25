@@ -40,6 +40,7 @@ describe('the log of BRouter', () => {
 				`${AT} new ip=/192.0.2.4 ms=1 -> GET /brouter?lonlats=${STOPS} HTTP/1.1`,
 				`${AT} new ip=/192.0.2.4 ms=1 -> GET /brouter?profile=${LAT}&lonlats=${STOPS} HTTP/1.1`,
 				`${AT} new ip=/192.0.2.4 ms=1 -> GET /brouter?profile=x${LAT} HTTP/1.1`,
+				`${AT} new ip=/192.0.2.4 ms=1 -> GET /brouter?profile=fastbike ms=${LAT} HTTP/1.1`,
 				`${AT} new ip=null ms=1 -> null`
 			)
 		).toEqual([
@@ -47,6 +48,7 @@ describe('the log of BRouter', () => {
 			`${AT} new ms=1 -> no profile`,
 			`${AT} new ms=1 -> no profile`,
 			`${AT} new ms=1 -> profile=x`,
+			`${AT} new ms=1 -> profile=fastbike`,
 			`${AT} new ms=1 -> no profile`
 		]);
 	});
@@ -78,13 +80,17 @@ describe('the log of BRouter', () => {
 			'Exception in thread "main" java.net.BindException: Address in use'
 		];
 		expect(logged(...plain)).toEqual(plain);
-		expect(logged(`from ${LON},-${LAT} to ${LON}`)).toEqual(['from *,* to *']);
+		expect(logged(`from ${LON},-${LAT} to 44.4`, `1%2E11111%2C${LAT}`, 'ilon=181111110')).toEqual([
+			'from *,* to *',
+			'*%2C*',
+			'ilon=*'
+		]);
 	});
 
 	it('is what the image runs BRouter through, faults included', () => {
 		const start = readFileSync(join(DIR, 'start.sh'), 'utf-8');
 		expect(start).toContain('sed -u -E -f "$home/log.sed" <"$pipe" &');
-		expect(start.trimEnd()).toMatch(/\nexec java [^\n]*(\\\n[^\n]*)*>"\$pipe" 2>&1$/);
+		expect(start).toMatch(/\njava [^\n]*(\\\n[^\n]*)*>"\$pipe" 2>&1 &\n/);
 		const image = readFileSync(join(DIR, 'Containerfile'), 'utf-8');
 		expect(image).toContain('ENTRYPOINT ["sh", "/opt/brouter/start.sh"]');
 	});
