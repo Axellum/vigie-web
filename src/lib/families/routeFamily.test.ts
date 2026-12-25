@@ -564,3 +564,99 @@ describe('RouteFamily actions and safety invariants', () => {
 		expect(wmtsCalls).toBe(beforeOutside);
 	});
 });
+
+describe('RouteFamily, a route that cannot be saved', () => {
+	const from = { lat: 48.85, lon: 2.35, label: 'Start' };
+	const to = { lat: 48.88, lon: 2.46, label: 'End' };
+
+	/** A planned route whose saves get the given answers in turn. */
+	async function planned(...answers: (Response | Error | Promise<Response>)[]): Promise<RouteFamily> {
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url === '/api/route/plan') return Response.json(makePlan());
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const answer = await answers.shift();
+			if (url !== '/me/routes' || !answer) throw new Error(`unexpected request to ${url}`);
+			if (answer instanceof Error) throw answer;
+			return answer;
+		}) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		rf.setWaypoint(0, from);
+		rf.setWaypoint(1, to);
+		await rf.computeRoute();
+		expect(rf.planStatus).toBe('ok');
+		return rf;
+	}
+
+	const full = () => Response.json({ error: 'full' }, { status: 400 });
+	const saved = () => Response.json({ routes: [] }, { status: 201 });
+
+	const cases: [string, () => Response | Error, string][] = [
+		['the number of saved routes is reached', full, 'full'],
+		['the server refuses the route', () => Response.json({ error: 'invalid' }, { status: 400 }), 'invalid'],
+		[
+			'too many requests, in the plain text of the site’s limit',
+			() => new Response('Too many requests', { status: 429 }),
+			'slow'
+		],
+		['too many requests, with its code', () => Response.json({ error: 'slow' }, { status: 429 }), 'slow'],
+		['signed out', () => Response.json({ error: 'unauthorized' }, { status: 401 }), 'unauthorized'],
+		['signed out, without a body', () => new Response(null, { status: 401 }), 'unauthorized'],
+		['a fault of the server', () => new Response('<h1>502</h1>', { status: 502 }), 'save_failed'],
+		['no answer at all', () => new TypeError('Failed to fetch'), 'save_failed']
+	];
+	it.each(cases)('says why: %s', async (_, answer, code) => {
+		const rf = await planned(answer());
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveStatus).toBe('error');
+		expect(rf.saveError).toBe(code);
+	});
+
+	it('forgets it at the next try, before the answer', async () => {
+		let answer!: (res: Response) => void;
+		const rf = await planned(full(), new Promise<Response>((resolve) => (answer = resolve)));
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveError).toBe('full');
+
+		const again = rf.saveCurrentRoute('Home');
+		expect(rf.saveStatus).toBe('saving');
+		expect(rf.saveError).toBeNull();
+		answer(saved());
+		await again;
+		expect(rf.saveStatus).toBe('saved');
+		expect(rf.saveError).toBeNull();
+	});
+
+	const changes: [string, (rf: RouteFamily) => unknown][] = [
+		['a stop is moved', (rf) => rf.setWaypoint(1, { lat: 48.9, lon: 2.5 })],
+		['a stop is added', (rf) => rf.addStop()],
+		['the ends are swapped', (rf) => rf.swapEndpoints()],
+		['the profile changes', (rf) => rf.setProfile('foot')],
+		['the route is planned again', (rf) => rf.computeRoute()]
+	];
+	it.each(changes)('forgets it when %s', async (_, change) => {
+		const rf = await planned(full());
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveError).toBe('full');
+		await change(rf);
+		expect(rf.saveError).toBeNull();
+	});
+
+	it('keeps it when only the departure or the weather changes', async () => {
+		const rf = await planned(full());
+		await rf.saveCurrentRoute('Home');
+		rf.setDepartureOffset(30);
+		await rf.fetchWeather();
+		expect(rf.saveError).toBe('full');
+	});
+
+	it('says nothing of the route shown when the one that failed was left meanwhile', async () => {
+		let answer!: (res: Response) => void;
+		const rf = await planned(new Promise<Response>((resolve) => (answer = resolve)));
+		const saving = rf.saveCurrentRoute('Home');
+		rf.setWaypoint(1, { lat: 48.9, lon: 2.5 });
+		answer(full());
+		await saving;
+		expect(rf.saveError).toBeNull();
+	});
+});

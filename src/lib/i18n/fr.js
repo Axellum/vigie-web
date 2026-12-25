@@ -2110,6 +2110,11 @@ export default {
 	'route.savedSave': 'Enregistrer ce trajet',
 	'route.savedSaving': 'Enregistrement…',
 	'route.savedCannotSave': 'Cet aperçu temporaire ne peut pas être enregistré.',
+	'route.saveErr.full': 'Vous avez déjà le nombre maximal de trajets. Supprimez-en un, puis réessayez.',
+	'route.saveErr.invalid':
+		'Le serveur de Vigie a refusé ce trajet : il ne peut pas être enregistré tel quel.',
+	'route.saveErr.signedOut': 'Votre session a expiré : reconnectez-vous pour enregistrer ce trajet.',
+	'route.saveErr.failed': 'Ce trajet n’a pas pu être enregistré. Réessayez.',
 	'route.savedDelete': 'Supprimer',
 	'route.savedLoad': 'Charger',
 	'route.scheduleTitle': 'Alerte avant départ',

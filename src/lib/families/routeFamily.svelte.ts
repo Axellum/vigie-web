@@ -432,7 +432,26 @@ export class RouteFamily {
 	}>({ maxRoutes: 20, enforced: false, status: 'idle' });
 	activeSavedRouteId = $state<string | null>(null);
 	saveStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
-	saveError = $state<string | null>(null);
+	/** The last save that failed: the code of its reason, and the route it was about. */
+	#saveFailure = $state.raw<{
+		code: string;
+		plan: PlannedRouteResponse | null;
+		waypoints: (RouteWaypoint | null)[];
+		profile: RouteProfile;
+	} | null>(null);
+	/**
+	 * Why the route shown could not be saved: the server's code (`full`, `invalid`…), `slow` (too many requests), `unauthorized`
+	 * (signed out) or `save_failed`. Null once the route is no longer the one that failed.
+	 */
+	readonly saveError = $derived.by((): string | null => {
+		const failed = this.#saveFailure;
+		return failed &&
+			failed.plan === this.plan &&
+			failed.waypoints === this.waypoints &&
+			failed.profile === this.profile
+			? failed.code
+			: null;
+	});
 
 	#fetcher: typeof fetch;
 	#planTicket = 0;
@@ -1227,7 +1246,8 @@ export class RouteFamily {
 		const trimmed = name.trim();
 		if (!trimmed || !this.plan || !this.plan.canSave || this.validWaypoints.length < 2) return;
 		this.saveStatus = 'saving';
-		this.saveError = null;
+		this.#saveFailure = null;
+		const tried = { plan: this.plan, waypoints: this.waypoints, profile: this.profile };
 		try {
 			const simplified = simplifyDouglasPeucker(this.plan.points, 0.0007);
 			const geomCoords: [number, number][] = simplified.map((p) => [p.lon, p.lat]);
@@ -1247,8 +1267,11 @@ export class RouteFamily {
 			});
 			if (!res.ok) {
 				const body = (await res.json().catch(() => null)) as { error?: string } | null;
+				// The limit on requests answers in plain text (hooks.server.ts), a proxy as it likes: these two are read by their status.
+				const code =
+					res.status === 429 ? 'slow' : res.status === 401 ? 'unauthorized' : (body?.error ?? 'save_failed');
 				this.saveStatus = 'error';
-				this.saveError = body?.error ?? 'save_failed';
+				this.#saveFailure = { ...tried, code };
 				return;
 			}
 			const body = (await res.json()) as { route?: SavedRouteDto; routes: SavedRouteDto[] };
@@ -1257,7 +1280,7 @@ export class RouteFamily {
 			this.saveStatus = 'saved';
 		} catch {
 			this.saveStatus = 'error';
-			this.saveError = 'save_failed';
+			this.#saveFailure = { ...tried, code: 'save_failed' };
 		}
 	}
 
