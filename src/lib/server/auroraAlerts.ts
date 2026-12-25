@@ -15,7 +15,6 @@
 // - Only the places saved by the app or the account are watched: the server never asks a phone where it is.
 // Everything is free while the app is tested; the subscription (lot 7) will be checked here, on the server.
 import {
-	cloudsProvider,
 	decideAurora,
 	DEFAULT_AURORA_LEVEL,
 	usableAurora,
@@ -165,8 +164,7 @@ export async function runAuroraAlerts(
 			const told: ToldAurora = {
 				place: r.name,
 				told: tell,
-				generatedUtc: aurora!.generated,
-				clouds: cloudsProvider(aurora!.attribution)
+				generatedUtc: aurora!.generated
 			};
 			byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told }]);
 		}

@@ -91,29 +91,17 @@ export function decideAurora(
 	};
 }
 
-export type CloudsProvider = 'open-meteo' | 'met-norway';
-
-/** The provider of the clouds an answer used (Open-Meteo, MET Norway when it fails), read from its credit; null when it names none. */
-export function cloudsProvider(attribution: string | null): CloudsProvider | null {
-	if (!attribution) return null;
-	if (/met norway/i.test(attribution)) return 'met-norway';
-	if (/open-meteo/i.test(attribution)) return 'open-meteo';
-	return null;
-}
-
 /** An alert told to an owner: its place, what it tells, and the answer it was read from. */
 export interface ToldAurora {
 	place: string;
 	told: AuroraTold;
 	generatedUtc: number;
-	clouds: CloudsProvider | null;
 }
 
 /**
  * The notification of the aurora told to one owner in one run (the soonest window first). One place: "Aurores possibles cette
- * nuit · Brest", its best hours and chance, the sky; several: their names, each with its hours and chance. The words say that it
- * is Vigie's estimate from NOAA's forecast Kp (and the clouds' forecast), when it was read, and that it is not an official
- * forecast.
+ * nuit · Brest", its best hours and chance, the sky; several: their names, each with its hours and chance. When the clouds of
+ * the night are not known, the words say so. That it is Vigie's estimate, and from what, is on the page it opens.
  */
 export function auroraMessage(
 	lang: Lang,
@@ -124,18 +112,6 @@ export function auroraMessage(
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
 	const pct = (x: AuroraTold) => number(lang, Math.round(x.chance * 100), 0);
-	// Told together, they can come from several readings: the time said is the oldest one's.
-	const read = Math.min(...told.map((x) => x.generatedUtc));
-	const cloudy = told.filter((x) => x.told.withClouds);
-	const providers = [...new Set(cloudy.map((x) => x.clouds).filter((c) => c !== null))];
-	const clouds = providers
-		.map((c) => t(lang, c === 'met-norway' ? 'auroraAlert.byMetNorway' : 'auroraAlert.byOpenMeteo'))
-		.join(t(lang, 'rainAlert.and'));
-	const credit = !cloudy.length
-		? t(lang, 'auroraAlert.credit', { time: clock(read) })
-		: clouds
-			? t(lang, 'auroraAlert.creditClouds', { clouds, time: clock(read) })
-			: t(lang, 'auroraAlert.creditSky', { time: clock(read) });
 	const likely = told.every((x) => x.told.chance >= AURORA_FLOOR.likely);
 	const when = told.every((x) => x.told.start <= nowS) ? 'auroraAlert.now' : 'auroraAlert.tonight';
 	const what = `${t(lang, likely ? 'auroraAlert.likely' : 'auroraAlert.possible')} ${t(lang, when)}`;
@@ -160,8 +136,7 @@ export function auroraMessage(
 								: 'auroraAlert.skyCloudy'
 					)
 				});
-		const title = x.withClouds ? what : `${what} ${t(lang, 'auroraAlert.ifClear')}`;
-		return { title: `${title} · ${places[0]}`, body: `${sky} ${credit}` };
+		return { title: `${what} · ${places[0]}`, body: sky };
 	}
 	const items = told.map(({ place, told: x }) => {
 		const item =
@@ -172,6 +147,6 @@ export function auroraMessage(
 	});
 	return {
 		title: `${what} · ${places.join(', ')}`,
-		body: `${items.join(t(lang, 'auroraAlert.sep'))}. ${credit}`
+		body: `${items.join(t(lang, 'auroraAlert.sep'))}.`
 	};
 }

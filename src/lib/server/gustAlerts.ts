@@ -205,7 +205,6 @@ export async function runGustAlerts(
 				place: r.name,
 				episode: tell,
 				thresholdKmh: r.kind === 'gusts_soon' ? threshold : null,
-				runUtc: usable.runUtc!,
 				generatedUtc: reading.generatedUtc
 			};
 			byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told }]);

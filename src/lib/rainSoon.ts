@@ -7,8 +7,8 @@
 // - A rain is told when it starts within the rule's lead time after at least 30 minutes with no rain in sight, and once:
 //   a forecast that moves (10:20, then 10:25) is the same shower.
 import { t, type Lang } from './i18n';
-import { number } from './format';
 import { RAIN_GRID_DEG, snapToGrid } from './near';
+import { rainStrength } from './rainBounds';
 import { clockLabel } from './widget/model';
 
 /** The places the API answers at most in one request. */
@@ -150,22 +150,29 @@ export interface ToldRain {
 	place: string;
 	start: number;
 	generatedUtc: number;
-	source: string | null;
-	horizonMinutes: number | null;
-	maxMmH: number | null;
+	/** The end of that rain; null or absent when the forecast does not see it. */
+	end?: number | null;
+	/** Its highest rate, its own and not that of a later shower (`showerPeak`); null or absent when not known. */
+	peakMmH?: number | null;
 }
 
-function sourceName(lang: Lang, source: string | null): string | null {
-	if (source === 'meteofrance_piaf') return t(lang, 'rainAlert.source.piaf');
-	if (source === 'meteofrance_radar_nowcast') return t(lang, 'rainAlert.source.radar');
-	// A source the site does not know yet keeps the API's own name.
-	return source;
+/** The highest rate of the rain from `start` to `end` (null: to the last step); the answer's own maximum without its steps. */
+export function showerPeak(place: RainSoonPlace, start: number, end: number | null): number | null {
+	const from = place.startUtc;
+	const stepS = (place.intervalMinutes ?? 0) * 60;
+	if (from == null || stepS <= 0 || !place.rate5mMmH?.length) return place.maxMmH;
+	const during = place.rate5mMmH.filter((_, i) => {
+		const at = from + i * stepS;
+		return at + stepS > start && (end === null || at < end);
+	});
+	const peak = Math.max(0, ...during);
+	return peak > 0 ? peak : place.maxMmH;
 }
 
 /**
  * The title and body of a notification of the rain soon, at one or several places of one owner, in their clock (Paris when
- * unknown). It says that Vigie calculated it, from which source, and when the source was read. `late`: for a notification that
- * could not leave at once, its title says the time of the rain, not in how many minutes.
+ * unknown): when, how strong and until when. Its source and what it is worth are on the page it opens. `late`: for a
+ * notification that could not leave at once, its title says the time of the rain, not in how many minutes.
  */
 export function rainMessage(
 	lang: Lang,
@@ -175,34 +182,43 @@ export function rainMessage(
 ): { title: string; body: string } {
 	const zone = timeZone || 'Europe/Paris';
 	const clock = (unix: number) => clockLabel(lang, unix, zone);
-	const first = told[0];
-	let title: string;
-	let when: string;
-	if (told.length === 1) {
-		const minutes = Math.round((first.start - first.generatedUtc) / 60);
-		title = late
-			? t(lang, 'rainAlert.titleAt', { time: clock(first.start), place: first.place })
-			: minutes <= 0
-				? t(lang, 'rainAlert.titleNow', { place: first.place })
-				: t(lang, 'rainAlert.title', { minutes, place: first.place });
-		when =
-			first.maxMmH !== null && first.horizonMinutes !== null
-				? t(lang, 'rainAlert.whenUpTo', {
-						time: clock(first.start),
-						mm: number(lang, first.maxMmH),
-						horizon: first.horizonMinutes
-					})
-				: t(lang, 'rainAlert.when', { time: clock(first.start) });
-	} else {
-		title = t(lang, 'rainAlert.titleMany', { places: told.map((r) => r.place).join(', ') });
-		when = told.map((r) => t(lang, 'rainAlert.placeAt', { place: r.place, time: clock(r.start) })).join(', ');
+	if (told.length > 1) {
+		const items = told.map((r) => t(lang, 'rainAlert.placeAt', { place: r.place, time: clock(r.start) }));
+		return {
+			title: t(lang, 'rainAlert.titleMany', { places: told.map((r) => r.place).join(', ') }),
+			body: `${items.join(', ')}.`
+		};
 	}
-	const sources = [...new Set(told.map((r) => sourceName(lang, r.source)).filter((s) => s !== null))];
-	// Told together, they can come from several readings: the time said is the oldest one's.
-	const read = Math.min(...told.map((r) => r.generatedUtc));
-	const credit = t(lang, sources.length ? 'rainAlert.credit' : 'rainAlert.creditNoSource', {
-		source: sources.join(t(lang, 'rainAlert.and')),
-		time: clock(read)
-	});
-	return { title, body: `${when}. ${credit}` };
+	const { place, start, generatedUtc, end, peakMmH } = told[0];
+	const minutes = Math.round((start - generatedUtc) / 60);
+	const title = late
+		? t(lang, 'rainAlert.titleAt', { time: clock(start), place })
+		: minutes <= 0
+			? t(lang, 'rainAlert.titleNow', { place })
+			: t(lang, 'rainAlert.title', { minutes, place });
+	const span =
+		end == null || end <= start
+			? { said: 'From' as const, from: clock(start), to: '' }
+			: minutes <= 0
+				? { said: 'Until' as const, from: '', to: clock(end) }
+				: { said: 'FromTo' as const, from: clock(start), to: clock(end) };
+	const body = peakMmH
+		? t(lang, `rainAlert.strong${span.said}`, {
+				strength: t(lang, `rainAlert.strength.${rainStrength(peakMmH)}`),
+				from: span.from,
+				to: span.to
+			})
+		: t(
+				lang,
+				span.said === 'From'
+					? 'rainAlert.from'
+					: span.said === 'Until'
+						? 'rainAlert.until'
+						: 'rainAlert.fromTo',
+				{
+					from: span.from,
+					to: span.to
+				}
+			);
+	return { title, body };
 }

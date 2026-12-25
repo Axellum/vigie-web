@@ -220,10 +220,6 @@ afterEach(() => {
 	resetFcm();
 });
 
-const CREDIT =
-	"Estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo, lue à 17\u00a0h\u00a007. " +
-	'Pas une prévision officielle.';
-
 describe('a run', () => {
 	it('tells a night once through FCM, and keeps it', async () => {
 		const d = await device([tromso]);
@@ -236,7 +232,7 @@ describe('a run', () => {
 		expect(message.token).toBe(d.input.token);
 		expect(message.notification).toEqual({
 			title: 'Aurores possibles cette nuit · Tromsø',
-			body: `Meilleures heures de 20\u00a0h à 21\u00a0h\u00a0: chance de 32\u00a0%, ciel en partie dégagé. ${CREDIT}`
+			body: 'De 20\u00a0h à 21\u00a0h, 32\u00a0% de chances, ciel en partie dégagé.'
 		});
 		expect(message.data).toEqual({
 			url: '/sky',
@@ -308,7 +304,7 @@ describe('a run', () => {
 		expect(await run()).toMatchObject({ rules: 2, cells: 2, requests: 2, told: 2, sent: 1 });
 		expect(sends[0].message.notification).toEqual({
 			title: 'Aurores possibles cette nuit · Abisko, Tromsø',
-			body: `Abisko\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%\u00a0; Tromsø\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%. ${CREDIT}`
+			body: 'Abisko\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%\u00a0; Tromsø\u00a0: de 20\u00a0h à 21\u00a0h, 32\u00a0%.'
 		});
 	});
 

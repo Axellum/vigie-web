@@ -22,6 +22,7 @@ import {
 	MAX_GAP_S,
 	RAIN_SOON_MAX,
 	rainCell,
+	showerPeak,
 	UNKNOWN_PLACE,
 	type RainSoonAnswer,
 	type RainSoonPlace,
@@ -169,7 +170,7 @@ export async function runRainAlerts(
 				dry_since: string | null;
 				last_event_utc: string | null;
 			}[] = [];
-			const byOwner = new Map<string, { rule: RuleRow; told: ToldRain }[]>();
+			const byOwner = new Map<string, { rule: RuleRow; told: ToldRain; place: RainSoonPlace }[]>();
 			for (const r of rules) {
 				const { place, generatedUtc } = readings.get(cellKey(rainCell(r.lat, r.lon)))!;
 				if (place.status === 'unknown') done.unknown++;
@@ -192,11 +193,10 @@ export async function runRainAlerts(
 					place: r.name,
 					start: tell,
 					generatedUtc,
-					source: place.source,
-					horizonMinutes: place.horizonMinutes,
-					maxMmH: place.maxMmH
+					end: place.rainEndsUtc,
+					peakMmH: showerPeak(place, tell, place.rainEndsUtc)
 				};
-				byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told }]);
+				byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told, place }]);
 			}
 			// Every rule's state in one statement.
 			await tx`
@@ -213,13 +213,13 @@ export async function runRainAlerts(
 					at,
 					quiet: owner.quiet_hours && inQuietHours(owner.time_zone, at),
 					tag: 'rain-soon',
-					news: group.map(({ rule, told }) => ({
+					news: group.map(({ rule, told, place }) => ({
 						event: {
 							ruleId: rule.id,
 							kind: 'rain_soon',
 							eventUtc: told.start,
-							maxMmH: told.maxMmH,
-							source: told.source,
+							maxMmH: place.maxMmH,
+							source: place.source,
 							readUtc: told.generatedUtc
 						},
 						// Once the rain is there, its coming is no news.

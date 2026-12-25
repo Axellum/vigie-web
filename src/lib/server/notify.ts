@@ -22,6 +22,7 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
+import { warningsRead } from '#lib/warningsRead.js';
 import { deliverToAppDevice } from './appDevices';
 import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
@@ -58,6 +59,8 @@ export interface Alert {
 	 * a hazard, whose list tells neither the state of its sources nor an end.
 	 */
 	reread?: boolean;
+	/** An official warning known only from a copy too old to be sure of (`warningsRead`, 3 hours): its notification says so. */
+	old?: boolean;
 }
 
 /** An alert's thread: its own key when it has none. */
@@ -159,6 +162,12 @@ export function warningAlerts(
 		const lines = (data.coverage ?? []).filter((c) => c.source === source);
 		return lines.length > 0 && lines.every((c) => c.status === 'ok');
 	};
+	const sinceS = data.generated == null ? 0 : Math.max(0, now.getTime() / 1000 - data.generated);
+	const old = (source: string) =>
+		!warningsRead(
+			data.coverage?.filter((c) => c.source === source),
+			sinceS
+		);
 	for (const w of data.warnings) {
 		const level = notifiable(w.level);
 		if (!level) continue;
@@ -180,7 +189,8 @@ export function warningAlerts(
 			// phenomenon do not. Without both, the warning is its own thread.
 			thread: areaSlug && w.phenomenon ? `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}` : key,
 			area: w.area,
-			reread: !stale && answered(w.source)
+			reread: !stale && answered(w.source),
+			old: old(w.source)
 		});
 	}
 	return found;
@@ -1041,20 +1051,17 @@ export async function matchAndNotify(
 				const names = [...new Set(news.map((g) => g.zone.name))].join(', ');
 				const first = news[0].zone;
 				const title = `${t(lang, `level.${alert.level}` as Key)} · ${alert.title(lang)}`;
-				// An account's zones are named « Zone : … »; the app's places by their names alone. A warning whose area
-				// takes in the circles but none of their centres names its area, and how far: « Pyrénées-Atlantiques, à
-				// moins de 25 km de la zone : … », not the zone as if it were there.
-				const near = alert.kind === 'VIGILANCE' && alert.area && news.every((g) => g.beside);
+				// An official warning says that it is one: the alerts Vigie calculates never do. When its area takes in the
+				// circles but none of their centres, it names its area, and how far: « Pyrénées-Atlantiques, à moins de 25 km
+				// de : … », not the zone as if it were there. Read from an old copy, it says so. Of the other hazards, an
+				// account's zones are named « Zone : … », the app's places by their names alone.
+				const official = alert.kind === 'VIGILANCE';
+				const near = official && alert.area && news.every((g) => g.beside);
 				const km = Math.max(...news.map((g) => g.zone.radius_km ?? 0));
-				const body = near
-					? t(lang, person.user_id ? 'notify.bodyNear' : 'notify.near', {
-							area: alert.area!,
-							km,
-							zones: names
-						})
-					: person.user_id
-						? t(lang, 'notify.body', { zones: names })
-						: names;
+				let body = person.user_id && !official ? t(lang, 'notify.body', { zones: names }) : names;
+				if (near) body = t(lang, 'notify.near', { area: alert.area!, km, zones: names });
+				if (official) body = t(lang, 'notify.official', { where: body });
+				if (official && alert.old) body = t(lang, 'notify.oldCopy', { text: body });
 				// The app opens the warnings of its first place the alert falls in.
 				const place = !person.user_id && first.lat != null ? `${first.lat},${first.lon}` : null;
 

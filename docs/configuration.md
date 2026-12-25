@@ -330,8 +330,8 @@ made 10 requests in a test). It tells:
   a place outside the nowcast (`outside`), or from a reading older than 10 minutes;
 - 6 times at most in 24 hours for a device or an account; nothing during the quiet hours (rain is never red): an
   account's choice, and always for a device of the app, which has no such choice (22:00 to 07:00 in its time zone);
-- one notification per device or account and run, with the places, the time of the rain, its highest rate and
-  "calculated by Vigie from <source>, read at <time>": the text is Vigie's own, not an issuer's.
+- one notification per device or account and run, with the places, when the rain starts, how strong it is
+  (light, moderate, heavy) and when it ends if the forecast sees it. The text is Vigie's own, not an issuer's.
 
 What a rule told is kept 30 days. Only a place saved with its point is followed, never the phone's own position.
 The app sets the rules of its places with its secret, as for `/account/app/device`:
@@ -363,8 +363,7 @@ minutes): the requests do not depend on the number of rules.
   be read, or from an area without a reading of the last 3 hours: the rule shows as paused. A spot or an area the API no
   longer gives, or an activity it cannot judge there, shows as outside.
 - 6 notifications at most in 24 hours for a device or an account, the rain soon's included; one notification per device
-  or account, kind and run, with the spots or areas, "a rule of Vigie, not safety advice" or "calculated by Vigie from
-  <source>", and the time of the reading. The app gets the API's id of the spot or area to open its tab.
+  or account, kind and run, with the spots or areas, the hours or the snow. The app gets the API's id of the spot or area to open its tab.
 
 What a rule told is kept 30 days, as for the rain soon. A device has at most 20 such rules.
 
@@ -386,8 +385,7 @@ the visitors.
 - Never in the quiet hours (22:00 to 07:00; always for a device of the app): nothing is told and nothing changes, so the
   first run of the morning tells an episode still ahead.
 - 6 notifications at most in 24 hours for a device or an account, the other alerts' included; one notification per
-  device or account and run, with the places, the peak of the gusts or the time of the hail, the period, and
-  "calculated by Vigie from AROME-PI (Météo-France), forecast of <run> read at <time>. Not a warning."
+  device or account and run, with the places, the peak of the gusts or the time of the hail, and the period.
 
 What a rule told is kept 30 days. A place has at most one rule of each kind.
 
@@ -410,11 +408,14 @@ the pages (15 minutes) and from a share of its own, `VIGIE_AURORA_LOOKUPS_PER_DA
   the rule asks to wake the person (`night`, false by default; « Me réveiller la nuit » in the app): it may then ring
   at night, still once per night and place. Otherwise an aurora that becomes possible after 22:00 is not told.
 - 6 notifications at most in 24 hours for a device or an account, the other alerts' included; one notification per
-  device or account and run, with the places, the best hours, the chance and the sky, and "Vigie's estimate from the Kp
-  forecast by NOAA (SWPC) and the clouds from <provider>, read at <time>. Not an official forecast." When the clouds
+  device or account and run, with the places, the best hours, the chance and the sky. When the clouds
   of the night are not known, the chance is by a clear sky and the words say so ("if the sky is clear").
 
 What a rule told is kept 30 days.
+
+These notifications name neither their sources nor the time of the reading: these, and the reminder that an alert of Vigie is
+not an official warning, are on the page a touch opens and on `/sources`. One that leaves 15 minutes or more after it was
+found says when it was calculated.
 
 Until the app has a screen for it, the person who runs the site can put the rain soon on a zone (of an account or of a
 phone) in the site's container; the positions are never printed:

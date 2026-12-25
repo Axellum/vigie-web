@@ -1285,12 +1285,18 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await go(pau, true);
 			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
 			expect(told(shown)).toEqual(OF_64);
-			expect(await kept()).toEqual({ sent: [['43.3,-0.37', 'Pau']], told: ['40', '64'] });
+			expect(await kept()).toEqual({
+				sent: [['43.3,-0.37', 'Vigilance officielle · Pau']],
+				told: ['40', '64']
+			});
 
 			// Back in the Landes.
 			await go(sabres, true);
 			await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
-			expect(await kept()).toEqual({ sent: [['43.3,-0.37', 'Pau']], told: ['40', '64'] });
+			expect(await kept()).toEqual({
+				sent: [['43.3,-0.37', 'Vigilance officielle · Pau']],
+				told: ['40', '64']
+			});
 
 			// The warnings of the 64 end in the afternoon. A day later nothing says any more that the phone was there, not even
 			// a warning that could not be sent.
@@ -1429,7 +1435,7 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 				const { shown, go } = await phoneAndHome('NONE', sabres);
 				await go(pau);
 				await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
-				expect(shown.map((m) => m.body)).toContain('Pau');
+				expect(shown.map((m) => m.body)).toContain('Vigilance officielle · Pau');
 				expect(told(shown)).toEqual(OF_64);
 				await next('2026-12-20T09:37:00Z', RECORDED_STAMP);
 				expect(told(shown)).toEqual([]);
@@ -1475,7 +1481,7 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 						}
 					})
 				);
-				expect(shown.map((m) => [avis(m.tag), m.body])).toEqual([['64-1', 'Pau']]);
+				expect(shown.map((m) => [avis(m.tag), m.body])).toEqual([['64-1', 'Vigilance officielle · Pau']]);
 			});
 		});
 
@@ -1527,11 +1533,15 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		const account = (t: string) => t.startsWith('bulletin');
 		const app = (t: string) => t === tok;
 		// The Landes, where both towns are: the zone or the place, as before.
-		expect(of(account, '40')).toEqual(['Zone\u00a0: Labenne']);
-		expect(of(app, '40')).toEqual(['Tarnos']);
+		expect(of(account, '40')).toEqual(['Vigilance officielle · Labenne']);
+		expect(of(app, '40')).toEqual(['Vigilance officielle · Tarnos']);
 		// The Pyrénées-Atlantiques: in the circle, not where the town is. The notification says which area, and how far.
-		expect(of(account, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 25 km de la zone\u00a0: Labenne']);
-		expect(of(app, '64')).toEqual(['Pyrénées-Atlantiques, à moins de 10 km de\u00a0: Tarnos']);
+		expect(of(account, '64')).toEqual([
+			'Vigilance officielle · Pyrénées-Atlantiques, à moins de 25 km de\u00a0: Labenne'
+		]);
+		expect(of(app, '64')).toEqual([
+			'Vigilance officielle · Pyrénées-Atlantiques, à moins de 10 km de\u00a0: Tarnos'
+		]);
 	});
 });
 
@@ -1880,6 +1890,7 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			...overrides
 		});
 	let titles: string[];
+	let bodies: string[];
 
 	/** An account in the quiet hours, whose one zone is France, with one device that takes everything. */
 	async function seed(minLevel = 'YELLOW') {
@@ -1891,11 +1902,14 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			values (gen_random_uuid(), ${userId}, 'France', 'country', 'FR', ${minLevel}, '{VIGILANCE,EARTHQUAKE}', true)`;
 		await saveNativeDevice(sql, userId, makeToken('night'));
 		titles = [];
+		bodies = [];
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string | URL, init: RequestInit = {}) => {
 				if (String(url) === SA_URI) return Response.json({ access_token: 'ya29.test', expires_in: 3599 });
-				titles.push(JSON.parse(String(init.body)).message.notification.title);
+				const { notification } = JSON.parse(String(init.body)).message;
+				titles.push(notification.title);
+				bodies.push(notification.body);
 				return Response.json({ name: 'projects/vigie-test/messages/1' });
 			})
 		);
@@ -1935,6 +1949,15 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await run(paris(7, 2), [orange({ key: 'w:FR:night-2' })]);
 		await run(paris(10), [orange({ key: 'w:FR:night-3' })]);
 		expect(titles).toEqual(['Orange · Alert ORANGE']);
+	});
+
+	it.each([
+		[false, 'Official warning · France'],
+		[true, 'Official warning · France. Old copy, to be checked.']
+	])('says that it is official, and when it comes from an old copy (%s)', async (old, body) => {
+		await seed();
+		await run(paris(12), [orange({ old })]);
+		expect(bodies).toEqual([body]);
 	});
 
 	it('is never sent when it ended in the night', async () => {

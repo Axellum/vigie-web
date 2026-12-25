@@ -48,6 +48,12 @@
 		<p class="credit">{tr('detail.derived')}</p>
 	</section>
 
+	<section class="block" data-testid="sources-alerts">
+		<h2>{tr('sources.alerts')}</h2>
+		<p class="credit">{tr('sources.alertsCredit')}</p>
+		<p class="credit"><a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a></p>
+	</section>
+
 	<section class="block">
 		<h2>{tr('sources.basemap')}</h2>
 		<p class="credit">{tr('map.credit')}</p>

@@ -1,11 +1,12 @@
 // What the notification of the alerts Vigie calculates says, by kind. It is written when the notification is queued
 // (ruleAlerts.ts), and again when it leaves (notify.ts), which can be up to two hours later: of what is still ahead by then,
 // for the rules that are still there.
-import type { Lang } from '#lib/i18n.js';
+import { t, type Lang } from '#lib/i18n.js';
 import { auroraMessage, type ToldAurora } from '#lib/auroraAlert.js';
 import { gustHailMessage, type ToldGustHail } from '#lib/gustHail.js';
 import { rainMessage, type ToldRain } from '#lib/rainSoon.js';
 import { slotMessage, snowMessage, type ToldSlot, type ToldSnow } from '#lib/spotAlerts.js';
+import { clockLabel } from '#lib/widget/model.js';
 import type { PushMessage } from './push';
 
 /** The point of the place, for a device of the app: it opens there. */
@@ -23,7 +24,7 @@ export interface Said {
 	'rain-soon': ToldRain & AtPoint;
 	'gust-hail-soon': ToldGustHail & AtPoint;
 	'aurora-visible': ToldAurora & AtPoint;
-	'activity-slot': ToldSlot & OfTarget & { readUtc: number; credit: string[] };
+	'activity-slot': ToldSlot & OfTarget;
 	'fresh-snow': ToldSnow & OfTarget;
 }
 export type RuleTag = keyof Said;
@@ -50,6 +51,8 @@ export type RuleMessage = Omit<PushMessage, 'tag'> & { kind: string };
 
 /** News told this long after they were found no longer say "in 14 min" nor "now". */
 const LATE_S = 60;
+/** News told this long after they were found say when that was: what they tell may have changed since. */
+const OLD_S = 15 * 60;
 
 const WORDS: {
 	[K in RuleTag]: (to: Reader, said: Said[K][], nowS: number, late: boolean) => RuleMessage;
@@ -82,15 +85,7 @@ const WORDS: {
 		place: said[0].point
 	}),
 	'activity-slot': (to, said, nowS) => ({
-		...slotMessage(
-			to.lang,
-			said,
-			to.time_zone,
-			// Told together, they can come from several readings: the time said is the oldest one's.
-			Math.min(...said.map((s) => s.readUtc)),
-			[...new Set(said.flatMap((s) => s.credit))],
-			nowS
-		),
+		...slotMessage(to.lang, said, to.time_zone, nowS),
 		url: `/surf/${encodeURIComponent(said[0].id)}`,
 		kind: 'activity_slot',
 		at: said[0].eventUtc,
@@ -116,10 +111,14 @@ export function ruleWords<K extends RuleTag>(
 	const sorted = [...news].sort(
 		(a, b) => a.eventUtc - b.eventUtc || a.said.place.localeCompare(b.said.place)
 	);
-	return WORDS[tag](
+	const message = WORDS[tag](
 		to,
 		sorted.map((n) => n.said),
 		nowS,
 		news.some((n) => nowS - n.at >= LATE_S)
 	);
+	const found = Math.min(...news.map((n) => n.at));
+	if (nowS - found < OLD_S) return message;
+	const time = clockLabel(to.lang, found, to.time_zone || 'Europe/Paris');
+	return { ...message, body: `${message.body} ${t(to.lang, 'ruleAlert.old', { time })}` };
 }

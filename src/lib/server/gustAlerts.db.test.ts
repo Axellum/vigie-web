@@ -229,9 +229,6 @@ afterEach(() => {
 	resetFcm();
 });
 
-const CREDIT =
-	"Calculé par Vigie d'après AROME-PI (Météo-France), prévision de 13\u00a0h lue à 14\u00a0h. Pas une vigilance.";
-
 describe('a run', () => {
 	it('tells the gusts and the hail of a place once, in one notification, and keeps them', async () => {
 		const d = await device([lorient, brest]);
@@ -246,7 +243,7 @@ describe('a run', () => {
 		// The soonest first: the hail around 15:00, then the gusts' peak at 16:00 (Paris).
 		expect(message.notification).toEqual({
 			title: 'Rafales et grêle · Lorient',
-			body: `Lorient\u00a0: grêle possible vers 15\u00a0h et rafales à 86 km/h vers 16\u00a0h. ${CREDIT}`
+			body: 'Lorient\u00a0: grêle possible vers 15\u00a0h et rafales à 86 km/h vers 16\u00a0h.'
 		});
 		expect(message.data).toEqual({
 			url: '/',
@@ -307,7 +304,7 @@ describe('a run', () => {
 		expect(sends.map((s) => s.message.notification)).toEqual([
 			{
 				title: 'Rafales à 86 km/h vers 16\u00a0h · Lorient',
-				body: `Plus de 70 km/h de 15\u00a0h\u00a030 à 16\u00a0h\u00a030. ${CREDIT}`
+				body: 'Plus de 70 km/h de 15\u00a0h\u00a030 à 16\u00a0h\u00a030.'
 			}
 		]);
 

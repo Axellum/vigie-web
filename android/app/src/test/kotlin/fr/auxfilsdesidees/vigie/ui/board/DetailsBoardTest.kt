@@ -244,6 +244,10 @@ class DetailsBoardTest {
       )
     assertEquals("Données$nb: Météo-France, Open-Meteo, Copernicus (PIAF, AROME-PI, PE-AROME) · relayées par Vigie", DetailsBoard.credits(p))
     assertNull(DetailsBoard.credits(point()))
+    // The run of AROME-PI, when the API gives it: the licence asks for the date of the data.
+    val dated = point(shortTerm = steps(20.0 to "none").copy(runUtc = hour))
+    assertEquals("(AROME-PI de ${HomeBoard.hm(hour, dated.utcOffsetS)})", DetailsBoard.credits(dated))
+    assertEquals(1796126400L, brest.shortTerm?.runUtc)
   }
 
   // ----------------------------------------------------------------------------- since 01/12/2026 (vigie-api#166, #189, #237)

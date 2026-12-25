@@ -1282,7 +1282,7 @@ test('notifications: a device, a test, the alerts of a zone, quiet hours, histor
 		await expect.poll(count, { timeout: 20_000 }).toBe(1 + baseline.length);
 		const alert = decrypt(phone, (await received(page, phone.endpoint))[1]);
 		expect(alert.title).toMatch(/^Rouge · /);
-		expect(alert.body).toBe('Zone\u00a0: France');
+		expect(alert.body).toBe('Vigilance officielle · France');
 		expect(alert.url).toMatch(/^\//);
 		const outcomes = async () =>
 			(await sql`select outcome from zone_alerts where user_id = ${user.id}`).map((a) => a.outcome);
@@ -1524,7 +1524,7 @@ test('the app without an account: a device, its places, a test, an alert told on
 		await expect.poll(count, { timeout: 20_000 }).toBe(1 + baseline.length);
 		const alert = (await messages(request, token))[1];
 		expect(alert.notification.title).toMatch(/^Rouge · /);
-		expect(alert.notification.body).toBe('Corte');
+		expect(alert.notification.body).toBe('Vigilance officielle · Corte');
 		expect(alert.data.url).toMatch(/^\//);
 		expect(alert.data.tag).toMatch(/^w:FR:/);
 		// The place it fell in, for the app to open its warnings.
@@ -1706,7 +1706,7 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 		const [told] = await rain();
 		expect(told.notification.title).toMatch(/^Pluie dans ([5-9]|10) min · Lorient$/);
 		expect(told.notification.body).toMatch(
-			/^Vers \d+\sh(\s\d\d)?, jusqu'à 2,4 mm\/h dans les 60 min\. Calculé par Vigie d'après la prévision immédiate de Météo-France \(PIAF\), lecture de \d+\sh(\s\d\d)?\.$/
+			/^Modérée, (de \d+\sh(\s\d\d)? à \d+\sh(\s\d\d)? environ|à partir de \d+\sh(\s\d\d)?)\.$/
 		);
 		expect(told.data).toMatchObject({ url: '/', tag: 'rain-soon', place: '47.75,-3.37', kind: 'rain_soon' });
 		expect(told.data.at).toMatch(/^\d{10}$/);
@@ -1822,10 +1822,8 @@ test('the app’s spots and ski areas: the snow told once through FCM, a slot pa
 		((await messages(request, token)) as SpotMessage[]).filter((m) => m.data.tag === 'fresh-snow');
 	await expect.poll(async () => (await snow()).length, { timeout: 30_000 }).toBe(1);
 	const [told] = await snow();
-	expect(told.notification.title).toMatch(/^22 cm de neige fraîche d'ici .+ · Cauterets$/);
-	expect(told.notification.body).toMatch(
-		/^En haut du domaine \(2\u202f420 m\), dans les 48 h\. Calculé par Vigie d'après le modèle de Météo-France \(AROME, ARPEGE\), lu à \d+\sh(\s\d\d)?\.$/
-	);
+	expect(told.notification.title).toBe('22 cm de neige fraîche · Cauterets');
+	expect(told.notification.body).toMatch(/^D'ici .+, en haut du domaine \(2\u202f420 m\)\.$/);
 	expect(told.data).toMatchObject({ url: '/', tag: 'fresh-snow', kind: 'fresh_snow', target: cauterets.id });
 	expect(told.data.at).toMatch(/^\d{10}$/);
 	expect(told.android.notification.channel_id).toBe('vigie-alerts');
@@ -1923,10 +1921,7 @@ test('the app’s gusts and hail soon: told once through FCM, never on an unknow
 	const clock = String.raw`\d+\sh(\s\d\d)?`;
 	expect(message.notification.title).toBe('Rafales et grêle · Lorient');
 	expect(message.notification.body).toMatch(
-		new RegExp(
-			String.raw`^Lorient\s: grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\. ` +
-				String.raw`Calculé par Vigie d'après AROME-PI \(Météo-France\), prévision de ${clock} lue à ${clock}\. Pas une vigilance\.$`
-		)
+		new RegExp(String.raw`^Lorient\s: grêle possible vers ${clock} et rafales à 86 km/h vers ${clock}\.$`)
 	);
 	expect(message.data).toMatchObject({
 		url: '/',
@@ -2013,11 +2008,7 @@ test('the app’s aurora visible: told once a night through FCM, gone with its r
 	const clock = String.raw`\d+\sh(\s\d\d)?`;
 	expect(message.notification.title).toBe('Aurores possibles cette nuit · Abisko');
 	expect(message.notification.body).toMatch(
-		new RegExp(
-			String.raw`^Meilleures heures de ${clock} à ${clock}\s: chance de 32\s%, ciel en partie dégagé\. ` +
-				String.raw`Estimation de Vigie d'après le Kp prévu par la NOAA \(SWPC\) et les nuages d'Open-Meteo, lue à ${clock}\. ` +
-				String.raw`Pas une prévision officielle\.$`
-		)
+		new RegExp(String.raw`^De ${clock} à ${clock}, 32\s% de chances, ciel en partie dégagé\.$`)
 	);
 	expect(message.data).toMatchObject({
 		url: '/sky',
