@@ -27,7 +27,7 @@
 		stripStart
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
-	import { homeAlerts, homeDays, rainQuarters, rainBarWidth } from '#lib/homeBoard.js';
+	import { homeAlerts, homeDays, rainQuarters, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { number, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -58,7 +58,7 @@
 		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainColour, rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, stripTone, tempTone, wetDay } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -198,7 +198,7 @@
 	const figures = $derived.by(() => {
 		const d = todayOf(w, now);
 		// A figure and its unit stay on one line.
-		const mm = d?.rainMm != null && d.rainMm >= 0.1 ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
+		const mm = d && wetDay(d.rainMm) ? mmWords(lang, d.rainMm).replace(' ', '\u00a0') : null;
 		const gust =
 			d?.gustMaxKmh != null && gustWritten(d.windMaxKmh, d.gustMaxKmh)
 				? f.wind(d.gustMaxKmh).replace(' ', '\u00a0')
@@ -488,12 +488,12 @@
 									></span></span
 								>
 								<span class="facts data">
-									{#if d.mm != null}<span
+									{#if rainSaid(d) === 'amount'}<span
 											style:color={dayRainColour(siteTheme.tone, {
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{/if}
+										>{:else if rainSaid(d) === 'dry'}<span class="muted">{tr('day.dry')}</span>{/if}
 									{#if d.snowCm != null && d.snowCm > 0}<span
 											class="snow"
 											style:color={stripTone(tone, 'snow', d.snowCm)}>❄ {f.unit(d.snowCm, 'cm', 1)}</span

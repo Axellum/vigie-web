@@ -16,6 +16,7 @@ import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.Vigil
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
@@ -55,6 +56,12 @@ class RainFirstTest {
   private fun String.plain() = replace('\u00A0', ' ')
 
   private fun RainFirst.Headline.words() = listOf(lead, big, tail).map { it.plain() }
+
+  @Test
+  fun `a day under half a millimetre is dry on the pages of the widget, as in the app`() {
+    assertEquals(listOf(null, null, null, "0,5", "9,6", "12"), listOf(null, 0.1, 0.4, 0.5, 9.6, 12.3).map(RainFirst::dayMm))
+    assertEquals(listOf("sec", "0,5 mm"), listOf(0.4, 0.5).map { HomeBoard.dayRainText(it)!!.plain() })
+  }
 
   @Test
   fun `a shower to come is said by its hour, its end and its strength`() {

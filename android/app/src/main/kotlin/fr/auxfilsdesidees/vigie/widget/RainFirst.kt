@@ -405,4 +405,7 @@ object RainFirst {
     BoardWidget.friseColumns(v.point, v.now, BoardWidget.Forecast.Hours, 13, afterBox = false).dropWhile { c -> c.ts?.let { it + 1800 <= v.now } == true }.take(12)
 
   fun days(v: BoardWidget.View): List<HomeBoard.DayColumn> = HomeBoard.days(v.point, v.now, 10)
+
+  /** The millimetres of a day, or nothing when it is dry ([HomeBoard.WET_DAY_MM]). */
+  fun dayMm(mm: Double?): String? = mm?.takeIf(HomeBoard::wetDay)?.let { HomeBoard.fmt(it, if (it < 10) 1 else 0) }
 }

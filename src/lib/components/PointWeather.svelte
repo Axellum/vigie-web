@@ -26,7 +26,7 @@
 		RAIN_BAR_MIN
 	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
-	import { dayRainColour, rainTone } from '#lib/widget/stripTones.js';
+	import { dayRainColour, rainTone, wetDay } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -369,7 +369,9 @@
 									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
-									>{#if known(d.rainMm)}{unit(d.rainMm, 'mm')}{/if}</td
+									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm) && !d.snowfallCm}{tr(
+											'day.dry'
+										)}{/if}</td
 								>
 								<td class="num data"
 									>{#if known(d.rainProbabilityPct)}{unit(d.rainProbabilityPct, '%', 0)}{/if}</td
