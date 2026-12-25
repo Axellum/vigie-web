@@ -17,7 +17,7 @@ private const val NBSP = '\u00A0'
 class PageWordsTest {
   @Test
   fun `the sea says its state, its waves and its wind, and leaves out what is not known`() {
-    assertEquals("Mer très forte, vagues de 3,8${NBSP}m, vent de 28${NBSP}km/h.", PageWords.sea(3.78, 28.2))
+    assertEquals("Mer forte, vagues de 3,8${NBSP}m, vent de 28${NBSP}km/h.", PageWords.sea(3.78, 28.2))
     assertEquals("Vent de 12${NBSP}km/h.", PageWords.sea(null, 12.0))
     assertEquals("Mer belle, vagues de 0,3${NBSP}m.", PageWords.sea(0.3, null))
     assertNull(PageWords.sea(null, null))

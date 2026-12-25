@@ -165,7 +165,7 @@ class EnglishBoardsTest {
     assertEquals("Données${nb}: Open-Meteo, Copernicus, ministère de la Santé (data.gouv.fr) · relayées par Vigie", SeaBoard.credits(beach))
     assertEquals("Plage 1", SeaBoard.beachN(0))
     assertEquals("d’ouest", SeaBoard.from(270.0))
-    assertEquals("très forte", SeaBoard.seaState(3.0))
+    assertEquals("forte", SeaBoard.seaState(3.0))
     assertEquals("Excellente" to "green", SeaBoard.quality("excellent"))
     assertEquals("eau", SeaBoard.waterLabel())
     assertEquals("ACTIVITÉS", SeaBoard.activitiesHeader())

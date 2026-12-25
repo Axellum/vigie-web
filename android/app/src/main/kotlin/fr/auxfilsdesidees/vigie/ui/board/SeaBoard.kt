@@ -87,24 +87,22 @@ internal object SeaBoard {
    */
   data class Tile(val key: List<Part>, val value: String, val tone: String, val deg: Double?, val detail: List<Part>, val opens: Boolean = false)
 
-  /** The Douglas scale of the API (`classify_sea_state_douglas`), from the height of the waves at the spot. */
+  /**
+   * The state of the sea from the height of the waves: the scale of the World Meteorological Organization (code table 3700) with
+   * the French names of Météo-France's marine guide, as the API (`classify_sea_state_douglas`). A height on a bound takes the
+   * lower state: 4 m is « forte ». The first two degrees (0 and « ridée ») are one, « calme ».
+   */
   fun seaState(m: Double): String =
-    if (Lang.en) when {
-      m < 0.1 -> "calm"
-      m < 0.5 -> "smooth"
-      m < 1.25 -> "slight"
-      m < 2.5 -> "moderate"
-      m < 4 -> "rough"
-      m < 6 -> "high"
-      else -> "phenomenal"
-    } else when {
-      m < 0.1 -> "calme"
-      m < 0.5 -> "belle"
-      m < 1.25 -> "agitée"
-      m < 2.5 -> "forte"
-      m < 4 -> "très forte"
-      m < 6 -> "grosse"
-      else -> "énorme"
+    when {
+      m <= 0.1 -> Lang.pick("calme", "calm")
+      m <= 0.5 -> Lang.pick("belle", "smooth")
+      m <= 1.25 -> Lang.pick("peu agitée", "slight")
+      m <= 2.5 -> Lang.pick("agitée", "moderate")
+      m <= 4 -> Lang.pick("forte", "rough")
+      m <= 6 -> Lang.pick("très forte", "very rough")
+      m <= 9 -> Lang.pick("grosse", "high")
+      m <= 14 -> Lang.pick("très grosse", "very high")
+      else -> Lang.pick("énorme", "phenomenal")
     }
 
   private val FROM = listOf("du nord", "du nord-est", "d’est", "du sud-est", "du sud", "du sud-ouest", "d’ouest", "du nord-ouest")

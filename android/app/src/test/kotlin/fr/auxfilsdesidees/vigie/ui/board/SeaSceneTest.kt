@@ -219,7 +219,7 @@ class SeaSceneTest {
   @Test
   fun `the words under the scene are the card's, the air now with what it feels like`() {
     val lines = SeaScene.words(beach, now, false).map { l -> l.joinToString("") { it.text } }
-    assertEquals(listOf("Couvert · 13°", "ressenti 5° · 0,6${nb}mm/h", "Mer énorme · 7,6${nb}m · 13,7${nb}s", "vent de mer de 36${nb}km/h · Rafales 79${nb}km/h"), lines)
+    assertEquals(listOf("Couvert · 13°", "ressenti 5° · 0,6${nb}mm/h", "Mer grosse · 7,6${nb}m · 13,7${nb}s", "vent de mer de 36${nb}km/h · Rafales 79${nb}km/h"), lines)
     // The temperatures carry their value for their colour.
     assertEquals(listOf(13.4, 5.0), SeaScene.words(beach, now, false).flatten().mapNotNull { it.tempC })
     // At an hour chosen later: the air of that hour, nothing felt.
@@ -236,7 +236,7 @@ class SeaSceneTest {
     try {
       val lines = SeaScene.words(beach, now, false).map { l -> l.joinToString("") { it.text } }
       assertEquals("feels like 5° · 0.6${nb}mm/h", lines[1])
-      assertEquals("Phenomenal sea · 7.6${nb}m · 13.7${nb}s", lines[2])
+      assertEquals("High sea · 7.6${nb}m · 13.7${nb}s", lines[2])
       assertEquals("onshore wind of 36${nb}km/h · Gusts 79${nb}km/h", lines[3])
       assertEquals(listOf("Air", "Rain", "Wind", "Gusts", "Waves", "Tide"), SeaScene.table(beach, hours, 0, w, offset)!!.rows.map { it.first })
     } finally {
