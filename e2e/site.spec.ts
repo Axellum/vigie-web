@@ -1790,7 +1790,9 @@ test('every page has one same small link to the sources, says once that Vigie is
 	await expect(page.getByText(/The FES2022 Tide product was funded by CNES/)).toBeVisible();
 });
 
-test('the credit of the base map is shown once on the screen, then folds behind its button', async ({ page }) => {
+test('the credit of the base map is shown once on the screen, then folds behind its button', async ({
+	page
+}) => {
 	await page.goto('/sky');
 	const credit = page.locator('.maplibregl-ctrl-attrib');
 	await expect(credit).toHaveClass(/maplibregl-compact-show/, { timeout: 15_000 });
