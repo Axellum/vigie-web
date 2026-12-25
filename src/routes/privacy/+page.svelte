@@ -155,6 +155,9 @@
 			l'endroit du code où elle s'est arrêtée, le modèle du téléphone, sa version d'Android, sa mémoire, son
 			espace de stockage et un identifiant tiré au hasard à l'installation. Il ne contient ni vos lieux, ni
 			votre position, ni votre compte. Il sert seulement à corriger l'appli&nbsp;; Google le garde 90 jours.
+			Même sans plantage, cet outil signale à Google que l'appli a été ouverte&nbsp;: l'heure, la version de
+			l'appli, la marque et le modèle du téléphone, sa version d'Android, le type de réseau et un identifiant
+			tiré au hasard. Cela sert à savoir à quelle fréquence l'appli plante.
 		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
@@ -311,14 +314,13 @@
 		</ol>
 		<p>
 			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes sous 7 jours. Restent,
-			hors du site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; les rapports de plantage
-			chez Google, 90 jours, qui ne disent pas de quel compte ils viennent&nbsp;; et ce que l'appli garde dans
-			votre téléphone et dans sa sauvegarde Android, que vous effacez vous-même. Les cloches, les alertes et
-			les trajets que l'appli a enregistrés sans compte restent&nbsp;: éteignez-les ou supprimez-les dans
-			l'appli. Si vous la désinstallez sans le faire, ils s'effacent 60 jours au plus après son dernier
-			passage. Si vous ne pouvez plus vous connecter, écrivez au contact des <a href="/about"
-				>mentions légales</a
-			>.
+			hors du site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; chez Google, les rapports
+			de plantage, 90 jours, et les ouvertures de l'appli, qui ne disent pas de quel compte ils
+			viennent&nbsp;; et ce que l'appli garde dans votre téléphone et dans sa sauvegarde Android, que vous
+			effacez vous-même. Les cloches, les alertes et les trajets que l'appli a enregistrés sans compte
+			restent&nbsp;: éteignez-les ou supprimez-les dans l'appli. Si vous la désinstallez sans le faire, ils
+			s'effacent 60 jours au plus après son dernier passage. Si vous ne pouvez plus vous connecter, écrivez au
+			contact des <a href="/about">mentions légales</a>.
 		</p>
 		<h2>Où</h2>
 		<p>
@@ -459,7 +461,9 @@
 			If the Android app crashes, a crash report goes to Google (Firebase Crashlytics): the place in the code
 			where it stopped, the phone's model, its Android version, its memory, its storage and an identifier
 			drawn at random when the app is installed. It holds none of your places, your position or your account.
-			It only serves to fix the app; Google keeps it 90 days.
+			It only serves to fix the app; Google keeps it 90 days. Even without a crash, this tool tells Google
+			that the app was opened: the time, the app's version, the phone's make and model, its Android version,
+			the kind of network and an identifier drawn at random. This serves to know how often the app crashes.
 		</p>
 		<h2 id="app">The Android app without an account</h2>
 		<p>
@@ -592,11 +596,12 @@
 		</ol>
 		<p>
 			Everything attached to the account is erased at once, and from the backups within 7 days. What remains
-			is outside the site: the record of the codes sent, at Brevo, for a month; the crash reports at Google,
-			for 90 days, which do not say which account they come from; and what the app keeps on your phone and in
-			its Android backup, which you erase yourself. The bells, alerts and routes the app saved without an
-			account stay: turn them off or delete them in the app. If you uninstall it without doing so, they are
-			erased 60 days at most after its last sign. If you can no longer sign in, write to the contact of the
+			is outside the site: the record of the codes sent, at Brevo, for a month; at Google, the crash reports,
+			for 90 days, and the openings of the app, which do not say which account they come from; and what the
+			app keeps on your phone and in its Android backup, which you erase yourself. The bells, alerts and
+			routes the app saved without an account stay: turn them off or delete them in the app. If you uninstall
+			it without doing so, they are erased 60 days at most after its last sign. If you can no longer sign in,
+			write to the contact of the
 			<a href="/about">legal notice</a>.
 		</p>
 		<h2>Where</h2>
