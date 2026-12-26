@@ -93,9 +93,9 @@
 	const bars = $derived(read.status === 'unknown' ? [] : rainBars(w, now));
 	const first = $derived(rainFirst(bars, now, read.status === 'unknown' ? null : measuredNow(w?.rain, now)));
 	const snow = $derived(first !== null && first >= 0 && snowAt(w, now + first * 60));
-	const note = $derived(w ? rainNote(w, bars, now) : null);
 	// A rain on its way, as the pages of the site say it: about when, or only that a few drops are possible.
 	const soon = $derived(first !== null && first > 0 ? rainHeadOf(w, first, now) : null);
+	const note = $derived(w ? rainNote(w, bars, now, soon) : null);
 	// A dry hour followed by a known dry spell is said in one sentence, short enough for the small widget: « Pas de pluie avant
 	// après-demain vers 9 h » rather than « Pas de pluie dans l'heure » and a « Prochaine pluie… » cut in the middle.
 	const dryHour = $derived(first !== null && first < 0 && note != null && note.kind !== 'strength');

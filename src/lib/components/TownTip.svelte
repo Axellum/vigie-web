@@ -61,7 +61,6 @@
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), day));
 	const bars = $derived(rainBars(w, now));
 	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
-	const note = $derived(rainNote(w, bars, now));
 	const slots = $derived(hourSlots(w, now, 1, 6));
 	const today = $derived(
 		weather.daily.find((d) => d.date === new Date((now + off) * 1000).toISOString().slice(0, 10))
@@ -79,6 +78,7 @@
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`). Under snow the
 	// strength beside it is the snow's (« Neige forte »), never « Pluie forte » after « Il neige ».
 	const head = $derived(rainHeadOf(w, first, now));
+	const note = $derived(rainNote(w, bars, now, head));
 	const rainHead = $derived(head && tr(head.key, { minutes: head.minutes ?? 0 }));
 	const snows = $derived(head?.key.startsWith('towns.snow') ?? false);
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).

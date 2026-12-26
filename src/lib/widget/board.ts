@@ -615,9 +615,18 @@ export type RainNote =
  * The note of the rain. After a dry hour the card reads the nowcast, then AROME-PI, then the hours; the site's copy of the answer
  * keeps no AROME-PI steps, so here the nowcast then the hours (a rain of a few minutes between them may come out an hour later).
  */
-export function rainNote(w: PointWeather | null, bars: RainBar[], now: number): RainNote | null {
+export function rainNote(
+	w: PointWeather | null,
+	bars: RainBar[],
+	now: number,
+	head?: ReturnType<typeof rainHeadOf>
+): RainNote | null {
 	const wet = bars.filter((b) => b.r > 0);
 	if (wet.length) {
+		// Beside the head, the strength is that of the rain it announces: not of the drops before it, and none for a few drops.
+		if (head?.key === 'towns.rainLight' || head?.key === 'towns.snowLight') return null;
+		const said = head?.window?.at;
+		if (said != null) wet.splice(0, wet.length, ...wet.filter((b) => b.at >= said));
 		// The strengths of the steps whose rate is known. A first wet step with none (`noRate`) says no strength: « Il pleut »
 		// alone, then the strengths from the first step known, after it (`after`: « Il pleut, puis forte », the card's `then_on`).
 		const rated = wet.filter((b) => !b.noRate);
@@ -667,8 +676,9 @@ export type RainHeadKey =
 	| 'towns.rainLight'
 	| 'towns.snowLight';
 
-/** When a rain announced is likely to start, if it comes (epoch seconds UTC); `fromNow`: it can start at any moment. */
+/** A rain announced: its first step (`at`) and when it is likely to start, if it comes (epoch seconds UTC); `fromNow`: it can start at any moment. */
 export interface RainWindow {
+	at: number;
 	from: number;
 	to: number;
 	fromNow: boolean;
@@ -732,7 +742,7 @@ export function rainHeadOf(
 	return {
 		key,
 		minutes: aboutMinutes(minutes),
-		window: { from: fromNow ? now : said.at - margin, to: said.at + margin, fromNow }
+		window: { at: said.at, from: fromNow ? now : said.at - margin, to: said.at + margin, fromNow }
 	};
 }
 

@@ -711,14 +711,14 @@ describe('the head of the rain of the hour', () => {
 		expect(head(radar(false, LATER))).toEqual({
 			key: 'towns.rainIn',
 			minutes: 45,
-			window: { from: start - 1800, to: start + 1800, fromNow: false }
+			window: { at: start, from: start - 1800, to: start + 1800, fromNow: false }
 		});
 		// 0.8 mm/h at 14:18, in 8 minutes: 15 minutes either way starts now.
 		const close = [0, 0, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 		expect(head(radar(false, close))).toEqual({
 			key: 'towns.rainIn',
 			minutes: 10,
-			window: { from: NOW, to: NOW + 23 * 60, fromNow: true }
+			window: { at: NOW + 8 * 60, from: NOW, to: NOW + 23 * 60, fromNow: true }
 		});
 	});
 
@@ -727,6 +727,13 @@ describe('the head of the rain of the hour', () => {
 		expect(head(radar(false, drops))).toEqual({ key: 'towns.rainLight' });
 		const snowy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 73 })) };
 		expect(head(radar(false, drops, snowy))).toEqual({ key: 'towns.snowLight' });
+	});
+
+	it('gives the strength of the rain announced, not of the drops before it, and none for a few drops', () => {
+		const note = (p: PointWeather) => rainNote(p, rainBars(p, NOW), NOW, head(p));
+		const heavy = radar(false, [0, 0, 0.2, 0, 0, 0, 0, 0, 10, 0, 0, 0]);
+		expect(note(heavy)).toEqual({ kind: 'strength', first: 'heavy', peak: 'heavy' });
+		expect(note(radar(false, [0, 0, 0.3, 0.7, 0, 0, 0, 0, 0, 0, 0, 0]))).toBeNull();
 	});
 
 	it('gives no window where the margins were not measured: quarter hours, the half hour of the Antilles', () => {
@@ -749,12 +756,17 @@ describe('the head of the rain of the hour', () => {
 	it('draws the window on the bars, cut at their ends', () => {
 		const bars = rainBars(radar(false, LATER), NOW);
 		const [t0, t1] = [bars[0].at, bars.at(-1)!.at + 300];
-		expect(windowSpan(bars, { from: t0 + (t1 - t0) / 2, to: t1 + 900, fromNow: false }, 100)).toEqual({
-			x: 50,
-			width: 50
-		});
+		expect(windowSpan(bars, { at: t1, from: t0 + (t1 - t0) / 2, to: t1 + 900, fromNow: false }, 100)).toEqual(
+			{
+				x: 50,
+				width: 50
+			}
+		);
+		expect(windowSpan(bars, { at: t0, from: t0 - 900, to: t0 + (t1 - t0) / 4, fromNow: false }, 100)).toEqual(
+			{ x: 0, width: 25 }
+		);
 		expect(windowSpan(bars, undefined, 100)).toBeNull();
-		expect(windowSpan([], { from: t0, to: t1, fromNow: true }, 100)).toBeNull();
+		expect(windowSpan([], { at: t0, from: t0, to: t1, fromNow: true }, 100)).toBeNull();
 	});
 
 	it('reads the snow at the hour the rain starts, not at the hour of now', () => {
