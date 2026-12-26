@@ -138,27 +138,44 @@ export function placeAnswerFromApi(raw: unknown): SeaPlaceAnswer | null {
 /** A place has a name of its own, which a search engine can show: the others ("slipway near Saint-Malo") are not worth a result. */
 export const hasName = (place: SeaPlace): boolean => place.name != null;
 
-/** How near a judged spot has to be for its verdicts to be about the shore of the place: the weather grid of the API, about 5 km. */
-export const SEARCH_SPOT_KM = 5;
+/** Two bathing sites whose commune has the same name are of the same commune up to this distance; farther, they are two communes
+ *  with one name (Saint-Pierre in Martinique and in La Réunion). */
+export const COMMUNE_KM = 50;
 
 /**
- * Whether the page of a place is one to offer to a search engine: the place has a name, the catalogue knows something of its own
- * about it (the class of the water of a bathing site, the uses of a port), and a judged spot is on the same shore, so that "should
- * you go today" has an answer there. The other pages say little that their neighbours do not; they stay open to every visitor.
- * `spots` is the fixed list of the spots (`getSurfSpots`), not their verdicts of the day, which leave out a spot without a
- * forecast. Null when it is not known (no list, or an empty one): the caller then takes nothing away from a named place.
+ * The one page of each commune offered to search engines, as ids: the pages of the bathing sites of a town repeat each other, so one
+ * stands for them. It is the most central site: the one whose distances to the others add up to the least (to a metre; the first id
+ * when two are equal). Read from the catalogue alone, a fixed file, so the choice does not move from one day to the next. The other
+ * kinds of places have no commune in the catalogue, and none is guessed: they are not offered. Every page stays open to visitors.
  */
-export function worthSearching(
-	place: SeaPlace,
-	spots: readonly { lat: number; lon: number }[] | null | undefined
-): boolean | null {
-	if (!hasName(place)) return false;
-	if (!spots?.length) return null;
-	const known =
-		place.type === 'bathing'
-			? place.quality != null && place.quality !== 'unclassified'
-			: Boolean(place.uses?.length);
-	return known && spots.some((spot) => distanceKm(place, spot) <= SEARCH_SPOT_KM);
+export function searchPlaceIds(places: readonly SeaPlace[]): string[] {
+	const sites = [...new Map(places.map((p) => [p.id, p])).values()]
+		.filter((p) => p.type === 'bathing' && hasName(p) && p.commune != null)
+		.sort((a, b) => (a.id < b.id ? -1 : 1));
+	const communes = new Map<string, SeaPlace[][]>();
+	for (const site of sites) {
+		const name = site.commune as string;
+		const same = communes.get(name) ?? [];
+		if (!same.length) communes.set(name, same);
+		const group = same.find((g) => distanceKm(g[0], site) <= COMMUNE_KM);
+		if (group) group.push(site);
+		else same.push([site]);
+	}
+	return [...communes.values()].flat().map((group) => {
+		const metres = (p: SeaPlace) => Math.round(1000 * group.reduce((sum, q) => sum + distanceKm(p, q), 0));
+		return group
+			.map((p) => ({ id: p.id, away: metres(p) }))
+			.reduce((best, p) => (p.away < best.away ? p : best)).id;
+	});
+}
+
+/**
+ * Whether the page of a place is the one of its commune (`searchPlaceIds`). Null when that is not known (the list could not be
+ * read): the caller then takes nothing away from the page of a bathing site.
+ */
+export function offeredToSearch(place: SeaPlace, ids: readonly string[] | null | undefined): boolean | null {
+	if (place.type !== 'bathing' || !hasName(place) || place.commune == null) return false;
+	return ids?.length ? ids.includes(place.id) : null;
 }
 
 /** What can be asked of the catalogue: any of these, none of them required. */
@@ -201,24 +218,21 @@ export function placesQueryString(query: PlacesQuery): string {
 }
 
 /**
- * Every place that has a name, read page by page (`readPage` asks the API): the sitemap picks from them. Nothing
- * partial is returned: a page that cannot be read ends the whole reading with its error, so that a sitemap is never cut short.
+ * Every bathing site of the catalogue, read page by page (`readPage` asks the API): the sitemap picks from them. Nothing partial is
+ * returned: a page that cannot be read ends the whole reading with its error, so that a sitemap is never cut short.
  */
-export async function collectNamedPlaces(
-	readPage: (type: PlaceType, offset: number) => Promise<SeaPlaceList>
+export async function collectBathing(
+	readPage: (offset: number) => Promise<SeaPlaceList>
 ): Promise<SeaPlace[]> {
-	const named: SeaPlace[] = [];
-	for (const type of PLACE_TYPES) {
-		let offset = 0;
-		for (;;) {
-			const page = await readPage(type, offset);
-			for (const place of page.places) if (hasName(place) && place.type === type) named.push(place);
-			offset += page.returned;
-			// An empty page, or the last one: the count is the API's, the guard keeps a wrong one from looping.
-			if (page.returned === 0 || offset >= page.count) break;
-		}
+	const sites: SeaPlace[] = [];
+	let offset = 0;
+	for (;;) {
+		const page = await readPage(offset);
+		sites.push(...page.places.filter((p) => p.type === 'bathing'));
+		offset += page.returned;
+		// An empty page, or the last one: the count is the API's, the guard keeps a wrong one from looping.
+		if (page.returned === 0 || offset >= page.count) return sites;
 	}
-	return named;
 }
 
 /**

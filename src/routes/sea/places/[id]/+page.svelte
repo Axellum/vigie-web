@@ -68,8 +68,7 @@
 	const description = $derived(placeDescription(lang, place, data.nearest));
 </script>
 
-<!-- A place without a name of its own ("slipway near Saint-Malo"), or whose page says little of its own, is worth a visit, not a
-	search result (`worthSearching`). -->
+<!-- One page per commune is offered to search engines (`searchPlaceIds`): the others are worth a visit, not a search result. -->
 <Seo title={placePageTitle(lang, place)} {description} noindex={data.unlisted} />
 
 {#snippet nearestSpot()}

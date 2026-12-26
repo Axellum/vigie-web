@@ -271,6 +271,7 @@ const CASES: Record<string, Case> = {
 	'sea/places/[id]': {
 		url: () => '/sea/places/bathing-bon-secours-4142',
 		params: () => ({ id: 'bathing-bon-secours-4142' }),
+		gives: { unlisted: true },
 		own: overviewNote
 	},
 	'sea/buoys': { url: () => '/sea/buoys', own: (data) => data.stale },
@@ -283,14 +284,15 @@ const MORE: [string, Case][] = [
 	['tv', { url: () => '/tv', what: 'without a spot', old: 'no-cache' }],
 	// The surf spots without the overview: the plain list of the spots.
 	['surf', { url: () => '/surf', what: 'without the overview', down: 'getSurfOverview' }],
-	// A place kept from search engines, when the list of the spots does not answer: nothing is taken out of their index then.
+	// A bathing site that is not the one of its commune for search engines (above), when that list does not answer: nothing is taken
+	// out of their index then.
 	[
 		'sea/places/[id]',
 		{
-			url: () => '/sea/places/dive-pytheas-ffa1',
-			params: () => ({ id: 'dive-pytheas-ffa1' }),
-			what: 'without the spots',
-			down: 'getSurfSpots',
+			url: () => '/sea/places/bathing-bon-secours-4142',
+			params: () => ({ id: 'bathing-bon-secours-4142' }),
+			what: 'without the pages of the communes',
+			down: 'getSearchPlaceIds',
 			gives: { unlisted: false },
 			own: overviewNote
 		}
