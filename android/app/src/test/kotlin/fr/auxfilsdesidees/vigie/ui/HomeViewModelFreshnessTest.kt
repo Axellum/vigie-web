@@ -168,6 +168,72 @@ class HomeViewModelFreshnessTest {
   }
 
   @Test
+  fun `a widget touched after a long sleep reads the place again, though the app is still in memory`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val ajaccio = FollowedPlace(Place("Ajaccio", 41.92, 8.74), emptyList())
+    val vm = viewModel(Choices(listOf(lorient, ajaccio), 0))
+    vm.select(1)
+    vm.select(0)
+    advanceUntilIdle()
+    assertEquals(2, pointRequests.size)
+    // Three hours later: the return to the app leaves the read to the touch, which left it to nobody.
+    nowMs += 3 * 3600_000L
+    vm.show(lorient.key, refresh = false)
+    advanceUntilIdle()
+    assertEquals(3, pointRequests.size)
+    // A widget or a notification of a place no longer followed: the place shown is still read again.
+    nowMs += 3600_000L
+    vm.show("gone", refresh = false)
+    advanceUntilIdle()
+    assertEquals(4, pointRequests.size)
+    // The other place, turned to by hand, is as old: read too, once.
+    vm.select(1)
+    vm.select(0)
+    vm.select(1)
+    advanceUntilIdle()
+    assertEquals(5, pointRequests.size)
+  }
+
+  @Test
+  fun `a read cut by a long sleep does not hold the next one back`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    pointGate = CompletableDeferred()
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    assertEquals(1, pointRequests.size)
+    // The answer may still come: not asked twice.
+    nowMs += 10_000L
+    vm.refreshIfStale()
+    assertEquals(1, pointRequests.size)
+    nowMs += 2 * 3600_000L
+    pointGate = null
+    vm.refreshIfStale()
+    advanceUntilIdle()
+    assertEquals(2, pointRequests.size)
+    assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).error == null)
+  }
+
+  @Test
+  fun `in front, the place is read every five minutes, and one, two then four minutes after failures`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    advanceUntilIdle()
+    /** The minutes, from now, at which a read was asked over [minutes]. */
+    fun reads(minutes: Int): List<Int> =
+      (1..minutes).filter {
+        val before = pointRequests.size
+        nowMs += HomeViewModel.TICK_MS
+        vm.tick()
+        advanceUntilIdle()
+        pointRequests.size > before
+      }
+    assertEquals(listOf(5, 10), reads(10))
+    failReads = true
+    assertEquals(listOf(5, 6, 8, 12, 17, 22), reads(22))
+    failReads = false
+    assertEquals(listOf(5, 10), reads(12))
+  }
+
+  @Test
   fun `cold-start notification for the current place deduplicates the active init load`() = runTest {
     val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
     val gate = CompletableDeferred<Unit>()

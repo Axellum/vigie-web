@@ -956,6 +956,20 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 	await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible();
 	await expect(page.getByText(/Pas de mot de passe, pas d'adresse IP dans la base/)).toBeVisible();
 	await expect(page.getByText(/Le site ne demande rien d'autre à Google/)).toBeVisible();
+	// The accounts are copied outside the server, encrypted: the page names where, in its two places and languages. Its
+	// contact and the one of the about page are an address that somebody without any account can write to.
+	const contact = 'vigie@auxfilsdesidees.fr'; // vie-privee-ok
+	for (const [lang, copy] of [
+		['en', /encrypted copy.*Google Drive/],
+		['fr', /copie chiffrée.*Google Drive/]
+	] as const) {
+		await page.goto(`/privacy?lang=${lang}`);
+		await expect(page.getByText(copy)).toHaveCount(2);
+		for (const path of ['/privacy', '/about']) {
+			await page.goto(`${path}?lang=${lang}`);
+			await expect(page.getByRole('link', { name: contact })).toHaveAttribute('href', `mailto:${contact}`);
+		}
+	}
 
 	const crossSite = await request.post('/account/passkey/login-options', {
 		data: {},
@@ -2372,7 +2386,8 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	await expect(page.getByText('Bastille').first()).toBeVisible();
 });
 
-test('a route saved under a name of spaces only takes its title, a typed name is kept', async ({ page }) => {
+/** Creates an account, then shows a route from an imported trace, in the panel that has the form to save it. */
+async function importRoute(page: Page) {
 	await authenticator(page);
 	await createAccount(page, unique('Trajet'));
 	// The form needs no map, only the page that runs and knows the account, which this answer tells it.
@@ -2391,6 +2406,10 @@ test('a route saved under a name of spaces only takes its title, a typed name is
 	});
 	// The weather of the route, once there, folds the stops and moves the form: after that the page stays still.
 	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+}
+
+test('a route saved under a name of spaces only takes its title, a typed name is kept', async ({ page }) => {
+	await importRoute(page);
 	const title = (await page.getByTestId('route-summary-bar').locator('.summary-name').textContent())?.trim();
 	expect(title).toBeTruthy();
 	const names = page.getByTestId('route-saved-list').locator('.saved-item strong');
@@ -2401,4 +2420,58 @@ test('a route saved under a name of spaces only takes its title, a typed name is
 	await page.getByTestId('route-save-btn').click();
 	await expect(names).toHaveCount(2);
 	await expect(names.filter({ hasText: /^Boucle$/ })).toHaveCount(1);
+});
+
+test('a route left with one stop says what is missing, its save button greyed', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const lacks = page.getByTestId('route-save-lacks');
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-add-stop').click();
+	await expect(save).toBeEnabled();
+	await expect(lacks).toHaveCount(0);
+
+	// The start goes, the empty stop takes its place: only the destination is left.
+	await page.getByRole('button', { name: 'Retirer l’étape' }).first().click();
+	await expect(page.getByTestId('route-wp-input-0')).toHaveValue('');
+	await expect(save).toBeDisabled();
+	await expect(lacks).toHaveText('Pour enregistrer ce trajet, choisissez son départ et son arrivée.');
+
+	await page.getByTestId('route-wp-input-0').fill('10 rue de Rivoli');
+	await page.getByTestId('route-geocode-0').click();
+	await page.getByTestId('route-wp-results-0').getByRole('button').first().click();
+	await expect(lacks).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+});
+
+test('a route whose stops changed is saved only once computed again, with its new path', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const outdated = page.getByTestId('route-save-outdated');
+	await expect(save).toBeEnabled();
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-swap').click();
+	await expect(save).toBeDisabled();
+	await expect(outdated).toHaveText(
+		'Les étapes ne sont plus celles de la trace importée. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.'
+	);
+
+	await page.getByTestId('route-compute').click();
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+	await expect(outdated).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+	// The alerts read the path and its samples, not the stops: they start where the route now starts.
+	const { routes } = (await (await page.request.get('/me/routes')).json()) as {
+		routes: {
+			waypoints: { lat: number; lon: number }[];
+			samples: { lat: number; lon: number }[];
+			geomCoords: [number, number][];
+		}[];
+	};
+	const start = { lat: 48.875, lon: 2.41 };
+	expect(routes[0].waypoints[0]).toMatchObject(start);
+	expect(routes[0].samples[0]).toMatchObject(start);
+	expect(routes[0].geomCoords[0]).toEqual([start.lon, start.lat]);
 });

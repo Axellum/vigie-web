@@ -680,3 +680,36 @@ describe('TtlCache.put and staleWhileRefresh', () => {
 		}
 	});
 });
+
+describe('TtlCache.get with keepError', () => {
+	const refused = async (): Promise<string> => {
+		throw new Error('refused');
+	};
+	const keepError = (error: unknown) => (error as Error).message !== 'refused';
+
+	it('does not remember an error about the caller: the next one asks', async () => {
+		const cache = new TtlCache(() => 0);
+		await expect(cache.get('k', 1000, refused, { keepError })).rejects.toThrow('refused');
+		expect((cache as unknown as { entries: Map<string, unknown> }).entries.size).toBe(0);
+		expect(await cache.get('k', 1000, async () => 'new')).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('leaves an old copy as it was: the refused caller may take it, and the next one asks for a new one', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		cache.put('k', 'old', 1000);
+		now = 1500;
+		await expect(cache.get('k', 1000, refused, { keepError })).rejects.toThrow('refused');
+		expect(cache.peek('k')).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		expect(await cache.get('k', 1000, async () => 'new')).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('remembers the other errors as without the option', async () => {
+		const cache = new TtlCache(() => 0);
+		const down = async (): Promise<string> => {
+			throw new Error('down');
+		};
+		await expect(cache.get('k', 1000, down, { keepError })).rejects.toThrow('down');
+		await expect(cache.get('k', 1000, async () => 'new')).rejects.toThrow('down');
+	});
+});

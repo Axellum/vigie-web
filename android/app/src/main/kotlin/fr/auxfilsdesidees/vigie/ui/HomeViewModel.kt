@@ -164,6 +164,9 @@ class HomeViewModel(
   private val readAtMs = mutableMapOf<String, Long>()
   private val startedAtMs = mutableMapOf<String, Long>()
   private val lastForcedAtMs = mutableMapOf<String, Long>()
+
+  /** The reads of a place that failed in a row. */
+  private val failures = mutableMapOf<String, Int>()
   private val activeForced = mutableSetOf<String>()
   private var searchJob: Job? = null
   private var hereJob: Job? = null
@@ -186,21 +189,22 @@ class HomeViewModel(
   /** Current phone UTC seconds from [clock]. */
   fun nowUtc(): Long = clock() / 1000
 
-  /** Show the place at [index] (the Accueil's pages, the settings' list); read it if it was never read. */
+  /** Show the place at [index] (the Accueil's pages, the settings' list); read it if it was never read, or not for [RAIN_REFRESH_MS]. */
   fun select(index: Int) {
     val choices = _app.value.choices
     if (index != choices.current) save(choices.select(index))
-    _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) }
+    _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) else if (clock() - (startedAtMs[it.key] ?: 0L) >= RAIN_REFRESH_MS) load(it) }
   }
 
   /**
-   * Show the followed place of this [key] (a widget or notification touched); nothing when it is no longer followed.
+   * Show the followed place of this [key] (a widget or notification touched); when it is no longer followed, only
+   * read the place shown again if it is old.
    * When [refresh] is true, reload the place even if it is already in [AppState.states], skipping only an active
    * cold-start load started within [COLD_START_GRACE_MS].
    */
   fun show(key: String, refresh: Boolean = false) {
     val index = _app.value.choices.places.indexOfFirst { it.key == key }
-    if (index < 0) return
+    if (index < 0) return refreshIfStale()
     val choices = _app.value.choices
     if (index != choices.current) save(choices.select(index))
     val place = _app.value.choices.currentPlace ?: return
@@ -211,7 +215,24 @@ class HomeViewModel(
       val started = startedAtMs[place.key]
       if (active && started != null && clock() - started < COLD_START_GRACE_MS) return
       load(place, forceRefresh = true)
+    } else {
+      // A widget touched while the app is still in memory: the read of the return to the app ([refreshIfStale]) leaves it to
+      // this one, and without it the page stayed on the copy of the last visit.
+      refreshIfStale()
     }
+  }
+
+  /**
+   * Called every [TICK_MS] while the app is in front: the current place is read again every [RAIN_REFRESH_MS] ([refreshForRain]),
+   * counted from its last read and not from the return to the app, and sooner after a read that failed: one, two, then four
+   * minutes later, so that a server that refuses is not asked in a row.
+   */
+  fun tick() {
+    val key = _app.value.choices.currentPlace?.key ?: return
+    if (jobs[key]?.isActive == true) return
+    val askedAt = startedAtMs[key]
+    val wait = failures[key]?.let { minOf(RAIN_REFRESH_MS, TICK_MS shl minOf(it - 1, 3)) } ?: RAIN_REFRESH_MS
+    if (askedAt == null || clock() - askedAt >= wait - RAIN_REFRESH_SLACK_MS) refreshForRain(wait)
   }
 
   /**
@@ -242,7 +263,8 @@ class HomeViewModel(
   fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS) {
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
-    if (jobs[key]?.isActive == true) return
+    // A read cut by a long sleep may never answer, and its time limit does not count the sleep: past its limit it is asked again.
+    if (jobs[key]?.isActive == true && clock() - (startedAtMs[key] ?: 0L) < READ_LOST_MS) return
     val state = _app.value.states[key]
     val readAt = readAtMs[key]
     if (state !is HomeState.Ready || state.error != null || readAt == null || clock() - readAt >= maxAgeMs) {
@@ -305,6 +327,7 @@ class HomeViewModel(
               if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
             }
           setState(key, next.namedNow(key))
+          if (next.isFresh()) failures -= key else failures[key] = (failures[key] ?: 0) + 1
           if (next.isFresh()) {
             readAtMs[key] = clock()
             if (forceRefresh) lastForcedAtMs[key] = clock()
@@ -1076,6 +1099,12 @@ class HomeViewModel(
   companion object {
     const val STALE_AFTER_MS = 90_000L
     const val RAIN_REFRESH_MS = 5 * 60_000L
+
+    /** How often the app in front looks whether the place is due ([tick]); also the wait after a first failed read. */
+    const val TICK_MS = 60_000L
+
+    /** Past this a read is taken for lost: longer than its own time limit of 25 s ([fr.auxfilsdesidees.vigie.data.Http]). */
+    internal const val READ_LOST_MS = 30_000L
     internal const val RAIN_REFRESH_SLACK_MS = 5_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
     internal const val REFRESH_COOLDOWN_MS = 20_000L

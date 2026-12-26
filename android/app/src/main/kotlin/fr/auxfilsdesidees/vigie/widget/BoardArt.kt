@@ -652,14 +652,14 @@ object BoardArt {
     label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainInk(x.rate) else pal.t3)
   }
 
-  /** The sentence of the rain: the umbrella, when it comes and how strong (or until when it stays dry); the age of an old read. */
+  /** The sentence of the rain: the umbrella, when it comes and how strong (or until when it stays dry); the time of an old read. */
   private fun DrawScope.say(v: BoardWidget.View, x: Float, y: Float, w: Float) {
     val cy = y + SAY / 2
     cardGlyph("parapluie", (x + 7).px, cy.px, 14f.px, pal.rain, 2.3f)
     val hx = x + 19
     val head = fit(v.sayHead, x + w - hx, 13f, Weight.Bold)
     textMid(head, hx, cy, pal.text, 13f, Weight.Bold, Paint.Align.LEFT)
-    val sub = v.age ?: v.saySub
+    val sub = v.saySub.ifEmpty { v.age.orEmpty() }
     if (sub.isEmpty()) return
     val sx = hx + measure(head, 13f, Weight.Bold) + 5
     if (x + w - sx > 24) textMid(fit(sub, x + w - sx, 11.5f, Weight.Medium), sx, cy, if (v.age != null) AppPalette.Sky.warning else pal.t2, 11.5f, Weight.Medium, Paint.Align.LEFT)
@@ -845,8 +845,8 @@ object BoardArt {
   /**
    * The rain of the next hour (the app's `RainTileView`): when it comes, how strong, a bar per step and the hours under them.
    * Its words have the room they need and the bars take what is left, 60 at least (the site's widget: « Pas de pluie dans
-   * l’heure » is otherwise cut); a dry hour leaves out its dots rather than cut when the next rain comes; an old read writes
-   * its age under « Pluie de l’heure non lue ».
+   * l’heure » is otherwise cut); a dry hour leaves out its dots rather than cut when the next rain comes; an old read keeps
+   * its bars, its time in the warning colour under the words.
    */
   private fun DrawScope.rainTile(r: BoardWidget.Rain, age: String?, w: Float) {
     val h = BoardWidget.TILE
@@ -855,10 +855,11 @@ object BoardArt {
     val cy = h / 2
     cardGlyph("parapluie", 23f.px, cy.px, 22f.px, pal.rain, 2.2f)
     val tx = 44f
-    val sub = age ?: r.sub
+    // Of an old read, its time (« relevé de 13 h 45 »): the longer words of its age would be cut beside the bars.
+    val sub = r.sub
     val need = maxOf(measure(r.head, 15f, Weight.Bold), if (sub.isEmpty()) 0f else measure(sub, 12f, Weight.Medium))
     // A dry hour's bars are only dots: they give way when the sentence (when the next rain comes) would be cut.
-    val withBars = r.bars.isNotEmpty() && age == null && (r.bars.any { it.r > 0 } || need <= w - tx - 12 - 70)
+    val withBars = r.bars.isNotEmpty() && (r.bars.any { it.r > 0 } || need <= w - tx - 12 - 70)
     val most = w - tx - 12 - (if (withBars) 70f else 0f)
     val textW = minOf(most, need)
     if (sub.isEmpty()) textMid(fit(r.head, textW, 15f, Weight.Bold), tx, cy, pal.text, 15f, Weight.Bold, Paint.Align.LEFT)

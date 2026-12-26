@@ -58,6 +58,11 @@ export interface ReadOptions<T = unknown> {
 	 * must not show the warnings of days ago. A copy within its TTL is always served.
 	 */
 	maxStaleMs?: number | ((ttlMs: number) => number);
+	/**
+	 * False for an error that is about the caller and not about the key: it is thrown even when there is a copy, which stays as
+	 * it was (`peek`), and the next caller asks.
+	 */
+	keepError?: (error: unknown) => boolean;
 }
 
 /** Whether a copy read at `fetchedAt` and kept for `ttlMs` is too old to stand in for a reading (`ReadOptions.maxStaleMs`). */
@@ -142,7 +147,7 @@ export class TtlCache {
 			// The copy now, the new reading behind it. Nobody waits for that reading: a failure keeps the copy (see `refresh`),
 			// and a TTL that cannot be worked out must not become an unhandled rejection.
 			this.touch(key, entry as Entry<unknown>);
-			if (!entry.pending) this.refresh(key, entry, ttlMs, load).catch(() => {});
+			if (!entry.pending) this.refresh(key, entry, ttlMs, load, opts).catch(() => {});
 			if (this.name) recordCacheRequest(this.name, 'stale');
 			return Promise.resolve({ value: entry.value, stale: entry.stale ?? false, fetchedAt: entry.fetchedAt });
 		}
@@ -161,7 +166,7 @@ export class TtlCache {
 			// Promote an expired entry being refreshed so active keys stay near the MRU tail.
 			this.touch(key, entry as Entry<unknown>);
 		}
-		return this.bounded(entry, this.waited(entry, this.refresh(key, entry, ttlMs, load), opts), opts);
+		return this.bounded(entry, this.waited(entry, this.refresh(key, entry, ttlMs, load, opts), opts), opts);
 	}
 
 	/** Reads a key into its entry: the one request in flight for it, which every caller of the key shares. */
@@ -169,7 +174,8 @@ export class TtlCache {
 		key: string,
 		current: Entry<T>,
 		ttlMs: number | ((value: T) => number),
-		load: () => Promise<T>
+		load: () => Promise<T>,
+		opts?: ReadOptions<T>
 	): Promise<Cached<T>> {
 		this.inFlight++;
 		let loaded: Promise<T>;
@@ -213,6 +219,11 @@ export class TtlCache {
 				current.pending = undefined;
 				const active = this.entries.get(key) === current;
 				if (active) this.inFlight--;
+				if (opts?.keepError?.(error) === false) {
+					if (this.name) recordCacheRequest(this.name, 'miss');
+					if (active && current.value === undefined) this.entries.delete(key);
+					throw error;
+				}
 				if (current.value !== undefined) {
 					if (this.name) recordCacheRequest(this.name, 'stale');
 					// Keep serving the last good value, and try again after a short while. The error is kept for a caller

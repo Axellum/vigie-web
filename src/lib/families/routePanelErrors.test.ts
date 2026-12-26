@@ -1,5 +1,5 @@
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Lang } from '#lib/i18n.js';
 import '#lib/server/dictionaries.js';
 import type { RouteProfile } from '../route';
@@ -34,30 +34,39 @@ describe('the words of a route that could not be planned', () => {
 	});
 });
 
-/** The panel's sentence after a save the server answers with `status` and `body`, on a trace that could be saved. */
-async function saveSentence(lang: Lang, status: number, body: object | null): Promise<string | null> {
+/** A route from an imported trace, which could be saved; `save` answers the save, and the weather is out of reach. */
+async function tracedRoute(save: () => Response): Promise<RouteFamily> {
 	const gpx = `<?xml version="1.0"?><gpx><trk><trkseg>
 		<trkpt lat="48.8566" lon="2.3522"><ele>35</ele></trkpt>
 		<trkpt lat="48.8750" lon="2.4100"><ele>65</ele></trkpt>
 	</trkseg></trk></gpx>`;
 	const route = new RouteFamily((async (url: RequestInfo | URL) =>
-		String(url) === '/me/routes'
-			? new Response(body && JSON.stringify(body), { status })
-			: new Response(null, { status: 503 })) as typeof fetch);
+		String(url) === '/me/routes' ? save() : new Response(null, { status: 503 })) as typeof fetch);
 	await route.importTraceFile({ name: 'loop.gpx', size: gpx.length, text: async () => gpx });
+	return route;
+}
+
+/** The panel of somebody signed in. */
+function signedInPanel(lang: Lang, route: RouteFamily): string {
+	return render(RoutePanel, {
+		props: {
+			lang,
+			route,
+			accounts: true,
+			signedIn: true,
+			now: 1_797_948_000,
+			onshowtime: () => {},
+			onfit: () => {},
+			onclose: () => {}
+		}
+	}).body;
+}
+
+/** The panel's sentence after a save the server answers with `status` and `body`, on a trace that could be saved. */
+async function saveSentence(lang: Lang, status: number, body: object | null): Promise<string | null> {
+	const route = await tracedRoute(() => new Response(body && JSON.stringify(body), { status }));
 	const alert = () => {
-		const html = render(RoutePanel, {
-			props: {
-				lang,
-				route,
-				accounts: true,
-				signedIn: true,
-				now: 1_797_948_000,
-				onshowtime: () => {},
-				onfit: () => {},
-				onclose: () => {}
-			}
-		}).body;
+		const html = signedInPanel(lang, route);
 		expect(html).toContain('data-testid="route-save-btn"');
 		return (
 			html.match(/<p class="error[^>]*role="alert"[^>]*data-testid="route-save-error"[\s\S]*?<\/p>/)?.[0] ??
@@ -113,5 +122,102 @@ describe('the words of a route that could not be saved', () => {
 
 	it('says nothing of a route that is saved', async () => {
 		expect(await saveSentence('en', 201, { routes: [] })).toBeNull();
+	});
+});
+
+/** Whether the form says `words` and whether its button can be clicked. */
+function saveFormSays(words: Record<Lang, string>, lang: Lang, route: RouteFamily) {
+	const html = signedInPanel(lang, route);
+	const button = html.match(/<button[^>]*data-testid="route-save-btn"[^>]*>/)?.[0];
+	expect(button).toBeDefined();
+	return { says: html.includes(words[lang]), disabled: /\sdisabled/.test(button!) };
+}
+
+describe('a route shown with too few stops left to be saved', () => {
+	const words = { fr: 'choisissez son départ et son arrivée', en: 'choose its start and its destination' };
+	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(words, lang, route);
+
+	it.each([
+		['start', 0],
+		['destination', 2]
+	])('says so beside a button that cannot be clicked, until the %s is filled again', async (_, removed) => {
+		const save = vi.fn(() => Response.json({ routes: [] }, { status: 201 }));
+		const route = await tracedRoute(save);
+		// An empty stop between the two ends: they are still there, the route can be saved.
+		route.addStop();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+
+		const stop = route.waypoints[removed];
+		route.removeStop(removed);
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: true, disabled: true });
+		}
+		await route.saveCurrentRoute('Loop');
+		expect(save).not.toHaveBeenCalled();
+
+		route.setWaypoint(route.waypoints.indexOf(null), stop);
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+		await route.saveCurrentRoute('Loop');
+		expect(save).toHaveBeenCalledOnce();
+	});
+});
+
+describe('a route whose stops changed since its path was made', () => {
+	const computed = { fr: 'Pour l’enregistrer, recalculez-le', en: 'To save it, compute it again' };
+	const traced = {
+		fr: 'Pour enregistrer cette trace, importez-la',
+		en: 'To save this trace, import it again'
+	};
+	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(traced, lang, route);
+
+	it('says to import a trace again beside a button that cannot be clicked, until the stops are back', async () => {
+		const save = vi.fn(() => Response.json({ routes: [] }, { status: 201 }));
+		const route = await tracedRoute(save);
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: true, disabled: true });
+		}
+		expect(signedInPanel('en', route)).toContain('aria-describedby="route-save-outdated"');
+		expect(saveFormSays(computed, 'en', route).says).toBe(false);
+		await route.saveCurrentRoute('Loop');
+		expect(save).not.toHaveBeenCalled();
+
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+		await route.saveCurrentRoute('Loop');
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('says to compute again a route that is not an imported trace', async () => {
+		const route = await tracedRoute(() => Response.json({ routes: [] }, { status: 201 }));
+		route.plan = { ...route.plan!, engine: 'ign' };
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveFormSays(computed, lang, route)).toEqual({ says: false, disabled: false });
+		}
+		route.addStop();
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveFormSays(computed, lang, route)).toEqual({ says: true, disabled: true });
+			expect(saveForm(lang, route).says).toBe(false);
+		}
+	});
+
+	it('says nothing while it is being computed, the button still greyed', async () => {
+		const route = await tracedRoute(() => Response.json({ routes: [] }, { status: 201 }));
+		route.swapEndpoints();
+		const computing = route.computeRoute();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: true });
+		}
+		await computing;
 	});
 });

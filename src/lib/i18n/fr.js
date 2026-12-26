@@ -675,6 +675,13 @@ export default {
 	'mountain.section': 'Coupe d’altitude',
 	'mountain.noSection': 'Altitudes du domaine inconnues.',
 	'mountain.model': 'modèle du {date}',
+	'mountain.modelStopped': 'modèle arrêté au {date}',
+	'mountain.modelListStopped':
+		'Le modèle de neige de Météo-France n’a plus de nouveau jour depuis le {date} : ses hauteurs ne sont plus affichées.',
+	'mountain.measures':
+		'Relevés des postes de Météo-France proches, chacun à son altitude : ni le domaine, ni une piste.',
+	'mountain.measureAt': 'poste {name} ({m}), à {km} km, le {date}',
+	'mountain.measuresNone': 'Aucun relevé récent près de ce domaine.',
 	'mountain.modelList': 'Neige du modèle de Météo-France du {date}, au pied → au sommet.',
 	'mountain.foot': 'Pied {m}',
 	'mountain.top': 'Sommet {m}',
@@ -1387,7 +1394,7 @@ export default {
 	'account.logout': 'Se déconnecter',
 	'account.delete': 'Supprimer le compte',
 	'account.deleteHelp':
-		'Supprime tout de suite le compte, son adresse, ses passkeys, ses sessions et ses zones. Les sauvegardes de la base l’oublient sous 7 jours.',
+		'Supprime tout de suite le compte, son adresse, ses passkeys, ses sessions et ses zones. Les sauvegardes de chaque jour l’oublient sous 7 jours ; une copie faite à part peut durer plus.',
 	'account.deleteConfirm': 'Je veux supprimer mon compte',
 	'account.deleteMissing': 'Cochez la case pour confirmer.',
 	'privacy.title': 'Confidentialité',
@@ -1883,6 +1890,10 @@ export default {
 	'start.uv': 'Indice UV',
 	'start.days': 'Les jours',
 	'start.touchDay': 'toucher un jour',
+	'start.heavyNight': 'Nuit pluvieuse {night}, environ {v}',
+	'start.heavyNights': 'Nuits pluvieuses {nights}',
+	'start.nightOf': 'de {from} à {to}',
+	'start.nightMm': '{night} (environ {v})',
 	'start.hours': 'Heure par heure',
 	'start.touchHour': 'toucher une heure',
 	'start.nowT': '{t}° maintenant',
@@ -2140,6 +2151,11 @@ export default {
 	'route.savedSave': 'Enregistrer ce trajet',
 	'route.savedSaving': 'Enregistrement…',
 	'route.savedCannotSave': 'Cet aperçu temporaire ne peut pas être enregistré.',
+	'route.savedLacksStops': 'Pour enregistrer ce trajet, choisissez son départ et son arrivée.',
+	'route.savedOutdated':
+		'Ce trajet a changé depuis son calcul. Pour l’enregistrer, recalculez-le, sans laisser d’étape vide.',
+	'route.savedOutdatedTrace':
+		'Les étapes ne sont plus celles de la trace importée. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.',
 	'route.saveErr.full': 'Vous avez déjà le nombre maximal de trajets. Supprimez-en un, puis réessayez.',
 	'route.saveErr.invalid':
 		'Le serveur de Vigie a refusé ce trajet : il ne peut pas être enregistré tel quel.',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	heavyNightWords,
 	homeAlerts,
 	homeDays,
 	rainBarWidth,
@@ -129,6 +130,31 @@ describe('rainQuarters', () => {
 	});
 });
 
+describe('heavyNightWords', () => {
+	const nights = (...mm: (number | null)[]) =>
+		mm.map((heavyNightMm, i) => ({ date: `2026-12-${26 + i}`, heavyNightMm }));
+
+	it('names the two days of the night and about how much', () => {
+		const days = nights(null, null, null, 11.2, null);
+		expect(heavyNightWords(days, 'fr')).toBe('Nuit pluvieuse de mardi à mercredi, environ 11\u00a0mm');
+		expect(heavyNightWords(days, 'en')).toBe('Rainy night from Tuesday to Wednesday, about 11\u00a0mm');
+	});
+
+	it('puts several nights in one sentence, over the end of a month too', () => {
+		expect(heavyNightWords(nights(2.5, null, null, 11.2, null, 20), 'fr')).toBe(
+			'Nuits pluvieuses de samedi à dimanche (environ 3\u00a0mm), de mardi à mercredi (environ 11\u00a0mm) et de jeudi à vendredi (environ 20\u00a0mm)'
+		);
+		expect(heavyNightWords(nights(null, null, null, 11.2, null, 20), 'en')).toBe(
+			'Rainy nights: Tuesday to Wednesday (about 11\u00a0mm) and Thursday to Friday (about 20\u00a0mm)'
+		);
+	});
+
+	it('says nothing without a heavy night', () => {
+		expect(heavyNightWords(nights(null, null), 'fr')).toBeNull();
+		expect(heavyNightWords([], 'fr')).toBeNull();
+	});
+});
+
 describe('homeDays', () => {
 	const day = (date: string, extra: Partial<PointWeather['daily'][number]> = {}) => ({
 		date,
@@ -147,7 +173,7 @@ describe('homeDays', () => {
 		daily: [
 			day('2026-12-18'),
 			day('2026-12-19', { snowfallCm: 0.1, gustMaxKmh: 27.7, windDeg: 153 }),
-			day('2026-12-20', { rainMm: 20 }),
+			day('2026-12-20', { rainMm: 20, heavyNightMm: 12 }),
 			day('2026-12-21')
 		]
 	} as unknown as PointWeather;
@@ -163,9 +189,21 @@ describe('homeDays', () => {
 			windDeg: 153,
 			windMaxKmh: 12
 		});
-		expect(out[1]).toMatchObject({ snowCm: null, gustMaxKmh: null });
+		expect(out[1]).toMatchObject({ snowCm: null, gustMaxKmh: null, heavyNightMm: 12 });
+		expect(out[0].heavyNightMm).toBeNull();
 		expect(rainShare(out, 10)).toBe(0.5);
 		expect(rainShare(out, null)).toBe(0);
+	});
+
+	it('tells the night of a day until midnight at the place, then no more', () => {
+		const wet = {
+			...w,
+			daily: w.daily.map((d) => ({ ...d, heavyNightMm: d.date === '2026-12-19' ? 11 : null }))
+		};
+		const midnight = Date.UTC(2026, 11, 19, 23) / 1000; // UTC+1
+		const said = (at: number) => heavyNightWords(homeDays(wet, at, 'fr'), 'fr');
+		expect(said(midnight - 600)).toMatch(/^Nuit pluvieuse de samedi à dimanche/);
+		expect(said(midnight + 600)).toBeNull();
 	});
 
 	it('does not call tomorrow today when the answer has no temperature for today', () => {

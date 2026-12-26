@@ -384,6 +384,20 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point keeps the rain of a night only when the API calls it heavy`() {
+    val p =
+      VigieParser.point(
+        """
+        {"server_utc": 1795778400, "utc_offset_s": 3600,
+         "daily": [{"date": "2026-11-27", "night_rain": {"rain_mm": 11.2, "peak_mm_h": 3.1, "heavy": true}},
+                   {"date": "2026-11-28", "night_rain": {"rain_mm": 6.0, "peak_mm_h": 1.2, "heavy": false}},
+                   {"date": "2026-11-29"}, {"date": "2026-11-30", "night_rain": null}]}
+        """
+      )
+    assertEquals(listOf(11.2, null, null, null), p.days.map { it.heavyNightMm })
+  }
+
+  @Test
   fun `point reads the weather code of each hour and the passes of the moon`() {
     val p =
       VigieParser.point(

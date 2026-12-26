@@ -28,6 +28,9 @@ class TownPickerTest {
     assertEquals("Plouharnel", TownPicker.candidate(props("class" to "village", "name" to "Plouharnel"), 47.6, -3.11, 9.0)?.name)
     assertNull(TownPicker.candidate(props("class" to "hamlet", "name" to "Kerlescan"), 47.59, -3.06, 14.0))
     assertNull(TownPicker.candidate(props("class" to "state", "name" to "Bretagne"), 48.0, -3.0, 6.0))
+    // Without a zoom, every town of a tile, with the zoom it is named from.
+    assertEquals(9.0, TownPicker.candidate(props("class" to "village", "name" to "Plouharnel"), 47.6, -3.11)!!.from, 0.0)
+    assertEquals(9.0, TownPicker.candidate(props("txt_typo" to "TYPO_A_5", "texte" to "Carnac"), 47.584, -3.078)!!.from, 0.0)
   }
 
   @Test
@@ -42,15 +45,6 @@ class TownPickerTest {
   }
 
   @Test
-  fun `the most important first, a pill that would touch one kept left out`() {
-    data class T(val name: String, val x: Float, val y: Float)
-    val list = listOf(T("Vannes", 100f, 100f), T("Auray", 130f, 110f), T("Carnac", 100f, 160f), T("Quiberon", 220f, 100f))
-    val kept = TownPicker.layout(list, { TownPicker.At(it.x, it.y) }, { TownPicker.pillWidth(null, it.name) })
-    // Auray's pill would lie over Vannes'; Carnac is under it, Quiberon beside it.
-    assertEquals(listOf("Vannes", "Carnac", "Quiberon"), kept.map { it.name })
-  }
-
-  @Test
   fun `a pill is as wide as what it shows, or as its name`() {
     val r = TownReading("couvert", 13.2, null, 0.5, 47.2, 184.0, true)
     assertEquals(132f, TownPicker.pillWidth(r, "Carnac"), 0f)
@@ -59,37 +53,26 @@ class TownPickerTest {
   }
 
   @Test
-  fun `the pills as GeoJSON, their town and order with them`() {
+  fun `the pills as GeoJSON, their town with them and the class of their order`() {
     val town = TownInView("Carnac@47.584,-3.078", "Carnac", 47.584, -3.078, 1_010_990.0)
     val json = Json.parseToJsonElement(TownPicker.features(listOf(TownPill(town, TownReading("couvert", 13.2, null, 0.5, 47.2, 184.0, true))))) as JsonObject
     val f = (json["features"] as JsonArray).single() as JsonObject
     val p = f["properties"] as JsonObject
     assertEquals("Carnac", p["name"]!!.jsonPrimitive.content)
     assertEquals("vigie-town:couvert:13:-:0,5:47:185:Carnac", p["image"]!!.jsonPrimitive.content)
-    assertEquals("1010990.0", p["order"]!!.jsonPrimitive.content)
     assertEquals("[-3.078,47.584]", (f["geometry"] as JsonObject)["coordinates"].toString())
-  }
-
-  @Test
-  fun `a pill is read beside the cards of a phone held sideways, never under them nor under the search`() {
-    // A phone held sideways, 891 x 411 dp at 3.5: the search and the chips above 120 dp, the rain's card right from 470 dp
-    // and 230 dp down, the legend and the credits left to 380 dp and from 270 dp down.
-    val d = 3.5f
-    val covers =
-      listOf(
-        TownPicker.Cover(-1e6f, -1e6f, 1e6f, 120 * d),
-        TownPicker.Cover(470 * d, 230 * d, 883 * d, 403 * d),
-        TownPicker.Cover(8 * d, 270 * d, 380 * d, 403 * d),
-      )
-    fun ok(x: Float, y: Float) = TownPicker.readable(TownPicker.At(x, y), 80f, 891f, 411f, covers, d)
-    // Above the legend and left of the card: the band left free on this screen, which the pile of before left empty.
-    assertEquals(true, ok(300f, 220f))
-    assertEquals(true, ok(600f, 200f))
-    assertEquals(false, ok(600f, 300f))
-    assertEquals(false, ok(200f, 320f))
-    assertEquals(false, ok(300f, 140f))
-    // Off the map.
-    assertEquals(false, ok(900f, 220f))
-    assertEquals(false, ok(-5f, 220f))
+    // Its weather not read yet: the picture of its name alone.
+    assertEquals(true, "\"image\":\"vigie-town-name:Carnac\"" in TownPicker.features(listOf(TownPill(town, null))))
+    // Of two that touch, MapLibre keeps the lowest class: a capital, a city, a town, a village, then the ski areas and the beaches; no
+    // more keys than that.
+    fun cls(order: Double) =
+      Regex("\"class\":(\\d+)").find(TownPicker.features(listOf(TownPill(town.copy(order = order), null))))!!.groupValues[1].toInt()
+    val classes = listOf(990.0, 1_000_010.0, 1_010_010.0, 1_020_010.0, TownPicker.BEACH_ORDER).map(::cls)
+    assertEquals(classes.sorted().distinct(), classes)
+    assertEquals(cls(1_020_010.0), cls(1_020_990.0))
+    assertEquals(cls(TownPicker.SKI_ORDER), cls(TownPicker.BEACH_ORDER))
+    // In a class, it keeps the last it was given: the first to come in is written last.
+    val both = TownPicker.features(listOf(TownPill(town.copy(name = "Vannes"), null), TownPill(town, null)))
+    assertEquals(true, both.indexOf("vigie-town-name:Carnac") < both.indexOf("vigie-town-name:Vannes"))
   }
 }

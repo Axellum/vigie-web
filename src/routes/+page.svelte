@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { modelStopped } from '#lib/snowMeasures.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { LazyComponent } from '#lib/lazy.svelte.js';
 
@@ -2685,7 +2686,7 @@
 						<SkiAreaCard
 							{lang}
 							area={selectedSkiArea}
-							modelDate={skiSummary?.modelDate ?? null}
+							modelDate={skiSummary && !modelStopped(skiSummary) ? skiSummary.modelDate : null}
 							attribution={skiSummary?.attribution}
 							note={skiSummary?.note}
 							hasPistes={skiPilotIds.has(selectedSkiArea.id)}

@@ -27,8 +27,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   when turned on in its menu, the site's wind measured `GET /data/wind.json?bbox=` (whole degrees around the
   view, again after 6 minutes) and rain radar `GET /data/radar.json?area=` with its tiles `GET /data/radar/…` (again
   after 5 minutes), on France with the rain nowcast PIAF of the next hour `GET /data/radar/france/nowcast` and its
-  tiles `GET /data/radar/france/nowcast/tiles/…` (asked with the radar), all Météo-France's, never `/v1/point`; unless turned off there, the weather of the towns in view,
-  `GET /data/towns.json?at=` (the cells of the site's grid the towns fall in, 40 at most a request, again after a
+  tiles `GET /data/radar/france/nowcast/tiles/…` (asked with the radar), all Météo-France's, never `/v1/point`; unless turned off there, the weather « now » of every
+  town of the site's list in one answer, `GET /data/towns-now.json` (about 70 kB, again after 5 minutes; it says nothing of where the
+  map looks), and `GET /data/towns.json?at=` for the towns in view it does not hold, for the other moments, and once an opening for the
+  view at hand, which the phone keeps (the cells of the site's grid the towns fall in, 40 at most a request, again after a
   quarter of an hour); when turned on, the forecast wind of the hour, `GET /data/wind-field.json` (again after 10
   minutes or when the hour turns) and the images of the grids the view needs, `GET /data/wind-field/…` (the world's
   always, Europe's and France's once close enough, each read once), drawn as trails only while the map is shown; when
@@ -87,7 +89,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   over a whole day, the hours of sunshine under the icon), each column tinted by its sky (« Lueur »: a day's share of
   sunshine over its daylight when the answer gives it). The icons are the card's SVG, copied by
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
-  line also reads, come from another answer the app does not read yet.
+  line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
+  nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
@@ -166,8 +169,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
-  joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
+  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
+  waters of its pill, its waves, its water, its UV, the class of its bathing water; `BeachPartView`), nothing of the sea
+  for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
+  follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
   where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill
   with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
@@ -185,7 +190,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   carry their own hours or range, and a touch on one opens its curve. The bar at the foot says it in one sentence, with the
   key, ▶ and the slider (hour by hour, two days). Its « i » opens the page of the menu: what the weather adds at the tide
   gauges, why the tide is this strong (the Moon and the Sun seen from above) and two weeks of estimated coefficients,
-  which are not the official ones of the SHOM. While the tides are drawn the other layers step back, « Les remettre »
+  which are not the official ones of the SHOM. While the tides are drawn the other layers but the towns step back, « Les remettre »
   brings them back, and none of the choices kept on the phone change; turned on from close, the map steps back to show a
   whole sea. Everything is worked out on the phone from the grid (FES2022, AVISO), away from the main thread.
 - The hours tab: for today, the 24 hours from now; for the next two days, from 6 h. Rows: sky, temperature, rain and
@@ -490,6 +495,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/map/SeaMapViewModel.kt` | the sea map's state: the base map chosen and kept, each read once, the pins again after 10 minutes, the activity, the search, the sheet and what it reads |
 | `ui/map/SeaMapScreen.kt` | the sea map: MapLibre's view and its life, the search, the base maps, the activities, the legend, the position, the credits, the sheet, its star and its note |
 | `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the pills of the followed places, what a touch finds |
+| `ui/map/TownPool.kt`, `TownsOnMap.kt` | which towns have a pill, from which zoom, whatever the view (tested on the JVM); the towns read from the tiles and laid out while the map moves |
 | `data/TideField.kt`, `TideWave.kt` | the grid of the tide model and its metadata, read and checked; the tide worked out from it: the state of the sea, the next high water, the range (tested on the JVM) |
 | `data/MoonSun.kt` | where the Moon and the Sun are, and the Moon's distance and phase (tested on the JVM) |
 | `data/TidePorts.kt` | the ten ports of the map of the tides: their hours, the tide gauges, the estimated coefficients (tested on the JVM) |

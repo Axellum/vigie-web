@@ -601,6 +601,12 @@ class SeaMapReader(
   /** The high and low waters of the ports, the gauges and the coefficients (`/data/tide-ports.json`), on the site: one answer for all. */
   suspend fun tidePorts(): TidePortsData = TidePorts.parse(fetch("$siteUrl/data/tide-ports.json"))
 
+  /** The weather « now » of every town of the site's list, in one answer (about 70 kB); an [Exception] when it cannot be read. */
+  suspend fun townsNow(): Map<TownCell, TownNowRow> {
+    val text = fetch("$siteUrl/data/towns-now.json")
+    return onDisk { TownWeather.summary(text) }
+  }
+
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
   suspend fun towns(cells: List<TownCell>): TownsAnswer {
     val text = fetch(TownWeather.url(siteUrl, cells))
@@ -620,6 +626,22 @@ class SeaMapReader(
     try {
       val raw = fetch("$siteUrl/data/town-places.json?kind=${kind.wire}")
       onDisk { TownWeather.places(raw, kind) }
+    } catch (err: kotlinx.coroutines.CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      null
+    }
+
+  /** The turns of the sea at every beach of France (`/data/beach-tides.json`), on the site; null when they cannot be read. */
+  suspend fun beachTides(): PlaceStates<List<TideExtreme>>? = placeStates("beach-tides.json", PlaceMarks::tides)
+
+  /** The snow of the day of every ski area (`/data/ski.json`), on the site; null when it cannot be read. */
+  suspend fun skiSnow(): PlaceStates<SnowMark>? = placeStates("ski.json", PlaceMarks::snow)
+
+  private suspend fun <T> placeStates(file: String, parse: (String) -> PlaceStates<T>?): PlaceStates<T>? =
+    try {
+      val raw = fetch("$siteUrl/data/$file")
+      onDisk { parse(raw) }
     } catch (err: kotlinx.coroutines.CancellationException) {
       throw err
     } catch (err: Exception) {
