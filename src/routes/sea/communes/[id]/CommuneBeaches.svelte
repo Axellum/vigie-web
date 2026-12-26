@@ -49,9 +49,9 @@
 	// --- the sea: one reading for the whole page ------------------------------------------------------------------------------
 	/** A page kept open reads the sea again: waves of the morning are not those of the evening. */
 	const SEA_AGAIN_S = 3600;
-	/** A reading that failed is tried again sooner: a computer that wakes up has no network yet. */
+	/** Without a network, as on a computer that wakes up, the sea is tried again sooner. Not after an answer: the server counts its readings. */
 	const SEA_RETRY_MS = 60_000;
-	let failed = $state(0);
+	let offline = $state(0);
 	let sea = $state<PointWeather | 'loading' | null>('loading');
 	let seaFor: string | null = null;
 	const opened = Math.floor(Date.now() / 1000);
@@ -60,7 +60,7 @@
 	$effect(() => {
 		const at = seaAt;
 		void turn;
-		void failed;
+		void offline;
 		// Read again at the same place, the last values stay until the answer, which takes them away when it fails.
 		if (seaFor !== (at?.id ?? null) || !at) sea = at ? 'loading' : null;
 		seaFor = at?.id ?? null;
@@ -72,11 +72,11 @@
 			signal: AbortSignal.timeout(20_000)
 		})
 			.then((r) => (r.ok ? (r.json() as Promise<PointWeather>) : null))
-			.catch(() => null)
-			.then((w) => {
+			.then((w) => !gone && (sea = w))
+			.catch((e) => {
 				if (gone) return;
-				sea = w;
-				if (!w) retry = setTimeout(() => failed++, SEA_RETRY_MS);
+				sea = null;
+				if (e instanceof TypeError) retry = setTimeout(() => offline++, SEA_RETRY_MS);
 			});
 		return () => {
 			gone = true;

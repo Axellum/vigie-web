@@ -188,18 +188,35 @@ test('waves the answer leaves out are said, and those of a page kept open are re
 	expect(asked).toBe(2);
 });
 
-test('a reading of the sea that failed is tried again a minute later', async ({ page }) => {
+test('without a network the sea is tried again a minute later', async ({ page }) => {
 	await page.clock.install();
 	let asked = 0;
-	await page.route('**/data/point.json**', (r) =>
-		(asked += 1) === 1 ? r.fulfill({ status: 503, body: '{}' }) : r.continue()
-	);
+	await page.route('**/data/point.json**', (r) => ((asked += 1) <= 2 ? r.abort() : r.continue()));
 	await page.goto(`${HOSSEGOR}#la-graviere-0480`);
 	await expect(sheet(page)).toContainText('Les vagues de cette plage ne sont pas disponibles');
 	expect(asked).toBe(1);
 	await page.clock.fastForward('01:05');
+	await expect.poll(() => asked).toBe(2);
+	await page.clock.runFor(500); // the second failure is heard
+	await page.clock.fastForward('01:05');
 	await expect(sheet(page).locator('[data-fact="waves"]')).toBeVisible();
-	expect(asked).toBe(2);
+	expect(asked).toBe(3);
+});
+
+test('a sea the server cannot give is not asked again before an hour', async ({ page }) => {
+	await page.clock.install();
+	let asked = 0;
+	await page.route('**/data/point.json**', (r) => {
+		asked += 1;
+		return r.fulfill({ status: 503, body: '{}' });
+	});
+	await page.goto(`${HOSSEGOR}#la-graviere-0480`);
+	await expect(sheet(page)).toContainText('Les vagues de cette plage ne sont pas disponibles');
+	await page.clock.fastForward('10:00');
+	await page.clock.runFor(500);
+	expect(asked).toBe(1);
+	await page.clock.fastForward('55:00');
+	await expect.poll(() => asked).toBe(2);
 });
 
 test('the keyboard opens and closes a card, and its address opens it directly', async ({ page }) => {
