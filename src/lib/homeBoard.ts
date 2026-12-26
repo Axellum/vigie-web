@@ -7,7 +7,7 @@ import { translator, type Lang } from './i18n';
 import { rounded } from './rounded';
 import type { Level, PointWeather, WarningSummary } from './types';
 import { dayColumns, type DayColumn, type RainBar } from './widget/board';
-import { wetDay } from './widget/stripTones';
+import { saidDry, wetDay } from './widget/stripTones';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -156,9 +156,18 @@ export function rainShare(days: HomeDay[], mm: number | null): number {
 	return top > 0 && num(mm) ? Math.min(1, mm / top) : 0;
 }
 
-/** What the tile of a day says of its rain: its amount, that it is dry, or nothing (unknown, or a day of snow with hardly any water). */
-export const rainSaid = (d: Pick<HomeDay, 'mm' | 'snowCm'>): 'amount' | 'dry' | null =>
-	wetDay(d.mm) ? 'amount' : num(d.mm) && !(num(d.snowCm) && d.snowCm > 0) ? 'dry' : null;
+/**
+ * What the tile of a day says of its rain: its amount, that it is dry, or nothing (unknown, a day of snow with hardly any water, or
+ * no amount beside a high chance of rain, which speaks alone).
+ */
+export const rainSaid = (
+	d: Pick<HomeDay, 'mm' | 'snowCm' | 'rainProbabilityPct'>
+): 'amount' | 'dry' | null =>
+	wetDay(d.mm)
+		? 'amount'
+		: saidDry(d.mm, d.rainProbabilityPct) && !(num(d.snowCm) && d.snowCm > 0)
+			? 'dry'
+			: null;
 
 /**
  * The width of a day's rain bar, in whole percent of the widest rain of the days; null for a day without one. A bar on the
