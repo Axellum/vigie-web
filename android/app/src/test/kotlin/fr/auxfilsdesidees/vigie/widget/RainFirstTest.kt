@@ -64,21 +64,28 @@ class RainFirstTest {
   }
 
   @Test
-  fun `a shower to come is said by its hour, its end and its strength`() {
+  fun `a shower to come is said by about when it starts, its margin and its strength, never its end`() {
     val l = RainFirst.rain(view(rates(0.0, 0.0, .4, 1.1, 2.4, 9.0, 3.6, 2.1, .9, .3)))
-    assertEquals(listOf("Pluie à", "15 h 55", "jusqu’à 16 h 35"), l.words())
-    assertEquals(listOf("forte à 16 h 10", "finie à 16 h 35"), l.notes.map { it.plain() })
+    assertEquals(listOf("Pluie vers", "16 h", "± 15 min"), l.words())
+    assertEquals(listOf("pluie forte"), l.notes.map { it.plain() })
     assertEquals(listOf("maint.", "16 h 15", "16 h 45"), l.marks.map { it.text.plain() })
     assertTrue(l.wet)
     assertEquals(12, l.bars.size)
-    // Drawn again when it starts: « Pluie à 15 h 55 » is over then.
+    // Drawn again when the drops before it start, at 15:55.
+    assertEquals(now + 600, l.turns)
+  }
+
+  @Test
+  fun `drops alone are possible, at no time`() {
+    val l = RainFirst.rain(view(rates(0.0, 0.0, 0.3, 0.7)))
+    assertEquals(listOf("Quelques gouttes", "possibles", "dans l’heure"), l.words())
     assertEquals(now + 600, l.turns)
   }
 
   @Test
   fun `a dry step of five minutes does not end a shower, ten minutes do`() {
-    assertEquals("jusqu’à 16 h 10", RainFirst.rain(view(rates(0.0, 0.5, 0.5, 0.0, 0.5))).tail.plain())
-    assertEquals("jusqu’à 16 h", RainFirst.rain(view(rates(0.0, 0.5, 0.5, 0.0, 0.0, 0.5))).tail.plain())
+    assertEquals("16 h 10", RainFirst.rain(view(rates(0.5, 0.5, 0.5, 0.0, 0.5))).big.plain())
+    assertEquals("16 h", RainFirst.rain(view(rates(0.5, 0.5, 0.5, 0.0, 0.0, 0.5))).big.plain())
   }
 
   @Test
@@ -94,7 +101,7 @@ class RainFirstTest {
   @Test
   fun `a rain that goes on past the hour has no made-up end`() {
     val l = RainFirst.rain(view(List(12) { if (it < 6) 0.0 else 1.0 }))
-    assertEquals(listOf("Pluie à", "16 h 15", "encore à 16 h 45"), l.words())
+    assertEquals(listOf("Pluie vers", "16 h 15", "± 20 min"), l.words())
   }
 
   @Test
@@ -256,7 +263,7 @@ class RainFirstTest {
   @Test
   fun `the hours are written in English too`() {
     LangRes.english()
-    assertEquals(listOf("Rain at", "15:55", "until 16:10"), RainFirst.rain(view(rates(0.0, 0.0, 1.0, 1.0, 1.0))).words())
+    assertEquals(listOf("Rain around", "15:55", "± 15 min"), RainFirst.rain(view(rates(0.0, 0.0, 1.0, 1.0, 1.0))).words())
     assertEquals(listOf("Dry until", "18:00", "then rain"), RainFirst.rain(view(rates(), rainAt = 3..4)).words())
   }
 

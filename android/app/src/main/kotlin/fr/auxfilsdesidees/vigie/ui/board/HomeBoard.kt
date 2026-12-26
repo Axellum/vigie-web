@@ -505,12 +505,52 @@ object HomeBoard {
   /** [nextRainAt] as the tile writes it; empty when the forecast does not say. */
   fun nextRain(p: PointNow, now: Long, after: Long): String = nextRainAt(p, now, after)?.sentence.orEmpty()
 
+  /** A step of 5 minutes is announced as a rain on its way above this rate, mm/h: the API's own for its rain alerts, and the site's. */
+  const val RAIN_SAID_FROM_MM_H = 0.7
+
+  /**
+   * A rain on its way, as the site says it (`rainHeadOf`, vigie-web `src/lib/widget/board.ts`): its first step ([at]), the
+   * [minutes] to it to the nearest 5, and how far either way it is likely to start ([marginMin], measured on the 5-minute steps
+   * of metropolitan France against its rain gauges and radar: null elsewhere). [light]: no step is strong enough to be
+   * announced, a few drops are possible, at no time.
+   */
+  data class RainSaid(val at: Long, val minutes: Int, val marginMin: Int? = null, val light: Boolean = false) {
+    fun from(now: Long): Long = maxOf(now, at - (marginMin ?: 0) * 60L)
+
+    val to: Long
+      get() = at + (marginMin ?: 0) * 60L
+
+    /** It can start at any moment: under 5 minutes from now, a time would say more than is known. */
+    fun fromNow(now: Long): Boolean = at - (marginMin ?: 0) * 60L < now + 300
+
+    /** « probable d’ici 15 h 35 », « probable de 15 h 30 à 16 h 30 »; empty without a margin. */
+    fun window(now: Long, offsetS: Int): String =
+      when {
+        marginMin == null -> ""
+        fromNow(now) -> Lang.pick("probable d’ici ${hm(to, offsetS)}", "likely by ${hm(to, offsetS)}")
+        else -> Lang.pick("probable de ${hm(from(now), offsetS)} à ${hm(to, offsetS)}", "likely ${hm(from(now), offsetS)} to ${hm(to, offsetS)}")
+      }
+  }
+
+  /** The rain on its way in the nowcast; null when it rains now, when none comes, or without a nowcast. */
+  fun rainSaid(p: PointNow, now: Long): RainSaid? {
+    val first = nowcastFirst(p, now)?.takeIf { it > 0 } ?: return null
+    fun about(min: Int) = maxOf(5, (min / 5.0).roundToInt() * 5)
+    val bars = nowcastBars(p, now)
+    val fine = bars.firstOrNull()?.let { it.minutes == 5 && it.known } == true && p.rainSoon?.halfHour != true
+    val at = bars.firstOrNull { it.known && it.r > 0 && it.at > now }?.at ?: (now + first * 60L)
+    if (!fine) return RainSaid(at, about(first))
+    val said = bars.firstOrNull { it.at > now && it.r > RAIN_SAID_FROM_MM_H } ?: return RainSaid(at, about(first), light = true)
+    val min = ceil((said.at - now) / 60.0).toInt()
+    return RainSaid(said.at, about(min), if (min <= 16) 15 else if (min <= 36) 20 else 30)
+  }
+
   /**
    * The rain tile: its two lines, its bars (mm/h), and the hours written under them. [short] is the small widget's one
    * sentence for the same thing, when it says it shorter: a dry hour then a known next rain or end of the dry spell (« Pas de
-   * pluie » and « avant demain vers 9 h »), as the site's small widget.
+   * pluie » and « avant demain vers 9 h »), as the site's small widget. [window]: when the rain is likely to start, as parts (0 to 1) of the width of the bars.
    */
-  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>, val short: Pair<String, String>? = null)
+  data class RainTile(val head: String, val sub: String, val bars: List<Bar>, val marks: List<String>, val short: Pair<String, String>? = null, val window: Pair<Float, Float>? = null)
 
   private val STALE = Regex("""\(stale""", RegexOption.IGNORE_CASE)
 
@@ -521,26 +561,28 @@ object HomeBoard {
   /**
    * The tile, null without a nowcast. A reading older than half an hour (a copy kept without network) or flagged stale by the
    * API says nothing of the hour to come: « Pluie de l’heure non lue », as the rest of the app (`RainHour`). [clock]: the hour of
-   * the rain (« Pluie à 15 h 55 ») rather than the wait for it, which a picture left on the home screen makes false by the minute.
+   * the rain (« Pluie vers 15 h 55 ») rather than the wait for it, which a picture left on the home screen makes false by the minute.
    */
   fun rainTile(p: PointNow, now: Long, clock: Boolean = false): RainTile? {
     val first = nowcastFirst(p, now) ?: return null
     if (nowcastStale(p, now)) return RainTile(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
     val hour = nowcastBars(p, now)
     var bars = hour
-    val wet = hour.filter { it.r > 0 }
-    val snow = first >= 0 && kindAt(p, now, now + first * 60L) in SNOWY
-    val at = hour.firstOrNull { it.known && it.r > 0 && it.at > now }?.at ?: (now + first * 60L)
+    val said = rainSaid(p, now)
+    // The strength is that of the rain announced, not of the drops before it.
+    val wet = hour.filter { it.r > 0 && (said?.marginMin == null || it.at >= said.at) }
+    val snow = first >= 0 && kindAt(p, now, said?.at ?: now) in SNOWY
     var head =
-      if (clock && first > 0) (if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")) + Lang.pick(" à ", " at ") + hm(at, p.utcOffsetS)
+      if (said?.light == true) (if (snow) Lang.pick("Quelques flocons", "A few flakes") else Lang.pick("Quelques gouttes", "A few drops")) + Lang.pick(" possibles dans l’heure", " possible within the hour")
+      else if (clock && said != null) (if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")) + Lang.pick(" vers ", " around ") + hm(said.at, p.utcOffsetS)
       else if (Lang.en) when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "No rain in the next half hour" else "No rain in the next hour"
         first == 0 -> if (snow) "Snowing" else "Raining"
-        else -> if (snow) "Snow in $first${NBSP}min" else "Rain in $first${NBSP}min"
+        else -> if (snow) "Snow in about ${said?.minutes ?: first}${NBSP}min" else "Rain in about ${said?.minutes ?: first}${NBSP}min"
       } else when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "Pas de pluie dans la demi-heure" else "Pas de pluie dans l’heure"
         first == 0 -> if (snow) "Il neige" else "Il pleut"
-        else -> if (snow) "Neige dans $first${NBSP}min" else "Pluie dans $first${NBSP}min"
+        else -> if (snow) "Neige dans environ ${said?.minutes ?: first}${NBSP}min" else "Pluie dans environ ${said?.minutes ?: first}${NBSP}min"
       }
     // The amount of the rain under way where AROME-PI gives it; after a dry hour, AROME-PI's next rain within its six hours, its
     // quarter hours for bars (the card's tile since vigie-api #167 and #195).
@@ -548,7 +590,8 @@ object HomeBoard {
     val hourEnd = hour.lastOrNull()?.takeIf { hour[0].known }?.let { it.at + it.minutes * 60L } ?: (now + 3600)
     var short: Pair<String, String>? = null
     val sub =
-      if (wet.isNotEmpty()) {
+      if (said?.light == true) ""
+      else if (wet.isNotEmpty()) {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
         val sh = nextShower(p, now, now)
@@ -581,7 +624,15 @@ object HomeBoard {
     val marks =
       if (bars.isNotEmpty() && bars[0].known) listOf(0, (bars.size - 1) / 2, bars.size - 1).distinct().map { hm(bars[it].at, p.utcOffsetS) }
       else emptyList()
-    return RainTile(head, sub, bars, marks, short)
+    val window =
+      said?.takeIf { it.marginMin != null && bars === hour }?.let { s ->
+        val start = hour[0].at
+        val span = (hourEnd - start).toFloat()
+        ((s.from(now) - start) / span).coerceIn(0f, 1f) to ((s.to - start) / span).coerceIn(0f, 1f)
+      }
+    // The wait goes with its window, before the strength; the hour of a widget stands alone, there is no room for it.
+    val words = if (clock) sub else listOf(said?.window(now, p.utcOffsetS).orEmpty(), sub).filter { it.isNotEmpty() }.joinToString(" · ")
+    return RainTile(head, words, bars, marks, short, window)
   }
 
   // ----------------------------------------------------------------------------------------------------------- season

@@ -76,7 +76,7 @@ object RainFirst {
   }
 
   /**
-   * One thing said large: [lead] (« Pluie à »), [big] (« 15 h 55 »), [tail] (« jusqu’à 16 h 35 »). [notes] stand beside it when
+   * One thing said large: [lead] (« Pluie vers »), [big] (« 15 h 55 »), [tail] (« ± 15 min »). [notes] stand beside it when
    * the widget is two rows tall. [bars] (mm/h, 0 dry) and [marks] are the rain drawn under it, none when nothing is known.
    */
   data class Headline(
@@ -188,9 +188,12 @@ object RainFirst {
     val end = hour.last().let { it.at + it.minutes * 60L }
     // Measured by the radar while the late steps are still dry: it rains from now.
     val firstWet = hour.indexOfFirst { it.r > 0 }.let { if (raining || it < 0) 0 else it }
-    val start = if (raining) now else maxOf(now, hour[firstWet].at)
-    var stop = hour[firstWet].at + hour[firstWet].minutes * 60L
-    for (b in hour.drop(firstWet + 1)) if (b.r > 0 && b.at - stop <= SPELL_GAP_S) stop = b.at + b.minutes * 60L
+    // The rain announced is the one of the app's tile: its first step strong enough, never the drops before it.
+    val said = if (raining) null else HomeBoard.rainSaid(p, now)
+    val main = said?.let { s -> hour.indexOfFirst { it.at == s.at } }?.takeIf { it >= 0 } ?: firstWet
+    val start = if (raining) now else maxOf(now, hour[main].at)
+    var stop = hour[main].at + hour[main].minutes * 60L
+    for (b in hour.drop(main + 1)) if (b.r > 0 && b.at - stop <= SPELL_GAP_S) stop = b.at + b.minutes * 60L
     val open = stop >= end
     val snow = snowAt(p, now, start)
     val what = if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")
@@ -203,18 +206,35 @@ object RainFirst {
       val said = HomeBoard.intensity(p.rainSoon?.radarRate ?: 0.0).let { Lang.pick("$it, vue au radar", "$it, seen by the radar") }
       return Headline(what, Lang.pick("en cours", "now"), said, listOf(said), hour.map { it.r }, marks, wet = true, tone = "rain", tap = tap(true), turns = p.rainSoon?.radarUtc?.let { it + RainNowcast.MEASURED_FOR_S + 1 })
     }
-    val peak = hour.filter { it.at < stop }.maxByOrNull { it.r }?.takeIf { it.r > 0 }
+    // What is shown is over when the first wet step starts.
+    val begins = maxOf(now, hour[firstWet].at)
+    if (said?.light == true)
+      return Headline(
+        if (snow) Lang.pick("Quelques flocons", "A few flakes") else Lang.pick("Quelques gouttes", "A few drops"),
+        Lang.pick("possibles", "possible"),
+        Lang.pick("dans l’heure", "within the hour"),
+        bars = hour.map { it.r },
+        marks = marks,
+        wet = true,
+        tone = "rain",
+        tap = tap(true),
+        short = if (snow) Lang.pick("Flocons", "Flakes") else Lang.pick("Gouttes", "Drops"),
+        turns = begins,
+      )
+    val peak = hour.filter { (raining || it.at >= start) && it.at < stop }.maxByOrNull { it.r }?.takeIf { it.r > 0 }
     val strength = peak?.let { HomeBoard.intensity(it.r) }
     val peakNote =
       when {
         peak == null || strength == null -> null
-        RainRate.level(peak.r) == RainRate.Level.Light || peak.at <= now -> if (snow) Lang.pick("neige $strength", "$strength snow") else Lang.pick("pluie $strength", "$strength rain")
+        RainRate.level(peak.r) == RainRate.Level.Light || peak.at <= now || said?.marginMin != null -> if (snow) Lang.pick("neige $strength", "$strength snow") else Lang.pick("pluie $strength", "$strength rain")
         else -> Lang.pick("$strength à ${hm(peak.at, p)}", "$strength at ${hm(peak.at, p)}")
       }
     val endNote = if (open) Lang.pick("encore à ${hm(end, p)}", "still at ${hm(end, p)}") else Lang.pick("finie à ${hm(stop, p)}", "over by ${hm(stop, p)}")
     val (lead, big, tail) =
       when {
-        !raining -> Triple(Lang.pick("$what à", "$what at"), hm(start, p), if (open) endNote else Lang.pick("jusqu’à ${hm(stop, p)}", "until ${hm(stop, p)}"))
+        // How far from that hour it is likely to start; its end is not said, the nowcast does not know it.
+        said?.marginMin != null -> Triple(Lang.pick("$what vers", "$what around"), hm(start, p), "±${NBSP}${said.marginMin}${NBSP}min")
+        !raining -> Triple(Lang.pick("$what vers", "$what around"), hm(start, p), if (open) endNote else Lang.pick("jusqu’à ${hm(stop, p)}", "until ${hm(stop, p)}"))
         open -> Triple(Lang.pick("$what encore à", "$what still at"), hm(end, p), peakNote.orEmpty())
         else -> Triple(Lang.pick("$what jusqu’à", "$what until"), hm(stop, p), peakNote.orEmpty())
       }
@@ -223,14 +243,14 @@ object RainFirst {
       lead,
       big,
       tail,
-      notes = if (raining) listOfNotNull(peakNote) else listOfNotNull(peakNote, endNote),
+      notes = if (raining) listOfNotNull(peakNote) else listOfNotNull(peakNote, endNote.takeIf { said?.marginMin == null }),
       bars = hour.map { it.r },
       marks = marks,
       wet = true,
       tone = "rain",
       tap = tap(true),
       short = short,
-      turns = if (!raining) start else stop.takeIf { !open },
+      turns = if (!raining) begins else stop.takeIf { !open },
     )
   }
 
