@@ -156,7 +156,8 @@ internal object TownPicker {
 
   /**
    * The pills, the first to come in first, as GeoJSON: each one's picture, its town (to open its sheet when touched) and the class of
-   * its order. Of two that touch, MapLibre keeps the lowest class and, in a class, the last it was given: so they are written backwards.
+   * its order. Of two that touch, MapLibre keeps the lowest class and, in a class, the last it was given in a tile: so they are written
+   * backwards.
    */
   fun features(pills: List<TownPill>): String =
     JsonObject(
