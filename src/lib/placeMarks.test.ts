@@ -6,6 +6,7 @@ import {
 	franceZone,
 	pillLine,
 	placeSaid,
+	snowAt,
 	snowMark,
 	tideMark,
 	zoneOffset
@@ -32,8 +33,8 @@ const api = (over: Record<string, unknown> = {}) => ({
 	],
 	fields: ['place_id', 'lat', 'lon', 'curve'],
 	beaches: [
-		['beach-hossegor', 43.6641, -1.4437, 0],
-		['beach-capbreton', 43.6412, -1.4459, 0],
+		['beach-hossegor', 43.664, -1.444, 0],
+		['beach-capbreton', 43.641, -1.446, 0],
 		['beach-lake', 43.68, -1.41, null],
 		['beach-nice', 43.694, 7.26, 1]
 	],
@@ -41,15 +42,15 @@ const api = (over: Record<string, unknown> = {}) => ({
 	...over
 });
 const at = (h: number, m = 0) => START + h * 3600 + m * 60;
-const HOSSEGOR = { lat: 43.6641, lon: -1.4437 };
+const HOSSEGOR = { lat: 43.664, lon: -1.444 };
 
 describe('the tides of the beaches', () => {
 	it('are served without the identifiers nor the beaches of lakes, whatever the order of the fields', () => {
 		const answer = beachTidesFromApi(api());
 		expect(answer).toMatchObject({ usable: true, startUtc: START, attribution: 'Tide: test.' });
 		expect(answer.usable && answer.beaches).toEqual([
-			[43.6641, -1.4437, 0],
-			[43.6412, -1.4459, 0],
+			[43.664, -1.444, 0],
+			[43.641, -1.446, 0],
 			[43.694, 7.26, 1]
 		]);
 		const turned = api({
@@ -120,6 +121,25 @@ describe('the snow of a ski area', () => {
 		expect(line({ topDepthCm: 35 })).toBe('neige 35\u00a0cm');
 		expect(line({ topDepthCm: 0, snowFillRatio: 0 })).toBe('sans neige');
 		expect(pillLine('en', { lat: 46, lon: 6.7, snow: snowMark(area) })).toBe('snow 1.6\u00a0m');
+	});
+
+	it('keeps its peaks without the depth for another day, then for a model that stopped, and is not drawn past 15 days', () => {
+		const now = Date.UTC(2026, 11, 26, 12) / 1000;
+		const mark = snowMark(area);
+		const white = { fill: 0.62, topCm: null };
+		expect(snowAt(mark, '2026-12-25', now, now)).toEqual(mark);
+		expect(snowAt(mark, '2026-12-23', now, now + 6 * 3600)).toEqual(mark);
+		expect(snowAt(mark, '2026-12-25', now, now + 20 * 3600)).toEqual(white);
+		expect(snowAt(mark, '2026-12-25', now, null)).toEqual(white);
+		expect(snowAt(mark, '2026-12-22', now, now)).toEqual(white);
+		expect(snowAt(mark, '2026-12-11', now, now)).toEqual(white);
+		for (const day of ['2026-12-10', null]) expect(snowAt(mark, day, now, now)).toBeNull();
+		expect(snowAt(null, '2026-12-25', now, now)).toBeNull();
+	});
+
+	it('is said with the day of its model on a card', () => {
+		const said = placeSaid('fr', { lat: 46, lon: 6.7, snow: { ...snowMark(area), day: '2026-12-16' } });
+		expect(said).toBe('neige au sommet 1,6\u00a0m (modèle du 16 déc. 2026)');
 	});
 
 	it('is unknown outside the snow model, never bare', () => {

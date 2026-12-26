@@ -699,6 +699,8 @@
 	let townPicked = $state<TownInView | null>(null);
 	const TIP_W = 300;
 	const TIP_H = 290;
+	/** The line of a beach or a ski area in the short card: its tide or its snow. */
+	const TIP_SAID_H = 24;
 	function onTownHover(id: string | null, at: DOMRect | null) {
 		const town = id ? towns.towns.find((t) => t.id === id) : null;
 		if (!town || !at || !mapwrap || townPicked || !matchMedia('(hover: hover)').matches) {
@@ -711,13 +713,14 @@
 		void lazy.townTip.load();
 		void lazy.townCard.load();
 		const box = mapwrap.getBoundingClientRect();
+		const tall = TIP_H + (town.kind ? TIP_SAID_H : 0);
 		const x = at.left - box.left + at.width / 2 - TIP_W / 2;
 		const below = at.bottom - box.top + 8;
-		const above = below + TIP_H > box.height && at.top - box.top - 8 - TIP_H >= 0;
+		const above = below + tall > box.height && at.top - box.top - 8 - tall >= 0;
 		townHover = {
 			town,
 			left: Math.max(8, Math.min(x, box.width - TIP_W - 8)),
-			top: above ? at.top - box.top - 8 : Math.min(below, Math.max(8, box.height - TIP_H - 8)),
+			top: above ? at.top - box.top - 8 : Math.min(below, Math.max(8, box.height - tall - 8)),
 			above
 		};
 	}
@@ -2545,6 +2548,7 @@
 						{lang}
 						name={townHover.town.name}
 						placeKind={townHover.town.kind ?? null}
+						said={placeSaid(lang, towns.stateNow(townHover.town))}
 						weather={townHoverWeather}
 						now={towns.now}
 						{dark}
@@ -2600,6 +2604,8 @@
 						lon={townPicked.lon}
 						kind={townPicked.kind ?? null}
 						placeId={townPicked.placeId ?? null}
+						turns={towns.turns(townPicked)}
+						said={townPicked.kind === 'ski_area' ? placeSaid(lang, towns.stateNow(townPicked)) : null}
 						{dark}
 						warnings={townWarnings}
 						staleWarnings={townWarnings?.vigilances.length
@@ -2609,7 +2615,11 @@
 					/>
 				{:else}
 					<div class="card-wait town-wait">
-						<LazyNote code={lazy.townCard} {lang} warm={() => townPicked && warmTownCard(townPicked)} />
+						<LazyNote
+							code={lazy.townCard}
+							{lang}
+							warm={() => townPicked && warmTownCard(townPicked, towns.turns(townPicked) !== null)}
+						/>
 					</div>
 				{/if}
 			{/if}

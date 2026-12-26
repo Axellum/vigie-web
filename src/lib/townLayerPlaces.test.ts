@@ -18,6 +18,7 @@ const TIDES: BeachTidesAnswer = {
 };
 const SKI = {
 	status: 'ok',
+	modelDate: '2026-12-18',
 	areas: [{ id: 'ski-flaine-9f1e', snowModelStatus: 'available', snowFillRatio: 0.5, topDepthCm: 120 }],
 	attribution: 'Snow: test.'
 };
@@ -219,6 +220,24 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 		expect(layer.choices[6].kind).toBe('day');
 		expect(layer.pills![0].snow).toEqual({ fill: 0.5, topCm: null });
 		expect(layer.pills![1].tide).toBeNull();
+	});
+
+	it('says for the cards the tide and the snow of now whatever the moment shown, and no sea for a beach of a lake', async () => {
+		const lake = { ...BEACH, id: 'lake', lat: 45.8, lon: 6.1 };
+		const layer = layerAt(7, [AREA, BEACH, lake]);
+		expect(layer.turns(BEACH)).toBeNull();
+		layer.sync();
+		await flush();
+		layer.at = NOW_S + 5 * 3600;
+		expect(layer.stateNow(BEACH)).toMatchObject({ tide: { rising: true }, snow: null });
+		expect(layer.stateNow(AREA)).toMatchObject({
+			tide: null,
+			snow: { fill: 0.5, topCm: 120, day: '2026-12-18' }
+		});
+		expect(layer.stateNow(lake)).toMatchObject({ tide: null, snow: null });
+		expect(layer.turns(BEACH)).toMatchObject({ credit: 'Tide: test.' });
+		expect(layer.turns(BEACH)!.extremes[0].t).toBeLessThan(NOW_S); // the turn before now: the drawing needs it
+		expect([lake, AREA].map((t) => layer.turns(t))).toEqual([null, null]);
 	});
 
 	it('draws the pills without the tide while it cannot be read, and asks again 5 minutes later', async () => {

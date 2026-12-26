@@ -69,6 +69,18 @@ describe('the requests of the cards', () => {
 			townCardUrl({ lat: 43.4832, lon: -1.5586 }),
 			SURF_URL
 		]);
+		// A beach: the bathing sites beside it too, and its tide where the coefficient means something, unless it is one of a lake.
+		const asked = (lat: number, lon: number, bySea: boolean) => {
+			fetch.mockClear();
+			warmTownCard({ lat, lon, kind: 'beach' }, bySea);
+			return fetch.mock.calls.map(([url]) => url).filter((url) => url !== SURF_URL);
+		};
+		const sites = (lat: number) =>
+			`/data/sea-places.json?lat=${lat}&lon=-1.98&type=bathing&radius_km=2&limit=10`;
+		const card = (lat: number) => townCardUrl({ lat, lon: -1.98 });
+		expect(asked(46.7, -1.98, true)).toEqual([card(46.7), '/data/tides.json?lat=46.7&lon=-2', sites(46.7)]);
+		expect(asked(46.9, -1.98, false)).toEqual([card(46.9), sites(46.9)]);
+		expect(asked(43.7, 7.27, true)).toHaveLength(2);
 	});
 
 	it('asks for everything the card of a spot shows, the addresses the card reads', () => {

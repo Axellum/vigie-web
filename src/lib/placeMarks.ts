@@ -3,7 +3,7 @@
 // tides come from one answer of the API for every beach of France (`GET /v1/beaches/tides`), which the site serves without the
 // identifiers and the beaches of lakes as `/data/beach-tides.json`; the snow from `/data/ski.json`, which the site already had.
 // Pure functions, shared by the server and the page.
-import { clock, minus } from './format';
+import { calendarDay, clock, minus } from './format';
 import { translator, type Lang } from './i18n';
 import { HARDLY_ANY_M, portNow } from './tidePorts';
 import type { TideExtreme } from './tides';
@@ -81,6 +81,12 @@ export function beachTides(answer: BeachTidesAnswer): Map<string, TideExtreme[]>
 	return out;
 }
 
+/** The turns of the sea at a beach and who they come from, for its card. */
+export interface BeachTurns {
+	extremes: readonly TideExtreme[];
+	credit: string | null;
+}
+
 /** The sea at a beach at an instant: how full it is, from 0 (low water) to 1 (high water), and its next turn. */
 export interface TideMark {
 	full: number;
@@ -98,12 +104,36 @@ export function tideMark(extremes: readonly TideExtreme[] | undefined, t: number
 }
 
 /**
- * The snow of a ski area by the snow model of the day: how far down it comes, from 0 (bare) to 1 (to the foot), and how deep it is
- * at the top; each null when the model does not say.
+ * The snow of a ski area by the snow model: how far down it comes, from 0 (bare) to 1 (to the foot), and how deep it is at the top;
+ * each null when the model does not say.
  */
 export interface SnowMark {
 	fill: number | null;
 	topCm: number | null;
+	/** The day of the model, "2026-12-16", when it is worth saying (a card, not a pill). */
+	day?: string | null;
+}
+
+/**
+ * Météo-France writes its snow model every day; when it stops (nine days in December 2026), the pills no longer tell the depth
+ * after `SNOW_TOLD_DAYS`, and the snow is no longer drawn nor said after `SNOW_DRAWN_DAYS`.
+ */
+export const SNOW_TOLD_DAYS = 3;
+export const SNOW_DRAWN_DAYS = 15;
+/** The depth is that of today: not told of an instant farther ahead (seconds). */
+const SNOW_AHEAD_S = 12 * 3600;
+
+/** What a pill shows of `mark`, from the model of `day`, at the instant `t` (null: a whole day); null when the model is too old. */
+export function snowAt(
+	mark: SnowMark | null | undefined,
+	day: string | null,
+	now: number,
+	t: number | null
+): SnowMark | null {
+	const age = day ? Math.floor(now / 86_400) - Date.parse(`${day}T00:00:00Z`) / 86_400_000 : NaN;
+	if (!mark || !(age <= SNOW_DRAWN_DAYS)) return null;
+	const told = age <= SNOW_TOLD_DAYS && t !== null && t - now <= SNOW_AHEAD_S;
+	return told ? mark : { ...mark, topCm: null };
 }
 
 export function snowMark(area: {
@@ -170,16 +200,18 @@ export function pillLine(lang: Lang, p: PlaceState): string | null {
 	return null;
 }
 
-/** The same in full words, for a screen reader. */
+/** The same in full words, for a screen reader and the cards, the snow with the day of its model when it is given. */
 export function placeSaid(lang: Lang, p: PlaceState): string | null {
 	const tr = translator(lang);
 	if (p.tide)
 		return tr(p.tide.rising ? 'towns.tideRisingSaid' : 'towns.tideFallingSaid', {
 			time: clock(lang, p.tide.next, franceZone(p.lat, p.lon))
 		});
-	if (p.snow?.topCm != null)
-		return p.snow.topCm
+	if (p.snow?.topCm != null) {
+		const said = p.snow.topCm
 			? tr('towns.snowSaid', { depth: snowDepth(lang, p.snow.topCm) })
 			: tr('towns.snowNoneSaid');
+		return p.snow.day ? `${said} (${tr('towns.snowDay', { date: calendarDay(lang, p.snow.day) })})` : said;
+	}
 	return null;
 }

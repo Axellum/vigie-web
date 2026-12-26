@@ -19,14 +19,14 @@ export function spotWeatherUrl(spot: Spot): string {
 	return `/data/point.json?lat=${point.lat}&lon=${point.lon}&marine=1`;
 }
 
-export function spotSitesUrl(spot: Spot): string {
+export function spotSitesUrl(spot: Omit<Spot, 'id'>): string {
 	const lat = Math.round(spot.lat * 100) / 100,
 		lon = Math.round(spot.lon * 100) / 100;
 	return `/data/sea-places.json?lat=${lat}&lon=${lon}&type=bathing&radius_km=${BATHING_ASK_KM}&limit=10`;
 }
 
 /** Where the tide of the spot is read: the tide model's grid of 0.05 degree. */
-export const spotTideAt = (spot: Spot) => ({
+export const spotTideAt = (spot: Omit<Spot, 'id'>) => ({
 	lat: Math.round(spot.lat * 20) / 20,
 	lon: Math.round(spot.lon * 20) / 20
 });

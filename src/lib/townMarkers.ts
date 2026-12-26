@@ -80,7 +80,7 @@ export function byImportance(a: Ranked, b: Ranked): number {
 
 /**
  * The beaches and ski areas of `places` the map draws at `zoom`, in view (`at` gives a place's pixel on the map, `w` and `h` its
- * size; a pill must fit under the top edge, as a town's), with their order of importance. Pure, for the tests.
+ * size; a pill of two lines must fit under the top edge), with their order of importance. Pure, for the tests.
  */
 export function placesInView(
 	places: readonly TownPlace[],
@@ -95,7 +95,7 @@ export function placesInView(
 		if (!(zoom >= PLACE_FROM_ZOOM[p.kind])) continue;
 		if (box && (p.lon < box.west || p.lon > box.east || p.lat < box.south || p.lat > box.north)) continue;
 		const xy = at(p.lon, p.lat);
-		if (xy.x < 0 || xy.y < PILL_H || xy.x > w || xy.y > h) continue;
+		if (xy.x < 0 || xy.y < PILL_TWO_H || xy.x > w || xy.y > h) continue;
 		const place: Ranked = {
 			id: `place:${p.id ?? `${p.kind}@${p.lat},${p.lon}`}`,
 			name: p.name,

@@ -7,10 +7,13 @@
 	// computer, a sheet from the bottom on a phone. A beach or a ski area of the list of the towns (`kind`) has the same card, with
 	// what it is and the button of its own page: "Beach" opens the Sea page of the surf spot nearest to it, 5 km away at most,
 	// "Mountain" the Mountain page of the ski area; a beach with no spot that near has no button (the owner's choice for the Home
-	// Assistant card, 2026-12-19, taken for the site: "Le masquer").
+	// Assistant card, 2026-12-19, taken for the site: "Le masquer"). A beach has its sea over its weather (`BeachFacts`), a ski area
+	// the depth of its snow (`said`).
 	import { onMount } from 'svelte';
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
+	import BeachFacts from '#lib/components/BeachFacts.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
+	import type { BeachTurns } from '#lib/placeMarks.js';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import { number, percentSign } from '#lib/format.js';
@@ -37,6 +40,8 @@
 		lon,
 		kind = null,
 		placeId = null,
+		turns = null,
+		said = null,
 		dark,
 		warnings,
 		staleWarnings = [],
@@ -49,6 +54,10 @@
 		/** A beach or a ski area of the list of the towns, and its id in the API's catalogue; null for a town. */
 		kind?: TownPlaceKind | null;
 		placeId?: string | null;
+		/** The turns of the sea at the beach, those of its pill; null for one of a lake or a river, or when they are not known. */
+		turns?: BeachTurns | null;
+		/** The snow of the ski area in words, under its name; null: nothing to say. */
+		said?: string | null;
 		dark: boolean;
 		/** The town's official warnings for the card; null while they are read. */
 		warnings: CardWarnings | null;
@@ -237,6 +246,7 @@
 	<header>
 		<div>
 			<p class="kind">{heading} · <b>{name}</b></p>
+			{#if said}<p class="said" data-testid="place-said">{said}</p>{/if}
 			<a class="link" href="/near#{lat.toFixed(3)},{lon.toFixed(3)}">{tr('towns.placePage')}</a>
 			{#if go}
 				<a class="go" href={go.href} title={go.about} aria-label={go.about} data-testid="place-go">
@@ -266,6 +276,7 @@
 		{:else if status === 'error'}
 			<p class="note">{tr('near.weatherFailed')}</p>
 		{/if}
+		{#if kind === 'beach'}<BeachFacts {lang} {lat} {lon} {weather} {turns} />{/if}
 		{#if data && drawsHome}
 			<div class="card"><HomeCard {name} {lang} {dark} {data} /></div>
 			<StaleWarnings {lang} countries={staleWarnings} />
@@ -336,6 +347,13 @@
 		font: 700 17px/1.2 var(--font-display);
 		text-transform: none;
 		letter-spacing: 0;
+	}
+	.said {
+		margin: 2px 0;
+		font-size: 14px;
+	}
+	.said::first-letter {
+		text-transform: uppercase;
 	}
 	.link {
 		font-size: 13px;

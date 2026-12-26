@@ -21,10 +21,13 @@ import {
 	beachKey,
 	beachTides,
 	franceZone,
+	snowAt,
 	snowMark,
 	tideMark,
 	zoneOffset,
 	type BeachTidesAnswer,
+	type BeachTurns,
+	type PlaceState,
 	type SnowMark
 } from './placeMarks';
 import type { TideExtreme } from './tides';
@@ -113,7 +116,7 @@ export class TownLayer {
 	#placesLoading = new Set<TownPlaceKind>();
 	/** The turns of the sea at each beach, by its point, and the snow of each ski area, by its id; null until they are read. */
 	#tides = $state.raw<{ of: Map<string, TideExtreme[]>; credit: string | null } | null>(null);
-	#snow = $state.raw<{ of: Map<string, SnowMark>; credit: string | null } | null>(null);
+	#snow = $state.raw<{ of: Map<string, SnowMark>; day: string | null; credit: string | null } | null>(null);
 	/** When each was last asked and last read (milliseconds), by the kind of its places. */
 	#stateAsked: Partial<Record<TownPlaceKind, number>> = {};
 	#stateRead: Partial<Record<TownPlaceKind, number>> = {};
@@ -222,15 +225,36 @@ export class TownLayer {
 			if (t.kind === 'beach')
 				pill.tide = tideMark(this.#tides?.of.get(beachKey(t)), this.#instant(m, t) ?? NaN);
 			if (t.kind === 'ski_area') {
-				const snow = (t.placeId && this.#snow?.of.get(t.placeId)) || null;
 				// The depth is of today: a pill of another day keeps the peaks without the figure.
-				pill.snow = snow && m.kind === 'day' ? { ...snow, topCm: null } : snow;
+				const snow = t.placeId ? this.#snow?.of.get(t.placeId) : null;
+				pill.snow = snowAt(snow, this.#snow?.day ?? null, this.now, this.#instant(m, t));
 			}
 			return pill;
 		});
 		return { pills, snapshot, cellCredits, kinds };
 	});
 	readonly pills: TownPill[] | null = $derived(this.#drawn?.pills ?? null);
+
+	/** The tide of a beach or the snow of a ski area now, whatever the moment of the pills: what their cards say, the snow with its day. */
+	stateNow(t: TownInView): PlaceState {
+		const snow = t.kind === 'ski_area' && t.placeId ? this.#snow?.of.get(t.placeId) : null;
+		const day = this.#snow?.day ?? null;
+		return {
+			lat: t.lat,
+			lon: t.lon,
+			tide: t.kind === 'beach' ? tideMark(this.#tides?.of.get(beachKey(t)), this.now) : null,
+			snow: snow && snowAt(snow, day, this.now, this.now) ? { ...snow, day } : null
+		};
+	}
+
+	/**
+	 * The turns of the sea at a beach, those its pill is drawn from, with their credit; null for a beach of a lake or a river, which
+	 * has none, and while the tides are not read: its card then says nothing of the sea.
+	 */
+	turns(t: { lat: number; lon: number; kind?: TownPlaceKind | null }): BeachTurns | null {
+		const extremes = t.kind === 'beach' ? this.#tides?.of.get(beachKey(t)) : undefined;
+		return extremes ? { extremes, credit: this.#tides?.credit ?? null } : null;
+	}
 
 	/**
 	 * The credits of what the pills show: that of the snapshot of the towns when a pill is drawn from it, and that of each cell read
@@ -367,6 +391,7 @@ export class TownLayer {
 				if (answer?.status !== 'ok' || !Array.isArray(answer.areas)) return;
 				this.#snow = {
 					of: new Map(answer.areas.map((a) => [a.id, snowMark(a)])),
+					day: answer.modelDate,
 					credit: answer.attribution
 				};
 			}
