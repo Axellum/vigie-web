@@ -243,8 +243,8 @@ function weatherByCell(now: TownsNowAnswer): Map<string, BeachWeather & { timeUt
 
 const slugOf = (id: string) => id.replace(/^bathing-/, '');
 
-/** A beach of the open sea without a tide of its own takes that of the nearest one within this distance: less than a cell of the
- *  model of the tide (1/30 of a degree of latitude, 3.7 km). */
+/** A beach of the open sea without a tide of its own takes that of the nearest one within this distance: about a cell of the
+ *  model of the tide (1/30 of a degree: 3.7 km north to south, 2.4 km west to east in the north of France). */
 export const SAME_TIDE_KM = 3;
 
 /** The turns at the beach beside a site of the open sea, else at the nearest beach that has some. */

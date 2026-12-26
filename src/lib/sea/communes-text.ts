@@ -58,7 +58,7 @@ const TEXT = {
 			'Pas de vagues ni de marée ici : Vigie ne sait pas si cette plage donne sur la mer ouverte.',
 		'noSea.failed':
 			'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si cette plage donne sur la mer ouverte.',
-		noTide: 'Les horaires de marée ne sont pas disponibles pour le moment.',
+		noTide: 'Pas d’horaires de marée ici : la fiche complète peut les avoir.',
 		noWaves: 'Les vagues de cette plage ne sont pas disponibles pour le moment.',
 		qualityNote:
 			'La classe de l’eau d’une plage porte sur les saisons 2021 à 2024, pas sur l’état de l’eau aujourd’hui. Les drapeaux, l’affichage de la commune et les sauveteurs restent la référence.',
@@ -119,7 +119,7 @@ const TEXT = {
 			'No waves nor tide here: those of the open sea do not hold for these sheltered waters.',
 		'noSea.unknown': 'No waves nor tide here: Vigie does not know whether this beach faces the open sea.',
 		'noSea.failed': 'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.',
-		noTide: 'The hours of the tide are not available for the moment.',
+		noTide: 'No hours of the tide here: the full page may have them.',
 		noWaves: 'The waves at this beach are not available for now.',
 		qualityNote:
 			'The class of the water of a beach is that of the seasons 2021 to 2024, not the state of the water today. The flags, the notices of the commune and the lifeguards remain the reference.',
