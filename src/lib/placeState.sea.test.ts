@@ -4,6 +4,8 @@ import bordersJson from './data/borders.json';
 import type { Borders, Place } from './near';
 import { placeRows } from './placeRows';
 import { PlaceState } from './placeState.svelte';
+import { resetShores } from './sea/shores';
+import type { TideCurve } from './tides';
 
 // The sea is asked in addition to a weather already read: when that reading fails, the weather stays and the sea alone is said to
 // have failed; opening its row again asks again. The effects do not run here: `followWeather` is what they call.
@@ -11,6 +13,9 @@ const HERE: Place = { lat: 43.661, lon: -1.441 };
 /** Another place of the same 0.05° cell. */
 const BESIDE: Place = { lat: 43.655, lon: -1.445 };
 
+/** The lake of Hossegor is 700 m from `HERE`, which is at no beach. */
+const LAKE: Place = { lat: 43.6648, lon: -1.4313 }; // vie-privee-ok
+let shores: () => Response;
 let answers: (Response | Promise<Response>)[] = [];
 const asked: string[] = [];
 const point = (marine: unknown = null) =>
@@ -18,10 +23,16 @@ const point = (marine: unknown = null) =>
 const down = () => new Response('', { status: 502 });
 
 beforeEach(() => {
+	resetShores();
+	shores = () => Response.json({ open: [[43.6639, -1.4422]], calm: [[LAKE.lat, LAKE.lon]] }); // vie-privee-ok
 	answers = [];
 	asked.length = 0;
 	vi.stubGlobal('fetch', async (url: string) => {
 		asked.push(url);
+		if (url === '/data/sea-shores.json') {
+			asked.pop();
+			return shores();
+		}
 		const next = answers.shift();
 		if (!next) throw new Error(`nothing expected: ${url}`);
 		return next;
@@ -55,8 +66,62 @@ async function withWeather() {
 	answers = [point()];
 	await made.ps.followWeather();
 	expect(made.ps.w?.current?.tempC).toBe(12);
+	await made.ps.askShores();
 	return made;
 }
+
+describe('the sea at a beach', () => {
+	const curve = { attribution: 'Tide: test.' } as unknown as TideCurve;
+	const withSea = async () => {
+		const { ps, input } = state();
+		ps.marine = true;
+		ps.tide.state = { key: 'k', status: 'ok', value: curve };
+		answers = [point({ waveM: 1.8, wavePeriodS: 9 })];
+		await ps.followWeather();
+		return { ps, input };
+	};
+
+	it('waits for the list of the beaches, then shows the sea and its tide away from a sheltered one', async () => {
+		const { ps } = await withSea();
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['loading', null, null]);
+		expect(ps.w?.current?.tempC).toBe(12);
+		await ps.askShores();
+		expect(ps.shore).toBe('open');
+		expect(ps.w?.marine?.waveM).toBe(1.8);
+		expect(ps.tideShown).toEqual(curve);
+		expect(ps.credits).toContain('Tide: test.');
+	});
+
+	it('shows neither at the marine lake of the same cell, and credits neither', async () => {
+		const { ps, input } = await withSea();
+		await ps.askShores();
+		input.place = LAKE;
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['calm', null, null]);
+		expect(ps.order).not.toContain('tide');
+		expect(ps.credits).not.toContain('Tide: test.');
+	});
+
+	it('shows neither when the list cannot be read, says so, and asks again', async () => {
+		const good = shores;
+		shores = down;
+		const { ps } = await withSea();
+		await ps.askShores();
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['failed', null, null]);
+		expect(row(ps, 'sea')?.tone).toBe('failed');
+		shores = good;
+		await ps.askShores();
+		expect(ps.shore).toBe('open');
+	});
+
+	it('needs no list out of France, nor where there is no sea', async () => {
+		const { ps, input } = await withSea();
+		input.place = { lat: 43.46, lon: -3.8 }; // Santander
+		expect(ps.shore).toBe('open');
+		input.place = LAKE;
+		ps.tide.state = { key: 'k', status: 'none' };
+		expect(ps.shore).toBe('open');
+	});
+});
 
 describe('the sea asked where the weather is on show', () => {
 	it('fails alone: the weather stays, is settled, and the row asks again when it is opened again', async () => {

@@ -96,6 +96,7 @@ import {
 	type CommuneAnswer,
 	type SiteSea
 } from '#lib/sea/communes.js';
+import { shoresFromApi, type SeaShores } from '#lib/sea/shores.js';
 import {
 	collectBathing,
 	isPlaceId,
@@ -2255,6 +2256,24 @@ function getBathingSites(): Promise<Cached<SeaPlace[]>> {
 			);
 			if (!sites?.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
 			return sites;
+		},
+		PAGE
+	);
+}
+
+/**
+ * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): the beaches and the sites, each one request
+ * to the API whatever the number of visitors.
+ */
+export function getSeaShores(): Promise<Cached<SeaShores>> {
+	return cache.get(
+		'sea-shores',
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const [tides, sites] = await Promise.all([getJson('/v1/beaches/tides', 30_000), getBathingSites()]);
+			const shores = shoresFromApi(tides, sites.value);
+			if (!shores) throw new ApiError('Vigie API gave no list of the beaches', null);
+			return shores;
 		},
 		PAGE
 	);

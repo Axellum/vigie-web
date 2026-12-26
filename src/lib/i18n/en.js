@@ -1529,6 +1529,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'row.spotsNone': 'no spot',
 	'row.seaAsk': 'waves, swell, current',
 	'row.seaNone': 'no data here',
+	'row.seaCalm': 'not the open sea here, or not known',
 	'row.riverTitle': 'River',
 	'card.official': 'Official warnings',
 	'card.hazards': 'Hazards within {km} km',
@@ -1550,6 +1551,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'card.hazardsNone': 'Nothing within this radius',
 	'card.hazardsSome': '{n} within this radius',
 	'card.seaNone': 'No sea data for this point (far from the coast?).',
+	'card.seaCalm':
+		'No waves nor tide here: this beach is sheltered, or Vigie does not know whether it faces the open sea.',
+	'card.shoreFailed':
+		'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.',
 	'card.airNone': 'No air quality data for this point.',
 	'fig.feels': 'feels like',
 	'fig.tideRising': 'rising tide',

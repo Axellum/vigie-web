@@ -660,6 +660,8 @@ const answer = (req, res) => {
 		const beaches = townPlaces
 			.filter(([, , kind]) => kind === 'beach')
 			.map(([lat, lon, , placeId]) => [placeId, lat, lon, lon < 0 ? 0 : 1]);
+		// A beach of the marine lake of Hossegor: it does not face the open sea, and has no curve.
+		beaches.push(['beach-plage-des-chenes-lieges-0000', 43.6648, -1.4313, null]); // vie-privee-ok
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(
 			JSON.stringify({

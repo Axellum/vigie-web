@@ -43,6 +43,8 @@ export type RowId =
 	| 'surf'
 	| 'sea'
 	| 'tide'
+	| 'tideShown'
+	| 'shore'
 	| 'sky'
 	| 'river';
 
@@ -118,6 +120,8 @@ export type RowsInput = Pick<
 	| 'pollenPeaks'
 	| 'marine'
 	| 'withSea'
+	| 'shore'
+	| 'tideShown'
 	| 'seaPending'
 	| 'seaFailed'
 	| 'withSurf'
@@ -389,8 +393,10 @@ function surf(s: RowsInput): RowAnswer | null {
 function sea(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
 	// The sea is asked on a touch (the profiles of the sea ask for it at once): offered where there is a tide, not inland.
+	if (s.shore === 'calm') return { text: t(lang, 'row.seaCalm'), tone: 'calm' };
+	if (s.shore === 'failed') return { ...failed(lang), opens: true };
 	if (!s.withSea)
-		return s.tide.value || s.tide.state?.status === 'error' ? { text: t(lang, 'row.seaAsk') } : null;
+		return s.tideShown || s.tide.state?.status === 'error' ? { text: t(lang, 'row.seaAsk') } : null;
 	const m = s.w?.marine;
 	if (m) {
 		const { length, unit } = placeFormat(lang, s.units);
@@ -401,14 +407,16 @@ function sea(s: RowsInput): RowAnswer | null {
 	}
 	if (s.seaPending) return PENDING;
 	if (weatherFailed(s) || s.seaFailed) return failed(lang);
-	if (!s.w) return PENDING;
+	if (!s.w || s.shore === 'loading') return PENDING;
 	// Asked, by a touch or by a profile of the sea: that there is none here is the answer.
 	return { text: t(lang, 'row.seaNone'), tone: 'calm' };
 }
 
 function tide(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
-	const curve = s.tide.value;
+	if (s.shore === 'calm') return null;
+	if (s.shore === 'failed') return failed(lang);
+	const curve = s.tideShown;
 	if (curve) {
 		const n = tideReading(curve, s.tide.now);
 		if (!n) return { text: t(lang, 'row.tideCurve') };

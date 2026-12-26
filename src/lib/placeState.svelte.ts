@@ -53,6 +53,7 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
+import { readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
@@ -245,7 +246,11 @@ export class PlaceState {
 	#fineRead = $state(false);
 	/** The API gave the forecast of the kept place at its node too (`x-vigie-fine-forecast`), not only the rain. */
 	#fineForecastRead = $state(false);
-	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
+	/** The weather on show; without its sea until the place is known not to be at a sheltered beach (`shore`). */
+	readonly w = $derived.by(() => {
+		const value = this.weather?.status === 'ok' ? (this.weather.value ?? null) : null;
+		return value?.marine && this.shore !== 'open' ? { ...value, marine: null } : value;
+	});
 	/**
 	 * The weather of this place has answered, well or not: what it summarises (drought, avalanche, the first day) is there, or
 	 * known to be missing. What is asked after it waits for this, and holds what it has while the weather is read again.
@@ -453,6 +458,27 @@ export class PlaceState {
 
 	/** The tide of the same rounded position, computed by the API; no card where the model has no point near. */
 	readonly tide = new TideAt();
+	#shores = $state<{ status: 'loading' | 'error' } | { status: 'ok'; value: SeaShores } | null>(null);
+	/** The list of the beaches holds those of France: it is needed where a place of the cell may be in France. */
+	readonly #shoresNeeded = $derived(
+		this.bordersFailed
+			? true
+			: this.cellCountries === undefined
+				? undefined
+				: this.cellCountries.some((cc) => isCoveredDroughtCountry(cc))
+	);
+	/**
+	 * Whether the waves and the tide, which are those of the open sea near the cell, may be shown at the place: `calm` when it is at a
+	 * beach that does not face the open sea, or is not known to. `open` too where no beach says otherwise, and where there is no sea.
+	 */
+	readonly shore = $derived.by((): Shore | 'loading' | 'failed' => {
+		if (!this.place || this.tide.none || this.#shoresNeeded === false) return 'open';
+		if (this.#shores?.status === 'error') return 'failed';
+		if (this.#shores?.status !== 'ok') return 'loading';
+		return shoreAt(this.#shores.value, this.place) ?? 'open';
+	});
+	/** The tide on show: none at a sheltered beach. */
+	readonly tideShown = $derived(this.shore === 'open' ? this.tide.value : null);
 
 	// --- surf spots around, for the sea profiles --------------------------------------------------------
 	surfAll = $state<{ status: 'loading' | 'ok' | 'error'; value?: SurfOverview } | null>(null);
@@ -481,7 +507,7 @@ export class PlaceState {
 	readonly order = $derived(
 		cardOrder(this.profile, this.here.length > 0).filter(
 			(c) =>
-				(c !== 'tide' || !this.tide.none) &&
+				(c !== 'tide' || (!this.tide.none && this.shore !== 'calm')) &&
 				(c !== 'surf' || this.withSurf) &&
 				(c !== 'climate' || this.climate != null)
 		)
@@ -541,7 +567,7 @@ export class PlaceState {
 		this.pollens?.attribution ?? null,
 		this.sargassum?.attribution ?? null,
 		this.skyCredit,
-		this.tide.value?.attribution ?? null,
+		this.tideShown?.attribution ?? null,
 		this.nearestMeasured?.attribution ?? null,
 		this.withSurf && this.surfNear.length ? (this.surfAll?.value?.attribution ?? null) : null
 	]);
@@ -665,6 +691,12 @@ export class PlaceState {
 		$effect(() => {
 			const at = this.cell;
 			untrack(() => this.tide.follow(at));
+		});
+		$effect(() => {
+			// Asked once the tide says that there is a sea near, not for a place inland.
+			const status = this.tide.state?.status;
+			if (!this.#shoresNeeded || (status !== 'ok' && status !== 'error')) return;
+			untrack(() => void this.askShores());
 		});
 
 		// The reading of "now" of the tide grows old: the curve is asked again (the clock moves every minute).
@@ -797,6 +829,17 @@ export class PlaceState {
 		// what is on show stays until the new answer. So it does when the sea is asked of the same place.
 		const keep = this.weather?.status === 'ok' && this.#shownFor === this.#placeId();
 		await this.#loadWeather(key, at, this.withSea, this.fine, keep);
+	}
+
+	/** Reads the list of the beaches, unless it is there or asked; again after a failure. */
+	async askShores() {
+		if (this.#shores && this.#shores.status !== 'error') return;
+		this.#shores = { status: 'loading' };
+		try {
+			this.#shores = { status: 'ok', value: await readShores() };
+		} catch {
+			this.#shores = { status: 'error' };
+		}
 	}
 
 	/** Asks the conditions at sea, on a touch; again when their reading failed. */
