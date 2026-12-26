@@ -2389,6 +2389,8 @@ test('a route saved under a name of spaces only takes its title, a typed name is
 		mimeType: 'application/gpx+xml',
 		buffer: Buffer.from(gpx, 'utf-8')
 	});
+	// The weather of the route, once there, folds the stops and moves the form: after that the page stays still.
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
 	const title = (await page.getByTestId('route-summary-bar').locator('.summary-name').textContent())?.trim();
 	expect(title).toBeTruthy();
 	const names = page.getByTestId('route-saved-list').locator('.saved-item strong');
