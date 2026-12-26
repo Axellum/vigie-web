@@ -167,10 +167,14 @@ describe('a route shown with too few stops left to be saved', () => {
 });
 
 describe('a route whose stops changed since its path was made', () => {
-	const words = { fr: 'Pour l’enregistrer, recalculez-le', en: 'To save it, compute it again' };
-	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(words, lang, route);
+	const computed = { fr: 'Pour l’enregistrer, recalculez-le', en: 'To save it, compute it again' };
+	const traced = {
+		fr: 'Pour enregistrer cette trace, importez-la',
+		en: 'To save this trace, import it again'
+	};
+	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(traced, lang, route);
 
-	it('says to compute it again beside a button that cannot be clicked, until the stops are back', async () => {
+	it('says to import a trace again beside a button that cannot be clicked, until the stops are back', async () => {
 		const save = vi.fn(() => Response.json({ routes: [] }, { status: 201 }));
 		const route = await tracedRoute(save);
 		for (const lang of ['fr', 'en'] as const) {
@@ -181,6 +185,7 @@ describe('a route whose stops changed since its path was made', () => {
 			expect(saveForm(lang, route)).toEqual({ says: true, disabled: true });
 		}
 		expect(signedInPanel('en', route)).toContain('aria-describedby="route-save-outdated"');
+		expect(saveFormSays(computed, 'en', route).says).toBe(false);
 		await route.saveCurrentRoute('Loop');
 		expect(save).not.toHaveBeenCalled();
 
@@ -192,7 +197,21 @@ describe('a route whose stops changed since its path was made', () => {
 		expect(save).toHaveBeenCalledOnce();
 	});
 
-	it('does not ask for it while it is being computed, the button still greyed', async () => {
+	it('says to compute again a route that is not an imported trace', async () => {
+		const route = await tracedRoute(() => Response.json({ routes: [] }, { status: 201 }));
+		route.plan = { ...route.plan!, engine: 'ign' };
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveFormSays(computed, lang, route)).toEqual({ says: false, disabled: false });
+		}
+		route.addStop();
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveFormSays(computed, lang, route)).toEqual({ says: true, disabled: true });
+			expect(saveForm(lang, route).says).toBe(false);
+		}
+	});
+
+	it('says nothing while it is being computed, the button still greyed', async () => {
 		const route = await tracedRoute(() => Response.json({ routes: [] }, { status: 201 }));
 		route.swapEndpoints();
 		const computing = route.computeRoute();

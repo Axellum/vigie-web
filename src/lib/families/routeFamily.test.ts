@@ -776,6 +776,19 @@ describe('RouteFamily, a route saved with the path of its own stops', () => {
 		expect(saves).toEqual([]);
 	});
 
+	it('keeps the times of its own profile when the pace of a walk not computed yet is chosen', async () => {
+		const { rf, saves } = await planned();
+		const { nominalDurationS, samples } = makePlan();
+		rf.addStop();
+		rf.setProfile('foot');
+		rf.setPace('slow');
+		rf.setIncludeBreaks(true);
+		rf.setProfile('car');
+		expect(rf.pathOutdated).toBe(false);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toMatchObject([{ profile: 'car', nominalDurationS, samples }]);
+	});
+
 	it('is up to date when a saved route is loaded, until a stop changes', async () => {
 		const { rf } = await planned();
 		const { points, samples } = makePlan();

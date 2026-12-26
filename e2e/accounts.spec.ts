@@ -2440,7 +2440,7 @@ test('a route whose stops changed is saved only once computed again, with its ne
 	await page.getByTestId('route-swap').click();
 	await expect(save).toBeDisabled();
 	await expect(outdated).toHaveText(
-		'Ce trajet a changé depuis son calcul. Pour l’enregistrer, recalculez-le, sans laisser d’étape vide.'
+		'Les étapes ne sont plus celles de la trace importée. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.'
 	);
 
 	await page.getByTestId('route-compute').click();

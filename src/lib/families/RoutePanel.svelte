@@ -367,8 +367,14 @@
 	/** What to do before the route shown can be saved. Nothing while it is being computed: its button says so. */
 	const saveHint = $derived.by(() => {
 		if (route.lacksStops) return { id: 'route-save-lacks', text: tr('route.savedLacksStops') };
-		if (route.pathOutdated && route.planStatus !== 'loading')
-			return { id: 'route-save-outdated', text: tr('route.savedOutdated') };
+		if (route.pathOutdated && route.planStatus !== 'loading') {
+			// Computing would replace an imported trace by another path, or lose it when no route is found.
+			const traced = route.plan?.engine === 'trace';
+			return {
+				id: 'route-save-outdated',
+				text: tr(traced ? 'route.savedOutdatedTrace' : 'route.savedOutdated')
+			};
+		}
 		return null;
 	});
 

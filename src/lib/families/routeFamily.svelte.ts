@@ -851,7 +851,8 @@ export class RouteFamily {
 	}
 
 	#retimeFootPlan(): void {
-		if (this.profile !== 'foot' || !this.plan) return;
+		// The path shown can still be a car's or a bike's, until the walk is computed: its times are not a walker's.
+		if (this.profile !== 'foot' || this.plan?.profile !== 'foot') return;
 		const preset = this.hikingPreset;
 		const timed = this.includeBreaks
 			? applyHikingTimingWithBreaks(this.plan.points, { preset })
