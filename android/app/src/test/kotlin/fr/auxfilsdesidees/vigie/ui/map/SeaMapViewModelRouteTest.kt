@@ -319,7 +319,10 @@ class SeaMapViewModelRouteTest {
     vm.confirmImport(trace.waypoints, RouteProfile.FOOT)
     advanceUntilIdle()
     assertTrue(vm.saveCurrentRoute("Trip", null, "tok-1").isSuccess)
-    assertEquals(1, saved.size)
+    val sent = Json.parseToJsonElement(saved.single()).jsonObject
+    assertEquals(trace.waypoints.map { it.lat to it.lon }, placesOf(sent["waypoints"]!!.jsonArray))
+    val path = placesOf(sent["samples"]!!.jsonArray)
+    assertEquals(listOf(45.10 to 6.10, 45.15 to 6.11), listOf(path.first(), path.last()))
 
     saved.clear()
     vm.setWaypoint(0, pool)

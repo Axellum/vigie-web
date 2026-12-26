@@ -585,7 +585,8 @@ internal fun RouteBottomSummary(
         }
       }
     }
-    if (plan.canSave && route.pathOutdated) {
+    // Not while it is calculated again: the panel above says so.
+    if (plan.canSave && route.pathOutdated && !route.loadingPlan) {
       Text(
         stringResource(RouteFormat.outdatedRes(plan)),
         color = VigieColors.Text2,
