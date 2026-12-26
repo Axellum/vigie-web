@@ -14,6 +14,7 @@ import fr.auxfilsdesidees.vigie.data.TownNowRow
 import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -95,9 +96,9 @@ class TownWeatherModel(
     private val chosen: Moment
       get() = choices.let { it.getOrElse(moment) { _ -> it.first() } }
 
-    /** What a town shows at the moment chosen, « now » from the summary when it holds the town; null until it is read. */
+    /** What a town shows at the moment chosen, « now » from the summary when it holds the town, under the sun of this minute; null until it is read. */
     fun readingOf(t: TownInView, m: Moment = chosen): TownReading? =
-      (if (m == Moment.Now) rowOf(t.cell)?.reading else null) ?: weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }
+      (if (m == Moment.Now) rowOf(t.cell)?.reading?.copy(day = HomeBoard.sunUp(t.lat, t.lon, nowS)) else null) ?: weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }
 
     /** What the map draws, the first to come in first: null while the layer is off, none far out. */
     val pills: List<TownPill>?
@@ -217,8 +218,8 @@ class TownWeatherModel(
     val atNow = s.moment == 0
     if (atNow) {
       if (!summaryReading && now - (summaryAsked ?: (now - TownWeather.SUMMARY_REFRESH_MS)) >= TownWeather.SUMMARY_REFRESH_MS) loadSummary(now)
-      // The first answer is waited for: it holds most of the towns in view, which are then not asked one by one.
-      if (summaryReading && s.summary.isEmpty()) return
+      // It is waited for when what is held of it is too old, or nothing: it has most of the towns in view, which are then not asked one by one.
+      if (summaryReading && seen.none { s.rowOf(it.cell) != null }) return
     }
     due(s, now) { atNow && s.rowOf(it) != null }.chunked(TownWeather.PER_REQUEST).forEach(::load)
   }
@@ -281,7 +282,7 @@ class TownWeatherModel(
     }
   }
 
-  /** Reads [cells]; a failure is said when they are [needed] for what is drawn. */
+  /** Reads [cells]; a failure, or a share of the day used up, is said when they are [needed] for what is drawn. */
   private fun load(cells: List<TownCell>, needed: Boolean = true) {
     loading += cells
     scope.launch {
@@ -291,7 +292,7 @@ class TownWeatherModel(
         val read = answer.towns.associate { (cell, town) -> cell to Read(town, at) }
         // A cell the answer leaves out counts as not read: asked again in a minute, not at each sync.
         val missing = cells.filter { it !in read }.associateWith { Read(null, at) }
-        _state.update { s -> s.copy(cells = s.cells + missing + read, paused = answer.paused, failed = false) }
+        _state.update { s -> s.copy(cells = s.cells + missing + read, paused = if (needed) answer.paused else s.paused, failed = false) }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {

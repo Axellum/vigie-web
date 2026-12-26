@@ -42,22 +42,32 @@ internal class TownPool {
     fun fits(zoom: Double) = zoom >= minz && no.none { (from, to) -> zoom >= from && zoom < to }
   }
 
-  /** The pills of a view, the first to come in first: [drawn] on it and just around it, [seen] on it, whose weather is asked for. */
-  data class View(val drawn: List<TownInView>, val seen: List<TownInView>)
+  /**
+   * The pills of a view, the first to come in first: [drawn] on it and just around it, [seen] on it, be it by an edge, whose weather is
+   * asked for. [whole]: with every tile read and every town ranked; before, some of those drawn may leave and others come.
+   */
+  data class View(val drawn: List<TownInView>, val seen: List<TownInView>, val whole: Boolean)
 
   private val byName = HashMap<String, List<Known>>()
   private var ranked: List<Ranked> = emptyList()
   private var shown = emptySet<String>()
   private var lastZoom = 0.0
+  private var rankedVersion = 0
   /** The towns that gave their room away in the gesture under way, and the zoom at which they did. */
   private val gone = HashMap<String, Double>()
+
+  /** Counts what changed in what is known: what is ranked is that of a version. */
+  var version = 0
+    private set
 
   /** How many are known. */
   val size: Int
     get() = byName.values.sumOf { it.size }
 
   /** A town read in a tile of zoom [tile] at most; whether that changes the pool. */
-  fun add(c: TownPicker.Candidate, tile: Double): Boolean {
+  fun add(c: TownPicker.Candidate, tile: Double): Boolean = put(c, min(tile, DEEPEST)).also { if (it) version++ }
+
+  private fun put(c: TownPicker.Candidate, tile: Double): Boolean {
     val from = max(c.from, tile)
     val same = byName[c.raw].orEmpty()
     // The same town in tiles of two zooms: each rounds its place to its own grid.
@@ -92,6 +102,7 @@ internal class TownPool {
       byName[p.id] = listOf(Known(TownInView(p.id, p.name, p.lat, p.lon, order, p.kind, p.placeId), from, from, p.lifts ?: -1, p.dropM ?: -1.0))
       more = true
     }
+    if (more) version++
     return more
   }
 
@@ -106,18 +117,21 @@ internal class TownPool {
     return byName.values.flatten()
   }
 
-  /** The zooms worked out by [rank], from now on. */
-  fun rankedAs(list: List<Ranked>) {
+  /** The zooms worked out by [rank] from what was known at [version], from now on. */
+  fun rankedAs(list: List<Ranked>, version: Int = this.version) {
     ranked = list
+    rankedVersion = version
   }
 
   /**
-   * The pills at a view of [width] × [height] dp. [still]: the gesture is over; [read]: the map is drawn with every tile.
+   * The pills at a view of [width] × [height] dp around its middle. [still]: the gesture is over; [read]: the map is drawn with every
+   * tile (it still waits for the towns read last to be ranked: one that a wider tile names too does not go and come back).
    * While the map goes away, a town that would leave again within a zoom and a half does not come in, and one drawn stays until the
    * wider tile that may name it too is read; one that gave its room away does not come back in the same gesture, but for a map that
    * comes closer again.
    */
   fun view(lat: Double, lon: Double, zoom: Double, width: Float, height: Float, still: Boolean, read: Boolean): View {
+    val whole = read && rankedVersion == version
     val away = !still && zoom < lastZoom - 1e-4
     lastZoom = zoom
     if (still) gone.clear()
@@ -128,7 +142,7 @@ internal class TownPool {
       val id = t.town.id
       val place = t.town.kind != TownKind.Town
       val fits =
-        if (id in shown) t.fits(zoom) || t.fits(zoom + STAYS) || (!place && !read && zoom < t.known.from)
+        if (id in shown) t.fits(zoom) || t.fits(zoom + STAYS) || (!place && !whole && zoom < t.known.from)
         // A zoom asked is reached to a hair.
         else t.fits(zoom + 0.01) && (!away || t.fits(zoom - 1.5)) && (id !in gone || (!place && zoom > gone.getValue(id) + BACK))
       if (!fits) {
@@ -137,26 +151,28 @@ internal class TownPool {
       }
       if (!near.holds(t.x, t.y, AROUND)) continue
       drawn += t.town
-      if (near.holds(t.x, t.y, 0.0)) seen += t.town
+      if (near.holds(t.x, t.y, 0.0, t.width / 2, TownPicker.PILL_BOX_H / 2)) seen += t.town
     }
     shown = drawn.mapTo(HashSet()) { it.id }
-    return View(drawn, seen)
+    return View(drawn, seen, whole)
   }
 
-  /** A view: whether a point of the world lies in it, or around it by a share of its size. */
-  private class Near(lat: Double, lon: Double, zoom: Double, width: Float, height: Float) {
+  /** A view: whether a point of the world lies in it, or around it by a share of its size, and [dx] and [dy] dp. */
+  private class Near(lat: Double, lon: Double, zoom: Double, private val width: Float, private val height: Float) {
     private val cx = worldX(lon)
     private val cy = worldY(lat)
-    private val w = width / 2.0.pow(zoom)
-    private val h = height / 2.0.pow(zoom)
+    private val scale = 2.0.pow(zoom)
 
-    fun holds(x: Double, y: Double, around: Double) = abs(x - cx) <= w * (0.5 + around) && abs(y - cy) <= h * (0.5 + around)
+    fun holds(x: Double, y: Double, around: Double, dx: Float = 0f, dy: Float = 0f) =
+      abs(x - cx) * scale <= width * (0.5 + around) + dx && abs(y - cy) * scale <= height * (0.5 + around) + dy
   }
 
   companion object {
     /** Past it, those far from the view are forgotten; those of a country's view stay. */
     private const val KEPT = 4000
     private const val WIDE = 6.0
+    /** The closest tiles of the base maps that name towns: a map closer still draws them larger. */
+    private const val DEEPEST = 14.0
     /** Of the view: the towns this far around it are drawn before they come in. */
     private const val AROUND = 0.25
     /** Of a zoom: a town comes in this much after its pill has room, and goes when it has none left: a finger that hesitates does not make it blink. */

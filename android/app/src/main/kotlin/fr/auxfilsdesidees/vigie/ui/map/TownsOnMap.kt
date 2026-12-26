@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import android.graphics.PointF
 import android.os.SystemClock
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import kotlin.math.floor
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -31,6 +33,8 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
   private var laidAt = 0L
   /** Whether the tiles, the view or the lists changed since the map was last at rest. */
   private var changed = true
+  /** At rest, drawn with every tile, and to be laid out so once the towns read last are ranked. */
+  private var rested = false
   /** Whether the towns of this style are known: the pills of the style before stay until then. */
   private var ready = false
   /** The closest zoom since the map was last drawn with every tile: some tiles of it may still be there. */
@@ -59,6 +63,7 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
     MapLibreMap.OnCameraMoveListener {
       moving = true
       changed = true
+      rested = false
       closest = max(closest, map.cameraPosition.zoom)
       if (SystemClock.uptimeMillis() - laidAt >= LAY_MS) lay()
     }
@@ -124,31 +129,37 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
 
   /** The beaches and the ski areas there, once every town is known: they take the room the towns leave. */
   private fun places() {
-    val camera = map.cameraPosition
-    val at = camera.target ?: return
-    if (model.state.value.on && pool.add(model.extraPlaces.value, at.latitude, at.longitude, camera.zoom, width, height)) ranks.trySend(Unit)
+    val at = middle()
+    if (model.state.value.on && pool.add(model.extraPlaces.value, at.latitude, at.longitude, map.cameraPosition.zoom, width, height)) ranks.trySend(Unit)
   }
 
-  /** The towns laid out again. [whole]: the map is drawn with every tile; the weather of those not known is then asked for, in one request. */
-  private fun lay(whole: Boolean = false) {
+  /**
+   * The towns laid out again. [whole]: the map is drawn with every tile; the weather of those not known is then asked for, in one
+   * request, once those read last are ranked.
+   */
+  private fun lay(whole: Boolean = rested) {
+    rested = whole
     if (!ready) return
-    val camera = map.cameraPosition
-    val at = camera.target ?: return
+    val at = middle()
+    val zoom = map.cameraPosition.zoom
     laidAt = SystemClock.uptimeMillis()
-    if (camera.zoom < TownWeather.MIN_ZOOM) return model.towns(emptyList(), still = whole)
-    val pills = pool.view(at.latitude, at.longitude, camera.zoom, width, height, still = !moving, read = whole)
-    model.towns(pills.drawn, pills.seen, still = whole)
+    if (zoom < TownWeather.MIN_ZOOM) return model.towns(emptyList(), still = whole)
+    val pills = pool.view(at.latitude, at.longitude, zoom, width, height, still = !moving, read = whole)
+    model.towns(pills.drawn, pills.seen, still = pills.whole)
   }
 
   private suspend fun rank() {
-    val camera = map.cameraPosition
-    val at = camera.target ?: return
-    val known = pool.known(at.latitude, at.longitude, camera.zoom, width, height)
+    val at = middle()
+    val known = pool.known(at.latitude, at.longitude, map.cameraPosition.zoom, width, height)
+    val version = pool.version
     val now = model.state.value
-    pool.rankedAs(withContext(Dispatchers.Default) { TownPool.rank(known) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) } })
+    pool.rankedAs(withContext(Dispatchers.Default) { TownPool.rank(known) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) } }, version)
     ready = true
     lay()
   }
+
+  /** The point under the middle of the screen: that of the camera is the middle of what a sheet left free, also once it is closed. */
+  private fun middle(): LatLng = map.projection.fromScreenLocation(PointF(view.width / 2f, view.height / 2f)).wrap()
 
   private companion object {
     /** Between two readings of the tiles, which takes the main thread; between two layouts while the map moves. */

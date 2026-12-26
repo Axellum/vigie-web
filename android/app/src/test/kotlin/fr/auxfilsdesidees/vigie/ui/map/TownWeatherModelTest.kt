@@ -193,6 +193,29 @@ class TownWeatherModelTest {
   }
 
   @Test
+  fun `the summary is drawn under the sun of the minute, and waited for when it is too old`() = runTest {
+    summary = summaryOf()
+    val m = TownWeatherModel(backgroundScope, reader, { now })
+    m.move(8.0)
+    m.towns(listOf(paris))
+    runCurrent()
+    assertTrue(m.state.value.pills!!.single().reading!!.day)
+    // An hour and a half later the sun is down in Paris, whatever the row said when it was read.
+    now += 5_400_000
+    m.sync()
+    assertFalse(m.state.value.pills!!.single().reading!!.day)
+    runCurrent()
+    // The application comes back hours later: the newer summary has the town, nothing else is asked for.
+    now += 4 * 3_600_000
+    summary = summaryOf()
+    m.sync()
+    assertNull(m.state.value.rowOf(paris.cell))
+    runCurrent()
+    assertEquals(7.4, m.state.value.pills!!.single().reading!!.temp, 0.0)
+    assertEquals(emptyList<String>(), asked)
+  }
+
+  @Test
   fun `a map that moves shows the names at once and asks for nothing until it rests`() = runTest {
     summary = summaryOf()
     val m = TownWeatherModel(backgroundScope, reader, { now })

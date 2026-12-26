@@ -185,6 +185,49 @@ class TownPoolTest {
   }
 
   @Test
+  fun `at rest, a town a wider tile names too waits for its rank instead of leaving and coming back`() {
+    // The map opened at 9.5: even a city was read in a tile of zoom 9 only.
+    val pool = TownPool().apply {
+      add(town("Toulouse", 43.605, 1.444), tile = 9.0)
+      rank(43.6 to 1.44)
+    }
+    assertEquals(setOf("Toulouse"), pool.rest(43.6, 1.44, 9.5).names())
+    pool.move(43.6, 1.44, 8.5)
+    // Every tile of zoom 8 is read, not ranked yet: still there, and the rest is not said over.
+    pool.add(town("Toulouse", 43.605, 1.444), tile = 8.0)
+    val waits = pool.rest(43.6, 1.44, 8.5)
+    assertEquals(setOf("Toulouse") to false, waits.names() to waits.whole)
+    pool.rank(43.6 to 1.44)
+    val then = pool.rest(43.6, 1.44, 8.5)
+    assertEquals(setOf("Toulouse") to true, then.names() to then.whole)
+    // One read while it was ranked: that rank is of the version before.
+    val known = pool.known(43.6, 1.44, 8.5, W, H)
+    val version = pool.version
+    pool.add(town("Muret", 43.46, 1.33), tile = 8.0)
+    pool.rankedAs(TownPool.rank(known) { 60f }, version)
+    assertFalse(pool.rest(43.6, 1.44, 8.5).whole)
+  }
+
+  @Test
+  fun `a town first read very close has its pill`() {
+    val pool = TownPool().apply {
+      add(town("Toulouse", 43.605, 1.444), tile = 17.0)
+      rank(43.605 to 1.444)
+    }
+    for (zoom in listOf(18.0, 17.0, 14.5)) assertEquals("zoom $zoom", setOf("Toulouse"), pool.rest(43.605, 1.444, zoom).names())
+  }
+
+  @Test
+  fun `the weather is also asked for a town whose pill shows by an edge`() {
+    val pool = pool(listOf(town("Toulouse", 43.6, 1.444)))
+    val dp = 360 / 512.0 / 2.0.pow(9)
+    // Its point 20 dp out of the screen, then 60: its pill is 90 dp wide or so.
+    assertEquals(setOf("Toulouse"), pool.rest(43.6, 1.444 + (W / 2 + 20) * dp, 9.0).names())
+    val out = pool.rest(43.6, 1.444 + (W / 2 + 60) * dp, 9.0)
+    assertEquals(emptySet<String>() to 1, out.names() to out.drawn.size)
+  }
+
+  @Test
   fun `the whole of the site's list is ranked in a moment`() {
     // As many towns, ski areas and beaches as the site's list, in the same room.
     val pool = TownPool()
