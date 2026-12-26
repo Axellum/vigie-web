@@ -98,7 +98,7 @@ class TownWeatherModel(
 
     /** What a town shows at the moment chosen, « now » from the summary when it holds the town, under the sun of this minute; null until it is read. */
     fun readingOf(t: TownInView, m: Moment = chosen): TownReading? =
-      (if (m == Moment.Now) rowOf(t.cell)?.reading?.copy(day = HomeBoard.sunUp(t.lat, t.lon, nowS)) else null) ?: weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }
+      (if (m == Moment.Now) rowOf(t.cell)?.under(HomeBoard.sunUp(t.lat, t.lon, nowS)) else null) ?: weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }
 
     /** What the map draws, the first to come in first: null while the layer is off, none far out. */
     val pills: List<TownPill>?

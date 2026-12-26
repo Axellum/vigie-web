@@ -115,8 +115,11 @@ data class TownReading(
   val wholeDay: Boolean = false,
 )
 
-/** What a pill shows at « now » from a row of the site's summary of the towns, and when the API read it (epoch seconds). */
-data class TownNowRow(val reading: TownReading, val timeUtc: Long)
+/** What a pill shows at « now », by day, from a row of the site's summary of the towns, and when the API read it (epoch seconds). */
+data class TownNowRow(val reading: TownReading, val timeUtc: Long) {
+  /** The same under the sun of the minute it is drawn at: a row is read up to two hours before. */
+  fun under(day: Boolean): TownReading = if (day) reading else reading.copy(kind = HomeBoard.atNight(reading.kind, false), day = false)
+}
 
 /**
  * The weather of the towns of the map, as the site's home map draws it (`townWeather.ts`, vigie-web#164, the sketch B chosen on
@@ -178,8 +181,8 @@ object TownWeather {
 
   /**
    * The rows of the site's summary (`/data/towns-now.json`, `townsNow.ts`) by cell, each read by the names of `fields`; empty when the
-   * site says it has none to give. A row without a temperature, or without the time it was read, is left out; a day or a night the
-   * API did not give is worked out from the sun, as the site does.
+   * site says it has none to give. A row without a temperature, or without the time it was read, is left out. Its `isDay` is that of
+   * the reading: the sun of the minute drawn decides ([TownNowRow.under]).
    */
   fun summary(text: String): Map<TownCell, TownNowRow> {
     val root = Json.parseToJsonElement(text) as? JsonObject ?: error("not a summary of towns")
@@ -187,7 +190,7 @@ object TownWeather {
     if (!usable) return emptyMap()
     val fields = root["fields"].arr().map { it.str() }
     val (lat, lon, time, temp, code) = listOf("lat", "lon", "timeUtc", "tempC", "weatherCode").map(fields::indexOf)
-    val (isDay, wind, from, gust, rain) = listOf("isDay", "windKmh", "windDeg", "gustKmh", "rain3hMm").map(fields::indexOf)
+    val (wind, from, gust, rain) = listOf("windKmh", "windDeg", "gustKmh", "rain3hMm").map(fields::indexOf)
     val rows = HashMap<TownCell, TownNowRow>()
     for (raw in root["towns"].arr()) {
       val row = raw as? JsonArray ?: continue
@@ -195,17 +198,16 @@ object TownWeather {
       val lo = row.getOrNull(lon).num() ?: continue
       val at = row.getOrNull(time).long() ?: continue
       val t = row.getOrNull(temp).num() ?: continue
-      val day = row.getOrNull(isDay).bool() ?: HomeBoard.sunUp(la, lo, at)
       rows[cellOf(la, lo)] =
         TownNowRow(
           TownReading(
-            kind = HomeBoard.atNight(HomeBoard.wmoKind(row.getOrNull(code).num()?.toInt()), day),
+            kind = HomeBoard.wmoKind(row.getOrNull(code).num()?.toInt()),
             temp = t,
             tempMin = null,
             rainMm = row.getOrNull(rain).num() ?: 0.0,
             wind = strong(row.getOrNull(gust).num(), row.getOrNull(wind).num()),
             windDeg = row.getOrNull(from).num(),
-            day = day,
+            day = true,
           ),
           at,
         )

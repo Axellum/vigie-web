@@ -197,13 +197,14 @@ class TownWeatherModelTest {
     summary = summaryOf()
     val m = TownWeatherModel(backgroundScope, reader, { now })
     m.move(8.0)
-    m.towns(listOf(paris))
+    m.towns(listOf(paris, carnac))
     runCurrent()
-    assertTrue(m.state.value.pills!!.single().reading!!.day)
-    // An hour and a half later the sun is down in Paris, whatever the row said when it was read.
-    now += 5_400_000
+    val sky = { m.state.value.pills!!.map { it.reading!!.kind to it.reading!!.day } }
+    assertEquals(listOf("couvert" to true, "soleil" to true), sky())
+    // Two hours later, less a few minutes, the sun is down, whatever the row said when it was read: a moon, no longer a sun.
+    now += 6_500_000
     m.sync()
-    assertFalse(m.state.value.pills!!.single().reading!!.day)
+    assertEquals(listOf("couvert" to false, "lune" to false), sky())
     runCurrent()
     // The application comes back hours later: the newer summary has the town, nothing else is asked for.
     now += 4 * 3_600_000
@@ -211,7 +212,7 @@ class TownWeatherModelTest {
     m.sync()
     assertNull(m.state.value.rowOf(paris.cell))
     runCurrent()
-    assertEquals(7.4, m.state.value.pills!!.single().reading!!.temp, 0.0)
+    assertEquals(listOf(7.4, 9.0), m.state.value.pills!!.map { it.reading!!.temp })
     assertEquals(emptyList<String>(), asked)
   }
 
