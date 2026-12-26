@@ -2421,7 +2421,7 @@ test('a route left with one stop says what is missing, its save button greyed', 
 	await page.getByRole('button', { name: 'Retirer l’étape' }).first().click();
 	await expect(page.getByTestId('route-wp-input-0')).toHaveValue('');
 	await expect(save).toBeDisabled();
-	await expect(lacks).toHaveText('Pour enregistrer ce trajet, indiquez son départ et son arrivée.');
+	await expect(lacks).toHaveText('Pour enregistrer ce trajet, choisissez son départ et son arrivée.');
 
 	await page.getByTestId('route-wp-input-0').fill('10 rue de Rivoli');
 	await page.getByTestId('route-geocode-0').click();

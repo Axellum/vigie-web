@@ -126,7 +126,7 @@ describe('the words of a route that could not be saved', () => {
 });
 
 describe('a route shown with too few stops left to be saved', () => {
-	const words = { fr: 'indiquez son départ et son arrivée', en: 'fill in its start and its destination' };
+	const words = { fr: 'choisissez son départ et son arrivée', en: 'choose its start and its destination' };
 
 	/** What the form says and whether its button can be clicked. */
 	function saveForm(lang: Lang, route: RouteFamily) {
