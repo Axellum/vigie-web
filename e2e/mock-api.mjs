@@ -622,6 +622,20 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// The beach nearest to a bathing site (`GET /v1/beaches?near_lat&near_lon`): those of Hossegor say whether they face the open sea;
+	// anywhere else the answer is that of an API without `exposure`.
+	if (url.pathname === '/v1/beaches') {
+		const [lat, lon] = [Number(url.searchParams.get('near_lat')), Number(url.searchParams.get('near_lon'))];
+		const site = read('sea-commune-hossegor.json').bathing.find(
+			(b) => b.place.lat === lat && b.place.lon === lon
+		);
+		const beach = site
+			? { ...site.beach, country: 'FR' }
+			: { id: 'beach-old', name: 'Plage', lat, lon, water: 'sea', country: 'FR', distance_km: 0 };
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ count: 1, returned: 1, beaches: [beach] }));
+		return;
+	}
 	// Compact positional catalog of all beaches for the map (`GET /v1/beaches/map`, vigie-api#263).
 	if (url.pathname === '/v1/beaches/map') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });

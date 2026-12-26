@@ -1,7 +1,8 @@
 <script lang="ts">
 	// One place of the coast: what it is, said with what the catalogue does not know; whether to go today according to the surf
 	// spots around it (the verdicts are those of the spots, not of the place, and the page says how far the nearest is); the tide
-	// where the model has one; the other places near it. A catalogue, not a forecast: no place here is judged, and nothing is
+	// where the model has one; the other places near it. A bathing site that is sheltered, or not known to face the open sea, has neither
+	// the verdicts nor the tide: they are those of the open sea. A catalogue, not a forecast: no place here is judged, and nothing is
 	// for safety.
 	import { onMount } from 'svelte';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
@@ -99,47 +100,53 @@
 		<p class="note">{t('safety')}</p>
 	</header>
 
-	<section class="card answer" aria-labelledby="answer-title">
-		<h2 id="answer-title">{t('answerTitle')}</h2>
-		{#if judged || !overview}<p class="muted small">{t('answerHonest')}</p>{/if}
-		{#if overview && !judged}
-			<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
-			{@render nearestSpot()}
-			{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
-		{:else if overview}
-			<div class="picks" role="group" aria-label={seaText(lang, 'myActivity')}>
-				{#each ACTIVITY_IDS as id (id)}
-					{@const best = bestOf(id)}
-					<button type="button" aria-pressed={id === active} onclick={() => pick(id)}>
-						{activityText(lang, `activity.${id}`)}{#if best}
-							<span class="hint v-{best}" aria-hidden="true">{glyph(best)}</span><span
-								class="visually-hidden"
-							>
-								({word(best).toLowerCase()})</span
-							>{/if}
-					</button>
-				{/each}
-			</div>
-			<div aria-live="polite">
-				{#if sentence}
-					<p class="sentence">{sentence}</p>
-					{#if best}
-						<p class="small">
-							<a href="/surf/{best.spot.id}">{t('answerSpotOpen', { name: best.spot.name })}</a>
-						</p>
-					{/if}
-				{:else}
-					<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
-				{/if}
-				<!-- The nearest spot is said with its distance only. -->
+	{#if data.calm}
+		<p class="card calm">{communeText(lang, `noSea.${data.calm}`)}</p>
+	{:else}
+		<section class="card answer" aria-labelledby="answer-title">
+			<h2 id="answer-title">{t('answerTitle')}</h2>
+			{#if judged || !overview}<p class="muted small">{t('answerHonest')}</p>{/if}
+			{#if overview && !judged}
+				<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
 				{@render nearestSpot()}
-				<p class="small"><a href="/sea/{SLUGS[active]}">{t('allSpots')} ({activityName.toLowerCase()})</a></p>
 				{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
-			</div>
-		{:else}
-			<p class="note">{seaText(lang, 'unavailable')} {seaText(lang, 'unavailableHint')}</p>
-		{/if}
-	</section>
+			{:else if overview}
+				<div class="picks" role="group" aria-label={seaText(lang, 'myActivity')}>
+					{#each ACTIVITY_IDS as id (id)}
+						{@const best = bestOf(id)}
+						<button type="button" aria-pressed={id === active} onclick={() => pick(id)}>
+							{activityText(lang, `activity.${id}`)}{#if best}
+								<span class="hint v-{best}" aria-hidden="true">{glyph(best)}</span><span
+									class="visually-hidden"
+								>
+									({word(best).toLowerCase()})</span
+								>{/if}
+						</button>
+					{/each}
+				</div>
+				<div aria-live="polite">
+					{#if sentence}
+						<p class="sentence">{sentence}</p>
+						{#if best}
+							<p class="small">
+								<a href="/surf/{best.spot.id}">{t('answerSpotOpen', { name: best.spot.name })}</a>
+							</p>
+						{/if}
+					{:else}
+						<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
+					{/if}
+					<!-- The nearest spot is said with its distance only. -->
+					{@render nearestSpot()}
+					<p class="small">
+						<a href="/sea/{SLUGS[active]}">{t('allSpots')} ({activityName.toLowerCase()})</a>
+					</p>
+					{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
+				</div>
+			{:else}
+				<p class="note">{seaText(lang, 'unavailable')} {seaText(lang, 'unavailableHint')}</p>
+			{/if}
+		</section>
+	{/if}
 
 	<section class="card" aria-labelledby="what-title">
 		<h2 id="what-title">{t('whatIs')}</h2>
@@ -167,11 +174,13 @@
 		{/if}
 	</section>
 
-	<TideSection
-		{lang}
-		at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }}
-		given={data.tide}
-	/>
+	{#if !data.calm}
+		<TideSection
+			{lang}
+			at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }}
+			given={data.tide}
+		/>
+	{/if}
 
 	<section class="block" aria-labelledby="nearby-title">
 		<h2 id="nearby-title">{t('nearbyTitle')}</h2>

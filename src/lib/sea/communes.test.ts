@@ -13,6 +13,8 @@ import {
 	communeListFromApi,
 	communePaths,
 	exposureOf,
+	ownWords,
+	siteSeaFromApi,
 	freshWeather,
 	qualities,
 	seaPoint,
@@ -258,4 +260,33 @@ describe('one page per commune for search engines', () => {
 		).toBeUndefined();
 		expect((placeFromApi({ ...raw, ref: 'x/12' }) as SeaPlace).communeCode).toBeUndefined();
 	});
+});
+
+describe('siteSeaFromApi', () => {
+	const near = (beach: object) =>
+		siteSeaFromApi({ beaches: [{ water: 'sea', country: 'FR', distance_km: 0.1, ...beach }] });
+
+	it('takes the word of the beach beside the bathing site', () => {
+		expect(near({ exposure: 'open' })).toEqual({ judged: true, exposure: 'open' });
+		expect(near({ exposure: 'sheltered' })).toEqual({ judged: true, exposure: 'sheltered' });
+		expect(near({ exposure: null })).toEqual({ judged: true, exposure: null });
+	});
+
+	it('does not know a site without a beach beside it, nor one on a lake', () => {
+		expect(near({ exposure: 'open', distance_km: 0.4 })).toEqual({ judged: true, exposure: null });
+		expect(near({ exposure: null, water: 'inland' })).toEqual({ judged: true, exposure: null });
+	});
+
+	it('is not judged by an API without the field, in another country, or by an answer that says nothing', () => {
+		expect(near({}).judged).toBe(false);
+		expect(near({ exposure: null, country: 'ES' }).judged).toBe(false);
+		for (const body of [null, {}, { beaches: [] }]) expect(siteSeaFromApi(body).judged).toBe(false);
+	});
+});
+
+it('knows a cove by the word it shares with a beach, not by a word any beach may have', () => {
+	expect(ownWords(['Caritan : Face Hotel', 'Plage Centrale - Sud', 'Grande Anse', 'Caritan'])).toEqual([
+		'caritan',
+		'hotel'
+	]);
 });

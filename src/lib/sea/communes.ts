@@ -84,6 +84,36 @@ export function exposureOf(beach: unknown): Exposure {
 	return b.exposure === 'open' || b.exposure === 'sheltered' ? b.exposure : null;
 }
 
+/** Words of the names of beaches that name no beach in particular. */
+const COMMON_WORDS = new Set(['plage', 'plages', 'grande', 'petite', 'pointe', 'centre', 'centrale']);
+
+/** The words, in small letters, by which the name of a cove is known to be that of a beach too ("Anse Caritan" for "Caritan"). */
+export const ownWords = (names: readonly string[]): string[] => [
+	...new Set(
+		names
+			.flatMap((name) => name.toLowerCase().match(/\p{L}+/gu) ?? [])
+			.filter((w) => w.length >= 5 && !COMMON_WORDS.has(w))
+	)
+];
+
+/** A bathing site is taken for the nearest beach of the catalogue within this distance, as in the API's `/v1/sea/communes`. */
+export const BESIDE_KM = 0.3;
+
+/** Whether a bathing site faces the open sea; `judged` is false when the API does not say it (an older one, another country). */
+export interface SiteSea {
+	judged: boolean;
+	exposure: Exposure;
+}
+
+/** Read from the beach nearest to a bathing site (`GET /v1/beaches`, however far it is, so that the answer tells whether the API judges). */
+export function siteSeaFromApi(body: unknown): SiteSea {
+	const beaches = obj(body).beaches;
+	const nearest = Array.isArray(beaches) ? obj(beaches[0]) : {};
+	const judged = 'exposure' in nearest && nearest.country === 'FR';
+	const km = num(nearest.distance_km);
+	return { judged, exposure: judged && km != null && km <= BESIDE_KM ? exposureOf(nearest) : null };
+}
+
 export function communeAnswerFromApi(body: unknown): CommuneAnswer | null {
 	const b = obj(body);
 	const commune = communeFromApi(b.commune);

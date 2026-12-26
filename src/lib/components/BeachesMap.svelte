@@ -3,13 +3,13 @@
 	// (`TownMarkers`). Where two pills would touch, one waits for a closer zoom; every beach keeps its dot, which opens its card too.
 	// The list of the page says the same beaches: a map that cannot be drawn says so (`onfail`) and nothing is lost.
 	import { onMount, untrack } from 'svelte';
-	import type { GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
+	import type { FilterSpecification, GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import '#lib/townPills.css';
 	import { BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { boxOf } from '#lib/sea/communes.js';
+	import { boxOf, ownWords } from '#lib/sea/communes.js';
 	import { readSiteTheme, siteTheme } from '#lib/siteTheme.svelte.js';
 	import { TownMarkers, type TownPill } from '#lib/townMarkers.js';
 
@@ -82,13 +82,21 @@
 		moved = false;
 	}
 
-	/** The names of the base map in the page's language, and a dot at every beach under the pills. */
+	/** The names of the base map in the page's language, and a dot at every beach under the pills. The name of a cove that a beach bears
+	 *  too ("Anse Caritan", "Caritan : Face Hotel") is not written a second time under its pill. */
 	function dress() {
 		if (!map) return;
+		const words = ownWords(pills.map((p) => p.name));
 		for (const layer of map.getStyle().layers) {
 			if (layer.type !== 'symbol') continue;
 			const field = localizedTextField(map.getLayoutProperty(layer.id, 'text-field'), lang);
 			if (field) map.setLayoutProperty(layer.id, 'text-field', field);
+			if (layer['source-layer'] === 'water_name') {
+				const name = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
+				const other = ['!', ['any', ...words.map((w) => ['in', w, name])]];
+				const kept = map.getFilter(layer.id);
+				map.setFilter(layer.id, (kept ? ['all', kept, other] : other) as FilterSpecification);
+			}
 		}
 		if (!map.getSource(DOTS)) map.addSource(DOTS, { type: 'geojson', data: dots() });
 		if (!map.getLayer(DOTS)) {
