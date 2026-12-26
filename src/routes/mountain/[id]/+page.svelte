@@ -35,6 +35,7 @@
 		rainHeadOf,
 		ratedPeak,
 		stepHeight,
+		windowSpan,
 		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
@@ -192,12 +193,20 @@
 	const half = $derived(rainHalfHour(w?.rain));
 	const peak = $derived(ratedPeak(bars));
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, at);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	const headOf = $derived(rainHeadOf(w, first, at));
+	const rainHead = $derived(headOf && tr(headOf.key, { minutes: headOf.minutes ?? 0 }));
+	// When that rain is likely to start, in words and as a band behind the bars.
+	const rainWhen = $derived.by(() => {
+		const r = headOf?.window;
+		if (!r) return null;
+		const to = f.hour(r.to, w?.utcOffsetS);
+		return r.fromNow
+			? tr('towns.rainFromNow', { to })
+			: tr('towns.rainBetween', { from: f.hour(r.from, w?.utcOffsetS), to });
 	});
 	const RW = 360,
 		RH = 56;
+	const span = $derived(windowSpan(bars, headOf?.window, RW));
 	const nowLine = $derived(
 		w?.current
 			? dot([
@@ -432,10 +441,15 @@
 					<div class="hour">
 						<div>
 							<h3>{tr(half ? 'mountain.rainHalf' : 'mountain.rain')}</h3>
+							{#if rainWhen}<p class="muted small">{rainWhen}</p>{/if}
 							{#if nowLine}<p class="muted small">{tr('mountain.now', { line: nowLine })}</p>{/if}
 						</div>
 						{#if bars.length}
 							<svg viewBox="0 0 {RW} {RH + 14}" class="bars" aria-hidden="true">
+								{#if span}
+									<rect class="when" x={span.x} width={span.width} height={RH} rx="4" />
+									<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+								{/if}
 								{#each bars as b, i (b.at)}
 									{@const bw = RW / bars.length}
 									{@const h = stepHeight(b, RH - 4)}
@@ -814,6 +828,16 @@
 		margin: 2px 0 0;
 	}
 	text.tick {
+		fill: var(--muted);
+		/* The shift of the scale's marks is not for the hours under the bars. */
+		transform: none;
+	}
+	/* When the rain announced is likely to start: a band behind the bars, in the ink of the page, never a colour of rain. */
+	.when {
+		fill: var(--muted);
+		opacity: 0.16;
+	}
+	.when-top {
 		fill: var(--muted);
 	}
 	.bars {

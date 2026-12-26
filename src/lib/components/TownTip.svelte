@@ -80,7 +80,7 @@
 	// strength beside it is the snow's (« Neige forte »), never « Pluie forte » after « Il neige ».
 	const head = $derived(rainHeadOf(w, first, now));
 	const rainHead = $derived(head && tr(head.key, { minutes: head.minutes ?? 0 }));
-	const snows = $derived(head?.key === 'towns.snowNow' || head?.key === 'towns.snowIn');
+	const snows = $derived(head?.key.startsWith('towns.snow') ?? false);
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
 	const feelsLine = $derived(
 		[

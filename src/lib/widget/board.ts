@@ -658,23 +658,82 @@ export function snowAt(w: PointWeather | null, ts: number): boolean {
 
 /** The words of the head of the rain of the hour, keys of the site's texts. */
 export type RainHeadKey =
-	'towns.dryHour' | 'towns.dryHalfHour' | 'towns.rainNow' | 'towns.snowNow' | 'towns.rainIn' | 'towns.snowIn';
+	| 'towns.dryHour'
+	| 'towns.dryHalfHour'
+	| 'towns.rainNow'
+	| 'towns.snowNow'
+	| 'towns.rainIn'
+	| 'towns.snowIn'
+	| 'towns.rainLight'
+	| 'towns.snowLight';
+
+/** When a rain announced is likely to start, if it comes (epoch seconds UTC); `fromNow`: it can start at any moment. */
+export interface RainWindow {
+	from: number;
+	to: number;
+	fromNow: boolean;
+}
+
+/** A 5-minute step is announced as a rain on its way above this rate, mm/h: the API's own (`WET_RATE_MM_H` of `/v1/rain/soon`). */
+export const RAIN_SAID_FROM_MM_H = 0.7;
+
+/**
+ * How far from the time announced the rain starts, minutes either way, by how far ahead it is announced. Measured on 120 days of
+ * 2023 and 2024 against Météo-France's rain gauges and radar: when the rain comes it starts within these about three times out of
+ * four. It does not come at all about one time in three.
+ */
+export const rainMargin = (minutes: number): number => (minutes <= 16 ? 15 : minutes <= 36 ? 20 : 30);
+
+/** The minutes to a rain as they are said: to the nearest 5, never fewer; the steps last 5 minutes and their start is less sure still. */
+export const aboutMinutes = (minutes: number): number => Math.max(5, Math.round(minutes / 5) * 5);
+
+/** Where the window of a rain falls on a drawing of its bars `width` wide, cut at both ends; null when none of it is there. */
+export function windowSpan(
+	bars: RainBar[],
+	window: RainWindow | null | undefined,
+	width: number
+): { x: number; width: number } | null {
+	const last = bars.at(-1);
+	if (!window || !last) return null;
+	const start = bars[0].at,
+		span = last.at + last.minutes * 60 - start;
+	const x = clamp((window.from - start) / span, 0, 1) * width,
+		end = clamp((window.to - start) / span, 0, 1) * width;
+	return end > x ? { x: r1(x), width: r1(end - x) } : null;
+}
 
 /**
  * The head of the rain of the hour, as the card's rain tile: no rain in the hour (or in the half hour the nowcast covers), rain now
  * or in so many minutes (`first`, from `rainFirst`), snow rather than rain when the weather of that moment is snow (`snowAt`: « Il
- * neige », « Neige dans 10 min »). Null without a nowcast.
+ * neige », « Neige dans environ 10 min »). Null without a nowcast.
+ *
+ * With 5-minute steps over the hour, the rain said is the first step above `RAIN_SAID_FROM_MM_H`, with the window it is likely to
+ * start in; an hour with weaker steps only says a few drops are possible, at no time (the owner, 2026-12-26). The margins were
+ * measured on these steps alone: a quarter-hour forecast and the half hour of the Antilles have no window.
  */
 export function rainHeadOf(
 	w: PointWeather | null,
 	first: number | null,
 	now: number
-): { key: RainHeadKey; minutes?: number } | null {
+): { key: RainHeadKey; minutes?: number; window?: RainWindow } | null {
 	if (first == null) return null;
 	if (first < 0) return { key: rainHalfHour(w?.rain) ? 'towns.dryHalfHour' : 'towns.dryHour' };
-	const snow = snowAt(w, now + first * 60);
-	if (first === 0) return { key: snow ? 'towns.snowNow' : 'towns.rainNow' };
-	return { key: snow ? 'towns.snowIn' : 'towns.rainIn', minutes: first };
+	if (first === 0) return { key: snowAt(w, now) ? 'towns.snowNow' : 'towns.rainNow' };
+	const bars = rainBars(w, now);
+	const fine = bars[0]?.minutes === 5 && bars[0].known && !rainHalfHour(w?.rain);
+	const said = fine ? bars.find((b) => b.at > now && b.r > RAIN_SAID_FROM_MM_H) : undefined;
+	if (fine && !said) return { key: snowAt(w, now + first * 60) ? 'towns.snowLight' : 'towns.rainLight' };
+	const minutes = said ? Math.ceil((said.at - now) / 60) : first;
+	const key = snowAt(w, now + minutes * 60) ? 'towns.snowIn' : 'towns.rainIn';
+	if (!said) return { key, minutes: aboutMinutes(minutes) };
+	const margin = rainMargin(minutes) * 60;
+	// Under 5 minutes from now, the start of the window is now: a time a moment ahead would say more than is known.
+	const fromNow = said.at - margin < now + 300;
+	return {
+		key,
+		minutes: aboutMinutes(minutes),
+		window: { from: fromNow ? now : said.at - margin, to: said.at + margin, fromNow }
+	};
 }
 
 /** The gust is written after a wind when it is at least this much above it, km/h (the card's rule, every strip of hours or days). */
