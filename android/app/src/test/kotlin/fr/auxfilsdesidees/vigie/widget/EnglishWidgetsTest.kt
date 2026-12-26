@@ -117,7 +117,7 @@ class EnglishWidgetsTest {
   fun `board widget pill, describe and stale rain head follow the app language`() {
     // The short sentence of a dry hour: LanguageLeftoversTest, from the tile's structure in both languages.
     val stale = BoardWidget.view("Lorient", sampleSnapshot(now - 7200), now)
-    assertEquals("Rain of the hour not read", stale.rain!!.head)
+    assertEquals("No rain in the next hour", stale.rain!!.head)
     assertEquals("My place", BoardWidget.sample(now, off).name)
     assertEquals(
       "Yellow wind",
@@ -136,7 +136,7 @@ class EnglishWidgetsTest {
 
     LangRes.french()
     val staleFr = BoardWidget.view("Lorient", sampleSnapshot(now - 7200), now)
-    assertEquals("Pluie de l’heure non lue", staleFr.rain!!.head)
+    assertEquals("Pas de pluie dans l’heure", staleFr.rain!!.head)
     assertEquals("Mon lieu", BoardWidget.sample(now, off).name)
     assertEquals(
       "Vent jaune",

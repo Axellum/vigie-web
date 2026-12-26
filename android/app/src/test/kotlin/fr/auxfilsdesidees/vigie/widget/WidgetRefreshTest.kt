@@ -4,12 +4,14 @@ import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.ui.RainHour
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,7 +40,7 @@ class WidgetRefreshTest {
   fun `a refresh without network leaves a read that waits for it, and that read leaves no other`() = runTest {
     val steps = mutableListOf<String>()
     suspend fun run(online: Boolean, waiting: Boolean = false, attempt: Int = 0) =
-      RefreshWorker.work(ageing = true, online, { on, _ -> steps += "refresh $on" }, {}, {}, waiting, attempt) { steps += "wait" }
+      RefreshWorker.work(ageing = true, online, { on, _, _ -> steps += "refresh $on" }, {}, {}, waiting, attempt, waitForNetwork = { steps += "wait" })
     assertEquals(ListenableWorker.Result.success(), run(online = false))
     assertEquals(listOf("refresh false", "wait"), steps)
     steps.clear()
@@ -49,6 +51,33 @@ class WidgetRefreshTest {
     run(online = true, waiting = true)
     assertEquals(listOf("refresh true"), steps)
     assertEquals(NetworkType.CONNECTED, WidgetRefresh.waitingRequest().workSpec.constraints.requiredNetworkType)
+  }
+
+  @Test
+  fun `a read that failed online is asked again a few times, once at a time`() = runTest {
+    var asked = 0
+    suspend fun run(fails: Boolean, waiting: Boolean = false, attempt: Int = 0) =
+      RefreshWorker.work(ageing = true, online = true, { _, _, failed -> if (fails) failed() }, {}, {}, waiting, attempt, readAgain = { asked++ })
+    assertEquals(ListenableWorker.Result.success(), run(fails = true))
+    assertEquals(1, asked)
+    assertEquals(ListenableWorker.Result.success(), run(fails = false))
+    assertEquals(1, asked)
+    // The read asked again tries itself, and asks no other.
+    assertEquals(ListenableWorker.Result.retry(), run(fails = true, waiting = true))
+    assertEquals(ListenableWorker.Result.success(), run(fails = true, waiting = true, attempt = RefreshWorker.TRIES - 1))
+    assertEquals(ListenableWorker.Result.success(), run(fails = false, waiting = true))
+    assertEquals(1, asked)
+    val request = WidgetRefresh.againRequest().workSpec
+    assertEquals(60_000L, request.initialDelay)
+    assertEquals(NetworkType.CONNECTED, request.constraints.requiredNetworkType)
+    assertTrue(request.input.getBoolean(RefreshWorker.WAITING, false))
+  }
+
+  @Test
+  fun `only a failure that may pass is asked again`() {
+    assertEquals(listOf(429, 500, 502, 503), listOf(400, 404, 410, 422, 429, 500, 502, 503).filter { WidgetRefresh.worthAgain(ApiException(it)) })
+    assertTrue(WidgetRefresh.worthAgain(IOException("timeout")))
+    assertFalse(WidgetRefresh.worthAgain(IllegalStateException("not JSON")))
   }
 
   @Test
@@ -109,7 +138,7 @@ class WidgetRefreshTest {
         RefreshWorker.work(
           ageing = ageing,
           online = online,
-          refresh = { on, aged -> steps += "refresh online=$on aged=$aged" },
+          refresh = { on, aged, _ -> steps += "refresh online=$on aged=$aged" },
           warm = { steps += "warm" },
           hello = { steps += "hello" },
         )
@@ -141,7 +170,7 @@ class WidgetRefreshTest {
   }
 
   @Test
-  fun `a copy drawn at 29 minutes is drawn again when it turns 30, with its age and without the rain of its hour`() {
+  fun `a copy drawn at 29 minutes is drawn again when it turns 30, with its age`() {
     val read = 1_795_373_156L
     val drawnMs = (read + 29 * 60) * 1000
     val atMs = requireNotNull(WidgetRefresh.nextAgeingMs(listOf(read), drawnMs))
@@ -151,7 +180,7 @@ class WidgetRefreshTest {
     // No read: no network needed, and no constraint that would hold the drawing back.
     assertEquals(Constraints.NONE, request.workSpec.constraints)
     assertTrue(request.workSpec.input.getBoolean(RefreshWorker.AGEING, false))
-    // Drawn then, the widget says the age of its copy and no longer the rain of the hour; at 29 minutes it said neither.
+    // Drawn then, the widget says the age of its copy; its rain is worded by [KeptRain] (KeptRainTest).
     val snap = Snapshot(Place("Brest", 48.39, -4.49), point(read), emptyList(), false)
     val before = WidgetModel.view("Brest", snap, drawnMs / 1000)
     assertNull(before.age)

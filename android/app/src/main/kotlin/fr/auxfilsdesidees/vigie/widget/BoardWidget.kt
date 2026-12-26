@@ -12,6 +12,7 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.KeptRain
 import fr.auxfilsdesidees.vigie.ui.board.daysHeight
 import fr.auxfilsdesidees.vigie.ui.board.hoursHeight
 import kotlin.math.PI
@@ -61,19 +62,16 @@ object BoardWidget {
   fun view(name: String, s: Snapshot, now: Long, town: String? = null): View {
     val p = s.point
     val base = WidgetModel.view(name, s, now)
-    val tile = HomeBoard.rainTile(p, now, clock = true)
-    val rain =
-      when {
-        tile == null -> null
-        base.age != null -> Rain(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
-        else -> Rain(tile.head, tile.sub, tile.bars, tile.marks)
-      }
+    // An old copy still says the rain it knows of, with its age ([KeptRain]): a read that failed never empties a widget.
+    val old = base.age != null || HomeBoard.nowcastStale(p, now)
+    val tile = if (old) KeptRain.tile(p, now, clock = true) else HomeBoard.rainTile(p, now, clock = true)
+    val rain = tile?.let { Rain(it.head, it.sub, it.bars, it.marks) }
     // The sentence of the rain of the frise: the tile's two lines, but a dry hour followed by a known dry spell said in one
     // sentence, short enough for a small widget (« Pas de pluie avant demain vers 9 h » rather than « Pas de pluie dans
     // l’heure » and a « Prochaine pluie… » cut in the middle), as the site's small widget says it. The tile writes that sentence
     // itself ([HomeBoard.RainTile.short]): the widget never reads the tile's words back, so new words of the tile cannot lose
-    // it. A rain of the hour not read (an old copy) keeps its own words.
-    val short = tile?.short?.takeIf { base.age == null }
+    // it. An old copy has no short sentence: its second line is when it was read.
+    val short = tile?.short
     val (head, sub) =
       when {
         rain == null -> base.rain.title to ""
@@ -279,7 +277,7 @@ object BoardWidget {
 
   /** What a screen reader says of the widget: the place, the temperature, the rain of the hour, the warnings. */
   fun describe(v: View): String =
-    listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, v.age ?: listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
+    listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
 
   // ---------------------------------------------------------------------------------------------------- the example
 
