@@ -515,7 +515,7 @@ object HomeBoard {
    * announced, a few drops are possible, at no time.
    */
   data class RainSaid(val at: Long, val minutes: Int, val marginMin: Int? = null, val light: Boolean = false) {
-    fun from(now: Long): Long = maxOf(now, at - (marginMin ?: 0) * 60L)
+    fun from(now: Long): Long = if (fromNow(now)) now else at - (marginMin ?: 0) * 60L
 
     val to: Long
       get() = at + (marginMin ?: 0) * 60L
@@ -528,7 +528,7 @@ object HomeBoard {
       when {
         marginMin == null -> ""
         fromNow(now) -> Lang.pick("probable d’ici ${hm(to, offsetS)}", "likely by ${hm(to, offsetS)}")
-        else -> Lang.pick("probable de ${hm(from(now), offsetS)} à ${hm(to, offsetS)}", "likely ${hm(from(now), offsetS)} to ${hm(to, offsetS)}")
+        else -> Lang.pick("probable de ${hm(from(now), offsetS)} à ${hm(to, offsetS)}", "likely ${hm(from(now), offsetS)}–${hm(to, offsetS)}")
       }
   }
 
@@ -597,7 +597,9 @@ object HomeBoard {
         val a = intensity(wet[0].r)
         val b = intensity(wet.maxOf { it.r })
         val sh = nextShower(p, now, now)
-        (if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b")) + if (sh != null && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
+        // Beside a window, the amount of a shower of AROME-PI that falls in it only, never of another rain.
+        val same = sh != null && (said?.marginMin == null || (sh.from < said.to && sh.to > said.from(now)))
+        (if (a == b) a else Lang.pick("$a, puis $b", "$a, then $b")) + if (sh != null && same && sh.mm >= 0.05) " · ${mmText(sh.mm)}" else ""
       } else if (first == 0) {
         // Measured by the radar, not yet in the late steps: its rate, when it gives one.
         p.rainSoon?.let { intensity(it.radarRate) }.orEmpty()
