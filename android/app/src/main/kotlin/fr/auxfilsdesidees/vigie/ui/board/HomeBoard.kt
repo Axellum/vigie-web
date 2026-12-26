@@ -865,6 +865,35 @@ object HomeBoard {
     }
   }
 
+  /** The rate, mm/h, whose colour draws the drops of the line of a heavy night, as on the site. */
+  const val HEAVY_NIGHT_RATE = 3.0
+
+  private val DAY_WORDS = listOf("jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi", "mercredi") // as [DAY_NAMES]
+  private val DAY_WORDS_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
+
+  /**
+   * The line under the days that tells the heavy rains of their nights, among the [shown] first days from today, as the site does:
+   * « Nuit pluvieuse de mardi à mercredi, environ 11 mm », the nights one after the other when there are several; null
+   * without one. The two days are always named, never « cette nuit », which reads as the night just gone in the morning.
+   */
+  fun heavyNightLine(p: PointNow, now: Long, shown: Int = Int.MAX_VALUE): String? {
+    val today = localDay(now, p.utcOffsetS)
+    val nights =
+      p.days.mapNotNull { d ->
+        val day = dayOf(d.date)?.takeIf { it >= today && it - today < shown } ?: return@mapNotNull null
+        val mm = d.heavyNightMm ?: return@mapNotNull null
+        fun word(n: Long) = Lang.pick(DAY_WORDS, DAY_WORDS_EN)[Math.floorMod(n, 7L).toInt()]
+        Lang.pick("de ${word(day)} à ${word(day + 1)}", "${word(day)} to ${word(day + 1)}") to "${fmt(mm)}${NBSP}mm"
+      }
+    if (nights.isEmpty()) return null
+    nights.singleOrNull()?.let { (night, mm) ->
+      return Lang.pick("Nuit pluvieuse $night, environ $mm", "Rainy night from $night, about $mm")
+    }
+    val each = nights.map { (night, mm) -> Lang.pick("$night (environ $mm)", "$night (about $mm)") }
+    val list = each.dropLast(1).joinToString(", ") + Lang.pick(" et ", " and ") + each.last()
+    return Lang.pick("Nuits pluvieuses $list", "Rainy nights: $list")
+  }
+
   /** « 24 h · heure par heure », « 72 h · par 2 h » (« hour by hour », « every 2 h »): the title of the hours, [space] before « h ». */
   fun hoursTitle(n: Int, step: Int = 1, space: Char = NBSP): String =
     if (Lang.en) (if (step == 1) "$n${space}h · hour by hour" else "$n${space}h · every $step${space}h")

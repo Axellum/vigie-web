@@ -36,6 +36,7 @@ object VigieParser {
           snowfallCm = d["snowfall_cm"].dbl(),
           windDeg = d["wind_deg"].dbl(),
           gustMax = d["gust_max"].dbl(),
+          heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
         )
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
