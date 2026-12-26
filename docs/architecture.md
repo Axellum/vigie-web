@@ -195,7 +195,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **No data is made up.** A value the API did not give is not shown (or shows "–"). The issuer's texts are
   shown unchanged, in the issuer's languages. The level and phenomenon the site shows come from the API's
   derived fields and are said to be derived.
-- **Privacy.** Fonts are bundled. No third-party script, no audience measurement, one cookie (the language).
+- **Privacy.** Fonts are bundled. No third-party script, no audience measurement, one cookie without an account (the
+  language; a screen being paired gets another, for 15 minutes).
   The only third-party hosts are those of the map, loaded by the visitor's browser: the base map (OpenFreeMap)
   and the IGN's layers of France: relief, aerial photo and BD TOPO details (its Géoplateforme, `data.geopf.fr`,
   `src/lib/ign.ts`), which can be turned off.

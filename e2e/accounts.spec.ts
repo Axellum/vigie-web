@@ -956,6 +956,20 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 	await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible();
 	await expect(page.getByText(/Pas de mot de passe, pas d'adresse IP dans la base/)).toBeVisible();
 	await expect(page.getByText(/Le site ne demande rien d'autre à Google/)).toBeVisible();
+	// The accounts are copied outside the server, encrypted: the page names where, in its two places and languages. Its
+	// contact and the one of the about page are an address that somebody without any account can write to.
+	const contact = 'vigie@auxfilsdesidees.fr'; // vie-privee-ok
+	for (const [lang, copy] of [
+		['en', /encrypted copy.*Google Drive/],
+		['fr', /copie chiffrée.*Google Drive/]
+	] as const) {
+		await page.goto(`/privacy?lang=${lang}`);
+		await expect(page.getByText(copy)).toHaveCount(2);
+		for (const path of ['/privacy', '/about']) {
+			await page.goto(`${path}?lang=${lang}`);
+			await expect(page.getByRole('link', { name: contact })).toHaveAttribute('href', `mailto:${contact}`);
+		}
+	}
 
 	const crossSite = await request.post('/account/passkey/login-options', {
 		data: {},

@@ -1361,7 +1361,7 @@ export default {
 	'account.logout': 'Se déconnecter',
 	'account.delete': 'Supprimer le compte',
 	'account.deleteHelp':
-		'Supprime tout de suite le compte, son adresse, ses passkeys, ses sessions et ses zones. Les sauvegardes de la base l’oublient sous 7 jours.',
+		'Supprime tout de suite le compte, son adresse, ses passkeys, ses sessions et ses zones. Les sauvegardes de chaque jour l’oublient sous 7 jours ; une copie faite à part peut durer plus.',
 	'account.deleteConfirm': 'Je veux supprimer mon compte',
 	'account.deleteMissing': 'Cochez la case pour confirmer.',
 	'privacy.title': 'Confidentialité',

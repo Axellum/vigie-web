@@ -1334,7 +1334,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'account.logout': 'Sign out',
 	'account.delete': 'Delete the account',
 	'account.deleteHelp':
-		'Deletes the account, its address, its passkeys, its sessions and its zones at once. The database backups forget it within 7 days.',
+		'Deletes the account, its address, its passkeys, its sessions and its zones at once. The daily backups forget it within 7 days; a copy made apart may last longer.',
 	'account.deleteConfirm': 'I want to delete my account',
 	'account.deleteMissing': 'Tick the box to confirm.',
 	'privacy.title': 'Privacy',
