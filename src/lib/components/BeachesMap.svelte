@@ -2,7 +2,7 @@
 	// The map of the beaches of a commune: the site's base map, which slides and zooms, with the pills of the home map
 	// (`TownMarkers`). Where two pills would touch, one waits for a closer zoom; every beach keeps its dot, which opens its card too.
 	// The list of the page says the same beaches: a map that cannot be drawn says so (`onfail`) and nothing is lost.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import '#lib/townPills.css';
@@ -40,8 +40,9 @@
 	const tr = $derived(translator(lang));
 
 	const DOTS = 'commune-beaches';
-	/** The pill stands above its point, and its name is centred on it: the room around the beaches when all are shown. */
-	const PADDING = { top: 78, bottom: 34, left: 66, right: 66 };
+	/** The pill stands above its point, and its name is centred on it: the room around the beaches when all are shown,
+	 *  wider on the right, where the buttons of the zoom are. */
+	const PADDING = { top: 78, bottom: 34, left: 66, right: 98 };
 	const CLOSE_ZOOM = 14;
 
 	let container: HTMLDivElement;
@@ -49,6 +50,9 @@
 	let markers: TownMarkers | null = null;
 	let ready = $state(false);
 	let moved = $state(false);
+	/** The visitor moved the map since the open card opened: it stays where they put it, also when the card grows. */
+	let held = false;
+	let shownFor: string | null = null;
 	let themeDrawn: 'light' | 'dark' = 'light';
 
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,7 +73,7 @@
 					top: Math.min(PADDING.top, clientHeight / 4),
 					bottom: Math.min(PADDING.bottom, clientHeight / 6),
 					left: side,
-					right: side
+					right: Math.min(PADDING.right, clientWidth / 3.6)
 				},
 				maxZoom: 15,
 				duration: animate && !still() ? 500 : 0
@@ -174,9 +178,9 @@
 					draw();
 				});
 				map.on('moveend', draw);
-				map.on('dragstart', () => (moved = true));
+				map.on('dragstart', () => (moved = held = true));
 				map.on('zoomstart', (event) => {
-					if (event.originalEvent) moved = true;
+					if (event.originalEvent) moved = held = true;
 				});
 				map.on('click', DOTS, (event) => {
 					const id = event.features?.[0]?.properties?.id;
@@ -213,17 +217,23 @@
 		map.setStyle(BASEMAP_STYLE_PATHS[tone], { diff: false });
 	});
 
-	// The beach of the open card, above what the card covers.
+	// The beach of the open card, above what the card covers: when it opens, not each time the pills are drawn again, which would take
+	// back the map the visitor has moved.
+	const bottom = $derived(room.bottom);
 	$effect(() => {
-		const beach = pills.find((p) => p.id === selected);
-		const bottom = room.bottom;
-		if (!ready || !map || !beach) return;
+		const id = selected;
+		const covered = bottom;
+		const beach = untrack(() => pills.find((p) => p.id === id));
+		if (!ready || !map) return;
+		if (id !== shownFor) held = false;
+		shownFor = id;
+		if (!beach || held) return;
 		const height = container.clientHeight;
 		moved = true;
 		map.easeTo({
 			center: [beach.lon, beach.lat],
 			zoom: Math.max(map.getZoom(), CLOSE_ZOOM),
-			offset: [0, Math.min(height / 2 - 24, 30) - Math.min(bottom, height - 90) / 2],
+			offset: [0, Math.min(height / 2 - 24, 30) - Math.min(covered, height - 90) / 2],
 			duration: still() ? 0 : 450
 		});
 	});

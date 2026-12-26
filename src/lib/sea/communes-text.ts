@@ -6,9 +6,9 @@ import { qualities, type BeachSurf, type CommuneBeach } from './communes';
 
 const TEXT = {
 	fr: {
-		title: 'Plages de {name}',
-		head: 'Plages de {name} ({department}) : carte et qualité de l’eau',
-		meta: 'Les {count} plages surveillées pour la qualité de l’eau à {name} ({department}) sur une carte : {names}. {quality}',
+		title: 'Plages {of}',
+		head: 'Plages {of} ({department}) : carte et qualité de l’eau',
+		meta: 'Les {count} plages {of} ({department}) dont l’eau est contrôlée, sur une carte : {names} {quality}',
 		above: 'Mer · {department} · {count} plages',
 		quality: 'Classe de l’eau sur 2021 à 2024 : {list}.',
 		'class.excellent': '{count} excellentes',
@@ -28,7 +28,7 @@ const TEXT = {
 		'surf.from': 'avis du spot {name}',
 		legend:
 			'Touchez une plage pour ouvrir sa fiche. Le petit drapeau blanc veut seulement dire « plage » : Vigie ne connaît pas la couleur du drapeau de baignade.',
-		map: 'Carte des plages de {name}',
+		map: 'Carte des plages {of}',
 		mapFailed: 'La carte ne s’affiche pas pour le moment. Les plages sont dans la liste.',
 		mapAll: 'Toutes les plages',
 		list: 'Les {count} plages',
@@ -62,12 +62,12 @@ const TEXT = {
 		safety:
 			'Rien ici ne dit qu’on peut se baigner aujourd’hui : regardez la mer, les drapeaux et l’affichage de la commune.',
 		places: 'Les lieux du littoral',
-		ofCommune: 'Toutes les plages de {name}'
+		ofCommune: 'Toutes les plages {of}'
 	},
 	en: {
-		title: 'Beaches of {name}',
-		head: 'Beaches of {name} ({department}): map and water quality',
-		meta: 'The {count} beaches of {name} ({department}, France) whose water is monitored, on a map: {names}. {quality}',
+		title: 'Beaches {of}',
+		head: 'Beaches {of} ({department}): map and water quality',
+		meta: 'The {count} beaches {of} ({department}, France) whose water is monitored, on a map: {names} {quality}',
 		above: 'Sea · {department} · {count} beaches',
 		quality: 'Class of the water over 2021 to 2024: {list}.',
 		'class.excellent': '{count} excellent',
@@ -87,7 +87,7 @@ const TEXT = {
 		'surf.from': 'verdict of the spot {name}',
 		legend:
 			'Touch a beach to open its card. The small white flag only means "beach": Vigie does not know the colour of the bathing flag.',
-		map: 'Map of the beaches of {name}',
+		map: 'Map of the beaches {of}',
 		mapFailed: 'The map cannot be shown for the moment. The beaches are in the list.',
 		mapAll: 'All the beaches',
 		list: 'The {count} beaches',
@@ -120,7 +120,7 @@ const TEXT = {
 		safety:
 			'Nothing here says that you can bathe today: look at the sea, the flags and the notices of the commune.',
 		places: 'The places of the coast',
-		ofCommune: 'All the beaches of {name}'
+		ofCommune: 'All the beaches {of}'
 	}
 } as const satisfies Record<Lang, Record<string, string>>;
 
@@ -166,5 +166,18 @@ export function namesText(beaches: readonly Pick<CommuneBeach, 'name'>[], room =
 		if ([...names, name].join(', ').length > room) return `${names.join(', ')}…`;
 		names.push(name);
 	}
-	return names.join(', ');
+	return `${names.join(', ')}.`;
+}
+
+/**
+ * A commune after "plages" or "beaches": "de Nice", "d’Antibes", "du Lavandou", "des Sables-d'Olonne", "de La Ciotat". The h of the
+ * communes of the coast is silent (Hyères, Honfleur) but in Haut and Haute.
+ */
+export function ofCommune(lang: Lang, name: string): string {
+	if (lang === 'en') return `of ${name}`;
+	if (name.startsWith('Le ')) return `du ${name.slice(3)}`;
+	if (name.startsWith('Les ')) return `des ${name.slice(4)}`;
+	const plain = name.normalize('NFKD').replace(/\p{M}/gu, '');
+	const vowel = /^(?:[AEIOUŒ]|H(?!aut)|Y[^aeiou])/.test(plain);
+	return vowel ? `d’${name}` : `de ${name}`;
 }

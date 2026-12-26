@@ -17,7 +17,7 @@ import {
 	seaPoint,
 	type CommuneAnswer
 } from './communes';
-import { COMMUNE_TEXT, namesText, qualityText } from './communes-text';
+import { COMMUNE_TEXT, namesText, ofCommune, qualityText } from './communes-text';
 import type { SeaOverview } from './overview';
 import { placeFromApi, searchPlaceIds, type SeaPlace } from './places';
 
@@ -204,8 +204,24 @@ describe('the words', () => {
 		expect(qualityText('en', [{ quality: 'unclassified' }, { quality: null }])).toBeNull();
 	});
 
+	it.each([
+		['Nice', 'de Nice'],
+		['Ajaccio', 'd’Ajaccio'],
+		['Étretat', 'd’Étretat'],
+		['Hyères', 'd’Hyères'],
+		['Hauteville-sur-Mer', 'de Hauteville-sur-Mer'],
+		['Yport', 'd’Yport'],
+		['Le Lavandou', 'du Lavandou'],
+		["Les Sables-d'Olonne", "des Sables-d'Olonne"],
+		['La Ciotat', 'de La Ciotat'],
+		["L'Île-d'Yeu", "de L'Île-d'Yeu"]
+	])('say "plages" before %s as the French do', (name, said) => {
+		expect(ofCommune('fr', name)).toBe(said);
+		expect(ofCommune('en', name)).toBe(`of ${name}`);
+	});
+
 	it('name as many beaches as a search result shows', () => {
-		expect(namesText([{ name: 'A' }, { name: 'B' }])).toBe('A, B');
+		expect(namesText([{ name: 'A' }, { name: 'B' }])).toBe('A, B.');
 		expect(namesText([{ name: 'Aaaa' }, { name: 'Bbbb' }], 6)).toBe('Aaaa…');
 	});
 });

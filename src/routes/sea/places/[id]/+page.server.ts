@@ -84,11 +84,13 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
-	const failed = !seaOverview || lists.length < 2 || search === undefined || tides === undefined;
+	const failed =
+		!seaOverview || lists.length < 2 || search === undefined || communes === undefined || tides === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
-	const copy = pageCopy(found, overview, rare, common, search, tides);
+	const copy = pageCopy(found, overview, rare, common, search, communes, tides);
+	const commune = communes?.value.find((c) => c.code === answer.place.communeCode) ?? null;
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -99,9 +101,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		id: params.id,
 		place: answer.place,
 		/** The page of its commune, when the commune has one: its beaches on a map. */
-		commune: communes?.value.find((c) => c.code === answer.place.communeCode) ?? null,
-		// One page per commune is offered to search engines. When that list did not come, the page of a bathing site is left as it is.
-		unlisted: offeredToSearch(answer.place, search?.value) === false,
+		commune,
+		// One page per commune is offered to search engines: its own when it has one, else that of one of its sites. When neither list came,
+		// the page of a bathing site is left as it is.
+		unlisted: commune !== null || offeredToSearch(answer.place, search?.value) === false,
 		built: answer.built,
 		licence: answer.licence,
 		attribution: answer.attribution,

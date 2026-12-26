@@ -102,6 +102,7 @@ import {
 	placesQueryString,
 	searchPlaceIds,
 	type PlacesQuery,
+	type SeaPlace,
 	type SeaPlaceAnswer,
 	type SeaPlaceList
 } from '#lib/sea/places.js';
@@ -2205,9 +2206,8 @@ export async function getSeaCommune(id: string): Promise<Cached<CommuneAnswer> |
 	}
 }
 
-/** The ids of the pages of places offered to search engines, one per commune that has no page of its own (`searchPlaceIds`): every
- *  page of the catalogue is read, or it is an error. */
-export function getSearchPlaceIds(): Promise<Cached<string[]>> {
+/** Every bathing site of the catalogue: every page of it is read, or it is an error. */
+function getBathingSites(): Promise<Cached<SeaPlace[]>> {
 	return cache.get(
 		'sea-search-places',
 		TTL_S.seaSearchPlaces * 1000,
@@ -2215,13 +2215,33 @@ export function getSearchPlaceIds(): Promise<Cached<string[]>> {
 			const sites = await collectBathing(
 				async (offset) => (await getSeaPlaces({ types: ['bathing'], limit: MAX_PAGE, offset })).value
 			);
-			const communes = (await getSeaCommunes()).value;
-			const ids = searchPlaceIds(sites ?? [], new Set(communes.map((c) => c.code)));
-			if (!ids.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
-			return ids;
+			if (!sites?.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
+			return sites;
 		},
 		PAGE
 	);
+}
+
+let searchPages: { sites: SeaPlace[]; communes: Commune[]; ids: string[] } | null = null;
+
+/**
+ * The ids of the pages of places offered to search engines, one per commune that has no page of its own (`searchPlaceIds`). Chosen from
+ * the communes as they are read now, not as they were when the sites were read: the two lists are not kept as long, and a commune
+ * must have one page in the sitemap, neither two nor none.
+ */
+export async function getSearchPlaceIds(): Promise<Cached<string[]>> {
+	const [communes, sites] = await Promise.all([getSeaCommunes(), getBathingSites()]);
+	if (searchPages?.sites !== sites.value || searchPages.communes !== communes.value)
+		searchPages = {
+			sites: sites.value,
+			communes: communes.value,
+			ids: searchPlaceIds(sites.value, new Set(communes.value.map((c) => c.code)))
+		};
+	return {
+		value: searchPages.ids,
+		stale: sites.stale || communes.stale,
+		fetchedAt: Math.min(sites.fetchedAt, communes.fetchedAt)
+	};
 }
 
 /** The offshore buoys of Météo-France and their latest record, from north to south. */

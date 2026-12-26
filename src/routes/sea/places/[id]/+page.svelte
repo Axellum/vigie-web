@@ -14,7 +14,7 @@
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
-	import { communeText } from '#lib/sea/communes-text.js';
+	import { communeText, ofCommune } from '#lib/sea/communes-text.js';
 	import { communePath } from '#lib/sea/communes.js';
 	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
 	import {
@@ -93,7 +93,7 @@
 		{#if where}<p class="muted">{where}</p>{/if}
 		{#if data.commune}<p>
 				<a href={communePath(data.commune.id)}
-					>{communeText(lang, 'ofCommune', { name: data.commune.name })}</a
+					>{communeText(lang, 'ofCommune', { of: ofCommune(lang, data.commune.name) })}</a
 				>
 			</p>{/if}
 		<p class="note">{t('safety')}</p>

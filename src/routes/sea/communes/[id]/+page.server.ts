@@ -67,7 +67,7 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 
 	const whole =
 		now?.answer.usable && (!open || (tides?.answer.usable && overview && !overview.value.stale)) === true;
-	const copy = pageCopy(found, overview);
+	const copy = pageCopy(found, overview, brest);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -79,6 +79,8 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 		beaches,
 		ports,
 		surf: bestSurf(beaches),
+		/** The verdicts shown come from the last data of a provider that did not answer the API. */
+		surfStale: beaches.some((b) => b.surf) && !!overview?.value.stale,
 		sea: seaPoint(beaches)?.id ?? null,
 		coefficients: (brest?.value.coefficients ?? []).filter((c) => Math.abs(c.t - at) < 48 * HOUR_S),
 		credits: {

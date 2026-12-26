@@ -73,6 +73,38 @@ test('a beach opens from the map and from the list, and the way back closes its 
 	expect(await focused(page)).toBe('bathing-parc-lac-marin-6648');
 });
 
+test('the map the visitor moved stays there when the page draws its beaches again', async ({ page }) => {
+	// The sea answers late: its waves draw the pills again, once the card is open and the map moved.
+	let answer = () => {};
+	const late = new Promise<void>((resolve) => (answer = resolve));
+	await page.route('**/data/point.json**', async (r) => {
+		await late;
+		await r.continue();
+	});
+	await page.goto(`${HOSSEGOR}#la-graviere-0480`);
+	await mapReady(page);
+	// Out of the center once the map has come to the beach: the pill is dragged with the map, by the hand of the visitor.
+	const place = async () => (await pill(page, 'La Gravière').boundingBox())?.x ?? NaN;
+	await expect(pill(page, 'La Gravière')).toBeVisible();
+	await page.waitForTimeout(700);
+	const [from, box] = [await place(), await page.getByTestId('commune-map').boundingBox()];
+	if (!box) throw new Error('No map');
+	const [x, y] = [box.x + 40, box.y + 150];
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 60, y, { steps: 8 });
+	await page.waitForTimeout(200);
+	await page.mouse.up();
+	await page.waitForTimeout(300);
+	const to = await place();
+	expect(to - from).toBeGreaterThan(40);
+	await expect(sheet(page).locator('[data-fact="waves"]')).toHaveCount(0);
+	answer();
+	await expect(sheet(page).locator('[data-fact="waves"]')).toBeVisible();
+	await page.waitForTimeout(700);
+	expect(Math.abs((await place()) - to)).toBeLessThan(2);
+});
+
 test('the keyboard opens and closes a card, and its address opens it directly', async ({ page }) => {
 	await page.goto(HOSSEGOR);
 	await mapReady(page);
