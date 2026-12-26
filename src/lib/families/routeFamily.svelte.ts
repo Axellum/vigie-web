@@ -467,6 +467,9 @@ export class RouteFamily {
 		this.waypoints.filter((w): w is RouteWaypoint => w !== null)
 	);
 
+	/** Too few stops are left to save the route shown: one was emptied or removed since it was planned. */
+	readonly lacksStops = $derived(this.validWaypoints.length < ROUTE_MIN_WAYPOINTS);
+
 	readonly canCompute = $derived(
 		this.waypoints.length >= ROUTE_MIN_WAYPOINTS &&
 			this.waypoints.every((w) => w !== null) &&
@@ -1244,7 +1247,7 @@ export class RouteFamily {
 
 	async saveCurrentRoute(name: string): Promise<void> {
 		const trimmed = name.trim();
-		if (!trimmed || !this.plan || !this.plan.canSave || this.validWaypoints.length < 2) return;
+		if (!trimmed || !this.plan || !this.plan.canSave || this.lacksStops) return;
 		this.saveStatus = 'saving';
 		this.#saveFailure = null;
 		const tried = { plan: this.plan, waypoints: this.waypoints, profile: this.profile };

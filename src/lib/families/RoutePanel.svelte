@@ -1222,18 +1222,24 @@
 								class="input"
 								maxlength="60"
 								placeholder={tr('route.savedName')}
+								aria-describedby={route.lacksStops ? 'route-save-lacks' : undefined}
 								data-testid="route-save-name"
 								bind:value={saveName}
 							/>
 							<button
 								type="submit"
 								class="btn small-btn"
-								disabled={route.saveStatus === 'saving'}
+								disabled={route.saveStatus === 'saving' || route.lacksStops}
 								data-testid="route-save-btn"
 							>
 								{route.saveStatus === 'saving' ? tr('route.savedSaving') : tr('route.savedSave')}
 							</button>
 						</form>
+						{#if route.lacksStops}
+							<p id="route-save-lacks" class="muted small" data-testid="route-save-lacks">
+								{tr('route.savedLacksStops')}
+							</p>
+						{/if}
 						{#if saveErrorText}
 							<p class="error small" role="alert" data-testid="route-save-error">
 								{saveErrorText}
