@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { dayShare, LOOKUPS_AT_ONCE, LookupShares } from './routeShares';
 
 describe('the share of one network address in the lookups', () => {
-	it('is a tenth of the day, goes down to a fiftieth in its second half, and is never under 20', () => {
+	it('is a tenth of the day, goes down to a fiftieth between half and three quarters of it, and is never under 20', () => {
 		expect(dayShare(5000, 0)).toBe(500);
 		expect(dayShare(5000, 2500)).toBe(500);
-		expect(dayShare(5000, 3750)).toBe(300);
-		expect(dayShare(5000, 5000)).toBe(100);
+		expect(dayShare(5000, 3125)).toBe(300);
+		expect(dayShare(5000, 3750)).toBe(100);
 		expect(dayShare(5000, 6000)).toBe(100);
 		expect(dayShare(100, 0)).toBe(20);
 		expect(dayShare(0, 0)).toBe(20);
@@ -30,9 +30,9 @@ describe('the share of one network address in the lookups', () => {
 		// Half of the day used: an address that has had a fifth of its share goes on.
 		expect(shares.enter('a', 2500)).toBeNull();
 		shares.leave('a');
-		expect(shares.enter('a', 5000)).toBe('budget');
+		expect(shares.enter('a', 3750)).toBe('budget');
 		shares.undo('a');
-		expect(shares.enter('a', 5000)).toBeNull();
+		expect(shares.enter('a', 3750)).toBeNull();
 		shares.leave('a');
 		now = 80_000_000;
 		// What goes past the share (the lookups that were in progress, the altitudes) counts too.

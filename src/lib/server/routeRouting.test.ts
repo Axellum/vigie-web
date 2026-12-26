@@ -589,13 +589,24 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			ends.sort();
 		}
 
+		it('waits for the two engines asked in turn for the route before, when both take all of their time', async () => {
+			env.VIGIE_VALHALLA_URL = 'http://127.0.0.1:8002';
+			const { planRoute } = await import('./routeRouting');
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (input: string | URL) => {
+					fetches.push({ url: String(input), method: 'GET' });
+					await new Promise((resolve) => setTimeout(resolve, 12_005));
+					throw new DOMException('timed out', 'TimeoutError');
+				})
+			);
+			const both = [1, 2].map((i) => outcome(planRoute(stopsOf(i), 'bike', { asker: A })));
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(await Promise.all(both)).toEqual(Array(2).fill('bike_routing_unavailable:422'));
+			expect(fetches).toHaveLength(4);
+		});
+
 		it('lets a household, or somebody who changes the route, wait for slow routes', async () => {
-			await askAll(16, [
-				['a1', 1, A],
-				['a2', 2, A]
-			]);
-			expect(ends).toEqual(['a1 ok 16s', 'a2 ok 32s']);
-			ends = [];
 			await askAll(6, [
 				['a4', 4, A],
 				['a5', 5, A],
@@ -613,13 +624,13 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 				['b3', 3, B],
 				['a3 again', 3, A]
 			]);
-			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 again ok 41s', 'a3 busy:429 24s', 'b3 ok 41s']);
+			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 again ok 43s', 'a3 busy:429 26s', 'b3 ok 43s']);
 			expect(fetches).toHaveLength(3);
 		});
 
 		it('ends by looking it up in the name of the one who asks', async () => {
 			// Longer than two waits: every engine asked in turn, and none answers in time.
-			await askAll(50, [
+			await askAll(54, [
 				['a1', 1, A],
 				['a3', 3, A],
 				['a3 again', 3, A],
@@ -627,11 +638,11 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 				['b3', 3, B]
 			]);
 			expect(ends).toEqual([
-				'a1 ok 50s',
-				'a3 again busy:429 48s',
-				'a3 busy:429 24s',
-				'a3 more ok 100s',
-				'b3 ok 98s'
+				'a1 ok 54s',
+				'a3 again busy:429 52s',
+				'a3 busy:429 26s',
+				'a3 more ok 108s',
+				'b3 ok 106s'
 			]);
 			// Found outside of the cache, and kept there for the next one.
 			const { planRoute } = await import('./routeRouting');
@@ -650,7 +661,7 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 				['a3', 3, A],
 				['b3', 3, B]
 			]);
-			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 ok 24s', 'b3 ok 41s', 'old ok 1s']);
+			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 ok 26s', 'b3 ok 43s', 'old ok 1s']);
 			expect(fetches).toHaveLength(3);
 		});
 	});
