@@ -77,6 +77,10 @@ export function creditInLang(lang: Lang, line: string): string {
 		return line.replace(DATED, (_, words: string, time: string) => words + parisTime(lang, time));
 	const known = CREDITS_FR[line];
 	if (known) return known;
+	// The answers give the year of a credit (« …Cloud Mask 2026 (… »), the table the place of it.
+	const year = /\b20\d\d\b/.exec(line);
+	const dated = year && CREDITS_FR[line.replace(year[0], '[Year]')];
+	if (dated) return dated.replace('[Year]', year[0]);
 	const updated = /^(.*)\. Last update: (.+)$/.exec(line);
 	if (updated && CREDITS_FR[updated[1]])
 		return `${CREDITS_FR[updated[1]]}. Dernière mise à jour : ${parisTime(lang, updated[2])}`;
