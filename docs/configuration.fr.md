@@ -67,6 +67,13 @@ plafonnées à 500 par compte et par jour). Les entrées fraîches du cache mari
 réserve à l'autre sans dépenser une autre requête. Au-delà de sa part, la page dit que la météo par lieu est en pause ;
 les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire : un redémarrage le remet à zéro.
 
+Chaque part des visiteurs sans compte (les lieux, les lieux gardés, les villes de la carte, la météo des trajets et les plages
+de vent du kite) garde son dernier quart pour les adresses réseau qui y ont peu pris : un vingtième de la part au plus, ou 10
+requêtes quand c'est davantage (une adresse IPv6 compte par son /56, et un /48 entier comme trois). Seul ce quart est réparti
+par adresse, pour qu'une page laissée ouverte toute la journée sur un lieu continue d'être lue. Dans ce quart, une adresse qui a
+pris plus garde la dernière copie que le site a de ce qu'elle demande, pendant 3 heures au plus, et lit sinon les mêmes mots que
+quand la part est épuisée.
+
 Un lieu que le visiteur garde (suivi, ou lieu ou domicile d'un compte) est lu au nœud de la grille de la pluie de l'heure de
 l'API (0,01°, environ 1 km, `fine=1`), gardé 4 minutes, et relu toutes les 5 minutes tant que sa page est ouverte et vue : un
 onglet le demande au plus 12 fois par heure, et un nœud atteint l'API au plus 15 fois par heure quel que soit le nombre de

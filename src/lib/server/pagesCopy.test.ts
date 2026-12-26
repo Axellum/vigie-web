@@ -310,6 +310,8 @@ const MORE: [string, Case][] = [
 			what: 'its range refused for the day',
 			budget: 'getActivitiesOverview',
 			gives: { rangeDenied: true },
+			// Refused to this visitor, maybe not to the next one.
+			old: 'no-store',
 			own: overviewNote
 		}
 	]
@@ -384,6 +386,7 @@ async function loadPage(route: string, c: Case, v: Vigie) {
 		url,
 		locals: { lang: 'fr' },
 		setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h }),
+		getClientAddress: () => '127.0.0.1',
 		parent: async () => ({})
 	} as never);
 	spy.down = null;
@@ -430,6 +433,7 @@ describe('every page read through the cache of the site gives the layout its old
 			spy.old = null;
 			const fresh = await loadPage(route, c, v);
 			expect(fresh.data.copy, 'fresh').toEqual({ stale: false, at: null });
+			if (c.old === 'no-store') expect(fresh.cache, 'fresh').toBe('no-store');
 			if (c.gives) expect(fresh.data, 'the way it went').toMatchObject(c.gives);
 			if (c.own) expect(c.own(fresh.data), 'its own note, fresh').toBeFalsy();
 			expect(fresh.made.length, 'the page reads nothing').toBeGreaterThan(0);
