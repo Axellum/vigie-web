@@ -25,6 +25,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
+import { beachTidesFromApi, type BeachTidesAnswer } from '#lib/placeMarks.js';
 import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	skiAreaSizes,
@@ -246,6 +247,9 @@ export const TTL_S = {
 	// The beaches and ski areas of the same list (`/data/town-places.json`): the list changes only when the API's is rebuilt, so an
 	// hour; an answer that cannot be used (an API older than its `kind` column) is asked again after five minutes.
 	townPlaces: 3600,
+	// The API works the tides of the beaches out once every six hours; one it cannot give yet is asked again after five minutes.
+	beachTides: 900,
+	beachTidesUnusable: 300,
 	townPlacesUnusable: 300,
 	radarNowcast: 60,
 	radarTile: 86_400,
@@ -383,6 +387,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
+	if (pathname === '/v1/beaches/tides') return 'beaches_tides';
 	if (pathname === '/v1/hiking/shelters/map') return 'hiking_shelters_map';
 	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
 	if (pathname === '/v1/ski/snow-summary') return 'ski_snow_summary';
@@ -1072,6 +1077,25 @@ export async function getTownPlaces(
 		return { answer: cached.value[kind], stale: cached.stale };
 	} catch (e) {
 		if (e instanceof ApiError) return { answer: { usable: false, kind }, stale: true };
+		throw e;
+	}
+}
+
+// The tides of the beaches (`/data/beach-tides.json`): one entry.
+const beachTidesCache = new TtlCache(Date.now, 15_000, 1, 'beach_tides');
+
+/** The high and low waters of every beach of France by the sea: one request to the API whatever the number of visitors. */
+export async function getBeachTides(): Promise<{ answer: BeachTidesAnswer; stale: boolean }> {
+	try {
+		const cached = await beachTidesCache.get<BeachTidesAnswer>(
+			'beach-tides',
+			(v) => (v.usable ? TTL_S.beachTides : TTL_S.beachTidesUnusable) * 1000,
+			async () => beachTidesFromApi(await getJson('/v1/beaches/tides', 30_000)),
+			{ ...PAGE, staleWhileRefresh: (v) => v.usable }
+		);
+		return { answer: cached.value, stale: cached.stale };
+	} catch (e) {
+		if (e instanceof ApiError) return { answer: { usable: false }, stale: true };
 		throw e;
 	}
 }

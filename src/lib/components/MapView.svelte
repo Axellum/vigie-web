@@ -852,6 +852,7 @@
 	function attachTideField() {
 		if (!map || !tideField) return;
 		tideField.setTheme(currentTheme);
+		tideField.onplaced = syncTowns;
 		if (ml) tideField.attach(map, ml, underRain);
 	}
 
@@ -1997,7 +1998,14 @@
 	// left unanswered can keep from ever coming).
 	let townMarkers: TownMarkers | null = null;
 	function syncTowns() {
-		if (map && ready) townMarkers?.draw(towns, lang, currentTheme, spotBoxes);
+		if (!map || !ready) return;
+		// The labels of the ports of the tides come first too: a pill makes room for them, a little more than its width, which is
+		// reckoned (`pillWidth`) and falls up to 8 px short on each side of one with the rain and the wind.
+		const ports = (tideField?.portPlaces ?? []).map(({ port, box }): (typeof spotBoxes)[number] => {
+			const { x, y } = map!.project([port.lon, port.lat]);
+			return [box[0] + x - 8, box[1] + y, box[2] + x + 8, box[3] + y];
+		});
+		townMarkers?.draw(towns, lang, currentTheme, [...spotBoxes, ...ports]);
 	}
 	function reportTowns() {
 		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces));
@@ -3304,9 +3312,9 @@
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
-	:global(.vigie-town:hover .pl),
-	:global(.vigie-town:focus-visible .pl),
-	:global(.vigie-town.open .pl) {
+	:global(.vigie-town:hover .pl.pl),
+	:global(.vigie-town:focus-visible .pl.pl),
+	:global(.vigie-town.open .pl.pl) {
 		border-color: var(--accent);
 		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 	}
@@ -3333,20 +3341,79 @@
 		height: 11px;
 		fill: currentColor;
 	}
-	/* The icon before the name of a beach or a ski area. */
-	:global(.vigie-town .nm .pk) {
-		width: 11px;
-		height: 11px;
-		margin-right: 2px;
-		vertical-align: -1px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.4;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+	/* The band at the head of a beach's pill or of a ski area's (`placeBand`), the same on the Home Assistant card and in the app. */
+	:global(.vigie-town[data-place-kind='beach']) {
+		--mark: #2f93d6;
+		--band: #3f7f96;
 	}
-	:global(.vigie-town[data-place-kind] .nm) {
-		max-width: 153px;
+	:global(.vigie-town[data-place-kind='ski_area']) {
+		--mark: #6f8fc6;
+		--band: linear-gradient(#6f8fc6, #4d6ba6);
+	}
+	:global(.vigie-town[data-place-kind] .pl) {
+		padding-left: 0;
+		border-color: var(--mark);
+	}
+	:global(.vigie-town .pm) {
+		position: relative;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
+		align-self: stretch;
+		box-sizing: border-box;
+		width: 27px;
+		padding-left: 3px;
+		border-radius: 12px 0 0 12px;
+		background: var(--band);
+		overflow: hidden;
+	}
+	:global(.vigie-town[data-place-kind='ski_area'] .pm) {
+		width: 30px;
+	}
+	/* The sand, and the sea as high as the tide is full. */
+	:global(.vigie-town .pm.sea) {
+		width: 37px;
+		background: linear-gradient(#e9c47c, #d3a052);
+	}
+	:global(.vigie-town .pm > i) {
+		position: absolute;
+		inset: auto 0 0;
+		box-sizing: border-box;
+		border-top: 2px solid #eaf6ff;
+		background: linear-gradient(#3aa0e6, #1668ae);
+	}
+	:global(.vigie-town .pm > svg) {
+		position: relative;
+		display: block;
+		flex: none;
+		fill: none;
+	}
+	/* The hour of the next high or low water, or the depth of the snow, under the weather. */
+	:global(.vigie-town .pl.two) {
+		height: 40px;
+		border-radius: 14px;
+	}
+	:global(.vigie-town .pl.two .pm) {
+		border-radius: 13px 0 0 13px;
+	}
+	:global(.vigie-town .co) {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1px;
+	}
+	:global(.vigie-town .l1) {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		height: 20px;
+	}
+	:global(.vigie-town .l2) {
+		padding-left: 3px;
+		color: color-mix(in srgb, var(--ink) 88%, transparent);
+		font: 600 11.5px/13px var(--font-body);
 	}
 	:global(.vigie-town .nm) {
 		max-width: 140px;

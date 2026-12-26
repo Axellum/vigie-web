@@ -32,6 +32,7 @@
 		lang,
 		name,
 		placeKind = null,
+		said = null,
 		weather,
 		now,
 		dark,
@@ -43,6 +44,8 @@
 		name: string;
 		/** A beach or a ski area of the list of the towns: said before the time; null for a town. */
 		placeKind?: TownPlaceKind | null;
+		/** The tide of the beach or the snow of the ski area now, in words; null: nothing to say. */
+		said?: string | null;
 		weather: TownWeather;
 		now: number;
 		dark: boolean;
@@ -119,6 +122,7 @@
 			})}</span
 		>
 	</header>
+	{#if said}<p class="said" data-testid="tip-place">{said}</p>{/if}
 	<div class="now">
 		{@html iconSvg(P, kind, 46)}
 		{#if c?.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{fmt(lang, c.tempC)}°</span
@@ -224,6 +228,13 @@
 	footer {
 		color: var(--muted);
 		font-size: 12px;
+	}
+	.said {
+		margin: 0 0 4px;
+		font-weight: 600;
+	}
+	.said::first-letter {
+		text-transform: uppercase;
 	}
 	.now {
 		display: flex;

@@ -39,7 +39,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   La page demande les domaines dès le zoom 5 et les plages dès le zoom 6,5 (les zooms de la carte de Home Assistant), une
   fois par visite, et la carte les place dans la place que laissent les villes : après toutes les villes du fond de carte,
   villages compris, si bien que les villes ont les mêmes pastilles avec ou sans eux ; les domaines qui ont le plus de
-  remontées d'abord, puis le plus grand dénivelé, puis les plages ; une petite icône devant le nom. Leur météo se lit comme celle d'une ville (la liste, sinon
+  remontées d'abord, puis le plus grand dénivelé, puis les plages ; une bande en tête de pastille montre le lieu : un drapeau
+  devant la mer, aussi haute que la marée est pleine, avec une flèche pour son sens, ou des sommets blancs jusqu'où descend la
+  neige, et une deuxième ligne dit la prochaine pleine ou basse mer, ou l'épaisseur de neige en haut. Les marées de toutes les
+  plages tiennent dans une réponse (`/data/beach-tides.json`, `/v1/beaches/tides` de l'API), la neige du jour dans une autre
+  (`/data/ski.json`), demandées quand une plage ou un domaine est en vue, puis de nouveau après 3 heures
+  (`src/lib/placeMarks.ts`). Leur météo se lit comme celle d'une ville (la liste, sinon
   la maille). Leur carte a un bouton vers la page Mer du spot de surf le plus proche à moins de 5 km (une plage) ou vers la
   page Montagne (un domaine), aucun sinon. Les drapeaux des plages et les triangles des domaines des calques « Mer » et
   « Montagne & Neige » restent tels quels. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.

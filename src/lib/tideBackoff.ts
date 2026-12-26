@@ -1,5 +1,5 @@
-// While the tides are drawn on the map, every other layer steps back (the alerts, the weather, the wind, the fires, the rain, the
-// clouds, the beaches, the ski): the colours and the lines of the tides are read on an empty sea. The page says so beside the
+// While the tides are drawn on the map, the other layers step back (the alerts, the wind, the fires, the rain, the clouds, the
+// beaches, the ski), but the weather of the towns, which is on the land and makes room for the labels of the ports: the colours and the lines of the tides are read on an empty sea. The page says so beside the
 // tides, with a button. The visitor's own choices (the layers' switches, kept in the browser) are never changed: the page only
 // stops drawing them, and draws them again as soon as the tides are off, or as soon as the visitor asks for them ("restored").
 // Asked for by the button, or by a layer turned on: the page keeps it in the browser, for the next tides and the next visits,

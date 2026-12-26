@@ -73,6 +73,7 @@
 	import { SargassumLayer } from '#lib/sargassumLayer.svelte.js';
 	import { islandSentence, MARTINIQUE_BOX, sargassumText } from '#lib/sargassum.js';
 	import { IgnLayers } from '#lib/ignLayers.svelte.js';
+	import { pillLine, placeSaid } from '#lib/placeMarks.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { pillLabel } from '#lib/townWeather.js';
@@ -462,7 +463,7 @@
 		tideField.setLang(lang);
 	});
 	$effect(() => () => tideField.destroy());
-	// The other layers step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched. Asked for by
+	// The other layers but the towns step back while the tides are on (`$lib/tideBackoff`): not drawn, their switches untouched. Asked for by
 	// the visitor, they stay beside the tides: the choice is kept in this browser, until they are held back again. An alert
 	// opened brings them back for these tides only, and writes nothing.
 	const TIDE_OTHERS_KEY = 'vigie-tide-others';
@@ -687,7 +688,9 @@
 			const name = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
-			return { ...p, label: pillLabel(lang, name, r) };
+			if (!p.kind) return { ...p, label: pillLabel(lang, name, r) };
+			const said = [pillLabel(lang, name, r), placeSaid(lang, p)].filter(Boolean).join(', ');
+			return { ...p, label: said, line: pillLine(lang, p) };
 		}) ?? null
 	);
 	// The short card under the pointer (not on a touch screen, where a tap opens the whole card), the whole card once clicked.
@@ -696,6 +699,8 @@
 	let townPicked = $state<TownInView | null>(null);
 	const TIP_W = 300;
 	const TIP_H = 290;
+	/** The line of a beach or a ski area in the short card: its tide or its snow. */
+	const TIP_SAID_H = 24;
 	function onTownHover(id: string | null, at: DOMRect | null) {
 		const town = id ? towns.towns.find((t) => t.id === id) : null;
 		if (!town || !at || !mapwrap || townPicked || !matchMedia('(hover: hover)').matches) {
@@ -708,13 +713,14 @@
 		void lazy.townTip.load();
 		void lazy.townCard.load();
 		const box = mapwrap.getBoundingClientRect();
+		const tall = TIP_H + (town.kind ? TIP_SAID_H : 0);
 		const x = at.left - box.left + at.width / 2 - TIP_W / 2;
 		const below = at.bottom - box.top + 8;
-		const above = below + TIP_H > box.height && at.top - box.top - 8 - TIP_H >= 0;
+		const above = below + tall > box.height && at.top - box.top - 8 - tall >= 0;
 		townHover = {
 			town,
 			left: Math.max(8, Math.min(x, box.width - TIP_W - 8)),
-			top: above ? at.top - box.top - 8 : Math.min(below, Math.max(8, box.height - TIP_H - 8)),
+			top: above ? at.top - box.top - 8 : Math.min(below, Math.max(8, box.height - tall - 8)),
 			above
 		};
 	}
@@ -1984,7 +1990,7 @@
 		}
 		if (travelOn && trips.attribution) list.push(trips.attribution);
 		if (!othersBack && showFires && fireFirst?.attribution) list.push(fireFirst.attribution);
-		if (!othersBack && towns.on) list.push(...towns.attributions);
+		if (towns.on) list.push(...towns.attributions);
 		if (tides.on && tides.attribution) list.push(tides.attribution);
 		list.push(...tideField.attributions);
 		if (sargassum.attribution) list.push(sargassum.attribution);
@@ -2111,8 +2117,8 @@
 	// The layers the tides hold back that the visitor has on. One more while the tides are drawn: they are asked for, and all
 	// come back, as by the button. An alert opened from the lists: they come back too, for these tides only.
 	const heldLayers = $derived(
-		[showFires, towns.on, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean)
-			.length + [rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
+		[showFires, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean).length +
+			[rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
 	);
 	let heldBefore = Infinity;
 	$effect(() => {
@@ -2130,10 +2136,8 @@
 			id: 'weather',
 			labelKey: 'frame.family.weather',
 			icon: 'weather',
-			active: towns.on && !othersBack,
-			onclick: () => {
-				if (!broughtBack(towns.on)) towns.on = !towns.on;
-			}
+			active: towns.on,
+			onclick: () => (towns.on = !towns.on)
 		},
 		{
 			id: 'rain',
@@ -2449,7 +2453,7 @@
 			})}
 			wind={wind.data && !othersBack ? { points: wind.data.points, unit: wind.unit } : null}
 			flow={othersBack ? null : flow.grids}
-			towns={quietTowns || othersBack ? null : townPills}
+			towns={quietTowns ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			townPlaces={towns.places}
@@ -2544,6 +2548,7 @@
 						{lang}
 						name={townHover.town.name}
 						placeKind={townHover.town.kind ?? null}
+						said={placeSaid(lang, towns.stateNow(townHover.town))}
 						weather={townHoverWeather}
 						now={towns.now}
 						{dark}
@@ -2599,6 +2604,8 @@
 						lon={townPicked.lon}
 						kind={townPicked.kind ?? null}
 						placeId={townPicked.placeId ?? null}
+						turns={towns.turns(townPicked)}
+						said={townPicked.kind === 'ski_area' ? placeSaid(lang, towns.stateNow(townPicked)) : null}
 						{dark}
 						warnings={townWarnings}
 						staleWarnings={townWarnings?.vigilances.length
@@ -2608,7 +2615,11 @@
 					/>
 				{:else}
 					<div class="card-wait town-wait">
-						<LazyNote code={lazy.townCard} {lang} warm={() => townPicked && warmTownCard(townPicked)} />
+						<LazyNote
+							code={lazy.townCard}
+							{lang}
+							warm={() => townPicked && warmTownCard(townPicked, towns.turns(townPicked) !== null)}
+						/>
 					</div>
 				{/if}
 			{/if}
