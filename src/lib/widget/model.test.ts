@@ -263,7 +263,7 @@ describe('the words of the widget', () => {
 	});
 
 	it('fills its blanks', () => {
-		expect(widgetText('fr', 'rainSoon', { n: 15 })).toBe('Pluie dans 15 min');
+		expect(widgetText('fr', 'rainSoon', { n: 15 })).toBe('Pluie dans ~15 min');
 		expect(widgetText('en', 'measuredAt', { name: 'Biarritz', n: 12 })).toBe(
 			'Measured at Biarritz · 12 min ago'
 		);

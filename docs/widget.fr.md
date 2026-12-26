@@ -44,7 +44,7 @@ vides.
   douze taux de 5 minutes du PIAF de Météo-France en France, sinon quatre pas de 15 minutes du modèle météo ; les champs
   radar de l'API ne sont pas utilisés), suivie de cinq colonnes « Lueur », les heures suivantes (avec leur pluie) ou les
   jours à partir de demain (maximale au-dessus de la minimale), teintées par leur soleil. Dessous, la phrase de la pluie
-  comme la carte la dit : quand elle vient et avec quelle force (« Pluie dans 35 min » puis « faible, puis modérée »), ou,
+  comme la carte la dit : quand elle vient et avec quelle force (« Pluie dans ~35 min » puis « faible, puis modérée »), ou,
   après une heure sèche, quand la suivante arrive (« Pas de pluie avant demain vers 9 h »), à partir de la prévision
   immédiate puis des heures (la carte lit aussi les pas d'AROME-PI entre elles, que la copie de la réponse tenue par le
   site ne garde pas).
