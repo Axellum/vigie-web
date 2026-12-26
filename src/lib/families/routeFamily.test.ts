@@ -920,9 +920,16 @@ describe('RouteFamily, a walk timed as it is chosen', () => {
 		});
 	});
 
-	it('leaves the times of a car route as the server gives them', async () => {
+	it('leaves the times of a car route as the server gives them, even put on foot before they come', async () => {
 		const { rf } = walk({ profile: 'car', pace: 'slow', hiking: true, includeBreaks: true });
+		const given = applyHikingTiming(trail, 'slow').totalDurationS;
 		await rf.computeRoute();
-		expect(times(rf).total).toBe(applyHikingTiming(trail, 'slow').totalDurationS);
+		expect(times(rf).total).toBe(given);
+
+		const computing = rf.computeRoute();
+		rf.setProfile('foot');
+		await computing;
+		expect(rf.plan!.profile).toBe('car');
+		expect(times(rf).total).toBe(given);
 	});
 });
