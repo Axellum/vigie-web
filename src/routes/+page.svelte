@@ -1444,6 +1444,8 @@
 		else if (mode === 'sky') pickSky();
 		else if (mode === 'travel') pickTravel();
 		else pickRoute();
+		// On a phone the layers' panel lies over the sheet the mode opens: left open, the mode seemed to do nothing. As for the tides.
+		if (drawerModes[mode] && matchMedia('(max-width: 899px)').matches) shell.closeLayers();
 	}
 	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
 	function openTides(on: boolean) {
