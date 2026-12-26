@@ -5,7 +5,7 @@
 	// asked here, each left out while it is not there.
 	import { untrack } from 'svelte';
 	import Credits from '#lib/components/Credits.svelte';
-	import { beachBathing, beachTide, beachWater } from '#lib/beachFacts.js';
+	import { beachBathing, beachNotes, beachTide, beachWater } from '#lib/beachFacts.js';
 	import { fetchEarly } from '#lib/earlyFetch.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { minuteClock } from '#lib/nowClock.svelte.js';
@@ -58,6 +58,7 @@
 	const water = $derived(weather ? beachWater(lang, weather, now, turns !== null) : []);
 	const coefficients = $derived(turns ? (tide.value?.coefficients ?? []) : []);
 	const turn = $derived(beachTide(lang, turns?.extremes, coefficients, { lat, lon }, now));
+	const notes = $derived(beachNotes(lang, weather, water, turn));
 	const near = $derived(sites ? nearestBathing(sites.places, { lat, lon }) : null);
 	const bathing = $derived(beachBathing(lang, near, (q) => placesText(lang, `quality.${q}`)));
 </script>
@@ -73,7 +74,9 @@
 						>{/if}
 					<dt>{turn.label}</dt>
 					<dd>
-						<b>{turn.value}</b><small>{turn.sub}</small>{#if turn.after}<small>{turn.after}</small>{/if}
+						<b>{turn.value}</b>{#if turn.sub}<small>{turn.sub}</small>{/if}{#if turn.after}<small
+								>{turn.after}</small
+							>{/if}
 					</dd>
 				</div>
 			{/if}
@@ -92,7 +95,7 @@
 				</div>
 			{/if}
 		</dl>
-		{#if turn}<p class="src">{tr('towns.beach.tideNote')}</p>{/if}
+		{#each notes as note (note)}<p class="src">{note}</p>{/each}
 		<Credits
 			{lang}
 			credits={[

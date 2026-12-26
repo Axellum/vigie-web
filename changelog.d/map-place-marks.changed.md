@@ -7,4 +7,5 @@
 - Home map: the card of a beach starts with « À la plage »: its next high and low waters with the drawing of its pill and the
   estimated coefficient, its waves, its water, the UV index of the day and the class of its bathing water, as the sheet of the Home
   Assistant card. The short card under the pointer says the tide of a beach and the snow of a ski area too, the
-  snow with the day of its model. The card of a beach of a lake says nothing of the sea near it.
+  snow with the day of its model. The card of a beach of a lake says nothing of the sea near it, and where the sea
+  hardly moves the card says so instead of its hours.

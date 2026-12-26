@@ -139,7 +139,7 @@ describe('the snow of a ski area', () => {
 
 	it('is said with the day of its model on a card', () => {
 		const said = placeSaid('fr', { lat: 46, lon: 6.7, snow: { ...snowMark(area), day: '2026-12-16' } });
-		expect(said).toBe('neige au sommet 1,6\u00a0m (modèle du 16 déc. 2026)');
+		expect(said).toBe('neige au sommet 1,6\u00a0m (modèle du 16 déc.)');
 	});
 
 	it('is unknown outside the snow model, never bare', () => {

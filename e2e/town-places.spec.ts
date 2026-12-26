@@ -152,9 +152,7 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 
 	const card = await openCard(page, 'Les Grands Montets', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · domaine skiable · Les Grands Montets');
-	await expect(card.getByTestId('place-said')).toHaveText(
-		/^neige au sommet \d.* \(modèle du \d+ \S+ \d{4}\)$/
-	);
+	await expect(card.getByTestId('place-said')).toHaveText(/^neige au sommet \d.* \(modèle du \d+ \S+\)$/);
 	const go = card.getByTestId('place-go');
 	await expect(go).toHaveText('Montagne');
 	await expect(go).toHaveAttribute('href', '/mountain/ski-les-grands-montets-2b69');
@@ -194,7 +192,7 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	// Over the weather, what the beach is like: its next waters and the class of the bathing site beside it.
 	const facts = card.getByTestId('beach-facts');
 	await expect(facts.locator('[data-fact="tide"]')).toHaveText(
-		/^\s*Haute mer\s*\d+\sh.*la mer monte · coef\. 78 \(estimé\)\s*Basse mer \d+\sh/
+		/^\s*Pleine mer\s*\d+\sh.*la mer monte · coef\. 78 \(estimé\)\s*Basse mer \d+\sh/
 	);
 	await expect(facts.locator('[data-fact="tide"] .pm.sea')).toBeVisible();
 	await expect(facts.locator('[data-fact="bathing"]')).toContainText('Excellente');
@@ -223,6 +221,10 @@ test('a beach with no surf spot within 5 km has its pill and a card without a bu
 	// The card is whole (its own reading of the cell) and has no button to a page of the place.
 	await expect(card.getByTestId('town-card-own')).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByTestId('place-go')).toHaveCount(0);
+	// The card says as much as the pill: no hour of a tide that hardly is.
+	await expect(card.locator('[data-fact="tide"]')).toHaveText(
+		/^\s*Marée\s*Faible\s*presque pas de marée\s*$/
+	);
 });
 
 test('a beach never takes the room of a town: the towns have the same pills with the places as without them', async ({

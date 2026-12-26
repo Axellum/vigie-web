@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { beachBathing, beachTide, beachWater } from './beachFacts';
+import { beachBathing, beachNotes, beachTide, beachWater } from './beachFacts';
+import { tideMark } from './placeMarks';
 import type { SeaPlace } from './sea/places';
 import type { TideExtreme } from './tides';
 import type { PointWeather } from './types';
@@ -72,7 +73,7 @@ describe('the sea of a beach in its card', () => {
 	it('gives the next two waters at the clock of the beach, and the coefficient nearest to now', () => {
 		const tide = beachTide('fr', TURNS, COEFFICIENTS, CAPBRETON, NOW)!;
 		expect([tide.label, plain(tide.value), plain(tide.sub), plain(tide.after)]).toEqual([
-			'Haute mer',
+			'Pleine mer',
 			'13 h 10',
 			'la mer monte · coef. 78 (estimé)',
 			'Basse mer 19 h 20'
@@ -85,17 +86,39 @@ describe('the sea of a beach in its card', () => {
 		expect(plain(beachTide('fr', TURNS, [], { lat: -21.1, lon: 55.3 }, NOW)!.value)).toBe('16 h 10');
 	});
 
-	it('has no coefficient out of the Atlantic coast of France nor before it is read, no drawing where there is hardly any tide', () => {
+	it('has no coefficient out of the Atlantic coast of France nor before it is read', () => {
 		expect(beachTide('fr', TURNS, [], CAPBRETON, NOW)!.sub).toBe('la mer monte');
 		for (const at of [
 			{ lat: 43.69, lon: 7.27 },
 			{ lat: 16.2, lon: -61.5 }
 		])
 			expect(beachTide('fr', TURNS, COEFFICIENTS, at, NOW)!.sub).toBe('la mer monte');
-		const flat = TURNS.map((e) => ({ ...e, h: e.h / 20 }));
-		expect(beachTide('fr', flat, [], CAPBRETON, NOW)!.mark).toBeNull();
 		expect(beachTide('fr', undefined, COEFFICIENTS, CAPBRETON, NOW)).toBeNull();
 		expect(beachTide('fr', TURNS, [], CAPBRETON, NOW + 10 * 3600)).toBeNull();
+	});
+
+	it('says that there is hardly any tide where its pill has the flag alone, never its hours', () => {
+		const flat = TURNS.map((e) => ({ ...e, h: e.h / 20 }));
+		const nice = beachTide('fr', flat, COEFFICIENTS, { lat: 43.69, lon: 7.29 }, NOW)!;
+		expect(tideMark(flat, NOW)).toBeNull();
+		expect([nice.label, nice.value, nice.sub, nice.after, nice.mark]).toEqual([
+			'Marée',
+			'Faible',
+			'presque pas de marée',
+			null,
+			null
+		]);
+	});
+
+	it('says that the waves and the water are of an earlier answer, only when they are shown', () => {
+		const old = weather({ ...sea, stale: true }, 1.2);
+		const said = (w: PointWeather, bySea: boolean) =>
+			beachNotes('fr', w, beachWater('fr', w, NOW, bySea), null).map(plain);
+		expect(said(old, true)).toEqual(['Vagues et eau : valeurs d’une réponse précédente.']);
+		expect(said(old, false)).toEqual([]);
+		expect(said(weather(sea, 1.2), true)).toEqual([]);
+		const tide = beachTide('fr', TURNS, [], CAPBRETON, NOW);
+		expect(beachNotes('fr', null, [], tide)).toEqual(['Marée calculée par Vigie, pas pour la navigation.']);
 	});
 
 	it('gives the class of the bathing site beside it, and nothing for one that has none', () => {

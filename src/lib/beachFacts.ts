@@ -8,6 +8,7 @@ import { placeFormat } from './placeFormat';
 import type { NearBathing } from './sea/bathing';
 import { classOf } from './sea/places-text';
 import type { Quality } from './sea/places';
+import { HARDLY_ANY_M, portNow } from './tidePorts';
 import { showsFrenchCoefficient, type TideCurve, type TideExtreme } from './tides';
 import type { PointWeather } from './types';
 import { compass } from './weather';
@@ -71,7 +72,24 @@ export function beachWater(
 	return out;
 }
 
-/** The next high and low waters of the beach at its own clock, and the coefficient nearest to now where it means something. */
+/** Under the facts: whether the waves and the water shown are those of an earlier answer, and what the tide is worth. */
+export function beachNotes(
+	lang: Lang,
+	weather: Pick<PointWeather, 'marine'> | null,
+	water: readonly BeachFact[],
+	tide: BeachTide | null
+): string[] {
+	const tr = translator(lang);
+	const old = weather?.marine?.stale && water.some((f) => f.key !== 'uv');
+	return [old ? tr('towns.beach.stale') : null, tide ? tr('towns.beach.tideNote') : null].filter(
+		(s) => s !== null
+	);
+}
+
+/**
+ * The next high and low waters of the beach at its own clock, and the coefficient nearest to now where it means something. Where the
+ * sea hardly moves (its pill has the flag alone) it is said, without the hours.
+ */
 export function beachTide(
 	lang: Lang,
 	extremes: readonly TideExtreme[] | undefined,
@@ -82,6 +100,15 @@ export function beachTide(
 	const next = extremes?.find((e) => e.t > now);
 	if (!extremes || !next) return null;
 	const tr = translator(lang);
+	if ((portNow(extremes, now)?.range ?? Infinity) < HARDLY_ANY_M)
+		return {
+			key: 'tide',
+			label: tr('towns.beach.tide'),
+			value: tr('towns.beach.hardly'),
+			sub: tr('tide.pin.hardly'),
+			after: null,
+			mark: null
+		};
 	const zone = franceZone(at.lat, at.lon);
 	const word = (kind: 'high' | 'low') => tr(kind === 'high' ? 'towns.beach.high' : 'towns.beach.low');
 	const after = extremes.find((e) => e.t > next.t && e.kind !== next.kind);

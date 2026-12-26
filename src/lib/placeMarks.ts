@@ -211,7 +211,10 @@ export function placeSaid(lang: Lang, p: PlaceState): string | null {
 		const said = p.snow.topCm
 			? tr('towns.snowSaid', { depth: snowDepth(lang, p.snow.topCm) })
 			: tr('towns.snowNoneSaid');
-		return p.snow.day ? `${said} (${tr('towns.snowDay', { date: calendarDay(lang, p.snow.day) })})` : said;
+		if (!p.snow.day) return said;
+		// Fifteen days old at most (`SNOW_DRAWN_DAYS`): its year would only be longer to read.
+		const date = calendarDay(lang, p.snow.day).replace(/ \d{4}$/, '');
+		return `${said} (${tr('towns.snowDay', { date })})`;
 	}
 	return null;
 }
