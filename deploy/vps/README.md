@@ -22,7 +22,8 @@ updates with a reboot at 04:45 UTC when one needs it (a kernel fix only protects
 about a minute), a journal kept 14 days at most, and 2 GB of swap for the image builds.
 
 What is kept, and for how long, must match the privacy page: no access log (Caddy writes none, and the API runs
-uvicorn with `--no-access-log --log-level warning`, so no URL asked, nor the position in it, reaches the journal), dumps of the
+uvicorn with `--no-access-log --log-level warning`, so no URL asked, nor the position in it, reaches the journal), nothing of
+the visitor in what Caddy says of a failure or of a limit reached, nor in its metrics (`caddy/check-log.mjs`), dumps of the
 database 5 days, plus the host's own backups of the server's disk, kept 2 days at most: a deleted account is gone
 from every copy within 7 days, as the page says. A host backup kept longer would break that: shorten the dumps or
 change the page first.

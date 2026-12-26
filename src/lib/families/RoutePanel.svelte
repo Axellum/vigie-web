@@ -364,6 +364,15 @@
 		return tr('route.err.generic');
 	});
 
+	const saveErrorText = $derived.by(() => {
+		if (!route.saveError) return null;
+		if (route.saveError === 'full') return tr('route.saveErr.full');
+		if (route.saveError === 'invalid') return tr('route.saveErr.invalid');
+		if (route.saveError === 'slow') return tr('route.saveErr.slow');
+		if (route.saveError === 'unauthorized') return tr('route.saveErr.signedOut');
+		return tr('route.saveErr.failed');
+	});
+
 	const DEPARTURE_PRESETS: { minutes: number; label: string }[] = [
 		{ minutes: 15, label: '15 min' },
 		{ minutes: 30, label: '30 min' },
@@ -1205,7 +1214,7 @@
 							class="wp-input-row"
 							onsubmit={(e) => {
 								e.preventDefault();
-								void route.saveCurrentRoute(saveName || summaryTitle);
+								void route.saveCurrentRoute(saveName.trim() || summaryTitle);
 							}}
 						>
 							<input
@@ -1213,18 +1222,32 @@
 								class="input"
 								maxlength="60"
 								placeholder={tr('route.savedName')}
+								aria-describedby={route.lacksStops ? 'route-save-lacks' : undefined}
 								data-testid="route-save-name"
 								bind:value={saveName}
 							/>
 							<button
 								type="submit"
 								class="btn small-btn"
-								disabled={route.saveStatus === 'saving'}
+								disabled={route.saveStatus === 'saving' || route.lacksStops}
 								data-testid="route-save-btn"
 							>
 								{route.saveStatus === 'saving' ? tr('route.savedSaving') : tr('route.savedSave')}
 							</button>
 						</form>
+						{#if route.lacksStops}
+							<p id="route-save-lacks" class="muted small" data-testid="route-save-lacks">
+								{tr('route.savedLacksStops')}
+							</p>
+						{/if}
+						{#if saveErrorText}
+							<p class="error small" role="alert" data-testid="route-save-error">
+								{saveErrorText}
+								{#if route.saveError === 'unauthorized'}
+									<a href="/login">{tr('route.savedSignInLink')}</a>
+								{/if}
+							</p>
+						{/if}
 					{:else}
 						<p class="muted small">{tr('route.savedCannotSave')}</p>
 					{/if}

@@ -64,11 +64,11 @@ class BoardWidgetTest {
   fun `the rain of the hour comes from the card's tile, its twelve bars and their hours`() {
     val v = BoardWidget.view("Bordeaux", snapshot(), server)
     val r = v.rain!!
-    assertEquals("Pluie à 15${nb}h${nb}50", r.head)
+    assertEquals("Pluie vers 15${nb}h${nb}55", r.head)
     assertEquals("faible, puis modérée", r.sub)
     assertEquals(rates, r.bars.map { it.r })
     assertEquals(listOf("15${nb}h${nb}10", "15${nb}h${nb}35", "16${nb}h${nb}05"), r.marks)
-    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.sayHead to v.saySub)
+    assertEquals("Pluie vers 15${nb}h${nb}55" to "faible, puis modérée", v.sayHead to v.saySub)
     assertNull(v.age)
     assertEquals(3600, v.offsetS)
     assertNotNull(v.kind)
@@ -82,18 +82,25 @@ class BoardWidgetTest {
     assertEquals("Pas de pluie" to "avant 17${nb}h", dry.sayHead to dry.saySub)
     // Rain announced within the hour: the tile's two lines, as they are, and no short sentence.
     val v = BoardWidget.view("Bordeaux", snapshot(), server)
-    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.rain!!.head to v.rain!!.sub)
-    assertEquals("Pluie à 15${nb}h${nb}50" to "faible, puis modérée", v.sayHead to v.saySub)
+    assertEquals("Pluie vers 15${nb}h${nb}55" to "faible, puis modérée", v.rain!!.head to v.rain!!.sub)
+    assertEquals("Pluie vers 15${nb}h${nb}55" to "faible, puis modérée", v.sayHead to v.saySub)
   }
 
   @Test
-  fun `an old read says its age and no rain of the hour`() {
+  fun `an old read says its age and the rain it still knows of`() {
     val v = BoardWidget.view("Bordeaux", snapshot(), server + 2 * 3600)
     assertNotNull(v.age)
-    assertEquals("Pluie de l’heure non lue", v.rain!!.head)
-    assertTrue(v.rain!!.bars.isEmpty())
-    // An old read says nothing of the hour to come, not even the short sentence of a dry hour.
-    assertEquals("Pluie de l’heure non lue" to "", v.sayHead to v.saySub)
+    // Two hours later the radar's hour is over: the forecast rains at 17 h, and nobody measured that it does.
+    assertEquals("Pluie prévue", v.rain!!.head)
+    assertEquals(12, v.rain!!.bars.size)
+    assertTrue(v.rain!!.bars.any { it.r > 0 })
+    assertEquals("relevé de 15${nb}h${nb}10", v.saySub)
+    // The Clock widget says it beside the age, never as an alert; a screen reader hears both, and the age where there is no radar.
+    val none = WidgetModel.Warnings(Vigil.State.None, null, "", null, "", 0)
+    val item = WidgetFlash.pick(v.copy(warnings = none))
+    assertEquals(WidgetFlash.Kind.Stale to "Pluie prévue", item.kind to item.detail)
+    assertTrue(BoardWidget.describe(BoardWidget.view("Bordeaux", snapshot(point(rain = null)), server + 2 * 3600)).contains("Données de"))
+    assertTrue(BoardWidget.describe(v).contains("Pluie prévue relevé de"))
   }
 
   @Test
@@ -111,7 +118,7 @@ class BoardWidgetTest {
     val rain = Vigilance("r", "meteofrance", "Météo-France", "YELLOW", "rain", null, "Gironde", false, null, server - 3600, end, null, null, null, null, null, null)
     val v = BoardWidget.view("Bordeaux", snapshot(vigilances = Vigilances(true, false, listOf(rain, wind), null)), server)
     assertEquals("Vent orange +1", BoardWidget.pill(v.warnings))
-    assertEquals("Bordeaux, 12°, Pluie à 15${nb}h${nb}50 faible, puis modérée, Vent orange +1", BoardWidget.describe(v))
+    assertEquals("Bordeaux, 12°, Pluie vers 15${nb}h${nb}55 faible, puis modérée, Vent orange +1", BoardWidget.describe(v))
     val one = BoardWidget.view("Bordeaux", snapshot(vigilances = Vigilances(true, false, listOf(wind), null)), server)
     assertEquals("Vent orange", BoardWidget.pill(one.warnings))
   }

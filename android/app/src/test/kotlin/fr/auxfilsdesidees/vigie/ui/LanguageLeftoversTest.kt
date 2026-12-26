@@ -295,8 +295,8 @@ class LanguageLeftoversTest {
     val tile = HomeBoard.rainTile(point(hoursWetAt(20)), server)!!
     assertEquals(HomeBoard.NextRain(true, "demain ", "11${nb}h"), HomeBoard.nextRainAt(point(hoursWetAt(20)), server, server + 3600))
     assertEquals("Pas de pluie" to "avant demain vers 11${nb}h", tile.short)
-    // A rain of the hour that is not read (an old copy) keeps its own words.
+    // An old copy says its rain in full, never the short sentence of a fresh one.
     val old = BoardWidget.view("Bordeaux", Snapshot(Place("Bordeaux", 44.84, -0.58), point(hoursWetAt(20)), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), server + 2 * 3600)
-    assertEquals("Pluie de l’heure non lue", old.sayHead)
+    assertEquals("Pluie de l’heure pas à jour", old.sayHead)
   }
 }

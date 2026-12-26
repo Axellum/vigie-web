@@ -15,10 +15,23 @@ import {
 import { validTimeZone } from './appDevices';
 import type { Query, Sql } from './db';
 import type postgres from 'postgres';
+import { AddressLimits } from './signup';
 import { planLimitsEnforced } from './subscriptionEnv';
 import type { Entitlement } from './subscriptions';
 
 export const MAX_ROUTES = 20;
+/** Distances measured to read a shape, and again to find the line of its corridor; points kept of the shape. */
+const MAX_SHAPE_WORK = 2_000_000;
+const MAX_KEPT_POINTS = 10_000;
+/** Points of the line the 5 km corridor is drawn around, and of the corridor itself. */
+export const MAX_CORRIDOR_LINE_POINTS = 200;
+const MAX_CORRIDOR_POINTS = 5_000;
+/** Saves that may wait for their corridor to be drawn; the next one is told to come back later. */
+export const MAX_WAITING_SAVES = 4;
+const HOUR_MS = 3_600_000;
+/** Routes saved with their shape: 30 an hour for an account or a phone, 60 for a network address. */
+const ownerSaves = new AddressLimits(30, HOUR_MS);
+const addressSaves = new AddressLimits(60, HOUR_MS);
 const SAME_POINT_DEG = 0.005;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
@@ -102,9 +115,19 @@ export interface ScheduleInput {
 }
 
 export class RouteError extends Error {
-	constructor(public code: 'full' | 'unknown' | 'invalid') {
+	constructor(public code: 'full' | 'unknown' | 'invalid' | 'slow') {
 		super(code);
 	}
+
+	get status(): 400 | 404 | 429 {
+		return this.code === 'unknown' ? 404 : this.code === 'slow' ? 429 : 400;
+	}
+}
+
+/** Counts one save of a shape, before it is read; throws `slow` when the owner's or the address's share is used up. */
+export function takeRouteSave(owner: RouteOwner, address: string): void {
+	const id = 'userId' in owner ? owner.userId : owner.deviceId;
+	if (!ownerSaves.take(id) || !addressSaves.take(address)) throw new RouteError('slow');
 }
 
 export function effectiveRoutesLimit(ent: Entitlement): number {
@@ -182,7 +205,8 @@ export function parseSamplesInput(raw: unknown): RouteSample[] | null {
 }
 
 /**
- * Extracts and simplifies `[lon, lat][]` polyline coordinates from `[lon, lat, ...][]` or `{ lat, lon }[]`.
+ * Extracts and simplifies `[lon, lat][]` polyline coordinates from `[lon, lat, ...][]` or `{ lat, lon }[]`. Null when
+ * the shape is not one, or is over the ceilings of this server.
  */
 export function parseGeomCoords(raw: unknown): [number, number][] | null {
 	if (!Array.isArray(raw) || raw.length < 2) return null;
@@ -203,8 +227,8 @@ export function parseGeomCoords(raw: unknown): [number, number][] | null {
 			return null;
 		}
 	}
-	const simplified = pts.length > 100 ? simplifyDouglasPeucker(pts, 0.0007) : pts;
-	if (simplified.length < 2) return null;
+	const simplified = pts.length > 100 ? simplifyDouglasPeucker(pts, 0.0007, { left: MAX_SHAPE_WORK }) : pts;
+	if (!simplified || simplified.length < 2 || simplified.length > MAX_KEPT_POINTS) return null;
 	return simplified.map((p) => [p.lon, p.lat]);
 }
 
@@ -269,7 +293,6 @@ export function parseCreateRouteInput(body: Record<string, unknown>): CreateRout
 	const profile = body.profile as RouteProfile;
 	const waypoints = parseWaypoints(body.waypoints);
 	const samples = parseSamplesInput(body.samples);
-	const geomCoords = parseGeomCoords(body.geomCoords ?? body.points ?? body.geometry);
 	const distanceM = Math.round(Number(body.distanceM));
 	const nominalDurationS = Math.round(Number(body.nominalDurationS));
 	if (
@@ -277,7 +300,6 @@ export function parseCreateRouteInput(body: Record<string, unknown>): CreateRout
 		!PROFILES.has(profile) ||
 		!waypoints ||
 		!samples ||
-		!geomCoords ||
 		!Number.isInteger(distanceM) ||
 		distanceM <= 0 ||
 		!Number.isInteger(nominalDurationS) ||
@@ -290,6 +312,8 @@ export function parseCreateRouteInput(body: Record<string, unknown>): CreateRout
 		schedule = parseScheduleInput(body.schedule);
 		if (!schedule) return null;
 	}
+	const geomCoords = parseGeomCoords(body.geomCoords ?? body.points ?? body.geometry);
+	if (!geomCoords) return null;
 	return { name, profile, waypoints, geomCoords, distanceM, nominalDurationS, samples, schedule };
 }
 
@@ -458,6 +482,54 @@ async function insertScheduleTx(tx: Query, routeId: string, s: ScheduleInput): P
 	return scheduleFromRow(row);
 }
 
+/**
+ * The line the 5 km corridor is drawn around: the shape without its details of about 100 m, made coarser step by step
+ * until it has few points. A route across a country can move by several hundred metres.
+ */
+export function corridorLine(coords: readonly [number, number][]): [number, number][] {
+	let pts = coords.map(([lon, lat]) => ({ lat, lon }));
+	const work = { left: MAX_SHAPE_WORK };
+	let tolerance = 0.001;
+	do {
+		const coarser = simplifyDouglasPeucker(pts, tolerance, work);
+		if (!coarser) throw new RouteError('invalid');
+		pts = coarser;
+		tolerance *= 1.5;
+	} while (pts.length > MAX_CORRIDOR_LINE_POINTS);
+	return pts.map((p) => [p.lon, p.lat]);
+}
+
+function lineString(coordinates: readonly [number, number][]): string {
+	return JSON.stringify({ type: 'LineString', coordinates });
+}
+
+let lastDrawing: Promise<unknown> = Promise.resolve();
+let drawings = 0;
+
+/**
+ * Saves a corridor, one at a time: saving routes never holds more than one of the database's few connections. Throws
+ * `slow` when enough saves wait already, or when the database takes too long (a lock 55P03, a query 57014).
+ */
+async function drawInTurn<T>(sql: Sql, save: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+	if (drawings > MAX_WAITING_SAVES) throw new RouteError('slow');
+	drawings++;
+	const mine = lastDrawing.then(() =>
+		sql.begin(async (tx) => {
+			await tx`select set_config('lock_timeout', '3s', true), set_config('statement_timeout', '8s', true)`;
+			return save(tx);
+		})
+	);
+	lastDrawing = mine.catch(() => {});
+	try {
+		return (await mine) as T;
+	} catch (e) {
+		const code = (e as { code?: string }).code;
+		throw code === '55P03' || code === '57014' ? new RouteError('slow') : e;
+	} finally {
+		drawings--;
+	}
+}
+
 export async function createRoute(
 	sql: Sql,
 	owner: RouteOwner,
@@ -466,18 +538,19 @@ export async function createRoute(
 ): Promise<SavedRouteDto> {
 	const id = randomUUID();
 	const cap = Math.max(0, Math.min(MAX_ROUTES, limit));
-	const geoJson = JSON.stringify({ type: 'LineString', coordinates: input.geomCoords });
+	const geoJson = lineString(input.geomCoords);
+	const corridorJson = lineString(corridorLine(input.geomCoords));
 	const userId = 'userId' in owner ? owner.userId : null;
 	const deviceId = 'deviceId' in owner ? owner.deviceId : null;
 
-	const route = await sql.begin(async (tx) => {
+	const route = await drawInTurn(sql, async (tx) => {
 		await tx.unsafe('select pg_advisory_xact_lock(hashtextextended($1, 7))', [ownerKey(owner)]);
 		const [{ n }] = userId
 			? await tx<{ n: number }[]>`select count(*)::int as n from routes where user_id = ${userId}`
 			: await tx<{ n: number }[]>`select count(*)::int as n from routes where device_id = ${deviceId}`;
 		if (n >= cap) throw new RouteError('full');
 
-		const [row] = await tx<RouteRow[]>`
+		const [row] = await tx<(RouteRow & { corridor_points: number })[]>`
 			insert into routes (
 				id, user_id, device_id, name, profile, waypoints, geom, corridor,
 				distance_m, nominal_duration_s, samples, is_private
@@ -485,18 +558,21 @@ export async function createRoute(
 				${id}, ${userId}, ${deviceId}, ${input.name}, ${input.profile},
 				${tx.json(input.waypoints as unknown as postgres.JSONValue)},
 				ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography(LineString, 4326),
-				ST_Buffer(ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography, 5000.0)::geography(Polygon, 4326),
+				ST_Buffer(ST_SetSRID(ST_GeomFromGeoJSON(${corridorJson}), 4326)::geography, 5000.0)::geography(Polygon, 4326),
 				${input.distanceM}, ${input.nominalDurationS},
 				${tx.json(input.samples as unknown as postgres.JSONValue)}, true
 			)
 			returning id, name, profile, waypoints, distance_m, nominal_duration_s, samples,
-				ST_AsGeoJSON(geom::geometry) as geom_json, is_private, created_at, updated_at`;
+				ST_AsGeoJSON(geom::geometry) as geom_json, is_private, created_at, updated_at,
+				ST_NPoints(corridor::geometry) as corridor_points`;
+		if (row.corridor_points > MAX_CORRIDOR_POINTS) throw new RouteError('invalid');
 		const schedules: RouteScheduleDto[] = [];
 		if (input.schedule) {
 			schedules.push(await insertScheduleTx(tx, id, input.schedule));
 		}
 		return routeFromRow(row, schedules);
 	});
+
 	return route;
 }
 
@@ -513,46 +589,43 @@ export async function updateRoute(
 	const name = input.name !== undefined ? input.name : existing.name;
 	const profile = input.profile !== undefined ? input.profile : existing.profile;
 	const waypoints = input.waypoints !== undefined ? input.waypoints : existing.waypoints;
-	const geomCoords = input.geomCoords !== undefined ? input.geomCoords : existing.geomCoords;
 	const distanceM = input.distanceM !== undefined ? input.distanceM : existing.distanceM;
 	const nominalDurationS =
 		input.nominalDurationS !== undefined ? input.nominalDurationS : existing.nominalDurationS;
 	const samples = input.samples !== undefined ? input.samples : existing.samples;
-	const geoJson = JSON.stringify({ type: 'LineString', coordinates: geomCoords });
+	const shape = input.geomCoords
+		? { geom: lineString(input.geomCoords), corridor: lineString(corridorLine(input.geomCoords)) }
+		: null;
 
-	const [row] =
-		'userId' in owner
-			? await sql<RouteRow[]>`
-				update routes set
-					name = ${name},
-					profile = ${profile},
-					waypoints = ${sql.json(waypoints as unknown as postgres.JSONValue)},
-					geom = ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography(LineString, 4326),
-					corridor = ST_Buffer(ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography, 5000.0)::geography(Polygon, 4326),
-					distance_m = ${distanceM},
-					nominal_duration_s = ${nominalDurationS},
-					samples = ${sql.json(samples as unknown as postgres.JSONValue)},
-					is_private = true,
-					updated_at = now()
-				where id = ${routeId} and user_id = ${owner.userId}
-				returning id, name, profile, waypoints, distance_m, nominal_duration_s, samples,
-					ST_AsGeoJSON(geom::geometry) as geom_json, is_private, created_at, updated_at`
-			: await sql<RouteRow[]>`
-				update routes set
-					name = ${name},
-					profile = ${profile},
-					waypoints = ${sql.json(waypoints as unknown as postgres.JSONValue)},
-					geom = ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography(LineString, 4326),
-					corridor = ST_Buffer(ST_SetSRID(ST_GeomFromGeoJSON(${geoJson}), 4326)::geography, 5000.0)::geography(Polygon, 4326),
-					distance_m = ${distanceM},
-					nominal_duration_s = ${nominalDurationS},
-					samples = ${sql.json(samples as unknown as postgres.JSONValue)},
-					is_private = true,
-					updated_at = now()
-				where id = ${routeId} and device_id = ${owner.deviceId}
-				returning id, name, profile, waypoints, distance_m, nominal_duration_s, samples,
-					ST_AsGeoJSON(geom::geometry) as geom_json, is_private, created_at, updated_at`;
-	if (!row) throw new RouteError('unknown');
+	const save = async (tx: postgres.TransactionSql) => {
+		const [updated] = await tx<(RouteRow & { corridor_points: number })[]>`
+			update routes set
+				name = ${name},
+				profile = ${profile},
+				waypoints = ${tx.json(waypoints as unknown as postgres.JSONValue)},
+				${
+					shape
+						? tx`
+				geom = ST_SetSRID(ST_GeomFromGeoJSON(${shape.geom}), 4326)::geography(LineString, 4326),
+				corridor = ST_Buffer(ST_SetSRID(ST_GeomFromGeoJSON(${shape.corridor}), 4326)::geography, 5000.0)::geography(Polygon, 4326),`
+						: tx``
+				}
+				distance_m = ${distanceM},
+				nominal_duration_s = ${nominalDurationS},
+				samples = ${tx.json(samples as unknown as postgres.JSONValue)},
+				is_private = true,
+				updated_at = now()
+			where id = ${routeId} and ${
+				'userId' in owner ? tx`user_id = ${owner.userId}` : tx`device_id = ${owner.deviceId}`
+			}
+			returning id, name, profile, waypoints, distance_m, nominal_duration_s, samples,
+				ST_AsGeoJSON(geom::geometry) as geom_json, is_private, created_at, updated_at,
+				ST_NPoints(corridor::geometry) as corridor_points`;
+		if (!updated) throw new RouteError('unknown');
+		if (shape && updated.corridor_points > MAX_CORRIDOR_POINTS) throw new RouteError('invalid');
+		return updated;
+	};
+	const row = await (shape ? drawInTurn(sql, save) : sql.begin(save));
 	return routeFromRow(row, existing.schedules);
 }
 

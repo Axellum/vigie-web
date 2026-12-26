@@ -89,7 +89,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   over a whole day, the hours of sunshine under the icon), each column tinted by its sky (« Lueur »: a day's share of
   sunshine over its daylight when the answer gives it). The icons are the card's SVG, copied by
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
-  line also reads, come from another answer the app does not read yet.
+  line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
+  nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
@@ -221,7 +222,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   hour is dry). Taller it is drawn larger in the middle of the height, the rain at the foot of every column (its bar and
   its amount, « sec » for a dry day), with the days under the hours from about four rows; on one row of the grid, the weather now stands beside the band. Same choice of place, refresh, age and touch as
   « Vigie · mon lieu ».
-- The widget « Vigie · Ligne Express »: the rain of the hour first, its hour written large (« Pluie à 15 h 55 », « Au sec
+- The widget « Vigie · Ligne Express »: the rain of the hour first, its hour written large (« Pluie vers 15 h 55 », « Au sec
   jusqu'à 18 h »; the sketch chosen on 2026-12-22), from one cell of the home screen to the whole of it. One page at a
   time, each as tall as the widget: the rain, a warning, a route or gusts when there is one, the hours, the days, the
   shortcuts; from three rows the hours stand under the rain. On Android 17 the finger moves one whole page and the widget

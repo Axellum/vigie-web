@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -82,6 +84,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.gapDp
 import java.util.Locale
 import kotlin.math.PI
@@ -127,11 +130,36 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
             }
             HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
             HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
-            HomeBlock.Days -> DaysBlock(p, now, w, pal, l.days, l, onDay)
+            HomeBlock.Days ->
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DaysBlock(p, now, w, pal, l.days, l, onDay)
+                // The drawn sky starts tomorrow, a day further ([DaysBlock]).
+                HomeBoard.heavyNightLine(p, now, l.daysShown + if (l.days == StripStyle.Sky) 1 else 0)?.let { NightRainLine(it, pal) }
+              }
           }
         }
       }
     }
+  }
+}
+
+private val NIGHT_MOON by lazy { PathParser().parsePathString("M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z").toPath() }
+
+/** The heavy rains of the nights ([HomeBoard.heavyNightLine]) under the days: a moon over three drops, then the [words]. */
+@Composable
+private fun NightRainLine(words: String, pal: BoardPalette) {
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Canvas(Modifier.size(17.dp)) {
+      // The drawing of the site, in a box of 19 x 21 that starts at 3, 2.
+      val k = size.height / 21f
+      scale(k, k, Offset.Zero) {
+        translate(-3f, -2f) {
+          drawPath(NIGHT_MOON, pal.iconRoles["vl"] ?: pal.text)
+          for (x in listOf(6f, 11f, 16f)) drawLine(pal.rainInk(HomeBoard.HEAVY_NIGHT_RATE), Offset(x, 17.5f), Offset(x - 1.4f, 21.5f), 2.4f, StrokeCap.Round)
+        }
+      }
+    }
+    Text(words, color = pal.text, fontSize = fs(13f), lineHeight = 1.3.em)
   }
 }
 
@@ -631,8 +659,17 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     BoxWithConstraints(Modifier.weight(1f).widthIn(min = 60.dp)) {
       val bw = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        // More than 14 bars (the quarter hours of six hours) stand closer, as in the card.
-        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14) 2.dp else 4.dp)) {
+        // More than 14 bars (the quarter hours of six hours), or little room, stand closer, as in the card.
+        // Behind them, when the rain announced is likely to start: in the ink of the words, never a colour of rain.
+        val band =
+          Modifier.drawBehind {
+            t.window?.let { (a, b) ->
+              val at = Offset(a * size.width, 0f)
+              drawRoundRect(pal.t2.copy(alpha = 0.16f), at, Size((b - a) * size.width, size.height), CornerRadius(3.dp.toPx()))
+              drawRect(pal.t2, at, Size((b - a) * size.width, 2.dp.toPx()))
+            }
+          }
+        Row(Modifier.fillMaxWidth().height(30.dp).then(band), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14 || bw <= 130) 2.dp else 4.dp)) {
           t.bars.forEach { b ->
             Box(Modifier.weight(1f).height(HomeBoard.tileBar(b.r).dp).background(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, RoundedCornerShape(3.dp)))
           }

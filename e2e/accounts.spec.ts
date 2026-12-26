@@ -2371,3 +2371,62 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();
 });
+
+/** Creates an account, then shows a route from an imported trace, in the panel that has the form to save it. */
+async function importRoute(page: Page) {
+	await authenticator(page);
+	await createAccount(page, unique('Trajet'));
+	// The form needs no map, only the page that runs and knows the account, which this answer tells it.
+	const known = page.waitForResponse((r) => r.url().endsWith('/account/places.json'));
+	await page.goto('/?lang=fr');
+	await known;
+	await page.getByTestId('quick-route').click();
+	const gpx = `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>
+		<trkpt lat="48.8566" lon="2.3522"><ele>35</ele></trkpt>
+		<trkpt lat="48.8750" lon="2.4100"><ele>65</ele></trkpt>
+	</trkseg></trk></gpx>`;
+	await page.getByTestId('route-import-file').setInputFiles({
+		name: 'loop.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx, 'utf-8')
+	});
+	// The weather of the route, once there, folds the stops and moves the form: after that the page stays still.
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+}
+
+test('a route saved under a name of spaces only takes its title, a typed name is kept', async ({ page }) => {
+	await importRoute(page);
+	const title = (await page.getByTestId('route-summary-bar').locator('.summary-name').textContent())?.trim();
+	expect(title).toBeTruthy();
+	const names = page.getByTestId('route-saved-list').locator('.saved-item strong');
+	await page.getByTestId('route-save-name').fill('   ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveText([title!]);
+	await page.getByTestId('route-save-name').fill(' Boucle ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveCount(2);
+	await expect(names.filter({ hasText: /^Boucle$/ })).toHaveCount(1);
+});
+
+test('a route left with one stop says what is missing, its save button greyed', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const lacks = page.getByTestId('route-save-lacks');
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-add-stop').click();
+	await expect(save).toBeEnabled();
+	await expect(lacks).toHaveCount(0);
+
+	// The start goes, the empty stop takes its place: only the destination is left.
+	await page.getByRole('button', { name: 'Retirer l’étape' }).first().click();
+	await expect(page.getByTestId('route-wp-input-0')).toHaveValue('');
+	await expect(save).toBeDisabled();
+	await expect(lacks).toHaveText('Pour enregistrer ce trajet, choisissez son départ et son arrivée.');
+
+	await page.getByTestId('route-wp-input-0').fill('10 rue de Rivoli');
+	await page.getByTestId('route-geocode-0').click();
+	await page.getByTestId('route-wp-results-0').getByRole('button').first().click();
+	await expect(lacks).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+});
