@@ -364,6 +364,20 @@
 		return tr('route.err.generic');
 	});
 
+	/** What to do before the route shown can be saved. Nothing while it is being computed: its button says so. */
+	const saveHint = $derived.by(() => {
+		if (route.lacksStops) return { id: 'route-save-lacks', text: tr('route.savedLacksStops') };
+		if (route.pathOutdated && route.planStatus !== 'loading') {
+			// Computing would replace an imported trace by another path, or lose it when no route is found.
+			const traced = route.plan?.engine === 'trace';
+			return {
+				id: 'route-save-outdated',
+				text: tr(traced ? 'route.savedOutdatedTrace' : 'route.savedOutdated')
+			};
+		}
+		return null;
+	});
+
 	const saveErrorText = $derived.by(() => {
 		if (!route.saveError) return null;
 		if (route.saveError === 'full') return tr('route.saveErr.full');
@@ -1222,23 +1236,21 @@
 								class="input"
 								maxlength="60"
 								placeholder={tr('route.savedName')}
-								aria-describedby={route.lacksStops ? 'route-save-lacks' : undefined}
+								aria-describedby={saveHint?.id}
 								data-testid="route-save-name"
 								bind:value={saveName}
 							/>
 							<button
 								type="submit"
 								class="btn small-btn"
-								disabled={route.saveStatus === 'saving' || route.lacksStops}
+								disabled={route.saveStatus === 'saving' || route.lacksStops || route.pathOutdated}
 								data-testid="route-save-btn"
 							>
 								{route.saveStatus === 'saving' ? tr('route.savedSaving') : tr('route.savedSave')}
 							</button>
 						</form>
-						{#if route.lacksStops}
-							<p id="route-save-lacks" class="muted small" data-testid="route-save-lacks">
-								{tr('route.savedLacksStops')}
-							</p>
+						{#if saveHint}
+							<p id={saveHint.id} class="muted small" data-testid={saveHint.id}>{saveHint.text}</p>
 						{/if}
 						{#if saveErrorText}
 							<p class="error small" role="alert" data-testid="route-save-error">
