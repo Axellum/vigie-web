@@ -28,6 +28,13 @@ for (const width of [375, 1280])
 			expect(sent.some((u) => u.endsWith('/data/sea-shores.json'))).toBe(true);
 			expect(sent.filter((u) => /43\.6648|1\.4313/.test(new URL(u).search))).toEqual([]);
 		});
+
+		test('the summary of the home page says it too, in place of the sea and the tide', async ({ page }) => {
+			await page.goto(`/?lang=fr#${LAKE},50`);
+			const board = page.locator('section.here').getByTestId('here-board');
+			await expect(board).toContainText('cette plage est abritée, ou Vigie ne sait pas', { timeout: 15_000 });
+			await expect(board.getByRole('heading', { name: 'Marée' })).toHaveCount(0);
+		});
 	});
 
 test('when the list of the beaches cannot be read, nothing of the sea is shown until it is', async ({

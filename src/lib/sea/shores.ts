@@ -17,6 +17,11 @@ export interface SeaShores {
 	calm: [number, number][];
 }
 
+/** Where the beaches of the list are, by the codes of the borders: France, its overseas departments, Saint-Martin,
+ *  Saint-Barthélemy and Saint-Pierre-et-Miquelon. Elsewhere the list says nothing and is not asked. */
+const COUNTRIES = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'MF', 'BL', 'PM']);
+export const hasShores = (cc: string): boolean => COUNTRIES.has(cc);
+
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**

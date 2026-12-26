@@ -43,8 +43,6 @@ export type RowId =
 	| 'surf'
 	| 'sea'
 	| 'tide'
-	| 'tideShown'
-	| 'shore'
 	| 'sky'
 	| 'river';
 

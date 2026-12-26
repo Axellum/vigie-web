@@ -53,7 +53,7 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
-import { readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
+import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
@@ -465,7 +465,7 @@ export class PlaceState {
 			? true
 			: this.cellCountries === undefined
 				? undefined
-				: this.cellCountries.some((cc) => isCoveredDroughtCountry(cc))
+				: this.cellCountries.some(hasShores)
 	);
 	/**
 	 * Whether the waves and the tide, which are those of the open sea near the cell, may be shown at the place: `calm` when it is at a

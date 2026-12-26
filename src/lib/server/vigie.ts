@@ -2262,8 +2262,8 @@ function getBathingSites(): Promise<Cached<SeaPlace[]>> {
 }
 
 /**
- * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): the beaches and the sites, each one request
- * to the API whatever the number of visitors.
+ * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): asked of the API once
+ * whatever the number of visitors (the sites in several pages).
  */
 export function getSeaShores(): Promise<Cached<SeaShores>> {
 	return cache.get(

@@ -13,7 +13,7 @@ const HERE: Place = { lat: 43.661, lon: -1.441 };
 /** Another place of the same 0.05° cell. */
 const BESIDE: Place = { lat: 43.655, lon: -1.445 };
 
-/** The lake of Hossegor is 700 m from `HERE`, which is at no beach. */
+/** The lake of Hossegor, 0.9 km from `HERE`, which is at no beach. */
 const LAKE: Place = { lat: 43.6648, lon: -1.4313 }; // vie-privee-ok
 let shores: () => Response;
 let answers: (Response | Promise<Response>)[] = [];
@@ -111,6 +111,30 @@ describe('the sea at a beach', () => {
 		shores = good;
 		await ps.askShores();
 		expect(ps.shore).toBe('open');
+	});
+
+	it.each([
+		['Saint-Martin', { lat: 18.0646, lon: -63.1145 }], // vie-privee-ok
+		['Saint-Barthélemy', { lat: 17.9096, lon: -62.8018 }], // vie-privee-ok
+		['Saint-Pierre-et-Miquelon', { lat: 46.9775, lon: -56.3414 }], // vie-privee-ok
+		['Mayotte', { lat: -12.98, lon: 45.19 }]
+	])('knows the sheltered beaches of %s', async (_, place) => {
+		shores = () => Response.json({ open: [[43.6639, -1.4422]], calm: [[place.lat, place.lon]] }); // vie-privee-ok
+		const { ps, input } = await withSea();
+		input.place = place;
+		expect(ps.shore).toBe('loading');
+		await ps.askShores();
+		expect(ps.shore).toBe('calm');
+	});
+
+	it('asks for the list when the borders cannot be read: the place may be in France', async () => {
+		const { ps, input } = await withSea();
+		ps.borders = null as unknown as Borders;
+		ps.bordersFailed = true;
+		input.place = LAKE;
+		expect([ps.shore, ps.tideShown]).toEqual(['loading', null]);
+		await ps.askShores();
+		expect(ps.shore).toBe('calm');
 	});
 
 	it('needs no list out of France, nor where there is no sea', async () => {
