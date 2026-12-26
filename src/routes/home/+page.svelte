@@ -28,7 +28,14 @@
 		stripStart
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
-	import { homeAlerts, homeDays, rainQuarters, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
+	import {
+		heavyNightWords,
+		homeAlerts,
+		homeDays,
+		rainQuarters,
+		rainBarWidth,
+		rainSaid
+	} from '#lib/homeBoard.js';
 	import { number, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -237,6 +244,7 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
+	const heavyNight = $derived(heavyNightWords(days, lang));
 	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
 	// the site's is known). The rain, in the class of its rate (a day by its wettest hour), takes the site's theme
 	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
@@ -544,6 +552,19 @@
 							</li>
 						{/each}
 					</ol>
+					{#if heavyNight}
+						<p class="night">
+							<svg viewBox="3 2 19 21" width="17" height="17" aria-hidden="true"
+								><path d="M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z" fill={P.icon.moon} /><path
+									d="M6 17.5l-1.4 4M11 17.5l-1.4 4M16 17.5l-1.4 4"
+									stroke={rainTone(siteTheme.tone, 3, 60, 1)}
+									stroke-width="2.4"
+									stroke-linecap="round"
+								/></svg
+							>
+							<span>{heavyNight}</span>
+						</p>
+					{/if}
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
 				{/if}
@@ -1014,6 +1035,17 @@
 		gap: 6px;
 		min-width: 0;
 		font-size: 13px;
+	}
+	.night {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 10px 0 0;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+	.night svg {
+		flex: none;
 	}
 	.days li.today {
 		border-color: var(--accent);

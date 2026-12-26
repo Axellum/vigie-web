@@ -8,7 +8,7 @@ import { rounded } from './rounded';
 // is « 9 h » or « 9 h 05 », a short day « Mer 23 »; in English "09:00" and "Wed 23". A negative figure has a true minus sign.
 // Every page and every module writes them through the functions below.
 
-const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
+export const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 const NBSP = '\u00a0';
 
 const two = (n: number) => String(n).padStart(2, '0');

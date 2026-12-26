@@ -273,3 +273,32 @@ for (const scheme of ['dark', 'light'] as const)
 		}
 		expect(got.filter((q) => q.colour !== q.ink).length).toBeGreaterThanOrEqual(2);
 	});
+
+test('a heavy rain of a night is said under the days, and nothing without one', async ({ page }) => {
+	await at(page);
+	let heavy = true;
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			if (heavy)
+				for (const d of json.daily) if (d.date === '2026-12-22') Object.assign(d, { heavyNightMm: 11.2 });
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	const days = page.getByRole('region', { name: 'Les jours' });
+	const line = days.getByText(/^Forte pluie/);
+	await expect(line).toHaveText(/^Forte pluie dans la nuit de mardi à mercredi, environ 11\smm$/, {
+		timeout: 15_000
+	});
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		page.viewportSize()!.width
+	);
+	heavy = false;
+	await page.goto('/home?lang=fr#45.923,6.868,50');
+	await page.reload();
+	await expect(days.getByRole('listitem')).toHaveCount(5, { timeout: 15_000 });
+	await expect(line).toHaveCount(0);
+});

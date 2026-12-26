@@ -2,7 +2,9 @@
 // and the page share it. A value the API did not give is left out; nothing is made up.
 import { avalancheTone } from './avalanches';
 import { droughtSeverityTone, type DroughtLevel, type DroughtStatus } from './drought';
-import type { Lang } from './i18n';
+import { LOCALE } from './format';
+import { translator, type Lang } from './i18n';
+import { rounded } from './rounded';
 import type { Level, PointWeather, WarningSummary } from './types';
 import { dayColumns, type DayColumn, type RainBar } from './widget/board';
 import { wetDay } from './widget/stripTones';
@@ -103,6 +105,8 @@ export interface HomeDay extends DayColumn {
 	windDeg: number | null;
 	/** The wettest hour of the day, mm in an hour; its rain takes the class of that hour. */
 	rainPeakMmH: number | null;
+	/** The heavy rain of the night that follows the day, mm; null for any other night. */
+	heavyNightMm: number | null;
 }
 
 /** The next six days, today first (by the place's date) unless its temperatures are not known; fewer than two days: none. */
@@ -116,9 +120,34 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 			windMaxKmh: d?.windMaxKmh ?? null,
 			gustMaxKmh: d?.gustMaxKmh ?? null,
 			windDeg: d?.windDeg ?? null,
-			rainPeakMmH: d?.rainPeakMmH ?? null
+			rainPeakMmH: d?.rainPeakMmH ?? null,
+			heavyNightMm: d?.heavyNightMm ?? null
 		};
 	});
+}
+
+/**
+ * The line under the days that tells the heavy rains of their nights (the owner, 2026-12-26: « A », a sentence): « Forte pluie dans la nuit de
+ * mardi à mercredi, environ 11 mm », the nights one after the other when there are several; null without one. The two days are
+ * always named, never "tonight", which reads as the night just gone in the morning.
+ */
+export function heavyNightWords(days: Pick<HomeDay, 'date' | 'heavyNightMm'>[], lang: Lang): string | null {
+	const tr = translator(lang);
+	const name = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone: 'UTC' });
+	const nights = days.flatMap(({ date, heavyNightMm: mm }) => {
+		if (!num(mm)) return [];
+		const at = Date.parse(`${date}T12:00:00Z`);
+		return [
+			{
+				night: tr('start.nightOf', { from: name.format(at), to: name.format(at + 86_400_000) }),
+				v: `${rounded(mm)}\u00a0mm`
+			}
+		];
+	});
+	if (!nights.length) return null;
+	if (nights.length === 1) return tr('start.heavyNight', nights[0]);
+	const list = new Intl.ListFormat(LOCALE[lang], { type: 'conjunction' });
+	return tr('start.heavyNights', { nights: list.format(nights.map((n) => tr('start.nightMm', n))) });
 }
 
 /** The share of the widest rain of the days a day's rain takes, for its bar (0 to 1). */

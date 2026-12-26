@@ -275,6 +275,11 @@ export interface PointWeather {
 		rainPeakMmH?: number | null;
 		/** The hours of sunshine of the day; null when not given. */
 		sunshineH?: number | null;
+		/**
+		 * The rain of the night that follows the day, 20:00 to 8:00 at the place, mm, when the API calls it heavy (`night_rain`, its
+		 * ADR 0128): the icon of a day is that of its daytime and does not show it. Null for any other night, and an unknown one.
+		 */
+		heavyNightMm?: number | null;
 	}[];
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
