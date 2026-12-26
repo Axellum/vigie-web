@@ -202,7 +202,7 @@ describe('homeDays', () => {
 	it('tells the night of a day until midnight at the place, then no more', () => {
 		const wet = {
 			...w,
-			daily: w.daily.map((d) => (d.date === '2026-12-19' ? { ...d, heavyNightMm: 11 } : d))
+			daily: w.daily.map((d) => ({ ...d, heavyNightMm: d.date === '2026-12-19' ? 11 : null }))
 		};
 		const midnight = Date.UTC(2026, 11, 19, 23) / 1000; // UTC+1
 		const said = (at: number) => heavyNightWords(homeDays(wet, at, 'fr'), 'fr');
