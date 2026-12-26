@@ -2187,15 +2187,23 @@ export function getSeaCommunes(): Promise<Cached<Commune[]>> {
 	);
 }
 
-/** Whether a bathing site faces the open sea: one request to the API's own catalogue of beaches, kept as long as the places. */
+/**
+ * Whether a bathing site faces the open sea: one request to the API's own catalogue of beaches, kept as long as the places. Not judged
+ * when the API is older than its `/v1/beaches`.
+ */
 export function getSiteSea(place: { id: string; lat: number; lon: number }): Promise<Cached<SiteSea>> {
 	return placesCache.get(
 		`site-sea:${place.id}`,
 		TTL_S.seaPlaces * 1000,
-		async () =>
-			siteSeaFromApi(
-				await getJson(`/v1/beaches?near_lat=${place.lat}&near_lon=${place.lon}&radius_km=200&limit=1`, 15_000)
-			),
+		async () => {
+			const near = `near_lat=${place.lat}&near_lon=${place.lon}&radius_km=200&limit=20`;
+			try {
+				return siteSeaFromApi(await getJson(`/v1/beaches?${near}`, 15_000), place);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return { judged: false, exposure: null };
+				throw e;
+			}
+		},
 		PAGE
 	);
 }

@@ -56,6 +56,8 @@ const TEXT = {
 			'Pas de vagues ni de marée ici : celles du large ne valent pas pour ces eaux abritées.',
 		'noSea.unknown':
 			'Pas de vagues ni de marée ici : Vigie ne sait pas si cette plage donne sur la mer ouverte.',
+		'noSea.failed':
+			'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si cette plage donne sur la mer ouverte.',
 		noTide: 'Les horaires de marée ne sont pas disponibles pour le moment.',
 		noWaves: 'Les vagues de cette plage ne sont pas disponibles pour le moment.',
 		qualityNote:
@@ -116,6 +118,7 @@ const TEXT = {
 		'noSea.sheltered':
 			'No waves nor tide here: those of the open sea do not hold for these sheltered waters.',
 		'noSea.unknown': 'No waves nor tide here: Vigie does not know whether this beach faces the open sea.',
+		'noSea.failed': 'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.',
 		noTide: 'The hours of the tide are not available for the moment.',
 		noWaves: 'The waves at this beach are not available for now.',
 		qualityNote:

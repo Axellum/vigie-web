@@ -97,6 +97,11 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
 	const copy = pageCopy(found, overview, rare, common, search, communes, tides, sea);
+	// Why the page has neither the tide nor the verdicts of the spots around, which are those of the open sea: the site is sheltered, is
+	// not known to face it, or this was not read (the page is then kept a minute). Null when they hold, or when the API does not judge.
+	let calm: 'sheltered' | 'unknown' | 'failed' | null = null;
+	if (sea === undefined) calm = 'failed';
+	else if (sea?.value.judged && sea.value.exposure !== 'open') calm = sea.value.exposure ?? 'unknown';
 	const commune = communes?.value.find((c) => c.code === answer.place.communeCode) ?? null;
 	setHeaders({
 		'cache-control': pageCacheControl(
@@ -115,14 +120,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		built: answer.built,
 		licence: answer.licence,
 		attribution: answer.attribution,
-		/**
-		 * Why the page has neither the tide nor the verdicts of the spots around, which are those of the open sea: the site is sheltered, or
-		 * is not known to face it. Null when they hold, or when the API does not say.
-		 */
-		calm:
-			sea?.value.judged && sea.value.exposure !== 'open'
-				? (sea.value.exposure ?? ('unknown' as const))
-				: null,
+		calm,
 		overview: seaOverview,
 		tide,
 		groups: groupByType(lists, PER_TYPE, answer.place.id),

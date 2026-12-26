@@ -623,14 +623,23 @@ const answer = (req, res) => {
 		return;
 	}
 	// The beach nearest to a bathing site (`GET /v1/beaches?near_lat&near_lon`): those of Hossegor say whether they face the open sea;
-	// anywhere else the answer is that of an API without `exposure`.
+	// anywhere else the answer is that of an API without `exposure`. The naturist beach is made one it does not know, and the API fails
+	// at the one of the Rey.
 	if (url.pathname === '/v1/beaches') {
 		const [lat, lon] = [Number(url.searchParams.get('near_lat')), Number(url.searchParams.get('near_lon'))];
 		const site = read('sea-commune-hossegor.json').bathing.find(
 			(b) => b.place.lat === lat && b.place.lon === lon
 		);
+		if (site?.place.id.startsWith('bathing-plage-du-rey')) {
+			res.writeHead(503).end();
+			return;
+		}
 		const beach = site
-			? { ...site.beach, country: 'FR' }
+			? {
+					...site.beach,
+					country: 'FR',
+					...(site.place.id.startsWith('bathing-naturistes') ? { exposure: null } : {})
+				}
 			: { id: 'beach-old', name: 'Plage', lat, lon, water: 'sea', country: 'FR', distance_km: 0 };
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(JSON.stringify({ count: 1, returned: 1, beaches: [beach] }));

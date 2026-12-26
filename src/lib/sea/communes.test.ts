@@ -13,7 +13,7 @@ import {
 	communeListFromApi,
 	communePaths,
 	exposureOf,
-	ownWords,
+	coveNames,
 	siteSeaFromApi,
 	freshWeather,
 	qualities,
@@ -263,30 +263,51 @@ describe('one page per commune for search engines', () => {
 });
 
 describe('siteSeaFromApi', () => {
-	const near = (beach: object) =>
-		siteSeaFromApi({ beaches: [{ water: 'sea', country: 'FR', distance_km: 0.1, ...beach }] });
+	const site = { lat: 43.67, lon: -1.43 };
+	// 0.001 degree of latitude is 111 m.
+	const beach = (north: number, more: object) => ({
+		water: 'sea',
+		country: 'FR',
+		lat: 43.67 + north,
+		lon: -1.43,
+		...more
+	});
+	const read = (...beaches: object[]) => siteSeaFromApi({ beaches }, site);
 
 	it('takes the word of the beach beside the bathing site', () => {
-		expect(near({ exposure: 'open' })).toEqual({ judged: true, exposure: 'open' });
-		expect(near({ exposure: 'sheltered' })).toEqual({ judged: true, exposure: 'sheltered' });
-		expect(near({ exposure: null })).toEqual({ judged: true, exposure: null });
+		for (const exposure of ['open', 'sheltered', null])
+			expect(read(beach(0.001, { exposure }))).toEqual({ judged: true, exposure });
 	});
 
-	it('does not know a site without a beach beside it, nor one on a lake', () => {
-		expect(near({ exposure: 'open', distance_km: 0.4 })).toEqual({ judged: true, exposure: null });
-		expect(near({ exposure: null, water: 'inland' })).toEqual({ judged: true, exposure: null });
+	it('measures the distances itself: the API gives 0.3 km for both and may put the farther first', () => {
+		const [near, far] = [beach(0.0024, { exposure: 'open' }), beach(0.0026, { exposure: 'sheltered' })];
+		expect(read({ ...far, distance_km: 0.3 }, { ...near, distance_km: 0.3 }).exposure).toBe('open');
+		expect(read(beach(0.003, { exposure: 'open', distance_km: 0.3 }))).toEqual({
+			judged: true,
+			exposure: null
+		});
+	});
+
+	it('does not know a site on a lake', () => {
+		expect(read(beach(0, { exposure: null, water: 'inland' }))).toEqual({ judged: true, exposure: null });
 	});
 
 	it('is not judged by an API without the field, in another country, or by an answer that says nothing', () => {
-		expect(near({}).judged).toBe(false);
-		expect(near({ exposure: null, country: 'ES' }).judged).toBe(false);
-		for (const body of [null, {}, { beaches: [] }]) expect(siteSeaFromApi(body).judged).toBe(false);
+		expect(read(beach(0, {})).judged).toBe(false);
+		expect(read(beach(0, { exposure: null, country: 'ES' })).judged).toBe(false);
+		for (const body of [null, {}, { beaches: [] }]) expect(siteSeaFromApi(body, site).judged).toBe(false);
 	});
 });
 
-it('knows a cove by the word it shares with a beach, not by a word any beach may have', () => {
-	expect(ownWords(['Caritan : Face Hotel', 'Plage Centrale - Sud', 'Grande Anse', 'Caritan'])).toEqual([
-		'caritan',
-		'hotel'
+it('knows a cove by the whole name of a beach, not by a word of it', () => {
+	const names = coveNames([
+		'Caritan : Face Hotel',
+		'Saint Michel',
+		'Plage de la Lave (Nord)',
+		'Anse Trabaud'
 	]);
+	for (const same of ['anse caritan', 'caritan', 'anse de la lave', 'anse trabaud'])
+		expect(names).toContain(same);
+	for (const other of ['baie de saint-brieuc', 'golfe de saint-malo', 'calanque', 'anse', ''])
+		expect(names).not.toContain(other);
 });

@@ -9,7 +9,7 @@
 	import { BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { boxOf, ownWords } from '#lib/sea/communes.js';
+	import { boxOf, coveNames } from '#lib/sea/communes.js';
 	import { readSiteTheme, siteTheme } from '#lib/siteTheme.svelte.js';
 	import { TownMarkers, type TownPill } from '#lib/townMarkers.js';
 
@@ -82,21 +82,31 @@
 		moved = false;
 	}
 
-	/** The names of the base map in the page's language, and a dot at every beach under the pills. The name of a cove that a beach bears
-	 *  too ("Anse Caritan", "Caritan : Face Hotel") is not written a second time under its pill. */
+	/** The layers of the base map that name the waters, with their own filters. */
+	const waters = new Map<string, FilterSpecification | null>();
+	let hushed = '';
+
+	/** The name of a cove that a beach bears too ("Anse Caritan") is not written a second time under the pill of the beach. */
+	function hush(drawn: readonly string[]) {
+		const names = coveNames(pills.filter((p) => drawn.includes(p.id)).map((p) => p.name));
+		const key = `${themeDrawn} ${names.join()}`;
+		if (!map || key === hushed) return;
+		hushed = key;
+		const name = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
+		const other = ['!', ['in', name, ['literal', names]]];
+		for (const [id, own] of waters)
+			map.setFilter(id, (own ? ['all', own, other] : other) as FilterSpecification);
+	}
+
+	/** The names of the base map in the page's language, and a dot at every beach under the pills. */
 	function dress() {
 		if (!map) return;
-		const words = ownWords(pills.map((p) => p.name));
+		waters.clear();
 		for (const layer of map.getStyle().layers) {
 			if (layer.type !== 'symbol') continue;
 			const field = localizedTextField(map.getLayoutProperty(layer.id, 'text-field'), lang);
 			if (field) map.setLayoutProperty(layer.id, 'text-field', field);
-			if (layer['source-layer'] === 'water_name') {
-				const name = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
-				const other = ['!', ['any', ...words.map((w) => ['in', w, name])]];
-				const kept = map.getFilter(layer.id);
-				map.setFilter(layer.id, (kept ? ['all', kept, other] : other) as FilterSpecification);
-			}
+			if (layer['source-layer'] === 'water_name') waters.set(layer.id, map.getFilter(layer.id) ?? null);
 		}
 		if (!map.getSource(DOTS)) map.addSource(DOTS, { type: 'geojson', data: dots() });
 		if (!map.getLayer(DOTS)) {
@@ -128,6 +138,7 @@
 		if (!map || !markers || !ready) return;
 		const first = pills.filter((p) => p.id === selected);
 		const drawn = markers.draw([...first, ...pills.filter((p) => p.id !== selected)], lang, themeDrawn);
+		hush(drawn);
 		// The dot of a beach whose pill is drawn would lie under its name.
 		if (map.getLayer(DOTS)) map.setFilter(DOTS, ['!', ['in', ['get', 'id'], ['literal', drawn]]]);
 	}
