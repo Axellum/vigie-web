@@ -3,14 +3,10 @@ package fr.auxfilsdesidees.vigie.ui.map
 import android.content.ContextWrapper
 import android.content.res.Resources
 import android.util.DisplayMetrics
-import fr.auxfilsdesidees.vigie.data.TownKind
-import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.WindUnit
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
 /**
@@ -33,17 +29,6 @@ class ReplacedStyleTest {
     return build.invoke(Style.Builder().fromJson("{}"), null) as Style
   }
 
-  /** A map that knows only its camera, at [zoom] over Chamonix. */
-  private fun mapAt(zoom: Double): MapLibreMap {
-    val transformClass = Class.forName("org.maplibre.android.maps.Transform")
-    val transform = bare(transformClass)
-    val camera = CameraPosition.Builder().target(LatLng(45.92, 6.87)).zoom(zoom).build()
-    transformClass.getDeclaredField("cameraPosition").apply { isAccessible = true }.set(transform, camera)
-    val map = bare(MapLibreMap::class.java)
-    MapLibreMap::class.java.getDeclaredField("transform").apply { isAccessible = true }.set(map, transform)
-    return map
-  }
-
   /** Resources that give only the screen's measures, as the wind's badges read them. */
   @Suppress("DEPRECATION")
   private class ScreenOnly : Resources(null, null, null) {
@@ -59,15 +44,13 @@ class ReplacedStyleTest {
   fun `a style a newer one replaced is not read, and gives no town until the new style is there`() {
     val style = replacedStyle()
     assertEquals(false, style.isFullyLoaded)
-    val towns = TownPicker.inView(mapAt(9.0), style, 1080, 2160, 3f, emptyList())
-    assertEquals(emptyList<TownInView>(), towns)
+    assertEquals(emptyList<TownPicker.Candidate>(), TownPicker.read(style))
   }
 
   @Test
-  fun `nor with the beaches and ski areas of the site's lists`() {
-    val chamonix = TownPlace("ski-chamonix", "Chamonix", 45.92, 6.87, TownKind.SkiArea)
-    val towns = TownPicker.inView(mapAt(9.0), replacedStyle(), 1080, 2160, 3f, emptyList(), listOf(chamonix))
-    assertEquals(emptyList<TownInView>(), towns)
+  fun `the towns' pills are not laid out on a style a newer one replaced`() = runTest {
+    // Their pictures are drawn off the main thread: the style may have been replaced meanwhile.
+    MapLayers.showTowns(replacedStyle(), emptyList(), bare(ContextOfScreen::class.java))
   }
 
   @Test

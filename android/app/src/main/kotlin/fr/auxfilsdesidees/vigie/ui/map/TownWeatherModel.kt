@@ -10,11 +10,13 @@ import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.data.Town
 import fr.auxfilsdesidees.vigie.data.TownCell
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownNowRow
 import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,17 +33,19 @@ data class TownInView(
   val kind: TownKind = TownKind.Town,
   val placeId: String? = null,
 ) {
-  val cell: TownCell get() = TownWeather.cellOf(lat, lon)
+  val cell: TownCell = TownWeather.cellOf(lat, lon)
 }
 
-/** A pill to draw: a town and what it shows at the moment chosen; the tide of a beach or the snow of a ski area ([mark]), null for a town. */
-data class TownPill(val town: TownInView, val reading: TownReading, val mark: PlaceMark? = null)
+/** A pill to draw: a town and what it shows at the moment chosen, its name alone until its weather is read ([reading] null); the tide of a beach or the snow of a ski area ([mark]), null for a town. */
+data class TownPill(val town: TownInView, val reading: TownReading?, val mark: PlaceMark? = null)
 
 /**
- * The « Météo des villes » layer of the sea map, as the site's home map (`townLayer.svelte.ts`): a pill for each town the base
- * map names in view ([TownPicker]), with the weather of the town's cell read through the site's `/data/towns.json`, at the
- * moment chosen in the map's menu. On until it is turned off there, the choice kept on the phone ([kept]).
- * A cell is asked again after a quarter of an hour, one not read after a minute; the towns of a view are asked in one request.
+ * The « Météo des villes » layer of the sea map, as the site's home map (`townLayer.svelte.ts`): a pill for each town of the base
+ * map in view ([TownPool]), its name first, then its weather at the moment chosen in the map's menu. On until it is turned off
+ * there, the choice kept on the phone ([kept]).
+ * « Now » is read from the summary of every town the site keeps ready, asked once and again after five minutes, so that a map that
+ * moves asks for nothing; the cells it does not hold, and the other moments, through the site's `/data/towns.json`: a cell is asked
+ * again after a quarter of an hour, one not read after a minute; the towns of a view are asked in one request.
  * The tides of the beaches and the snow of the ski areas come from one answer each, asked once one of them is in view and again
  * after three hours ([PlaceMarks]).
  */
@@ -61,6 +65,8 @@ class TownWeatherModel(
     /** The moment shown: an index in [choices]. */
     val moment: Int = 0,
     val cells: Map<TownCell, Read> = emptyMap(),
+    /** « Now » in every cell of the site's summary; empty until it is read, or when the site has none to give. */
+    val summary: Map<TownCell, TownNowRow> = emptyMap(),
     /** The site's share of the day is used up: some towns have no pill. */
     val paused: Boolean = false,
     val failed: Boolean = false,
@@ -83,15 +89,25 @@ class TownWeatherModel(
 
     fun weatherOf(t: TownInView): Town? = cells[t.cell]?.town
 
-    /** What the map draws, the most important first: null while the layer is off, none far out or before a town is read. */
+    /** The row of a cell in the summary, while it is not too old to be drawn. */
+    fun rowOf(cell: TownCell): TownNowRow? = summary[cell]?.takeIf { nowS - it.timeUtc <= TownWeather.SUMMARY_MAX_S }
+
+    private val chosen: Moment
+      get() = choices.let { it.getOrElse(moment) { _ -> it.first() } }
+
+    /** What a town shows at the moment chosen, « now » from the summary when it holds the town; null until it is read. */
+    fun readingOf(t: TownInView, m: Moment = chosen): TownReading? =
+      (if (m == Moment.Now) rowOf(t.cell)?.reading else null) ?: weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }
+
+    /** What the map draws, the first to come in first: null while the layer is off, none far out. */
     val pills: List<TownPill>?
       get() {
         if (!on) return null
         if (!near) return emptyList()
-        val m = choices.getOrElse(moment) { choices.first() }
-        return towns.mapNotNull { t ->
-          val weather = weatherOf(t) ?: return@mapNotNull null
-          TownWeather.readAt(weather, m, nowS)?.let { TownPill(t, it, markOf(t, m, weather.utcOffsetS)) }
+        val m = chosen
+        return towns.map { t ->
+          val reading = readingOf(t, m)
+          TownPill(t, reading, if (reading == null) null else markOf(t, m, weatherOf(t)?.utcOffsetS))
         }
       }
 
@@ -120,6 +136,11 @@ class TownWeatherModel(
   private var extraReading = false
 
   private val loading = HashSet<TownCell>()
+  /** The towns whose weather is asked for: those on the screen where the map last rested, without those drawn around it. */
+  private var seen: List<TownInView> = emptyList()
+  private var summaryAsked: Long? = null
+  private var summaryReading = false
+  private var viewKept = false
 
   init {
     // The towns of the last openings kept on the phone, younger than [KEPT_MS]: their pills show at once, and their
@@ -166,19 +187,24 @@ class TownWeatherModel(
   }
 
   fun move(zoom: Double) {
+    val near = _state.value.near
     _state.update { it.copy(zoom = zoom) }
+    // The summary is on its way before the towns are known.
+    if (!near && _state.value.near) sync()
   }
 
-  /** The towns the map names in view ([TownPicker.inView]), after each move once the tiles are there. */
-  fun towns(list: List<TownInView>) {
-    if (list == _state.value.towns) return
-    _state.update { it.copy(towns = list) }
+  /** The pills of the view ([TownPool.view]): [list] drawn, [onScreen] on the screen. Their weather is asked for once the map is [still], drawn with every tile. */
+  fun towns(list: List<TownInView>, onScreen: List<TownInView> = list, still: Boolean = true) {
+    if (list != _state.value.towns) _state.update { it.copy(towns = list) }
+    if (!still || onScreen == seen) return
+    seen = onScreen
     sync()
   }
 
   /** The moment at [index] of the bar. */
   fun choose(index: Int) {
     _state.update { it.copy(moment = index.coerceIn(0, it.choices.lastIndex)) }
+    sync()
   }
 
   /** Asks the cells of the towns in view that are missing or old. Called after each change, and every minute while the map is shown. */
@@ -188,15 +214,52 @@ class TownWeatherModel(
     val s = _state.value
     if (!s.on || !s.near) return
     EXTRA_KINDS.filter { kind -> s.towns.any { it.kind == kind } }.forEach { loadMarks(it, now) }
-    val due = LinkedHashSet<TownCell>()
-    for (t in s.towns) {
-      val cell = t.cell
-      if (cell in due || cell in loading) continue
-      val known = s.cells[cell]
-      if (known != null && now - known.at < (if (known.town != null) TownWeather.REFRESH_MS else TownWeather.RETRY_MS)) continue
-      due += cell
+    val atNow = s.moment == 0
+    if (atNow) {
+      if (!summaryReading && now - (summaryAsked ?: (now - TownWeather.SUMMARY_REFRESH_MS)) >= TownWeather.SUMMARY_REFRESH_MS) loadSummary(now)
+      // The first answer is waited for: it holds most of the towns in view, which are then not asked one by one.
+      if (summaryReading && s.summary.isEmpty()) return
     }
-    due.toList().chunked(TownWeather.PER_REQUEST).forEach(::load)
+    due(s, now) { atNow && s.rowOf(it) != null }.chunked(TownWeather.PER_REQUEST).forEach(::load)
+  }
+
+  /** The cells of the towns on the screen that are missing or old, without those [held] elsewhere. */
+  private fun due(s: State, now: Long, held: (TownCell) -> Boolean): List<TownCell> =
+    seen.map { it.cell }.distinct().filter { cell ->
+      val known = s.cells[cell]
+      cell !in loading && !held(cell) && (known == null || now - known.at >= (if (known.town != null) TownWeather.REFRESH_MS else TownWeather.RETRY_MS))
+    }
+
+  /** The summary of the towns: dropped when the site says it has none to give (the cells are then asked for), kept as it was when it cannot be read. */
+  private fun loadSummary(now: Long) {
+    summaryReading = true
+    summaryAsked = now
+    scope.launch {
+      try {
+        val rows = reader.townsNow()
+        _state.update { it.copy(summary = rows, failed = it.failed && rows.isEmpty()) }
+        if (rows.isNotEmpty() && !viewKept) scope.launch { keepView() }
+      } catch (err: CancellationException) {
+        throw err
+      } catch (_: Exception) {
+        // Asked again in five minutes; its rows are drawn until they are too old.
+      } finally {
+        summaryReading = false
+      }
+      sync()
+    }
+  }
+
+  /**
+   * The forecast of the view at hand, read once an opening, a little after the summary: the phone keeps it, and draws it at the next
+   * opening before anything is read, or without network ([SeaMapReader.keptTowns]).
+   */
+  private suspend fun keepView() {
+    delay(KEEP_AFTER_MS)
+    val s = _state.value
+    if (viewKept || !s.on || !s.near || seen.isEmpty()) return
+    viewKept = true
+    due(s, clock()) { false }.take(TownWeather.PER_REQUEST).takeIf { it.isNotEmpty() }?.let { load(it, needed = false) }
   }
 
   /** When the marks of each kind are asked again. */
@@ -218,7 +281,8 @@ class TownWeatherModel(
     }
   }
 
-  private fun load(cells: List<TownCell>) {
+  /** Reads [cells]; a failure is said when they are [needed] for what is drawn. */
+  private fun load(cells: List<TownCell>, needed: Boolean = true) {
     loading += cells
     scope.launch {
       try {
@@ -236,7 +300,7 @@ class TownWeatherModel(
         _state.update { s ->
           s.copy(
             cells = s.cells + cells.map { c -> c to (s.cells[c]?.town?.let { Read(it, now - TownWeather.REFRESH_MS + TownWeather.RETRY_MS) } ?: Read(null, now)) },
-            failed = true,
+            failed = s.failed || needed,
           )
         }
       } finally {
@@ -254,6 +318,7 @@ class TownWeatherModel(
     /** The API makes the tides for six hours and the snow once a day. */
     private const val MARKS_REFRESH_MS = 3 * 3_600_000L
     private const val MARKS_RETRY_MS = 300_000L
+    private const val KEEP_AFTER_MS = 5_000L
     private const val ON = "on"
     private const val OFF = "off"
   }

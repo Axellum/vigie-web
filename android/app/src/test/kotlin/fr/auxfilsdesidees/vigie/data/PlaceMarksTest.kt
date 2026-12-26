@@ -113,6 +113,7 @@ class PlaceMarksTest {
       SeaMapReader(baseUrl = "https://api.test", siteUrl = "https://site.test") { url ->
         asked += url.substringAfter("/data/").substringBefore("?")
         when {
+          "towns-now.json" in url -> """{"usable":false,"reason":"not_ok"}"""
           "beach-tides.json" in url -> if (tidesDown) error("502") else tides
           "ski.json" in url -> snow
           else -> """{"towns":[{"lat":43.65,"lon":-1.45,"weather":$weather}],"attribution":null,"paused":false}"""
@@ -123,7 +124,7 @@ class PlaceMarksTest {
     val town = TownInView("t", "Hossegor", 43.664, -1.444, 1.0)
     model.towns(listOf(town))
     runCurrent()
-    assertEquals(listOf("towns.json"), asked)
+    assertEquals(listOf("towns-now.json", "towns.json"), asked)
 
     val beach = TownInView(PlaceMarks.beachId(43.664, -1.444), "Plage", 43.664, -1.444, 2.0, TownKind.Beach)
     val area = TownInView("ski-a", "Domaine", 43.664, -1.444, 3.0, TownKind.SkiArea, "ski-a")

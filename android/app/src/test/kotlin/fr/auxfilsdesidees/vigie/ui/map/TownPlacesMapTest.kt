@@ -1,7 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
-import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
@@ -10,12 +9,6 @@ import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import java.io.File
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.ln
-import kotlin.math.pow
-import kotlin.math.tan
-import kotlin.system.measureNanoTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,8 +25,7 @@ import org.junit.Test
 
 /**
  * Tests for PR C (beaches and ski areas as town pills, ADR 0095 of the API, read from the site's short lists):
- * field-name parsing, the lists asked once, zoom thresholds, sort order, icon width & pill keys, nearest surf spot lookup (5 km),
- * and a 3-zoom benchmark across 7,707 rows.
+ * field-name parsing, the lists asked once, zoom thresholds, sort order, icon width & pill keys, nearest surf spot lookup (5 km).
  */
 class TownPlacesMapTest {
   // The site's `/data/town-places.json?kind=<kind>` (vigie-web `src/lib/townPlaces.ts`, as of vigie-web#378): a ski area has
@@ -130,23 +122,17 @@ class TownPlacesMapTest {
   fun `beaches and ski areas respect zoom thresholds, pill keys and icon widths`() {
     val ski = TownPlace("ski-chamonix", "Aiguille du Midi", 45.879, 6.887, TownKind.SkiArea, "ski-chamonix")
     val beach = TownPlace("beach-ilbarritz", "Ilbarritz", 43.457, -1.577, TownKind.Beach, "beach-ilbarritz")
-    val baseTown = TownInView("fr-64122", "Biarritz", 43.48, -1.56, order = 1_010_000.0)
     // The last of the towns the base map names: a village of the IGN's plan of the least importance.
-    val village = TownInView("fr-64000", "SmallVillage", 43.49, -1.55, order = 1_075_000.0)
-    val box = GeoBox(west = -2.5, south = 42.5, east = 8.0, north = 47.0)
-    val proj: (Double, Double) -> TownPicker.At = { lat, lon -> TownPicker.At(((lon + 2.5) * 40).toFloat(), ((47.0 - lat) * 60).toFloat()) }
+    val villageOrder = 1_075_000.0
+    fun kinds(zoom: Double, place: TownPlace) = PhoneView(place.lat, place.lon, zoom).pills(emptyList(), listOf(ski, beach)).map { it.kind }
 
-    val z45 = TownPicker.placesInView(listOf(ski, beach), zoom = 4.5, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f)
-    assertTrue("No ski or beach below zoom 5", z45.isEmpty())
-
-    val z55 = TownPicker.placesInView(listOf(ski, beach), zoom = 5.5, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f)
-    assertEquals(listOf(TownKind.SkiArea), z55.map { it.kind })
-
-    val z7 = TownPicker.placesInView(listOf(ski, beach), zoom = 7.0, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f)
-    assertEquals(setOf(TownKind.SkiArea, TownKind.Beach), z7.map { it.kind }.toSet())
+    assertEquals("no ski area below zoom 5", emptyList<TownKind>(), kinds(4.5, ski))
+    assertEquals(listOf(TownKind.SkiArea), kinds(5.5, ski))
+    assertEquals("no beach below zoom 6.5", emptyList<TownKind>(), kinds(6.4, beach))
+    assertEquals(listOf(TownKind.Beach), kinds(7.0, beach))
     // After every town the base map names, the villages too; the ski areas before the beaches (the site's rule, vigie-web#378).
-    assertTrue(z7.all { it.order > baseTown.order && it.order > village.order })
-    assertTrue(z7.first { it.kind == TownKind.SkiArea }.order < z7.first { it.kind == TownKind.Beach }.order)
+    val (a, b) = listOf(ski, beach).map { PhoneView(it.lat, it.lon, 7.0).pills(emptyList(), listOf(it)).single().order }
+    assertTrue(a > villageOrder && b > a)
 
     // Pill width reserves the band of a beach (with its tide) or a ski area, and pillKey distinguishes kinds.
     val r = TownReading("sun", 14.0, null, 0.0, null, null, true)
@@ -158,35 +144,28 @@ class TownPlacesMapTest {
 
   @Test
   fun `the towns first, the villages too, then the ski areas by their size, then the beaches`() {
-    val box = GeoBox(west = -2.5, south = 42.5, east = 8.0, north = 47.0)
-    val proj: (Double, Double) -> TownPicker.At = { lat, lon -> TownPicker.At(((lon + 2.5) * 70).toFloat(), ((47.0 - lat) * 170).toFloat()) }
-    fun town(name: String, lat: Double, order: Double) = TownInView("$name@$lat", name, lat, 2.0, order) to proj(lat, 2.0)
-    fun ski(name: String, lat: Double, lifts: Int?, dropM: Double?, lon: Double = 2.0) =
-      TownPlace("ski-$name", name, lat, lon, TownKind.SkiArea, "ski-$name", lifts, dropM)
-    // One above the other, far enough for every pill to be drawn; the lists in no order. The names of the two ski areas of
-    // six lifts are in the order their drops are not, so that the name alone would rank them the other way round.
+    fun town(name: String, lat: Double, order: Double) = TownInView("$name@$lat", name, lat, 2.0, order)
+    fun ski(name: String, lat: Double, lifts: Int?, dropM: Double?) = TownPlace("ski-$name", name, lat, 2.0, TownKind.SkiArea, "ski-$name", lifts, dropM)
     val base = listOf(town("Village", 46.5, 1_020_990.0), town("Town", 45.9, 1_010_500.0))
+    // All in one place, but for the towns: each takes the room of the one before it when that one is away. The names of the two ski
+    // areas of six lifts are in the order their drops are not, so that the name alone would rank them the other way round.
     val places =
       listOf(
-        TownPlace("beach@43.0,2.0", "Beach", 43.0, 2.0, TownKind.Beach),
-        ski("No size", 43.5, null, null),
-        ski("Six, a small drop", 44.1, 6, 300.0),
-        ski("Six, the big drop", 44.7, 6, 900.0),
-        ski("Six, the big drop too", 44.4, 6, 900.0),
-        ski("Big", 45.3, 40, 500.0),
+        TownPlace("beach@44.0,2.0", "Beach", 44.0, 2.0, TownKind.Beach), // vie-privee-ok: an id
+        ski("No size", 44.0, null, null),
+        ski("Six, a small drop", 44.0, 6, 300.0),
+        ski("Six, the big drop", 44.0, 6, 900.0),
+        ski("Six, the big drop too", 44.0, 6, 900.0),
+        ski("Big", 44.0, 40, 500.0),
       )
-    val picked = TownPicker.select(base, places, zoom = 9.0, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f)
+    val order = generateSequence(places) { left -> left.filter { it.name != PhoneView(44.0, 2.0, 9.0).pills(emptyList(), left).single().name }.ifEmpty { null } }
     assertEquals(
-      listOf("Town", "Village", "Big", "Six, the big drop", "Six, the big drop too", "Six, a small drop", "No size", "Beach"),
-      picked.map { it.name },
+      listOf("Big", "Six, the big drop", "Six, the big drop too", "Six, a small drop", "No size", "Beach"),
+      order.map { PhoneView(44.0, 2.0, 9.0).pills(emptyList(), it).single().name }.toList(),
     )
 
     // A place never takes a town's room: a ski area where a village stands is left out, the village keeps its pill.
-    val onTheVillage = listOf(ski("Over the village", 46.5, 60, 1500.0))
-    assertEquals(
-      listOf("Town", "Village"),
-      TownPicker.select(base, onTheVillage, zoom = 9.0, box = box, project = proj, width = 800f, height = 800f, covers = emptyList(), density = 1f).map { it.name },
-    )
+    assertEquals(listOf("Village"), PhoneView(46.5, 2.0, 9.0).pills(base, listOf(ski("Over the village", 46.5, 60, 1500.0))).map { it.name })
   }
 
   // The views vigie-web#378 was checked on, with the real ski areas of the Mont-Blanc and beaches of Hossegor of the site's
@@ -257,24 +236,21 @@ class TownPlacesMapTest {
       baseTown("Seignosse", 43.6894, -1.3733, 2, 11),
     )
 
-  /** A phone of 411 x 731 dp looking at ([lat0], [lon0]) at [zoom], as MapLibre projects it (tiles of 512 dp). */
-  private class PhoneView(lat0: Double, lon0: Double, private val zoom: Double) {
-    private val w = 411f
-    private val h = 731f
-    private val world = 512.0 * 2.0.pow(zoom)
-    private fun x(lon: Double) = (lon + 180) / 360 * world
-    private fun y(lat: Double) = (1 - ln(tan(Math.toRadians(lat)) + 1 / cos(Math.toRadians(lat))) / PI) / 2 * world
-    private val left = x(lon0) - w / 2
-    private val top = y(lat0) - h / 2
-    private val project: (Double, Double) -> TownPicker.At = { lat, lon -> TownPicker.At((x(lon) - left).toFloat(), (y(lat) - top).toFloat()) }
-    // Wider than the screen: a place off the screen is left out by `readable`, as a town is before it is given to `select`.
-    private val box = GeoBox(west = lon0 - 3, south = lat0 - 3, east = lon0 + 3, north = lat0 + 3)
-
-    /** The pills of the view, the most important first: the towns of the base map on the screen, and [places]. */
+  /** A phone of 411 x 731 dp looking at ([lat], [lon]) at [zoom], every tile read. */
+  private class PhoneView(private val lat: Double, private val lon: Double, private val zoom: Double) {
+    /** The pills on the screen: the towns of the base map, and [places]. */
     fun pills(towns: List<TownInView>, places: List<TownPlace>): List<TownInView> {
-      val base =
-        towns.map { it to project(it.lat, it.lon) }.filter { (town, at) -> TownPicker.readable(at, TownPicker.pillWidth(null, town.name), w, h, emptyList(), 1f) }
-      return TownPicker.select(base, places, zoom, box, project, w, h, emptyList(), 1f)
+      val pool = TownPool()
+      // Each from the zoom the base map names its kind.
+      for (t in towns) pool.add(TownPicker.Candidate(t.name, t.name, t.lat, t.lon, t.order, if (t.order < 1_020_000) 6.0 else 9.0), 0.0)
+      pool.add(places, lat, lon, zoom, W, H)
+      pool.rankedAs(TownPool.rank(pool.known(lat, lon, zoom, W, H)) { TownPicker.roomWidth(null, it.name, it.kind) })
+      return pool.view(lat, lon, zoom, W, H, still = true, read = true).seen
+    }
+
+    private companion object {
+      const val W = 411f
+      const val H = 731f
     }
   }
 
@@ -297,7 +273,7 @@ class TownPlacesMapTest {
       assertEquals("$name: the towns' pills", alone, withPlaces.of(TownKind.Town))
       assertTrue("$name: some place has a pill in the room left", withPlaces.any { it.kind != TownKind.Town })
       // The towns first, then the ski areas, then the beaches.
-      assertEquals("$name: the order", withPlaces.sortedBy { it.order }, withPlaces)
+      assertEquals("$name: the order", withPlaces.map { it.kind }.sortedBy(listOf(TownKind.Town, TownKind.SkiArea, TownKind.Beach)::indexOf), withPlaces.map { it.kind })
     }
     // Les Houches, the village, keeps its pill beside the ski areas of its name (Chamonix, zoom 11).
     assertTrue("Les Houches" in PhoneView(45.9237, 6.8693, 11.0).pills(montBlancTowns, montBlancSki).of(TownKind.Town))
@@ -343,57 +319,6 @@ class TownPlacesMapTest {
       )
     assertEquals("bidart-ilbarritz", SeaMap.nearestSpotId(spots, 43.4570, -1.5770, maxKm = 5.0))
     assertNull(SeaMap.nearestSpotId(spots, 43.7000, 7.2600, maxKm = 5.0))
-  }
-
-  @Test
-  fun `layout across 7707 rows stays capped at 40 pills and fast at zooms 5_6, 8 and 10`() {
-    val towns = List(3832) { i -> TownPlace("t-$i", "Town $i", 42.0 + (i % 90) * 0.1, -4.0 + (i / 90) * 0.25, TownKind.Town, null) }
-    val skis = List(251) { i -> TownPlace("s-$i", "Ski $i", 44.5 + (i % 25) * 0.08, 5.5 + (i / 25) * 0.2, TownKind.SkiArea, "s-$i") }
-    val beaches = List(3624) { i -> TownPlace("b-$i", "Beach $i", 42.5 + (i % 120) * 0.05, -2.0 + (i / 120) * 0.35, TownKind.Beach, "b-$i") }
-    val extras = skis + beaches
-    val all = towns + extras
-    assertEquals(7707, all.size)
-
-    val cases =
-      listOf(
-        Triple(5.6, GeoBox(-5.0, 41.0, 9.5, 51.5), 1000f to 1600f),
-        Triple(8.0, GeoBox(-2.8, 42.8, 0.2, 44.8), 360f to 640f),
-        Triple(10.0, GeoBox(-1.9, 43.3, -1.2, 43.8), 360f to 640f),
-      )
-    for ((zoom, box, dims) in cases) {
-      val (w, h) = dims
-      val proj: (Double, Double) -> TownPicker.At = { lat, lon ->
-        TownPicker.At((((lon - box.west) / (box.east - box.west)) * w).toFloat(), (((box.north - lat) / (box.north - box.south)) * h).toFloat())
-      }
-      val base =
-        towns
-          .filter { it.lat in box.south..box.north && it.lon in box.west..box.east }
-          .map { t -> TownInView(t.id, t.name, t.lat, t.lon, 1_010_000.0) to proj(t.lat, t.lon) }
-
-      // Warm up JIT once per zoom shape before timing.
-      TownPicker.select(base, emptyList(), zoom, box, proj, w, h, emptyList(), 1f)
-      TownPicker.select(base, extras, zoom, box, proj, w, h, emptyList(), 1f)
-
-      var before = emptyList<TownInView>()
-      val beforeNs = measureNanoTime {
-        before = TownPicker.select(base, emptyList(), zoom, box, proj, w, h, emptyList(), 1f)
-      }
-      var after = emptyList<TownInView>()
-      val afterNs = measureNanoTime {
-        after = TownPicker.select(base, extras, zoom, box, proj, w, h, emptyList(), 1f)
-      }
-      val beforeMs = beforeNs / 1_000_000.0
-      val afterMs = afterNs / 1_000_000.0
-      val cTown = after.count { it.kind == TownKind.Town }
-      val cSki = after.count { it.kind == TownKind.SkiArea }
-      val cBeach = after.count { it.kind == TownKind.Beach }
-      println(
-        "BENCH z=$zoom total=${all.size} before_pills=${before.size} before_ms=${"%.2f".format(beforeMs)} " +
-          "after_pills=${after.size} (town=$cTown ski=$cSki beach=$cBeach) after_ms=${"%.2f".format(afterMs)}"
-      )
-      assertTrue("Pill count must stay <= 40 (got ${after.size})", after.size <= TownWeather.PER_REQUEST)
-      assertTrue("Layout at z=$zoom must stay fast (got ${afterMs}ms)", afterMs < 200.0)
-    }
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)

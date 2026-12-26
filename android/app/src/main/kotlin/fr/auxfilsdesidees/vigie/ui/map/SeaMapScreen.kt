@@ -79,6 +79,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,7 +161,6 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
-import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -199,6 +199,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -241,7 +242,6 @@ fun SeaMapScreen(
   val towns by viewModel.townWeather.state.collectAsStateWithLifecycle()
   val flow by viewModel.windField.state.collectAsStateWithLifecycle()
   val tide by viewModel.tideField.state.collectAsStateWithLifecycle()
-  val tideOnNow by rememberUpdatedState(tide.on)
   val routeState by viewModel.route.collectAsStateWithLifecycle()
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
   val keptNearby = nearby?.kept?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -253,7 +253,6 @@ fun SeaMapScreen(
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
   val extraPlaces by viewModel.townWeather.extraPlaces.collectAsStateWithLifecycle()
-  val extraPlacesNow by rememberUpdatedState(extraPlaces)
   val configuration = LocalConfiguration.current
   LaunchedEffect(viewModel, configuration) {
     Lang.sync(context)
@@ -394,10 +393,8 @@ fun SeaMapScreen(
     reveal(m, m.projection.toScreenLocation(latLng), place.lat, place.lon)
   }
 
-  // The towns in view, read from the tiles once the map is drawn after a move or a new style (not again for the same view).
   val styleNow by rememberUpdatedState(style)
-  val townsSeen = remember { arrayOfNulls<Any>(1) }
-  // The parts of the map under the search and the chips (above) and the cards (below), px: the towns' pills go elsewhere.
+  // The parts of the map under the search and the chips (above) and the cards (below), px: the labels of the ports go elsewhere.
   val covers = remember { HashMap<String, TownPicker.Cover>() }
   // The words of the tides also keep out of the phone's own bars, over which the map goes on.
   val bars = WindowInsets.systemBars
@@ -423,27 +420,11 @@ fun SeaMapScreen(
     if (covers[part] == cover) return
     if (cover == null) covers.remove(part) else covers[part] = cover
     tidePainter?.placeAgain()
-    // The towns too, at the rest of the map that follows a drawing: one that the panel hid comes back.
-    if (tideOnNow) map?.triggerRepaint()
   }
   LaunchedEffect(mapView) {
     mapView.addOnDidFinishRenderingFrameListener { _, _, _ -> if (styleNow != null) timing.mark("first frame with the style") }
     mapView.addOnDidFinishRenderingMapListener { fully -> if (fully && styleNow != null) timing.mark("drawn with every tile") }
     val m = mapView.awaitMap()
-    mapView.addOnDidBecomeIdleListener {
-      val s = styleNow ?: return@addOnDidBecomeIdleListener
-      val c = m.cameraPosition
-      val extra = extraPlacesNow
-      // With the tides, whose labels are placed again around the panels, a town that a panel hid comes back once it is folded.
-      val panels = if (tideOnNow) covers.values.toSet() else emptySet()
-      val seen = listOf(s, c.target, c.zoom, extra.size, panels)
-      if (seen == townsSeen[0]) return@addOnDidBecomeIdleListener
-      townsSeen[0] = seen
-      viewModel.townWeather.towns(
-        if (c.zoom < TownWeather.MIN_ZOOM) emptyList()
-        else TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList(), extra)
-      )
-    }
     m.uiSettings.apply {
       // The credits are drawn by the app, always visible (below); MapLibre's own button and logo would repeat them.
       isAttributionEnabled = false
@@ -571,23 +552,17 @@ fun SeaMapScreen(
     val kept = if (points.isEmpty()) emptyList() else withContext(Dispatchers.Default) { MapWeather.declutter(points, view, zoom, radius) }
     MapLayers.showWind(s, kept, radius, weather.unit, context)
   }
-  // The towns' pills at the moment chosen; none while the layer is off.
-  val pills = remember(towns) { towns.pills }
-  LaunchedEffect(style, pills) { style?.let { MapLayers.showTowns(it, pills, context) } }
-  // Beaches and ski areas that arrive (the site's short lists) are chosen at once, even if the map did not move. The view
-  // is not marked as seen: the towns of the base map may not be read yet (its tiles on their way), and the map's next
-  // rest chooses again, with them. By the lists alone: a style just set has no tile, and would draw the places without
-  // the towns, until the map is moved.
-  LaunchedEffect(extraPlaces) {
+  // The towns' pills at the moment chosen; none while the layer is off. The newest only, once those before are drawn.
+  val pills by rememberUpdatedState(remember(towns) { towns.pills })
+  LaunchedEffect(style) {
+    val s = style ?: return@LaunchedEffect
+    snapshotFlow { pills }.conflate().collect { MapLayers.showTowns(s, it, context) }
+  }
+  // Which towns have one, while the map moves too. Their names are in the language of the app.
+  LaunchedEffect(map, style, configuration.locales) {
     val m = map ?: return@LaunchedEffect
     val s = style ?: return@LaunchedEffect
-    if (extraPlaces.isEmpty()) return@LaunchedEffect
-    val c = m.cameraPosition
-    if (c.zoom < TownWeather.MIN_ZOOM) return@LaunchedEffect
-    townsSeen[0] = null
-    viewModel.townWeather.towns(
-      TownPicker.inView(m, s, mapView.width, mapView.height, density.density, covers.values.toList(), extraPlaces)
-    )
+    TownsOnMap(mapView, m, s, density.density, viewModel.townWeather).run()
   }
   // While the map is shown: the radar, the wind and the towns asked again when old (every minute at most); the animation stops in the background.
   val owner = LocalLifecycleOwner.current
