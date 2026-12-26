@@ -209,8 +209,16 @@ class SeaMapViewModelRouteTest {
             )
           }
           method == "POST" && url.endsWith("/api/route/weather") -> {
-            beforeWeather(Json.parseToJsonElement(body!!).jsonObject)
-            Answer(200, """{"samples":[],"warnings":[],"attributions":[]}""")
+            val asked = Json.parseToJsonElement(body!!).jsonObject
+            beforeWeather(asked)
+            // Each sample is timed for the path and the departure asked: an answer shown with another one is seen (assertWeatherShown).
+            val departure = asked["departureUtc"]!!.jsonPrimitive.long
+            val samples =
+              asked["samples"]!!.jsonArray.joinToString(",", "[", "]") {
+                val t = departure + it.jsonObject["offsetS"]!!.jsonPrimitive.long
+                """{"index":${it.jsonObject["index"]},"t":$t,"tempC":12.0,"rainMmH":0.0,"rainSource":"piaf","gustKmh":20.0,"gustSource":"arome_pi","warnings":[],"risk":"calm"}"""
+              }
+            Answer(200, """{"samples":$samples,"warnings":[],"attributions":[]}""")
           }
           method == "POST" && url.endsWith("/api/route/geocode") -> {
             beforeGeocode()
@@ -369,6 +377,12 @@ class SeaMapViewModelRouteTest {
     assertEquals(case, last.lat to last.lon, placesOf(asked.last()["samples"]!!.jsonArray).last())
   }
 
+  /** The weather shown is the one of the path shown, for the departure shown. */
+  private fun assertWeatherShown(vm: SeaMapViewModel, case: String) {
+    val route = vm.route.value
+    assertEquals(case, route.plan!!.samples.map { route.departureUtc + it.offsetS }, route.shownSamples.map { it.timeUtc })
+  }
+
   private val otherDepartures =
     mapOf<String, SeaMapViewModel.() -> Unit>(
       "in a quarter of an hour" to { setDepartureOffsetMinutes(15) },
@@ -393,12 +407,14 @@ class SeaMapViewModelRouteTest {
       // The path still shown has the weather of the time chosen too.
       assertPathTo(work, vm, name)
       assertWeatherAsked(work, 1_800_000_900L, asked, name)
+      assertWeatherShown(vm, name)
 
       answer.complete(Unit)
       advanceUntilIdle()
       assertNothingLoading(vm, name)
       assertPathTo(pool, vm, name)
       assertWeatherAsked(pool, 1_800_000_900L, asked, name)
+      assertWeatherShown(vm, name)
     }
   }
 
@@ -414,27 +430,91 @@ class SeaMapViewModelRouteTest {
       advanceUntilIdle()
       assertNothingLoading(vm, name)
       assertWeatherAsked(work, 1_800_000_900L, asked, name)
+      assertWeatherShown(vm, name)
     }
   }
 
   @Test
-  fun `a path that cannot be computed leaves the one shown with the weather of the departure chosen meanwhile`() = runTest {
-    var answer: CompletableDeferred<Unit>? = null
-    val asked = mutableListOf<JsonObject>()
-    val vm = planningModel(beforeWeather = { asked += it }) { answer?.await() }
-    vm.computeTrip()
-    advanceUntilIdle()
+  fun `a path that cannot be computed leaves the one shown with the weather of the departure chosen`() = runTest {
+    val orders =
+      mapOf<String, SeaMapViewModel.() -> Unit>(
+        "chosen during the calculation" to {
+          calculateRoute()
+          setDepartureOffsetMinutes(15)
+        },
+        "chosen just before it" to {
+          setDepartureOffsetMinutes(15)
+          calculateRoute()
+        },
+      )
+    orders.forEach { (name, act) ->
+      var answer: CompletableDeferred<Unit>? = null
+      var weather: CompletableDeferred<Unit>? = null
+      val vm = planningModel(beforeWeather = { weather?.await() }) { answer?.await() }
+      vm.computeTrip()
+      advanceUntilIdle()
 
-    answer = CompletableDeferred()
-    vm.setWaypoint(2, pool)
-    vm.calculateRoute()
-    vm.setDepartureOffsetMinutes(15)
-    answer.completeExceptionally(IOException())
-    advanceUntilIdle()
-    assertNothingLoading(vm, "refused")
-    assertEquals("network", vm.route.value.errorCode)
-    assertPathTo(work, vm, "refused")
-    assertWeatherAsked(work, 1_800_000_900L, asked, "refused")
+      answer = CompletableDeferred()
+      weather = CompletableDeferred()
+      vm.setWaypoint(2, pool)
+      vm.act()
+      answer.completeExceptionally(IOException())
+      advanceUntilIdle()
+      assertFalse(name, vm.route.value.loadingPlan)
+      assertEquals(name, "network", vm.route.value.errorCode)
+
+      weather.complete(Unit)
+      advanceUntilIdle()
+      assertNothingLoading(vm, name)
+      assertPathTo(work, vm, name)
+      assertEquals(name, 1_800_000_900L, vm.route.value.departureUtc)
+      assertWeatherShown(vm, name)
+    }
+  }
+
+  @Test
+  fun `the weather being read gives way to the one of another departure or of another path`() = runTest {
+    val others =
+      mapOf<String, SeaMapViewModel.() -> Unit>(
+        "another departure" to { setDepartureOffsetMinutes(15) },
+        "a saved route" to { openSavedRoute(savedTrip, RouteDirection.OUTBOUND) },
+        "a trace" to { importTrace() },
+      )
+    others.forEach { (name, act) ->
+      val answers = mutableListOf<CompletableDeferred<Unit>>()
+      val vm = planningModel(beforeWeather = { CompletableDeferred<Unit>().also(answers::add).await() })
+      vm.computeTrip()
+      vm.act()
+      advanceUntilIdle()
+      assertEquals(name, 2, answers.size)
+
+      // The first one asked answers last.
+      answers.reversed().forEach {
+        it.complete(Unit)
+        advanceUntilIdle()
+      }
+      assertNothingLoading(vm, name)
+      assertWeatherShown(vm, name)
+    }
+  }
+
+  @Test
+  fun `nothing comes back on a route cleared`() = runTest {
+    val waits =
+      mapOf<String, (suspend () -> Unit) -> SeaMapViewModel>(
+        "its path" to { held -> planningModel(beforePlan = held).apply { computeTrip() } },
+        "its weather" to { held -> planningModel(beforeWeather = { held() }).apply { computeTrip() } },
+        "a link of Google Maps" to { held -> planningModel(beforeGeocode = held).apply { importGoogleMaps(namedStops) } },
+      )
+    waits.forEach { (name, waiting) ->
+      val answer = CompletableDeferred<Unit>()
+      val vm = waiting { answer.await() }
+      advanceUntilIdle()
+      vm.clearRoute()
+      answer.complete(Unit)
+      advanceUntilIdle()
+      assertEquals(name, SeaMapViewModel.RouteUi(active = vm.route.value.active), vm.route.value)
+    }
   }
 
   @Test
@@ -464,6 +544,8 @@ class SeaMapViewModelRouteTest {
         "a saved route" to (Pair({ openSavedRoute(savedTrip, RouteDirection.RETURN) }, home)),
         "a trace" to (Pair({ importTrace() }, trace.waypoints.last())),
         "a link of Google Maps" to (Pair({ importGoogleMaps("geo:44.56,6.08") }, work)),
+        "an import from here, the phone not located" to
+          (Pair({ confirmImport(listOf(RouteWaypoint(0.0, 0.0, isHere = true), pool), RouteProfile.CAR) }, work)),
       )
     replacements.forEach { (name, replacement) ->
       val (replace, last) = replacement
