@@ -74,6 +74,13 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				url: MF
 			},
 			{
+				name: 'EUMETSAT, Meteosat',
+				what: ['Les nuages vus par satellite', 'The clouds seen by satellite'],
+				where: FRANCE,
+				every: { min: 15 },
+				url: 'https://view.eumetsat.int/'
+			},
+			{
 				name: 'Météo-France, AROME-PI',
 				what: ['Rafales et grêle, 6 heures', 'Gusts and hail, 6 hours'],
 				where: FRANCE,
