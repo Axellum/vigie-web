@@ -241,6 +241,46 @@ cd /opt/surveillance && sudo docker restart gatus vmalert
 
 Files already purged from Drive cannot come back. This change does not touch the OCI copies.
 
+## Updating Grafana
+
+Production: only with the owner's go-ahead. Only Grafana stops, for about a minute; the measurements, the alerts and the sites
+do not depend on it. Its database changes at the first start of a new version: keep a copy made while it is stopped.
+
+`compose.yaml` on the server differs from the one here (comments, quotes): change its lines, do not copy the file over it.
+Example from 11.5.2 to 13.4.1:
+
+```sh
+cd /opt/surveillance && d=$(date +%Y%m%d-%H%M) && echo "$d"          # write it down: the rollback needs it
+sudo docker pull docker.io/grafana/grafana:13.4.1
+sudo cp -a compose.yaml compose.yaml.bak-$d
+sudo sed -i -e 's#docker.io/grafana/grafana-oss:11.5.2#docker.io/grafana/grafana:13.4.1#' \
+  -e '/^  grafana:$/,/^volumes:$/s/mem_limit: 384m/mem_limit: 512m/' compose.yaml
+sudo diff -u compose.yaml.bak-$d compose.yaml                         # the image and Grafana's memory limit, nothing else
+sudo docker compose stop grafana
+sudo tar -C /var/lib/docker/volumes/surveillance_grafana-data/_data -czf grafana-data-$d.tgz .
+sudo chmod 600 grafana-data-$d.tgz                                    # it holds the hash of the admin password
+sudo docker compose up -d --no-deps grafana
+```
+
+Then check, from the server:
+
+```sh
+curl -fsS http://127.0.0.1:3002/api/health                             # "version": "13.4.1", "database": "ok"
+curl -fsS 'http://127.0.0.1:3002/api/search?type=dash-db'              # the dashboard "Capacité & Limites Vigie"
+sudo docker stats --no-stream grafana                                  # under 300 MB, its limit is 512
+```
+
+and open the dashboard in a browser: every panel draws its curves.
+
+**Rollback**, with `d` set to the stamp written down (it empties Grafana's volume and puts the copy back; nothing else is in it):
+
+```sh
+cd /opt/surveillance && sudo test -s "grafana-data-$d.tgz" && sudo docker compose stop grafana && sudo sh -c "
+  v=/var/lib/docker/volumes/surveillance_grafana-data/_data
+  find \$v -mindepth 1 -delete && tar -C \$v -xzpf grafana-data-$d.tgz && cp -a compose.yaml.bak-$d compose.yaml" &&
+  sudo docker compose up -d --no-deps grafana
+```
+
 ## Related files already in `deploy/vps/`
 
 The user-level units and scripts running under `vigie` on Oracle match the files already tracked in [`deploy/vps/`](../):
