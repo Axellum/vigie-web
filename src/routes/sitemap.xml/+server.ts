@@ -1,10 +1,10 @@
 import { publicOrigin } from '#lib/server/origin.js';
 import { countryPaths, placePaths, sitemapXml, STATIC_PATHS } from '#lib/seo.js';
-import { ApiError, getNamedPlaceIds, servedCodes, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
+import { ApiError, getSearchPlaceIds, servedCodes, SHORT_CACHE_CONTROL } from '#lib/server/vigie.js';
 import type { RequestHandler } from './$types';
 
-// The fixed pages, one page per served country and one per place of the coast that has a name (the API's lists, cached by the
-// server like the pages that use them). Not the pages of a warning, an area or a hazard: they come and go, and the countries'
+// The fixed pages, one page per served country and one place of the coast per commune (`searchPlaceIds`; the API's lists, cached by
+// the server like the pages that use them). Not the pages of a warning, an area or a hazard: they come and go, and the countries'
 // pages link to the current ones. Not prerendered: the lists are the API's, known at run time.
 export const GET: RequestHandler = async ({ setHeaders }) => {
 	let codes: string[] = [];
@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 	// The places of the coast are all there or none: a list cut short is not kept.
 	let places: string[] = [];
 	try {
-		const read = await getNamedPlaceIds();
+		const read = await getSearchPlaceIds();
 		places = read.value;
 		known &&= !read.stale;
 	} catch (e) {

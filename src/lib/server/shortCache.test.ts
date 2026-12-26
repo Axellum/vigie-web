@@ -25,7 +25,7 @@ const read = {
 	getEclipses: vi.fn(),
 	getEclipseMap: vi.fn(),
 	servedCodes: vi.fn(),
-	getNamedPlaceIds: vi.fn(),
+	getSearchPlaceIds: vi.fn(),
 	getHazards: vi.fn()
 };
 vi.mock('#lib/server/vigie.js', async (importOriginal) => {
@@ -39,7 +39,7 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 		getEclipses: () => read.getEclipses(),
 		getEclipseMap: (date: string) => read.getEclipseMap(date),
 		servedCodes: () => read.servedCodes(),
-		getNamedPlaceIds: () => read.getNamedPlaceIds(),
+		getSearchPlaceIds: () => read.getSearchPlaceIds(),
 		getHazards: () => read.getHazards()
 	};
 });
@@ -65,6 +65,7 @@ async function pageCache(
 	return headers['cache-control'];
 }
 
+const BEACH = 'bathing-bon-secours-4142';
 const ECLIPSE = { id: '2027-08-02', greatest: 1_817_294_400 };
 beforeEach(() => {
 	for (const fn of Object.values(read)) fn.mockReset();
@@ -79,7 +80,7 @@ beforeEach(() => {
 		cached({ features: { type: 'FeatureCollection', features: [] }, attribution: null })
 	);
 	read.servedCodes.mockResolvedValue(['FR']);
-	read.getNamedPlaceIds.mockResolvedValue(cached(['brest']));
+	read.getSearchPlaceIds.mockResolvedValue(cached([BEACH]));
 	read.getHazards.mockResolvedValue(cached({ items: [], attribution: null }));
 });
 
@@ -117,17 +118,22 @@ describe('a page made without the API, or from an old copy, is kept 30 s', () =>
 		const { GET } = await import('../../routes/sitemap.xml/+server');
 		const sitemap = async () => {
 			let headers: Record<string, string> = {};
-			await GET({ setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h }) } as never);
-			return headers['cache-control'];
+			const response = await GET({
+				setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h })
+			} as never);
+			return {
+				cache: headers['cache-control'],
+				places: (await response.text()).match(/places\/[a-z]/g)?.length ?? 0
+			};
 		};
-		expect(await sitemap()).toBe('public, max-age=3600, s-maxage=3600');
-		read.getNamedPlaceIds.mockImplementation(down);
-		expect(await sitemap()).toBe(SHORT);
-		read.getNamedPlaceIds.mockResolvedValue(cached(['brest'], true));
-		expect(await sitemap()).toBe(SHORT);
-		read.getNamedPlaceIds.mockResolvedValue(cached(['brest']));
+		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 1 });
+		read.getSearchPlaceIds.mockImplementation(down);
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
+		read.getSearchPlaceIds.mockResolvedValue(cached([BEACH], true));
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 1 });
+		read.getSearchPlaceIds.mockResolvedValue(cached([BEACH]));
 		read.servedCodes.mockResolvedValue([]);
-		expect(await sitemap()).toBe(SHORT);
+		expect((await sitemap()).cache).toBe(SHORT);
 	});
 });
 

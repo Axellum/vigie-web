@@ -33,8 +33,8 @@ export function countryPaths(codes: string[]): string[] {
 	return [...unique].sort();
 }
 
-/** The page of each place of the coast that has a name (the others are worth a visit, not a search result); an id that cannot
- *  be one is ignored. */
+/** The page of each of these places of the coast (`searchPlaceIds` picks them; the others are worth a visit, not a search result);
+ *  an id that cannot be one is ignored. */
 export function placePaths(ids: string[]): string[] {
 	const unique = new Set<string>();
 	for (const id of ids) if (isPlaceId(id)) unique.add(`/sea/places/${id}`);
