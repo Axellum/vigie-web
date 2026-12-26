@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -372,15 +375,17 @@ fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long
 internal fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
     Text(t.key.uppercase(NearbyBoard.upperLocale()), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(
+    // A word too long for the tile (« Excellente », the class of a bathing water) gets smaller rather than cut.
+    val size = fs(24f)
+    BasicText(
       buildAnnotatedString {
         withStyle(SpanStyle(color = pal.nearbyTone(t.tone, t.tempC))) { append(t.value) }
         if (t.unit != null) withStyle(SpanStyle(color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)) { append(" ${t.unit}") }
       },
-      fontSize = fs(24f),
-      fontWeight = FontWeight.Bold,
+      style = LocalTextStyle.current.merge(TextStyle(fontSize = size, fontWeight = FontWeight.Bold)),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
+      autoSize = TextAutoSize.StepBased(minFontSize = size * 0.5f, maxFontSize = size, stepSize = 0.5.sp),
     )
     if (t.detail.isNotEmpty()) {
       Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
