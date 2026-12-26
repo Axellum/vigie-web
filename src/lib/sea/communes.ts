@@ -84,6 +84,55 @@ export function exposureOf(beach: unknown): Exposure {
 	return b.exposure === 'open' || b.exposure === 'sheltered' ? b.exposure : null;
 }
 
+const COVES = ['', 'anse ', 'baie ', 'crique ', 'calanque ', 'conche '];
+const OF = ['', 'de ', 'de la ', "de l'", 'du ', 'des ', "d'"];
+
+/**
+ * The names a cove would have, in small letters, if it bore the name of a beach: "Anse Caritan" for "Caritan : Face Hotel". Whole
+ * names only: a cove that shares one word with a beach ("Baie de Saint-Brieuc", "Saint Michel") is another place.
+ */
+export function coveNames(beaches: readonly string[]): string[] {
+	const names = new Set<string>();
+	for (const beach of beaches) {
+		const own = beach
+			.split(/[:(]/)[0]
+			.trim()
+			.toLowerCase()
+			.replaceAll('’', "'")
+			.replace(/^plage (de la |de l'|des |du |de |d')?/, '');
+		if (own) for (const cove of COVES) for (const of of cove ? OF : ['']) names.add(cove + of + own);
+	}
+	return [...names];
+}
+
+/** A bathing site is taken for the nearest beach of the catalogue within this distance, as in the API's `/v1/sea/communes`. */
+export const BESIDE_KM = 0.3;
+
+/** Whether a bathing site faces the open sea; `judged` is false when the API does not say it (an older one, another country). */
+export interface SiteSea {
+	judged: boolean;
+	exposure: Exposure;
+}
+
+/**
+ * Read from the beaches nearest to a bathing site (`GET /v1/beaches`, however far they are, so that the answer tells whether the API
+ * judges). The distances are measured again: the API rounds and sorts them to 100 m here, and to 10 m in its `/v1/sea/communes`.
+ */
+export function siteSeaFromApi(body: unknown, site: { lat: number; lon: number }): SiteSea {
+	const list = obj(body).beaches;
+	const nearest = (Array.isArray(list) ? list.map(obj) : [])
+		.flatMap((beach) => {
+			const [lat, lon] = [num(beach.lat), num(beach.lon)];
+			return lat != null && lon != null ? [{ beach, km: distanceKm(site, { lat, lon }) }] : [];
+		})
+		.sort((a, b) => a.km - b.km)[0];
+	const judged = nearest != null && 'exposure' in nearest.beach && nearest.beach.country === 'FR';
+	return {
+		judged,
+		exposure: judged && Math.round(nearest.km * 100) / 100 <= BESIDE_KM ? exposureOf(nearest.beach) : null
+	};
+}
+
 export function communeAnswerFromApi(body: unknown): CommuneAnswer | null {
 	const b = obj(body);
 	const commune = communeFromApi(b.commune);

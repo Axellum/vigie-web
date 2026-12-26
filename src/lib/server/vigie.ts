@@ -91,8 +91,10 @@ import {
 	communeCode,
 	communeListFromApi,
 	MIN_BEACHES,
+	siteSeaFromApi,
 	type Commune,
-	type CommuneAnswer
+	type CommuneAnswer,
+	type SiteSea
 } from '#lib/sea/communes.js';
 import {
 	collectBathing,
@@ -398,6 +400,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/towns/weather') return 'towns_weather';
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
+	if (pathname === '/v1/beaches') return 'beaches';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
 	if (pathname === '/v1/beaches/tides') return 'beaches_tides';
 	if (pathname === '/v1/hiking/shelters/map') return 'hiking_shelters_map';
@@ -2193,6 +2196,27 @@ export function getSeaCommunes(): Promise<Cached<Commune[]>> {
 			const communes = communeListFromApi(body);
 			if (!communes) throw new ApiError('Vigie API gave no whole list of the communes', null);
 			return communes;
+		},
+		PAGE
+	);
+}
+
+/**
+ * Whether a bathing site faces the open sea: one request to the API's own catalogue of beaches, kept as long as the places. Not judged
+ * when the API is older than its `/v1/beaches`.
+ */
+export function getSiteSea(place: { id: string; lat: number; lon: number }): Promise<Cached<SiteSea>> {
+	return placesCache.get(
+		`site-sea:${place.id}`,
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const near = `near_lat=${place.lat}&near_lon=${place.lon}&radius_km=200&limit=20`;
+			try {
+				return siteSeaFromApi(await getJson(`/v1/beaches?${near}`, 15_000), place);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return { judged: false, exposure: null };
+				throw e;
+			}
 		},
 		PAGE
 	);

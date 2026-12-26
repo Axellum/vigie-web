@@ -347,3 +347,30 @@ test('when the catalogue does not answer, the page says so and invents no place'
 	await expect(page.getByText('Le catalogue des lieux ne répond pas pour le moment.')).toBeVisible();
 	await expect(page.locator('ul.places')).toHaveCount(0);
 });
+
+test('a bathing site of a marine lake has neither the tide nor the surf of the ocean beside it, and says why', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	const tide = page.getByRole('heading', { level: 2, name: /marée/i });
+	// Nor has a site not known to face the open sea, or one the API did not answer for.
+	for (const [id, why] of [
+		['blanche-lac-marin-b60e', 'eaux abritées'],
+		['naturistes-9fe1', 'ne sait pas'],
+		['plage-du-rey-lac-marin-b0a4', 'n’a pas pu lire']
+	]) {
+		await page.goto(`/sea/places/bathing-${id}`);
+		await expect(page.locator('.calm')).toContainText(why);
+		await expect(page.locator('section.answer')).toHaveCount(0);
+		await expect(tide).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Ce que c’est' })).toBeVisible();
+	}
+	// The ocean, a kilometre away, keeps both; so does a site an older API says nothing of.
+	for (const open of ['/sea/places/bathing-la-graviere-0480', BATHING]) {
+		await page.goto(open);
+		await expect(page.locator('section.answer')).toBeVisible();
+		await expect(tide).toHaveCount(1);
+		await expect(page.locator('.calm')).toHaveCount(0);
+	}
+	expect(errors).toEqual([]);
+});

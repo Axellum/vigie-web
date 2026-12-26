@@ -19,6 +19,7 @@ import {
 	getSeaPlace,
 	getSeaPlaces,
 	getSearchPlaceIds,
+	getSiteSea,
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
@@ -60,7 +61,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const answer: SeaPlaceAnswer = found.value;
 	const at = { lat: answer.place.lat, lon: answer.place.lon };
 
-	const [overview, rare, common, search, communes, tides] = await Promise.all([
+	const [overview, rare, common, search, communes, tides, sea] = await Promise.all([
 		settled(getActivitiesOverview(null)),
 		settled(
 			getSeaPlaces({
@@ -80,16 +81,27 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		// Only a bathing site can be the page of its commune: the other kinds do not wait for the list.
 		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
 		answer.place.communeCode ? within(settled(getSeaCommunes()), WAIT_MS) : null,
-		within(settled(getTides(at.lat, at.lon)), WAIT_MS)
+		within(settled(getTides(at.lat, at.lon)), WAIT_MS),
+		answer.place.type === 'bathing' ? within(settled(getSiteSea(answer.place)), WAIT_MS) : null
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
 	const failed =
-		!seaOverview || lists.length < 2 || search === undefined || communes === undefined || tides === undefined;
+		!seaOverview ||
+		lists.length < 2 ||
+		search === undefined ||
+		communes === undefined ||
+		tides === undefined ||
+		sea === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
-	const copy = pageCopy(found, overview, rare, common, search, communes, tides);
+	const copy = pageCopy(found, overview, rare, common, search, communes, tides, sea);
+	// Why the page has neither the tide nor the verdicts of the spots around, which are those of the open sea: the site is sheltered, is
+	// not known to face it, or this was not read (the page is then kept a minute). Null when they hold, or when the API does not judge.
+	let calm: 'sheltered' | 'unknown' | 'failed' | null = null;
+	if (sea === undefined) calm = 'failed';
+	else if (sea?.value.judged && sea.value.exposure !== 'open') calm = sea.value.exposure ?? 'unknown';
 	const commune = communes?.value.find((c) => c.code === answer.place.communeCode) ?? null;
 	setHeaders({
 		'cache-control': pageCacheControl(
@@ -108,6 +120,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		built: answer.built,
 		licence: answer.licence,
 		attribution: answer.attribution,
+		calm,
 		overview: seaOverview,
 		tide,
 		groups: groupByType(lists, PER_TYPE, answer.place.id),

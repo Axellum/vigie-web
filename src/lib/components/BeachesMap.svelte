@@ -3,13 +3,13 @@
 	// (`TownMarkers`). Where two pills would touch, one waits for a closer zoom; every beach keeps its dot, which opens its card too.
 	// The list of the page says the same beaches: a map that cannot be drawn says so (`onfail`) and nothing is lost.
 	import { onMount, untrack } from 'svelte';
-	import type { GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
+	import type { FilterSpecification, GeoJSONSource, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import '#lib/townPills.css';
 	import { BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { boxOf } from '#lib/sea/communes.js';
+	import { boxOf, coveNames } from '#lib/sea/communes.js';
 	import { readSiteTheme, siteTheme } from '#lib/siteTheme.svelte.js';
 	import { TownMarkers, type TownPill } from '#lib/townMarkers.js';
 
@@ -82,13 +82,32 @@
 		moved = false;
 	}
 
+	/** The layers of the base map that name the waters, with their own filters. */
+	const waters = new Map<string, FilterSpecification | null>();
+	let hushed = '';
+
+	/** The name of a cove that a beach bears too ("Anse Caritan") is not written a second time under the pill of the beach. */
+	function hush(drawn: readonly string[]) {
+		const names = coveNames(pills.filter((p) => drawn.includes(p.id)).map((p) => p.name));
+		const key = names.join() || '-';
+		if (!map || key === hushed) return;
+		hushed = key;
+		const name = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
+		const other = ['!', ['in', name, ['literal', names]]];
+		for (const [id, own] of waters)
+			map.setFilter(id, (own ? ['all', own, other] : other) as FilterSpecification);
+	}
+
 	/** The names of the base map in the page's language, and a dot at every beach under the pills. */
 	function dress() {
 		if (!map) return;
+		waters.clear();
+		hushed = '';
 		for (const layer of map.getStyle().layers) {
 			if (layer.type !== 'symbol') continue;
 			const field = localizedTextField(map.getLayoutProperty(layer.id, 'text-field'), lang);
 			if (field) map.setLayoutProperty(layer.id, 'text-field', field);
+			if (layer['source-layer'] === 'water_name') waters.set(layer.id, map.getFilter(layer.id) ?? null);
 		}
 		if (!map.getSource(DOTS)) map.addSource(DOTS, { type: 'geojson', data: dots() });
 		if (!map.getLayer(DOTS)) {
@@ -120,6 +139,7 @@
 		if (!map || !markers || !ready) return;
 		const first = pills.filter((p) => p.id === selected);
 		const drawn = markers.draw([...first, ...pills.filter((p) => p.id !== selected)], lang, themeDrawn);
+		hush(drawn);
 		// The dot of a beach whose pill is drawn would lie under its name.
 		if (map.getLayer(DOTS)) map.setFilter(DOTS, ['!', ['in', ['get', 'id'], ['literal', drawn]]]);
 	}
@@ -217,6 +237,7 @@
 		const tone = siteTheme.tone;
 		if (!ready || !tone || tone === themeDrawn || !map) return;
 		themeDrawn = tone;
+		ready = false; // until its `style.load`: nothing is drawn on a style that is not there
 		map.setStyle(BASEMAP_STYLE_PATHS[tone], { diff: false });
 	});
 
