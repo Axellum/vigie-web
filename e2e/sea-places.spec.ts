@@ -111,7 +111,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
 	await expect(page.getByText('Port', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
-	await expect(page.locator('meta[name="robots"]')).toHaveCount(0); // a name of its own: worth a search result
+	await expect(page.locator('meta[name="robots"]')).toHaveCount(0); // its uses are known and a judged spot is near: worth a search result
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		'href',
 		/\/sea\/places\/port-port-de-saint-malo-f697$/
@@ -233,6 +233,8 @@ test('far from every surf spot, the page says so and names the nearest one with 
 	await expect(
 		page.locator('section', { has: page.getByRole('heading', { name: 'Ce que c’est' }) })
 	).toContainText('ni la profondeur, ni le courant, ni la visibilité, ni l’accès');
+	// A name, but nothing of its own that the catalogue knows: open to a visitor, not offered to search engines.
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
 });
 
 test('a place without a name is titled by its kind and the nearest locality, and is not offered to search engines', async ({

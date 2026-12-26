@@ -85,12 +85,13 @@ import { tideFieldFromApi, type TideFieldMeta } from '#lib/tideField.js';
 import { COEFFICIENT_PORT, TIDE_PORTS, weatherGapFromApi, type TidePortsData } from '#lib/tidePorts.js';
 import { pageStaleMs } from '#lib/staleCopy.js';
 import {
-	collectNamedIds,
+	collectNamedPlaces,
 	isPlaceId,
 	placeAnswerFromApi,
 	placeListFromApi,
 	placesQueryString,
 	type PlacesQuery,
+	type SeaPlace,
 	type SeaPlaceAnswer,
 	type SeaPlaceList
 } from '#lib/sea/places.js';
@@ -225,11 +226,11 @@ export const TTL_S = {
 	// The avalanche services publish once or twice a day (SLF at 08:00 and 17:00 local time).
 	avalanches: 1800,
 	// The places of the coast are a file bundled in the API (built once, ADR 0021 of the API): no provider is asked, and the
-	// answer is the same all day. The ids of the named places (the sitemap) are read through a few pages: kept longer.
+	// answer is the same all day. The named places (the sitemap) are read through a few pages: kept longer.
 	seaPlaces: 3600,
 	// The offshore buoys of Météo-France send a record an hour; the API reads them every 30 minutes.
 	seaBuoys: 600,
-	seaPlaceIds: 21_600,
+	seaNamedPlaces: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
 	// A list whose newest image is provisional (Europe's mosaic before OPERA's radars, about 2 minutes): asked again sooner.
@@ -2125,13 +2126,13 @@ export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<
 	});
 }
 
-/** The ids of the places that have a name (the sitemap): every kind, page by page, or an error if one page cannot be read. */
-export function getNamedPlaceIds(): Promise<Cached<string[]>> {
+/** The places that have a name (the sitemap): every kind, page by page, or an error if one page cannot be read. */
+export function getNamedPlaces(): Promise<Cached<SeaPlace[]>> {
 	return cache.get(
-		'sea-place-ids',
-		TTL_S.seaPlaceIds * 1000,
+		'sea-named-places',
+		TTL_S.seaNamedPlaces * 1000,
 		() =>
-			collectNamedIds(
+			collectNamedPlaces(
 				async (type, offset) => (await getSeaPlaces({ types: [type], limit: 500, offset })).value
 			),
 		PAGE

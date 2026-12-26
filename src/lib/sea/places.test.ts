@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SeaRow } from './overview';
 import {
-	collectNamedIds,
+	collectNamedPlaces,
 	groupByType,
 	isPlaceId,
 	nearestNamed,
@@ -15,6 +15,7 @@ import {
 	placesQueryString,
 	spotsAround,
 	waterAround,
+	worthSearching,
 	type PlaceType,
 	type SeaPlace,
 	type SeaPlaceList
@@ -179,14 +180,14 @@ describe('the pages worth a search result', () => {
 
 	it('reads every kind page by page, and keeps only the places that have a name', async () => {
 		const asked: string[] = [];
-		const ids = await collectNamedIds(async (type, offset) => {
+		const named = await collectNamedPlaces(async (type, offset) => {
 			asked.push(`${type}@${offset}`);
 			if (type === 'port') return page(type, offset, offset === 0 ? ['A', null, 'C'] : ['D'], 4);
 			if (type === 'dive') return page(type, offset, [], 0);
 			return page(type, offset, ['X'], 1);
 		});
 		expect(asked).toEqual(['port@0', 'port@3', 'slipway@0', 'anchorage@0', 'dive@0', 'bathing@0']);
-		expect(ids).toEqual([
+		expect(named.map((p) => p.id)).toEqual([
 			'port-0-abcd',
 			'port-2-abcd',
 			'port-3-abcd',
@@ -198,17 +199,40 @@ describe('the pages worth a search result', () => {
 
 	it('stops on an empty page even when the count says there is more, and gives nothing if a page fails', async () => {
 		const asked: number[] = [];
-		await collectNamedIds(async (type, offset) => {
+		await collectNamedPlaces(async (type, offset) => {
 			if (type === 'port') asked.push(offset);
 			return page(type, offset, [], 99);
 		});
 		expect(asked).toEqual([0]);
 		await expect(
-			collectNamedIds(async (type) => {
+			collectNamedPlaces(async (type) => {
 				if (type === 'anchorage') throw new Error('the API is down');
 				return page(type, 0, ['X'], 1);
 			})
 		).rejects.toThrow('the API is down');
+	});
+});
+
+describe('the pages offered to search engines', () => {
+	const spots = [{ lat: 48, lon: -2 }];
+	const beach = place({ id: 'bathing-a-0001', type: 'bathing', quality: 'poor', lat: 48, lon: -2 });
+	const port = place({ id: 'port-a-0002', type: 'port', uses: ['fishing'], lat: 48, lon: -2 });
+
+	it('are those of a named place with a fact of its own and a judged spot on the same shore', () => {
+		expect(worthSearching(beach, spots)).toBe(true);
+		expect(worthSearching(port, spots)).toBe(true);
+		// 0.04 degree of latitude is 4.4 km, 0.05 is 5.6 km.
+		expect(worthSearching({ ...beach, lat: 48.04 }, spots)).toBe(true);
+		expect(worthSearching({ ...beach, lat: 48.05 }, spots)).toBe(false);
+	});
+
+	it('are not those of a place without a name, without a fact, or without a spot', () => {
+		expect(worthSearching({ ...beach, name: null }, spots)).toBe(false);
+		expect(worthSearching({ ...beach, quality: null }, spots)).toBe(false);
+		expect(worthSearching({ ...beach, quality: 'unclassified' }, spots)).toBe(false);
+		expect(worthSearching({ ...port, uses: null }, spots)).toBe(false);
+		expect(worthSearching({ ...port, uses: [] }, spots)).toBe(false);
+		expect(worthSearching(beach, [])).toBe(false);
 	});
 });
 

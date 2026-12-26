@@ -2,7 +2,8 @@
 // read from OpenStreetMap, the Sandre and the bathing results of the Ministry of Health. A catalogue, not a forecast: the API says
 // what a place is and where, never whether it can be used today. This file only reads its answer and puts it in words' order; a
 // value the API did not give is left out, never guessed. Nothing here is for safety.
-import type { SeaRow } from './overview';
+import { distanceKm } from '../near';
+import type { SeaRow, SeaSpot } from './overview';
 
 export const PLACE_TYPES = ['port', 'slipway', 'anchorage', 'dive', 'bathing'] as const;
 export type PlaceType = (typeof PLACE_TYPES)[number];
@@ -137,6 +138,22 @@ export function placeAnswerFromApi(raw: unknown): SeaPlaceAnswer | null {
 /** A place has a name of its own, which a search engine can show: the others ("slipway near Saint-Malo") are not worth a result. */
 export const hasName = (place: SeaPlace): boolean => place.name != null;
 
+/** How near a judged spot has to be for its verdicts to be about the shore of the place: the weather grid of the API, about 5 km. */
+export const SEARCH_SPOT_KM = 5;
+
+/**
+ * Whether the page of a place is one to offer to a search engine: the place has a name, the catalogue knows something of its own
+ * about it (the class of the water of a bathing site, the uses of a port), and a judged spot is on the same shore, so that "should
+ * you go today" has an answer there. The other pages say little that their neighbours do not; they stay open to every visitor.
+ */
+export function worthSearching(place: SeaPlace, spots: readonly Pick<SeaSpot, 'lat' | 'lon'>[]): boolean {
+	const known =
+		place.type === 'bathing'
+			? place.quality != null && place.quality !== 'unclassified'
+			: Boolean(place.uses?.length);
+	return hasName(place) && known && spots.some((spot) => distanceKm(place, spot) <= SEARCH_SPOT_KM);
+}
+
 /** What can be asked of the catalogue: any of these, none of them required. */
 export interface PlacesQuery {
 	types?: readonly PlaceType[];
@@ -177,24 +194,24 @@ export function placesQueryString(query: PlacesQuery): string {
 }
 
 /**
- * The ids of every place that has a name, read page by page (`readPage` asks the API): the pages worth a search result. Nothing
+ * Every place that has a name, read page by page (`readPage` asks the API): the sitemap picks from them. Nothing
  * partial is returned: a page that cannot be read ends the whole reading with its error, so that a sitemap is never cut short.
  */
-export async function collectNamedIds(
+export async function collectNamedPlaces(
 	readPage: (type: PlaceType, offset: number) => Promise<SeaPlaceList>
-): Promise<string[]> {
-	const ids: string[] = [];
+): Promise<SeaPlace[]> {
+	const named: SeaPlace[] = [];
 	for (const type of PLACE_TYPES) {
 		let offset = 0;
 		for (;;) {
 			const page = await readPage(type, offset);
-			for (const place of page.places) if (hasName(place) && place.type === type) ids.push(place.id);
+			for (const place of page.places) if (hasName(place) && place.type === type) named.push(place);
 			offset += page.returned;
 			// An empty page, or the last one: the count is the API's, the guard keeps a wrong one from looping.
 			if (page.returned === 0 || offset >= page.count) break;
 		}
 	}
-	return ids;
+	return named;
 }
 
 /**

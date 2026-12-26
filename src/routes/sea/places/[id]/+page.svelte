@@ -14,7 +14,7 @@
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
-	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
+	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround, worthSearching } from '#lib/sea/places.js';
 	import {
 		dateLabel,
 		licenceText,
@@ -48,6 +48,9 @@
 	};
 
 	const overview = $derived(data.overview);
+	const unlisted = $derived(
+		place.name == null || (overview != null && !worthSearching(place, overview.spots))
+	);
 	const rowsOf = (id: ActivityId) => (overview ? rankSpots(overview.spots, id, at) : []);
 	const around = $derived(spotsAround(rowsOf(active)));
 	const best = $derived(around.within[0] ?? null);
@@ -68,8 +71,9 @@
 	const description = $derived(placeDescription(lang, place, data.nearest));
 </script>
 
-<!-- A place without a name of its own ("slipway near Saint-Malo") is worth a visit, not a search result. -->
-<Seo title={placePageTitle(lang, place)} {description} noindex={place.name == null} />
+<!-- A place without a name of its own ("slipway near Saint-Malo"), or whose page says little of its own, is worth a visit, not a
+	search result. When the spots did not answer, nothing is decided from them: a named place stays as it was. -->
+<Seo title={placePageTitle(lang, place)} {description} noindex={unlisted} />
 
 {#snippet nearestSpot()}
 	{#if around.nearest && around.nearest.km != null && around.nearest.spot.id !== best?.spot.id}

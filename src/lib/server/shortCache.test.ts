@@ -25,7 +25,8 @@ const read = {
 	getEclipses: vi.fn(),
 	getEclipseMap: vi.fn(),
 	servedCodes: vi.fn(),
-	getNamedPlaceIds: vi.fn(),
+	getNamedPlaces: vi.fn(),
+	getActivitiesOverview: vi.fn(),
 	getHazards: vi.fn()
 };
 vi.mock('#lib/server/vigie.js', async (importOriginal) => {
@@ -39,7 +40,8 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 		getEclipses: () => read.getEclipses(),
 		getEclipseMap: (date: string) => read.getEclipseMap(date),
 		servedCodes: () => read.servedCodes(),
-		getNamedPlaceIds: () => read.getNamedPlaceIds(),
+		getNamedPlaces: () => read.getNamedPlaces(),
+		getActivitiesOverview: () => read.getActivitiesOverview(),
 		getHazards: () => read.getHazards()
 	};
 });
@@ -65,6 +67,15 @@ async function pageCache(
 	return headers['cache-control'];
 }
 
+const BEACH = {
+	id: 'bathing-bon-secours-4142',
+	type: 'bathing',
+	name: 'Bon Secours',
+	quality: 'good',
+	lat: 48.65,
+	lon: -2.03
+};
+const SPOTS = { spots: [{ lat: 48.65, lon: -2.03 }] };
 const ECLIPSE = { id: '2027-08-02', greatest: 1_817_294_400 };
 beforeEach(() => {
 	for (const fn of Object.values(read)) fn.mockReset();
@@ -79,7 +90,8 @@ beforeEach(() => {
 		cached({ features: { type: 'FeatureCollection', features: [] }, attribution: null })
 	);
 	read.servedCodes.mockResolvedValue(['FR']);
-	read.getNamedPlaceIds.mockResolvedValue(cached(['brest']));
+	read.getNamedPlaces.mockResolvedValue(cached([BEACH]));
+	read.getActivitiesOverview.mockResolvedValue(cached(SPOTS));
 	read.getHazards.mockResolvedValue(cached({ items: [], attribution: null }));
 });
 
@@ -117,17 +129,29 @@ describe('a page made without the API, or from an old copy, is kept 30 s', () =>
 		const { GET } = await import('../../routes/sitemap.xml/+server');
 		const sitemap = async () => {
 			let headers: Record<string, string> = {};
-			await GET({ setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h }) } as never);
-			return headers['cache-control'];
+			const response = await GET({
+				setHeaders: (h: Record<string, string>) => (headers = { ...headers, ...h })
+			} as never);
+			return {
+				cache: headers['cache-control'],
+				places: (await response.text()).match(/places\/[a-z]/g)?.length ?? 0
+			};
 		};
-		expect(await sitemap()).toBe('public, max-age=3600, s-maxage=3600');
-		read.getNamedPlaceIds.mockImplementation(down);
-		expect(await sitemap()).toBe(SHORT);
-		read.getNamedPlaceIds.mockResolvedValue(cached(['brest'], true));
-		expect(await sitemap()).toBe(SHORT);
-		read.getNamedPlaceIds.mockResolvedValue(cached(['brest']));
+		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 1 });
+		read.getNamedPlaces.mockImplementation(down);
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
+		read.getNamedPlaces.mockResolvedValue(cached([BEACH], true));
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 1 });
+		read.getNamedPlaces.mockResolvedValue(cached([BEACH, { ...BEACH, id: 'bathing-far-0001', lat: 43.5 }]));
+		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 1 });
+		// Without the spots, no place can be told worth a search result: none is listed, and the answer is not kept.
+		read.getActivitiesOverview.mockImplementation(down);
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
+		read.getActivitiesOverview.mockResolvedValue(cached(SPOTS, true));
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 1 });
+		read.getActivitiesOverview.mockResolvedValue(cached(SPOTS));
 		read.servedCodes.mockResolvedValue([]);
-		expect(await sitemap()).toBe(SHORT);
+		expect((await sitemap()).cache).toBe(SHORT);
 	});
 });
 
