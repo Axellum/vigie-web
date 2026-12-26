@@ -255,27 +255,37 @@ sudo docker pull docker.io/grafana/grafana:13.4.1
 sudo cp -a compose.yaml compose.yaml.bak-$d
 sudo sed -i -e 's#docker.io/grafana/grafana-oss:11.5.2#docker.io/grafana/grafana:13.4.1#' \
   -e '/^  grafana:$/,/^volumes:$/s/mem_limit: 384m/mem_limit: 512m/' compose.yaml
-sudo diff -u compose.yaml.bak-$d compose.yaml                         # the image and Grafana's memory limit, nothing else
-sudo docker compose stop grafana
-sudo tar -C /var/lib/docker/volumes/surveillance_grafana-data/_data -czf grafana-data-$d.tgz .
-sudo chmod 600 grafana-data-$d.tgz                                    # it holds the hash of the admin password
-sudo docker compose up -d --no-deps grafana
+sudo diff -u compose.yaml.bak-$d compose.yaml                         # two lines: Grafana's image and memory limit
 ```
+
+Read the `diff`. Two lines changed and nothing else: go on, in the same shell. The new version starts only if the copy was made
+and can be read:
+
+```sh
+sudo docker compose stop grafana &&
+  sudo tar -C /var/lib/docker/volumes/surveillance_grafana-data/_data -czf grafana-data-$d.tgz . &&
+  sudo chmod 600 grafana-data-$d.tgz && sudo tar -tzf grafana-data-$d.tgz >/dev/null &&
+  sudo docker compose up -d --no-deps grafana                         # 600: the copy holds the hash of the admin password
+```
+
+If it stopped before the last line, `sudo docker compose start grafana` brings the old version back.
 
 Then check, from the server:
 
 ```sh
 curl -fsS http://127.0.0.1:3002/api/health                             # "version": "13.4.1", "database": "ok"
 curl -fsS 'http://127.0.0.1:3002/api/search?type=dash-db'              # the dashboard "Capacité & Limites Vigie"
-sudo docker stats --no-stream grafana                                  # under 300 MB, its limit is 512
+sudo docker stats --no-stream grafana                                  # 240 to 290 MB, its limit is 512
 ```
 
 and open the dashboard in a browser: every panel draws its curves.
 
-**Rollback**, with `d` set to the stamp written down (it empties Grafana's volume and puts the copy back; nothing else is in it):
+**Rollback**, with `d` set to the stamp written down (it checks the two copies, then empties
+Grafana's volume and puts its copy back; nothing else is in it):
 
 ```sh
-cd /opt/surveillance && sudo test -s "grafana-data-$d.tgz" && sudo docker compose stop grafana && sudo sh -c "
+cd /opt/surveillance && sudo test -s "compose.yaml.bak-$d" &&
+  sudo tar -tzf "grafana-data-$d.tgz" >/dev/null && sudo docker compose stop grafana && sudo sh -c "
   v=/var/lib/docker/volumes/surveillance_grafana-data/_data
   find \$v -mindepth 1 -delete && tar -C \$v -xzpf grafana-data-$d.tgz && cp -a compose.yaml.bak-$d compose.yaml" &&
   sudo docker compose up -d --no-deps grafana

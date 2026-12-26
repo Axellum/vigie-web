@@ -98,7 +98,7 @@ services:
     image: docker.io/grafana/grafana:13.4.1
     container_name: grafana
     restart: unless-stopped
-    # 13.4 takes about 290 MB once its dashboard has been opened a few times; 11.5 took 100.
+    # 13.4 takes 240 to 290 MB, where 11.5 took 75 to 100.
     mem_limit: 512m
     depends_on:
       - victoria-metrics
