@@ -282,6 +282,8 @@ describe('siteSeaFromApi', () => {
 	it('measures the distances itself: the API gives 0.3 km for both and may put the farther first', () => {
 		const [near, far] = [beach(0.0024, { exposure: 'open' }), beach(0.0026, { exposure: 'sheltered' })];
 		expect(read({ ...far, distance_km: 0.3 }, { ...near, distance_km: 0.3 }).exposure).toBe('open');
+		// 304 m are 0.30 km for the page of the commune, 334 m are not.
+		expect(read(beach(0.00273, { exposure: 'open' })).exposure).toBe('open');
 		expect(read(beach(0.003, { exposure: 'open', distance_km: 0.3 }))).toEqual({
 			judged: true,
 			exposure: null

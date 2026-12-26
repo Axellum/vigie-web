@@ -116,7 +116,7 @@ export interface SiteSea {
 
 /**
  * Read from the beaches nearest to a bathing site (`GET /v1/beaches`, however far they are, so that the answer tells whether the API
- * judges). The distances are measured again: the API rounds and sorts them to 100 m.
+ * judges). The distances are measured again: the API rounds and sorts them to 100 m here, and to 10 m in its `/v1/sea/communes`.
  */
 export function siteSeaFromApi(body: unknown, site: { lat: number; lon: number }): SiteSea {
 	const list = obj(body).beaches;
@@ -127,7 +127,10 @@ export function siteSeaFromApi(body: unknown, site: { lat: number; lon: number }
 		})
 		.sort((a, b) => a.km - b.km)[0];
 	const judged = nearest != null && 'exposure' in nearest.beach && nearest.beach.country === 'FR';
-	return { judged, exposure: judged && nearest.km <= BESIDE_KM ? exposureOf(nearest.beach) : null };
+	return {
+		judged,
+		exposure: judged && Math.round(nearest.km * 100) / 100 <= BESIDE_KM ? exposureOf(nearest.beach) : null
+	};
 }
 
 export function communeAnswerFromApi(body: unknown): CommuneAnswer | null {

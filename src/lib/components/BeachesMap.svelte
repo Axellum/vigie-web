@@ -89,7 +89,7 @@
 	/** The name of a cove that a beach bears too ("Anse Caritan") is not written a second time under the pill of the beach. */
 	function hush(drawn: readonly string[]) {
 		const names = coveNames(pills.filter((p) => drawn.includes(p.id)).map((p) => p.name));
-		const key = `${themeDrawn} ${names.join()}`;
+		const key = names.join() || '-';
 		if (!map || key === hushed) return;
 		hushed = key;
 		const name = ['downcase', ['to-string', ['coalesce', ['get', 'name'], '']]];
@@ -102,6 +102,7 @@
 	function dress() {
 		if (!map) return;
 		waters.clear();
+		hushed = '';
 		for (const layer of map.getStyle().layers) {
 			if (layer.type !== 'symbol') continue;
 			const field = localizedTextField(map.getLayoutProperty(layer.id, 'text-field'), lang);
@@ -236,6 +237,7 @@
 		const tone = siteTheme.tone;
 		if (!ready || !tone || tone === themeDrawn || !map) return;
 		themeDrawn = tone;
+		ready = false; // until its `style.load`: nothing is drawn on a style that is not there
 		map.setStyle(BASEMAP_STYLE_PATHS[tone], { diff: false });
 	});
 
