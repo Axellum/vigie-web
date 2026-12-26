@@ -1990,6 +1990,8 @@ export default {
 	'route.pace.normal': 'Normale',
 	'route.hiking.pace.normal': 'Classique',
 	'route.pace.fast': 'Rapide',
+	'route.pace.saved':
+		'Les durées affichées sont celles de l’enregistrement. Pour changer d’allure, choisissez-la puis recalculez le trajet ; s’il vient d’une trace, importez-la plutôt à nouveau.',
 	'route.hiking.pace.fast': 'Soutenu',
 	'route.hiking.paceHint': 'Munter par défaut · Soutenu : Tobler × 0,85',
 	'route.hiking.breaks': 'Inclure les pauses (sommet + 10 min / 1 h 30)',

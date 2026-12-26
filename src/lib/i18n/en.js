@@ -1956,6 +1956,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.pace.normal': 'Normal',
 	'route.hiking.pace.normal': 'Classic',
 	'route.pace.fast': 'Fast',
+	'route.pace.saved':
+		'The times shown are those the route was saved with. To change the pace, choose one, then compute the route again; if it came from a trace, import the trace again instead.',
 	'route.hiking.pace.fast': 'Brisk',
 	'route.hiking.paceHint': 'Munter by default · Brisk: Tobler × 0.85',
 	'route.hiking.breaks': 'Include breaks (summit + 10 min / 90 min)',

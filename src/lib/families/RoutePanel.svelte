@@ -478,7 +478,7 @@
 								type="button"
 								role="radio"
 								class="chip"
-								aria-checked={route.pace === pace}
+								aria-checked={route.chosenPace === pace}
 								data-testid="route-pace-{pace}"
 								onclick={() => route.setPace(pace)}
 							>
@@ -497,6 +497,9 @@
 						>
 							{tr('route.hiking.breaks')}
 						</button>
+					{/if}
+					{#if route.savedTimes && route.planStatus !== 'loading'}
+						<p class="muted small" data-testid="route-pace-saved">{tr('route.pace.saved')}</p>
 					{/if}
 				{/if}
 			</div>

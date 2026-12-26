@@ -933,3 +933,98 @@ describe('RouteFamily, a walk timed as it is chosen', () => {
 		expect(times(rf).total).toBe(given);
 	});
 });
+
+describe('RouteFamily, a saved walk opened again', () => {
+	const from = { lat: 45.98, lon: 6.89, label: 'Start' };
+	const to = { lat: 46.05, lon: 6.98, label: 'End' };
+	const { points, samples } = makePlan();
+	const saved = (profile: RouteProfile): Parameters<RouteFamily['loadSavedRoute']>[0] => ({
+		id: 'a',
+		name: 'Trail',
+		profile,
+		waypoints: [from, to],
+		distanceM: 7500,
+		nominalDurationS: 23_090,
+		samples: samples.map((s, i) => ({ ...s, offsetS: (i * 23_090) / (samples.length - 1) })),
+		geomCoords: points.map((p) => [p.lon, p.lat]),
+		isPrivate: true,
+		schedules: [],
+		createdAt: T0,
+		updatedAt: T0
+	});
+
+	/** A saved route just opened, on a server whose plans all last an hour. */
+	function opened(profile: RouteProfile = 'foot') {
+		const asked: { pace: string }[] = [];
+		const saves: { nominalDurationS: number }[] = [];
+		const rf = new RouteFamily((async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const body = JSON.parse(String(init?.body));
+			if (url === '/me/routes') {
+				saves.push(body);
+				return Response.json({ routes: [] }, { status: 201 });
+			}
+			asked.push(body);
+			return Response.json({ ...makePlan(), profile: body.profile });
+		}) as typeof fetch);
+		rf.hiking = true;
+		rf.loadSavedRoute(saved(profile));
+		return { rf, asked, saves };
+	}
+
+	const choices: [string, (rf: RouteFamily) => void][] = [
+		['another pace', (rf) => rf.setPace('slow')],
+		['the pace the form had', (rf) => rf.setPace('normal')],
+		['the breaks', (rf) => rf.setIncludeBreaks(true)]
+	];
+	it.each(choices)(
+		'keeps the times it was saved with when %s is chosen, until computed again',
+		async (_, choose) => {
+			const { rf, asked, saves } = opened();
+			expect(rf.savedTimes).toBe(true);
+			expect(rf.chosenPace).toBeNull();
+			expect(rf.pathOutdated).toBe(false);
+			const before = { total: rf.plan!.nominalDurationS, samples: rf.plan!.samples.map((s) => s.offsetS) };
+			expect(before.total).toBe(23_090);
+
+			choose(rf);
+			expect(rf.plan!.nominalDurationS).toBe(before.total);
+			expect(rf.plan!.samples.map((s) => s.offsetS)).toEqual(before.samples);
+			expect(rf.chosenPace).toBe(rf.pace);
+			expect(rf.pathOutdated).toBe(true);
+			await rf.saveCurrentRoute('Trail');
+			expect(saves).toEqual([]);
+
+			await rf.computeRoute();
+			expect(asked.map((a) => a.pace)).toEqual([rf.pace]);
+			expect(rf.savedTimes).toBe(false);
+			expect(rf.pathOutdated).toBe(false);
+			await rf.saveCurrentRoute('Trail');
+			expect(saves.map((s) => s.nominalDurationS)).toEqual([rf.plan!.nominalDurationS]);
+		}
+	);
+
+	it('can be saved as it is, and forgets a pace and breaks chosen before it was opened again', async () => {
+		const { rf, saves } = opened();
+		rf.setPace('slow');
+		rf.setIncludeBreaks(true);
+		rf.loadSavedRoute(saved('foot'));
+		expect(rf.chosenPace).toBeNull();
+		expect(rf.includeBreaks).toBe(false);
+		expect(rf.pathOutdated).toBe(false);
+		await rf.saveCurrentRoute('Trail');
+		expect(saves.map((s) => s.nominalDurationS)).toEqual([23_090]);
+	});
+
+	it('is computed when a saved car route is put on foot, at the pace of the form', async () => {
+		const { rf, asked } = opened('car');
+		expect(rf.savedTimes).toBe(false);
+		rf.setProfile('foot');
+		expect(rf.chosenPace).toBe('normal');
+		await expect.poll(() => rf.planStatus).toBe('ok');
+		expect(asked).toHaveLength(1);
+		expect(rf.savedTimes).toBe(false);
+		expect(rf.pathOutdated).toBe(false);
+	});
+});
