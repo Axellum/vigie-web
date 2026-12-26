@@ -1017,6 +1017,24 @@ describe('RouteFamily, a saved walk opened again', () => {
 		expect(saves.map((s) => s.nominalDurationS)).toEqual([23_090]);
 	});
 
+	it('is computed at the normal pace when none is chosen, never at the one of another route', async () => {
+		const { rf, asked } = opened();
+		rf.setPace('slow');
+		rf.loadSavedRoute(saved('foot'));
+		await rf.computeRoute();
+		expect(asked.map((a) => a.pace)).toEqual(['normal']);
+		expect(rf.chosenPace).toBe('normal');
+	});
+
+	it('no longer says that a save failed once a pace is chosen', async () => {
+		const rf = new RouteFamily((async () => new Response(null, { status: 503 })) as typeof fetch);
+		rf.loadSavedRoute(saved('foot'));
+		await rf.saveCurrentRoute('Trail');
+		expect(rf.saveError).toBe('save_failed');
+		rf.setPace('slow');
+		expect(rf.saveError).toBeNull();
+	});
+
 	it('is computed when a saved car route is put on foot, at the pace of the form', async () => {
 		const { rf, asked } = opened('car');
 		expect(rf.savedTimes).toBe(false);

@@ -369,10 +369,13 @@
 		if (route.lacksStops) return { id: 'route-save-lacks', text: tr('route.savedLacksStops') };
 		if (route.pathOutdated && route.planStatus !== 'loading') {
 			// Computing would replace an imported trace by another path, or lose it when no route is found.
-			const traced = route.plan?.engine === 'trace';
+			if (route.plan?.engine === 'trace') {
+				return { id: 'route-save-outdated', text: tr('route.savedOutdatedTrace') };
+			}
+			// Nothing says whether a saved walk came from a trace.
 			return {
 				id: 'route-save-outdated',
-				text: tr(traced ? 'route.savedOutdatedTrace' : 'route.savedOutdated')
+				text: tr(route.savedTimes ? 'route.savedOutdatedWalk' : 'route.savedOutdated')
 			};
 		}
 		return null;
@@ -499,7 +502,11 @@
 						</button>
 					{/if}
 					{#if route.savedTimes && route.planStatus !== 'loading'}
-						<p class="muted small" data-testid="route-pace-saved">{tr('route.pace.saved')}</p>
+						<p class="muted small" data-testid="route-pace-saved">
+							{tr('route.pace.saved', {
+								pace: tr(route.hiking ? 'route.hiking.pace.normal' : 'route.pace.normal')
+							})}
+						</p>
 					{/if}
 				{/if}
 			</div>

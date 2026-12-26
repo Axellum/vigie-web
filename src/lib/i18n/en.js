@@ -1957,7 +1957,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.hiking.pace.normal': 'Classic',
 	'route.pace.fast': 'Fast',
 	'route.pace.saved':
-		'The times shown are those the route was saved with. To change the pace, choose one, then compute the route again; if it came from a trace, import the trace again instead.',
+		'The times shown are those the route was saved with. Computed again, it will take the pace you choose, “{pace}” by default; if it came from a trace, import the trace again instead.',
 	'route.hiking.pace.fast': 'Brisk',
 	'route.hiking.paceHint': 'Munter by default · Brisk: Tobler × 0.85',
 	'route.hiking.breaks': 'Include breaks (summit + 10 min / 90 min)',
@@ -2090,6 +2090,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.savedLacksStops': 'To save this route, choose its start and its destination.',
 	'route.savedOutdated':
 		'This route has changed since it was computed. To save it, compute it again, with no empty stop.',
+	'route.savedOutdatedWalk':
+		'This route has changed since it was saved. To save it again, compute it again, with no empty stop; if it came from a trace, import the trace again instead.',
 	'route.savedOutdatedTrace':
 		'The stops are no longer those of the imported trace. To save this trace, import it again: computing the route would replace it.',
 	'route.saveErr.full': 'You already have the maximum number of routes. Delete one, then try again.',

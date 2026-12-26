@@ -888,6 +888,7 @@ export class RouteFamily {
 		// Timed here, a saved walk would go as on flat ground: it keeps its times until it is computed again.
 		if (this.savedTimes) {
 			this.#walkChosen = true;
+			this.#saveFailure = null;
 			return;
 		}
 		this.plan = this.#timedWalk(this.plan);
@@ -1373,7 +1374,11 @@ export class RouteFamily {
 		this.waypoints = dto.waypoints.map((w) => ({ ...w }));
 		this.#pathStops = this.validWaypoints;
 		this.#walkChosen = false;
-		if (dto.profile === 'foot') this.includeBreaks = false;
+		// A new computation takes what the form says, never the pace and the breaks chosen for another walk.
+		if (dto.profile === 'foot') {
+			this.pace = 'normal';
+			this.includeBreaks = false;
+		}
 		this.activeSavedRouteId = dto.id;
 		const total = Math.max(1, dto.nominalDurationS);
 		const coords = dto.geomCoords;

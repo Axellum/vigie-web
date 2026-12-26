@@ -227,7 +227,16 @@ describe('a saved walk opened again', () => {
 		fr: 'Les durées affichées sont celles de l’enregistrement',
 		en: 'The times shown are those the route was saved with'
 	};
-	const recompute = { fr: 'Pour l’enregistrer, recalculez-le', en: 'To save it, compute it again' };
+	const byDefault = { fr: '«\u00a0Normale\u00a0» par défaut', en: '“Normal” by default' };
+	const recompute = {
+		fr: 'Pour l’enregistrer à nouveau, recalculez-le',
+		en: 'To save it again, compute it again'
+	};
+	/** What both sentences say of a walk that came from a trace: computed again, it would lose it. */
+	const traced = {
+		fr: /s’il vient d’une trace, importez-la plutôt à nouveau/g,
+		en: /if it came from a trace, import the trace again instead/g
+	};
 	const checkedPaces = (html: string) =>
 		[...html.matchAll(/<button[^>]*data-testid="route-pace-(slow|normal|fast)"[^>]*>/g)]
 			.filter((m) => m[0].includes('aria-checked="true"'))
@@ -260,6 +269,8 @@ describe('a saved walk opened again', () => {
 			const html = signedInPanel(lang, route);
 			expect(checkedPaces(html)).toEqual([]);
 			expect(html).toContain(words[lang]);
+			expect(html).toContain(byDefault[lang]);
+			expect(html.match(traced[lang])).toHaveLength(1);
 			expect(saveFormSays(recompute, lang, route)).toEqual({ says: false, disabled: false });
 		}
 		route.setPace('normal');
@@ -267,6 +278,7 @@ describe('a saved walk opened again', () => {
 			const html = signedInPanel(lang, route);
 			expect(checkedPaces(html)).toEqual(['normal']);
 			expect(html).toContain(words[lang]);
+			expect(html.match(traced[lang])).toHaveLength(2);
 			expect(saveFormSays(recompute, lang, route)).toEqual({ says: true, disabled: true });
 		}
 	});
