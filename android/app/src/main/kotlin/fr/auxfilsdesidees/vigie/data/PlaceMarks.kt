@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.data
 
+import java.util.GregorianCalendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -15,7 +17,7 @@ import kotlinx.serialization.json.doubleOrNull
 data class TideMark(val full: Double, val rising: Boolean, val next: Long)
 
 /**
- * The snow of a ski area by the snow model of the day: how far down it comes, from 0 (bare) to 1 (to the foot), and how deep it is
+ * The snow of a ski area by the snow model: how far down it comes, from 0 (bare) to 1 (to the foot), and how deep it is
  * at the top, cm; each null when the model does not say.
  */
 data class SnowMark(val fill: Double?, val topCm: Int?)
@@ -32,8 +34,11 @@ data class PlaceMark(val tide: TideMark? = null, val snow: SnowMark? = null) {
       }
 }
 
-/** One answer for each kind of place: the turns of the sea at each beach, or the snow of each ski area, and the credit. */
-data class PlaceStates<T>(val of: Map<String, T>, val attribution: String?)
+/**
+ * One answer for each kind of place: the turns of the sea at each beach, or the snow of each ski area with the [day] of its model
+ * (« 2026-12-16 »), and the credit.
+ */
+data class PlaceStates<T>(val of: Map<String, T>, val attribution: String?, val day: String? = null)
 
 /**
  * The tide of the beaches and the snow of the ski areas of the map's pills, as the site's home map draws them (`placeMarks.ts`):
@@ -82,15 +87,50 @@ object PlaceMarks {
           topCm = area["topDepthCm"].num()?.takeIf { known && it >= 0 }?.roundToInt(),
         )
     }
-    return PlaceStates(of, root["attribution"].str())
+    return PlaceStates(of, root["attribution"].str(), root["modelDate"].str())
+  }
+
+  /**
+   * Whether the snow of the model of [day] is still worth drawing at [now]: Météo-France writes its model every day, and it can stop
+   * (nine days in December 2026). The site and the Home Assistant card draw it for as long.
+   */
+  fun snowIsRecent(day: String?, now: Long): Boolean {
+    val (y, m, d) = day?.let { DAY.matchEntire(it) }?.destructured ?: return false
+    val calendar = GregorianCalendar(TimeZone.getTimeZone("UTC"), Locale.ROOT).apply { clear() }
+    calendar.set(y.toInt(), m.toInt() - 1, d.toInt())
+    return Math.floorDiv(now, 86_400L) - Math.floorDiv(calendar.timeInMillis / 1000, 86_400L) <= SNOW_DRAWN_DAYS
   }
 
   /** The sea at [t] between two turns of [extremes]; null outside them, and where there is hardly any tide. */
   fun tideMark(extremes: List<TideExtreme>?, t: Long): TideMark? {
     val now = extremes?.let { TidePorts.now(it, t) } ?: return null
     if (now.rangeM < TidePorts.HARDLY_ANY_M) return null
-    return TideMark(now.full, now.rising, now.next.timeUtc)
+    // Hundredths: two pills of the same water are the same.
+    return TideMark(Math.round(now.full * 100) / 100.0, now.rising, now.next.timeUtc)
   }
+
+  /**
+   * The next high and low waters after [now] of the turns its pill is drawn from ([extremes]), for the sheet of a beach; null once
+   * they are all past. [attribution]: the credit of the list.
+   */
+  fun nextWaters(extremes: List<TideExtreme>, now: Long, coefficient: Int?, attribution: String?): BeachTide? {
+    val next = extremes.firstOrNull { it.timeUtc > now } ?: return null
+    fun after(high: Boolean) = extremes.firstOrNull { it.timeUtc > now && it.high == high }?.timeUtc
+    return BeachTide(next.high, after(true), after(false), coefficient, TideSources.modelOf(attribution), attribution)
+  }
+
+  /**
+   * Where the French coefficient means something: the Atlantic, Channel and North Sea coasts of mainland France (the site's
+   * `showsFrenchCoefficient`); the API works it out for any point.
+   */
+  fun showsFrenchCoefficient(lat: Double, lon: Double): Boolean {
+    val england = lat > 49.95 && lon < 1.45
+    val spain = lat < 43.36 && lon < -1.79
+    return lat in 43.2..51.2 && lon in -5.8..2.7 && !england && !spain
+  }
+
+  private const val SNOW_DRAWN_DAYS = 15
+  private val DAY = Regex("(\\d{4})-(\\d{2})-(\\d{2})")
 
   private fun JsonElement?.arr(): List<JsonElement> = (this as? JsonArray) ?: emptyList()
 

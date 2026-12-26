@@ -924,7 +924,7 @@ fun SeaMapScreen(
           if (ui.activity == MapActivity.Ski) stringResource(R.string.map_credits_ski) to OSM_COPYRIGHT else null,
           if (townsShown) stringResource(R.string.map_credits_towns) to LICENCE_OUVERTE else null,
           if (placesShown) stringResource(R.string.map_credits_town_places) to OSM_COPYRIGHT else null,
-          towns.markCredits[TownKind.Beach]?.takeIf { placesShown }?.let { stringResource(R.string.map_credits_beach_tides, it) to null },
+          towns.markCredits[TownKind.Beach]?.takeIf { placesShown }?.let { TideFieldWords.beachesCredit(it, resources::getString) },
           if (placesShown && TownKind.SkiArea in towns.markCredits) stringResource(R.string.map_credits_ski_snow) to LICENCE_OUVERTE else null,
           meteo?.let { stringResource(R.string.map_credits_meteo_france, it) to LICENCE_OUVERTE },
           // The forecast's own credit, without a licence: the one of PIAF is not checked yet (the API's `SOURCES.md`).
@@ -1061,8 +1061,7 @@ fun SeaMapScreen(
           viewModel,
           tide = tide,
           nearby = nearby,
-          // The list of the tides holds every beach by the sea: one it leaves out is by a lake or a river.
-          tidal = (shown as? SeaMapViewModel.Sheet.Town)?.place?.let { towns.tides.isEmpty() || PlaceMarks.beachId(it.lat, it.lon) in towns.tides } ?: true,
+          marks = towns,
           followed = followed,
           starring = starring,
           tall = tall,
@@ -1178,7 +1177,7 @@ private fun SheetView(
   viewModel: SeaMapViewModel,
   tide: TideFieldModel.State,
   nearby: NearbyViewModel? = null,
-  tidal: Boolean = true,
+  marks: TownWeatherModel.State = TownWeatherModel.State(),
   followed: Boolean,
   starring: Boolean,
   tall: Boolean,
@@ -1281,7 +1280,8 @@ private fun SheetView(
               viewModel.openSkiArea(skiId, sheet.place)
             }
           }
-          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, tidal, nearby)
+          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, marks, nearby)
+          skiId?.let { NearbyBoard.snowAtTop(marks.snowOf(it)?.topCm, marks.snowDay) }?.let { Text(it, color = VigieColors.Text, fontSize = 15.sp) }
           TownBody(sheet.place, viewModel)
         }
         is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, tall, viewModel) else TownBody(sheet.place, viewModel)
@@ -1335,27 +1335,31 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
 
 /**
  * What a beach adds over its weather, as the Home Assistant card and the site do ([BeachPartView]): its sea, its tide and its
- * bathing water, read as the Plages page reads them. [tidal] false: a beach of a lake or a river, which has no tide.
+ * bathing water. Its waters are those of its pill ([marks]); the list leaves out the beaches of lakes and rivers, which have neither
+ * tide nor waves. `/v1/tides` is read for the coefficient alone, where it means something.
  */
 @Composable
-private fun BeachSheetPart(place: Place, tidal: Boolean, nearby: NearbyViewModel) {
+private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: NearbyViewModel) {
   val reads by nearby.reads.collectAsStateWithLifecycle()
-  val beach = remember(place) { NearBeach(PlaceMarks.beachId(place.lat, place.lon), place.name, place.lat, place.lon, sea = tidal, distanceKm = 0.0) }
+  val turns = marks.tides[PlaceMarks.beachId(place.lat, place.lon)]
+  val beach = remember(place) { NearBeach(PlaceMarks.beachId(place.lat, place.lon), place.name, place.lat, place.lon, sea = true, distanceKm = 0.0) }
   val base = nearby.baseUrl
   val pointAsk = NearbyReader.beach(base, beach)
-  val tideAsk = NearbyReader.tide(base, beach).takeIf { tidal }
+  val tideAsk = NearbyReader.tide(base, beach).takeIf { turns != null && PlaceMarks.showsFrenchCoefficient(place.lat, place.lon) }
   val bathAsk = NearbyReader.bathing(base, beach).takeIf { NearbyParser.hasBathingSites(place.lat, place.lon) }
-  LaunchedEffect(beach.id, tidal) {
+  LaunchedEffect(beach.id, tideAsk != null) {
     nearby.ask(pointAsk, 15 * 60L, VigieParser::point)
     tideAsk?.let { nearby.ask(it, 30 * 60L, NearbyParser::tide) }
     bathAsk?.let { nearby.ask(it, 24 * 60 * 60L) { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) } }
   }
   val point = reads[pointAsk.first].of<PointNow>() ?: return
+  val now = rememberWallNowUtc()
+  val coefficient = tideAsk?.let { reads[it.first].of<BeachTide>() }?.coefficient
   BeachPartView(
     point = point,
-    tide = tideAsk?.let { reads[it.first].of<BeachTide>() },
+    tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficient, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
-    now = rememberWallNowUtc(),
+    now = now,
   )
 }
 

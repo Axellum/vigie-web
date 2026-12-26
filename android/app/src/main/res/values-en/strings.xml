@@ -332,7 +332,7 @@
     <string name="map_credits_piaf">PIAF rain nowcast: Météo-France</string>
     <string name="map_credits_towns">Town weather: Météo-France and Open-Meteo</string>
     <string name="map_credits_town_places">Beaches and ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO)</string>
-    <string name="map_credits_beach_tides">Tide at the beaches: %1$s</string>
+    <string name="map_credits_beach_tides">Tide at the beaches, computed by Vigie</string>
     <string name="map_credits_ski_snow">Snow of the ski areas: Météo-France, snowpack model</string>
     <string name="map_flow">Forecast wind</string>
     <string name="map_flow_detail">Particles moving with the wind (Météo-France).</string>

@@ -363,7 +363,7 @@ fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Title(NearbyBoard.atBeachTitle(), "", pal)
       Tiles(tiles, pal)
-      Credit(NearbyBoard.beachPartCredit(seaCredit(point), tide, quality != null), pal)
+      Credit(NearbyBoard.beachPartCredit(seaCredit(point).takeIf { tide != null }, tide, quality != null), pal)
     }
   }
 }

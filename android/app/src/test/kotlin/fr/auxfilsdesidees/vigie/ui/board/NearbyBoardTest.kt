@@ -274,10 +274,19 @@ class NearbyBoardTest {
     val tiles = NearbyBoard.beachSheetTiles(p, now, BeachTide(false, now + 7 * 3600, now + 3600, 85), "excellent")
     assertEquals(listOf("Basse mer", "Pleine mer", "Mer", "Eau", "UV", "Baignade"), tiles.map { it.key })
     assertEquals(listOf("descend · coef. 85", "ensuite"), tiles.take(2).map { it.detail })
-    // A lake: no tide, no waves; what is not known has no tile, never a dash.
-    assertEquals(listOf("UV"), NearbyBoard.beachSheetTiles(p.copy(marine = null), now, null, null).map { it.key })
+    // A lake beside the coast: its weather has the waves of the ocean, not told; what is not known has no tile, never a dash.
+    assertEquals(listOf("UV", "Baignade"), NearbyBoard.beachSheetTiles(p, now, null, "excellent").map { it.key })
+    assertEquals(listOf("Basse mer", "UV"), NearbyBoard.beachSheetTiles(p.copy(marine = null), now, BeachTide(false, null, now + 60, null), null).map { it.key })
     assertEquals(emptyList<String>(), NearbyBoard.beachSheetTiles(p.copy(marine = null, uvIndex = null), now, null, "unclassified?").map { it.key })
     assertEquals("Eau de baignade : ministère de la Santé", NearbyBoard.beachPartCredit(null, null, true))
+  }
+
+  @Test
+  fun `the snow at the top of a ski area is said with the day of its model`() {
+    assertEquals("Neige au sommet\u00a0: 1,58\u00a0m (modèle du 16 déc.)", NearbyBoard.snowAtTop(158, "2026-12-16"))
+    assertEquals("Neige au sommet\u00a0: aucune (modèle du 16 déc.)", NearbyBoard.snowAtTop(0, "2026-12-16"))
+    assertNull(NearbyBoard.snowAtTop(null, "2026-12-16"))
+    assertNull(NearbyBoard.snowAtTop(158, null))
   }
 
   @Test

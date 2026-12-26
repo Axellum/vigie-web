@@ -67,6 +67,8 @@ class TownWeatherModel(
     /** The turns of the sea at each beach and the snow of each ski area, by the id of its pill; empty until they are read. */
     val tides: Map<String, List<TideExtreme>> = emptyMap(),
     val snow: Map<String, SnowMark> = emptyMap(),
+    /** The day of the snow model, « 2026-12-16 ». */
+    val snowDay: String? = null,
     /** Their credits, by the kind of the places. */
     val markCredits: Map<TownKind, String> = emptyMap(),
     /** The current minute, so that « Maintenant » moves on with the map open (epoch seconds). */
@@ -93,11 +95,14 @@ class TownWeatherModel(
         }
       }
 
-    /** The sea at a beach at the moment [m], none for a whole day; the snow of the day at a ski area. */
+    /** The snow of a ski area by the id of its pill; null when it is not known, or when its model is too old to be drawn. */
+    fun snowOf(id: String): SnowMark? = snow[id]?.takeIf { PlaceMarks.snowIsRecent(snowDay, nowS) }
+
+    /** The sea at a beach at the moment [m], none for a whole day; the snow of the last model at a ski area. */
     private fun markOf(t: TownInView, m: Moment, offsetS: Long?): PlaceMark? =
       when (t.kind) {
         TownKind.Town -> null
-        TownKind.SkiArea -> PlaceMark(snow = snow[t.id])
+        TownKind.SkiArea -> PlaceMark(snow = snowOf(t.id))
         TownKind.Beach -> {
           val at = if (m == Moment.Now) nowS else TownWeather.momentTime(m, nowS, offsetS)
           PlaceMark(tide = at?.let { PlaceMarks.tideMark(tides[t.id], it) })
@@ -207,7 +212,7 @@ class TownWeatherModel(
         _state.update { it.copy(tides = read.of, markCredits = it.markCredits + listOfNotNull(read.attribution?.let { c -> kind to c })) }
       } else {
         val read = reader.skiSnow() ?: return@launch
-        _state.update { it.copy(snow = read.of, markCredits = it.markCredits + listOfNotNull(read.attribution?.let { c -> kind to c })) }
+        _state.update { it.copy(snow = read.of, snowDay = read.day, markCredits = it.markCredits + listOfNotNull(read.attribution?.let { c -> kind to c })) }
       }
       marksDue[kind] = now + MARKS_REFRESH_MS
     }
@@ -246,7 +251,7 @@ class TownWeatherModel(
     private val EXTRA_KINDS = listOf(TownKind.SkiArea, TownKind.Beach)
     /** The towns' weather kept on the phone is shown when younger than this: each pill reads its own hour in it. */
     const val KEPT_MS = 12 * 3_600_000L
-    /** The API makes the tides for six hours and the snow for the day. */
+    /** The API makes the tides for six hours and the snow once a day. */
     private const val MARKS_REFRESH_MS = 3 * 3_600_000L
     private const val MARKS_RETRY_MS = 300_000L
     private const val ON = "on"

@@ -347,7 +347,7 @@
     <string name="map_credits_piaf">Prévision de pluie PIAF : Météo-France</string>
     <string name="map_credits_towns">Météo des villes : Météo-France et Open-Meteo</string>
     <string name="map_credits_town_places">Plages et domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO)</string>
-    <string name="map_credits_beach_tides">Marée des plages : %1$s</string>
+    <string name="map_credits_beach_tides">Marée des plages, calculée par Vigie</string>
     <string name="map_credits_ski_snow">Neige des domaines skiables : Météo-France, modèle nivologique</string>
     <string name="map_flow">Vent prévu</string>
     <string name="map_flow_detail">Traits qui filent avec le vent (Météo-France).</string>

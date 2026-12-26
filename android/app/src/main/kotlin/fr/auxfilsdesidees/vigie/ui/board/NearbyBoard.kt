@@ -429,14 +429,25 @@ object NearbyBoard {
   /**
    * What the map's sheet of a beach adds over its weather, as the Home Assistant card and the site do: the next high and low
    * waters first (what its pill draws), then the waves, the water, the UV and the bathing water. The rest is in the weather under
-   * them.
+   * them. Without a [tide] (a beach of a lake, or the tides not read), nothing of the sea: the weather of a lake beside the coast
+   * has the waves of the ocean.
    */
   fun beachSheetTiles(p: PointNow, now: Long, tide: BeachTide?, quality: String?): List<Tile> {
     val off = p.utcOffsetS
+    val sea = p.marine.takeIf { tide != null }
     val first = tideTile(tide, off)
     val turns = listOfNotNull(tide?.nextHigh?.let { it to true }, tide?.nextLow?.let { it to false }).sortedBy { it.first }
     val after = turns.getOrNull(1)?.let { (at, high) -> Tile(if (high) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(at, off), detail = Lang.pick("ensuite", "then"), tone = "rain") }
-    return listOfNotNull(first, after, wavesTile(p.marine), waterTile(p.marine), uvTile(p, now), bathingTile(quality))
+    return listOfNotNull(first, after, wavesTile(sea), waterTile(sea), uvTile(p, now), bathingTile(quality))
+  }
+
+  /** « Neige au sommet : 1,58 m (modèle du 16 déc.) » over the weather of a ski area in the map's sheet; null when it is not known. */
+  fun snowAtTop(topCm: Int?, day: String?): String? {
+    val cm = topCm ?: return null
+    val (_, m, d) = day?.let(PlaceBoard::isoParts) ?: return null
+    val depth = if (cm == 0) Lang.pick("aucune", "none") else PlaceBoard.snowDepth(cm.toDouble())
+    val date = "$d ${PlaceBoard.monthShort(m)}"
+    return Lang.pick("Neige au sommet${NBSP}: $depth (modèle du $date)", "Snow at the top: $depth (model of $date)")
   }
 
   fun atBeachTitle(): String = Lang.pick("À la plage", "At the beach")

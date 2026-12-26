@@ -81,6 +81,18 @@ object TideSources {
   private fun raw(attribution: String?): String? = attribution?.trim()?.takeIf { it.isNotEmpty() }
 
   /**
+   * What an answer is computed with, from its [attribution] alone when it has no `model` (the hours of the ports, the tides of the
+   * beaches): « FES2022 + REFMAR »; null when one of its parts names none of the sources the app knows.
+   */
+  fun modelOf(attribution: String?): String? {
+    val parts = raw(attribution)?.split(" | ")?.filter { it.isNotBlank() }.orEmpty()
+    if (parts.isEmpty() || !parts.all { part -> SOURCES.any { it.key in part } }) return null
+    return MODEL_ORDER.filter { key -> parts.any { key in it } }.joinToString(" + ")
+  }
+
+  private val MODEL_ORDER = listOf("FES2022", "EOT20", "REFMAR")
+
+  /**
    * What a tide is computed with, from [model]: « FES2022 (AVISO) », « FES2022 (AVISO) et REFMAR (Shom) », « EOT20 »; a source
    * the app does not know as the API writes it (« FES2022 (AVISO) et GOT5.6 »); null when it names none.
    */

@@ -68,7 +68,7 @@ internal object PlaceBoard {
 
   fun monthName(m: Int?): String = m?.takeIf { it in 1..12 }?.let { Lang.pick(MONTHS, MONTHS_EN)[it - 1] } ?: ""
 
-  private fun monthShort(m: Int): String = Lang.pick(MONTHS_SHORT, MONTHS_SHORT_EN)[m - 1]
+  internal fun monthShort(m: Int): String = Lang.pick(MONTHS_SHORT, MONTHS_SHORT_EN)[m - 1]
 
   private fun fmt(v: Double?, digits: Int = 0) = HomeBoard.fmt(v, digits)
 
@@ -147,7 +147,7 @@ internal object PlaceBoard {
     return "%04d-%02d-%02d".format(java.util.Locale.ROOT, y, m, d)
   }
 
-  private fun isoParts(iso: String?): Triple<Int, Int, Int>? {
+  internal fun isoParts(iso: String?): Triple<Int, Int, Int>? {
     val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(iso ?: return null) ?: return null
     return Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
   }
