@@ -589,21 +589,37 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			ends.sort();
 		}
 
+		it('lets a household, or somebody who changes the route, wait for slow routes', async () => {
+			await askAll(16, [
+				['a1', 1, A],
+				['a2', 2, A]
+			]);
+			expect(ends).toEqual(['a1 ok 16s', 'a2 ok 32s']);
+			ends = [];
+			await askAll(6, [
+				['a4', 4, A],
+				['a5', 5, A],
+				['a6', 6, A],
+				['a7', 7, A]
+			]);
+			expect(ends).toEqual(['a4 ok 6s', 'a5 ok 12s', 'a6 ok 18s', 'a7 ok 24s']);
+		});
+
 		it('refuses the one that waited too long, and looks it up once for the others who waited with it', async () => {
-			await askAll(11, [
+			await askAll(17, [
 				['a1', 1, A],
 				['a2', 2, A],
 				['a3', 3, A],
 				['b3', 3, B],
 				['a3 again', 3, A]
 			]);
-			expect(ends).toEqual(['a1 ok 11s', 'a2 ok 22s', 'a3 again ok 26s', 'a3 busy:429 15s', 'b3 ok 26s']);
+			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 again ok 41s', 'a3 busy:429 24s', 'b3 ok 41s']);
 			expect(fetches).toHaveLength(3);
 		});
 
 		it('ends by looking it up in the name of the one who asks', async () => {
 			// Longer than two waits: every engine asked in turn, and none answers in time.
-			await askAll(32, [
+			await askAll(50, [
 				['a1', 1, A],
 				['a3', 3, A],
 				['a3 again', 3, A],
@@ -611,11 +627,11 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 				['b3', 3, B]
 			]);
 			expect(ends).toEqual([
-				'a1 ok 32s',
-				'a3 again busy:429 30s',
-				'a3 busy:429 15s',
-				'a3 more ok 64s',
-				'b3 ok 62s'
+				'a1 ok 50s',
+				'a3 again busy:429 48s',
+				'a3 busy:429 24s',
+				'a3 more ok 100s',
+				'b3 ok 98s'
 			]);
 			// Found outside of the cache, and kept there for the next one.
 			const { planRoute } = await import('./routeRouting');
@@ -628,13 +644,13 @@ describe('multi-engine routing, elevation, geocoding, and rate limiter', () => {
 			await askAll(1, [['old', 3, B]]);
 			await vi.advanceTimersByTimeAsync(10 * 86_400_000);
 			fetches = [];
-			await askAll(11, [
+			await askAll(17, [
 				['a1', 1, A],
 				['a2', 2, A],
 				['a3', 3, A],
 				['b3', 3, B]
 			]);
-			expect(ends).toEqual(['a1 ok 11s', 'a2 ok 22s', 'a3 ok 15s', 'b3 ok 26s', 'old ok 1s']);
+			expect(ends).toEqual(['a1 ok 17s', 'a2 ok 34s', 'a3 ok 24s', 'b3 ok 41s', 'old ok 1s']);
 			expect(fetches).toHaveLength(3);
 		});
 	});
