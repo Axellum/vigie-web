@@ -26,6 +26,8 @@ import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindPoint
 import fr.auxfilsdesidees.vigie.data.WindUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -102,6 +104,8 @@ import org.maplibre.geojson.Point
  * under them the picture of the tides ([TidePicture]), whose ports have a label each ([TidePins]).
  */
 internal object MapLayers {
+  /** The beginning of the names of the sources and the layers the app adds to a base map. */
+  const val OWN = "vigie-"
   private const val PINS = "vigie-pins"
   private const val DOTS = "vigie-dots"
   private const val STARS = "vigie-stars"
@@ -192,7 +196,8 @@ internal object MapLayers {
           circleStrokeColor("rgba(10, 18, 32, 0.85)"),
         )
     )
-    // The towns' pills: placed by MapLibre, the most important first (`order`), 2 dp apart; a name of the base map they cover is not written.
+    // The towns' pills: laid out by TownPool, with nothing more around their pictures; placed by MapLibre, the most important first
+    // (`order`): one over the label of a port is not drawn, and a name of the base map they cover is not written.
     style.addSource(GeoJsonSource(TOWNS, EMPTY))
     style.addLayer(
       SymbolLayer(TOWNS, TOWNS)
@@ -201,7 +206,7 @@ internal object MapLayers {
           iconAnchor(Property.ICON_ANCHOR_BOTTOM),
           iconOffset(arrayOf(0f, TownPillArt.OFFSET)),
           iconAllowOverlap(false),
-          iconPadding(2f),
+          iconPadding(0f),
           symbolSortKey(get("order")),
         )
     )
@@ -514,24 +519,27 @@ internal object MapLayers {
   /** The pictures of the towns' pills drawn on each style. */
   private val townImages = WeakHashMap<Style, MutableSet<String>>()
 
-  /** The towns' pills ([TownWeatherModel.State.pills]); none when [pills] is null or empty. Each picture is drawn once. */
-  fun showTowns(style: Style, pills: List<TownPill>?, context: Context) {
+  /**
+   * The towns' pills ([TownWeatherModel.State.pills]); none when [pills] is null or empty. Each picture is drawn once, off the main
+   * thread: the map goes on moving.
+   */
+  suspend fun showTowns(style: Style, pills: List<TownPill>?, context: Context) {
     val metrics = context.resources.displayMetrics
     val list = pills.orEmpty()
     val drawn = townImages.getOrPut(style) { HashSet() }
-    val used = HashSet<String>()
-    val missing = HashMap<String, Bitmap>()
-    for (p in list) {
-      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)
-      used += key
-      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, p.mark, metrics.density, metrics.densityDpi)
-    }
-    if (missing.isNotEmpty()) style.addImages(missing)
-    drawn += missing.keys
+    val needed = list.associateBy { TownWeather.pillKey(it.reading, it.town.name, it.town.kind, it.mark) }
+    val missing = needed - drawn
+    val pictures =
+      if (missing.isEmpty()) emptyMap()
+      else withContext(Dispatchers.Default) { missing.mapValues { (_, p) -> TownPillArt.draw(p.town, p.reading, p.mark, metrics.density, metrics.densityDpi) } }
+    // A newer style may have replaced this one meanwhile: MapLibre throws when it is changed.
+    if (!style.isFullyLoaded) return
+    if (pictures.isNotEmpty()) style.addImages(HashMap(pictures))
+    drawn += pictures.keys
     style.getSourceAs<GeoJsonSource>(TOWNS)?.setGeoJson(TownPicker.features(list))
     if (drawn.size > KEPT_TOWN_IMAGES) {
-      (drawn - used).forEach(style::removeImage)
-      drawn.retainAll(used)
+      (drawn - needed.keys).forEach(style::removeImage)
+      drawn.retainAll(needed.keys)
     }
   }
 

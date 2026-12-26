@@ -115,11 +115,18 @@ data class TownReading(
   val wholeDay: Boolean = false,
 )
 
+/** What a pill shows at « now », by day, from a row of the site's summary of the towns, and when the API read it (epoch seconds). */
+data class TownNowRow(val reading: TownReading, val timeUtc: Long) {
+  /** The same under the sun of the minute it is drawn at: a row is read up to two hours before. */
+  fun under(day: Boolean): TownReading = if (day) reading else reading.copy(kind = HomeBoard.atNight(reading.kind, false), day = false)
+}
+
 /**
  * The weather of the towns of the map, as the site's home map draws it (`townWeather.ts`, vigie-web#164, the sketch B chosen on
  * 2026-11-28): a pill per town the base map names, the icon of the sky and the temperature; a drop and the millimetres when it
- * rains in the next 3 hours; the gust when it is strong. Read through the site's `/data/towns.json` (never `/v1/points`, which
- * the rented server limits to 3 a minute), at the moment chosen in the bar under the map.
+ * rains in the next 3 hours; the gust when it is strong. « Now » is read from the site's summary of every town
+ * (`/data/towns-now.json`); the other moments, and the towns the summary does not hold, through `/data/towns.json` (never
+ * `/v1/points`, which the rented server limits to 3 a minute).
  */
 object TownWeather {
   /** The step of the weather grid, degrees (`WEATHER_GRID_DEG` of the site). */
@@ -134,6 +141,10 @@ object TownWeather {
   /** A town's weather is asked again after a quarter of an hour, as a point's; one not read, after a minute. */
   const val REFRESH_MS = 900_000L
   const val RETRY_MS = 60_000L
+
+  /** The site makes its summary twice an hour: asked again after five minutes. A row read longer ago than two hours is not drawn. */
+  const val SUMMARY_REFRESH_MS = 300_000L
+  const val SUMMARY_MAX_S = 7200L
 
   /** The rain of the next 3 hours from which a pill shows its drop, mm; a whole day has the bound of a wet day ([HomeBoard.WET_DAY_MM]). */
   const val RAIN_SHOWN_MM = 0.2
@@ -166,6 +177,42 @@ object TownWeather {
       attribution = root["attribution"].str(),
       paused = root["paused"].bool() == true,
     )
+  }
+
+  /**
+   * The rows of the site's summary (`/data/towns-now.json`, `townsNow.ts`) by cell, each read by the names of `fields`; empty when the
+   * site says it has none to give. A row without a temperature, or without the time it was read, is left out. Its `isDay` is that of
+   * the reading: the sun of the minute drawn decides ([TownNowRow.under]).
+   */
+  fun summary(text: String): Map<TownCell, TownNowRow> {
+    val root = Json.parseToJsonElement(text) as? JsonObject ?: error("not a summary of towns")
+    val usable = root["usable"].bool() ?: error("not a summary of towns")
+    if (!usable) return emptyMap()
+    val fields = root["fields"].arr().map { it.str() }
+    val (lat, lon, time, temp, code) = listOf("lat", "lon", "timeUtc", "tempC", "weatherCode").map(fields::indexOf)
+    val (wind, from, gust, rain) = listOf("windKmh", "windDeg", "gustKmh", "rain3hMm").map(fields::indexOf)
+    val rows = HashMap<TownCell, TownNowRow>()
+    for (raw in root["towns"].arr()) {
+      val row = raw as? JsonArray ?: continue
+      val la = row.getOrNull(lat).num() ?: continue
+      val lo = row.getOrNull(lon).num() ?: continue
+      val at = row.getOrNull(time).long() ?: continue
+      val t = row.getOrNull(temp).num() ?: continue
+      rows[cellOf(la, lo)] =
+        TownNowRow(
+          TownReading(
+            kind = HomeBoard.wmoKind(row.getOrNull(code).num()?.toInt()),
+            temp = t,
+            tempMin = null,
+            rainMm = row.getOrNull(rain).num() ?: 0.0,
+            wind = strong(row.getOrNull(gust).num(), row.getOrNull(wind).num()),
+            windDeg = row.getOrNull(from).num(),
+            day = true,
+          ),
+          at,
+        )
+    }
+    return rows
   }
 
   private fun town(w: JsonObject): Town? {
@@ -314,8 +361,9 @@ object TownWeather {
   /** Whether a pill shows its drop. */
   fun rainShown(r: TownReading): Boolean = r.rainMm >= if (r.wholeDay) HomeBoard.WET_DAY_MM else RAIN_SHOWN_MM
 
-  /** The picture of a pill: the same for the same reading, name, kind and [mark] of the place, drawn once. */
-  fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town, mark: PlaceMark? = null): String {
+  /** The picture of a pill: the same for the same reading, name, kind and [mark] of the place, drawn once; that of a name alone ([r] null) is the same for all. */
+  fun pillKey(r: TownReading?, name: String, kind: TownKind = TownKind.Town, mark: PlaceMark? = null): String {
+    if (r == null) return "vigie-town-name:$name"
     val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:${mark?.key ?: "?"}:"
     return "$prefix${Units.mark()}${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"

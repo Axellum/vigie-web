@@ -17,12 +17,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.PathParser
 import fr.auxfilsdesidees.vigie.Lang
-import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.PlaceMark
 import fr.auxfilsdesidees.vigie.data.SnowMark
 import fr.auxfilsdesidees.vigie.data.TideMark
 import fr.auxfilsdesidees.vigie.data.TownKind
-import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -30,31 +28,30 @@ import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.Step
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.familyIcon
-import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 
 /**
- * Which towns of the base map get a pill, as the site chooses them (`townMarkers.ts`): read from the tiles, not from the labels
- * on screen (the labels change as the pills hide them, the tiles do not); the capital, the cities, the towns, the villages, each
- * from the zoom the base map names it; the most important first, a town whose pill would touch one already kept left out; 40 at
- * most, the site's limit for a request. On the IGN's plan, its own names (`toponyme_localite_ponc`) by their importance.
+ * The towns the base map names, as the site reads them (`townMarkers.ts`): from the tiles, not from the labels on screen (the labels
+ * change as the pills hide them, the tiles do not); the capital, the cities, the towns, the villages, each from the zoom the base map
+ * names it. On the IGN's plan, its own names (`toponyme_localite_ponc`) by their importance. Which of them have a pill is [TownPool]'s
+ * choice.
  */
 internal object TownPicker {
-  /** A pill and its name under it, dp: the box kept free around each when they are laid out. */
-  const val PILL_H = 44f
-  private const val PILL_GAP = 4f
+  /** A pill, its name under it and the room of their shadow and halo, dp: the height of the picture MapLibre places ([TownPillArt]). */
+  const val PILL_BOX_H = 48f
+  /** What the picture of a pill has beside it, both sides together, dp. */
+  const val PILL_EDGE = 6f
 
   /** The town's point is under its pill, above its name (the name is 13 dp high). */
   const val POINT_FROM_BOTTOM = 7f
@@ -71,8 +68,8 @@ internal object TownPicker {
    * map names, the villages too (a town's order is 1,075,000 at most), so that a place only takes the room the towns leave;
    * the ski areas before the beaches.
    */
-  private const val SKI_ORDER = 2_000_000.0
-  private const val BEACH_ORDER = 2_000_001.0
+  const val SKI_ORDER = 2_000_000.0
+  const val BEACH_ORDER = 2_000_001.0
 
   private const val PLACES = "place"
   private const val IGN_PLACES = "toponyme_localite_ponc"
@@ -83,14 +80,14 @@ internal object TownPicker {
   private val SPACES = Regex("\\s+")
   private val HYPHEN_BREAK = Regex("-\\s+")
 
-  /** A town of the tiles: the name the pill writes, the name of the tiles (its id), its point and its order. */
-  data class Candidate(val name: String, val raw: String, val lat: Double, val lon: Double, val order: Double)
+  /** A town of the tiles: the name the pill writes, the name of the tiles (its id), its point, its order and the zoom the base map names it from. */
+  data class Candidate(val name: String, val raw: String, val lat: Double, val lon: Double, val order: Double, val from: Double)
 
   /**
-   * The town of a place of the tiles ([prop] reads its properties) at [zoom]; null for a country, a region, a hamlet, or a town
-   * the base map does not name yet at this zoom. Its name in French when the map has one.
+   * The town of a place of the tiles ([prop] reads its properties); null for a country, a region, a hamlet, or a town the base map
+   * does not name yet at [zoom], when one is given. Its name in French when the map has one.
    */
-  fun candidate(prop: (String) -> Any?, lat: Double, lon: Double, zoom: Double): Candidate? {
+  fun candidate(prop: (String) -> Any?, lat: Double, lon: Double, zoom: Double = Double.POSITIVE_INFINITY): Candidate? {
     // The IGN breaks a long name over two lines, after a hyphen or between words.
     fun text(key: String) = (prop(key) as? String)?.replace(HYPHEN_BREAK, "-")?.replace(SPACES, " ")?.trim()?.takeIf { it.isNotEmpty() }
     fun num(key: String) = (prop(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
@@ -103,13 +100,14 @@ internal object TownPicker {
         if (Lang.en) text("name:en") ?: text("name_en") ?: text("name:latin") ?: raw
         else text("name:fr") ?: text("name:latin") ?: raw
       val order = (if (num("capital") == 2.0) 0 else 1) * 1e6 + CLASS_ORDER.getValue(cls) * 1e4 + (num("rank") ?: 99.0) * 10
-      return Candidate(name, raw, lat, lon, order)
+      return Candidate(name, raw, lat, lon, order, from)
     }
     val typo = text("txt_typo") ?: return null
     val level = IGN_LEVEL.find(typo)?.groupValues?.get(1)?.toIntOrNull() ?: return null
-    if (zoom < (IGN_FROM[level] ?: return null)) return null
+    val from = IGN_FROM[level] ?: return null
+    if (zoom < from) return null
     val name = text("texte") ?: return null
-    return Candidate(name, name, lat, lon, 1e6 + level * 1e4 + (if (typo.contains("capitale")) 0 else 5000))
+    return Candidate(name, name, lat, lon, 1e6 + level * 1e4 + (if (typo.contains("capitale")) 0 else 5000), from)
   }
 
   /** The width of the band at the head of a pill, dp, as on the site: the flag and the way of the sea, the flag alone, the peaks. */
@@ -129,153 +127,29 @@ internal object TownPicker {
     return max(w, min(150f, name.length * 6.6f + 8))
   }
 
-  /** A point on the screen, dp. */
-  data class At(val x: Float, val y: Float)
+  /** The room of a pill whose weather is not known, dp: that of a town where it rains, so that no neighbour has to go once it is read. */
+  fun roomWidth(r: TownReading?, name: String, kind: TownKind = TownKind.Town): Float =
+    if (r == null) max(pillWidth(null, name, kind), 62f + 36f + bandWidth(kind, tide = true)) else pillWidth(r, name, kind)
 
-  private class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
-
-  /** A part of the screen under the map's controls or cards, px from the map's top left: a pill there is not read. */
+  /** A part of the screen under the map's controls or cards, px from the map's top left: no label of a port there. */
   data class Cover(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
-  /**
-   * Whether the pill of a town at [at] (dp), [pillWidth] dp wide, lies in the map ([width] x [height] dp) and under none of
-   * [covers] (px, at [density]).
-   */
-  fun readable(at: At, pillWidth: Float, width: Float, height: Float, covers: Collection<Cover>, density: Float): Boolean {
-    val top = at.y + POINT_FROM_BOTTOM - PILL_H
-    val bottom = at.y + POINT_FROM_BOTTOM
-    if (at.x < 0 || at.x > width || top < 0 || bottom > height) return false
-    val left = at.x - pillWidth / 2
-    val right = at.x + pillWidth / 2
-    return covers.none { c -> left < c.right / density && c.left / density < right && top < c.bottom / density && c.top / density < bottom }
-  }
-
-  /** The towns kept, the most important first ([list] is in that order), one whose box would touch a box kept left out. */
-  fun <T> layout(list: List<T>, xy: (T) -> At, widthOf: (T) -> Float): List<T> {
-    val kept = ArrayList<Pair<T, Box>>()
-    for (t in list) {
-      val p = xy(t)
-      val w = widthOf(t)
-      val box = Box(p.x - w / 2, p.y + POINT_FROM_BOTTOM - PILL_H, p.x + w / 2, p.y + POINT_FROM_BOTTOM)
-      if (kept.any { (_, k) -> touch(k, box) }) continue
-      kept += t to box
-    }
-    return kept.map { it.first }
-  }
-
-  private fun touch(a: Box, b: Box) =
-    a.left < b.right + PILL_GAP && b.left < a.right + PILL_GAP && a.top < b.bottom + PILL_GAP && b.top < a.bottom + PILL_GAP
+  /** The places of OpenMapTiles that may have a pill; the IGN's plan is filtered once read ([candidate]). */
+  private val TOWN_PLACES by lazy { Expression.any(*CLASS_ORDER.keys.map { Expression.eq(Expression.get("class"), Expression.literal(it)) }.toTypedArray()) }
 
   /**
-   * Merges [base] (tile town candidates with screen positions) with [extraPlaces] (beaches and ski areas from
-   * the site's short lists) inside [box] at [zoom], honoring zoom thresholds, de-duplication by id, non-overlapping pill
-   * spacing, and the [TownWeather.PER_REQUEST] cap.
+   * The towns the tiles of the map name now, in no order. None while [style] is not loaded: the map's listeners may still hold the
+   * style before when another background is chosen, and MapLibre throws when it is read ("Calling getLayers when a newer style is
+   * loading/has loaded."), from a native callback that stops the app.
    */
-  fun select(
-    base: List<Pair<TownInView, At>>,
-    extraPlaces: List<TownPlace>,
-    zoom: Double,
-    box: GeoBox,
-    project: (Double, Double) -> At,
-    width: Float,
-    height: Float,
-    covers: Collection<Cover>,
-    density: Float,
-  ): List<TownInView> {
-    val seen = LinkedHashMap<String, Pair<TownInView, At>>()
-    val sized = HashMap<String, TownPlace>()
-    for (entry in base) {
-      if (entry.first.id !in seen) seen[entry.first.id] = entry
-    }
-    if (extraPlaces.isNotEmpty() && zoom >= SKI_MIN_ZOOM) {
-      for (p in extraPlaces) {
-        val minZ =
-          when (p.kind) {
-            TownKind.SkiArea -> SKI_MIN_ZOOM
-            TownKind.Beach -> BEACH_MIN_ZOOM
-            TownKind.Town -> continue
-          }
-        if (zoom < minZ) continue
-        if (p.lat < box.south || p.lat > box.north || p.lon < box.west || p.lon > box.east) continue
-        val at = project(p.lat, p.lon)
-        if (!readable(at, pillWidth(null, p.name, p.kind), width, height, covers, density)) continue
-        val order = if (p.kind == TownKind.SkiArea) SKI_ORDER else BEACH_ORDER
-        if (p.id !in seen) {
-          seen[p.id] = TownInView(p.id, p.name, p.lat, p.lon, order, p.kind, p.placeId) to at
-          sized[p.id] = p
-        }
-      }
-    }
-    if (seen.isEmpty()) return emptyList()
-    // By order, then the ski areas with the most lifts, then the biggest drop, then by name (the site's `byImportance`).
-    val sorted =
-      seen.values.sortedWith(
-        compareBy<Pair<TownInView, At>> { it.first.order }
-          .thenByDescending { sized[it.first.id]?.lifts ?: -1 }
-          .thenByDescending { sized[it.first.id]?.dropM ?: -1.0 }
-          .thenBy { it.first.name }
-      )
-    return layout(sorted, { it.second }, { pillWidth(null, it.first.name, it.first.kind) }).take(TownWeather.PER_REQUEST).map { it.first }
-  }
-
-  /**
-   * Filters [places] (beaches and ski areas from the site's short lists) to the visible [box] at [zoom], honoring zoom
-   * thresholds and non-overlapping pill spacing, capped at [TownWeather.PER_REQUEST].
-   */
-  fun placesInView(
-    places: List<TownPlace>,
-    zoom: Double,
-    box: GeoBox,
-    project: (Double, Double) -> At,
-    width: Float,
-    height: Float,
-    covers: Collection<Cover>,
-    density: Float,
-  ): List<TownInView> = select(emptyList(), places, zoom, box, project, width, height, covers, density)
-
-  /**
-   * The towns in view the base map names at this zoom, optionally merged with [extraPlaces] (beaches and ski areas from
-   * the site's short lists), the most important first; [width] × [height] the map, px. None while [style] is not loaded:
-   * the map's resting listener may still hold the style before when another background is chosen, and MapLibre throws when
-   * it is read ("Calling getLayers when a newer style is loading/has loaded."), from a native callback that stops the app.
-   * Its pills went with it; the map's first rest with the new style lays them out again (the view seen is keyed on the style).
-   */
-  fun inView(
-    map: MapLibreMap,
-    style: Style,
-    width: Int,
-    height: Int,
-    density: Float,
-    covers: Collection<Cover>,
-    extraPlaces: List<TownPlace> = emptyList(),
-  ): List<TownInView> {
+  fun read(style: Style): List<Candidate> {
     if (!style.isFullyLoaded) return emptyList()
-    val zoom = map.cameraPosition.zoom
-    val w = width / density
-    val h = height / density
     val sources =
       style.layers.filterIsInstance<SymbolLayer>().mapNotNull { l -> l.sourceLayer.takeIf { it == PLACES || it == IGN_PLACES }?.let { l.sourceId to it } }.distinct()
-    val base = ArrayList<Pair<TownInView, At>>()
-    val seen = HashSet<String>()
-    for ((sourceId, sourceLayer) in sources) {
-      val source = style.getSourceAs<VectorSource>(sourceId) ?: continue
-      for (f in source.querySourceFeatures(arrayOf(sourceLayer), null)) {
-        val point = f.geometry() as? Point ?: continue
-        val c = candidate({ key -> value(f, key) }, point.latitude(), point.longitude(), zoom) ?: continue
-        val px = map.projection.toScreenLocation(LatLng(c.lat, c.lon))
-        val at = At(px.x / density, px.y / density)
-        if (!readable(at, pillWidth(null, c.name), w, h, covers, density)) continue
-        val id = String.format(Locale.ROOT, "%s@%.3f,%.3f", c.raw, c.lat, c.lon)
-        if (seen.add(id)) base += TownInView(id, c.name, c.lat, c.lon, c.order) to at
-      }
+    return sources.flatMap { (sourceId, sourceLayer) ->
+      val found = style.getSourceAs<VectorSource>(sourceId)?.querySourceFeatures(arrayOf(sourceLayer), if (sourceLayer == PLACES) TOWN_PLACES else null).orEmpty()
+      found.mapNotNull { f -> (f.geometry() as? Point)?.let { candidate({ key -> value(f, key) }, it.latitude(), it.longitude()) } }
     }
-    val bounds = map.projection.visibleRegion.latLngBounds
-    val box = GeoBox(bounds.longitudeWest, bounds.latitudeSouth, bounds.longitudeEast, bounds.latitudeNorth)
-    val project: (Double, Double) -> At = { lat, lon ->
-      val px = map.projection.toScreenLocation(LatLng(lat, lon))
-      At(px.x / density, px.y / density)
-    }
-    return select(base, extraPlaces, zoom, box, project, w, h, covers, density)
   }
 
   /** The pills as GeoJSON: each one's picture, its town (to open its sheet when touched) and its order (MapLibre keeps the first). */
@@ -381,8 +255,15 @@ internal object TownPillArt {
 
   private val medium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
-  fun draw(town: TownInView, r: TownReading, mark: PlaceMark?, density: Float, densityDpi: Int): Bitmap {
+  /** The picture of a pill; of the name alone, where the pill will have it, while its weather is not read ([r] null). */
+  fun draw(town: TownInView, r: TownReading?, mark: PlaceMark?, density: Float, densityDpi: Int): Bitmap {
     val d = density
+    val namePaint = paint(11.5f * d, medium, INK)
+    val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
+    val nameW = namePaint.measureText(name)
+    val m = MARGIN * d
+    val height = ceil((PILL + 1 + NAME) * d + 2 * m).toInt()
+    if (r == null) return blank(nameW + 2 * m, height, densityDpi).also { name(Canvas(it), name, nameW, namePaint, it.width, d) }
     val temp = paint(15f * d, Typeface.DEFAULT_BOLD, P.temperature(r.temp).toArgb())
     val tempText = Units.deg(r.temp)
     val low = r.tempMin?.let { paint(12f * d, medium, P.temperature(it).copy(alpha = 0.9f).toArgb()) to Units.deg(it) }
@@ -396,15 +277,8 @@ internal object TownPillArt {
     low?.let { (p, s) -> pillW += 3 * d + p.measureText(s) }
     rain?.let { (p, s) -> pillW += part + p.measureText(s) }
     wind?.let { (p, s) -> pillW += part + p.measureText(s) }
-    val namePaint = paint(11.5f * d, medium, INK)
-    val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
-    val nameW = namePaint.measureText(name)
-    val inner = max(pillW, nameW)
-    val m = MARGIN * d
-    val width = ceil(inner + 2 * m).toInt()
-    val height = ceil((PILL + 1 + NAME) * d + 2 * m).toInt()
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    bitmap.density = densityDpi
+    val bitmap = blank(max(pillW, nameW) + 2 * m, height, densityDpi)
+    val width = bitmap.width
     val canvas = Canvas(bitmap)
     val left = (width - pillW) / 2
     val top = m
@@ -432,12 +306,19 @@ internal object TownPillArt {
       glyph(canvas, ARROW, 16f, 16f, x, cy, d, p.color, r.windDeg?.let { TownWeather.windStep(it) + 180f })
       write(canvas, s, p, x + 11 * d, cy)
     }
-    // The name under the pill, haloed to read on any background.
-    val nameY = top + (PILL + 1) * d + NAME * d / 2 - (namePaint.ascent() + namePaint.descent()) / 2
-    val nameX = (width - nameW) / 2
-    canvas.drawText(name, nameX, nameY, TextPaint(namePaint).apply { color = SURFACE; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
-    canvas.drawText(name, nameX, nameY, namePaint)
+    name(canvas, name, nameW, namePaint, width, d)
     return bitmap
+  }
+
+  private fun blank(width: Float, height: Int, densityDpi: Int): Bitmap =
+    Bitmap.createBitmap(ceil(width).toInt(), height, Bitmap.Config.ARGB_8888).apply { density = densityDpi }
+
+  /** The [name] under the pill, in the middle of the picture, haloed to read on any background. */
+  private fun name(canvas: Canvas, name: String, nameW: Float, paint: TextPaint, width: Int, d: Float) {
+    val y = (MARGIN + PILL + 1) * d + NAME * d / 2 - (paint.ascent() + paint.descent()) / 2
+    val x = (width - nameW) / 2
+    canvas.drawText(name, x, y, TextPaint(paint).apply { color = SURFACE; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
+    canvas.drawText(name, x, y, paint)
   }
 
   /** The band of a beach or of a ski area over the left end of its [pill], [width] dp wide, with what [mark] says of the place. */

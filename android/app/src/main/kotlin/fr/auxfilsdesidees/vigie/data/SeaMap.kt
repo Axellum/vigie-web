@@ -601,6 +601,12 @@ class SeaMapReader(
   /** The high and low waters of the ports, the gauges and the coefficients (`/data/tide-ports.json`), on the site: one answer for all. */
   suspend fun tidePorts(): TidePortsData = TidePorts.parse(fetch("$siteUrl/data/tide-ports.json"))
 
+  /** The weather « now » of every town of the site's list, in one answer (about 70 kB); an [Exception] when it cannot be read. */
+  suspend fun townsNow(): Map<TownCell, TownNowRow> {
+    val text = fetch("$siteUrl/data/towns-now.json")
+    return onDisk { TownWeather.summary(text) }
+  }
+
   /** The weather of the towns' [cells] (at most [TownWeather.PER_REQUEST]), on the site: never `/v1/points` from the phone. */
   suspend fun towns(cells: List<TownCell>): TownsAnswer {
     val text = fetch(TownWeather.url(siteUrl, cells))
