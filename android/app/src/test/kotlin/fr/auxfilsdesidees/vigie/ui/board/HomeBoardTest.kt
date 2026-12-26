@@ -544,9 +544,9 @@ class HomeBoardTest {
     // Friday 27/11/2026 at the place; the night of the 26th is gone.
     fun line(vararg mm: Pair<String, Double>, shown: Int = 14) =
       HomeBoard.heavyNightLine(point(days = days(30.0).map { d -> d.copy(heavyNightMm = mm.toMap()[d.date]) }), now, shown)
-    assertEquals("Forte pluie dans la nuit de mardi à mercredi, environ 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals("Nuit pluvieuse de mardi à mercredi, environ 11${nb}mm", line("2026-12-01" to 11.2))
     assertEquals(
-      "Forte pluie dans les nuits de vendredi à samedi (environ 3${nb}mm), de dimanche à lundi (environ 14${nb}mm) et de mardi à mercredi (environ 11${nb}mm)",
+      "Nuits pluvieuses de vendredi à samedi (environ 3${nb}mm), de dimanche à lundi (environ 14${nb}mm) et de mardi à mercredi (environ 11${nb}mm)",
       line(today to 2.5, "2026-11-29" to 14.0, "2026-12-01" to 11.2),
     )
     assertNull(line())

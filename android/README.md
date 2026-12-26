@@ -87,7 +87,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   over a whole day, the hours of sunshine under the icon), each column tinted by its sky (« Lueur »: a day's share of
   sunshine over its daylight when the answer gives it). The icons are the card's SVG, copied by
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
-  line also reads, come from another answer the app does not read yet. Under the days, a line says the heavy rains of their
+  line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
   nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods

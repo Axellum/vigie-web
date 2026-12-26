@@ -873,7 +873,7 @@ object HomeBoard {
 
   /**
    * The line under the days that tells the heavy rains of their nights, among the [shown] first days from today, as the site does:
-   * « Forte pluie dans la nuit de mardi à mercredi, environ 11 mm », the nights one after the other when there are several; null
+   * « Nuit pluvieuse de mardi à mercredi, environ 11 mm », the nights one after the other when there are several; null
    * without one. The two days are always named, never « cette nuit », which reads as the night just gone in the morning.
    */
   fun heavyNightLine(p: PointNow, now: Long, shown: Int = Int.MAX_VALUE): String? {
@@ -887,11 +887,11 @@ object HomeBoard {
       }
     if (nights.isEmpty()) return null
     nights.singleOrNull()?.let { (night, mm) ->
-      return Lang.pick("Forte pluie dans la nuit $night, environ $mm", "Heavy rain on the night of $night, about $mm")
+      return Lang.pick("Nuit pluvieuse $night, environ $mm", "Rainy night from $night, about $mm")
     }
     val each = nights.map { (night, mm) -> Lang.pick("$night (environ $mm)", "$night (about $mm)") }
     val list = each.dropLast(1).joinToString(", ") + Lang.pick(" et ", " and ") + each.last()
-    return Lang.pick("Forte pluie dans les nuits $list", "Heavy rain on the nights of $list")
+    return Lang.pick("Nuits pluvieuses $list", "Rainy nights: $list")
   }
 
   /** « 24 h · heure par heure », « 72 h · par 2 h » (« hour by hour », « every 2 h »): the title of the hours, [space] before « h ». */
