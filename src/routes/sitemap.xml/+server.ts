@@ -3,8 +3,8 @@ import { countryPaths, placePaths, sitemapXml, STATIC_PATHS } from '#lib/seo.js'
 import { worthSearching } from '#lib/sea/places.js';
 import {
 	ApiError,
-	getActivitiesOverview,
 	getNamedPlaces,
+	getSurfSpots,
 	servedCodes,
 	SHORT_CACHE_CONTROL
 } from '#lib/server/vigie.js';
@@ -26,9 +26,9 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 	// The places of the coast are all there or none: a list cut short is not kept, nor one that cannot be told from the spots.
 	let places: string[] = [];
 	try {
-		const [named, overview] = await Promise.all([getNamedPlaces(), getActivitiesOverview(null)]);
-		places = named.value.filter((p) => worthSearching(p, overview.value.spots)).map((p) => p.id);
-		known &&= !named.stale && !overview.stale;
+		const [named, surf] = await Promise.all([getNamedPlaces(), getSurfSpots()]);
+		places = named.value.filter((p) => worthSearching(p, surf.value.spots)).map((p) => p.id);
+		known &&= !named.stale && !surf.stale && surf.value.spots.length > 0;
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 		known = false;

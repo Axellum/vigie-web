@@ -8,7 +8,8 @@ import {
 	NEARBY_KM,
 	type SeaPlaceAnswer,
 	type SeaPlaceList,
-	waterAround
+	waterAround,
+	worthSearching
 } from '#lib/sea/places.js';
 import {
 	ApiError,
@@ -16,6 +17,7 @@ import {
 	getActivitiesOverview,
 	getSeaPlace,
 	getSeaPlaces,
+	getSurfSpots,
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
@@ -57,7 +59,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const answer: SeaPlaceAnswer = found.value;
 	const at = { lat: answer.place.lat, lon: answer.place.lon };
 
-	const [overview, rare, common, tides] = await Promise.all([
+	const [overview, rare, common, spots, tides] = await Promise.all([
 		settled(getActivitiesOverview(null)),
 		settled(
 			getSeaPlaces({
@@ -74,15 +76,16 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 				limit: MAX_PAGE
 			})
 		),
+		settled(getSurfSpots()),
 		within(settled(getTides(at.lat, at.lon)), TIDE_WAIT_MS)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
-	const failed = !seaOverview || lists.length < 2 || tides === undefined;
+	const failed = !seaOverview || lists.length < 2 || !spots || tides === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
-	const copy = pageCopy(found, overview, rare, common, tides);
+	const copy = pageCopy(found, overview, rare, common, spots, tides);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -92,6 +95,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		id: params.id,
 		place: answer.place,
+		// Only a page known to say little of its own is kept from search engines: when the spots did not answer, nothing changes.
+		unlisted: worthSearching(answer.place, spots?.value.spots) === false,
 		built: answer.built,
 		licence: answer.licence,
 		attribution: answer.attribution,

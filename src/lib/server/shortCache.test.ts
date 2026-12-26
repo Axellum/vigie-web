@@ -26,7 +26,7 @@ const read = {
 	getEclipseMap: vi.fn(),
 	servedCodes: vi.fn(),
 	getNamedPlaces: vi.fn(),
-	getActivitiesOverview: vi.fn(),
+	getSurfSpots: vi.fn(),
 	getHazards: vi.fn()
 };
 vi.mock('#lib/server/vigie.js', async (importOriginal) => {
@@ -41,7 +41,7 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 		getEclipseMap: (date: string) => read.getEclipseMap(date),
 		servedCodes: () => read.servedCodes(),
 		getNamedPlaces: () => read.getNamedPlaces(),
-		getActivitiesOverview: () => read.getActivitiesOverview(),
+		getSurfSpots: () => read.getSurfSpots(),
 		getHazards: () => read.getHazards()
 	};
 });
@@ -91,7 +91,7 @@ beforeEach(() => {
 	);
 	read.servedCodes.mockResolvedValue(['FR']);
 	read.getNamedPlaces.mockResolvedValue(cached([BEACH]));
-	read.getActivitiesOverview.mockResolvedValue(cached(SPOTS));
+	read.getSurfSpots.mockResolvedValue(cached(SPOTS));
 	read.getHazards.mockResolvedValue(cached({ items: [], attribution: null }));
 });
 
@@ -145,11 +145,13 @@ describe('a page made without the API, or from an old copy, is kept 30 s', () =>
 		read.getNamedPlaces.mockResolvedValue(cached([BEACH, { ...BEACH, id: 'bathing-far-0001', lat: 43.5 }]));
 		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 1 });
 		// Without the spots, no place can be told worth a search result: none is listed, and the answer is not kept.
-		read.getActivitiesOverview.mockImplementation(down);
+		read.getSurfSpots.mockImplementation(down);
 		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
-		read.getActivitiesOverview.mockResolvedValue(cached(SPOTS, true));
+		read.getSurfSpots.mockResolvedValue(cached({ spots: [] }));
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
+		read.getSurfSpots.mockResolvedValue(cached(SPOTS, true));
 		expect(await sitemap()).toEqual({ cache: SHORT, places: 1 });
-		read.getActivitiesOverview.mockResolvedValue(cached(SPOTS));
+		read.getSurfSpots.mockResolvedValue(cached(SPOTS));
 		read.servedCodes.mockResolvedValue([]);
 		expect((await sitemap()).cache).toBe(SHORT);
 	});

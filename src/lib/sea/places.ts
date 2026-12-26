@@ -3,7 +3,7 @@
 // what a place is and where, never whether it can be used today. This file only reads its answer and puts it in words' order; a
 // value the API did not give is left out, never guessed. Nothing here is for safety.
 import { distanceKm } from '../near';
-import type { SeaRow, SeaSpot } from './overview';
+import type { SeaRow } from './overview';
 
 export const PLACE_TYPES = ['port', 'slipway', 'anchorage', 'dive', 'bathing'] as const;
 export type PlaceType = (typeof PLACE_TYPES)[number];
@@ -145,13 +145,20 @@ export const SEARCH_SPOT_KM = 5;
  * Whether the page of a place is one to offer to a search engine: the place has a name, the catalogue knows something of its own
  * about it (the class of the water of a bathing site, the uses of a port), and a judged spot is on the same shore, so that "should
  * you go today" has an answer there. The other pages say little that their neighbours do not; they stay open to every visitor.
+ * `spots` is the fixed list of the spots (`getSurfSpots`), not their verdicts of the day, which leave out a spot without a
+ * forecast. Null when it is not known (no list, or an empty one): the caller then takes nothing away from a named place.
  */
-export function worthSearching(place: SeaPlace, spots: readonly Pick<SeaSpot, 'lat' | 'lon'>[]): boolean {
+export function worthSearching(
+	place: SeaPlace,
+	spots: readonly { lat: number; lon: number }[] | null | undefined
+): boolean | null {
+	if (!hasName(place)) return false;
+	if (!spots?.length) return null;
 	const known =
 		place.type === 'bathing'
 			? place.quality != null && place.quality !== 'unclassified'
 			: Boolean(place.uses?.length);
-	return hasName(place) && known && spots.some((spot) => distanceKm(place, spot) <= SEARCH_SPOT_KM);
+	return known && spots.some((spot) => distanceKm(place, spot) <= SEARCH_SPOT_KM);
 }
 
 /** What can be asked of the catalogue: any of these, none of them required. */

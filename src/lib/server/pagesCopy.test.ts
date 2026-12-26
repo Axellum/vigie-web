@@ -283,6 +283,18 @@ const MORE: [string, Case][] = [
 	['tv', { url: () => '/tv', what: 'without a spot', old: 'no-cache' }],
 	// The surf spots without the overview: the plain list of the spots.
 	['surf', { url: () => '/surf', what: 'without the overview', down: 'getSurfOverview' }],
+	// A place kept from search engines, when the list of the spots does not answer: nothing is taken out of their index then.
+	[
+		'sea/places/[id]',
+		{
+			url: () => '/sea/places/dive-pytheas-ffa1',
+			params: () => ({ id: 'dive-pytheas-ffa1' }),
+			what: 'without the spots',
+			down: 'getSurfSpots',
+			gives: { unlisted: false },
+			own: overviewNote
+		}
+	],
 	// A wind range of the kite that cannot be asked for (the share of the day is used up): the default one.
 	[
 		'sea/[[activity=activity]]',

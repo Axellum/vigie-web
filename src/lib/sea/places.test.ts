@@ -232,7 +232,13 @@ describe('the pages offered to search engines', () => {
 		expect(worthSearching({ ...beach, quality: 'unclassified' }, spots)).toBe(false);
 		expect(worthSearching({ ...port, uses: null }, spots)).toBe(false);
 		expect(worthSearching({ ...port, uses: [] }, spots)).toBe(false);
-		expect(worthSearching(beach, [])).toBe(false);
+	});
+
+	it('are not decided when the spots are not known, except for a place without a name', () => {
+		for (const unknown of [null, undefined, []]) {
+			expect(worthSearching(beach, unknown)).toBeNull();
+			expect(worthSearching({ ...beach, name: null }, unknown)).toBe(false);
+		}
 	});
 });
 
