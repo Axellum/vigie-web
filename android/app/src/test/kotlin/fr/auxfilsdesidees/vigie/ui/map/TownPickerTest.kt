@@ -53,16 +53,18 @@ class TownPickerTest {
   }
 
   @Test
-  fun `the pills as GeoJSON, their town and order with them`() {
+  fun `the pills as GeoJSON, their town with them, in the order given`() {
     val town = TownInView("Carnac@47.584,-3.078", "Carnac", 47.584, -3.078, 1_010_990.0)
     val json = Json.parseToJsonElement(TownPicker.features(listOf(TownPill(town, TownReading("couvert", 13.2, null, 0.5, 47.2, 184.0, true))))) as JsonObject
     val f = (json["features"] as JsonArray).single() as JsonObject
     val p = f["properties"] as JsonObject
     assertEquals("Carnac", p["name"]!!.jsonPrimitive.content)
     assertEquals("vigie-town:couvert:13:-:0,5:47:185:Carnac", p["image"]!!.jsonPrimitive.content)
-    assertEquals("1010990.0", p["order"]!!.jsonPrimitive.content)
     assertEquals("[-3.078,47.584]", (f["geometry"] as JsonObject)["coordinates"].toString())
     // Its weather not read yet: the picture of its name alone.
     assertEquals(true, "\"image\":\"vigie-town-name:Carnac\"" in TownPicker.features(listOf(TownPill(town, null))))
+    // MapLibre places them in that order, the first to come in first.
+    val both = TownPicker.features(listOf(TownPill(town.copy(name = "Vannes"), null), TownPill(town, null)))
+    assertEquals(true, both.indexOf("Vannes") < both.indexOf("vigie-town-name:Carnac"))
   }
 }

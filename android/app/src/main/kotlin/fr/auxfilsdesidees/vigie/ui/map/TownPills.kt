@@ -152,7 +152,7 @@ internal object TownPicker {
     }
   }
 
-  /** The pills as GeoJSON: each one's picture, its town (to open its sheet when touched) and its order (MapLibre keeps the first). */
+  /** The pills as GeoJSON: each one's picture and its town (to open its sheet when touched), the first to come in first. */
   fun features(pills: List<TownPill>): String =
     JsonObject(
         mapOf(
@@ -171,7 +171,6 @@ internal object TownPicker {
                           "name" to JsonPrimitive(p.town.name),
                           "lat" to JsonPrimitive(p.town.lat),
                           "lon" to JsonPrimitive(p.town.lon),
-                          "order" to JsonPrimitive(p.town.order),
                           "kind" to JsonPrimitive(p.town.kind.wire),
                           "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
                           "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)),
