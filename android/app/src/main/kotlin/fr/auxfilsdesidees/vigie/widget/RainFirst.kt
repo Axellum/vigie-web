@@ -243,7 +243,7 @@ object RainFirst {
       lead,
       big,
       tail,
-      notes = if (raining) listOfNotNull(peakNote) else listOfNotNull(peakNote, endNote.takeIf { said?.marginMin == null }),
+      notes = if (raining) listOfNotNull(peakNote) else listOfNotNull(tail.takeIf { said?.marginMin != null }, peakNote, endNote.takeIf { said?.marginMin == null }),
       bars = hour.map { it.r },
       marks = marks,
       wet = true,

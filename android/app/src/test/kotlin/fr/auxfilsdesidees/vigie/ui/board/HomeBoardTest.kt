@@ -220,6 +220,8 @@ class HomeBoardTest {
     val t = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.3, 0.7)), now)!!
     assertEquals("Quelques gouttes possibles dans l’heure" to "", t.head to t.sub)
     assertNull(t.window)
+    // Shorter on a widget, as the site's.
+    assertEquals("Quelques gouttes possibles", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.3, 0.7)), now, clock = true)!!.head)
     val st = ShortTerm(15, listOf(ShortStep(hour + 900, null, "snow")))
     assertEquals("Quelques flocons possibles dans l’heure", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5), shortTerm = st), now)!!.head)
   }
@@ -230,6 +232,12 @@ class HomeBoardTest {
     assertEquals(listOf(15, 15, 20, 20, 30, 30), listOf(1, 3, 4, 7, 8, 11).map { at(it).marginMin })
     assertEquals(listOf(5, 15, 20, 35, 40, 55), listOf(1, 3, 4, 7, 8, 11).map { at(it).minutes })
     assertEquals("probable de 12${nb}h${nb}29 à 13${nb}h${nb}29", at(8).window(now, 3600))
+  }
+
+  @Test
+  fun `the margins change after 16 and 36 minutes`() {
+    fun margin(min: Int) = HomeBoard.rainSaid(point(hours(), rain = RainNowcast(5, List(4) { 0.0 }, listOf(0.0, 1.0), now + min * 60L - 300)), now)!!.marginMin
+    assertEquals(listOf(15, 20, 20, 30), listOf(16, 17, 36, 37).map(::margin))
   }
 
   @Test

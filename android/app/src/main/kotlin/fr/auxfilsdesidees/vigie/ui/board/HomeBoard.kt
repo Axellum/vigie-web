@@ -573,7 +573,9 @@ object HomeBoard {
     val wet = hour.filter { it.r > 0 && (said?.marginMin == null || it.at >= said.at) }
     val snow = first >= 0 && kindAt(p, now, said?.at ?: now) in SNOWY
     var head =
-      if (said?.light == true) (if (snow) Lang.pick("Quelques flocons", "A few flakes") else Lang.pick("Quelques gouttes", "A few drops")) + Lang.pick(" possibles dans l’heure", " possible within the hour")
+      if (said?.light == true) (if (snow) Lang.pick("Quelques flocons", "A few flakes") else Lang.pick("Quelques gouttes", "A few drops")) +
+        // A widget has no room for the hour: the short words of the site's small widget.
+        (if (clock) Lang.pick(" possibles", " possible") else Lang.pick(" possibles dans l’heure", " possible within the hour"))
       else if (clock && said != null) (if (snow) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")) + Lang.pick(" vers ", " around ") + hm(said.at, p.utcOffsetS)
       else if (Lang.en) when {
         first < 0 -> if (p.rainSoon?.halfHour == true) "No rain in the next half hour" else "No rain in the next hour"

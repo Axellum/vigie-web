@@ -67,12 +67,20 @@ class RainFirstTest {
   fun `a shower to come is said by about when it starts, its margin and its strength, never its end`() {
     val l = RainFirst.rain(view(rates(0.0, 0.0, .4, 1.1, 2.4, 9.0, 3.6, 2.1, .9, .3)))
     assertEquals(listOf("Pluie vers", "16 h", "± 15 min"), l.words())
-    assertEquals(listOf("pluie forte"), l.notes.map { it.plain() })
+    assertEquals(listOf("± 15 min", "pluie forte"), l.notes.map { it.plain() })
     assertEquals(listOf("maint.", "16 h 15", "16 h 45"), l.marks.map { it.text.plain() })
     assertTrue(l.wet)
     assertEquals(12, l.bars.size)
     // Drawn again when the drops before it start, at 15:55.
     assertEquals(now + 600, l.turns)
+  }
+
+  @Test
+  fun `a rain to come by quarter hours keeps its end, the margin is not known there`() {
+    val v = view(null)
+    val l = RainFirst.rain(v.copy(point = v.point.copy(rainSoon = RainNowcast(15, listOf(0.0, 0.0, 0.9, 0.0), null, now))))
+    assertEquals(listOf("Pluie vers", "16 h 15", "jusqu’à 16 h 30"), l.words())
+    assertEquals(listOf("modérée à 16 h 15", "finie à 16 h 30"), l.notes.map { it.plain() })
   }
 
   @Test
