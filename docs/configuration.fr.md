@@ -311,7 +311,9 @@ point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un li
 un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier, sauf celui dont l'appli dit qu'il suit le
 téléphone et qu'il a bougé (`moved: true`) : ce qui est en cours à son nouveau point est signalé une fois, moins ce que le
 téléphone a déjà reçu ou avait en silence quand la cloche de ce lieu a été allumée. Ce qui a été envoyé à un téléphone est
-effacé au bout d'un jour, et les vigilances emportées du point quitté un jour après leur fin. Une adresse peut enregistrer 30 nouveaux téléphones par heure ;
+effacé au bout d'un jour, et les vigilances emportées du point quitté un jour après leur fin. Une adresse peut enregistrer 30 nouveaux téléphones par heure
+(une adresse IPv6 compte par son /64), et 60 en 24 heures, 20 une fois la moitié des places prises, un téléphone
+retiré rendant sa place (une adresse IPv6 par son /56, et un /48 entier comme trois) ;
 `VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60 jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
 
 ### L'appli liée à un compte
