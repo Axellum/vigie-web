@@ -831,7 +831,7 @@ export class RouteFamily {
 			const basePoints = this.plan.points;
 			const timed =
 				next === 'foot'
-					? applyHikingTiming(basePoints, this.pace)
+					? this.#walkTimes(basePoints)
 					: { points: basePoints, totalDurationS: this.plan.nominalDurationS };
 			const samples = sampleRoute(timed.points, timed.totalDurationS, next);
 			this.plan = {
@@ -850,26 +850,32 @@ export class RouteFamily {
 		}
 	}
 
+	/** The times of a walk along `points` as it is chosen now: its pace, and the breaks and the brisk pace of the hiking mode. */
+	#walkTimes(points: readonly RoutePoint3D[]): { points: RoutePoint3D[]; totalDurationS: number } {
+		const preset = this.hikingPreset;
+		if (this.includeBreaks) return applyHikingTimingWithBreaks(points, { preset });
+		if (this.hiking && preset === 'brisk') {
+			return applyHikingTimingWithBreaks(points, { preset, shortBreakEveryS: 0, summitBreakS: 0 });
+		}
+		return applyHikingTiming(points, this.pace);
+	}
+
+	/** `plan`, a walk, with the times chosen now. */
+	#timedWalk(plan: PlannedRouteResponse): PlannedRouteResponse {
+		const timed = this.#walkTimes(plan.points);
+		const nominalDurationS = Math.max(1, timed.totalDurationS);
+		return {
+			...plan,
+			points: timed.points,
+			nominalDurationS,
+			samples: sampleRoute(timed.points, nominalDurationS, 'foot')
+		};
+	}
+
 	#retimeFootPlan(): void {
 		// The path shown can still be a car's or a bike's, until the walk is computed: its times are not a walker's.
 		if (this.profile !== 'foot' || this.plan?.profile !== 'foot') return;
-		const preset = this.hikingPreset;
-		const timed = this.includeBreaks
-			? applyHikingTimingWithBreaks(this.plan.points, { preset })
-			: this.hiking && preset === 'brisk'
-				? applyHikingTimingWithBreaks(this.plan.points, {
-						preset: 'brisk',
-						shortBreakEveryS: 0,
-						summitBreakS: 0
-					})
-				: applyHikingTiming(this.plan.points, this.pace);
-		const totalDurationS = Math.max(1, timed.totalDurationS);
-		this.plan = {
-			...this.plan,
-			points: timed.points,
-			nominalDurationS: totalDurationS,
-			samples: sampleRoute(timed.points, totalDurationS, 'foot')
-		};
+		this.plan = this.#timedWalk(this.plan);
 		this.#resetTerrain10m(this.terrain10mOn);
 		void this.fetchWeather();
 	}
@@ -1054,7 +1060,8 @@ export class RouteFamily {
 			}
 			const planned = (await res.json()) as PlannedRouteResponse;
 			if (ticket !== this.#planTicket) return;
-			this.plan = planned;
+			// The server knows only the pace asked: another can have been chosen meanwhile, and the breaks are added here.
+			this.plan = planned.profile === 'foot' ? this.#timedWalk(planned) : planned;
 			this.#pathStops = stops;
 			this.planStatus = 'ok';
 			this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
@@ -1119,7 +1126,7 @@ export class RouteFamily {
 			let points = parsed.track;
 			let totalDurationS = Math.max(1, points.at(-1)?.offsetS ?? 60);
 			if (this.profile === 'foot') {
-				const hiking = applyHikingTiming(points, this.pace);
+				const hiking = this.#walkTimes(points);
 				points = hiking.points;
 				totalDurationS = Math.max(1, hiking.totalDurationS);
 			}
