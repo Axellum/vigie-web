@@ -106,9 +106,14 @@ test('the rain of the hour waits for the next rain when the radar measures none 
 	await at(page);
 	await page.goto('/home?lang=fr#48.692,6.184,50');
 	const rain = page.getByRole('region', { name: 'Pluie dans l’heure' });
-	await expect(rain.locator('p.head')).toHaveText(/^Pluie dans 37 min\s+·\s+jusqu’à 0,8\smm\/h$/, {
+	await expect(rain.locator('p.head')).toHaveText(/^Pluie dans environ 40 min\s+·\s+jusqu’à 0,8\smm\/h$/, {
 		timeout: 15_000
 	});
+	// When it is likely to start, in words and as a band behind the bars.
+	await expect(rain.locator('p.when-words')).toHaveText(
+		/^probable entre \d{1,2}.h.\d{2} et \d{1,2}.h.\d{2}, durée incertaine$/
+	);
+	await expect(rain.locator('rect.when')).toHaveCount(1);
 });
 
 // Under snow the head says it snows, as on the card: the weather of the hour of that rain is snow (code 73, « Neige modérée »).

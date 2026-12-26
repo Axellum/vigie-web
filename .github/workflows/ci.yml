@@ -212,3 +212,7 @@ jobs:
               -v "$PWD/deploy/vps/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/sites:/etc/caddy/sites:ro" \
               vigie-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
+      - name: Run it, and look for a visitor in its log and in its metrics
+        run: |
+          node deploy/vps/caddy/check-log.mjs docker run --rm --network host \
+            -v "$PWD/deploy/vps/Caddyfile:/etc/caddy/Caddyfile:ro" vigie-caddy

@@ -162,10 +162,15 @@ account of an address: found when it exists, opened the first time within the li
 becomes the account's own, proven (a code received, or Google saying it has checked it), one account per address
 (migration `016_email_sign_in`).
 
-- **A code by e-mail** (`src/lib/server/emailCodes.ts`): 6 digits, valid 10 minutes, 5 tries, once; a new code replaces
-  the one before; only a fingerprint is kept, for a day. The page answers "a code was sent" whether the address has an
-  account or not. Limits: 5 codes an hour to an address, 10 asked and 30 typed an hour from a network address, and a
-  ceiling a day for the whole site.
+- **A code by e-mail** (`src/lib/server/emailCodes.ts`): 6 digits, valid 10 minutes, 5 tries, once, on the page that asked
+  for it (another code asked for the same address leaves it alone); only a fingerprint is kept, for a day. The page answers
+  "a code was sent" whether the address has an account or not. Limits:
+  - for a network address: 30 codes typed an hour; and, an IPv6 address counted by its /56, 10 requests an hour and 40 codes
+    a day, 5 once half of the site's day is used; for one e-mail address, 5 codes an hour and 8 a day, counted afresh once
+    a code is typed right;
+  - for an e-mail address, whoever asks: 20 codes a day left unused, and a single try a code, not 5, once those codes had
+    10 wrong ones in 24 hours;
+  - for the whole site: `VIGIE_MAILS_PER_DAY`.
 - **Continue with Google** (`src/lib/server/google.ts`): a link to Google's page and back (OAuth code flow with PKCE), no
   script of Google's on the site's pages. Only `openid email` is asked for. The identity token is checked on the server:
   Google's signature, the issuer, the site's client id as audience, the nonce of the sign-in, and `email_verified`.

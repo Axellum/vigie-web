@@ -26,6 +26,7 @@
 		rainHeadOf,
 		ratedPeak,
 		stepHeight,
+		windowSpan,
 		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
@@ -61,11 +62,19 @@
 	const RAIN_W = 340,
 		RAIN_H = 42;
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, now);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	const headOf = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(headOf && tr(headOf.key, { minutes: headOf.minutes ?? 0 }));
+	// When that rain is likely to start, in words and as a band behind the bars.
+	const rainWhen = $derived.by(() => {
+		const r = headOf?.window;
+		if (!r) return null;
+		const to = f.hour(r.to, w?.utcOffsetS);
+		return r.fromNow
+			? tr('towns.rainFromNow', { to })
+			: tr('towns.rainBetween', { from: f.hour(r.from, w?.utcOffsetS), to });
 	});
 	const peak = $derived(ratedPeak(bars));
+	const span = $derived(windowSpan(bars, headOf?.window, RAIN_W));
 
 	// --- the wind on a compass: the arrow goes where the wind blows
 	const windTo = $derived(c?.windDeg == null ? null : (c.windDeg + 180) % 360);
@@ -180,8 +189,13 @@
 								>{after}</span
 							>{/if}
 					</p>{/if}
+				{#if rainWhen}<p class="s">{rainWhen}</p>{/if}
 				<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="rain" aria-hidden="true">
 					<rect width={RAIN_W} height={RAIN_H} rx="5" class="well" />
+					{#if span}
+						<rect class="when" x={span.x} width={span.width} height={RAIN_H} rx="4" />
+						<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+					{/if}
 					{#each bars as b, i (b.at)}
 						{@const bw = RAIN_W / bars.length}
 						{@const h = stepHeight(b, RAIN_H - 4)}
@@ -493,6 +507,14 @@
 	}
 	.well {
 		fill: var(--bg);
+	}
+	/* When the rain announced is likely to start: a band behind the bars, in the ink of the page, never a colour of rain. */
+	.when {
+		fill: var(--muted);
+		opacity: 0.16;
+	}
+	.when-top {
+		fill: var(--muted);
 	}
 	.lbl {
 		font-size: 10.5px;

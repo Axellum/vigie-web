@@ -25,8 +25,11 @@ function groupsOf(address: string): number[] | null {
 	return groups.some(Number.isNaN) ? null : groups;
 }
 
-/** The address a per-address limit counts: an IPv4 address as it is, an IPv6 address as its /64. */
-export function addressKey(address: string): string {
+/**
+ * The address a per-address limit counts: an IPv4 address as it is, an IPv6 address as its /64, or as its /56 for a limit
+ * that counts a whole subscription (an operator often gives a home 256 /64).
+ */
+export function addressKey(address: string, prefix: 64 | 56 = 64): string {
 	const text = address.trim().toLowerCase();
 	if (!text.includes(':')) return text;
 	const groups = groupsOf(text.replace(/^\[|\]$/g, '').split('%')[0]);
@@ -36,8 +39,9 @@ export function addressKey(address: string): string {
 	if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
 		return [groups[6] >> 8, groups[6] & 255, groups[7] >> 8, groups[7] & 255].join('.');
 	}
+	if (prefix === 56) groups[3] &= 0xff00;
 	return `${groups
 		.slice(0, 4)
 		.map((g) => g.toString(16))
-		.join(':')}::/64`;
+		.join(':')}::/${prefix}`;
 }

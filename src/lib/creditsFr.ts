@@ -59,6 +59,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// gdacs
 	'Global Disaster Alert and Coordination System, GDACS (https://www.gdacs.org). GDACS alerts are automatic and do not replace official warnings':
 		'Global Disaster Alert and Coordination System, GDACS (https://www.gdacs.org). Les alertes du GDACS sont automatiques et ne remplacent pas les vigilances officielles',
+	// geo_communes
+	'Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, read on 2026-12-26':
+		'Communes : API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, lue le 26/12/2026',
 	// georisques
 	'Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, radon potential, seismic zoning, exposure to the clays and classified installations, as read on the date of the answer; the Seveso counts and distances are calculated by Vigie':
 		'Source : Géorisques (https://www.georisques.gouv.fr, BRGM pour l’État, Licence Ouverte 2.0), rapport des risques de la position, potentiel radon, zonage sismique, exposition aux argiles et installations classées, tels que lus à la date de la réponse ; les nombres et les distances des sites Seveso sont calculés par Vigie',

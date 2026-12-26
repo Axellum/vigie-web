@@ -2,6 +2,7 @@
 // read from OpenStreetMap, the Sandre and the bathing results of the Ministry of Health. A catalogue, not a forecast: the API says
 // what a place is and where, never whether it can be used today. This file only reads its answer and puts it in words' order; a
 // value the API did not give is left out, never guessed. Nothing here is for safety.
+import { distanceKm } from '../near';
 import type { SeaRow } from './overview';
 
 export const PLACE_TYPES = ['port', 'slipway', 'anchorage', 'dive', 'bathing'] as const;
@@ -22,6 +23,8 @@ export interface SeaPlace {
 	/** The nearest named locality, worked out by Vigie (most slipways and anchorages have no name of their own). */
 	near: string | null;
 	commune: string | null;
+	/** The INSEE code of the commune of a bathing site, at the head of its reference in the source; absent for the other kinds. */
+	communeCode?: string;
 	lat: number;
 	lon: number;
 	/** From the point asked about, when one was (nearest first). */
@@ -76,6 +79,7 @@ export function placeFromApi(raw: unknown): SeaPlace | null {
 	const lat = num(p.lat);
 	const lon = num(p.lon);
 	if (!id || !isPlaceType(p.type) || lat == null || lon == null) return null;
+	const code = p.type === 'bathing' ? /^(\d{5}|2[AB]\d{3})\//.exec(str(p.ref) ?? '')?.[1] : undefined;
 	const uses = list(p.uses).filter((u): u is Use => USES.includes(u as Use));
 	return {
 		id,
@@ -83,6 +87,7 @@ export function placeFromApi(raw: unknown): SeaPlace | null {
 		name: str(p.name),
 		near: str(p.near),
 		commune: str(p.commune),
+		...(code ? { communeCode: code } : {}),
 		lat,
 		lon,
 		distanceKm: num(p.distance_km),
@@ -137,6 +142,51 @@ export function placeAnswerFromApi(raw: unknown): SeaPlaceAnswer | null {
 /** A place has a name of its own, which a search engine can show: the others ("slipway near Saint-Malo") are not worth a result. */
 export const hasName = (place: SeaPlace): boolean => place.name != null;
 
+/** Two bathing sites whose commune has the same name are of the same commune up to this distance; farther, they are two communes
+ *  with one name (Saint-Pierre in Martinique and in La Réunion). */
+export const COMMUNE_KM = 50;
+
+/**
+ * The one page of each commune offered to search engines, as ids: the pages of the bathing sites of a town repeat each other, so one
+ * stands for them. It is the most central site: the one whose distances to the others add up to the least (to a metre; the first id
+ * when two are equal). Read from the catalogue alone, a fixed file, so the choice does not move from one day to the next. The other
+ * kinds of places have no commune in the catalogue, and none is guessed: they are not offered. Every page stays open to visitors.
+ * A commune that has a page of its own (`withPage`, INSEE codes; sea/communes.ts) is offered by that page alone: none of its sites is.
+ */
+export function searchPlaceIds(
+	places: readonly SeaPlace[],
+	withPage: ReadonlySet<string> = new Set()
+): string[] {
+	const sites = [...new Map(places.map((p) => [p.id, p])).values()]
+		.filter((p) => p.type === 'bathing' && hasName(p) && p.commune != null)
+		.filter((p) => !p.communeCode || !withPage.has(p.communeCode))
+		.sort((a, b) => (a.id < b.id ? -1 : 1));
+	const communes = new Map<string, SeaPlace[][]>();
+	for (const site of sites) {
+		const name = site.commune as string;
+		const same = communes.get(name) ?? [];
+		if (!same.length) communes.set(name, same);
+		const group = same.find((g) => distanceKm(g[0], site) <= COMMUNE_KM);
+		if (group) group.push(site);
+		else same.push([site]);
+	}
+	return [...communes.values()].flat().map((group) => {
+		const metres = (p: SeaPlace) => Math.round(1000 * group.reduce((sum, q) => sum + distanceKm(p, q), 0));
+		return group
+			.map((p) => ({ id: p.id, away: metres(p) }))
+			.reduce((best, p) => (p.away < best.away ? p : best)).id;
+	});
+}
+
+/**
+ * Whether the page of a place is the one of its commune (`searchPlaceIds`). Null when that is not known (the list could not be
+ * read): the caller then takes nothing away from the page of a bathing site.
+ */
+export function offeredToSearch(place: SeaPlace, ids: readonly string[] | null | undefined): boolean | null {
+	if (place.type !== 'bathing' || !hasName(place) || place.commune == null) return false;
+	return ids?.length ? ids.includes(place.id) : null;
+}
+
 /** What can be asked of the catalogue: any of these, none of them required. */
 export interface PlacesQuery {
 	types?: readonly PlaceType[];
@@ -177,24 +227,22 @@ export function placesQueryString(query: PlacesQuery): string {
 }
 
 /**
- * The ids of every place that has a name, read page by page (`readPage` asks the API): the pages worth a search result. Nothing
- * partial is returned: a page that cannot be read ends the whole reading with its error, so that a sitemap is never cut short.
+ * Every bathing site of the catalogue, read page by page (`readPage` asks the API): the sitemap picks from them. Nothing partial is
+ * returned: a page that cannot be read ends the whole reading with its error, and an empty one before the count gives null, so that
+ * a list cut short never takes a page away from search engines.
  */
-export async function collectNamedIds(
-	readPage: (type: PlaceType, offset: number) => Promise<SeaPlaceList>
-): Promise<string[]> {
-	const ids: string[] = [];
-	for (const type of PLACE_TYPES) {
-		let offset = 0;
-		for (;;) {
-			const page = await readPage(type, offset);
-			for (const place of page.places) if (hasName(place) && place.type === type) ids.push(place.id);
-			offset += page.returned;
-			// An empty page, or the last one: the count is the API's, the guard keeps a wrong one from looping.
-			if (page.returned === 0 || offset >= page.count) break;
-		}
+export async function collectBathing(
+	readPage: (offset: number) => Promise<SeaPlaceList>
+): Promise<SeaPlace[] | null> {
+	const sites: SeaPlace[] = [];
+	let offset = 0;
+	for (;;) {
+		const page = await readPage(offset);
+		sites.push(...page.places.filter((p) => p.type === 'bathing'));
+		offset += page.returned;
+		if (offset >= page.count) return sites;
+		if (page.returned === 0) return null;
 	}
-	return ids;
 }
 
 /**

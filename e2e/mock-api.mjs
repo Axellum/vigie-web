@@ -987,6 +987,16 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// The page of a bathing site of Hossegor, from the answer of its commune: the same place, with the dates of the catalogue.
+	const site = url.pathname.startsWith('/v1/sea/places/bathing-')
+		? read('sea-commune-hossegor.json').bathing.find((b) => url.pathname.endsWith(`/${b.place.id}`))
+		: null;
+	if (site) {
+		const { bathing: _sites, ports: _ports, commune: _commune, ...rest } = read('sea-commune-hossegor.json');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...rest, place: site.place }));
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)
@@ -1204,7 +1214,7 @@ const answer = (req, res) => {
 		// Dijon and Nancy (places no other test asks for): the point recorded at Chamonix, its rain of the hour changed so that the
 		// radar and the steps disagree about now (ADR 0082, 0100 and 0101 of the API; e2e/start-page.spec.ts). At Dijon the steps are
 		// dry for 40 minutes and the radar's image of 8 minutes before measured 2 mm/h within 1 km: it rains now. At Nancy the steps
-		// say rain now and the radar measured none: the rain is the one of the steps, in 37 minutes.
+		// say rain now and the radar measured none: the rain is the first step above 0.7 mm/h, in 42 minutes.
 		const dijon = Math.abs(lat - 47.3) < 0.01 && Math.abs(lon - 5.05) < 0.01;
 		const nancy = Math.abs(lat - 48.7) < 0.01 && Math.abs(lon - 6.2) < 0.01;
 		let body = read(chamonix || dijon || nancy ? 'point-chamonix.json' : file);

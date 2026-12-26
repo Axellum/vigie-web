@@ -271,7 +271,13 @@ const CASES: Record<string, Case> = {
 	'sea/places/[id]': {
 		url: () => '/sea/places/bathing-bon-secours-4142',
 		params: () => ({ id: 'bathing-bon-secours-4142' }),
+		gives: { unlisted: true },
 		own: overviewNote
+	},
+	'sea/communes/[id]': {
+		url: () => '/sea/communes/soorts-hossegor-40304',
+		params: () => ({ id: 'soorts-hossegor-40304' }),
+		own: (data) => data.surfStale
 	},
 	'sea/buoys': { url: () => '/sea/buoys', own: (data) => data.stale },
 	surf: { url: () => '/surf', own: overviewNote }
@@ -283,6 +289,19 @@ const MORE: [string, Case][] = [
 	['tv', { url: () => '/tv', what: 'without a spot', old: 'no-cache' }],
 	// The surf spots without the overview: the plain list of the spots.
 	['surf', { url: () => '/surf', what: 'without the overview', down: 'getSurfOverview' }],
+	// A bathing site that is not the one of its commune for search engines (above), when that list does not answer: nothing is taken
+	// out of their index then.
+	[
+		'sea/places/[id]',
+		{
+			url: () => '/sea/places/bathing-bon-secours-4142',
+			params: () => ({ id: 'bathing-bon-secours-4142' }),
+			what: 'without the pages of the communes',
+			down: 'getSearchPlaceIds',
+			gives: { unlisted: false },
+			own: overviewNote
+		}
+	],
 	// A wind range of the kite that cannot be asked for (the share of the day is used up): the default one.
 	[
 		'sea/[[activity=activity]]',
