@@ -152,12 +152,13 @@ object DetailsBoard {
 
   /**
    * The hour to come, a bar per step of the nowcast: its title, its source (« radar PIAF · mm/h »), the bars and the hours
-   * written under them (now, the first rain, then one in two away from it). Null without a nowcast, or when its hour is not
-   * read (an old copy: the rain tile then says « Pluie de l’heure non lue »).
+   * written under them (now, the first rain, then one in two away from it). An old copy gives what it still knows of the hour,
+   * and when it was read in place of its source ([KeptRain]). Null without a nowcast, or when the copy no longer says anything of the hour.
    */
   fun minutes(p: PointNow, now: Long): Minutes? {
+    if (p.rainSoon != null && HomeBoard.nowcastStale(p, now)) return KeptRain.hour(p, now)?.takeIf { KeptRain.tells(p, it, now) }?.let { minutes(it, now) }?.copy(source = "${KeptRain.read(p, now)} · mm/h")
     val bars = HomeBoard.nowcastBars(p, now)
-    if (bars.isEmpty() || HomeBoard.nowcastFirst(p, now) == null || HomeBoard.nowcastStale(p, now)) return null
+    if (bars.isEmpty() || HomeBoard.nowcastFirst(p, now) == null) return null
     val n = bars.size
     val firstWet = bars.indexOfFirst { it.r > 0 }
     val half = p.rainSoon?.halfHour == true

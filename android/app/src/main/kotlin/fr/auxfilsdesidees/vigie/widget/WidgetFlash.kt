@@ -91,9 +91,9 @@ object WidgetFlash {
       )
     }
 
-    // 2. Rain expected or ongoing within the next hour (fresh read only).
+    // 2. Rain expected or ongoing within the next hour (fresh read only: an old copy never announces a rain here).
     val rain = view.rain
-    val wetNowcast = view.age == null && rain != null && rain.bars.any { it.r > 0.0 }
+    val wetNowcast = view.age == null && !HomeBoard.nowcastStale(view.point, view.now) && rain != null && rain.bars.any { it.r > 0.0 }
     if (wetNowcast) {
       return Item(
         kind = Kind.RainSoon,
@@ -124,12 +124,13 @@ object WidgetFlash {
     // 5. Strong upcoming gusts or non-neutral seasonal alert (avalanche, drought, pollen).
     gustsOrSeason(view, french)?.let { return it }
 
-    // 6. Stale offline copy: show age honestly.
+    // 6. Stale offline copy: show age honestly, and the rain it still knows of.
     if (view.age != null) {
       return Item(
         kind = Kind.Stale,
         title = view.age,
-        detail = null,
+        // The rain the copy still knows of, never as an alert.
+        detail = view.sayHead,
         badge = null,
         tone = "yellow",
         tap = Tap.PlaceHome,

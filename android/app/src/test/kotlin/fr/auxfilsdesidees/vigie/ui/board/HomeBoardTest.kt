@@ -385,11 +385,14 @@ class HomeBoardTest {
   }
 
   @Test
-  fun `an old or stale reading says nothing of the hour to come`() {
-    assertEquals("Pluie de l’heure non lue", HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!.head)
+  fun `an old or stale reading gives the rain it still knows of, and when it was read`() {
+    val old = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!
+    assertEquals("Pluie prévue", old.head)
+    assertTrue(old.sub, old.sub.startsWith("relevé de "))
     val stale = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), provider = "Météo-France (stale copy)"), now)!!
-    assertEquals("Pluie de l’heure non lue", stale.head)
-    assertTrue(stale.bars.isEmpty())
+    assertEquals("Pluie prévue", stale.head)
+    assertTrue(stale.sub, stale.sub.startsWith("relevé ancien"))
+    assertTrue(stale.bars.any { it.r > 0 })
     assertNull(HomeBoard.rainTile(point(hours()), now))
   }
 

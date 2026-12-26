@@ -87,13 +87,20 @@ class BoardWidgetTest {
   }
 
   @Test
-  fun `an old read says its age and no rain of the hour`() {
+  fun `an old read says its age and the rain it still knows of`() {
     val v = BoardWidget.view("Bordeaux", snapshot(), server + 2 * 3600)
     assertNotNull(v.age)
-    assertEquals("Pluie de l’heure non lue", v.rain!!.head)
-    assertTrue(v.rain!!.bars.isEmpty())
-    // An old read says nothing of the hour to come, not even the short sentence of a dry hour.
-    assertEquals("Pluie de l’heure non lue" to "", v.sayHead to v.saySub)
+    // Two hours later the radar's hour is over: the forecast rains at 17 h, and nobody measured that it does.
+    assertEquals("Pluie prévue", v.rain!!.head)
+    assertEquals(12, v.rain!!.bars.size)
+    assertTrue(v.rain!!.bars.any { it.r > 0 })
+    assertEquals("relevé de 15${nb}h${nb}10", v.saySub)
+    // The Clock widget says it beside the age, never as an alert; a screen reader hears both, and the age where there is no radar.
+    val none = WidgetModel.Warnings(Vigil.State.None, null, "", null, "", 0)
+    val item = WidgetFlash.pick(v.copy(warnings = none))
+    assertEquals(WidgetFlash.Kind.Stale to "Pluie prévue", item.kind to item.detail)
+    assertTrue(BoardWidget.describe(BoardWidget.view("Bordeaux", snapshot(point(rain = null)), server + 2 * 3600)).contains("Données de"))
+    assertTrue(BoardWidget.describe(v).contains("Pluie prévue relevé de"))
   }
 
   @Test
