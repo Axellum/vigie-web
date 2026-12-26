@@ -5,6 +5,8 @@
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
+	// The public contact of the site, also on its Google Play page.
+	const CONTACT = 'vigie@auxfilsdesidees.fr'; // vie-privee-ok
 </script>
 
 <Seo title={tr('privacy.title')} description={tr('privacy.description')} />
@@ -16,9 +18,19 @@
 			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous demandez
 			une alerte (la cloche d'un lieu, un créneau, la neige…) ou gardez un trajet régulier dans l'appli
 			Android&nbsp;: voir
-			<a href="#appli">plus bas</a>. Cette page dit ce que le site garde sur les personnes qui ont un compte.
-			Un compte se crée avec votre adresse e-mail (un code qu'on vous y envoie) ou votre compte Google, ou sur
-			invitation. Pour le supprimer&nbsp;: <a href="#delete-account">comment faire</a>.
+			<a href="#appli">plus bas</a>. Restent aussi d'anciennes adresses IP, dont parle le paragraphe suivant.
+			Cette page dit ce que le site garde sur les personnes qui ont un compte. Un compte se crée avec votre
+			adresse e-mail (un code qu'on vous y envoie) ou votre compte Google, ou sur invitation. Pour le
+			supprimer&nbsp;: <a href="#delete-account">comment faire</a>.
+		</p>
+		<p>
+			<b>Votre adresse IP</b>&nbsp;: contre les abus, le serveur compte les demandes de chaque adresse, sur un
+			jour au plus. Ce compte reste dans sa mémoire&nbsp;: il n'est pas enregistré, et s'efface ensuite au fil
+			des visites ou au redémarrage. L'API Vigie compte aussi combien d'adresses la lisent chaque jour, à
+			partir d'une empreinte dont la clé est oubliée chaque nuit&nbsp;: seuls des nombres sont gardés, par
+			type de logiciel. Jusqu'au 25 décembre 2026, des adresses IP de visiteurs ont aussi été gardées dans le
+			journal et les mesures du serveur. Plus aucune ne s'y ajoute&nbsp;; elles s'effacent seules, au plus
+			tard début juin 2027.
 		</p>
 		<h2>Ce qui est gardé</h2>
 		<ul>
@@ -68,9 +80,9 @@
 				Quand vous cherchez une adresse ou collez un lien Google Maps sur le mode « Trajet », la requête passe
 				en <code>POST</code> par le serveur sans aucune journalisation des adresses ou liens. Les étapes sont gardées
 				à l'endroit exact que vous donnez, avec leur nom ou leur adresse, et non arrondies comme vos lieux&nbsp;:
-				un départ peut être votre domicile. Pour trouver une adresse ou calculer un trajet, le serveur envoie l'adresse
-				ou les étapes à l'IGN (Géoplateforme) ou, pour certains trajets à vélo, à openrouteservice, sans dire qui
-				demande&nbsp;; il garde la réponse en mémoire un jour.
+				un départ peut être votre domicile. Pour trouver une adresse ou calculer un trajet, le serveur envoie à
+				l'IGN (Géoplateforme) l'adresse ou les étapes, et des points du tracé pour l'altitude, sans dire qui demande&nbsp;;
+				il ne garde la réponse qu'en mémoire, jusqu'à son redémarrage au plus tard.
 			</li>
 			<li>
 				<b>Vos lieux et votre page</b>&nbsp;: les lieux que « Ma page » garde pour vous (un nom, un point
@@ -79,8 +91,12 @@
 				vos zones en cercle y sont reprises comme lieux&nbsp;; vos zones et leurs alertes ne changent pas.
 				Votre maison, si vous l'indiquez, n'est gardée qu'à environ un kilomètre près, jamais avec une
 				adresse, et n'est montrée à personne. La position de votre navigateur n'est demandée que lorsque vous
-				appuyez sur « Me localiser », et ne sert qu'à choisir le point que vous enregistrez. Ils ne sont
-				visibles que de vous et disparaissent avec le compte.
+				appuyez sur « Me localiser », et ne sert qu'à choisir le point que vous enregistrez. Vos lieux et
+				votre page ne sont visibles que de vous, sauf si vous faites un lien privé pour un écran (télévision,
+				tablette)&nbsp;: la personne qui a ce lien voit les lieux que la page montre, sauf celui que vous avez
+				enregistré comme votre maison. Un autre lieu placé chez vous, lui, se voit. Le site garde une
+				empreinte de ce lien, le nom que vous lui donnez et ses dates (création, dernière ouverture, retrait).
+				Tout cela disparaît avec le compte.
 			</li>
 			<li>
 				<b>Vos appareils qui reçoivent les notifications</b>&nbsp;: pour un navigateur, l'adresse que son
@@ -233,8 +249,8 @@
 			seulement&nbsp;: « Android », la version de l'appli, et « appli » ou « widget ». Le site ajoute un au
 			compte de ce jour et ne garde rien d'autre&nbsp;: ni jeton, ni secret, ni adresse IP, rien qui distingue
 			un téléphone d'un autre. Ce compte dit combien de téléphones ont ouvert Vigie ce jour-là, pas
-			lesquels&nbsp;; il est gardé tant que le site existe. Contre les abus, l'adresse IP compte les bonjours
-			en mémoire pendant une heure, puis elle est oubliée.
+			lesquels&nbsp;; il est gardé tant que le site existe. Contre les abus, les bonjours de chaque adresse IP
+			sont comptés en mémoire, sur une heure.
 		</p>
 		<h2>Combien de temps</h2>
 		<ul>
@@ -277,7 +293,12 @@
 			</li>
 			<li>
 				Les sauvegardes de la base, faites chaque jour&nbsp;: 7 jours au plus. Un compte supprimé en disparaît
-				dans ce délai.
+				dans ce délai. Une copie chiffrée est aussi envoyée chaque jour sur Google Drive et effacée dans le
+				même délai&nbsp;; Google ne peut pas la lire.
+			</li>
+			<li>
+				Une copie de la base faite à part, avant une mise à jour ou un changement de serveur&nbsp;: elle peut
+				être gardée plus longtemps, et un compte supprimé depuis peut y rester.
 			</li>
 		</ul>
 		<h2>Cookies</h2>
@@ -288,16 +309,16 @@
 			la page « Autour de moi »&nbsp;: ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux
 			», à les ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pendant
 			une connexion avec Google, un troisième cookie, <code>vigie-google</code>, garde 10 minutes de quoi
-			vérifier le retour de Google&nbsp;; il est effacé au retour.
+			vérifier le retour de Google&nbsp;; il est effacé au retour. Sur un écran que vous reliez à votre page,
+			un quatrième, <code>vigie-tv-pair</code>, garde 15 minutes au plus de quoi reconnaître le code affiché.
 		</p>
 		<h2>Vos droits</h2>
 		<p>
-			Depuis <a href="/account">votre compte</a>, vous pouvez télécharger tout ce que le site garde sur vous
-			et supprimer le compte&nbsp;: la suppression efface tout de suite le compte, son adresse e-mail et le
-			lien avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses trajets, ses
-			appareils et ses alertes, et les sauvegardes l'oublient sous 7 jours. Vous pouvez aussi saisir la CNIL (<a
-				href="https://www.cnil.fr">cnil.fr</a
-			>).
+			Depuis <a href="/account">votre compte</a>, vous pouvez télécharger l'essentiel de ce que le site garde
+			sur vous et supprimer le compte&nbsp;: la suppression efface tout de suite le compte, son adresse e-mail
+			et le lien avec Google, ses passkeys, ses sessions, ses zones, ses lieux et ses pages, ses trajets, ses
+			appareils et ses alertes, et les sauvegardes de chaque jour l'oublient sous 7 jours. Vous pouvez aussi
+			saisir la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
 		</p>
 		<h2 id="delete-account">Supprimer votre compte Vigie</h2>
 		<p>
@@ -313,28 +334,39 @@
 			<li>Cochez « Je veux supprimer mon compte », puis touchez « Supprimer le compte ».</li>
 		</ol>
 		<p>
-			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes sous 7 jours. Restent,
-			hors du site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; chez Google, les rapports
-			de plantage, 90 jours, et les ouvertures de l'appli, qui ne disent pas de quel compte ils
-			viennent&nbsp;; et ce que l'appli garde dans votre téléphone et dans sa sauvegarde Android, que vous
-			effacez vous-même. Les cloches, les alertes et les trajets que l'appli a enregistrés sans compte
-			restent&nbsp;: éteignez-les ou supprimez-les dans l'appli. Si vous la désinstallez sans le faire, ils
-			s'effacent 60 jours au plus après son dernier passage. Si vous ne pouvez plus vous connecter, écrivez au
-			contact des <a href="/about">mentions légales</a>.
+			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes de chaque jour sous 7
+			jours (une copie faite à part peut durer plus&nbsp;: voir « Combien de temps »). Restent, hors du
+			site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; chez Google, les rapports de
+			plantage, 90 jours, et les ouvertures de l'appli, qui ne disent pas de quel compte ils viennent&nbsp;;
+			et ce que l'appli garde dans votre téléphone et dans sa sauvegarde Android, que vous effacez vous-même.
+			Les cloches, les alertes et les trajets que l'appli a enregistrés sans compte restent&nbsp;:
+			éteignez-les ou supprimez-les dans l'appli. Si vous la désinstallez sans le faire, ils s'effacent 60
+			jours au plus après son dernier passage. Si vous ne pouvez plus vous connecter, écrivez à <a
+				href="mailto:{CONTACT}">{CONTACT}</a
+			>.
 		</p>
 		<h2>Où</h2>
 		<p>
 			Sur le serveur du site, loué à Oracle dans sa région cloud de Marseille, en France, dans l'Union
-			européenne. Les notifications et les codes par e-mail passent par les services cités plus haut.
+			européenne. Une copie chiffrée de la base va aussi chaque jour sur Google Drive. Les notifications et
+			les codes par e-mail passent par les services cités plus haut.
 		</p>
 	{:else}
 		<p>
 			Without an account, Vigie keeps nothing about you (see <a href="/about">About</a>), unless you ask for
 			an alert (the bell of a place, a slot, snow…) or keep a regular route in the Android app: see
-			<a href="#app">below</a>. This page says what the site keeps about the people who have an account. An
-			account is made with your e-mail address (a code sent to it) or your Google account, or by invitation.
-			To delete it:
+			<a href="#app">below</a>. Old IP addresses also remain: the next paragraph says which. This page says
+			what the site keeps about the people who have an account. An account is made with your e-mail address (a
+			code sent to it) or your Google account, or by invitation. To delete it:
 			<a href="#delete-account">how to</a>.
+		</p>
+		<p>
+			<b>Your IP address</b>: against abuse, the server counts the requests of each address, over a day at
+			most. That count stays in its memory: it is not saved, and goes away with later visits or at a restart.
+			The Vigie API also counts how many addresses read it each day, from a fingerprint whose key is forgotten
+			every night: only numbers are kept, by kind of software. Until 25 December 2026, visitors' IP addresses
+			were also kept in the server's log and measurements. None is added any more; they go away by themselves,
+			by early June 2027 at the latest.
 		</p>
 		<h2>What is kept</h2>
 		<ul>
@@ -383,8 +415,8 @@
 				mode, the request goes over <code>POST</code>
 				through the server without logging the URL or address. The stops are kept at the exact place you give, with
 				their name or address, not rounded as your places are: a start may be your home. To find an address or compute
-				a route, the server sends the address or the stops to the IGN (Géoplateforme) or, for some bike routes,
-				to openrouteservice, without saying who asks; it keeps the answer in memory for a day.
+				a route, the server sends the IGN (Géoplateforme) the address or the stops, and points of the line for the
+				altitude, without saying who asks; it keeps the answer in memory only, until it restarts at the latest.
 			</li>
 			<li>
 				<b>Your places and your page</b>: the places "My page" keeps for you (a name, a point rounded to about
@@ -392,8 +424,11 @@
 				blocks: a card, a place, a size). The first time you open it, your circle zones are taken up as
 				places; your zones and their alerts do not change. Your home, if you give it, is kept only to about a
 				kilometre, never with an address, and is shown to nobody. The position of your browser is asked for
-				only when you press "Locate me", and only serves to choose the point you save. They are visible to you
-				only and go with the account.
+				only when you press "Locate me", and only serves to choose the point you save. Your places and your
+				page are visible to you only, unless you make a private link for a screen (television, tablet):
+				whoever holds that link sees the places the page shows, except the one you saved as your home. Another
+				place set where you live does show. The site keeps a fingerprint of the link, the name you give it and
+				its dates (made, last opened, revoked). All of it goes with the account.
 			</li>
 			<li>
 				<b>Your devices that receive the notifications</b>: for a browser, the address its notification
@@ -532,8 +567,8 @@
 			Once a day, the app and its widgets each say hello to the site with three things only: "Android", the
 			app's version, and "app" or "widget". The site adds one to that day's count and keeps nothing else: no
 			token, no secret, no IP address, nothing that tells one phone from another. The count says how many
-			phones opened Vigie that day, not which ones; it is kept as long as the site runs. Against abuse, the IP
-			address counts the hellos in memory for an hour, then it is forgotten.
+			phones opened Vigie that day, not which ones; it is kept as long as the site runs. Against abuse, the
+			hellos of each IP address are counted in memory, over an hour.
 		</p>
 		<h2>For how long</h2>
 		<ul>
@@ -560,7 +595,12 @@
 			</li>
 			<li>
 				The daily backups of the database: 7 days at most. A deleted account is gone from them within that
-				time.
+				time. An encrypted copy is also sent to Google Drive every day and erased within the same time; Google
+				cannot read it.
+			</li>
+			<li>
+				A copy of the database made apart, before an update or a change of server: it may be kept longer, and
+				an account deleted since may remain in it.
 			</li>
 		</ul>
 		<h2>Cookies</h2>
@@ -571,15 +611,16 @@
 			page: they are not sent to the site (unless you ask, on "My places", to add them to your account), and
 			clearing the site's data in the browser clears them. During a sign-in with Google, a third cookie,
 			<code>vigie-google</code>, keeps for 10 minutes what checks Google's answer; it is erased on the way
-			back.
+			back. On a screen you pair with your page, a fourth, <code>vigie-tv-pair</code>, keeps for 15 minutes at
+			most what recognises the code shown.
 		</p>
 		<h2>Your rights</h2>
 		<p>
-			From <a href="/account">your account</a>, you can download everything the site keeps about you and
+			From <a href="/account">your account</a>, you can download most of what the site keeps about you and
 			delete the account: deleting erases the account, its e-mail address and the link with Google, its
 			passkeys, its sessions, its zones, its places and pages, its routes, its devices and its alerts at once,
-			and the backups forget it within 7 days. You can also complain to the French data protection authority,
-			the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
+			and the daily backups forget it within 7 days. You can also complain to the French data protection
+			authority, the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).
 		</p>
 		<h2 id="delete-account">Delete your Vigie account</h2>
 		<p>
@@ -595,19 +636,21 @@
 			<li>Tick "I want to delete my account", then press "Delete the account".</li>
 		</ol>
 		<p>
-			Everything attached to the account is erased at once, and from the backups within 7 days. What remains
-			is outside the site: the record of the codes sent, at Brevo, for a month; at Google, the crash reports,
-			for 90 days, and the openings of the app, which do not say which account they come from; and what the
-			app keeps on your phone and in its Android backup, which you erase yourself. The bells, alerts and
-			routes the app saved without an account stay: turn them off or delete them in the app. If you uninstall
-			it without doing so, they are erased 60 days at most after its last sign. If you can no longer sign in,
-			write to the contact of the
-			<a href="/about">legal notice</a>.
+			Everything attached to the account is erased at once, and from the daily backups within 7 days (a copy
+			made apart may last longer: see "For how long"). What remains is outside the site: the record of the
+			codes sent, at Brevo, for a month; at Google, the crash reports, for 90 days, and the openings of the
+			app, which do not say which account they come from; and what the app keeps on your phone and in its
+			Android backup, which you erase yourself. The bells, alerts and routes the app saved without an account
+			stay: turn them off or delete them in the app. If you uninstall it without doing so, they are erased 60
+			days at most after its last sign. If you can no longer sign in, write to <a href="mailto:{CONTACT}"
+				>{CONTACT}</a
+			>.
 		</p>
 		<h2>Where</h2>
 		<p>
 			On the site's server, rented from Oracle in its cloud region of Marseille, France, in the European
-			Union. The notifications and the codes by e-mail go through the services named above.
+			Union. An encrypted copy of the database also goes to Google Drive every day. The notifications and the
+			codes by e-mail go through the services named above.
 		</p>
 	{/if}
 </div>
