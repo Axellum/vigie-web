@@ -142,6 +142,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   reste dans le fragment. Après les 72 heures de `hourly`, elle continue avec `temp_hourly`, `rain_hourly` et `code_hourly` ; le
   vent est alors celui du jour, l'UV l'est toujours. Le décalage horaire du lieu est celui de la réponse, même après un changement
   d'heure.
+- **Une icône pas sûre** (`icon_certainty` d'un jour, à partir du quatrième après aujourd'hui : `low` ou `medium` ; aucune API
+  publiée ne le donne encore, et sans lui les pages sont les mêmes). Les jours de l'Accueil et de la page d'une journée lui
+  mettent dans le coin un disque gris, rempli au tiers ou aux deux tiers (`src/lib/widget/iconCertainty.ts`) : sur les jours
+  passés, l'icône a eu raison environ une fois ou deux fois sur trois. Une légende est sous la liste, une phrase sur la page
+  du jour, et les lecteurs d'écran l'entendent. Les autres endroits qui dessinent l'icône d'un jour ne le font pas : le
+  tableau, la règle du temps et les villes de la carte, la page d'un massif, le widget, la carte Home Assistant, l'appli.
 - **Ma page** (données du compte, pas encore de page). Un compte garde des lieux (un point, un rayon, un profil ; la
   maison en est un, stockée à environ 1 km près et jamais publique), des pages (un titre et des blocs, chaque bloc une
   carte d'un lieu) et des liens privés vers une page (seul le hachage du secret est gardé). `src/lib/pageConfig.ts` et

@@ -16,6 +16,7 @@ import {
 	type FriseColumn
 } from './board';
 import { ICON_BOX, ICON_ROLE, ICONS, type IconKind } from './familyIcons';
+import { markUnsure, type Unsure } from './iconCertainty';
 import { readableOn, stripTone, toneTheme } from './stripTones';
 
 let seq = 0;
@@ -40,21 +41,26 @@ export function hourLabel(lang: Lang, ts: number, offsetS: number, bare = false)
 	return clockAt(lang, ts, offsetS);
 }
 
-/** An icon of the family, coloured by the palette, `size` wide; inside a drawing when `at` gives its centre. */
+/**
+ * An icon of the family, coloured by the palette, `size` wide; inside a drawing when `at` gives its centre; with a mark in its
+ * corner when it is `unsure` (`iconCertainty.ts`).
+ */
 export function iconSvg(
 	P: BoardPalette,
 	kind: IconKind | null,
 	size: number,
-	at?: { x: number; y: number }
+	at?: { x: number; y: number },
+	unsure?: Unsure | null
 ): string {
 	if (!kind) return '';
 	const id = uid();
-	const body = ICONS[kind]
+	const drawn = ICONS[kind]
 		.replace(
 			/ class="(v[a-z])"/g,
 			(m, role: keyof typeof ICON_ROLE) => `${m} color="${P.icon[ICON_ROLE[role]]}"`
 		)
 		.replaceAll('@', `${id}-`);
+	const body = unsure ? markUnsure(P, drawn, unsure, id, size) : drawn;
 	const place = at ? ` x="${r1(at.x - size / 2)}" y="${r1(at.y - size / 2)}"` : '';
 	return `<svg${place} width="${size}" height="${size}" viewBox="${ICON_BOX}" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }

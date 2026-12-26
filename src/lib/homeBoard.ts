@@ -7,6 +7,7 @@ import { translator, type Lang } from './i18n';
 import { rounded } from './rounded';
 import type { Level, PointWeather, WarningSummary } from './types';
 import { dayColumns, type DayColumn, type RainBar } from './widget/board';
+import type { Unsure } from './widget/iconCertainty';
 import { wetDay } from './widget/stripTones';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -107,6 +108,10 @@ export interface HomeDay extends DayColumn {
 	rainPeakMmH: number | null;
 	/** The heavy rain of the night that follows the day, mm; null for any other night. */
 	heavyNightMm: number | null;
+	/** The icon of the day is not sure, and how little; null when it is, or when nothing is said of it. */
+	unsure: Unsure | null;
+	/** The weather code of the day, for the words of its icon. */
+	code: number | null;
 }
 
 /** The next six days, today first (by the place's date) unless its temperatures are not known; fewer than two days: none. */
@@ -121,7 +126,9 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 			gustMaxKmh: d?.gustMaxKmh ?? null,
 			windDeg: d?.windDeg ?? null,
 			rainPeakMmH: d?.rainPeakMmH ?? null,
-			heavyNightMm: d?.heavyNightMm ?? null
+			heavyNightMm: d?.heavyNightMm ?? null,
+			unsure: (col.kind && d?.iconUnsure) || null,
+			code: d?.code ?? null
 		};
 	});
 }

@@ -6,6 +6,7 @@ import { asLevel } from './levels';
 import { avalancheStatusFromApi } from './avalanches';
 import { droughtStatusFromApi } from './drought';
 import { measuredFogFromApi } from './measuredFog';
+import { unsureFrom } from './widget/iconCertainty';
 import type {
 	AirHourlyPoint,
 	BeachFlag,
@@ -555,6 +556,7 @@ export function pointFromApi(body: unknown): PointWeather {
 			const d = obj(raw);
 			const date = str(d.date);
 			if (!date) return [];
+			const unsure = unsureFrom(d.icon_certainty);
 			return [
 				{
 					date,
@@ -570,7 +572,9 @@ export function pointFromApi(body: unknown): PointWeather {
 					windDeg: num(d.wind_deg),
 					rainPeakMmH: peaks.get(date) ?? null,
 					sunshineH: num(d.sunshine_h),
-					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null
+					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null,
+					// Left out, not null, when nothing is said: the answer of an API without it stays the same.
+					...(unsure && { iconUnsure: unsure })
 				}
 			];
 		}),

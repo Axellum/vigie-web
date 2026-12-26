@@ -292,6 +292,14 @@ describe('pointFromApi', () => {
 		expect(
 			pointFromApi({ daily: [night(11.2, true), night(6, false)] }).daily.map((d) => d.heavyNightMm)
 		).toEqual([11.2, null]);
+		// The certainty of an icon: kept when the icon is not sure, and not even a key otherwise.
+		const sure = (icon_certainty?: unknown) =>
+			pointFromApi({ daily: [{ date: '2026-10-20', icon_certainty }] });
+		expect([sure('low'), sure('medium')].map((p) => p.daily[0].iconUnsure)).toEqual(['low', 'medium']);
+		for (const said of [undefined, null, 'high', 'other', 2])
+			expect(JSON.stringify(sure(said))).toBe(
+				JSON.stringify(pointFromApi({ daily: [{ date: '2026-10-20' }] }))
+			);
 		expect(JSON.stringify(point)).not.toContain('example.org');
 		expect(JSON.stringify(point)).not.toContain('RED');
 		expect(point.rain?.mmPerStep).toBeNull();

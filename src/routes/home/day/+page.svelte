@@ -5,6 +5,7 @@
 	// place in its fragment, which never leaves the browser.
 	import { onMount, tick } from 'svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import CertaintyLegend from '#lib/components/CertaintyLegend.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
@@ -42,6 +43,7 @@
 	import { uvBand } from '#lib/weatherCharts.js';
 	import { atNight, boardPalette, gustWritten, wmoKind } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { TIMES_OF_3 } from '#lib/widget/iconCertainty.js';
 	import { rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
@@ -121,6 +123,7 @@
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
+				unsure: (wmoKind(given?.code) && given?.iconUnsure) || null,
 				lo: own?.lo ?? given?.tminC ?? null,
 				hi: own?.hi ?? given?.tmaxC ?? null
 			};
@@ -147,11 +150,14 @@
 		[
 			cap(longDate(b.date)),
 			b.sky != null ? skyLabel(lang, b.sky) : null,
-			b.lo != null && b.hi != null ? tr('day.range', { lo: f.deg(b.lo), hi: f.deg(b.hi) }) : null
+			b.lo != null && b.hi != null ? tr('day.range', { lo: f.deg(b.lo), hi: f.deg(b.hi) }) : null,
+			b.unsure ? tr('certainty.said', { n: TIMES_OF_3[b.unsure] }) : null
 		]
 			.filter((x) => x != null)
 			.join(', ');
 
+	/** The day shown, when its icon is not sure. */
+	const shown = $derived(band.find((b) => b.date === date));
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, date, hours, now, {
@@ -293,7 +299,7 @@
 					onclick={() => open(b.date)}
 				>
 					<b>{shortDay(b.date)}</b>
-					<span class="icon">{@html iconSvg(P, b.kind, 30)}</span>
+					<span class="icon">{@html iconSvg(P, b.kind, 30, undefined, b.unsure)}</span>
 					<span class="temps"
 						>{#if b.hi != null}<b style:color={tempTone(tone, b.hi)}>{f.deg(b.hi)}°</b>{/if}
 						{#if b.lo != null}<span style:color={tempTone(tone, b.lo)}>{f.deg(b.lo)}°</span>{/if}</span
@@ -301,7 +307,11 @@
 				</button>
 			{/each}
 		</div>
+		{#if band.some((b) => b.unsure)}<CertaintyLegend {lang} mark={P.t2} />{/if}
 		{#if sentence}<p class="sentence">{sentence}</p>{/if}
+		{#if shown?.unsure}<p data-testid="certainty-day">
+				{cap(tr('certainty.said', { n: TIMES_OF_3[shown.unsure] }))}.
+			</p>{/if}
 		{#if windOfDay}
 			<p class="muted">
 				{windOfDay.gust == null

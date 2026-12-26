@@ -195,6 +195,13 @@ describe('homeDays', () => {
 		expect(rainShare(out, null)).toBe(0);
 	});
 
+	it('carries the icon that is not sure, and none for a day without an icon', () => {
+		const said = { ...w, daily: w.daily.map((d) => ({ ...d, iconUnsure: 'low' as const })) };
+		said.daily[2] = { ...said.daily[2], code: null };
+		expect(homeDays(said, now, 'fr').map((d) => d.unsure)).toEqual(['low', null, 'low']);
+		expect(homeDays(w, now, 'fr').map((d) => d.unsure)).toEqual([null, null, null]);
+	});
+
 	it('tells the night of a day until midnight at the place, then no more', () => {
 		const wet = {
 			...w,

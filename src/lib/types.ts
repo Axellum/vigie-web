@@ -3,6 +3,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 
 import type { AvalancheStatus } from './avalanches';
 import type { DroughtStatus } from './drought';
+import type { Unsure } from './widget/iconCertainty';
 
 export type Level = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN';
 
@@ -280,6 +281,12 @@ export interface PointWeather {
 		 * ADR 0128): the icon of a day is that of its daytime and does not show it. Null for any other night, and an unknown one.
 		 */
 		heavyNightMm?: number | null;
+		/**
+		 * The icon of the day (`code`) is not sure (`icon_certainty`): the scenarios of the European model back it so little that it
+		 * proved right about one time in three (`low`) or two in three (`medium`) on past days. Absent for a sure icon, for a day the
+		 * API says nothing of (today and the three after it) and from an API that does not work it out.
+		 */
+		iconUnsure?: Unsure;
 	}[];
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of

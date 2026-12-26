@@ -8,6 +8,7 @@
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import CertaintyLegend from '#lib/components/CertaintyLegend.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
@@ -67,6 +68,7 @@
 		todayOf
 	} from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+	import { TIMES_OF_3 } from '#lib/widget/iconCertainty.js';
 	import { dayRainColour, rainTone, stripTone, tempTone, wetDay } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
@@ -494,14 +496,20 @@
 							{@const bar = rainBarWidth(days, d.mm)}
 							<li class:today={d.today}>
 								<span class="name"
-									><a href={dayHref(hash, d.date)}>{d.name}</a>{#if d.storm}<span
+									><a href={dayHref(hash, d.date)}
+										>{d.name}{#if d.unsure}<span class="visually-hidden"
+												>, {skyLabel(lang, d.code)}, {tr('certainty.said', { n: TIMES_OF_3[d.unsure] })}</span
+											>{/if}</a
+									>{#if d.storm}<span
 											class="bolt-of"
 											role="img"
 											aria-label={tr(stormKey(d.storm))}
 											title={tr(stormKey(d.storm))}>{@html boltSvg(13, stormColour(P, d.storm))}</span
 										>{/if}</span
 								>
-								<span class="icon" aria-hidden="true">{@html iconSvg(P, d.kind, 34)}</span>
+								<span class="icon" aria-hidden="true"
+									>{@html iconSvg(P, d.kind, 34, undefined, d.unsure)}</span
+								>
 								<span class="temps data"
 									><b style:color={tempTone(tone, d.tmax)}>{f.deg(d.tmax)}°</b>
 									<span class="muted" style:color={tempTone(tone, d.tmin)}>{f.deg(d.tmin)}°</span></span
@@ -552,6 +560,9 @@
 							</li>
 						{/each}
 					</ol>
+					{#if days.some((d) => d.unsure)}<div class="certainty">
+							<CertaintyLegend {lang} mark={P.t2} />
+						</div>{/if}
 					{#if heavyNight}
 						<p class="night">
 							<svg viewBox="3 2 19 21" width="17" height="17" aria-hidden="true"
@@ -1035,6 +1046,9 @@
 		gap: 6px;
 		min-width: 0;
 		font-size: 13px;
+	}
+	.certainty {
+		margin-top: 10px;
 	}
 	.night {
 		display: flex;
