@@ -197,13 +197,14 @@ class HomeViewModel(
   }
 
   /**
-   * Show the followed place of this [key] (a widget or notification touched); nothing when it is no longer followed.
+   * Show the followed place of this [key] (a widget or notification touched); when it is no longer followed, only
+   * read the place shown again if it is old.
    * When [refresh] is true, reload the place even if it is already in [AppState.states], skipping only an active
    * cold-start load started within [COLD_START_GRACE_MS].
    */
   fun show(key: String, refresh: Boolean = false) {
     val index = _app.value.choices.places.indexOfFirst { it.key == key }
-    if (index < 0) return
+    if (index < 0) return refreshIfStale()
     val choices = _app.value.choices
     if (index != choices.current) save(choices.select(index))
     val place = _app.value.choices.currentPlace ?: return

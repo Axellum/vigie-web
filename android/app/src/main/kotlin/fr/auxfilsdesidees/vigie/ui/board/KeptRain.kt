@@ -100,7 +100,11 @@ object KeptRain {
       else if (t.bars.any { it.r > 0 }) t.head
       else outdated
     // A widget has room for the time of the read alone; the words asked for a widget never have the window of the rain.
-    val more = if (clock) "" else HomeBoard.rainTile(q, now, clock = true)?.sub.orEmpty()
+    // Beside a dry hour or an outdated copy, only the next rain with its hour: never « Sec jusqu’à… », the forecast's word alone.
+    val more =
+      if (clock) ""
+      else if (head == until || head == outdated) (if (HomeBoard.nowcastFirst(q, now).let { it != null && it >= 0 }) "" else if (t.bars.any { it.r > 0 }) t.head else HomeBoard.nextRainAt(q, now, now + 3600)?.takeIf { it.wet }?.sentence.orEmpty())
+      else HomeBoard.rainTile(q, now, clock = true)?.sub.orEmpty()
     return HomeBoard.RainTile(head, listOf(read, more).filter { it.isNotEmpty() }.joinToString(" · "), t.bars, t.marks)
   }
 }

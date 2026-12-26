@@ -181,12 +181,17 @@ class HomeViewModelFreshnessTest {
     vm.show(lorient.key, refresh = false)
     advanceUntilIdle()
     assertEquals(3, pointRequests.size)
+    // A widget or a notification of a place no longer followed: the place shown is still read again.
+    nowMs += 3600_000L
+    vm.show("gone", refresh = false)
+    advanceUntilIdle()
+    assertEquals(4, pointRequests.size)
     // The other place, turned to by hand, is as old: read too, once.
     vm.select(1)
     vm.select(0)
     vm.select(1)
     advanceUntilIdle()
-    assertEquals(4, pointRequests.size)
+    assertEquals(5, pointRequests.size)
   }
 
   @Test

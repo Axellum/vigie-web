@@ -4,6 +4,8 @@ import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.data.ShortStep
+import fr.auxfilsdesidees.vigie.data.ShortTerm
 import fr.auxfilsdesidees.vigie.widget.BoardWidget
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,8 +74,18 @@ class KeptRainTest {
   fun `where the radar stops in an hour of rain, the start is not made up`() {
     // Dry to 16:45 by the radar, the hour of 16:00 rains by the forecast: not « Pluie vers 16 h 45 », the end of the radar.
     val t = KeptRain.tile(copy(rates(1..0), wet = setOf(1)), read + 40 * 60)!!
-    assertEquals("Pas de pluie avant 16 h 45", t.head.plain())
+    assertEquals("Pas de pluie avant 16 h 45" to "relevé de 15 h 45", t.words())
     assertTrue(t.bars.any { it.r > 0 })
+  }
+
+  @Test
+  fun `beside a dry hour, the next rain keeps its hour, and the forecast alone never says it stays dry`() {
+    // AROME-PI rains from 17:45, an hour after the end of the radar: its start is said, not only its end.
+    val steps = (0 until 24).map { i -> ShortStep(hour + i * 900L, 20.0, if (i in 11..14) "rain" else "none", if (i in 11..14) 0.3 else 0.0) }
+    val t = KeptRain.tile(copy(rates(1..0)).copy(shortTerm = ShortTerm(15, steps)), read + 40 * 60)!!.words()
+    assertEquals("Pas de pluie avant 16 h 45", t.first)
+    assertTrue(t.second, Regex("""relevé de 15 h 45 · Pluie à 17 h (30|45)""").matches(t.second))
+    assertEquals("Pluie de l’heure pas à jour" to "relevé de 15 h 45", KeptRain.tile(copy(rates(1..0)), read + 7200)!!.words())
   }
 
   @Test

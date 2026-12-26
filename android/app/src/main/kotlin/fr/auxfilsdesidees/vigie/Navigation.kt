@@ -171,7 +171,8 @@ fun MainNavigation(
   val asked by placeAsked.collectAsStateWithLifecycle()
   LaunchedEffect(asked) {
     val place = asked ?: return@LaunchedEffect
-    place.key?.let { viewModel.show(it, refresh = place.fromNotification) }
+    val key = place.key
+    if (key != null) viewModel.show(key, refresh = place.fromNotification) else viewModel.refreshIfStale()
     while (backStack.size > 1) backStack.removeLastOrNull()
     if (place.warnings) backStack.add(WarningsPage)
     if (place.rain) viewModel.askDetails()
