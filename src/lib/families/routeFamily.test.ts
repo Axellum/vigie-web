@@ -7,7 +7,13 @@ import {
 	type PlannedRouteResponse,
 	type RouteWeatherResponse
 } from './routeFamily.svelte';
-import type { RoutePoint3D, RouteProfile, RouteSample } from '../route';
+import {
+	applyHikingTiming,
+	sampleRoute,
+	type RoutePoint3D,
+	type RouteProfile,
+	type RouteSample
+} from '../route';
 import type { TownHour, TownWeather } from '../townWeather';
 
 const T0 = 1_796_032_800;
@@ -809,5 +815,121 @@ describe('RouteFamily, a route saved with the path of its own stops', () => {
 		expect(rf.pathOutdated).toBe(false);
 		rf.setWaypoint(1, to);
 		expect(rf.pathOutdated).toBe(true);
+	});
+});
+
+describe('RouteFamily, a walk timed as it is chosen', () => {
+	const trail = [
+		{ lat: 45.98, lon: 6.89, eleM: 1460 },
+		{ lat: 46.01, lon: 6.92, eleM: 2350 },
+		{ lat: 46.05, lon: 6.98, eleM: 1875 }
+	];
+	const gpx = `<?xml version="1.0"?><gpx><trk><trkseg>${trail
+		.map((p) => `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.eleM}</ele></trkpt>`)
+		.join('')}</trkseg></trk></gpx>`;
+	const file = { name: 'trail.gpx', size: gpx.length, text: async () => gpx };
+
+	/** A form ready to compute the trail, on a server that times a walk at the pace asked and knows nothing of breaks. */
+	function walk(chosen: Partial<Pick<RouteFamily, 'pace' | 'hiking' | 'includeBreaks' | 'profile'>> = {}) {
+		const saves: { nominalDurationS: number; samples: RouteSample[] }[] = [];
+		const hold: { until: Promise<void> | null } = { until: null };
+		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const asked = JSON.parse(String(init?.body));
+			if (url === '/me/routes') {
+				saves.push(asked);
+				return Response.json({ routes: [] }, { status: 201 });
+			}
+			if (url !== '/api/route/plan') throw new Error(`unexpected request to ${url}`);
+			await hold.until;
+			const { points, totalDurationS } = applyHikingTiming(trail, asked.pace);
+			const samples = sampleRoute(points, totalDurationS, 'foot');
+			return Response.json({
+				...makePlan(),
+				profile: asked.profile,
+				points,
+				samples,
+				nominalDurationS: totalDurationS
+			});
+		}) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		Object.assign(rf, { profile: 'foot', ...chosen });
+		rf.setWaypoint(0, { ...trail[0], label: 'Start' });
+		rf.setWaypoint(1, { ...trail[2], label: 'End' });
+		return { rf, saves, hold };
+	}
+
+	/** The times of the plan shown: how long, and when each point and each sample is reached. */
+	const times = (rf: RouteFamily) => ({
+		total: rf.plan!.nominalDurationS,
+		points: rf.plan!.points.map((p) => p.offsetS),
+		samples: rf.plan!.samples.map((s) => s.offsetS)
+	});
+
+	/** The same walk computed first, its options then chosen one by one. */
+	async function chosenAfter(choose: (rf: RouteFamily) => void, hiking = false) {
+		const { rf } = walk({ hiking });
+		await rf.computeRoute();
+		const before = times(rf);
+		choose(rf);
+		expect(times(rf)).not.toEqual(before);
+		return times(rf);
+	}
+
+	it('takes the pace chosen while it is being computed, in what is shown and saved', async () => {
+		const { rf, saves, hold } = walk();
+		let release!: () => void;
+		hold.until = new Promise((resolve) => (release = resolve));
+		const computing = rf.computeRoute();
+		rf.setPace('slow');
+		release();
+		await computing;
+		const slow = await chosenAfter((other) => other.setPace('slow'));
+		expect(times(rf)).toEqual(slow);
+
+		await rf.saveCurrentRoute('Trail');
+		expect(saves).toHaveLength(1);
+		expect(saves[0].nominalDurationS).toBe(slow.total);
+		expect(saves[0].samples.map((s) => s.offsetS)).toEqual(slow.samples);
+	});
+
+	const options: [string, (rf: RouteFamily) => void][] = [
+		['its breaks', (rf) => rf.setIncludeBreaks(true)],
+		['the brisk pace of the hiking mode', (rf) => rf.setPace('fast')]
+	];
+	describe.each(options)('keeps %s', (_, choose) => {
+		it('when it is computed again', async () => {
+			const { rf } = walk({ hiking: true });
+			await rf.computeRoute();
+			choose(rf);
+			const chosen = times(rf);
+			await rf.computeRoute();
+			expect(times(rf)).toEqual(chosen);
+		});
+
+		it('in a trace imported on foot, or put on foot', async () => {
+			const chosen = await chosenAfter(choose, true);
+			for (const profile of ['foot', 'car'] as const) {
+				const { rf } = walk({ hiking: true, profile });
+				choose(rf);
+				await rf.importTraceFile(file);
+				rf.setProfile('foot');
+				expect(times(rf)).toEqual(chosen);
+			}
+		});
+	});
+
+	it('leaves the times of a car route as the server gives them, even put on foot before they come', async () => {
+		const { rf } = walk({ profile: 'car', pace: 'slow', hiking: true, includeBreaks: true });
+		const given = applyHikingTiming(trail, 'slow').totalDurationS;
+		await rf.computeRoute();
+		expect(times(rf).total).toBe(given);
+
+		const computing = rf.computeRoute();
+		rf.setProfile('foot');
+		await computing;
+		expect(rf.plan!.profile).toBe('car');
+		expect(times(rf).total).toBe(given);
 	});
 });
