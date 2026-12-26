@@ -199,6 +199,17 @@ describe('homeDays', () => {
 		expect(rainShare(out, null)).toBe(0);
 	});
 
+	it('tells the night of a day until midnight at the place, then no more', () => {
+		const wet = {
+			...w,
+			daily: w.daily.map((d) => (d.date === '2026-12-19' ? { ...d, heavyNightMm: 11 } : d))
+		};
+		const midnight = Date.UTC(2026, 11, 19, 23) / 1000; // UTC+1
+		const said = (at: number) => heavyNightWords(homeDays(wet, at, 'fr'), 'fr');
+		expect(said(midnight - 600)).toMatch(/^Forte pluie dans la nuit de samedi à dimanche/);
+		expect(said(midnight + 600)).toBeNull();
+	});
+
 	it('does not call tomorrow today when the answer has no temperature for today', () => {
 		const cut = { ...w, daily: w.daily.map((d) => (d.date === '2026-12-19' ? { ...d, tmaxC: null } : d)) };
 		const out = homeDays(cut, now, 'fr');
