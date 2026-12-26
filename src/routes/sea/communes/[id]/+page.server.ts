@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { bestSurf, communeBeaches, communePath, seaPoint } from '#lib/sea/communes.js';
+import { bestSurf, communeBeaches, communePath, seaPoint, turnsAround } from '#lib/sea/communes.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import {
 	ApiError,
@@ -62,8 +62,7 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 	);
 	const at = Math.floor(Date.now() / 1000);
 	// The turns around now, for the hours the page may stay open: the list holds two days.
-	for (const b of beaches)
-		b.turns = b.turns?.filter((e) => e.t > at - 13 * HOUR_S && e.t < at + 37 * HOUR_S) ?? null;
+	for (const b of beaches) b.turns = b.turns && turnsAround(b.turns, at);
 
 	const whole =
 		now?.answer.usable && (!open || (tides?.answer.usable && overview && !overview.value.stale)) === true;

@@ -121,6 +121,9 @@ export function accented(name: string, beach: string | null | undefined): string
 	return name.replace(/\p{L}+/gu, (w) => {
 		const known = words.get(w.toLowerCase());
 		if (!known) return w;
+		// "Anse A l'Ane": the little word stays little. A name in capitals stays in capitals.
+		if (w.length === 1) return known.toLowerCase();
+		if (w === w.toUpperCase()) return known.toUpperCase();
 		const upper = w[0] !== w[0].toLowerCase();
 		return (upper ? known[0].toUpperCase() : known[0].toLowerCase()) + known.slice(1);
 	});
@@ -228,6 +231,15 @@ export function communeBeaches(
 /** The weather of a beach while it is still "now": a page kept open, or a copy, does not show an old one as the weather of now. */
 export const freshWeather = (beach: Pick<CommuneBeach, 'weather'>, nowS: number) =>
 	beach.weather && !townsNowTooOld(beach.weather.timeUtc, nowS) ? beach.weather : null;
+
+/**
+ * The turns for the hours a page may stay open, from the last one before `atS` however old it is: where the sea hardly moves, two turns
+ * may be seventeen hours apart, and without the one before the page would not see that there is next to no tide.
+ */
+export function turnsAround(turns: readonly TideExtreme[], atS: number, hours = 37): TideExtreme[] {
+	const last = turns.findLastIndex((e) => e.t <= atS);
+	return turns.slice(Math.max(last, 0)).filter((e) => e.t < atS + hours * 3600);
+}
 
 /** The groups of the list: the open sea, the sheltered waters, then the beaches not known; empty ones left out. */
 export function byExposure(

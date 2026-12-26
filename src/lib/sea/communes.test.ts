@@ -5,6 +5,7 @@ import { beachKey, type BeachTidesAnswer } from '../placeMarks';
 import { TOWNS_NOW_FIELDS, type TownsNowAnswer } from '../townsNow';
 import {
 	accented,
+	turnsAround,
 	byExposure,
 	communeAnswerFromApi,
 	communeBeaches,
@@ -180,6 +181,8 @@ describe('the words', () => {
 		expect(accented('Marche', 'Plage du Marché')).toBe('Marché');
 		expect(accented('La Graviere', 'Plage Centrale')).toBe('La Graviere');
 		expect(accented('La Graviere', null)).toBe('La Graviere');
+		expect(accented('LA FIGHIERE', 'Plage de la Fighière')).toBe('LA FIGHIÈRE');
+		expect(accented("Anse A l'Ane", "Plage de l'Anse à l'Âne")).toBe("Anse à l'Âne");
 	});
 
 	it('are the same in both languages', () => {
@@ -212,6 +215,7 @@ describe('the words', () => {
 		['Hauteville-sur-Mer', 'de Hauteville-sur-Mer'],
 		['Yport', 'd’Yport'],
 		['Le Lavandou', 'du Lavandou'],
+		["Île-d'Aix", "de l’Île-d'Aix"],
 		["Les Sables-d'Olonne", "des Sables-d'Olonne"],
 		['La Ciotat', 'de La Ciotat'],
 		["L'Île-d'Yeu", "de L'Île-d'Yeu"]
@@ -223,6 +227,16 @@ describe('the words', () => {
 	it('name as many beaches as a search result shows', () => {
 		expect(namesText([{ name: 'A' }, { name: 'B' }])).toBe('A, B.');
 		expect(namesText([{ name: 'Aaaa' }, { name: 'Bbbb' }], 6)).toBe('Aaaa…');
+	});
+});
+
+describe('the turns a page keeps', () => {
+	const H = 3600;
+	const at = (h: number) => ({ t: NOW + h * H, heightM: 0.1, kind: 'high' as const }) as never;
+	it('start at the last one before now, however old, for the hours the page may stay open', () => {
+		expect(turnsAround([at(-30), at(-17), at(0.5), at(36), at(38)], NOW)).toEqual([at(-17), at(0.5), at(36)]);
+		expect(turnsAround([at(1), at(7)], NOW)).toEqual([at(1), at(7)]);
+		expect(turnsAround([], NOW)).toEqual([]);
 	});
 });
 

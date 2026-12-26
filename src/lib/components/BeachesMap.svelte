@@ -178,10 +178,13 @@
 					draw();
 				});
 				map.on('moveend', draw);
-				map.on('dragstart', () => (moved = held = true));
-				map.on('zoomstart', (event) => {
-					if (event.originalEvent) moved = held = true;
+				// By the hand of the visitor: a drag, a pinch, the buttons, the arrows. The wheel starts its zoom without its event, and a
+				// container that changes size is no hand.
+				map.on('movestart', (event) => {
+					const by = (event as { originalEvent?: unknown }).originalEvent;
+					if (by instanceof Event && by.type !== 'resize') moved = held = true;
 				});
+				map.on('wheel', () => (moved = held = true));
 				map.on('click', DOTS, (event) => {
 					const id = event.features?.[0]?.properties?.id;
 					if (typeof id === 'string') onpick(id);

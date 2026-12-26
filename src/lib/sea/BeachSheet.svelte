@@ -79,7 +79,10 @@
 	const notes = $derived([
 		...beachNotes(lang, seaRead, water, tide),
 		...(open
-			? [tide ? null : t('noTide'), sea === null && !water.length ? t('noWaves') : null]
+			? [
+					tide ? null : t('noTide'),
+					sea !== 'loading' && !water.some((w) => w.key === 'waves') ? t('noWaves') : null
+				]
 			: [t(beach.exposure === 'sheltered' ? 'noSea.sheltered' : 'noSea.unknown')]
 		).filter((n): n is string => n !== null),
 		t('flag')

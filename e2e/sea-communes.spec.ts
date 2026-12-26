@@ -105,6 +105,89 @@ test('the map the visitor moved stays there when the page draws its beaches agai
 	expect(Math.abs((await place()) - to)).toBeLessThan(2);
 });
 
+for (const hand of ['wheel', 'arrows'] as const)
+	test(`the map moved with the ${hand} stays there when the card grows, and offers every beach again`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		let answer = () => {};
+		const late = new Promise<void>((resolve) => (answer = resolve));
+		await page.route('**/data/point.json**', async (r) => {
+			await late;
+			await r.continue();
+		});
+		await page.goto(`${HOSSEGOR}#la-graviere-0480`);
+		await mapReady(page);
+		await page.waitForTimeout(900);
+		const center = () =>
+			page.evaluate(() => {
+				type View = { getCenter(): { lng: number; lat: number }; getZoom(): number };
+				const map = (window as unknown as { vigieMap: View }).vigieMap;
+				return [map.getCenter().lng, map.getCenter().lat, map.getZoom()];
+			});
+		const before = await center();
+		const box = await page.getByTestId('commune-map').boundingBox();
+		if (!box) throw new Error('No map');
+		if (hand === 'wheel') {
+			await page.mouse.move(box.x + 40, box.y + 150);
+			await page.mouse.wheel(0, -240);
+		} else {
+			await page.locator('.maplibregl-canvas').focus();
+			await page.keyboard.press('ArrowLeft');
+		}
+		await page.waitForTimeout(900);
+		const put = await center();
+		expect(put).not.toEqual(before);
+		const height = (await sheet(page).boundingBox())?.height ?? 0;
+		answer();
+		await expect(sheet(page).locator('[data-fact="waves"]')).toBeVisible();
+		expect((await sheet(page).boundingBox())?.height).toBeGreaterThan(height);
+		await page.waitForTimeout(700);
+		expect(await center()).toEqual(put);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('button', { name: 'Toutes les plages' })).toBeVisible();
+	});
+
+test('on a computer, a card opened from the bottom of the list shows its top', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 600 });
+	await page.goto(HOSSEGOR);
+	await mapReady(page);
+	await page.evaluate(() => scrollTo(0, 1e6));
+	const before = await page.evaluate(() => scrollY);
+	await row(page, 'Plage du Rey (Lac Marin)').click();
+	await expect(sheet(page).getByRole('button', { name: 'Fermer la fiche' })).toBeInViewport({ ratio: 1 });
+	const [header, card] = [
+		await page.locator('header').first().boundingBox(),
+		await sheet(page).boundingBox()
+	];
+	expect(card?.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0) - 1);
+	await page.keyboard.press('Escape');
+	await expect(sheet(page)).toHaveCount(0);
+	expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(3);
+});
+
+test('waves the answer leaves out are said, and those of a page kept open are read again', async ({
+	page
+}) => {
+	await page.clock.install();
+	let marine = true;
+	let asked = 0;
+	await page.route('**/data/point.json**', async (r) => {
+		asked += 1;
+		const answer = await r.fetch();
+		const body = await answer.json();
+		await r.fulfill({ response: answer, json: marine ? body : { ...body, marine: null } });
+	});
+	await page.goto(`${HOSSEGOR}#la-graviere-0480`);
+	await expect(sheet(page).locator('[data-fact="waves"]')).toBeVisible();
+	expect(asked).toBe(1);
+	marine = false;
+	await page.clock.fastForward('01:05:00');
+	await expect(sheet(page)).toContainText('Les vagues ne sont pas disponibles');
+	await expect(sheet(page).locator('[data-fact="waves"]')).toHaveCount(0);
+	expect(asked).toBe(2);
+});
+
 test('the keyboard opens and closes a card, and its address opens it directly', async ({ page }) => {
 	await page.goto(HOSSEGOR);
 	await mapReady(page);
@@ -152,8 +235,11 @@ test('one address per commune, in English too, and one page for search engines',
 		expect((await request.get(wrong)).status()).toBe(404);
 	const xml = await (await request.get('/sitemap.xml')).text();
 	expect(xml).toContain(`${HOSSEGOR}</loc>`);
-	// None of its sites beside it, and each of them leads to it.
+	// None of its sites beside it, and each of them leads to it, unlisted.
 	expect(xml).not.toContain('/sea/places/bathing-la-graviere-0480</loc>');
+	const site = await (await request.get('/sea/places/bathing-la-graviere-0480')).text();
+	expect(site).toMatch(/<meta name="robots" content="noindex/);
+	expect(site).toContain(`href="${HOSSEGOR}"`);
 	await page.goto(`${HOSSEGOR}?lang=en`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Beaches of Soorts-Hossegor' })).toBeVisible();
 	await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);

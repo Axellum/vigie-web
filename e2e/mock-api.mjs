@@ -987,6 +987,16 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// The page of a bathing site of Hossegor, from the answer of its commune: the same place, with the dates of the catalogue.
+	const site = url.pathname.startsWith('/v1/sea/places/bathing-')
+		? read('sea-commune-hossegor.json').bathing.find((b) => url.pathname.endsWith(`/${b.place.id}`))
+		: null;
+	if (site) {
+		const { bathing: _sites, ports: _ports, commune: _commune, ...rest } = read('sea-commune-hossegor.json');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...rest, place: site.place }));
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)

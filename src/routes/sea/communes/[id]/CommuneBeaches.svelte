@@ -47,15 +47,25 @@
 	const now = $derived(minuteClock.now);
 
 	// --- the sea: one reading for the whole page ------------------------------------------------------------------------------
+	/** A page kept open reads the sea again: waves of the morning are not those of the evening. */
+	const SEA_AGAIN_S = 3600;
 	let sea = $state<PointWeather | 'loading' | null>('loading');
+	let seaFor: string | null = null;
+	const opened = Math.floor(Date.now() / 1000);
+	const turn = $derived(Math.floor((now - opened) / SEA_AGAIN_S));
 	const seaAt = $derived(beaches.find((b) => b.id === data.sea) ?? null);
 	$effect(() => {
 		const at = seaAt;
-		sea = at ? 'loading' : null;
+		void turn;
+		// Read again at the same place, the last values stay until the answer, which takes them away when it fails.
+		if (seaFor !== (at?.id ?? null) || !at) sea = at ? 'loading' : null;
+		seaFor = at?.id ?? null;
 		if (!at) return;
 		let gone = false;
 		const round = (v: number) => (Math.round(v * 20) / 20).toFixed(2);
-		fetch(`/data/point.json?lat=${round(at.lat)}&lon=${round(at.lon)}&marine=1`)
+		fetch(`/data/point.json?lat=${round(at.lat)}&lon=${round(at.lon)}&marine=1`, {
+			signal: AbortSignal.timeout(20_000)
+		})
 			.then((r) => (r.ok ? (r.json() as Promise<PointWeather>) : null))
 			.then((w) => !gone && (sea = w))
 			.catch(() => !gone && (sea = null));
@@ -116,6 +126,7 @@
 	let mapFailed = $state(false);
 	let mapBox = $state<HTMLElement>();
 	let list = $state<HTMLElement>();
+	let board = $state<HTMLElement>();
 
 	onMount(() => {
 		const query = matchMedia('(max-width: 899px)');
@@ -135,6 +146,11 @@
 			// On a phone the card covers the bottom of the screen: the map comes above it, whatever the place of the list.
 			if (narrow && mapBox && !mapFailed)
 				window.scrollTo({ top: mapBox.getBoundingClientRect().top + window.scrollY - headerHeight() });
+			else if (!narrow && board) {
+				// On a computer the card takes the place of the list: from the bottom of a long list, its top would be above the screen.
+				const top = board.getBoundingClientRect().top - headerHeight();
+				if (top < 0) window.scrollTo({ top: top + window.scrollY });
+			}
 			return;
 		}
 		window.scrollTo({ top: scroll });
@@ -203,7 +219,7 @@
 		{#if quality}<p class="muted">{quality}</p>{/if}
 	</header>
 
-	<div class="board">
+	<div class="board" bind:this={board}>
 		<div class="left">
 			<div class="map" class:failed={mapFailed} bind:this={mapBox}>
 				{#if mapFailed}
@@ -307,7 +323,7 @@
 
 	<footer>
 		<p class="note">{t('safety')}</p>
-		<p class="small">{placesText(lang, 'qualityNote')}</p>
+		<p class="small">{t('qualityNote')}</p>
 		<p class="small"><a href="/sea/places">{t('places')}</a></p>
 		<Credits
 			{lang}
