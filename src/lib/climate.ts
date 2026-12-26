@@ -41,6 +41,8 @@ export interface ClimateResponse {
 		altitudeM: number;
 		distanceKm: number;
 		active: boolean;
+		/** Whether it stands near the altitude of the place (200 m, ADR 0027 of the API); null when the API was given none. */
+		altitudeNear: boolean | null;
 		recordsUntil: string | null;
 	} | null;
 	normals: {
@@ -95,6 +97,7 @@ export function climateFromApi(raw: unknown): ClimateResponse | null {
 						altitudeM,
 						distanceKm,
 						active: s.active === true,
+						altitudeNear: typeof s.altitude_near === 'boolean' ? s.altitude_near : null,
 						recordsUntil: str(s.records_until)
 					}
 				: null,
@@ -158,14 +161,22 @@ export interface ClimateDay {
 	record: 'heat' | 'cold' | null;
 }
 
-/** The day (its forecast maximum and minimum) set against the month; the same rule as the API's `comparison` (ADR 0027). */
+/** The altitude to ask the climate with, from that of the forecast: to 50 m, the station is chosen within 200. */
+export function climateElevation(metres: number | null | undefined): number | null {
+	return metres == null ? null : Math.round(metres / 50) * 50 || 0; // never -0
+}
+
+/**
+ * The day (its forecast maximum and minimum) set against the month; the same rule as the API's `comparison` (ADR 0027). Never
+ * against a station far above or below the place: by the sea of La Réunion, every warm day beat the record of a station at 1,069 m.
+ */
 export function climateDay(
 	value: ClimateResponse & { normals: NonNullable<ClimateResponse['normals']> },
 	tmax: number | null,
 	tmin: number | null
 ): ClimateDay | null {
 	const normalMax = value.normals.tmax.value;
-	if (tmax == null || normalMax == null) return null;
+	if (tmax == null || normalMax == null || value.station?.altitudeNear === false) return null;
 	const active = value.station?.active === true;
 	const heat = value.records?.tmax.value;
 	const cold = value.records?.tmin.value;

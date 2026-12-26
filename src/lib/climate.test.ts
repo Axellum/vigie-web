@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	climateElevation,
 	climateMayCome,
 	climateDay,
 	climateFromApi,
@@ -46,6 +47,24 @@ describe('climate', () => {
 		expect(climateDay(c as never, null, 15)).toBeNull();
 		const stopped = { ...c, station: { ...c.station!, active: false } };
 		expect(climateDay(stopped as never, 32, 15)?.record).toBeNull();
+	});
+
+	it('compares nothing with a station far above or below the place', () => {
+		// Saint-Denis (La Réunion), 2026-12-26: 30 °C by the sea "beat" the record, 29.2 °C, of a station at 1,069 m.
+		const station = { ...raw.station, altitude_m: 1069, altitude_near: false };
+		const far = climateFromApi({ ...raw, station })!;
+		expect(climateDay(far as never, 32, 15)).toBeNull();
+		const near = climateFromApi({ ...raw, station: { ...station, altitude_near: true } })!;
+		expect(climateDay(near as never, 32, 15)?.record).toBe('heat');
+		// An API that does not say it compares as before.
+		expect(climateFromApi(raw)?.station?.altitudeNear).toBeNull();
+	});
+
+	it('asks with the altitude to 50 m', () => {
+		expect(climateElevation(57)).toBe(50);
+		expect(climateElevation(-3)).toBe(0);
+		expect(climateElevation(null)).toBeNull();
+		expect(climateElevation(undefined)).toBeNull();
 	});
 
 	it('places a temperature on the gauge, from the cold record to the heat record', () => {

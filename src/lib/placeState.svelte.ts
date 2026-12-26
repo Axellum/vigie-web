@@ -39,7 +39,13 @@ import {
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
-import { climateMayCome, climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
+import {
+	climateElevation,
+	climateMayCome,
+	climateShown,
+	isCoveredClimateCountry,
+	type ClimateResponse
+} from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
 import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
 import {
@@ -656,10 +662,12 @@ export class PlaceState {
 			const at = this.cell;
 			const covered = this.climateAsked;
 			const month = this.climateMonth;
+			const elevation = climateElevation(this.w?.elevationM);
 			const settled = this.weatherSettled;
-			// The month is the forecast's first day: asked once the weather has said it, not once with today's month then again.
+			// The month is the forecast's first day, the altitude the forecast's: asked once the weather has said them, not twice.
 			if (at && covered && !settled) return;
-			untrack(() => this.#follow('climate', at && covered ? at : null, `&month=${month}`));
+			const extra = `&month=${month}${elevation == null ? '' : `&elevation=${elevation}`}`;
+			untrack(() => this.#follow('climate', at && covered ? at : null, extra));
 		});
 
 		$effect(() => {
