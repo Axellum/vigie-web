@@ -209,6 +209,22 @@ class TownPoolTest {
   }
 
   @Test
+  fun `a map that moves is given the same list until a town leaves or comes near the screen`() {
+    val pool = pool(many)
+    var last = pool.rest(44.0, 1.0, 9.0).drawn
+    var lists = 1
+    val step = 0.02 * W / 512 / 2.0.pow(9.0) * 360
+    for (i in 1..50) {
+      val now = pool.move(44.0, 1.0 + i * step, 9.0)
+      assertTrue("step $i", now.drawn.containsAll(now.seen))
+      if (now.drawn !== last) lists++
+      last = now.drawn
+    }
+    // A whole screen under the finger, fifty steps.
+    assertTrue("$lists lists", lists in 3..12)
+  }
+
+  @Test
   fun `a town first read very close has its pill`() {
     val pool = TownPool().apply {
       add(town("Toulouse", 43.605, 1.444), tile = 17.0)
