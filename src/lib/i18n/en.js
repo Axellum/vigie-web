@@ -1049,7 +1049,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'code.resent': 'A new code is on its way.',
 	'code.change': 'Use another address',
 	'signin.address': 'This e-mail address does not look complete.',
-	'signin.slow': 'Too many requests for now. Try again in an hour.',
+	'signin.slow': 'Too many requests for now. Try again later.',
 	'signin.busy':
 		'The site has sent many e-mails today. Try again tomorrow, or sign in with Google or a passkey.',
 	'signin.sending': 'The e-mail could not leave. Try again in a moment.',

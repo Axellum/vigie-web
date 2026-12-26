@@ -23,6 +23,14 @@ describe('addressKey', () => {
 		expect(addressKey('::1')).toBe('0:0:0:0::/64');
 	});
 
+	it('counts a whole subscription by its /56 when asked to', () => {
+		expect(addressKey('2001:db8:aa:1::1', 56)).toBe('2001:db8:aa:0::/56');
+		expect(addressKey('2001:db8:aa:ff::1', 56)).toBe('2001:db8:aa:0::/56');
+		expect(addressKey('2001:db8:aa:1ff::1', 56)).toBe('2001:db8:aa:100::/56');
+		expect(addressKey('203.0.113.7', 56)).toBe('203.0.113.7');
+		expect(addressKey('::ffff:203.0.113.7', 56)).toBe('203.0.113.7');
+	});
+
 	it('reads an IPv4 address carried in IPv6 as that IPv4 address', () => {
 		expect(addressKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
 		expect(addressKey('::FFFF:cb00:7107')).toBe('203.0.113.7');

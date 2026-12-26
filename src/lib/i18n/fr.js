@@ -1069,7 +1069,7 @@ export default {
 	'code.resent': 'Un nouveau code est parti.',
 	'code.change': 'Changer d’adresse',
 	'signin.address': 'Cette adresse e-mail ne semble pas complète.',
-	'signin.slow': 'Trop de demandes pour le moment. Réessayez dans une heure.',
+	'signin.slow': 'Trop de demandes pour le moment. Réessayez plus tard.',
 	'signin.busy':
 		'Le site a envoyé beaucoup d’e-mails aujourd’hui. Réessayez demain, ou connectez-vous avec Google ou une passkey.',
 	'signin.sending': 'L’e-mail n’a pas pu partir. Réessayez dans un moment.',

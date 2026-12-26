@@ -16,11 +16,14 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanUp, deleteUser, exportUser } from './accounts';
 import {
+	ASKER,
 	checkCode,
 	CODE_TRIES,
-	CODES_PER_ADDRESS_HOUR,
+	CodeAskers,
+	MISSES_BEFORE_ONE_TRY,
 	normalizeDigits,
 	sendCode,
+	UNUSED_PER_ADDRESS_DAY,
 	type CodeSending
 } from './emailCodes';
 import {
@@ -57,13 +60,16 @@ async function freePort(): Promise<number> {
 	});
 }
 
-// The messages "sent", newest last.
+// The messages "sent", newest last. Unless a test gives its own, each code is asked for with shares nobody has used.
 const sent: MailMessage[] = [];
+const HERE = '192.0.2.1';
+const ELSEWHERE = '198.51.100.7';
 const sending = (over: Partial<CodeSending> = {}): CodeSending => ({
 	mailer: { send: async (m) => void sent.push(m) },
 	host: 'vigie.example.org',
 	perDay: 100_000,
-	tryAllowed: () => true,
+	asker: HERE,
+	askers: new CodeAskers(),
 	...over
 });
 /** The code of the last message, as the person reads it. */
@@ -79,7 +85,7 @@ const newAccounts = (config = open(), makes = true): NewAccounts => ({ config, m
 
 async function signInByCode(email: string, accounts = newAccounts()) {
 	const { id } = await sendCode(sql, email, { lang: 'fr' }, sending());
-	return checkCode(sql, id, lastCode(), { lang: 'fr', newAccounts: accounts, signedIn: null });
+	return checkCode(sql, id, lastCode(), { lang: 'fr', newAccounts: accounts, signedIn: null, asker: HERE });
 }
 
 async function failure(promise: Promise<unknown>): Promise<SignInError> {
@@ -195,7 +201,7 @@ describe('a code sent by e-mail', () => {
 		);
 		expect(Buffer.from(row.code_hash).toString()).not.toContain(code);
 		expect(row.lang).toBe('en');
-		const options = { lang: 'en' as const, newAccounts: newAccounts(), signedIn: null };
+		const options = { lang: 'en' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
 		await checkCode(sql, id, code, options);
 		expect((await failure(checkCode(sql, id, code, options))).code).toBe('expired');
 	});
@@ -204,7 +210,7 @@ describe('a code sent by e-mail', () => {
 		const { id } = await sendCode(sql, 'essais@exemple.fr', { lang: 'fr' }, sending());
 		const code = lastCode();
 		const wrong = code === '000000' ? '111111' : '000000';
-		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null };
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
 		for (let left = CODE_TRIES - 1; left >= 0; left--) {
 			const e = await failure(checkCode(sql, id, wrong, options));
 			expect([e.code, e.left]).toEqual(['wrong', left]);
@@ -214,37 +220,139 @@ describe('a code sent by e-mail', () => {
 
 	it('counts what is not 6 digits as a wrong try', async () => {
 		const { id } = await sendCode(sql, 'mal-tape@exemple.fr', { lang: 'fr' }, sending());
-		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null };
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
 		const e = await failure(checkCode(sql, id, 'abc', options));
 		expect([e.code, e.left]).toEqual(['wrong', CODE_TRIES - 1]);
 		expect((await failure(checkCode(sql, 'not-an-id', '123456', options))).code).toBe('expired');
 	});
 
-	it('stops working after 10 minutes, and a new one replaces the one before', async () => {
-		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null };
-		const old = await sendCode(sql, 'remplace@exemple.fr', { lang: 'fr' }, sending());
-		const oldCode = lastCode();
-		const fresh = await sendCode(sql, 'remplace@exemple.fr', { lang: 'fr' }, sending());
-		expect((await failure(checkCode(sql, old.id, oldCode, options))).code).toBe('expired');
-		await sql`update email_codes set expires_at = now() - interval '1 second' where id = ${fresh.id}`;
-		expect((await failure(checkCode(sql, fresh.id, lastCode(), options))).code).toBe('expired');
+	it('stops working after 10 minutes, and another one asked for the same address leaves it alone', async () => {
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
+		const mine = await sendCode(sql, 'deux@exemple.fr', { lang: 'fr' }, sending());
+		const myCode = lastCode();
+		const other = await sendCode(sql, 'deux@exemple.fr', { lang: 'fr' }, sending({ asker: ELSEWHERE }));
+		const otherCode = lastCode();
+		// Each works on the page that asked for it only.
+		if (myCode !== otherCode)
+			expect((await failure(checkCode(sql, other.id, myCode, options))).code).toBe('wrong');
+		expect(await checkCode(sql, mine.id, myCode, options)).toMatchObject({ email: 'deux@exemple.fr' });
+		await sql`update email_codes set expires_at = now() - interval '1 second' where id = ${other.id}`;
+		expect((await failure(checkCode(sql, other.id, otherCode, options))).code).toBe('expired');
 	});
 
-	it('is sent 5 times an hour to an address at most, within the share of the asker and the ceiling of the site', async () => {
-		for (let i = 0; i < CODES_PER_ADDRESS_HOUR; i++)
-			await sendCode(sql, 'souvent@exemple.fr', { lang: 'fr' }, sending());
-		const e = await failure(sendCode(sql, 'souvent@exemple.fr', { lang: 'fr' }, sending()));
-		expect(e.code).toBe('slow');
+	it('is sent within the share of a network address, which leaves some for the others', async () => {
+		let now = 0;
+		const askers = new CodeAskers(() => now);
+		const ask = (asker: string) =>
+			sendCode(sql, 'souvent@exemple.fr', { lang: 'fr' }, sending({ asker, askers }));
+		for (let i = 0; i < ASKER.addressHour; i++) await ask(ELSEWHERE);
+		expect((await failure(ask(ELSEWHERE))).code).toBe('slow');
+		// The next hours: the share of the day ends too, and it never was the whole day of the address.
+		now += 3_600_000;
+		for (let i = ASKER.addressHour; i < ASKER.addressDay; i++) await ask(ELSEWHERE);
+		expect((await failure(ask(ELSEWHERE))).code).toBe('slow');
+		expect(sent).toHaveLength(ASKER.addressDay);
+		expect(ASKER.addressDay).toBeLessThan(UNUSED_PER_ADDRESS_DAY / 2);
+		const { id } = await ask(HERE);
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE, askers };
+		expect(await checkCode(sql, id, lastCode(), options)).toMatchObject({ created: true });
+	});
+
+	it('gives its share back to the network address where a code is typed right', async () => {
+		const askers = new CodeAskers(() => 0);
+		const ask = (asker = HERE) =>
+			sendCode(sql, 'souvent-ici@exemple.fr', { lang: 'fr' }, sending({ asker, askers }));
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE, askers };
+		for (let i = 0; i < ASKER.addressHour; i++) await ask(ELSEWHERE);
+		for (let i = 1; i < ASKER.addressHour; i++) await ask();
+		const { id } = await ask();
+		await checkCode(sql, id, lastCode(), options);
+		await ask();
+		expect((await failure(ask(ELSEWHERE))).code).toBe('slow');
+	});
+
+	it('is sent a number of times a day at most to an address, whoever asks, those that were used aside', async () => {
+		const ask = () => sendCode(sql, 'plafond@exemple.fr', { lang: 'fr' }, sending());
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
+		const { id } = await ask();
+		await checkCode(sql, id, lastCode(), options);
+		// Asked for together (one connection here: the lock that holds this with several was tried by hand).
+		const results = await Promise.allSettled(Array.from({ length: UNUSED_PER_ADDRESS_DAY + 5 }, ask));
+		expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(UNUSED_PER_ADDRESS_DAY);
+		for (const r of results) if (r.status === 'rejected') expect(r.reason.code).toBe('slow');
+		expect(sent).toHaveLength(1 + UNUSED_PER_ADDRESS_DAY);
 		await sendCode(sql, 'autre@exemple.fr', { lang: 'fr' }, sending());
-		const asker = await failure(
-			sendCode(sql, 'encore@exemple.fr', { lang: 'fr' }, sending({ tryAllowed: () => false }))
+		await sql`update email_codes set created_at = now() - interval '25 hours' where email = 'plafond@exemple.fr'`;
+		await ask();
+	});
+
+	it('has a single try once the codes of its address had many wrong ones in the day', async () => {
+		const email = 'souvent-faux@exemple.fr';
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
+		const ask = async () => ({
+			...(await sendCode(sql, email, { lang: 'fr' }, sending())),
+			code: lastCode()
+		});
+		// The wrong tries of a code typed right in the end are its owner's: they are not counted.
+		const mine = await ask();
+		for (let i = 1; i < CODE_TRIES; i++) await failure(checkCode(sql, mine.id, 'abc', options));
+		await checkCode(sql, mine.id, mine.code, options);
+		const [first, second, begun, before, spare] = [
+			await ask(),
+			await ask(),
+			await ask(),
+			await ask(),
+			await ask()
+		];
+		expect(MISSES_BEFORE_ONE_TRY).toBe(2 * CODE_TRIES);
+		expect((await failure(checkCode(sql, begun.id, 'abc', options))).left).toBe(CODE_TRIES - 1);
+		for (let i = 0; i < CODE_TRIES; i++) await failure(checkCode(sql, first.id, 'abc', options));
+		for (let i = 1; i < CODE_TRIES; i++)
+			expect((await failure(checkCode(sql, second.id, 'abc', options))).left).toBe(CODE_TRIES - i);
+		// From here a code has one, even sent before: spent by a wrong one, good for the right one.
+		expect((await failure(checkCode(sql, begun.id, begun.code, options))).code).toBe('expired');
+		const e = await failure(checkCode(sql, before.id, 'abc', options));
+		expect([e.code, e.left]).toEqual(['wrong', 0]);
+		const [spent] = await sql`select expires_at <= now() as spent from email_codes where id = ${before.id}`;
+		expect(spent).toEqual({ spent: true });
+		expect((await failure(checkCode(sql, before.id, before.code, options))).code).toBe('expired');
+		expect(await checkCode(sql, spare.id, spare.code, options)).toMatchObject({ email });
+		const after = await ask();
+		expect((await failure(checkCode(sql, after.id, 'abc', options))).left).toBe(0);
+		// Another address keeps its 5 tries, and so does this one a day later.
+		const other = await sendCode(sql, 'autre@exemple.fr', { lang: 'fr' }, sending());
+		expect((await failure(checkCode(sql, other.id, 'abc', options))).left).toBe(CODE_TRIES - 1);
+		await sql`update email_codes set created_at = now() - interval '25 hours' where email = ${email}`;
+		expect((await failure(checkCode(sql, (await ask()).id, 'abc', options))).left).toBe(CODE_TRIES - 1);
+	});
+
+	it('is sent within the ceiling of the site, whose second half is for those who asked for few', async () => {
+		await sql`delete from email_codes`;
+		const askers = new CodeAskers(() => 0);
+		const perDay = 2 * ASKER.dayOnceHalfUsed;
+		const ask = (n: number, asker: string, over = {}) =>
+			sendCode(sql, `site-${n}@exemple.fr`, { lang: 'fr' }, sending({ asker, askers, perDay, ...over }));
+		for (let i = 0; i < ASKER.dayOnceHalfUsed; i++) await ask(i, ELSEWHERE);
+		// Half of the day is used: this one has had its share, which was larger before.
+		expect((await failure(ask(100, ELSEWHERE))).code).toBe('slow');
+		const rest = await Promise.allSettled(
+			Array.from({ length: ASKER.dayOnceHalfUsed + 3 }, (_, i) => ask(200 + i, `203.0.113.${i}`))
 		);
-		expect(asker.code).toBe('slow');
-		const [{ n }] = await sql`
-			select count(*)::int as n from email_codes where created_at > now() - interval '24 hours'`;
-		const site = await failure(sendCode(sql, 'plein@exemple.fr', { lang: 'fr' }, sending({ perDay: n })));
-		expect(site.code).toBe('busy');
-		expect(sent.map((m) => m.to)).not.toContain('plein@exemple.fr');
+		expect(rest.filter((r) => r.status === 'fulfilled')).toHaveLength(ASKER.dayOnceHalfUsed);
+		expect((await failure(ask(300, HERE))).code).toBe('busy');
+		expect(sent).toHaveLength(perDay);
+		expect(sent.map((m) => m.to)).not.toContain('site-300@exemple.fr');
+		await ask(301, ELSEWHERE, { perDay: 100 });
+	});
+
+	it('is asked for a number of times an hour at most, whatever became of the requests', async () => {
+		const askers = new CodeAskers(() => 0);
+		const unsent = sending({ askers, perDay: 0 });
+		for (let i = 0; i < ASKER.hour; i++)
+			expect((await failure(sendCode(sql, `heure-${i}@exemple.fr`, { lang: 'fr' }, unsent))).code).toBe(
+				'busy'
+			);
+		expect((await failure(sendCode(sql, 'heure@exemple.fr', { lang: 'fr' }, unsent))).code).toBe('slow');
 	});
 
 	it('refuses an address it cannot read, before anything is sent', async () => {
@@ -262,13 +370,17 @@ describe('a code sent by e-mail', () => {
 		});
 		const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const e = await failure(sendCode(sql, 'refus@exemple.fr', { lang: 'fr' }, refusing));
+		// Nobody received it: the next ones are not held back by it, here or for the address.
+		for (let i = 1; i < ASKER.hour; i++)
+			await failure(sendCode(sql, 'refus@exemple.fr', { lang: 'fr' }, refusing));
 		const lines = journal.mock.calls.map((args) => args.join(' '));
 		journal.mockRestore();
 		expect(e.code).toBe('sending');
-		expect(lines).toEqual(['[mail] sending a code failed (Error)']);
-		const [row] =
-			await sql`select expires_at <= now() as spent from email_codes where email = 'refus@exemple.fr'`;
-		expect(row.spent).toBe(true);
+		expect(lines).toEqual(Array(ASKER.hour).fill('[mail] sending a code failed (Error)'));
+		const [row] = await sql`
+			select count(*)::int as n, bool_and(expires_at <= now() and used_at is not null) as spent
+			from email_codes where email = 'refus@exemple.fr'`;
+		expect(row).toEqual({ n: ASKER.hour, spent: true });
 	});
 
 	it('opens no account when the site keeps its invitations or is full, and tells only who read the code', async () => {
@@ -292,16 +404,17 @@ describe('a code sent by e-mail', () => {
 		const first = await sendCode(sql, 'invitee@exemple.fr', { lang: 'fr', userId }, sending());
 		const code = lastCode();
 		const options = { lang: 'fr' as const, newAccounts: newAccounts() };
-		expect((await failure(checkCode(sql, first.id, code, { ...options, signedIn: null }))).code).toBe(
-			'expired'
-		);
-		const proved = await checkCode(sql, first.id, code, { ...options, signedIn: userId });
+		expect(
+			(await failure(checkCode(sql, first.id, code, { ...options, signedIn: null, asker: HERE }))).code
+		).toBe('expired');
+		const proved = await checkCode(sql, first.id, code, { ...options, signedIn: userId, asker: HERE });
 		expect(proved).toMatchObject({ userId, created: false, proved: true, email: 'invitee@exemple.fr' });
 		expect((await sql`select email from users where id = ${userId}`)[0].email).toBe('invitee@exemple.fr');
 		const taken = await sendCode(sql, 'existe@exemple.fr', { lang: 'fr', userId }, sending());
-		expect((await failure(checkCode(sql, taken.id, lastCode(), { ...options, signedIn: userId }))).code).toBe(
-			'taken'
-		);
+		expect(
+			(await failure(checkCode(sql, taken.id, lastCode(), { ...options, signedIn: userId, asker: HERE })))
+				.code
+		).toBe('taken');
 		expect((await sql`select email from users where id = ${userId}`)[0].email).toBe('invitee@exemple.fr');
 	});
 
@@ -568,7 +681,11 @@ describe('the account', () => {
 				link: { provider: 'google', subject: '3001' }
 			})
 		);
-		await sendCode(sql, 'partir@exemple.fr', { lang: 'fr' }, sending());
+		const { id } = await sendCode(sql, 'partir@exemple.fr', { lang: 'fr' }, sending());
+		const code = lastCode();
+		await sendCode(sql, 'partir-ailleurs@exemple.fr', { lang: 'fr', userId }, sending());
+		const count = async () => (await sql`select count(*)::int as n from email_codes`)[0].n;
+		const mails = await count();
 		const data = await exportUser(sql, userId);
 		expect(data.account).toMatchObject({ email: 'partir@exemple.fr' });
 		expect(data.linked_accounts).toEqual([
@@ -576,7 +693,34 @@ describe('the account', () => {
 		]);
 		await deleteUser(sql, userId);
 		expect(await sql`select 1 from identities where subject = '3001'`).toHaveLength(0);
-		expect(await sql`select 1 from email_codes where email = 'partir@exemple.fr'`).toHaveLength(0);
+		expect(
+			await sql`select 1 from email_codes where email like 'partir%' or user_id = ${userId}`
+		).toHaveLength(0);
+		// The mails of the day are still counted, by rows that say nothing of the person and work no more.
+		expect(await count()).toBe(mails);
+		expect(
+			await sql`
+				select count(*)::int as n, bool_and(length(code_hash) = 0 and expires_at <= now()) as empty
+				from email_codes where email = 'deleted'`
+		).toEqual([{ n: 3, empty: true }]);
+		const options = { lang: 'fr' as const, newAccounts: newAccounts(), signedIn: null, asker: HERE };
+		expect((await failure(checkCode(sql, id, code, options))).code).toBe('expired');
+	});
+
+	it('takes with it, once deleted, the code that signed in with an address it had before', async () => {
+		const { userId } = await signInByCode('avant@exemple.fr');
+		const { id } = await sendCode(sql, 'apres@exemple.fr', { lang: 'fr', userId }, sending());
+		await checkCode(sql, id, lastCode(), {
+			lang: 'fr',
+			newAccounts: newAccounts(),
+			signedIn: userId,
+			asker: HERE
+		});
+		expect(await sql`select email from users where id = ${userId}`).toEqual([{ email: 'apres@exemple.fr' }]);
+		await deleteUser(sql, userId);
+		expect(
+			await sql`select 1 from email_codes where email in ('avant@exemple.fr', 'apres@exemple.fr')`
+		).toHaveLength(0);
 	});
 
 	it('forgets the codes after a day', async () => {
