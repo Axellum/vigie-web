@@ -15,6 +15,7 @@ import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.ParsedRouteTrace
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PlaceMarks
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Radar
@@ -313,6 +314,13 @@ class SeaMapViewModel(
       kind = kind,
       beachSpotId = if (kind == TownKind.Beach) SeaMap.nearestSpotId(catalogue, place.lat, place.lon, 5.0) else null,
     )
+
+  /** The sheet of a followed place touched on the map: that of the beach when it is one of the list, so that its star takes nothing away. */
+  fun followedSheet(place: Place): Sheet.Town {
+    val beach = PlaceMarks.beachId(place.lat, place.lon)
+    val known = townWeather.extraPlaces.value.any { it.kind == TownKind.Beach && PlaceMarks.beachId(it.lat, it.lon) == beach }
+    return townSheet(place, if (known) TownKind.Beach else TownKind.Town)
+  }
 
   /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */
   fun openSkiArea(id: String, fallback: Place) {

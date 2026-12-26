@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -326,15 +329,7 @@ fun BeachBoardView(
         if (point == null) Status(status, pal)
         else {
           PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
-          val tiles = NearbyBoard.beachTiles(point, now, tide, quality)
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            tiles.chunked(3).forEach { row ->
-              Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-              }
-            }
-          }
+          Tiles(NearbyBoard.beachTiles(point, now, tide, quality), pal)
           HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
@@ -345,19 +340,52 @@ fun BeachBoardView(
   }
 }
 
+/** The tiles, three a row. */
+@Composable
+private fun Tiles(tiles: List<NearbyBoard.Tile>, pal: BoardPalette) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    tiles.chunked(3).forEach { row ->
+      Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        row.forEach { t -> TileView(t, pal, Modifier.weight(1f).fillMaxHeight()) }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+      }
+    }
+  }
+}
+
+/**
+ * « À la plage », over the weather of a beach in the map's sheet: its next high and low waters, its waves, its water, its UV and
+ * the class of its bathing water ([NearbyBoard.beachSheetTiles]), and their credit. Nothing while nothing of it is known.
+ */
+@Composable
+fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long) {
+  val pal = BoardPalette.current
+  val tiles = NearbyBoard.beachSheetTiles(point, now, tide, quality)
+  if (tiles.isEmpty()) return
+  ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
+      Tiles(tiles, pal)
+      Credit(NearbyBoard.beachPartCredit(seaCredit(point).takeIf { tide != null }, tide, quality != null), pal)
+    }
+  }
+}
+
 @Composable
 internal fun TileView(t: NearbyBoard.Tile, pal: BoardPalette, modifier: Modifier) {
   Column(modifier.border(1.5.dp, pal.rule, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
     Text(t.key.uppercase(NearbyBoard.upperLocale()), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Bold, letterSpacing = 0.05.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(
+    // A word too long for the tile (« Excellente », the class of a bathing water) gets smaller rather than cut.
+    val size = fs(24f)
+    BasicText(
       buildAnnotatedString {
         withStyle(SpanStyle(color = pal.nearbyTone(t.tone, t.tempC))) { append(t.value) }
         if (t.unit != null) withStyle(SpanStyle(color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)) { append(" ${t.unit}") }
       },
-      fontSize = fs(24f),
-      fontWeight = FontWeight.Bold,
+      style = LocalTextStyle.current.merge(TextStyle(fontSize = size, fontWeight = FontWeight.Bold)),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
+      autoSize = TextAutoSize.StepBased(minFontSize = size * 0.5f, maxFontSize = size, stepSize = 0.5.sp),
     )
     if (t.detail.isNotEmpty()) {
       Text(tileDetail(t, pal), color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)

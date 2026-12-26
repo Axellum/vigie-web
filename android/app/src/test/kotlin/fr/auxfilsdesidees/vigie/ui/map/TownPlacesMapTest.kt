@@ -148,10 +148,10 @@ class TownPlacesMapTest {
     assertTrue(z7.all { it.order > baseTown.order && it.order > village.order })
     assertTrue(z7.first { it.kind == TownKind.SkiArea }.order < z7.first { it.kind == TownKind.Beach }.order)
 
-    // Pill width reserves +13 dp for beach/ski icon, and pillKey distinguishes kinds.
+    // Pill width reserves the band of a beach (with its tide) or a ski area, and pillKey distinguishes kinds.
     val r = TownReading("sun", 14.0, null, 0.0, null, null, true)
-    assertEquals(TownPicker.pillWidth(r, "Test", TownKind.Town) + 13f, TownPicker.pillWidth(r, "Test", TownKind.Beach), 0.001f)
-    assertEquals(TownPicker.pillWidth(r, "Test", TownKind.Town) + 13f, TownPicker.pillWidth(r, "Test", TownKind.SkiArea), 0.001f)
+    assertEquals(TownPicker.pillWidth(r, "Test", TownKind.Town) + 37f, TownPicker.pillWidth(r, "Test", TownKind.Beach), 0.001f)
+    assertEquals(TownPicker.pillWidth(r, "Test", TownKind.Town) + 30f, TownPicker.pillWidth(r, "Test", TownKind.SkiArea), 0.001f)
     assertNotEquals(TownWeather.pillKey(r, "Test", TownKind.Town), TownWeather.pillKey(r, "Test", TownKind.Beach))
     assertNotEquals(TownWeather.pillKey(r, "Test", TownKind.Beach), TownWeather.pillKey(r, "Test", TownKind.SkiArea))
   }

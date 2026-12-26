@@ -107,6 +107,8 @@ data class BeachTide(
   val model: String? = null,
   /** The API's credit of the tide (`attribution` of `/v1/tides`): who made its model, its licence and its links. */
   val attribution: String? = null,
+  /** Hardly any tide here ([TidePorts.HARDLY_ANY_M]): its hours mean little, and are not given. */
+  val hardly: Boolean = false,
 )
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */

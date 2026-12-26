@@ -123,6 +123,9 @@ internal object MapLayers {
   private const val TIDE_SEA = "vigie-tide-sea"
   private const val TIDE_PORTS = "vigie-tide-ports"
   private const val TIDE_LABELS = "vigie-tide-labels"
+  private const val TIDE_POINTS = "vigie-tide-points"
+  /** The side of a port's point and its rim, dp. */
+  private const val TIDE_POINT = 14f
   private const val STAR = "vigie-star:"
   private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
@@ -225,6 +228,10 @@ internal object MapLayers {
     style.addLayer(
       CircleLayer(TIDE_PORTS, TIDE_PORTS).withProperties(circleRadius(4f), circleColor("#f2f6f9"), circleStrokeWidth(2f), circleStrokeColor("#121e26"))
     )
+    // The room of the points, which a circle does not take: no town's pill over one, whether its port has its label or not.
+    val point = ceil(TIDE_POINT * metrics.density).toInt()
+    style.addImage(TIDE_POINTS, Bitmap.createBitmap(point, point, Bitmap.Config.ARGB_8888).apply { density = metrics.densityDpi })
+    style.addLayer(SymbolLayer(TIDE_POINTS, TIDE_PORTS).withProperties(iconImage(TIDE_POINTS), iconAllowOverlap(true), iconIgnorePlacement(false)))
     style.addLayer(
       SymbolLayer(TIDE_LABELS, TIDE_PORTS)
         .withFilter(has("image"))
@@ -249,7 +256,8 @@ internal object MapLayers {
             )
           ),
           iconAllowOverlap(true),
-          iconIgnorePlacement(true),
+          // Always drawn, and counted: a town's pill, placed after them, makes room.
+          iconIgnorePlacement(false),
         )
     )
     // The point picked by a long press: a yellow pin, its tip on the point.
@@ -514,9 +522,9 @@ internal object MapLayers {
     val used = HashSet<String>()
     val missing = HashMap<String, Bitmap>()
     for (p in list) {
-      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind)
+      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)
       used += key
-      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, metrics.density, metrics.densityDpi)
+      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, p.mark, metrics.density, metrics.densityDpi)
     }
     if (missing.isNotEmpty()) style.addImages(missing)
     drawn += missing.keys

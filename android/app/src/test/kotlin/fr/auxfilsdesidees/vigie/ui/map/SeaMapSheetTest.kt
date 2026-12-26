@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,25 @@ class SeaMapSheetTest {
     assertEquals(3, weather.size)
     assertTrue(weather.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
     assertTrue(warnings.all { it.startsWith("https://api.test/v1/vigilances?lat=43.64&lon=-1.43&") })
+  }
+
+  @Test
+  fun `a beach that is followed keeps the sheet of a beach, a town that is not in the list has its own`() = runTest {
+    val list = """{"usable":true,"kind":"beach","fields":["lat","lon","name"],"places":[[43.664,-1.444,"Plage"]]}"""
+    val vm =
+      SeaMapViewModel(
+        SeaMapReader("https://api.test", "https://site.test") { url -> if ("kind=beach" in url) list else throw java.io.IOException("offline") },
+        { emptyList() },
+        clock = { 0L },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+    val beach = Place("Ma plage", 43.664, -1.444)
+    assertEquals("the list is not read yet", TownKind.Town, vm.followedSheet(beach).kind)
+    vm.townWeather.loadExtraPlaces()
+    advanceUntilIdle()
+    assertEquals(SeaMapViewModel.Sheet.Town(beach, kind = TownKind.Beach), vm.followedSheet(beach))
+    val town = Place("Capbreton", 43.642, -1.428)
+    assertEquals(SeaMapViewModel.Sheet.Town(town), vm.followedSheet(town))
   }
 
   @Test

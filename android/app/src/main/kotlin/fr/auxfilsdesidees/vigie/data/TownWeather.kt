@@ -299,7 +299,7 @@ object TownWeather {
       val lon = row.getOrNull(idxLon).num() ?: return@mapNotNull null
       val id = row.getOrNull(idxId).str()
       TownPlace(
-        id = id ?: String.format(java.util.Locale.ROOT, "%s@%.4f,%.4f", kind.wire, lat, lon),
+        id = id ?: PlaceMarks.beachId(lat, lon),
         name = name,
         lat = lat,
         lon = lon,
@@ -314,9 +314,9 @@ object TownWeather {
   /** Whether a pill shows its drop. */
   fun rainShown(r: TownReading): Boolean = r.rainMm >= if (r.wholeDay) HomeBoard.WET_DAY_MM else RAIN_SHOWN_MM
 
-  /** The picture of a pill: the same for the same reading, name and kind, drawn once. */
-  fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town): String {
-    val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:"
+  /** The picture of a pill: the same for the same reading, name, kind and [mark] of the place, drawn once. */
+  fun pillKey(r: TownReading, name: String, kind: TownKind = TownKind.Town, mark: PlaceMark? = null): String {
+    val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:${mark?.key ?: "?"}:"
     return "$prefix${Units.mark()}${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"
   }

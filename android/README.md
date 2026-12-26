@@ -167,8 +167,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. Its star follows it, in the followed places the app already has (`data/Favourites.kt`): a spot
-  joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
+  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
+  waters of its pill, its waves, its water, its UV, the class of its bathing water; `BeachPartView`), nothing of the sea
+  for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
+  follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
   where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill
   with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
@@ -186,7 +188,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   carry their own hours or range, and a touch on one opens its curve. The bar at the foot says it in one sentence, with the
   key, ▶ and the slider (hour by hour, two days). Its « i » opens the page of the menu: what the weather adds at the tide
   gauges, why the tide is this strong (the Moon and the Sun seen from above) and two weeks of estimated coefficients,
-  which are not the official ones of the SHOM. While the tides are drawn the other layers step back, « Les remettre »
+  which are not the official ones of the SHOM. While the tides are drawn the other layers but the towns step back, « Les remettre »
   brings them back, and none of the choices kept on the phone change; turned on from close, the map steps back to show a
   whole sea. Everything is worked out on the phone from the grid (FES2022, AVISO), away from the main thread.
 - The hours tab: for today, the 24 hours from now; for the next two days, from 6 h. Rows: sky, temperature, rain and

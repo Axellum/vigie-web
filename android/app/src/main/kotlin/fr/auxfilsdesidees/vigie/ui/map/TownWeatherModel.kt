@@ -2,7 +2,11 @@ package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Moment
+import fr.auxfilsdesidees.vigie.data.PlaceMark
+import fr.auxfilsdesidees.vigie.data.PlaceMarks
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.SnowMark
+import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.data.Town
 import fr.auxfilsdesidees.vigie.data.TownCell
 import fr.auxfilsdesidees.vigie.data.TownKind
@@ -30,14 +34,16 @@ data class TownInView(
   val cell: TownCell get() = TownWeather.cellOf(lat, lon)
 }
 
-/** A pill to draw: a town and what it shows at the moment chosen. */
-data class TownPill(val town: TownInView, val reading: TownReading)
+/** A pill to draw: a town and what it shows at the moment chosen; the tide of a beach or the snow of a ski area ([mark]), null for a town. */
+data class TownPill(val town: TownInView, val reading: TownReading, val mark: PlaceMark? = null)
 
 /**
  * The « Météo des villes » layer of the sea map, as the site's home map (`townLayer.svelte.ts`): a pill for each town the base
  * map names in view ([TownPicker]), with the weather of the town's cell read through the site's `/data/towns.json`, at the
  * moment chosen in the map's menu. On until it is turned off there, the choice kept on the phone ([kept]).
  * A cell is asked again after a quarter of an hour, one not read after a minute; the towns of a view are asked in one request.
+ * The tides of the beaches and the snow of the ski areas come from one answer each, asked once one of them is in view and again
+ * after three hours ([PlaceMarks]).
  */
 class TownWeatherModel(
   private val scope: CoroutineScope,
@@ -58,6 +64,13 @@ class TownWeatherModel(
     /** The site's share of the day is used up: some towns have no pill. */
     val paused: Boolean = false,
     val failed: Boolean = false,
+    /** The turns of the sea at each beach and the snow of each ski area, by the id of its pill; empty until they are read. */
+    val tides: Map<String, List<TideExtreme>> = emptyMap(),
+    val snow: Map<String, SnowMark> = emptyMap(),
+    /** The day of the snow model, « 2026-12-16 ». */
+    val snowDay: String? = null,
+    /** Their credits, by the kind of the places. */
+    val markCredits: Map<TownKind, String> = emptyMap(),
     /** The current minute, so that « Maintenant » moves on with the map open (epoch seconds). */
     val nowS: Long = 0,
   ) {
@@ -76,7 +89,24 @@ class TownWeatherModel(
         if (!on) return null
         if (!near) return emptyList()
         val m = choices.getOrElse(moment) { choices.first() }
-        return towns.mapNotNull { t -> weatherOf(t)?.let { TownWeather.readAt(it, m, nowS) }?.let { TownPill(t, it) } }
+        return towns.mapNotNull { t ->
+          val weather = weatherOf(t) ?: return@mapNotNull null
+          TownWeather.readAt(weather, m, nowS)?.let { TownPill(t, it, markOf(t, m, weather.utcOffsetS)) }
+        }
+      }
+
+    /** The snow of a ski area by the id of its pill; null when it is not known, or when its model is too old to be drawn. */
+    fun snowOf(id: String): SnowMark? = snow[id]?.takeIf { PlaceMarks.snowIsRecent(snowDay, nowS) }
+
+    /** The sea at a beach at the moment [m], none for a whole day; the snow of the last model at a ski area. */
+    private fun markOf(t: TownInView, m: Moment, offsetS: Long?): PlaceMark? =
+      when (t.kind) {
+        TownKind.Town -> null
+        TownKind.SkiArea -> PlaceMark(snow = snowOf(t.id))
+        TownKind.Beach -> {
+          val at = if (m == Moment.Now) nowS else TownWeather.momentTime(m, nowS, offsetS)
+          PlaceMark(tide = at?.let { PlaceMarks.tideMark(tides[t.id], it) })
+        }
       }
   }
 
@@ -157,6 +187,7 @@ class TownWeatherModel(
     _state.update { it.copy(nowS = now / 1000) }
     val s = _state.value
     if (!s.on || !s.near) return
+    EXTRA_KINDS.filter { kind -> s.towns.any { it.kind == kind } }.forEach { loadMarks(it, now) }
     val due = LinkedHashSet<TownCell>()
     for (t in s.towns) {
       val cell = t.cell
@@ -166,6 +197,25 @@ class TownWeatherModel(
       due += cell
     }
     due.toList().chunked(TownWeather.PER_REQUEST).forEach(::load)
+  }
+
+  /** When the marks of each kind are asked again. */
+  private val marksDue = HashMap<TownKind, Long>()
+
+  /** The tides of the beaches or the snow of the ski areas: kept as they were when they cannot be read, asked again 5 minutes later. */
+  private fun loadMarks(kind: TownKind, now: Long) {
+    if (now < (marksDue[kind] ?: Long.MIN_VALUE)) return
+    marksDue[kind] = now + MARKS_RETRY_MS
+    scope.launch {
+      if (kind == TownKind.Beach) {
+        val read = reader.beachTides() ?: return@launch
+        _state.update { it.copy(tides = read.of, markCredits = it.markCredits + listOfNotNull(read.attribution?.let { c -> kind to c })) }
+      } else {
+        val read = reader.skiSnow() ?: return@launch
+        _state.update { it.copy(snow = read.of, snowDay = read.day, markCredits = it.markCredits + listOfNotNull(read.attribution?.let { c -> kind to c })) }
+      }
+      marksDue[kind] = now + MARKS_REFRESH_MS
+    }
   }
 
   private fun load(cells: List<TownCell>) {
@@ -201,6 +251,9 @@ class TownWeatherModel(
     private val EXTRA_KINDS = listOf(TownKind.SkiArea, TownKind.Beach)
     /** The towns' weather kept on the phone is shown when younger than this: each pill reads its own hour in it. */
     const val KEPT_MS = 12 * 3_600_000L
+    /** The API makes the tides for six hours and the snow once a day. */
+    private const val MARKS_REFRESH_MS = 3 * 3_600_000L
+    private const val MARKS_RETRY_MS = 300_000L
     private const val ON = "on"
     private const val OFF = "off"
   }
