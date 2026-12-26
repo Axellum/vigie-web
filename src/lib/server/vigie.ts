@@ -2134,12 +2134,11 @@ export function getSearchPlaceIds(): Promise<Cached<string[]>> {
 		'sea-search-places',
 		TTL_S.seaSearchPlaces * 1000,
 		async () => {
-			const ids = searchPlaceIds(
-				await collectBathing(
-					async (offset) => (await getSeaPlaces({ types: ['bathing'], limit: MAX_PAGE, offset })).value
-				)
+			const sites = await collectBathing(
+				async (offset) => (await getSeaPlaces({ types: ['bathing'], limit: MAX_PAGE, offset })).value
 			);
-			if (!ids.length) throw new ApiError('Vigie API gave no bathing site', null);
+			const ids = searchPlaceIds(sites ?? []);
+			if (!ids.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
 			return ids;
 		},
 		PAGE

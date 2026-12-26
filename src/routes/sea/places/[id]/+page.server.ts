@@ -76,12 +76,13 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 				limit: MAX_PAGE
 			})
 		),
-		within(settled(getSearchPlaceIds()), WAIT_MS),
+		// Only a bathing site can be the page of its commune: the other kinds do not wait for the list.
+		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
 		within(settled(getTides(at.lat, at.lon)), WAIT_MS)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
-	const failed = !seaOverview || lists.length < 2 || !search || tides === undefined;
+	const failed = !seaOverview || lists.length < 2 || search === undefined || tides === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };

@@ -179,16 +179,19 @@ describe('the bathing sites of the catalogue', () => {
 			return page(offset, offset === 0 ? ['A', 'B'] : ['C'], 3);
 		});
 		expect(asked).toEqual([0, 2]);
-		expect(sites.map((p) => p.name)).toEqual(['A', 'B', 'C']);
+		expect(sites?.map((p) => p.name)).toEqual(['A', 'B', 'C']);
 	});
 
-	it('stop on an empty page even when the count says there is more, and give nothing if a page fails', async () => {
+	it('are nothing when a page is empty before the count, or fails', async () => {
 		const asked: number[] = [];
-		await collectBathing(async (offset) => {
-			asked.push(offset);
-			return page(offset, [], 99);
-		});
-		expect(asked).toEqual([0]);
+		await expect(
+			collectBathing(async (offset) => {
+				asked.push(offset);
+				return page(offset, offset ? [] : ['A'], 99);
+			})
+		).resolves.toBeNull();
+		expect(asked).toEqual([0, 1]);
+		expect(await collectBathing(async () => page(0, [], 0))).toEqual([]);
 		await expect(
 			collectBathing(async (offset) => {
 				if (offset) throw new Error('the API is down');

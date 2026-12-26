@@ -219,19 +219,20 @@ export function placesQueryString(query: PlacesQuery): string {
 
 /**
  * Every bathing site of the catalogue, read page by page (`readPage` asks the API): the sitemap picks from them. Nothing partial is
- * returned: a page that cannot be read ends the whole reading with its error, so that a sitemap is never cut short.
+ * returned: a page that cannot be read ends the whole reading with its error, and an empty one before the count gives null, so that
+ * a list cut short never takes a page away from search engines.
  */
 export async function collectBathing(
 	readPage: (offset: number) => Promise<SeaPlaceList>
-): Promise<SeaPlace[]> {
+): Promise<SeaPlace[] | null> {
 	const sites: SeaPlace[] = [];
 	let offset = 0;
 	for (;;) {
 		const page = await readPage(offset);
 		sites.push(...page.places.filter((p) => p.type === 'bathing'));
 		offset += page.returned;
-		// An empty page, or the last one: the count is the API's, the guard keeps a wrong one from looping.
-		if (page.returned === 0 || offset >= page.count) return sites;
+		if (offset >= page.count) return sites;
+		if (page.returned === 0) return null;
 	}
 }
 
