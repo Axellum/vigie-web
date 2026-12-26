@@ -2371,3 +2371,34 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();
 });
+
+test('a route saved under a name of spaces only takes its title, a typed name is kept', async ({ page }) => {
+	await authenticator(page);
+	await createAccount(page, unique('Trajet'));
+	// The form needs no map, only the page that runs and knows the account, which this answer tells it.
+	const known = page.waitForResponse((r) => r.url().endsWith('/account/places.json'));
+	await page.goto('/?lang=fr');
+	await known;
+	await page.getByTestId('quick-route').click();
+	const gpx = `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>
+		<trkpt lat="48.8566" lon="2.3522"><ele>35</ele></trkpt>
+		<trkpt lat="48.8750" lon="2.4100"><ele>65</ele></trkpt>
+	</trkseg></trk></gpx>`;
+	await page.getByTestId('route-import-file').setInputFiles({
+		name: 'loop.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx, 'utf-8')
+	});
+	// The weather of the route, once there, folds the stops and moves the form: after that the page stays still.
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+	const title = (await page.getByTestId('route-summary-bar').locator('.summary-name').textContent())?.trim();
+	expect(title).toBeTruthy();
+	const names = page.getByTestId('route-saved-list').locator('.saved-item strong');
+	await page.getByTestId('route-save-name').fill('   ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveText([title!]);
+	await page.getByTestId('route-save-name').fill(' Boucle ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveCount(2);
+	await expect(names.filter({ hasText: /^Boucle$/ })).toHaveCount(1);
+});

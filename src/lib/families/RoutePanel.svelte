@@ -1214,7 +1214,7 @@
 							class="wp-input-row"
 							onsubmit={(e) => {
 								e.preventDefault();
-								void route.saveCurrentRoute(saveName || summaryTitle);
+								void route.saveCurrentRoute(saveName.trim() || summaryTitle);
 							}}
 						>
 							<input
