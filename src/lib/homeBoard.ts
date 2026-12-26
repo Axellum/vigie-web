@@ -127,7 +127,7 @@ export function homeDays(w: PointWeather | null, now: number, lang: Lang): HomeD
 }
 
 /**
- * The line under the days that tells the heavy rains of their nights (the owner, 2026-12-26: « A », a sentence): « Forte pluie dans la nuit de
+ * The line under the days that tells the heavy rains of their nights (the owner, 2026-12-26: « A », a sentence): « Nuit pluvieuse de
  * mardi à mercredi, environ 11 mm », the nights one after the other when there are several; null without one. The two days are
  * always named, never "tonight", which reads as the night just gone in the morning.
  */

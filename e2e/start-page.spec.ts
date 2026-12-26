@@ -289,8 +289,8 @@ test('a heavy rain of a night is said under the days, and nothing without one', 
 	);
 	await page.goto('/home?lang=fr#45.924,6.869,50');
 	const days = page.getByRole('region', { name: 'Les jours' });
-	const line = days.getByText(/^Forte pluie/);
-	await expect(line).toHaveText(/^Forte pluie dans la nuit de mardi à mercredi, environ 11\smm$/, {
+	const line = days.getByText(/^Nuit pluvieuse/);
+	await expect(line).toHaveText(/^Nuit pluvieuse de mardi à mercredi, environ 11\smm$/, {
 		timeout: 15_000
 	});
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

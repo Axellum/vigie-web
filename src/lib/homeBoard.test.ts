@@ -136,20 +136,16 @@ describe('heavyNightWords', () => {
 
 	it('names the two days of the night and about how much', () => {
 		const days = nights(null, null, null, 11.2, null);
-		expect(heavyNightWords(days, 'fr')).toBe(
-			'Forte pluie dans la nuit de mardi à mercredi, environ 11\u00a0mm'
-		);
-		expect(heavyNightWords(days, 'en')).toBe(
-			'Heavy rain on the night of Tuesday to Wednesday, about 11\u00a0mm'
-		);
+		expect(heavyNightWords(days, 'fr')).toBe('Nuit pluvieuse de mardi à mercredi, environ 11\u00a0mm');
+		expect(heavyNightWords(days, 'en')).toBe('Rainy night from Tuesday to Wednesday, about 11\u00a0mm');
 	});
 
 	it('puts several nights in one sentence, over the end of a month too', () => {
 		expect(heavyNightWords(nights(2.5, null, null, 11.2, null, 20), 'fr')).toBe(
-			'Forte pluie dans les nuits de samedi à dimanche (environ 3\u00a0mm), de mardi à mercredi (environ 11\u00a0mm) et de jeudi à vendredi (environ 20\u00a0mm)'
+			'Nuits pluvieuses de samedi à dimanche (environ 3\u00a0mm), de mardi à mercredi (environ 11\u00a0mm) et de jeudi à vendredi (environ 20\u00a0mm)'
 		);
 		expect(heavyNightWords(nights(null, null, null, 11.2, null, 20), 'en')).toBe(
-			'Heavy rain on the nights of Tuesday to Wednesday (about 11\u00a0mm) and Thursday to Friday (about 20\u00a0mm)'
+			'Rainy nights: Tuesday to Wednesday (about 11\u00a0mm) and Thursday to Friday (about 20\u00a0mm)'
 		);
 	});
 
@@ -206,7 +202,7 @@ describe('homeDays', () => {
 		};
 		const midnight = Date.UTC(2026, 11, 19, 23) / 1000; // UTC+1
 		const said = (at: number) => heavyNightWords(homeDays(wet, at, 'fr'), 'fr');
-		expect(said(midnight - 600)).toMatch(/^Forte pluie dans la nuit de samedi à dimanche/);
+		expect(said(midnight - 600)).toMatch(/^Nuit pluvieuse de samedi à dimanche/);
 		expect(said(midnight + 600)).toBeNull();
 	});
 
