@@ -1719,6 +1719,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'wc.tempRange': 'Temperature',
 	'wc.precipTotal': 'Total rain',
 	'wc.maxWind': 'Max wind',
+	'wc.maxGust': 'Max gusts',
 	'wc.band.temp': 'Temperature ({u})',
 	'wc.band.precip': 'Rain (mm)',
 	'wc.band.precipProb': 'Probability (%)',

@@ -176,9 +176,13 @@
 		const raw = hourly.map((h) => h.precipMm).filter((v): v is number => v != null);
 		return raw.length ? raw.reduce((s, v) => s + v, 0) : null;
 	});
-	const maxGust = $derived.by(() => {
-		const raw = hourly.map((h) => h.windGustKmh ?? h.windKmh).filter((v): v is number => v != null);
-		return raw.length ? Math.max(...raw) : null;
+	/** The strongest gust of the hours, named as a gust: the days of the page give the strongest mean wind under "Vent max". */
+	const windPeak = $derived.by(() => {
+		const known = (raw: (number | null | undefined)[]) => raw.filter((v): v is number => v != null);
+		const gusts = known(hourly.map((h) => h.windGustKmh));
+		if (gusts.length) return { key: 'wc.maxGust' as const, kmh: Math.max(...gusts) };
+		const winds = known(hourly.map((h) => h.windKmh));
+		return winds.length ? { key: 'wc.maxWind' as const, kmh: Math.max(...winds) } : null;
 	});
 
 	const rainMax = $derived.by(() => {
@@ -388,9 +392,9 @@
 							<strong class="data">{number(lang, totalPrecip, 1)} mm</strong>
 						</span>
 					{/if}
-					{#if maxGust != null}
+					{#if windPeak != null}
 						<span>
-							{tr('wc.maxWind')}{colon(lang)} <strong class="data">{fmt.wind(maxGust, 0)}</strong>
+							{tr(windPeak.key)}{colon(lang)} <strong class="data">{fmt.wind(windPeak.kmh, 0)}</strong>
 						</span>
 					{/if}
 				</div>
