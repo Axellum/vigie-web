@@ -5,6 +5,8 @@
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
+	// The public contact of the site, also on its Google Play page.
+	const CONTACT = 'vigie@auxfilsdesidees.fr'; // vie-privee-ok
 </script>
 
 <Seo title={tr('about.title')} description={tr('about.description')} />
@@ -63,7 +65,7 @@
 		<h2>Mentions légales</h2>
 		<p>
 			Éditeur&nbsp;: Axel Duviella, particulier, à titre non professionnel (France). Contact&nbsp;:
-			<a href="https://github.com/Axellum">github.com/Axellum</a>.
+			<a href="mailto:{CONTACT}">{CONTACT}</a>.
 		</p>
 		<p>
 			Hébergeur&nbsp;: Oracle France SAS, 6 avenue de Messine, 75008 Paris, France, +33 1 57 60 20 20 (<a
@@ -117,7 +119,7 @@
 		<h2>Legal notice</h2>
 		<p>
 			Publisher: Axel Duviella, a private individual, non-commercial (France). Contact:
-			<a href="https://github.com/Axellum">github.com/Axellum</a>.
+			<a href="mailto:{CONTACT}">{CONTACT}</a>.
 		</p>
 		<p>
 			Host: Oracle France SAS, 6 avenue de Messine, 75008 Paris, France, +33 1 57 60 20 20 (<a
