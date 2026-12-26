@@ -142,6 +142,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
+- The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
+  sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
+  answer does not judge a beach by the sea (an older API, another country), its sea is shown as before.
 - The sea map, as the site's `/sea` (the sketch chosen by the author on 2026-11-28): the map button in the head of the
   card, next to the gear, opens it on the place shown (France when there is none). The site's dark OpenFreeMap base map,
   its names in French and its land and water in the site's colours, drawn by MapLibre Native (about 13 MB more on the

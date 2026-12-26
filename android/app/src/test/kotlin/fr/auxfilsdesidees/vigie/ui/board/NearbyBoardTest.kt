@@ -267,6 +267,32 @@ class NearbyBoardTest {
   }
 
   @Test
+  fun `beside a marine lake the waves of the ocean are not told, and the page says why`() {
+    // A marine lake and the ocean, two kilometres apart.
+    val lake = NearBeach("lake", "Plage Blanche", 10.01, -60.01, true, 0.4, openSea = false)
+    val ocean = NearBeach("ocean", "Plage Centrale", 10.01, -60.03, true, 0.3, openSea = true)
+    val pond = NearBeach("pond", "Plage de l’Étang", 10.01, -60.0, false, 0.1)
+    val all = listOf(pond, ocean, lake)
+    // The nearest to the place itself, not to its point rounded for the API ([NearBeach.distanceKm]); a lake inland is not looked at.
+    assertEquals(lake, NearbyBoard.calmBeach(all, 10.01, -60.0))
+    assertNull(NearbyBoard.calmBeach(all, 10.01, -60.029))
+    assertNull("not judged", NearbyBoard.calmBeach(listOf(lake.copy(openSea = null)), 10.01, -60.0))
+    assertNull("no beach read yet", NearbyBoard.calmBeach(emptyList(), 10.01, -60.0))
+    val note = NearbyBoard.calmNote(all)
+    assertTrue(note, note.startsWith("Pas de vagues ici") && note.endsWith("« mer ouverte » donnent les leurs."))
+    assertFalse("de la liste" in NearbyBoard.calmNote(listOf(lake, pond)))
+    assertEquals(listOf("lac ou rivière", "mer ouverte", "mer"), all.map { NearbyBoard.waterKind(it.sea, it.openSea == true) })
+
+    val p = point(12.0, 3600, marine = Marine(1.82, 300.0, 12.0, 1.6, 300.0, 12.0, 0.5, 180.0, 13.0, "Copernicus"), uv = 1.0)
+    assertEquals(p, NearbyBoard.withSea(p, ocean.tellsSea))
+    val calm = NearbyBoard.withSea(p, lake.tellsSea)
+    assertEquals("18", NearbyBoard.seaAround(calm, evening).first().value)
+    assertTrue(NearbyBoard.beachTiles(calm, evening, null, null).none { it.key in listOf("Mer", "Houle", "Eau", "Courant") })
+    assertEquals("Le temps ici", NearbyBoard.seaHereTitle(false))
+    assertEquals(" · temps lu à la plage à 18${nb}h${nb}10", NearbyBoard.beachReadNote(evening, 3600, false))
+  }
+
+  @Test
   fun `the map's sheet of a beach has its two next waters first, then its waves, its water, its UV and its bathing water`() {
     val now = evening
     val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
