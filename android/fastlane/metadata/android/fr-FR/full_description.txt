@@ -19,13 +19,13 @@ DANS L'APPLI
 • Des widgets pour l'écran d'accueil.
 • La France métropolitaine et l'outre-mer.
 
-SANS PUB, SANS COMPTE
-Pas de publicité et aucun compte à créer. Vos lieux sont gardés sur le téléphone ; le serveur ne garde que ceux qui ont une alerte, arrondis à environ un kilomètre. Une fois par jour, l'appli dit seulement au serveur qu'un téléphone l'a ouverte, sans rien qui le distingue. Le détail : vigie.auxfilsdesidees.fr/privacy
+SANS PUB, COMPTE FACULTATIF
+Pas de publicité. L'appli marche sans compte ; un compte, si vous en voulez un, permet de retrouver vos lieux sur le site et sur un autre téléphone. Sans compte, vos lieux sont gardés sur le téléphone ; le serveur ne garde que ceux qui ont une alerte, arrondis à environ un kilomètre. Un trajet régulier que vous enregistrez est gardé sur le serveur avec ses étapes exactes, jusqu'à ce que vous le supprimiez, que vous supprimiez votre compte ou, sans compte, après 60 jours sans signe de l'appli. Une fois par jour, l'appli, et ses widgets si vous en posez, disent au serveur qu'un téléphone s'en sert, sans rien qui le distingue ; pour corriger les plantages, l'outil Crashlytics de Google reçoit un rapport quand l'appli plante et, à chaque ouverture, le modèle du téléphone et un identifiant tiré au hasard. Le détail, et comment supprimer un compte : vigie.auxfilsdesidees.fr/privacy
 
 LES DONNÉES
 Vigie s'appuie surtout sur les données publiques de Météo-France, et sur d'autres sources ouvertes, citées dans l'appli et sur vigie.auxfilsdesidees.fr/sources
 
 À SAVOIR
-Vigie n'est pas un service officiel d'alerte. Ses alertes viennent de prévisions et de règles qui peuvent se tromper ou arriver en retard : suivez toujours les consignes des autorités. Un créneau « bon » n'est pas un conseil de sécurité.
+Vigie n'est pas un service officiel d'alerte : l'appli ne représente ni Météo-France, ni l'État, ni aucune administration. La vigilance officielle : vigilance.meteofrance.fr. Ses alertes viennent de prévisions et de règles qui peuvent se tromper ou arriver en retard : suivez toujours les consignes des autorités. Un créneau « bon » n'est pas un conseil de sécurité.
 
 Vigie est un projet personnel, partagé au cas où il serve. Son code est libre : github.com/Axellum/vigie-web
