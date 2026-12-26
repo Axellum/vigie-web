@@ -439,6 +439,11 @@ data class Day(
   val windDeg: Double? = null,
   /** Its strongest gust (`gust_max`, the same). */
   val gustMax: Double? = null,
+  /**
+   * The rain in mm of the night that follows it, 20:00 to 8:00 at the place, when the API calls it heavy (`night_rain`, its ADR
+   * 0128): its icon is that of its daytime and does not show it. Null for any other night, and an unknown one.
+   */
+  val heavyNightMm: Double? = null,
 )
 
 data class PressureReading(val timeUtc: Long, val hpa: Double)

@@ -537,6 +537,21 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `a heavy rain of a night names its two days and about how much`() {
+    // Friday 27/11/2026 at the place; the night of the 26th is gone.
+    fun line(vararg mm: Pair<String, Double>, shown: Int = 14) =
+      HomeBoard.heavyNightLine(point(days = days(30.0).map { d -> d.copy(heavyNightMm = mm.toMap()[d.date]) }), now, shown)
+    assertEquals("Forte pluie dans la nuit de mardi à mercredi, environ 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals(
+      "Forte pluie dans les nuits de vendredi à samedi (environ 3${nb}mm), de dimanche à lundi (environ 14${nb}mm) et de mardi à mercredi (environ 11${nb}mm)",
+      line(today to 2.5, "2026-11-29" to 14.0, "2026-12-01" to 11.2),
+    )
+    assertNull(line())
+    assertNull(line("2026-11-26" to 20.0))
+    assertNull(line("2026-12-01" to 11.2, shown = 4)) // a day the strip does not show
+  }
+
+  @Test
   fun `the days start today and name themselves as the card does`() {
     val d = HomeBoard.days(point(hours(), days(30.0)), now, 7)
     assertEquals(7, d.size)

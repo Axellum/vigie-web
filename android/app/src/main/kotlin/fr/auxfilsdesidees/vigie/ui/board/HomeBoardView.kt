@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -83,6 +84,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.gapDp
 import java.util.Locale
 import kotlin.math.PI
@@ -128,11 +130,36 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
             }
             HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
             HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
-            HomeBlock.Days -> DaysBlock(p, now, w, pal, l.days, l, onDay)
+            HomeBlock.Days ->
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DaysBlock(p, now, w, pal, l.days, l, onDay)
+                // The drawn sky starts tomorrow, a day further ([DaysBlock]).
+                HomeBoard.heavyNightLine(p, now, l.daysShown + if (l.days == StripStyle.Sky) 1 else 0)?.let { NightRainLine(it, pal) }
+              }
           }
         }
       }
     }
+  }
+}
+
+private val NIGHT_MOON by lazy { PathParser().parsePathString("M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z").toPath() }
+
+/** The heavy rains of the nights ([HomeBoard.heavyNightLine]) under the days: a moon over three drops, then the [words]. */
+@Composable
+private fun NightRainLine(words: String, pal: BoardPalette) {
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Canvas(Modifier.size(17.dp)) {
+      // The drawing of the site, in a box of 19 x 21 that starts at 3, 2.
+      val k = size.height / 21f
+      scale(k, k, Offset.Zero) {
+        translate(-3f, -2f) {
+          drawPath(NIGHT_MOON, pal.iconRoles["vl"] ?: pal.text)
+          for (x in listOf(6f, 11f, 16f)) drawLine(pal.rainInk(HomeBoard.HEAVY_NIGHT_RATE), Offset(x, 17.5f), Offset(x - 1.4f, 21.5f), 2.4f, StrokeCap.Round)
+        }
+      }
+    }
+    Text(words, color = pal.text, fontSize = fs(13f), lineHeight = 1.3.em)
   }
 }
 
