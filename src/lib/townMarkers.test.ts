@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+	bandWidth,
 	byImportance,
 	PLACE_FROM_ZOOM,
-	PLACE_GLYPH,
 	PLACE_ORDER,
+	placeBand,
 	pillHtml,
 	pillWidth,
 	placesInView,
@@ -150,19 +151,55 @@ describe('the pill of a beach or a ski area', () => {
 	});
 	const P = boardPalette('light');
 
-	it('writes the icon of its kind before its name, as a town’s pill otherwise', () => {
-		const html = pillHtml(pill('beach'), P, 'fr');
-		expect(html).toContain(`<span class="nm">${PLACE_GLYPH.beach}Grande Plage</span>`);
-		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain(`${PLACE_GLYPH.ski_area}Grande Plage`);
-		expect(pillHtml(pill(), P, 'fr')).toContain('<span class="nm">Grande Plage</span>');
-		expect(PLACE_GLYPH.beach).not.toBe(PLACE_GLYPH.ski_area);
+	const sea = (full: number, rising = true) => ({ full, rising, next: 0 });
+
+	it('starts with the band of its kind, a town’s with its weather', () => {
+		expect(pillHtml(pill('beach'), P, 'fr')).toContain('<span class="pl"><span class="pm"><svg');
+		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain('<span class="pl"><span class="pm"><svg');
+		expect(pillHtml(pill(), P, 'fr')).not.toContain('class="pm');
+		for (const kind of [undefined, 'beach', 'ski_area'] as const)
+			expect(pillHtml(pill(kind), P, 'fr')).toContain('<span class="nm">Grande Plage</span>');
 	});
 
-	it('is wider by its icon when its name is the widest part', () => {
+	it('shows the sea as high as the tide is full, and which way it goes', () => {
+		const height = (full: number) =>
+			Number(/height:(\d+)%/.exec(placeBand('beach', { tide: sea(full) }))![1]);
+		expect([0, 0.5, 1].map(height)).toEqual([12, 50, 88]);
+		expect(placeBand('beach', { tide: sea(0.5) })).toContain('data-way="up"');
+		expect(placeBand('beach', { tide: sea(0.5, false) })).toContain('data-way="down"');
+		// Without a tide to tell: the flag alone, no water and no way.
+		expect(placeBand('beach', { tide: null })).not.toMatch(/<i |data-way/);
+	});
+
+	it('never colours the flag as a bathing flag', () => {
+		for (const tide of [null, sea(0.3)])
+			expect(new Set(placeBand('beach', { tide }).match(/#[0-9a-f]{6}|#[0-9a-f]{3}\b/g))).toEqual(
+				new Set(['#0b2b45', '#fff'])
+			);
+	});
+
+	it('whitens the peaks from the top as far as the snow comes; dashed when it is not known', () => {
+		const snow = (fill: number | null) => placeBand('ski_area', { snow: { fill, topCm: null } });
+		const white = (fill: number) => Number(/height="([\d.]+)"><path/.exec(snow(fill))![1]);
+		expect([0, 0.05, 0.5, 1].map(white)).toEqual([1.4, 6.1, 10.5, 15.4]);
+		expect(snow(null)).toContain('stroke-dasharray');
+		expect(placeBand('ski_area', {})).toBe(snow(null));
+	});
+
+	it('has a second line when there is one, under its weather', () => {
+		const html = pillHtml({ ...pill('beach'), tide: sea(0.5), line: 'haute 5 h 56' }, P, 'fr');
+		expect(html).toContain('<span class="pl two">');
+		expect(html).toContain('<span class="l2">haute 5 h 56</span>');
+		expect(html.indexOf('11°')).toBeLessThan(html.indexOf('l2'));
+		expect(pillHtml({ ...pill('beach'), line: null }, P, 'fr')).not.toContain('two');
+	});
+
+	it('is wider by its band and by its second line, unless its name is wider still', () => {
 		const name = 'Plage de la Côte des Basques';
-		expect(pillWidth(reading, name, 'beach')).toBe(pillWidth(reading, name) + 13);
-		// A short name: the pill's figures set its width, the icon changes nothing.
-		expect(pillWidth(reading, 'Ux', 'beach')).toBe(pillWidth(reading, 'Ux'));
+		expect(pillWidth(reading, name, 37)).toBe(pillWidth(reading, name));
+		expect(pillWidth(reading, 'Ux', 37)).toBe(pillWidth(reading, 'Ux') + 37);
+		expect(pillWidth(reading, 'Ux', 37, 'haute 12 h 56')).toBeGreaterThan(pillWidth(reading, 'Ux', 37));
+		expect(bandWidth(undefined, false)).toBe(0);
 	});
 });
 

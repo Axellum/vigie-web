@@ -303,7 +303,7 @@ export function placeLabel(
 }
 
 /** The class of the water when there is one: a site that is not classified has no class to announce. */
-const classOf = (place: SeaPlace): Quality | null =>
+export const classOf = (place: Pick<SeaPlace, 'type' | 'quality'>): Quality | null =>
 	place.type === 'bathing' && place.quality && place.quality !== 'unclassified' ? place.quality : null;
 
 /** The title of the page of a place for a tab and a search result: its name, where it is, what it is. */

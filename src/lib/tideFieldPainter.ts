@@ -15,7 +15,7 @@ import {
 } from './tideDraw';
 import { tideSea, type TideFieldGrid, type TideFieldMeta, type TideSea, type TideView } from './tideField';
 import type { TidePaletteTheme } from './tideFieldPalette';
-import { TidePins } from './tidePins';
+import { TidePins, type PinPlace } from './tidePins';
 import type { PortTide, TidePort } from './tidePorts';
 import { tideShore } from './tideShore';
 import { tideClock } from './tideText';
@@ -67,7 +67,15 @@ export class TideFieldPainter {
 	#stopWait: (() => void) | null = null;
 	#panelTimer: ReturnType<typeof setTimeout> | undefined;
 
-	constructor(private readonly onport: (port: TidePort) => void) {}
+	constructor(
+		private readonly onport: (port: TidePort) => void,
+		private readonly onplaced: () => void = () => {}
+	) {}
+
+	/** Where the ports drawn have their point and their label, for the pills of the towns to keep clear of. */
+	get portPlaces(): readonly PinPlace[] {
+		return this.#pins?.places ?? [];
+	}
 
 	readonly #onMoved = () => {
 		this.#pins?.layout();
@@ -115,7 +123,7 @@ export class TideFieldPainter {
 		}
 		this.detach();
 		this.#map = map;
-		this.#pins = new TidePins(map, ml, this.onport);
+		this.#pins = new TidePins(map, ml, this.onport, this.onplaced);
 		map.on('moveend', this.#onMoved);
 		// On its way down: the button of a port, which opens the panel over the map, keeps its click from the map under it.
 		document.addEventListener('click', this.#onClick, true);

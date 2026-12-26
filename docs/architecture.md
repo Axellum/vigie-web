@@ -57,8 +57,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   id (its card's button needs none). The page asks the ski areas from zoom 5 and the beaches from zoom 6.5 (the zooms of the
   card of Home Assistant), once a visit, and the map lays them out in the room the towns leave: after every town of the base
   map, villages included, so that the towns have the same pills with or without them; the ski areas with the most lifts
-  first, then the biggest drop, then the beaches; a small icon before the name. Their weather
-  is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
+  first, then the biggest drop, then the beaches; a band at the head of the pill shows the
+  place itself: a flag before the sea, as high as the tide is full, with an arrow for the way it goes, or peaks as white as the
+  snow comes down, and a second line says the next high or low water, or the depth of the snow at the top. The tides of every
+  beach come in one answer (`/data/beach-tides.json`, the API's `/v1/beaches/tides`), the snow of the day in another
+  (`/data/ski.json`), each asked once a beach or a ski area is in view and again after 3 hours
+  (`src/lib/placeMarks.ts`). Their weather is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
   5 km (a beach) or to the Mountain page (a ski area), none otherwise. The beach flags and the ski triangles of the "Sea" and
   "Mountain & Snow" layers stay as they were. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's

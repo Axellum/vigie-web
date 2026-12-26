@@ -14,8 +14,24 @@
 // at once (a request that fails keeps the last one, row by row, until its rows are too old).
 // The beaches and the ski areas of the API's list of the towns (`/data/town-places.json`, townPlaces.ts) are read once the map
 // comes close enough for their kind (`PLACE_FROM_ZOOM`), once a visit; MapView gives them pills among the towns, whose cells are
-// read the same way.
+// read the same way. What their pill says of the place itself (the tide of a beach, the snow of a ski area, placeMarks.ts) comes from
+// one answer for each kind, `/data/beach-tides.json` and `/data/ski.json`, asked once one of them is in view and again every three hours.
 import { SvelteMap } from 'svelte/reactivity';
+import {
+	beachKey,
+	beachTides,
+	franceZone,
+	snowAt,
+	snowMark,
+	tideMark,
+	zoneOffset,
+	type BeachTidesAnswer,
+	type BeachTurns,
+	type PlaceState,
+	type SnowMark
+} from './placeMarks';
+import type { TideExtreme } from './tides';
+import type { SkiSnowSummaryData } from './types';
 import { PLACE_FROM_ZOOM, type TownInView, type TownPill } from './townMarkers';
 import {
 	TOWN_PLACE_KINDS,
@@ -28,6 +44,7 @@ import {
 	cellKey,
 	creditParts,
 	moments,
+	momentTime,
 	readAt,
 	TOWNS_MIN_ZOOM,
 	TOWNS_PER_PAGE_REQUEST,
@@ -46,6 +63,9 @@ const RETRY_MS = 60_000;
  * a minute, `TTL_S.townsNow`, and the API reads the towns twice an hour).
  */
 export const SNAPSHOT_REFRESH_MS = 300_000;
+
+/** The tides of the beaches and the snow of the ski areas are asked again after three hours: the API makes them for six, and for the day. */
+const PLACE_STATE_REFRESH_MS = 3 * 3600_000;
 
 /** The stored choice; anything unreadable gives "on". */
 export function parseTownsChoice(raw: string | null): boolean {
@@ -94,6 +114,12 @@ export class TownLayer {
 	/** When each kind was last asked (milliseconds), and the kinds on their way. */
 	#placesAsked: Partial<Record<TownPlaceKind, number>> = {};
 	#placesLoading = new Set<TownPlaceKind>();
+	/** The turns of the sea at each beach, by its point, and the snow of each ski area, by its id; null until they are read. */
+	#tides = $state.raw<{ of: Map<string, TideExtreme[]>; credit: string | null } | null>(null);
+	#snow = $state.raw<{ of: Map<string, SnowMark>; day: string | null; credit: string | null } | null>(null);
+	/** When each was last asked and last read (milliseconds), by the kind of its places. */
+	#stateAsked: Partial<Record<TownPlaceKind, number>> = {};
+	#stateRead: Partial<Record<TownPlaceKind, number>> = {};
 	/** The beaches and the ski areas read so far, for MapView to give pills among the towns. */
 	readonly places: TownPlace[] = $derived(
 		TOWN_PLACE_KINDS.flatMap((kind) => this.#places[kind]?.places ?? [])
@@ -156,6 +182,16 @@ export class TownLayer {
 				: (this.choices[this.moment] ?? this.choices[0]);
 	}
 
+	/** The instant of a moment at a beach, on the beach's own clock for an hour of tomorrow; null for a whole day. */
+	#instant(m: Moment, place: { lat: number; lon: number }): number | null {
+		if (m.kind === 'now') return this.now;
+		return momentTime(
+			m,
+			this.now,
+			m.kind === 'local' ? zoneOffset(franceZone(place.lat, place.lon), this.now) : null
+		);
+	}
+
 	/**
 	 * What MapView draws: null while the layer is off. At "now", a town whose cell was not read in full, or was read more than
 	 * `REFRESH_MS` ago, is drawn from the snapshot when it holds the cell and its reading is not too old; a cell read in full and
@@ -185,11 +221,40 @@ export class TownLayer {
 			if (reading && own) cellCredits.push(known!.credit);
 			else if (reading) snapshot = true;
 			if (reading && t.kind) kinds.add(t.kind);
-			return { ...t, reading, label: t.name };
+			const pill: TownPill = { ...t, reading, label: t.name };
+			if (t.kind === 'beach')
+				pill.tide = tideMark(this.#tides?.of.get(beachKey(t)), this.#instant(m, t) ?? NaN);
+			if (t.kind === 'ski_area') {
+				// The depth is of today: a pill of another day keeps the peaks without the figure.
+				const snow = t.placeId ? this.#snow?.of.get(t.placeId) : null;
+				pill.snow = snowAt(snow, this.#snow?.day ?? null, this.now, this.#instant(m, t));
+			}
+			return pill;
 		});
 		return { pills, snapshot, cellCredits, kinds };
 	});
 	readonly pills: TownPill[] | null = $derived(this.#drawn?.pills ?? null);
+
+	/** The tide of a beach or the snow of a ski area now, whatever the moment of the pills: what their cards say, the snow with its day. */
+	stateNow(t: TownInView): PlaceState {
+		const snow = t.kind === 'ski_area' && t.placeId ? this.#snow?.of.get(t.placeId) : null;
+		const day = this.#snow?.day ?? null;
+		return {
+			lat: t.lat,
+			lon: t.lon,
+			tide: t.kind === 'beach' ? tideMark(this.#tides?.of.get(beachKey(t)), this.now) : null,
+			snow: snow && snowAt(snow, day, this.now, this.now) ? { ...snow, day } : null
+		};
+	}
+
+	/**
+	 * The turns of the sea at a beach, those its pill is drawn from, with their credit; null for a beach of a lake or a river, which
+	 * has none, and while the tides are not read: its card then says nothing of the sea.
+	 */
+	turns(t: { lat: number; lon: number; kind?: TownPlaceKind | null }): BeachTurns | null {
+		const extremes = t.kind === 'beach' ? this.#tides?.of.get(beachKey(t)) : undefined;
+		return extremes ? { extremes, credit: this.#tides?.credit ?? null } : null;
+	}
 
 	/**
 	 * The credits of what the pills show: that of the snapshot of the towns when a pill is drawn from it, and that of each cell read
@@ -201,7 +266,15 @@ export class TownLayer {
 		if (!drawn) return [];
 		// A beach or a ski area drawn: the credit of the list it comes from (its catalogues), whatever source its weather is from.
 		const lists = [...drawn.kinds].map((kind) => this.#places[kind]?.credit ?? null);
-		return creditParts([drawn.snapshot ? this.#snapshotCredit : null, ...drawn.cellCredits, ...lists]);
+		const tides = drawn.pills.some((p) => p.reading && p.tide) ? this.#tides?.credit : null;
+		const snow = drawn.pills.some((p) => p.reading && p.snow?.fill != null) ? this.#snow?.credit : null;
+		return creditParts([
+			drawn.snapshot ? this.#snapshotCredit : null,
+			...drawn.cellCredits,
+			...lists,
+			tides ?? null,
+			snow ?? null
+		]);
 	});
 
 	/**
@@ -216,6 +289,8 @@ export class TownLayer {
 		const nowS = Math.floor(now / 1000);
 		// The beaches and the ski areas, once the map is close enough for their kind.
 		for (const kind of TOWN_PLACE_KINDS) if (this.#zoom >= PLACE_FROM_ZOOM[kind]) this.#loadPlaces(kind, now);
+		for (const kind of TOWN_PLACE_KINDS)
+			if (this.towns.some((t) => t.kind === kind)) void this.#loadState(kind, now);
 		const atNow = this.#moment().kind === 'now';
 		if (atNow) {
 			if (!this.#snapshotLoading && now - this.#snapshotAsked >= SNAPSHOT_REFRESH_MS)
@@ -297,6 +372,33 @@ export class TownLayer {
 				this.#placesLoading.delete(kind);
 			}
 		})();
+	}
+
+	/** The tides of the beaches, or the snow of the ski areas: kept as they were when a request fails, which is tried again 5 minutes later. */
+	async #loadState(kind: TownPlaceKind, now: number) {
+		if (now - (this.#stateRead[kind] ?? -Infinity) < PLACE_STATE_REFRESH_MS) return;
+		if (now - (this.#stateAsked[kind] ?? -Infinity) < SNAPSHOT_REFRESH_MS) return;
+		this.#stateAsked[kind] = now;
+		try {
+			const response = await fetch(kind === 'beach' ? '/data/beach-tides.json' : '/data/ski.json');
+			if (!response.ok) return;
+			if (kind === 'beach') {
+				const answer = (await response.json()) as BeachTidesAnswer;
+				if (!answer?.usable) return;
+				this.#tides = { of: beachTides(answer), credit: answer.attribution };
+			} else {
+				const answer = (await response.json()) as SkiSnowSummaryData;
+				if (answer?.status !== 'ok' || !Array.isArray(answer.areas)) return;
+				this.#snow = {
+					of: new Map(answer.areas.map((a) => [a.id, snowMark(a)])),
+					day: answer.modelDate,
+					credit: answer.attribution
+				};
+			}
+			this.#stateRead[kind] = now;
+		} catch {
+			// The pills have their flag or their peaks alone meanwhile.
+		}
 	}
 
 	async #load(list: [string, { lat: number; lon: number }][]) {

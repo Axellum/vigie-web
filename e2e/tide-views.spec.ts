@@ -142,15 +142,33 @@ test('▶ goes from hour to hour, and the picture runs from one to the next', as
 	expect(Math.max(...whole)).toBeGreaterThanOrEqual(4);
 });
 
-test('the other layers leave the sea to the tides, and come back when asked or with the tides off', async ({
+test('the other layers but the towns leave the sea to the tides, and come back when asked or with the tides off', async ({
 	page
 }) => {
 	await openTides(page);
 	await expect.poll(() => drawn(page, 'tide-field'), { timeout: 15_000 }).toBe(true);
 	const towns = page.locator('.vigie-town');
 	const spots = page.locator('.vigie-pin');
-	await expect(towns).toHaveCount(0);
 	await expect(spots).toHaveCount(0);
+	// The towns stay, and none is over the label of a port.
+	await expect(towns.first()).toBeAttached({ timeout: 15_000 });
+	await onTheCoasts(page);
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const boxes = (css: string) =>
+					[...document.querySelectorAll(css)]
+						.map((e) => e.getBoundingClientRect())
+						.filter((b) => b.width > 0);
+				const ports = boxes('.vigie-tide-pin .card');
+				const towns = boxes('.vigie-town');
+				const over = towns.filter((a) =>
+					ports.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+				);
+				return towns.length > 0 && ports.length > 0 ? over.length : -1;
+			})
+		)
+		.toBe(0);
 	await page.getByTestId('tides-restore').click();
 	await expect(spots.first()).toBeAttached({ timeout: 15_000 });
 	await expect(pin(page, 'brest')).toBeAttached();

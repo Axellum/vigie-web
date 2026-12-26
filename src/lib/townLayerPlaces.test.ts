@@ -1,8 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BeachTidesAnswer } from './placeMarks';
 import { SNAPSHOT_REFRESH_MS, TownLayer } from './townLayer.svelte';
 import type { TownInView } from './townMarkers';
 import { TOWN_PLACES_FIELDS, type TownPlacesAnswer } from './townPlaces';
 import { TOWNS_NOW_FIELDS, type TownsNowAnswer } from './townsNow';
+
+const NOW_S = Date.UTC(2026, 11, 19, 12) / 1000;
+/** Low water at 10:00 UTC, then a turn every six hours, for a day. */
+const TIDES: BeachTidesAnswer = {
+	usable: true,
+	startUtc: NOW_S,
+	endUtc: NOW_S + 86_400,
+	curves: [[0, 1, 2, 3, 4].map((i) => [i * 360 - 120, i % 2, i % 2 ? 200 : -180])],
+	fields: ['lat', 'lon', 'curve'],
+	beaches: [[43.5, -1.55, 0]],
+	attribution: 'Tide: test.'
+};
+const SKI = {
+	status: 'ok',
+	modelDate: '2026-12-18',
+	areas: [{ id: 'ski-flaine-9f1e', snowModelStatus: 'available', snowFillRatio: 0.5, topDepthCm: 120 }],
+	attribution: 'Snow: test.'
+};
 
 const flush = async () => {
 	for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -12,17 +31,24 @@ const placesUrl = (kind: string) => `/data/town-places.json?kind=${kind}`;
 describe('the beaches and the ski areas of the list of the towns, read by the "Weather" layer', () => {
 	let asked: string[];
 	let places: (kind: string) => Response;
+	/** What the pills say of the places themselves: the tides of the beaches, the snow of the ski areas. */
+	let states: Record<string, () => Response>;
 	beforeEach(() => {
 		asked = [];
 		vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 19, 12) });
 		vi.stubGlobal('document', { hidden: false });
 		places = (kind) => new Response(JSON.stringify(listOf(kind)));
+		states = {
+			'/data/beach-tides.json': () => new Response(JSON.stringify(TIDES)),
+			'/data/ski.json': () => new Response(JSON.stringify(SKI))
+		};
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string) => {
 				asked.push(url);
 				if (url.startsWith('/data/town-places.json'))
 					return places(new URL(url, 'http://site.test').searchParams.get('kind')!);
+				if (url in states) return states[url]();
 				// The snapshot holds every cell asked: a pill for each town and place in view.
 				const answer: TownsNowAnswer = {
 					usable: true,
@@ -136,6 +162,99 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 			['Grande Plage', 'beach', 14]
 		]);
 		expect(layer.attributions).toEqual(['Weather: test.', 'Beaches: test catalogue.']);
+	});
+
+	const BEACH: TownInView = { id: 'b', name: 'Grande Plage', raw: '', lat: 43.5, lon: -1.55, kind: 'beach' };
+	const AREA: TownInView = {
+		id: 's',
+		name: 'Flaine',
+		raw: '',
+		lat: 45,
+		lon: 5,
+		kind: 'ski_area',
+		placeId: 'ski-flaine-9f1e'
+	};
+
+	it('gives a beach its tide and a ski area its snow, with their credits, asked once one is in view', async () => {
+		const town: TownInView = { id: 'a', name: 'A', raw: 'A', lat: 45, lon: 5 };
+		const layer = layerAt(7, [town]);
+		layer.sync();
+		await flush();
+		expect(asked.filter((u) => u in states)).toEqual([]);
+		layer.towns = [town, BEACH, AREA];
+		layer.sync();
+		layer.sync();
+		await flush();
+		expect(asked.filter((u) => u in states).sort()).toEqual(['/data/beach-tides.json', '/data/ski.json']);
+		const [a, beach, area] = layer.pills!;
+		expect(a).not.toHaveProperty('tide');
+		// Noon, two hours after the low water of 10:00, four before the high water of 16:00.
+		expect(beach.tide).toEqual({ full: 0.25, rising: true, next: NOW_S + 4 * 3600 });
+		expect(area.snow).toEqual({ fill: 0.5, topCm: 120 });
+		expect(layer.attributions).toEqual([
+			'Weather: test.',
+			'Beaches: test catalogue.',
+			'Ski areas: test catalogue.',
+			'Tide: test.',
+			'Snow: test.'
+		]);
+	});
+
+	it('gives the tide of the hour of the ruler, and none for an hour the curve does not reach', async () => {
+		const layer = layerAt(7, [BEACH]);
+		layer.sync();
+		await flush();
+		// A cell read in full is needed for another hour: the tide does not wait for it.
+		layer.at = NOW_S + 5 * 3600;
+		expect(layer.pills![0].tide).toMatchObject({ rising: false, next: NOW_S + 10 * 3600 });
+		layer.at = NOW_S + 5 * 86_400;
+		expect(layer.pills![0].tide).toBeNull();
+	});
+
+	it('keeps the snow of today on another day, without its depth', async () => {
+		const layer = layerAt(7, [AREA, BEACH]);
+		layer.sync();
+		await flush();
+		layer.at = undefined;
+		layer.moment = 6;
+		expect(layer.choices[6].kind).toBe('day');
+		expect(layer.pills![0].snow).toEqual({ fill: 0.5, topCm: null });
+		expect(layer.pills![1].tide).toBeNull();
+	});
+
+	it('says for the cards the tide and the snow of now whatever the moment shown, and no sea for a beach of a lake', async () => {
+		const lake = { ...BEACH, id: 'lake', lat: 45.8, lon: 6.1 };
+		const layer = layerAt(7, [AREA, BEACH, lake]);
+		expect(layer.turns(BEACH)).toBeNull();
+		layer.sync();
+		await flush();
+		layer.at = NOW_S + 5 * 3600;
+		expect(layer.stateNow(BEACH)).toMatchObject({ tide: { rising: true }, snow: null });
+		expect(layer.stateNow(AREA)).toMatchObject({
+			tide: null,
+			snow: { fill: 0.5, topCm: 120, day: '2026-12-18' }
+		});
+		expect(layer.stateNow(lake)).toMatchObject({ tide: null, snow: null });
+		expect(layer.turns(BEACH)).toMatchObject({ credit: 'Tide: test.' });
+		expect(layer.turns(BEACH)!.extremes[0].t).toBeLessThan(NOW_S); // the turn before now: the drawing needs it
+		expect([lake, AREA].map((t) => layer.turns(t))).toEqual([null, null]);
+	});
+
+	it('draws the pills without the tide while it cannot be read, and asks again 5 minutes later', async () => {
+		states['/data/beach-tides.json'] = () => new Response('{"usable":false}');
+		const layer = layerAt(7, [BEACH]);
+		layer.sync();
+		await flush();
+		expect(layer.pills![0].reading?.temp).toBe(14);
+		expect(layer.pills![0].tide).toBeNull();
+		states['/data/beach-tides.json'] = () => new Response(JSON.stringify(TIDES));
+		layer.sync();
+		await flush();
+		expect(layer.pills![0].tide).toBeNull();
+		vi.setSystemTime(Date.now() + SNAPSHOT_REFRESH_MS + 1000);
+		layer.sync();
+		await flush();
+		expect(layer.pills![0].tide?.rising).toBe(true);
 	});
 });
 

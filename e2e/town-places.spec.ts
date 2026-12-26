@@ -23,6 +23,31 @@ function collectErrors(page: Page): string[] {
 	return errors;
 }
 
+/** The tide of a beach as `/data/tides.json` gives it: from the hour it is, so without the turn before now, unlike the turns of its
+ *  pill (`/data/beach-tides.json`, e2e/mock-api.mjs). */
+function tideNow() {
+	const t = Math.floor(Date.now() / 1000);
+	return {
+		model: 'FES2022b',
+		prediction: { source: 'model', provider: null, stationId: null, stationName: null },
+		cell: null,
+		start: Math.floor(t / 3600) * 3600,
+		end: t + 24 * 3600,
+		heights: [],
+		extremes: [4, 10].map((h, i) => ({
+			t: t + h * 3600,
+			kind: i % 2 ? 'low' : 'high',
+			h: i % 2 ? -1.9 : 1.9,
+			range: 3.8
+		})),
+		now: null,
+		coefficients: [{ t: t + 4 * 3600, value: 78 }],
+		limits: null,
+		disclaimer: null,
+		attribution: null
+	};
+}
+
 /** The queries of `/data/town-places.json` the page asks. */
 function watchPlaces(page: Page): string[] {
 	const asked: string[] = [];
@@ -105,6 +130,11 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	page
 }, info) => {
 	const errors = collectErrors(page);
+	// The recorded snow, with the model of yesterday: a model that stopped is no longer told.
+	await page.route('**/data/ski.json', async (route) => {
+		const modelDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+		await route.fulfill({ json: { ...(await (await route.fetch()).json()), modelDate } });
+	});
 	const asked = watchPlaces(page);
 	await openHome(page);
 
@@ -113,12 +143,16 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'ski_area');
 	await expect(pill).toHaveAccessibleName(/^Les Grands Montets \(domaine skiable\)\s: −?\d+°/);
-	await expect(pill.locator('.nm .pk')).toHaveCount(1);
+	await expect(pill.locator('.pl > .pm:first-child > svg')).toHaveCount(1);
+	// The snow (fixtures/ski-snow-summary.json), read once: under the weather, and in words.
+	await expect(pill.locator('.l2')).toHaveText(/^neige \d/);
+	await expect(pill).toHaveAccessibleName(/, neige au sommet \d/);
 	// Each list once a visit, whatever the moves of the map (the zooms of each kind are checked in townLayerPlaces.test.ts).
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
 	const card = await openCard(page, 'Les Grands Montets', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · domaine skiable · Les Grands Montets');
+	await expect(card.getByTestId('place-said')).toHaveText(/^neige au sommet \d.* \(modèle du \d+ \S+\)$/);
 	const go = card.getByTestId('place-go');
 	await expect(go).toHaveText('Montagne');
 	await expect(go).toHaveAttribute('href', '/mountain/ski-les-grands-montets-2b69');
@@ -133,6 +167,7 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 }, info) => {
 	const errors = collectErrors(page);
 	const asked = watchPlaces(page);
+	await page.route('**/data/tides.json*', (route) => route.fulfill({ json: tideNow() }));
 	await openHome(page);
 
 	// Close enough for the ski areas, not for the beaches: no pill of the beach.
@@ -145,10 +180,22 @@ test('a beach has its pill from zoom 6.5, its card a button to the Sea page of t
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
 	await expect(pill).toHaveAccessibleName(/^Plage Notre-Dame \(plage\)\s: −?\d+°/);
+	// The tide (e2e/mock-api.mjs: low water two hours ago): the sea a quarter full on the sand, rising to the hour under the weather.
+	await expect(pill.locator('.pm.sea > i')).toHaveAttribute('style', /height: ?(2|3)\d%/);
+	await expect(pill.locator('[data-way]')).toHaveAttribute('data-way', 'up');
+	await expect(pill.locator('.l2')).toHaveText(/^haute \d/);
+	await expect(pill).toHaveAccessibleName(/, la mer monte, haute à \d/);
 	expect([...asked].sort()).toEqual(['?kind=beach', '?kind=ski_area']);
 
 	const card = await openCard(page, 'Plage Notre-Dame', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · plage · Plage Notre-Dame');
+	// Over the weather, what the beach is like: its next waters and the class of the bathing site beside it.
+	const facts = card.getByTestId('beach-facts');
+	await expect(facts.locator('[data-fact="tide"]')).toHaveText(
+		/^\s*Pleine mer\s*\d+\sh.*la mer monte · coef\. 78 \(estimé\)\s*Basse mer \d+\sh/
+	);
+	await expect(facts.locator('[data-fact="tide"] .pm.sea')).toBeVisible();
+	await expect(facts.locator('[data-fact="bathing"]')).toContainText('Excellente');
 	const go = card.getByTestId('place-go');
 	await expect(go).toHaveText('Plage');
 	await expect(go).toHaveAttribute('href', '/surf/soorts-hossegor-plage-sud-point-d-or');
@@ -166,11 +213,18 @@ test('a beach with no surf spot within 5 km has its pill and a card without a bu
 	const pill = place(page, 'Bains Militaires');
 	await expect(pill).toBeVisible({ timeout: 20_000 });
 	await expect(pill).toHaveAttribute('data-place-kind', 'beach');
+	// Hardly any tide there: the flag alone, on one line.
+	await expect(pill.locator('.pm > svg')).toHaveCount(1);
+	await expect(pill.locator('.sea, .l2')).toHaveCount(0);
 	const card = await openCard(page, 'Bains Militaires', info.project.name === 'mobile');
 	await expect(card).toContainText('Météo · plage · Bains Militaires');
 	// The card is whole (its own reading of the cell) and has no button to a page of the place.
 	await expect(card.getByTestId('town-card-own')).toBeVisible({ timeout: 15_000 });
 	await expect(card.getByTestId('place-go')).toHaveCount(0);
+	// The card says as much as the pill: no hour of a tide that hardly is.
+	await expect(card.locator('[data-fact="tide"]')).toHaveText(
+		/^\s*Marée\s*Faible\s*presque pas de marée\s*$/
+	);
 });
 
 test('a beach never takes the room of a town: the towns have the same pills with the places as without them', async ({
