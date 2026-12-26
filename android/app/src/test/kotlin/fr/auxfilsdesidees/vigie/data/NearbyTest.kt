@@ -66,6 +66,17 @@ class NearbyTest {
   }
 
   @Test
+  fun `the sea is told at a beach on the open sea, and as before where the answer does not judge the beach`() {
+    fun beach(water: String, rest: String) =
+      NearbyParser.beaches("""{"beaches":[{"id":"b","name":"Plage","lat":43.6,"lon":-1.4,"water":"$water","distance_km":1.0$rest}]}""").items.single()
+    fun french(exposure: String) = beach("sea", ""","country":"FR","exposure":$exposure""")
+    assertEquals(listOf(true, false, false), listOf("\"open\"", "\"sheltered\"", "null").map { french(it).tellsSea })
+    assertTrue("an API without the field", beach("sea", ""","country":"FR"""").tellsSea)
+    assertTrue("another country, not judged", beach("sea", ""","country":"ES","exposure":null""").tellsSea)
+    assertFalse("a lake", beach("inland", ""","country":"FR","exposure":null""").tellsSea)
+  }
+
+  @Test
   fun `an area has its lifts by kind and its heights`() {
     val a = NearbyParser.areas(areas).items.single()
     assertEquals(1200, a.footM)

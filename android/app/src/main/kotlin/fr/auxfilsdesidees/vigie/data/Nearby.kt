@@ -26,8 +26,24 @@ import kotlinx.serialization.json.put
  * statement that it is monitored or safe, an area listed not one that it is open.
  */
 
-/** A beach of the catalogue: [sea] false = by a lake or a river; [distanceKm] from the point asked. */
-data class NearBeach(val id: String, val name: String, val lat: Double, val lon: Double, val sea: Boolean, val distanceKm: Double)
+/**
+ * A beach of the catalogue: [sea] false = by a lake or a river; [distanceKm] from the point asked. [openSea] is whether it faces the
+ * open sea (`exposure`, worked out by Vigie for France): false when it is sheltered or when that is not sure, null when the answer does
+ * not judge it (an API without the field, the other countries).
+ */
+data class NearBeach(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val sea: Boolean,
+  val distanceKm: Double,
+  val openSea: Boolean? = null,
+) {
+  /** The waves and the tide Vigie reads are those of the open sea: not told at a lake, a marine lake, a ria or a closed bay. */
+  val tellsSea: Boolean
+    get() = sea && openSea != false
+}
 
 /**
  * A ski area of the catalogue: its lifts in service (French ones only, from the IGN) and the lowest and highest point of
@@ -124,6 +140,7 @@ object NearbyParser {
           lon = b["lon"].dbl() ?: return@mapNotNull null,
           sea = b["water"].str() == "sea",
           distanceKm = b["distance_km"].dbl() ?: return@mapNotNull null,
+          openSea = if ("exposure" in b && b["country"].str() == "FR") b["exposure"].str() == "open" else null,
         )
       }
     return Catalogue(items.sortedBy { it.distanceKm }, root["attribution"].str())

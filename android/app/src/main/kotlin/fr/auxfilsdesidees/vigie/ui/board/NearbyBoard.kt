@@ -4,8 +4,9 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
-import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.DangerBand
+import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RatingBand
@@ -64,21 +65,21 @@ object NearbyBoard {
 
   fun aroundChip(): String = Lang.pick("Autour", "Around")
 
-  fun readNote(nearName: String, serverUtc: Long, utcOffsetS: Int): String =
+  fun readNote(nearName: String, serverUtc: Long, utcOffsetS: Int, sea: Boolean = true): String =
     if (Lang.en) "read ${Words.near(nearName)} at ${hm(serverUtc, utcOffsetS)}"
-    else "lue ${Words.near(nearName)} à ${hm(serverUtc, utcOffsetS)}"
+    else "${if (sea) "lue" else "lu"} ${Words.near(nearName)} à ${hm(serverUtc, utcOffsetS)}"
 
-  fun waterKind(sea: Boolean): String =
-    if (sea) Lang.pick("mer", "sea") else Lang.pick("lac ou rivière", "lake or river")
+  fun waterKind(sea: Boolean, open: Boolean = false): String =
+    if (sea && open) Lang.pick("mer ouverte", "open sea") else if (sea) Lang.pick("mer", "sea") else Lang.pick("lac ou rivière", "lake or river")
 
-  fun beachWhere(distanceKm: Double, at: String, sea: Boolean): String = "${km(distanceKm)} $at · ${waterKind(sea)}"
+  fun beachWhere(distanceKm: Double, at: String, sea: Boolean, open: Boolean = false): String = "${km(distanceKm)} $at · ${waterKind(sea, open)}"
 
   fun moreAround(count: Int): String = Lang.pick("+ $count autour", "+$count around")
 
   fun starLabel(kept: Boolean): String =
     if (kept) Lang.pick("Ne plus garder", "Remove from saved") else Lang.pick("Garder", "Save")
 
-  fun seaHereTitle(): String = Lang.pick("La mer ici", "Sea here")
+  fun seaHereTitle(sea: Boolean = true): String = if (sea) Lang.pick("La mer ici", "Sea here") else Lang.pick("Le temps ici", "Weather here")
 
   fun beachesWithinTitle(count: Int): String =
     if (Lang.en) "$count ${if (count > 1) "beaches" else "beach"} within 14 km"
@@ -98,9 +99,9 @@ object NearbyBoard {
       )
       .joinToString(" · ")
 
-  fun beachReadNote(serverUtc: Long, offsetS: Int): String =
-    if (Lang.en) " · sea and weather read at the beach at ${hm(serverUtc, offsetS)}"
-    else " · mer et temps lus à la plage à ${hm(serverUtc, offsetS)}"
+  fun beachReadNote(serverUtc: Long, offsetS: Int, sea: Boolean = true): String =
+    if (Lang.en) " · ${if (sea) "sea and weather" else "weather"} read at the beach at ${hm(serverUtc, offsetS)}"
+    else " · ${if (sea) "mer et temps lus" else "temps lu"} à la plage à ${hm(serverUtc, offsetS)}"
 
   fun beachHoursTitle(): String = Lang.pick("24 heures à la plage", "24 hours at the beach")
 
@@ -313,6 +314,27 @@ object NearbyBoard {
   }
 
   // ----------------------------------------------------------------------------------------------------- the sea around
+
+  /**
+   * The beach by the sea nearest to the place when it does not tell the sea ([NearBeach.tellsSea]), else null. The sea read at the
+   * place is that of the open sea off the coast: beside a marine lake, its waves are not those of the water there.
+   */
+  fun calmBeach(beaches: List<NearBeach>, lat: Double, lon: Double): NearBeach? =
+    beaches.filter { it.sea }.minByOrNull { Geo.km(lat, lon, it.lat, it.lon) }?.takeIf { !it.tellsSea }
+
+  /** Why « Autour » has no sea, and that a beach of the list has its own when one does. */
+  fun calmNote(beaches: List<NearBeach>): String {
+    val why =
+      Lang.pick(
+        "Pas de vagues ici${NBSP}: la plage la plus proche est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.",
+        "No waves here: the nearest beach is sheltered, or Vigie does not know whether it faces the open sea.",
+      )
+    val open = Lang.pick(" Celles de la liste marquées « mer ouverte » donnent les leurs.", " Those marked “open sea” in the list give theirs.")
+    return if (beaches.any { it.openSea == true }) why + open else why
+  }
+
+  /** The weather read at a place or a beach, without the sea where it is not that of the water there. */
+  fun withSea(p: PointNow, sea: Boolean): PointNow = if (sea) p else p.copy(marine = null)
 
   /** A small value of « La mer ici »: big, a word under it, its colour. */
   data class Mini(val value: String, val label: String, val tone: String? = null, val tempC: Double? = null)
