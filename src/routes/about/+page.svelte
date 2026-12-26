@@ -41,12 +41,13 @@
 		<h2>Vie privée</h2>
 		<p>
 			Pas d'inscription obligatoire, pas de publicité, pas de mesure d'audience sur le site, aucun script ni
-			police d'un tiers. Le seul cookie retient la langue choisie&nbsp;; le thème est gardé dans votre
-			navigateur. Le fond de carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les
-			plages de la France depuis l'IGN&nbsp;: ils reçoivent donc votre adresse IP comme tout site que vous
-			visitez (les calques de l'IGN s'éteignent dans la famille « Carte »). L'appli Android, elle, compte
-			seulement combien de téléphones l'ouvrent chaque jour, sans savoir lesquels (voir <a
-				href="/privacy#compteur">Confidentialité</a
+			police d'un tiers. Sans compte, un cookie retient la langue choisie&nbsp;; un écran que vous reliez à
+			une page en reçoit un autre, pour 15 minutes au plus. Le thème est gardé dans votre navigateur. Le fond
+			de carte est chargé depuis OpenFreeMap, et le relief, la photo aérienne et les plages de la France
+			depuis l'IGN&nbsp;: ils reçoivent donc votre adresse IP comme tout site que vous visitez (les calques de
+			l'IGN s'éteignent dans la famille « Carte »). L'appli Android, elle, compte seulement combien de
+			téléphones l'ouvrent chaque jour, sans savoir lesquels (voir <a href="/privacy#compteur"
+				>Confidentialité</a
 			>).
 		</p>
 		{#if data.accounts}
@@ -99,10 +100,11 @@
 		<h2>Privacy</h2>
 		<p>
 			No sign-up needed, no advertising, no audience measurement on the site, no third-party script or font.
-			The only cookie keeps the language you chose; the theme is kept in your browser. The base map is loaded
-			from OpenFreeMap, and the relief, aerial photo and beaches of France from the IGN: they therefore
-			receive your IP address like any site you visit (the IGN's layers can be turned off in the "Map"
-			family). The Android app only counts how many phones open it each day, without knowing which (see
+			Without an account, a cookie keeps the language you chose; a screen you pair with a page gets another
+			one, for 15 minutes at most. The theme is kept in your browser. The base map is loaded from OpenFreeMap,
+			and the relief, aerial photo and beaches of France from the IGN: they therefore receive your IP address
+			like any site you visit (the IGN's layers can be turned off in the "Map" family). The Android app only
+			counts how many phones open it each day, without knowing which (see
 			<a href="/privacy#count">Privacy</a>).
 		</p>
 		{#if data.accounts}

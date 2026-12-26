@@ -78,11 +78,13 @@
 				l'API Vigie), les horaires et seuils choisis, ainsi que les déclenchements des 30 derniers jours.
 				Chaque trajet reste strictement privé (<code>is_private = true</code>, jamais exposé publiquement).
 				Quand vous cherchez une adresse ou collez un lien Google Maps sur le mode « Trajet », la requête passe
-				en <code>POST</code> par le serveur sans aucune journalisation des adresses ou liens. Les étapes sont gardées
-				à l'endroit exact que vous donnez, avec leur nom ou leur adresse, et non arrondies comme vos lieux&nbsp;:
-				un départ peut être votre domicile. Pour trouver une adresse ou calculer un trajet, le serveur envoie à
-				l'IGN (Géoplateforme) l'adresse ou les étapes, et des points du tracé pour l'altitude, sans dire qui demande&nbsp;;
-				il ne garde la réponse qu'en mémoire, jusqu'à son redémarrage au plus tard.
+				en <code>POST</code> par le serveur sans aucune journalisation des adresses ou liens. Si le lien ne contient
+				pas le trajet lui-même (un lien court), le serveur l'ouvre chez Google, qui voit ce lien, mais ni votre
+				adresse IP ni qui demande. Les étapes sont gardées à l'endroit exact que vous donnez, avec leur nom ou leur
+				adresse, et non arrondies comme vos lieux&nbsp;: un départ peut être votre domicile. Pour trouver une adresse
+				ou calculer un trajet, le serveur envoie à l'IGN (Géoplateforme) l'adresse ou les étapes, et des points
+				du tracé pour l'altitude, sans dire qui demande&nbsp;; il ne garde la réponse qu'en mémoire, jusqu'à son
+				redémarrage au plus tard.
 			</li>
 			<li>
 				<b>Vos lieux et votre page</b>&nbsp;: les lieux que « Ma page » garde pour vous (un nom, un point
@@ -135,8 +137,8 @@
 		</ul>
 		<p>
 			Pas de mot de passe, pas d'adresse IP dans la base. Aucune donnée n'est vendue, ni utilisée pour de la
-			publicité ou de la mesure d'audience. Vos données ne partent que vers les services cités sur cette page,
-			pour ce qui y est dit.
+			publicité, et celles de votre compte ne servent à aucune mesure d'audience. Vos données ne partent que
+			vers les services cités sur cette page, pour ce qui y est dit.
 		</p>
 		<p>
 			Un code part par Brevo, le service d'envoi d'e-mails du site, qui voit votre adresse, le message et
@@ -413,10 +415,12 @@
 					>is_private = true</code
 				>, never shown on any public page). When you search an address or paste a Google Maps link in "Route"
 				mode, the request goes over <code>POST</code>
-				through the server without logging the URL or address. The stops are kept at the exact place you give, with
-				their name or address, not rounded as your places are: a start may be your home. To find an address or compute
-				a route, the server sends the IGN (Géoplateforme) the address or the stops, and points of the line for the
-				altitude, without saying who asks; it keeps the answer in memory only, until it restarts at the latest.
+				through the server without logging the URL or address. If the link does not hold the route itself (a short
+				link), the server opens it at Google, which sees that link, but neither your IP address nor who asks. The
+				stops are kept at the exact place you give, with their name or address, not rounded as your places are:
+				a start may be your home. To find an address or compute a route, the server sends the IGN (Géoplateforme)
+				the address or the stops, and points of the line for the altitude, without saying who asks; it keeps the
+				answer in memory only, until it restarts at the latest.
 			</li>
 			<li>
 				<b>Your places and your page</b>: the places "My page" keeps for you (a name, a point rounded to about
@@ -463,8 +467,9 @@
 			</li>
 		</ul>
 		<p>
-			No password, no IP address in the database. No data is sold, or used for advertising or audience
-			measurement. It only goes to the services named on this page, for what is said there.
+			No password, no IP address in the database. No data is sold, or used for advertising, and your account's
+			data is not used for any audience measurement. It only goes to the services named on this page, for what
+			is said there.
 		</p>
 		<p>
 			A code leaves through Brevo, the site's e-mail sending service, which sees your address, the message and

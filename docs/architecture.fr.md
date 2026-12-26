@@ -169,7 +169,8 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Aucune donnée n'est inventée.** Une valeur que l'API n'a pas donnée n'est pas montrée (ou s'affiche « – »). Les
   textes de l'émetteur sont montrés tels quels, dans les langues de l'émetteur. Le niveau et le phénomène que montre le
   site viennent des champs dérivés de l'API et sont signalés comme dérivés.
-- **Vie privée.** Les polices sont embarquées. Aucun script tiers, aucune mesure d'audience, un seul cookie (la langue).
+- **Vie privée.** Les polices sont embarquées. Aucun script tiers, aucune mesure d'audience, un seul cookie sans
+  compte (la langue ; un écran qu'on relie en reçoit un autre, 15 minutes).
   Les seuls hôtes tiers sont ceux de la carte, chargés par le navigateur du visiteur : le fond de carte (OpenFreeMap) et
   les couches de l'IGN pour la France : relief, photo aérienne et détails de la BD TOPO (sa Géoplateforme,
   `data.geopf.fr`, `src/lib/ign.ts`), qui peuvent être coupées.
