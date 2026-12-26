@@ -649,6 +649,13 @@ export default {
 	'mountain.section': 'Coupe d’altitude',
 	'mountain.noSection': 'Altitudes du domaine inconnues.',
 	'mountain.model': 'modèle du {date}',
+	'mountain.modelStopped': 'modèle arrêté au {date}',
+	'mountain.modelListStopped':
+		'Le modèle de neige de Météo-France n’a plus de nouveau jour depuis le {date} : ses hauteurs ne sont plus affichées.',
+	'mountain.measures':
+		'Relevés des postes de Météo-France proches, chacun à son altitude : ni le domaine, ni une piste.',
+	'mountain.measureAt': 'poste {name} ({m}), à {km} km, le {date}',
+	'mountain.measuresNone': 'Aucun relevé récent près de ce domaine.',
 	'mountain.modelList': 'Neige du modèle de Météo-France du {date}, au pied → au sommet.',
 	'mountain.foot': 'Pied {m}',
 	'mountain.top': 'Sommet {m}',

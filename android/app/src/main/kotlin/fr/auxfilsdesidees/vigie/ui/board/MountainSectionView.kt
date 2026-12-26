@@ -180,7 +180,7 @@ internal fun MountainSectionView(
   val ground = remember(snow, footM, topM) { MountainSection.ground(snow, footM, topM) }
   val bands = MountainSection.bandsAt(bulletin, span, h.ts, now, off)
   val until = bulletin?.let { MountainSection.bulletinUntil(it, h.ts, now, off) }
-  val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.modelDate, now, off) }
+  val dated = remember(snow, now, off, Lang.en) { MountainSection.groundDate(snow?.takeIf { it.levels.isNotEmpty() }?.modelDate, now, off) }
   // While « ▶ 72 h » plays, the section keeps the tallest height it has had (its words and notes change with the hours), so
   // that the sheet under it does not jump three times a second, nor is laid out and drawn again each time.
   var tallest by remember(areaId) { mutableIntStateOf(0) }

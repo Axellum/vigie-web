@@ -639,6 +639,13 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.section': 'Cross-section by altitude',
 	'mountain.noSection': 'The altitudes of the area are not known.',
 	'mountain.model': 'model of {date}',
+	'mountain.modelStopped': 'model stopped on {date}',
+	'mountain.modelListStopped':
+		'Météo-France’s snow model has had no new day since {date}: its depths are no longer shown.',
+	'mountain.measures':
+		'Readings of Météo-France’s posts nearby, each at its own altitude: neither the ski area nor a piste.',
+	'mountain.measureAt': 'post {name} ({m}), {km} km away, on {date}',
+	'mountain.measuresNone': 'No recent reading near this ski area.',
 	'mountain.modelList': 'Snow of Météo-France’s model of {date}, at the foot → the top.',
 	'mountain.foot': 'Foot {m}',
 	'mountain.top': 'Top {m}',
