@@ -40,7 +40,7 @@ import {
 } from './avalancheRegions';
 import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import {
-	climateElevation,
+	climateAltitude,
 	climateMayCome,
 	climateShown,
 	isCoveredClimateCountry,
@@ -662,11 +662,11 @@ export class PlaceState {
 			const at = this.cell;
 			const covered = this.climateAsked;
 			const month = this.climateMonth;
-			const elevation = climateElevation(this.w?.elevationM);
+			const elevation = climateAltitude(this.w);
 			const settled = this.weatherSettled;
 			// The month is the forecast's first day, the altitude the forecast's: asked once the weather has said them, not twice.
 			if (at && covered && !settled) return;
-			const extra = `&month=${month}${elevation == null ? '' : `&elevation=${elevation}`}`;
+			const extra = `&month=${month}${elevation}`;
 			untrack(() => this.#follow('climate', at && covered ? at : null, extra));
 		});
 

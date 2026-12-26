@@ -167,6 +167,21 @@ export function climateElevation(metres: number | null | undefined): number | nu
 }
 
 /**
+ * The end of the request of the climate that says the altitude of the forecast: `unknown` when the API does not know it, for the
+ * day is then compared with nothing; nothing with an API that does not say it yet.
+ */
+export function climateAltitude(w: { elevationM?: number | null } | null | undefined): string {
+	if (w?.elevationM === undefined) return '';
+	return `&elevation=${climateElevation(w.elevationM) ?? 'unknown'}`;
+}
+
+/** An answer read without the altitude of the place: its station may be far above or below, so no day is set against it. */
+export const notCompared = (value: ClimateResponse): ClimateResponse => ({
+	...value,
+	station: value.station && { ...value.station, altitudeNear: false }
+});
+
+/**
  * The day (its forecast maximum and minimum) set against the month; the same rule as the API's `comparison` (ADR 0027). Never
  * against a station far above or below the place: by the sea of La Réunion, every warm day beat the record of a station at 1,069 m.
  */
@@ -290,6 +305,7 @@ const TEXT = {
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
 			'Jauge du mois : du record de froid au record de chaleur, la plage des normales et le maximum du jour',
+		gaugeLabelNoDay: 'Jauge du mois : du record de froid au record de chaleur, et la plage des normales',
 		heading: '{month} à {station}',
 		station: 'Station Météo-France {name}, à {km} km, altitude {alt} m',
 		stopped: 'Cette station ne mesure plus depuis le {date} : ses records ne bougent plus.',
@@ -327,6 +343,8 @@ const TEXT = {
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
 			'Gauge of the month: from the cold record to the heat record, the range of the normals and today’s high',
+		gaugeLabelNoDay:
+			'Gauge of the month: from the cold record to the heat record, and the range of the normals',
 		heading: '{month} at {station}',
 		station: 'Météo-France station {name}, {km} km away, altitude {alt} m',
 		stopped: 'This station stopped measuring on {date}: its records no longer move.',

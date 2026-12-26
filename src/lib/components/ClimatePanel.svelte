@@ -147,7 +147,7 @@
 		<p class="record">{climateText(lang, day.record === 'heat' ? 'recordHeat' : 'recordCold')}</p>
 	{/if}
 	{#if lo != null && hi != null}
-		<div class="gauge" role="img" aria-label={climateText(lang, 'gaugeLabel')}>
+		<div class="gauge" role="img" aria-label={climateText(lang, day ? 'gaugeLabel' : 'gaugeLabelNoDay')}>
 			<span class="track"></span>
 			<span class="band" style:left={pct(lo)} style:width={pct(Math.max(0.01, hi - lo))}></span>
 			{#if mark != null}

@@ -537,7 +537,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		generated: num(p.server_utc),
 		utcOffsetS: num(p.utc_offset_s),
 		provider: str(p.weather_provider),
-		elevationM: num(p.forecast_elevation_m),
+		elevationM: p.forecast_elevation_m === undefined ? undefined : num(p.forecast_elevation_m),
 		fallback: bool(p.fallback_used) ?? false,
 		attribution: str(p.weather_attribution),
 		current: c && {
