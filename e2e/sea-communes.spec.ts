@@ -183,8 +183,22 @@ test('waves the answer leaves out are said, and those of a page kept open are re
 	expect(asked).toBe(1);
 	marine = false;
 	await page.clock.fastForward('01:05:00');
-	await expect(sheet(page)).toContainText('Les vagues ne sont pas disponibles');
+	await expect(sheet(page)).toContainText('Les vagues de cette plage ne sont pas disponibles');
 	await expect(sheet(page).locator('[data-fact="waves"]')).toHaveCount(0);
+	expect(asked).toBe(2);
+});
+
+test('a reading of the sea that failed is tried again a minute later', async ({ page }) => {
+	await page.clock.install();
+	let asked = 0;
+	await page.route('**/data/point.json**', (r) =>
+		(asked += 1) === 1 ? r.fulfill({ status: 503, body: '{}' }) : r.continue()
+	);
+	await page.goto(`${HOSSEGOR}#la-graviere-0480`);
+	await expect(sheet(page)).toContainText('Les vagues de cette plage ne sont pas disponibles');
+	expect(asked).toBe(1);
+	await page.clock.fastForward('01:05');
+	await expect(sheet(page).locator('[data-fact="waves"]')).toBeVisible();
 	expect(asked).toBe(2);
 });
 
@@ -213,7 +227,7 @@ test('the list stands alone when the map or the sea does not answer', async ({ p
 	await page.goto(HOSSEGOR);
 	await expect(page.getByText('La carte ne s’affiche pas pour le moment.', { exact: false })).toBeVisible();
 	await row(page, 'La Gravière').click();
-	await expect(sheet(page)).toContainText('Les vagues ne sont pas disponibles');
+	await expect(sheet(page)).toContainText('Les vagues de cette plage ne sont pas disponibles');
 	await expect(sheet(page).locator('[data-fact="tide"]')).toBeVisible();
 });
 

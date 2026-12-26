@@ -49,6 +49,9 @@
 	// --- the sea: one reading for the whole page ------------------------------------------------------------------------------
 	/** A page kept open reads the sea again: waves of the morning are not those of the evening. */
 	const SEA_AGAIN_S = 3600;
+	/** A reading that failed is tried again sooner: a computer that wakes up has no network yet. */
+	const SEA_RETRY_MS = 60_000;
+	let failed = $state(0);
 	let sea = $state<PointWeather | 'loading' | null>('loading');
 	let seaFor: string | null = null;
 	const opened = Math.floor(Date.now() / 1000);
@@ -57,19 +60,28 @@
 	$effect(() => {
 		const at = seaAt;
 		void turn;
+		void failed;
 		// Read again at the same place, the last values stay until the answer, which takes them away when it fails.
 		if (seaFor !== (at?.id ?? null) || !at) sea = at ? 'loading' : null;
 		seaFor = at?.id ?? null;
 		if (!at) return;
 		let gone = false;
+		let retry: ReturnType<typeof setTimeout> | undefined;
 		const round = (v: number) => (Math.round(v * 20) / 20).toFixed(2);
 		fetch(`/data/point.json?lat=${round(at.lat)}&lon=${round(at.lon)}&marine=1`, {
 			signal: AbortSignal.timeout(20_000)
 		})
 			.then((r) => (r.ok ? (r.json() as Promise<PointWeather>) : null))
-			.then((w) => !gone && (sea = w))
-			.catch(() => !gone && (sea = null));
-		return () => (gone = true);
+			.catch(() => null)
+			.then((w) => {
+				if (gone) return;
+				sea = w;
+				if (!w) retry = setTimeout(() => failed++, SEA_RETRY_MS);
+			});
+		return () => {
+			gone = true;
+			clearTimeout(retry);
+		};
 	});
 	const seaOf = (b: CommuneBeach) =>
 		b.exposure === 'open' && seaAt && distanceKm(b, seaAt) <= SAME_SEA_KM ? sea : null;
