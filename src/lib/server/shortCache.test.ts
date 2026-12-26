@@ -26,6 +26,7 @@ const read = {
 	getEclipseMap: vi.fn(),
 	servedCodes: vi.fn(),
 	getSearchPlaceIds: vi.fn(),
+	getSeaCommunes: vi.fn(),
 	getHazards: vi.fn()
 };
 vi.mock('#lib/server/vigie.js', async (importOriginal) => {
@@ -40,6 +41,7 @@ vi.mock('#lib/server/vigie.js', async (importOriginal) => {
 		getEclipseMap: (date: string) => read.getEclipseMap(date),
 		servedCodes: () => read.servedCodes(),
 		getSearchPlaceIds: () => read.getSearchPlaceIds(),
+		getSeaCommunes: () => read.getSeaCommunes(),
 		getHazards: () => read.getHazards()
 	};
 });
@@ -81,6 +83,7 @@ beforeEach(() => {
 	);
 	read.servedCodes.mockResolvedValue(['FR']);
 	read.getSearchPlaceIds.mockResolvedValue(cached([BEACH]));
+	read.getSeaCommunes.mockResolvedValue(cached([{ id: 'town-40304' }]));
 	read.getHazards.mockResolvedValue(cached({ items: [], attribution: null }));
 });
 
@@ -123,15 +126,20 @@ describe('a page made without the API, or from an old copy, is kept 30 s', () =>
 			} as never);
 			return {
 				cache: headers['cache-control'],
-				places: (await response.text()).match(/places\/[a-z]/g)?.length ?? 0
+				places: (await response.text()).match(/(?:places|communes)\/[a-z]/g)?.length ?? 0
 			};
 		};
-		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 1 });
+		expect(await sitemap()).toEqual({ cache: 'public, max-age=3600, s-maxage=3600', places: 2 });
 		read.getSearchPlaceIds.mockImplementation(down);
 		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
 		read.getSearchPlaceIds.mockResolvedValue(cached([BEACH], true));
-		expect(await sitemap()).toEqual({ cache: SHORT, places: 1 });
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 2 });
 		read.getSearchPlaceIds.mockResolvedValue(cached([BEACH]));
+		read.getSeaCommunes.mockResolvedValue(cached([{ id: 'town-40304' }], true));
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 2 });
+		read.getSeaCommunes.mockImplementation(down);
+		expect(await sitemap()).toEqual({ cache: SHORT, places: 0 });
+		read.getSeaCommunes.mockResolvedValue(cached([{ id: 'town-40304' }]));
 		read.servedCodes.mockResolvedValue([]);
 		expect((await sitemap()).cache).toBe(SHORT);
 	});

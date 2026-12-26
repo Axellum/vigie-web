@@ -1,0 +1,158 @@
+/* The pills drawn by `pillHtml` (townMarkers.ts), on every map of the site that has them. */
+/* The pills of the "Weather" layer: the icon of the sky and the temperature in a light pill, the town's name under it. */
+.vigie-town {
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: 600 12px/1 var(--font-body);
+	cursor: pointer;
+}
+.vigie-town:hover,
+.vigie-town:focus-visible {
+	z-index: 3;
+	outline: none;
+}
+.vigie-town .pl {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	height: 26px;
+	padding: 0 7px 0 3px;
+	border: 1px solid var(--island-border-outer, var(--line));
+	border-radius: 13px;
+	background: var(--island-bg-strong, color-mix(in srgb, var(--surface) 92%, transparent));
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.vigie-town:hover .pl.pl,
+.vigie-town:focus-visible .pl.pl,
+.vigie-town.open .pl.pl {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.vigie-town .pl b {
+	font: 700 15px/1 var(--font-display);
+}
+.vigie-town .pl .lo {
+	font-size: 12px;
+	opacity: 0.9;
+}
+.vigie-town .pl .rn,
+.vigie-town .pl .wd {
+	display: flex;
+	align-items: center;
+	gap: 1px;
+	margin-left: 2px;
+	padding-left: 4px;
+	border-left: 1px solid var(--line);
+	font-size: 11.5px;
+}
+.vigie-town .dr,
+.vigie-town .ar {
+	width: 10px;
+	height: 11px;
+	fill: currentColor;
+}
+/* The band at the head of a beach's pill or of a ski area's (`placeBand`), the same on the Home Assistant card and in the app. */
+.vigie-town[data-place-kind='beach'] {
+	--mark: #2f93d6;
+	--band: #3f7f96;
+}
+.vigie-town[data-place-kind='ski_area'] {
+	--mark: #6f8fc6;
+	--band: linear-gradient(#6f8fc6, #4d6ba6);
+}
+.vigie-town[data-place-kind] .pl {
+	padding-left: 0;
+	border-color: var(--mark);
+}
+.vigie-town .pm {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	align-self: stretch;
+	box-sizing: border-box;
+	width: 27px;
+	padding-left: 3px;
+	border-radius: 12px 0 0 12px;
+	background: var(--band);
+	overflow: hidden;
+}
+.vigie-town[data-place-kind='ski_area'] .pm {
+	width: 30px;
+}
+/* The sand, and the sea as high as the tide is full. */
+.vigie-town .pm.sea {
+	width: 37px;
+	background: linear-gradient(#e9c47c, #d3a052);
+}
+.vigie-town .pm > i {
+	position: absolute;
+	inset: auto 0 0;
+	box-sizing: border-box;
+	border-top: 2px solid #eaf6ff;
+	background: linear-gradient(#3aa0e6, #1668ae);
+}
+.vigie-town .pm > svg {
+	position: relative;
+	display: block;
+	flex: none;
+	fill: none;
+}
+/* The hour of the next high or low water, or the depth of the snow, under the weather. */
+.vigie-town .pl.two {
+	height: 40px;
+	border-radius: 14px;
+}
+.vigie-town .pl.two .pm {
+	border-radius: 13px 0 0 13px;
+}
+.vigie-town .co {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1px;
+}
+.vigie-town .l1 {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	height: 20px;
+}
+.vigie-town .l2 {
+	padding-left: 3px;
+	color: color-mix(in srgb, var(--ink) 88%, transparent);
+	font: 600 11.5px/13px var(--font-body);
+}
+.vigie-town .nm {
+	max-width: 140px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--ink);
+	font: 600 11.5px/13px var(--font-body);
+	text-shadow:
+		0 0 2px var(--surface),
+		0 0 3px var(--surface),
+		0 0 4px var(--surface);
+}
+/* A beach whose weather is not known: its band alone, with the hour of the sea when there is one. */
+.vigie-town .pl.bare {
+	padding-right: 0;
+}
+.vigie-town .pl.bare .l2 {
+	padding-right: 7px;
+}
+.vigie-town .pl.bare .pm:last-child {
+	border-radius: 12px;
+}

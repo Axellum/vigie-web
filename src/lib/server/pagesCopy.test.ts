@@ -274,6 +274,11 @@ const CASES: Record<string, Case> = {
 		gives: { unlisted: true },
 		own: overviewNote
 	},
+	'sea/communes/[id]': {
+		url: () => '/sea/communes/soorts-hossegor-40304',
+		params: () => ({ id: 'soorts-hossegor-40304' }),
+		own: (data) => data.surfStale
+	},
 	'sea/buoys': { url: () => '/sea/buoys', own: (data) => data.stale },
 	surf: { url: () => '/surf', own: overviewNote }
 };
