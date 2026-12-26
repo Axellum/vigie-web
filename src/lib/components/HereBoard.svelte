@@ -332,11 +332,11 @@
 					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
 				</section>
-			{:else if s.shore === 'calm' || s.shore === 'failed'}
+			{:else if s.seaHeldBack}
 				<section class="tile">
 					<h4>{tr('card.sea')}</h4>
-					<p class="s">{tr(s.shore === 'calm' ? 'card.seaCalm' : 'card.shoreFailed')}</p>
-					{#if s.shore === 'failed'}
+					<p class="s">{tr(s.seaHeldBack === 'calm' ? 'card.seaCalm' : 'card.shoreFailed')}</p>
+					{#if s.seaHeldBack === 'failed'}
 						<button type="button" class="btn quiet" onclick={() => void s.askShores()}
 							>{tr('near.seaRetry')}</button
 						>

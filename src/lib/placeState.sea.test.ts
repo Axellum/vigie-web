@@ -4,7 +4,9 @@ import bordersJson from './data/borders.json';
 import type { Borders, Place } from './near';
 import { placeRows } from './placeRows';
 import { PlaceState } from './placeState.svelte';
-import { resetShores } from './sea/shores';
+import { render } from 'svelte/server';
+import HereBoard from './components/HereBoard.svelte';
+import { hasShores, resetShores } from './sea/shores';
 import type { TideCurve } from './tides';
 
 // The sea is asked in addition to a weather already read: when that reading fails, the weather stays and the sea alone is said to
@@ -135,6 +137,50 @@ describe('the sea at a beach', () => {
 		expect([ps.shore, ps.tideShown]).toEqual(['loading', null]);
 		await ps.askShores();
 		expect(ps.shore).toBe('calm');
+	});
+
+	const board = (ps: PlaceState) => render(HereBoard, { props: { state: ps, dark: false } }).body;
+	const CALM = 'cette plage est abritée';
+	const FAILED = 'n’a pas pu lire si la plage';
+
+	it('says on the home page why the sea is not there, sheltered or not known', async () => {
+		const { ps, input } = await withSea();
+		input.place = LAKE;
+		await ps.askShores();
+		expect(board(ps)).toContain(CALM);
+
+		resetShores();
+		shores = down;
+		const { ps: other } = await withSea();
+		await other.askShores();
+		expect(board(other)).toContain(FAILED);
+		expect(board(other)).toContain('Réessayer');
+	});
+
+	it.each([
+		['the tide failed', 'error'],
+		['the tide is asked', 'loading']
+	] as const)('has no tile of the sea inland while %s', async (_, status) => {
+		for (const list of [shores, down]) {
+			resetShores();
+			shores = list;
+			const { ps, input } = state();
+			input.place = LAKE; // as a beach of an inland lake: in the list, among the sheltered ones
+			answers = [point()];
+			await ps.followWeather();
+			ps.tide.state = { key: 'k', status } as typeof ps.tide.state;
+			await ps.askShores();
+			expect(ps.shore).toBe(list === down ? 'failed' : 'calm');
+			expect(ps.seaHeldBack).toBeNull();
+			expect(board(ps)).not.toContain('Ni vagues ni marée');
+			expect(board(ps)).not.toContain(CALM);
+		}
+	});
+
+	it('knows each territory of France the list holds', () => {
+		for (const cc of ['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'MF', 'BL', 'PM'])
+			expect(hasShores(cc), cc).toBe(true);
+		for (const cc of ['ES', 'IT', 'GB', 'MC']) expect(hasShores(cc), cc).toBe(false);
 	});
 
 	it('needs no list out of France, nor where there is no sea', async () => {

@@ -477,6 +477,13 @@ export class PlaceState {
 		if (this.#shores?.status !== 'ok') return 'loading';
 		return shoreAt(this.#shores.value, this.place) ?? 'open';
 	});
+	/** Why the sea that was read near the place is not shown there; null where none was read: inland, or not known yet. */
+	readonly seaHeldBack = $derived(
+		(this.shore === 'calm' || this.shore === 'failed') &&
+			(this.tide.value || (this.weather?.status === 'ok' && this.weather.value?.marine))
+			? this.shore
+			: null
+	);
 	/** The tide on show: none at a sheltered beach. */
 	readonly tideShown = $derived(this.shore === 'open' ? this.tide.value : null);
 
