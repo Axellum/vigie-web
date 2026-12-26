@@ -164,4 +164,18 @@ class PlaceFactsTest {
     val a = SkiArea("ski-1", "Brévent", 45.934, 6.837, 0.2, 1053, 2514, 16)
     assertNotNull(PlaceAsks.snow(base, a, 1053, 2514).second.takeIf { it.endsWith("base_m=1053&top_m=2514") })
   }
+
+  @Test
+  fun `a model that stopped gives the readings of the posts, without levels`() {
+    val answer =
+      """{"status":"unavailable","model_date":"2026-12-16","levels":[],"station":null,
+      "measures":[{"name":"POSTE","elevation_m":1860,"depth_cm":90,"observed_utc":1798092000}],"attribution":"Source: Météo-France, x"}"""
+    val s = PlaceParser.snow(answer)!!
+    assertEquals(emptyList<SnowLevel>(), s.levels)
+    assertEquals(90.0, s.measures.single().depthCm, 0.0)
+    assertNull(PlaceParser.snow("""{"status":"unavailable","model_date":"2026-12-16","levels":[],"measures":[]}"""))
+    val page = fr.auxfilsdesidees.vigie.ui.board.PlaceBoard.snow(s, 1798300000, 3600)!!
+    assertEquals(1, page.rows.size)
+    assertEquals(true, page.rows.single().measured)
+  }
 }

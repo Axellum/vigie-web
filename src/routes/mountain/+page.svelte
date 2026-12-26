@@ -101,7 +101,9 @@
 			groups={order === 'az' ? massifs : undefined}
 		>
 			{#snippet note()}
-				{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
+				{#if modelDate}<p class="muted small">
+						{tr(data.modelStopped ? 'mountain.modelListStopped' : 'mountain.modelList', { date: modelDate })}
+					</p>{/if}
 			{/snippet}
 			{#snippet row(a)}
 				<div class="row">
@@ -112,7 +114,9 @@
 				</div>
 			{/snippet}
 		</OrderedList>
-		{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
+		{#if modelDate}<p class="muted small">
+				{tr(data.modelStopped ? 'mountain.modelListStopped' : 'mountain.modelList', { date: modelDate })}
+			</p>{/if}
 	{/if}
 	<Credits {lang} credits={[data.attribution]} />
 </div>

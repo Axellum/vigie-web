@@ -280,9 +280,18 @@ describe('pointFromApi', () => {
 				gustMaxKmh: null,
 				windDeg: null,
 				rainPeakMmH: null,
-				sunshineH: null
+				sunshineH: null,
+				heavyNightMm: null
 			}
 		]);
+		// The rain of a night is kept only when the API calls it heavy.
+		const night = (rain_mm: number, heavy: boolean) => ({
+			date: '2026-10-20',
+			night_rain: { rain_mm, peak_mm_h: 2, heavy }
+		});
+		expect(
+			pointFromApi({ daily: [night(11.2, true), night(6, false)] }).daily.map((d) => d.heavyNightMm)
+		).toEqual([11.2, null]);
 		expect(JSON.stringify(point)).not.toContain('example.org');
 		expect(JSON.stringify(point)).not.toContain('RED');
 		expect(point.rain?.mmPerStep).toBeNull();

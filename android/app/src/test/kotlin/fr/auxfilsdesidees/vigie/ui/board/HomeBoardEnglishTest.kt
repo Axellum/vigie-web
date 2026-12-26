@@ -177,4 +177,15 @@ class HomeBoardEnglishTest {
     assertEquals("de jour", HomeBoard.ofDaylight())
     assertEquals("nuit" to "soleil", HomeBoard.glowEnds())
   }
+
+  @Test
+  fun `a heavy rain of a night is said in English`() {
+    fun line(vararg mm: Pair<String, Double>) =
+      HomeBoard.heavyNightLine(point().copy(days = mm.map { (date, v) -> Day(date, 3, 4.0, 13.0, 0.0, heavyNightMm = v) }), now)
+    assertEquals("Rainy night from Tuesday to Wednesday, about 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals(
+      "Rainy nights: Friday to Saturday (about 3${nb}mm) and Tuesday to Wednesday (about 11${nb}mm)",
+      line(today to 2.5, "2026-12-01" to 11.2),
+    )
+  }
 }

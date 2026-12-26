@@ -167,7 +167,15 @@ data class SnowLevel(val elevationM: Int, val depthCm: Double, val interpolated:
 data class SnowStation(val name: String?, val elevationM: Int, val depthCm: Double, val observedUtc: Long?)
 
 /** The snow on the ground of a ski area from its top down: the model's levels for the massif, the day of the model, a station when there is one. */
-data class SnowDepth(val massif: String?, val modelDate: String, val levels: List<SnowLevel>, val station: SnowStation?, val attribution: String?)
+data class SnowDepth(
+  val massif: String?,
+  val modelDate: String,
+  val levels: List<SnowLevel>,
+  val station: SnowStation?,
+  val attribution: String?,
+  /** The dated readings of Météo-France's posts, given only while its model has stopped: [levels] is then empty. */
+  val measures: List<SnowStation> = emptyList(),
+)
 
 /** Reads the answers of the « Lieu » tab, as tolerant as [VigieParser]: a missing field becomes null, an answer not `available` null. */
 object PlaceParser {
@@ -336,19 +344,25 @@ object PlaceParser {
   }
 
   fun snow(text: String): SnowDepth? {
-    val root = available(text) ?: return null
+    val root = Json.parseToJsonElement(text).obj()
+    val available = root["status"].str() == "available"
+    val measures =
+      root["measures"].arr().mapNotNull { it.objOrNull() }.mapNotNull { m ->
+        SnowStation(m["name"].str(), m["elevation_m"].int() ?: return@mapNotNull null, m["depth_cm"].dbl() ?: return@mapNotNull null, m["observed_utc"].long())
+      }
+    if (!available && measures.isEmpty()) return null
     val date = root["model_date"].str()?.takeIf { Regex("""\d{4}-\d{2}-\d{2}""").matches(it) } ?: return null
     val levels =
       root["levels"].arr().mapNotNull { it.objOrNull() }.mapNotNull { l ->
         SnowLevel(l["elevation_m"].int() ?: return@mapNotNull null, l["depth_cm"].dbl() ?: return@mapNotNull null, l["interpolated"].bool() == true)
       }
-    if (levels.size < 2) return null
+    if (levels.size < 2 && measures.isEmpty()) return null
     val st = root["station"].objOrNull()?.let { s ->
       val e = s["elevation_m"].int()
       val d = s["depth_cm"].dbl()
       if (e != null && d != null) SnowStation(s["name"].str(), e, d, s["observed_utc"].long()) else null
     }
-    return SnowDepth(root["massif"].objOrNull()?.get("name").str(), date, levels, st, root["attribution"].str())
+    return SnowDepth(root["massif"].objOrNull()?.get("name").str(), date, levels, st, root["attribution"].str(), measures)
   }
 
   /** When an eclipse is over at the place: its last contact, or sunset during it; three hours after the greatest failing both. */

@@ -68,7 +68,7 @@ internal object PlaceBoard {
 
   fun monthName(m: Int?): String = m?.takeIf { it in 1..12 }?.let { Lang.pick(MONTHS, MONTHS_EN)[it - 1] } ?: ""
 
-  private fun monthShort(m: Int): String = Lang.pick(MONTHS_SHORT, MONTHS_SHORT_EN)[m - 1]
+  internal fun monthShort(m: Int): String = Lang.pick(MONTHS_SHORT, MONTHS_SHORT_EN)[m - 1]
 
   private fun fmt(v: Double?, digits: Int = 0) = HomeBoard.fmt(v, digits)
 
@@ -147,7 +147,7 @@ internal object PlaceBoard {
     return "%04d-%02d-%02d".format(java.util.Locale.ROOT, y, m, d)
   }
 
-  private fun isoParts(iso: String?): Triple<Int, Int, Int>? {
+  internal fun isoParts(iso: String?): Triple<Int, Int, Int>? {
     val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(iso ?: return null) ?: return null
     return Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
   }
@@ -830,6 +830,7 @@ internal object PlaceBoard {
 
   fun snow(s: SnowDepth, now: Long, offsetS: Int): SnowPage? {
     val (y, mo, d) = isoParts(s.modelDate) ?: return null
+    if (s.levels.isEmpty()) return snowReadings(s, daysOf(y, mo, d) * 86_400L + 43_200L, now, offsetS)
     val rows = s.levels.map { SnowRow(NearbyBoard.metres(it.elevationM), it.depthCm, snowDepth(it.depthCm), false) }.toMutableList()
     if (rows.size < 2) return null
     val st = s.station
@@ -866,10 +867,39 @@ internal object PlaceBoard {
     return SnowPage(day, rows, scale, notes.joinToString(" "))
   }
 
+  /** The block while the model has stopped: the readings of the posts (and the station's), each at its own height, the highest first. */
+  private fun snowReadings(s: SnowDepth, modelDay: Long, now: Long, offsetS: Int): SnowPage? {
+    val readings = (s.measures + listOfNotNull(s.station)).sortedByDescending { it.elevationM }
+    val latest = readings.mapNotNull { it.observedUtc }.maxOrNull() ?: return null
+    val rows =
+      readings.map { SnowRow(NearbyBoard.metres(it.elevationM), it.depthCm, Lang.pick("mesuré${NBSP}: ${snowDepth(it.depthCm)}", "measured: ${snowDepth(it.depthCm)}"), true) }
+    val scale = maxOf(SNOW_SCALE_CM, (ceil(rows.maxOf { it.depthCm } / 100) * 100).toInt())
+    val posts =
+      readings.joinToString(", ") { r ->
+        val at = NearbyBoard.metres(r.elevationM)
+        val day = r.observedUtc?.let { ", ${snowDay(it, now, offsetS)}" } ?: ""
+        "${r.name ?: "?"} ($at$day)"
+      }
+    val notes =
+      listOf(
+        Lang.pick(
+          "Le modèle de neige de Météo-France n’a plus de nouveau jour depuis le ${snowDay(modelDay, now, offsetS)}.",
+          "Météo-France’s snow model has had no new day since ${snowDay(modelDay, now, offsetS)}.",
+        ),
+        Lang.pick("Relevés proches, chacun à son altitude, pas la neige des pistes${NBSP}: $posts.", "Readings nearby, each at its own height, not the pistes: $posts."),
+      )
+    return SnowPage(snowDay(latest, now, offsetS), rows, scale, notes.joinToString(" "))
+  }
+
   /** The block's credit in the area's credit line: the model of Météo-France, when the API named it. */
   fun snowCredit(s: SnowDepth?): String? =
     s?.attribution?.let {
-      val src = if (it.startsWith("Source: Météo-France")) Lang.pick("Météo-France (modèle nivologique)", "Météo-France (snow model)") else it
+      val src =
+        when {
+          !it.startsWith("Source: Météo-France") -> it
+          s.levels.isEmpty() -> Lang.pick("Météo-France (relevés des postes)", "Météo-France (posts’ readings)")
+          else -> Lang.pick("Météo-France (modèle nivologique)", "Météo-France (snow model)")
+        }
       Lang.pick("neige au sol${NBSP}: $src", "snow on the ground: $src")
     }
 }

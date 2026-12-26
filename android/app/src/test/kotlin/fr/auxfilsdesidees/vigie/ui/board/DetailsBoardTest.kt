@@ -120,8 +120,11 @@ class DetailsBoardTest {
     assertEquals(listOf("maint.", "", "12${nb}h${nb}30", "", "12${nb}h${nb}40", "", "12${nb}h${nb}50", "", "13${nb}h", "", "13${nb}h${nb}10", ""), m.labels.map { it.text })
     assertEquals(listOf("accent", "plain", "first"), m.labels.take(3).map { it.role })
     assertEquals("Open-Meteo · mm/h", DetailsBoard.minutes(point(rain = rn.copy(attribution = "Open-Meteo")), now)!!.source)
-    // An old copy says nothing of the hour.
-    assertNull(DetailsBoard.minutes(point(rain = rn, serverUtc = now - 3600), now))
+    // An old copy keeps its bars, and says when it was read in place of its source; nothing without the hours after them.
+    val old = DetailsBoard.minutes(point(rain = rn, hours = hours(), serverUtc = now - 3600), now)!!
+    assertEquals(rates, old.bars.map { it.r })
+    assertEquals("relevé de 11${nb}h${nb}20 · mm/h", old.source)
+    assertNull(DetailsBoard.minutes(point(rain = rn, hours = emptyList(), serverUtc = now - 7200), now + 1800))
     assertEquals(3f, DetailsBoard.minuteBar(0.0))
     assertEquals(5f, DetailsBoard.minuteBar(0.05))
     assertEquals(9f, DetailsBoard.minuteBar(0.5))

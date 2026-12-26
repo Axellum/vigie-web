@@ -395,6 +395,8 @@ export class RouteFamily {
 	planStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	planError = $state<string | null>(null);
 	plan = $state<PlannedRouteResponse | null>(null);
+	/** The stops the path of `plan` was made for: those of the form when it was asked, imported or loaded. */
+	#pathStops = $state.raw<RouteWaypoint[]>([]);
 
 	weatherStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	weatherError = $state<string | null>(null);
@@ -466,6 +468,24 @@ export class RouteFamily {
 	readonly validWaypoints = $derived<RouteWaypoint[]>(
 		this.waypoints.filter((w): w is RouteWaypoint => w !== null)
 	);
+
+	/** Too few stops are left to save the route shown: one was emptied or removed since it was planned. */
+	readonly lacksStops = $derived(this.validWaypoints.length < ROUTE_MIN_WAYPOINTS);
+
+	/**
+	 * The stops or the profile are no longer those the path shown was made for. Saved so, the route would keep the old path, and
+	 * its alerts, which read the path and not the stops, would follow it.
+	 */
+	readonly pathOutdated = $derived.by((): boolean => {
+		if (!this.plan) return false;
+		const made = this.#pathStops;
+		const now = this.validWaypoints;
+		return (
+			this.plan.profile !== this.profile ||
+			now.length !== made.length ||
+			now.some((w, i) => w.lat !== made[i].lat || w.lon !== made[i].lon)
+		);
+	});
 
 	readonly canCompute = $derived(
 		this.waypoints.length >= ROUTE_MIN_WAYPOINTS &&
@@ -811,7 +831,7 @@ export class RouteFamily {
 			const basePoints = this.plan.points;
 			const timed =
 				next === 'foot'
-					? applyHikingTiming(basePoints, this.pace)
+					? this.#walkTimes(basePoints)
 					: { points: basePoints, totalDurationS: this.plan.nominalDurationS };
 			const samples = sampleRoute(timed.points, timed.totalDurationS, next);
 			this.plan = {
@@ -830,25 +850,32 @@ export class RouteFamily {
 		}
 	}
 
-	#retimeFootPlan(): void {
-		if (this.profile !== 'foot' || !this.plan) return;
+	/** The times of a walk along `points` as it is chosen now: its pace, and the breaks and the brisk pace of the hiking mode. */
+	#walkTimes(points: readonly RoutePoint3D[]): { points: RoutePoint3D[]; totalDurationS: number } {
 		const preset = this.hikingPreset;
-		const timed = this.includeBreaks
-			? applyHikingTimingWithBreaks(this.plan.points, { preset })
-			: this.hiking && preset === 'brisk'
-				? applyHikingTimingWithBreaks(this.plan.points, {
-						preset: 'brisk',
-						shortBreakEveryS: 0,
-						summitBreakS: 0
-					})
-				: applyHikingTiming(this.plan.points, this.pace);
-		const totalDurationS = Math.max(1, timed.totalDurationS);
-		this.plan = {
-			...this.plan,
+		if (this.includeBreaks) return applyHikingTimingWithBreaks(points, { preset });
+		if (this.hiking && preset === 'brisk') {
+			return applyHikingTimingWithBreaks(points, { preset, shortBreakEveryS: 0, summitBreakS: 0 });
+		}
+		return applyHikingTiming(points, this.pace);
+	}
+
+	/** `plan`, a walk, with the times chosen now. */
+	#timedWalk(plan: PlannedRouteResponse): PlannedRouteResponse {
+		const timed = this.#walkTimes(plan.points);
+		const nominalDurationS = Math.max(1, timed.totalDurationS);
+		return {
+			...plan,
 			points: timed.points,
-			nominalDurationS: totalDurationS,
-			samples: sampleRoute(timed.points, totalDurationS, 'foot')
+			nominalDurationS,
+			samples: sampleRoute(timed.points, nominalDurationS, 'foot')
 		};
+	}
+
+	#retimeFootPlan(): void {
+		// The path shown can still be a car's or a bike's, until the walk is computed: its times are not a walker's.
+		if (this.profile !== 'foot' || this.plan?.profile !== 'foot') return;
+		this.plan = this.#timedWalk(this.plan);
 		this.#resetTerrain10m(this.terrain10mOn);
 		void this.fetchWeather();
 	}
@@ -1008,13 +1035,14 @@ export class RouteFamily {
 		this.selectedDeltaMin = 0;
 		this.selectedSampleIndex = null;
 		this.activeSavedRouteId = null;
+		const stops = this.validWaypoints;
 
 		try {
 			const res = await this.#fetcher('/api/route/plan', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					waypoints: this.validWaypoints,
+					waypoints: stops,
 					profile: this.profile,
 					pace: this.pace,
 					ephemeral: true
@@ -1032,7 +1060,9 @@ export class RouteFamily {
 			}
 			const planned = (await res.json()) as PlannedRouteResponse;
 			if (ticket !== this.#planTicket) return;
-			this.plan = planned;
+			// The server knows only the pace asked: another can have been chosen meanwhile, and the breaks are added here.
+			this.plan = planned.profile === 'foot' ? this.#timedWalk(planned) : planned;
+			this.#pathStops = stops;
 			this.planStatus = 'ok';
 			this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
 			await this.fetchWeather();
@@ -1096,7 +1126,7 @@ export class RouteFamily {
 			let points = parsed.track;
 			let totalDurationS = Math.max(1, points.at(-1)?.offsetS ?? 60);
 			if (this.profile === 'foot') {
-				const hiking = applyHikingTiming(points, this.pace);
+				const hiking = this.#walkTimes(points);
 				points = hiking.points;
 				totalDurationS = Math.max(1, hiking.totalDurationS);
 			}
@@ -1106,6 +1136,7 @@ export class RouteFamily {
 				...w,
 				label: i === 0 ? `${file.name} (start)` : `${file.name} (end)`
 			}));
+			this.#pathStops = this.validWaypoints;
 			this.plan = {
 				distanceM,
 				nominalDurationS: totalDurationS,
@@ -1244,7 +1275,7 @@ export class RouteFamily {
 
 	async saveCurrentRoute(name: string): Promise<void> {
 		const trimmed = name.trim();
-		if (!trimmed || !this.plan || !this.plan.canSave || this.validWaypoints.length < 2) return;
+		if (!trimmed || !this.plan || !this.plan.canSave || this.lacksStops || this.pathOutdated) return;
 		this.saveStatus = 'saving';
 		this.#saveFailure = null;
 		const tried = { plan: this.plan, waypoints: this.waypoints, profile: this.profile };
@@ -1325,6 +1356,7 @@ export class RouteFamily {
 	loadSavedRoute(dto: SavedRouteDto): void {
 		this.profile = dto.profile;
 		this.waypoints = dto.waypoints.map((w) => ({ ...w }));
+		this.#pathStops = this.validWaypoints;
 		this.activeSavedRouteId = dto.id;
 		const total = Math.max(1, dto.nominalDurationS);
 		const coords = dto.geomCoords;

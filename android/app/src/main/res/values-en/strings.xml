@@ -332,6 +332,8 @@
     <string name="map_credits_piaf">PIAF rain nowcast: Météo-France</string>
     <string name="map_credits_towns">Town weather: Météo-France and Open-Meteo</string>
     <string name="map_credits_town_places">Beaches and ski areas: © OpenStreetMap contributors (ODbL) and IGN (BD TOPO)</string>
+    <string name="map_credits_beach_tides">Tide at the beaches, computed by Vigie</string>
+    <string name="map_credits_ski_snow">Snow of the ski areas: Météo-France, snowpack model</string>
     <string name="map_flow">Forecast wind</string>
     <string name="map_flow_detail">Particles moving with the wind (Météo-France).</string>
     <string name="map_flow_legend">Météo-France forecast for %1$s: 10 m wind from AROME over France, ARPEGE elsewhere. Streaks move with the wind, faster and brighter when it blows hard.</string>
@@ -488,6 +490,8 @@
     <string name="route_save_confirm">Save</string>
     <string name="route_save_ok">Route saved.</string>
     <string name="route_save_ephemeral">This temporary bike route cannot be saved permanently.</string>
+    <string name="route_save_outdated">This route has changed since it was calculated. To save it, calculate it again, with no empty stop.</string>
+    <string name="route_save_outdated_trace">This route has changed since the trace was imported. To save this trace, import it again: calculating the route would replace it.</string>
     <string name="route_save_full">You already have the maximum number of routes. Delete one in “My places”.</string>
     <string name="route_save_invalid">The Vigie server refused this route. Check the departure time, for example 08:00.</string>
     <string name="route_save_signed_out">Your session has expired: sign in again in “My places”.</string>

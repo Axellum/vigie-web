@@ -347,6 +347,8 @@
     <string name="map_credits_piaf">Prévision de pluie PIAF : Météo-France</string>
     <string name="map_credits_towns">Météo des villes : Météo-France et Open-Meteo</string>
     <string name="map_credits_town_places">Plages et domaines skiables : © contributeurs OpenStreetMap (ODbL) et IGN (BD TOPO)</string>
+    <string name="map_credits_beach_tides">Marée des plages, calculée par Vigie</string>
+    <string name="map_credits_ski_snow">Neige des domaines skiables : Météo-France, modèle nivologique</string>
     <string name="map_flow">Vent prévu</string>
     <string name="map_flow_detail">Traits qui filent avec le vent (Météo-France).</string>
     <string name="map_flow_legend">Prévision de Météo-France pour %1$s : le vent à 10 m d\'AROME sur la France, d\'ARPEGE ailleurs. Les traits filent avec le vent, plus vite et plus nets quand il souffle fort.</string>
@@ -505,6 +507,8 @@
     <string name="route_save_confirm">Enregistrer</string>
     <string name="route_save_ok">Trajet enregistré.</string>
     <string name="route_save_ephemeral">Ce trajet vélo provisoire ne peut pas être enregistré durablement.</string>
+    <string name="route_save_outdated">Ce trajet a changé depuis son calcul. Pour l\'enregistrer, recalculez-le, sans laisser d\'étape vide.</string>
+    <string name="route_save_outdated_trace">Ce trajet a changé depuis l\'import de la trace. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.</string>
     <string name="route_save_full">Vous avez déjà le nombre maximal de trajets. Supprimez-en un dans « Mes lieux ».</string>
     <string name="route_save_invalid">Le serveur de Vigie a refusé ce trajet. Vérifiez l\'heure de départ, par exemple 08:00.</string>
     <string name="route_save_signed_out">Votre session a expiré : reconnectez-vous dans « Mes lieux ».</string>

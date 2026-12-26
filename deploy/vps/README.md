@@ -25,8 +25,8 @@ What is kept, and for how long, must match the privacy page: no access log (Cadd
 uvicorn with `--no-access-log --log-level warning`, so no URL asked, nor the position in it, reaches the journal), nothing of
 the visitor in what Caddy says of a failure or of a limit reached, nor in its metrics (`caddy/check-log.mjs`), dumps of the
 database 5 days, plus the host's own backups of the server's disk, kept 2 days at most: a deleted account is gone
-from every copy within 7 days, as the page says. A host backup kept longer would break that: shorten the dumps or
-change the page first.
+from every daily copy within 7 days, as the page says. A host backup kept longer would break that: shorten the dumps or
+change the page first. A copy made by hand before an update is removed by nothing: delete it once the update is proven.
 
 ## First install
 
@@ -72,7 +72,7 @@ months; the size limit the host already had (4 GB on the rented server) may or m
 - The units take `127.0.0.1:3000`, `127.0.0.1:8082` and `127.0.0.1:8090` and Caddy `80` and `443` on the host: check
   they are free (`ss -ltnu`).
 - The host's backups of its disk hold the accounts' database too: keep them 2 days at most (a daily backup kept 2
-  days), so that a deleted account is gone from every copy within 7 days.
+  days), so that a deleted account is gone from every daily copy within 7 days.
 - From another server, move the data with the services stopped: `pg_dump --format=custom` of the old `vigie-db`, then
   `pg_restore` into the new one (`deploy.sh db` first; a volume of one architecture is not read by the other). A dump
   of the old `postgis/postgis` image holds its tiger geocoder, which the site does not use and the new image does not
@@ -214,7 +214,7 @@ terminal. The backup job checks each copy (`zstd -t`, `PRAGMA integrity_check`, 
 keeps them 14 days.
 
 - The accounts' database does not go with it: it has its own copy, encrypted and kept less than 7 days ("Backups" above),
-  so that a deleted account is still gone from every copy within 7 days.
+  so that a deleted account is still gone from every daily copy within 7 days.
 - `setup.sh` writes the admin account's keys over `authorized_keys` of `vigie`: after running it again, add this
   line back.
 - To restore a copy (tried on another machine on 2026-12-20 and 2026-12-23): `zstd -d vigie-api-<date>.db.zst -o vigie.db`, put `vigie.db` on this server,

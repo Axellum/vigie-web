@@ -385,11 +385,14 @@ class HomeBoardTest {
   }
 
   @Test
-  fun `an old or stale reading says nothing of the hour to come`() {
-    assertEquals("Pluie de l’heure non lue", HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!.head)
+  fun `an old or stale reading gives the rain it still knows of, and when it was read`() {
+    val old = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!
+    assertEquals("Pluie prévue", old.head)
+    assertTrue(old.sub, old.sub.startsWith("relevé de "))
     val stale = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), provider = "Météo-France (stale copy)"), now)!!
-    assertEquals("Pluie de l’heure non lue", stale.head)
-    assertTrue(stale.bars.isEmpty())
+    assertEquals("Pluie prévue", stale.head)
+    assertTrue(stale.sub, stale.sub.startsWith("relevé ancien"))
+    assertTrue(stale.bars.any { it.r > 0 })
     assertNull(HomeBoard.rainTile(point(hours()), now))
   }
 
@@ -534,6 +537,21 @@ class HomeBoardTest {
     assertEquals(310.0, d[2].deg!!, 0.0)
     assertNull(d[3].gust)
     assertNull(d[3].deg)
+  }
+
+  @Test
+  fun `a heavy rain of a night names its two days and about how much`() {
+    // Friday 27/11/2026 at the place; the night of the 26th is gone.
+    fun line(vararg mm: Pair<String, Double>, shown: Int = 14) =
+      HomeBoard.heavyNightLine(point(days = days(30.0).map { d -> d.copy(heavyNightMm = mm.toMap()[d.date]) }), now, shown)
+    assertEquals("Nuit pluvieuse de mardi à mercredi, environ 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals(
+      "Nuits pluvieuses de vendredi à samedi (environ 3${nb}mm), de dimanche à lundi (environ 14${nb}mm) et de mardi à mercredi (environ 11${nb}mm)",
+      line(today to 2.5, "2026-11-29" to 14.0, "2026-12-01" to 11.2),
+    )
+    assertNull(line())
+    assertNull(line("2026-11-26" to 20.0))
+    assertNull(line("2026-12-01" to 11.2, shown = 4)) // a day the strip does not show
   }
 
   @Test

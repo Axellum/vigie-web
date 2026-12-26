@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.RoutePlan
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteWaypoint
 import fr.auxfilsdesidees.vigie.data.RouteWindowSlot
@@ -87,12 +88,21 @@ internal object RouteFormat {
   fun saveErrorRes(err: Throwable, signedIn: Boolean): Int =
     when {
       err is RouteApiException && err.code == "ephemeral_route" -> R.string.route_save_ephemeral
+      err is RouteApiException && err.code == "outdated_route" -> R.string.route_save_outdated
       err is RouteApiException && err.code == "full" -> R.string.route_save_full
       err is RouteApiException && err.status == 400 -> R.string.route_save_invalid
       err is RouteApiException && err.status == 401 && signedIn -> R.string.route_save_signed_out
       err is IOException -> R.string.route_save_offline
       else -> R.string.route_save_failed
     }
+
+  /**
+   * What to do before a route changed since its path was made can be saved. Computing would replace an imported trace by
+   * another path, or lose it when no route is found.
+   */
+  @StringRes
+  fun outdatedRes(plan: RoutePlan): Int =
+    if (plan.engine.startsWith("local:")) R.string.route_save_outdated_trace else R.string.route_save_outdated
 
   /** « Gap » of « Gap (Provence-Alpes-Côte d'Azur) »: the names of two towns with their regions are cut at 60 letters. */
   fun townOf(label: String): String = label.replace(Regex(""" \([^()]*\)$"""), "").trim()

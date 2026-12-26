@@ -2,8 +2,9 @@ import { error } from '@sveltejs/kit';
 import { avalancheOfPlace, type AvalanchesResponse } from '#lib/avalanches.js';
 import { neighbourAreas, sameMassif } from '#lib/mountain.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
-import { ApiError, getAvalanches, readSkiSnowSummary } from '#lib/server/vigie.js';
+import { ApiError, getAvalanches, getSnowMeasures, readSkiSnowSummary } from '#lib/server/vigie.js';
 import { settled } from '#lib/server/widgetSpot.js';
+import { modelStopped } from '#lib/snowMeasures.js';
 import type { PageServerLoad } from './$types';
 
 // The page of one ski area: the snow the model gives at its foot and top and at its neighbours' (the summary of every area the
@@ -44,8 +45,14 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			otherMassif = true;
 		}
 	}
-	const failed = read === undefined || otherMassif;
-	const copy = pageCopy(summaryRead, read);
+	// A model that stopped: the readings of the posts near the area, French areas only (the posts are Météo-France's).
+	const stopped = modelStopped(summary);
+	const snow =
+		stopped && area.country === 'FR' && area.footM != null && area.topM != null
+			? await settled(getSnowMeasures(area.lat, area.lon, area.footM, area.topM))
+			: null;
+	const failed = read === undefined || otherMassif || snow === undefined;
+	const copy = pageCopy(summaryRead, read, snow ?? undefined);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -58,6 +65,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		area,
 		neighbours: neighbourAreas(summary.areas, area),
 		summary: { modelDate: summary.modelDate, attribution: summary.attribution },
+		modelStopped: stopped,
+		measures: snow?.value ?? null,
 		avalanches,
 		avalanchesFailed: failed
 	};

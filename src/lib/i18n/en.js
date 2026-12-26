@@ -665,6 +665,13 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.section': 'Cross-section by altitude',
 	'mountain.noSection': 'The altitudes of the area are not known.',
 	'mountain.model': 'model of {date}',
+	'mountain.modelStopped': 'model stopped on {date}',
+	'mountain.modelListStopped':
+		'Météo-France’s snow model has had no new day since {date}: its depths are no longer shown.',
+	'mountain.measures':
+		'Readings of Météo-France’s posts nearby, each at its own altitude: neither the ski area nor a piste.',
+	'mountain.measureAt': 'post {name} ({m}), {km} km away, on {date}',
+	'mountain.measuresNone': 'No recent reading near this ski area.',
 	'mountain.modelList': 'Snow of Météo-France’s model of {date}, at the foot → the top.',
 	'mountain.foot': 'Foot {m}',
 	'mountain.top': 'Top {m}',
@@ -1360,7 +1367,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'account.logout': 'Sign out',
 	'account.delete': 'Delete the account',
 	'account.deleteHelp':
-		'Deletes the account, its address, its passkeys, its sessions and its zones at once. The database backups forget it within 7 days.',
+		'Deletes the account, its address, its passkeys, its sessions and its zones at once. The daily backups forget it within 7 days; a copy made apart may last longer.',
 	'account.deleteConfirm': 'I want to delete my account',
 	'account.deleteMissing': 'Tick the box to confirm.',
 	'privacy.title': 'Privacy',
@@ -1851,6 +1858,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'start.uv': 'UV index',
 	'start.days': 'The days',
 	'start.touchDay': 'pick a day',
+	'start.heavyNight': 'Rainy night from {night}, about {v}',
+	'start.heavyNights': 'Rainy nights: {nights}',
+	'start.nightOf': '{from} to {to}',
+	'start.nightMm': '{night} (about {v})',
 	'start.hours': 'Hour by hour',
 	'start.touchHour': 'pick an hour',
 	'start.nowT': '{t}° now',
@@ -2104,6 +2115,11 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'route.savedSave': 'Save this route',
 	'route.savedSaving': 'Saving…',
 	'route.savedCannotSave': 'This temporary preview cannot be saved.',
+	'route.savedLacksStops': 'To save this route, choose its start and its destination.',
+	'route.savedOutdated':
+		'This route has changed since it was computed. To save it, compute it again, with no empty stop.',
+	'route.savedOutdatedTrace':
+		'The stops are no longer those of the imported trace. To save this trace, import it again: computing the route would replace it.',
 	'route.saveErr.full': 'You already have the maximum number of routes. Delete one, then try again.',
 	'route.saveErr.invalid': 'The Vigie server refused this route: it cannot be saved as it is.',
 	'route.saveErr.slow': 'Too many requests for now. Try again later.',

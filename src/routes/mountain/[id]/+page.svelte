@@ -224,7 +224,12 @@
 	const tone = $derived(
 		bra.kind === 'active' ? `var(--sev-${(avalancheTone(bra.level) ?? 'ORANGE').toLowerCase()})` : undefined
 	);
-	const credits = $derived([data.summary?.attribution, av?.attribution, ...(w ? pointCredits(w) : [])]);
+	const credits = $derived([
+		data.summary?.attribution,
+		data.measures?.attribution,
+		av?.attribution,
+		...(w ? pointCredits(w) : [])
+	]);
 	const title = $derived(area ? tr('mountain.pageTitle', { name: area.name }) : tr('mountain.title'));
 </script>
 
@@ -244,7 +249,9 @@
 				<header>
 					<h2 id="m-section" class="kicker">{tr('mountain.section')}</h2>
 					{#if data.summary?.modelDate}<span class="tag data"
-							>{tr('mountain.model', { date: dateOf(data.summary.modelDate) })}</span
+							>{tr(data.modelStopped ? 'mountain.modelStopped' : 'mountain.model', {
+								date: dateOf(data.summary.modelDate)
+							})}</span
 						>{/if}
 				</header>
 				{#if sec}
@@ -312,6 +319,28 @@
 				{/if}
 				{#if area.snowlineM != null}
 					<p class="muted small">{tr('ski.snowline', { m: nf(area.snowlineM) })}</p>
+				{/if}
+				{#if data.modelStopped}
+					<div class="measures">
+						{#if data.measures?.measures.length}
+							<p class="muted small">{tr('mountain.measures')}</p>
+							<ul>
+								{#each data.measures.measures as s (s.name)}
+									<li class="small">
+										<b class="data">{tr('mountain.snow', { cm: s.depthCm })}</b>
+										{tr('mountain.measureAt', {
+											name: s.name,
+											m: m(s.elevationM),
+											km: s.distanceKm < 1 ? '< 1' : nf(s.distanceKm),
+											date: dateOf(new Date(s.observedUtc * 1000).toISOString().slice(0, 10))
+										})}
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="muted small">{tr('mountain.measuresNone')}</p>
+						{/if}
+					</div>
 				{/if}
 			</section>
 
@@ -525,6 +554,10 @@
 </div>
 
 <style>
+	.measures {
+		margin-top: 0.75rem;
+	}
+
 	.page {
 		max-width: 1320px;
 		margin: 0 auto;
