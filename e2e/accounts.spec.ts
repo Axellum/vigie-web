@@ -89,9 +89,8 @@ async function createAccount(page: Page, name: string): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 
-// The forms and passkeys are checked against the site's origin, whose scheme SvelteKit 3 takes from
-// X-Forwarded-Proto (PROTOCOL_HEADER in playwright.config.ts), as Caddy sends it in production; without it the
-// server would believe it is on https. Added to the site's requests only: on the map's tiles it would turn them
+// The forms and passkeys are checked against the site's origin: ORIGIN (playwright.config.ts), as in production.
+// X-Forwarded-Proto is sent as Caddy sends it; it only counts for a server without ORIGIN. Added to the site's requests only: on the map's tiles it would turn them
 // into cross-origin requests that need a preflight.
 const PROXY = { 'x-forwarded-proto': 'http' };
 const forwardedProto = (context: BrowserContext) =>
@@ -976,6 +975,12 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 		headers: { origin: 'https://example.org' }
 	});
 	expect(crossSite.status()).toBe(403);
+	// ORIGIN is the site's address, whatever the proxy's headers say: a wrong scheme there does not lock visitors out.
+	const wrongScheme = await request.post('/account/passkey/login-options', {
+		data: {},
+		headers: { origin: SITE, 'x-forwarded-proto': 'https' }
+	});
+	expect(wrongScheme.status()).toBe(200);
 	expect((await request.get('/account/export.json')).status()).toBe(401);
 });
 
