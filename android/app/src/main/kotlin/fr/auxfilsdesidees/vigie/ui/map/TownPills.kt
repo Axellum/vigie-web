@@ -70,6 +70,8 @@ internal object TownPicker {
    */
   const val SKI_ORDER = 2_000_000.0
   const val BEACH_ORDER = 2_000_001.0
+  /** Of an order: its class alone (the capital, a city, a town, a village, a place). */
+  private const val ORDER_CLASS = 10_000
 
   private const val PLACES = "place"
   private const val IGN_PLACES = "toponyme_localite_ponc"
@@ -152,7 +154,7 @@ internal object TownPicker {
     }
   }
 
-  /** The pills as GeoJSON: each one's picture and its town (to open its sheet when touched), the first to come in first. */
+  /** The pills as GeoJSON: each one's picture, its town (to open its sheet when touched) and the class of its order (MapLibre keeps the first). */
   fun features(pills: List<TownPill>): String =
     JsonObject(
         mapOf(
@@ -171,6 +173,7 @@ internal object TownPicker {
                           "name" to JsonPrimitive(p.town.name),
                           "lat" to JsonPrimitive(p.town.lat),
                           "lon" to JsonPrimitive(p.town.lon),
+                          "class" to JsonPrimitive((p.town.order / ORDER_CLASS).toInt()),
                           "kind" to JsonPrimitive(p.town.kind.wire),
                           "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
                           "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)),
