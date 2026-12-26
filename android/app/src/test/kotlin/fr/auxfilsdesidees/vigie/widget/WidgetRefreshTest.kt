@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.widget
 
 import android.net.NetworkCapabilities
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
@@ -69,6 +70,7 @@ class WidgetRefreshTest {
     assertEquals(1, asked)
     val request = WidgetRefresh.againRequest().workSpec
     assertEquals(60_000L, request.initialDelay)
+    assertEquals(60_000L to BackoffPolicy.EXPONENTIAL, request.backoffDelayDuration to request.backoffPolicy)
     assertEquals(NetworkType.CONNECTED, request.constraints.requiredNetworkType)
     assertTrue(request.input.getBoolean(RefreshWorker.WAITING, false))
   }

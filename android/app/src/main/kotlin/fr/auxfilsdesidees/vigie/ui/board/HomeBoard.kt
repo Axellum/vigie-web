@@ -560,12 +560,12 @@ object HomeBoard {
 
   /**
    * The tile, null without a nowcast. A reading older than half an hour (a copy kept without network) or flagged stale by the
-   * API says nothing of the hour to come: « Pluie de l’heure non lue », as the rest of the app (`RainHour`). [clock]: the hour of
+   * API gives the rain it still knows of, with the time it was read ([KeptRain]). [clock]: the hour of
    * the rain (« Pluie vers 15 h 55 ») rather than the wait for it, which a picture left on the home screen makes false by the minute.
    */
   fun rainTile(p: PointNow, now: Long, clock: Boolean = false): RainTile? {
     val first = nowcastFirst(p, now) ?: return null
-    if (nowcastStale(p, now)) return RainTile(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), "", emptyList(), emptyList())
+    if (nowcastStale(p, now)) return KeptRain.tile(p, now, clock)
     val hour = nowcastBars(p, now)
     var bars = hour
     val said = rainSaid(p, now)

@@ -114,8 +114,8 @@ fun MainNavigation(
   LaunchedEffect(lifecycleOwner, viewModel) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       while (true) {
-        delay(HomeViewModel.RAIN_REFRESH_MS)
-        viewModel.refreshForRain()
+        delay(HomeViewModel.TICK_MS)
+        viewModel.tick()
       }
     }
   }

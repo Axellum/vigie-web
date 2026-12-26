@@ -1,4 +1,4 @@
-- Android widgets: the rain of the hour stays when a read failed. Past 30 minutes every widget emptied it (« Pluie de l’heure
-  non lue », no bars); it now shows what the copy on the phone still knows, the end of the radar nowcast then the forecast,
-  with the time of the read. A read the server refused is tried again a minute later instead of at the next half hour. The
-  bars of the hour in Détails stay the same way.
+- Android app and widgets: the rain of the hour stays when a read is late or fails. Past 30 minutes it was emptied (« Pluie de
+  l’heure non lue », no bars); it now shows what the copy on the phone still knows, with the time of the read, and says it is
+  out of date once the hour it covers is over. Touching a widget while the app is still in memory reads the place again. A
+  read that failed is tried again after a minute, then less and less often.

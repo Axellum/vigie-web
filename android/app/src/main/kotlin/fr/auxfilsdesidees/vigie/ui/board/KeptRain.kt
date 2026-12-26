@@ -9,7 +9,7 @@ import fr.auxfilsdesidees.vigie.ui.Words
 /**
  * The rain of the hour of an old copy: a source that no longer answers never empties the screen (the owner's rule). The copy
  * kept on the phone still knows what comes: the end of its nowcast, then its forecast. That is shown, always with the time it
- * was read; « Pluie de l’heure non lue » is left for a copy that knows nothing of the hour to come. Pure: tested on the JVM.
+ * was read; past the hour it covers, it says it is out of date rather than dry. Pure: tested on the JVM.
  */
 object KeptRain {
   private const val STEP_S = 300L
@@ -50,21 +50,55 @@ object KeptRain {
     return Words.readTime(at, now, p.utcOffsetS).let { Lang.pick("relevé $it", "read ${it.removePrefix("from ")}") }
   }
 
+  /** When the nowcast of the copy ends (epoch s), null without one or without the start of its steps. */
+  private fun covered(p: PointNow): Long? {
+    val rn = p.rainSoon ?: return null
+    val start = rn.startUtc ?: return null
+    val fine = rn.rate5mMmH?.takeIf { it.isNotEmpty() }
+    return start + if (fine != null) fine.size * STEP_S else rn.mmPerStep.size * rn.stepMinutes * 60L
+  }
+
+  /** Until when the nowcast of the copy still says it is dry (epoch s); null once it is over, or about to be. */
+  fun dryUntil(p: PointNow, now: Long): Long? = covered(p)?.takeIf { it >= now + STEP_S }
+
   /**
-   * [HomeBoard.rainTile] of an old copy: its words and its bars, then when it was read (alone for a widget, [clock]). A rain under way is only « prévue »:
-   * nobody measured it. Neither the margin nor the window of a rain announced: they were measured on fresh readings. Null
-   * without a nowcast.
+   * Whether the copy still says something of the hour: a rain to come (of the nowcast or the forecast), or a dry spell the
+   * nowcast covers. A forecast alone never says a dry hour: the radar may have seen a shower since.
+   */
+  fun tells(p: PointNow, kept: PointNow, now: Long): Boolean = HomeBoard.nowcastFirst(kept, now).let { it != null && it >= 0 } || dryUntil(p, now) != null
+
+  /**
+   * Whether the rain of [kept] is only known to come after the nowcast of [p]: the forecast rains in the hour where the radar's
+   * steps stop, so when it starts is not known. It is dry until then, and that alone is said.
+   */
+  fun startsAfterNowcast(p: PointNow, kept: PointNow, now: Long): Boolean {
+    val until = dryUntil(p, now) ?: return false
+    val first = HomeBoard.nowcastBars(kept, now).firstOrNull { it.r > 0 } ?: return true
+    return until >= first.at && until < first.at + STEP_S
+  }
+
+  /** « Pluie de l’heure pas à jour »: the copy says nothing of the hour any more. */
+  val outdated: String
+    get() = Lang.pick("Pluie de l’heure pas à jour", "Rain of the hour out of date")
+
+  /**
+   * [HomeBoard.rainTile] of an old copy: its words and its bars, then when it was read (alone for a widget, [clock]). A rain
+   * under way is only « prévue »: nobody measured it. A dry hour is said until the end of its nowcast (« Pas de pluie avant
+   * 16 h 45 »), and [outdated] after it, beside the next rain of the forecast. Neither the margin nor the window of a rain
+   * announced: they were measured on fresh readings. Null without a nowcast.
    */
   fun tile(p: PointNow, now: Long, clock: Boolean = false): HomeBoard.RainTile? {
     if (p.rainSoon == null) return null
     val read = read(p, now)
-    val unread = HomeBoard.RainTile(Lang.pick("Pluie de l’heure non lue", "Rain of the hour not read"), read, emptyList(), emptyList())
+    val unread = HomeBoard.RainTile(outdated, read, emptyList(), emptyList())
     val q = hour(p, now) ?: return unread
     val t = HomeBoard.rainTile(q, now, clock) ?: return unread
+    val until = dryUntil(p, now)?.let { HomeBoard.hm(it, p.utcOffsetS) }?.let { Lang.pick("Pas de pluie avant $it", "No rain before $it") }
     val head =
-      if (HomeBoard.nowcastFirst(q, now) != 0) t.head
-      else if (HomeBoard.kindAt(q, now, now) in HomeBoard.SNOWY) Lang.pick("Neige prévue", "Snow expected")
-      else Lang.pick("Pluie prévue", "Rain expected")
+      if (HomeBoard.nowcastFirst(q, now) == 0) (if (HomeBoard.kindAt(q, now, now) in HomeBoard.SNOWY) Lang.pick("Neige prévue", "Snow expected") else Lang.pick("Pluie prévue", "Rain expected"))
+      else if (until != null && startsAfterNowcast(p, q, now)) until
+      else if (t.bars.any { it.r > 0 }) t.head
+      else outdated
     // A widget has room for the time of the read alone; the words asked for a widget never have the window of the rain.
     val more = if (clock) "" else HomeBoard.rainTile(q, now, clock = true)?.sub.orEmpty()
     return HomeBoard.RainTile(head, listOf(read, more).filter { it.isNotEmpty() }.joinToString(" · "), t.bars, t.marks)

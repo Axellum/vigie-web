@@ -297,6 +297,6 @@ class LanguageLeftoversTest {
     assertEquals("Pas de pluie" to "avant demain vers 11${nb}h", tile.short)
     // An old copy says its rain in full, never the short sentence of a fresh one.
     val old = BoardWidget.view("Bordeaux", Snapshot(Place("Bordeaux", 44.84, -0.58), point(hoursWetAt(20)), emptyList(), false, vigilances = Vigilances(true, false, emptyList(), null)), server + 2 * 3600)
-    assertEquals("Pas de pluie dans l’heure", old.sayHead)
+    assertEquals("Pluie de l’heure pas à jour", old.sayHead)
   }
 }

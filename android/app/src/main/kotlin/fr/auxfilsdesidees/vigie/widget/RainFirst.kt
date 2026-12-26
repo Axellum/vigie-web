@@ -155,6 +155,15 @@ object RainFirst {
       val kept = KeptRain.hour(p, now) ?: return unread(v)
       return headline(kept, now).let { l ->
         val read = KeptRain.read(p, now)
+        // A dry hour is said until the end of its nowcast, then the copy is out of date; the bars still say the next rain.
+        val until = KeptRain.dryUntil(p, now)
+        if (!KeptRain.tells(p, kept, now) && !l.wet) return unread(v).copy(bars = l.bars, parts = l.parts, marks = l.marks)
+        // Nobody measured the rain an old copy has now: it is only expected, and no end is said for it.
+        if (l.wet && HomeBoard.nowcastFirst(kept, now).let { it == null || it == 0 }) {
+          val what = if (snowAt(kept, now, now)) Lang.pick("Neige", "Snow") else Lang.pick("Pluie", "Rain")
+          return l.copy(lead = what, big = Lang.pick("prévue", "expected"), tail = read, notes = listOf(read), needsTail = true, short = what)
+        }
+        if (until != null && KeptRain.startsAfterNowcast(p, kept, now)) return l.copy(lead = Lang.pick("Au sec jusque vers", "Dry until around"), big = hm(until, p), tail = read, notes = listOf(read), needsTail = true, short = Lang.pick("Sec jusqu’à", "Dry until"), turns = until)
         // « demain » is not whole without « vers 9 h ».
         val tail = if (l.needsTail) "${l.tail.substringBefore(", ")} · $read" else read
         l.copy(tail = tail, notes = listOf(tail), needsTail = true)
@@ -171,7 +180,7 @@ object RainFirst {
   }
 
   private fun unread(v: BoardWidget.View): Headline =
-    Headline(Lang.pick("Pluie de l’heure", "Rain of the hour"), Lang.pick("non lue", "not read"), KeptRain.read(v.point, v.now), tap = tap(false), needsTail = true, short = Lang.pick("Pluie", "Rain"))
+    Headline(Lang.pick("Pluie de l’heure", "Rain of the hour"), Lang.pick("pas à jour", "out of date"), KeptRain.read(v.point, v.now), tap = tap(false), needsTail = true, short = Lang.pick("Pluie", "Rain"))
 
   /** How old an old copy is, for one cell of the home screen (« il y a 2 h »); null while it is not old. */
   fun ago(v: BoardWidget.View): String? {

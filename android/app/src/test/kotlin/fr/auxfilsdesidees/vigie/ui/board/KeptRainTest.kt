@@ -34,6 +34,8 @@ class KeptRainTest {
 
   private fun rates(wet: IntRange, r: Double = 2.4) = List(12) { if (it in wet) r else 0.0 }
 
+  private val NB = '\u00A0'
+
   private fun String.plain() = replace('\u00A0', ' ')
 
   private fun HomeBoard.RainTile.words() = head.plain() to sub.plain()
@@ -54,9 +56,24 @@ class KeptRainTest {
   @Test
   fun `once the nowcast is over the forecast says the hour`() {
     val now = read + 2 * 3600
-    assertEquals("Pas de pluie dans l’heure" to "relevé de 15 h 45 · Prochaine pluie vers 21 h", KeptRain.tile(copy(rates(0..3), wet = setOf(6)), now)!!.words())
+    val dry = copy(rates(0..3), wet = setOf(6))
+    // Dry by the forecast alone: out of date, never « pas de pluie »; the next rain is still said.
+    val t = KeptRain.tile(dry, now)!!
+    assertEquals("Pluie de l’heure pas à jour" to "relevé de 15 h 45 · Prochaine pluie vers 21 h", t.words())
+    assertFalse(KeptRain.tells(dry, KeptRain.hour(dry, now)!!, now))
+    // While the nowcast lasts (to 16:45) its dry hour is said, to its end and no further.
+    assertEquals("Pas de pluie avant 16 h 45", KeptRain.tile(dry, read + 40 * 60)!!.head.plain())
+    assertEquals("Pluie de l’heure pas à jour", KeptRain.tile(dry, read + 56 * 60)!!.head)
     // 17:45, rain from 18:00.
     assertEquals("Pluie vers 18 h", KeptRain.tile(copy(rates(0..3), wet = setOf(3)), now, clock = true)!!.head.plain())
+  }
+
+  @Test
+  fun `where the radar stops in an hour of rain, the start is not made up`() {
+    // Dry to 16:45 by the radar, the hour of 16:00 rains by the forecast: not « Pluie vers 16 h 45 », the end of the radar.
+    val t = KeptRain.tile(copy(rates(1..0), wet = setOf(1)), read + 40 * 60)!!
+    assertEquals("Pas de pluie avant 16 h 45", t.head.plain())
+    assertTrue(t.bars.any { it.r > 0 })
   }
 
   @Test
@@ -66,15 +83,15 @@ class KeptRainTest {
     assertEquals("Pluie prévue", t.head)
     assertEquals(2.4, t.bars[0].r, 1e-9)
     // Measured by the radar, dry in the steps: not a rain of now.
-    assertEquals("Pas de pluie dans l’heure", KeptRain.tile(p.copy(rainSoon = p.rainSoon!!.copy(rate5mMmH = rates(1..0)), hours = copy(null).hours), read + 32 * 60)!!.head)
+    assertEquals("Pas de pluie avant 16${NB}h${NB}45", KeptRain.tile(p.copy(rainSoon = p.rainSoon!!.copy(rate5mMmH = rates(1..0)), hours = copy(null).hours), read + 32 * 60)!!.head)
   }
 
   @Test
-  fun `a copy that does not cover the hour says it is not read, never a dry hour`() {
+  fun `a copy that does not cover the hour says it is out of date, never a dry hour`() {
     val short = copy(rates(1..0), count = 1)
     assertNull(KeptRain.hour(short, read + 40 * 60))
     val t = KeptRain.tile(short, read + 40 * 60)!!
-    assertEquals("Pluie de l’heure non lue" to "relevé de 15 h 45", t.words())
+    assertEquals("Pluie de l’heure pas à jour" to "relevé de 15 h 45", t.words())
     assertTrue(t.bars.isEmpty())
     assertNull(KeptRain.tile(copy(null), read + 3600))
   }

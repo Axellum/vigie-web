@@ -108,14 +108,14 @@ object WidgetRefresh {
 
   /**
    * The read asked again after one that failed on a network that reaches the Internet (the API too busy, 429, or starting again): a
-   * minute later, then every thirty seconds longer, [RefreshWorker.TRIES] times. Left to the half-hourly work, one failed read
+   * minute later, then after one, two and four minutes more ([RefreshWorker.TRIES] tries), to spare the battery and the server. Left to the half-hourly work, one failed read
    * kept every widget on an old copy for up to half an hour.
    */
   internal fun againRequest(): OneTimeWorkRequest =
     OneTimeWorkRequestBuilder<RefreshWorker>()
       .setConstraints(networkConstraints())
       .setInitialDelay(60, TimeUnit.SECONDS)
-      .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+      .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
       .setInputData(workDataOf(RefreshWorker.WAITING to true))
       .build()
 

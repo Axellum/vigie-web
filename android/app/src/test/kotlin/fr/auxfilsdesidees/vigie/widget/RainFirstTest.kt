@@ -221,11 +221,19 @@ class RainFirstTest {
     // No margin: it was measured on fresh readings. The hour of the read is never replaced by a warning.
     assertEquals(listOf("relevé de 13 h 45"), l.notes.map { it.plain() })
     assertTrue(l.needsTail)
-    // « demain » keeps its hour.
-    assertEquals(listOf("Au sec jusqu’à", "demain", "vers 9 h · relevé de 13 h 45"), RainFirst.rain(view(rates(), rainAt = 18..19, readAt = now - 7200)).words())
-    // A copy that knows nothing of the hour is the only one not read.
+    // A dry hour is said to the end of its nowcast; after it the copy is out of date, its bars still give the next rain.
+    assertEquals(listOf("Au sec jusque vers", "16 h 45", "relevé de 13 h 45"), RainFirst.rain(view(rates(), rainAt = 18..19, readAt = now - 7200)).words())
+    val over = RainFirst.rain(view(rates(), rainAt = 4..5, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
+    assertEquals(listOf("Pluie de l’heure", "pas à jour", "relevé de 13 h 45"), over.words())
+    assertTrue(over.bars.any { it > 0 })
+    assertFalse(over.wet)
+    // A rain the old copy has now is only expected, by its nowcast or by its forecast: no end is said for it.
+    assertEquals(listOf("Pluie", "prévue", "relevé de 13 h 45"), RainFirst.rain(view(rates(1.0, 1.0, 1.0), readAt = now - 7200)).words())
+    val forecast = RainFirst.rain(view(rates(), rainAt = 0..2, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
+    assertEquals(listOf("Pluie", "prévue", "relevé de 13 h 45"), forecast.words())
+    // Nothing at all known of the hour.
     val none = RainFirst.rain(view(rates(), count = 0, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
-    assertEquals(listOf("Pluie de l’heure", "non lue", "relevé de 13 h 45"), none.words())
+    assertEquals(listOf("Pluie de l’heure", "pas à jour", "relevé de 13 h 45"), none.words())
     assertTrue(none.bars.isEmpty())
   }
 

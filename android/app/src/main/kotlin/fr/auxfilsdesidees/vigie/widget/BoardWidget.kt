@@ -63,8 +63,7 @@ object BoardWidget {
     val p = s.point
     val base = WidgetModel.view(name, s, now)
     // An old copy still says the rain it knows of, with its age ([KeptRain]): a read that failed never empties a widget.
-    val old = base.age != null || HomeBoard.nowcastStale(p, now)
-    val tile = if (old) KeptRain.tile(p, now, clock = true) else HomeBoard.rainTile(p, now, clock = true)
+    val tile = if (base.age != null) KeptRain.tile(p, now, clock = true) else HomeBoard.rainTile(p, now, clock = true)
     val rain = tile?.let { Rain(it.head, it.sub, it.bars, it.marks) }
     // The sentence of the rain of the frise: the tile's two lines, but a dry hour followed by a known dry spell said in one
     // sentence, short enough for a small widget (« Pas de pluie avant demain vers 9 h » rather than « Pas de pluie dans
@@ -277,7 +276,7 @@ object BoardWidget {
 
   /** What a screen reader says of the widget: the place, the temperature, the rain of the hour, the warnings. */
   fun describe(v: View): String =
-    listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, listOf(v.sayHead, v.saySub).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
+    listOfNotNull(v.name, v.tempC?.let { Units.deg(it) }, listOf(v.sayHead, v.saySub.ifEmpty { v.age.orEmpty() }).filter { it.isNotEmpty() }.joinToString(" "), pill(v.warnings) ?: v.warnings.short).joinToString(", ")
 
   // ---------------------------------------------------------------------------------------------------- the example
 
