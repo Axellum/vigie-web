@@ -35,6 +35,16 @@ describe('credits', () => {
 		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
 	});
 
+	it('says in French a credit whose year the answer gives, and keeps that year', () => {
+		const dated = API_CREDITS.filter((c) => c.wording.startsWith('ours') && c.text.includes('[Year]'));
+		expect(dated.map((c) => c.key)).toContain('eumetsat_cloud_mask');
+		for (const { text } of dated) {
+			const line = text.replace('[Year]', '2026');
+			expect(creditInLang('fr', line)).toBe(CREDITS_FR[text].replace('[Year]', '2026'));
+			expect(creditInLang('en', line)).toBe(line);
+		}
+	});
+
 	it('keeps beside the data only the credits asked for there, and the hour of the data', () => {
 		const alarm = 'Source: EUMETNET – MeteoAlarm (https://meteoalarm.org/en/live/), warnings';
 		const delays = 'Time delays between this website and the www.meteoalarm.org website are possible.';
