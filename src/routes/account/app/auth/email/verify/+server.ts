@@ -26,7 +26,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		const signed = await checkCode(sql, id, code, {
 			lang,
 			newAccounts: { config: signupSettings(), makeAllowed: () => signupsMade.take(getClientAddress()) },
-			signedIn: null
+			signedIn: null,
+			asker: getClientAddress()
 		});
 		const session = await createAppSession(sql, signed.userId, label);
 		const account = await appAccountSnapshot(sql, signed.userId);

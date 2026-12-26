@@ -334,6 +334,17 @@ describe('local trace parsing and Douglas-Peucker simplification', () => {
 			{ lat: 48.2, lon: 2.01 }
 		]);
 	});
+
+	it('stops when the work it is given is used up, and changes nothing otherwise', () => {
+		const bends = Array.from({ length: 4000 }, (_, i) => ({
+			lat: 45 + 0.01 * Math.sin(i / 20),
+			lon: 2 + i * 0.0005
+		}));
+		expect(simplifyDouglasPeucker(bends, 0.0007, { left: 5000 })).toBeNull();
+		const work = { left: 1e9 };
+		expect(simplifyDouglasPeucker(bends, 0.0007, work)).toEqual(simplifyDouglasPeucker(bends, 0.0007));
+		expect(work.left).toBeLessThan(1e9);
+	});
 });
 
 describe('hiking pace presets and break-aware timing (ADR 0110)', () => {

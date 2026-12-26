@@ -45,6 +45,6 @@
     <string name="widget_config_place">Followed place</string>
     <string name="widget_config_apply">Save widget</string>
     <string name="widget_preview_date_long">Sun, Dec 6</string>
-    <string name="widget_preview_rain">Rain at 15:55 · moderate</string>
+    <string name="widget_preview_rain">Rain around 15:55 · moderate</string>
     <string name="widget_preview_feels">feels like %1$s · %2$s W</string>
 </resources>

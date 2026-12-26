@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -631,8 +632,17 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
     BoxWithConstraints(Modifier.weight(1f).widthIn(min = 60.dp)) {
       val bw = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        // More than 14 bars (the quarter hours of six hours) stand closer, as in the card.
-        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14) 2.dp else 4.dp)) {
+        // More than 14 bars (the quarter hours of six hours), or little room, stand closer, as in the card.
+        // Behind them, when the rain announced is likely to start: in the ink of the words, never a colour of rain.
+        val band =
+          Modifier.drawBehind {
+            t.window?.let { (a, b) ->
+              val at = Offset(a * size.width, 0f)
+              drawRoundRect(pal.t2.copy(alpha = 0.16f), at, Size((b - a) * size.width, size.height), CornerRadius(3.dp.toPx()))
+              drawRect(pal.t2, at, Size((b - a) * size.width, 2.dp.toPx()))
+            }
+          }
+        Row(Modifier.fillMaxWidth().height(30.dp).then(band), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14 || bw <= 130) 2.dp else 4.dp)) {
           t.bars.forEach { b ->
             Box(Modifier.weight(1f).height(HomeBoard.tileBar(b.r).dp).background(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, RoundedCornerShape(3.dp)))
           }

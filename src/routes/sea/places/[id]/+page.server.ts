@@ -6,6 +6,7 @@ import {
 	MAX_PAGE,
 	nearestNamed,
 	NEARBY_KM,
+	offeredToSearch,
 	type SeaPlaceAnswer,
 	type SeaPlaceList,
 	waterAround
@@ -16,6 +17,7 @@ import {
 	getActivitiesOverview,
 	getSeaPlace,
 	getSeaPlaces,
+	getSearchPlaceIds,
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
@@ -24,8 +26,8 @@ import type { GivenTide } from '#lib/tideAt.svelte.js';
 import type { PageServerLoad } from './$types';
 
 const PER_TYPE = 4;
-/** The longest the page waits for the tide, which the browser can ask for by itself. */
-const TIDE_WAIT_MS = 1500;
+/** The longest the page waits for the tide, which the browser can ask for by itself, and for the list of the pages of the communes. */
+const WAIT_MS = 1500;
 
 /** The answer of a call, or undefined when the API did not answer (any other error goes up). */
 async function settled<T>(call: Promise<T>): Promise<T | undefined> {
@@ -57,7 +59,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const answer: SeaPlaceAnswer = found.value;
 	const at = { lat: answer.place.lat, lon: answer.place.lon };
 
-	const [overview, rare, common, tides] = await Promise.all([
+	const [overview, rare, common, search, tides] = await Promise.all([
 		settled(getActivitiesOverview(null)),
 		settled(
 			getSeaPlaces({
@@ -74,15 +76,17 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 				limit: MAX_PAGE
 			})
 		),
-		within(settled(getTides(at.lat, at.lon)), TIDE_WAIT_MS)
+		// Only a bathing site can be the page of its commune: the other kinds do not wait for the list.
+		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
+		within(settled(getTides(at.lat, at.lon)), WAIT_MS)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
-	const failed = !seaOverview || lists.length < 2 || tides === undefined;
+	const failed = !seaOverview || lists.length < 2 || search === undefined || tides === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
-	const copy = pageCopy(found, overview, rare, common, tides);
+	const copy = pageCopy(found, overview, rare, common, search, tides);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -92,6 +96,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		id: params.id,
 		place: answer.place,
+		// One page per commune is offered to search engines. When that list did not come, the page of a bathing site is left as it is.
+		unlisted: offeredToSearch(answer.place, search?.value) === false,
 		built: answer.built,
 		licence: answer.licence,
 		attribution: answer.attribution,

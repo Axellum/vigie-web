@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { openSession, sessionUser } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
-import { checkCode, codeChecks, codeRequests, sendCode } from '#lib/server/emailCodes.js';
+import { checkCode, codeChecks, sendCode } from '#lib/server/emailCodes.js';
 import { signupsMade, signupStatus } from '#lib/server/signup.js';
 import { signupSettings } from '#lib/server/signupEnv.js';
 import { SignInError } from '#lib/server/signIn.js';
@@ -45,7 +45,7 @@ export const actions: Actions = {
 					mailer,
 					host: url.hostname,
 					perDay: mailsPerDay(),
-					tryAllowed: () => codeRequests.take(getClientAddress())
+					asker: getClientAddress()
 				}
 			);
 			return { step: 'code' as const, id, email, resent: resend };
@@ -72,7 +72,8 @@ export const actions: Actions = {
 			const signed = await checkCode(sql, id, form.get('code'), {
 				lang: locals.lang,
 				newAccounts: { config: signupSettings(), makeAllowed: () => signupsMade.take(getClientAddress()) },
-				signedIn: null
+				signedIn: null,
+				asker: getClientAddress()
 			});
 			await openSession(sql, signed.userId, cookies, url.protocol === 'https:');
 			created = signed.created;

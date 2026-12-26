@@ -103,11 +103,11 @@ class HomeBoardEnglishTest {
   @Test
   fun `the rain tile speaks English`() {
     val coming = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 8.0)), now)!!
-    assertEquals("Rain in 9${nb}min", coming.head)
-    assertEquals("light, then heavy", coming.sub)
+    assertEquals("Rain in about 15${nb}min", coming.head)
+    assertEquals("likely by 12:49 · moderate, then heavy", coming.sub)
     assertEquals(listOf("12:19", "12:44", "13:14"), coming.marks)
     val snow = ShortTerm(15, listOf(ShortStep(hour + 900, null, "snow")))
-    assertEquals("Snow in 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5), shortTerm = snow), now)!!.head)
+    assertEquals("Snow in about 10${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 1.5), shortTerm = snow), now)!!.head)
     val raining = HomeBoard.rainTile(point(hours(), rain = piaf(2.5, 2.5)), now)!!
     assertEquals("Raining", raining.head)
     assertEquals("moderate", raining.sub)
@@ -117,7 +117,7 @@ class HomeBoardEnglishTest {
     assertEquals("Next rain around 16:00", later.sub)
     assertEquals("Dry until tomorrow 12:00", HomeBoard.rainTile(point(hours().take(25), rain = piaf()), now)!!.sub)
     LangRes.french()
-    assertEquals("Pluie dans 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0)), now)!!.head)
+    assertEquals("Pluie dans environ 15${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0)), now)!!.head)
   }
 
   @Test

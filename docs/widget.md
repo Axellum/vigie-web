@@ -42,7 +42,7 @@ name over the top 48 pixels, which the page leaves empty.
   Météo-France's PIAF in France, else four steps of 15 minutes of the weather model; the radar fields of the API are not
   used), followed by five « Lueur » columns, the next hours (with their rain) or the days from tomorrow (high over
   low), tinted by their sun. Under it the sentence of the rain as the card says it: when it comes and how strong
-  (« Pluie dans 35 min » then « faible, puis modérée »), or after a dry hour when the next one comes (« Pas de pluie avant
+  (« Pluie dans ~35 min » then « faible, puis modérée »), or after a dry hour when the next one comes (« Pas de pluie avant
   demain vers 9 h »), from the nowcast then the hours (the card also reads AROME-PI's steps between them, which the
   site's copy of the answer does not keep).
 - **Where the card draws no home page of France** (outside France, or when the API fell back from Météo-France's

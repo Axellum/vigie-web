@@ -51,6 +51,7 @@
 		rainHeadOf,
 		ratedPeak,
 		stepHeight,
+		windowSpan,
 		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
@@ -156,14 +157,22 @@
 	const quarters = $derived(rainQuarters(bars, now));
 	const peak = $derived(ratedPeak(bars));
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, now);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	const headOf = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(headOf && tr(headOf.key, { minutes: headOf.minutes ?? 0 }));
+	// When that rain is likely to start, in words and as a band behind the bars.
+	const rainWhen = $derived.by(() => {
+		const r = headOf?.window;
+		if (!r) return null;
+		const to = f.hour(r.to, w?.utcOffsetS);
+		return r.fromNow
+			? tr('towns.rainFromNow', { to })
+			: tr('towns.rainBetween', { from: f.hour(r.from, w?.utcOffsetS), to });
 	});
 	// Drawn at the width it has, so that its words keep their size on a computer; low when there is nothing to draw.
 	let rainWidth = $state(0);
 	const RAIN_W = $derived(rainWidth || 360);
 	const RAIN_H = $derived(bars.some((b) => b.r > 0) ? 56 : 10);
+	const span = $derived(windowSpan(bars, headOf?.window, RAIN_W));
 
 	// --- air, water and mountains
 	const avalanche = $derived(
@@ -386,8 +395,13 @@
 									>{after}</span
 								>{/if}
 						</p>{/if}
+					{#if rainWhen}<p class="muted when-words">{rainWhen}</p>{/if}
 					<div class="bars" bind:clientWidth={rainWidth}>
 						<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" height={RAIN_H + 14} aria-hidden="true">
+							{#if span}
+								<rect class="when" x={span.x} width={span.width} height={RAIN_H} rx="4" />
+								<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+							{/if}
 							{#each bars as b, i (b.at)}
 								{@const bw = RAIN_W / bars.length}
 								{@const h = stepHeight(b, RAIN_H - 4)}
@@ -868,6 +882,18 @@
 	.head {
 		margin: 0;
 		font-weight: 600;
+	}
+	/* When the rain announced is likely to start: a band behind the bars, in the ink of the page, never a colour of rain. */
+	.when {
+		fill: var(--muted);
+		opacity: 0.16;
+	}
+	.when-top {
+		fill: var(--muted);
+	}
+	.when-words {
+		margin: 0;
+		font-size: 13px;
 	}
 	.bars svg {
 		display: block;
