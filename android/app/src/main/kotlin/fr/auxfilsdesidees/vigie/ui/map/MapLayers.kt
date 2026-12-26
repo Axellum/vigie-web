@@ -196,8 +196,10 @@ internal object MapLayers {
           circleStrokeColor("rgba(10, 18, 32, 0.85)"),
         )
     )
-    // The towns' pills: laid out by TownPool, with nothing more around their pictures; placed by MapLibre, the most important first
-    // (`order`): one over the label of a port is not drawn, and a name of the base map they cover is not written.
+    // The towns' pills: laid out by TownPool, with nothing more around their pictures; placed by MapLibre: one over the label of a
+    // port is not drawn, and a name of the base map they cover is not written. Two may touch while the map goes away: the town is kept
+    // before the village. The key is the class alone: MapLibre makes a draw call for each value of it in a tile, and a call for each
+    // pill took images from a map that moves.
     style.addSource(GeoJsonSource(TOWNS, EMPTY))
     style.addLayer(
       SymbolLayer(TOWNS, TOWNS)
@@ -207,7 +209,7 @@ internal object MapLayers {
           iconOffset(arrayOf(0f, TownPillArt.OFFSET)),
           iconAllowOverlap(false),
           iconPadding(0f),
-          symbolSortKey(get("order")),
+          symbolSortKey(get("class")),
         )
     )
     // The wind's badges: the beak under its round, turned toward where the wind goes; badges placed by MapWeather.declutter.
