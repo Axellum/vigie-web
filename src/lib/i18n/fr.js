@@ -1750,6 +1750,7 @@ export default {
 	'wc.tempRange': 'Température',
 	'wc.precipTotal': 'Cumul pluie',
 	'wc.maxWind': 'Vent max',
+	'wc.maxGust': 'Rafales max',
 	'wc.band.temp': 'Température ({u})',
 	'wc.band.precip': 'Pluie (mm)',
 	'wc.band.precipProb': 'Probabilité (%)',
