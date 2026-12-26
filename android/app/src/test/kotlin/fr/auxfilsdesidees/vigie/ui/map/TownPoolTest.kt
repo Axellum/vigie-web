@@ -153,28 +153,6 @@ class TownPoolTest {
   }
 
   @Test
-  fun `a map that goes away brings no town on the screen that leaves in the same gesture`() {
-    for (from in listOf(11.0, 10.0, 9.0, 8.0)) {
-      val pool = pool(many)
-      val start = pool.rest(44.0, 1.0, from).seen.toSet()
-      var before = start
-      val came = HashSet<TownInView>()
-      val left = HashSet<TownInView>()
-      for (i in 1..15) {
-        val now = pool.move(44.0, 1.0, from - i * 0.1)
-        // What the map draws of its list, whatever it was given for.
-        val on = now.drawn.filterTo(HashSet()) { onScreen(it, 44.0, 1.0, from - i * 0.1) }
-        came += on - start
-        left += before - on
-        before = on
-      }
-      left += before - pool.rest(44.0, 1.0, from - 1.5).seen.toSet()
-      assertTrue("from zoom $from: some come", came.isNotEmpty())
-      assertEquals("from zoom $from", emptySet<TownInView>(), came intersect left)
-    }
-  }
-
-  @Test
   fun `a town read in two tiles is one town, named from the widest and placed by the closest`() {
     val pool = TownPool()
     assertTrue(pool.add(town("Carnac", 47.584, -3.078, 1_010_990.0, from = 6.0), tile = 9.0))

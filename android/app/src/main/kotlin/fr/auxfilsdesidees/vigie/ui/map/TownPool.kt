@@ -52,8 +52,6 @@ internal class TownPool {
   private var ranked: List<Ranked> = emptyList()
   private var shown = emptySet<String>()
   private var given: List<TownInView> = emptyList()
-  /** The towns on the screen at the last view, be it by an edge. */
-  private var onScreen = emptySet<String>()
   private var lastZoom = 0.0
   private var rankedVersion = 0
   /** The towns that gave their room away in the gesture under way, and the zoom at which they did. */
@@ -129,10 +127,10 @@ internal class TownPool {
   /**
    * The pills at a view of [width] × [height] dp around its middle. [still]: the gesture is over; [read]: the map is drawn with every
    * tile (it still waits for the towns read last to be ranked: one that a wider tile names too does not go and come back).
-   * While the map goes away, a town that would leave again within a zoom and a half does not come on the screen, be it drawn around it
-   * already, and one that is on it stays until the wider tile that may name it too is read; one that gave its room away does not come
-   * back in the same gesture, but for a map that comes closer again. The map lays out again whatever list it is given, which costs it a
-   * few images a second: while it moves, the list is the one before until a town leaves, or comes near the screen.
+   * While the map goes away, a town that would leave again within a zoom and a half does not come in, and one drawn stays until the
+   * wider tile that may name it too is read; one that gave its room away does not come back in the same gesture, but for a map that
+   * comes closer again. The map lays out again whatever list it is given, which costs it a few images a second: while it moves, the
+   * list is the one before until a town leaves, or comes near the screen.
    */
   fun view(lat: Double, lon: Double, zoom: Double, width: Float, height: Float, still: Boolean, read: Boolean): View {
     val whole = read && rankedVersion == version
@@ -142,7 +140,6 @@ internal class TownPool {
     val near = Near(lat, lon, zoom, width, height)
     val drawn = ArrayList<TownInView>()
     val seen = ArrayList<TownInView>()
-    val before = onScreen
     var again = still
     for (t in ranked) {
       val id = t.town.id
@@ -150,7 +147,7 @@ internal class TownPool {
       val fits =
         if (id in shown) t.fits(zoom) || t.fits(zoom + STAYS) || (!place && !whole && zoom < t.known.from)
         // A zoom asked is reached to a hair.
-        else t.fits(zoom + 0.01) && (!away || t.fits(zoom - LASTS)) && (id !in gone || (!place && zoom > gone.getValue(id) + BACK))
+        else t.fits(zoom + 0.01) && (!away || t.fits(zoom - 1.5)) && (id !in gone || (!place && zoom > gone.getValue(id) + BACK))
       if (!fits) {
         if (id in shown) {
           gone[id] = zoom
@@ -159,17 +156,10 @@ internal class TownPool {
         continue
       }
       if (!near.holds(t.x, t.y, AROUND)) continue
-      val on = near.holds(t.x, t.y, 0.0, t.width / 2, TownPicker.PILL_BOX_H / 2)
-      val soon = on || near.holds(t.x, t.y, SOON, t.width / 2, TownPicker.PILL_BOX_H / 2)
-      if (away && id in shown && id !in before && !t.fits(zoom - LASTS)) {
-        if (soon) again = true
-        continue
-      }
       drawn += t.town
-      if (soon && id !in shown) again = true
-      if (on) seen += t.town
+      if (!again && id !in shown) again = near.holds(t.x, t.y, SOON, t.width / 2, TownPicker.PILL_BOX_H / 2)
+      if (near.holds(t.x, t.y, 0.0, t.width / 2, TownPicker.PILL_BOX_H / 2)) seen += t.town
     }
-    onScreen = seen.mapTo(HashSet()) { it.id }
     if (again) {
       given = drawn
       shown = drawn.mapTo(HashSet()) { it.id }
@@ -201,8 +191,6 @@ internal class TownPool {
     const val STAYS = 0.12
     /** Of a zoom: a beach or a ski area comes in for that much at least before a town takes its room back. */
     private const val PLACE_STAYS = 0.5
-    /** Of a zoom: while the map goes away, a town comes on the screen for that much at least. */
-    private const val LASTS = 1.5
     /** Of a zoom: how much closer the map comes before a town that left in the same gesture is drawn again. */
     private const val BACK = 0.3
 

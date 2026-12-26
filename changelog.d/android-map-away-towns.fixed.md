@@ -1,1 +1,0 @@
-- Android app, map: when the map goes away, a town that was waiting just out of the screen no longer comes in to leave at once.
