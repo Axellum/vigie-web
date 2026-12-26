@@ -569,7 +569,8 @@ export function pointFromApi(body: unknown): PointWeather {
 					gustMaxKmh: num(d.gust_max),
 					windDeg: num(d.wind_deg),
 					rainPeakMmH: peaks.get(date) ?? null,
-					sunshineH: num(d.sunshine_h)
+					sunshineH: num(d.sunshine_h),
+					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null
 				}
 			];
 		}),
