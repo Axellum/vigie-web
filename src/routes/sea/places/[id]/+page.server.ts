@@ -15,6 +15,7 @@ import {
 	ApiError,
 	BudgetError,
 	getActivitiesOverview,
+	getSeaCommunes,
 	getSeaPlace,
 	getSeaPlaces,
 	getSearchPlaceIds,
@@ -59,7 +60,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const answer: SeaPlaceAnswer = found.value;
 	const at = { lat: answer.place.lat, lon: answer.place.lon };
 
-	const [overview, rare, common, search, tides] = await Promise.all([
+	const [overview, rare, common, search, communes, tides] = await Promise.all([
 		settled(getActivitiesOverview(null)),
 		settled(
 			getSeaPlaces({
@@ -78,6 +79,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		),
 		// Only a bathing site can be the page of its commune: the other kinds do not wait for the list.
 		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
+		answer.place.communeCode ? within(settled(getSeaCommunes()), WAIT_MS) : null,
 		within(settled(getTides(at.lat, at.lon)), WAIT_MS)
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
@@ -96,6 +98,8 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		id: params.id,
 		place: answer.place,
+		/** The page of its commune, when the commune has one: its beaches on a map. */
+		commune: communes?.value.find((c) => c.code === answer.place.communeCode) ?? null,
 		// One page per commune is offered to search engines. When that list did not come, the page of a bathing site is left as it is.
 		unlisted: offeredToSearch(answer.place, search?.value) === false,
 		built: answer.built,

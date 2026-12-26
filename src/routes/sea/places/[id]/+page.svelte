@@ -14,6 +14,8 @@
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
+	import { communeText } from '#lib/sea/communes-text.js';
+	import { communePath } from '#lib/sea/communes.js';
 	import { NEARBY_KM, osmLink, PLACE_KM, spotsAround } from '#lib/sea/places.js';
 	import {
 		dateLabel,
@@ -89,6 +91,11 @@
 		<p class="kind small">{t(`type.${place.type}`)}</p>
 		<h1>{title}</h1>
 		{#if where}<p class="muted">{where}</p>{/if}
+		{#if data.commune}<p>
+				<a href={communePath(data.commune.id)}
+					>{communeText(lang, 'ofCommune', { name: data.commune.name })}</a
+				>
+			</p>{/if}
 		<p class="note">{t('safety')}</p>
 	</header>
 

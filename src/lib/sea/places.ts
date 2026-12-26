@@ -23,6 +23,8 @@ export interface SeaPlace {
 	/** The nearest named locality, worked out by Vigie (most slipways and anchorages have no name of their own). */
 	near: string | null;
 	commune: string | null;
+	/** The INSEE code of the commune of a bathing site, at the head of its reference in the source; absent for the other kinds. */
+	communeCode?: string;
 	lat: number;
 	lon: number;
 	/** From the point asked about, when one was (nearest first). */
@@ -77,6 +79,7 @@ export function placeFromApi(raw: unknown): SeaPlace | null {
 	const lat = num(p.lat);
 	const lon = num(p.lon);
 	if (!id || !isPlaceType(p.type) || lat == null || lon == null) return null;
+	const code = p.type === 'bathing' ? /^(\d{5}|2[AB]\d{3})\//.exec(str(p.ref) ?? '')?.[1] : undefined;
 	const uses = list(p.uses).filter((u): u is Use => USES.includes(u as Use));
 	return {
 		id,
@@ -84,6 +87,7 @@ export function placeFromApi(raw: unknown): SeaPlace | null {
 		name: str(p.name),
 		near: str(p.near),
 		commune: str(p.commune),
+		...(code ? { communeCode: code } : {}),
 		lat,
 		lon,
 		distanceKm: num(p.distance_km),
@@ -147,10 +151,15 @@ export const COMMUNE_KM = 50;
  * stands for them. It is the most central site: the one whose distances to the others add up to the least (to a metre; the first id
  * when two are equal). Read from the catalogue alone, a fixed file, so the choice does not move from one day to the next. The other
  * kinds of places have no commune in the catalogue, and none is guessed: they are not offered. Every page stays open to visitors.
+ * A commune that has a page of its own (`withPage`, INSEE codes; sea/communes.ts) is offered by that page alone: none of its sites is.
  */
-export function searchPlaceIds(places: readonly SeaPlace[]): string[] {
+export function searchPlaceIds(
+	places: readonly SeaPlace[],
+	withPage: ReadonlySet<string> = new Set()
+): string[] {
 	const sites = [...new Map(places.map((p) => [p.id, p])).values()]
 		.filter((p) => p.type === 'bathing' && hasName(p) && p.commune != null)
+		.filter((p) => !p.communeCode || !withPage.has(p.communeCode))
 		.sort((a, b) => (a.id < b.id ? -1 : 1));
 	const communes = new Map<string, SeaPlace[][]>();
 	for (const site of sites) {

@@ -42,6 +42,10 @@ export interface TownPill extends TownInView {
 	snow?: SnowMark | null;
 	/** The second line of a beach or a ski area, in the page's language (`pillLine`); null or absent: a pill of one line. */
 	line?: string | null;
+	/** Drawn without its weather too: a beach on the page of its commune, which is there whatever the sky. */
+	bare?: boolean;
+	/** Its card is open. */
+	open?: boolean;
 }
 
 /** The zoom from which the base map names each kind of place (its `label_city`, `label_town`, `label_village` layers). */
@@ -263,13 +267,13 @@ export class TownMarkers {
 
 	/**
 	 * Draw the pills (null: the layer is off), and stop the base map writing the names they cover. `avoid` holds the boxes of the
-	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom.
+	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom. Gives the ids of the pills drawn.
 	 */
-	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []) {
+	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []): string[] {
 		const P = boardPalette(theme);
 		const shown = pills
 			? this.#layout(
-					pills.filter((p) => p.reading),
+					pills.filter((p) => p.reading || p.bare),
 					(p) => pillSize(p),
 					avoid
 				)
@@ -281,7 +285,7 @@ export class TownMarkers {
 			this.#markers.delete(id);
 		}
 		for (const [id, pill] of wanted) {
-			const key = `${theme}|${lang}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}|${JSON.stringify([pill.tide, pill.snow, pill.line])}`;
+			const key = `${theme}|${lang}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}|${JSON.stringify([pill.tide, pill.snow, pill.line, pill.open])}`;
 			const known = this.#markers.get(id);
 			if (known?.key === key) continue;
 			const el = known?.el ?? document.createElement('button');
@@ -299,6 +303,7 @@ export class TownMarkers {
 			el.dataset.town = pill.name;
 			if (pill.kind) el.dataset.placeKind = pill.kind;
 			else delete el.dataset.placeKind;
+			el.classList.toggle('open', !!pill.open);
 			el.setAttribute('aria-label', pill.label);
 			el.innerHTML = pillHtml(pill, P, lang);
 			if (known) known.key = key;
@@ -316,6 +321,7 @@ export class TownMarkers {
 			// A beach or a ski area has no name in the tiles: only the names its box covers are taken out.
 			shown.map((s) => s.town.raw).filter(Boolean)
 		);
+		return [...wanted.keys()];
 	}
 
 	/** The names of the pills' towns, and of the places their boxes cover, taken out of the base map's labels. */
@@ -403,8 +409,12 @@ export function placeBand(kind: TownPlaceKind, p: Pick<TownPill, 'tide' | 'snow'
  */
 export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
-	if (!r) return '';
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	const name = `<span class="nm">${esc(pill.name)}</span>`;
+	if (!r)
+		return pill.bare && pill.kind
+			? `<span class="pl bare">${placeBand(pill.kind, pill)}${pill.line ? `<span class="l2">${pill.line}</span>` : ''}</span>${name}`
+			: '';
 	const rain = rainShown(r)
 		? `<span class="rn" style="color:${P.rain}">${DROP}${fmt(lang, r.rainMm, r.rainMm < 10 ? 1 : 0)}</span>`
 		: '';
@@ -421,6 +431,6 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	return (
 		(pill.line
 			? `<span class="pl two">${band}<span class="co"><span class="l1">${weather}</span><span class="l2">${pill.line}</span></span></span>`
-			: `<span class="pl">${band}${weather}</span>`) + `<span class="nm">${esc(pill.name)}</span>`
+			: `<span class="pl">${band}${weather}</span>`) + name
 	);
 }

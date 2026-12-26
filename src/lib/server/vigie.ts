@@ -86,6 +86,14 @@ import { tideFieldFromApi, type TideFieldMeta } from '#lib/tideField.js';
 import { COEFFICIENT_PORT, TIDE_PORTS, weatherGapFromApi, type TidePortsData } from '#lib/tidePorts.js';
 import { pageStaleMs } from '#lib/staleCopy.js';
 import {
+	communeAnswerFromApi,
+	communeCode,
+	communeListFromApi,
+	MIN_BEACHES,
+	type Commune,
+	type CommuneAnswer
+} from '#lib/sea/communes.js';
+import {
 	collectBathing,
 	isPlaceId,
 	MAX_PAGE,
@@ -2151,8 +2159,54 @@ export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<
 	});
 }
 
-/** The ids of the pages of places offered to search engines, one per commune (`searchPlaceIds`): every page of the catalogue is read,
- *  or it is an error. */
+/**
+ * The communes that have a page of their own (`MIN_BEACHES` bathing sites): one request to the API. None when the API is older than its
+ * `/v1/sea/communes`: the pages of the places then stand for every commune, as before.
+ */
+export function getSeaCommunes(): Promise<Cached<Commune[]>> {
+	return cache.get(
+		'sea-communes',
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			let body: unknown;
+			try {
+				body = await getJson(`/v1/sea/communes?min_bathing=${MIN_BEACHES}`, 15_000);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return [];
+				throw e;
+			}
+			const communes = communeListFromApi(body);
+			if (!communes) throw new ApiError('Vigie API gave no whole list of the communes', null);
+			return communes;
+		},
+		PAGE
+	);
+}
+
+/** One commune of the coast with its beaches and its ports, by the INSEE code its address ends with; null for one that has no page. */
+export async function getSeaCommune(id: string): Promise<Cached<CommuneAnswer> | null> {
+	const code = communeCode(id);
+	if (!code) return null;
+	try {
+		const read = await placesCache.get(
+			`sea-commune:${code}`,
+			TTL_S.seaPlaces * 1000,
+			async () => {
+				const answer = communeAnswerFromApi(await getJson(`/v1/sea/communes/${code}`, 15_000));
+				if (!answer) throw new ApiError(`Vigie API gave no commune for ${code}`, null);
+				return answer;
+			},
+			PAGE
+		);
+		return read.value.commune.bathing >= MIN_BEACHES ? read : null;
+	} catch (e) {
+		if (e instanceof ApiError && e.status === 404) return null;
+		throw e;
+	}
+}
+
+/** The ids of the pages of places offered to search engines, one per commune that has no page of its own (`searchPlaceIds`): every
+ *  page of the catalogue is read, or it is an error. */
 export function getSearchPlaceIds(): Promise<Cached<string[]>> {
 	return cache.get(
 		'sea-search-places',
@@ -2161,7 +2215,8 @@ export function getSearchPlaceIds(): Promise<Cached<string[]>> {
 			const sites = await collectBathing(
 				async (offset) => (await getSeaPlaces({ types: ['bathing'], limit: MAX_PAGE, offset })).value
 			);
-			const ids = searchPlaceIds(sites ?? []);
+			const communes = (await getSeaCommunes()).value;
+			const ids = searchPlaceIds(sites ?? [], new Set(communes.map((c) => c.code)));
 			if (!ids.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
 			return ids;
 		},
