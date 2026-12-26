@@ -1,1 +1,1 @@
-- Ski areas: while Météo-France’s snow model has stopped, the page of an area gives the dated readings of the posts nearby instead of an old depth.
+- Ski areas: while Météo-France’s snow model has stopped, the site and the Android app give the dated readings of the posts nearby instead of an old depth.
