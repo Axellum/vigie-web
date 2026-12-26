@@ -111,10 +111,13 @@ object PlaceMarks {
 
   /**
    * The next high and low waters after [now] of the turns its pill is drawn from ([extremes]), for the sheet of a beach; null once
-   * they are all past. [attribution]: the credit of the list.
+   * they are all past. Where the sea hardly moves (its pill has the flag alone), that and no hour. [attribution]: the credit of the
+   * list.
    */
   fun nextWaters(extremes: List<TideExtreme>, now: Long, coefficient: Int?, attribution: String?): BeachTide? {
     val next = extremes.firstOrNull { it.timeUtc > now } ?: return null
+    val hardly = (TidePorts.now(extremes, now)?.rangeM ?: Double.MAX_VALUE) < TidePorts.HARDLY_ANY_M
+    if (hardly) return BeachTide(null, null, null, null, TideSources.modelOf(attribution), attribution, hardly = true)
     fun after(high: Boolean) = extremes.firstOrNull { it.timeUtc > now && it.high == high }?.timeUtc
     return BeachTide(next.high, after(true), after(false), coefficient, TideSources.modelOf(attribution), attribution)
   }

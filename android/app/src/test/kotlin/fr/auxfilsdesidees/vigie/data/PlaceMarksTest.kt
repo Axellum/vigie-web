@@ -44,8 +44,20 @@ class PlaceMarksTest {
     assertEquals(BeachTide(true, start + 6 * 3600, start + 730 * 60, 85, "FES2022 + REFMAR", credit), at(0.0))
     assertEquals("the high water of 6 h is past", BeachTide(false, null, start + 730 * 60, 85, "FES2022 + REFMAR", credit), at(6.5))
     assertNull("all past", at(13.0))
+    // Nice: its pill has the flag alone, its sheet no hour.
+    val nice = PlaceMarks.tides(tides)!!.of[PlaceMarks.beachId(43.694, 7.26)]!!
+    assertEquals(BeachTide(null, null, null, null, "FES2022 + REFMAR", credit, hardly = true), PlaceMarks.nextWaters(nice, start + 3600, 85, credit))
     assertNull("a source the app does not know", TideSources.modelOf("$credit | GOT5.6"))
     assertNull(TideSources.modelOf(null))
+  }
+
+  @Test
+  fun `a beach has the same id in the list of the places and in that of the tides`() {
+    val places = TownWeather.places("""{"usable":true,"kind":"beach","fields":["lat","lon","name"],"places":[[43.664,-1.444,"Plage"],[43.694,7.26,"Nice"]]}""", TownKind.Beach)!!
+    val of = PlaceMarks.tides(tides)!!.of
+    assertEquals(listOf(true, true), places.map { it.id in of })
+    // Touched, its point is rounded to four decimals.
+    assertEquals(places[0].id, PlaceMarks.beachId(43.664 + 0.00001, -1.444 - 0.00001))
   }
 
   @Test
@@ -136,5 +148,7 @@ class PlaceMarksTest {
     // In two days, a whole day: no tide.
     model.choose(6)
     assertEquals(listOf(null, PlaceMark(), PlaceMark(snow = SnowMark(0.62, 158))), model.state.value.pills!!.map { it.mark })
+    // The model stopped more than 15 days ago: the peaks are dashed.
+    assertEquals(listOf(null, PlaceMark(), PlaceMark()), model.state.value.copy(snowDay = "2026-12-01").pills!!.map { it.mark })
   }
 }

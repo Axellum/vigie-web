@@ -348,7 +348,7 @@ fun SeaMapScreen(
       }
       is MapLayers.Pick.Followed ->
         choices.places.firstOrNull { it.key == pick.key }?.let {
-          viewModel.open(SeaMapViewModel.Sheet.Town(it.place))
+          viewModel.open(viewModel.followedSheet(it.place))
           reveal(m, at, it.place.lat, it.place.lon)
         }
       is MapLayers.Pick.Town -> {
@@ -1352,9 +1352,11 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     tideAsk?.let { nearby.ask(it, 30 * 60L, NearbyParser::tide) }
     bathAsk?.let { nearby.ask(it, 24 * 60 * 60L) { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) } }
   }
-  val point = reads[pointAsk.first].of<PointNow>() ?: return
+  val read = reads[pointAsk.first]
   val now = rememberWallNowUtc()
-  val coefficient = tideAsk?.let { reads[it.first].of<BeachTide>() }?.coefficient
+  val point = read.of<PointNow>()?.let { NearbyBoard.beachNow(it, read?.readUtc ?: 0, now) } ?: return
+  // A coefficient is that of one tide: the copy of an earlier one is not told.
+  val coefficient = tideAsk?.let { reads[it.first] }?.takeIf { now - it.readUtc < NearbyBoard.BEACH_FRESH_S }.of<BeachTide>()?.coefficient
   BeachPartView(
     point = point,
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficient, marks.markCredits[TownKind.Beach]) },

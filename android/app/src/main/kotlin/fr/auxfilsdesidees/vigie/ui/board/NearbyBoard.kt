@@ -418,6 +418,7 @@ object NearbyBoard {
 
   private fun tideTile(tide: BeachTide?, offsetS: Int): Tile? {
     val t = tide ?: return null
+    if (t.hardly) return Tile(Lang.pick("Marée", "Tide"), Lang.pick("faible", "weak"), detail = Lang.pick("presque pas de marée", "hardly any tide"), tone = "rain")
     val next = listOfNotNull(t.nextHigh?.let { it to true }, t.nextLow?.let { it to false }).minByOrNull { it.first } ?: return null
     val more = listOfNotNull(t.rising?.let { if (it) Lang.pick("monte", "rising") else Lang.pick("descend", "falling") }, t.coefficient?.let { "${Lang.pick("coef.", "coeff.")} $it" })
     return Tile(if (next.second) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(next.first, offsetS), detail = more.joinToString(" · "), tone = "rain")
@@ -440,6 +441,19 @@ object NearbyBoard {
     val after = turns.getOrNull(1)?.let { (at, high) -> Tile(if (high) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(at, off), detail = Lang.pick("ensuite", "then"), tone = "rain") }
     return listOfNotNull(first, after, wavesTile(sea), waterTile(sea), uvTile(p, now), bathingTile(quality))
   }
+
+  /**
+   * The weather of a beach as its part of the sheet may tell it. The phone shows its copy first and keeps it without a network: once
+   * it was read more than [BEACH_FRESH_S] ago ([readUtc]), its waves, its water and its UV are those of another moment, and are left
+   * out; the tide, computed ahead, stays.
+   */
+  fun beachNow(p: PointNow, readUtc: Long, now: Long): PointNow = if (now - readUtc < BEACH_FRESH_S) p else p.copy(marine = null, uvIndex = null)
+
+  /** « lu à 14 h 02 », beside the title while something read is shown; empty otherwise. */
+  fun beachPartNote(p: PointNow, tide: BeachTide?): String =
+    if (p.uvIndex == null && (tide == null || p.marine == null)) "" else Lang.pick("lu à ${hm(p.serverUtc, p.utcOffsetS)}", "read at ${hm(p.serverUtc, p.utcOffsetS)}")
+
+  const val BEACH_FRESH_S = 3 * 3600L
 
   /** « Neige au sommet : 1,58 m (modèle du 16 déc.) » over the weather of a ski area in the map's sheet; null when it is not known. */
   fun snowAtTop(topCm: Int?, day: String?): String? {

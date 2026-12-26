@@ -279,6 +279,24 @@ class NearbyBoardTest {
     assertEquals(listOf("Basse mer", "UV"), NearbyBoard.beachSheetTiles(p.copy(marine = null), now, BeachTide(false, null, now + 60, null), null).map { it.key })
     assertEquals(emptyList<String>(), NearbyBoard.beachSheetTiles(p.copy(marine = null, uvIndex = null), now, null, "unclassified?").map { it.key })
     assertEquals("Eau de baignade : ministère de la Santé", NearbyBoard.beachPartCredit(null, null, true))
+    // Hardly any tide: said once, without an hour; the sea stays.
+    val flat = NearbyBoard.beachSheetTiles(p, now, BeachTide(null, null, null, null, hardly = true), null)
+    assertEquals(listOf("Marée", "Mer", "Eau", "UV"), flat.map { it.key })
+    assertEquals("faible" to "presque pas de marée", flat[0].value to flat[0].detail)
+  }
+
+  @Test
+  fun `the map's sheet of a beach says when its sea was read, and leaves out the one of three hours ago`() {
+    val now = evening
+    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
+    val p = point(29.0, -4 * 3600, marine = sea, uv = 7.2)
+    val tide = BeachTide(true, now + 3600, now + 7 * 3600, 85)
+    assertEquals(p, NearbyBoard.beachNow(p, now - 2 * 3600, now))
+    val old = NearbyBoard.beachNow(p, now - 3 * 3600, now)
+    assertEquals(listOf("Pleine mer", "Basse mer"), NearbyBoard.beachSheetTiles(old, now, tide, null).map { it.key })
+    assertTrue(NearbyBoard.beachPartNote(p, tide).startsWith("lu à "))
+    assertEquals("", NearbyBoard.beachPartNote(old, tide))
+    assertEquals("a lake has its UV alone", "", NearbyBoard.beachPartNote(p.copy(uvIndex = null), null))
   }
 
   @Test

@@ -119,6 +119,18 @@ class TideFieldWordsTest {
   }
 
   @Test
+  fun `the credit of the beaches' tides names their sources, in the app's language`() {
+    val said = TidePorts.parse(TidePortsTest.PORTS_JSON).attributions.joinToString(" | ")
+    val (frWords, link) = TideFieldWords.beachesCredit(said, fr.text)
+    assertTrue(frWords, frWords.startsWith("Marée des plages, calculée par Vigie : ") && "FES2022" in frWords && "REFMAR" in frWords)
+    assertEquals("https://refmar.shom.fr", link)
+    LangRes.english()
+    val (enWords, _) = TideFieldWords.beachesCredit(said, en.text)
+    assertTrue(enWords, enWords.startsWith("Tide at the beaches, computed by Vigie: ") && "Licence Ouverte 2.0" in enWords)
+    LangRes.french()
+  }
+
+  @Test
   fun `the map shows the tide's credits only while the layer is on and its grid known, the ports' near them`() {
     val fes = TideField.parseMeta(TideFieldTest.META_JSON).copy(model = "FES2022b", attribution = TideSourcesTest.FES)
     val on = TideFieldModel.State(on = true, view = TideView.When, meta = fes)

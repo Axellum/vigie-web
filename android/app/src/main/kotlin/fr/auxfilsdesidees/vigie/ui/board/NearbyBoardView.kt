@@ -361,7 +361,7 @@ fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long
   if (tiles.isEmpty()) return
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Title(NearbyBoard.atBeachTitle(), "", pal)
+      Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
       Tiles(tiles, pal)
       Credit(NearbyBoard.beachPartCredit(seaCredit(point).takeIf { tide != null }, tide, quality != null), pal)
     }
