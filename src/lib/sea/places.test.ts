@@ -3,16 +3,18 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SeaRow } from './overview';
 import {
-	collectNamedIds,
+	collectBathing,
 	groupByType,
 	isPlaceId,
 	nearestNamed,
+	offeredToSearch,
 	osmLink,
 	PLACE_KM,
 	placeAnswerFromApi,
 	placeFromApi,
 	placeListFromApi,
 	placesQueryString,
+	searchPlaceIds,
 	spotsAround,
 	waterAround,
 	type PlaceType,
@@ -163,52 +165,83 @@ describe('what is asked of the API', () => {
 	});
 });
 
-describe('the pages worth a search result', () => {
-	const page = (type: PlaceType, offset: number, names: (string | null)[], count: number): SeaPlaceList => ({
+describe('the bathing sites of the catalogue', () => {
+	const page = (offset: number, names: string[], count: number): SeaPlaceList => ({
+		...listOf(names.map((name, i) => place({ id: `bathing-${offset + i}-abcd`, type: 'bathing', name }))),
 		count,
-		returned: names.length,
-		limit: 500,
-		offset,
-		byType: { port: 0, slipway: 0, anchorage: 0, dive: 0, bathing: 0 },
-		places: names.map((name, i) => place({ id: `${type}-${offset + i}-abcd`, type, name })),
-		built: null,
-		note: null,
-		licence: null,
-		attribution: null
+		offset
 	});
 
-	it('reads every kind page by page, and keeps only the places that have a name', async () => {
-		const asked: string[] = [];
-		const ids = await collectNamedIds(async (type, offset) => {
-			asked.push(`${type}@${offset}`);
-			if (type === 'port') return page(type, offset, offset === 0 ? ['A', null, 'C'] : ['D'], 4);
-			if (type === 'dive') return page(type, offset, [], 0);
-			return page(type, offset, ['X'], 1);
-		});
-		expect(asked).toEqual(['port@0', 'port@3', 'slipway@0', 'anchorage@0', 'dive@0', 'bathing@0']);
-		expect(ids).toEqual([
-			'port-0-abcd',
-			'port-2-abcd',
-			'port-3-abcd',
-			'slipway-0-abcd',
-			'anchorage-0-abcd',
-			'bathing-0-abcd'
-		]);
-	});
-
-	it('stops on an empty page even when the count says there is more, and gives nothing if a page fails', async () => {
+	it('are read page by page', async () => {
 		const asked: number[] = [];
-		await collectNamedIds(async (type, offset) => {
-			if (type === 'port') asked.push(offset);
-			return page(type, offset, [], 99);
+		const sites = await collectBathing(async (offset) => {
+			asked.push(offset);
+			return page(offset, offset === 0 ? ['A', 'B'] : ['C'], 3);
 		});
-		expect(asked).toEqual([0]);
+		expect(asked).toEqual([0, 2]);
+		expect(sites?.map((p) => p.name)).toEqual(['A', 'B', 'C']);
+	});
+
+	it('are nothing when a page is empty before the count, or fails', async () => {
+		const asked: number[] = [];
 		await expect(
-			collectNamedIds(async (type) => {
-				if (type === 'anchorage') throw new Error('the API is down');
-				return page(type, 0, ['X'], 1);
+			collectBathing(async (offset) => {
+				asked.push(offset);
+				return page(offset, offset ? [] : ['A'], 99);
+			})
+		).resolves.toBeNull();
+		expect(asked).toEqual([0, 1]);
+		expect(await collectBathing(async () => page(0, [], 0))).toEqual([]);
+		await expect(
+			collectBathing(async (offset) => {
+				if (offset) throw new Error('the API is down');
+				return page(0, ['A'], 2);
 			})
 		).rejects.toThrow('the API is down');
+	});
+});
+
+describe('the pages offered to search engines, one per commune', () => {
+	const site = (id: string, commune: string | null, lat: number, lon = -2) =>
+		place({ id: `bathing-${id}-0001`, type: 'bathing', commune, lat, lon });
+
+	it('are those of the most central bathing site, whatever the order of the catalogue', () => {
+		const town = [site('north', 'A', 48.05), site('middle', 'A', 48.01), site('south', 'A', 48)];
+		expect(searchPlaceIds(town)).toEqual(['bathing-middle-0001']);
+		expect(searchPlaceIds([...town].reverse())).toEqual(['bathing-middle-0001']);
+		// A site read twice counts once.
+		expect(searchPlaceIds([...town, town[0], town[0]])).toEqual(['bathing-middle-0001']);
+	});
+
+	it('take the first id when two sites are as central', () => {
+		expect(searchPlaceIds([site('b', 'A', 48.02), site('a', 'A', 48)])).toEqual(['bathing-a-0001']);
+	});
+
+	it('tell apart two communes that have the same name far from each other', () => {
+		expect(
+			searchPlaceIds([site('here', 'Saint-Pierre', 14.7, -61.2), site('there', 'Saint-Pierre', -21.3, 55.5)])
+		).toEqual(['bathing-here-0001', 'bathing-there-0001']);
+	});
+
+	it('leave out a place without a name or a commune, and the other kinds', () => {
+		expect(
+			searchPlaceIds([
+				{ ...site('a', 'A', 48), name: null },
+				site('b', null, 48),
+				place({ id: 'port-c-0001', type: 'port', commune: 'A' })
+			])
+		).toEqual([]);
+	});
+
+	it('are told from the list, and nothing is decided for a bathing site when there is none', () => {
+		const a = site('a', 'A', 48);
+		expect(offeredToSearch(a, [a.id])).toBe(true);
+		expect(offeredToSearch(a, ['bathing-b-0001'])).toBe(false);
+		for (const unknown of [null, undefined, []]) {
+			expect(offeredToSearch(a, unknown)).toBeNull();
+			expect(offeredToSearch({ ...a, name: null }, unknown)).toBe(false);
+			expect(offeredToSearch(place({ id: 'port-c-0001', type: 'port' }), unknown)).toBe(false);
+		}
 	});
 });
 
