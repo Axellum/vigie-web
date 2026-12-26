@@ -145,6 +145,8 @@ class SeaMapViewModel(
     val departureUtc: Long = 0L,
     val departureOffsetFromNowMin: Int = 0,
     val plan: RoutePlan? = null,
+    /** The stops [plan] was made for: [waypoints] may have changed since. */
+    val planStops: List<RouteWaypoint> = emptyList(),
     val weather: RouteWeatherResponse? = null,
     val window: RouteWindowResult? = null,
     val selectedDeltaMin: Int = 0,
@@ -160,7 +162,19 @@ class SeaMapViewModel(
     val activeSavedRouteId: String? = null,
     val activeDirection: RouteDirection = RouteDirection.OUTBOUND,
     val fitBoundsId: Long = 0L,
-  )
+  ) {
+    /**
+     * The stops or the profile are no longer those the path shown was made for, or a stop is empty. Saved so, the route would
+     * keep the old path, and its alerts, which read the path and not the stops, would follow it.
+     */
+    val pathOutdated: Boolean
+      get() =
+        plan != null &&
+          (plan.profile != profile ||
+            waypoints.size != planStops.size ||
+            waypoints.zip(planStops).any { (now, made) -> now.lat != made.lat || now.lon != made.lon } ||
+            waypoints.any { it.lat == 0.0 && it.lon == 0.0 })
+  }
 
   /**
    * The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. [warnings]: the
@@ -877,7 +891,7 @@ class SeaMapViewModel(
         } else {
           localPlan
         }
-      _route.update { it.copy(plan = updatedPlan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
+      _route.update { it.copy(plan = updatedPlan, planStops = waypoints, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
       refreshRouteWeather(updatedPlan)
     } else {
       calculateRoute(hereCoords)
@@ -912,7 +926,9 @@ class SeaMapViewModel(
       viewModelScope.launch {
         try {
           val plan = routeRepository.plan(resolvedWaypoints, cur.profile, cur.pace, ephemeral = true)
-          _route.update { it.copy(loadingPlan = false, plan = plan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
+          _route.update {
+            it.copy(loadingPlan = false, plan = plan, planStops = resolvedWaypoints, collapsed = true, fitBoundsId = it.fitBoundsId + 1)
+          }
           loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
         } catch (err: CancellationException) {
           throw err
@@ -978,6 +994,7 @@ class SeaMapViewModel(
         waypoints = wps,
         departureUtc = depUtc,
         plan = plan,
+        planStops = wps,
         activeSavedRouteId = saved.id,
         activeDirection = direction,
         fitBoundsId = it.fitBoundsId + 1,
@@ -1071,8 +1088,8 @@ class SeaMapViewModel(
   }
 
   /**
-   * Saves the route shown. A secret the server refuses (it forgot this phone) is asked again once from [renew], and the route
-   * saved with the new one.
+   * Saves the route shown, refused when its path is not the one of its stops ([RouteUi.pathOutdated]). A secret the server
+   * refuses (it forgot this phone) is asked again once from [renew], and the route saved with the new one.
    */
   suspend fun saveCurrentRoute(
     name: String,
@@ -1083,6 +1100,7 @@ class SeaMapViewModel(
     val cur = _route.value
     val plan = cur.plan ?: return Result.failure(IllegalStateException("No computed route"))
     if (!plan.canSave) return Result.failure(RouteApiException(422, "ephemeral_route"))
+    if (cur.pathOutdated) return Result.failure(RouteApiException(422, "outdated_route"))
     _route.update { it.copy(savingRoute = true) }
     return try {
       val saved =

@@ -578,12 +578,21 @@ internal fun RouteBottomSummary(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
       if (plan.canSave) {
-        SmallPill(stringResource(R.string.route_save_action), false) {
+        SmallPill(stringResource(R.string.route_save_action), false, enabled = !route.pathOutdated) {
           // The answer of a try left meanwhile is not said of this one.
           saveError = null
           showSaveDialog = true
         }
       }
+    }
+    if (plan.canSave && route.pathOutdated) {
+      Text(
+        stringResource(RouteFormat.outdatedRes(plan)),
+        color = VigieColors.Text2,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+      )
     }
 
     // Weather metrics for active slot
@@ -1104,13 +1113,22 @@ private fun ProfileChip(
 }
 
 @Composable
-private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, iconOnly: Boolean = false, onClick: () -> Unit) {
+private fun SmallPill(
+  label: String,
+  selected: Boolean,
+  iconRes: Int? = null,
+  iconOnly: Boolean = false,
+  enabled: Boolean = true,
+  onClick: () -> Unit,
+) {
   val shape = RoundedCornerShape(12.dp)
+  // Greyed as the chips of the alerts' sheets.
+  val ink = if (selected) chosenWords else if (enabled) VigieColors.Text2 else VigieColors.Text3.copy(alpha = 0.7f)
   Row(
     Modifier.clip(shape)
       .background(if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.06f))
       .border(1.dp, if (selected) chosenEdge else VigieColors.GlassBorder, shape)
-      .clickable(onClick = onClick)
+      .clickable(enabled = enabled, onClick = onClick)
       .padding(horizontal = 9.dp, vertical = 5.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1119,11 +1137,11 @@ private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, ic
       Icon(
         painterResource(iconRes),
         contentDescription = if (iconOnly) label else null,
-        tint = if (selected) chosenWords else VigieColors.Text2,
+        tint = ink,
         modifier = Modifier.size(if (iconOnly) 18.dp else 13.dp),
       )
     }
-    if (!iconOnly) Text(label, color = if (selected) chosenWords else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    if (!iconOnly) Text(label, color = ink, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
   }
 }
 
