@@ -125,16 +125,17 @@ describe('the words of a route that could not be saved', () => {
 	});
 });
 
+/** Whether the form says `words` and whether its button can be clicked. */
+function saveFormSays(words: Record<Lang, string>, lang: Lang, route: RouteFamily) {
+	const html = signedInPanel(lang, route);
+	const button = html.match(/<button[^>]*data-testid="route-save-btn"[^>]*>/)?.[0];
+	expect(button).toBeDefined();
+	return { says: html.includes(words[lang]), disabled: /\sdisabled/.test(button!) };
+}
+
 describe('a route shown with too few stops left to be saved', () => {
 	const words = { fr: 'choisissez son départ et son arrivée', en: 'choose its start and its destination' };
-
-	/** What the form says and whether its button can be clicked. */
-	function saveForm(lang: Lang, route: RouteFamily) {
-		const html = signedInPanel(lang, route);
-		const button = html.match(/<button[^>]*data-testid="route-save-btn"[^>]*>/)?.[0];
-		expect(button).toBeDefined();
-		return { says: html.includes(words[lang]), disabled: /\sdisabled/.test(button!) };
-	}
+	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(words, lang, route);
 
 	it.each([
 		['start', 0],
@@ -148,6 +149,7 @@ describe('a route shown with too few stops left to be saved', () => {
 			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
 		}
 
+		const stop = route.waypoints[removed];
 		route.removeStop(removed);
 		for (const lang of ['fr', 'en'] as const) {
 			expect(saveForm(lang, route)).toEqual({ says: true, disabled: true });
@@ -155,11 +157,48 @@ describe('a route shown with too few stops left to be saved', () => {
 		await route.saveCurrentRoute('Loop');
 		expect(save).not.toHaveBeenCalled();
 
-		route.setWaypoint(route.waypoints.indexOf(null), { lat: 48.86, lon: 2.36, label: 'Again' });
+		route.setWaypoint(route.waypoints.indexOf(null), stop);
 		for (const lang of ['fr', 'en'] as const) {
 			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
 		}
 		await route.saveCurrentRoute('Loop');
 		expect(save).toHaveBeenCalledOnce();
+	});
+});
+
+describe('a route whose stops changed since its path was made', () => {
+	const words = { fr: 'Pour l’enregistrer, recalculez-le', en: 'To save it, compute it again' };
+	const saveForm = (lang: Lang, route: RouteFamily) => saveFormSays(words, lang, route);
+
+	it('says to compute it again beside a button that cannot be clicked, until the stops are back', async () => {
+		const save = vi.fn(() => Response.json({ routes: [] }, { status: 201 }));
+		const route = await tracedRoute(save);
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: true, disabled: true });
+		}
+		expect(signedInPanel('en', route)).toContain('aria-describedby="route-save-outdated"');
+		await route.saveCurrentRoute('Loop');
+		expect(save).not.toHaveBeenCalled();
+
+		route.swapEndpoints();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: false });
+		}
+		await route.saveCurrentRoute('Loop');
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('does not ask for it while it is being computed, the button still greyed', async () => {
+		const route = await tracedRoute(() => Response.json({ routes: [] }, { status: 201 }));
+		route.swapEndpoints();
+		const computing = route.computeRoute();
+		for (const lang of ['fr', 'en'] as const) {
+			expect(saveForm(lang, route)).toEqual({ says: false, disabled: true });
+		}
+		await computing;
 	});
 });

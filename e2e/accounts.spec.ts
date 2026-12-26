@@ -2430,3 +2430,34 @@ test('a route left with one stop says what is missing, its save button greyed', 
 	await save.click();
 	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
 });
+
+test('a route whose stops changed is saved only once computed again, with its new path', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const outdated = page.getByTestId('route-save-outdated');
+	await expect(save).toBeEnabled();
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-swap').click();
+	await expect(save).toBeDisabled();
+	await expect(outdated).toHaveText(
+		'Ce trajet a changé depuis son calcul. Pour l’enregistrer, recalculez-le, sans laisser d’étape vide.'
+	);
+
+	await page.getByTestId('route-compute').click();
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+	await expect(outdated).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+	// The alerts read the path and its samples, not the stops: they start where the route now starts.
+	const { routes } = (await (await page.request.get('/me/routes')).json()) as {
+		routes: {
+			waypoints: { lat: number; lon: number }[];
+			samples: { lat: number; lon: number }[];
+			geomCoords: [number, number][];
+		}[];
+	};
+	const start = { lat: 48.875, lon: 2.41 };
+	expect(routes[0].waypoints[0]).toMatchObject(start);
+	expect(routes[0].samples[0]).toMatchObject(start);
+	expect(routes[0].geomCoords[0]).toEqual([start.lon, start.lat]);
+});

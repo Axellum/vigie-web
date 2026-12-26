@@ -395,6 +395,8 @@ export class RouteFamily {
 	planStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	planError = $state<string | null>(null);
 	plan = $state<PlannedRouteResponse | null>(null);
+	/** The stops the path of `plan` was made for: those of the form when it was asked, imported or loaded. */
+	#pathStops = $state.raw<RouteWaypoint[]>([]);
 
 	weatherStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	weatherError = $state<string | null>(null);
@@ -469,6 +471,21 @@ export class RouteFamily {
 
 	/** Too few stops are left to save the route shown: one was emptied or removed since it was planned. */
 	readonly lacksStops = $derived(this.validWaypoints.length < ROUTE_MIN_WAYPOINTS);
+
+	/**
+	 * The stops or the profile are no longer those the path shown was made for. Saved so, the route would keep the old path, and
+	 * its alerts, which read the path and not the stops, would follow it.
+	 */
+	readonly pathOutdated = $derived.by((): boolean => {
+		if (!this.plan) return false;
+		const made = this.#pathStops;
+		const now = this.validWaypoints;
+		return (
+			this.plan.profile !== this.profile ||
+			now.length !== made.length ||
+			now.some((w, i) => w.lat !== made[i].lat || w.lon !== made[i].lon)
+		);
+	});
 
 	readonly canCompute = $derived(
 		this.waypoints.length >= ROUTE_MIN_WAYPOINTS &&
@@ -1011,13 +1028,14 @@ export class RouteFamily {
 		this.selectedDeltaMin = 0;
 		this.selectedSampleIndex = null;
 		this.activeSavedRouteId = null;
+		const stops = this.validWaypoints;
 
 		try {
 			const res = await this.#fetcher('/api/route/plan', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					waypoints: this.validWaypoints,
+					waypoints: stops,
 					profile: this.profile,
 					pace: this.pace,
 					ephemeral: true
@@ -1036,6 +1054,7 @@ export class RouteFamily {
 			const planned = (await res.json()) as PlannedRouteResponse;
 			if (ticket !== this.#planTicket) return;
 			this.plan = planned;
+			this.#pathStops = stops;
 			this.planStatus = 'ok';
 			this.#resetTerrain10m(this.terrain10mOn && this.profile === 'foot');
 			await this.fetchWeather();
@@ -1109,6 +1128,7 @@ export class RouteFamily {
 				...w,
 				label: i === 0 ? `${file.name} (start)` : `${file.name} (end)`
 			}));
+			this.#pathStops = this.validWaypoints;
 			this.plan = {
 				distanceM,
 				nominalDurationS: totalDurationS,
@@ -1247,7 +1267,7 @@ export class RouteFamily {
 
 	async saveCurrentRoute(name: string): Promise<void> {
 		const trimmed = name.trim();
-		if (!trimmed || !this.plan || !this.plan.canSave || this.lacksStops) return;
+		if (!trimmed || !this.plan || !this.plan.canSave || this.lacksStops || this.pathOutdated) return;
 		this.saveStatus = 'saving';
 		this.#saveFailure = null;
 		const tried = { plan: this.plan, waypoints: this.waypoints, profile: this.profile };
@@ -1328,6 +1348,7 @@ export class RouteFamily {
 	loadSavedRoute(dto: SavedRouteDto): void {
 		this.profile = dto.profile;
 		this.waypoints = dto.waypoints.map((w) => ({ ...w }));
+		this.#pathStops = this.validWaypoints;
 		this.activeSavedRouteId = dto.id;
 		const total = Math.max(1, dto.nominalDurationS);
 		const coords = dto.geomCoords;
