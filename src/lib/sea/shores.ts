@@ -11,6 +11,9 @@ export type Shore = 'open' | 'calm';
 /** A place is at a beach within this distance of its point, as a bathing site is in the API's `/v1/sea/communes`. */
 export const AT_BEACH_KM = 0.3;
 
+/** Two beaches as near as that are told apart by nothing: the pages round a place to 0.001 degree. In doubt it is the `calm` one. */
+const TIE_KM = 0.05;
+
 /** The answer of `/data/sea-shores.json`: the points, latitude and longitude. */
 export interface SeaShores {
 	open: [number, number][];
@@ -58,16 +61,16 @@ export function shoreAt(shores: SeaShores, place: { lat: number; lon: number }):
 			Math.abs(lat - place.lat) <= half && Math.abs(lon - place.lon) <= half;
 		return shores.calm.some(inSquare) ? 'calm' : shores.open.some(inSquare) ? 'open' : null;
 	}
-	let best = AT_BEACH_KM;
-	let found: Shore | null = null;
-	// `calm` second and on a tie: in doubt nothing of the open sea is shown.
-	for (const shore of ['open', 'calm'] as const)
-		for (const [lat, lon] of shores[shore]) {
-			if (Math.abs(lat - place.lat) > 0.01) continue;
-			const km = distanceKm(place, { lat, lon });
-			if (km <= best) [best, found] = [km, shore];
-		}
-	return found;
+	const nearest = (points: [number, number][]) => {
+		let best = Infinity;
+		for (const [lat, lon] of points)
+			if (Math.abs(lat - place.lat) <= 0.01) best = Math.min(best, distanceKm(place, { lat, lon }));
+		return best;
+	};
+	const open = nearest(shores.open);
+	const calm = nearest(shores.calm);
+	if (Math.min(open, calm) > AT_BEACH_KM) return null;
+	return calm <= Math.min(open + TIE_KM, AT_BEACH_KM) ? 'calm' : 'open';
 }
 
 let asked: Promise<SeaShores> | null = null;

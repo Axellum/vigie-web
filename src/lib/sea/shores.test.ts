@@ -53,7 +53,10 @@ describe('shoreAt', () => {
 		expect(shoreAt({ ...rounded, open: [[43.67, -1.43]] }, { lat: 43.67, lon: -1.43 })).toBe('calm');
 	});
 
-	it('is calm when a beach of the open sea is at the same point', () => {
+	it('is calm when a beach of the open sea is hardly nearer, open when it is clearly so', () => {
+		const at = (km: number): SeaShores => ({ open: [[43, -1.005]], calm: [[43 + km / 111.2, -1.005]] });
+		expect(shoreAt(at(0.04), { lat: 43, lon: -1.005 })).toBe('calm');
+		expect(shoreAt(at(0.07), { lat: 43, lon: -1.005 })).toBe('open');
 		expect(shoreAt({ open: [[43, -1]], calm: [[43, -1]] }, { lat: 43, lon: -1 })).toBe('calm');
 	});
 });
