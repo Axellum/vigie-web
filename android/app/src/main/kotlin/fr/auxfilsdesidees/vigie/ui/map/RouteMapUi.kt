@@ -471,7 +471,8 @@ internal fun RouteTopPanel(
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
         Text(
-          stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
+          // The weather of the path still shown can be read again while another one is computed: the path is what is waited for.
+          stringResource(if (route.loadingWeather && !route.loadingPlan) R.string.route_weather_loading else R.string.route_calculating),
           color = VigieColors.Text2,
           fontSize = 12.sp,
         )

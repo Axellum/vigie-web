@@ -415,7 +415,12 @@ class SeaMapViewModel(
   val search: StateFlow<Search> = _search.asStateFlow()
   private val _route = MutableStateFlow(RouteUi())
   val route: StateFlow<RouteUi> = _route.asStateFlow()
-  private var routeJob: Job? = null
+  /** The path being computed. Another departure or another pace leaves it, only what replaces it stops it ([stopPlanAndImport]). */
+  private var planJob: Job? = null
+  /** The weather being read for the path shown: stopped only by another read of it, or with the path. */
+  private var weatherJob: Job? = null
+  /** The link of Google Maps being read, until its stops are proposed. */
+  private var importJob: Job? = null
 
   private var dark: String? = null
   /** Language (`Lang.en`) for which [dark] and [photos] were translated, so runtime language changes rebuild them. */
@@ -712,7 +717,8 @@ class SeaMapViewModel(
   }
 
   fun clearRoute() {
-    routeJob?.cancel()
+    stopPlanAndImport()
+    weatherJob?.cancel()
     _route.value = RouteUi(active = _route.value.active)
     if (_sheet.value is Sheet.RouteStop) close()
   }
@@ -823,11 +829,14 @@ class SeaMapViewModel(
     }
   }
 
-  /** Resolves an incoming Google Maps share or `geo:` URI and opens the confirmation sheet before routing. */
+  /**
+   * Resolves an incoming Google Maps share or `geo:` URI and opens the confirmation sheet before routing. A path being computed
+   * is given up for it; the one shown stays, and its weather still arrives.
+   */
   fun importGoogleMaps(rawInput: String) {
-    routeJob?.cancel()
+    stopPlanAndImport()
     _route.update { it.copy(active = true, loadingImport = true, errorCode = null, errorMessage = null) }
-    routeJob =
+    importJob =
       viewModelScope.launch {
         try {
           val resolved = mapsResolver.resolve(rawInput)
@@ -868,6 +877,7 @@ class SeaMapViewModel(
     hereCoords: Pair<Double, Double>? = null,
   ) {
     val pending = _route.value.pendingImport
+    stopPlanAndImport()
     _route.update {
       it.copy(
         pendingImport = null,
@@ -910,11 +920,10 @@ class SeaMapViewModel(
       return
     }
     val depUtc = cur.departureUtc.takeIf { it > 0L } ?: ((clock() / 1000) + cur.departureOffsetFromNowMin.coerceAtLeast(0) * 60L)
-    routeJob?.cancel()
+    stopPlanAndImport()
     _route.update {
       it.copy(
         loadingPlan = true,
-        loadingWeather = false,
         waypoints = resolvedWaypoints,
         departureUtc = depUtc,
         errorCode = null,
@@ -922,14 +931,15 @@ class SeaMapViewModel(
         activeSavedRouteId = null,
       )
     }
-    routeJob =
+    planJob =
       viewModelScope.launch {
         try {
           val plan = routeRepository.plan(resolvedWaypoints, cur.profile, cur.pace, ephemeral = true)
           _route.update {
             it.copy(loadingPlan = false, plan = plan, planStops = resolvedWaypoints, collapsed = true, fitBoundsId = it.fitBoundsId + 1)
           }
-          loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
+          // For the departure of now: it may have changed since the path was asked.
+          refreshRouteWeather(plan)
         } catch (err: CancellationException) {
           throw err
         } catch (err: RouteApiException) {
@@ -985,7 +995,8 @@ class SeaMapViewModel(
         else -> atUtc
       }
     val mode = if (atUtc != null) RouteWindowMode.AROUND else RouteWindowMode.SOON
-    routeJob?.cancel()
+    stopPlanAndImport()
+    weatherJob?.cancel()
     _route.update {
       it.copy(
         active = true,
@@ -1002,16 +1013,24 @@ class SeaMapViewModel(
         errorMessage = null,
       )
     }
-    routeJob =
+    weatherJob =
       viewModelScope.launch {
         loadWeatherAndWindow(plan, depUtc, mode, preferredOffsetMin = preferredOffsetMin)
       }
   }
 
+  /** Gives up the path being computed and the link being read, for what replaces them: neither will answer, nothing waits for them. */
+  private fun stopPlanAndImport() {
+    planJob?.cancel()
+    importJob?.cancel()
+    _route.update { it.copy(loadingPlan = false, loadingImport = false) }
+  }
+
+  /** Reads the weather of [plan], the path shown, for the departure chosen, in place of the read under way. */
   private fun refreshRouteWeather(plan: RoutePlan) {
     val depUtc = _route.value.departureUtc.takeIf { it > 0L } ?: (clock() / 1000)
-    routeJob?.cancel()
-    routeJob =
+    weatherJob?.cancel()
+    weatherJob =
       viewModelScope.launch {
         loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
       }
