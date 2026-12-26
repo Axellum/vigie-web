@@ -163,10 +163,15 @@ alors pas). Les deux aboutissent au compte d'une adresse : retrouvé s'il exist
 de l'inscription ouverte ci-dessus. L'adresse devient celle du compte, prouvée (un code reçu, ou Google qui dit l'avoir
 vérifiée), un compte par adresse (migration `016_email_sign_in`).
 
-- **Un code par e-mail** (`src/lib/server/emailCodes.ts`) : 6 chiffres, valable 10 minutes, 5 essais, une fois ; un
-  nouveau code remplace le précédent ; seule une empreinte est gardée, un jour. La page répond « un code a été envoyé »,
-  que l'adresse ait un compte ou non. Limites : 5 codes par heure vers une adresse, 10 demandés et 30 tapés par heure
-  depuis une adresse réseau, et un plafond par jour pour tout le site.
+- **Un code par e-mail** (`src/lib/server/emailCodes.ts`) : 6 chiffres, valable 10 minutes, 5 essais, une fois, sur la
+  page qui l'a demandé (un autre code demandé pour la même adresse n'y change rien) ; seule une empreinte est gardée, un
+  jour. La page répond « un code a été envoyé », que l'adresse ait un compte ou non. Limites :
+  - pour une adresse réseau : 30 codes tapés par heure ; et, une adresse IPv6 comptée par son /56, 10 demandes par heure et
+    40 codes par jour, 5 quand la moitié de la journée du site est utilisée ; pour une même adresse e-mail, 5 codes par
+    heure et 8 par jour, comptés à nouveau dès qu'un code est tapé juste ;
+  - pour une adresse e-mail, qui que ce soit qui demande : 20 codes par jour restés sans usage, et un seul essai par code,
+    au lieu de 5, quand ces codes ont eu 10 essais faux en 24 heures ;
+  - pour tout le site : `VIGIE_MAILS_PER_DAY`.
 - **Continuer avec Google** (`src/lib/server/google.ts`) : un lien vers la page de Google et retour (flux OAuth par code
   avec PKCE), aucun script de Google sur les pages du site. Seul `openid email` est demandé. Le jeton d'identité est
   vérifié par le serveur : signature de Google, émetteur, identifiant client du site comme audience, nonce de la

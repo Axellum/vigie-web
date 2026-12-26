@@ -9,7 +9,7 @@ import {
 	sessionUser
 } from '#lib/server/accounts.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
-import { checkCode, codeChecks, codeRequests, sendCode } from '#lib/server/emailCodes.js';
+import { checkCode, codeChecks, sendCode } from '#lib/server/emailCodes.js';
 import { listZoneAlerts } from '#lib/server/notify.js';
 import { PasskeyError, removePasskey } from '#lib/server/passkeys.js';
 import { listDevices, vapidPublicKey } from '#lib/server/push.js';
@@ -159,7 +159,7 @@ export const actions: Actions = {
 					mailer,
 					host: url.hostname,
 					perDay: mailsPerDay(),
-					tryAllowed: () => codeRequests.take(getClientAddress())
+					asker: getClientAddress()
 				}
 			);
 			return { emailStep: 'code' as const, emailId: id, emailTo: email };
@@ -188,7 +188,8 @@ export const actions: Actions = {
 				lang: locals.lang,
 				// A code of the account signed in proves an address; it never opens an account.
 				newAccounts: { config: signupSettings(), makeAllowed: () => false },
-				signedIn: user.id
+				signedIn: user.id,
+				asker: getClientAddress()
 			});
 		} catch (e) {
 			if (e instanceof SignInError) return again(e.code, e.left);
