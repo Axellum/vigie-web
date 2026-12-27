@@ -237,8 +237,8 @@ class DayCurveTest {
     for (told in listOf(false, true)) for ((name, p) in fourPlaces(told)) for (cw in listOf(72f, 90f)) {
       val now = p.serverUtc
       val f = DayPlan(p, now, HomeBoard.days(p, now, 14), cw).frame!!
-      assertEquals("$name, $cw wide, told $told", f.s.turns.size, placeTurnsOf(f, cw * 14, 16f, 14f, 27f, width).size)
-      assertEquals("$name, drawn sky, $cw wide, told $told", f.s.turns.size, placeDailyOf(f, 16f, 14f, 27f, width).size)
+      assertEquals("$name, $cw wide, told $told", f.s.turns.size, placeTurnsOf(f, cw * 14, 16f, 14f, 27f, measure = width).size)
+      assertEquals("$name, drawn sky, $cw wide, told $told", f.s.turns.size, placeDailyOf(f, 16f, 14f, 27f, measure = width).size)
     }
   }
 
