@@ -217,7 +217,8 @@ class HomeLookTest {
   fun `a place keeps its own lines, and a start brings its own`() {
     val kv = Memory()
     val mine = HomeLook().with(HomeTemplate.Surf.layout).show(HourLine.Temperature, true)
-    HomeLookStore(kv).setLayout("a", mine.layout)
+    store(kv).keepOnlyAt("a")
+    store(kv).arrange("a", mine.layout)
     val back = HomeLookStore(kv)
     assertEquals(mine.lines, back.look.value.with(back.layouts.value["a"]).lines)
     assertEquals(HourLine.START, back.look.value.lines)
