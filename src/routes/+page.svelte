@@ -156,6 +156,7 @@
 	} from '#lib/near.js';
 	import { noneHere, placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
 	import { untilPhrase, type OfficialState } from '#lib/sentence.js';
+	import { BordersAround } from '#lib/bordersAround.svelte.js';
 	import { cardWarnings, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { fireLevel, tilesInView } from '#lib/fires.js';
 	import {
@@ -1635,10 +1636,16 @@
 			for (const cc of wanted) void loadCountry(cc);
 		});
 	});
-	// The country a place is in, from simplified borders (100 kB) loaded only when places are followed or a town's card is open.
+	// The country a followed place is in, from the simplified borders of the whole world: the page does not send the node of the
+	// place's cell, so it must not ask for the borders of its area either (borderAreas.ts).
 	$effect(() => {
-		if ((places.length || townPicked) && !borders)
+		if (places.length && !borders)
 			import('#lib/data/borders.json').then((m) => (borders = m.default as unknown as Borders));
+	});
+	// The country of the town whose card is open: the borders around it, since the card asks for the weather of its cell.
+	const townBorders = new BordersAround();
+	$effect(() => {
+		if (townPicked && !borders) void townBorders.load(townPicked);
 	});
 	// The official warnings of the town whose card is open, for the card as the widget gives them (`cardWarnings`): those of the
 	// countries around it, which the map has mostly read already; null while one of them is still read (the card then waits).
@@ -1658,7 +1665,8 @@
 				return d ? warningsAt(d, town).here : [];
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
-		const country = borders ? countryAt(borders, town) : undefined;
+		const around = borders ?? townBorders.of(town);
+		const country = around ? countryAt(around, town) : undefined;
 		let state: OfficialState;
 		if (
 			townCountries.length === 0 ||
