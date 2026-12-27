@@ -8,3 +8,4 @@ e2e/fixtures/
 static/
 src/lib/data/*.json
 android/
+src/lib/data/border-areas/
