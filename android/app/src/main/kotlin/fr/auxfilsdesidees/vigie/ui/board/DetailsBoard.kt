@@ -134,8 +134,9 @@ object DetailsBoard {
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now.
-    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 0
+    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now, but for
+    // the minute the clock of the screen can be behind the answer.
+    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 60
     val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + late } ?: return null
     val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
     // The first hour with no rain given ends what is known: nothing is said past it.
