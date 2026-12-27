@@ -2543,7 +2543,7 @@ export default {
 	'Touch a country to compare the ministries.': 'Tippen Sie auf ein Land, um die Ministerien zu vergleichen.',
 	Town: 'Stadt',
 	'Town or address…': 'Ort oder Adresse…',
-	'Town or village, e.g. Bastia, Geneva': 'Stadt oder Dorf, z. B. Bastia, Genf',
+	'Town or village': 'Stadt oder Dorf',
 	'Trails that run with the wind (Météo-France)': 'Linien, die mit dem Wind ziehen (Météo-France)',
 	Travel: 'Reisen',
 	'Travel advice': 'Reisehinweise',
