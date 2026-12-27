@@ -271,6 +271,7 @@ private fun blockLabel(b: HomeBlock): Int =
     HomeBlock.Hours -> R.string.look_block_hours
     HomeBlock.Days -> R.string.look_block_days
     HomeBlock.DayHours -> R.string.look_block_day_hours
+    HomeBlock.Scene -> R.string.look_block_scene
     HomeBlock.Tide -> R.string.look_block_tide
     HomeBlock.Water -> R.string.look_block_water
     HomeBlock.Surf -> R.string.look_block_surf

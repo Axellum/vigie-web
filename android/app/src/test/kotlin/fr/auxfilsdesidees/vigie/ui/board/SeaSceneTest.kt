@@ -323,4 +323,61 @@ class SeaSceneTest {
     assertNotNull(v)
     return v!!
   }
+
+  // ---------------------------------------------------------------------------------------- from an hour to another
+
+  private val point = fr.auxfilsdesidees.vigie.data.VigieParser.point(fixture("beach_corsaires_point_72h.json"))
+
+  @Test
+  fun `the scene passes from an hour to another through the shares of both`() {
+    val a = SeaScene.drawn(SeaScene.moment(beach, now))
+    val b = SeaScene.drawn(SeaScene.moment(beach, now).copy(night = false, clear = true, rainMm = 0.0, windWay = -1, wavesM = 1.0, periodS = 7.7))
+    assertEquals(a, SeaScene.between(a, b, 0f))
+    assertEquals(b, SeaScene.between(a, b, 1f))
+    val half = SeaScene.between(a, b, 0.5f)
+    assertEquals(listOf(0.5f, 0.5f, 0.5f, 0f), listOf(half.dark, half.clear, half.rain, half.way))
+    assertEquals((7.64f + 1f) / 2, half.wavesM, 1e-4f)
+    assertEquals(10.7f, half.periodS!!, 1e-4f)
+    // Waves not given: they go away at the period they had, and do not come back from nowhere.
+    val none = SeaScene.drawn(SeaScene.moment(beach, now).copy(wavesM = null, periodS = null))
+    val going = SeaScene.between(a, none, 0.5f)
+    assertEquals(0.5f, going.waves, 1e-6f)
+    assertEquals(13.7f, going.periodS!!, 1e-4f)
+    // Snow falls in the place of the rain.
+    val snow = SeaScene.drawn(SeaScene.moment(beach, now).copy(snow = true))
+    assertEquals(0f to 1f, snow.rain to snow.snow)
+  }
+
+  @Test
+  fun `another hour changes the pace of the waves and never throws them elsewhere`() {
+    val slow = SeaScene.drawn(SeaScene.moment(beach, now))
+    val run = SeaScene.Run()
+    for (i in 1..100) run.step(i * 0.1f, slow)
+    assertEquals(10f / 13.7f, run.waves, 1e-3f)
+    assertEquals(10f * (36.2f / 3.6f * 2.2f), run.clouds, 0.1f)
+    val at = run.waves
+    run.step(10.1f, slow.copy(periodS = 5f))
+    assertEquals(at + 0.1f / 5f, run.waves, 1e-3f)
+    // The same frame drawn again goes nowhere.
+    run.step(10.1f, slow)
+    assertEquals(at + 0.1f / 5f, run.waves, 1e-3f)
+  }
+
+  @Test
+  fun `the sun goes up from its rise to its set, and the light goes down with it`() {
+    val day = HomeBoard.sunDay(point, now)!!
+    val rise = SeaScene.light(point, day.rise!!)!!
+    val noon = SeaScene.light(point, (day.rise!! + day.set!!) / 2)!!
+    val set = SeaScene.light(point, day.set!!)!!
+    assertEquals(0f, rise.sun.across, 1e-3f)
+    assertEquals(0.5f, noon.sun.across, 1e-3f)
+    assertEquals(1f, set.sun.across, 1e-3f)
+    assertEquals(0f, rise.sun.high, 0.03f)
+    assertTrue("${noon.sun.high}", noon.sun.high in 0.4f..0.55f)
+    assertEquals(0f, noon.dark, 1e-6f)
+    assertTrue("${set.dark}", set.dark in 0.15f..0.35f)
+    val night = SeaScene.light(point, day.start + 1800)!!
+    assertEquals(1f, night.dark, 1e-6f)
+    assertTrue(night.sun.high < 0f)
+  }
 }

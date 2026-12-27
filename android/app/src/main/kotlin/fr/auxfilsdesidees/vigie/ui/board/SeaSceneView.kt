@@ -1,5 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -76,6 +79,7 @@ import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -177,6 +181,7 @@ private class ScenePaths {
   val foam = Path()
   val grass = Path()
   val grassLight = Path()
+  var moon = Path()
   val skyNight = Brush.verticalGradient(listOf(Color(0xFF122D54), Color(0xFF90769A)), 0f, HOR + 4)
   val skyClear = Brush.verticalGradient(listOf(Color(0xFF267FC2), Color(0xFFFFDDA3)), 0f, HOR + 4)
   val skyCloudy = Brush.verticalGradient(listOf(Color(0xFF50738E), Color(0xFFBED3D9)), 0f, HOR + 4)
@@ -190,16 +195,22 @@ private class ScenePaths {
  * and on the left the gauge of the tide. [w] in dp. Out of sight, in the background, with the animations turned off in the
  * phone's settings or its battery saver on, it stands still ([SeaScene.runs]); else it moves about 15 frames a second (30
  * under rain, [SeaScene.frameMs]) for 30 s after it was last touched or the hour it shows ([at]) changed
- * ([SeaScene.wakeKey]), and a touch sets it moving again.
+ * ([SeaScene.wakeKey]), and a touch sets it moving again. Another hour comes in a short fade ([SeaScene.FADE_MS]). With the [light] of
+ * the place, its sun and its [moon] (the lit part of a disc of 40 units) stand where they are at that hour, and the day goes down with them.
  */
 @Composable
-internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float, at: Long) {
+internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float, at: Long, light: SeaScene.Light? = null, moon: Path? = null) {
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
   var seen by remember { mutableStateOf(false) }
   var touches by remember { mutableIntStateOf(0) }
   val gate = rememberMotionGate(lifecycle)
   val clock = sceneClock(SeaScene.runs(seen, gate.still, lifecycle.isAtLeast(Lifecycle.State.STARTED), gate.saving), SeaScene.wakeKey(at) to touches, SeaScene.frameMs(m.rainMm), gate::refresh)
   val paths = remember { ScenePaths() }
+  if (moon != null) paths.moon = moon
+  val drawn = remember(m, light) { SeaScene.drawn(m, light) }
+  val fade = remember { SceneFade(drawn) }
+  LaunchedEffect(drawn) { fade.go(drawn, still = gate.still || gate.saving) }
+  val run = remember { SeaScene.Run() }
   val measurer = rememberTextMeasurer()
   val h = w * SH / SW
   Canvas(
@@ -219,7 +230,9 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
   ) {
     val u = size.width / SW
     val phase = clock()
-    withTransform({ scale(u, u, Offset.Zero) }) { drawScene(m, phase, paths) }
+    val now = fade.shown()
+    run.step(phase, now)
+    withTransform({ scale(u, u, Offset.Zero) }) { drawScene(now, phase, run, paths) }
     tide?.let { word ->
       val gy = { v: Float -> 300f - v * 200f }
       val y0 = gy(1f) - 6
@@ -237,19 +250,24 @@ internal fun SceneView(m: SeaScene.Moment, tide: String?, aria: String, w: Float
 
 private fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
 
-/** The frame of the scene at [phase] seconds (the sketch's `scene_vivante.js`, in its 720 by 340 units). */
-private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths) {
-  drawRect(if (m.night) p.skyNight else if (m.clear) p.skyClear else p.skyCloudy, Offset.Zero, Size(SW, HOR + 4))
-  if (m.clear && !m.night && m.rainMm < 0.1) {
-    drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f), 44f, Offset(590f, 64f))
-    drawCircle(Color(0xFFFFF6CE), 26f, Offset(590f, 64f))
+/** The frame of the scene at [phase] seconds (the sketch's `scene_vivante.js`, in its 720 by 340 units), what moves being where [run] has it. */
+private fun DrawScope.drawScene(m: SeaScene.Drawn, phase: Float, run: SeaScene.Run, p: ScenePaths) {
+  val sky = Size(SW, HOR + 4)
+  if (m.clear < 1f) drawRect(p.skyCloudy, Offset.Zero, sky)
+  if (m.clear > 0f) drawRect(p.skyClear, Offset.Zero, sky, alpha = m.clear)
+  if (m.dark > 0f) drawRect(p.skyNight, Offset.Zero, sky, alpha = m.dark)
+  val dry = m.clear * (1 - m.rain) * (1 - m.snow)
+  val day = dry * if (m.sun == null) 1 - m.dark else 1f
+  if (day > 0f) {
+    val at = m.sun?.let(::aloft) ?: Offset(590f, 64f)
+    drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f * day), 44f, at)
+    drawCircle(Color(0xFFFFF6CE).copy(alpha = day), 26f, at)
   }
+  m.moon?.let { if (dry * m.dark > 0f) aloft(it).let { at -> translate(at.x - 20, at.y - 20) { drawPath(p.moon, Color(0xFFFFF3D0), alpha = dry * m.dark) } } }
   // the clouds, pushed by the wind its way; standing where the way is along the coast or not given
-  val toward = m.windWay.toFloat()
-  val drift = (m.windKmh / 3.6 * 2.2).toFloat() * toward
-  val cloud = Color(0xFFE1EDF8).copy(alpha = if (m.clear) 0.14f else 0.45f)
+  val cloud = Color(0xFFE1EDF8).copy(alpha = lerp(0.45f, 0.14f, m.clear))
   for (i in 0 until 6) {
-    val x = (((i * 157 - 95 + drift * phase) % 900 + 900) % 900) - 120
+    val x = (((i * 157 - 95 + run.clouds) % 900 + 900) % 900) - 120
     translate(x, 18f + (i * 41) % 70) { drawPath(p.cloud, cloud) }
   }
   drawPath(p.hills, Color(0xFF41647B))
@@ -263,11 +281,10 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   p.wet.moveTo(wl.x - 120, SH); p.wet.lineTo(wl.x, wl.y); p.wet.lineTo(wet.x + 400, wet.y - 160); p.wet.lineTo(wet.x, wet.y); p.wet.lineTo(wet.x - 120, SH); p.wet.close()
   drawPath(p.wet, Color(0xFFC9AB6C).copy(alpha = 0.9f))
   // Without the waves' height or period, a sea without a crest: the water stays at the line of the tide.
-  val period = m.periodS
-  val hs = m.wavesM?.toFloat() ?: 0f
-  val sw = if (m.waves && period != null) SeaScene.swash(phase, period) else 0f
-  val run = if (m.waves) (10 + hs * 14) * sw else 0f
-  val e = Offset(wl.x + run * 0.93f, wl.y - run * 0.37f)
+  val hs = m.wavesM
+  val sw = SeaScene.swash(run.waves, 1.0) * m.waves
+  val up = (10 + hs * 14) * sw
+  val e = Offset(wl.x + up * 0.93f, wl.y - up * 0.37f)
   p.water.reset()
   p.water.moveTo(0f, HOR); p.water.lineTo(SW, HOR); p.water.lineTo(SW, 172f); p.water.lineTo(e.x + 400, e.y - 160); p.water.lineTo(e.x, e.y)
   p.water.lineTo(e.x - 120, SH); p.water.lineTo(0f, SH); p.water.close()
@@ -276,7 +293,7 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   drawPath(p.dune, Color(0xFFD9B874))
   p.grass.reset(); p.grassLight.reset()
   // The grass sways as hard as the wind blows, to and fro: it says no way.
-  val bend = (m.windKmh / 5).toFloat().coerceAtMost(6f)
+  val bend = (m.windKmh / 5).coerceAtMost(6f)
   for (i in 0 until 26) {
     val x = 600f + (i * 37) % 120
     val y = 330f - (x - 560f) * 0.9f + (i % 5) * 6
@@ -287,40 +304,73 @@ private fun DrawScope.drawScene(m: SeaScene.Moment, phase: Float, p: ScenePaths)
   drawPath(p.grass, Color(0xFFA89755), style = Stroke(2.4f))
   drawPath(p.grassLight, Color(0xFFF3D48C), style = Stroke(2.4f))
   // the waves: crests coming from the open sea to the beach, one a period, thicker and higher with the height
-  if (m.waves && period != null) for (i in 0 until 3) {
-    val k = SeaScene.crest(phase, period, i)
+  if (m.waves > 0f) for (i in 0 until 3) {
+    val k = SeaScene.crest(run.waves, 1.0, i)
     val y = lerp(HOR + 10, wl.y + 30, k)
     val x0 = lerp(-40f, wl.x - 330, k)
     val x1 = lerp(500f, wl.x + 40, k)
     val a = (3 + hs * 7) * (0.4f + k)
     p.crest.reset(); p.crest.moveTo(x0, y); p.crest.quadraticTo((x0 + x1) / 2, y - a, x1, y + (x1 - x0) * 0.06f)
-    drawPath(p.crest, Color(0xFFF0FFFF).copy(alpha = 0.25f + 0.65f * k), style = Stroke(1.2f + hs * 2.2f * k + k * 2, cap = StrokeCap.Round))
+    drawPath(p.crest, Color(0xFFF0FFFF).copy(alpha = (0.25f + 0.65f * k) * m.waves), style = Stroke(1.2f + hs * 2.2f * k + k * 2, cap = StrokeCap.Round))
   }
   // the foam at the edge of the water
   p.foam.reset(); p.foam.moveTo(e.x - 120, SH); p.foam.lineTo(e.x, e.y); p.foam.lineTo(e.x + 400, e.y - 160)
   drawPath(p.foam, Color(0xFFF8FFFF).copy(alpha = 0.55f + 0.4f * sw), style = Stroke(3 + hs * 3 * sw, cap = StrokeCap.Round))
   // the wind: streaks its way (from the land: out to sea), more of them and faster as it blows harder; none along the coast or
   // without a way, which the scene cannot draw
-  if (m.windKmh >= 1 && m.windWay != 0) {
-    val speed = 40 + m.windKmh.toFloat() * 9
+  val blows = abs(m.way)
+  if (m.windKmh >= 1 && blows > 0f) {
     val count = (4 + m.windKmh / 4).roundToInt()
     for (i in 0 until count) {
       val y = 20f + (i * 53) % 230
-      val len = 26f + (i * 17) % 34 + if (i % 3 == 0) (m.gustKmh - m.windKmh).toFloat() * 1.2f else 0f
-      val x = ((((i * 211) + toward * speed * (phase + i * 0.37f)) % 820 + 820) % 820) - 60
-      drawLine(Color.White.copy(alpha = if (i % 3 == 0) 0.6f else 0.38f), Offset(x, y), Offset(x + toward * len, y), 2f, StrokeCap.Round)
+      val len = 26f + (i * 17) % 34 + if (i % 3 == 0) (m.gustKmh - m.windKmh) * 1.2f else 0f
+      val x = (((i * 242 + run.wind) % 820 + 820) % 820) - 60
+      drawLine(Color.White.copy(alpha = (if (i % 3 == 0) 0.6f else 0.38f) * blows), Offset(x, y), Offset(x + m.way * len, y), 2f, StrokeCap.Round)
     }
   }
-  // the rain of the hour
-  if (m.rainMm >= 0.1) {
-    val rain = Color(0xFFD8ECF5).copy(alpha = 0.75f)
+  // the rain of the hour, or its snow
+  if (m.rain > 0f) {
+    val rain = Color(0xFFD8ECF5).copy(alpha = 0.75f * m.rain)
     for (i in 0 until 70) {
       val x = ((i * 97) % 760).toFloat()
       val y = ((i * 61 + phase * 620) % 380) - 20
       drawLine(rain, Offset(x, y), Offset(x - 8, y + 18), 1.8f)
     }
   }
-  if (m.night) drawRect(Color(0xFF051D44).copy(alpha = 0.45f), Offset.Zero, Size(SW, SH))
+  if (m.snow > 0f) {
+    val flake = Color.White.copy(alpha = 0.9f * m.snow)
+    for (i in 0 until 70) {
+      val y = ((i * 61 + phase * 60) % 380) - 20
+      val x = (i * 97) % 760 + 6 * kotlin.math.sin(phase + i)
+      drawCircle(flake, 2.4f + i % 3 * 0.6f, Offset(x, y))
+    }
+  }
+  if (m.dark > 0f) drawRect(Color(0xFF051D44).copy(alpha = 0.45f * m.dark), Offset.Zero, Size(SW, SH))
+}
+
+/** Where a sun or a moon is in the sky of the drawing: from the left to the right, from the horizon to the top. */
+private fun aloft(l: SeaScene.Aloft) = Offset(lerp(60f, SW - 60, l.across), HOR - 116 * l.high)
+
+/**
+ * The scene as it is drawn on its way from an hour to another: it leaves from where it stands, so that a finger that slides on the
+ * hours never makes it jump.
+ */
+private class SceneFade(first: SeaScene.Drawn) {
+  private var from by mutableStateOf(first)
+  private var to by mutableStateOf(first)
+  private val way = Animatable(1f)
+
+  /** What to draw now. */
+  fun shown(): SeaScene.Drawn = SeaScene.between(from, to, way.value)
+
+  /** Goes to [next], at once when nothing may move ([still]). */
+  suspend fun go(next: SeaScene.Drawn, still: Boolean) {
+    if (next == to && way.value == 1f) return
+    from = if (still) next else shown()
+    to = next
+    way.snapTo(if (still) 1f else 0f)
+    if (!still) way.animateTo(1f, tween(SeaScene.FADE_MS, easing = LinearEasing))
+  }
 }
 
 /** The words under the scene: the first line larger, each temperature in its colour (readable on the board's grounds). */

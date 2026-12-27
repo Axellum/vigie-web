@@ -26,6 +26,7 @@ internal object HomeTiles {
   fun title(b: HomeBlock): String =
     when (b) {
       HomeBlock.Tide -> Lang.pick("Marée", "Tide")
+      HomeBlock.Scene -> Lang.pick("La plage", "The beach")
       HomeBlock.Water -> Lang.pick("Eau et vagues", "Water and waves")
       HomeBlock.Surf -> "Surf"
       HomeBlock.Swell -> Lang.pick("Houle et vent", "Swell and wind")

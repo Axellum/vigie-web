@@ -1,0 +1,1 @@
+- Android: the living scene of the beach can be put on the home page. It follows the hour chosen: the light, the sun or the moon where they stand, the clouds, the rain or the snow, the waves and the tide pass from an hour to the next in a short fade, and so do the drawings of the gauges.

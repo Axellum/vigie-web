@@ -1,5 +1,11 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.staticCompositionLocalOf
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
@@ -38,6 +44,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -80,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
@@ -87,6 +95,7 @@ import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StripStyle
+import fr.auxfilsdesidees.vigie.ui.Motion
 import fr.auxfilsdesidees.vigie.ui.gapDp
 import fr.auxfilsdesidees.vigie.ui.holdHeight
 import java.util.Locale
@@ -97,6 +106,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import kotlin.math.roundToLong
 
 /**
  * The home page of the Home Assistant card, drawn natively (its `pageHome`): now, beside it the gauges of the wind, the
@@ -272,7 +282,7 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.width(col.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          FamilyIcon(m.kind, (if (tiny) 30 else 34).dp, pal)
+          NowIcon(m, (if (tiny) 30 else 34).dp, pal)
           NowTemp(m.temp, if (tiny) 32f else 36f, pal)
         }
         NowWords(m, if (tiny) 0.8f else 0.87f, pal)
@@ -282,12 +292,31 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges
   } else {
     val k = (w / 448f).coerceIn(0.8f, 1f)
     Row(Modifier.fillMaxWidth().heightIn(min = (64 * k).roundToInt().dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
+      NowIcon(m, (54 * k).roundToInt().dp, pal)
       NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { NowWords(m, k, pal) }
       if (gauges.isNotEmpty()) GaugeGrid(gauges, 1f, 212f, pal)
     }
   }
+}
+
+/** The sky of now or of the hour chosen: it changes in a short fade, as the mark goes over the hours. */
+@Composable
+private fun NowIcon(m: HomeBoard.Now, size: Dp, pal: BoardPalette) = Crossfade(m.kind, animationSpec = glideSpec(), label = "sky") { FamilyIcon(it, size, pal) }
+
+/** How a drawing goes from an hour to another: as long as the scene of the beach, at once when less motion is asked for. */
+private fun <T> glideSpec(): FiniteAnimationSpec<T> = if (Motion.off) snap() else tween(SeaScene.FADE_MS, easing = LinearOutSlowInEasing)
+
+/** [v] on its way there from the value before, for a needle or a level: read it where it is drawn. */
+@Composable
+private fun glide(v: Float): State<Float> = animateFloatAsState(v, glideSpec(), label = "gauge")
+
+/** The way of an arrow, in degrees, turned by its shorter side. */
+@Composable
+private fun turning(deg: Float): State<Float> {
+  val at = remember { floatArrayOf(deg) }
+  at[0] += ((deg - at[0]) % 360 + 540) % 360 - 180
+  return glide(at[0])
 }
 
 @Composable
@@ -394,10 +423,11 @@ private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette
     HomeBoard.GaugeKind.Wind -> sz(28).let { s ->
       // Where the wind comes from, for a screen reader, when the words beside the dial leave it to the dial.
       val from = g.deg?.let(HomeBoard::sector)?.takeUnless { g.sub.startsWith(it) }
-      Canvas(Modifier.size(s.dp).then(if (from != null) Modifier.semantics { contentDescription = from } else Modifier)) { compass(measurer, pal, s, g.deg, col) }
+      val way = g.deg?.let { turning(it.toFloat()) }
+      Canvas(Modifier.size(s.dp).then(if (from != null) Modifier.semantics { contentDescription = from } else Modifier)) { compass(measurer, pal, s, way?.value?.toDouble(), col) }
     }
-    HomeBoard.GaugeKind.Pressure -> sz(30).let { s -> Canvas(Modifier.size(s.dp, (s * 0.58f).roundToInt().dp)) { baroDial(pal, s, g.level) } }
-    HomeBoard.GaugeKind.Humidity -> sz(24).let { s -> Canvas(Modifier.size(s.dp)) { dropGauge(s, g.level, col) } }
+    HomeBoard.GaugeKind.Pressure -> sz(30).let { s -> glide(g.level.toFloat()).let { hpa -> Canvas(Modifier.size(s.dp, (s * 0.58f).roundToInt().dp)) { baroDial(pal, s, hpa.value.toDouble()) } } }
+    HomeBoard.GaugeKind.Humidity -> sz(24).let { s -> glide(g.level.toFloat()).let { pct -> Canvas(Modifier.size(s.dp)) { dropGauge(s, pct.value.toDouble(), col) } } }
     HomeBoard.GaugeKind.Air -> sz(26).let { s -> Canvas(Modifier.size(s.dp)) { airRing(pal, s, g.level.toInt()) } }
   }
 }
@@ -514,7 +544,9 @@ private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalett
     Modifier.fillMaxWidth().height(h.dp).background(VigieColors.Ink.copy(alpha = 0.04f), shape).border(1.dp, pal.rule, shape).padding(horizontal = 8.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Canvas(Modifier.width(gw.dp).fillMaxHeight()) { skyCourse(measurer, p, now, day, yesterday, gw, sh, pal) }
+    // The sun goes along its curve to the hour chosen; another day has its own curve.
+    val course = key(day.start) { glide((now - day.start).toFloat()) }
+    Canvas(Modifier.width(gw.dp).fillMaxHeight()) { skyCourse(measurer, p, day.start + course.value.roundToLong(), day, yesterday, gw, sh, pal) }
     Row(Modifier.width(64.dp).fillMaxHeight()) {
       Box(Modifier.width(1.dp).fillMaxHeight().background(pal.rule))
       Column(
@@ -606,15 +638,20 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
 
 /** The disc of the moon, [s] dp, its lit part in the colour of the moon icon, the rest faint; lit on its [right] as seen from the place ([moonRight]). */
 private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon, right: Boolean) {
+  scale(density, density, Offset.Zero) {
+    drawCircle(pal.t4.copy(alpha = 0.35f), s / 2 - 1, Offset(s / 2, s / 2))
+    drawPath(moonLit(s, mo, right), pal.iconRoles["vl"] ?: pal.text)
+  }
+}
+
+/** The lit part of a disc of the moon of [s], on its [right] or on its left. */
+internal fun moonLit(s: Float, mo: HomeBoard.Moon, right: Boolean): Path {
   val r = s / 2 - 1
   val c = s / 2
   val kk = -mo.cos
   val rx = maxOf(abs(kk) * r, 0.01)
   val d = "M${n(c)} ${n(c - r)} A${n(r)} ${n(r)} 0 0 ${if (right) 1 else 0} ${n(c)} ${n(c + r)} A${n(rx)} ${n(r)} 0 0 ${if ((kk > 0) == right) 0 else 1} ${n(c)} ${n(c - r)}Z"
-  scale(density, density, Offset.Zero) {
-    drawCircle(pal.t4.copy(alpha = 0.35f), r, Offset(c, c))
-    drawPath(PathParser().parsePathString(d).toPath(), pal.iconRoles["vl"] ?: pal.text)
-  }
+  return PathParser().parsePathString(d).toPath()
 }
 
 // --------------------------------------------------------------------------------------------------------------- tiles

@@ -93,6 +93,9 @@ enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weat
   /** A day to touch, then the mark on its hours: the « Heures » page in a block. */
   DayHours("day_hours", added = true),
 
+  /** The living scene of the first beach followed: its light, its sky, its sea and its tide. */
+  Scene("scene", BlockFamily.Sea, added = true),
+
   /** The tide of the first beach followed: the next low and high waters and the coefficient. */
   Tide("tide", BlockFamily.Sea, added = true, half = true),
 

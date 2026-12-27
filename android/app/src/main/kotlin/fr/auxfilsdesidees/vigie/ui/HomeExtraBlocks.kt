@@ -27,6 +27,7 @@ import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.ui.board.BeachScene
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
 import fr.auxfilsdesidees.vigie.ui.board.HomeTileView
@@ -35,6 +36,7 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SectionHeader
 import fr.auxfilsdesidees.vigie.ui.board.StaysNow
+import fr.auxfilsdesidees.vigie.ui.board.hasScene
 import fr.auxfilsdesidees.vigie.ui.board.SwellBlock
 
 private const val MIN = 60L
@@ -139,6 +141,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
         when {
           block == HomeBlock.DayHours -> true
           choose && block == seaBlocks.firstOrNull() -> true
+          block == HomeBlock.Scene -> spot != null && beach?.hasScene(now) != false
           block == HomeBlock.Swell -> spot != null && (beach == null || SeaBoard.seaTiles(beach, now).isNotEmpty())
           else -> tile(block) != null
         }
@@ -154,6 +157,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
             if (choose && seaBlocks.isEmpty()) AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
           }
         choose && block == seaBlocks.firstOrNull() -> AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
+        block == HomeBlock.Scene -> BeachScene(beach, snap.point, then ?: now, then != null, b?.failed == true, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         block == HomeBlock.Swell && beach != null && (then == null || SeaBoard.seaTiles(beach, then).isNotEmpty()) ->
           SwellBlock(beach, SeaBoard.shortName(beach.spot.name), then ?: now, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         else -> {

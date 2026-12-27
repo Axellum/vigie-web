@@ -580,6 +580,7 @@
     <string name="lines_at_now">maintenant</string>
     <string name="lines_now">Maintenant</string>
     <string name="look_block_day_hours">Jour et heures</string>
+    <string name="look_block_scene">La plage animée</string>
     <string name="look_block_tide">Marée</string>
     <string name="look_block_water">Eau et vagues</string>
     <string name="look_block_surf">Note de surf</string>

@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachAirHour
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -72,6 +73,7 @@ object SeaScene {
     val rainMm: Double,
     val night: Boolean,
     val clear: Boolean,
+    val snow: Boolean = false,
   ) {
     /** Whether the waves are drawn: their height and their period both given. */
     val waves: Boolean get() = wavesM != null && periodS != null
@@ -177,7 +179,129 @@ object SeaScene {
       rainMm = air?.precipMm ?: 0.0,
       night = air?.isDay == false || sea?.daylight == false,
       clear = code != null && code <= 1,
+      snow = code != null && (code in 71..77 || code == 85 || code == 86),
     )
+  }
+
+  // ------------------------------------------------------------------------------------- from an hour to another
+
+  /** The height of the scene for its width: the sketch's 720 by 340. */
+  const val RATIO = 340f / 720f
+
+  /** How long the scene takes to pass from an hour to another, in ms: short enough to follow a finger on the hours. */
+  const val FADE_MS = 240
+
+  /** Where a light of the sky stands: [across] from its rise (0) to its set (1), [high] from the horizon (0) to the top (1), below 0 when it is down. */
+  data class Aloft(val across: Float, val high: Float)
+
+  /** The light of the place at an hour: how [dark] it is (0 by day, 1 once the twilight is over), its [sun] and its [moon]. */
+  data class Light(val dark: Float, val sun: Aloft, val moon: Aloft?)
+
+  /** The height of a sun or of a moon at the top of the scene, in degrees: the band of the sky's in winter. */
+  private const val TOP_DEG = 50.0
+
+  /** How far under the horizon a light that is down is drawn: behind the hills, from where it comes up and goes down. */
+  private const val DOWN = -0.35f
+
+  /** The [Light] at [at] over the place of [p], as the band of the sun and of the moon has it; null without its position. */
+  fun light(p: PointNow, at: Long): Light? {
+    val lat = p.lat ?: return null
+    val lon = p.lon ?: return null
+    val day = HomeBoard.sunDay(p, at) ?: return null
+    fun along(from: Long, to: Long) = ((at - from).toDouble() / (to - from)).coerceIn(0.0, 1.0).toFloat()
+    val e = HomeBoard.sunElevation(lat, lon, at)
+    val sun = Aloft(if (day.rise != null && day.set != null && day.set > day.rise) along(day.rise, day.set) else 0.5f, (e / TOP_DEG).toFloat().coerceIn(DOWN, 1f))
+    val pass = moonArcs(p.moonPasses).minByOrNull { max(0L, max(it.rise - at, at - it.set)) }
+    val moon = pass?.let { Aloft(along(it.rise, it.set), if (at > it.rise && at < it.set) moonHeight(TOP_DEG, it, at.toDouble()).toFloat().coerceAtMost(1f) else DOWN) }
+    return Light(((1 - e) / 8).coerceIn(0.0, 1.0).toFloat(), sun, moon)
+  }
+
+  /**
+   * What the scene draws, each thing by how much of it there is (0 none, 1 whole) or by its measure: two hours pass into each other by
+   * [between]. Without the [Light] of a place, the sky is that of the hour's day or night and its sun stands where the sketch has it.
+   */
+  data class Drawn(
+    val level: Float,
+    val waves: Float,
+    val wavesM: Float,
+    val periodS: Float?,
+    val windKmh: Float,
+    val gustKmh: Float,
+    val way: Float,
+    val rain: Float,
+    val snow: Float,
+    val dark: Float,
+    val clear: Float,
+    val sun: Aloft?,
+    val moon: Aloft?,
+  )
+
+  fun drawn(m: Moment, light: Light? = null): Drawn {
+    val falls = m.rainMm >= 0.1
+    return Drawn(
+      level = m.level,
+      waves = if (m.waves) 1f else 0f,
+      wavesM = m.wavesM?.toFloat() ?: 0f,
+      periodS = m.periodS?.toFloat(),
+      windKmh = m.windKmh.toFloat(),
+      gustKmh = m.gustKmh.toFloat(),
+      way = m.windWay.toFloat(),
+      rain = if (falls && !m.snow) 1f else 0f,
+      snow = if (falls && m.snow) 1f else 0f,
+      dark = light?.dark ?: if (m.night) 1f else 0f,
+      clear = if (m.clear) 1f else 0f,
+      sun = light?.sun,
+      moon = light?.moon,
+    )
+  }
+
+  /** The scene [k] of the way from [a] to [b]: 0 the first, 1 the second. */
+  fun between(a: Drawn, b: Drawn, k: Float): Drawn {
+    if (k >= 1f || a == b) return b
+    fun mix(x: Float, y: Float) = x + (y - x) * k
+    fun mix(x: Aloft?, y: Aloft?) = if (x == null || y == null) y else Aloft(mix(x.across, y.across), mix(x.high, y.high))
+    return Drawn(
+      level = mix(a.level, b.level),
+      waves = mix(a.waves, b.waves),
+      wavesM = mix(a.wavesM, b.wavesM),
+      // A period not known has no length to come from: the sea keeps the one it has while its waves come or go.
+      periodS = if (a.periodS != null && b.periodS != null) mix(a.periodS, b.periodS) else b.periodS ?: a.periodS,
+      windKmh = mix(a.windKmh, b.windKmh),
+      gustKmh = mix(a.gustKmh, b.gustKmh),
+      way = mix(a.way, b.way),
+      rain = mix(a.rain, b.rain),
+      snow = mix(a.snow, b.snow),
+      dark = mix(a.dark, b.dark),
+      clear = mix(a.clear, b.clear),
+      sun = mix(a.sun, b.sun),
+      moon = mix(a.moon, b.moon),
+    )
+  }
+
+  /**
+   * How far what moves in the scene has gone: the waves in periods, the clouds and the wind in units of the drawing. Added up frame
+   * after frame ([step]) at the pace of the moment, so that another hour changes their pace and never throws them elsewhere.
+   */
+  class Run {
+    var waves = 0f
+      private set
+
+    var clouds = 0f
+      private set
+
+    var wind = 0f
+      private set
+
+    private var last = 0f
+
+    /** Goes on to [phase], the seconds the scene has moved, at the pace of [d]. */
+    fun step(phase: Float, d: Drawn) {
+      val s = max(0f, phase - last)
+      last = phase
+      if (d.periodS != null) waves += s / d.periodS
+      clouds += s * d.windKmh / 3.6f * 2.2f * d.way
+      wind += s * (40 + d.windKmh * 9) * d.way
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------- the animation

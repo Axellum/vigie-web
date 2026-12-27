@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +30,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
  * The blocks of the Accueil its place alone does not fill (the day and its hours, the sea, the surf, the mountain): the page that holds
@@ -99,5 +104,42 @@ internal fun SwellBlock(b: Beach, name: String?, now: Long, modifier: Modifier =
       TileTitle(HomeTiles.title(HomeBlock.Swell), pal, name)
       BoxWithConstraints { TilesView(maxWidth.value, pal) { level -> SeaBoard.seaTiles(b, now, level) } }
     }
+  }
+}
+
+/** Whether the scene of the beach has something to draw at [at]: its waves, its tide or its sky. */
+internal fun Beach.hasScene(at: Long): Boolean = SeaScene.seaAt(this, at) != null || SeaScene.airAt(this, at) != null
+
+/**
+ * The living scene of a beach at [at], the hour the page shows ([then]: not now): its light, its sun and its moon where they stand over
+ * [p], its clouds, its rain, its waves and its tide. The room of the scene is there before the beach is read; an hour the forecast does
+ * not reach keeps the last one, under a word that says so. Without figures: the blocks beside it have them.
+ */
+@Composable
+internal fun BeachScene(beach: Beach?, p: PointNow, at: Long, then: Boolean, failed: Boolean, modifier: Modifier = Modifier) {
+  val pal = BoardPalette.current
+  BoxWithConstraints(modifier.fillMaxWidth()) {
+    val w = maxWidth.value
+    val known = beach?.hasScene(at) == true
+    val kept = remember(beach) { longArrayOf(at) }
+    if (known) kept[0] = at
+    val shown = kept[0]
+    if (beach == null) Box(Modifier.fillMaxWidth().height((w * SeaScene.RATIO).dp).background(VigieColors.Ink.copy(alpha = 0.05f), RoundedCornerShape(12.dp)))
+    else {
+      val m = remember(beach, shown) { SeaScene.moment(beach, shown) }
+      val light = remember(p.lat, p.lon, p.utcOffsetS, p.moonPasses, shown) { SeaScene.light(p, shown) }
+      val moon = remember(p.moonPasses, shown / 86_400) { HomeBoard.moonPhase(shown).let { moonLit(40f, it, moonRight(p, shown, it.waxing)) } }
+      val words = remember(beach, shown, then, Lang.en) { SeaScene.aria(SeaScene.words(beach, shown, then)) }
+      SceneView(m, null, words, w, shown, light, moon)
+    }
+    val note = if (beach == null) Lang.pick("plage non lue pour le moment", "beach not read for now").takeIf { failed } else HomeThen.nothing().takeIf { !known }
+    if (note != null)
+      Text(
+        note,
+        color = pal.text,
+        fontSize = fs(12f),
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(VigieColors.Sheet.copy(alpha = 0.85f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+      )
   }
 }
