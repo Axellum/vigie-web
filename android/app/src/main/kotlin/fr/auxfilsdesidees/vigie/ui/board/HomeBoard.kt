@@ -401,16 +401,23 @@ object HomeBoard {
   /** One slot of the rain to come: [wet], its kind in the words of AROME-PI when known, its rate in mm/h when known. */
   data class Slot(val from: Long, val to: Long, val wet: Boolean, val r: Double?, val kind: String? = null)
 
-  /** The rain from now on: the nowcast, then AROME-PI by 15 minutes, then the hours; each only after the one before. */
+  /** The rain from now on: the nowcast, then AROME-PI by 15 minutes, then the hours; each only where the one before says nothing. */
   fun rainSlots(p: PointNow, now: Long): List<Slot> {
     val out = ArrayList<Slot>()
-    var end = now
+    // Only the time no finer source has said: past the last one, and the holes between two, never before the first.
     fun push(from: Long, to: Long, wet: Boolean, r: Double?, kind: String?) {
-      if (to <= end) return
-      out += Slot(maxOf(from, end), to, wet, r, kind)
-      end = to
+      var at = maxOf(from, out.firstOrNull()?.from ?: now)
+      for (s in out.toList()) {
+        if (s.to <= at) continue
+        if (s.from >= to) break
+        if (s.from > at) out += Slot(at, s.from, wet, r, kind)
+        at = s.to
+      }
+      if (to > at) out += Slot(at, to, wet, r, kind)
+      out.sortBy { it.from }
     }
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, null)
+    // The radar says that it falls, not what: the kind is that of the moment, as the rain tile (« Il neige »).
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, if (b.r > 0) kindAt(p, now, maxOf(b.at, now)) else null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, rainsAt(s), s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })

@@ -126,21 +126,33 @@ object DetailsBoard {
   }
 
   /**
-   * The next 12 hours in one sentence, from the periods of [chips] (the radar, AROME-PI, then the hours): « Sec ces 12 prochaines
-   * heures. », « Pluie faible jusqu'à 16 h 15. », « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». Null when the rain is not known
-   * from now on; where it is known for less than 12 hours, it says until when.
+   * The next 12 hours in one sentence, counted from now: « Sec ces 12 prochaines heures. », « Pluie faible jusqu'à 16 h 15. »,
+   * « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
+   * rain announced within the hour is said in the words of the rain tile (« Pluie dans environ 20 min »), so that the two cannot
+   * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours: nothing is said dry without
+   * data. The site and the card say the same from the same cases (`e2e/fixtures/rain-sentence.json`).
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
     // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
     val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
-    val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
+    val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
     // The first hour with no rain given ends what is known: nothing is said past it.
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
-    val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
-    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
+    val rain =
+      when {
+        soon != null -> soon
+        run.wet -> run.word().let { if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours") else Lang.pick("$it jusqu'à $end", "$it until $end") }
+        // Never « sec » under a sky of drizzle or rain whose amount is written 0.
+        (p.weatherCode ?: 0) >= 51 -> Words.weather(p.weatherCode)
+        to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
+        // A dry period ends at a rain, never where the data does.
+        HomeBoard.rainSlots(p, now).none { it.wet && it.from == to } -> return null
+        else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
+      }
+    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour
