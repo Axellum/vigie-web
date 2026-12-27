@@ -8,11 +8,11 @@ export const ACCOUNT_KEY = 'vigie-signed-in';
 /** Set once the greeting is closed, until the tab is. */
 export const CLOSED_KEY = 'vigie-welcome-closed';
 
+/** The choices of the map in an address ($lib/filters, and the tides the sea page asks for); any other word is not one. */
+const MAP_CHOICES = ['families', 'level', 'period', 'kind', 'marees'];
+
 export function isFirstVisit(address: { hash: string; search: string }): boolean {
-	// A language chosen in the address is no choice of the map.
-	const asked = [...new URLSearchParams(address.search).keys()].some(
-		(k) => k !== 'lang' && !k.startsWith('utm_')
-	);
+	const asked = [...new URLSearchParams(address.search).keys()].some((k) => MAP_CHOICES.includes(k));
 	if (asked || address.hash.length > 1 || readFollowed().length > 0) return false;
 	try {
 		return !localStorage.getItem(ACCOUNT_KEY) && !sessionStorage.getItem(CLOSED_KEY);

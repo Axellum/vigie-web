@@ -124,11 +124,14 @@ export function nearView(zone: string | undefined, language: string | undefined)
 export function worldView(
 	zone: string,
 	language: string | undefined,
-	zones: Record<string, string>
+	{ countries, far }: { countries: Record<string, string>; far: Record<string, number[]> }
 ): VisitorView {
 	const region = regionOf(language);
 	if (region && SHARED[zone]?.includes(region)) return viewOf(region) ?? viewOf('FR')!;
-	const country = Object.keys(zones).find((c) => zones[c].split(' ').includes(zone));
+	const country = Object.keys(countries).find((c) => countries[c].split(' ').includes(zone));
+	// A town far from the main land of its country, or of a country without a box: around it.
+	const town = far[zone];
+	if (country && town) return { box: [town[0] - 4, town[1] - 3, town[0] + 4, town[1] + 3], country };
 	return (country && viewOf(country)) || viewOf('FR')!;
 }
 

@@ -64,6 +64,10 @@ describe('the other countries', () => {
 		['Europe/Madrid', 'es-ES', 'ES'],
 		['Atlantic/Canary', 'es-ES', 'ES'],
 		['Asia/Calcutta', 'en-IN', 'IN'],
+		// The old names browsers give for Atikokan, Asmara and Chuuk.
+		['America/Coral_Harbour', 'en-CA', 'CA'],
+		['Africa/Asmera', 'en-ER', 'ER'],
+		['Pacific/Truk', 'en-FM', 'FM'],
 		['Europe/Kiev', 'uk-UA', 'UA'],
 		['Europe/Berlin', 'sv-SE', 'SE'],
 		['Europe/Berlin', 'de-DE', 'DE'],
@@ -75,6 +79,32 @@ describe('the other countries', () => {
 		expect(holds(view('Atlantic/Canary', 'es-ES'), 40.4, -3.7)).toBe(false);
 	});
 
+	it.each([
+		['Pacific/Tarawa', 'KI', 1.4, 173],
+		['Europe/Kaliningrad', 'RU', 54.7, 20.5],
+		['Australia/Hobart', 'AU', -42.9, 147.3],
+		['America/Kralendijk', 'BQ', 12.15, -68.3],
+		['Indian/Christmas', 'CX', -10.4, 105.7]
+	])(
+		'%s, far from the main land or without borders here, is framed on its town',
+		(zone, country, lat, lon) => {
+			expect(view(zone, 'xx').country).toBe(country);
+			expect(holds(view(zone, 'xx'), lat, lon)).toBe(true);
+		}
+	);
+
+	// The browser gives its own name for a zone, at times an old one: the country stays the same.
+	it('knows the name the browser gives to each zone', () => {
+		const countryOf = new Map(
+			Object.entries(zones.countries).flatMap(([c, names]) => names.split(' ').map((n) => [n, c]))
+		);
+		for (const [zone, country] of countryOf) {
+			const given = new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
+			if (given.includes('/') && !given.startsWith('Etc/'))
+				expect(countryOf.get(given), `${zone}, given as ${given}`).toBe(country);
+		}
+	});
+
 	it('takes the country of the language when the zone is hidden, else France', () => {
 		expect(view('UTC', 'fr-BE').country).toBe('BE');
 		expect(view('UTC', 'en-US').country).toBe('FR');
@@ -84,7 +114,7 @@ describe('the other countries', () => {
 	});
 
 	it('gives every zone of the world a box that can be framed', () => {
-		for (const zone of Object.values(zones).join(' ').split(' ')) {
+		for (const zone of Object.values(zones.countries).join(' ').split(' ')) {
 			const [w, s, e, n] = view(zone, 'xx').box;
 			expect(e, zone).toBeGreaterThan(w);
 			expect(n, zone).toBeGreaterThan(s);

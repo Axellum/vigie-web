@@ -61,6 +61,27 @@ test.describe('in La Réunion', () => {
 	});
 });
 
+test('its search opens a place, and its buttons take the clicks', async ({ page }) => {
+	await page.goto('/?lang=fr');
+	const card = page.getByTestId('welcome');
+	const field = card.getByRole('searchbox');
+	await field.click();
+	await expect(field).toBeFocused();
+	await field.fill('Bastia');
+	await card.locator('.results button').first().click();
+	await expect(page).toHaveURL(/#42\.\d+,9\.\d+/);
+	await expect(card).toHaveCount(0);
+});
+
+test.describe('in a country read from the list of the zones', () => {
+	test.use({ timezoneId: 'Europe/Madrid', locale: 'es-ES' });
+	test('the map opens on it', async ({ page }) => {
+		await page.goto('/?lang=fr');
+		await centre(page);
+		await expect.poll(async () => (await centre(page)).zoom).toBeGreaterThan(3);
+	});
+});
+
 test.describe('where Vigie reads no official warnings', () => {
 	test.use({ timezoneId: 'Pacific/Wallis' });
 	test('the greeting says so', async ({ page }) => {

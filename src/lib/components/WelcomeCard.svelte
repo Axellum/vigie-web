@@ -54,6 +54,8 @@
 		/* Above the line of the sources, at the foot of the map. */
 		bottom: 28px;
 		box-sizing: border-box;
+		/* What lies over the map lets the clicks through unless it says otherwise. */
+		pointer-events: auto;
 		padding: 16px;
 		background: var(--surface);
 		color: var(--ink);

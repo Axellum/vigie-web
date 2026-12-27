@@ -17,11 +17,15 @@
 			} catch (e) {}
 			// The greeting of the home map is for who follows no place (the rule of src/lib/firstVisit.ts): the others never see it.
 			try {
+				var kept = [];
+				try {
+					kept = JSON.parse(localStorage.getItem('vigie-places')) || [];
+				} catch (e) {}
 				if (
 					location.pathname === '/' &&
 					(location.hash.length > 1 ||
-						/[?&](?!lang=|utm_)[^=&]/.test(location.search) ||
-						(localStorage.getItem('vigie-places') || '[]') !== '[]' ||
+						/[?&](families|level|period|kind|marees)(=|&|$)/.test(location.search) ||
+						kept.length > 0 ||
 						localStorage.getItem('vigie-signed-in') ||
 						sessionStorage.getItem('vigie-welcome-closed'))
 				)

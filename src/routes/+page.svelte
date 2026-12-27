@@ -316,7 +316,10 @@
 		const { zone, language } = says;
 		// The zones of the world (4 kB) come while MapLibre's code does.
 		import('#lib/data/visitor-zones.json').then(
-			(zones) => (visitor = worldView(zone, language, zones.default)),
+			(zones) => {
+				// Too late for a map already moved, or a place already chosen.
+				if (welcome && !hereOn && !mapView?.touched()) visitor = worldView(zone, language, zones.default);
+			},
 			() => {}
 		);
 	});
@@ -326,6 +329,8 @@
 	function closeWelcome() {
 		welcome = false;
 		noteClosed();
+		// The button that had the focus is gone: the map takes it.
+		mapwrap?.querySelector<HTMLElement>('canvas')?.focus({ preventScroll: true });
 	}
 	/** What the greeting and the bar of the top cover, once drawn. */
 	function welcomeCover() {
@@ -356,6 +361,8 @@
 	async function loadPlaces() {
 		const own = readFollowed();
 		places = own;
+		// A place just kept from the map: this is no first visit any more.
+		if (own.length) welcome = false;
 		if (!data.accounts) return;
 		try {
 			const response = await fetch('/account/places.json');
@@ -2287,7 +2294,7 @@
 	/** The greeting is in view: it steps aside while something is chosen on the map. */
 	const greeting = $derived(
 		welcome &&
-			!(hasRightDetail || selection || hereOn || seaOn || skyOn || travelOn || routeOn) &&
+			!(hasRightDetail || held || selection || hereOn || seaOn || skyOn || travelOn || routeOn) &&
 			!(shell.pureMap || shell.layersOpen)
 	);
 	const hasDetailCard = $derived(

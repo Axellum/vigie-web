@@ -2110,6 +2110,11 @@
 		return map != null;
 	}
 
+	/** Whether the visitor has moved the map by hand. */
+	export function touched(): boolean {
+		return moved;
+	}
+
 	/** The padding of MapLibre that keeps a box clear of what covers the map, or null: nothing does, or no room is left. */
 	function besidePadding() {
 		const c = cover?.();
