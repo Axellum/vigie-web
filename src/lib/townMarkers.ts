@@ -34,6 +34,8 @@ export interface TownInView {
 	placeId?: string;
 	/** A place the visitor keeps, drawn first and with its star; absent for any other. */
 	own?: OwnPlace;
+	/** A city of the base map, whose weather comes before the beaches of the sea; absent for any other. */
+	city?: true;
 }
 
 /** A pill to draw: a town and what it shows (null: its weather is not read yet, or not at all). */
@@ -244,7 +246,8 @@ export class TownMarkers {
 			if (seen.has(id)) continue;
 			const rank = finite(p.rank) ? p.rank : 99;
 			const order = (p.capital === 2 ? 0 : 1) * 1e6 + CLASS_ORDER[cls] * 1e4 + rank * 10;
-			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order });
+			const city = cls === 'city' ? { city: true as const } : {};
+			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order, ...city });
 		}
 		const own = kept.filter((k) => {
 			const xy = this.map.project([k.lon, k.lat]);
@@ -273,6 +276,7 @@ export class TownMarkers {
 			if (town.kind) out.kind = town.kind;
 			if (town.placeId) out.placeId = town.placeId;
 			if (town.own) out.own = town.own;
+			if (town.city) out.city = true;
 			return out;
 		});
 	}
@@ -300,9 +304,16 @@ export class TownMarkers {
 	 * Draw the pills (null: the layer is off), and stop the base map writing the names they cover. `avoid` holds the boxes of the
 	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom. The places the visitor keeps come first and the
 	 * others make room for them; one without room for its pill is drawn by its mark alone, or not at all under the pill of another
-	 * kept place, until a closer zoom parts them (`kept` holds them all). Gives the ids of the pills drawn.
+	 * kept place, until a closer zoom parts them (`kept` holds them all). `avoid` is for the kept places too, `sea` for the others alone:
+	 * the pills of the beaches of the sea, which make room for the kept places. Gives the ids of the pills drawn.
 	 */
-	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []): string[] {
+	draw(
+		pills: TownPill[] | null,
+		lang: Lang,
+		theme: 'light' | 'dark',
+		avoid: Box[] = [],
+		sea: { boxes: Box[]; names: string[] } = { boxes: [], names: [] }
+	): string[] {
 		const P = boardPalette(theme);
 		const list = pills ?? [];
 		// Under the top edge of the map there is no room for the pill: its mark alone.
@@ -322,7 +333,7 @@ export class TownMarkers {
 		const others = this.#layout(
 			list.filter((p) => !p.own && (p.reading || p.bare)),
 			(p) => pillSize(p),
-			[...avoid, ...own.map((k) => k.box), ...alone.map((k) => k.box)]
+			[...avoid, ...sea.boxes, ...own.map((k) => k.box), ...alone.map((k) => k.box)]
 		);
 		this.kept.clear();
 		for (const p of list) if (p.own) this.kept.add(p.id);
@@ -375,9 +386,9 @@ export class TownMarkers {
 				});
 		}
 		this.#hideNames(
-			shown.map((s) => s.box),
+			[...shown.map((s) => s.box), ...sea.boxes],
 			// A beach or a ski area has no name in the tiles: only the names its box covers are taken out.
-			shown.map((s) => s.town.raw).filter(Boolean)
+			[...shown.map((s) => s.town.raw).filter(Boolean), ...sea.names]
 		);
 		return shown.map((s) => s.town.id);
 	}
@@ -414,6 +425,20 @@ export class TownMarkers {
 		}
 	}
 
+	/** The room of the pill of a kept place on screen. */
+	ownBox(p: TownPill): Box {
+		const { x, y } = this.map.project([p.lon, p.lat]);
+		return boxAt(x, y, pillSize(p));
+	}
+
+	/** The room of the pills of the cities on screen, which the beaches of the sea leave them. */
+	cityBoxes(pills: readonly TownPill[]): Box[] {
+		return this.#layout(
+			pills.filter((p) => p.city && !p.own && p.reading),
+			(p) => pillSize(p)
+		).map((k) => k.box);
+	}
+
 	clear() {
 		for (const m of this.#markers.values()) m.marker.remove();
 		this.#markers.clear();
@@ -426,6 +451,8 @@ export class TownMarkers {
 const ALONE = 'mark ';
 const STAR =
 	'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9Z"/></svg>';
+/** The star at the corner of the pill of a kept place. */
+export const STAR_MARK = `<span class="po">${STAR}</span>`;
 const OWN_MARK = `<span class="om">${STAR}</span>`;
 const DROP =
 	'<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';

@@ -272,7 +272,7 @@ test('the sea family says where to go in the side panel, pins the spots on the m
 		(mobile) =>
 			(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 				center: [-1.4448, mobile ? 43.65 : 43.66],
-				zoom: mobile ? 13 : 11
+				zoom: mobile ? 13 : 12.5
 			}),
 		info.project.name === 'mobile'
 	);
