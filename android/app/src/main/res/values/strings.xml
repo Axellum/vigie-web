@@ -658,6 +658,8 @@
     <string name="map_tides_back">Autres couches en retrait</string>
     <string name="map_tides_restore">Les remettre</string>
     <string name="map_tides_restored">Autres couches affichées</string>
+    <string name="map_tides_inland">Pas de mer ici.</string>
+    <string name="map_tides_coast">Voir la côte</string>
     <string name="map_tides_hold">Les mettre en retrait</string>
     <string name="map_tides_play">Faire défiler les heures</string>
     <string name="map_tides_pause">Arrêter le défilement</string>

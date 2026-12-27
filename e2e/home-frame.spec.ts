@@ -850,3 +850,85 @@ test('Lot 2 acceptance: 4-segment 14-day timeline (End -> J+14, J+3/J+7/J+14 sho
 	);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
+
+test('on a phone held sideways the islands are folded and leave the map in sight, the buttons of the zoom included', async ({
+	page
+}) => {
+	// Opened on a wide screen once, the drawer and the bar of time were kept open.
+	await page.addInitScript(() => {
+		localStorage.setItem('vigie.home.drawer.open', '1');
+		localStorage.setItem('vigie.home.timeline.open', '1');
+	});
+	await page.setViewportSize({ width: 740, height: 360 });
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	const drawer = page.getByTestId('context-drawer-toggle');
+	const timeline = page.getByTestId('timeline-toggle');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+
+	const islands = ['context-drawer', 'timeline-island'].map((id) => page.getByTestId(id));
+	const boxes = await Promise.all(islands.map(async (i) => (await i.boundingBox())!));
+	expect(boxesOverlap(boxes[0], boxes[1])).toBe(false);
+	for (const name of ['.maplibregl-ctrl-zoom-in', '.maplibregl-ctrl-zoom-out']) {
+		const button = page.locator(name);
+		const covered = await button.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return [r.top + 3, r.bottom - 3].some(
+				(y) => !el.contains(document.elementFromPoint(r.left + r.width / 2, y))
+			);
+		});
+		expect(covered, name).toBe(false);
+	}
+	// Most of the map is in sight: under a quarter of the screen was.
+	const free = await page.evaluate(() => {
+		let [n, map] = [0, 0];
+		for (let y = 4; y < innerHeight; y += 8)
+			for (let x = 4; x < innerWidth; x += 8) {
+				n++;
+				const el = document.elementFromPoint(x, y);
+				if (el?.closest('.maplibregl-map') && !el.closest('.maplibregl-ctrl')) map++;
+			}
+		return map / n;
+	});
+	expect(free).toBeGreaterThan(0.45);
+
+	// Opened, the bar of time has the room under the search to itself.
+	await timeline.click();
+	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
+	await expect(drawer).toBeHidden();
+	await timeline.click();
+	// The drawer opens under the search too, and the bar stays folded.
+	await drawer.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(async () => (await islands[0].boundingBox())!.y).toBeGreaterThan(54);
+	await drawer.click();
+
+	// With the forecast of a place, whose strip of hours is higher than the map: the bar stays in the screen, its button in sight.
+	await page.goto('/#46.16,-1.15,50');
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await timeline.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	const unfold = page.getByTestId('time-loupe').getByRole('button', { name: 'Déplier les prévisions' });
+	await expect(unfold).toBeVisible({ timeout: 15_000 });
+	const top = async () => (await islands[1].boundingBox())!.y;
+	expect(await top()).toBeGreaterThan(54);
+	await unfold.click();
+	await expect(
+		page.getByTestId('time-loupe').getByRole('img', { name: /^Les prévisions du lieu/ })
+	).toBeVisible();
+	expect(await top()).toBeGreaterThan(54);
+	// The largest phones, as wide as a small computer.
+	await page.setViewportSize({ width: 932, height: 430 });
+	await expect(drawer).toBeHidden();
+	expect(await top()).toBeGreaterThan(54);
+
+	// Upright again, what was kept is back, and the strip opened sideways is folded.
+	await page.setViewportSize({ width: 375, height: 740 });
+	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(unfold).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('vigie.home.timeline.open'))).toBe('1');
+});

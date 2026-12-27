@@ -1744,6 +1744,7 @@
 		if (pistes) void openSkiPistesOf(pistes);
 		shell.hydrate({
 			innerWidth: window.innerWidth,
+			innerHeight: window.innerHeight,
 			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
 		});
 		const onBeforeInstall = (e: Event) => {
@@ -1756,7 +1757,10 @@
 		};
 		window.addEventListener('beforeinstallprompt', onBeforeInstall);
 		window.addEventListener('appinstalled', onAppInstalled);
+		const onTurned = () => shell.resize(window.innerWidth, window.innerHeight);
+		window.addEventListener('resize', onTurned);
 		return () => {
+			window.removeEventListener('resize', onTurned);
 			window.removeEventListener('beforeinstallprompt', onBeforeInstall);
 			window.removeEventListener('appinstalled', onAppInstalled);
 		};
@@ -2073,12 +2077,12 @@
 	// --- selection and detail ---------------------------------------------------------------------------
 	function showDrawerTop() {
 		leaveSkiPistes();
-		shell.openDrawer();
+		shell.showInDrawer();
 		void tick().then(() => document.getElementById('home-context-body')?.scrollTo({ top: 0 }));
 	}
 	async function openAlertsInDrawer() {
 		leaveSkiPistes();
-		shell.openDrawer();
+		shell.showInDrawer();
 		await tick();
 		const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches
 			? 'auto'
@@ -2707,6 +2711,7 @@
 	class="app-viewport"
 	class:pure={shell.pureMap}
 	class:drawer-open={shell.drawerOpen}
+	class:timeline-open={timelineVisible && shell.timelineOpen}
 	class:greeting
 	class:ski-view={skiView}
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
@@ -3154,7 +3159,10 @@
 					fireCellDeg={fireLevelNow.cellDeg}
 					{ign}
 					views={VIEWS}
-					onview={(box) => mapView?.show(box, 6)}
+					onview={(box) => {
+						leaveSkiPistes();
+						mapView?.show(box, 6);
+					}}
 					onclose={() => shell.closeLayers()}
 				/>
 			{:else}
@@ -3683,6 +3691,28 @@
 			--radar-bottom: calc(52px + var(--map-foot, 0px));
 		}
 	}
+	/* A phone held sideways: the drawer is a chip beside the folded bar of time, on one line at the foot of the map. */
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.app-viewport:not(.pure) {
+			--tints-left: max(12px, env(safe-area-inset-left, 0px));
+			--tints-bottom: calc(8px + var(--map-foot, 0px));
+			--radar-left: max(12px, env(safe-area-inset-left, 0px));
+			--radar-bottom: calc(8px + var(--map-foot, 0px));
+		}
+		/* The drawer opened there is a column over the corner of these cards. */
+		.app-viewport.drawer-open :global(:is([data-testid='radar-card'], [data-testid='lightning-card'])) {
+			display: none;
+		}
+	}
+	/* There the bar of time, once opened, has the room under the search to itself: the drawer's chip, the cards of the radar, which the
+	   bar plays too, and of the lightning, and the keys are back once it is folded. */
+	@media (min-width: 520px) and (max-height: 480px) and (orientation: landscape) {
+		.app-viewport.timeline-open :global(.context-drawer),
+		.app-viewport.timeline-open :global(:is([data-testid='radar-card'], [data-testid='lightning-card'])),
+		.app-viewport.timeline-open :is(.tints-key, .map-badges) {
+			display: none;
+		}
+	}
 	@media (min-width: 900px) {
 		.app-viewport:not(.pure) {
 			--radar-left: auto;
@@ -3704,6 +3734,18 @@
 		}
 		.app-viewport.top-wrapped:not(.drawer-open):not(.pure) {
 			--wind-top: calc(var(--top-bar-h, 96px) + 64px);
+		}
+	}
+	/* The largest phones held sideways are as wide as a small computer, with a notch. */
+	@media (min-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+		.app-viewport:not(.pure) {
+			--radar-right: max(12px, env(safe-area-inset-right, 0px));
+		}
+		.app-viewport:not(.drawer-open):not(.pure) {
+			--tints-left: max(12px, env(safe-area-inset-left, 0px));
+		}
+		.app-viewport.drawer-open:not(.pure) {
+			--tints-left: calc(312px + max(12px, env(safe-area-inset-left, 0px)));
 		}
 	}
 	.mapwrap {
@@ -3976,6 +4018,14 @@
 			bottom: calc(194px + var(--map-foot, 0px));
 		}
 	}
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.map-badges.above-tints {
+			bottom: calc(66px + var(--map-foot, 0px));
+		}
+		.map-badges.above-radar {
+			bottom: calc(108px + var(--map-foot, 0px));
+		}
+	}
 	.rf-badge {
 		padding: 6px 10px;
 		background: var(--island-bg, color-mix(in srgb, var(--surface) 93%, transparent));
@@ -4033,7 +4083,7 @@
 		background: repeating-linear-gradient(135deg, var(--nosource-line) 0 1.5px, var(--nosource-bg) 1.5px 5px);
 		opacity: 1;
 	}
-	@media (max-width: 520px) {
+	@media (max-width: 520px), (max-height: 480px) and (orientation: landscape) {
 		.tints-key {
 			max-width: calc(100% - 24px);
 			padding: 5px 8px 6px;

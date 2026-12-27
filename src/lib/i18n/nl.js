@@ -470,6 +470,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Gemeente het dichtst bij het afgeronde punt: {name} ({department}), op {km} km',
 	'Commune of {name} ({department})': 'Gemeente {name} ({department})',
+	'Compared with yesterday and the season': 'Vergeleken met gisteren en de tijd van het jaar',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Vergelijking tussen het vak van de verwachting (~5 km) en de dichtstbijzijnde meting: terrein, kust of hoogte kunnen verschillen verklaren.',
 	'Comparison with NASA’s tables': 'Vergelijking met de tabellen van NASA',
@@ -627,6 +628,13 @@ export default {
 	'Dry for the next 12 hours': 'Droog de komende 12 uur',
 	'Dry until {d}{t}': 'Droog tot {d}{t}',
 	'Dry until {h}': 'Droog tot {h}',
+	'Dry until {h}, then rain possible ({p})': 'Droog tot {h}, daarna regen mogelijk ({p})',
+	'Rain possible ({p})': 'Regen mogelijk ({p})',
+	'Rain possible ({p}) until {h}': 'Regen mogelijk ({p}) tot {h}',
+	'Rain possible ({p}) for the next 12 hours': 'Regen mogelijk ({p}) de komende 12 uur',
+	'up to {p}': 'tot {p}',
+	', rain around {h}': ', regen rond {h}',
+	', snow around {h}': ', sneeuw rond {h}',
 	'Dry until {time} at least': 'Droog tot zeker {time}',
 	'Due on': 'Vervalt op',
 	Dust: 'Stof',

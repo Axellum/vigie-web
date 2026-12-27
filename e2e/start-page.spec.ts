@@ -302,3 +302,16 @@ test('a heavy rain of a night is said under the days, and nothing without one', 
 	await expect(days.getByRole('listitem')).toHaveCount(5, { timeout: 15_000 });
 	await expect(line).toHaveCount(0);
 });
+
+test('on a phone held sideways the menu keeps all its links in reach', async ({ page }, info) => {
+	await page.setViewportSize({ width: 740, height: 340 });
+	await page.goto('/home?lang=fr');
+	const dock = page.getByTestId('site-dock');
+	await dock.locator('summary').click();
+	const links = dock.locator('details a');
+	await expect(links.first()).toBeInViewport({ ratio: 1 });
+	await info.attach('menu-sideways', { body: await page.screenshot(), contentType: 'image/png' });
+	await links.last().scrollIntoViewIfNeeded();
+	await expect(links.last()).toBeInViewport({ ratio: 1 });
+	await expect(dock.locator('details')).toHaveAttribute('open', '');
+});

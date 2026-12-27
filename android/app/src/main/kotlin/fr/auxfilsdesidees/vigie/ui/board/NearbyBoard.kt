@@ -295,9 +295,12 @@ object NearbyBoard {
 
   /**
    * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm, null when only the radar sees it), else when the first rain starts
-   * ([firstUtc], null when none comes in the [span] hours read).
+   * ([firstUtc], null when none comes in the [span] hours read), and when it is likely before that without an amount ([likelyUtc]).
    */
-  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?)
+  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?, val likelyUtc: Long? = null) {
+    /** Until when it is dry; null when it stays so. */
+    val dryTo: Long? = likelyUtc ?: firstUtc
+  }
 
   fun showers(p: PointNow, now: Long): Showers? {
     val hours = p.hours.filter { it.timeUtc + 3600 > now }.take(24)
@@ -305,7 +308,8 @@ object NearbyBoard {
     val first = hours.firstOrNull { (it.rainMm ?: 0.0) >= 0.1 }
     val under = first != null && first.timeUtc <= now
     val seen = p.rainSoon?.measuredNow(now) == true
-    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
+    val likely = HomeBoard.likelyRain(p, now, now, first?.timeUtc ?: (hours.last().timeUtc + 3600))?.from
+    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null, likely)
   }
 
   /** The next sunset while the sun is up (« coucher »), else the next sunrise (« lever »); null without the point. */
@@ -354,7 +358,8 @@ object NearbyBoard {
       out +=
         when {
           s.now -> Mini(Lang.pick("pluie", "rain"), Lang.pick("en ce moment", "right now"), "rain")
-          s.firstUtc != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.firstUtc, p.utcOffsetS)}", "until ${hm(s.firstUtc, p.utcOffsetS)}"))
+          s.likelyUtc != null && s.likelyUtc <= now -> Mini(Lang.pick("pluie", "rain"), "possible", "rain")
+          s.dryTo != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.dryTo, p.utcOffsetS)}", "until ${hm(s.dryTo, p.utcOffsetS)}"))
           else -> Mini(Lang.pick("sec", "dry"), Lang.pick("sur ${s.span}${NBSP}h", "for ${s.span}${NBSP}h"))
         }
     }

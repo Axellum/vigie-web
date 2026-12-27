@@ -177,6 +177,10 @@
 		right: 0;
 		bottom: calc(100% + 12px);
 		z-index: 40;
+		/* On a phone held sideways the list is taller than the screen: it scrolls, and its top stays in reach. */
+		max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		min-width: 200px;
 		margin: 0;
 		padding: 6px;
@@ -273,6 +277,15 @@
 		.more summary {
 			font-size: 12px;
 			width: 100%;
+		}
+	}
+	/* A phone held sideways: a lower dock. */
+	@media (min-width: 641px) and (max-height: 480px) and (orientation: landscape) {
+		.dock {
+			padding: 3px;
+		}
+		.view {
+			min-height: 40px;
 		}
 	}
 	/* Six items in 320 px: the longest name (Montagne, Mountain) keeps inside its own. */

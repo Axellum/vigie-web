@@ -1,0 +1,1 @@
+- The map of the app stays where it is when the tides are turned on, instead of going out to the whole of France and Spain, and says the tide of the nearest port when it has none in view. In the mountains, one line says there is no sea there, with the way to the nearest coast, in place of the whole panel.
