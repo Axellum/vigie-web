@@ -454,6 +454,8 @@ describe('the cases shared with the Android app and the Home Assistant card', ()
 				: say.tr('day.windGust', { v: f.wind(said.wind), g: f.wind(said.gust).split(/\s/)[0] });
 		expect(flat(`${words}.`)).toBe(flat(c.fr));
 	});
+	const hourlyFrom = (t: number) =>
+		Array.from({ length: 14 }, (_, i) => ({ t: t + i * 3600, precipMm: 0, weatherCode: 3 })) as never;
 	it('does not lend the weather of the hour just gone to the one that starts', () => {
 		const t = midnight + 11 * 3600;
 		const said = (current: object, first: object, over = {}, now = t + 300) => {
@@ -473,6 +475,11 @@ describe('the cases shared with the Android app and the Home Assistant card', ()
 		expect(said({ code: 61 }, {})).toBe(dry);
 		expect(said({ code: 73 }, { precipMm: 1, weatherCode: 61 })).toBe('Il pleut.');
 		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {})).toBe(dry);
+		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {}, { generated: t + 60 })).toBe(
+			"Sec ces 12 prochaines heures, rafales fortes jusqu'à 12 h."
+		);
+		// The clock of the page a few seconds behind the answer.
+		expect(said({ code: 3 }, {}, { generated: t + 20, hourly: hourlyFrom(t) }, t - 20)).toBe(dry);
 		// Without a radar the quarter hours are believed over a rain forecast for the hour, never over the rain read now.
 		const steps = [1, 2, 3, 4].map((i) => ({ t: t + i * 900, precipitation: 'none', rainMm: 0 }));
 		const wet = { precipMm: 0.4, weatherCode: 61 };

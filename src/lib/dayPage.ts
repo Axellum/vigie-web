@@ -380,10 +380,9 @@ export function daySentence(d: PointWeather['daily'][number] | undefined, say: S
  * that hour began says the weather of its own time.
  */
 function skyNow(w: PointWeather, own: (DayHour | null)[], now: number): SkyNow {
-	const hour = own.find((h) => h != null && h.t <= now && h.t + 3600 > now);
-	const age = now - (w.generated ?? -Infinity);
-	const read = age < 3600 && !(hour && w.generated! < hour.t) && w.current?.code != null;
-	return { code: read ? w.current!.code : (hour?.code ?? null), read };
+	const start = hourFloor(now, w.utcOffsetS ?? 0);
+	const read = w.generated != null && w.generated >= start && w.current?.code != null;
+	return { code: read ? w.current!.code : (own.find((h) => h?.t === start)?.code ?? null), read };
 }
 
 /** The sentence at the head of a day. */
@@ -399,12 +398,19 @@ export function sentenceOf(
 	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
-	// The hours as forecast: the first one drawn has the weather of now (`withCurrent`), which is not what its rain is made of.
+	// The clock of a page moves by the minute: it may be a little behind the answer.
+	const at = Math.max(now, w.generated ?? now);
+	// The first hour drawn has the weather of now (`withCurrent`), which is not what its rain is made of; read before that hour, nor is
+	// it that of its gusts.
 	const served = servedHours(w);
-	const own = hours.map((h) => (h && served.get(h.t)) ?? h);
+	const before = w.generated != null && w.generated < hourFloor(at, w.utcOffsetS ?? 0);
+	const own = hours.map((h) => {
+		const forecast = h && served.get(h.t);
+		return !forecast ? h : before ? forecast : { ...h, code: forecast.code };
+	});
 	return (
 		(today
-			? next12Hours(own, say, soonSaid(w, now, say), now, w.shortTerm?.steps ?? [], skyNow(w, own, now))
+			? next12Hours(own, say, soonSaid(w, at, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
 			: wholeDay(hours, say)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
