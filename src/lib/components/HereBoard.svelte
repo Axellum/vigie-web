@@ -362,7 +362,15 @@
 			{:else if s.seaHeldBack}
 				<section class="tile">
 					<h4>{tr('card.sea')}</h4>
-					<p class="s">{tr(s.seaHeldBack === 'calm' ? 'card.seaCalm' : 'card.shoreFailed')}</p>
+					<p class="s">
+						{tr(
+							s.seaHeldBack === 'failed'
+								? 'card.shoreFailed'
+								: s.tideHolds
+									? 'card.wavesUnknown'
+									: 'card.seaCalm'
+						)}
+					</p>
 					{#if s.seaHeldBack === 'failed'}
 						<button type="button" class="btn quiet" onclick={() => void s.askShores()}
 							>{tr('near.seaRetry')}</button

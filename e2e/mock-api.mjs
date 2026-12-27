@@ -700,10 +700,13 @@ const answer = (req, res) => {
 			.map(([lat, lon, , placeId]) => [placeId, lat, lon, lon < 0 ? 0 : 1]);
 		// A beach of the marine lake of Hossegor: it does not face the open sea, and has no curve.
 		beaches.push(['beach-plage-des-chenes-lieges-0000', 43.6648, -1.4313, null]); // vie-privee-ok
+		// A beach below the walls of Saint-Malo: its waves are not known, and the tide of the sea comes in.
+		beaches.push(['beach-plage-de-bon-secours-0000', 48.6483, -2.0291, null]); // vie-privee-ok
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(
 			JSON.stringify({
 				status: 'ok',
+				tide_without_waves: ['beach-plage-de-bon-secours-0000'],
 				start_utc: now,
 				end_utc: now + 54 * 3600,
 				count: beaches.length,
@@ -1064,6 +1067,15 @@ const answer = (req, res) => {
 		res.end(
 			JSON.stringify({ ...rest, place: own === undefined ? site.place : { ...site.place, exposure: own } })
 		);
+		return;
+	}
+	// A bathing site below the walls of Saint-Malo that the API does not know to face the open sea, and where its tide holds
+	// (`tide_without_waves` above names the beach at its point).
+	if (url.pathname === '/v1/sea/places/bathing-bon-secours-0000') {
+		const answer = read('sea-place-bathing.json');
+		const own = { id: 'bathing-bon-secours-0000', lat: 48.6483, lon: -2.0291, exposure: null }; // vie-privee-ok
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
 		return;
 	}
 	const key =

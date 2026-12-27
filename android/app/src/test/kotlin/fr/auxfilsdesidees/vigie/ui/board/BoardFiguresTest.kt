@@ -10,11 +10,13 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
@@ -126,6 +128,7 @@ class BoardFiguresTest {
   fun `the line of the days gives way to their figures, on the curve and beside it`() {
     var across = 0
     var curves = 0
+    var under = 0
     for (s in (-24..-12).map { it * 0.5 }) {
       val p = paris(s)
       val now = p.serverUtc
@@ -134,16 +137,28 @@ class BoardFiguresTest {
       val f = plan.frame ?: continue
       curves++
       val figs = plan.figures(BoardPalette.Dark) { t, peak -> figureWidth(t, if (peak) 16f else 14f) }
+      under += checkLows("Nuages $s", figs.freeze, figs.figures.filter { !it.bold }.map { it.value to it.box })
+      // No figure is lost for being moved.
+      assertEquals(placeTurnsOf(f, plan.wa, 16f, 14f, 27f) { t, peak -> figureWidth(t, if (peak) 16f else 14f) }.size, figs.placed.size)
       across += checkLine("Nuages $s", figs.freeze, f.hours.map { it.c } + days.drop(f.cols).flatMap { listOf(it.tmax, it.tmin) }, figs.figures.map { it.box })
     }
     assertTrue(curves > 0)
     for (a in (-8..8).map { it * 0.5 }) {
       val p = wave(a)
       val sky = SkyDaysPlan.of(p, p.serverUtc, w, HomeLook.DEFAULT)!!
-      val boxes = dayFigureBoxes(sky.list, 0, sky.cw, sky::yOf, 15f, 13f, 23f, 6f)
+      val boxes = dayFigureBoxes(sky.list, 0, sky.cw, sky::yOf, 15f, 13f, 23f, 6f, sky.zero)
+      under += checkLows("sky $a", sky.freezeWith(emptyList()), sky.list.mapIndexed { i, d -> d.tmin to boxes[2 * i + 1] })
       across += checkLine("sky $a", sky.freezeWith(emptyList()), sky.list.flatMap { listOf(it.tmax, it.tmin) }, boxes)
     }
     assertTrue("no figure across the line", across > 0)
+    assertTrue("no low under the line", under > 0)
+  }
+
+  /** Of the [lows] (their degrees and their box), none from 0 °C up is across the line [f]. The number of those just under it. */
+  private fun checkLows(what: String, f: FreezeLayout?, lows: List<Pair<Double, DayCurve.Box>>): Int {
+    val y = f?.y ?: return 0
+    for ((t, b) in lows) if (t >= 0) assertFalse("$what: $t at ${b.y}, the line at $y", b.y <= y + 1 && y - 1 <= b.y + b.h)
+    return lows.count { (t, b) -> t >= 0 && abs(b.y - y - 2) < 1e-3f }
   }
 
   @Test

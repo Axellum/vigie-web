@@ -226,4 +226,17 @@ class VigilTest {
     assertEquals(true, Vigil.isStale(snap, now + Words.OLD_READ_S, hasError = false))
     assertEquals(point.serverUtc, Vigil.referenceServerUtc(snap.copy(vigilances = null)))
   }
+
+  @Test
+  fun `only none in force is left to the green check, everything else is written`() {
+    val read = Vigilances(covered = true, unavailable = false, items = emptyList(), disclaimer = null)
+    val inWords = { v: Vigilances?, stale: Boolean -> Vigil.inWords(Vigil.report(v, now, stale).status) }
+    assertEquals(false, inWords(read, false))
+    // The source failed, a warning has no place, nothing was read, no source here, no network: the lack of information is said.
+    assertEquals(true, inWords(read.copy(unavailable = true), false))
+    assertEquals(true, inWords(read.copy(unplaced = 1), false))
+    assertEquals(true, inWords(null, false))
+    assertEquals(true, inWords(read.copy(covered = false), false))
+    assertEquals(true, inWords(read, true))
+  }
 }

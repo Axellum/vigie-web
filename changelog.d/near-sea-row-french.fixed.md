@@ -1,0 +1,1 @@
+- French: the sea row of a place beside a beach whose exposure is not known no longer says « pas de vagues ni de marée du large » as if it were a fact (Saint-Malo within the walls); it says « mer ouverte non confirmée ici », as the shared screens do. English already said so.
