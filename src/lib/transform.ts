@@ -514,10 +514,6 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
-/**
- * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
- * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
- */
 /** Whether the river model gives a flow, or gives none of its three figures; false when all it gives is 0. */
 function hasFlow(river: Record<string, unknown>): boolean {
 	const flows = [river.river_discharge_m3s, river.river_discharge_mean_m3s, river.river_discharge_max_m3s]
@@ -526,6 +522,10 @@ function hasFlow(river: Record<string, unknown>): boolean {
 	return flows.length === 0 || flows.some((v) => v > 0);
 }
 
+/**
+ * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
+ * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
+ */
 export function pointFromApi(body: unknown): PointWeather {
 	const p = obj(body);
 	const coords = obj(p.coordinates);

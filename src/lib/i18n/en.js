@@ -643,7 +643,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.title': 'Ski areas',
 	'mountain.pageTitle': '{name} · ski area',
 	'mountain.description':
-		'The model’s snow at the foot and top of {name}, the avalanche bulletin of its massif, the next 5 days and the rain of the hour in the valley.',
+		'The model’s snow at the foot and top of {name}, the avalanche bulletin of its massif, the next days and the rain of the hour in the valley.',
 	'mountain.lead':
 		'The areas the snow model of Météo-France covers: the model’s snow at the foot and the top, the avalanche bulletin of the massif and the weather of the valley.',
 	'mountain.list': 'Areas',

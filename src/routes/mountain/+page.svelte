@@ -7,7 +7,7 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import OrderedList from '#lib/components/OrderedList.svelte';
 	import { FOLLOWED_EVENT } from '#lib/followed.js';
-	import { number } from '#lib/format.js';
+	import { firstOfMonth, number } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
 	import { flatAreas, mostSnowFirst } from '#lib/mountain.js';
 	import { nearestFirst, ofPlace, orderInForce } from '#lib/nearestFirst.js';
@@ -62,12 +62,15 @@
 
 	const modelDate = $derived(
 		data.modelDate
-			? new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-					day: 'numeric',
-					month: 'long',
-					year: 'numeric',
-					timeZone: 'UTC'
-				}).format(new Date(`${data.modelDate}T12:00:00Z`))
+			? firstOfMonth(
+					lang,
+					new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+						day: 'numeric',
+						month: 'long',
+						year: 'numeric',
+						timeZone: 'UTC'
+					}).format(new Date(`${data.modelDate}T12:00:00Z`))
+				)
 			: null
 	);
 	// The snow from the foot to the top; one known depth alone, named; nothing when neither is known.

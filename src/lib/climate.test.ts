@@ -73,6 +73,8 @@ describe('climate', () => {
 		expect(stationName('GUICHE(LA) (71)')).toBe('La Guiche (71)');
 		expect(stationName('LE BRULE - VAL FLEURI_SAPC (974)')).toBe('Le Brule - Val Fleuri (974)');
 		expect(stationName('CHOMERAC SA_RCE (07)')).toBe('Chomerac (07)');
+		expect(stationName('EVIAN SA (74)')).toBe('Evian (74)');
+		expect(stationName('ROUFFACH - SA (68)')).toBe('Rouffach (68)');
 		expect(stationName('GUILLONVILLE_CA28 (28)')).toBe('Guillonville (28)');
 		expect(stationName('GORO_ANCIENNE_PEPINIERE (988)')).toBe('Goro Ancienne Pepiniere (988)');
 		expect(stationName('LE PUY-CHADRAC')).toBe('Le Puy-Chadrac');

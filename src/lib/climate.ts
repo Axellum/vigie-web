@@ -213,7 +213,7 @@ const SMALL = new Set([
 export function stationName(raw: string): string {
 	const name = raw
 		.replace(/^(.+?) ?\((LA|LE|LES)\)/i, '$2 $1')
-		.replace(/ ?SA_RCE\b|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b/i, '')
+		.replace(/[ -]+SA(?:_RCE)?(?= ?\(|$)|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b/i, '')
 		.replaceAll('_', ' ');
 	const parts = name.toLowerCase().split(/([\s\-'’()]+)/);
 	return parts

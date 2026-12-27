@@ -1,7 +1,7 @@
 // The words of the television screen, in French and English (its own table, as the surf page has: the screen is a page of its own
 // and its words are short, written to be read from a few metres). A value of the API is never turned into a word here: this is only
 // the labels.
-import type { Lang } from '../i18n';
+import { agreed, type Lang } from '../i18n';
 
 const TEXT = {
 	fr: {
@@ -271,7 +271,7 @@ export type TvKey = keyof (typeof TEXT)['fr'];
 export const TV_TEXT = TEXT;
 
 export function tvText(lang: Lang, key: TvKey, vars: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text = agreed(lang, TEXT[lang][key] ?? TEXT.fr[key], typeof vars.n === 'number' ? vars.n : null);
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
 }

@@ -98,12 +98,12 @@ function countOf(params: Record<string, string | number>): number | null {
 	return typeof n === 'number' ? n : null;
 }
 
-/** « {n} vigilance(s) » agreed with its count: « 1 vigilance », « 3 vigilances » (none is singular in French, plural in English). */
-function agreed(lang: Lang, text: string, params: Record<string, string | number>): string {
-	if (!text.includes('(s)')) return text;
-	const n = countOf(params);
-	if (n == null) return text;
-	return text.replaceAll('(s)', (lang === 'fr' ? n < 2 : n === 1) ? '' : 's');
+/** « {n} vigilance(s) », « {gap} niveau(x) » agreed with the count: « 1 vigilance », « 3 vigilances » (0 is singular in French, plural in
+ *  English). Without a count, the text as it is. */
+export function agreed(lang: Lang, text: string, n: number | null | undefined): string {
+	if (n == null || !/\([sx]\)/.test(text)) return text;
+	const one = lang === 'fr' ? n < 2 : n === 1;
+	return text.replace(/\(([sx])\)/g, one ? '' : '$1');
 }
 
 export function t(lang: Lang, key: Key, params: Record<string, string | number> = {}): string {
@@ -113,7 +113,7 @@ export function t(lang: Lang, key: Key, params: Record<string, string | number> 
 	// French text gets its no-break spaces before its parameters go in: a parameter (a place's name, an issuer's words) is
 	// never changed.
 	const typeset = lang === 'fr' || own === undefined ? frenchSpaces(text) : text;
-	const said = agreed(own === undefined ? 'fr' : lang, typeset, params);
+	const said = agreed(own === undefined ? 'fr' : lang, typeset, countOf(params));
 	return said.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
 }
 

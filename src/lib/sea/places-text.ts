@@ -1,7 +1,7 @@
 // The words of the pages of the places of the coast (`/sea/places`, `/sea/places/<id>`), in French and English. The words of the
 // verdicts and of the activities are those of `activities.ts`, the ones around a spot's verdicts those of `text.ts`; only what a
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
-import { number } from '../format';
+import { firstOfMonth, number } from '../format';
 import type { Lang } from '../i18n';
 import type { PlaceType, Quality, SeaPlace } from './places';
 
@@ -354,10 +354,13 @@ export const typeLabel = (lang: Lang, type: PlaceType): string => placesText(lan
 
 /** A date in Paris, in words (`8 novembre 2026`): when the catalogue was built. */
 export function dateLabel(lang: Lang, unix: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: 'Europe/Paris',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric'
-	}).format(unix * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			timeZone: 'Europe/Paris',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric'
+		}).format(unix * 1000)
+	);
 }
