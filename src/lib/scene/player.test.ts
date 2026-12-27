@@ -1,0 +1,206 @@
+// @vitest-environment node
+// The player on a canvas that only notes what is laid on it: the mountain never leaves the screen, whatever is asked and when.
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ScenePlayer, type Ask } from './player';
+import { SCENES } from './scenes';
+
+const FILE = readFileSync(new URL('./data/la-clusaz.bin', import.meta.url));
+const scene = SCENES.find((s) => s.file === 'la-clusaz')!;
+
+let clock = 0;
+let box = { width: 160, height: 100 };
+let frames: ((now: number) => void)[] = [];
+let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
+let pictures: Picture[] = [];
+/** What the last frame laid down: the picture and how opaque. */
+let laid: { picture: Picture; share: number }[] = [];
+
+class Picture {
+	open = true;
+	constructor(
+		readonly width: number,
+		readonly height: number
+	) {
+		pictures.push(this);
+	}
+	close() {
+		this.open = false;
+	}
+}
+/** A context that takes everything; the one of the page notes the pictures laid down. */
+function context(page: boolean) {
+	const state: Record<string, unknown> = { globalAlpha: 1 };
+	const gradient = { addColorStop() {} };
+	return new Proxy(state, {
+		get(_, key: string) {
+			if (key === 'globalAlpha') return state[key];
+			if (key === 'drawImage')
+				return (picture: Picture) => {
+					expect(picture.open).toBe(true);
+					if (page) laid.push({ picture, share: state.globalAlpha as number });
+				};
+			return () => gradient;
+		},
+		set(_, key: string, value) {
+			state[key] = value;
+			return true;
+		}
+	});
+}
+const canvas = () => {
+	const own = context(true);
+	return {
+		width: 0,
+		height: 0,
+		getContext: () => own,
+		getBoundingClientRect: () => box
+	} as unknown as HTMLCanvasElement;
+};
+
+beforeEach(() => {
+	clock = 0;
+	box = { width: 160, height: 100 };
+	frames = [];
+	pictures = [];
+	laid = [];
+	vi.stubGlobal('window', { devicePixelRatio: 1 });
+	vi.stubGlobal('requestAnimationFrame', (f: (now: number) => void) => frames.push(f));
+	vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
+	vi.stubGlobal('Path2D', class {});
+	vi.stubGlobal(
+		'ImageData',
+		class {
+			constructor(
+				readonly data: Uint8ClampedArray,
+				readonly width: number,
+				readonly height: number
+			) {}
+		}
+	);
+	vi.stubGlobal(
+		'IntersectionObserver',
+		class {
+			constructor(f: typeof seen) {
+				seen = f;
+			}
+			observe() {}
+			disconnect() {}
+		}
+	);
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class {
+			constructor(
+				readonly width: number,
+				readonly height: number
+			) {}
+			getContext = () => context(false);
+			transferToImageBitmap = () => new Picture(this.width, this.height);
+		}
+	);
+	// No worker here: the mountain is lit on the page.
+	vi.stubGlobal('Worker', undefined);
+	vi.stubGlobal('fetch', async () => new Response(new Uint8Array(FILE)));
+	vi.spyOn(performance, 'now').mockImplementation(() => clock);
+});
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+const ask = (hour: number): Ask => ({
+	t: Date.parse('2026-12-21T09:30:00Z') / 1000 + hour * 3600,
+	offsetS: 3600,
+	weather: { known: true, cloud: 0.2, rain: 0, snow: 0, storm: false, fog: false, windKmh: 5 },
+	snowFromM: 1000
+});
+const open = async (still = false) => {
+	const failed = vi.fn();
+	const player = await ScenePlayer.open(canvas(), scene, still, { painted: () => {}, failed });
+	return {
+		player,
+		failed,
+		async show(hour: number) {
+			laid = [];
+			player.show(ask(hour));
+			await new Promise((done) => setTimeout(done));
+			await vi.waitFor(() => expect(failed).not.toHaveBeenCalled());
+		}
+	};
+};
+/** A frame of the screen, some time later. */
+const frame = (ms: number) => {
+	clock += ms;
+	laid = [];
+	const due = frames;
+	frames = [];
+	for (const f of due) f(clock);
+};
+/** The mountain is the one picture as wide and as high as the drawing: how much of it the last frame shows. */
+const mountains = () =>
+	laid.filter(({ picture }) => picture.width === box.width && picture.height === box.height);
+
+describe('a scene on the screen', () => {
+	it('stays there when the hour it shows is asked again, as the clock of the page does each minute', async () => {
+		const { show } = await open();
+		await show(0);
+		frame(33);
+		expect(mountains()).toMatchObject([{ share: 1 }]);
+		const [{ picture }] = mountains();
+		await show(0);
+		for (let i = 0; i < 12; i++) {
+			frame(33);
+			expect(mountains()).toEqual([{ picture, share: 1 }]);
+		}
+	});
+
+	it('goes from an hour to another over the first one, and back without a jump', async () => {
+		const { show } = await open();
+		await show(0);
+		frame(33);
+		const morning = mountains()[0].picture;
+		await show(3);
+		frame(100);
+		const [under, over] = mountains();
+		expect(under).toEqual({ picture: morning, share: 1 });
+		expect(over.share).toBeGreaterThan(0);
+		expect(over.share).toBeLessThan(0.5);
+		// Back to the morning before the afternoon was there: the same mixture, the other way round.
+		await show(0);
+		const [below, above] = mountains();
+		expect(below).toEqual({ picture: over.picture, share: 1 });
+		expect(above.picture).toBe(morning);
+		expect(above.share).toBeCloseTo(1 - over.share, 5);
+		frame(400);
+		expect(mountains()).toEqual([{ picture: morning, share: 1 }]);
+	});
+
+	it('paints not a pixel more than its canvas', async () => {
+		// 385 pixels come back as 700.0000000000001 points, then as a hair over 385 pixels.
+		box = { width: 385, height: 220 };
+		const { show } = await open(true);
+		await show(0);
+		expect(mountains()).toHaveLength(1);
+	});
+
+	it('stops off the screen and starts again, even told of both at once', async () => {
+		const { show } = await open();
+		await show(0);
+		seen([{ isIntersecting: false }]);
+		expect(frames).toHaveLength(0);
+		seen([{ isIntersecting: false }, { isIntersecting: true }]);
+		expect(frames).toHaveLength(1);
+	});
+
+	it('gives every picture back when it closes', async () => {
+		const { player, show } = await open();
+		for (const hour of [0, 1, 2, 3, 4, 1]) {
+			await show(hour);
+			frame(400);
+		}
+		expect(pictures.filter((p) => p.open).length).toBeLessThan(pictures.length);
+		player.close();
+		expect(pictures.filter((p) => p.open)).toEqual([]);
+	});
+});

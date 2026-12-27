@@ -142,7 +142,7 @@ export const SCENES: readonly SceneOf[] = [
 		file: 'mont-dore',
 		subject: { fr: 'Le puy de Sancy', en: 'Puy de Sancy' },
 		seed: 872,
-		runs: true,
+		runs: false,
 		village: {
 			church: 0.3,
 			tower: 'pointed',
@@ -160,14 +160,37 @@ export const SCENES: readonly SceneOf[] = [
 export const sceneOf = (areaId: string): SceneOf | undefined => SCENES.find((s) => s.areas.includes(areaId));
 export const subjectOf = (lang: Lang, s: SceneOf) => inLang(lang, s.subject);
 
+/** The snow on the ground, as the model gives it and as it is drawn. */
+export interface SnowLine {
+	/** The altitude the model gives (m). */
+	fromM: number;
+	/** That is the foot of the area, where there is snow already: the model was asked nothing lower. */
+	atFoot: boolean;
+	/** The altitude the drawing starts it from: under the foot, it thins out as it does above. */
+	drawnFromM: number;
+}
+/** The depth lost going down (cm per m) where the area says less, and how far under its foot the snow is drawn at most (m). */
+const LOST = 0.05;
+const UNDER_FOOT_M = 600;
+
 /**
- * The snow a scene draws: from which altitude (m), none on the ground, or not known (the model gave nothing for the area), which
- * is then said in words and not drawn.
+ * The snow a scene draws: where it starts, none on the ground, not known today, or never known there (the model does not cover the
+ * massif). What is not known is said in words and not drawn.
  */
 export function snowDrawn(
-	area: Pick<SkiAreaSummary, 'snowModelStatus' | 'snowlineM' | 'topDepthCm'>
-): number | 'none' | 'unknown' {
+	area: Pick<
+		SkiAreaSummary,
+		'snowModelStatus' | 'snowlineM' | 'footM' | 'topM' | 'footDepthCm' | 'topDepthCm'
+	>
+): SnowLine | 'none' | 'unknown' | 'uncovered' {
+	if (area.snowModelStatus === 'outside_coverage') return 'uncovered';
 	if (area.snowModelStatus !== 'available') return 'unknown';
-	if (area.snowlineM != null) return area.snowlineM;
-	return area.topDepthCm === 0 ? 'none' : 'unknown';
+	const { snowlineM: fromM, footM, topM, footDepthCm, topDepthCm } = area;
+	if (fromM == null) return topDepthCm === 0 ? 'none' : 'unknown';
+	if (!footDepthCm) return { fromM, atFoot: false, drawnFromM: fromM };
+	const lost =
+		topDepthCm != null && topM != null && footM != null && topM > footM
+			? Math.max(LOST, (topDepthCm - footDepthCm) / (topM - footM))
+			: LOST;
+	return { fromM, atFoot: true, drawnFromM: fromM - Math.min(UNDER_FOOT_M, footDepthCm / lost) };
 }

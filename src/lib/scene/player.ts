@@ -70,7 +70,9 @@ interface Painted {
 }
 
 function paintLayer(scale: number, box: Omit<Layer, 'picture'>, draw: (g: Ink) => void): Layer {
-	const canvas = new OffscreenCanvas(Math.ceil(box.w * scale), Math.ceil(box.h * scale));
+	// A width in points comes back from its pixels a hair over: not a pixel more for it.
+	const pixels = (points: number) => Math.ceil(points * scale - 1e-6);
+	const canvas = new OffscreenCanvas(pixels(box.w), pixels(box.h));
 	const g = canvas.getContext('2d')!;
 	g.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
 	draw(g);
@@ -201,8 +203,9 @@ export class ScenePlayer {
 		this.#relief = relief;
 		this.#still = still;
 		this.#on = on;
-		this.#watcher = new IntersectionObserver(([entry]) => {
-			this.#visible = entry.isIntersecting;
+		this.#watcher = new IntersectionObserver((entries) => {
+			// Several passages may come at once: the last one says where it is now.
+			this.#visible = entries.at(-1)!.isIntersecting;
 			this.#run();
 		});
 		this.#watcher.observe(canvas);
@@ -277,12 +280,20 @@ export class ScenePlayer {
 			this.#canvas.height = height;
 			this.#from = this.#to = null;
 		}
+		// The hour shown, or on its way, asked again (the clock of the page goes by the minute): nothing changes.
+		if (painted === this.#to) return;
 		const now = performance.now();
-		// Asked in the middle of a change: it goes on from the nearer of the two hours.
-		const start = this.#change(now) < 0.5 ? (this.#from ?? this.#to) : this.#to;
-		this.#from = this.#still ? null : start;
+		if (painted === this.#from) {
+			// Back to the hour being left: the change goes the other way, from where it was.
+			this.#from = this.#to;
+			this.#since = now - Math.max(0, CHANGE_MS - (now - this.#since));
+		} else {
+			// Asked in the middle of a change: it goes on from the nearer of the two hours.
+			const start = this.#change(now) < 0.5 ? (this.#from ?? this.#to) : this.#to;
+			this.#from = this.#still ? null : start;
+			this.#since = now;
+		}
 		this.#to = painted;
-		this.#since = now;
 		this.#draw(now);
 		this.#run();
 	}

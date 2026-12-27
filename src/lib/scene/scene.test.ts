@@ -2,10 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { sunElevation } from '../timeLoupe';
-import { MOUNTAIN, SKY, between, coloursAt, momentOf, sunAt, weatherOf, type Moment } from './light';
+import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, type Moment } from './light';
 import { HEIGHT, colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
 import { runShows } from './runs';
-import { SCENES, sceneOf, snowDrawn, subjectOf } from './scenes';
+import { SCENES, sceneOf, snowDrawn, subjectOf, type SnowLine } from './scenes';
 
 const DATA = new URL('./data/', import.meta.url);
 const mountain = (file: string): Mountain => {
@@ -27,6 +27,23 @@ describe('the light', () => {
 		// South at noon, in the west in the evening.
 		expect(sunAt(CLUSAZ.lat, CLUSAZ.lon, at('2026-12-21T11:32:00Z')).azimuth).toBeCloseTo(180, -1);
 		expect(sunAt(CLUSAZ.lat, CLUSAZ.lon, at('2026-06-21T19:00:00Z')).azimuth).toBeGreaterThan(290);
+	});
+
+	it('puts the moon where the place sees it', () => {
+		// The highest full moon of winter and the lowest of summer: 90° less the latitude, the tilt of the Earth and the 5° of the moon.
+		const highest = (iso: string) => {
+			let best = { azimuth: 0, height: -90 };
+			for (let i = 0; i < 144; i++) {
+				const p = moonAt(CLUSAZ.lat, CLUSAZ.lon, at(iso) + i * 600);
+				if (p.height > best.height) best = p;
+			}
+			return best;
+		};
+		const winter = highest('2026-12-23T12:00:00Z');
+		expect(winter.azimuth).toBeCloseTo(180, -1);
+		expect(winter.height).toBeGreaterThan(90 - CLUSAZ.lat + 23.4 + 2);
+		expect(winter.height).toBeLessThan(90 - CLUSAZ.lat + 23.4 + 5.2);
+		expect(moonAt(CLUSAZ.lat, CLUSAZ.lon, at('2026-12-31T02:30:00Z')).height).toBeCloseTo(20, 0);
 	});
 
 	it('knows day from night and from dusk', () => {
@@ -98,11 +115,34 @@ describe('the scenes', () => {
 });
 
 describe('the snow', () => {
-	const area = { snowModelStatus: 'available', snowlineM: 1031, topDepthCm: 153 } as const;
+	const area = {
+		snowModelStatus: 'available',
+		footM: 1031,
+		topM: 2476,
+		snowlineM: 1600,
+		footDepthCm: 0,
+		topDepthCm: 153
+	} as const;
 	it('starts at the altitude of the model, and nowhere when it is not known', () => {
-		expect(snowDrawn(area)).toBe(1031);
+		expect(snowDrawn(area)).toEqual({ fromM: 1600, atFoot: false, drawnFromM: 1600 });
 		expect(snowDrawn({ ...area, snowlineM: null })).toBe('unknown');
 		expect(snowDrawn({ ...area, snowlineM: null, topDepthCm: 0 })).toBe('none');
+		expect(snowDrawn({ ...area, snowModelStatus: 'unavailable' })).toBe('unknown');
+		expect(snowDrawn({ ...area, snowModelStatus: 'outside_coverage' })).toBe('uncovered');
+	});
+	it('goes on under the foot of the area, where the model was asked nothing', () => {
+		// Gavarnie, whose village stands 450 m under its area: bare under 4 cm at the foot, white under a metre.
+		const gavarnie = { ...area, footM: 1817, topM: 2095, snowlineM: 1817 };
+		const thin = snowDrawn({ ...gavarnie, footDepthCm: 4, topDepthCm: 13 });
+		expect(thin).toMatchObject({ fromM: 1817, atFoot: true });
+		expect((thin as SnowLine).drawnFromM).toBeCloseTo(1737, 0);
+		const deep = snowDrawn({ ...gavarnie, footDepthCm: 100, topDepthCm: 150 }) as SnowLine;
+		expect(deep.drawnFromM).toBeLessThan(1365);
+		// Never further than 600 m, whatever the depths say.
+		for (const topDepthCm of [null, 90, 300])
+			expect(
+				(snowDrawn({ ...gavarnie, footDepthCm: 200, topDepthCm }) as SnowLine).drawnFromM
+			).toBeGreaterThanOrEqual(1217);
 	});
 	it('takes the runs away with it', () => {
 		expect(runShows(1500, 1100)).toBe(1);

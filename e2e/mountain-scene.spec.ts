@@ -15,7 +15,7 @@ const scene = (page: Page) => page.getByTestId('mountain-scene');
 const canvas = (page: Page) => scene(page).locator('canvas');
 
 /** The hours the page is given; none leaves the recorded answer as it is. */
-async function serve(page: Page, code: ((hour: number) => number) | null) {
+async function serve(page: Page, code: ((hour: number) => number | null) | null, rain: object | null = null) {
 	await page.clock.setFixedTime(new Date(now * 1000));
 	await page.route('**/data/point.json*', async (route) => {
 		// The cell of the area answers another place's point: that of Chamonix is asked instead.
@@ -29,7 +29,7 @@ async function serve(page: Page, code: ((hour: number) => number) | null) {
 				t: first + i * 3600,
 				tempC: 2,
 				feelsLikeC: 0,
-				precipMm: code(i) >= 51 ? 1.2 : 0,
+				precipMm: (code(i) ?? 0) >= 51 ? 1.2 : 0,
 				precipProbPct: 0,
 				windKmh: 12,
 				windGustKmh: 20,
@@ -38,7 +38,7 @@ async function serve(page: Page, code: ((hour: number) => number) | null) {
 				isDay: true
 			}));
 			body.current = { ...body.current, code: code(0) };
-			body.rain = null;
+			body.rain = rain;
 		}
 		await route.fulfill({ response: answer, json: body });
 	});
@@ -62,7 +62,8 @@ test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 	const hour = page.getByTestId('scene-hour');
 	await expect(hour).toContainText('maintenant · vallée');
 	await expect(hour).toContainText('Plutôt dégagé');
-	await expect(scene(page)).toContainText(/Neige à partir de 1\s047\sm · modèle/);
+	// There is snow at the foot already: the model says nothing lower.
+	await expect(scene(page)).toContainText(/Neige dès 1\s047\sm ; plus bas, estimée · modèle/);
 	const afternoon = await sky(page);
 
 	// The hours, by the keys as by the finger; the drawing goes dark with them.
@@ -91,6 +92,31 @@ test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 	const own = new URL(page.url()).origin;
 	expect(asked.some((url) => url.endsWith('.bin'))).toBe(true);
 	expect(asked.filter((url) => ![own, 'null'].includes(new URL(url).origin))).toEqual([]);
+});
+
+test('the rain the radar sees now is in the drawing, in its words and in its icon', async ({ page }) => {
+	await serve(page, () => 1, { wetNow: true, wetNowSource: 'radar', radarUtc: now - 120, radarMmH: 2 });
+	await page.goto(`${AREA}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	const hour = page.getByTestId('scene-hour');
+	await expect(hour).toContainText('Il pleut');
+	await expect(hour).not.toContainText('Plutôt dégagé');
+	await expect(scene(page).getByRole('img').first()).toHaveAttribute('aria-label', /Il pleut/);
+	const wet = await sky(page);
+	// The next hour is the forecast's again.
+	await scene(page).getByRole('slider').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(hour).toContainText('Plutôt dégagé');
+	await expect.poll(async () => Math.abs((await sky(page)) - wet)).toBeGreaterThan(10);
+});
+
+test('an hour whose sky is not served says so', async ({ page }) => {
+	await serve(page, (i) => (i < 2 ? 1 : null));
+	await page.goto(`${AREA}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await scene(page).getByRole('slider').focus();
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+	await expect(page.getByTestId('scene-hour')).toContainText('Ciel non connu · 2');
 });
 
 test('without the hours of the weather, the drawing says that its sky says nothing', async ({ page }) => {

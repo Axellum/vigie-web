@@ -1,16 +1,16 @@
 # The mountains drawn on the pages of six ski areas
 
-One file per mountain, gzip-compressed: a 32-bit length, a header in JSON, then the mountain itself, one value per column or cell of the drawing. `relief.ts` reads them. Each holds what is seen from one point of view: the lines of its ridges, and for each cell of its faces a slope, an altitude, the shadow it casts and whether it is wooded. Nothing in them gives back the maps they come from.
+One file per mountain, gzip-compressed: a 32-bit length, a header in JSON, then the mountain itself, one value per column or cell of the drawing. `relief.ts` reads them. Each holds what is seen from one point of view: the lines of its ridges, and for each cell of its faces a slope, an altitude, a distance and whether it is wooded. Nothing in them gives back the maps they come from.
 
-| What                                                                    | Source                                                  | Licence                          |
-| ----------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------- |
-| Ridges, faces, altitudes                                                | IGN, RGE ALTI®, read in December 2026                   | Licence Ouverte 2.0 (Etalab)     |
-| Forest                                                                  | IGN, CoSIA                                              | Licence Ouverte 2.0 (Etalab)     |
-| Waterfall of Gavarnie                                                   | IGN, BD TOPO®                                           | Licence Ouverte 2.0 (Etalab)     |
-| Ski runs (`runs` of the header, in `la-clusaz.bin` and `mont-dore.bin`) | © OpenStreetMap contributors, extracts of December 2026 | Open Database License (ODbL) 1.0 |
+| What                                                | Source                                                 | Licence                          |
+| --------------------------------------------------- | ------------------------------------------------------ | -------------------------------- |
+| Ridges, faces, altitudes                            | IGN, RGE ALTI®, read in December 2026                  | Licence Ouverte 2.0 (Etalab)     |
+| Forest                                              | IGN, CoSIA                                             | Licence Ouverte 2.0 (Etalab)     |
+| Waterfall of Gavarnie                               | IGN, BD TOPO®                                          | Licence Ouverte 2.0 (Etalab)     |
+| Ski runs (`runs` of the header, in `la-clusaz.bin`) | © OpenStreetMap contributors, extract of December 2026 | Open Database License (ODbL) 1.0 |
 
 The runs are the ways `piste:type=downhill` of OpenStreetMap, without those OpenStreetMap calls `freeride` or `extreme`, projected on the drawing with their altitude, hidden where the mountain hides them and thinned to a third of a point. This derived database is offered under the ODbL 1.0 too: <https://opendatacommons.org/licenses/odbl/1-0/>.
 
-The four other mountains have no runs: from their point of view, none can be seen.
+The other mountains have no runs: from the point of view of four of them none can be seen, and at Le Mont-Dore, which the snow model does not cover, no snow would ever show them.
 
 The village, the firs, the fence and the tree of the foreground are drawn by the code and come from no map.

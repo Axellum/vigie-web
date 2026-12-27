@@ -21,26 +21,30 @@ function sunLongitude(t: number): number {
 	const g = (357.529 + 0.98560028 * d) * RAD;
 	return 280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
 }
-/** Where a point of the ecliptic stands in the sky of a place. */
-function above(lat: number, lon: number, t: number, longitude: number): Position {
+/** Where a point of the sky, by its longitude along the ecliptic and its distance from it, stands above a place. */
+function above(lat: number, lon: number, t: number, longitude: number, latitude = 0): Position {
 	const d = daysSince2000(t),
 		L = longitude * RAD,
+		B = latitude * RAD,
 		tilt = (23.439 - 0.00000036 * d) * RAD,
 		phi = lat * RAD;
-	const ra = Math.atan2(Math.cos(tilt) * Math.sin(L), Math.cos(L)),
-		dec = Math.asin(Math.sin(tilt) * Math.sin(L));
+	const ra = Math.atan2(Math.cos(tilt) * Math.sin(L) - Math.sin(tilt) * Math.tan(B), Math.cos(L)),
+		dec = Math.asin(Math.cos(tilt) * Math.sin(B) + Math.sin(tilt) * Math.cos(B) * Math.sin(L));
 	const H = (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + lon) * RAD - ra;
 	const height = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
 	const azimuth = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(phi) - Math.sin(phi) * Math.cos(H));
 	return { azimuth: (azimuth / RAD + 360) % 360, height: height / RAD };
 }
 export const sunAt = (lat: number, lon: number, t: number): Position => above(lat, lon, t, sunLongitude(t));
-/**
- * The moon, taken on the ecliptic (it leaves it by 5° at most: plenty for a drawing), and its phase: 0 new, 0.5 full, 1 new again.
- */
+/** The radius of the Earth, km. */
+const EARTH_KM = 6378;
+/** The moon as the place sees it, and its phase: 0 new, 0.5 full, 1 new again. */
 export function moonAt(lat: number, lon: number, t: number): Position & { phase: number } {
-	const { elongation } = moonSun(t);
-	return { ...above(lat, lon, t, sunLongitude(t) + elongation), phase: elongation / 360 };
+	const { elongation, moonKm, moonLatitude } = moonSun(t);
+	const p = above(lat, lon, t, sunLongitude(t) + elongation, moonLatitude);
+	// It is near: seen from the ground and not from the centre of the Earth, it stands up to 1° lower.
+	const lower = Math.asin(EARTH_KM / moonKm) * Math.cos(p.height * RAD);
+	return { azimuth: p.azimuth, height: p.height - lower / RAD, phase: elongation / 360 };
 }
 
 /** The weather of a scene. `known` false: the forecast says nothing of the sky of that hour, and the page says so in words. */

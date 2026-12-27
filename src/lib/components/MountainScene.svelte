@@ -75,12 +75,26 @@
 
 	const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 	const shortDay = (d: string) => (d === today ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : f.day(d));
+	/**
+	 * What the radar sees falling now, where the forecast of the hour under way has nothing: it goes before it, in the drawing and in
+	 * its words. Without any hour the page says that this sky says nothing: it holds to it.
+	 */
+	const falling = $derived.by(() => {
+		if (!drawn || !underWay || !w || measuredNow(w.rain, now) !== true) return null;
+		const { rain, snow } = weatherOf(hour);
+		return rain || snow ? null : snowAt(w, now) ? 'snow' : 'rain';
+	});
+	const skyOf = (i: number) => {
+		if (i === cursor && falling) return tr(falling === 'snow' ? 'towns.snowNow' : 'towns.rainNow');
+		const h = hours[i];
+		return h ? (hourSky(lang, h) ?? tr('mountain.scene.noSky')) : tr('day.noHour');
+	};
 	const wordsOf = (i: number) => {
 		const h = hours[i],
 			t = start + i * 3600;
 		return [
 			`${cap(shortDay(dateAt(t, offsetS)))} ${f.hour(t, offsetS)}`,
-			h ? hourSky(lang, h) : tr('day.noHour'),
+			skyOf(i),
 			h?.tempC != null ? f.temp(h.tempC) : null,
 			h?.mm != null && h.mm >= WET ? mmWords(lang, h.mm) : null,
 			h?.windKmh != null ? tr('mountain.wind', { v: f.wind(h.windKmh) }) : null
@@ -94,14 +108,14 @@
 	const metres = (v: number) => f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area));
 	/** The runs go with the snow, and their credit with them. */
-	const runs = $derived(scene.runs && typeof snow === 'number');
+	const runs = $derived(scene.runs && typeof snow === 'object');
 	const snowLine = $derived(
-		snow === 'unknown'
-			? tr('mountain.scene.snowUnknown')
+		snow === 'unknown' || snow === 'uncovered'
+			? tr(`mountain.scene.${snow === 'unknown' ? 'snowUnknown' : 'snowUncovered'}`)
 			: [
 					snow === 'none'
 						? tr('mountain.scene.snowNone')
-						: tr('mountain.scene.snowFrom', { m: metres(snow) }),
+						: tr(`mountain.scene.${snow.atFoot ? 'snowFoot' : 'snowFrom'}`, { m: metres(snow.fromM) }),
 					model
 				]
 					.filter((x) => x != null)
@@ -114,13 +128,14 @@
 		if (waiting || !now) return null;
 		const t = underWay || !w ? Math.floor(now / 600) * 600 : start + cursor * 3600 + 1800;
 		let weather = weatherOf(hour);
-		// The rain the radar sees goes before the forecast of the hour in progress, as in the words of the page. Without any hour
-		// the page says that this sky says nothing: it holds to it.
-		if (drawn && underWay && w && measuredNow(w.rain, now) === true && !weather.rain && !weather.snow) {
-			const mm = Math.max(0.5, w.rain?.radarMmH ?? 0);
-			weather = { ...weather, known: true, cloud: 0.95, ...(snowAt(w, now) ? { snow: mm } : { rain: mm }) };
-		}
-		return { t, offsetS, weather, snowFromM: typeof snow === 'number' ? snow : null };
+		if (falling)
+			weather = {
+				...weather,
+				known: true,
+				cloud: 0.95,
+				[falling]: Math.max(0.5, w?.rain?.radarMmH ?? 0)
+			};
+		return { t, offsetS, weather, snowFromM: typeof snow === 'object' ? snow.drawnFromM : null };
 	});
 
 	let canvas = $state<HTMLCanvasElement>();
@@ -195,7 +210,11 @@
 				{#if drawn}
 					{@const [when, ...rest] = wordsOf(cursor)}
 					<span class="icon" aria-hidden="true"
-						>{@html iconSvg(P, atNight(wmoKind(hour?.code), hour?.isDay ?? true), 40)}</span
+						>{@html iconSvg(
+							P,
+							atNight(wmoKind(falling ? (falling === 'snow' ? 73 : 63) : hour?.code), hour?.isDay ?? true),
+							40
+						)}</span
 					>
 					<p>
 						<b>{when}</b>
