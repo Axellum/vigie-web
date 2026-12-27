@@ -7,6 +7,7 @@ import {
 	loupeSegments,
 	loupeT,
 	loupeX,
+	lowTop,
 	nearestChoice,
 	nightsOf,
 	rainHeight,
@@ -240,5 +241,22 @@ describe('one low a night and one high a day', () => {
 		expect([lowOf(day({ nightLow, dayHigh })), highOf(day({ nightLow, dayHigh }))]).toEqual([0.4, 9]);
 		expect(lowOf(day({ nightLow: { ...nightLow, whole: false } }))).toBe(2);
 		expect([lowOf(day()), highOf(day())]).toEqual([2, 9]);
+	});
+});
+
+describe('lowTop', () => {
+	const through = [-2, 6];
+	it('puts a low written across the line of 0° just under it', () => {
+		expect(lowTop(through, 50, 3, 42, 12)).toBe(52);
+		// From the one that touches it by its foot to the one that touches it by its top.
+		expect(lowTop(through, 50, 3, 37, 12)).toBe(52);
+		expect(lowTop(through, 50, 3, 51, 12)).toBe(52);
+	});
+	it('leaves alone a low clear of the line, a low of the frost, and any low where there is no line', () => {
+		expect(lowTop(through, 50, 8, 36, 12)).toBe(36);
+		expect(lowTop(through, 50, 0, 52, 12)).toBe(52);
+		expect(lowTop(through, 50, -1, 45, 12)).toBe(45);
+		expect(lowTop([1, 6], 50, 3, 42, 12)).toBe(42);
+		expect(lowTop([-3, 0], 50, 0, 42, 12)).toBe(42);
 	});
 });

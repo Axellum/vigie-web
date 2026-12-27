@@ -38,7 +38,6 @@ import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HeightUnit
 import fr.auxfilsdesidees.vigie.data.HomeBlock
-import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.TempUnit
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -59,7 +58,7 @@ internal const val SOURCE_CODE_URL = "https://github.com/Axellum/vigie-web"
 internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHomeLook: () -> Unit, onAppearance: () -> Unit, onPages: () -> Unit, onAlerts: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
   val app by viewModel.app.collectAsStateWithLifecycle()
-  val look by HomeLookStore.of(context).look.collectAsStateWithLifecycle()
+  val look = lookAt(app.choices.currentPlace)
   val colors by AppColorsStore.of(context).colors.collectAsStateWithLifecycle()
   val store = AppSettingsStore.of(context)
   val settings by store.settings.collectAsStateWithLifecycle()

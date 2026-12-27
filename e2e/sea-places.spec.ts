@@ -348,6 +348,18 @@ test('when the catalogue does not answer, the page says so and invents no place'
 	await expect(page.locator('ul.places')).toHaveCount(0);
 });
 
+test('a bathing site whose waves alone are unknown has the tide, and says why it has no waves', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	await page.goto('/sea/places/bathing-bon-secours-0000');
+	await expect(page.locator('.calm')).toContainText('Pas de vagues ici');
+	await expect(page.locator('.calm')).toContainText('La marée, elle, y entre');
+	await expect(page.getByRole('heading', { level: 2, name: /marée/i })).toHaveCount(1);
+	await expect(page.locator('section.answer')).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test('a bathing site of a marine lake has neither the tide nor the surf of the ocean beside it, and says why', async ({
 	page
 }) => {

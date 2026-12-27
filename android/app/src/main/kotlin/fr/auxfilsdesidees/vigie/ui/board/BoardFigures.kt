@@ -24,9 +24,9 @@ internal fun labelTopsOf(pts: List<Offset>, widths: List<Float>, above: Float): 
 /**
  * The labels of the tops and bottoms in the window of [f], in the order of the hours: each at its hour, brought back into the
  * strip ([width] wide), and not kept when it would overlap one already placed (its dot goes too). A top's label is above the
- * curve, [above] over its point, a bottom's 7 px under it. [measure]: the width of a label, and whether it is a top.
+ * curve, [above] over its point, a bottom's 7 px under it, or under the line of 0 °C at [zero] ([lowTop]). [measure]: the width of a label, and whether it is a top.
  */
-internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Float, above: Float, measure: (String, Boolean) -> Float): List<PlacedTurn> {
+internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Float, above: Float, zero: Float? = null, measure: (String, Boolean) -> Float): List<PlacedTurn> {
   val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
   val all = f.s.hours
   val wanted =
@@ -38,7 +38,7 @@ internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Floa
   val boxes =
     wanted.map { (t, h, at) ->
       val w = measure(Units.deg(h.c), t.peak)
-      if (t.peak) DayCurve.Box(at.x - w / 2, at.y - above, w, peak * 1.2f) else DayCurve.Box(at.x - w / 2, at.y + 7, w, bottom * 1.2f)
+      if (t.peak) DayCurve.Box(at.x - w / 2, at.y - above, w, peak * 1.2f) else DayCurve.Box(at.x - w / 2, lowTop(h.c, at.y + 7, bottom * 1.2f, zero), w, bottom * 1.2f)
     }
   val placed = DayCurve.placeLabels(boxes, 0f, width)
   return wanted.mapIndexedNotNull { i, (t, h, at) -> placed[i]?.let { PlacedTurn(t.peak, at, it, Units.deg(h.c), h.c) } }
@@ -46,9 +46,9 @@ internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Floa
 
 /**
  * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the same figures as [placeTurnsOf], each inside the
- * column of the day its hour is in; one not kept when it would overlap one already placed. [measure] as [placeTurnsOf].
+ * column of the day its hour is in; one not kept when it would overlap one already placed. [zero] and [measure] as [placeTurnsOf].
  */
-internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Float, measure: (String, Boolean) -> Float): List<PlacedTurn> {
+internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Float, zero: Float? = null, measure: (String, Boolean) -> Float): List<PlacedTurn> {
   val out = ArrayList<PlacedTurn>()
   val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
   for (t in f.s.turns) {
@@ -59,7 +59,7 @@ internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Floa
     val w = measure(text, t.peak)
     val at = f.points[i]
     val x = (at.x - w / 2).coerceIn(f.cw * j + 2, maxOf(f.cw * j + 2, f.cw * (j + 1) - 2 - w))
-    val box = DayCurve.Box(x, if (t.peak) at.y - above else at.y + 7, w, (if (t.peak) peak else bottom) * 1.2f)
+    val box = DayCurve.Box(x, if (t.peak) at.y - above else lowTop(h.c, at.y + 7, bottom * 1.2f, zero), w, (if (t.peak) peak else bottom) * 1.2f)
     if (out.none { it.box.overlaps(box) }) out += PlacedTurn(t.peak, at, box, text, h.c)
   }
   return out
@@ -67,13 +67,19 @@ internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Floa
 
 /**
  * The boxes of the figures of the days the curve does not reach (from [nc] on): the highest [above] over its point, [peak] tall,
- * the lowest [down] under its point, [bottom] tall, in the middle of the column of its day ([cw] wide).
+ * the lowest [down] under its point, or under the line of 0 °C at [zero] ([lowTop]), [bottom] tall, in the middle of the column of its day ([cw] wide).
  */
-internal fun dayFigureBoxes(days: List<HomeBoard.DayColumn>, nc: Int, cw: Float, yOf: (Double) -> Float, peak: Float, bottom: Float, above: Float, down: Float = 7f): List<DayCurve.Box> =
+internal fun dayFigureBoxes(days: List<HomeBoard.DayColumn>, nc: Int, cw: Float, yOf: (Double) -> Float, peak: Float, bottom: Float, above: Float, down: Float = 7f, zero: Float? = null): List<DayCurve.Box> =
   days.withIndex().drop(nc).flatMap { (i, d) ->
     val x = cw * (i + 0.5f)
-    listOf(figureBox(Units.deg(d.tmax), peak, x, yOf(d.tmax) - above), figureBox(Units.deg(d.tmin), bottom, x, yOf(d.tmin) + down))
+    listOf(figureBox(Units.deg(d.tmax), peak, x, yOf(d.tmax) - above), figureBox(Units.deg(d.tmin), bottom, x, lowTop(d.tmin, yOf(d.tmin) + down, bottom * 1.2f, zero)))
   }
+
+/** Every temperature the curves of the days go through: the hours of the curve ([f]), the highs and lows of the days it does not reach. */
+private fun daysValues(f: CurveFrame?, days: List<HomeBoard.DayColumn>): List<Double> = f?.hours.orEmpty().map { it.c } + days.drop(f?.cols ?: 0).flatMap { listOf(it.tmax, it.tmin) }
+
+/** Where the line of 0 °C of the days is ([daysFreeze]); null where the curves do not go through it. */
+internal fun daysZero(f: CurveFrame?, days: List<HomeBoard.DayColumn>, yOf: (Double) -> Float): Float? = if (crosses0(daysValues(f, days))) yOf(0.0) else null
 
 /**
  * The line of 0 °C of the days ([freezeLayout]), [w] wide: through the hours of the curve ([f]) and the highs and lows of the days
@@ -81,9 +87,7 @@ internal fun dayFigureBoxes(days: List<HomeBoard.DayColumn>, nc: Int, cw: Float,
  * the other days ([dayFigureBoxes]).
  */
 internal fun daysFreeze(f: CurveFrame?, days: List<HomeBoard.DayColumn>, cw: Float, w: Float, yOf: (Double) -> Float, placed: List<PlacedTurn>, peak: Float, bottom: Float, above: Float, down: Float = 7f): FreezeLayout? {
-  val nc = f?.cols ?: 0
-  val vals = f?.hours.orEmpty().map { it.c } + days.drop(nc).flatMap { listOf(it.tmax, it.tmin) }
-  return freezeLayout(vals, yOf(0.0), w, placed.map { it.box } + dayFigureBoxes(days, nc, cw, yOf, peak, bottom, above, down))
+  return freezeLayout(daysValues(f, days), yOf(0.0), w, placed.map { it.box } + dayFigureBoxes(days, f?.cols ?: 0, cw, yOf, peak, bottom, above, down, daysZero(f, days, yOf)))
 }
 
 /**
@@ -190,7 +194,8 @@ internal fun dayFigures(
   width: (String, Boolean) -> Float,
 ): DayFigures {
   val nc = frame?.cols ?: 0
-  val placed = frame?.let { placeTurnsOf(it, w, peak, bottom, above, width) }.orEmpty()
+  val zero = if (freeze) daysZero(frame, days, yOf) else null
+  val placed = frame?.let { placeTurnsOf(it, w, peak, bottom, above, zero, width) }.orEmpty()
   val grounds = FigureGrounds(pal, frame)
   fun inkOf(t: Double, x: Float, y: Float, under: Boolean): Color = ink?.invoke(t, x, y, grounds.sets(t, x, y, under)) ?: pal.temperature(t)
   val out = ArrayList<Figure>()
@@ -198,7 +203,7 @@ internal fun dayFigures(
     if (i < nc) return@forEachIndexed
     val x = cw * (i + 0.5f)
     val hi = yOf(d.tmax) - above
-    val lo = yOf(d.tmin) + 7
+    val lo = lowTop(d.tmin, yOf(d.tmin) + 7, bottom * 1.2f, zero)
     out += Figure(Units.deg(d.tmax), d.tmax, x, hi, peak, true, inkOf(d.tmax, x, hi + peak * 0.6f, false), Offset(x, yOf(d.tmax)))
     out += Figure(Units.deg(d.tmin), d.tmin, x, lo, bottom, false, inkOf(d.tmin, x, lo + bottom * 0.6f, false), Offset(x, yOf(d.tmin)))
   }

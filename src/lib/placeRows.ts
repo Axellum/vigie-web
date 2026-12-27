@@ -23,6 +23,7 @@ import { highestOf, levelLabel, sargassumColour } from './sargassum';
 import { warningLabel } from './sentence';
 import { sky, activityWords, type Aurora } from './sky';
 import { tideReading } from './tides';
+import { highOf, lowOf } from './timeLoupe';
 import { pickText } from './transform';
 import type { Level } from './types';
 import { skyLabel } from './weather';
@@ -123,6 +124,7 @@ export type RowsInput = Pick<
 	| 'marine'
 	| 'withSea'
 	| 'shore'
+	| 'tideHolds'
 	| 'tideShown'
 	| 'seaPending'
 	| 'seaFailed'
@@ -347,7 +349,9 @@ function weather(s: RowsInput): RowAnswer {
 	if (!w) return weatherFailed(s) ? failed(lang) : PENDING;
 	const note = w.stale ? t(lang, 'row.stale') : undefined;
 	const today = w.daily.find((d) => d.date === dateAt(s.now, w.utcOffsetS));
-	const temps = [today?.tminC, today?.tmaxC].filter((v) => v != null).map((v) => degrees(s, v));
+	const temps = (today ? [lowOf(today), highOf(today)] : [])
+		.filter((v) => v != null)
+		.map((v) => degrees(s, v));
 	const code = (temps.length ? today?.code : null) ?? w.current?.code ?? null;
 	const text = join([
 		code != null && skyLabel(lang, code),
@@ -420,7 +424,7 @@ function sea(s: RowsInput): RowAnswer | null {
 
 function tide(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
-	if (s.shore === 'calm') return null;
+	if (s.shore === 'calm' && !s.tideHolds) return null;
 	if (s.shore === 'failed') return failed(lang);
 	const curve = s.tideShown;
 	if (curve) {

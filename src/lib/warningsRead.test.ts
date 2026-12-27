@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { warningsFromApi } from './transform';
 import type { Coverage } from './types';
-import { unread, warningsRead, WARNINGS_SOURCE_MAX_AGE_S } from './warningsRead';
+import { oldCopy, unread, warningsRead, WARNINGS_SOURCE_MAX_AGE_S } from './warningsRead';
 
 const source = (name: string, status: string, fetchedAgeS: number | null = null): Coverage => ({
 	source: name,
@@ -32,6 +32,15 @@ describe('whether the warnings of a country were read', () => {
 		// A country with no other source: they are its warnings.
 		expect(warningsRead([source('tsunami', 'ok', 30)])).toBe(true);
 		expect(warningsRead([source('tsunami', 'unavailable')])).toBe(false);
+	});
+
+	it('tells an old copy of the weather service of Norway, though its floods and avalanches were just read', () => {
+		const norway = (sourceId: string, status: string, ageS: number) => ({
+			...source('swic', status, ageS),
+			sourceId
+		});
+		expect(oldCopy([norway('no-met-en', 'stale', 10 * 3600), norway('no-nve-xx', 'ok', 30)])).toBe(true);
+		expect(oldCopy([norway('no-met-en', 'stale', 3600), norway('no-nve-xx', 'ok', 30)])).toBe(false);
 	});
 
 	it('wants the weather service of Norway, not only the one of its floods and avalanches', () => {

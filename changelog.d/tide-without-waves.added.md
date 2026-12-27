@@ -1,0 +1,1 @@
+- Near me, home page, shared screens and the pages of a beach and of its commune: the tide is back at a beach whose waves alone are unknown, when the sea joins it widely (Saint-Malo within the walls, Douarnenez, Saint-Jean-de-Luz). The waves stay hidden there, and the page says why. The list comes from the API (`tide_without_waves`); with an older API nothing changes.

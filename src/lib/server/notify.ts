@@ -25,7 +25,7 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
-import { unreadSingles, WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
+import { oldCopy, unreadSingles, WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
 import { deliverToAppDevice } from './appDevices';
 import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
@@ -183,8 +183,7 @@ export function warningAlerts(
 	const sinceS = ageS(data.generated, now, allowStaleSnapshot);
 	// The site's own copy ages too, the API being away: what it says of its sources is as old as it is.
 	const old = (source: string) =>
-		sinceS > WARNINGS_SOURCE_MAX_AGE_S ||
-		!warningsRead(
+		oldCopy(
 			data.coverage?.filter((c) => c.source === source),
 			sinceS
 		);

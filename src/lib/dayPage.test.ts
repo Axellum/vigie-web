@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	bandFigures,
 	columnOf,
 	dayExtremes,
 	dayHref,
@@ -378,6 +379,19 @@ describe('the days and the hours of a page', () => {
 		expect(stripHours(served, t).every(Boolean)).toBe(true);
 		expect(dayExtremes(served, '2026-11-24', now, off)).toEqual({ lo: 8, hi: 8 });
 		expect(dayExtremes(served, '2026-11-25', now, off)).toBeNull();
+	});
+
+	it('says in the band the low of the night, as the home page, else that of the 24 hours', () => {
+		const day = { tminC: 1, tmaxC: 14 } as Parameters<typeof bandFigures>[0] & object;
+		const told = (whole: boolean) => ({
+			...day,
+			nightLow: { c: 10, t: 0, whole },
+			dayHigh: { c: 13, t: 1, whole }
+		});
+		expect(bandFigures(told(true), { lo: 7, hi: 13.5 })).toEqual({ lo: 10, hi: 13 });
+		expect(bandFigures(told(false), { lo: 7, hi: 13.5 })).toEqual({ lo: 7, hi: 13.5 });
+		expect(bandFigures(day, null)).toEqual({ lo: 1, hi: 14 });
+		expect(bandFigures(undefined, null)).toEqual({ lo: null, hi: null });
 	});
 
 	it('says the wind of the day only when an hour lacks its own, never under an hour', () => {
