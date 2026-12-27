@@ -46,7 +46,9 @@ test('Gourette: cooler than yesterday, and a station lower than the place says s
 	await expect(card.getByTestId('analysis-days')).toContainText('4° cooler than yesterday', {
 		timeout: 15_000
 	});
-	await expect(card.getByTestId('analysis-season')).toContainText('Cooler than normal');
+	const season = card.getByTestId('analysis-season');
+	await expect(season).toContainText('Cooler than normal');
+	await expect(season).toContainText(/Normals of Gavarnie, \d+ km away\./);
 	// The normals are those of another station: no word nor share of the month from them.
 	const rain = card.getByTestId('analysis-rain');
 	await expect(rain).toContainText('in ten days');

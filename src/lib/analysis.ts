@@ -46,6 +46,8 @@ export function season(value: Shown, tmax: number | null, tmin: number | null): 
 }
 
 export interface ClimateRecent {
+	/** No station within `RAIN_MAX_KM`, or one whose last days are not published. */
+	status: 'available' | 'no_recent_data' | 'outside_coverage';
 	station: { id: string; name: string; altitudeM: number; distanceKm: number } | null;
 	/** From the oldest to the most recent; a day or a rain the station did not give is not there, or null. */
 	days: { date: string; rainMm: number | null }[];
@@ -57,14 +59,15 @@ const obj = (v: unknown): Record<string, unknown> =>
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-/** Parse `GET /v1/climate/recent`; null only for a malformed answer, or one that says the source could not be read. */
+/** Parse `GET /v1/climate/recent`; null for a malformed answer, or one that says the source could not be read. */
 export function climateRecentFromApi(raw: unknown): ClimateRecent | null {
 	const r = obj(raw);
 	const status = str(r.status);
-	if (!status || status === 'unavailable') return null;
+	if (status !== 'available' && status !== 'no_recent_data' && status !== 'outside_coverage') return null;
 	const s = obj(r.station);
 	const [id, name, altitudeM, distanceKm] = [str(s.id), str(s.name), num(s.altitude_m), num(s.distance_km)];
 	return {
+		status,
 		station:
 			status === 'available' && id && name && altitudeM != null && distanceKm != null
 				? { id, name, altitudeM, distanceKm }
@@ -106,32 +109,36 @@ export interface RecentRain {
 const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / (DAY_S * 1000));
 const isoOf = (day: number) => new Date(day * DAY_S * 1000).toISOString().slice(0, 10);
 
+/** Why no rain is shown: no station near enough, one at another height, one without a recent day, a place whose height is not known. */
+export type NoRain = 'an.noStation' | 'an.otherHeight' | 'an.noRecentDay' | 'an.noHeight';
+
 /**
- * The rain of the last ten days at the nearest station. `null`: no station near enough, not far above or under the place, with a recent
- * day. The word is a rule of Vigie: the ten days against a third of the month's normal, under a half « dry », over one and a half
+ * The rain of the last ten days at the nearest station, or why it is not shown (`NoRain`). The word is a rule of Vigie: the ten days against a third of the month's normal, under a half « dry », over one and a half
  * « wet »; and never on days that are missing, nor « wet » under 20 mm (a third of a Mediterranean July is 2 mm).
  */
 export function recentRain(
-	recent: ClimateRecent | null,
+	recent: ClimateRecent,
 	climate: Shown | null,
 	elevationM: number | null | undefined,
 	now: number
-): RecentRain | null {
-	const station = recent?.station;
-	const last = recent?.days.at(-1);
-	if (!recent || !station || !last) return null;
-	if (station.distanceKm > RAIN_MAX_KM) return null;
-	const aboveM = elevationM == null ? 0 : Math.round((station.altitudeM - elevationM) / 10) * 10;
-	if (Math.abs(aboveM) > RAIN_MAX_M) return null;
+): RecentRain | NoRain {
+	const { station } = recent;
+	const last = recent.days.at(-1);
+	if (recent.status === 'no_recent_data') return 'an.noRecentDay';
+	if (!station || station.distanceKm > RAIN_MAX_KM) return 'an.noStation';
+	if (elevationM == null) return 'an.noHeight';
+	const aboveM = Math.round((station.altitudeM - elevationM) / 10) * 10;
+	if (Math.abs(aboveM) > RAIN_MAX_M) return 'an.otherHeight';
+	if (!last) return 'an.noRecentDay';
 	const end = dayNumber(last.date);
-	if (Math.floor(now / DAY_S) - end > RAIN_MAX_AGE_DAYS) return null;
+	if (Math.floor(now / DAY_S) - end > RAIN_MAX_AGE_DAYS) return 'an.noRecentDay';
 	const byDate = new Map(recent.days.map((d) => [d.date, d.rainMm]));
 	const days = Array.from({ length: RAIN_DAYS }, (_, i) => {
 		const date = isoOf(end - RAIN_DAYS + 1 + i);
 		return { date, rainMm: byDate.get(date) ?? null };
 	});
 	const rains = days.flatMap((d) => (d.rainMm == null ? [] : [d.rainMm]));
-	if (!rains.length) return null;
+	if (!rains.length) return 'an.noRecentDay';
 	const totalMm = rains.reduce((sum, mm) => sum + mm, 0);
 	const normal = climate?.station?.id === station.id ? climate.normals.rain.value : null;
 	const share = normal ? totalMm / normal : null;

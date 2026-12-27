@@ -121,9 +121,14 @@
 		})();
 		return () => abort.abort();
 	});
-	const rain = $derived(
-		read?.status === 'ok' ? recentRain(read.value, s.climate, s.w?.elevationM, s.now) : null
+	// Not before the weather is read: it gives the height of the place.
+	const answer = $derived(
+		read?.status === 'ok' && read.value && s.w
+			? recentRain(read.value, s.climate, s.w.elevationM, s.now)
+			: null
 	);
+	const rain = $derived(typeof answer === 'string' ? null : answer);
+	const place = (name: string) => stationName(name).replace(/ \(\w+\)$/, '');
 	const most = $derived(rain ? Math.max(...rain.days.map((d) => d.rainMm ?? 0), 5) : 0);
 	const mm = $derived(rain ? f.unit(rain.totalMm, 'mm', rain.totalMm < 10 ? 1 : 0) : '');
 	const dayOfMonth = (iso: string) => Number(iso.slice(8));
@@ -206,7 +211,13 @@
 				<text class="word" x={gauge.mid} y="76">{tr('an.normal')}</text>
 				<text class="tick end" x={W - 6} y="76">{tr('an.hotRecord')}</text>
 			</svg>
-			{#if day?.mostly}<p class="foot">{tr(day.mostly)}</p>{/if}
+			<p class="foot">
+				{#if day?.mostly}{tr(day.mostly)}.{/if}
+				{#if s.climate.station}{tr('an.seasonStation', {
+						name: place(s.climate.station.name),
+						km: f.km(s.climate.station.distanceKm)
+					})}{/if}
+			</p>
 		</section>
 	{/if}
 
@@ -265,20 +276,20 @@
 								: 'an.rainStationBelow',
 						{
 							m: Math.abs(rain.aboveM ?? 0),
-							name: stationName(rain.station.name).replace(/ \(\w+\)$/, ''),
+							name: place(rain.station.name),
 							km: f.km(rain.station.distanceKm)
 						}
 					)}
 				</p>
-			{:else if read.status === 'loading'}
-				<p class="foot">{tr('an.loading')}</p>
-			{:else if read.status === 'error'}
-				<p class="foot">{tr('an.rainFailed')}</p>
-			{:else}
+			{:else if typeof answer === 'string'}
 				<div class="none">
 					<span class="ring" aria-hidden="true">?</span>
-					<p><b>{tr('an.noAnswer')}</b><span class="foot">{tr('an.noStation')}</span></p>
+					<p><b>{tr('an.noAnswer')}</b><span class="foot">{tr(answer)}</span></p>
 				</div>
+			{:else if read.status === 'loading' || (read.status === 'ok' && s.weather?.status === 'loading')}
+				<p class="foot">{tr('an.loading')}</p>
+			{:else}
+				<p class="foot">{tr('an.rainFailed')}</p>
 			{/if}
 		</section>
 	{/if}

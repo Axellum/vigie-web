@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { climateRecentFromApi, recentRain, season, shareKey, twoDays, twoDaysKey } from './analysis';
+import {
+	climateRecentFromApi,
+	recentRain,
+	season,
+	shareKey,
+	twoDays,
+	twoDaysKey,
+	type RecentRain
+} from './analysis';
 import { climateFromApi, climateShown } from './climate';
 import { pointFromApi } from './transform';
 
@@ -55,13 +63,17 @@ describe('the season', () => {
 
 describe('the rain of the last days', () => {
 	const at = normals('hossegor');
+	const shown = (r: RecentRain | string) => {
+		if (typeof r === 'string') throw new Error(r);
+		return r;
+	};
 	const rain = (days: { date: string; rainMm: number | null }[], extra = {}) =>
 		recentRain({ ...recent('hossegor'), days, ...extra }, at, 10, NOON);
 	const days = (mm: (i: number) => number | null) =>
 		Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${16 + i}`, rainMm: mm(i) }));
 
 	it('adds up ten days, against the month of the same station', () => {
-		const r = recentRain(recent('hossegor'), at, 10, NOON)!;
+		const r = shown(recentRain(recent('hossegor'), at, 10, NOON));
 		expect(r.totalMm).toBeCloseTo(79.3);
 		expect([r.known, r.word, shareKey(r.share), r.aboveM]).toEqual([
 			10,
@@ -76,16 +88,16 @@ describe('the rain of the last days', () => {
 		[4, 'an.rainUsual'],
 		[8, 'an.rainWet']
 	])('calls ten days of %s mm %s', (mm, word) => {
-		expect(rain(days(() => mm))?.word).toBe(word);
+		expect(shown(rain(days(() => mm))).word).toBe(word);
 	});
 	it('never calls a little rain of a dry month « wet »', () => {
 		const dry = { ...at, normals: { ...at.normals, rain: { value: 6, period: null } } };
-		expect(recentRain({ ...recent('hossegor'), days: days(() => 1) }, dry, 10, NOON)?.word).toBe(
+		expect(shown(recentRain({ ...recent('hossegor'), days: days(() => 1) }, dry, 10, NOON)).word).toBe(
 			'an.rainUsual'
 		);
 	});
 	it('does not take a missing day for a dry one', () => {
-		const r = rain(days((i) => (i < 2 ? null : 0)).filter((_, i) => i !== 5))!;
+		const r = shown(rain(days((i) => (i < 2 ? null : 0)).filter((_, i) => i !== 5)));
 		expect([r.known, r.word]).toEqual([7, null]);
 		expect(r.days).toHaveLength(10);
 		expect(r.days[5]).toEqual({ date: '2026-12-21', rainMm: null });
@@ -97,25 +109,28 @@ describe('the rain of the last days', () => {
 				days(() => 1),
 				{ station: { ...station, distanceKm: 26 } }
 			)
-		).toBeNull();
+		).toBe('an.noStation');
 		expect(
 			rain(
 				days(() => 1),
 				{ station: { ...station, altitudeM: 520 } }
 			)
-		).toBeNull();
-		expect(recentRain(recent('hossegor'), at, 10, NOON + 3 * 86_400)).toBeNull();
-		expect(recentRain(null, at, 10, NOON)).toBeNull();
+		).toBe('an.otherHeight');
+		expect(recentRain(recent('hossegor'), at, 10, NOON + 3 * 86_400)).toBe('an.noRecentDay');
+		expect(rain([])).toBe('an.noRecentDay');
+		expect(rain(days(() => null))).toBe('an.noRecentDay');
+		// A place whose height is not known is not given the rain of a station that may stand far above it.
+		expect(recentRain(recent('hossegor'), at, null, NOON)).toBe('an.noHeight');
 	});
 	it('says the height of a station well under the place, and sets nothing against the month of another', () => {
-		const r = recentRain(recent('gourette'), normals('gourette'), 1400, NOON)!;
+		const r = shown(recentRain(recent('gourette'), normals('gourette'), 1400, NOON));
 		expect([r.aboveM, r.share, r.word, shareKey(r.share)]).toEqual([-380, null, null, 'an.rainTotal']);
 	});
 	it('reads an answer without a station, and refuses one that failed', () => {
-		expect(climateRecentFromApi({ status: 'no_recent_data', days: [] })).toMatchObject({
-			station: null,
-			days: []
-		});
+		const why = (status: string) => recentRain(climateRecentFromApi({ status, days: [] })!, at, 10, NOON);
+		expect(why('no_recent_data')).toBe('an.noRecentDay');
+		expect(why('outside_coverage')).toBe('an.noStation');
+		expect(climateRecentFromApi({ status: 'not_configured' })).toBeNull();
 		expect(climateRecentFromApi({ status: 'unavailable' })).toBeNull();
 		expect(climateRecentFromApi('no')).toBeNull();
 	});
