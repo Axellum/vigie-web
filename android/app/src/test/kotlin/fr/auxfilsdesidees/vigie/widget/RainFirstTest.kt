@@ -206,6 +206,27 @@ class RainFirstTest {
     assertEquals(listOf("Au sec pendant", "1 h", "au moins"), RainFirst.rain(view(rates(), count = 0)).words())
   }
 
+  /** The view with the chance of rain of some hours, counted from the hour under way. */
+  private fun BoardWidget.View.likely(vararg pct: Pair<Int, Double>) =
+    copy(point = point.copy(hours = point.hours.mapIndexed { i, h -> h.copy(rainProbabilityPct = pct.toMap()[i]) }))
+
+  @Test
+  fun `a dry spell ends where rain is likely, though it has no amount`() {
+    assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie possible"), RainFirst.rain(view(rates()).likely(3 to 77.0)).words())
+    assertEquals(listOf("Au sec pendant", "2 jours", "selon la prévision"), RainFirst.rain(view(rates()).likely(3 to 49.0)).words())
+    assertEquals(listOf("Au sec jusqu’à", "demain", "vers 10 h, pluie possible"), RainFirst.rain(view(rates()).likely(19 to 60.0)).words())
+    // Before a rain with an amount too: its bars stay.
+    val before = RainFirst.rain(view(rates(), rainAt = 6..7).likely(3 to 77.0))
+    assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie possible"), before.words())
+    assertTrue(before.bars.any { it > 0 })
+    // The radar is believed for its hour; without it, rain is likely from now on.
+    assertEquals(listOf("Au sec pendant", "2 jours", "selon la prévision"), RainFirst.rain(view(rates()).likely(0 to 90.0)).words())
+    val now = RainFirst.rain(view(null).likely(0 to 90.0))
+    assertEquals(listOf("Pluie possible", "90 %", "jusqu’à 16 h"), now.words())
+    assertEquals("Pluie", now.short)
+    assertEquals(listOf("Pluie possible", "90 %", "puis pluie vers 16 h"), RainFirst.rain(view(null, rainAt = 1..2).likely(0 to 90.0)).words())
+  }
+
   @Test
   fun `without a radar the forecast answers, never to the minute`() {
     assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie"), RainFirst.rain(view(null, rainAt = 3..4)).words())

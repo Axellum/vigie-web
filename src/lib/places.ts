@@ -211,3 +211,12 @@ export function searchPlaces(
 	}
 	return out.map((o) => o.match);
 }
+
+/** Whether two names are of one place: the same, or one that begins or ends the other ("Hossegor", "Soorts-Hossegor"). */
+export function sameName(a: string, b: string): boolean {
+	const [x, y] = [fold(a), fold(b)];
+	if (!x || !y) return false;
+	return (
+		x === y || x.startsWith(`${y} `) || x.endsWith(` ${y}`) || y.startsWith(`${x} `) || y.endsWith(` ${x}`)
+	);
+}

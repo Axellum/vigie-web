@@ -467,6 +467,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Comune più vicino al punto arrotondato: {name} ({department}), a {km} km',
 	'Commune of {name} ({department})': 'Comune di {name} ({department})',
+	'Compared with yesterday and the season': 'Rispetto a ieri e alla stagione',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Confronto tra la cella di previsione (~5 km) e la misura più vicina: rilievo, costa o altitudine possono spiegare le differenze.',
 	'Comparison with NASA’s tables': 'Confronto con le tabelle della NASA',
@@ -623,6 +624,13 @@ export default {
 	'Dry for the next 12 hours': 'Asciutto nelle prossime 12 ore',
 	'Dry until {d}{t}': 'Asciutto fino alle {t} {d}',
 	'Dry until {h}': 'Asciutto fino alle {h}',
+	'Dry until {h}, then rain possible ({p})': 'Asciutto fino alle {h}, poi possibile pioggia ({p})',
+	'Rain possible ({p})': 'Possibile pioggia ({p})',
+	'Rain possible ({p}) until {h}': 'Possibile pioggia ({p}) fino alle {h}',
+	'Rain possible ({p}) for the next 12 hours': 'Possibile pioggia ({p}) nelle prossime 12 ore',
+	'up to {p}': 'fino al {p}',
+	', rain around {h}': ', pioggia verso le {h}',
+	', snow around {h}': ', neve verso le {h}',
 	'Dry until {time} at least': 'Asciutto almeno fino alle {time}',
 	'Due on': 'Scadenza:',
 	Dust: 'Polveri',

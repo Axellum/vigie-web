@@ -470,6 +470,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Dem gerundeten Punkt nächste Gemeinde: {name} ({department}), {km} km entfernt',
 	'Commune of {name} ({department})': 'Gemeinde {name} ({department})',
+	'Compared with yesterday and the season': 'Im Vergleich zu gestern und zur Jahreszeit',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Vergleich der Vorhersagezelle (~5 km) mit der nächsten Messung: Gelände, Küste oder Höhe können Unterschiede erklären.',
 	'Comparison with NASA’s tables': 'Vergleich mit den Tabellen der NASA',
@@ -627,6 +628,13 @@ export default {
 	'Dry for the next 12 hours': 'Trocken in den nächsten 12 Stunden',
 	'Dry until {d}{t}': 'Trocken bis {d}{t}',
 	'Dry until {h}': 'Trocken bis {h}',
+	'Dry until {h}, then rain possible ({p})': 'Trocken bis {h}, danach Regen möglich ({p})',
+	'Rain possible ({p})': 'Regen möglich ({p})',
+	'Rain possible ({p}) until {h}': 'Regen möglich ({p}) bis {h}',
+	'Rain possible ({p}) for the next 12 hours': 'Regen möglich ({p}) in den nächsten 12 Stunden',
+	'up to {p}': 'bis zu {p}',
+	', rain around {h}': ', Regen gegen {h}',
+	', snow around {h}': ', Schnee gegen {h}',
 	'Dry until {time} at least': 'Trocken mindestens bis {time}',
 	'Due on': 'Fällig am',
 	Dust: 'Staub',

@@ -467,6 +467,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Municipio más cercano al punto redondeado: {name} ({department}), a {km} km',
 	'Commune of {name} ({department})': 'Municipio de {name} ({department})',
+	'Compared with yesterday and the season': 'En comparación con ayer y con la época del año',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Comparación entre la celda de la malla de predicción (~5 km) y la medición más cercana: el relieve, la costa o la altitud pueden explicar las diferencias.',
 	'Comparison with NASA’s tables': 'Comparación con las tablas de la NASA',
@@ -624,6 +625,13 @@ export default {
 	'Dry for the next 12 hours': 'Sin lluvia en las próximas 12 horas',
 	'Dry until {d}{t}': 'Sin lluvia hasta {d}{t}',
 	'Dry until {h}': 'Sin lluvia hasta las {h}',
+	'Dry until {h}, then rain possible ({p})': 'Sin lluvia hasta las {h}, después posible lluvia ({p})',
+	'Rain possible ({p})': 'Posible lluvia ({p})',
+	'Rain possible ({p}) until {h}': 'Posible lluvia ({p}) hasta las {h}',
+	'Rain possible ({p}) for the next 12 hours': 'Posible lluvia ({p}) en las próximas 12 horas',
+	'up to {p}': 'hasta el {p}',
+	', rain around {h}': ', lluvia hacia las {h}',
+	', snow around {h}': ', nieve hacia las {h}',
 	'Dry until {time} at least': 'Sin lluvia hasta las {time} al menos',
 	'Due on': 'Vence el',
 	Dust: 'Polvo',

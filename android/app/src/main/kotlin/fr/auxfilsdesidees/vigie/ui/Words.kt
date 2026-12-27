@@ -527,14 +527,15 @@ object Words {
    * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
    * after it. A day without an amount whose chance of rain ([day]) is one in two or more is not said dry: « Chance de pluie 98 %, de 7° à
    * 12°. ». Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
-   * A [day] given with rain or snow that wets none of its hours says its sky and amount, or its snow, never « Sec » beside its drops.
+   * A [day] given with rain or snow that wets none of its hours says its sky and amount, or its snow, never « Sec » beside its drops;
+   * one given with snow, freezing rain or a storm says so even without an amount: it is drawn with it.
    */
   fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int, day: fr.auxfilsdesidees.vigie.data.Day? = null): String? {
     val chance = day?.rainProbabilityPct
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
-    val fallen = day?.takeIf { wet.isEmpty() && DayRain.falls(it) }
+    val fallen = day?.takeIf { wet.isEmpty() && (DayRain.falls(it) || DayRain.kept(it)) }
     // Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
     val snows = fallen != null && (fallen.snowfallCm ?: 0.0) > 0 && (fallen.code ?: 0) < 51
     if (fallen != null && !snows && fallen.code == null) return null

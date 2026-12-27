@@ -1,9 +1,20 @@
 import { activityOfSlug, type SeaOverview } from '#lib/sea/overview.js';
 import { validRange } from '#lib/sea/choice.js';
 import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
-import { ApiError, BudgetError, getActivitiesOverview, getSurfOverview } from '#lib/server/vigie.js';
+import { communesOfSpots } from '#lib/sea/communes.js';
+import {
+	ApiError,
+	BudgetError,
+	getActivitiesOverview,
+	getSeaCommunes,
+	getSurfOverview
+} from '#lib/server/vigie.js';
+import { within } from '#lib/server/within.js';
 import type { SurfSpotNow } from '#lib/surf.js';
 import type { PageServerLoad } from './$types';
+
+/** The longest the page waits for the list of the communes, which only gives a link of a card. */
+const COMMUNES_WAIT_MS = 1500;
 
 // "Should you go?" for every spot, for one activity (`/sea/kite`) or, without one, for the one the visitor chose last (the
 // page reads it in the browser). The verdicts are the same for everybody, so the page is kept by the proxy; a wind range of the
@@ -22,6 +33,14 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, getClientA
 			if (e instanceof ApiError) return null;
 			throw e;
 		}
+	);
+	// The pages of the communes, for the card of a place with several beaches: without them it has no link.
+	const communesRead = within(
+		getSeaCommunes().catch((e) => {
+			if (e instanceof ApiError) return undefined;
+			throw e;
+		}),
+		COMMUNES_WAIT_MS
 	);
 	const activity = params.activity ? activityOfSlug(params.activity) : null;
 	const wanted =
@@ -52,6 +71,9 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, getClientA
 		}
 	}
 	const surf = await surfRead;
+	const list = await communesRead;
+	if (list) reads.push(list);
+	const communes = communesOfSpots(overview?.spots ?? [], list?.value ?? []);
 	const copy = pageCopy(...reads);
 	// A range refused may be refused to this visitor only: that page is not kept for the next one.
 	setHeaders({
@@ -62,5 +84,5 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, getClientA
 					overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
 				)
 	});
-	return { activity, overview, surf, asked: wanted, rangeDenied, copy };
+	return { activity, overview, surf, communes, asked: wanted, rangeDenied, copy };
 };

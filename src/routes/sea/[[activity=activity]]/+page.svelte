@@ -31,14 +31,18 @@
 	import { answerParts } from '#lib/sea/answer.js';
 	import { buoysText } from '#lib/sea/buoys.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
-	import { pinFeatures, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
+	import { communePath } from '#lib/sea/communes.js';
+	import { communeText, ofCommune } from '#lib/sea/communes-text.js';
+	import { focusFirst } from '#lib/focusFirst.js';
+	import { bestFirst, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
 	import { answerOf, NEAR_KM, orderSpots, rankSpots, SLUGS, type SeaOrder } from '#lib/sea/overview.js';
 	import SeaSettings from '#lib/sea/SeaSettings.svelte';
 	import SeaSpotRow from '#lib/sea/SeaSpotRow.svelte';
+	import GroupCard from '#lib/components/GroupCard.svelte';
 	import SpotBubble from '#lib/sea/SpotBubble.svelte';
 	import TownBubble from '#lib/sea/TownBubble.svelte';
 	import type { Town } from '#lib/sea/town.js';
-	import { apiSentence, seaText } from '#lib/sea/text.js';
+	import { apiSentence, beachCount, seaText } from '#lib/sea/text.js';
 	import { windRangeText } from '#lib/sea/units.js';
 	import { dayLabel, hourLabel } from '#lib/surf.js';
 	import { windTime } from '#lib/wind.js';
@@ -145,7 +149,6 @@
 
 	// --- the map: the pins of the spots (`sea/map.ts`), their dots, the card of the spot chosen --------------------------------
 	const pins = $derived(seaPins(lang, rows, data.surf, active, choice.unit, choice.beachWind));
-	const dots = $derived(pinFeatures(pins));
 	const frame = $derived.by((): Box | null => {
 		if (!rows.length) return null;
 		const lats = rows.map((r) => r.spot.lat);
@@ -157,6 +160,11 @@
 	let mapBox = $state<HTMLDivElement>();
 	let bubbleBox = $state<HTMLDivElement>();
 	let chosen = $state<string | null>(null);
+	/** The place whose beaches are listed: under the card of one of them, back when that card closes. */
+	let group = $state<{ name: string; ids: string[] } | null>(null);
+	const groupPins = $derived(group ? bestFirst(pins.filter((p) => group!.ids.includes(p.id))) : []);
+	/** The page of the commune of the beaches listed, when it has one. */
+	const groupCommune = $derived(groupPins[0]?.place ? (data.communes?.[groupPins[0].place] ?? null) : null);
 	const chosenSpot = $derived(chosen ? (overview?.spots.find((s) => s.id === chosen) ?? null) : null);
 	const chosenSurf = $derived(chosen ? (data.surf?.find((s) => s.id === chosen) ?? null) : null);
 
@@ -164,6 +172,7 @@
 	let town = $state<Town | null>(null);
 
 	async function open(id: string) {
+		if (group && !group.ids.includes(id)) group = null;
 		chosen = id;
 		town = null;
 		await tick();
@@ -172,6 +181,7 @@
 	}
 	async function openTown(next: Town) {
 		chosen = null;
+		group = null;
 		town = next;
 		await tick();
 		bringOut([next.lon, next.lat]);
@@ -193,14 +203,16 @@
 		});
 	}
 	function close() {
-		const id = chosen;
+		// The card of a beach opened from a list goes back to it.
+		const id = chosen ?? group?.ids[0];
+		if (!chosen) group = null;
 		chosen = null;
 		town = null;
-		// The keyboard goes back to the pin that opened the card.
-		if (id) void tick().then(() => document.querySelector<HTMLElement>(`[data-spot="${id}"]`)?.focus());
+		// The keyboard goes back to the row or the pin that opened the card.
+		if (id) void tick().then(() => focusFirst([`[data-row="${id}"]`, `[data-beaches~="${id}"]`]));
 	}
 	function onKey(event: KeyboardEvent) {
-		if (event.key === 'Escape' && (chosen || town)) close();
+		if (event.key === 'Escape' && (chosen || town || group)) close();
 	}
 
 	// --- the layers of the frame: the spots always, the wind and the rain on demand (the choices kept as on the home map) -------
@@ -420,7 +432,6 @@
 				<MapView
 					bind:this={mapView}
 					{lang}
-					spots={dots}
 					{pins}
 					{frame}
 					selected={chosen ? { kind: 'spot', id: chosen } : null}
@@ -434,6 +445,12 @@
 					flow={flow.grids}
 					onselect={(s) => {
 						if (s.kind === 'spot') void open(s.id);
+						else if (s.kind === 'spots') {
+							chosen = null;
+							town = null;
+							group = { name: s.name, ids: s.ids };
+							void tick().then(() => groupPins[0] && bringOut([groupPins[0].lon, groupPins[0].lat]));
+						}
 					}}
 					onmove={(v, z) => {
 						view = v;
@@ -571,7 +588,7 @@
 					</LayersPanel>
 				{/if}
 
-				{#if chosenSpot || town}
+				{#if chosenSpot || town || (group && groupPins.length)}
 					<div class="bubble-slot" bind:this={bubbleBox}>
 						{#if chosenSpot}
 							{#key chosenSpot.id}
@@ -592,6 +609,29 @@
 							{#key `${town.lat},${town.lon}`}
 								<TownBubble {lang} {town} {pins} onspot={(id) => void open(id)} onclose={close} />
 							{/key}
+						{:else if group}
+							<GroupCard
+								{lang}
+								kind={beachCount(lang, groupPins.length)}
+								title={group.name}
+								rows={groupPins.map((p) => ({
+									id: p.id,
+									name: p.name,
+									text: [p.text, p.wind].filter(Boolean).join(' · '),
+									verdict: p.verdict
+								}))}
+								more={groupCommune
+									? {
+											href: communePath(groupCommune.id),
+											text: communeText(lang, 'ofCommune', { of: ofCommune(lang, groupCommune.name) })
+										}
+									: null}
+								closeLabel={t('group.close')}
+								onpick={(id) =>
+									// The row is gone: the keyboard goes to the card.
+									void open(id).then(() => focusFirst(['[data-testid="spot-bubble"] .close']))}
+								onclose={close}
+							/>
 						{/if}
 					</div>
 				{/if}
@@ -933,7 +973,7 @@
 		flex: none;
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
 	}
-	/* The colours of the pins' verdicts (MapView's `.vigie-pin`). */
+	/* The colours of the pins' verdicts (MapView's `.vigie-spot`). */
 	.swatch.v-good {
 		background: var(--sev-green);
 	}
