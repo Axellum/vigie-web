@@ -33,8 +33,25 @@ internal object KeptPills {
   const val STAR_ROOM = 8f
 
   private val MARKS = Regex("\\p{M}+")
+  private val APOSTROPHES = Regex("[’‘`]")
+  private val DASHES = Regex("[-‐‑–]")
+  private val SPACES = Regex("\\s+")
+  private val COMMA = Regex(",\\s")
 
-  private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT).trim()
+  /** Lowercase, without accents, apostrophes and dashes made plain, as the site (`fold` of `places.ts`): « Le Grand Bornand » is « Le Grand-Bornand ». */
+  private fun fold(s: String) =
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT).replace(APOSTROPHES, "'").replace(DASHES, " ").replace(SPACES, " ").trim()
+
+  /**
+   * The name of a followed place on the map, as the site's (`pillName`). One followed on the site and taken from the account has its
+   * region and its country after its name (« Valloire, Savoie, France »), or its country alone, the same for a city-state: they go. A
+   * comma the user typed (« Capbreton, maison ») stays, and so do those of a point without a name (« 43,66° N, 1,44° O »).
+   */
+  fun pillName(name: String): String {
+    val parts = name.split(COMMA).map { it.trim() }
+    val fromSearch = parts.size > 2 || (parts.size == 2 && fold(parts[0]) == fold(parts[1]))
+    return if (fromSearch && parts[0].isNotEmpty()) parts[0] else name
+  }
 
   private fun onNode(v: Double) = abs(v * 100 - Math.rint(v * 100)) < 1e-6
 
@@ -61,7 +78,7 @@ internal object KeptPills {
     val own =
       followed.mapIndexed { i, f ->
         val at = f.place
-        val name = fold(at.name)
+        val name = fold(pillName(at.name))
         val rounded = onNode(at.lat) && onNode(at.lon)
         val hereKm = if (rounded) NODE_KM else SAME_SPOT_KM
         fun here(lat: Double, lon: Double) = !rounded || (abs(lat - at.lat) <= 0.005 + 1e-9 && abs(lon - at.lon) <= 0.005 + 1e-9)
@@ -82,7 +99,7 @@ internal object KeptPills {
         val town =
           TownInView(
             id = "kept:${f.key}",
-            name = at.label,
+            name = pillName(at.label),
             lat = at.lat,
             lon = at.lon,
             order = ORDER + i,
@@ -110,7 +127,8 @@ internal object KeptPills {
    */
   fun labelled(followed: List<FollowedPlace>, s: TownWeatherModel.State): List<FollowedPlace> {
     val pills = if (s.on && s.near) s.towns.filter { it.kept != null }.associateBy { it.kept } else emptyMap()
-    if (pills.isEmpty()) return followed
-    return followed.filter { f -> pills[f.key]?.let { s.readingOf(it) == null } == true }
+    return followed
+      .filter { f -> pills.isEmpty() || pills[f.key]?.let { s.readingOf(it) == null } == true }
+      .map { f -> f.copy(place = f.place.copy(name = pillName(f.place.name))) }
   }
 }

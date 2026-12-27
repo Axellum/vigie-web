@@ -161,6 +161,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -742,7 +743,17 @@ fun SeaMapScreen(
           val held = Favourites.placeAt(c, shown.place)
           if (held != null) {
             val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
-            home.unstarTown(held.key)?.let { u -> note = Note(resources.getString(words, held.place.label)) { home.undoUnstar(u) } }
+            // The ski area it stands for was followed with it, and has no pill of its own to be let go from: it goes too, unless
+            // another followed place has it.
+            val ski = keptSkiOf(c, held, shown.stands, keptNearby)
+            home.unstarTown(held.key)?.let { u ->
+              ski?.let { nearby?.unkeep(it) }
+              note =
+                Note(resources.getString(words, held.place.label)) {
+                  ski?.let { nearby?.keep(it) }
+                  home.undoUnstar(u)
+                }
+            }
           } else {
             home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
           }
@@ -1074,6 +1085,13 @@ fun SeaMapScreen(
 
 /** A note of the map: what the star did, and « Annuler » while it shows; or what a wind's badge measured, under its [title]. */
 private class Note(val text: String, val title: String? = null, val undo: (() -> Unit)? = null)
+
+/** The ski area among [kept] that goes with [held], a followed place no longer followed: the one it [stands] for, when no other followed place has it. */
+internal fun keptSkiOf(choices: Choices, held: FollowedPlace, stands: TownPlace?, kept: Collection<String>): String? =
+  stands
+    ?.takeIf { it.kind == TownKind.SkiArea && it.placeId in kept }
+    ?.takeIf { skiHolder(choices.copy(places = choices.places - held), it.lat, it.lon) == null }
+    ?.placeId
 
 /** Nearest followed place without sea spots within [NearbyBoard.SKI_KM] whose Slopes tab covers ([lat], [lon]). */
 private fun skiHolder(choices: Choices, lat: Double, lon: Double): FollowedPlace? =

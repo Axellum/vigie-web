@@ -253,7 +253,9 @@ internal class TownPool {
         val zoom = i.toDouble() / STEP
         for (t in steps[i].sortedBy { nth.getValue(it) }) {
           val until = near(t, floor(zoom).toInt()).maxOfOrNull { apart(t, it) } ?: zoom
-          if (until > zoom) wait(t, if (until < TILL) max(i + 1, ceil(until * STEP).toInt()) else steps.size) else enter(t, zoom)
+          // Two followed places side by side: the second is there at the closest zoom at the latest, over the first if it must.
+          val last = if (t.town.kept != null) steps.lastIndex else steps.size
+          if (until > zoom && i < last) wait(t, if (until < TILL) max(i + 1, ceil(until * STEP).toInt()) else last) else enter(t, zoom)
         }
       }
       for (p in places) {

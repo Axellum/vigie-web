@@ -547,7 +547,7 @@ internal object MapLayers {
    */
   suspend fun showTowns(style: Style, pills: List<TownPill>?, context: Context) {
     val metrics = context.resources.displayMetrics
-    // A followed place has its label until its weather is read ([KeptPills.marks]).
+    // A followed place has its label until its weather is read ([KeptPills.labelled]).
     val list = pills.orEmpty().filter { it.reading != null || it.town.kept == null }
     val drawn = townImages.getOrPut(style) { HashSet() }
     val needed = list.associateBy { TownWeather.pillKey(it.reading, it.town.name, it.town.kind, it.mark, it.town.kept != null) }

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.SnowMark
@@ -51,6 +52,25 @@ class KeptPillsTest {
   }
 
   @Test
+  fun `followed on the site, the region and the country go from its name, and a dash is a space`() {
+    val list = merged(all, followed("Valloire, Savoie, France", 45.16, 6.43))
+    assertEquals(listOf("* Valloire", "Valmeinier", "Capbreton", "Plage Centrale", "Plage Centrale"), list.names())
+    assertEquals("ski-valloire", list.first().of)
+    assertEquals("its label too", listOf("Valloire"), KeptPills.labelled(listOf(followed("Valloire, Savoie, France", 45.16, 6.43)), TownWeatherModel.State(zoom = 2.0)).map { it.place.name })
+    val grand = TownPlace("ski-grand", "Le Grand Bornand", 45.95, 6.45, TownKind.SkiArea, "ski-grand")
+    assertEquals("ski-grand", KeptPills.merge(emptyList(), listOf(followed("Le Grand-Bornand", 45.94, 6.43)), listOf(grand)).single().town.of)
+    assertEquals("ski-grand", KeptPills.merge(emptyList(), listOf(followed("le grand–bornand", 45.92, 6.43)), listOf(grand)).single().town.of)
+    for ((said, name) in
+      listOf(
+        "Capbreton, Landes, France" to "Capbreton",
+        "Monaco, Monaco" to "Monaco",
+        "Capbreton, maison" to "Capbreton, maison",
+        ", , " to ", , ",
+        "43,66° N, 1,44° O" to "43,66° N, 1,44° O",
+      )) assertEquals(name, KeptPills.pillName(said))
+  }
+
+  @Test
   fun `under a name of one's own it stands for the place it was put on`() {
     val list = merged(all, followed("Notre chalet", 45.144, 6.431), followed("Notre plage", 43.6515, -1.446), followed("Maison", 43.642, -1.431))
     assertEquals(listOf("* Notre chalet", "* Notre plage", "* Maison", "Valmeinier", "Plage Centrale"), list.names())
@@ -93,12 +113,12 @@ class KeptPillsTest {
   }
 
   /** The pills of a phone of 411 x 731 dp looking at the ski area, with [f] followed. */
-  private fun seen(zoom: Double, vararg f: FollowedPlace): List<TownInView> {
+  private fun seen(zoom: Double, vararg f: FollowedPlace, lat: Double = 45.15): List<TownInView> {
     val pool = TownPool()
     pool.add(TownPicker.Candidate("Valloire", "Valloire", 45.1579, 6.4287, 1_020_000.0, 9.0), 0.0) // vie-privee-ok: a public place
-    pool.add(places, 45.15, 6.43, zoom, 411f, 731f)
-    pool.rankedAs(TownPool.rank(KeptPills.merge(pool.known(45.15, 6.43, zoom, 411f, 731f), f.toList(), places)) { TownPicker.roomWidth(null, it.name, it.kind) })
-    return pool.view(45.15, 6.43, zoom, 411f, 731f, still = true, read = true).seen
+    pool.add(places, lat, 6.43, zoom, 411f, 731f)
+    pool.rankedAs(TownPool.rank(KeptPills.merge(pool.known(lat, 6.43, zoom, 411f, 731f), f.toList(), places)) { TownPicker.roomWidth(null, it.name, it.kind) })
+    return pool.view(lat, 6.43, zoom, 411f, 731f, still = true, read = true).seen
   }
 
   @Test
@@ -109,6 +129,21 @@ class KeptPillsTest {
     // Two at one place: the first has the pill, the second comes in closer.
     val two = arrayOf(f, followed("Chalet", 45.158, 6.43))
     assertEquals(listOf("* Valloire"), seen(9.0, *two).names())
+    assertEquals(setOf("* Valloire", "* Chalet"), seen(17.0, *two, lat = 45.158).names().toSet())
+    // At the very same place or nearly, over the first rather than never.
+    assertEquals(3, seen(16.5, f, followed("Chalet", 45.158, 6.43), followed("Garage", 45.158, 6.4295), lat = 45.158).count { it.kept != null })
+  }
+
+  @Test
+  fun `no longer followed, the ski area it stood for goes with it, unless another followed place has it`() {
+    val f = followed("Notre chalet", 45.144, 6.431)
+    fun gone(vararg others: FollowedPlace, stands: TownPlace? = valloire, kept: Set<String> = setOf("ski-valloire")) = keptSkiOf(Choices.EMPTY.copy(places = listOf(f, *others)), f, stands, kept)
+    assertEquals("ski-valloire", gone())
+    assertEquals("too far to have it", "ski-valloire", gone(followed("Maison", 43.642, -1.431)))
+    assertNull("held by the village", gone(followed("Valmeinier", 45.188, 6.334)))
+    assertNull("not kept", gone(kept = emptySet()))
+    assertNull("a beach", gone(stands = north))
+    assertNull("no place", gone(stands = null))
   }
 
   @Test

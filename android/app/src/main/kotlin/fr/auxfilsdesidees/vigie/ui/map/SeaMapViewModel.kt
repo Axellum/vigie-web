@@ -335,7 +335,9 @@ class SeaMapViewModel(
   /** The sheet of a followed place touched on the map: with what the beach or the ski area it stands for has to say, as its pill. */
   fun followedSheet(followed: FollowedPlace): Sheet.Town {
     val stands = KeptPills.standsFor(followed, townWeather.state.value, townWeather.extraPlaces.value)
-    return townSheet(followed.place, if (stands?.kind == TownKind.Beach) TownKind.Beach else TownKind.Town).copy(stands = stands)
+    if (stands?.kind != TownKind.Beach) return townSheet(followed.place).copy(stands = stands)
+    // Its Mer page is that of the beach, as its tide.
+    return townSheet(Place(stands.name, stands.lat, stands.lon), TownKind.Beach).copy(place = followed.place, stands = stands)
   }
 
   /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */

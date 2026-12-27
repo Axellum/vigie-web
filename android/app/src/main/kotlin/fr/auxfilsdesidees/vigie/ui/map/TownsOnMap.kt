@@ -167,6 +167,8 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
       }
     pool.rankedAs(list, version)
     ready = true
+    // Changed while they were ranked: ranked again with them.
+    if (followed != model.followed.value || (followed.isNotEmpty() && places !== model.extraPlaces.value)) ranks.trySend(Unit)
     lay()
   }
 
