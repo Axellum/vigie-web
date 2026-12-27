@@ -184,6 +184,18 @@ export function dayExtremes(
 }
 
 /**
+ * The two figures of a day in the band: a list of days, it says the low of the night and the high of the daylight as the days of the
+ * home page do; not given, those of the 24 hours (`own`, `dayExtremes`), else those of `daily`.
+ */
+export const bandFigures = (
+	given: PointWeather['daily'][number] | undefined,
+	own: { lo: number; hi: number } | null
+): { lo: number | null; hi: number | null } => ({
+	lo: given?.nightLow?.whole ? given.nightLow.c : (own?.lo ?? given?.tminC ?? null),
+	hi: given?.dayHigh?.whole ? given.dayHigh.c : (own?.hi ?? given?.tmaxC ?? null)
+});
+
+/**
  * The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. The gust is said
  * where its `figure`, as written in the visitor's unit, is not that of the wind.
  */

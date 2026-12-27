@@ -12,6 +12,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import {
 		addDays,
+		bandFigures,
 		columnOf,
 		dateAt,
 		dayExtremes,
@@ -125,9 +126,7 @@
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
-				// A list of days: the low of its night and the high of its daylight, as the days of the home page.
-				lo: given?.nightLow?.whole ? given.nightLow.c : (own?.lo ?? given?.tminC ?? null),
-				hi: given?.dayHigh?.whole ? given.dayHigh.c : (own?.hi ?? given?.tmaxC ?? null)
+				...bandFigures(given, own)
 			};
 		})
 	);
