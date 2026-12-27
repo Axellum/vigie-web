@@ -2281,6 +2281,55 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		});
 	});
 
+	// The warnings as the API gives them: `identifier` has the reference of the bulletin (`20102026_10:AG12`), `id` has not.
+	it.each([
+		['with its name', 'Vistre'],
+		['without its name', null]
+	])(
+		'of a river is told once over its bulletins, down and up again, and at the next flood: %s',
+		async (_, name) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (x: number, level: string, codes = ['AG12']) => {
+				const { data } = warningsFromApi('FR', {
+					features: codes.map((code) => ({
+						type: 'Feature',
+						id: `vigicrues:${code}`,
+						geometry: {
+							type: 'LineString',
+							coordinates: [
+								[4.3, 43.76],
+								[4.32, 43.76]
+							]
+						},
+						properties: {
+							source: 'vigicrues',
+							country: 'FR',
+							identifier: `bulletin-${Math.floor(x / 6)}:${code}`,
+							level,
+							phenomenon: 'flood',
+							area: { description: name, geocodes: [{ scheme: 'VIGICRUES_SECTION', value: code }] },
+							texts: []
+						}
+					}))
+				});
+				return warningAlerts({ ...data, generated: h(x).getTime() / 1000 }, h(x));
+			};
+			const told = async (from: number, to: number, alerts: (x: number) => Alert[]) => {
+				for (let x = from; x <= to; x += 3) await run(h(x), alerts(x));
+				return titles.length;
+			};
+			expect(await told(0, 24, (x) => flood(x, 'ORANGE'))).toBe(1);
+			expect(await told(27, 120, (x) => flood(x, 'YELLOW'))).toBe(1);
+			expect(await told(123, 150, (x) => flood(x, 'ORANGE'))).toBe(2);
+			expect(await told(153, 240, () => [])).toBe(2);
+			expect(await told(243, 270, (x) => flood(x, 'YELLOW'))).toBe(3);
+			// Another stretch, of the same name or without one, is another flood.
+			expect(await told(273, 290, (x) => flood(x, 'YELLOW', ['AG12', 'AG13']))).toBe(4);
+		}
+	);
+
 	it('of a flood that goes down and rises again leaves no "already in force" in the history', async () => {
 		const userId = await seed();
 		await sql`update users set quiet_hours = false`;

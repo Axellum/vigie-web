@@ -192,7 +192,10 @@ export function warningAlerts(
 		if (!level) continue;
 		const geometry = w.shape ? (data.shapes[w.shape] ?? null) : null;
 		const areaSlug = w.area ? slug(w.area) : null;
-		const key = `w:${w.cc}:${w.id}`;
+		// Vigicrues puts the reference of its bulletin in the identifier (`20102026_10:AG12`), two a day or more, and may not name the
+		// river: the API's own id is the stretch alone (`vigicrues:AG12`).
+		const stretch = w.source === 'vigicrues' ? w.apiId : null;
+		const key = `w:${w.cc}:${stretch ?? w.id}`;
 		found.push({
 			key,
 			kind: 'VIGILANCE',
@@ -206,7 +209,7 @@ export function warningAlerts(
 			title: (lang) => warningTitle(w, lang),
 			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
 			// phenomenon do not. Without both, the warning is its own thread.
-			thread: areaSlug && w.phenomenon ? warningThread(w, areaSlug) : key,
+			thread: areaSlug && w.phenomenon && !stretch ? warningThread(w, areaSlug) : key,
 			area: w.area,
 			reread: !stale && answered(w.source),
 			old: old(w.source)
