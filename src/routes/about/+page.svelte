@@ -42,8 +42,9 @@
 		<p>
 			Le code de Vigie est libre, sous licence GNU Affero GPL (version 3 ou suivante)&nbsp;:
 			<a href="https://github.com/Axellum/vigie-web">le site et l'appli</a>,
-			<a href="https://github.com/Axellum/vigie-api">l'API</a>. Vous pouvez le lire, le modifier et le faire
-			tourner chez vous. Les données gardent les conditions de leurs fournisseurs.
+			<a href="https://github.com/Axellum/vigie-api">l'API</a>,
+			<a href="https://github.com/Axellum/vigie-meteo">la météo et le radar</a>. Vous pouvez le lire, le
+			modifier et le faire tourner chez vous. Les données gardent les conditions de leurs fournisseurs.
 		</p>
 		<h2>Vie privée</h2>
 		<p>
@@ -108,8 +109,9 @@
 		<p>
 			The code of Vigie is free software, under the GNU Affero GPL (version 3 or later):
 			<a href="https://github.com/Axellum/vigie-web">the site and the app</a>,
-			<a href="https://github.com/Axellum/vigie-api">the API</a>. You can read it, change it and run it at
-			home. The data stays under the terms of its providers.
+			<a href="https://github.com/Axellum/vigie-api">the API</a>,
+			<a href="https://github.com/Axellum/vigie-meteo">the weather and the radar</a>. You can read it, change
+			it and run it at home. The data stays under the terms of its providers.
 		</p>
 		<h2>Privacy</h2>
 		<p>
