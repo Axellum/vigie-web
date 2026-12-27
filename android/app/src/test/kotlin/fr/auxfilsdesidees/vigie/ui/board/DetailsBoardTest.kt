@@ -71,6 +71,26 @@ class DetailsBoardTest {
   // ------------------------------------------------------------------------------------------------------- the chips
 
   @Test
+  fun `an hour without an amount is not said dry when its chance of rain is high`() {
+    // 12 h 20 at the place; 77 % at 15 h (index 3) and 55 % at 16 h, no amount anywhere.
+    fun chances(vararg c: Pair<Int, Double>) = hours().mapIndexed { i, x -> x.copy(rainProbabilityPct = c.toMap()[i - 1] ?: 10.0) }
+    val p = point(hours = chances(3 to 77.0, 4 to 55.0))
+    assertEquals("Sec jusqu'à 15${nb}h, puis pluie possible (77${nb}%).", DetailsBoard.sentence(p, now))
+    assertEquals(
+      listOf(DetailsBoard.Chip(false, "Sec", "15${nb}h"), DetailsBoard.Chip(true, "Pluie possible", "17${nb}h"), DetailsBoard.Chip(false, "Sec", "12${nb}h")),
+      DetailsBoard.chips(p, now)!!.chips,
+    )
+    assertEquals("Sec jusqu’à 15${nb}h", HomeBoard.nextRain(p, now, now + 3600))
+    // Already in the likely hours once the hour is over: nothing is said of what follows it.
+    assertEquals("", HomeBoard.nextRain(p, now, hour + 3 * 3600 + 600))
+    // Under one chance in two, or in the hour the radar tells: dry, as before.
+    assertEquals("Sec ces 12 prochaines heures.", DetailsBoard.sentence(point(hours = chances(0 to 90.0, 3 to 49.0)), now))
+    // A rain with an amount before it is said first.
+    val wet = point(hours = chances(5 to 80.0).mapIndexed { i, x -> if (i == 4) x.copy(rainMm = 1.0) else x })
+    assertEquals("Prochaine pluie vers 15${nb}h", HomeBoard.nextRain(wet, now, now + 3600))
+  }
+
+  @Test
   fun `the rain until noon in periods, light, lull and dry`() {
     // Dry, then a light rain 2 hours, dry 1 hour, rain 1 hour, then dry until tomorrow noon.
     val p = point(hours = hours { i -> when (i) { 2, 3 -> 0.5; 5 -> 2.0; else -> 0.0 } })

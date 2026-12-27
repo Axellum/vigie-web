@@ -520,8 +520,14 @@ object Words {
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
+    // No amount, and yet a rain likelier than not in one of its hours: the day is not said dry.
+    val likely = h.filter { (it.rainProbabilityPct ?: 0.0) >= fr.auxfilsdesidees.vigie.ui.board.HomeBoard.LIKELY_PCT }.maxByOrNull { it.rainProbabilityPct!! }
     val sky =
-      if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
+      if (wet.isEmpty() && likely != null) {
+        val at = hour(likely.timeUtc, offsetS)
+        val pct = "${likely.rainProbabilityPct!!.roundToInt()}$NBSP%"
+        Lang.pick("Pluie possible vers $at ($pct)", "Rain possible around $at ($pct)")
+      } else if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
       else {
         val total = h.sumOf { it.rainMm!! }
         val steady = wet.size >= 0.7 * (wet.last() - wet.first() + 1)

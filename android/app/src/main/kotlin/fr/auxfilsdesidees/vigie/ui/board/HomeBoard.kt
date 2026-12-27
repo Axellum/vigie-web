@@ -491,11 +491,27 @@ object HomeBoard {
         }
   }
 
-  /** After a dry hour: when the next rain comes, or until when it stays dry; null when the forecast does not say. */
+  /** From this chance of rain (%), rain is the likelier of the two: an hour without an amount is not said dry (the site's bound for a day). */
+  const val LIKELY_PCT = 50.0
+
+  /**
+   * The chance of rain of the hour of [s] when it makes the rain likelier than the dry its amount says; null otherwise. The amount
+   * and the chance come from different models (Chamonix on 2026-12-27: 0 mm and 77 % at 9 h). The hour to come is the radar's.
+   */
+  fun likelyRain(p: PointNow, now: Long, s: Slot): Double? =
+    if (s.wet || s.from < now + 3600) null
+    else p.hours.firstOrNull { s.from >= it.timeUtc && s.from < it.timeUtc + 3600 }?.rainProbabilityPct?.takeIf { it >= LIKELY_PCT }
+
+  /**
+   * After a dry hour: when the next rain comes, or until when it stays dry, which is no later than the first hour where rain is
+   * likely ([likelyRain]); null when the forecast does not say.
+   */
   fun nextRainAt(p: PointNow, now: Long, after: Long): NextRain? {
     val slots = rainSlots(p, now)
     val wet = slots.firstOrNull { it.wet && it.to > after }
     fun at(isWet: Boolean, ts: Long) = NextRain(isWet, dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }, hm(ts, p.utcOffsetS))
+    val likely = slots.firstOrNull { it.to > after && likelyRain(p, now, it) != null }
+    if (likely != null && (wet == null || likely.from < wet.from)) return if (likely.from > after) at(false, likely.from) else null
     if (wet != null) return at(true, maxOf(wet.from, after))
     val last = slots.lastOrNull()
     if (last != null && last.to > after) return at(false, last.to)

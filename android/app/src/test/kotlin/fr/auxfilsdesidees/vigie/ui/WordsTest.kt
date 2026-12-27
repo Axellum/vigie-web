@@ -174,6 +174,13 @@ class WordsTest {
   }
 
   @Test
+  fun `a day without an amount is not said dry when rain is likelier than not in one of its hours`() {
+    fun chances(vararg c: Pair<Int, Double>) = day().mapIndexed { i, x -> x.copy(rainProbabilityPct = c.toMap()[i] ?: 10.0) }
+    assertEquals("Pluie possible vers 9${nb}h (77${nb}%), de 7° à 12°.", Words.wholeDay(chances(8 to 55.0, 9 to 77.0), off))
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(chances(9 to 49.0), off))
+  }
+
+  @Test
   fun `the strongest gust is said only when every hour has its own`() {
     val h = day(gust = 2 to 62.0).mapIndexed { i, x -> if (i > 14) x.copy(gustKmh = null) else x }
     assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(h, off))
