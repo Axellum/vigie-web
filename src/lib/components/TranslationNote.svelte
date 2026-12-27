@@ -12,7 +12,7 @@
 {#if isTranslated(lang)}
 	<p data-testid="translation-note">
 		{tr('langs.byAi')}
-		<a href={translationMail(lang, page.url.pathname)}>{tr('langs.report')}</a>.
+		<a href={translationMail(lang, page.route.id)}>{tr('langs.report')}</a>.
 		{tr('langs.official')}
 	</p>
 {/if}

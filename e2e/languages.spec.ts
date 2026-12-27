@@ -54,6 +54,8 @@ test.describe('a browser that reads Italian', () => {
 	test.use({ locale: 'it-IT' });
 
 	test('is offered Italian over the page, and a yes is kept', async ({ page }) => {
+		await page.goto(site);
+		await expect(page.getByTestId('lang-offer')).toBeVisible();
 		await page.goto(`${site}/about?from=x`);
 		await expect(html(page)).toHaveAttribute('lang', 'en');
 		const offer = page.getByTestId('lang-offer');
@@ -100,6 +102,29 @@ test('a French browser is offered nothing, and finds the six languages in the he
 		'href',
 		/subject=Vigie%2C%20Deutsch%3A%20%2Fcountries$/
 	);
+});
+
+test('the message about a translation never holds what the address does', async ({ page }) => {
+	await page.goto(`${site}/country/FR?lang=de`);
+	const links = page.getByTestId('translation-note').getByRole('link');
+	await expect(links.first()).toHaveAttribute('href', /%2Fcountry%2F%5Bcc%5D$/);
+	for (const href of await links.evaluateAll((all) => all.map((a) => a.getAttribute('href'))))
+		expect(href).not.toContain('FR');
+});
+
+test.describe('a site that opens no other language, as by default', () => {
+	test.use({ locale: 'de-DE' });
+
+	test('does not speak them, offers none and names none', async ({ page, context, baseURL }) => {
+		await context.addCookies([{ name: 'vigie-lang', value: 'de', url: baseURL! }]);
+		await page.goto('/countries?lang=de');
+		await expect(html(page)).toHaveAttribute('lang', /^(fr|en)$/);
+		await expect(page.locator('head link[rel="alternate"][hreflang]')).toHaveCount(0);
+		await page.waitForLoadState('networkidle');
+		await expect(page.getByTestId('lang-offer')).toHaveCount(0);
+		await expect(page.getByTestId('translation-note')).toHaveCount(0);
+		await expect(page.locator('a[href*="lang=de"]')).toHaveCount(0);
+	});
 });
 
 test('a page written in French and English only says so, and marks its English', async ({ page }) => {

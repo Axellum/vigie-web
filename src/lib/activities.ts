@@ -4,8 +4,8 @@
 // the nearest wave buoy of every spot (`GET /v1/surf/buoys`, CANDHIS / NOAA NDBC). Every figure is the API's; what it did not
 // give is left out, never guessed.
 import { number } from './format';
-import { type Lang, inLang, phrase } from './i18n';
-import { plainColonOf } from './langRules';
+import { type Lang, inLang, phrase, tOr } from './i18n';
+import { inSentence, plainColonOf } from './langRules';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
@@ -537,6 +537,10 @@ export function reasonText(lang: Lang, reason: string | null): string | null {
 	const state = stateText(lang, name, rest.join('.'));
 	return state ? `${criterionName(lang, name)}${plainColonOf(lang)} ${state}` : null;
 }
+
+/** The level of a warning, in the reader's words: the code of the API (`red`) is English. */
+export const levelSaid = (lang: Lang, level: string): string =>
+	inSentence(lang, tOr(lang, `level.${level.toUpperCase()}`, level.toLowerCase()));
 
 /** The value of a criterion with its unit, the way the page says it; a wind in knots goes into the unit the visitor chose. */
 export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindUnit = 'kn'): string | null {
