@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WarningsRead
@@ -162,6 +163,33 @@ object Vigil {
     val status = if (v.unavailable || v.unplaced > 0) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
     return Report(view, status, emptyList())
   }
+
+  /**
+   * The coastal warnings over the first beach followed ([spot]), for a banner of their own with its name. The beach may be far from the
+   * place (a town inland), under a warning the [place] is not under. Null when there is none, or when the banner of the place says it
+   * already: waves and flooding, as strong at least, over the same hours. Warnings that could not be read say nothing here.
+   */
+  fun beach(spot: SpotHours?, place: Report, nowUtc: Long, stale: Boolean): Report? {
+    if (spot == null || !spot.vigilanceKnown) return null
+    val items =
+      spot.alerts.filter { it.level != "GREEN" }.mapIndexed { i, a ->
+        Vigilance("${spot.id}-$i", a.source, null, a.level, "coastal", null, null, false, null, a.startUtc, a.endUtc, null, null, null, null, null, null)
+      }
+    val report = report(Vigilances(covered = true, unavailable = false, items = items, disclaimer = null), nowUtc, stale || isStale(spot.generatedUtc, nowUtc, false))
+    val view = report.view
+    if (view.live.isEmpty() || saysCoast(place.view, view, nowUtc)) return null
+    return report.copy(view = view.copy(labels = view.labels.map { "$it${Lang.pick("$NBSP:", ":")} ${spot.name}" }))
+  }
+
+  /** Whether the banner of [place] names the waves and the flooding, at the level of the [beach] or over it, from its start to its end. */
+  private fun saysCoast(place: View, beach: View, nowUtc: Long): Boolean =
+    place.live.any {
+      it.phenomenon == "coastal" &&
+        rank(it.level) == rank(place.level) &&
+        rank(it.level) >= rank(beach.level) &&
+        (it.onsetUtc ?: nowUtc) <= (beach.from ?: nowUtc) &&
+        (it.endUtc ?: Long.MAX_VALUE) >= (beach.until ?: Long.MAX_VALUE)
+    }
 
   /**
    * Whether the head says [status] in words under its mark. Only « none in force » is left to the green check alone: warnings

@@ -374,7 +374,7 @@ object VigieParser {
     val vigilance = root["vigilance"].objOrNull()
     val alerts =
       vigilance?.get("alerts").arr().mapNotNull { it.objOrNull() }.map { a ->
-        CoastAlert(level = a["level"].str(), startUtc = a["onset_utc"].long(), endUtc = a["ends_utc"].long() ?: a["expires_utc"].long())
+        CoastAlert(level = a["level"].str(), startUtc = a["onset_utc"].long(), endUtc = a["ends_utc"].long() ?: a["expires_utc"].long(), source = a["source"].str())
       }
     return SpotHours(
       id = id,
@@ -383,6 +383,7 @@ object VigieParser {
       tide = tide.sortedBy { it.timeUtc },
       vigilanceKnown = vigilance?.get("status").str() == "ok",
       alerts = alerts,
+      generatedUtc = root["generated_utc"].long() ?: 0L,
     )
   }
 

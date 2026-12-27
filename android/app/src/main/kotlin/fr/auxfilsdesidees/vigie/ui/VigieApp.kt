@@ -525,6 +525,7 @@ private class Dots(val page: Int, val count: Int)
  * warnings, the gear; under them, the banner of the warnings in force (Accueil and Détails) and the bar of tabs. The [board]
  * of the Accueil, the Détails and the Mer goes on in the same card; Heures has its own cards under it. [then]: the hour chosen on the
  * Accueil in place of now, which its clock says, or the line under the name where there is no clock; [onNow] goes back to now.
+ * [onBeachWarning]: a touch on the coastal warning of the beach followed, which the hours of the page Heures tell.
  */
 @Composable
 private fun CardHead(
@@ -537,6 +538,7 @@ private fun CardHead(
   clock: Boolean = false,
   then: Long? = null,
   onNow: () -> Unit = {},
+  onBeachWarning: () -> Unit = { onTab(Tab.Hours) },
   board: (@Composable () -> Unit)? = null,
 ) {
   val snap = state.snapshot
@@ -546,7 +548,7 @@ private fun CardHead(
   val stale = Vigil.isStale(snap, vigilNow, state.error != null)
   // The official warnings of the place (`/v1/vigilances`), never `local_alert_level`, a level Vigie works out over a wide
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
-  val vigilReport = Vigil.report(snap.vigilances, vigilNow, stale)
+  val said = HeadWarnings.of(snap, vigilNow, stale)
   val read = readNote(state, wallNowUtc)
   val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, wallNowUtc)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
   val shown = if (tab in tabs) tab else Tab.Home
@@ -620,7 +622,7 @@ private fun CardHead(
           }
         }
         Spacer(Modifier.width(6.dp))
-        VigilMark(vigilReport, onWarnings)
+        VigilMark(said.beach?.takeIf { said.beachMark } ?: said.official, if (said.beachMark) onBeachWarning else onWarnings)
         LocalHeadBell.current?.let { b ->
           Spacer(Modifier.width(6.dp))
           HeadBell(b.on, b.open)
@@ -650,20 +652,11 @@ private fun CardHead(
       }
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
-      val showBanner =
-        Vigil.inWords(vigilReport.status)
-      if (showBanner && (tab == Tab.Home || tab == Tab.Details)) {
-        val ref = Vigil.readUtc(snap, vigilNow)
-        val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
-        StaysNow(then != null, line = Vigil.oneLine(vigilReport.status)) { WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onOpen = onWarnings) }
-      }
-      val hazardReport = HazardCoverage.assess(p)
-      val showHazardNotice =
-        hazardReport.status == HazardCoverage.Status.Unavailable ||
-          hazardReport.status == HazardCoverage.Status.Partial ||
-          hazardReport.hasElevatedAlert
-      if (showHazardNotice && (tab == Tab.Home || tab == Tab.Details)) {
-        StaysNow(then != null) { HazardNotice(hazardReport, onWarnings) }
+      if (tab == Tab.Home || tab == Tab.Details) {
+        fun readTime(ref: Long) = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
+        said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.readUtc(snap, vigilNow)), onOpen = onWarnings) } }
+        said.beach?.let { StaysNow(then != null) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(snap.favourite?.generatedUtc ?: 0L), onOpen = onBeachWarning) } }
+        said.hazards?.let { StaysNow(then != null) { HazardNotice(it, onWarnings) } }
       }
       val fourth = LocalFourth.current
       BoardPages(tabs.map { stringResource(if (it == Tab.Sea) fourthLabel(fourth) else it.label) }, tabs.indexOf(shown), { onTab(tabs[it]) })
@@ -673,9 +666,9 @@ private fun CardHead(
 }
 
 /**
- * The warnings of the place in the head, one mark: the green check when none is in force and data is fresh, grey when
- * no official source is read here, unreadable, expired/unknown or stale, the colour of the highest level when warnings
- * are active or last known; warnings, expired, and unknown states open [WarningsScreen].
+ * The warnings of the head, one mark, that of the place, else that of the beach followed: the green check when none is in
+ * force and data is fresh, grey when no official source is read here, unreadable, expired/unknown or stale, the colour of
+ * the highest level when warnings are active or last known; warnings, expired, and unknown states open [WarningsScreen].
  */
 @Composable
 private fun VigilMark(report: Vigil.Report, onWarnings: () -> Unit) {
@@ -774,7 +767,7 @@ private fun HomeTab(
   val now = rememberWallNowUtc()
   val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
   val stale = Vigil.isStale(snap, vigilNow, state.error != null)
-  val vigilReport = Vigil.report(snap.vigilances, vigilNow, stale)
+  val warnings = HeadWarnings.of(snap, vigilNow, stale)
   val hasDetails = DetailsBoard.available(p, now)
   val openRain = LocalOpenRain.current
   // The alert switched on: « Prévenu · 15 min »; off or none: « Me prévenir ».
@@ -825,7 +818,7 @@ private fun HomeTab(
       places = openPlaces,
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then?.at) else null
-  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }) {
+  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
@@ -880,7 +873,7 @@ private fun HomeTab(
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   more?.second?.forEach { Credits(it) }
-  val shownVigils = Vigil.credited(vigilReport)
+  val shownVigils = listOfNotNull(warnings.official, warnings.beach).flatMap(Vigil::credited)
   if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }
 
