@@ -249,6 +249,30 @@ class AvalanchePeriodTest {
     )
   }
 
+  /** Haute-Bigorre with the bands of a bulletin, its maximum the highest of them. */
+  private fun withBands(vararg bands: DangerBand) = hauteBigorre().copy(maxLevel = bands.maxOf { it.level }, bands = bands.toList())
+
+  @Test
+  fun `the drawing shows at each height the highest level of the day, the one the words say`() {
+    // The bulletin of the western Pyrenees on 27/12/2026: 3 then 2 above 2 200 m, 2 then 1 under. « 3 marqué », drawn 2 and 1.
+    val b = withBands(DangerBand(2, null, 2200, "earlier"), DangerBand(1, null, 2200, "later"), DangerBand(3, 2200, null, "earlier"), DangerBand(2, 2200, null, "later"))
+    val drawn = listOf(DangerBand(2, null, 2200, null), DangerBand(3, 2200, null, null))
+    assertEquals(drawn, NearbyBoard.chartBands(b))
+    assertEquals(listOf(2, 3), MountainSection.bands(b, MountainSection.span(1348, 2453)).map { it.level })
+    assertEquals(b.maxLevel, NearbyBoard.chartBands(b).maxOf { it.level })
+    // Whatever the order the bulletin gives them in.
+    assertEquals(drawn, NearbyBoard.chartBands(b.copy(bands = b.bands.reversed())))
+    // Its two parts split at different heights: 2 everywhere, then 3 under 1 800 m (a warm afternoon).
+    assertEquals(
+      listOf(DangerBand(3, null, 1800, null), DangerBand(2, 1800, null, null)),
+      NearbyBoard.chartBands(withBands(DangerBand(2, null, null, "earlier"), DangerBand(3, null, 1800, "later"), DangerBand(1, 1800, null, "later"))),
+    )
+    // Heights the bulletin says nothing of are left empty, not filled with its maximum.
+    assertEquals(listOf(DangerBand(3, 2000, null, null)), NearbyBoard.chartBands(withBands(DangerBand(3, 2000, null, "earlier"), DangerBand(2, 2000, null, "later"))))
+    // Never less than the words at any height.
+    for (m in 1000..3000 step 50) assertEquals(b.levelAt(m), NearbyBoard.chartBands(b).single { (it.lowerM ?: 0) <= m && m < (it.upperM ?: 9999) }.level)
+  }
+
   @Test
   fun `answers without earlier or later produce the exact same lines as before`() {
     val bigorreRaw = Json.parseToJsonElement(fixture("avalanches-haute-bigorre.json")) as JsonObject

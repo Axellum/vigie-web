@@ -188,20 +188,20 @@ class VigieRepository private constructor(
 
   /**
    * The site's place search merged with the API's ski areas (`/v1/ski/areas?q=`): at least two letters, else nothing is
-   * asked. France first, the site's order kept otherwise: the site ranks by population among equal matches, so « Brest »
-   * gave Brest in Belarus before Brest in Brittany. Ski areas are a bonus read: if `/v1/ski/areas` fails, towns still work.
+   * asked. `first=fr`, the site's rule for a search in French: a place of France before its namesakes abroad (« Brest »), unless
+   * one is far larger (« Londres », « Lisbonne »), and the hamlets last. Its order is kept: sorted again here, France first
+   * whatever the size, the capitals came after hamlets of their name. Ski areas are a bonus read: if `/v1/ski/areas` fails, towns still work.
    */
   suspend fun searchPlaces(query: String): Pair<List<PlaceHit>, String?> {
     val q = query.trim()
     if (q.length < 2) return emptyList<PlaceHit>() to null
     return coroutineScope {
       val townsJob = async {
-        VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}", false))
+        VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}&first=fr", false))
       }
       val skiJob = async { searchSkiAreas(q) }
-      val (rawTowns, placesCredit) = townsJob.await()
+      val (towns, placesCredit) = townsJob.await()
       val (skiHits, skiCredit) = skiJob.await()
-      val towns = rawTowns.sortedBy { if (it.country == "FR") 0 else 1 }
       val merged = mergePlaceAndSkiHits(towns, skiHits)
       val credit =
         when {

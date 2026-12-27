@@ -575,16 +575,24 @@ object NearbyBoard {
   /** Whether the lines of a bulletin say its danger changes during the day. */
   fun changesInTheDay(bands: List<RatingBand>): Boolean = bands.any { it.period != null || it.peak }
 
-  /** The bands to draw on the altitude bar: unchanged when there are no periods, merged otherwise (same level both parts). */
+  /**
+   * The bands to draw over the altitude: the bulletin's own when its danger does not change during the day. When it does, the
+   * highest level each height reaches in the day ([AvalancheBulletin.levelAt], so the drawing never says less than the words
+   * beside it), neighbours of one level joined: the bulletin gives no hour for "earlier" and "later", so no hour can choose.
+   */
   fun chartBands(b: AvalancheBulletin): List<DangerBand> {
     if (b.bands.none { it.period != null }) return b.bands
-    val kept = LinkedHashMap<String, DangerBand>()
-    for (r in b.bands) {
-      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
-      val had = kept[key]
-      if (had == null) kept[key] = r.copy(period = null)
+    val out = mutableListOf<DangerBand>()
+    val edges = listOf(null) + b.bands.flatMap { listOfNotNull(it.lowerM, it.upperM) }.distinct().sorted() + null
+    for ((lo, hi) in edges.zipWithNext()) {
+      val held = b.bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= (lo ?: Int.MIN_VALUE) && (hi ?: Int.MAX_VALUE) <= (it.upperM ?: Int.MAX_VALUE) }
+      if (held.isEmpty()) continue
+      val level = b.levelAt(lo ?: Int.MIN_VALUE) ?: continue
+      val last = out.lastOrNull()
+      if (last != null && last.level == level && last.upperM == lo) out[out.size - 1] = last.copy(upperM = hi)
+      else out += DangerBand(level, lo, hi, null)
     }
-    return kept.values.toList()
+    return out
   }
 
   /** The altitude wording of a rating band, or null when it spans every altitude. */

@@ -545,7 +545,7 @@ private fun HitLine(hit: PlaceHit, selected: Boolean, onClick: () -> Unit) {
             Words.skiRange(hit.footM, hit.topM),
           )
         } else {
-          listOf(Words.placeWhere(hit.region, hit.country), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
+          listOf(Words.hitWhere(hit), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
         }
       if (where.isNotEmpty()) Text(where.joinToString(" · "), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
     }
