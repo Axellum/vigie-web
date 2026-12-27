@@ -692,7 +692,7 @@ private fun DrawScope.drawSeaReading(g: FriseGeometry, spot: SpotHours?, offsetS
   if (tide == null) text(measurer, if (spot == null) w.unread else w.noTide, lineX, g.yb(276f), VigieColors.Text3)
   else drawTideTimes(g, spot?.tide.orEmpty(), tide, offsetS, measurer, xc)
   when {
-    spot == null || (!spot.vigilanceKnown && spot.alerts.isEmpty()) -> text(measurer, w.unread, lineX, g.yb(332f), VigieColors.Text3)
+    spot == null || (!spot.vigilanceKnown && spot.alerts.none { (it.startUtc ?: g.t0) < g.t1 && (it.endUtc ?: g.t1) > g.t0 }) -> text(measurer, w.unread, lineX, g.yb(332f), VigieColors.Text3)
     spot.alerts.isEmpty() -> text(measurer, w.noAlert, lineX, g.yb(332f), VigieColors.Text3)
   }
 }

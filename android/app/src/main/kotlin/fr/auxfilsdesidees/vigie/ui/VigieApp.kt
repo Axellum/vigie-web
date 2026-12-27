@@ -622,7 +622,11 @@ private fun CardHead(
           }
         }
         Spacer(Modifier.width(6.dp))
-        VigilMark(said.beach?.takeIf { said.beachMark } ?: said.official, if (said.beachMark) onBeachWarning else onWarnings)
+        // On the page Heures, where the beach's is told, the mark goes on opening the warnings of the place when it has some.
+        VigilMark(
+          said.beach?.takeIf { said.beachMark } ?: said.official,
+          if (said.beachMark) onBeachWarning ?: onWarnings.takeIf { said.official.view.live.isNotEmpty() } else onWarnings,
+        )
         LocalHeadBell.current?.let { b ->
           Spacer(Modifier.width(6.dp))
           HeadBell(b.on, b.open)
