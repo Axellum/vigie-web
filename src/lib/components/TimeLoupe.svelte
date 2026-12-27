@@ -375,7 +375,9 @@
 				const laid: { x: number; y: number; w: number; h: number }[] = [];
 				for (const tp of curveFigures(
 					pts,
-					days.slice(0, curve.days).map((e) => e.d)
+					days.slice(0, curve.days).map((e) => e.d),
+					days.map((e) => e.t),
+					pts.length > curve.pts.length ? hourEnd : now
 				)) {
 					const p = pts[tp.i],
 						px = x(p.t),

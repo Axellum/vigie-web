@@ -221,21 +221,39 @@ export const highOf = (d: Day): number | null => (d.dayHigh?.whole ? d.dayHigh.c
 
 /**
  * The figures of the curve of the days: one low a night and one high a day, at their hour, as the API tells them (the owner,
- * 2026-12-27: a night cold at 23:00 and colder at 3:00 was written twice). Never the first point. An answer that tells none of
- * them (an API from before its ADR 0142) keeps the peaks and dips.
+ * 2026-12-27: a night cold at 23:00 and colder at 3:00 was written twice). `starts`: the midnights of the days. Only the hours after
+ * `after`: neither the temperature of now nor the joint with the hours. A day that starts from `after` on left without one (an
+ * unknown hour), or whose low comes before the curve, takes that of its own hours: the lowest before noon, the highest from 8:00
+ * to 20:00. Both at the same hour (a day that only gets colder): the high alone. An answer that tells none of them (an API from
+ * before its ADR 0142) keeps the peaks and dips. As the Home Assistant card's `dayCurve`.
  */
-export function curveFigures(pts: { t: number; v: number }[], days: Day[]): { i: number; top: boolean }[] {
-	const told = days
-		.flatMap((d) => [
-			{ x: d.nightLow, top: false },
-			{ x: d.dayHigh, top: true }
-		])
-		.filter((e) => e.x != null);
-	if (!told.length) return turningPoints(pts.map((p) => p.v));
-	return told
-		.map((e) => ({ i: pts.findIndex((p) => p.t === e.x!.t), top: e.top }))
-		.filter((e) => e.i > 0)
-		.sort((a, b) => a.i - b.i);
+export function curveFigures(
+	pts: { t: number; v: number }[],
+	days: Day[],
+	starts: number[],
+	after: number
+): { i: number; top: boolean }[] {
+	if (!days.some((d) => d.nightLow || d.dayHigh)) return turningPoints(pts.map((p) => p.v));
+	const out: { i: number; top: boolean }[] = [];
+	const own = (from: number, to: number, top: boolean) => {
+		let m = -1;
+		pts.forEach((p, i) => {
+			if (p.t <= after || p.t < from || p.t > to) return;
+			if (m < 0 || (top ? p.v > pts[m].v : p.v < pts[m].v)) m = i;
+		});
+		return m;
+	};
+	days.forEach((d, j) => {
+		for (const [x, top, from, to] of [
+			[d.dayHigh, true, 8, 20],
+			[d.nightLow, false, 0, 11]
+		] as const) {
+			let i = x ? pts.findIndex((p) => p.t === x.t && p.t > after) : -1;
+			if (i < 0 && starts[j] >= after) i = own(starts[j] + from * 3600, starts[j] + to * 3600, top);
+			if (i >= 0 && !out.some((f) => f.i === i)) out.push({ i, top });
+		}
+	});
+	return out.sort((a, b) => a.i - b.i);
 }
 
 const rad = (d: number) => (d * Math.PI) / 180;
