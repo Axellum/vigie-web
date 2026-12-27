@@ -223,7 +223,7 @@ export class TownLayer {
 			if (reading && t.kind) kinds.add(t.kind);
 			const pill: TownPill = { ...t, reading, label: t.name };
 			if (t.kind === 'beach')
-				pill.tide = tideMark(this.#tides?.of.get(beachKey(t)), this.#instant(m, t) ?? NaN);
+				pill.tide = tideMark(this.#tides?.of.get(beachKey(t.own ?? t)), this.#instant(m, t) ?? NaN);
 			if (t.kind === 'ski_area') {
 				// The depth is of today: a pill of another day keeps the peaks without the figure.
 				const snow = t.placeId ? this.#snow?.of.get(t.placeId) : null;
@@ -242,7 +242,7 @@ export class TownLayer {
 		return {
 			lat: t.lat,
 			lon: t.lon,
-			tide: t.kind === 'beach' ? tideMark(this.#tides?.of.get(beachKey(t)), this.now) : null,
+			tide: t.kind === 'beach' ? tideMark(this.#tides?.of.get(beachKey(t.own ?? t)), this.now) : null,
 			snow: snow && snowAt(snow, day, this.now, this.now) ? { ...snow, day } : null
 		};
 	}
@@ -251,8 +251,8 @@ export class TownLayer {
 	 * The turns of the sea at a beach, those its pill is drawn from, with their credit; null for a beach of a lake or a river, which
 	 * has none, and while the tides are not read: its card then says nothing of the sea.
 	 */
-	turns(t: { lat: number; lon: number; kind?: TownPlaceKind | null }): BeachTurns | null {
-		const extremes = t.kind === 'beach' ? this.#tides?.of.get(beachKey(t)) : undefined;
+	turns(t: Pick<TownInView, 'lat' | 'lon' | 'kind' | 'own'>): BeachTurns | null {
+		const extremes = t.kind === 'beach' ? this.#tides?.of.get(beachKey(t.own ?? t)) : undefined;
 		return extremes ? { extremes, credit: this.#tides?.credit ?? null } : null;
 	}
 
