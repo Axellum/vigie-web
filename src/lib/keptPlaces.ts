@@ -43,10 +43,11 @@ export const IN_SKI_AREA_KM = 3;
 
 /**
  * The name on the pill of a kept place. One kept from the search has its region and its country after its name ("Valloire, Savoie,
- * France"), or its country alone, the same for a city-state: they go. A comma the visitor typed ("Capbreton, maison") stays.
+ * France"), or its country alone, the same for a city-state: they go. A comma the visitor typed ("Capbreton, maison") stays, and so do
+ * those of a point kept without a name, which are decimals in French ("43,66° N, 1,44° O").
  */
 export function pillName(name: string): string {
-	const parts = name.split(',').map((p) => p.trim());
+	const parts = name.split(/,\s/).map((p) => p.trim());
 	const fromSearch = parts.length > 2 || (parts.length === 2 && fold(parts[0]) === fold(parts[1]));
 	return fromSearch && parts[0] ? parts[0] : name;
 }
@@ -104,8 +105,10 @@ export function withKept(
 			town = nearest(towns, at, place ? distanceKm(place, at) : hereKm, here);
 			if (town) place = null;
 		}
-		// The town of its name makes one with it, whatever it stands for: one name, one pill.
-		const namesake = nearest(towns, at, place?.kind === 'ski_area' ? SAME_NAME_KM : SAME_TOWN_KM, same);
+		// The town of its name makes one with it, whatever it stands for: one name, one pill. A ski area of that name too can be farther
+		// from it than a beach is from its town.
+		const wide = place?.kind === 'ski_area' && same(place);
+		const namesake = nearest(towns, at, wide ? SAME_NAME_KM : SAME_TOWN_KM, same);
 		town ??= namesake;
 		const it = place ?? town;
 		const gone = [place, town, namesake];

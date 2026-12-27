@@ -106,12 +106,23 @@ describe('a kept place among the pills', () => {
 		expect(list[0]).toMatchObject({ raw: '', own: { of: null } });
 	});
 
+	it('at a ski area under the name of a town 3 km away, leaves the pill of the town', () => {
+		const { lat, lon } = valloire;
+		const village = town('Le Village', lat + 0.027, lon);
+		const list = withKept([village, ...places.map(ranked)], [kept('Le Village', lat, lon)], places);
+		expect(names(list)).toEqual(['* Le Village', 'Le Village', 'Plage Centrale', 'Plage Centrale']);
+		expect(list[0]).toMatchObject({ kind: 'ski_area', own: { of: 'Valloire' } });
+	});
+
 	it('loses the region and the country the search wrote, not what the visitor typed after a comma', () => {
 		expect(pillName('Capbreton, Landes, France')).toBe('Capbreton');
 		expect(pillName('Monaco, Monaco')).toBe('Monaco');
 		expect(pillName('Capbreton, maison')).toBe('Capbreton, maison');
 		expect(pillName('Capbreton')).toBe('Capbreton');
 		expect(pillName(', , ')).toBe(', , ');
+		// A point kept without a name has its position for one, with the commas of French decimals.
+		expect(pillName('43,66° N, 1,44° O')).toBe('43,66° N, 1,44° O');
+		expect(pillName('43.66° N, 1.44° W')).toBe('43.66° N, 1.44° W');
 		// The same name whatever is in view.
 		for (const list of [all, []])
 			expect(withKept(list, [kept('Capbreton, Landes, France', 43.642, -1.431)], places)[0].name).toBe(
