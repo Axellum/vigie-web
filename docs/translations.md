@@ -45,7 +45,8 @@ translation can reach.
 
 Some texts are not translated until the owner of the site approves their words (`HELD` in `scripts/translations.mjs`): the names
 and the levels of the official warnings, the sentences that limit what a forecast may be used for, and what the site says of
-personal data. They are said in English, and the check refuses a translation of them. The pages About, Privacy and Testers are
+personal data. The ones approved are listed by their English text in `scripts/approved-texts.json`; any other is said in English, and
+the check refuses its translation. A text whose English changes leaves the list and waits again. The pages About, Privacy and Testers are
 written whole in French and English: the readers of another language have the English one. The text of an official warning is
 never translated: it is shown as its issuer wrote it.
 

@@ -20,7 +20,7 @@ export const LANGS = ['de', 'es', 'it', 'nl'];
 const PLACE = ' ¦ ';
 
 /**
- * The texts a translation must not say before the site's owner approves its words: the names and the levels of the official
+ * The texts a translation must not say before the site's owner approves its words (APPROVED has those done): the names and the levels of the official
  * warnings, whose sense must never drift, what limits a warning or a forecast, and what the site says of personal data.
  */
 export const HELD = {
@@ -28,8 +28,13 @@ export const HELD = {
 	texts:
 		/\{level\}|\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i
 };
+/** The English texts whose words the owner approved, in the four languages. One whose English changes since is held again. */
+export const APPROVED = new Set(
+	JSON.parse(readFileSync(join(import.meta.dirname, 'approved-texts.json'), 'utf-8'))
+);
 export const isHeld = (text) =>
-	(text.key !== undefined && HELD.keys.test(text.key)) || HELD.texts.test(text.en);
+	!APPROVED.has(text.en) &&
+	((text.key !== undefined && HELD.keys.test(text.key)) || HELD.texts.test(text.en));
 
 /** Tables written another way than `{ fr, en }`: where they are, and how a pair is read there. */
 const TABLES = [
