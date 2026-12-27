@@ -95,7 +95,7 @@ object DetailsBoard {
    * A period of the rain to come, wet or dry; a wet one with the [kind] and the known rates ([rs]) of its slots, a dry one with the
    * highest [chance] of its hours where rain is likely all the same ([HomeBoard.likelyRain]).
    */
-  private class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>, var chance: Double? = null) {
+  private class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>, val chance: Double? = null) {
     /** « Pluie », « Bruine faible »: its kind, and whether every known rate of it is light. */
     fun word(): String {
       val word = kindWord(kind ?: "rain")
@@ -109,13 +109,11 @@ object DetailsBoard {
       if (s.from >= until) break
       val to = minOf(s.to, until)
       val last = runs.lastOrNull()
-      val chance = HomeBoard.likelyRain(p, now, s)
-      if (last != null && last.wet == s.wet && (last.chance == null) == (chance == null)) {
+      if (last != null && last.wet == s.wet) {
         last.to = to
-        chance?.let { last.chance = maxOf(it, last.chance ?: it) }
         last.kind = last.kind ?: s.kind
         s.r?.let { last.rs += it }
-      } else runs += Run(s.wet, s.from, to, s.kind, s.r?.let { mutableListOf(it) } ?: mutableListOf(), chance)
+      } else runs += Run(s.wet, s.from, to, s.kind, s.r?.let { mutableListOf(it) } ?: mutableListOf())
     }
     var i = 1
     while (i < runs.size - 1) {
@@ -129,28 +127,54 @@ object DetailsBoard {
       }
       i++
     }
-    return runs
+    return runs.flatMapIndexed { k, r -> if (r.wet) listOf(r) else likelyWithin(p, now, r, afterRain = k > 0, beforeRain = k < runs.lastIndex) }
+  }
+
+  /**
+   * The dry period [r] cut where rain is likely all the same ([HomeBoard.likelyRain]). Likely hours that touch a rain with an amount
+   * are left dry: that rain is said already, a few hours off.
+   */
+  private fun likelyWithin(p: PointNow, now: Long, r: Run, afterRain: Boolean, beforeRain: Boolean): List<Run> {
+    val slots = HomeBoard.rainSlots(p, now).filter { it.from < r.to && it.to > r.from }.map { it to HomeBoard.likelyRain(p, now, it) }
+    val from = if (afterRain) slots.indexOfFirst { it.second == null } else 0
+    val end = if (beforeRain) slots.indexOfLast { it.second == null } else slots.lastIndex
+    val out = ArrayList<Run>()
+    slots.forEachIndexed { i, (s, pct) ->
+      val chance = pct.takeIf { from in 0..i && i <= end }
+      val last = out.lastOrNull()
+      val a = maxOf(s.from, r.from)
+      val b = minOf(s.to, r.to)
+      if (last == null || (last.chance == null) != (chance == null)) out += Run(false, a, b, null, mutableListOf(), chance)
+      else out[out.lastIndex] = Run(false, last.from, b, null, mutableListOf(), chance?.let { maxOf(it, last.chance!!) })
+    }
+    return out
+  }
+
+  /** « 77 % », « jusqu'à 77 % » over more than an hour: the chance of a period where rain is likely. */
+  private fun pct(r: Run): String {
+    val chance = "${r.chance!!.roundToInt()}$NBSP%"
+    return if (r.to - r.from > 3600) Lang.pick("jusqu'à $chance", "up to $chance") else chance
   }
 
   /**
    * The next 12 hours in one sentence, from the periods of [chips] (the radar, AROME-PI, then the hours): « Sec ces 12 prochaines
    * heures. », « Pluie faible jusqu'à 16 h 15. », « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. », « Sec jusqu'à 9 h, puis pluie
-   * possible (77 %). ». Null when the rain is not known
-   * from now on; where it is known for less than 12 hours, it says until when.
+   * possible (77 %). ». Null when the rain is not known from now on; where it is known for less than 12 hours, it says until when.
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
     // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
     val runs = runsOf(p, now, until)
     val run = runs.firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
-    val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
+    // Without a radar, rain may be likely from now on.
+    val what = if (run.wet) run.word() else run.chance?.let { Lang.pick("Pluie possible (${pct(run)})", "Rain possible (${pct(run)})") } ?: Lang.pick("Sec", "Dry")
     // The first hour with no rain given ends what is known: nothing is said past it.
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
     val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
-    val likely =
-      runs.getOrNull(1)?.takeIf { !run.wet && it.from == to }?.chance?.roundToInt()?.let { Lang.pick(", puis pluie possible ($it$NBSP%)", ", then rain possible ($it$NBSP%)") }.orEmpty()
+    val next = runs.getOrNull(1)?.takeIf { !run.wet && run.chance == null && it.chance != null && it.from == to }
+    val likely = next?.let { Lang.pick(", puis pluie possible (${pct(it)})", ", then rain possible (${pct(it)})") }.orEmpty()
     return "$rain$likely${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
   }
 
