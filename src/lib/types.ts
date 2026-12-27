@@ -85,6 +85,8 @@ export interface WarningSummary {
 	level: Level | null;
 	levelOriginal: string | null;
 	phenomenon: string | null;
+	/** MeteoAlarm's type "rain-flood", which the API counts as a flood; absent for any other. */
+	rainFlood?: true;
 	area: string | null;
 	sent: number | null;
 	onset: number | null;
