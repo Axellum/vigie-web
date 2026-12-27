@@ -44,7 +44,7 @@ export default {
 	'3 · Considerable': '3 · Notable',
 	'3. Size': '3. Tamaño',
 	'360° horizon & sun (midpoint)': 'Horizonte 360° y sol (media pista)',
-	'3D IGN': '3D IGN',
+	'3D view': 'Vista 3D',
 	'4 · High': '4 · Fuerte',
 	'5 min (PIAF / radar)': '5 min (PIAF / radar)',
 	'5 · Very high': '5 · Muy fuerte',
@@ -120,6 +120,7 @@ export default {
 	'A weather and sea screen for a television': 'Una pantalla del tiempo y del mar para televisión',
 	'A zone says which alerts concern you: a place and a radius, a drawn zone, a country or an official warning area, with the level and the kinds of alert you want.':
 		'Una zona indica qué avisos le afectan: un lugar y un radio, una zona dibujada, un país o una zona oficial de aviso, con el nivel y los tipos de aviso que quiera.',
+	'All the pistes': 'Todas las pistas',
 	'AROME or ARPEGE forecast': 'predicción AROME o ARPEGE',
 	'AROME, ARPEGE · 1 h': 'AROME, ARPEGE · 1 h',
 	'AROME, then ARPEGE · hourly steps': 'AROME, después ARPEGE · pasos de 1 h',
@@ -239,7 +240,6 @@ export default {
 	Area: 'Zona',
 	'Area & selection': 'Zona y selección',
 	'Area not given by the source': 'Zona no indicada por la fuente',
-	'Area summary': 'Resumen de la estación',
 	'Area: {name}': 'Zona: {name}',
 	Areas: 'Estaciones',
 	Around: 'Alrededor',
@@ -849,6 +849,12 @@ export default {
 	'Going abroad': 'Viajar al extranjero',
 	Gondola: 'Telecabina',
 	Good: 'Buena',
+	'Profile of the piste': 'Perfil de la pista',
+	'ski.pistes.bottom ¦ Bottom': 'Abajo',
+	'ski.pistes.top ¦ Top': 'Arriba',
+	'Snow, sun and best hours': 'Nieve, sol y mejores horas',
+	'Touch a piste to see its altitudes, its drop and its slope.':
+		'Toque una pista para ver sus altitudes, su desnivel y su pendiente.',
 	'verdict.good ¦ Good': 'Bueno',
 	'Good at {count} spots, including {name}{slot}.': 'Bueno en {count} [spot|spots], como {name}{slot}.',
 	'Good at {name}{km}{slot}, and {others} other spots within {radius} km.':
@@ -926,6 +932,8 @@ export default {
 	'Hide the wind': 'Ocultar el viento',
 	High: 'Altas',
 	'route.risk.high ¦ High': 'Alto',
+	'Vigie does not know whether a piste is open: ask the resort.':
+		'Vigie no sabe si una pista está abierta: consulte a la estación.',
 	'wc.uv.band.high ¦ High': 'Alto',
 	'High tide {time}': 'Pleamar {time}',
 	'High water': 'Pleamar',
@@ -959,7 +967,6 @@ export default {
 	'Hybrid eclipse': 'Eclipse híbrido',
 	'I have a code': 'Tengo un código',
 	'I want to delete my account': 'Quiero eliminar mi cuenta',
-	'IGN elevation profile': 'Perfil altimétrico del IGN',
 	'IGN, OpenStreetMap engines': 'IGN, motores de OpenStreetMap',
 	'Id of the place': 'Identificador del lugar',
 	'If the place is not at the altitude of the station, the temperature there can differ by several degrees.':
@@ -1603,8 +1610,6 @@ export default {
 	'Only you see it, and your passkey manager. Optional.':
 		'Solo lo ve usted, y su gestor de llaves de acceso. Opcional.',
 	Open: 'Abrir',
-	'Open / groomed status: unknown (no open live source)':
-		'Apertura / pisado: desconocido (sin fuente abierta en directo)',
 	'Open in Near me': 'Abrir en Cerca de mí',
 	'Open in Vigie': 'Abrir en Vigie',
 	'Open its curve': 'Ver su curva',
@@ -2169,8 +2174,6 @@ export default {
 	Switzerland: 'Suiza',
 	System: 'Sistema',
 	'TV screens': 'Pantallas de TV',
-	'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.':
-		'Toque una pista en el mapa o en la lista para ver su perfil, su horizonte de 360° y su tiempo de ciclo.',
 	'Tap the map to place: {label} (or cancel).': 'Toque el mapa para situar: {label} (o cancele).',
 	Temperature: 'Temperatura',
 	'Temperature ({u})': 'Temperatura ({u})',
@@ -3676,6 +3679,7 @@ export default {
 	'{count} sufficient': '{count} [suficiente|suficientes]',
 	'{day}, {hour} Paris time': '{day}, {hour} hora de París',
 	'{day}: coefficient {value}, {phase}': '{day}: coeficiente {value}, {phase}',
+	'{deg}° at most': 'máximo {deg}°',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} min (orientativo)',
 	'{d} ago': 'hace {d}',
 	'{from} to {to}': 'de {from} a {to}',

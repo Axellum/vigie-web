@@ -44,7 +44,7 @@ export default {
 	'3 · Considerable': '3 · Marcato',
 	'3. Size': '3. Dimensione',
 	'360° horizon & sun (midpoint)': 'Orizzonte 360° e sole (metà pista)',
-	'3D IGN': '3D IGN',
+	'3D view': 'Vista 3D',
 	'4 · High': '4 · Forte',
 	'5 min (PIAF / radar)': '5 min (PIAF / radar)',
 	'5 · Very high': '5 · Molto forte',
@@ -120,6 +120,7 @@ export default {
 	'A weather and sea screen for a television': 'Uno schermo meteo e mare per la televisione',
 	'A zone says which alerts concern you: a place and a radius, a drawn zone, a country or an official warning area, with the level and the kinds of alert you want.':
 		'Una zona dice quali avvisi ti riguardano: un luogo e un raggio, un’area disegnata, un Paese o un’area ufficiale di avviso, con il livello e i tipi di avviso che vuoi.',
+	'All the pistes': 'Tutte le piste',
 	'AROME or ARPEGE forecast': 'previsione AROME o ARPEGE',
 	'AROME, ARPEGE · 1 h': 'AROME, ARPEGE · 1 h',
 	'AROME, then ARPEGE · hourly steps': 'AROME, poi ARPEGE · passi di un’ora',
@@ -239,7 +240,6 @@ export default {
 	Area: 'Area',
 	'Area & selection': 'Area e selezione',
 	'Area not given by the source': 'Area non indicata dalla fonte',
-	'Area summary': 'Riepilogo del comprensorio',
 	'Area: {name}': 'Area: {name}',
 	Areas: 'Comprensori',
 	Around: 'Intorno',
@@ -686,6 +686,8 @@ export default {
 	Expert: 'Molto esperto',
 	'Exposed (Sx {deg}°)': 'Esposto (Sx {deg}°)',
 	Extreme: 'Estremo',
+	'Profile of the piste': 'Profilo della pista',
+	'ski.pistes.bottom ¦ Bottom': 'In basso',
 	'ski.pistes.difficulty.extreme ¦ Extreme': 'Estrema',
 	'Extreme rain': 'Piogge estreme',
 	'Extremely poor': 'Estremamente scarsa',
@@ -847,6 +849,10 @@ export default {
 	'Going abroad': 'Andare all’estero',
 	Gondola: 'Cabinovia',
 	Good: 'Buona',
+	'ski.pistes.top ¦ Top': 'In alto',
+	'Snow, sun and best hours': 'Neve, sole e ore migliori',
+	'Touch a piste to see its altitudes, its drop and its slope.':
+		'Tocchi una pista per vederne le altitudini, il dislivello e la pendenza.',
 	'verdict.good ¦ Good': 'Buono',
 	'Good at {count} spots, including {name}{slot}.': 'Buono in {count} spot, tra cui {name}{slot}.',
 	'Good at {name}{km}{slot}, and {others} other spots within {radius} km.':
@@ -924,6 +930,8 @@ export default {
 	'Hide the wind': 'Nascondi il vento',
 	High: 'Alte',
 	'route.risk.high ¦ High': 'Alto',
+	'Vigie does not know whether a piste is open: ask the resort.':
+		'Vigie non sa se una pista è aperta: chieda alla stazione.',
 	'wc.uv.band.high ¦ High': 'Alto',
 	'High tide {time}': 'Alta marea {time}',
 	'High water': 'Alta marea',
@@ -957,7 +965,6 @@ export default {
 	'Hybrid eclipse': 'Eclissi ibrida',
 	'I have a code': 'Ho un codice',
 	'I want to delete my account': 'Voglio eliminare il mio account',
-	'IGN elevation profile': 'Profilo altimetrico IGN',
 	'IGN, OpenStreetMap engines': 'IGN, motori di OpenStreetMap',
 	'Id of the place': 'Identificativo del luogo',
 	'If the place is not at the altitude of the station, the temperature there can differ by several degrees.':
@@ -1600,8 +1607,6 @@ export default {
 	'Only you see it, and your passkey manager. Optional.':
 		'Lo vedi solo tu e il tuo gestore di passkey. Facoltativo.',
 	Open: 'Apri',
-	'Open / groomed status: unknown (no open live source)':
-		'Apertura / battitura: sconosciuta (nessuna fonte aperta in diretta)',
 	'Open in Near me': 'Apri in Vicino a me',
 	'Open in Vigie': 'Apri in Vigie',
 	'Open its curve': 'Vedi la curva',
@@ -2160,8 +2165,6 @@ export default {
 	Switzerland: 'Svizzera',
 	System: 'Sistema',
 	'TV screens': 'Schermi TV',
-	'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.':
-		'Tocca una pista sulla mappa o nell’elenco per vederne il profilo, l’orizzonte a 360° e il tempo di ciclo.',
 	'Tap the map to place: {label} (or cancel).': 'Tocca la mappa per posizionare: {label} (o annulla).',
 	Temperature: 'Temperatura',
 	'Temperature ({u})': 'Temperatura ({u})',
@@ -3670,6 +3673,7 @@ export default {
 	'{count} sufficient': '{count} sufficienti',
 	'{day}, {hour} Paris time': '{day} alle {hour}, ora di Parigi',
 	'{day}: coefficient {value}, {phase}': '{day}: coefficiente {value}, {phase}',
+	'{deg}° at most': 'massimo {deg}°',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} min (indicativo)',
 	'{d} ago': '{d} fa',
 	'{from} to {to}': 'tra {from} e {to}',

@@ -23,6 +23,8 @@
 		Marker,
 		GeoJSONSource,
 		ExpressionSpecification,
+		RasterDEMSourceSpecification,
+		SkySpecification,
 		StyleSpecification
 	} from 'maplibre-gl';
 	// Only the address of MapLibre's worker, which Vite builds as a file of the site.
@@ -69,7 +71,7 @@
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
 	import { compass } from '#lib/surf.js';
-	import { skiCamera } from '#lib/skiCamera.js';
+	import { pxToLine, skiCamera } from '#lib/skiCamera.js';
 	import type { SkiPiste } from '#lib/skiPistes.js';
 	import {
 		badgeRadius,
@@ -1469,32 +1471,47 @@
 			source: 'ski-lifts',
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			paint: {
-				'line-color': currentTheme === 'dark' ? '#cbd5e1' : '#334155',
-				'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.1, 14, 2.2],
-				'line-dasharray': [2.5, 2],
-				'line-opacity': 0.85
+				'line-color': '#475569',
+				'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 1.2],
+				'line-opacity': 0.55
 			}
 		});
+		// Thin, on a white edge: the runs of a large resort lie close together. The one chosen is wider, over the others, which fade.
+		const chosen: ExpressionSpecification = ['==', ['get', 'selected'], true];
+		const runWidth = (far: number, close: number, more: number): ExpressionSpecification => [
+			'interpolate',
+			['linear'],
+			['zoom'],
+			11,
+			['case', chosen, far + more, far],
+			14,
+			['case', chosen, close + more, close]
+		];
+		const runLayout = {
+			'line-cap': 'round',
+			'line-join': 'round',
+			'line-sort-key': ['case', chosen, 1, 0] as ExpressionSpecification
+		} as const;
 		addUnderRain({
 			id: 'ski-pistes-casing',
 			type: 'line',
 			source: 'ski-pistes',
-			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			layout: runLayout,
 			paint: {
-				'line-color': currentTheme === 'dark' ? '#0f172a' : '#ffffff',
-				'line-width': ['case', ['==', ['get', 'selected'], true], 9, 5],
-				'line-opacity': 0.85
+				'line-color': '#ffffff',
+				'line-width': runWidth(3, 5.4, 2.6),
+				'line-opacity': ['case', ['==', ['get', 'faded'], true], 0.4, 0.9]
 			}
 		});
 		addUnderRain({
 			id: 'ski-pistes-line',
 			type: 'line',
 			source: 'ski-pistes',
-			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			layout: runLayout,
 			paint: {
 				'line-color': ['coalesce', ['get', 'color'], '#64748b'],
-				'line-width': ['case', ['==', ['get', 'selected'], true], 5.5, 3],
-				'line-opacity': 0.96
+				'line-width': runWidth(1.6, 3, 1.8),
+				'line-opacity': ['case', ['==', ['get', 'faded'], true], 0.4, 1]
 			}
 		});
 		addUnderRain({
@@ -1666,6 +1683,157 @@
 		else map.jumpTo(to);
 	}
 
+	const SHADE_SOURCE_ID = `${IGN_DEM_SOURCE_ID}-shade`;
+	const SNOW = ['ski-snow-ground', 'ski-snow-height', 'ski-snow-shade', 'ski-snow-water'];
+	/** The layers of the map put aside while the runs are drawn on the snow, to give back afterwards. */
+	let putAside: string[] = [];
+	/** The colours of the names of the places in the dark style, unreadable on the snow, to give back too. */
+	let nameInks: { id: string; ink?: ExpressionSpecification; halo?: ExpressionSpecification }[] = [];
+	const isPlaceName = (l: { id: string; type: string }) =>
+		l.type === 'symbol' && /village|town|city|place|peak/.test(l.id);
+
+	/** The relief alone, white and shaded, under the runs: of the map, only the water and the names of the places stay. */
+	function layTheSnow() {
+		if (!map || map.getLayer(SNOW[0])) return;
+		const layers = map.getStyle().layers;
+		const water = layers.find((l) => l.type === 'fill' && /water/.test(l.id));
+		putAside = layers
+			.filter((l) => !l.id.startsWith('ski-') || l.id === 'ski-pin')
+			.filter((l) => !isPlaceName(l))
+			.filter((l) => l.layout?.visibility !== 'none')
+			.map((l) => l.id);
+		for (const id of putAside) map.setLayoutProperty(id, 'visibility', 'none');
+		nameInks = [];
+		if (currentTheme === 'dark')
+			for (const { id } of layers.filter(isPlaceName)) {
+				nameInks.push({
+					id,
+					ink: map.getPaintProperty(id, 'text-color') as ExpressionSpecification | undefined,
+					halo: map.getPaintProperty(id, 'text-halo-color') as ExpressionSpecification | undefined
+				});
+				map.setPaintProperty(id, 'text-color', '#1f2d3d');
+				map.setPaintProperty(id, 'text-halo-color', 'rgba(255, 255, 255, 0.85)');
+			}
+		// Its own source: MapLibre draws a relief that also carries the terrain at a coarser level.
+		if (!map.getSource(SHADE_SOURCE_ID)) map.addSource(SHADE_SOURCE_ID, demSource());
+		const under = 'ski-lifts-line';
+		map.addLayer({ id: SNOW[0], type: 'background', paint: { 'background-color': '#f4f8fc' } }, under);
+		map.addLayer(
+			{
+				id: SNOW[1],
+				type: 'color-relief',
+				source: SHADE_SOURCE_ID,
+				paint: {
+					'color-relief-color': [
+						'interpolate',
+						['linear'],
+						['elevation'],
+						800,
+						'#cfdcd0',
+						1300,
+						'#dfe8e4',
+						1800,
+						'#f1f6fa',
+						2600,
+						'#ffffff'
+					]
+				}
+			},
+			under
+		);
+		map.addLayer(
+			{
+				id: SNOW[2],
+				type: 'hillshade',
+				source: SHADE_SOURCE_ID,
+				paint: {
+					'hillshade-method': 'igor',
+					'hillshade-exaggeration': 0.7,
+					'hillshade-shadow-color': '#3f5f8c',
+					'hillshade-highlight-color': '#ffffff',
+					// From behind the left shoulder: the slope looked at is never the one in the shade.
+					'hillshade-illumination-direction': 235,
+					'hillshade-illumination-anchor': 'viewport'
+				}
+			},
+			under
+		);
+		if (water?.type === 'fill')
+			map.addLayer(
+				{
+					id: SNOW[3],
+					type: 'fill',
+					source: water.source,
+					...(water['source-layer'] ? { 'source-layer': water['source-layer'] } : {}),
+					...(water.filter ? { filter: water.filter } : {}),
+					paint: { 'fill-color': '#c4dbe6' }
+				},
+				under
+			);
+		map.setSky({
+			'sky-color': '#7fb2e5',
+			'horizon-color': '#e8f1fa',
+			'fog-color': '#e8f1fa',
+			'sky-horizon-blend': 0.7,
+			'horizon-fog-blend': 0.6,
+			'fog-ground-blend': 0.7
+		});
+	}
+
+	function liftTheSnow() {
+		if (!map?.getLayer(SNOW[0])) return;
+		for (const id of SNOW) if (map.getLayer(id)) map.removeLayer(id);
+		if (map.getSource(SHADE_SOURCE_ID)) map.removeSource(SHADE_SOURCE_ID);
+		for (const id of putAside) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible');
+		for (const { id, ink, halo } of nameInks)
+			if (map.getLayer(id)) {
+				map.setPaintProperty(id, 'text-color', ink);
+				map.setPaintProperty(id, 'text-halo-color', halo);
+			}
+		putAside = [];
+		nameInks = [];
+		map.setSky(map.getStyle().sky ?? ({} as SkySpecification));
+	}
+
+	const demSource = (): RasterDEMSourceSpecification => ({
+		type: 'raster-dem',
+		tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
+		tileSize: 256,
+		encoding: 'terrarium',
+		// Under this level a tile holds half a country, at the horizon, in the haze.
+		minzoom: 8,
+		maxzoom: 14,
+		attribution: IGN_RELIEF_ATTRIBUTION
+	});
+
+	/** The run nearest to a point of the screen, within a finger's width. */
+	function runAt(at: { x: number; y: number }): string | null {
+		if (!map?.getLayer('ski-pistes-line')) return null;
+		const reach = 14;
+		const ids = new Set(
+			map
+				.queryRenderedFeatures(
+					[
+						[at.x - reach, at.y - reach],
+						[at.x + reach, at.y + reach]
+					],
+					{ layers: ['ski-pistes-line'] }
+				)
+				.map((f) => f.properties?.id)
+		);
+		let found: string | null = null;
+		let nearest = Infinity;
+		for (const f of ids.size ? skiPistesData().features : []) {
+			if (f.geometry.type !== 'LineString' || !ids.has(f.properties?.id)) continue;
+			const away = pxToLine(
+				at,
+				f.geometry.coordinates.map((c) => map!.project([c[0], c[1]]))
+			);
+			if (away < nearest) [nearest, found] = [away, String(f.properties?.id)];
+		}
+		return found;
+	}
+
 	let terrainActive = false;
 	function syncSkiTerrain3d() {
 		// Not `isStyleLoaded()`, false while any source is being read: the relief asked with the runs was then never drawn. A style
@@ -1676,26 +1844,20 @@
 		if (skiTerrain3d) {
 			if (globeOn) map.setProjection({ type: 'mercator' });
 			if (!map.getSource(IGN_DEM_SOURCE_ID)) {
-				map.addSource(IGN_DEM_SOURCE_ID, {
-					type: 'raster-dem',
-					tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
-					tileSize: 512,
-					encoding: 'terrarium',
-					// Under this level a tile holds half a country, at the horizon.
-					minzoom: 8,
-					maxzoom: 14,
-					attribution: IGN_RELIEF_ATTRIBUTION
-				});
+				// The heights that lift the map are read twice as coarse as those that shade it: the eye sees the shades.
+				map.addSource(IGN_DEM_SOURCE_ID, { ...demSource(), tileSize: 512 });
 			}
 			// There first: the relief is then asked for that place alone, not for the country in view until now.
 			map.setMaxPitch(72);
 			if (!terrainActive) standBeforeRuns();
+			layTheSnow();
 			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: SKI_EXAGGERATION });
 			map.dragRotate.enable();
 			map.touchPitch.enable();
 			terrainActive = true;
 		} else {
 			if (map.getTerrain()) map.setTerrain(null);
+			liftTheSnow();
 			map.dragRotate.disable();
 			map.touchPitch.disable();
 			map.setMaxPitch(0);
@@ -2387,12 +2549,10 @@
 				);
 				map.on(
 					'click',
-					'ski-pistes-line',
 					single((e) => {
-						if (onpick) return;
-						const f = e.features?.[0];
-						const id = f?.properties?.id;
-						if (typeof id === 'string' && id) onskipiste?.(id);
+						if (onpick || e.originalEvent.target !== map!.getCanvas()) return;
+						const id = runAt(e.point);
+						if (id) onskipiste?.(id);
 					})
 				);
 				for (const layer of ['fire-cell', 'fire-dot'])
@@ -2504,7 +2664,7 @@
 					map.on(
 						'click',
 						single((e) => {
-							if (onpick) return;
+							if (onpick || skiTerrain3d) return;
 							if (e.originalEvent.target !== map!.getCanvas()) return;
 							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin', 'ski-pistes-line'].filter((id) =>
 								map!.getLayer(id)
@@ -2517,7 +2677,7 @@
 					);
 					let overTown = false;
 					map.on('mousemove', (e) => {
-						if (onpick) return;
+						if (onpick || skiTerrain3d) return;
 						const over = townAt(e.point) !== null;
 						if (over === overTown) return;
 						overTown = over;

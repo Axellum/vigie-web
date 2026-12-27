@@ -175,6 +175,11 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	// Zero direct calls to backend API or Open-Meteo from the browser.
 	expect(requests.some((u) => u.includes(':18181') || u.includes('open-meteo.com'))).toBe(false);
 
+	// The runs in the colours of the signs of the slopes; the hours, the snow and the sun are folded.
+	await expect(panel).toContainText('Bleue');
+	await expect(page.getByTestId('ski-hour-slider')).toBeHidden();
+	await page.getByTestId('ski-pistes-more').locator('> summary').click();
+
 	// Hour slider & color mode update cleanly.
 	await page.getByTestId('ski-hour-slider').fill('14');
 	await page.getByTestId('ski-hour-slider').dispatchEvent('input');
@@ -184,9 +189,13 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await page.getByTestId('ski-piste-pick').first().click();
 	const inspector = page.getByTestId('ski-piste-inspector');
 	await expect(inspector).toBeVisible();
-	await expect(inspector).toContainText('Temps de cycle estimé');
-	await expect(inspector).toContainText('Horizon 360°');
-	await expect(inspector).toContainText('Profil altimétrique IGN');
+	await expect(inspector).toContainText('Dénivelé');
+	await expect(page.getByTestId('ski-piste-profile').getByRole('img')).toHaveAttribute(
+		'aria-label',
+		'Profil de la piste'
+	);
+	await expect(panel).toContainText('Temps de cycle estimé');
+	await expect(panel).toContainText('Horizon 360°');
 
 	// The runs open on the relief: the terrain is on and the BIL protocol decodes its tiles.
 	const toggle3d = page.getByTestId('ski-3d-toggle');
@@ -227,6 +236,72 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await page.getByTestId('ski-pistes-close').click();
 	await expect(panel).toHaveCount(0);
 
+	expect(errors).toEqual([]);
+});
+
+test('a run touched on the snow says its heights, its drop, its length and its slope, and never that it is open', async ({
+	page
+}) => {
+	test.setTimeout(300_000);
+	const errors = collectErrors(page);
+	await syntheticRelief(page);
+	await page.goto(`/?pistes=${TIGNES}&lang=fr`);
+	const panel = page.getByTestId('ski-pistes-panel');
+	await expect(panel).toBeVisible({ timeout: 30_000 });
+	await expect
+		.poll(() => onTheMap(page), { timeout: 75_000 })
+		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
+	await expect(page.getByTestId('ski-pistes-open-unknown')).toBeVisible();
+
+	// Only the snow, the water, the names and the runs: the rest of the map is put aside.
+	const shown = () =>
+		page.evaluate(() => {
+			const m = (
+				window as unknown as {
+					vigieMap: {
+						getStyle(): { layers: { id: string; type: string; layout?: { visibility?: string } }[] };
+					};
+				}
+			).vigieMap;
+			return m
+				.getStyle()
+				.layers.filter((l) => l.layout?.visibility !== 'none' && l.type !== 'symbol')
+				.map((l) => l.id);
+		});
+	const onSnow = await shown();
+	expect(onSnow.filter((id) => !id.startsWith('ski-'))).toEqual([]);
+	expect(onSnow).toContain('ski-snow-shade');
+
+	// Beside the line of a run, not on it, as a finger falls.
+	const at = await page.evaluate(() => {
+		const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
+		const canvas = m.getCanvas();
+		const box = canvas.getBoundingClientRect();
+		for (const f of m.queryRenderedFeatures(undefined, { layers: ['ski-pistes-line'] })) {
+			const line = f.geometry.coordinates as [number, number][];
+			const p = m.project(line[Math.floor(line.length / 2)]);
+			const [x, y] = [box.left + p.x + 5, box.top + p.y + 4];
+			if (document.elementFromPoint(x, y) === canvas) return { x, y };
+		}
+		return null;
+	});
+	expect(at).not.toBeNull();
+	await page.mouse.click(at!.x, at!.y);
+	const card = page.getByTestId('ski-piste-inspector');
+	await expect(card).toBeVisible();
+	for (const word of ['Haut', 'Bas', 'Dénivelé', 'Longueur', 'Pente']) await expect(card).toContainText(word);
+	await expect(page.getByTestId('ski-pistes-open-unknown')).toContainText(
+		'ne sait pas si une piste est ouverte'
+	);
+	// At the foot of a phone, the card stays short: the runs are still in view above it. Wider, it stands beside them.
+	const [cardBox, mapBox] = [await panel.boundingBox(), await page.locator('.mapwrap').boundingBox()];
+	if (mapBox!.width < 900) expect(cardBox!.height).toBeLessThan(mapBox!.height * 0.56);
+	else expect(cardBox!.width).toBeLessThan(mapBox!.width / 2);
+
+	// Closed, the map is itself again.
+	await page.getByTestId('ski-pistes-close').click();
+	await expect.poll(async () => (await shown()).some((id) => id.startsWith('ski-snow'))).toBe(false);
+	expect((await shown()).filter((id) => !id.startsWith('ski-')).length).toBeGreaterThan(5);
 	expect(errors).toEqual([]);
 });
 

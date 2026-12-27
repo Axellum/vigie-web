@@ -44,7 +44,7 @@ export default {
 	'3 · Considerable': '3 · Erheblich',
 	'3. Size': '3. Größe',
 	'360° horizon & sun (midpoint)': '360°-Horizont & Sonne (Pistenmitte)',
-	'3D IGN': '3D IGN',
+	'3D view': '3D-Ansicht',
 	'4 · High': '4 · Groß',
 	'5 min (PIAF / radar)': '5 Min. (PIAF / Radar)',
 	'5 · Very high': '5 · Sehr groß',
@@ -120,6 +120,7 @@ export default {
 	'A weather and sea screen for a television': 'Ein Wetter- und Meeresbildschirm für den Fernseher',
 	'A zone says which alerts concern you: a place and a radius, a drawn zone, a country or an official warning area, with the level and the kinds of alert you want.':
 		'Eine Zone legt fest, welche Warnungen Sie betreffen: ein Ort mit Radius, eine gezeichnete Zone, ein Land oder ein amtliches Warngebiet, mit der gewünschten Stufe und Art der Warnung.',
+	'All the pistes': 'Alle Pisten',
 	'AROME or ARPEGE forecast': 'AROME- oder ARPEGE-Vorhersage',
 	'AROME, ARPEGE · 1 h': 'AROME, ARPEGE · 1 h',
 	'AROME, then ARPEGE · hourly steps': 'AROME, dann ARPEGE · Stundenschritte',
@@ -238,7 +239,6 @@ export default {
 	Area: 'Gebiet',
 	'Area & selection': 'Gebiet & Auswahl',
 	'Area not given by the source': 'Gebiet von der Quelle nicht angegeben',
-	'Area summary': 'Übersicht des Gebiets',
 	'Area: {name}': 'Gebiet: {name}',
 	Areas: 'Gebiete',
 	Around: 'Umgebung',
@@ -862,6 +862,8 @@ export default {
 	'Grace period until': 'Kulanzfrist bis',
 	Grass: 'Gräser',
 	Green: 'Grün',
+	'Profile of the piste': 'Profil der Piste',
+	'ski.pistes.bottom ¦ Bottom': 'Unten',
 	'ski.pistes.difficulty.novice ¦ Green': 'Grün',
 	'Green ✓ good · yellow ~ possible · red ✕ poor · dashed ? no verdict':
 		'Grün ✓ gut · gelb ~ möglich · rot ✕ ungünstig · gestrichelt ? keine Bewertung',
@@ -942,6 +944,8 @@ export default {
 	'Hold them back': 'Zurückstellen',
 	Home: 'Zuhause',
 	'nav.home ¦ Home': 'Start',
+	'ski.pistes.top ¦ Top': 'Oben',
+	'Snow, sun and best hours': 'Schnee, Sonne und beste Stunden',
 	'start.title ¦ Home': 'Start',
 	'Home automation': 'Hausautomation',
 	Hour: 'Stunde',
@@ -960,7 +964,6 @@ export default {
 	'Hybrid eclipse': 'Hybride Finsternis',
 	'I have a code': 'Ich habe einen Code',
 	'I want to delete my account': 'Ich möchte mein Konto löschen',
-	'IGN elevation profile': 'IGN-Höhenprofil',
 	'IGN, OpenStreetMap engines': 'IGN, OpenStreetMap-Dienste',
 	'Id of the place': 'Kennung des Ortes',
 	'If the place is not at the altitude of the station, the temperature there can differ by several degrees.':
@@ -1104,6 +1107,10 @@ export default {
 	'Lost all your passkeys? Enter one of your recovery codes: it lets you add a passkey on this device. Each code works once.':
 		'Alle Passkeys verloren? Geben Sie einen Ihrer Wiederherstellungscodes ein: Damit fügen Sie auf diesem Gerät einen Passkey hinzu. Jeder Code gilt einmal.',
 	Low: 'Tief',
+	'Touch a piste to see its altitudes, its drop and its slope.':
+		'Tippen Sie auf eine Piste, um ihre Höhen, ihren Höhenunterschied und ihre Neigung zu sehen.',
+	'Vigie does not know whether a piste is open: ask the resort.':
+		'Vigie weiß nicht, ob eine Piste geöffnet ist: Fragen Sie im Skigebiet nach.',
 	'wc.uv.band.low ¦ Low': 'Niedrig',
 	'Low / mid / high clouds': 'Wolken tief / mittel / hoch',
 	'Low clouds': 'Tiefe Wolken',
@@ -1601,8 +1608,6 @@ export default {
 	'Only you see it, and your passkey manager. Optional.':
 		'Nur Sie und Ihr Passwortmanager sehen es. Freiwillig.',
 	Open: 'Öffnen',
-	'Open / groomed status: unknown (no open live source)':
-		'Geöffnet / präpariert: unbekannt (keine offene Live-Quelle)',
 	'Open in Near me': 'Unter In der Nähe öffnen',
 	'Open in Vigie': 'In Vigie öffnen',
 	'Open its curve': 'Kurve ansehen',
@@ -2167,8 +2172,6 @@ export default {
 	Switzerland: 'Schweiz',
 	System: 'System',
 	'TV screens': 'TV-Bildschirme',
-	'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.':
-		'Tippen Sie auf eine Piste in der Karte oder Liste, um Höhenprofil, 360°-Horizont und Zykluszeit zu sehen.',
 	'Tap the map to place: {label} (or cancel).':
 		'Tippen Sie auf die Karte, um zu setzen: {label} (oder brechen Sie ab).',
 	Temperature: 'Temperatur',
@@ -3683,6 +3686,7 @@ export default {
 	'{count} sufficient': '{count} ausreichend',
 	'{day}, {hour} Paris time': '{day}, {hour} Pariser Zeit',
 	'{day}: coefficient {value}, {phase}': '{day}: Koeffizient {value}, {phase}',
+	'{deg}° at most': 'höchstens {deg}°',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} Min. (ungefähr)',
 	'{d} ago': 'vor {d}',
 	'{from} to {to}': 'von {from} auf {to}',

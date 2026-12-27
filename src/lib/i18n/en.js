@@ -2353,7 +2353,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.pistes.failed': 'Could not load pistes for this ski area.',
 	'ski.pistes.outside': 'This ski area is not yet part of the downhill piste pilot.',
 	'ski.pistes.counts': '{pistes} pistes · {lifts} lifts',
-	'ski.pistes.toggle3d': '3D IGN',
+	'ski.pistes.toggle3d': '3D view',
 	'ski.pistes.toggle2d': '2D',
 	'ski.pistes.hourLabel': 'Local hour',
 	'ski.pistes.dayLabel': 'Day',
@@ -2375,9 +2375,12 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.pistes.noWeather':
 		'Hourly forecast unavailable: showing geometry and IGN relief without weather scores.',
 	'ski.pistes.unnamed': 'Unnamed piste',
-	'ski.pistes.backToList': 'Area summary',
-	'ski.pistes.selectHint':
-		'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.',
+	'ski.pistes.backToList': 'All the pistes',
+	'ski.pistes.selectHint': 'Touch a piste to see its altitudes, its drop and its slope.',
+	'ski.pistes.top': 'Top',
+	'ski.pistes.bottom': 'Bottom',
+	'ski.pistes.more': 'Snow, sun and best hours',
+	'ski.pistes.slopeMax': '{deg}° at most',
 	'ski.pistes.drop': 'Drop',
 	'ski.pistes.length': 'Length',
 	'ski.pistes.slope': 'Slope',
@@ -2421,9 +2424,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.pistes.totalCycle': 'Total cycle',
 	'ski.pistes.runsPerHour': '{n} runs/h',
 	'ski.pistes.noLiftMatch': 'No matched lift: only the descent duration is estimated.',
-	'ski.pistes.profileTitle': 'IGN elevation profile',
+	'ski.pistes.profileTitle': 'Profile of the piste',
 	'ski.pistes.horizonTitle': '360° horizon & sun (midpoint)',
-	'ski.pistes.statusUnknown': 'Open / groomed status: unknown (no open live source)',
+	'ski.pistes.statusUnknown': 'Vigie does not know whether a piste is open: ask the resort.',
 	'ski.pistes.disclaimer':
 		'Scores and snow proxies are modeled from hourly weather and IGN RGE ALTI terrain. Vigie does not know whether pistes are open, closed or groomed and never replaces Météo-France’s official avalanche bulletin (BRA).',
 

@@ -301,6 +301,10 @@ describe('physical scoring and cycle time', () => {
 		expect(pistesFc.features).toHaveLength(1);
 		expect(pistesFc.features[0].properties?.selected).toBe(true);
 		expect(pistesFc.features[0].properties?.color).toBe('#dc2626');
+		// The others fade behind the run chosen, and none does when none is.
+		const fades = (chosen: string | null) =>
+			buildSkiPistesGeoJson([ev], 11, 'difficulty', chosen).features[0].properties?.faded;
+		expect([fades('piste-1'), fades('another'), fades(null)]).toEqual([false, true, false]);
 
 		const liftsFc = buildSkiLiftsGeoJson([
 			{

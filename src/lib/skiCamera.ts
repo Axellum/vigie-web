@@ -111,3 +111,18 @@ export function skiCamera(
 		pitch
 	};
 }
+
+type Px = { x: number; y: number };
+
+/** How far a point of the screen is from a line drawn on it, in pixels. */
+export function pxToLine(at: Px, line: readonly Px[]): number {
+	let best = line.length === 1 ? Math.hypot(at.x - line[0].x, at.y - line[0].y) : Infinity;
+	for (let i = 1; i < line.length; i++) {
+		const [a, b] = [line[i - 1], line[i]];
+		const [dx, dy] = [b.x - a.x, b.y - a.y];
+		const long = dx * dx + dy * dy;
+		const t = long ? Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.y - a.y) * dy) / long)) : 0;
+		best = Math.min(best, Math.hypot(at.x - a.x - t * dx, at.y - a.y - t * dy));
+	}
+	return best;
+}

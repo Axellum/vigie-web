@@ -1193,7 +1193,7 @@
 	} | null>(null);
 	let skiSelectedDayIdx = $state(0);
 	let skiSelectedHour = $state(Math.min(17, Math.max(9, parisDateHour(Date.now() / 1000).hour)));
-	let skiColorMode = $state<SkiColorMode>('score');
+	let skiColorMode = $state<SkiColorMode>('difficulty');
 	let skiLevel = $state<SkierLevel>('intermediate');
 	let skiWaitMin = $state(5);
 	let skiSelectedPisteId = $state<string | null>(null);
@@ -1302,6 +1302,9 @@
 			skiPistesIndexStatus = 'failed';
 		}
 	}
+	/** The runs are drawn on the relief: the rest of the map steps back until they are closed, or the map laid flat. */
+	const skiView = $derived(skiPistesSession?.status === 'ok' && skiTerrain3d);
+	const mapBack = $derived(othersBack || skiView);
 	/** What the card of the runs and the bars cover: the card stands on the right, or at the foot of a phone. */
 	function skiCover() {
 		const wide = window.innerWidth >= 900;
@@ -2603,6 +2606,7 @@
 	class:pure={shell.pureMap}
 	class:drawer-open={shell.drawerOpen}
 	class:greeting
+	class:ski-view={skiView}
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
 	style:--map-foot={mapFootCss}
 	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
@@ -2621,10 +2625,10 @@
 			frame={start ? null : (visitor?.box ?? null)}
 			cover={welcomeCover}
 			{start}
-			hazards={othersBack ? [] : mapHazards}
-			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
+			hazards={mapBack ? [] : mapHazards}
+			zones={mapBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
-			countries={othersBack ? null : tints}
+			countries={mapBack ? null : tints}
 			aurora={skyOn ? (sky.oval?.features ?? null) : null}
 			selected={spotsOn && sea.chosen
 				? { kind: 'spot', id: sea.chosen }
@@ -2633,10 +2637,10 @@
 						? { kind: 'zone', key: trips.picked }
 						: null
 					: mapSelected}
-			spots={spotsOn && !othersBack ? sea.dots : null}
+			spots={spotsOn && !mapBack ? sea.dots : null}
 			pins={spotsOn ? spotPins : null}
-			beachPins={othersBack ? null : beachPins}
-			skiPins={othersBack ? null : skiPins}
+			beachPins={mapBack ? null : beachPins}
+			skiPins={mapBack ? null : skiPins}
 			skiPistes={othersBack ? null : skiPistesGeoJson}
 			skiLifts={othersBack ? null : skiLiftsGeoJson}
 			{skiTerrain3d}
@@ -2644,28 +2648,30 @@
 			{skiCover}
 			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
-			fires={othersBack ? null : fires}
+			fires={mapBack ? null : fires}
 			tides={tides.features}
 			{tideField}
 			sargassum={sargassum.pins(lang)}
-			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
-			lightning={othersBack || lightningPast ? null : lightning.features}
+			radar={mapBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			lightning={mapBack || lightningPast ? null : lightning.features}
 			lightningCredit={tr('lightning.credit')}
-			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
+			rainField={mapBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
-			observedRain={othersBack ? null : observedRain.onMap(tr('observedRain.credit'))}
-			relief={ign.reliefOnMap(tr('relief.credit'))}
-			photo={ign.photoOnMap(tr('photo.credit'))}
-			details={ign.detailsOnMap(tr('details.credit'), {
-				chairlift: tr('details.chairlift'),
-				gondola: tr('details.gondola'),
-				other: tr('details.lift')
-			})}
-			wind={wind.data && !othersBack ? { points: wind.data.points, unit: wind.unit } : null}
-			flow={othersBack ? null : flow.grids}
-			towns={quietTowns ? null : townPills}
+			observedRain={mapBack ? null : observedRain.onMap(tr('observedRain.credit'))}
+			relief={skiView ? null : ign.reliefOnMap(tr('relief.credit'))}
+			photo={skiView ? null : ign.photoOnMap(tr('photo.credit'))}
+			details={skiView
+				? null
+				: ign.detailsOnMap(tr('details.credit'), {
+						chairlift: tr('details.chairlift'),
+						gondola: tr('details.gondola'),
+						other: tr('details.lift')
+					})}
+			wind={wind.data && !mapBack ? { points: wind.data.points, unit: wind.unit } : null}
+			flow={mapBack ? null : flow.grids}
+			towns={quietTowns || skiView ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			townPlaces={towns.places}
@@ -3506,6 +3512,32 @@
 		.app-viewport:not(.pure) {
 			--map-top: 106px;
 			--wind-top: 108px;
+		}
+	}
+	/* The runs on the snow: only the search, the card of the runs and the map. */
+	.ski-view
+		:global(
+			:is(
+				.context-drawer,
+				.timeline-island,
+				.tints-key,
+				.map-badges,
+				.radar-wait,
+				.quick-dock,
+				button.globe,
+				[data-testid='radar-card'],
+				[data-testid='lightning-card']
+			)
+		) {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.ski-view .poi-card-slot {
+			max-height: 52dvh;
+		}
+		/* Two fingers do it, and the buttons stood over the runs. */
+		.ski-view :global(.maplibregl-ctrl-top-right) {
+			display: none;
 		}
 	}
 	.app-viewport.top-wrapped {

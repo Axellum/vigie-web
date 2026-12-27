@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { skiCamera, uphillBearing } from './skiCamera';
+import { pxToLine, skiCamera, uphillBearing } from './skiCamera';
 
 const run = (top: [number, number], bot: [number, number], topM: number, botM: number) => ({
 	keyPoints: { top, mid: [(top[0] + bot[0]) / 2, (top[1] + bot[1]) / 2] as [number, number], bot },
@@ -44,4 +44,15 @@ describe('the camera before the runs of a resort', () => {
 	it('does not come closer than its nearest zoom for one short run', () => {
 		expect(skiCamera([run([7, 45.501], [7, 45.5], 1850, 1800)], free)!.zoom).toBe(14.5);
 	});
+});
+
+it('measures a finger from a run drawn on the screen', () => {
+	const line = [
+		{ x: 0, y: 0 },
+		{ x: 10, y: 0 },
+		{ x: 10, y: 10 }
+	];
+	expect(pxToLine({ x: 5, y: 3 }, line)).toBe(3);
+	expect(pxToLine({ x: 13, y: 14 }, line)).toBe(5);
+	expect(pxToLine({ x: 1, y: 1 }, [])).toBe(Infinity);
 });
