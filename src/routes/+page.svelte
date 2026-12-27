@@ -1917,11 +1917,11 @@
 
 	// --- selection and detail ---------------------------------------------------------------------------
 	function showDrawerTop() {
-		shell.openDrawer();
+		shell.showInDrawer();
 		void tick().then(() => document.getElementById('home-context-body')?.scrollTo({ top: 0 }));
 	}
 	async function openAlertsInDrawer() {
-		shell.openDrawer();
+		shell.showInDrawer();
 		await tick();
 		const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches
 			? 'auto'
@@ -3462,19 +3462,23 @@
 		}
 	}
 	/* A phone held sideways: the drawer is a chip beside the folded bar of time, on one line at the foot of the map. */
-	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
 		.app-viewport:not(.pure) {
 			--tints-left: max(12px, env(safe-area-inset-left, 0px));
 			--tints-bottom: calc(8px + var(--map-foot, 0px));
 			--radar-left: max(12px, env(safe-area-inset-left, 0px));
 			--radar-bottom: calc(8px + var(--map-foot, 0px));
 		}
+		/* The drawer opened there is a column over the corner of these cards. */
+		.app-viewport.drawer-open :global(:is([data-testid='radar-card'], [data-testid='lightning-card'])) {
+			display: none;
+		}
 	}
-	/* There the bar of time, once opened, has the room under the search to itself: the drawer's chip, the card of the radar, which the bar
-	   plays too, and the keys are back once it is folded. */
-	@media (max-height: 480px) and (orientation: landscape) {
+	/* There the bar of time, once opened, has the room under the search to itself: the drawer's chip, the cards of the radar, which the
+	   bar plays too, and of the lightning, and the keys are back once it is folded. */
+	@media (min-width: 520px) and (max-height: 480px) and (orientation: landscape) {
 		.app-viewport.timeline-open :global(.context-drawer),
-		.app-viewport.timeline-open :global([data-testid='radar-card']),
+		.app-viewport.timeline-open :global(:is([data-testid='radar-card'], [data-testid='lightning-card'])),
 		.app-viewport.timeline-open :is(.tints-key, .map-badges) {
 			display: none;
 		}
@@ -3500,6 +3504,18 @@
 		}
 		.app-viewport.top-wrapped:not(.drawer-open):not(.pure) {
 			--wind-top: calc(var(--top-bar-h, 96px) + 64px);
+		}
+	}
+	/* The largest phones held sideways are as wide as a small computer, with a notch. */
+	@media (min-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+		.app-viewport:not(.pure) {
+			--radar-right: max(12px, env(safe-area-inset-right, 0px));
+		}
+		.app-viewport:not(.drawer-open):not(.pure) {
+			--tints-left: max(12px, env(safe-area-inset-left, 0px));
+		}
+		.app-viewport.drawer-open:not(.pure) {
+			--tints-left: calc(312px + max(12px, env(safe-area-inset-left, 0px)));
 		}
 	}
 	.mapwrap {
@@ -3772,7 +3788,7 @@
 			bottom: calc(194px + var(--map-foot, 0px));
 		}
 	}
-	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
 		.map-badges.above-tints {
 			bottom: calc(66px + var(--map-foot, 0px));
 		}

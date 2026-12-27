@@ -70,6 +70,8 @@ describe('HomeShellState', () => {
 		// The keyboard takes half of an upright screen: that is not a phone turned.
 		shell.resize(375, 400);
 		expect(shell.timelineOpen).toBe(true);
+		shell.resize(360, 330);
+		expect(shell.timelineOpen).toBe(true);
 		shell.resize(740, 360);
 		expect(shell.timelineOpen).toBe(false);
 		shell.toggleTimeline();
@@ -112,9 +114,23 @@ describe('HomeShellState', () => {
 			storage: null,
 			forceDrawerOpen: true
 		});
-		asked.closeDrawer();
+		asked.toggleTimeline();
 		asked.resize(375, 740);
 		expect(asked.drawerOpen).toBe(true);
+
+		// A place chosen sideways has its card upright too, unless it was closed.
+		const place = new HomeShellState({ innerWidth: 375, innerHeight: 740, storage: null });
+		expect(place.drawerOpen).toBe(false);
+		place.resize(740, 360);
+		place.showInDrawer();
+		place.resize(375, 740);
+		expect(place.drawerOpen).toBe(true);
+		place.closeDrawer();
+		place.resize(740, 360);
+		place.showInDrawer();
+		place.toggleDrawer();
+		place.resize(375, 740);
+		expect(place.drawerOpen).toBe(false);
 
 		// A low window on a computer, made higher.
 		const window = new HomeShellState({ innerWidth: 1200, innerHeight: 450, storage: null });

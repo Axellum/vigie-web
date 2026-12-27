@@ -350,7 +350,7 @@
 		}
 	}
 	/* A phone held sideways: a chip at the left of the folded bar of time, and, open, a column at the left of the map as on a wide screen. */
-	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
 		.context-drawer {
 			left: max(8px, env(safe-area-inset-left, 0px));
 			right: auto;

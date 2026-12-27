@@ -920,12 +920,15 @@ test('on a phone held sideways the islands are folded and leave the map in sight
 		page.getByTestId('time-loupe').getByRole('img', { name: /^Les prévisions du lieu/ })
 	).toBeVisible();
 	expect(await top()).toBeGreaterThan(54);
-	await timeline.click();
-	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+	// The largest phones, as wide as a small computer.
+	await page.setViewportSize({ width: 932, height: 430 });
+	await expect(drawer).toBeHidden();
+	expect(await top()).toBeGreaterThan(54);
 
-	// Upright again, what was kept is back.
+	// Upright again, what was kept is back, and the strip opened sideways is folded.
 	await page.setViewportSize({ width: 375, height: 740 });
 	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
 	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(unfold).toBeVisible();
 	expect(await page.evaluate(() => localStorage.getItem('vigie.home.timeline.open'))).toBe('1');
 });

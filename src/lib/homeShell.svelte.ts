@@ -5,8 +5,11 @@ export const HOME_TIMELINE_DESKTOP_MIN_WIDTH = 640;
 /** A phone held sideways: the islands folded, or they would leave nothing of the map (as the low-screen media queries of the page). */
 export const HOME_LOW_MAX_HEIGHT = 480;
 
+/** Narrower, it is an upright phone whose keyboard, or another app beside, takes a part of the screen. */
+export const HOME_LOW_MIN_WIDTH = 520;
+
 export const isLowScreen = (width: number, height: number): boolean =>
-	height <= HOME_LOW_MAX_HEIGHT && width > height;
+	height <= HOME_LOW_MAX_HEIGHT && width >= HOME_LOW_MIN_WIDTH && width > height;
 
 export interface HomeShellStorage {
 	getItem(key: string): string | null;
@@ -77,7 +80,8 @@ export class HomeShellState {
 	#low = false;
 	/** How both were before the phone was turned. */
 	#upright: Pick<PureSnapshot, 'drawerOpen' | 'timelineOpen'> | null = null;
-	#forced = false;
+	/** Whether the drawer was opened for what is chosen on the map, and not closed since: it is there on the other screen too. */
+	#asked = false;
 	#storage: HomeShellStorage | null;
 
 	constructor(options: HomeShellOptions = {}) {
@@ -94,8 +98,8 @@ export class HomeShellState {
 		const width = options.innerWidth ?? defaultWidth();
 		this.#low = isLowScreen(width, options.innerHeight ?? defaultHeight());
 		this.#upright = null;
-		this.#forced = options.forceDrawerOpen ?? false;
-		this.drawerOpen = this.#forced || (!this.#low && this.#drawerKept(width));
+		this.#asked = options.forceDrawerOpen ?? false;
+		this.drawerOpen = this.#asked || (!this.#low && this.#drawerKept(width));
 		this.timelineOpen = !this.#low && this.#timelineKept(width);
 	}
 
@@ -118,11 +122,12 @@ export class HomeShellState {
 		const at = this.#beforePure ?? this;
 		if (low) {
 			this.#upright = { drawerOpen: at.drawerOpen, timelineOpen: at.timelineOpen };
+			this.#asked = false;
 			at.drawerOpen = false;
 			at.timelineOpen = false;
 			return;
 		}
-		at.drawerOpen = this.#upright?.drawerOpen ?? (this.#forced || this.#drawerKept(width));
+		at.drawerOpen = this.#asked || (this.#upright?.drawerOpen ?? this.#drawerKept(width));
 		at.timelineOpen = this.#upright?.timelineOpen ?? this.#timelineKept(width);
 		this.#upright = null;
 	}
@@ -174,8 +179,15 @@ export class HomeShellState {
 		if (persist) this.#writeFlag(HOME_DRAWER_STORAGE_KEY, true);
 	}
 
+	/** The drawer opened for what is chosen on the map. */
+	showInDrawer(): void {
+		this.openDrawer();
+		this.#asked = true;
+	}
+
 	closeDrawer(persist = true): void {
 		this.drawerOpen = false;
+		this.#asked = false;
 		if (persist) this.#writeFlag(HOME_DRAWER_STORAGE_KEY, false);
 	}
 
