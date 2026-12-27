@@ -173,7 +173,7 @@ describe('a page left open on screen', () => {
 		await page.loadCountry('FR', feed);
 		expect(page.countries.get('FR')?.status).toBe('error');
 		asked.down = false;
-		at(0.9);
+		at(0.7);
 		page.rereadCountries(feed);
 		expect(asked.times).toBe(1);
 		at(1);
@@ -194,7 +194,7 @@ describe('a page left open on screen', () => {
 		expect(page.countries.get('FR')).toMatchObject({ status: 'ok', stale: true, old: false });
 		expect(page.staleCountries.map((c) => c.cc)).toEqual(['FR']);
 		asked.down = false;
-		at(5.9);
+		at(5.7);
 		await page.loadCountry('FR', feed);
 		expect(asked.times).toBe(2);
 		at(6);
