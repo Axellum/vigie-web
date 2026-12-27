@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
+import { jumpView } from './layers';
 
 // The three styles of the app on the home page of the site (« Ciel dessiné », « Classique », « Nuages »), drawn by the Home Assistant
 // card. Chosen in the menu of the dock, kept in the browser; the card is never downloaded by who chose nothing. A touch, a click or
@@ -264,3 +265,36 @@ test('a tab opened behind another draws the strips once it is seen', async ({ pa
 	await expect(strips(page)).toHaveAttribute('data-drawn', 'yes');
 	await expect(days).toBeHidden();
 });
+
+for (const style of [null, 'classic', 'clouds'])
+	test(`the card of a town on the map wears the style of the home page (${style ?? 'none chosen'})`, async ({
+		page
+	}) => {
+		// The recorded answer is Open-Meteo's, with which the card draws no home page: named Météo-France's, as in widget.spec.ts.
+		await page.context().route(
+			(url) => url.pathname === '/data/card.json',
+			async (route) => {
+				const response = await route.fetch();
+				const body = (await response.json()) as { point: Record<string, unknown> };
+				body.point = { ...body.point, weather_provider: 'Météo-France (test)' };
+				await route.fulfill({ response, json: body });
+			}
+		);
+		if (style) await choose(page, style);
+		await page.goto('/?lang=fr');
+		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+		await jumpView(page, 'France');
+		const paris = page.locator('[data-testid="town-pill"][data-town="Paris"]');
+		await expect(paris).toBeVisible({ timeout: 20_000 });
+		// The clock at the time of the record: its hours are past by now, and the card would have none to draw.
+		await page.clock.setFixedTime(new Date(NOW * 1000));
+		await paris.click();
+		const card = page.getByTestId('town-card').locator('vigie-card');
+		await expect(card.locator('.defil[data-defil="h"]')).toBeAttached({ timeout: 15_000 });
+		expect(
+			await card.evaluate((el) => {
+				const { hours_style, days_style } = (el as unknown as { _config: Record<string, string> })._config;
+				return [hours_style, days_style];
+			})
+		).toEqual([style ?? 'sky', style ?? 'sky']);
+	});
