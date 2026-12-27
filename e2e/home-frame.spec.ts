@@ -124,7 +124,8 @@ test('the app-first home map fills the viewport without top chrome or fixed rail
 	await expect(modes.getByRole('button')).toHaveText(['Ici', 'Mer', 'Ciel', 'Voyager', 'Trajet']);
 	const seaModeBtn = modes.getByRole('button', { name: 'Mer' });
 	await seaModeBtn.click();
-	await expect(seaModeBtn).toHaveAttribute('aria-pressed', 'true');
+	// On a phone the panel makes way for the sheet of the mode; beside it on a wide screen, it stays and shows the mode on.
+	if (viewport.width >= 900) await expect(seaModeBtn).toHaveAttribute('aria-pressed', 'true');
 	await closeLayers(page);
 	await expect(panel).toHaveCount(0);
 
@@ -583,6 +584,34 @@ test('Lot 1 acceptance: independent panel collapse, pure-map Zen snapshot/restor
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('a mode picked in the layers shows its sheet: on a phone the panel that covered it closes', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	const layers = page.locator('#home-layers');
+	const pick = async (mode: string) => {
+		await page.getByTestId('layers-toggle').click();
+		await layers
+			.getByRole('group', { name: /^Modes$/ })
+			.getByRole('button', { name: mode })
+			.click();
+	};
+	const phone = (page.viewportSize()?.width ?? 0) < 900;
+
+	await pick('Trajet');
+	// `toBeVisible` does not see what covers an element: a touch does.
+	await expect(page.getByTestId('route-panel')).toBeVisible();
+	await page.getByTestId('route-panel').getByRole('radio', { name: 'Vélo' }).click({ timeout: 5_000 });
+	await expect(layers).toHaveCount(phone ? 0 : 1);
+
+	// Picked again, the mode goes out: nothing opens under the panel, which stays.
+	if (!phone) return;
+	await pick('Trajet');
+	await expect(page.getByTestId('route-panel')).toHaveCount(0);
+	await expect(layers).toBeVisible();
+});
+
 test('the layers, the route and the install sheet open from the keyboard and give the focus back to a button as they close', async ({
 	page
 }) => {
@@ -624,8 +653,7 @@ test('the layers, the route and the install sheet open from the keyboard and giv
 			.getByRole('button', { name: 'Trajet' })
 			.focus();
 		await page.keyboard.press('Enter');
-		await layers.locator('.close-btn').focus();
-		await page.keyboard.press('Escape');
+		// The mode opens its sheet under the layers' panel, which closes with it.
 		await expect(layers).toHaveCount(0);
 	}
 	await expect(route).toBeVisible();

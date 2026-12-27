@@ -3,6 +3,7 @@
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
 import { number } from '../format';
 import type { Lang } from '../i18n';
+import { territoryAt } from '../ignPlaces';
 import type { PlaceType, Quality, SeaPlace } from './places';
 
 const TEXT = {
@@ -273,9 +274,20 @@ export function placeTitle(
 	return placesText(lang, 'unnamedAt', { type, lat: place.lat.toFixed(3), lon: place.lon.toFixed(3) });
 }
 
-/** The words after a title: the commune, or the locality when the place has a name and the locality is not the commune. */
-export function placeWhere(place: Pick<SeaPlace, 'name' | 'near' | 'commune'>): string | null {
-	const parts = [place.commune, place.name && place.near && place.near !== place.commune ? place.near : null];
+/**
+ * The words after a title: the commune, or the locality when the place has a name and the locality is not the commune; then the overseas
+ * territory, for two communes of the same name (Sainte-Anne of Guadeloupe and of Martinique).
+ */
+export function placeWhere(
+	place: Pick<SeaPlace, 'name' | 'near' | 'commune'> & Partial<Pick<SeaPlace, 'lat' | 'lon'>>
+): string | null {
+	const territory =
+		place.lat != null && place.lon != null ? (territoryAt(place.lat, place.lon)?.name ?? null) : null;
+	const parts = [
+		place.commune,
+		place.name && place.near && place.near !== place.commune ? place.near : null,
+		territory
+	];
 	const text = parts.filter(Boolean).join(' · ');
 	return text || null;
 }

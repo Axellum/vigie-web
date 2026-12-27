@@ -240,6 +240,11 @@ export interface PointWeather {
 	generated: number | null;
 	utcOffsetS: number | null;
 	provider: string | null;
+	/**
+	 * The altitude (m) the temperatures are given for: the ground of the grid point (`forecast_elevation_m`). Null when the API does
+	 * not know it, absent from an API that does not say it yet.
+	 */
+	elevationM?: number | null;
 	fallback: boolean;
 	/** Credit for `current` and `daily`; the other blocks carry their own. */
 	attribution: string | null;

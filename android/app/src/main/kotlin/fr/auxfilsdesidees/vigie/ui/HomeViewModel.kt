@@ -236,6 +236,15 @@ class HomeViewModel(
   }
 
   /**
+   * The phone has the Internet again, the app in front: a place whose last read failed is read now, « Pas de réponse du serveur »
+   * stayed up to five minutes more ([tick]). A place read well keeps its pace.
+   */
+  fun networkBack() {
+    val place = _app.value.choices.currentPlace ?: return
+    if (failures[place.key] != null && jobs[place.key]?.isActive != true) load(place, forceRefresh = true)
+  }
+
+  /**
    * Reload the current place for fresh 5-minute rain while the app is open in the foreground. The screen calls it every
    * [intervalMs]; it reads unless a read of the place was asked less than that ago (the screen just came back, or was pulled
    * down). Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack: a read ends a moment after the call

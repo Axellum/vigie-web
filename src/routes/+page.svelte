@@ -1444,6 +1444,8 @@
 		else if (mode === 'sky') pickSky();
 		else if (mode === 'travel') pickTravel();
 		else pickRoute();
+		// On a phone the layers' panel lies over the sheet the mode opens: left open, the mode seemed to do nothing. As for the tides.
+		if (drawerModes[mode] && matchMedia('(max-width: 899px)').matches) shell.closeLayers();
 	}
 	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
 	function openTides(on: boolean) {
@@ -1972,7 +1974,7 @@
 		const list: (string | null | undefined)[] = [...credits];
 		if (hereOn) {
 			if (hereState.w) list.push(...pointCredits(hereState.w));
-			if (hereState.tide.value?.attribution) list.push(hereState.tide.value.attribution);
+			if (hereState.tideShown?.attribution) list.push(hereState.tideShown.attribution);
 			if (hereState.skyCredit) list.push(hereState.skyCredit);
 			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
 			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);

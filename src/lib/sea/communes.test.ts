@@ -145,6 +145,46 @@ describe('the beaches of a commune', () => {
 		expect(seaPoint(beaches)).toBeNull();
 	});
 
+	it('take the answer of the site itself when the API gives it, over that of the beach beside', () => {
+		const answer = hossegor();
+		const [inBasin, alone] = answer.sites.filter((s) => s.beach?.exposure === 'open');
+		inBasin.place.exposure = null;
+		const keptTides = tides(answer);
+		alone.place.exposure = 'open';
+		alone.beach = null;
+		const beaches = communeBeaches(answer, weather, keptTides, null);
+		const of = (s: typeof alone) => beaches.find((b) => b.id === s.place.id)!;
+		expect(of(inBasin)).toMatchObject({ exposure: null, turns: null });
+		expect(of(alone).exposure).toBe('open');
+	});
+
+	it('take the tide of the beach beside, else of the nearest one of the open sea within 3 km', () => {
+		const answer = hossegor();
+		const site = answer.sites.find((s) => s.beach?.exposure === 'open')!;
+		const { lat, lon } = site.place;
+		const own = site.beach!;
+		site.place.exposure = 'open';
+		// North of the site, in degrees of latitude (0.009 is 1 km), and the height of the high tide of each.
+		const heightWith = (beside: boolean, ...at: [north: number, highCm: number][]) => {
+			site.beach = beside ? own : null;
+			const list = {
+				...tides(answer),
+				curves: at.map(([, high]) => [
+					[NOW - 7200, 0, -180],
+					[NOW + 14400, 1, high]
+				]),
+				beaches: at.map(([north], i) => (north === 0 ? [own.lat, own.lon, i] : [lat + north, lon, i]))
+			} as BeachTidesAnswer;
+			const beach = communeBeaches(answer, weather, list, null).find((b) => b.id === site.place.id);
+			return beach?.turns?.at(-1)?.h ?? null;
+		};
+		expect(heightWith(false, [0.02, 100], [0.01, 200], [0.025, 300])).toBe(2);
+		expect(heightWith(false, [0.026, 100])).toBe(1); // 2.9 km
+		expect(heightWith(false, [0.028, 100])).toBeNull(); // 3.1 km
+		// The beach beside first, even when another is nearer to the point of the site.
+		expect(heightWith(true, [0.0001, 100], [0, 200])).toBe(2);
+	});
+
 	it('take the verdict of a spot that is the beach itself, not of the next one', () => {
 		const answer = hossegor();
 		const graviere = answer.sites.find((s) => s.place.id === 'bathing-la-graviere-0480');
@@ -250,6 +290,14 @@ describe('one page per commune for search engines', () => {
 		expect(searchPlaceIds(sites())).toHaveLength(1);
 		expect(searchPlaceIds(sites(), new Set(['40304']))).toEqual([]);
 		expect(searchPlaceIds(sites(), new Set(['40065']))).toHaveLength(1);
+	});
+
+	it('reads whether a bathing site faces the open sea only when the API says it', () => {
+		const raw = { id: 'bathing-a-0001', type: 'bathing', name: 'A', lat: 42, lon: 9, ref: '2A004/12' };
+		expect('exposure' in placeFromApi(raw)!).toBe(false);
+		for (const exposure of ['open', 'sheltered', null])
+			expect(placeFromApi({ ...raw, exposure })?.exposure).toBe(exposure);
+		expect(placeFromApi({ ...raw, exposure: 'other' })?.exposure).toBeNull();
 	});
 
 	it('reads the code of a bathing site alone, Corsica included', () => {

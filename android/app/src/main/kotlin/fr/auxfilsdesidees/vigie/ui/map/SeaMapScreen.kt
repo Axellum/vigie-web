@@ -177,6 +177,7 @@ import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.BeachPartView
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -654,7 +655,7 @@ fun SeaMapScreen(
   BackHandler(enabled = sheet != null) { viewModel.close() }
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
-  LaunchedEffect(sheet) { if (sheet != null) menuOpen = false }
+  LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
 
   fun locate() {
     scope.launch {
@@ -1112,6 +1113,9 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
   }
 }
 
+/** The map's menu closes when a [sheet] opens or a [trip] is asked: the trip's panel comes over it, both were read one through the other. */
+internal fun menuCloses(sheet: Boolean, trip: Boolean): Boolean = sheet || trip
+
 /**
  * What the trip's panel leaves free at the foot of the map, in pixels: its [summary] when there is one, else, upright, the round
  * [buttons]. While [typing] it may cover them: over a keyboard there is no room for both, and the lines being filled come first.
@@ -1463,6 +1467,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
       if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
       HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
+      DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     }
     t.failed -> {
       Text(stringResource(R.string.map_town_failed), color = VigieColors.Text2, fontSize = 14.sp)

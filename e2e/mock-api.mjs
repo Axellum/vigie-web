@@ -660,6 +660,8 @@ const answer = (req, res) => {
 		const beaches = townPlaces
 			.filter(([, , kind]) => kind === 'beach')
 			.map(([lat, lon, , placeId]) => [placeId, lat, lon, lon < 0 ? 0 : 1]);
+		// A beach of the marine lake of Hossegor: it does not face the open sea, and has no curve.
+		beaches.push(['beach-plage-des-chenes-lieges-0000', 43.6648, -1.4313, null]); // vie-privee-ok
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(
 			JSON.stringify({
@@ -1017,7 +1019,13 @@ const answer = (req, res) => {
 	if (site) {
 		const { bathing: _sites, ports: _ports, commune: _commune, ...rest } = read('sea-commune-hossegor.json');
 		res.writeHead(200, { 'content-type': 'application/json' });
-		res.end(JSON.stringify({ ...rest, place: site.place }));
+		// Two sites have an answer of their own, the contrary of that of the beach beside them; the others are those of an older API.
+		const own = { 'bathing-parc-lac-marin-6648': 'open', 'bathing-plage-centrale-sud-27f1': null }[
+			site.place.id
+		];
+		res.end(
+			JSON.stringify({ ...rest, place: own === undefined ? site.place : { ...site.place, exposure: own } })
+		);
 		return;
 	}
 	const key =

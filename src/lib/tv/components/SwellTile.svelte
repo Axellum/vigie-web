@@ -10,8 +10,15 @@
 		swell,
 		lang,
 		waves = false,
-		unit = 'm'
-	}: { swell: TvSwell | null; lang: Lang; waves?: boolean; unit?: Units['height'] } = $props();
+		unit = 'm',
+		calm = false
+	}: {
+		swell: TvSwell | null;
+		lang: Lang;
+		waves?: boolean;
+		unit?: Units['height'];
+		calm?: boolean;
+	} = $props();
 </script>
 
 <div class="tv-card tv-tile">
@@ -30,6 +37,6 @@
 		{/if}
 		{#if swell.bars.length}<div class="tv-grow tv-bars-box"><Bars bars={swell.bars} /></div>{/if}
 	{:else}
-		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, calm ? 'calm' : 'noData')}</span></div>
 	{/if}
 </div>

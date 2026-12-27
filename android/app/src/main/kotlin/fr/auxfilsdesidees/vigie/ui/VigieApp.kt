@@ -825,6 +825,7 @@ private fun HomeTab(
       }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
+  DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   val shownVigils = Vigil.credited(vigilReport)
   if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }

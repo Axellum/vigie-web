@@ -1,0 +1,1 @@
+- Android app: when the network comes back while the app is open, the place is read at once; « Pas de réponse du serveur » stayed one to five minutes more.
