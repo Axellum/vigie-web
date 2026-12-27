@@ -92,7 +92,7 @@ internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = nu
             color = VigieColors.Text2,
             style = MaterialTheme.typography.bodyMedium,
           )
-          if (farKm != null && !showFarSpots) {
+          if (farKm != null && !showFarSpots && ticked == null) {
             TextButton(onClick = { showFarSpots = true }) { Text(stringResource(R.string.spots_show_far, Words.km(farKm)), color = VigieColors.Text2) }
           } else Glass {
             near.forEach { (spot, _) ->
