@@ -79,15 +79,15 @@
 	);
 	const warningWords = $derived(pillWords(lang, vigilance));
 	const quiet = $derived(
-		vigilance.state === 'none' || vigilance.state === 'unplaced'
+		vigilance.state === 'none'
 			? tx('quiet')
 			: vigilance.state === 'nosource'
 				? tx('vigilanceNoSource')
-				: vigilance.state === 'failed'
+				: vigilance.state === 'failed' || vigilance.state === 'unplaced'
 					? tx('vigilanceFailed')
 					: tx('vigilanceLoading')
 	);
-	const calm = $derived(vigilance.state === 'none' || vigilance.state === 'unplaced');
+	const calm = $derived(vigilance.state === 'none');
 
 	// --- the rain of the hour: the card's rule, unless the reading is too old to say it ---
 	const read = $derived(rainView(w, now));

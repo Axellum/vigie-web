@@ -526,6 +526,8 @@ object VigieParser {
           english = english?.takeIf { it !== chosen }?.let(::words),
         )
       }
+    // The country the place is in comes first; one across a border within 2 km after it, as on the site it says nothing here.
+    val country = root["countries"].arr().firstOrNull()?.str()
     return Vigilances(
       covered = root["countries"].arr().isNotEmpty(),
       unavailable = !WarningsRead.read(sources),
@@ -534,6 +536,10 @@ object VigieParser {
       serverUtc = root["server_utc"].long() ?: 0L,
       riversRead = WarningsRead.riversRead(sources),
       copyAgeS = WarningsRead.copyAgeS(sources),
+      unplaced =
+        root["coverage"].arr().mapNotNull { it.objOrNull() }
+          .filter { it["status"].str() != "unavailable" && (country == null || it["country"].str() == country) }
+          .sumOf { (it["warnings_not_matchable"].long() ?: 0L).coerceAtLeast(0L).toInt() },
     )
   }
 

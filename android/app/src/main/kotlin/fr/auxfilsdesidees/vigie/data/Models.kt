@@ -616,6 +616,8 @@ data class Vigilances(
   val riversRead: Boolean = true,
   /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
   val copyAgeS: Long? = null,
+  /** Warnings of the country of the place whose area has no outline at the API: one may hold the place, so an empty list proves nothing either. */
+  val unplaced: Int = 0,
 )
 
 /**

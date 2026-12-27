@@ -24,6 +24,7 @@
 	import { colon, countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { warningsVerdict } from '#lib/placeStatus.js';
 	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
@@ -122,15 +123,9 @@
 		</p>
 	{/if}
 {/snippet}
-{#snippet warningsVerdict()}
+{#snippet officialVerdict()}
 	<p class="verdict">
-		{s.here.length
-			? tr('card.inForce', { n: s.here.length })
-			: s.official === 'none' || (s.official === 'unplaced' && !s.unreadHere)
-				? tr('card.noneHere')
-				: s.official === 'loading'
-					? tr('detail.loading')
-					: tr('point.placeFailed')}
+		{warningsVerdict(lang, s)}
 	</p>
 	{#if s.loading.length && !s.here.length}
 		<p class="muted small">
@@ -166,7 +161,7 @@
 		{/if}
 		{@render sargassumLine()}
 	{:else}
-		{#if has('warnings')}{@render warningsVerdict()}{/if}
+		{#if has('warnings')}{@render officialVerdict()}{/if}
 		{#if s.hasDrought && has('drought')}
 			{@const dSummary = droughtSummary(
 				lang,

@@ -22,7 +22,7 @@ import {
 	type WarningsFeed
 } from '../warningsFeed';
 import { wallNow } from '../wallClock.svelte';
-import { unread } from '../warningsRead';
+import { noneHere } from '../placeStatus';
 
 type Load<T> = {
 	key: string;
@@ -69,9 +69,8 @@ export class PlaceWidget {
 		if (this.here.length) return 'warnings';
 		const states = this.nearCountries.map((cc) => this.countries.get(cc)?.status);
 		if (states.includes('loading') || this.country === undefined) return 'loading';
-		if (states.includes('error') || (this.country && unread(this.countries.get(this.country))))
-			return 'failed';
-		return 'none';
+		if (states.includes('error')) return 'failed';
+		return this.country ? noneHere(this.countries.get(this.country)) : 'none';
 	});
 	/** The warnings on show come from an old reading, not made again since: when (epoch seconds), to be said beside them. */
 	readonly oldReadAt = $derived.by((): number | null => {
@@ -91,9 +90,9 @@ export class PlaceWidget {
 		const times = [...codes].map((cc) => this.countries.get(cc)?.readAt);
 		return times.length && times.every((t) => t != null) ? Math.min(...times) : null;
 	});
-	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */
+	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read or not placed. */
 	readonly officialAfter = $derived<OfficialState>(
-		this.country && unread(this.countries.get(this.country)) ? 'failed' : 'none'
+		this.country ? noneHere(this.countries.get(this.country)) : 'none'
 	);
 	readonly officialCredits = $derived([
 		...new Set(
