@@ -2167,6 +2167,41 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 				'Yellow'
 			],
 			[
+				'an orange that did not leave and is withdrawn, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(40, 'a'), yellow('a')], 503],
+					[13, [yellow('b')], 200],
+					...every3h(14, 32, () => [yellow('b')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange refused, then over, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(15, 'a'), yellow('a')], 403],
+					[13, [until(15, 'a'), yellow('a')]],
+					[16, [yellow('a')], 200],
+					[17, [yellow('a')]],
+					[18, [yellow('a')]]
+				],
+				'Yellow'
+			],
+			[
+				'an orange refused once, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(45, 'a')], 403],
+					[13, [until(45, 'a')], 200],
+					...every3h(14, 40, () => [until(45, 'a')])
+				],
+				'Orange'
+			],
+			[
 				'an orange refused, then over',
 				[
 					[0, [until(3, 'a'), yellow('a')], 403],
@@ -2178,7 +2213,7 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 				'Yellow'
 			]
 		] as [string, Step[], string][])('tells the one that is left: %s', async (_, steps, level) => {
-			const got = await reached(steps);
+			const got = (await reached(steps)).filter((x) => x !== '0 Orange');
 			expect(got).toHaveLength(1);
 			expect(got[0]).toContain(level);
 		});

@@ -3,3 +3,4 @@
   identifier; one that only goes down is not told again.
   And one told before Vigicrues stopped answering is not told twice when it answers again.
 - Notifications: several warnings of one phenomenon at one place (yellow today, orange tomorrow) are told once, at once, by the strongest.
+- Notifications: a new warning whose message is refused once is sent again, also when another one of the same kind ended the day before.

@@ -1166,6 +1166,18 @@ export async function matchAndNotify(
 			}
 		}
 
+		// What was told of a thread and had ended by the last comparison: the warning of that thread in force now is another one. It is
+		// neither seen again nor above anything, or a new warning whose message fails would pass for told. One still known by its
+		// identifier (an answer that lacked it) is the same warning.
+		const keysHere = new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`));
+		const ended = new Set(
+			previous.filter((p) => {
+				if (endedSince(p, 24)) return true;
+				if (p.thread == null || keysHere.has(`${p.zone_id}|${p.alert_key}`)) return false;
+				const since = checkedAt.get(p.zone_id);
+				return p.seen_at == null || (since != null && p.seen_at.getTime() < since.getTime());
+			})
+		);
 		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
 		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread. Only
 		// once the stronger one has left: if its message fails, the lower one is still to be told.
@@ -1183,7 +1195,7 @@ export async function matchAndNotify(
 					p.thread === threadOf(a) &&
 					rank(p.level) > rank(a.level) &&
 					p.outcome !== 'pending' &&
-					!endedSince(p, 24) &&
+					!ended.has(p) &&
 					(p.alert_key === a.key || (inStretches(a) && inForceHere.has(threadLevel(z, a, p.level))))
 			);
 			if (!under) continue;
@@ -1244,7 +1256,8 @@ export async function matchAndNotify(
 				update zone_alerts za set seen_at = ${now}, thread = s.t, ends_at = s.e
 				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, l text, e timestamptz)
 				where za.zone_id = s.z and za.level = s.l
-					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))`;
+					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))
+					and (za.matched_at = ${now} or za.id <> all(${[...ended].map((p) => p.id)}::bigint[]))`;
 		}
 
 		// What the place that follows the phone was told at its points before (`carried`) is seen as long as it is in force
