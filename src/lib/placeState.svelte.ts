@@ -124,8 +124,9 @@ type CountryState = {
 	/** When they were last asked for (ms). */
 	triedAt?: number;
 };
-/** How long a page left open waits before it asks again for warnings too old to tell an absence. */
-const OLD_RETRY_MS = 10 * 60_000;
+/** How long a page left open on screen waits before it reads the warnings again, as the home map does for the hazards: one that
+ *  comes out must not wait there for the next visit, nor for the day the reading is too old to tell an absence. */
+const REREAD_MS = 5 * 60_000;
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -615,8 +616,10 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			// Each minute, for the readings grown old while the page stayed open (`loadCountry` decides).
+			// Each minute and on the return to the page, for the readings to make again while it stays open (`loadCountry` decides
+			// when). A page in the background asks nothing.
 			wallNow();
+			if (document.hidden) return;
 			untrack(() => {
 				for (const cc of this.nearCountries)
 					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
@@ -819,14 +822,15 @@ export class PlaceState {
 		return this.#input().uncovered;
 	}
 
-	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
+	/** Reads a country's warnings, again after a failure or `REREAD_MS`; `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
 		const now = Date.now();
-		// A page left open: past the bound the reading no longer tells an absence, so it is made again.
-		const past = previous?.status === 'ok' && warningsAsOf(previous, now).old === true;
-		if (previous && previous.status !== 'error' && !(past && now - (previous.triedAt ?? 0) >= OLD_RETRY_MS))
-			return;
+		if (previous && previous.status !== 'error') {
+			// A clock that went back is no proof of freshness.
+			const since = now - (previous.triedAt ?? 0);
+			if (previous.status === 'loading' || (since >= 0 && since < REREAD_MS)) return;
+		}
 		// What is on show stays until the answer comes.
 		this.stored.set(cc, previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now });
 		try {
