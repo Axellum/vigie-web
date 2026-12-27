@@ -6,6 +6,11 @@ import { registerActiveBucketsProvider } from './metrics';
 
 export const WINDOW_MS = 60_000;
 export const DEFAULT_MAX_BUCKETS = 10_000;
+/**
+ * Images of the map an address may ask for in the time of one request: 6,000 a minute with the default limit. The rain radar
+ * alone asked for 862 in a minute on a screen of 1920 by 1080, its animation playing while the map moved.
+ */
+export const IMAGES_PER_REQUEST = 25;
 const PRUNE_BATCH = 4;
 
 function limit(): number {
@@ -71,15 +76,8 @@ export class RequestRateLimiter {
 		this.buckets.delete(node.key);
 	}
 
-	/** Whether this address (an IPv6 one by its /64) may make one more request now. Static files are not counted. */
-	allow(address: string, path: string, now = Date.now()): boolean {
-		if (
-			path.startsWith('/_app/') ||
-			path.startsWith('/fonts/') ||
-			/\.(png|svg|ico|webmanifest|txt)$/.test(path)
-		) {
-			return true;
-		}
+	/** Whether this address (an IPv6 one by its /64) may make one more request now. */
+	allow(address: string, now = Date.now()): boolean {
 		const key = addressKey(address);
 		const bucket = this.buckets.get(key);
 		if (bucket && now - bucket.start < this.windowMs) {
@@ -110,15 +108,25 @@ export class RequestRateLimiter {
 	}
 }
 
-const defaultLimiter = new RequestRateLimiter();
-registerActiveBucketsProvider(() => defaultLimiter.size);
+const pages = new RequestRateLimiter();
+const images = new RequestRateLimiter(DEFAULT_MAX_BUCKETS, WINDOW_MS, () => limit() * IMAGES_PER_REQUEST);
+registerActiveBucketsProvider(activeBucketCount);
 
-/** Current number of active rate-limit buckets tracked by the default limiter. */
+/** Current number of addresses whose requests are being counted, those for images apart. */
 export function activeBucketCount(): number {
-	return defaultLimiter.size;
+	return pages.size + images.size;
 }
 
-/** Whether this address (an IPv6 one by its /64) may make one more request now. Static files are not counted. */
-export function allow(address: string, path: string, now = Date.now()): boolean {
-	return defaultLimiter.allow(address, path, now);
+/** Whether a route of the site answers with an image of the map (`/data/radar/[epoch]/[z]/[x]/[y].png`). */
+export function isMapImage(route: string | null): boolean {
+	return route !== null && route.startsWith('/data/') && route.endsWith('.png');
+}
+
+/**
+ * Whether this address (an IPv6 one by its /64) may make one more request now. `route` is the route the request matched, not
+ * its path: the images of the map, which come by the hundred, are counted apart, everything else together. The site's own files
+ * (its code, its icons) are answered before the hook that asks here, and are not counted.
+ */
+export function allow(address: string, route: string | null, now = Date.now()): boolean {
+	return (isMapImage(route) ? images : pages).allow(address, now);
 }

@@ -121,7 +121,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`src/lib/radar.ts`, `radarLayer.svelte.ts`, `components/RadarCard.svelte`): the last 35 minutes (8 images, 5 minutes
   apart), Play, a slider, the legend. The list of images is `/data/radar.json` (kept 5 minutes, asked at most once every 5);
   the tiles are relayed by `/data/radar/<epoch>/<z>/<x>/<y>.png` (only images the API lists; kept a day by browsers, the
-  site's rate limit does not count `.png`), so a visitor's requests go to the site, never to the API's rate-limited front.
+  site's rate limit counts the map's images apart), so a visitor's requests go to the site, never to the API's rate-limited front.
   A provisional image of Europe's mosaic (Météo-France's radars alone, OPERA's about 2 minutes later; the API says
   `complete: false` and `stamp: "<epoch>-0"`) has its own address, `/data/radar/europe/<epoch>-0/...`; while the newest image
   is provisional the list is kept 30 seconds by the site and 15 by browsers (no `stale-while-revalidate`), and asked again by

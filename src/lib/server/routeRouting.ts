@@ -229,9 +229,8 @@ function shares(): LookupShares {
 }
 
 /**
- * An answer of a cache; one it does not hold is looked up within the share of the network address that asks. A caller who is
- * refused takes the last copy, if there is one. A caller who waited for the lookup of another, which was refused, reads the
- * cache once more, then looks it up in its own name.
+ * An answer of a cache; one it does not hold is looked up within the share of the network address that asks, whose refusal is
+ * for it alone (`TtlCache.getForCaller`).
  */
 async function cachedLookup<T>(
 	cache: TtlCache,
@@ -240,9 +239,7 @@ async function cachedLookup<T>(
 	network: string,
 	load: () => Promise<T>
 ): Promise<T> {
-	let mine = false;
 	const run = async () => {
-		mine = true;
 		const refused = shares().enter(network, routingBudget().used());
 		if (refused) throw refusal(refused);
 		try {
@@ -251,20 +248,7 @@ async function cachedLookup<T>(
 			shares().leave(network);
 		}
 	};
-	for (let reads = 0; ; reads++) {
-		try {
-			if (reads < 2) return (await cache.get<T>(key, ttlMs, run, { keepError })).value;
-			const value = await run();
-			cache.put(key, value, typeof ttlMs === 'function' ? ttlMs(value) : ttlMs);
-			return value;
-		} catch (err) {
-			if (keepError(err)) throw err;
-			if (!mine) continue;
-			const copy = cache.peek<T>(key);
-			if (!copy) throw err;
-			return copy.value;
-		}
-	}
+	return (await cache.getForCaller<T>(key, ttlMs, run, { keepError })).value;
 }
 
 function takeRoutingBudget(service: UpstreamService, operation: string, network: string): void {

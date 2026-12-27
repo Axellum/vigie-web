@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * the widget page. The page sends the position already rounded to the weather grid (about 5 km), as for `/data/point.json`,
  * and the same daily share of weather requests applies.
  */
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) => {
 	const read = (name: string) => {
 		const raw = url.searchParams.get(name);
 		return raw === null || raw.trim() === '' ? NaN : Number(raw);
@@ -27,10 +27,15 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		}
 	}
 	try {
-		const { value, stale, fetchedAt } = await getPointAnswer(lat, lon, accountId);
+		const { value, stale, fetchedAt, refused } = await getPointAnswer(
+			lat,
+			lon,
+			accountId,
+			getClientAddress()
+		);
 		return json(
 			{ point: value, read_utc: Math.floor(fetchedAt / 1000), stale },
-			{ headers: cacheHeaders(TTL_S.point, stale) }
+			{ headers: cacheHeaders(TTL_S.point, stale, refused) }
 		);
 	} catch (e) {
 		if (e instanceof BudgetError) {
