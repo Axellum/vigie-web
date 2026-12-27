@@ -109,8 +109,11 @@ const IGN_NODATA = -99999;
 const IGN_MAX_RPS = 4;
 /** The longest a request waits for its turn at the IGN. */
 const IGN_MAX_WAIT_MS = 8000;
-/** The longest a route waits for the one before it from the same network address: a little more than an engine may take. */
-const ENGINE_MAX_WAIT_MS = 15_000;
+/**
+ * The longest a route waits for those before it from the same network address: a little more than two engines that take all of their
+ * 12 seconds, the second asked after the first. The site listens as long as that; the Android app stops after 20 seconds without an answer.
+ */
+const ENGINE_MAX_WAIT_MS = 26_000;
 /** The IGN still joins a stop this far across the border to its own roads, km: Geneva is at 4, Lausanne at 13, San Sebastián, which it does not, at 16. */
 const IGN_REACH_ABROAD_KM = 15;
 const ORS_MAX_PER_MIN = 35;
