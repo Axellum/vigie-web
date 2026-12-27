@@ -2078,7 +2078,8 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 	it.each([
 		['ORANGE', 'YELLOW', true],
 		['ORANGE', 'YELLOW', false],
-		['RED', 'ORANGE', true]
+		['RED', 'ORANGE', true],
+		['RED', 'ORANGE', false]
 	] as const)(
 		'of a river that goes down from %s to %s is told once, and told again if it rises (all read: %s)',
 		async (high, low, all) => {
@@ -2096,6 +2097,125 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			expect(titles).toHaveLength(2);
 		}
 	);
+
+	describe('with a lower one of its thread, when a message does not leave', () => {
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
+			...until(x + 24, 'vigicrues:AG12', level),
+			thread: 'w:FR:vigicrues:adour:flood'
+		});
+		const yellow = (n: string) => until(40, `${n}:yellow`, 'YELLOW');
+		const every3h = (from: number, to: number, alerts: (x: number) => Alert[]) =>
+			Array.from({ length: Math.floor((to - from) / 3) + 1 }, (_, i): Step => [
+				from + 3 * i,
+				alerts(from + 3 * i)
+			]);
+		/** Hours from noon, the alerts in force, and the answer of the push service from then on. */
+		type Step = [hour: number, alerts: Alert[], push?: number];
+
+		/** What reached the person: the hour and the level of each message. */
+		async function reached(steps: Step[]) {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			let push = 200;
+			let at = 0;
+			const got: string[] = [];
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+					if (String(url) === SA_URI) return Response.json({ access_token: 'x', expires_in: 3599 });
+					if (push !== 200) return new Response(null, { status: push });
+					got.push(`${at} ${JSON.parse(String(init.body)).message.notification.title.split(' ')[0]}`);
+					return Response.json({ name: 'projects/vigie-test/messages/1' });
+				})
+			);
+			for (const [hour, alerts, answer] of steps) {
+				at = hour;
+				push = answer ?? push;
+				await run(h(hour), alerts);
+			}
+			return got;
+		}
+
+		it.each([
+			[
+				'a red flood that did not leave, then an orange one',
+				[
+					[0, [flood(0, 'RED')], 503],
+					[1, [flood(1, 'ORANGE')], 200],
+					...every3h(2, 60, (x) => [flood(x, 'ORANGE')])
+				],
+				'Orange'
+			],
+			[
+				'an orange flood that did not leave, then a yellow one for days',
+				[
+					[0, [flood(0, 'ORANGE')], 503],
+					[1, [flood(1, 'YELLOW')], 200],
+					...every3h(2, 120, (x) => [flood(x, 'YELLOW')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange that did not leave and is withdrawn',
+				[
+					[0, [yellow('a'), until(40, 'a')], 503],
+					[1, [yellow('b')], 200],
+					...every3h(2, 30, () => [yellow('b')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange refused, then over',
+				[
+					[0, [until(3, 'a'), yellow('a')], 403],
+					[1, [until(3, 'a'), yellow('a')]],
+					[4, [yellow('a')], 200],
+					[5, [yellow('a')]],
+					[6, [yellow('a')]]
+				],
+				'Yellow'
+			]
+		] as [string, Step[], string][])('tells the one that is left: %s', async (_, steps, level) => {
+			const got = await reached(steps);
+			expect(got).toHaveLength(1);
+			expect(got[0]).toContain(level);
+		});
+
+		it('does not tell again a yellow that did not leave, once an orange was told', async () => {
+			const got = await reached([
+				[0, [flood(0, 'YELLOW')], 503],
+				[1, [flood(1, 'ORANGE')], 200],
+				...every3h(2, 23, (x) => [flood(x, 'ORANGE')]),
+				...every3h(26, 140, (x) => [flood(x, 'YELLOW')])
+			]);
+			expect(got).toEqual(['1 Orange']);
+		});
+	});
+
+	it('of a flood that goes down and rises again leaves no "already in force" in the history', async () => {
+		const userId = await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		for (let x = 0; x <= 130; x += 3)
+			await run(h(x), [until(x + 24, 'vigicrues:AG12', x > 24 && x < 123 ? 'YELLOW' : 'ORANGE')]);
+		expect((await listZoneAlerts(sql, userId)).map((r) => `${r.level} ${r.outcome}`)).toEqual([
+			'ORANGE sent'
+		]);
+	});
+
+	it('of a source that names two dangers alike is told for each', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const other = (key: string, hour: number) => ({
+			...until(hour, key, 'YELLOW'),
+			thread: 'w:US:noaa_nws:coast:other',
+			title: () => key
+		});
+		await run(paris(12), [other('fog', 10), other('air', 12)]);
+		expect(titles).toHaveLength(2);
+	});
 
 	it('of tomorrow is told at once, alone, when the same phenomenon is yellow today', async () => {
 		await seed();

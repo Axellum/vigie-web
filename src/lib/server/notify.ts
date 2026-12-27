@@ -1015,11 +1015,14 @@ export async function matchAndNotify(
 			morning.add(g);
 			return true;
 		});
-		// A phenomenon can have several warnings, each with its hours: yellow today, orange tomorrow. The strongest one is told, at
-		// once, then the first to end; one already over is told by nobody.
+		// Météo-France gives a phenomenon one warning per stretch of hours in one colour: yellow today, orange tomorrow. The strongest
+		// one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of one thread can
+		// be two dangers ("other", in the United States): each is told.
+		const inStretches = (a: Alert) => threadOf(a).startsWith('w:FR:meteofrance:');
 		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);
 		const strongest = new Map<string, Match>();
 		for (const m of newly) {
+			if (!inStretches(m[1])) continue;
 			const g = `${m[0].id}|${threadOf(m[1])}`;
 			const best = strongest.get(g)?.[1];
 			const a = m[1];
@@ -1028,7 +1031,9 @@ export async function matchAndNotify(
 				: 1;
 			if (more > 0) strongest.set(g, m);
 		}
-		const fresh = newly.filter((m) => strongest.get(`${m[0].id}|${threadOf(m[1])}`) === m);
+		const fresh = newly.filter(
+			(m) => !inStretches(m[1]) || strongest.get(`${m[0].id}|${threadOf(m[1])}`) === m
+		);
 
 		// Whether an alert of that kind found now in the zone is news. A first comparison made while another source failed is
 		// that of the official warnings alone: the rest waits for a complete run (`checked_at`), and is not told all at once then.
@@ -1162,8 +1167,9 @@ export async function matchAndNotify(
 		}
 
 		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
-		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread.
-		const threadLevel = (z: ZoneRow, a: Alert, level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
+		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread. Only
+		// once the stronger one has left: if its message fails, the lower one is still to be told.
+		const threadLevel = (z: ZoneRow, a: Alert, level: Level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
 		const written = new Set([
 			...previous.map((p) => `${p.zone_id}|${p.thread ?? p.alert_key}|${p.level}`),
 			...fresh.map(([z, a]) => threadLevel(z, a))
@@ -1171,10 +1177,16 @@ export async function matchAndNotify(
 		const inForceHere = new Set(pairs.filter(([, a]) => live(a)).map(([z, a]) => threadLevel(z, a)));
 		for (const [z, a] of pairs) {
 			if (a.kind !== 'VIGILANCE' || !live(a) || written.has(threadLevel(z, a))) continue;
-			const above = (['ORANGE', 'RED'] as const).some(
-				(l) => rank(l) > rank(a.level) && inForceHere.has(threadLevel(z, a, l))
+			const under = previous.some(
+				(p) =>
+					p.zone_id === z.id &&
+					p.thread === threadOf(a) &&
+					rank(p.level) > rank(a.level) &&
+					p.outcome !== 'pending' &&
+					!endedSince(p, 24) &&
+					(p.alert_key === a.key || (inStretches(a) && inForceHere.has(threadLevel(z, a, p.level))))
 			);
-			if (!above && (told.get(`${z.id}|${a.key}`) ?? -1) <= rank(a.level)) continue;
+			if (!under) continue;
 			written.add(threadLevel(z, a));
 			await tx`
 				insert into zone_alerts (
@@ -1183,7 +1195,15 @@ export async function matchAndNotify(
 				)
 				values (${z.user_id}, ${z.device_id}, ${z.id}, ${a.key}, ${a.kind}, ${a.level}, ${a.title(z.lang)},
 					${a.url}, ${now}, 'baseline', ${threadOf(a)}, ${now}, ${a.expiresAt})
-				on conflict (zone_id, alert_key, level) do nothing`;
+				on conflict (zone_id, alert_key, level) do update
+					set matched_at = excluded.matched_at,
+						title = excluded.title,
+						url = excluded.url,
+						outcome = excluded.outcome,
+						thread = excluded.thread,
+						seen_at = excluded.seen_at,
+						ends_at = excluded.ends_at
+					where zone_alerts.outcome = 'failed'`;
 		}
 
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
@@ -1407,6 +1427,7 @@ export async function listZoneAlerts(sql: Sql, userId: string) {
 		where a.user_id = ${userId} and a.matched_at > now() - interval '30 days'
 			and not (a.outcome = 'baseline' and exists (
 				select 1 from zone_alerts b
-				where b.zone_id = a.zone_id and b.thread = a.thread and b.outcome <> 'baseline' and b.matched_at <= a.matched_at))
+				where b.zone_id = a.zone_id and b.thread = a.thread and b.outcome <> 'baseline'
+					and (b.level = 'RED' and a.level <> 'RED' or b.level = 'ORANGE' and a.level = 'YELLOW')))
 		order by a.matched_at desc limit 200`;
 }
