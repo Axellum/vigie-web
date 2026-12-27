@@ -1,4 +1,3 @@
 - Home page on a phone: the figures of a day (snow, wind, large text) stay in their cell; the days slide where six do not fit.
 - A temperature, a wind, a rain or a height keeps its unit on its line ("18" then "km/h").
 - Rain of the hour: the four quarters are shown when it rains, not four times "0 mm".
-- "Best slot" of an activity says that it looks at the next 24 hours, beside the best surf slot of the next three days.
