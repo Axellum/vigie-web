@@ -285,6 +285,22 @@ data class PointNow(
   val hazardsSourcesTotal: Int? = null,
   /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
   val measuredFog: MeasuredFog? = null,
+  /** `compared_with_yesterday` (vigie-api ADR 0141): the two days of the place; null when an hour is not known. */
+  val yesterday: TwoDays? = null,
+)
+
+/**
+ * The warmest hour of today and of yesterday between 8:00 and 20:00 at the place, from the same models: yesterday is calculated,
+ * not measured. [notable] says whether it is worth a mention, until [untilUtc] (20:00); the 24 hours of each day are kept to draw them.
+ */
+data class TwoDays(
+  val untilUtc: Long,
+  val todayMaxC: Double,
+  val yesterdayMaxC: Double,
+  val differenceC: Double,
+  val notable: Boolean,
+  val todayC: List<Double?>,
+  val yesterdayC: List<Double?>,
 )
 
 /** A fog measured at a ground station near the place, not a forecast: where the station is, when it measured, how long that may be said. */

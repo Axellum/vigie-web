@@ -157,7 +157,7 @@ class PlaceFactsTest {
       assertTrue(url, "lat=" in url)
       assertFalse(name, name.contains('/'))
     }
-    assertEquals("https://vigie.example/v1/climate/recent?lat=43.84&lon=4.36&days=1", asks[1].second)
+    assertEquals("https://vigie.example/v1/climate/recent?lat=43.84&lon=4.36&days=10", asks[1].second)
     assertEquals("https://vigie.example/v1/sky/eclipses/2027-08-02?lat=43.84&lon=4.36", asks[5].second)
     assertTrue(PlaceAsks.inMartinique(14.438, -60.88))
     assertFalse(PlaceAsks.inMartinique(16.24, -61.53))

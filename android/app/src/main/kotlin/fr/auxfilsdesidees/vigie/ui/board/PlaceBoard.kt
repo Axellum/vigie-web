@@ -36,7 +36,7 @@ internal object PlaceBoard {
 
   /** The views of the tab, in the order of their chips. */
   enum class View(private val fr: String, private val en: String) {
-    Normal("Normal ?", "Normal?"),
+    Analysis("Analyse", "Analysis"),
     Water("Eau", "Water"),
     Risks("Risques", "Risks"),
     Sargassum("Sargasses", "Sargassum"),
@@ -49,10 +49,10 @@ internal object PlaceBoard {
   /** The tab is there where Météo-France reads the place: France, its overseas territories included (the card's Place page). */
   fun available(p: PointNow): Boolean = DetailsBoard.inFrance(p)
 
-  /** The views that have something to show, in their order; an eclipse over at the place is gone. */
-  fun views(normals: ClimateNormals?, water: WaterLevels?, risks: PlaceRisks?, sargassum: SargassumGases?, eclipse: Eclipse?, now: Long): List<View> =
+  /** The views that have something to show, in their order; an eclipse over at the place is gone. [days]: today can be set against yesterday. */
+  fun views(normals: ClimateNormals?, water: WaterLevels?, risks: PlaceRisks?, sargassum: SargassumGases?, eclipse: Eclipse?, now: Long, days: Boolean = false): List<View> =
     listOfNotNull(
-      View.Normal.takeIf { normals != null },
+      View.Analysis.takeIf { normals != null || days },
       View.Water.takeIf { water != null },
       View.Risks.takeIf { risks != null },
       View.Sargassum.takeIf { sargassum != null },
@@ -168,10 +168,7 @@ internal object PlaceBoard {
   /** A line in parts: some bold, some in a tone (`vert`, `jaune`, `orange`, `rouge`, `t2`, `t3`, `wind`, `rain`) or a temperature's colour. */
   data class Part(val text: String, val bold: Boolean = false, val tone: String? = null, val tempC: Double? = null)
 
-  // ------------------------------------------------------------------------------------------------------------ Normal ?
-
-  /** A line of the answer: its glyph (`thermo`, `jauge`, `vent`), its colour (a temperature, or the wind's) and its words. */
-  data class Answer(val glyph: String, val tempC: Double?, val wind: Boolean, val text: String)
+  // ------------------------------------------------------------------------------------------------------------ The figures of the month
 
   /** A mark of the thermometer: at [v], [value] in bold (or none) then [text], in a temperature's colour or a tone; its record's day. */
   data class Mark(val v: Double, val tempC: Double?, val tone: String, val value: String?, val text: String, val date: String?)
@@ -185,12 +182,15 @@ internal object PlaceBoard {
   /** What the station measured yesterday (or the day before, until yesterday is published). */
   data class Measured(val title: String, val note: String, val tminC: Double?, val tmaxC: Double?, val said: String, val notes: String)
 
-  data class NormalPage(val answers: List<Answer>, val mostly: String?, val thermo: Thermo?, val rain: RainLine?, val measured: Measured?, val credit: String)
+  data class NormalPage(val gusts: String?, val thermo: Thermo?, val rain: RainLine?, val measured: Measured?, val credit: String)
+
+  /** The mark of the kind of station the files put after a name: « ARBEOST_SAPC » (the site's `stationName`). */
+  private val KIND_OF_STATION = Regex("""[ -]+SA(?:_RCE)?$|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b""", RegexOption.IGNORE_CASE)
 
   /** The station named as a place: « HOUCHES (LES) (74) » is « Les Houches », « NIMES-COURBESSAC (30) » « Nimes-Courbessac ». */
   fun stationPlace(s: String?): String {
     if (s.isNullOrBlank()) return ""
-    val bare = s.trim().replace(Regex("""\s*\((\d{2,3}|2[AB])\)$""", RegexOption.IGNORE_CASE), "")
+    val bare = s.trim().replace(Regex("""\s*\((\d{2,3}|2[AB])\)$""", RegexOption.IGNORE_CASE), "").replace(KIND_OF_STATION, "").replace('_', ' ')
     val m = Regex("""^(.*?)\s*\((LE|LA|LES|L')\)$""", RegexOption.IGNORE_CASE).find(bare)
     val named = if (m != null) "${m.groupValues[2]}${if (m.groupValues[2].endsWith("'")) "" else " "}${m.groupValues[1]}" else bare
     return Regex("""(^|[\s\-'’(])(\p{L})""").replace(named.lowercase(java.util.Locale.FRENCH)) { it.groupValues[1] + it.groupValues[2].uppercase(java.util.Locale.FRENCH) }
@@ -199,10 +199,10 @@ internal object PlaceBoard {
   private fun titleCase(s: String) = Regex("""(^|[\s-])(\p{L})""").replace(s.lowercase(java.util.Locale.FRENCH)) { it.groupValues[1] + it.groupValues[2].uppercase(java.util.Locale.FRENCH) }
 
   /**
-   * The Normal? page (the card's `pageNormal` on a phone, sketch D « le thermomètre du mois »): the answer, the thermometer of the
-   * month, the rain of the day against its record, what the station measured yesterday. [w] is the width of the page in dp.
+   * The figures of the month, folded under the drawings of [AnalysisBoard] (the card's `pageNormal` on a phone, sketch D « le
+   * thermomètre du mois »): the gusts when they come near their record, the thermometer of the month, the rain of the day against its record, what the station measured yesterday. [w] is the width of the page in dp.
    * The day is the forecast of the Accueil (`daily` of today), the gusts AROME-PI's. On a phone the card leaves out the blocks
-   * of the gusts and of the measured wind: a gust near its record is still said by the answer.
+   * of the gusts and of the measured wind: a gust near its record is still said.
    */
   fun normal(n: ClimateNormals, recent: ClimateRecent?, p: PointNow, now: Long, w: Float): NormalPage {
     val month = monthName(n.month)
@@ -214,47 +214,12 @@ internal object PlaceBoard {
     val nMin = n.tminC
     val hot = n.hot
     val cold = n.cold
-    // The records of a station that stopped measuring do not move any more: a value past them beats nothing.
-    val active = n.station?.active != false
-    val answers = mutableListOf<Answer>()
-    if (active && hot != null && dMax != null && dMax > hot.value) answers += Answer("thermo", dMax, false, Lang.pick("Au-dessus du record de chaleur de $month", "Above the heat record for $month"))
-    if (active && cold != null && dMin != null && dMin < cold.value) answers += Answer("thermo", dMin, false, Lang.pick("Sous le record de froid de $month", "Below the cold record for $month"))
-    val upMax = if (dMax != null && nMax != null) dMax - nMax else null
-    val upMin = if (dMin != null && nMin != null) dMin - nMin else null
-    val diffs = listOfNotNull(upMax, upMin)
-    var mostly: String? = null
-    if (diffs.isNotEmpty()) {
-      // A rule of the card, not of Météo-France: more than 1 °C on average from the normals is « milder » or « cooler ».
-      val mean = diffs.average()
-      answers += Answer(
-        "jauge",
-        dMax ?: nMax,
-        false,
-        if (mean > 1) Lang.pick("Plus doux que la normale", "Milder than normal")
-        else if (mean < -1) Lang.pick("Plus frais que la normale", "Cooler than normal")
-        else Lang.pick("Proche des normales", "Close to normal"),
-      )
-      // Said only when the night and the day differ by a degree or more, the larger of the two past the degree.
-      if (abs(mean) > 1 && upMax != null && upMin != null && abs(abs(upMin) - abs(upMax)) >= 1) {
-        val night = abs(upMin) > abs(upMax)
-        val d = if (night) upMin else upMax
-        val where = if (d >= 0) Lang.pick("au-dessus de la normale", "above normal") else Lang.pick("sous la normale", "below normal")
-        mostly =
-          if (night) Lang.pick("Surtout la nuit${NBSP}: minimum ${Units.gap(abs(d), 1)} $where", "Mostly at night: low ${Units.gap(abs(d), 1)} $where")
-          else Lang.pick("Surtout le jour${NBSP}: maximum ${Units.gap(abs(d), 1)} $where", "Mostly in daytime: high ${Units.gap(abs(d), 1)} $where")
-      }
-    }
     val record = n.gust?.value?.let { it * 3.6 }
     val forecast = p.shortTerm?.steps.orEmpty().mapNotNull { it.gustKmh }.maxOrNull()
-    if (record != null && forecast != null && forecast >= 0.85 * record) {
-      answers += Answer(
-        "vent",
-        null,
-        true,
-        if (forecast >= record) Lang.pick("Rafales au niveau du record de $month", "Gusts at the record for $month")
-        else Lang.pick("Rafales proches du record de $month", "Gusts near the record for $month"),
-      )
-    }
+    val gusts =
+      if (record == null || forecast == null || forecast < 0.85 * record) null
+      else if (forecast >= record) Lang.pick("Rafales au niveau du record de $month", "Gusts at the record for $month")
+      else Lang.pick("Rafales proches du record de $month", "Gusts near the record for $month")
     val stationAt = n.station?.distanceKm?.let { Lang.pick("station à ${fmt(it, 1)}${NBSP}km", "station ${fmt(it, 1)}${NBSP}km away") } ?: ""
     val thermo =
       if (listOf(dMax, dMin, nMax, nMin, hot?.value, cold?.value).any { it != null }) {
@@ -292,7 +257,7 @@ internal object PlaceBoard {
           "Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie",
           "Data: Météo-France (climate sheets, observations) · comparison computed by Vigie",
         )
-    return NormalPage(answers, mostly, thermo, rain, recent?.let { measured(it, now, p.utcOffsetS, w) }, credit)
+    return NormalPage(gusts, thermo, rain, recent?.let { measured(it, now, p.utcOffsetS, w) }, credit)
   }
 
   /** The marks of the thermometer, from the top down: the records, the day, the normals; each named. */

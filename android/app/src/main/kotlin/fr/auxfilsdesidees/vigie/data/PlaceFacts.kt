@@ -22,8 +22,8 @@ import kotlinx.serialization.json.longOrNull
  * kept as the API gives it: a value it does not give stays null, never a guess. An answer that is not `available` reads as null.
  */
 
-/** The Météo-France station of the normals and of the readings: its name as its files write it, how far it is, whether it still measures. */
-data class ClimateStation(val name: String?, val distanceKm: Double?, val active: Boolean)
+/** The Météo-France station of the normals and of the readings: its name as its files write it, how far it is, whether it still measures, its number, its altitude. */
+data class ClimateStation(val name: String?, val distanceKm: Double?, val active: Boolean, val id: String? = null, val altitudeM: Double? = null)
 
 /** A record of the station: its value, its day (`2022-12-23`, or a year alone) and since when the station counts. */
 data class ClimateRecord(val value: Double, val date: String?, val since: String?)
@@ -45,7 +45,7 @@ data class ClimateNormals(
 /** One day the station measured; [doubtful] when Météo-France marks some of its measures as under verification (they are left out). */
 data class MeasuredDay(val date: String, val tminC: Double?, val tmaxC: Double?, val rainMm: Double?, val windMeanMs: Double?, val doubtful: Boolean)
 
-/** The last day the station measured, and the normals of that day's month there. */
+/** The last day the station measured, the normals of that day's month there, and the last [days] it measured, from the oldest. */
 data class ClimateRecent(
   val station: ClimateStation?,
   val day: MeasuredDay?,
@@ -53,6 +53,7 @@ data class ClimateRecent(
   val normalTminC: Double?,
   val normalTmaxC: Double?,
   val attribution: String?,
+  val days: List<MeasuredDay> = emptyList(),
 )
 
 /** A river station of Hub'Eau: its last height and flow, and the trend the API works out (`rising`, `falling`, `steady`). */
@@ -204,12 +205,12 @@ object PlaceParser {
 
   fun recent(text: String): ClimateRecent? {
     val root = available(text) ?: return null
-    val day = root["days"].arr().mapNotNull { it.objOrNull() }.lastOrNull()?.let { d ->
-      val date = d["date"].str() ?: return@let null
+    val days = root["days"].arr().mapNotNull { it.objOrNull() }.mapNotNull { d ->
+      val date = d["date"].str() ?: return@mapNotNull null
       MeasuredDay(date, d["tmin_c"].dbl(), d["tmax_c"].dbl(), d["rain_mm"].dbl(), d["wind_mean_ms"].dbl(), d["doubtful"].arr().isNotEmpty())
     }
     val m = root["normals_month"].objOrNull()
-    return ClimateRecent(station(root["station"].objOrNull()), day, m?.get("month").int(), m?.get("tmin_mean_c").dbl(), m?.get("tmax_mean_c").dbl(), root["attribution"].str())
+    return ClimateRecent(station(root["station"].objOrNull()), days.lastOrNull(), m?.get("month").int(), m?.get("tmin_mean_c").dbl(), m?.get("tmax_mean_c").dbl(), root["attribution"].str(), days)
   }
 
   fun water(text: String): WaterLevels? {
@@ -376,7 +377,7 @@ object PlaceParser {
   private const val LONGEST_ECLIPSE_S = 3 * 3600L
   private val SEASON_CLASSES = setOf("very_low", "low", "normal", "high", "very_high")
 
-  private fun station(o: JsonObject?): ClimateStation? = o?.let { ClimateStation(it["name"].str(), it["distance_km"].dbl(), it["active"].bool() != false) }
+  private fun station(o: JsonObject?): ClimateStation? = o?.let { ClimateStation(it["name"].str(), it["distance_km"].dbl(), it["active"].bool() != false, it["id"].str(), it["altitude_m"].dbl()) }
 
   private fun available(text: String): JsonObject? = Json.parseToJsonElement(text).obj().takeIf { it["status"].str() == "available" }
 
@@ -414,7 +415,7 @@ object PlaceAsks {
 
   fun normals(baseUrl: String, lat: Double, lon: Double) = "normals_${key(lat, lon)}" to "$baseUrl/v1/climate/normals?${q(lat, lon)}"
 
-  fun recent(baseUrl: String, lat: Double, lon: Double) = "recent_${key(lat, lon)}" to "$baseUrl/v1/climate/recent?${q(lat, lon)}&days=1"
+  fun recent(baseUrl: String, lat: Double, lon: Double) = "recent10_${key(lat, lon)}" to "$baseUrl/v1/climate/recent?${q(lat, lon)}&days=10"
 
   fun water(baseUrl: String, lat: Double, lon: Double) = "water_${key(lat, lon)}" to "$baseUrl/v1/water/levels?${q(lat, lon)}"
 
