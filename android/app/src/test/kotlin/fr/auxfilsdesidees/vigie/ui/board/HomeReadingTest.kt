@@ -124,6 +124,29 @@ class HomeReadingTest {
   }
 
   @Test
+  fun `after 72 hours the trend of the pressure is that of the pressures said, 3 hours apart`() {
+    val said = { t: Long -> reading.pointAt(t).pressureHpa!! }
+    val wednesday = 1_798_628_400L // Wednesday 30 at 12 h, between two steps of 3 hours
+    assertTrue(paris.hours.last().timeUtc < wednesday)
+    assertTrue(said(wednesday) - said(wednesday - 3 * hour) <= -1)
+    fun word(t: Long) = reading.gauges(reading.pointAt(t), t).first { it.kind == HomeBoard.GaugeKind.Pressure }.sub
+    assertEquals("en baisse", word(wednesday))
+    // Every instant with a pressure has its trend, in the words of the change it shows.
+    for (t in TimeBar.notches(paris, now).drop(1).map { it.t }.filter { it < paris.mediumHours.last().timeUtc && it > now + 4 * hour }) {
+      val change = said(t) - said(t - 3 * hour)
+      assertEquals("at $t", if (change >= 1) "en hausse" else if (change <= -1) "en baisse" else "stable", word(t))
+    }
+  }
+
+  @Test
+  fun `a reading kept without network leaves the columns the icon of their hour`() {
+    val later = now + 5 * hour
+    val strip = HomeBoard.homeHours(paris, later, 360f)!!
+    assertTrue(HomeBoard.now(paris, later).kind != strip.slots[0].kind)
+    assertEquals(emptyMap<Int, String?>(), HomeBoard.iconsOfMoment(strip, paris, later, null, null))
+  }
+
+  @Test
   fun `at Delhi every value is that of the hour of the place`() {
     val delhi = VigieParser.point(fixture("point_delhi_half_hour.json"))
     val at = 1_797_947_691L

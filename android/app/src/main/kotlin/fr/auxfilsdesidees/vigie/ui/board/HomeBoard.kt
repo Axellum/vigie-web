@@ -1348,12 +1348,14 @@ object HomeBoard {
 
   /**
    * The icons of the columns of [strip] that show an instant drawn at the top of the page too, where it is not that of their hour: the
-   * first one has the weather of now, that of [t] (null: now) the weather there. The hour can be a grey one while a shower falls.
+   * first one has the weather of now, that of [t] (null: now) the weather there. The hour can be a grey one while a shower falls. A
+   * reading kept without network says nothing of now: the columns keep the forecast of their hours.
    */
   internal fun iconsOfMoment(strip: HourStrip, p: PointNow, now: Long, t: Long?, reading: HomeReading?): Map<Int, String?> {
     val out = LinkedHashMap<Int, String?>()
-    now(p, now).kind?.let { out[0] = it }
-    if (t != null && reading != null) strip.slots.indexOfLast { it.ts <= t }.takeIf { it >= 0 && t < strip.slots[it].ts + 3600 }?.let { i -> reading.icon(t)?.let { out[i] = it } }
+    fun column(at: Long) = strip.slots.indexOfLast { it.ts <= at }.takeIf { it >= 0 && at < strip.slots[it].ts + 3600 }
+    if (!nowcastStale(p, now)) column(now)?.let { i -> now(p, now).kind?.let { out[i] = it } }
+    if (t != null && reading != null) column(t)?.let { i -> reading.icon(t)?.let { out[i] = it } }
     return out.filter { (i, kind) -> strip.slots.getOrNull(i)?.let { it.kind != kind } == true }
   }
 

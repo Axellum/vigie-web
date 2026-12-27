@@ -108,13 +108,22 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
   /** The icon of the block of the weather at [t], for the column of that hour. */
   fun icon(t: Long): String? = HomeBoard.atNight(HomeBoard.wmoKind(code(t)), isDay(t))
 
-  /** The pressures around [t], those read then those of the forecast, for its trend: 4 hours of them up to [t]. */
-  private fun pressures(t: Long): List<PressureReading> {
-    val read = p.pressureHistory.filter { it.timeUtc <= now }
-    val from = read.lastOrNull()?.timeUtc ?: Long.MIN_VALUE
-    val then = (p.hours + p.mediumHours).filter { it.timeUtc > from }.mapNotNull { h -> h.pressureHpa?.let { PressureReading(h.timeUtc, it) } }
-    return (read + then).filter { it.timeUtc in t - 4 * 3600..t }.sortedBy { it.timeUtc }
+  /** The pressure at [t]: read before now, between two readings, then the forecast. */
+  private fun pressure(t: Long): Double? {
+    if (t <= now) {
+      val before = p.pressureHistory.lastOrNull { it.timeUtc <= t }
+      val after = p.pressureHistory.firstOrNull { it.timeUtc >= t }
+      if (before != null && after != null && after.timeUtc - before.timeUtc <= 3 * 3600) {
+        val gap = after.timeUtc - before.timeUtc
+        return if (gap == 0L) before.hpa else before.hpa + (after.hpa - before.hpa) * (t - before.timeUtc) / gap
+      }
+      listOfNotNull(before, after).minByOrNull { kotlin.math.abs(it.timeUtc - t) }?.takeIf { kotlin.math.abs(it.timeUtc - t) < 3600 }?.let { return it.hpa }
+    }
+    return between(t) { hours[it]?.pressureHpa } ?: medium(t) { it.pressureHpa }
   }
+
+  /** The pressure said at [t] and that of 3 hours before, for its trend: also where the forecast has a step every 3 hours. */
+  private fun pressures(t: Long): List<PressureReading> = listOf(t - 3 * 3600, t).mapNotNull { at -> pressure(at)?.let { PressureReading(at, it) } }
 
   /** The place as if [t] were now, for the blocks that draw now: only the values of that instant, the others null. */
   fun pointAt(t: Long): PointNow {
@@ -135,7 +144,7 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
       windDeg = if (whole) day?.windDeg else at?.windDeg ?: step?.windDeg,
       weatherCode = code,
       humidityPct = dry,
-      pressureHpa = between(t) { hours[it]?.pressureHpa } ?: medium(t) { it.pressureHpa },
+      pressureHpa = pressure(t),
       uvIndex = at?.uvIndex,
       aqiEu = p.airHours[h] ?: p.airHours.entries.firstOrNull { it.key <= t && t < it.key + 3600 }?.value,
       days = listOfNotNull(day),

@@ -99,7 +99,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   what was measured or analysed and says when; any other instant is written « prévision » in the bar (« prévision peu sûre »
   past the seventh day). A warning or a season line in force now keeps its words under a dashed outline once the bar is
   elsewhere, and a value no forecast gives is a dash. The page ends where the bar starts, so that nothing passes under it. The
-  column of the instant shown has the icon of the top of the page. A day the hours of the answer do not reach (overseas,
+  column of the instant shown has the icon of the top of the page, in the two styles whose hours have an icon. A day the hours of the answer do not reach (overseas,
   after a day and a half) opens at the first touch, as before. The bar comes back to now after ten minutes away.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
