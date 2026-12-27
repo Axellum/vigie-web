@@ -545,7 +545,7 @@ export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindU
 		case 'deg':
 			return `${number(lang, c.value, 0)}°`;
 		case 'Beaufort':
-			return `force ${number(lang, c.value, 0)}`;
+			return inLang(lang, { fr: 'force {n}', en: 'force {n}' }).replace('{n}', number(lang, c.value, 0));
 		case 'kn':
 			return windText(lang, c.value, wind);
 		case 'min':

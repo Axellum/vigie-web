@@ -23,7 +23,8 @@
 		type Verdict
 	} from '#lib/activities.js';
 	import { number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { tOr, type Lang } from '#lib/i18n.js';
+	import { inSentence } from '#lib/langRules.js';
 	import type { WindUnit } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import { dayLabel, hourLabel, slotLabel } from '#lib/surf.js';
@@ -48,6 +49,9 @@
 	} = $props();
 
 	const t = (key: string, vars: Record<string, string | number> = {}) => activityText(lang, key, vars);
+	/** The level of a warning, in the reader's words: the code of the API (`red`) is English. */
+	const levelSaid = (level: string) =>
+		inSentence(lang, tOr(lang, `level.${level.toUpperCase()}`, level.toLowerCase()));
 	const days = $derived(verdictDays(v.activities, night));
 	const byTime = $derived(new Map(v.activities.map((a) => [a.id, new Map(a.hours.map((h) => [h.t, h]))])));
 	const rules = $derived(ruleLines(lang, v.rules));
@@ -198,7 +202,7 @@
 			<p class="small">
 				<b>{t('vigilanceIn')}</b>
 				{#each v.vigilance.alerts as al (al.id)}
-					· {sourceName(lang, al.source)}{#if al.level}, {t('level', { level: al.level.toLowerCase() })}{/if}
+					· {sourceName(lang, al.source)}{#if al.level}, {t('level', { level: levelSaid(al.level) })}{/if}
 				{/each}
 			</p>
 		{:else}

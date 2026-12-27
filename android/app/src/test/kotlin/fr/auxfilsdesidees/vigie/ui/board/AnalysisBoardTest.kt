@@ -79,7 +79,7 @@ class AnalysisBoardTest {
   @Test
   fun `the season - its word, the half of the day that makes it, a record, and a station too far above`() {
     val mild = AnalysisBoard.season(hossegor.normals, hossegor.point, now)!!
-    assertEquals(listOf("Plus doux que la normale", "Surtout la nuit. Normales de Soorts-Hossegor, à 1,5${nb}km."), listOf(mild.said, mild.note))
+    assertEquals(listOf("Plus chaud que la normale", "Surtout la nuit. Normales de Soorts-Hossegor, à 1,5${nb}km."), listOf(mild.said, mild.note))
     val cold = AnalysisBoard.season(gourette.normals, gourette.point, now)!!
     assertEquals(listOf("Plus frais que la normale", "Surtout le jour. Normales de Gavarnie, à 36${nb}km."), listOf(cold.said, cold.note))
     fun day(tmin: Double?, tmax: Double?) = hossegor.point.copy(days = listOf(Day("2026-12-27", 3, tmin, tmax, 0.0)))
@@ -88,7 +88,7 @@ class AnalysisBoardTest {
     assertEquals("Record de chaleur du mois battu", said(hossegor.normals, day(9.0, 25.0)))
     assertEquals("Record de froid du mois battu", said(hossegor.normals, day(-11.0, 2.0)))
     val stopped = hossegor.normals.copy(station = hossegor.normals.station!!.copy(active = false))
-    assertEquals("Plus doux que la normale", said(stopped, day(9.0, 25.0)))
+    assertEquals("Plus chaud que la normale", said(stopped, day(9.0, 25.0)))
     // 300 m above the station: the gauge of the month stays, the day is not set on it.
     val high = AnalysisBoard.season(hossegor.normals, hossegor.point.copy(forecastElevationM = 310.0), now)!!
     assertNull(high.said)
