@@ -1783,6 +1783,28 @@ test('a search in French puts the places of France first, one in English does no
 	await expect(page.locator('.search .results li').first()).toContainText('France');
 });
 
+test('the page About says where the source code is, in French and in English', async ({ page }) => {
+	// The licence of the code (AGPL, section 13): whoever uses the site is offered its source.
+	for (const [path, site, api, weather] of [
+		['/about', "le site et l'appli", "l'API", 'la météo et le radar'],
+		['/about?lang=en', 'the site and the app', 'the API', 'the weather and the radar']
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('link', { name: site, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-web'
+		);
+		await expect(page.getByRole('link', { name: api, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-api'
+		);
+		await expect(page.getByRole('link', { name: weather, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-meteo'
+		);
+	}
+});
+
 test('every page has one same small link to the sources, says once that Vigie is not official, and /sources holds the credits', async ({
 	page
 }) => {
