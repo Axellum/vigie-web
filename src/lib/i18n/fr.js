@@ -708,6 +708,7 @@ export default {
 	'mountain.feels': 'ressenti {v}',
 	'mountain.weatherNone': 'Météo de la vallée indisponible pour le moment.',
 	'mountain.neighbours': 'Domaines voisins',
+	'mountain.daysAt': 'Prochains jours · à {alt}',
 	'mountain.neighboursNote': 'neige du modèle, pied → sommet',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
