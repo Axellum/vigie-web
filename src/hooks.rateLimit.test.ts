@@ -36,6 +36,25 @@ async function refused(
 
 beforeEach(() => vi.resetModules());
 
+describe('the requests of an address', () => {
+	it('are counted by the route they match', async () => {
+		const { handle } = await import('./hooks.server');
+		const status = async (path: string, route: string | null) => {
+			const asked = event('198.51.100.20', {});
+			const url = new URL(`https://vigie.example${path}`);
+			const at = { ...asked, url, request: new Request(url), route: { id: route } };
+			return (await handle({ event: at as never, resolve: async () => new Response('ok') })).status;
+		};
+		const tile = '/data/radar/[epoch]/[z]/[x]/[y].png';
+		expect(await status('/data/1.png', null)).toBe(200);
+		expect(await status('/near', '/near')).toBe(200);
+		for (let i = 0; i < 10; i++) expect(await status(`/data/radar/1/2/3/${i}.png`, tile)).toBe(200);
+		expect(await status('/data/2.png', null)).toBe(429);
+		expect(await status('/data/radar/1/2/3/4.png', '/data/point.json')).toBe(429);
+		expect(await status('/data/radar/1/2/3/4.png', tile)).toBe(200);
+	});
+});
+
 describe('the answer of a visitor who asks too much', () => {
 	it('is in French by default, and says so in its headers', async () => {
 		const answer = await refused('198.51.100.21', { 'accept-language': 'fr-FR,fr;q=0.9' });
