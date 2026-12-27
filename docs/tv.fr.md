@@ -74,8 +74,10 @@ quelqu'un. L'adresse de l'écran est montrée avec un bouton pour la copier et u
   crédit de cette réponse rejoint ceux du pied de l'écran tant que la température est montrée. (Il faut une API Vigie qui
   donne `marine.sea_surface_temperature_c`.)
 - **Les données anciennes**, de plus de 30 minutes, sont signalées sur l'écran (« données de hh:mm », ou « données anciennes » quand leur heure n'est pas connue).
-- **Les crédits et l'avertissement** sont toujours au pied de l'écran : une télévision ne peut pas suivre un lien. Le code
-  QR dans un coin ouvre sur un téléphone la page complète du lieu.
+- **Les crédits et l'avertissement** sont toujours au pied de l'écran : une télévision ne peut pas suivre un lien.
+  L'avertissement reste ; les crédits, trop longs pour être lus de loin tous ensemble, passent à tour de rôle toutes les
+  12 secondes, quelques-uns entiers à la fois, avec le nombre de pages (« Sources 2/8 »). Le code QR dans un coin ouvre
+  sur un téléphone la page complète du lieu.
 
 ## Une page personnelle sur un écran
 
