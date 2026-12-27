@@ -70,6 +70,8 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		surfAll: null,
 		surfNear: [],
 		tide: { value: null, state: { key: 'k', status: 'none' }, none: true, now: NOW },
+		shore: 'open',
+		tideShown: (over.tide as { value: unknown } | undefined)?.value ?? null,
 		...over,
 		w
 	} as unknown as RowsInput;
@@ -271,6 +273,20 @@ describe('the sea', () => {
 			text: 'pas de données ici',
 			opens: true
 		});
+	});
+
+	it('has neither the waves nor the tide of the open sea at a sheltered beach, and says so', () => {
+		const calm = place({ ...coast, tideShown: null, shore: 'calm', marine: true, withSea: true });
+		expect(row(calm, 'sea')).toMatchObject({ text: 'pas de vagues ni de marée du large', opens: true });
+		expect(row(calm, 'tide')).toBeUndefined();
+	});
+
+	it('shows nothing of the sea while the beach is looked for, nor when that failed', () => {
+		const asked = { ...coast, tideShown: null, withSea: true };
+		expect(row(place({ ...asked, shore: 'loading' }), 'sea')?.tone).toBe('pending');
+		expect(row(place({ ...asked, shore: 'loading' }), 'tide')?.tone).toBe('pending');
+		expect(row(place({ ...asked, shore: 'failed' }), 'sea')).toMatchObject({ tone: 'failed', opens: true });
+		expect(row(place({ ...asked, shore: 'failed' }), 'tide')?.tone).toBe('failed');
 	});
 
 	it('says that its reading failed, the weather staying on show, and that it is made again', () => {

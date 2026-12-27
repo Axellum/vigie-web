@@ -56,7 +56,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli,
   chargés avec le premier lieu). Seuls la météo et le nom d'une position ont besoin du serveur : la
   page envoie la position arrondie à la grille météo de l'API (0,05°, environ 5 km), et le serveur met en cache chaque
-  point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Ce que le
+  point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Si le lieu
+  est à une plage qui ne donne pas sur la mer ouverte, où les vagues et la marée de la maille ne valent pas, cela se cherche aussi
+  dans le navigateur, dans une seule liste des plages de France (`/data/sea-shores.json`, `src/lib/sea/shores.ts`). Ce que le
   navigateur sait d'un lieu vit dans `src/lib/placeState.svelte.ts` (les vigilances, les dangers, la météo, la marée et
   les spots de surf qu'il charge quand le lieu change), et chaque carte est `src/lib/components/PlaceCard.svelte`, pour
   qu'une autre page puisse montrer les mêmes cartes d'un lieu sans les copier. Ce que la météo résume déjà (la sécheresse,

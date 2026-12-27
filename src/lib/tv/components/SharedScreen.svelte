@@ -99,7 +99,13 @@
 									<div class="tv-col"><SurfTile surf={panel.surf} {lang} units={screen.units} /></div>
 								{:else if panel.card === 'sea'}
 									<div class="tv-col">
-										<SwellTile swell={panel.swell} {lang} waves={panel.waves} unit={screen.units.height} />
+										<SwellTile
+											swell={panel.swell}
+											{lang}
+											waves={panel.waves}
+											unit={screen.units.height}
+											calm={panel.calm}
+										/>
 									</div>
 									<div class="tv-col">
 										<WaterTile waterC={panel.waterC} {lang} unit={screen.units.temperature} />
@@ -108,7 +114,9 @@
 										<WindTile wind={panel.wind} {lang} unit={screen.units.wind} />
 									</div>
 								{:else if panel.card === 'tide'}
-									<div class="tv-col"><TideTile tide={panel.tide} {lang} unit={screen.units.height} /></div>
+									<div class="tv-col">
+										<TideTile tide={panel.tide} {lang} unit={screen.units.height} calm={panel.calm} />
+									</div>
 								{:else if panel.card === 'sky'}
 									<div class="tv-col"><AuroraTile aurora={panel.aurora} {lang} /></div>
 								{:else}

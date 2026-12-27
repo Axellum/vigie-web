@@ -1974,7 +1974,7 @@
 		const list: (string | null | undefined)[] = [...credits];
 		if (hereOn) {
 			if (hereState.w) list.push(...pointCredits(hereState.w));
-			if (hereState.tide.value?.attribution) list.push(hereState.tide.value.attribution);
+			if (hereState.tideShown?.attribution) list.push(hereState.tideShown.attribution);
 			if (hereState.skyCredit) list.push(hereState.skyCredit);
 			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
 			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);
