@@ -726,7 +726,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.title': 'Near me',
 	'near.description': 'Official warnings, hazards and weather around a place.',
 	'near.search': 'Find a place',
-	'near.searchPlaceholder': 'Town or village, e.g. Bastia, Geneva',
+	'near.searchPlaceholder': 'Town or village',
 	'near.searchNone': 'No place of that name.',
 	'near.searchFailed': 'Place search does not answer for now.',
 	'near.searching': 'Searching…',
