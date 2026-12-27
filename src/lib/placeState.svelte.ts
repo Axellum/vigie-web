@@ -855,7 +855,8 @@ export class PlaceState {
 			// As without an answer.
 		}
 		const kept = keptWarnings(previous, reading, Date.now());
-		const againAt = Date.now() + (reading ? REREAD_MS : RETRY_MS);
+		// Counted from the request, a little short: the fifth minute of the page after it must not come just too early.
+		const againAt = reading ? now + REREAD_MS - 10_000 : Date.now() + RETRY_MS;
 		this.stored.set(cc, kept ? { status: 'ok', ...kept, againAt } : { status: 'error', againAt });
 	}
 
