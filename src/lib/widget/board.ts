@@ -4,7 +4,7 @@
 // hourSlots, daysBlock, nowcastFirst, nowcastBars, rainTile, nextRain, glow), read from the site's copy of the answer
 // (`PointWeather`), so that the card, the Android widgets and this page say one thing. The medium and large widgets are the card
 // itself (CardWidget.svelte).
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
@@ -420,8 +420,8 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 		return {
 			date: d.date,
 			today: isToday,
-			name: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : `${short} ${Number(d.date.slice(8))}`,
-			short: isToday ? (lang === 'fr' ? 'Auj.' : 'Today') : short,
+			name: isToday ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : `${short} ${Number(d.date.slice(8))}`,
+			short: isToday ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : short,
 			kind: wmoKind(d.code),
 			tmax: d.tmaxC as number,
 			tmin: d.tminC as number,
@@ -576,17 +576,18 @@ const LEVEL_WORD = {
 export function pillWords(lang: Lang, v: VigilanceView, short = false): string | null {
 	const level = v.level;
 	if (!level || !(level in LEVEL_WORD.fr)) return null;
-	const word = LEVEL_WORD[lang][level as keyof typeof LEVEL_WORD.fr];
+	const word = inLang(lang, LEVEL_WORD)[level as keyof typeof LEVEL_WORD.fr];
 	const first = v.labels[0];
 	const base = first
 		? short
 			? first
-			: lang === 'fr'
-				? `${first} ${word}`
-				: `${word} ${first.charAt(0).toLowerCase()}${first.slice(1)}`
-		: lang === 'fr'
-			? `Vigilance ${word}`
-			: `${word} warning`;
+			: inLang(lang, { fr: '{what} {level}', en: '{level} {what}' })
+					.replace('{level}', word)
+					.replace(
+						'{what}',
+						lang !== 'fr' && lang !== 'de' ? first.charAt(0).toLowerCase() + first.slice(1) : first
+					)
+		: inLang(lang, { fr: 'Vigilance {level}', en: '{level} warning' }).replace('{level}', word);
 	const more = Math.max(0, v.labels.length - 1) + v.more;
 	return more > 0 ? `${base} +${more}` : base;
 }

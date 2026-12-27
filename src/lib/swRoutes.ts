@@ -4,7 +4,7 @@
 // answer's own Cache-Control: the copy is never older than what the browser's own cache could have served. Online, the
 // only other copy shown is a page's of less than five minutes, while the front answers 502 or 504 (a restart of the site:
 // `answerNetworkFirst`); data never comes from a copy past its Cache-Control while there is a network.
-import { asLang, type Lang } from './i18n';
+import { asLang, type Lang, LANGS, OTHER_LANGS } from './i18n';
 import { fromKeptCopy, isDataImage } from './swCache';
 
 /**
@@ -297,6 +297,17 @@ export function langOf(url: URL, lastSeen: string | null): Lang | null {
 	return asLang(url.searchParams.get('lang')) ?? asLang(lastSeen);
 }
 
+/**
+ * The languages the copy of a page is looked for in, in order. The worker does not know which of the other languages the
+ * site offers: one it does not is answered in the language of the visit, and that page was kept as such.
+ */
+export function pageLangsOf(url: URL, lastSeen: string | null): Lang[] {
+	const lang = langOf(url, lastSeen);
+	const seen = asLang(lastSeen);
+	if (!lang) return [];
+	return (OTHER_LANGS as readonly Lang[]).includes(lang) && seen && seen !== lang ? [lang, seen] : [lang];
+}
+
 /** The bounds of the caches of the worker (entries; the oldest put go first, see trimCache). */
 export const MAX_PAGES = 60;
 export const MAX_DATA = 200;
@@ -330,7 +341,7 @@ export function cachesToDelete(keys: readonly string[], version: string): string
 		names.images,
 		names.basemap,
 		names.meta,
-		...(['fr', 'en'] as const).flatMap((l) => [names.pages(l), names.data(l)])
+		...LANGS.flatMap((l) => [names.pages(l), names.data(l)])
 	]);
 	// The shell of a version was `vigie-<version>` before the caches were split (it held the pages and the data too).
 	const previousShell = keys

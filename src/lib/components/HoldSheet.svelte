@@ -5,6 +5,7 @@
 	import { deserialize } from '$app/forms';
 	import { follow, MAX_FOLLOWED, readFollowed, sameSpot, writeFollowed } from '#lib/followed.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
 	import type { Place } from '#lib/near.js';
 	import { number } from '#lib/format.js';
 
@@ -38,8 +39,8 @@
 	const tr = $derived(translator(lang));
 	// The point to about 100 m, as it is kept (the place's own format says a tenth of a degree only).
 	const where = $derived(
-		`${number(lang, Math.abs(at.lat), 3)}° ${at.lat < 0 ? 'S' : 'N'}, ${number(lang, Math.abs(at.lon), 3)}° ${
-			at.lon < 0 ? (lang === 'fr' ? 'O' : 'W') : 'E'
+		`${number(lang, Math.abs(at.lat), 3)}° ${CARDINALS[lang][at.lat < 0 ? 2 : 0]}, ${number(lang, Math.abs(at.lon), 3)}° ${
+			CARDINALS[lang][at.lon < 0 ? 3 : 1]
 		}`
 	);
 	// svelte-ignore state_referenced_locally

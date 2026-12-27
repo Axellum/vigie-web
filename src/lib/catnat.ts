@@ -2,7 +2,7 @@
 // History, not a warning: what happened here before, by kind and by year. The site only sends the position rounded to the weather
 // grid: the API answers with every commune a place of that cell can be in, and the browser picks the one whose centre is nearest to
 // the place (`catnatOf`). The commune is named on the card so that a neighbouring one is seen as such.
-import type { Lang } from './i18n';
+import { type Lang, inLang, phrase } from './i18n';
 import { distanceKm, type Place } from './near';
 
 /** The territories GASPAR covers (France and its overseas departments). */
@@ -193,7 +193,7 @@ export function catnatText(
 	key: CatNatTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }
@@ -211,7 +211,7 @@ const CATEGORY_EN: Record<string, string> = {
 };
 
 export function catnatTypeLabel(lang: Lang, category: string, frenchLabel: string): string {
-	return lang === 'fr' ? frenchLabel : (CATEGORY_EN[category] ?? frenchLabel);
+	return lang === 'fr' || !(category in CATEGORY_EN) ? frenchLabel : phrase(lang, CATEGORY_EN[category]);
 }
 
 /** One line of the card: a summary that says the count and the year of the latest decree. */

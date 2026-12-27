@@ -34,7 +34,8 @@
 	} from '#lib/dayPage.js';
 	import { number, percent } from '#lib/format.js';
 	import { HomePlace } from '#lib/homePlace.svelte.js';
-	import { translator } from '#lib/i18n.js';
+	import { translator, inLang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
@@ -128,10 +129,9 @@
 			};
 		})
 	);
-	const locale = $derived(lang === 'fr' ? 'fr-FR' : 'en-GB');
 	/** « mercredi 23 décembre », « mardi 1er décembre ». */
 	const longDate = (d: string) => {
-		const words = new Intl.DateTimeFormat(locale, {
+		const words = new Intl.DateTimeFormat(LOCALE[lang], {
 			weekday: 'long',
 			day: 'numeric',
 			month: 'long',
@@ -142,9 +142,11 @@
 	const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 	const weekday = (d: string) =>
 		cap(
-			new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
+			new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone: 'UTC' }).format(
+				new Date(`${d}T12:00:00Z`)
+			)
 		);
-	const shortDay = (d: string) => (d === today ? (lang === 'fr' ? 'Auj.' : 'Today') : f.day(d));
+	const shortDay = (d: string) => (d === today ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : f.day(d));
 	const bandWords = (b: (typeof band)[number]) =>
 		[
 			cap(longDate(b.date)),

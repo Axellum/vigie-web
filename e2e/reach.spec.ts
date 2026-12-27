@@ -10,6 +10,11 @@ test.describe('enlarged to 200 % on a phone', () => {
 		'/sea/surf',
 		'/surf/soorts-hossegor-plage-sud-point-d-or',
 		'/travel',
+		'/sea/buoys',
+		'/sea/places',
+		'/sea/places/port-port-de-saint-malo-f697',
+		'/sky',
+		'/sky/eclipses?date=2027-08-02#36.53,-6.29',
 		'/sources'
 	])
 		test(`${path} stays within the screen`, async ({ page }) => {
@@ -27,6 +32,25 @@ test.describe('enlarged to 200 % on a phone', () => {
 		});
 });
 
+test('at 200 % the figures of a beach are not cut by the picture that holds them, nor a country hidden by its marks', async ({
+	browser
+}) => {
+	const page = await browser.newPage({ viewport: { width: 206, height: 420 } });
+	await page.goto('/surf/soorts-hossegor-plage-sud-point-d-or', { waitUntil: 'networkidle' });
+	const pills = page.getByTestId('beach-board').locator('.pills .pill');
+	await expect(pills.first()).toBeVisible();
+	for (const pill of await pills.all()) {
+		const box = (await pill.boundingBox())!;
+		expect(box.x + box.width).toBeLessThanOrEqual(206);
+	}
+	await page.goto('/travel');
+	const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Afghanistan' }) });
+	const name = (await row.getByRole('link').boundingBox())!;
+	const mark = (await row.getByRole('cell').first().boundingBox())!;
+	expect(mark.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+	await page.close();
+});
+
 test('the countries of the travel page are read as a table: a link in the heading of its row, a named mark in each cell', async ({
 	page
 }) => {
@@ -34,7 +58,7 @@ test('the countries of the travel page are read as a table: a link in the headin
 	const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Ouganda' }) });
 	await expect(row.getByRole('rowheader')).toHaveCount(1);
 	const marks = row.getByRole('cell').getByRole('img');
-	await expect(marks.first()).toHaveAccessibleName(/ : ./);
+	await expect(marks.first()).toHaveAccessibleName(/\s: ./);
 	expect(await marks.count()).toBe(await row.getByRole('cell').count());
 });
 

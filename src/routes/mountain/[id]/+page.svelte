@@ -22,6 +22,7 @@
 	import { percent, dateTimeWords, dayWords } from '#lib/format.js';
 	import { homeDays, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
+	import { CARDINALS, LOCALE } from '#lib/langRules.js';
 	import {
 		ASPECTS,
 		aboveValley,
@@ -100,7 +101,6 @@
 	const dark = $derived(siteTheme.dark ?? true);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
 	/** A day of Paris inside a sentence, with its hour when asked: « samedi 20 décembre, 16 h ». */
 	const dateOf = (iso: string, withHour = false) => {
 		const at = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
@@ -379,7 +379,7 @@
 							{#each ASPECTS as a, i (a)}
 								<path d={petal(i)} class="petal" class:on={named.has(a)} />
 							{/each}
-							{#each lang === 'fr' ? ['N', 'E', 'S', 'O'] : ['N', 'E', 'S', 'W'] as l, i (l)}
+							{#each CARDINALS[lang] as l, i (l)}
 								<text
 									x={60 + 56 * Math.sin((i * Math.PI) / 2)}
 									y={60 - 56 * Math.cos((i * Math.PI) / 2) + 4}

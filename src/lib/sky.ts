@@ -3,7 +3,7 @@
 // (its ADR 0013), always said to be an estimate. A value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
 import { clock, clockAt, percent } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 
 type Json = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -361,7 +361,7 @@ const TEXT = {
 export type SkyKey = keyof (typeof TEXT)['fr'];
 
 export function sky(lang: Lang, key: SkyKey, params: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text: string = inLang(lang, TEXT)[key] ?? TEXT.fr[key];
 	for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
 	return text;
 }

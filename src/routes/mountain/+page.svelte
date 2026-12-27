@@ -9,6 +9,7 @@
 	import { FOLLOWED_EVENT } from '#lib/followed.js';
 	import { firstOfMonth, number } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import { flatAreas, mostSnowFirst } from '#lib/mountain.js';
 	import { nearestFirst, ofPlace, orderInForce } from '#lib/nearestFirst.js';
 	import { PlaceList } from '#lib/placeList.svelte.js';
@@ -64,7 +65,7 @@
 		data.modelDate
 			? firstOfMonth(
 					lang,
-					new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+					new Intl.DateTimeFormat(LOCALE[lang], {
 						day: 'numeric',
 						month: 'long',
 						year: 'numeric',

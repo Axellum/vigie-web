@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Seo from '#lib/components/Seo.svelte';
+	import { LANG_NAMES } from '#lib/i18n.js';
 	import { PANEL_CHOICES } from '#lib/tv/address.js';
 	import { TV_PRESETS } from '#lib/tv/params.js';
 	import { setupText, type SetupKey } from '#lib/tv/setupText.js';
@@ -106,14 +107,12 @@
 
 			<fieldset class="form-field">
 				<legend>{text('lang')}</legend>
-				<label class="choice">
-					<input type="radio" name="tvlang" value="fr" checked={data.setup.lang === 'fr'} />
-					<span>Français</span>
-				</label>
-				<label class="choice">
-					<input type="radio" name="tvlang" value="en" checked={data.setup.lang === 'en'} />
-					<span>English</span>
-				</label>
+				{#each data.langs as l (l)}
+					<label class="choice">
+						<input type="radio" name="tvlang" value={l} checked={data.setup.lang === l} />
+						<span lang={l}>{LANG_NAMES[l]}</span>
+					</label>
+				{/each}
 				<span class="help">{text('langHelp')}</span>
 			</fieldset>
 

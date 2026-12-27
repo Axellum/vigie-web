@@ -183,8 +183,9 @@
 								><span
 									class="dot sev-{level ?? 'NONE'}"
 									role="img"
-									title={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-									aria-label={`${shortName(m.id)} : ${levelWord(m.id, level)}`}>{rank(level)}</span
+									title={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
+									aria-label={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
+									>{rank(level)}</span
 								></span
 							>
 						{/each}
@@ -372,10 +373,13 @@
 		padding: 6px 0;
 		border-bottom: 1px solid var(--line);
 	}
-	/* A phone whose text is twice as large: the marks closer to each other. */
+	/* A phone whose text is twice as large: the name on a line of its own, its marks under it. */
 	@media (max-width: 280px) {
 		.row {
-			grid-template-columns: minmax(0, 1fr) repeat(var(--n, 5), 22px);
+			grid-template-columns: repeat(var(--n, 5), minmax(0, 36px));
+		}
+		.row > :first-child {
+			grid-column: 1 / -1;
 		}
 	}
 	.row.head {

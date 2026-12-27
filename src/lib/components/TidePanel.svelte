@@ -7,6 +7,7 @@
 	import { onMount } from 'svelte';
 	import TideDial from '#lib/components/TideDial.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import { moonPath, moonPhase, moonSun } from '#lib/moonSun.js';
 	import type { TideFieldLayer } from '#lib/tideFieldLayer.svelte.js';
 	import { TIDE_VIEWS } from '#lib/tideField.js';
@@ -43,7 +44,6 @@
 		ontime: (t: number) => void;
 	} = $props();
 	const tr = $derived(translator(lang));
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
 	const FRANCE_LON = 2;
 
 	// The times are the reader's own, which the server does not know: nothing is written before the page runs.

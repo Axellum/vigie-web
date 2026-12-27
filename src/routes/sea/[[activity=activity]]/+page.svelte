@@ -891,9 +891,9 @@
 	.answer p,
 	.where p,
 	.links p {
-		margin: 5px 0;
+		margin: 4px 0;
 	}
-	/* 24 px high for a finger, the lines where they were. */
+	/* 24 px high for a finger, without the lines moving away from each other. */
 	.links a {
 		display: inline-block;
 		padding-block: 4px;

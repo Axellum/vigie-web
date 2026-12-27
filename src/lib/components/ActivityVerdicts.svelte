@@ -244,7 +244,7 @@
 		<dl class="small">
 			{#each rules as r (r.key)}
 				<dt>{t(`rule_${r.key}`)}</dt>
-				<dd lang={lang === 'fr' && r.text !== v.rules[r.key] ? 'fr' : 'en'}>{r.text}</dd>
+				<dd lang={r.text !== v.rules[r.key] ? lang : 'en'}>{r.text}</dd>
 			{/each}
 		</dl>
 		{#if v.limits}
