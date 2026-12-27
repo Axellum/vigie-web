@@ -88,15 +88,16 @@ nav span{opacity:.38}
 
 // The theme first, as src/app.html does. The page opens again by itself once the network has been back for a second: one
 // that comes and goes would undo the visitor's own tap. A view keeps the place that
-// is in the address, which only the page sees. Opened again, the page no longer says where the visitor came from: its entry in the
-// browser's history remembers that the page before is kept.
+// is in the address, which only the page sees. Whether there is a kept page before is settled at
+// the first opening and stays with the entry in the browser's history: opened again, neither the visitor's origin nor the
+// length of the history tells it any more.
 const THEME = `try{var t=localStorage.getItem('vigie-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 const SCRIPT = `
 document.querySelector('.retry').onclick=function(){location.reload()};
 addEventListener('online',function(){setTimeout(function(){if(navigator.onLine)location.reload()},1000)});
 var back=document.querySelector('.back'),state=history.state||{};
-if(!back.hidden&&!state.vigieBack)history.replaceState(Object.assign({},state,{vigieBack:true}),'');
-back.hidden=history.length<2||(back.hidden&&!state.vigieBack);back.onclick=function(){history.back()};
+if(state.vigieBack===undefined){state=Object.assign({},state,{vigieBack:history.length>1&&!back.hidden});history.replaceState(state,'')}
+back.hidden=!state.vigieBack;back.onclick=function(){history.back()};
 if(/^#-?\\d/.test(location.hash))document.querySelectorAll('nav a').forEach(function(a){a.hash=location.hash});
 `;
 

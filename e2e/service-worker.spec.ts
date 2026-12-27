@@ -334,6 +334,12 @@ test('without a network, a page asked for in another language or in a new tab le
 	// A new tab has no page before.
 	await expect(tab.getByTestId('offline-page')).toBeVisible();
 	await expect(tab.getByRole('button', { name: 'Page précédente' })).toHaveCount(0);
+	// Nor has it one when the visitor comes back to it from a kept page.
+	await tab.locator('nav a').click();
+	await expect(tab).toHaveURL('/home');
+	await tab.goBack();
+	await expect(tab.getByTestId('offline-page')).toBeVisible();
+	await expect(tab.getByRole('button', { name: 'Page précédente' })).toHaveCount(0);
 	await tab.close();
 	await page.goto('/home?lang=en');
 	await expect(page.getByTestId('offline-page')).toContainText('This page is not kept on this device.');
