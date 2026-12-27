@@ -74,7 +74,7 @@
 
 	const lo = $derived(gaugeAt(r, n.tmin.value));
 	const hi = $derived(gaugeAt(r, n.tmax.value));
-	const mark = $derived(gaugeAt(r, tmax));
+	const mark = $derived(day ? gaugeAt(r, tmax) : null);
 	const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 	const dayLine = $derived.by(() => {
@@ -147,7 +147,7 @@
 		<p class="record">{climateText(lang, day.record === 'heat' ? 'recordHeat' : 'recordCold')}</p>
 	{/if}
 	{#if lo != null && hi != null}
-		<div class="gauge" role="img" aria-label={climateText(lang, 'gaugeLabel')}>
+		<div class="gauge" role="img" aria-label={climateText(lang, day ? 'gaugeLabel' : 'gaugeLabelNoDay')}>
 			<span class="track"></span>
 			<span class="band" style:left={pct(lo)} style:width={pct(Math.max(0.01, hi - lo))}></span>
 			{#if mark != null}

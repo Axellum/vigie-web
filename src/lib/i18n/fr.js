@@ -708,6 +708,7 @@ export default {
 	'mountain.feels': 'ressenti {v}',
 	'mountain.weatherNone': 'Météo de la vallée indisponible pour le moment.',
 	'mountain.neighbours': 'Domaines voisins',
+	'mountain.daysAt': 'Prochains jours · à {alt}',
 	'mountain.neighboursNote': 'neige du modèle, pied → sommet',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
@@ -1559,6 +1560,7 @@ export default {
 	'row.spotsNone': 'aucun spot',
 	'row.seaAsk': 'vagues, houle, courant',
 	'row.seaNone': 'pas de données ici',
+	'row.seaCalm': 'pas de vagues ni de marée du large',
 	'row.riverTitle': 'Rivière',
 	'card.official': 'Vigilances officielles',
 	'card.hazards': 'Dangers à moins de {km} km',
@@ -1580,6 +1582,10 @@ export default {
 	'card.hazardsNone': 'Rien dans ce rayon',
 	'card.hazardsSome': '{n} dans ce rayon',
 	'card.seaNone': 'Pas de données de mer pour ce point (loin des côtes ?).',
+	'card.seaCalm':
+		'Pas de vagues ni de marée ici : cette plage est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.',
+	'card.shoreFailed':
+		'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si la plage d’ici donne sur la mer ouverte.',
 	'card.airNone': 'Pas de données de qualité de l’air pour ce point.',
 	'fig.feels': 'ressenti',
 	'fig.tideRising': 'marée montante',

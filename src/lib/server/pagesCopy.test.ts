@@ -514,6 +514,7 @@ const DATA: Record<string, Case> = {
 		url: () => '/data/warning/fr/x.json',
 		params: async (v) => ({ cc: 'fr', id: (await frenchWarning(v)).id })
 	},
+	'sea-shores.json': { url: () => '/data/sea-shores.json' },
 	'sea.json': { url: () => '/data/sea.json' },
 	'warnings.json': { url: () => '/data/warnings.json?cc=FR' },
 	'warnings/[cc].json': { url: () => '/data/warnings/fr.json', params: () => ({ cc: 'fr' }) },

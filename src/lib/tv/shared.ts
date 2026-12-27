@@ -154,8 +154,10 @@ export type SharedPanel =
 			waves: boolean;
 			wind: TvWind | null;
 			waterC: number | null;
+			/** At a beach not known to face the open sea: said in place of "no data". */
+			calm: boolean;
 	  })
-	| (PanelBase & { card: 'tide'; tide: TvTide | null })
+	| (PanelBase & { card: 'tide'; tide: TvTide | null; calm: boolean })
 	| (PanelBase & { card: 'sky'; aurora: TvAurora })
 	| (PanelBase & { card: 'air'; air: TvAir | null });
 
@@ -182,6 +184,8 @@ export interface Reading {
 	point: Fresh<PointWeather> | null;
 	tide: Fresh<TideCurve> | null;
 	aurora?: Fresh<Aurora> | null;
+	/** The sea near is not the place's: it is at a sheltered beach, or this could not be read. Nothing of the sea is then shown. */
+	noSea?: 'calm' | 'failed';
 }
 
 /** Shared site-wide data passed into `buildShared` when official warnings, hazards or surf cards are present. */
@@ -537,28 +541,32 @@ export function buildShared(input: SharedInput): SharedScreen {
 				if (built.missing) contextMissing = true;
 				return { ...base, card: 'surf', surf: built.view };
 			}
-			case 'sea':
+			case 'sea': {
+				const marine = read.noSea ? null : (point?.marine ?? null);
 				return {
 					...base,
 					card: 'sea',
-					swell: swellOf(point, lang),
-					waves: point?.marine?.swellM == null,
+					swell: point && marine ? swellOf(point, lang) : null,
+					waves: marine?.swellM == null,
 					wind: windOf(point, lang),
-					waterC: point?.marine?.seaTempC ?? null
+					waterC: marine?.seaTempC ?? null,
+					calm: read.noSea === 'calm'
 				};
+			}
 			case 'tide':
 				return {
 					...base,
 					card: 'tide',
 					// Without the clock of the place the times of the tides would be those of another zone: they are left out.
 					tide: tideView(
-						read.tide?.value ?? null,
+						read.noSea ? null : (read.tide?.value ?? null),
 						now,
 						lang,
 						b.place,
 						24,
 						zone == null ? () => '' : (l, t) => clockAt(l, t, zone)
-					)
+					),
+					calm: read.noSea === 'calm'
 				};
 			case 'sky': {
 				const built = auroraOf(lang, read.aurora);
@@ -594,9 +602,9 @@ export function buildShared(input: SharedInput): SharedScreen {
 			return [
 				b.type === 'weather' || b.type === 'sea' || b.type === 'air' ? p?.attribution : null,
 				b.type === 'weather' ? p?.rain?.attribution : null,
-				b.type === 'sea' && p?.marine ? p.marine.attribution : null,
+				b.type === 'sea' && !r.noSea && p?.marine ? p.marine.attribution : null,
 				b.type === 'air' ? p?.air?.attribution : null,
-				b.type === 'tide' ? r.tide?.value.attribution : null
+				b.type === 'tide' && !r.noSea ? r.tide?.value.attribution : null
 			];
 		}),
 		...extraCredits
@@ -614,8 +622,9 @@ export function buildShared(input: SharedInput): SharedScreen {
 			contextMissing ||
 			blocks.some((b) => {
 				const r = readings.get(b.id);
+				if (r?.noSea === 'failed') return true;
 				if (b.type === 'weather' || b.type === 'sea' || b.type === 'air') return !r?.point;
-				if (b.type === 'tide') return !r?.point || !r?.tide;
+				if (b.type === 'tide') return !r?.point || (!r.tide && !r.noSea);
 				if (b.type === 'sky') return !r?.aurora;
 				return false;
 			}),

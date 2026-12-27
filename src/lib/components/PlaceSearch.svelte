@@ -85,6 +85,9 @@
 	}
 	const geonames = $derived(found.filter((p) => !isIgnPlace(p)));
 	const ign = $derived(found.filter(isIgnPlace));
+	// The village that has the very name asked, put first by the server (`inOrder`): above the others, in no group.
+	const village = $derived(geonames.length > 0 && ign[0] === found[0] ? ign[0] : null);
+	const localities = $derived(village ? ign.slice(1) : ign);
 	const placeDetail = (p: PlaceMatch) =>
 		isIgnPlace(p)
 			? ignDetail(p)
@@ -136,6 +139,14 @@
 	/>
 	{#if found.length && (search === 'ok' || search === 'busy')}
 		<ul class="results">
+			{#if village}
+				<li>
+					<button type="button" onclick={() => pick(village)}>
+						<strong>{village.name}</strong>
+						<span class="muted">{placeDetail(village)}</span>
+					</button>
+				</li>
+			{/if}
 			{#each geonames as p (`${p.name}|${p.region}|${p.cc}|${p.lat}`)}
 				<li>
 					<button type="button" onclick={() => pick(p)}>
@@ -144,9 +155,9 @@
 					</button>
 				</li>
 			{/each}
-			{#if ign.length}
+			{#if localities.length}
 				<li class="group" aria-hidden="true">{tr('near.ignGroup')}</li>
-				{#each ign as p (`ign|${p.name}|${p.lat}|${p.lon}`)}
+				{#each localities as p (`ign|${p.name}|${p.lat}|${p.lon}`)}
 					<li class="ign">
 						<button type="button" onclick={() => pick(p)}>
 							<strong>{p.name}</strong>
