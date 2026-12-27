@@ -158,10 +158,11 @@ const WIDGET: Record<ToneTheme, string[]> = {
  * - `column`, the « Lueur » columns of the tip of a town and of the widget: their card (`--surface`, the card of `boardPalette`
  *   and the sky's), the widget's own grounds (`WIDGET`, the sky's under its glass) and, on each, a sunny column (the gold of the
  *   sun at 25 %, 35 % in the light theme, as the card counts it) and a night's;
+ * - `strip`, the 24 hours of the home page and of a day (`HOUR_STRIP`, src/lib/components/HourStrip.svelte): its day and its night;
  * - `tv`, the screens of a television (src/lib/tv/tv.css): its background, its cards and its soft tint, by day (light) and by
  *   night (dark).
  */
-export type ToneGround = 'page' | 'column' | 'loupe' | 'tv';
+export type ToneGround = 'page' | 'column' | 'strip' | 'loupe' | 'tv';
 const PAGE: Record<ToneTheme, string[]> = {
 	dark: ['#121e26', '#14352b', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
 	light: ['#f9fbfc', '#d9eee4', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
@@ -195,6 +196,13 @@ const loupeOf = (theme: ToneTheme): string[] => {
 	const n = LOUPE_NIGHT[theme];
 	return [...PAGE[theme], ...PAGE[theme].map((g) => mix(g, n.ink, n.share))];
 };
+/** The day and the night behind the curve of the strip of hours, each a share of an ink over `--surface`, in both themes. */
+export const HOUR_STRIP = {
+	day: { ink: '#ffc94a', share: 0.14 },
+	night: { ink: '#4a68c4', share: 0.16 }
+} as const;
+const stripOf = (theme: ToneTheme): string[] =>
+	[HOUR_STRIP.day, HOUR_STRIP.night].map((g) => mix(PAGE[theme][0], g.ink, g.share));
 const TV: Record<ToneTheme, string[]> = {
 	dark: ['#060b0f', '#101a21', '#16293a'],
 	light: ['#eef3f6', '#ffffff', '#dbe8f1']
@@ -202,6 +210,7 @@ const TV: Record<ToneTheme, string[]> = {
 export const TONE_GROUNDS: Record<ToneGround, Record<ToneTheme, string[]>> = {
 	page: PAGE,
 	column: { dark: columnsOf('dark'), light: columnsOf('light') },
+	strip: { dark: stripOf('dark'), light: stripOf('light') },
 	loupe: { dark: loupeOf('dark'), light: loupeOf('light') },
 	tv: TV
 };
