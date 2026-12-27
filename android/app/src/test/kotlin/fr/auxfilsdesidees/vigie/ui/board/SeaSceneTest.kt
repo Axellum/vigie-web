@@ -217,6 +217,18 @@ class SeaSceneTest {
   }
 
   @Test
+  fun `a rain of now without an amount in its hour is not followed by 0 mm an hour`() {
+    fun second(code: Int, mm: Double): String {
+      val w = beach.weather!!
+      val b = beach.copy(weather = w.copy(weatherCode = code, hours = w.hours.map { it.copy(precipMm = mm) }))
+      return SeaScene.words(b, now, false)[1].joinToString("") { it.text }
+    }
+    assertEquals("ressenti 5°", second(61, 0.0))
+    assertEquals("ressenti 5° · 0,6${nb}mm/h", second(61, 0.6))
+    assertEquals("ressenti 5° · 0${nb}mm/h", second(3, 0.0))
+  }
+
+  @Test
   fun `the words under the scene are the card's, the air now with what it feels like`() {
     val lines = SeaScene.words(beach, now, false).map { l -> l.joinToString("") { it.text } }
     assertEquals(listOf("Couvert · 13°", "ressenti 5° · 0,6${nb}mm/h", "Mer grosse · 7,6${nb}m · 13,7${nb}s", "vent de mer de 36${nb}km/h · Rafales 79${nb}km/h"), lines)

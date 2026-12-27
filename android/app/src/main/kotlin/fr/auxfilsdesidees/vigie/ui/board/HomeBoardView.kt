@@ -185,8 +185,8 @@ internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
 internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
 /** The hours of a strip as things to touch: each opens its day on it. */
-internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
-  val byHour = p.hours.associateBy { it.timeUtc }
+internal fun hourCells(p: PointNow, now: Long, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
+  val byHour = p.hours.associate { it.timeUtc to it.copy(weatherCode = HomeBoard.codeSeen(p, now, it)) }
   return StripCells(starts.size, left, width, { Words.hourCell(byHour[starts[it]], starts[it], p.utcOffsetS) }) { onDay(HomeBoard.localDay(starts[it], p.utcOffsetS), starts[it]) }
 }
 
