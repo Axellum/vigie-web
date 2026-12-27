@@ -35,7 +35,7 @@
 	};
 
 	// The borders (100 kB) come after the page: the list is there first.
-	let borders = $state<Borders | null>(null);
+	let borders = $state.raw<Borders | null>(null);
 	$effect(() => {
 		if (!borders) import('#lib/data/borders.json').then((m) => (borders = m.default as unknown as Borders));
 	});

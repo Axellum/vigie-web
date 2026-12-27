@@ -1593,7 +1593,7 @@
 	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
-	let borders = $state<Borders | null>(null);
+	let borders = $state.raw<Borders | null>(null);
 	const placeCountries = $derived(places.map((p) => countriesNear(p, data.served)));
 	$effect(() => {
 		const wanted = new Set(placeCountries.flat());

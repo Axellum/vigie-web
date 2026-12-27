@@ -57,7 +57,7 @@ export class PlaceWidget {
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
 	});
-	borders = $state<Borders | null>(null);
+	borders = $state.raw<Borders | null>(null);
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	readonly official = $derived.by((): OfficialState => {
 		if (
