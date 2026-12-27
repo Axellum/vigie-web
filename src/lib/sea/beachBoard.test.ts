@@ -8,7 +8,8 @@ import {
 	everyThreeHours,
 	localHour,
 	midnightOf,
-	nearestHour
+	nearestHour,
+	tideWindow
 } from './beachBoard';
 
 // 19 December 2026, 00:00 in Paris (23:00 UTC the day before).
@@ -155,6 +156,15 @@ describe('the tide of a day', () => {
 			'official'
 		);
 		expect(dayTide(day(0.5), whole)!.points.every(([, h]) => h === 3)).toBe(true);
+	});
+});
+
+describe('the window asked of the tide service', () => {
+	it('starts at the midnight of the first day, whatever the hour of the forecast, and holds the three days', () => {
+		const { from, days } = tideWindow([hour(MIDNIGHT + 15 * H, 1), hour(MIDNIGHT + 16 * H, 1)])!;
+		expect(from).toBe(MIDNIGHT);
+		expect(from + days * 24 * H).toBeGreaterThan(MIDNIGHT + 3 * 24 * H);
+		expect(tideWindow([])).toBeUndefined();
 	});
 });
 

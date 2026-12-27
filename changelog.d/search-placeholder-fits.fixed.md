@@ -1,0 +1,1 @@
+- The example in the search field of the map is short enough to be read whole, on a phone and on a computer.

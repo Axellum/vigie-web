@@ -2522,7 +2522,7 @@ export default {
 	'Touch a country to compare the ministries.': 'Tik op een land om de ministeries te vergelijken.',
 	Town: 'Plaats',
 	'Town or address…': 'Plaats of adres…',
-	'Town or village, e.g. Bastia, Geneva': 'Stad of dorp, bijv. Bastia, Genève',
+	'Town or village': 'Stad of dorp',
 	'Trails that run with the wind (Météo-France)': 'Strepen die met de wind meebewegen (Météo-France)',
 	Travel: 'Reizen',
 	'Travel advice': 'Reisadviezen',

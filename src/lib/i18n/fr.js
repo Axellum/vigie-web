@@ -736,7 +736,7 @@ export default {
 	'near.title': 'Autour de moi',
 	'near.description': "Les vigilances officielles, les catastrophes et la météo autour d'un lieu.",
 	'near.search': 'Chercher un lieu',
-	'near.searchPlaceholder': 'Ville ou village, par ex. Bastia, Genève',
+	'near.searchPlaceholder': 'Ville ou village',
 	'near.searchNone': 'Aucun lieu de ce nom.',
 	'near.searchFailed': 'La recherche de lieu ne répond pas pour le moment.',
 	'near.searching': 'Recherche…',
