@@ -237,8 +237,8 @@ class DayCurveTest {
     for (told in listOf(false, true)) for ((name, p) in fourPlaces(told)) for (cw in listOf(72f, 90f)) {
       val now = p.serverUtc
       val f = DayPlan(p, now, HomeBoard.days(p, now, 14), cw).frame!!
-      assertEquals("$name, $cw wide, told $told", f.s.turns.size, placeTurnsOf(f, cw * 14, 16f, 14f, 27f, width).size)
-      assertEquals("$name, drawn sky, $cw wide, told $told", f.s.turns.size, placeDailyOf(f, 16f, 14f, 27f, width).size)
+      assertEquals("$name, $cw wide, told $told", f.s.turns.size, placeTurnsOf(f, cw * 14, 16f, 14f, 27f, measure = width).size)
+      assertEquals("$name, drawn sky, $cw wide, told $told", f.s.turns.size, placeDailyOf(f, 16f, 14f, 27f, measure = width).size)
     }
   }
 
@@ -296,11 +296,17 @@ class DayCurveTest {
     val turns = listOf(Turn(14, true), Turn(23, false), Turn(38, true))
     val extremes = listOf(DayCurve.Extremes(1.0, 9.0), DayCurve.Extremes(5.0, 9.0))
     val s = DayCurve.Series(hours, starts, 2, extremes, listOf(emptyList(), emptyList()), turns)
-    fun placed(first: Int, n: Int) =
-      placeDailyOf(CurveFrame(s, first, n, 100f, { 100f - it.toFloat() * 5 }, 0f, 120f), 16f, 14f, 20f) { _, _ -> 20f }
+    fun placed(first: Int, n: Int, zero: Float? = null) =
+      placeDailyOf(CurveFrame(s, first, n, 100f, { 100f - it.toFloat() * 5 }, 0f, 120f), 16f, 14f, 20f, zero) { _, _ -> 20f }
     assertEquals(listOf(9.0 to true, 1.0 to false, 9.0 to true), placed(0, 2).map { it.value to it.peak })
     val low = placed(0, 2)[1].box
     assertTrue("inside its column", low.x >= 0f && low.x + low.w <= 100f)
+    // Across the line of 0 °C, it goes just under it; the highs stay, and so does a low away from the line.
+    assertEquals(102f, low.y, 0.01f)
+    val under = placed(0, 2, 105f)
+    assertEquals(107f, under[1].box.y, 0.01f)
+    assertEquals(placed(0, 2).filter { it.peak }.map { it.box.y }, under.filter { it.peak }.map { it.box.y })
+    assertEquals(102f, placed(0, 2, 90f)[1].box.y, 0.01f)
     // A window that starts at the second day has no low: that night's was written the evening before.
     assertEquals(listOf(9.0 to true), placed(1, 1).map { it.value to it.peak })
   }

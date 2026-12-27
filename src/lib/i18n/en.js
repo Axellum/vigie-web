@@ -1659,6 +1659,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'card.seaNone': 'No sea data for this point (far from the coast?).',
 	'card.seaCalm':
 		'No waves nor tide here: this beach is sheltered, or Vigie does not know whether it faces the open sea.',
+	'card.wavesUnknown':
+		'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.',
 	'card.shoreFailed':
 		'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.',
 	'card.airNone': 'No air quality data for this point.',
@@ -1992,6 +1994,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'day.dry': 'dry',
 	'day.wetChance': 'rain {v}',
 	'day.chance': 'chance {v}',
+	'day.rainingNow': 'raining',
+	'day.snowing': 'snowing',
+	'day.byRadar': 'seen by the radar',
+	'day.rainChanceWord': 'chance of rain',
 	'day.noHour': 'No forecast at this hour',
 	'day.noHours': 'No hour by hour this far.',
 	'day.wind': 'Wind of the day: {v}',

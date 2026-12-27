@@ -166,7 +166,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(r.days, r.shown, r.today, r.daily, goTo)
   val sentence =
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
-    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day?.rainProbabilityPct) ?: r.day?.let(Words::daySentence)
+    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
@@ -333,7 +333,7 @@ private class DayReading(
   val seen = DayRain.seen(p, now, now, wallNowUtc)
   val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
   val read = DayRain.read(hours[c], radar, p.weatherCode)
-  val dry = DayRain.dry(hours, day?.rainProbabilityPct.takeIf { !isToday }, seen = isToday && seen != null)
+  val dry = DayRain.dry(hours, day.takeIf { !isToday }, seen = isToday && seen != null)
 }
 
 /** A [day] and an hour asked for, held in the days there are: the day [shown], the [start] of its 24 hours and the hour of the [cursor]. */

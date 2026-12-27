@@ -123,6 +123,7 @@ export type RowsInput = Pick<
 	| 'marine'
 	| 'withSea'
 	| 'shore'
+	| 'tideHolds'
 	| 'tideShown'
 	| 'seaPending'
 	| 'seaFailed'
@@ -420,7 +421,7 @@ function sea(s: RowsInput): RowAnswer | null {
 
 function tide(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
-	if (s.shore === 'calm') return null;
+	if (s.shore === 'calm' && !s.tideHolds) return null;
 	if (s.shore === 'failed') return failed(lang);
 	const curve = s.tideShown;
 	if (curve) {

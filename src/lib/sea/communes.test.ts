@@ -158,6 +158,27 @@ describe('the beaches of a commune', () => {
 		expect(of(alone).exposure).toBe('open');
 	});
 
+	it('have the tide without the waves where the list says so, and only at a site not known to face the open sea', () => {
+		const answer = hossegor();
+		const [held, not, open] = answer.sites.filter((s) => s.beach?.exposure === 'open');
+		held.place.exposure = not.place.exposure = null;
+		const sheltered = answer.sites.find((s) => s.beach?.exposure === 'sheltered')!;
+		const at = (s: typeof held): [number, number] => [s.place.lat, s.place.lon];
+		const shores = {
+			open: [at(open)],
+			calm: [held, not, sheltered].map(at),
+			tide: [held, sheltered].map(at)
+		};
+		const near = overview(spot('s', held.place.lat, held.place.lon, 'good'));
+		const beaches = communeBeaches(answer, weather, tides(answer), near, shores);
+		const of = (s: typeof held) => beaches.find((b) => b.id === s.place.id)!;
+		expect(of(held)).toMatchObject({ exposure: null, tideOnly: true, surf: null });
+		expect(of(held).turns).not.toBeNull();
+		for (const s of [not, sheltered]) expect(of(s)).toMatchObject({ tideOnly: false, turns: null });
+		expect(of(open).tideOnly).toBe(false);
+		expect(seaPoint(beaches)?.id).toBe(open.place.id);
+	});
+
 	it('take the tide of the beach beside, else of the nearest one of the open sea within 3 km', () => {
 		const answer = hossegor();
 		const site = answer.sites.find((s) => s.beach?.exposure === 'open')!;
