@@ -302,6 +302,7 @@ export default {
 	'Best rated': 'Am besten bewertet',
 	'Best slot': 'Bestes Zeitfenster',
 	'Best slot of the 3 days': 'Bestes Zeitfenster der 3 Tage',
+	'Best slot within 24 h': 'Bestes Zeitfenster binnen 24 Std.',
 	'Between {min} and {max} {unit}; the kite verdict follows it.':
 		'Zwischen {min} und {max} {unit}; die Kite-Bewertung richtet sich danach.',
 	Bike: 'Fahrrad',

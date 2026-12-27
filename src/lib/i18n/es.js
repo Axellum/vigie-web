@@ -302,6 +302,7 @@ export default {
 	'Best rated': 'Mejor valorados',
 	'Best slot': 'Mejor franja',
 	'Best slot of the 3 days': 'Mejor franja de los 3 días',
+	'Best slot within 24 h': 'Mejor franja en 24 h',
 	'Between {min} and {max} {unit}; the kite verdict follows it.':
 		'Entre {min} y {max} {unit}; la valoración del kite lo tiene en cuenta.',
 	Bike: 'Bicicleta',

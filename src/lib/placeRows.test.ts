@@ -223,7 +223,10 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 
 	it('the sea and the sargassum: old figures', () => {
 		const w = weather({ marine: { waveM: 1.8, wavePeriodS: 9, stale: true } });
-		expect(row(place({ withSea: true, w }), 'sea')).toMatchObject({ text: '1,8 m · 9 s', note: OLD });
+		expect(row(place({ withSea: true, w }), 'sea')).toMatchObject({
+			text: '1,8\u00a0m · 9\u00a0s',
+			note: OLD
+		});
 		expect(row(place({ sargassum: { stale: true } }), 'sargassum')?.note).toBe(OLD);
 	});
 
@@ -269,7 +272,7 @@ describe('the sea', () => {
 		expect(row(place({ ...asked, seaPending: true }), 'sea')).toMatchObject({ tone: 'pending', opens: true });
 		expect(row(place(asked), 'sea')?.text).toBe('pas de données ici');
 		const w = weather({ marine: { waveM: 1.8, wavePeriodS: 9 } });
-		expect(row(place({ ...asked, w }), 'sea')?.text).toBe('1,8 m · 9 s');
+		expect(row(place({ ...asked, w }), 'sea')?.text).toBe('1,8\u00a0m · 9\u00a0s');
 	});
 
 	it('says that there is none where a profile of the sea asked for it', () => {

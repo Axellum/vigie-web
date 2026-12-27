@@ -213,7 +213,7 @@ describe('the sea asked where the weather is on show', () => {
 		expect(ps.seaPending).toBe(true);
 		await again;
 		expect(ps.seaFailed).toBeNull();
-		expect(row(ps, 'sea')?.text).toBe('1,8 m · 9 s');
+		expect(row(ps, 'sea')?.text).toBe('1,8\u00a0m · 9\u00a0s');
 		expect(asked.map((u) => u.includes('marine=1'))).toEqual([false, true, true]);
 		// Read: opening the row once more asks nothing.
 		await ps.askSea();

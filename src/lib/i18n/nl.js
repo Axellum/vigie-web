@@ -303,6 +303,7 @@ export default {
 	'Best rated': 'Best beoordeeld',
 	'Best slot': 'Beste moment',
 	'Best slot of the 3 days': 'Beste moment van de 3 dagen',
+	'Best slot within 24 h': 'Beste moment binnen 24 uur',
 	'Between {min} and {max} {unit}; the kite verdict follows it.':
 		'Tussen {min} en {max} {unit}; het kiteoordeel volgt dit.',
 	Bike: 'Fiets',
