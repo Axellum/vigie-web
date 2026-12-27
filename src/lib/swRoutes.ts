@@ -4,7 +4,7 @@
 // answer's own Cache-Control: the copy is never older than what the browser's own cache could have served. Online, the
 // only other copy shown is a page's of less than five minutes, while the front answers 502 or 504 (a restart of the site:
 // `answerNetworkFirst`); data never comes from a copy past its Cache-Control while there is a network.
-import { asLang, type Lang } from './i18n';
+import { asLang, type Lang, LANGS } from './i18n';
 import { fromKeptCopy, isDataImage } from './swCache';
 
 /**
@@ -330,7 +330,7 @@ export function cachesToDelete(keys: readonly string[], version: string): string
 		names.images,
 		names.basemap,
 		names.meta,
-		...(['fr', 'en'] as const).flatMap((l) => [names.pages(l), names.data(l)])
+		...LANGS.flatMap((l) => [names.pages(l), names.data(l)])
 	]);
 	// The shell of a version was `vigie-<version>` before the caches were split (it held the pages and the data too).
 	const previousShell = keys

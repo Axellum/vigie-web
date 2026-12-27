@@ -13,6 +13,7 @@
 import type { ActivityId } from './activities';
 import { number } from './format';
 import { t, type Lang } from './i18n';
+import { LOCALE } from './langRules';
 import { clockLabel } from './widget/model';
 
 /** The shortest slot told (plan of the alerts, § 2: a "good" slot of at least 2 hours of daylight). */
@@ -267,7 +268,7 @@ function dayWord(lang: Lang, unix: number, nowS: number, zone: string): string {
 	const today = dayIn(nowS, zone);
 	if (day === today) return t(lang, 'slotAlert.today');
 	if (day === nextDay(today)) return t(lang, 'slotAlert.tomorrow');
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+	return new Intl.DateTimeFormat(LOCALE[lang], {
 		weekday: 'long',
 		timeZone: zone
 	}).format(new Date(unix * 1000));
@@ -326,7 +327,7 @@ function byWhen(lang: Lang, until: number, nowS: number, zone: string): string {
 	const name =
 		day === nextDay(today)
 			? t(lang, 'slotAlert.tomorrow')
-			: new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			: new Intl.DateTimeFormat(LOCALE[lang], {
 					weekday: 'long',
 					timeZone: zone
 				}).format(new Date(until * 1000));

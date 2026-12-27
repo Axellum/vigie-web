@@ -12,7 +12,7 @@
 // alert, which matches nothing in notify.ts, kept only for its alerts on criteria (the rain soon, rainAlerts.ts).
 // A device the app has not shown for 60 days is forgotten with its places (cleanUp).
 import { randomUUID } from 'node:crypto';
-import type { Lang } from '#lib/i18n.js';
+import { type Lang, asLang } from '#lib/i18n.js';
 import { cleanName } from '#lib/names.js';
 import type { Level } from '#lib/types.js';
 import { ALERT_KINDS, MAX_ZONES, MIN_LEVELS, roundKeptDeg, ZONE_RADII_KM } from '#lib/zones.js';
@@ -113,7 +113,7 @@ export function parseAppDevice(body: unknown): AppDeviceInput | AppDeviceError {
 	}
 	return {
 		token: o.token,
-		lang: o.lang === 'en' ? 'en' : 'fr',
+		lang: asLang(typeof o.lang === 'string' ? o.lang : null) ?? 'fr',
 		timeZone: validTimeZone(o.timeZone) ? o.timeZone : null,
 		quietHours: o.quietHours === true,
 		places

@@ -4,6 +4,8 @@
 // The site shows the last half hour as a small card on the map: a button that plays the images, a slider, the legend.
 import { clock } from './format';
 import type { Box } from './geo';
+import { LOCALE } from '#lib/langRules.js';
+import { type Lang } from '#lib/i18n.js';
 
 /** The images kept for the animation: the last 35 minutes (8 images, 5 minutes apart). The API lists more. */
 export const RADAR_FRAMES = 8;
@@ -394,8 +396,8 @@ export function radarOtherAreas(
 }
 
 /** A rain rate for a label: "0,1" in French, "0.1" in English; whole numbers without a decimal. */
-export function rate(lang: 'fr' | 'en', mmH: number): string {
-	return mmH.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 1 });
+export function rate(lang: Lang, mmH: number): string {
+	return mmH.toLocaleString(LOCALE[lang], { maximumFractionDigits: 1 });
 }
 
 /** Lead time in minutes ahead of the last observed image (`lastObs`); null when `lastObs` is absent or not earlier. */
@@ -405,6 +407,6 @@ export function radarLeadMinutes(epoch: number, lastObs: number | null): number 
 }
 
 /** The time of an image in the reader's time zone (« 10 h 35 », "10:35"), as the rest of the site shows times. */
-export function radarTime(lang: 'fr' | 'en', epoch: number, timeZone?: string): string {
+export function radarTime(lang: Lang, epoch: number, timeZone?: string): string {
 	return clock(lang, epoch, timeZone);
 }

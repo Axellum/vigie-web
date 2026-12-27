@@ -8,6 +8,7 @@ import { clock } from './format';
 import type { Box } from './geo';
 import type { SeaBuoy } from './sea/buoys';
 import type { WindUnit } from './sea/choice';
+import { type Lang } from '#lib/i18n.js';
 
 export interface WindPoint {
 	id: string;
@@ -214,7 +215,7 @@ export function declutter<T extends { kmh: number; id: string }>(
 }
 
 /** The time of an observation (« 23 h 12 », "23:12"), in the visitor's time zone. */
-export function windTime(lang: 'fr' | 'en', epoch: number, timeZone?: string): string {
+export function windTime(lang: Lang, epoch: number, timeZone?: string): string {
 	return clock(lang, epoch, timeZone);
 }
 

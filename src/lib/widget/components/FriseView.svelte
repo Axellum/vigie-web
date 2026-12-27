@@ -9,6 +9,7 @@
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import { number } from '#lib/format.js';
 	import type { Lang } from '../../i18n';
+	import { LOCALE } from '../../langRules';
 	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
@@ -125,7 +126,7 @@
 		if (d <= 0) return '';
 		if (d === 1) return `${tx('tomorrow')} `;
 		if (d === 2) return `${tx('dayAfter')} `;
-		const word = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		const word = new Intl.DateTimeFormat(LOCALE[lang], {
 			weekday: 'long',
 			timeZone: 'UTC'
 		}).format((ts + offset) * 1000);

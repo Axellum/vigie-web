@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { translator, type Key } from '#lib/i18n.js';
+	import { translator, type Key, inLang } from '#lib/i18n.js';
 	import { passkeysBlocked, PasskeyProblem, signIn, type PasskeyFailure } from '#lib/passkey.js';
 
 	// One door to sign in or to open an account: Google first, then a code by e-mail, then a passkey. The code is a second
@@ -212,7 +212,7 @@
 							name="email"
 							value={answer?.email ?? ''}
 							autocomplete="email"
-							placeholder={lang === 'fr' ? 'vous@exemple.fr' : 'you@example.org'}
+							placeholder={inLang(lang, { fr: 'vous@exemple.fr', en: 'you@example.org' })}
 							required
 						/>
 					</label>

@@ -6,6 +6,7 @@ import { calendarDay } from './format';
 import { distanceKm, type Place } from './near';
 import type { AirHourlyPoint, HourlyWeatherPoint, PointWeather, PressureHistoryPoint } from './types';
 import type { WindMap } from './wind';
+import { type Lang } from '#lib/i18n.js';
 
 export type WeatherChartTab = 'meteogram' | 'barometer' | 'uv' | 'air' | 'compare';
 
@@ -247,7 +248,7 @@ export function localDayKey(t: number, utcOffsetS: number | null): string {
 }
 
 /** Formats a day header (« Mar 24 », "Tue 24") using the place's local calendar date. */
-export function localDayLabel(lang: 'fr' | 'en', t: number, utcOffsetS: number | null): string {
+export function localDayLabel(lang: Lang, t: number, utcOffsetS: number | null): string {
 	return calendarDay(lang, localDayKey(t, utcOffsetS), true);
 }
 

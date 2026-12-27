@@ -1,6 +1,6 @@
 // The words of the widget page, in French and English (its own table, as the television screen has: the page is a page of its own,
 // a few hundred pixels wide, and its words are short). A value of the API is never turned into a word here: this is only the labels.
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
 import type { RainNote } from './board';
 
 const TEXT = {
@@ -157,7 +157,7 @@ export type WidgetKey = keyof (typeof TEXT)['fr'];
 export const WIDGET_TEXT = TEXT;
 
 export function widgetText(lang: Lang, key: WidgetKey, vars: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text: string = inLang(lang, TEXT)[key] ?? TEXT.fr[key];
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
 }

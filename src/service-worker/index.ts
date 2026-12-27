@@ -8,7 +8,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
 import { firstUse as builtFirstUse } from 'virtual:vigie-first-use';
-import { asLang, type Lang } from '#lib/i18n.js';
+import { asLang, OTHER_LANGS, setOpenLangs, type Lang } from '#lib/i18n.js';
 import {
 	fromKeptCopy,
 	MAX_IMAGES,
@@ -43,6 +43,9 @@ const PLAN = precachePlan(
 // The site's own files kept at install, and those kept at their first use.
 const ASSETS = PLAN.install;
 const FIRST_USE = PLAN.firstUse;
+// The worker keeps the answers of every language the site knows: which ones are offered is the server's business.
+setOpenLangs(OTHER_LANGS);
+
 // The language of the site's last answer (its Content-Language), kept across restarts of the worker in NAMES.meta.
 const LANG_KEY = '/__vigie-sw/lang';
 let lastLang: string | null = null;

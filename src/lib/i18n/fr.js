@@ -34,7 +34,6 @@ export default {
 	'theme.light': 'Clair',
 	'theme.dark': 'Sombre',
 	'theme.system': 'Système',
-	'lang.switch': 'English',
 	'level.RED': 'Rouge',
 	'level.ORANGE': 'Orange',
 	'level.YELLOW': 'Jaune',

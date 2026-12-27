@@ -6,6 +6,8 @@
 // picture.
 import { clock } from './format';
 import type { Box } from './geo';
+import { LOCALE } from '#lib/langRules.js';
+import { type Lang } from '#lib/i18n.js';
 
 /** The three tiers of Météo-France: low below about 2 km, medium from 2 to 6 km, high above. */
 export type CloudTier = 'low' | 'medium' | 'high';
@@ -152,8 +154,8 @@ export function mercatorY(lat: number): number {
 }
 
 /** The run of the images in the reader's language and time zone: « 29/11 à 16 h » or "29/11, 16:00". */
-export function cloudRunLabel(lang: 'fr' | 'en', runUtc: number, timeZone?: string): string {
-	const day = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+export function cloudRunLabel(lang: Lang, runUtc: number, timeZone?: string): string {
+	const day = new Intl.DateTimeFormat(LOCALE[lang], {
 		day: '2-digit',
 		month: '2-digit',
 		timeZone
