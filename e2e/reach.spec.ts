@@ -40,9 +40,7 @@ test('the countries of the travel page are read as a table: a link in the headin
 
 test('the table of a storm forecast takes the focus of the keyboard, and says its name', async ({ page }) => {
 	await page.goto('/alert/nhc_al092026');
-	const table = page
-		.getByRole('region', { name: 'Prévision' })
-		.filter({ has: page.getByRole('table') });
+	const table = page.getByRole('region', { name: 'Prévision' }).filter({ has: page.getByRole('table') });
 	await expect(table).toBeVisible();
 	await table.focus();
 	await expect(table).toBeFocused();
