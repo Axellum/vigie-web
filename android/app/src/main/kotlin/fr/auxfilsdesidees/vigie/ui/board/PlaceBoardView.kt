@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -152,7 +153,7 @@ fun PlaceBoardView(
   onLink: (String) -> Unit,
 ) {
   val pal = BoardPalette.current
-  val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now)
+  val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now, point.season.drought)
   if (views.isEmpty()) {
     if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
     return
@@ -177,7 +178,7 @@ fun PlaceBoardView(
       val w = maxWidth.value
       when (shown) {
         PlaceBoard.View.Normal -> NormalView(PlaceBoard.normal(normals!!, recent, point, now, w), w, pal)
-        PlaceBoard.View.Water -> WaterView(PlaceBoard.water(water!!, vigilances, now, point.utcOffsetS), w, pal)
+        PlaceBoard.View.Water -> WaterView(PlaceBoard.water(water, vigilances, now, point.utcOffsetS, point.season.drought), w, pal, onLink)
         PlaceBoard.View.Risks -> RisksView(PlaceBoard.risks(risks!!), pal, onLink)
         PlaceBoard.View.Sargassum -> SargassumView(PlaceBoard.sargassum(sargassum!!), w, pal)
         PlaceBoard.View.Eclipse -> EclipseView(PlaceBoard.eclipse(eclipse!!, now, PlaceBoard.eclipseOffset(eclipse, point.utcOffsetS, now)), pal)
@@ -376,7 +377,7 @@ private fun RecordRuler(value: Double, record: Double, label: String, w: Float, 
 // ---------------------------------------------------------------------------------------------------------------- Eau
 
 @Composable
-private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
+private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette, onLink: (String) -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     PageSentence(PageWords.water(p))
     p.river?.let { r ->
@@ -419,7 +420,36 @@ private fun WaterView(p: PlaceBoard.WaterPage, w: Float, pal: BoardPalette) {
       }
       if (g.note.isNotEmpty()) Note(g.note, pal)
     }
+    if (p.droughtUnknown) {
+      if (p.river != null || p.well != null) Rule(pal)
+      DroughtUnknown(pal, onLink)
+    }
     Credit(p.credit, pal)
+  }
+}
+
+/** VigiEau could not be read: the word, why, and where to check (the card's « Sécheresse : inconnue »). */
+@Composable
+private fun DroughtUnknown(pal: BoardPalette, onLink: (String) -> Unit) {
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Glyph("secheresse", 18, pal.t3, 2.2f)
+    Spacer(Modifier.width(8.dp))
+    Text(PlaceBoard.droughtTitle(), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    Text(PlaceBoard.droughtUnknownWord(), color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Bold)
+  }
+  Note(PlaceBoard.droughtUnknownWhy(), pal, pal.t2)
+  Row(
+    Modifier.fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .clip(RoundedCornerShape(24.dp))
+      .border(1.dp, pal.rule, RoundedCornerShape(24.dp))
+      .clickable(role = Role.Button) { onLink(PlaceBoard.VIGIEAU_URL) }
+      .padding(horizontal = 14.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Glyph("lien", 15, pal.t2, 2.2f)
+    Spacer(Modifier.width(8.dp))
+    Text(PlaceBoard.droughtLinkLabel(), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold)
   }
 }
 

@@ -576,8 +576,8 @@ export default {
 		'Siccità (VigiEau), letta sulla parte francese della cella di 5 km',
 	'Drought (VigiEau), read on the land part of the 5 km cell':
 		'Siccità (VigiEau), letta sulla parte terrestre della cella di 5 km',
-	'Drought (VigiEau): data partially unavailable': 'Siccità (VigiEau): dati parzialmente non disponibili',
 	'Drought (VigiEau): no active restriction': 'Siccità (VigiEau): nessuna restrizione in corso',
+	'Drought (VigiEau): not known': 'Siccità (VigiEau): sconosciuta',
 	'Drought (VigiEau): watch (no mandatory restriction)':
 		'Siccità (VigiEau): attenzione (nessuna restrizione obbligatoria)',
 	'Drought (VigiEau): {parts}': 'Siccità (VigiEau): {parts}',
@@ -2615,8 +2615,8 @@ export default {
 		'Raffiche molto forti previste dal modello, fino a {v}',
 	View: 'Vedi',
 	Views: 'Viste',
-	'VigiEau availability is incomplete: no restriction shown here does not guarantee none applies.':
-		'La disponibilità di VigiEau è incompleta: l’assenza di restrizioni indicate non garantisce che non ce ne siano.',
+	'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.':
+		'VigiEau non ha risposto, o non ha pubblicato tutto per questo luogo. Sono possibili restrizioni idriche.',
 	Vigicrues: 'Vigicrues',
 	'Vigie Web contacts no source: it reads the Vigie API, which asks each source once for everybody and keeps its answers in a cache.':
 		'Vigie Web non contatta nessuna fonte: legge l’API Vigie, che interroga ogni fonte una volta per tutti e conserva le risposte in cache.',
@@ -3121,6 +3121,7 @@ export default {
 	'normals {min} to {max}': 'valori normali da {min} a {max}',
 	'normals {min}° to {max}°': 'medie da {min}° a {max}°',
 	northern: 'nord',
+	'not known': 'sconosciuta',
 	'not available': 'non disponibile',
 	'not counted': 'non contato',
 	'not known as open sea': 'mare aperto non confermato',

@@ -1553,6 +1553,7 @@ export default {
 	'row.droughtTitle': 'Sécheresse',
 	'row.droughtNone': 'aucune restriction',
 	'row.droughtNoneRead': 'aucune restriction lue',
+	'row.droughtUnknown': 'inconnue',
 	'row.droughtPartial': 'une partie des types d’eau n’a pas pu être lue',
 	'row.droughtCellPart': 'lue sur la partie française de la maille',
 	'row.droughtCellLand': 'lue sur la partie terrestre de la maille',
