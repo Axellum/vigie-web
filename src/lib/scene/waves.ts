@@ -1,5 +1,7 @@
 // The waves of a beach hour by hour: those the wave model gives the nearest surf spot, which are those of the open sea off it.
 // Pure.
+import type { SeaRow } from '../sea/overview';
+import { spotsAround } from '../sea/places';
 import type { SurfForecast } from '../surf';
 
 export interface Wave {
@@ -14,6 +16,12 @@ export interface Wave {
  * waves of a beach are not known.
  */
 export const WAVES_KM = 8;
+
+/** The surf spot whose waves are those of a beach: the nearest one, when it is near enough. */
+export function spotOfWaves(rows: SeaRow[]): string | null {
+	const { nearest } = spotsAround(rows);
+	return nearest?.km != null && nearest.km <= WAVES_KM ? nearest.spot.id : null;
+}
 
 /** The waves of the hour that starts at `t`; null when the forecast has none. */
 export function waveAt(forecast: Pick<SurfForecast, 'hours'> | null, t: number): Wave | null {

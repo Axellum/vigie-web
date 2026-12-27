@@ -51,15 +51,18 @@ const sky = (page: Page) =>
 		for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
 		return sum / (data.length / 4) / 3;
 	});
-/** The same once the light has stopped changing: an hour comes over the one before it in a third of a second. */
+/** The same once it has stopped changing: two readings further apart than the third of a second an hour takes to come. */
 async function settled(page: Page) {
-	let light = await sky(page);
+	let light = NaN;
 	await expect
-		.poll(async () => {
-			const before = light;
-			light = await sky(page);
-			return Math.abs(light - before);
-		})
+		.poll(
+			async () => {
+				const before = light;
+				light = await sky(page);
+				return Math.abs(light - before);
+			},
+			{ intervals: [500] }
+		)
 		.toBeLessThan(0.5);
 	return light;
 }

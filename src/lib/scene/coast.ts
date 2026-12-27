@@ -1,5 +1,5 @@
 // The land of a beach as it is seen from its sand: silhouettes worked out beforehand from the relief, the roofs and the trees, one
-// file per beach (`coasts/`, `data/NOTICE.md`), from the horizon to the feet. Here they become a picture: what is far goes pale in
+// file per beach (`coasts/`, `coasts/NOTICE.md`), from the horizon to the feet. Here they become a picture: what is far goes pale in
 // the mist, what is near keeps its colours. Heights and widths in the points of the scene (400 high). Pure but for its canvas.
 import type { CoastColours, Light, SceneWeather, SkyColours } from './light';
 import {
@@ -68,9 +68,8 @@ export interface Coast {
 	dune: boolean;
 	/** The height of the eye above the sea (m). */
 	eyeM: number;
-	/** Where it looks: on a wide drawing, then on a narrow one (degrees from the north). */
-	wideAzimuth: number;
-	narrowAzimuth: number;
+	/** Where the middle of the drawing looks (degrees from the north). */
+	azimuth: number;
 	/** How much the heights are stretched, close to and far away: the eye makes more of a far mountain than a photo does. */
 	stretch: readonly [number, number];
 	/** The mean colour of its sand; of its rock and its water where it is worth telling. */
@@ -107,15 +106,11 @@ export interface Look {
 	wet(x: number): boolean;
 }
 
-/** Between the direction of the wide drawing and that of the narrow one: a phone shows half of what a screen does. */
-export const azimuthOf = (c: Coast, W: number) =>
-	c.narrowAzimuth + turnFrom(c.narrowAzimuth, c.wideAzimuth) * smooth(400, 640, W);
-
 /** Columns of the shore, one every 4 points, a little past both sides. */
 const SHORE_STEP = 4;
 const SHORE_X = -10;
 export function lookAt(c: Coast, W: number): Look {
-	const azimuth = azimuthOf(c, W);
+	const { azimuth } = c;
 	const x = (a: number) => W / 2 + turnFrom(azimuth, a) * PX_PER_DEG,
 		azimuthAt = (at: number) => azimuth + (at - W / 2) / PX_PER_DEG,
 		y = (angle: number, stretch: number) => HORIZON - angle * PX_PER_DEG * (angle < 0 ? BELOW : stretch),

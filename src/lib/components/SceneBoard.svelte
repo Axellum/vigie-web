@@ -21,6 +21,7 @@
 	import { inLang, translator, type Lang } from '#lib/i18n.js';
 	import type { placeFormat } from '#lib/placeFormat.js';
 	import { WET } from '#lib/rainAhead.js';
+	import { canShow } from '#lib/scene/canShow.js';
 	import { weatherOf } from '#lib/scene/light.js';
 	import type { HourAsk, Told } from '#lib/scene/player.js';
 	import type { PointWeather } from '#lib/types.js';
@@ -41,7 +42,9 @@
 		P,
 		where,
 		credit,
-		line
+		line,
+		old = false,
+		failed = $bindable(false)
 	}: {
 		lang: Lang;
 		/** What the page and its tests call it: `mountain-scene`. */
@@ -58,7 +61,7 @@
 		askOf: (at: HourAsk, hour: number) => A;
 		/** What the scene adds to the words of an hour: its waves. */
 		more?: (hour: number) => string | null;
-		w: PointWeather | null;
+		w: (PointWeather & { stale?: boolean }) | null;
 		/** The weather is still on its way. */
 		waiting: boolean;
 		now: number;
@@ -69,6 +72,10 @@
 		credit: Snippet;
 		/** What is known beside the hour, under the strip: the snow on the ground, the waves. */
 		line: string;
+		/** What the scene adds comes from an old answer; the weather says so of itself. */
+		old?: boolean;
+		/** The browser cannot draw it, or its file did not come: the block leaves the page. */
+		failed?: boolean;
 	} = $props();
 	const tr = $derived(translator(lang));
 
@@ -140,24 +147,22 @@
 	let canvas = $state<HTMLCanvasElement>();
 	let player = $state.raw<Awaited<ReturnType<typeof play>> | null>(null);
 	let shown = $state(false);
-	/** The browser cannot draw it, or its file did not come: the block leaves the page. */
-	let failed = $state(false);
 	let width = $state(0);
 
 	onMount(() => {
 		let gone = false;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		import('#lib/scene/player.js')
-			.then(async ({ canShow }) => {
-				if (!canShow() || !canvas) throw new Error('no scene here');
-				const opened = await play(canvas, still, {
-					painted: () => (shown = true),
-					failed: () => (failed = true)
-				});
-				if (gone) opened.close();
-				else player = opened;
+		if (!canShow() || !canvas) failed = true;
+		else
+			play(canvas, still, {
+				painted: () => (shown = true),
+				failed: () => (failed = true)
 			})
-			.catch(() => (failed = !gone));
+				.then((opened) => {
+					if (gone) opened.close();
+					else player = opened;
+				})
+				.catch(() => (failed = !gone));
 		return () => {
 			gone = true;
 			player?.close();
@@ -234,7 +239,9 @@
 					/>{/if}
 			</div>
 		{/if}
-		<p class="line">{line}</p>
+		<p class="line">
+			{line}{#if old || w?.stale}<br /><span class="muted small">{tr('near.weatherStale')}</span>{/if}
+		</p>
 	</section>
 {/if}
 

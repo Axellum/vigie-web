@@ -47,11 +47,17 @@
 	let weather = $state.raw<PointWeather | null>(null);
 	let forecast = $state.raw<SurfForecast | null>(null);
 	let waiting = $state(true);
+	/** The site gives a copy of the waves that the API could not read again. */
+	let old = $state(false);
+	/** Nothing is drawn: nothing is asked, and nobody is credited. */
+	let failed = $state(false);
 	const read = async (address: string, signal: AbortSignal) => {
 		const answer = await fetch(address, { signal });
 		return answer.ok ? answer.json() : null;
 	};
 	$effect(() => {
+		credits = [];
+		if (failed) return;
 		const grid = snapToGrid(at);
 		const controller = new AbortController();
 		const { signal } = controller;
@@ -64,7 +70,9 @@
 		]).then(([point, card]) => {
 			if (signal.aborted) return;
 			weather = point as PointWeather | null;
-			forecast = (card as { forecast: SurfForecast } | null)?.forecast ?? null;
+			const waves = card as { forecast: SurfForecast; stale: boolean } | null;
+			forecast = waves?.forecast ?? null;
+			old = waves?.stale ?? false;
 			credits = [...(weather ? pointCredits(weather) : []), forecast?.attribution ?? null];
 			waiting = false;
 		});
@@ -102,6 +110,8 @@
 	{P}
 	where={null}
 	line={waiting ? '' : tr(forecast ? 'beach.scene.model' : 'beach.scene.calm')}
+	{old}
+	bind:failed
 >
 	{#snippet credit()}{tr('beach.scene.by')}{/snippet}
 </SceneBoard>

@@ -89,10 +89,6 @@ function wipe({ clouds, layers }: { clouds: Layer[]; layers: Layer[] }) {
 	for (const { picture } of [...clouds, ...layers]) picture.close();
 }
 
-/** Whether the browser can show a scene: it unzips the file of the place itself. */
-export const canShow = () =>
-	typeof DecompressionStream === 'function' && typeof OffscreenCanvas === 'function';
-
 /** A file of a scene, unzipped. `url`: as `import.meta.glob` gives it. */
 export async function readFile(url: () => Promise<string>): Promise<ArrayBuffer> {
 	const address = await url();

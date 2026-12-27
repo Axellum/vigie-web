@@ -16,8 +16,12 @@ const HOSSEGOR = '/sea/places/bathing-plage-centrale-sud-27f1';
 const scene = (page: Page) => page.getByTestId('beach-scene');
 const canvas = (page: Page) => scene(page).locator('canvas');
 
-/** `waves`: the height of each hour; null: the spot does not answer. */
-async function serve(page: Page, waves: ((hour: number) => number | null) | null) {
+/** `waves`: the height of each hour; null: the spot does not answer. `stale`: what the site gives an old copy of. */
+async function serve(
+	page: Page,
+	waves: ((hour: number) => number | null) | null,
+	stale: 'weather' | 'waves' | null = null
+) {
 	await page.clock.setFixedTime(new Date(now * 1000));
 	await page.route('**/data/point.json*', async (route) => {
 		const answer = await route.fetch({
@@ -38,6 +42,7 @@ async function serve(page: Page, waves: ((hour: number) => number | null) | null
 		}));
 		body.current = { ...body.current, code: 1 };
 		body.rain = null;
+		body.stale = stale === 'weather';
 		await route.fulfill({ response: answer, json: body });
 	});
 	await page.route('**/data/spot/*.json', async (route) => {
@@ -48,7 +53,9 @@ async function serve(page: Page, waves: ((hour: number) => number | null) | null
 		}));
 		const attribution =
 			'Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017';
-		await route.fulfill({ json: { forecast: { hours, attribution }, verdicts: null, stale: false } });
+		await route.fulfill({
+			json: { forecast: { hours, attribution }, verdicts: null, stale: stale === 'waves' }
+		});
 	});
 }
 /** How light a line of the drawing is, 0 to 255: `share` of its height from the top. */
@@ -90,6 +97,7 @@ test('the beach follows the hour chosen, with its waves in words', async ({ page
 	await days.nth(3).click();
 	await expect(hour).toContainText('vagues non connues');
 
+	await expect(scene(page)).not.toContainText('Données plus anciennes');
 	await expect(page.getByTestId('scene-credit')).toHaveText('Relief : IGN et SRTM');
 	await expect(page.getByTestId('credit-beside')).toContainText(['Copernicus Marine Service']);
 	const own = new URL(page.url()).origin;
@@ -114,6 +122,14 @@ test('waves that are not known are said once, and the sea is drawn calm', async 
 	await expect(canvas(page)).toHaveClass(/shown/);
 	await expect(scene(page)).toContainText('Waves not known here: the sea is drawn calm.');
 });
+
+for (const stale of ['weather', 'waves'] as const)
+	test(`${stale} of an old answer: the page says so`, async ({ page }) => {
+		await serve(page, () => 1.2, stale);
+		await page.goto(`${BIARRITZ}?lang=fr`);
+		await expect(page.getByTestId('scene-hour')).toContainText(/vagues 1,2\sm/);
+		await expect(scene(page)).toContainText("Données plus anciennes que d'habitude.");
+	});
 
 test('on a phone, the days are above the drawing and the hours under it, as for a mountain', async ({
 	page
@@ -141,17 +157,48 @@ test('the link to the beaches of the commune stays, between the name and the dra
 	expect(await top(link)).toBeLessThan(await top(scene(page)));
 });
 
-test('a beach without a drawing, or a file that does not come, leaves the page as it was', async ({
-	page
-}) => {
+test('a place without a drawing loads nothing of it', async ({ page }) => {
+	const asked: string[] = [];
+	const scripts: Promise<string>[] = [];
+	page.on('response', (r) => {
+		asked.push(new URL(r.url()).pathname);
+		if (r.request().resourceType() === 'script') scripts.push(r.text().catch(() => ''));
+	});
+	/** Whether the code of the drawing came: its name is written in it, and nowhere else. */
+	const withCode = async () => (await Promise.all(scripts)).some((code) => code.includes('beach-scene'));
 	await serve(page, () => 1);
 	await page.goto('/sea/places/bathing-bon-secours-0000?lang=fr');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await page.waitForLoadState('networkidle');
 	await expect(scene(page)).toHaveCount(0);
+	expect(asked.filter((path) => /\.bin$|^\/data\/(spot|point)/.test(path))).toEqual([]);
+	expect(await withCode()).toBe(false);
+	// The same questions find it on a beach that has one.
+	await page.goto(`${BIARRITZ}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	expect(asked.some((path) => path.endsWith('.bin'))).toBe(true);
+	expect(await withCode()).toBe(true);
+});
+
+test('a drawing that cannot be shown leaves the page as it was, its credits too', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+	await serve(page, () => 1);
 	await page.route('**/*.bin', (route) => route.abort());
 	await page.goto(`${BIARRITZ}?lang=fr`);
 	await expect(page.getByRole('heading', { name: 'Y aller aujourd’hui ?' })).toBeVisible();
 	await expect(scene(page)).toHaveCount(0);
+	await page.waitForLoadState('networkidle');
+	await expect(page.getByText('Copernicus Marine Service')).toHaveCount(0);
+
+	// A browser that cannot draw it asks for nothing.
+	await page.addInitScript(() => Reflect.deleteProperty(window, 'OffscreenCanvas'));
+	asked.length = 0;
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Y aller aujourd’hui ?' })).toBeVisible();
+	await expect(scene(page)).toHaveCount(0);
+	await page.waitForLoadState('networkidle');
+	expect(asked.filter((path) => /\.bin$|^\/data\/(spot|point)/.test(path))).toEqual([]);
 });
 
 test('« Our sources » says what is real in the beaches, and whose it is', async ({ page }) => {

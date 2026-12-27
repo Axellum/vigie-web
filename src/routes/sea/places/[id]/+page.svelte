@@ -6,7 +6,6 @@
 	// for safety.
 	import { onMount } from 'svelte';
 	import { ACTIVITY_IDS, activityText, type ActivityId, type Verdict } from '#lib/activities.js';
-	import BeachScene from '#lib/components/BeachScene.svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import TideSection from '#lib/components/TideSection.svelte';
@@ -14,8 +13,7 @@
 	import { colon, translator } from '#lib/i18n.js';
 	import { inSentence } from '#lib/langRules.js';
 	import { placeHash } from '#lib/near.js';
-	import { beachOf } from '#lib/scene/beaches.js';
-	import { WAVES_KM } from '#lib/scene/waves.js';
+	import { spotOfWaves } from '#lib/scene/waves.js';
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
@@ -71,14 +69,9 @@
 		v ? activityText(lang, `verdict.${v}`) : activityText(lang, 'unknown');
 	const activityName = $derived(activityText(lang, `activity.${active}`));
 
-	/** The drawing of the beach, for the few that have one, and the surf spot whose waves are its own. */
-	const beach = $derived(beachOf(place.id));
+	/** The drawing of the beach, for the few that have one: whose its weather and its waves are. */
+	const drawing = $derived(data.drawing);
 	let drawnFrom = $state.raw<(string | null)[]>([]);
-	const wavesOf = $derived.by(() => {
-		if (data.calm) return null;
-		const { nearest } = spotsAround(rowsOf('surf'), WAVES_KM);
-		return nearest?.km != null && nearest.km <= WAVES_KM ? nearest.spot.id : null;
-	});
 
 	const uses = $derived(place.uses?.length ? place.uses.map((u) => t(`use.${u}`)).join(', ') : null);
 	const description = $derived(placeDescription(lang, place, data.nearest));
@@ -112,8 +105,14 @@
 			</p>{/if}
 	</header>
 
-	{#if beach}
-		{#key place.id}<BeachScene {lang} {beach} {at} spot={wavesOf} bind:credits={drawnFrom} />{/key}
+	{#if drawing}
+		{#key place.id}<drawing.Scene
+				{lang}
+				beach={drawing.beach}
+				{at}
+				spot={data.calm ? null : spotOfWaves(rowsOf('surf'))}
+				bind:credits={drawnFrom}
+			/>{/key}
 	{/if}
 
 	{#if data.calm}
@@ -227,7 +226,7 @@
 				{t('licenceTitle')}{colon(lang)}
 				{licenceText(lang, data.licence)}
 			</p>{/if}
-		<Credits {lang} credits={[data.attribution, ...data.nearbyAttribution, ...(beach ? drawnFrom : [])]} />
+		<Credits {lang} credits={[data.attribution, ...data.nearbyAttribution, ...(drawing ? drawnFrom : [])]} />
 	</footer>
 </div>
 

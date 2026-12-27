@@ -4,7 +4,6 @@ import { paintBeach, readBeach, spotOf, type Beach } from './beachPaint';
 import {
 	HORIZON,
 	PX_PER_DEG,
-	azimuthOf,
 	drawGrass,
 	drawGulls,
 	drawLamps,
@@ -56,7 +55,7 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 		this.view = {
 			lat: c.lat,
 			lon: c.lon,
-			azimuth: c.wideAzimuth,
+			azimuth: c.azimuth,
 			pxPerDeg: PX_PER_DEG,
 			horizon: HORIZON,
 			// The sky over a beach is higher than the drawing: the sun goes up fast near the horizon, and never out of it.
@@ -73,8 +72,6 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 			const { coast, style } = this.#beach,
 				look = lookAt(coast, W);
 			this.#at = { look, towers: towersOf(coast, look, style) };
-			// A narrow drawing looks a little aside of a wide one.
-			this.view.azimuth = azimuthOf(coast, W);
 		}
 		return this.#at;
 	}
