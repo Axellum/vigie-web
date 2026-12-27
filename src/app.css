@@ -49,6 +49,11 @@
 	--on-wind: #ffffff;
 	--on-sev: #ffffff;
 	--on-yellow: #2a2200;
+	/* Words on the orange and in it, and white words on the green of « good »: 4.5:1 at least, which the level colours alone do
+	   not give on a light page. The colours of the levels themselves do not move. */
+	--on-orange: #1a1200;
+	--orange-ink: #a34d00;
+	--good: #2e7d48;
 	/* Nothing in force: a calm word, darker than the level green so that it reads on the surface. */
 	--calm-ink: #23683a;
 	/* No source read: hatched, never the colour of a level nor of the water. */
@@ -124,6 +129,9 @@
 		--on-wind: #0c151b;
 		--on-sev: #0c151b;
 		--on-yellow: #1d1800;
+		--on-orange: #0c151b;
+		--orange-ink: var(--sev-orange);
+		--good: var(--sev-green);
 		--calm-ink: #58c178;
 		--nosource-bg: #26333b;
 		--nosource-line: #3d4c56;
@@ -188,6 +196,9 @@
 	--on-wind: #0c151b;
 	--on-sev: #0c151b;
 	--on-yellow: #1d1800;
+	--on-orange: #0c151b;
+	--orange-ink: var(--sev-orange);
+	--good: var(--sev-green);
 	--calm-ink: #58c178;
 	--nosource-bg: #26333b;
 	--nosource-line: #3d4c56;
@@ -372,6 +383,9 @@ p {
 }
 .pill.sev-YELLOW {
 	color: var(--on-yellow);
+}
+.pill.sev-ORANGE {
+	color: var(--on-orange);
 }
 /* "Nothing in force" and "no source" are not levels: no level colour, and the two never look alike. */
 .pill.calm {

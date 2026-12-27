@@ -286,7 +286,7 @@
 		font-weight: 600;
 	}
 	.v-good {
-		background: var(--sev-green);
+		background: var(--good);
 		color: var(--on-sev);
 	}
 	.v-possible {

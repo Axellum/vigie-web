@@ -62,6 +62,22 @@ test('the countries of the travel page are read as a table: a link in the headin
 	expect(await marks.count()).toBe(await row.getByRole('cell').count());
 });
 
+test('each mark of the travel page carries the rank of its level, not its colour alone', async ({ page }) => {
+	await page.goto('/travel');
+	const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Afghanistan' }) });
+	await expect(row.getByRole('cell').first()).toHaveText('4');
+	for (const [level, rank] of [
+		['GREEN', '1'],
+		['YELLOW', '2'],
+		['ORANGE', '3'],
+		['RED', '4']
+	]) {
+		const texts = await page.locator(`[role=cell] .sev-${level}`).allTextContents();
+		expect(texts.length).toBeGreaterThan(0);
+		expect(new Set(texts.map((text) => text.trim()))).toEqual(new Set([rank]));
+	}
+});
+
 test('the table of a storm forecast takes the focus of the keyboard, and says its name', async ({ page }) => {
 	await page.goto('/alert/nhc_al092026');
 	const table = page.getByRole('region', { name: 'Prévision' }).filter({ has: page.getByRole('table') });
