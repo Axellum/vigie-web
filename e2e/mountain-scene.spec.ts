@@ -86,9 +86,8 @@ test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 		/Le mont Blanc, dessin\. .*Neige/
 	);
 
-	// What it is made of; no run is seen from there, so none is credited; nothing was asked of another site.
-	await expect(scene(page)).toContainText('le village est composé');
-	await expect(page.getByTestId('scene-credit')).toHaveText('Relief et forêt : IGN');
+	// No run is seen from there, so none is credited; nothing was asked of another site.
+	await expect(page.getByTestId('scene-credit')).toHaveText('Relief : IGN');
 	const own = new URL(page.url()).origin;
 	expect(asked.some((url) => url.endsWith('.bin'))).toBe(true);
 	expect(asked.filter((url) => ![own, 'null'].includes(new URL(url).origin))).toEqual([]);
@@ -130,4 +129,14 @@ test('an area without a drawing, or a file that does not come, leaves the page a
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).toBeVisible();
 	await expect(scene(page)).toHaveCount(0);
+});
+
+test('« Our sources » says what is real in the drawings, and whose they are', async ({ page }) => {
+	await page.goto('/sources?lang=fr');
+	await page.getByTestId('sources-all').locator('summary').click();
+	const words = page.getByTestId('sources-mountains');
+	await expect(words).toBeVisible();
+	await expect(words).toContainText('le village est composé');
+	await expect(words).toContainText('rien ne dit qu’elles sont ouvertes');
+	await expect(words).toContainText('© les contributeurs d’OpenStreetMap (ODbL)');
 });

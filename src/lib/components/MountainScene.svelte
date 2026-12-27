@@ -93,7 +93,7 @@
 	// --- the snow, in the drawing and in words
 	const metres = (v: number) => f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area));
-	/** The runs go with the snow, and their words and their credit with them. */
+	/** The runs go with the snow, and their credit with them. */
 	const runs = $derived(scene.runs && typeof snow === 'number');
 	const snowLine = $derived(
 		snow === 'unknown'
@@ -167,7 +167,13 @@
 		>
 			<canvas bind:this={canvas} class:shown></canvas>
 		</div>
-		<div class="told pick">
+		<p class="credit" data-testid="scene-credit">
+			{tr('mountain.scene.by')}{#if runs}{' · '}<a
+					href="https://www.openstreetmap.org/copyright"
+					rel="noopener">{tr('mountain.scene.osm')}</a
+				>{/if}
+		</p>
+		<div class="told">
 			<h2 id="m-scene" class="kicker">
 				{tr('mountain.scene.title', { subject: subjectOf(lang, scene) })}
 			</h2>
@@ -201,16 +207,6 @@
 			{/if}
 			<p class="snow">{snowLine}</p>
 		</div>
-		<div class="told notes">
-			<p class="muted small">
-				{tr('mountain.scene.about')}
-				{#if runs}{tr('mountain.scene.runs')}{/if}
-			</p>
-			<p class="muted small" data-testid="scene-credit">
-				{tr('mountain.scene.relief')}{#if runs}{' · '}{tr('mountain.scene.runsBy')}
-					<a href="https://www.openstreetmap.org/copyright" rel="noopener">{tr('mountain.scene.osm')}</a>{/if}
-			</p>
-		</div>
 		{#if waiting || drawn}
 			<div class="strip">
 				{#if drawn}<HourStrip
@@ -234,8 +230,8 @@
 	.scene {
 		display: grid;
 		grid-template:
-			'picture pick' auto
-			'picture notes' 1fr
+			'picture told' auto
+			'credit told' 1fr
 			'strip strip' auto / minmax(0, 1.4fr) minmax(0, 1fr);
 		gap: 14px 18px;
 		margin-top: 14px;
@@ -264,6 +260,7 @@
 		transition: opacity 0.4s;
 	}
 	.told {
+		grid-area: told;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -272,11 +269,11 @@
 	.told p {
 		margin: 0;
 	}
-	.pick {
-		grid-area: pick;
-	}
-	.notes {
-		grid-area: notes;
+	.credit {
+		grid-area: credit;
+		margin: -8px 0 0;
+		font-size: 12px;
+		color: var(--muted);
 	}
 	.kicker {
 		margin: 0;
@@ -341,7 +338,7 @@
 	}
 	@media (max-width: 860px) {
 		.scene {
-			grid-template: 'picture' 'pick' 'strip' 'notes' / minmax(0, 1fr);
+			grid-template: 'picture' 'credit' 'told' 'strip' / minmax(0, 1fr);
 			padding: 10px;
 		}
 		.picture {

@@ -666,6 +666,9 @@ export default {
 	'sources.places': 'Lieux (recherche par nom, frontières)',
 	'sources.placesCredit':
 		"Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Lieux-dits, stations et lieux naturels de France : IGN, service de complétion de la Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 ; le serveur du site lui envoie le texte cherché, rien d'autre. Frontières : Natural Earth, domaine public.",
+	'sources.mountains': 'Dessins des montagnes',
+	'sources.mountainsText':
+		'Sur la page de quelques domaines skiables, le relief, la forêt, le soleil et la lune sont à leur vraie place ; le village est composé. Les traces claires dans la neige sont des pistes, en clin d’œil : rien ne dit qu’elles sont ouvertes. Relief, forêt et cascade : IGN (RGE ALTI, CoSIA et BD TOPO, Licence Ouverte 2.0), lus en décembre 2026. Pistes : © les contributeurs d’OpenStreetMap (ODbL), décembre 2026.',
 	'sources.unavailable': "L'état des sources n'a pas pu être lu.",
 	'about.title': 'À propos',
 	'about.description':
@@ -756,13 +759,8 @@ export default {
 	'mountain.scene.noWeather': 'Météo indisponible : le ciel du dessin ne dit rien du temps qu’il fait.',
 	'mountain.scene.valley': 'vallée',
 	'mountain.scene.at': 'à {alt}',
-	'mountain.scene.about':
-		'C’est un dessin : le relief, la forêt, le soleil et la lune sont à leur vraie place, le village est composé.',
-	'mountain.scene.runs':
-		'Les traces claires sont des pistes, en clin d’œil : rien ne dit ici qu’elles sont ouvertes.',
-	'mountain.scene.relief': 'Relief et forêt : IGN',
-	'mountain.scene.runsBy': 'Pistes :',
-	'mountain.scene.osm': '© les contributeurs d’OpenStreetMap',
+	'mountain.scene.by': 'Relief : IGN',
+	'mountain.scene.osm': '© contributeurs OpenStreetMap',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
 	'near.title': 'Autour de moi',

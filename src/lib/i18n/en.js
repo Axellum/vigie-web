@@ -655,6 +655,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'sources.places': 'Places (search by name, borders)',
 	'sources.placesCredit':
 		"Names and positions of places: GeoNames (geonames.org), CC BY 4.0 licence. Localities, resorts and natural places of France: IGN, completion service of the Géoplateforme (data.geopf.fr), Licence Ouverte 2.0; the site's server sends it the text searched, nothing else. Borders: Natural Earth, public domain.",
+	'sources.mountains': 'Drawings of the mountains',
+	'sources.mountainsText':
+		'On the page of a few ski areas, the relief, the forest, the sun and the moon are where they really stand; the village is made up. The pale traces in the snow are ski runs, as a wink: nothing says that they are open. Relief, forest and waterfall: IGN (RGE ALTI, CoSIA and BD TOPO, Licence Ouverte 2.0), read in December 2026. Runs: © OpenStreetMap contributors (ODbL), December 2026.',
 	'sources.unavailable': 'The state of the sources could not be read.',
 	'about.title': 'About',
 	'about.description':
@@ -744,11 +747,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.scene.noWeather': 'Weather unavailable: the sky of the drawing says nothing of the weather.',
 	'mountain.scene.valley': 'valley',
 	'mountain.scene.at': 'at {alt}',
-	'mountain.scene.about':
-		'This is a drawing: the relief, the forest, the sun and the moon are where they really stand, the village is made up.',
-	'mountain.scene.runs': 'The pale traces are ski runs, as a wink: nothing here says that they are open.',
-	'mountain.scene.relief': 'Relief and forest: IGN',
-	'mountain.scene.runsBy': 'Runs:',
+	'mountain.scene.by': 'Relief: IGN',
 	'mountain.scene.osm': '© OpenStreetMap contributors',
 	'mountain.failed': 'The snow of the ski areas is not available at the moment.',
 	'nav.sky': 'Sky',
