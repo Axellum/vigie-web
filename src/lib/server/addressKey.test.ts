@@ -27,6 +27,8 @@ describe('addressKey', () => {
 		expect(addressKey('2001:db8:aa:1::1', 56)).toBe('2001:db8:aa:0::/56');
 		expect(addressKey('2001:db8:aa:ff::1', 56)).toBe('2001:db8:aa:0::/56');
 		expect(addressKey('2001:db8:aa:1ff::1', 56)).toBe('2001:db8:aa:100::/56');
+		expect(addressKey('2001:db8:aa:1ff::1', 48)).toBe('2001:db8:aa:0::/48');
+		expect(addressKey('203.0.113.7', 48)).toBe('203.0.113.7');
 		expect(addressKey('203.0.113.7', 56)).toBe('203.0.113.7');
 		expect(addressKey('::ffff:203.0.113.7', 56)).toBe('203.0.113.7');
 	});

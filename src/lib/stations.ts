@@ -1,7 +1,7 @@
 // The latest 6-minute observation of the nearest coastal Météo-France station (`GET /v1/surf/spots/{id}/station`).
 // Every figure comes from the API; missing values stay null, and fallback statuses are kept honestly.
 import { number } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang, phrase } from './i18n';
 import type { WindUnit } from './sea/choice';
 import { KMH_PER_KN, unitLabel } from './sea/units';
 
@@ -246,7 +246,7 @@ const WIND_MODELS_FR: Record<string, string> = {
 
 /** The forecast the station is compared with, in the reader's language when the API's words are known, else as the API gives them. */
 export function windModelLabel(lang: Lang, model: string): string {
-	return lang === 'fr' ? (WIND_MODELS_FR[model] ?? model) : model;
+	return lang === 'fr' ? (WIND_MODELS_FR[model] ?? model) : phrase(lang, model);
 }
 
 export function stationText(
@@ -254,7 +254,7 @@ export function stationText(
 	key: StationTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }

@@ -2,6 +2,7 @@
 	import Credits from './Credits.svelte';
 	import { calendarDay, number, clockOf } from '#lib/format.js';
 	import { translator, type Key, type Lang } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
 	import {
 		decodeHorizonB64,
 		difficultyColor,
@@ -475,7 +476,7 @@
 							x={horizonSvg.padL + horizonSvg.plotW * 0.75}
 							y={horizonSvg.h - 3}
 							text-anchor="middle"
-							class="axis-lbl">{lang === 'fr' ? 'O' : 'W'}</text
+							class="axis-lbl">{CARDINALS[lang][3]}</text
 						>
 						<text
 							x={horizonSvg.padL + horizonSvg.plotW}

@@ -12,13 +12,14 @@
 // alert, which matches nothing in notify.ts, kept only for its alerts on criteria (the rain soon, rainAlerts.ts).
 // A device the app has not shown for 60 days is forgotten with its places (cleanUp).
 import { randomUUID } from 'node:crypto';
-import type { Lang } from '#lib/i18n.js';
+import { type Lang, asLang } from '#lib/i18n.js';
 import { cleanName } from '#lib/names.js';
 import type { Level } from '#lib/types.js';
 import { ALERT_KINDS, MAX_ZONES, MIN_LEVELS, roundKeptDeg, ZONE_RADII_KM } from '#lib/zones.js';
 import { digest, newSecret } from './accounts';
 import type { Query, Sql } from './db';
 import { fcmEnabled, isFcmToken, sendFcmDetailed, type DeliveryResult } from './fcm';
+import { NetworkCounts } from './networkCounts';
 import type { PushMessage } from './push';
 import { AddressLimits } from './signup';
 
@@ -33,11 +34,38 @@ export const PLACE_KINDS = ALERT_KINDS.filter((k) => k !== 'SOLAR_STORM');
 const HOUR_MS = 3_600_000;
 /** New devices: 30 an hour for an address (a family or a mobile network shares one). */
 export const registrations = new AddressLimits(30, HOUR_MS);
+
+/** New devices in 24 hours for a network address, and once half the places of the server are taken. */
+export const NEW_DEVICES_PER_DAY = 60;
+export const NEW_DEVICES_PER_DAY_HALF_FULL = 20;
+
+/** The new devices of the last 24 hours of each network address (`NetworkCounts`), in memory only. */
+export class NewDeviceShare {
+	private readonly networks: NetworkCounts;
+
+	constructor(now: () => number = Date.now) {
+		this.networks = new NetworkCounts(24 * HOUR_MS, now);
+	}
+
+	/** Counts one new device of `address` on a server that holds `held` of its `max`; false: its share is used up. */
+	take(address: string, held: number, max: number): boolean {
+		const part = held >= max / 2 ? NEW_DEVICES_PER_DAY_HALF_FULL : NEW_DEVICES_PER_DAY;
+		if (!this.networks.under(address, part)) return false;
+		this.networks.take(address);
+		return true;
+	}
+
+	/** Gives one back to `address`: the device was not kept, or it has just been removed, which frees a place. */
+	undo(address: string): void {
+		this.networks.undo(address);
+	}
+}
+export const newDevices = new NewDeviceShare();
 /** Test notifications: 10 an hour for a device. */
 export const tests = new AddressLimits(10, HOUR_MS);
 
 export class AppDeviceError extends Error {
-	constructor(public code: 'body' | 'token' | 'places' | 'full') {
+	constructor(public code: 'body' | 'token' | 'places' | 'full' | 'address') {
 		super(code);
 	}
 }
@@ -113,7 +141,7 @@ export function parseAppDevice(body: unknown): AppDeviceInput | AppDeviceError {
 	}
 	return {
 		token: o.token,
-		lang: o.lang === 'en' ? 'en' : 'fr',
+		lang: asLang(typeof o.lang === 'string' ? o.lang : null) ?? 'fr',
 		timeZone: validTimeZone(o.timeZone) ? o.timeZone : null,
 		quietHours: o.quietHours === true,
 		places
@@ -246,15 +274,22 @@ async function syncPlaces(tx: Query, deviceId: string, sent: AppPlace[]): Promis
 
 /**
  * A new device and its places; its secret, shown once. The same token registered again (the app lost its secret)
- * replaces the device it was. Throws AppDeviceError('full') when the server holds `max` devices already.
+ * replaces the device it was. Throws AppDeviceError('full') when the server holds `max` devices already, and
+ * AppDeviceError('address') when `admit`, asked for a device that replaces none with those held, says no.
  */
-export async function registerAppDevice(sql: Sql, input: AppDeviceInput, max: number): Promise<string> {
+export async function registerAppDevice(
+	sql: Sql,
+	input: AppDeviceInput,
+	max: number,
+	admit: (held: number) => boolean = () => true
+): Promise<string> {
 	const secret = newSecret();
 	await sql.begin(async (tx) => {
 		await tx.unsafe('select pg_advisory_xact_lock(20261123)');
-		await tx`delete from app_devices where fcm_token = ${input.token}`;
+		const replaced = await tx`delete from app_devices where fcm_token = ${input.token} returning id`;
 		const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from app_devices`;
 		if (n >= max) throw new AppDeviceError('full');
+		if (!replaced.length && !admit(n)) throw new AppDeviceError('address');
 		const id = randomUUID();
 		await tx`
 			insert into app_devices (id, secret_hash, fcm_token, lang, time_zone, quiet_hours)

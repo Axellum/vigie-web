@@ -2,7 +2,7 @@
 // page already has. The sentence is the site's own (the page says so); a warning keeps the issuer's word when
 // the issuer wrote one in the reader's language, else the site's label of its phenomenon. Pure functions.
 import { clock, dayWords, number } from './format';
-import { t, tOr, type Key, type Lang } from './i18n';
+import { t, tOr, type Key, type Lang, inLang, type BaseLang } from './i18n';
 import { rank } from './levels';
 import type { Profile } from './profiles';
 import type { Hazard, PointWeather, WarningSummary } from './types';
@@ -32,7 +32,7 @@ export interface SentenceInput {
 	units?: Units;
 }
 
-const FROM: Record<Lang, string[]> = {
+const FROM: Record<BaseLang, string[]> = {
 	fr: ['du nord', 'de nord-est', "d'est", 'de sud-est', 'du sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'],
 	en: [
 		'from the north',
@@ -49,7 +49,7 @@ const FROM: Record<Lang, string[]> = {
 /** Where a wind or a wave comes from, in words; null when unknown. */
 export function fromDirection(lang: Lang, degrees: number | null): string | null {
 	if (degrees == null) return null;
-	return FROM[lang][Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+	return inLang(lang, FROM)[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }
 
 /** The label of a warning in the reader's language: the issuer's word when it wrote one, else the site's. */

@@ -195,6 +195,12 @@ describe('the licence line of the API', () => {
 		);
 	});
 
+	it('says in French the IGN beside the bathing quality too', () => {
+		const ign = 'Licence Ouverte 2.0 (bathing quality; IGN, BD TOPO)';
+		expect(licenceText('fr', ign)).toBe('Licence Ouverte 2.0 (qualité des baignades ; IGN, BD TOPO)');
+		expect(licenceText('en', ign)).toBe(ign);
+	});
+
 	it('is the API’s own line in English', () => {
 		expect(licenceText('en', api)).toBe(api);
 	});

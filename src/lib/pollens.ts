@@ -1,7 +1,7 @@
 // European pollen concentrations (`GET /v1/pollens`, CAMS Europe through Open-Meteo Air Quality).
 // The API gives grains per cubic metre and nothing else: no health threshold is invented here either, the figures are
 // shown as they are, with the species that leads. Outside Europe the API answers `outside_coverage` and nothing shows.
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 
 export const POLLEN_SPECIES = ['alder', 'birch', 'grass', 'mugwort', 'olive', 'ragweed'] as const;
 export type PollenSpecies = (typeof POLLEN_SPECIES)[number];
@@ -138,7 +138,7 @@ export function pollenText(
 	key: PollenTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }

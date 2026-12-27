@@ -25,6 +25,7 @@
 	} from '#lib/surf.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import type { Lang } from '#lib/i18n.js';
+	import { CARDINALS, LOCALE } from '#lib/langRules.js';
 
 	let {
 		lang,
@@ -57,7 +58,7 @@
 	// A height of the tide with its sign, none for one written 0 (-0.004 m is « 0,00 m », never « −0,00 m »).
 	const signed = (v: number) => {
 		const r = rounded(v, 2);
-		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
+		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 	};
 	const dot = (parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ');
 	const swellOf = (sw: SurfHour['swell'], digits = 1) =>
@@ -196,7 +197,7 @@
 				{#each f.spot.openWaterSectors ?? [] as [a, b] (`${a}-${b}`)}
 					<path d={sector(a, b)} class="open" />
 				{/each}
-				{#each lang === 'fr' ? ['N', 'E', 'S', 'O'] : ['N', 'E', 'S', 'W'] as l, i (l)}
+				{#each CARDINALS[lang] as l, i (l)}
 					{@const [lx, ly] = tip(i * 90, R + 0.5)}
 					<text x={lx} y={ly + 3.5} class="card">{l}</text>
 				{/each}

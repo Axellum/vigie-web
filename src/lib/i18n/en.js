@@ -33,7 +33,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'theme.light': 'Light',
 	'theme.dark': 'Dark',
 	'theme.system': 'System',
-	'lang.switch': 'Français',
 	'level.RED': 'Red',
 	'level.ORANGE': 'Orange',
 	'level.YELLOW': 'Yellow',
@@ -777,9 +776,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.weatherFineAllQuarter':
 		'Read at the point {lat}, {lon} (about 1 km) at {time}: hour by hour the rain, the temperature, the wind and the gusts (about 1.5 km fine over 2 days, coarser after). Only the chance of rain, the UV and the days after the fourth stay on a cell of about 5 km.',
 	'near.weatherBudget':
-		"Weather by place is paused: the site's share of the day's shared quota is used up. It comes back on its own.",
+		"Weather by place is paused: the day's share of requests is used up. It comes back on its own.",
 	'near.weatherFailed': 'The weather of this place could not be loaded.',
-	'near.weatherStale': 'Older data than usual: the source did not answer.',
+	'near.weatherStale': 'Older data than usual.',
 	'near.sentenceNote': 'Sentence worked out by Vigie from the lines below.',
 	'near.hazardsFailed': 'The hazards around this place could not be read.',
 	'near.seaFailed': 'The conditions at sea could not be read.',

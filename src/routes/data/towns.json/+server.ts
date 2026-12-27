@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * (about 5 km) they fall in, in the order asked, its weather now, the rain of the hour, the coming hours and days. The page sends
  * the positions already on the grid; the server rounds them again and drops the repeats.
  */
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const values = url.searchParams.getAll('at');
 	if (values.length < 1 || values.length > TOWNS_PER_REQUEST) error(400, `1 to ${TOWNS_PER_REQUEST} places`);
 	const cells = new Map<string, { lat: number; lon: number }>();
@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		cells.set(cellKey({ lat, lon }), snapToGrid({ lat, lon }));
 	}
 	try {
-		const answer = await getTowns([...cells.values()]);
+		const answer = await getTowns([...cells.values()], getClientAddress());
 		// A part not read, or the share of the day used up, is asked again soon; a whole answer is kept as a point's.
 		const whole = !answer.paused && answer.towns.every((t) => t.weather);
 		return json(answer, {

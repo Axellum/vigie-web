@@ -6,7 +6,8 @@
 // INSEE's, read from geo.api.gouv.fr, Licence Ouverte 2.0, in `data/martinique-communes.json`). Pure functions: no network.
 import { dayWords } from './format';
 import type { Box } from './geo';
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
+import { decimal, LOCALE } from './langRules';
 import { distanceKm, WEATHER_CELL_HALF_DEG, type Place } from './near';
 import CENTRES from './data/martinique-communes.json';
 
@@ -193,7 +194,7 @@ export function ppmShown(lang: Lang, site: SargassumSite | null): string {
 	if (!raw) return '';
 	const below = raw.startsWith('<');
 	const figure = (below ? raw.slice(1) : raw).trim();
-	return `${below ? '< ' : ''}${lang === 'fr' ? figure.replace('.', ',') : figure}`;
+	return `${below ? '< ' : ''}${decimal(lang, figure)}`;
 }
 
 /** The day of the bulletin, inside a sentence: « dimanche 29 novembre », "Sun 29 November". */
@@ -202,7 +203,7 @@ export function bulletinDay(lang: Lang, iso: string | null): string {
 	if (!m) return '';
 	const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 	if (lang === 'fr') return dayWords(lang, at, 'UTC');
-	return new Intl.DateTimeFormat('en-GB', {
+	return new Intl.DateTimeFormat(LOCALE[lang], {
 		weekday: 'short',
 		day: 'numeric',
 		month: 'long',
@@ -212,7 +213,7 @@ export function bulletinDay(lang: Lang, iso: string | null): string {
 
 /** "au Robert", "à La Trinité", "aux Anses-d'Arlet", "à Sainte-Anne"; the name alone in English. */
 export function atCommune(lang: Lang, name: string): string {
-	if (lang === 'en') return name;
+	if (lang !== 'fr') return name;
 	if (name.startsWith('Le ')) return `au ${name.slice(3)}`;
 	if (name.startsWith('Les ')) return `aux ${name.slice(4)}`;
 	return `à ${name}`;
@@ -322,7 +323,7 @@ export function sargassumText(
 	key: SargassumTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }
@@ -334,7 +335,7 @@ export function levelLabel(lang: Lang, l: SargassumLevel | null): string {
 /** « du dimanche 29 novembre » / « of Sun 29 November » after the word « bulletin », or nothing when the day is unknown. */
 export function bulletinOfDay(lang: Lang, iso: string | null): string {
 	const day = bulletinDay(lang, iso);
-	return day ? (lang === 'fr' ? ` du ${day}` : ` of ${day}`) : '';
+	return day ? ` ${inLang(lang, { fr: 'du {day}', en: 'of {day}' }).replace('{day}', day)}` : '';
 }
 
 /** A list of names: "A", "A et B", "A, B et C"; past `max`, "A, B, C et 2 autres communes". */
@@ -377,7 +378,7 @@ export function placeLine(
 	);
 	const [before, after] = sargassumText(lang, 'summary', { where }).split('{level}');
 	const word = levelLabel(lang, top);
-	const first = lang === 'en' && !before ? word[0].toUpperCase() + word.slice(1) : word;
+	const first = lang !== 'fr' && !before ? word[0].toUpperCase() + word.slice(1) : word;
 	return {
 		text: lead + before + first + after,
 		parts: [lead + before, first, after],
