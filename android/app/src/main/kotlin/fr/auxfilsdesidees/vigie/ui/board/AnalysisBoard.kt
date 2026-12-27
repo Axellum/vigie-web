@@ -94,7 +94,7 @@ internal object AnalysisBoard {
    * What this phone kept of the announcements against what the station measured, on the last seven days published; or why there is no
    * answer. A missing day is a « ? », and is never counted as right.
    */
-  fun wasRight(recent: ClimateRecent, announced: Map<String, Double>, p: PointNow, now: Long): WeekAnswer {
+  fun wasRight(recent: ClimateRecent, announced: Map<String, Double>, p: PointNow, now: Long, here: Boolean = false): WeekAnswer {
     val silent = NoWeek(noRecentDay().why)
     val none = NoWeek(Lang.pick("aucune station comparable assez près", "no comparable station near enough"))
     if (recent.status == "no_recent_data") return silent
@@ -115,13 +115,19 @@ internal object AnalysisBoard {
       }
     val known = days.count { it.right != null }
     val right = days.count { it.right == true }
-    if (known == 0) return NoWeek(Lang.pick("première réponse dans deux jours, puis une par jour où Vigie est lue", "the first answer comes in two days, then one for each day Vigie is read"), yet = true)
+    if (known == 0) {
+      val soon =
+        // « Here » moves with the phone, and what was kept of the place left goes away.
+        if (here) Lang.pick("première réponse après deux jours au même endroit, puis une par jour où Vigie est lue", "the first answer comes after two days in the same place, then one for each day Vigie is read")
+        else Lang.pick("première réponse sous deux jours, puis une par jour où Vigie est lue", "the first answer comes within two days, then one for each day Vigie is read")
+      return NoWeek(soon, yet = true)
+    }
     val near = Units.gap(RIGHT_C)
     val note = Lang.pick("Raison, c’est à $near près, au plus chaud du jour. Mesuré à $name, à ${far(km)}.", "Right means within $near, at the warmest of the day. Measured at $name, ${far(km)} away.")
     val missing = if (known < WEEK_DAYS) Lang.pick(" « ? » : prévision pas gardée, ou pas de mesure.", " \"?\": forecast not kept, or no measure.") else ""
     val (from, to) = LocalDate.ofEpochDay(span.first).dayOfMonth to LocalDate.ofEpochDay(span.last).dayOfMonth
     return Week(
-      if (known == WEEK_DAYS) Lang.pick("$right jours sur 7", "$right days out of 7") else Lang.pick("Raison $right fois sur $known", "Right $right out of $known"),
+      if (known == WEEK_DAYS && right > 1) Lang.pick("$right jours sur 7", "$right days out of 7") else Lang.pick("Raison $right fois sur $known", "Right $right out of $known"),
       days,
       note + missing,
       Lang.pick(

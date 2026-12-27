@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
@@ -23,26 +24,36 @@ class Announced(private val shelf: Shelf) {
     val today = LocalDate.ofEpochDay(Math.floorDiv(point.serverUtc + point.utcOffsetS, 86_400L))
     val next = today.plusDays(1).toString()
     val warmest = point.days.firstOrNull { it.date == next }?.tmaxC ?: return
-    val oldest = today.minusDays(KEPT_DAYS).toString()
-    val all = read(place).toMutableMap()
-    all[height] = all[height].orEmpty() + (next to warmest)
-    val recent = all.mapValues { (_, days) -> days.filterKeys { it >= oldest } }.filterValues { it.isNotEmpty() }
-    val text = buildJsonObject { recent.forEach { (h, days) -> put(h, buildJsonObject { days.forEach { (date, c) -> put(date, c) } }) } }
-    shelf.write(cellOf(place), text.toString())
+    // The app and its widgets read at the same time: two heights of one cell are not to overwrite each other.
+    synchronized(LOCK) {
+      val name = cellOf(place)
+      val all = read(name).toMutableMap()
+      all[height] = all[height].orEmpty() + (next to warmest)
+      write(name, all, today)
+    }
   }
 
   /** The warmest announced for this place, by date. */
-  fun at(place: Place, point: PointNow): Map<String, Double> = heightOf(point)?.let { read(place)[it] }.orEmpty()
+  fun at(place: Place, point: PointNow): Map<String, Double> = heightOf(point)?.let { read(cellOf(place))[it] }.orEmpty()
 
-  /** What was announced for the places no longer followed goes away. */
-  fun keepOnly(places: List<Place>) {
+  /** What was announced for the places no longer followed goes away, and the days gone by at the others, read again or not. */
+  fun keepOnly(places: List<Place>, today: LocalDate = LocalDate.now(ZoneOffset.UTC)) {
     val kept = places.map(::cellOf).toSet()
-    shelf.names().filter { it !in kept }.forEach(shelf::delete)
+    synchronized(LOCK) { shelf.names().forEach { if (it in kept) write(it, read(it), today) else shelf.delete(it) } }
   }
 
-  private fun read(place: Place): Map<String, Map<String, Double>> =
+  /** Writes what is kept without the days gone by, and nothing at all once none is left. */
+  private fun write(name: String, all: Map<String, Map<String, Double>>, today: LocalDate) {
+    val oldest = today.minusDays(KEPT_DAYS).toString()
+    val recent = all.mapValues { (_, days) -> days.filterKeys { it >= oldest } }.filterValues { it.isNotEmpty() }
+    if (recent.isEmpty()) return shelf.delete(name)
+    val text = buildJsonObject { recent.forEach { (h, days) -> put(h, buildJsonObject { days.forEach { (date, c) -> put(date, c) } }) } }
+    shelf.write(name, text.toString())
+  }
+
+  private fun read(name: String): Map<String, Map<String, Double>> =
     try {
-      (shelf.read(cellOf(place))?.let(Json::parseToJsonElement) as? JsonObject)
+      (shelf.read(name)?.let(Json::parseToJsonElement) as? JsonObject)
         .orEmpty()
         .mapValues { (_, days) -> (days as? JsonObject).orEmpty().mapNotNull { (date, c) -> (c as? JsonPrimitive)?.doubleOrNull?.let { date to it } }.toMap() }
     } catch (err: Exception) {
@@ -50,6 +61,8 @@ class Announced(private val shelf: Shelf) {
     }
 
   private companion object {
+    val LOCK = Any()
+
     /** The seven days shown end four days ago at the latest (`AnalysisBoard`). */
     const val KEPT_DAYS = 11L
     const val HEIGHT_STEP_M = 50

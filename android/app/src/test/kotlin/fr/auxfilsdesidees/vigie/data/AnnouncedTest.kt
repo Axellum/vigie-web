@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,8 +72,13 @@ class AnnouncedTest {
   @Test
   fun `the announcements of a place let go go with it, and a broken file reads as none`() {
     kept.keep(place, read("2026-12-20", 11.0, 14.0))
-    kept.keepOnly(listOf(place.copy(lat = 43.66)))
+    val today = LocalDate.parse("2026-12-27")
+    kept.keepOnly(listOf(place.copy(lat = 43.66)), today)
     assertEquals(1, shelf.names().size)
+    // A place still followed but not read again keeps nothing past some ten days.
+    kept.keepOnly(listOf(place), today.plusDays(10))
+    assertTrue(shelf.names().isEmpty())
+    kept.keep(place, read("2026-12-20", 11.0, 14.0))
     kept.keepOnly(emptyList())
     assertTrue(shelf.names().isEmpty())
     shelf.write("43.65_-1.45", "nonsense")

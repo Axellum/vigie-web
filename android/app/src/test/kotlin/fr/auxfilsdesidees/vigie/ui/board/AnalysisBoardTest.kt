@@ -160,6 +160,8 @@ class AnalysisBoardTest {
   fun `seven answers are needed to say seven days out of seven`() {
     val full = judged(hossegor, announced) as AnalysisBoard.Week
     assertEquals("7 jours sur 7", full.said)
+    val far = judged(hossegor, announced.mapValues { it.value + 10 }) as AnalysisBoard.Week
+    assertEquals("Raison 0 fois sur 7", far.said)
     assertEquals("Raison, c’est à 2° près, au plus chaud du jour. Mesuré à Soorts-Hossegor, à 1,5${nb}km.", full.note)
     assertEquals(listOf("Sam", "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven"), full.days.map { it.name })
     val some = judged(hossegor, announced - "2026-12-22" - "2026-12-20" + ("2026-12-24" to 17.0)) as AnalysisBoard.Week
@@ -181,6 +183,11 @@ class AnalysisBoardTest {
   fun `no answer yet is not no answer here`() {
     val soon = judged(hossegor, emptyMap()) as AnalysisBoard.NoWeek
     assertTrue(soon.yet)
+    assertEquals("première réponse sous deux jours, puis une par jour où Vigie est lue", soon.why)
+    // « Here » moves with the phone, and its announcements stay with the place left: no date is promised.
+    val here = AnalysisBoard.wasRight(hossegor.recent, emptyMap(), hossegor.point, now, here = true) as AnalysisBoard.NoWeek
+    assertTrue(here.yet)
+    assertTrue(here.why.startsWith("première réponse après deux jours au même endroit"))
     val never = judged(gourette, announced) as AnalysisBoard.NoWeek
     assertTrue(!never.yet)
     assertEquals("aucune station comparable assez près", never.why)

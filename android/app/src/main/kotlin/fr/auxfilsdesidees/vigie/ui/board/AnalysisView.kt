@@ -65,14 +65,14 @@ private const val W = 316f
 
 /** The view; [figures] draws what the station gives of the month, shown when the reader unfolds it. */
 @Composable
-internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, recentFailed: Boolean, announced: Map<String, Double>, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
+internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, recentFailed: Boolean, announced: Map<String, Double>, here: Boolean, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     AnalysisBoard.twoDays(point, now)?.let { c ->
       val d = AnalysisBoard.days(c)
       Tile(Lang.pick("Aujourd’hui et hier", "Today and yesterday"), d.said, AnalysisBoard.daysNote(), pal) { DaysDrawing(d, pal) }
     }
     val judged = Lang.pick("Et hier, Vigie avait raison ?", "And yesterday, was Vigie right?")
-    when (val week = recent?.let { AnalysisBoard.wasRight(it, announced, point, now) }) {
+    when (val week = recent?.let { AnalysisBoard.wasRight(it, announced, point, now, here) }) {
       is AnalysisBoard.Week -> Tile(judged, week.said, week.note, pal) { WeekDrawing(week, pal) }
       is AnalysisBoard.NoWeek -> Tile(judged, if (week.yet) Lang.pick("Pas encore de réponse", "No answer yet") else Lang.pick("Pas de réponse ici", "No answer here"), week.why, pal) {}
       null -> if (recentFailed) Tile(judged, null, Lang.pick("Les mesures des derniers jours n’ont pas pu être lues.", "The measures of the last days could not be read."), pal) {}
