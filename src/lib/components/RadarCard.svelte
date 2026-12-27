@@ -62,6 +62,7 @@
 			aria-label={tr('radar.title')}
 			data-testid="radar-card"
 			data-kind={frame?.kind}
+			data-playing={radar.playing ? '' : undefined}
 			bind:offsetHeight={height}
 		>
 			<div class="head">

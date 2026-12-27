@@ -10,6 +10,7 @@ import {
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
+import { tideWindow } from '#lib/sea/beachBoard.js';
 import type { SurfForecast } from '#lib/surf.js';
 import type { TideCurve } from '#lib/tides.js';
 import type { PageServerLoad } from './$types';
@@ -25,7 +26,7 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 }
 
 // The forecast of one spot for the next three days, as the API worked it out; 404 for a spot the API does not know.
-// Beside it, the tide of the spot over two days (its highs, lows and coefficients, for the loupe of the day), the verdicts
+// Beside it, the tide of the spot over whole days, from the midnight that starts the first one (its highs, lows and coefficients, for the loupe of the day), the verdicts
 // for surf, kite, boat and shore fishing and the nearest wave buoy: if the verdicts or the tide do not answer,
 // the page keeps its forecast and says so, and is kept one minute only so that the next visit asks again.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
@@ -55,7 +56,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			settled(getSurfBuoys()),
 			settled(getSpotStation(params.id)),
 			// A tide the API cannot give leaves the loupe to the tide of the forecast's hours.
-			settled(getTides(forecast.spot.lat, forecast.spot.lon))
+			settled(getTides(forecast.spot.lat, forecast.spot.lon, tideWindow(forecast.hours)))
 		]);
 		reads.push(activities, buoys, stationRead, tideRead);
 		tides = tideRead?.value ?? null;

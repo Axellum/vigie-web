@@ -9,6 +9,7 @@ import {
 	cachesToDelete,
 	dataStrategy,
 	fallbackOnStatus,
+	freshPageRequest,
 	GATEWAY_COPY_MAX_AGE,
 	type ImageWorker,
 	imageStrategy,
@@ -608,4 +609,22 @@ it('keeps a tile computed between two radar images as an immutable one', () => {
 	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png')).toBe(true);
 	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png?x=1')).toBe(false);
 	expect(at('/data/radar/europe/computed/1000/1300/6/32/22.png')).toBe(false);
+});
+
+describe('freshPageRequest', () => {
+	/** A request as the browser makes it: a script cannot build one of the mode of a page. */
+	const asked = (mode: string, cache: RequestCache) =>
+		Object.defineProperty(new Request(`${ORIGIN}/sea`, { cache }), 'mode', { value: mode });
+
+	it('asks the network for a page the browser would take from its own cache, however old', () => {
+		const fresh = freshPageRequest(asked('navigate', 'force-cache'));
+		expect(fresh?.cache).toBe('no-cache');
+		expect(fresh?.url).toBe(`${ORIGIN}/sea`);
+	});
+
+	it('leaves any other request as it is', () => {
+		expect(freshPageRequest(asked('navigate', 'default'))).toBeNull();
+		expect(freshPageRequest(asked('navigate', 'reload'))).toBeNull();
+		expect(freshPageRequest(asked('cors', 'force-cache'))).toBeNull();
+	});
 });

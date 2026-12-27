@@ -16,6 +16,8 @@ const {
 } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf-8'));
 const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf-8'));
 // Toulouse, where VigiEau answered for some water types and not for groundwater (drought-toulouse.json).
+// Limoges, where VigiEau could not be read at all: the point says so without naming a water type, /v1/drought answers 503.
+const nearLimoges = (lat, lon) => Math.abs(lat - 45.83) < 0.1 && Math.abs(lon - 1.26) < 0.1;
 const nearToulouse = (lat, lon) => Math.abs(lat - 43.6) < 0.3 && Math.abs(lon - 1.44) < 0.3;
 // The nodes of the cells of Briançon (in the Queyras, its node in the Thabor) and of Halluin (its node in Belgium for the borders):
 // asked with `cell`, the API answers for the regions of the cell and the French part of it (vigie-api ADR 0092).
@@ -133,6 +135,13 @@ const today = new Set([
 	'tv-activities-hossegor.json',
 	'tv-tides-hossegor.json'
 ]);
+
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+function tideKey(q) {
+	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
+	return index[`/v1/tides${from}`] ? from : at;
+}
 
 // Moves every `*_utc` time of an answer by `shift` seconds, the lists of times (`step_end_utc`) too.
 function moved(value, shift) {
@@ -1069,9 +1078,7 @@ const answer = (req, res) => {
 				url.searchParams.get('lon') === '-1.45'
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
-				(url.pathname === '/v1/tides'
-					? `?lat=${url.searchParams.get('lat')}&lon=${url.searchParams.get('lon')}`
-					: '');
+				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
 	// Pollen in Europe, the natural disasters and the climate normals of France and the avalanche bulletin around Davos: one recorded answer each,
 	// whatever the position inside; outside, the empty answer the API gives (index.json says where they come from).
 	const extra = {
@@ -1193,6 +1200,11 @@ const answer = (req, res) => {
 		const lat = Number(url.searchParams.get('lat'));
 		const lon = Number(url.searchParams.get('lon'));
 		const inFr = lat >= 41 && lat <= 51.5 && lon >= -5.5 && lon <= 10;
+		if (nearLimoges(lat, lon)) {
+			res.writeHead(503, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ detail: 'VigiEau unavailable' }));
+			return;
+		}
 		res.writeHead(200, { 'content-type': 'application/json' });
 		if (nearToulouse(lat, lon)) {
 			res.end(readFileSync(join(dir, index['/v1/drought?toulouse'])));
@@ -1396,6 +1408,18 @@ const answer = (req, res) => {
 				availability: d.availability,
 				as_of: d.as_of,
 				attribution: d.attribution
+			};
+		}
+		if (nearLimoges(lat, lon)) {
+			body.drought = {
+				status: 'unavailable',
+				max_level: null,
+				restrictions_in_force: null,
+				department: null,
+				zones: [],
+				availability: {},
+				as_of: null,
+				attribution: read(index['/v1/drought?toulouse']).attribution
 			};
 		}
 		// At the node of Halluin's cell, asked with `cell`, the summary of the answer read on the French part of the cell.

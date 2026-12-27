@@ -155,6 +155,14 @@ describe('a reading that failed shows without opening its row', () => {
 		expect(row(place(), 'sky', { status: 'error' })?.tone).toBe('failed');
 	});
 
+	it('a drought that could not be read at all is said not known, never free of restrictions nor left out', () => {
+		const pointDrought = { status: 'unavailable', maxLevel: null, availability: {} };
+		expect(row(place({ hasDrought: true, pointDrought }), 'drought')).toMatchObject({
+			text: 'inconnue',
+			tone: 'failed'
+		});
+	});
+
 	it('a water type that could not be read is never shown as free of restrictions', () => {
 		const pointDrought = {
 			status: 'confirmed_none',

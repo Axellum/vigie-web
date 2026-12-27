@@ -55,7 +55,7 @@ function state() {
 		served: [],
 		uncovered: []
 	}));
-	ps.borders = bordersJson as unknown as Borders;
+	ps.around.give(bordersJson as unknown as Borders);
 	return { ps, input };
 }
 const row = (ps: PlaceState, id: string) =>
@@ -131,9 +131,9 @@ describe('the sea at a beach', () => {
 
 	it('asks for the list when the borders cannot be read: the place may be in France', async () => {
 		const { ps, input } = await withSea();
-		ps.borders = null as unknown as Borders;
-		ps.bordersFailed = true;
+		ps.around.give(null);
 		input.place = LAKE;
+		await ps.loadBorders(() => Promise.reject(new Error('the file is gone')));
 		expect([ps.shore, ps.tideShown]).toEqual(['loading', null]);
 		await ps.askShores();
 		expect(ps.shore).toBe('calm');

@@ -44,7 +44,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -169,8 +168,9 @@ fun SeaBoardView(
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
-                val made = SeaBoard.parts(beach, at, offsetS, if (wide) (w - 28) / 2 else w)
-                SurfView(page, null, w, wide, pal, { made?.let { PartsView(it, pal) } }) { profile = it }
+                var detail by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+                val made = SeaBoard.parts(beach, at, offsetS)
+                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal) } }) { profile = it }
               }
               "wind" -> {
                 val hours = ribbon?.hours ?: emptyList()
@@ -178,11 +178,11 @@ fun SeaBoardView(
                 WindView(page, knots, w, pal, null, activities, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
               }
               else -> {
-                // What the sea is made of stands in for the activities, at the height of their rows, when a tile asks for it.
-                val parts = SeaBoard.parts(beach, at, offsetS, w, SeaBoard.partsHeight(beach))
+                // What the sea is made of stands in for the activities, at the height of their rows at least, when a tile asks for it.
+                val parts = SeaBoard.parts(beach, at, offsetS)
                 var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
                 TilesView(beach, at, offsetS, w, pal, parts != null, open && parts != null) { open = !open }
-                if (open && parts != null) PartsView(parts, pal) { open = false } else activities()
+                if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false } else activities()
               }
             }
           }
@@ -471,68 +471,6 @@ private fun Strip(strip: List<String?>, pal: BoardPalette, modifier: Modifier) {
     strip.forEachIndexed { i, tone ->
       drawRoundRect(if (tone != null) pal.of(tone) else pal.rule, Offset(i * (cw + k), 0f), androidx.compose.ui.geometry.Size(cw, size.height), androidx.compose.ui.geometry.CornerRadius(2 * k))
     }
-  }
-}
-
-// ------------------------------------------------------------------------------------------------ what the sea is made of
-
-/**
- * What the sea is made of (the card's `beachParts`): its title with « Activités › » to go back, the rose (each part a line
- * towards where it goes, as long as it is high) beside the three rows, in the height of the activities, and a line of note.
- */
-@Composable
-internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, onBack: (() -> Unit)? = null) {
-  val measurer = rememberTextMeasurer()
-  // In the place of the activities, their height; on the Surf tab (no height asked), the rose's side, three rows at least.
-  val bodyH = if (p.bodyH > 0) p.bodyH else max(p.s, 138f)
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(p.title, pal) {
-      if (onBack != null) Text(
-        SeaBoard.activitiesBack(),
-        color = pal.accent,
-        fontSize = fs(11f),
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onBack).padding(start = 10.dp),
-      )
-    }
-    Row(Modifier.fillMaxWidth().height(bodyH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Canvas(Modifier.size(p.s.dp).semantics { contentDescription = p.title }) {
-        val k = density
-        val o = Offset(p.s / 2 * k, p.s / 2 * k)
-        drawCircle(pal.rule, p.r * k, o, style = Stroke(1.2f * k))
-        drawCircle(pal.rule, p.r / 2 * k, o, style = Stroke(1f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * k, 3 * k))))
-        p.letters.forEach { l -> baseline(measurer, l.text, l.x, l.y, 10f, pal.t3, "middle", FontWeight.Medium) }
-        p.parts.forEach { part ->
-          val x = part.x ?: return@forEach
-          val y = part.y ?: return@forEach
-          val c = pal.of(part.tone)
-          drawLine(c, o, Offset(x * k, y * k), strokeWidth = 5 * k, cap = StrokeCap.Round)
-          drawCircle(c, 5 * k, Offset(x * k, y * k))
-        }
-      }
-      Column(Modifier.weight(1f)) {
-        p.parts.forEachIndexed { i, part ->
-          Row(
-            Modifier.fillMaxWidth().height((bodyH / 3).dp).then(if (i > 0) Modifier.drawTopRule(pal.rule) else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Box(Modifier.size(10.dp).background(if (part.none) pal.rule else pal.of(part.tone), CircleShape))
-            Column(Modifier.weight(1f)) {
-              Text(part.name, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
-              Text(part.kind, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-              if (part.value.isNotEmpty()) Text(part.value, color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
-              if (part.right.isNotEmpty()) Text(part.right, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 1.2.em)
-            }
-          }
-        }
-      }
-    }
-    Text(p.note, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = if (p.bodyH > 0) 1 else 3, overflow = TextOverflow.Ellipsis)
   }
 }
 

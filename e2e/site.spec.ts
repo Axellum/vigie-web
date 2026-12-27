@@ -1615,7 +1615,7 @@ test('where VigiEau answers for some water types only, the place tells them one 
 	await expect(card.getByTestId('drought-unavailable-for')).toHaveText(
 		'Indisponible pour : eaux souterraines (nappes). Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.'
 	);
-	await expect(card.getByText(/La disponibilité VigiEau est incomplète/)).toHaveCount(0);
+	await expect(card.getByText(/VigiEau n’a pas répondu/)).toHaveCount(0);
 	await expect(
 		card.getByText('Aucune zone de restriction sécheresse active signalée par VigiEau ici.')
 	).toHaveCount(0);
@@ -1634,6 +1634,28 @@ test('where VigiEau answers for some water types only, the place tells them one 
 		'Unavailable for: groundwater (aquifers). For this water type, no restriction shown does not guarantee none applies.'
 	);
 	expect(errors).toEqual([]);
+});
+
+test('a drought VigiEau could not be read for is said not known, in one line and in the panel', async ({
+	page
+}) => {
+	// Limoges (e2e/mock-api.mjs): /v1/point says `unavailable` without naming a water type, /v1/drought answers 503.
+	await page.goto('/?lang=fr#45.83,1.26,50');
+	await expect(page.getByTestId('drought-summary')).toHaveText('Sécheresse (VigiEau) : inconnue', {
+		timeout: 15_000
+	});
+	await page.goto('/near?lang=fr#45.83,1.26,50');
+	await expect(row(page, 'drought')).toContainText('inconnue', { timeout: 15_000 });
+	const card = await openRow(page, 'drought');
+	await expect(
+		card.getByText(
+			'VigiEau n’a pas répondu, ou n’a pas tout publié pour ce lieu. Des restrictions d’eau sont possibles.'
+		)
+	).toBeVisible();
+	await expect(card.locator('a[href="https://vigieau.gouv.fr/"]')).toBeVisible();
+	await expect(card.getByText(/[Aa]ucune (zone de )?restriction/)).toHaveCount(0);
+	await page.goto('/near?lang=en#45.83,1.26,50');
+	await expect(row(page, 'drought')).toContainText('not known', { timeout: 15_000 });
 });
 
 test('an active wildfire alert renders near_places fire items and the FIRMS disclaimer', async ({ page }) => {
@@ -1781,6 +1803,28 @@ test('a search in French puts the places of France first, one in English does no
 	await page.goto('/near');
 	await page.locator('#place-search').fill('Valence');
 	await expect(page.locator('.search .results li').first()).toContainText('France');
+});
+
+test('the page About says where the source code is, in French and in English', async ({ page }) => {
+	// The licence of the code (AGPL, section 13): whoever uses the site is offered its source.
+	for (const [path, site, api, weather] of [
+		['/about', "le site et l'appli", "l'API", 'la météo et le radar'],
+		['/about?lang=en', 'the site and the app', 'the API', 'the weather and the radar']
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('link', { name: site, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-web'
+		);
+		await expect(page.getByRole('link', { name: api, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-api'
+		);
+		await expect(page.getByRole('link', { name: weather, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-meteo'
+		);
+	}
 });
 
 test('every page has one same small link to the sources, says once that Vigie is not official, and /sources holds the credits', async ({
