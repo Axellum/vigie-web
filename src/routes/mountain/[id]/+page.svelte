@@ -742,6 +742,13 @@
 		transform: translateY(4px);
 		color: var(--muted);
 	}
+	/* A phone whose text is twice as large: on two lines rather than past the edge. */
+	@media (max-width: 280px) {
+		.band-lab {
+			right: 0;
+			white-space: normal;
+		}
+	}
 	.bra-main {
 		display: flex;
 		gap: 16px;

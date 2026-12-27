@@ -30,6 +30,12 @@
 	.access {
 		white-space: nowrap;
 	}
+	/* A phone whose text is twice as large. */
+	@media (max-width: 280px) {
+		.access {
+			white-space: normal;
+		}
+	}
 	.i {
 		display: inline-grid;
 		place-items: center;

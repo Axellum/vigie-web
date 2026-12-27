@@ -891,7 +891,13 @@
 	.answer p,
 	.where p,
 	.links p {
-		margin: 4px 0;
+		margin: 5px 0;
+	}
+	/* 24 px high for a finger, the lines where they were. */
+	.links a {
+		display: inline-block;
+		padding-block: 4px;
+		margin-block: -4px;
 	}
 	.where .btn {
 		min-height: 44px;
