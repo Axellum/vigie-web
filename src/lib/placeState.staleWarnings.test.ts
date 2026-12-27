@@ -33,7 +33,7 @@ function state(place: Place) {
 		uncovered: [],
 		compact: false
 	}));
-	ps.borders = borders;
+	ps.around.give(borders);
 	return ps;
 }
 

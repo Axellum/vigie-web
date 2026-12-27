@@ -70,7 +70,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
   simplified coast leaves it outside, like the API's margins) and the hazards within the radius. Which country
   the place is in comes from simplified borders (`src/lib/data/borders.json`, every country of the API's
-  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli, loaded with the first place). Only the weather and the name of a position need the server: the page sends the position rounded to the API's
+  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli). A place loads those of its area
+  only, one of about twenty (`src/lib/borderAreas.ts`; 15 kB for metropolitan France and Corsica), which give the same answers as the
+  whole file; the area is chosen by the node of the place's cell, never by the place, and a page that does not send that node
+  (the followed places of the map) reads the whole file. Only the weather and the name of a position need the server: the page sends the position rounded to the API's
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
   the API (`docs/configuration.md`, "Weather by place"). Whether the place is at a beach that
   does not face the open sea, where the waves and the tide of the cell do not hold, is looked for in the browser too, in one list of the
@@ -183,7 +186,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Service worker** (`src/service-worker/index.ts`; how each request is answered is in `src/lib/swRoutes.ts`, tested).
   It keeps the site's own files at its install, except those most visits never use, kept once a page asks for them: the
   Home Assistant card of the widgets, the WOFF fallbacks of the fonts, and what the pages only import on demand, such as
-  the detailed borders of a place (`precachePlan` in `src/lib/swCache.ts`, from the client build's manifest). It also keeps
+  the detailed borders around a place (`precachePlan` in `src/lib/swCache.ts`, from the client build's manifest). It also keeps
   the files of the base map whose address changes with their content
   (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
   version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
@@ -217,6 +220,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/transform.ts`                                     | API answers to the site's models (pure functions, tested).                                                                                                                                                        |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`            | The boxes of every country the API has a border for (Natural Earth, public domain, by `scripts/build-countries.mjs`; run it again when the API's borders change).                                                 |
 | `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`; France's land borders: IGN, Licence Ouverte 2.0).                    |
+| `src/lib/borderAreas.ts`, `src/lib/data/border-areas/`     | The borders of each area of the world, cut from `borders.json` without changing an answer by `scripts/build-border-areas.mjs`; run it again after `build-countries.mjs`.                                          |
 | `src/lib/worldTints.ts`, `src/lib/data/world-borders.json` | The countries of the home map at world scale, in the colour of their highest warning (from `/v1/events`); borders simplified further by `scripts/build-world-borders.mjs`.                                        |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`               | Near me: the place in one sentence, and the order of the cards for each profile.                                                                                                                                  |
 | `src/lib/events.ts`                                        | The world in events (`/v1/events`, compact, read by the server every 5 min and served old while read again): titles, the sentence.                                                                                |
