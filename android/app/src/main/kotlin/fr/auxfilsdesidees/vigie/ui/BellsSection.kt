@@ -51,6 +51,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications.Muted
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -154,25 +155,30 @@ private val CHOICES =
 @Composable
 internal fun NotificationsSection(bells: BellsUi, belled: Int, denied: Boolean, onTest: () -> Unit) {
   val context = LocalContext.current
-  var allowed by remember { mutableStateOf(VigieNotifications.allowed(context)) }
-  // Back from Android's settings: the permission may have changed there.
+  var muted by remember { mutableStateOf(VigieNotifications.muted(context)) }
+  // Back from Android's settings: the permission, or the switch of a category, may have changed there.
   LifecycleResumeEffect(Unit) {
-    allowed = VigieNotifications.allowed(context)
+    muted = VigieNotifications.muted(context)
     onPauseOrDispose {}
   }
   Section(stringResource(R.string.notify_header))
   Glass {
     val state = bells.state
     when {
-      !allowed && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
+      muted == Muted.All && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
       belled == 0 -> Line(stringResource(R.string.notify_none), VigieColors.Text2)
-      !allowed -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
+      muted == Muted.All -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
       bells.busy -> Line(stringResource(R.string.notify_busy), VigieColors.Text2)
       state is BellState.Failed -> Line(state.message, VigieColors.Warning)
       else -> Line(pluralStringResource(R.plurals.notify_on, belled, belled), VigieColors.Text)
     }
+    // One category off: the line above stays true for the other one.
+    if (belled > 0 && muted == Muted.Red) Line(stringResource(R.string.notify_red_off), VigieColors.Warning)
+    if (belled > 0 && muted == Muted.Others) Line(stringResource(R.string.notify_others_off), VigieColors.Warning)
     when (val note = bells.test) {
-      TestNote.Sent -> Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+      TestNote.Sent ->
+        if (muted.hidesTest) Line(stringResource(R.string.notify_test_hidden), VigieColors.Warning)
+        else Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
       TestNote.NotSent -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
       TestNote.Forgotten -> Line(stringResource(R.string.notify_test_forgotten), VigieColors.Text2)
       is TestNote.Failed -> Line(note.message, VigieColors.Warning)

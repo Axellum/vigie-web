@@ -75,6 +75,36 @@ object VigieNotifications {
         PackageManager.PERMISSION_GRANTED
   }
 
+  /** What Android keeps from the person: nothing, all of it, or one of the two categories, each with its own switch there. */
+  enum class Muted {
+    None,
+    All,
+    Red,
+    Others;
+
+    /** Whether the test, which comes in [CHANNEL_ALERTS], is not shown. */
+    val hidesTest: Boolean
+      get() = this == All || this == Others
+  }
+
+  /** The decision of [muted]: is the app [allowed] to notify, is the category of the red alerts off, is the other one off. */
+  fun mutedOf(allowed: Boolean, redOff: Boolean, othersOff: Boolean): Muted =
+    when {
+      !allowed || (redOff && othersOff) -> Muted.All
+      redOff -> Muted.Red
+      othersOff -> Muted.Others
+      else -> Muted.None
+    }
+
+  /** What Android does not show of the app's notifications. A category that was not made yet is not off. */
+  fun muted(context: Context): Muted {
+    fun off(channel: String): Boolean =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)?.importance ==
+          NotificationManager.IMPORTANCE_NONE
+    return mutedOf(allowed(context), off(CHANNEL_RED), off(CHANNEL_ALERTS))
+  }
+
   /** Makes the two categories (Android 8 and later); making them again changes nothing the person set. */
   fun makeChannels(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
