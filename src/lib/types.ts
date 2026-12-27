@@ -287,6 +287,17 @@ export interface PointWeather {
 		heavyNightMm?: number | null;
 	}[];
 	/**
+	 * The warmest hour of today against that of yesterday, 8:00 to 20:00 at the place, when the API finds the difference worth a
+	 * mention (`compared_with_yesterday`, ADR 0141 of vigie-api): both from the same models, neither measured. Null otherwise.
+	 */
+	yesterday?: {
+		/** 20:00 of the day compared (UTC seconds): not to be said from then on. */
+		untilUtc: number;
+		todayMaxC: number;
+		yesterdayMaxC: number;
+		differenceC: number;
+	} | null;
+	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
 	 * vigie-api). The tiles of a radar frame the API may name (`radar_tile_url_template`) are not used (their terms).
 	 */

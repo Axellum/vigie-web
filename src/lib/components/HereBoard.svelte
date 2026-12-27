@@ -7,6 +7,7 @@
 	import { sourceName } from '#lib/sourceNames.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import Yesterday from '#lib/components/Yesterday.svelte';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
@@ -157,6 +158,7 @@
 							)}{/if}</span
 					>
 				{/if}
+				<Yesterday {lang} weather={w} {f} part="line" />
 				<!-- The line of today with something of it known only: never its word alone. -->
 				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
 					<span
@@ -171,6 +173,7 @@
 				{/if}
 			</div>
 		</div>
+		<Yesterday {lang} weather={w} {f} part="why" />
 		<FogLine {lang} weather={w} place={s.place} />
 
 		{#if w.provider || w.stale}

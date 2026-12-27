@@ -1285,6 +1285,22 @@ const answer = (req, res) => {
 					attribution: 'Source: Météo-France, observations infrahoraires 6 min (Licence Ouverte 2.0)'
 				}
 			};
+		// Troyes (a place no other test asks for): the point recorded at Chamonix, with a day made up 6 °C cooler than yesterday, compared
+		// until 5 hours after the answer (vigie-api ADR 0141; e2e/yesterday.spec.ts). No recorded answer compares the two days.
+		if (Math.abs(lat - 48.3) < 0.01 && Math.abs(lon - 4.1) < 0.01) {
+			const point = read('point-chamonix.json');
+			body = {
+				...point,
+				compared_with_yesterday: {
+					date: point.daily[0].date,
+					until_utc: point.server_utc + 5 * 3600,
+					today_max_c: 2.1,
+					yesterday_max_c: 8.3,
+					difference_c: -6.2,
+					notable: true
+				}
+			};
+		}
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.

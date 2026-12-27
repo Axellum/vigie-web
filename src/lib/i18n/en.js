@@ -766,6 +766,13 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'w.now': 'Now',
 	'w.fog': 'Fog measured {km} km away, at {time}',
 	'w.fogNear': 'Fog measured less than 1 km away, at {time}',
+	'w.yesterdayMore': '{n}° warmer than yesterday',
+	'w.yesterdayLess': '{n}° cooler than yesterday',
+	'w.yesterdayWhy':
+		'At the warmest, between 8:00 and 20:00: {today}° today, {yesterday}° yesterday. Two calculations for the same place, not two measurements.',
+	'w.yesterdayHide': 'Stop showing this',
+	'w.yesterdayHidden': 'Comparison with yesterday hidden.',
+	'w.yesterdayShow': 'Compare with yesterday',
 	'w.feels': 'feels like {t}',
 	'w.wind': 'Wind',
 	'w.gust': 'gusts {v}',

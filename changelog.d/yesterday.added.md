@@ -1,0 +1,1 @@
+- **Today against yesterday.** The home page and the panel of a place say « 6° de moins qu'hier » when the warmest hour of the day, 8:00 to 20:00, is at least 3 °C away from yesterday's. A touch explains it, and hides it for good if you wish. Nothing is said when the difference is small, when a day is not fully known, nor after 20:00.

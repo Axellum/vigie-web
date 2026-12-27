@@ -514,6 +514,20 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
+/** Today against yesterday, when the API calls the difference worth a mention and gives every figure of it. */
+function yesterdayOf(raw: unknown): PointWeather['yesterday'] {
+	const y = raw == null ? null : obj(raw);
+	if (y?.notable !== true) return null;
+	const [untilUtc, todayMaxC, yesterdayMaxC, differenceC] = [
+		num(y.until_utc),
+		num(y.today_max_c),
+		num(y.yesterday_max_c),
+		num(y.difference_c)
+	];
+	if (untilUtc == null || todayMaxC == null || yesterdayMaxC == null || !differenceC) return null;
+	return { untilUtc, todayMaxC, yesterdayMaxC, differenceC };
+}
+
 /** Whether the river model gives a flow, or gives none of its three figures; false when all it gives is 0. */
 function hasFlow(river: Record<string, unknown>): boolean {
 	const flows = [river.river_discharge_m3s, river.river_discharge_mean_m3s, river.river_discharge_max_m3s]
@@ -583,6 +597,7 @@ export function pointFromApi(body: unknown): PointWeather {
 				}
 			];
 		}),
+		yesterday: yesterdayOf(p.compared_with_yesterday),
 		rain: rain && {
 			stepMinutes: num(rain.interval_minutes),
 			mmPerStep: numList(rain.mm_per_step),

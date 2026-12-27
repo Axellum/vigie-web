@@ -777,6 +777,13 @@ export default {
 	'w.now': 'Maintenant',
 	'w.fog': 'Brouillard mesuré à {km} km, à {time}',
 	'w.fogNear': 'Brouillard mesuré à moins de 1 km, à {time}',
+	'w.yesterdayMore': '{n}° de plus qu’hier',
+	'w.yesterdayLess': '{n}° de moins qu’hier',
+	'w.yesterdayWhy':
+		'Au plus chaud, entre 8 h et 20 h : {today}° aujourd’hui, {yesterday}° hier. Deux calculs pour le même endroit, pas deux mesures.',
+	'w.yesterdayHide': 'Ne plus afficher',
+	'w.yesterdayHidden': 'Comparaison avec hier masquée.',
+	'w.yesterdayShow': 'Comparer à hier',
 	'w.feels': 'ressenti {t}',
 	'w.wind': 'Vent',
 	'w.gust': 'rafales {v}',
