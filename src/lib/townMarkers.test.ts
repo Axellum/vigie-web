@@ -1,3 +1,4 @@
+import type { Map as MlMap } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
 	bandWidth,
@@ -8,6 +9,8 @@ import {
 	pillHtml,
 	pillWidth,
 	placesInView,
+	TownMarkers,
+	type OtherNames,
 	type Ranked,
 	type TownPill
 } from './townMarkers';
@@ -223,5 +226,74 @@ describe('the wind of a pill', () => {
 		// Under the first step, the colour of the text of the pill.
 		expect(inkOf(pillHtml(pill(19), P, 'fr'))).toBe(P.t2);
 		expect(pillHtml(pill(null), P, 'fr')).not.toContain('class="wd"');
+	});
+});
+
+describe('the names of the base map beside those the pills write', () => {
+	type Label = { name: string; lat: number; lon: number; class?: string; 'name:fr'?: string };
+	/** The labels of the base map left out once the pills of the sea are drawn, 1 px for 0.001°, among those of the tiles read. */
+	function hidden(sea: Partial<OtherNames>, tiles: Label[], lang: 'fr' | 'en' = 'fr'): string[] {
+		let filter: unknown = null;
+		const map = {
+			getStyle: () => ({
+				layers: [{ id: 'label_town', type: 'symbol', source: 'base', 'source-layer': 'place' }]
+			}),
+			getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }),
+			getZoom: () => 10,
+			getFilter: () => null,
+			setFilter: (_: string, f: unknown) => (filter = f),
+			project: ([lon, lat]: [number, number]) => ({
+				x: 500 + (lon + 1.4) * 1000,
+				y: 400 - (lat - 43.7) * 1000
+			}),
+			querySourceFeatures: () =>
+				tiles.map(({ lat, lon, ...p }) => ({
+					properties: { class: 'village', ...p },
+					geometry: { type: 'Point', coordinates: [lon, lat] }
+				}))
+		};
+		new TownMarkers(map as unknown as MlMap, {} as never, { hover() {}, pick() {} }).draw(
+			[],
+			lang,
+			'light',
+			[],
+			{ boxes: [], names: [], ...sea }
+		);
+		return filter ? (filter as [string, [string, unknown, [string, string[]]]])[1][2][1] : [];
+	}
+	const pill = { name: 'Soorts-Hossegor', lat: 43.66, lon: -1.44, town: true };
+
+	it('leaves out that of the same place, however far on screen from its pill', () => {
+		// 60 px beside, no box over it.
+		expect(hidden({ places: [pill] }, [{ name: 'Soorts-Hossegor', lat: 43.66, lon: -1.38 }])).toEqual([
+			'Soorts-Hossegor'
+		]);
+		expect(hidden({ places: [pill] }, [{ name: 'Hossegor', lat: 43.66, lon: -1.4 }])).toEqual(['Hossegor']);
+	});
+
+	it('keeps the other names, and that of a place of the same name elsewhere', () => {
+		expect(
+			hidden({ places: [pill] }, [
+				{ name: 'Angresse', lat: 43.66, lon: -1.38 },
+				{ name: 'Hossegor', lat: 43.8, lon: -1.3 }
+			])
+		).toEqual([]);
+	});
+
+	it('takes a beach by its whole name only: it is not the town its name begins or ends with', () => {
+		const beach = { name: 'Plage de Penhors', lat: 43.66, lon: -1.44, town: false };
+		expect(
+			hidden({ places: [beach] }, [
+				{ name: 'Penhors', lat: 43.66, lon: -1.42 },
+				{ name: 'Plage de Penhors', lat: 43.66, lon: -1.41, class: 'hamlet' }
+			])
+		).toEqual(['Plage de Penhors']);
+	});
+
+	it('knows the name the map writes in the language of the page, and leaves out the one of its tiles', () => {
+		const bruges = { name: 'Brugge', 'name:fr': 'Bruges', lat: 43.66, lon: -1.4 };
+		const written = { name: 'Bruges', lat: 43.66, lon: -1.44, town: true };
+		expect(hidden({ places: [written] }, [bruges])).toEqual(['Brugge']);
+		expect(hidden({ places: [written] }, [bruges], 'en')).toEqual([]);
 	});
 });

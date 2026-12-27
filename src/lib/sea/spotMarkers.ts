@@ -8,7 +8,7 @@ import { sameKeptSpot } from '../followed';
 import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { sameName } from '../places';
-import { STAR_MARK, type TownPill } from '../townMarkers';
+import { STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
 import type { SeaPin } from './map';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
 import { spotPillHtml, spotPillLabel, spotPillParts, spotPillSize } from './spotPill';
@@ -61,6 +61,17 @@ export const isKept = (
 		);
 	});
 
+/** How far a mark of this radius goes, from a point of the screen, to stand at the end of a pill's name where it would cover the pill. */
+export function besideName(
+	[pill, name]: readonly SpotBox[],
+	x: number,
+	y: number,
+	r: number
+): [number, number] {
+	const covers = [pill, name].some((b) => x + r > b[0] && x - r < b[2] && y + r > b[1] && y - r < b[3]);
+	return covers ? [name[2] + r + 2 - x, (name[1] + name[3]) / 2 - y] : [0, 0];
+}
+
 export class SpotMarkers {
 	#markers = new Map<string, { marker: Marker; el: HTMLButtonElement; key: string }>();
 	#pins: readonly SeaPin[] | null = null;
@@ -69,6 +80,8 @@ export class SpotMarkers {
 	#items: SpotItem[] = [];
 	#shown: SpotItem[] = [];
 	#kept = new Set<string>();
+	/** The names the pills drawn write, and where, with the room of each pill and of its name. */
+	names: (WrittenName & { boxes: SpotBox[] })[] = [];
 
 	constructor(
 		private readonly map: MlMap,
@@ -162,6 +175,13 @@ export class SpotMarkers {
 			.filter((p) => !p.item.place && p.item.id === chosen)
 			.flatMap((p) => spotPillParts(p.item, p.box));
 		this.#shown = placed.map((p) => p.item);
+		this.names = placed.map(({ item: s, box }) => ({
+			name: keptBy.get(s.id)?.name ?? s.name,
+			lat: s.lat,
+			lon: s.lon,
+			town: s.place,
+			boxes: spotPillParts(s, box)
+		}));
 		const wanted = new Map(this.#shown.map((s) => [s.id, s]));
 		for (const [id, m] of this.#markers) {
 			if (wanted.has(id)) continue;
@@ -214,6 +234,7 @@ export class SpotMarkers {
 		this.#markers.clear();
 		this.boxes = [];
 		this.chosenBoxes = [];
+		this.names = [];
 		this.#shown = [];
 		this.#kept.clear();
 	}

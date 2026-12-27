@@ -1,0 +1,75 @@
+import { expect, test, type Page } from './test';
+
+// A place has its name once on the map: the pill of its beaches writes it, and the base map's label of it goes. That label comes with
+// the tiles, after the map has stopped: on the sea page, which has no weather of the towns, nothing took it out then, and
+// "Vieux-Boucau-les-Bains" was written over itself. The tiles are the recorded ones (e2e/basemap-tiles.ts), the beaches those of
+// fixtures/surf-overview.json, two of them at Vieux-Boucau.
+
+test.use({ serviceWorkers: 'block' });
+
+const PLACE = 'Vieux-Boucau-les-Bains';
+type Handle = {
+	vigieMap: {
+		jumpTo(o: object): void;
+		getStyle(): { layers: { id: string; type: string; source: string; 'source-layer'?: string }[] };
+		isSourceLoaded(id: string): boolean;
+		queryRenderedFeatures(o: object): { properties: Record<string, string> }[];
+	};
+};
+const jump = (page: Page, zoom: number) =>
+	page.evaluate(
+		(z) => (window as unknown as Handle).vigieMap.jumpTo({ center: [-1.36, 43.76], zoom: z }),
+		zoom
+	);
+
+/** The names the base map draws once its tiles are there, and those of them a pill writes too. */
+const names = (page: Page) =>
+	page.evaluate(() => {
+		const map = (window as unknown as Handle).vigieMap;
+		const layers = map.getStyle().layers.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place');
+		const base = map.isSourceLoaded(layers[0].source)
+			? map
+					.queryRenderedFeatures({ layers: layers.map((l) => l.id) })
+					.map((f) => f.properties['name:fr'] || f.properties['name:latin'] || f.properties.name)
+			: [];
+		const pills = [...document.querySelectorAll('[data-testid="sea-pin"] .nm')].map((e) => e.textContent);
+		return { drawn: base.length > 0, twice: base.filter((n) => pills.includes(n)) };
+	});
+
+for (const theme of ['light', 'dark'] as const)
+	test(`the pill of the beaches of a place writes its name, the base map does not again (${theme})`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ colorScheme: theme });
+		await page.goto('/sea/surf');
+		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+		for (const zoom of [10, 11, 10.4]) {
+			await jump(page, zoom);
+			await expect(page.getByTestId('sea-pin').filter({ hasText: PLACE })).toHaveCount(1);
+			await expect.poll(() => names(page), { timeout: 15_000 }).toEqual({ drawn: true, twice: [] });
+		}
+	});
+
+test('a place kept there, without the weather of the towns, is a mark beside the name of the pill, not a second name', async ({
+	page
+}) => {
+	await page.addInitScript((name) => {
+		const kept = [{ name, lat: 43.788, lon: -1.402, radiusKm: 50, profile: null }];
+		localStorage.setItem('vigie-places', JSON.stringify(kept));
+		localStorage.setItem('vigie-beaches-map', JSON.stringify({ on: true }));
+		localStorage.setItem('vigie-towns-map', JSON.stringify({ on: false }));
+	}, PLACE);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+	await jump(page, 10);
+	const pill = page.getByTestId('sea-pin').filter({ hasText: PLACE });
+	await expect(pill).toHaveCount(1);
+	const mark = page.getByTestId('kept-pin');
+	await expect(mark).toHaveAccessibleName(new RegExp(`^Lieu gardé\\s: ${PLACE}$`));
+	await expect(mark).toHaveText('');
+	await expect.poll(() => names(page), { timeout: 15_000 }).toEqual({ drawn: true, twice: [] });
+	const [m, n] = [(await mark.boundingBox())!, (await pill.locator('.nm').boundingBox())!];
+	expect(m.x >= n.x + n.width || m.x + m.width <= n.x || m.y >= n.y + n.height || m.y + m.height <= n.y).toBe(
+		true
+	);
+});

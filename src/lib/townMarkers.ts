@@ -8,8 +8,10 @@
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
-import { withKept, type KeptPlace, type OwnPlace } from './keptPlaces';
+import { SAME_NAME_KM, withKept, type KeptPlace, type OwnPlace } from './keptPlaces';
+import { distanceKm } from './near';
 import type { SnowMark, TideMark } from './placeMarks';
+import { fold, sameName } from './places';
 import type { TownPlace, TownPlaceKind } from './townPlaces';
 import type { TownReading } from './townWeather';
 import { rainShown, TOWNS_IN_VIEW } from './townWeather';
@@ -169,6 +171,25 @@ function pillSize(t: TownInView | TownPill): { w: number; h: number } {
 	};
 }
 
+/** A name a pill writes: that of a town (`town`), which the base map may write longer or shorter, or of a beach, which is not its town. */
+export interface WrittenName {
+	name: string;
+	lat: number;
+	lon: number;
+	town: boolean;
+}
+/** Whether a name at a point is one already written: that of the same place. */
+export const isWritten = (w: WrittenName, name: string, at: { lat: number; lon: number }): boolean =>
+	distanceKm(w, at) <= SAME_NAME_KM && (w.town ? sameName(name, w.name) : fold(name) === fold(w.name));
+/** What the map writes beside the towns: the pills of the beaches of the sea, the pins of the kept places. */
+export interface OtherNames {
+	boxes: Box[];
+	/** Names of the base map to take out, as its tiles write them. */
+	names: string[];
+	/** The names written and where: the base map does not write that of the same place again, however far from the pill its label is. */
+	places?: readonly WrittenName[];
+}
+
 type Box = [number, number, number, number];
 const touch = (a: Box, b: Box) =>
 	a[0] < b[2] + PILL_GAP && b[0] < a[2] + PILL_GAP && a[1] < b[3] + PILL_GAP && b[1] < a[3] + PILL_GAP;
@@ -312,7 +333,7 @@ export class TownMarkers {
 		lang: Lang,
 		theme: 'light' | 'dark',
 		avoid: Box[] = [],
-		sea: { boxes: Box[]; names: string[] } = { boxes: [], names: [] }
+		sea: OtherNames = { boxes: [], names: [] }
 	): string[] {
 		const P = boardPalette(theme);
 		const list = pills ?? [];
@@ -388,15 +409,20 @@ export class TownMarkers {
 		this.#hideNames(
 			[...shown.map((s) => s.box), ...sea.boxes],
 			// A beach or a ski area has no name in the tiles: only the names its box covers are taken out.
-			[...shown.map((s) => s.town.raw).filter(Boolean), ...sea.names]
+			[...shown.map((s) => s.town.raw).filter(Boolean), ...sea.names],
+			sea.places ?? [],
+			lang
 		);
 		return shown.map((s) => s.town.id);
 	}
 
-	/** The names of the pills' towns, and of the places their boxes cover, taken out of the base map's labels. */
-	#hideNames(boxes: Box[], names: string[]) {
+	/**
+	 * The names of the pills' towns, of the places their boxes cover and of `places`, taken out of the base map's labels: of those in
+	 * the tiles read so far, so this is asked again once those of the view are there.
+	 */
+	#hideNames(boxes: Box[], names: string[], places: readonly WrittenName[], lang: Lang) {
 		const hidden = new Set(names);
-		if (boxes.length) {
+		if (boxes.length || places.length) {
 			const layers = this.#placeLayers();
 			const source = layers[0]?.source;
 			if (source)
@@ -404,6 +430,11 @@ export class TownMarkers {
 					const name = f.properties?.name;
 					if (typeof name !== 'string' || hidden.has(name) || f.geometry.type !== 'Point') continue;
 					const [lon, lat] = f.geometry.coordinates;
+					const written = [name, townOf(f.properties, [lon, lat], lang)?.name ?? name];
+					if (places.some((p) => written.some((n) => isWritten(p, n, { lat, lon })))) {
+						hidden.add(name);
+						continue;
+					}
 					const xy = this.map.project([lon, lat]);
 					const box = labelBox(xy.x, xy.y, name);
 					if (boxes.some((b) => touch(b, box))) hidden.add(name);
@@ -443,7 +474,7 @@ export class TownMarkers {
 		for (const m of this.#markers.values()) m.marker.remove();
 		this.#markers.clear();
 		this.kept.clear();
-		this.#hideNames([], []);
+		this.#hideNames([], [], [], 'en');
 	}
 }
 

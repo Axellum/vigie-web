@@ -3,7 +3,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotBox } from './spotLayout';
-import { isKept, SpotMarkers, type SpotPick } from './spotMarkers';
+import { besideName, isKept, SpotMarkers, type SpotPick } from './spotMarkers';
 import type { KeptPlace } from '../keptPlaces';
 
 // The order the pills are given their room in: the places kept, the cities, the beaches of the sea. A map and a page made of what the
@@ -158,6 +158,36 @@ describe('the pills of the beaches on a map', () => {
 		const n = draw(9.5, { own: [own(), other], ownBox: () => [400, 400, 600, 600] });
 		expect(names()).not.toContain('Capbreton');
 		expect(n.hides(own())).toBe(false);
+	});
+
+	it('tells the names it writes, and where: those of its pills, under the name of a place kept there', () => {
+		expect(draw(9.5).names).toMatchObject([
+			{ name: 'Capbreton', lat: 43.655, lon: -1.44, town: true },
+			{ name: 'Labenne', lat: 43.59, lon: -1.44, town: true }
+		]);
+		// Closer, a beach: its own name, which is not that of a town.
+		expect(draw(14).names).toContainEqual(
+			expect.objectContaining({ name: 'Plage centre', lat: 43.65, lon: -1.44, town: false })
+		);
+		const kept = own({ name: 'Capbreton, chez nous' });
+		const m = draw(9.5, { own: [kept] });
+		expect(m.names.map((n) => n.name)).toContain('Capbreton, chez nous');
+		m.clear();
+		expect(m.names).toEqual([]);
+	});
+
+	it('puts a mark that would cover a pill or its name at the end of that name, and leaves any other where it is', () => {
+		const [{ boxes }] = draw(9.5).names;
+		const [pill, name] = boxes;
+		expect(besideName(boxes, pill[0] - 12, pill[1], 11)).toEqual([0, 0]);
+		for (const [x, y] of [
+			[(pill[0] + pill[2]) / 2, pill[1] + 2],
+			[name[2] - 4, name[3] - 2]
+		]) {
+			const [dx, dy] = besideName(boxes, x, y, 11);
+			expect(x + dx - 11).toBe(name[2] + 2);
+			expect(y + dy).toBe((name[1] + name[3]) / 2);
+		}
 	});
 
 	it('leaves a city its room and its weather', () => {
