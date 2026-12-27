@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.PressureReading
 import fr.auxfilsdesidees.vigie.data.RainRate
 import java.util.Locale
 import kotlin.math.abs
@@ -27,10 +28,23 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
   /** Until when the rain is known by less than an hour: the nowcast, then AROME-PI. */
   private val fineEnd = maxOf(soonEnd, p.shortTerm?.let { s -> s.steps.lastOrNull { it.precipitation != null }?.let { it.timeUtc + s.intervalMinutes * 60L } } ?: 0L)
 
-  private fun hourOf(t: Long) = t - Math.floorMod(t, 3600L)
+  private val phase = TimeBar.phase(p)
+
+  /** The start of the hour [t] is in, as the answer counts them ([TimeBar.phase]). */
+  private fun hourOf(t: Long) = t - Math.floorMod(t - phase, 3600L)
 
   /** The step of `medium_hourly` nearest to [t], an hour and a half away at most. */
-  private fun medium(t: Long): HourWeather? = p.mediumHours.minByOrNull { abs(it.timeUtc - t) }?.takeIf { abs(it.timeUtc - t) <= 5400 }
+  private fun medium(t: Long): HourWeather? = p.mediumHours.minByOrNull { abs(it.timeUtc - t) }?.takeIf { abs(it.timeUtc - t) <= NEAR_S }
+
+  /** The value of `medium_hourly` at [t]: between the two steps around it, else that of the nearest. */
+  private fun medium(t: Long, value: (HourWeather) -> Double?): Double? {
+    val a = p.mediumHours.lastOrNull { it.timeUtc <= t }
+    val b = p.mediumHours.firstOrNull { it.timeUtc > t }
+    val x = a?.let(value)
+    val y = b?.let(value)
+    if (x == null || y == null || b.timeUtc - a.timeUtc > 2 * NEAR_S) return medium(t)?.let(value)
+    return x + (y - x) * (t - a.timeUtc) / (b.timeUtc - a.timeUtc)
+  }
 
   /** The value of an hour at [t]: between its two hours, or that of the hour under way. */
   private fun between(t: Long, value: (Long) -> Double?): Double? {
@@ -54,7 +68,8 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
     val chance = at?.rainProbabilityPct ?: step?.rainProbabilityPct
     val over = if (step != null) 3 else 1
     val s = slice(t)
-    val snow = (s?.kind ?: HomeBoard.wmoPrecip(at?.weatherCode ?: codes[h]?.code)) in HomeBoard.SNOWY
+    // A step of the nowcast has no kind: that of AROME-PI, else of the hour, as the tile of now says it.
+    val snow = (s?.kind ?: if (t < soonEnd) HomeBoard.kindAt(p, now, t) else HomeBoard.wmoPrecip(at?.weatherCode ?: codes[h]?.code)) in HomeBoard.SNOWY
     if (s != null && t < fineEnd) return Rain(s.wet, if (s.wet) s.shown else null, null, snow, chance.takeIf { t >= soonEnd }, over)
     val mm = at?.rainMm ?: codes[h]?.mm
     return Rain(mm?.let { it >= 0.1 }, null, mm, snow, chance, over)
@@ -62,7 +77,7 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
 
   /**
    * The weather code at [t]: that of its hour, set right by the rain where that is known by the minutes, so that the icon never rains
-   * over a quarter of an hour the nowcast says dry, nor shines under its shower.
+   * over a quarter of an hour the nowcast says dry, nor shines under its shower, nor rains where it snows.
    */
   private fun code(t: Long): Int? {
     val h = hourOf(t)
@@ -71,7 +86,7 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
     val r = rain(t)
     val falls = code in 51..86
     return when {
-      r.wet == true && !falls -> {
+      r.wet == true && (!falls || r.snow != (HomeBoard.wmoPrecip(code) in HomeBoard.SNOWY)) -> {
         (if (r.snow) 71 else 61) + 2 * RainRate.level(r.rate ?: 0.0).ordinal
       }
       r.wet == false && falls -> {
@@ -88,6 +103,19 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
   /** The day of `daily` that holds [t]. */
   private fun dayAt(t: Long) = HomeBoard.isoDay(HomeBoard.localDay(t, p.utcOffsetS)).let { iso -> p.days.firstOrNull { it.date.take(10) == iso } }
 
+  private fun isDay(t: Long): Boolean? = hours[hourOf(t)]?.isDay ?: if (p.lat != null && p.lon != null) HomeBoard.sunUp(p.lat, p.lon, t) else medium(t)?.isDay
+
+  /** The icon of the block of the weather at [t], for the column of that hour. */
+  fun icon(t: Long): String? = HomeBoard.atNight(HomeBoard.wmoKind(code(t)), isDay(t))
+
+  /** The pressures around [t], those read then those of the forecast, for its trend: 4 hours of them up to [t]. */
+  private fun pressures(t: Long): List<PressureReading> {
+    val read = p.pressureHistory.filter { it.timeUtc <= now }
+    val from = read.lastOrNull()?.timeUtc ?: Long.MIN_VALUE
+    val then = (p.hours + p.mediumHours).filter { it.timeUtc > from }.mapNotNull { h -> h.pressureHpa?.let { PressureReading(h.timeUtc, it) } }
+    return (read + then).filter { it.timeUtc in t - 4 * 3600..t }.sortedBy { it.timeUtc }
+  }
+
   /** The place as if [t] were now, for the blocks that draw now: only the values of that instant, the others null. */
   fun pointAt(t: Long): PointNow {
     val h = hourOf(t)
@@ -95,24 +123,24 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
     val step = if (at?.windKmh == null) medium(t) else null
     val day = dayAt(t)
     val whole = windOfDay(t)
-    val isDay = at?.isDay ?: if (p.lat != null && p.lon != null) HomeBoard.sunUp(p.lat, p.lon, t) else step?.isDay
     val code = code(t)
-    val stead = (at ?: HourWeather(h, null, null, null, null, null, code, null)).copy(timeUtc = h, isDay = isDay, gustKmh = null)
-    val dry = at?.tempC?.let { c -> at.dewPointC?.let { d -> humidity(c, d) } } ?: step?.tempC?.let { c -> step.dewPointC?.let { d -> humidity(c, d) } }
+    // Its start as [HomeBoard.currentHours] looks for it, also where the hours start at half past.
+    val stead = (at ?: HourWeather(h, null, null, null, null, null, code, null)).copy(timeUtc = maxOf(h, t - Math.floorMod(t, 3600L)), isDay = isDay(t), gustKmh = null)
+    val dry = at?.tempC?.let { c -> at.dewPointC?.let { d -> humidity(c, d) } } ?: medium(t) { it.tempC }?.let { c -> medium(t) { it.dewPointC }?.let { d -> humidity(c, d) } }
     return p.copy(
-      tempC = between(t) { hours[it]?.tempC ?: far(it) } ?: medium(t)?.tempC,
-      feelsLikeC = between(t) { hours[it]?.feelsLikeC } ?: medium(t)?.feelsLikeC,
-      windKmh = if (whole) day?.windMaxKmh else between(t) { hours[it]?.windKmh } ?: step?.windKmh,
-      gustKmh = if (whole) day?.gustMax else at?.gustKmh ?: step?.gustKmh,
+      tempC = between(t) { hours[it]?.tempC ?: far(it) } ?: medium(t) { it.tempC },
+      feelsLikeC = between(t) { hours[it]?.feelsLikeC } ?: medium(t) { it.feelsLikeC },
+      windKmh = if (whole) day?.windMaxKmh else between(t) { hours[it]?.windKmh } ?: medium(t) { it.windKmh },
+      gustKmh = if (whole) day?.gustMax else at?.gustKmh ?: medium(t) { it.gustKmh },
       windDeg = if (whole) day?.windDeg else at?.windDeg ?: step?.windDeg,
       weatherCode = code,
       humidityPct = dry,
-      pressureHpa = between(t) { hours[it]?.pressureHpa } ?: medium(t)?.pressureHpa,
+      pressureHpa = between(t) { hours[it]?.pressureHpa } ?: medium(t) { it.pressureHpa },
       uvIndex = at?.uvIndex,
-      aqiEu = p.airHours[h],
+      aqiEu = p.airHours[h] ?: p.airHours.entries.firstOrNull { it.key <= t && t < it.key + 3600 }?.value,
       days = listOfNotNull(day),
       hours = listOf(stead),
-      pressureHistory = emptyList(),
+      pressureHistory = pressures(t),
       shortTerm = null,
       rainSoon = null,
       measuredFog = null,
@@ -129,22 +157,6 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
     return HomeBoard.gauges(p, now).map { g ->
       val x = then[g.kind] ?: return@map HomeBoard.Gauge(g.kind, "–", "", none, "t2", Double.NaN)
       if (g.kind == HomeBoard.GaugeKind.Wind && windOfDay(t)) x.copy(sub = Lang.pick("max du jour", "day’s highest")) else x
-    }
-  }
-
-  /** The words of the rain at [t] (null: now) on the line read over the hours: « il pleut », « risque de pluie 12 % », « pluie 0,6 mm ». */
-  fun rainWords(t: Long?): String {
-    if (t == null && !stale && HomeBoard.nowcastFirst(p, now) == 0) {
-      return if (HomeBoard.kindAt(p, now, now) in HomeBoard.SNOWY) Lang.pick("il neige", "snowing") else Lang.pick("il pleut", "raining")
-    }
-    val r = rain(t ?: now)
-    val what = if (r.snow) Lang.pick("neige", "snow") else Lang.pick("pluie", "rain")
-    return when {
-      r.wet == true && r.rate != null -> "$what ${rateText(r.rate)}"
-      r.wet == true -> "$what ${HomeBoard.mmText(r.mm ?: 0.0)}"
-      r.chance != null -> chanceWords(r)
-      r.wet == false -> Lang.pick("pas de pluie", "no rain")
-      else -> Lang.pick("pluie : pas de prévision", "rain: no forecast")
     }
   }
 
@@ -191,20 +203,24 @@ internal class HomeReading(private val p: PointNow, val now: Long) {
     return RainAt(HomeBoard.RainTile(head, sub, bars, marks), bars.indexOfLast { it.at <= t }, storm)
   }
 
-  /** The bars around [t], 13 of [step] seconds: never before the one under way, never past the last known. */
+  /** The bars around [t], 13 of [step] seconds, each the mean rain of its whole time: never before the one under way, never past the last known. */
   private fun around(t: Long, step: Long): List<HomeBoard.Bar> {
-    val under = now - Math.floorMod(now, step)
-    val from = maxOf(under, t - Math.floorMod(t, step) - 6 * step)
+    val under = now - Math.floorMod(now - phase, step)
+    val from = maxOf(under, t - Math.floorMod(t - phase, step) - 6 * step)
     return (0 until 13).mapNotNull { i ->
       val a = from + i * step
-      val s = slice(maxOf(a, now)) ?: return@mapNotNull null
-      HomeBoard.Bar(s.shown, (step / 60).toInt(), true, a)
+      val mine = slices.mapNotNull { s -> (minOf(s.to, a + step) - maxOf(s.from, a)).takeIf { it > 0 }?.let { s.shown to it } }
+      if (mine.isEmpty()) return@mapNotNull null
+      HomeBoard.Bar(mine.sumOf { (r, d) -> r * d } / mine.sumOf { it.second }, (step / 60).toInt(), true, a)
     }
   }
 
   private fun rateText(r: Double): String = "${HomeBoard.fmt(r, if (r < 10) 1 else 0)}\u00A0mm/h"
 
   companion object {
+    /** How far a step of 3 hours may be from the instant it says, in seconds. */
+    const val NEAR_S = 5400L
+
     /** The relative humidity in % of an air at [t] °C whose dew point is [dew] (Magnus, the coefficients of Alduchov and Eskridge). */
     fun humidity(t: Double, dew: Double): Double {
       fun e(c: Double) = exp(17.625 * c / (243.04 + c))

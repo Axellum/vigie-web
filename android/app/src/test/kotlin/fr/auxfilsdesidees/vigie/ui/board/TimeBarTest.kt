@@ -42,13 +42,29 @@ class TimeBarTest {
   }
 
   @Test
-  fun `the notches only go forward, whatever the offset of the place`() {
-    for (offset in listOf(19_800, -14_400, 20_700, 0)) {
-      val n = TimeBar.notches(paris.copy(utcOffsetS = offset), now)
-      assertTrue(n.zipWithNext().all { (a, b) -> b.t > a.t })
-      // The days stay on whole hours, which the answer gives.
-      assertTrue(n.filter { it.range == TimeBar.Range.Days }.all { it.t % hour == 0L })
-    }
+  fun `at Delhi the notches stand on the hours of the place, half past those of UTC, which the answer gives`() {
+    val delhi = VigieParser.point(fixture("point_delhi_half_hour.json"))
+    val at = 1_797_947_691L // 19 h 24 at Delhi
+    assertEquals(1800L, TimeBar.phase(delhi))
+    val starts = delhi.tempHourly!!.let { s -> s.tempC.indices.map { s.startUtc + it * hour } }.toSet()
+    val n = TimeBar.notches(delhi, at)
+    assertTrue(n.zipWithNext().all { (a, b) -> b.t > a.t })
+    val hours = n.filter { it.range == TimeBar.Range.TwoDays || it.range == TimeBar.Range.Days }
+    assertTrue(hours.size > 60 && hours.all { it.t in starts })
+    assertTrue(n.filter { it.range == TimeBar.Range.Days }.all { (it.t + 19_800) % (3 * hour) == 0L })
+    assertEquals("Auj. · 20${nb}h", TimeBar.title(n.first { it.t in starts }.t, at, 19_800))
+    // The ruler marks the midnights of the place.
+    assertTrue(n.filter { it.range == TimeBar.Range.Days && TimeBar.marked(it, TimeBar.shift(delhi)) }.let { m -> m.isNotEmpty() && m.all { (it.t + 19_800) % day == 0L } })
+  }
+
+  @Test
+  fun `the bar goes as far as the steps of 3 hours that follow the hours, never over a hole`() {
+    val last = paris.hours.last().timeUtc
+    val near = paris.copy(tempHourly = null)
+    assertEquals(paris.mediumHours.last().timeUtc, TimeBar.end(near))
+    assertEquals(last, TimeBar.end(near.copy(mediumHours = near.mediumHours.drop(2))))
+    val r = HomeReading(near, now)
+    assertTrue(TimeBar.notches(near, now).drop(1).all { r.pointAt(it.t).tempC != null })
   }
 
   @Test
@@ -98,12 +114,12 @@ class TimeBarTest {
     assertEquals("relevé à 10${nb}h${nb}56", TimeBar.read(paris, now))
     assertTrue(TimeBar.read(paris, now + 5 * hour).startsWith("données de 10"))
     assertEquals("Auj. · 11${nb}h${nb}10", TimeBar.title(1_798_366_200L, now, 3600))
-    assertEquals("dans 14${nb}min · prévision", TimeBar.under(1_798_366_200L, now))
+    assertEquals("prévision · dans 14${nb}min", TimeBar.under(1_798_366_200L, now))
     assertEquals("Demain · 8${nb}h", TimeBar.title(1_798_441_200L, now, 3600))
-    assertEquals("dans 21${nb}h · prévision", TimeBar.under(1_798_441_200L, now))
+    assertEquals("prévision · dans 21${nb}h", TimeBar.under(1_798_441_200L, now))
     assertEquals("Mar${nb}29 · 15${nb}h", TimeBar.title(1_798_552_800L, now, 3600))
-    assertEquals("dans 2${nb}jours · prévision", TimeBar.under(1_798_552_800L, now))
-    assertEquals("dans 9${nb}jours · peu sûr", TimeBar.under(now + 9 * day, now))
+    assertEquals("prévision · dans 2${nb}jours", TimeBar.under(1_798_552_800L, now))
+    assertEquals("prévision peu sûre · 9${nb}j", TimeBar.under(now + 9 * day, now))
     assertEquals("14${nb}jours", TimeBar.name(TimeBar.Range.Days, notches, true))
   }
 

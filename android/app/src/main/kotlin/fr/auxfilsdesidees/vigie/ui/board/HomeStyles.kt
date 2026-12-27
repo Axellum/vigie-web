@@ -765,7 +765,7 @@ private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Floa
  * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
  */
 @Composable
-internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null, moment: HomeMoment? = null) {
+internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null, moment: HomeMoment? = null, reading: HomeReading? = null) {
   val p = remember(whole, now, look.hoursShown) { HomeBoard.firstHours(whole, now, look.hoursShown) }
   if (style == StripStyle.Sky) {
     val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
@@ -774,7 +774,11 @@ internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette,
       return
     }
   }
-  val strip = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
+  val hours = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
+  // The column of now, and that of the instant of the bar, have the icon of the block of the weather: one instant, one drawing. Told
+  // only when an icon differs from that of its hour, so that the strip is seldom drawn again.
+  val icons by remember(hours, p, now, moment, reading) { derivedStateOf { HomeBoard.iconsOfMoment(hours, p, now, moment?.at(now), reading) } }
+  val strip = remember(hours, icons) { if (icons.isEmpty()) hours else hours.copy(slots = hours.slots.mapIndexed { i, s -> if (i in icons) s.copy(kind = icons[i]) else s }) }
   val cw = w / strip.shown
   val measurer = rememberTextMeasurer()
   val link = remember(strip, now, cw, moment) { moment?.let { m -> StripLink.hours(m, now, strip.slots.map { it.ts }, { cw * it }, { cw }) } }

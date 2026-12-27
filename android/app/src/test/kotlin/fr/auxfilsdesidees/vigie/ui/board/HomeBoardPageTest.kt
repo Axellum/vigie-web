@@ -125,7 +125,7 @@ class HomeBoardPageTest {
     val g = HomeBoard.gauges(point(humidity = 78.0, pressure = 1018.0, aqi = 35.0, history = history), now)
     assertEquals(listOf(HomeBoard.GaugeKind.Wind, HomeBoard.GaugeKind.Pressure, HomeBoard.GaugeKind.Humidity, HomeBoard.GaugeKind.Air), g.map { it.kind })
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Wind, "20", " km/h", "O · raf. 40", "wind1", 20.0, 270.0), g[0])
-    assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Pressure, "1018$nb↗", "", "variable", "t2", 1018.0), g[1])
+    assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Pressure, "1018", "", "en hausse", "t2", 1018.0), g[1])
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Humidity, "78$nb%", "", "humide", "vent", 78.0), g[2])
     assertEquals(HomeBoard.Gauge(HomeBoard.GaugeKind.Air, "Assez bon", "", "air", "vert", 1.0), g[3])
   }

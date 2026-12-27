@@ -42,7 +42,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -126,11 +125,7 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
             HomeBlock.SkyBand -> SkyAt(p, now, w, pal, moment, reading)
             HomeBlock.RainHour -> RainOfMoment(p, now, w, pal, onRain, rainAlert, moment, reading)
             HomeBlock.Season -> SeasonAt(p, now, pal, moment)
-            HomeBlock.Hours ->
-              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (moment != null && reading != null) MomentLine(p, now, w, pal, moment, reading)
-                HoursBlock(p, now, w, pal, l.hours, l, onDay, moment)
-              }
+            HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay, moment, reading)
             HomeBlock.Days ->
               Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DaysBlock(p, now, w, pal, l.days, l, onDay, moment)
@@ -210,11 +205,11 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
 
 /**
  * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
- * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. [moment]: the
- * instant of the bar of time, which the clock then shows, in the yellow of the bar.
+ * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. It always says the time it is: the instant of the bar of
+ * time is written in the bar.
  */
 @Composable
-internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, moment: HomeMoment? = null) {
+internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
   val pal = BoardPalette.current
   val now by
     produceState(System.currentTimeMillis() / 1000) {
@@ -224,8 +219,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, moment: Home
         value = System.currentTimeMillis() / 1000
       }
     }
-  val at = moment?.at(now)
-  val c = HomeBoard.clock(at ?: now, offsetS)
+  val c = HomeBoard.clock(now, offsetS)
   val sup = fs(14f * 0.62f)
   // « 1er décembre », « December 1 » (the card's `clockTop`).
   val words = HomeBoard.clockDate(c)
@@ -237,7 +231,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, moment: Home
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
       c.time,
-      color = if (at == null) pal.text else pal.yellow,
+      color = pal.text,
       style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
       maxLines = 1,
     )
@@ -713,7 +707,7 @@ internal fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette, still: B
   Row(
     Modifier.fillMaxWidth()
       .background(if (neutral) Color.Transparent else col.copy(alpha = 0.2f), shape)
-      .then((if (neutral) pal.rule else col.copy(alpha = 0.65f)).let { c -> if (still) Modifier.dashedBorder(1.5.dp, c, 12.dp).alpha(PALE) else Modifier.border(1.5.dp, c, shape) })
+      .then((if (neutral) pal.rule else col.copy(alpha = 0.65f)).let { c -> if (still) Modifier.dashedBorder(1.5.dp, c, 12.dp) else Modifier.border(1.5.dp, c, shape) })
       .padding(horizontal = 12.dp, vertical = 7.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),

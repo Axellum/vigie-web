@@ -190,6 +190,7 @@ private fun Ruler(notches: List<TimeBar.Notch>, p: PointNow, now: Long, moment: 
   val weights = TimeBar.Range.entries.map { animateFloatAsState(if (it == wide) WIDE else 1f, if (Motion.off) snap() else tween(220), label = "stretch") }
   val gap = with(LocalDensity.current) { GAP.dp.toPx() }
   val measurer = rememberTextMeasurer()
+  val shift = remember(p) { TimeBar.shift(p) }
   val names = remember(notches) { TimeBar.Range.entries.map { r -> TimeBar.name(r, notches, false) to TimeBar.name(r, notches, true) } }
   val label = stringResource(R.string.time_label)
   val said = TimeBar.title(at, now, p.utcOffsetS) + ", " + if (at == null) TimeBar.read(p, now) else TimeBar.under(at, now)
@@ -242,7 +243,7 @@ private fun Ruler(notches: List<TimeBar.Notch>, p: PointNow, now: Long, moment: 
       drawRoundRect(if (on) pal.accent else pal.t4.copy(alpha = 0.55f), Offset(part.x0, mid - h / 2), Size(part.x1 - part.x0, h), CornerRadius(h / 2))
       if (on) {
         for (i in part.first..part.last) {
-          if (!TimeBar.marked(notches[i], p.utcOffsetS)) continue
+          if (!TimeBar.marked(notches[i], shift)) continue
           val x = part.xOf(i.toFloat())
           if (x - part.x0 > thick && part.x1 - x > thick) drawLine(INK.copy(alpha = 0.55f), Offset(x, mid - h * 0.3f), Offset(x, mid + h * 0.3f), 1.dp.toPx())
         }

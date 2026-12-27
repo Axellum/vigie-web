@@ -169,6 +169,10 @@ class HomeBoardTest {
     assertEquals("→", trend(1010.0, 1010.4))
     assertEquals("", trend(1010.0, 1012.5, age = 4 * 3600))
     assertEquals("", HomeBoard.pressureTrend(point(), now))
+    // Said by the gauge as a trend, never as « beau temps » while it rains; without a history, its unit alone.
+    fun word(old: Double, last: Double) = HomeBoard.pressureWord(point(pressure = listOf(PressureReading(now - 3 * 3600, old), PressureReading(now, last))), now)
+    assertEquals(listOf("en hausse", "en baisse", "stable"), listOf(word(1030.0, 1033.0), word(1033.0, 1030.0), word(1033.0, 1033.2)))
+    assertEquals("hPa", HomeBoard.pressureWord(point(), now))
   }
 
   @Test

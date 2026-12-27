@@ -278,6 +278,18 @@ object HomeBoard {
     return if (per3 >= 1) "↗" else if (per3 <= -1) "↘" else "→"
   }
 
+  /**
+   * The trend in words, those of the site and of the card; « hPa » without one. The words of a barometer (« beau temps » over 1020 hPa)
+   * are left out: a high pressure says nothing of the rain that falls now.
+   */
+  fun pressureWord(p: PointNow, now: Long): String =
+    when (pressureTrend(p, now)) {
+      "↗" -> Lang.pick("en hausse", "rising")
+      "↘" -> Lang.pick("en baisse", "falling")
+      "→" -> Lang.pick("stable", "steady")
+      else -> "hPa"
+    }
+
   /** The next sunrise and sunset to the minute, and whether the sun is up now; null without the point. */
   data class SunTimes(val up: Boolean, val rise: Long?, val set: Long?)
 
@@ -994,8 +1006,6 @@ object HomeBoard {
   // The bands of colour of the gauges, validated by the author (2026-12-01); the UV's are the WHO's, the air's the site's.
   val BARO_FROM = doubleArrayOf(990.0, 1005.0, 1020.0, 1035.0)
   val BARO_TONE = listOf("rouge", "pluie", "t2", "jaune", "orange")
-  private val BARO_WORD = listOf("tempête", "pluie", "variable", "beau temps", "très sec")
-  private val BARO_WORD_EN = listOf("stormy", "rain", "change", "fair", "very dry")
   private val HUM_FROM = doubleArrayOf(30.0, 60.0, 80.0)
   private val HUM_TONE = listOf("orange", "vert", "vent", "pluie")
   private val HUM_WORD = listOf("sec", "confort", "humide", "très humide")
@@ -1043,9 +1053,7 @@ object HomeBoard {
       out += Gauge(GaugeKind.Wind, Units.windFigure(v), " ${Units.windUnit()}", sub, windTone(v), v, p.windDeg)
     }
     p.pressureHpa?.let { v ->
-      val n = notch(BARO_FROM, v)
-      val tr = pressureTrend(p, now)
-      out += Gauge(GaugeKind.Pressure, if (tr.isEmpty()) fmt(v) else "${fmt(v)}$NBSP$tr", "", Lang.pick(BARO_WORD, BARO_WORD_EN)[n], BARO_TONE[n], v)
+      out += Gauge(GaugeKind.Pressure, fmt(v), "", pressureWord(p, now), BARO_TONE[notch(BARO_FROM, v)], v)
     }
     p.humidityPct?.let { v ->
       val n = notch(HUM_FROM, v)
@@ -1336,6 +1344,17 @@ object HomeBoard {
     val hours = currentHours(p, now).filter { it.tempC != null }
     if (hours.size < 4) return null
     return HourStrip(1, slotsOf(p, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
+  }
+
+  /**
+   * The icons of the columns of [strip] that show an instant drawn at the top of the page too, where it is not that of their hour: the
+   * first one has the weather of now, that of [t] (null: now) the weather there. The hour can be a grey one while a shower falls.
+   */
+  internal fun iconsOfMoment(strip: HourStrip, p: PointNow, now: Long, t: Long?, reading: HomeReading?): Map<Int, String?> {
+    val out = LinkedHashMap<Int, String?>()
+    now(p, now).kind?.let { out[0] = it }
+    if (t != null && reading != null) strip.slots.indexOfLast { it.ts <= t }.takeIf { it >= 0 && t < strip.slots[it].ts + 3600 }?.let { i -> reading.icon(t)?.let { out[i] = it } }
+    return out.filter { (i, kind) -> strip.slots.getOrNull(i)?.let { it.kind != kind } == true }
   }
 
   /** [p] with the hours of the next [n] only (the setting of the Accueil); the answer itself when it has no more. */

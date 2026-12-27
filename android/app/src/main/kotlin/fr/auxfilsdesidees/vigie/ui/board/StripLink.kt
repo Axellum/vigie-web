@@ -37,6 +37,8 @@ internal class StripLink(
   val left: (Int) -> Float,
   val width: (Int) -> Float,
   place: () -> Int?,
+  /** Whether the forecast reaches the column [Int]; the bar of time cannot go to the others, whose touch opens them at once. */
+  private val reached: (Int) -> Boolean = { true },
   private val choose: (Int) -> Unit,
 ) {
   // Told only when the column changes: a step of the bar inside an hour or a day leaves the drawing of the strip alone.
@@ -48,8 +50,8 @@ internal class StripLink(
   /** Whether the instant is past the end of the strip: it stops before it, and is drawn pale. */
   fun beyond(): Boolean = (place ?: 0) >= count
 
-  /** Whether a touch on the column [i] chooses it: every one but the one already chosen, which opens its day. */
-  fun picks(i: Int): Boolean = at() != i
+  /** Whether a touch on the column [i] chooses it: every one the forecast reaches but the one already chosen, which opens its day. */
+  fun picks(i: Int): Boolean = at() != i && reached(i)
 
   fun pick(i: Int) {
     if (picks(i)) choose(i)
@@ -72,12 +74,12 @@ internal class StripLink(
         left,
         width,
         { moment.at(now)?.let { t -> if (t >= starts.last() + 3600) starts.size else starts.indexOfLast { it <= t }.coerceAtLeast(0) } ?: 0 },
-        { i -> moment.choose(starts[i].takeIf { it > now }) },
+        choose = { i -> moment.choose(starts[i].takeIf { it > now }) },
       )
 
     /**
-     * The days of a strip ([days], since 1970 at the place): today is now, another day its noon, or its last hour known ([end]). A strip
-     * that starts tomorrow marks nothing for today.
+     * The days of a strip ([days], since 1970 at the place): today is now, another day its noon, or its last hour known ([end]); a day
+     * after it is not reached. A strip that starts tomorrow marks nothing for today.
      */
     fun days(moment: HomeMoment, now: Long, offsetS: Int, end: Long, days: List<Long>, cw: Float) =
       StripLink(
@@ -88,6 +90,7 @@ internal class StripLink(
           val day = HomeBoard.localDay(moment.at(now) ?: now, offsetS)
           if (day > days.last()) days.size else days.indexOf(day).takeIf { it >= 0 }
         },
+        { i -> days[i] <= HomeBoard.localDay(end, offsetS) },
         { i -> moment.choose(minOf(days[i] * 86_400 - offsetS + 12 * 3600, end).takeIf { it > now && days[i] != HomeBoard.localDay(now, offsetS) }) },
       )
 

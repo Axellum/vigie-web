@@ -1,20 +1,10 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
@@ -31,15 +21,11 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
-import fr.auxfilsdesidees.vigie.ui.Units
 
 /*
  * The blocks of the Accueil that follow its bar of time ([HomeMoment]). Each reads the instant by itself, so that a step of the bar
@@ -100,47 +86,10 @@ internal fun RainOfMoment(
   }
 }
 
-/** The line of the season says today: pale and dashed at another instant. */
+/** The line of the season says today: its outline is dashed at another instant. */
 @Composable
 internal fun SeasonAt(p: PointNow, now: Long, pal: BoardPalette, moment: HomeMoment?) {
   HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal, still = moment?.at(now) != null) }
-}
-
-/**
- * The line read over the hours: the hour, its temperature, its rain in full words under an umbrella (« risque de pluie 12 % », never a
- * lone per cent that could be the humidity), its wind.
- */
-@Composable
-internal fun MomentLine(p: PointNow, now: Long, w: Float, pal: BoardPalette, moment: HomeMoment, reading: HomeReading) {
-  val t = moment.at(now)
-  val then = if (t == null) p else remember(reading, t) { reading.pointAt(t) }
-  val at = t ?: now
-  val day = HomeBoard.localDay(at, p.utcOffsetS)
-  val hour = (if (day == HomeBoard.localDay(now, p.utcOffsetS)) "" else HomeBoard.dayName(day) + " ") + HomeBoard.hm(at, p.utcOffsetS)
-  val size = fs(12.5f)
-  Row(
-    Modifier.fillMaxWidth().height(30.dp).border(1.5.dp, pal.accent, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Text(hour, color = pal.text, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
-    then.tempC?.let { Text(Units.deg(it), color = pal.temperature(it), fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1) }
-    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-      CardGlyph("parapluie", 14.dp, pal.rain, 2.4f)
-      BasicText(
-        reading.rainWords(t),
-        style = LocalTextStyle.current.merge(TextStyle(color = pal.text, fontSize = size)),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.72f, maxFontSize = size, stepSize = 1.sp),
-      )
-    }
-    then.windKmh?.let {
-      val word = if (t != null && reading.windOfDay(t)) Lang.pick("vent max", "wind up to") else Lang.pick("vent", "wind")
-      val unit = if (w >= 340) " ${Units.windUnit()}" else ""
-      Text("$word ${Units.windFigure(it)}$unit", color = windInk(pal, it)?.colour ?: pal.t2, fontSize = size, maxLines = 1)
-    }
-  }
 }
 
 /** The chance of rain in a column of a strip: a small umbrella, then the per cent, together centred on [cx] (dp). */

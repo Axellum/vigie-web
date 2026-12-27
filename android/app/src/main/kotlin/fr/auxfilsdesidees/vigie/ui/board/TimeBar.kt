@@ -82,12 +82,28 @@ internal object TimeBar {
 
   data class Notch(val t: Long, val range: Range)
 
-  /** The last instant the answer gives a temperature for; null without hours. */
+  /**
+   * The last instant the answer gives a temperature for, without a hole before it; null without hours. The steps of 3 hours count
+   * where they follow on from the hours: at a place read by AROME alone the hours end after a day and a half.
+   */
   fun end(p: PointNow): Long? {
     val hours = p.hours.lastOrNull { it.tempC != null }?.timeUtc
     val far = p.tempHourly?.let { s -> s.tempC.indexOfLast { it != null }.takeIf { it >= 0 }?.let { s.startUtc + it * s.intervalMinutes * 60L } }
-    return listOfNotNull(hours, far).maxOrNull()
+    val hourly = listOfNotNull(hours, far).maxOrNull() ?: return null
+    var end = hourly
+    for (m in p.mediumHours) if (m.tempC != null && m.timeUtc > end && m.timeUtc - end <= if (end == hourly) HOUR + HomeReading.NEAR_S else 3 * HOUR) end = m.timeUtc
+    return end
   }
+
+  /**
+   * When the hours of the answer start, in seconds after a whole hour of UTC: 0 nearly everywhere, 1800 at Delhi, where the API
+   * counts the hours of the place (xx h 30 of UTC).
+   */
+  fun phase(p: PointNow): Long =
+    Math.floorMod(p.hours.firstOrNull()?.timeUtc ?: p.tempHourly?.startUtc ?: p.codeHourly?.startUtc ?: -p.utcOffsetS.toLong(), HOUR)
+
+  /** What to add to an instant to read its clock at the place, on the hours of the answer. */
+  fun shift(p: PointNow): Long = p.utcOffsetS - Math.floorMod(p.utcOffsetS + phase(p), HOUR)
 
   /**
    * The notches from [now], the first of them now itself; none without at least 6 hours of forecast. The next hour goes by 5 minutes
@@ -98,11 +114,10 @@ internal object TimeBar {
     if (!available(p, now)) return emptyList()
     val anchor = now - Math.floorMod(now, 300L)
     val first = if (HomeBoard.nowcastBars(p, now).any { it.minutes == 5 }) 300L else 900L
-    // The whole hours of the zone: with a half hour of offset the steps stay on hours the answer gives.
-    val zone = Math.floorDiv(p.utcOffsetS.toLong(), HOUR) * HOUR
+    val zone = shift(p)
     val out = arrayListOf(Notch(anchor, Range.Hour))
-    fun run(step: Long, until: Long, range: Range, shift: Long = 0) {
-      var t = Math.floorDiv(out.last().t + shift, step) * step + step - shift
+    fun run(step: Long, until: Long, range: Range) {
+      var t = Math.floorDiv(out.last().t + zone, step) * step + step - zone
       while (t <= minOf(until, last)) {
         out += Notch(t, range)
         t += step
@@ -111,17 +126,20 @@ internal object TimeBar {
     run(first, anchor + Range.Hour.endS, Range.Hour)
     run(900L, anchor + Range.Short.endS, Range.Short)
     run(HOUR, anchor + Range.TwoDays.endS, Range.TwoDays)
-    run(3 * HOUR, anchor + UNSURE_AFTER_S, Range.Days, zone)
-    run(6 * HOUR, anchor + Range.Days.endS, Range.Days, zone)
+    run(3 * HOUR, anchor + UNSURE_AFTER_S, Range.Days)
+    run(6 * HOUR, anchor + Range.Days.endS, Range.Days)
     return out
   }
 
   /** Whether the bar has something to show of [p]. */
   fun available(p: PointNow, now: Long): Boolean = (end(p) ?: 0L) >= now + 6 * HOUR
 
-  /** Whether the ruler marks a notch: each one of the first hour, the hours of the next 6, each 6 hours of the day up to 48, the midnights. */
-  fun marked(n: Notch, offsetS: Int): Boolean {
-    val local = n.t + Math.floorDiv(offsetS.toLong(), HOUR) * HOUR
+  /**
+   * Whether the ruler marks a notch: each one of the first hour, the hours of the next 6, each 6 hours of the day up to 48, the
+   * midnights. [shift]: that of the place ([shift]).
+   */
+  fun marked(n: Notch, shift: Long): Boolean {
+    val local = n.t + shift
     return when (n.range) {
       Range.Hour -> true
       Range.Short -> Math.floorMod(local, HOUR) == 0L
@@ -224,9 +242,10 @@ internal object TimeBar {
     return Lang.pick("dans $span", "in $span")
   }
 
-  /** Under the title, an hour to come: how far it is and what its values are, « dans 2 jours · prévision », « dans 9 jours · peu sûr ». */
+  /** Under the title, an hour to come: that its values are a forecast, and how far it is, « prévision · dans 2 jours », « prévision peu sûre · 9 j ». */
   fun under(t: Long, now: Long): String =
-    "${wait(t, now)} · " + if (t - now > UNSURE_AFTER_S) Lang.pick("peu sûr", "uncertain") else Lang.pick("prévision", "forecast")
+    if (t - now > UNSURE_AFTER_S) Lang.pick("prévision peu sûre", "uncertain forecast") + " · ${((t - now) / DAY.toDouble()).roundToInt()}$NBSP${Lang.pick("j", "d")}"
+    else Lang.pick("prévision", "forecast") + " · ${wait(t, now)}"
 
   /** Under « Maintenant »: when the values were read, « relevé à 10 h 02 », an old read with its day or its age. */
   fun read(p: PointNow, now: Long): String =
