@@ -43,7 +43,7 @@
 		IGN_RGE_ALTI_ATTRIBUTION,
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import type { Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
 	import type { Hazard } from '#lib/types.js';
@@ -1793,7 +1793,7 @@
 				el.classList.add('vigie-wind');
 				el.dataset.testid = 'wind-badge';
 			}
-			el.setAttribute('aria-label', `${windName(p)} : ${windLines(p).slice(0, -1).join(', ')}`);
+			el.setAttribute('aria-label', `${windName(p)}${colon(lang)} ${windLines(p).slice(0, -1).join(', ')}`);
 			el.innerHTML =
 				windBadgeSvg(p, unit, radius) +
 				(gustShown(p) ? `<span class="gust">${windValue(p.gustKmh as number, unit)}</span>` : '');
