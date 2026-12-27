@@ -347,6 +347,39 @@ for (const { name, trip, kind, words } of TRIPS)
 		if (kind === 'warning' || kind === 'unknown') await expect(block).not.toContainText('oui');
 	});
 
+test('the beach opens in large where it is drawn, and follows the hour', async ({ page }) => {
+	await open(page, {
+		hour: (h) => (h >= 15 ? { precipMm: 1, weatherCode: 63 } : {})
+	});
+	await page.getByTestId('go-beach').click();
+	const scene = page.getByTestId('go-scene');
+	await expect(scene).toBeVisible();
+	await expect(scene.getByRole('heading')).toHaveText('Plutôt oui');
+	await expect(scene).toContainText(/de 10\sh à 14\sh/);
+	await expect(page.getByTestId('go-scene-good')).toBeVisible();
+	await expect(scene.locator('canvas.shown')).toBeVisible({ timeout: 15_000 });
+	// It opens on the first good hour; five hours later it rains.
+	const hour = page.getByTestId('go-scene-hour');
+	await expect(hour).toContainText(/^10\sh/);
+	await scene.getByRole('slider').focus();
+	for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+	await expect(hour).toContainText(/^15\sh.*1\smm/);
+	expect(await scene.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+	await page.keyboard.press('Escape');
+	await expect(scene).toHaveCount(0);
+	await expect(page.getByTestId('go-beach')).toBeFocused();
+});
+
+test('an orange warning stays first on the large landscape, with no good hours lit', async ({ page }) => {
+	await open(page, { warnings: [{ level: 'ORANGE', phenomenon: 'wind', from: at(12), to: at(18) }] });
+	await expect(page.getByTestId('go-beach')).toHaveAttribute('data-answer', 'warning', { timeout: 15_000 });
+	await page.getByTestId('go-beach').click();
+	const scene = page.getByTestId('go-scene');
+	await expect(scene).toContainText('Vigilance orange');
+	await expect(scene).not.toContainText('oui');
+	await expect(page.getByTestId('go-scene-good')).toHaveCount(0);
+});
+
 test('a place away from the sea, without a saved trip, has no block', async ({ page }) => {
 	await open(page);
 	await expect(page.getByTestId('go-beach')).toBeVisible({ timeout: 15_000 });

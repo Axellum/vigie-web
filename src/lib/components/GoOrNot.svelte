@@ -8,7 +8,8 @@
 	import roadNightRain from '#lib/assets/go/road-night-rain.webp';
 	import roadRain from '#lib/assets/go/road-rain.webp';
 	import type { GoAnswer } from '#lib/goOrNot.js';
-	import { tOr, translator, type Key, type Lang } from '#lib/i18n.js';
+	import { goWords } from '#lib/goOrNotWords.js';
+	import { translator, type Lang } from '#lib/i18n.js';
 
 	interface Props {
 		lang: Lang;
@@ -20,8 +21,20 @@
 		night?: boolean;
 		href: string;
 		hour: (t: number) => string;
+		/** Opens the large landscape in place of the page of the link, where the place has one. */
+		onopen?: () => void;
 	}
-	let { lang, activity, name, answer: a, tomorrow = false, night = false, href, hour }: Props = $props();
+	let {
+		lang,
+		activity,
+		name,
+		answer: a,
+		tomorrow = false,
+		night = false,
+		href,
+		hour,
+		onopen
+	}: Props = $props();
 	const tr = $derived(translator(lang));
 
 	const clear = $derived(a.kind === 'yes' || a.kind === 'dry');
@@ -38,47 +51,30 @@
 					? roadClear
 					: roadRain
 	);
-	const head = $derived(
-		tr(
-			(
-				{
-					warning: 'go.no',
-					unknown: 'go.unknown',
-					yes: 'go.yes',
-					dry: 'go.yes',
-					wait: 'go.wait',
-					no: 'go.no',
-					wet: 'go.wet'
-				} as const
-			)[a.kind]
-		)
-	);
-	const line = $derived.by(() => {
-		if (a.kind === 'warning')
-			return tr(a.warning.level === 'RED' ? 'go.red' : 'go.orange', {
-				what: tOr(lang, `phen.${a.warning.phenomenon ?? 'other'}`, a.warning.phenomenon ?? '')
-			});
-		if (a.kind === 'unknown') return tr(`go.unread.${a.what}` as Key);
-		if (a.kind === 'yes')
-			return tr(a.cool ? 'go.windowCool' : 'go.window', { from: hour(a.from), to: hour(a.to) });
-		if (a.kind === 'wait') return a.minutes ? tr('go.minutes', { n: a.minutes }) : tr('go.shower');
-		if (a.kind === 'no') return tr(`go.why.${a.why}` as Key);
-		return a.kind === 'dry' ? tr('go.noRain') : null;
-	});
-	const more = $derived(
-		a.kind === 'yes' && a.rainAt != null ? tr('go.rainAt', { at: hour(a.rainAt) }) : null
-	);
+	const words = $derived(goWords(lang, a, hour));
 </script>
 
-<a class="go" {href} data-testid="go-{activity}" data-answer={a.kind}>
+<!-- A click asking for a new tab keeps the link. -->
+<a
+	class="go"
+	{href}
+	aria-haspopup={onopen ? 'dialog' : undefined}
+	onclick={(e) => {
+		if (!onopen || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+		e.preventDefault();
+		onopen();
+	}}
+	data-testid="go-{activity}"
+	data-answer={a.kind}
+>
 	<img src={picture} alt="" width="480" height="400" />
 	<span class="words">
 		<small
 			>{name}{#if tomorrow}{' · '}{tr('go.tomorrow')}{/if}</small
 		>
-		<b>{head}</b>
-		{#if line}<em>{line}</em>{/if}
-		{#if more}<span class="more">{more}</span>{/if}
+		<b>{words.head}</b>
+		{#if words.line}<em>{words.line}</em>{/if}
+		{#if words.more}<span class="more">{words.more}</span>{/if}
 	</span>
 </a>
 

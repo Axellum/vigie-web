@@ -11,6 +11,7 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import GoOrNot from '#lib/components/GoOrNot.svelte';
+	import GoScene from '#lib/components/GoScene.svelte';
 	import HomeStrips from '#lib/components/HomeStrips.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
@@ -31,6 +32,7 @@
 		stripStart,
 		withCurrent
 	} from '#lib/dayPage.js';
+	import { beachSeenAt } from '#lib/goScene.js';
 	import { beachAnswer, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { readShores, shoreAt, type SeaShores } from '#lib/sea/shores.js';
@@ -296,6 +298,9 @@
 				)
 			: null
 	);
+	/** The large landscape of the beach, for the few drawn ones. */
+	const drawnBeach = $derived(place && beach ? beachSeenAt(place) : null);
+	let sceneOpen = $state(false);
 	const tripShown = $derived(
 		trip.plan && trip.weather && trip.weatherStatus === 'ok'
 			? tripAnswer(
@@ -414,6 +419,18 @@
 							tomorrow={beach.tomorrow}
 							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
 							hour={(t) => f.hour(t, offsetS)}
+							onopen={drawnBeach ? () => (sceneOpen = true) : undefined}
+						/>{/if}
+					{#if beach && w && drawnBeach && sceneOpen}<GoScene
+							{lang}
+							beach={drawnBeach}
+							name={title}
+							said={beach}
+							{w}
+							{now}
+							{f}
+							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
+							onclose={() => (sceneOpen = false)}
 						/>{/if}
 					{#if tripShown}<GoOrNot
 							{lang}

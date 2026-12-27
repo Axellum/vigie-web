@@ -2102,6 +2102,8 @@ export default {
 	'go.wait': 'Attendez',
 	'go.unknown': 'On ne sait pas',
 	'go.wet': 'Pluie sur la route',
+	'go.calmSea': 'Mer dessinée calme : les vagues ne sont pas lues ici.',
+	'go.wholeDay': 'Voir toute la journée',
 	'go.tomorrow': 'demain',
 	'go.window': 'de {from} à {to}',
 	'go.windowCool': 'de {from} à {to}, frais',

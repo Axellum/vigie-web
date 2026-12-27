@@ -2070,6 +2070,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'go.wait': 'Wait',
 	'go.unknown': 'We don’t know',
 	'go.wet': 'Rain on the road',
+	'go.calmSea': 'The sea is drawn calm: the waves are not read here.',
+	'go.wholeDay': 'See the whole day',
 	'go.tomorrow': 'tomorrow',
 	'go.window': 'from {from} to {to}',
 	'go.windowCool': 'from {from} to {to}, cool',
