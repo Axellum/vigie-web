@@ -180,6 +180,40 @@ test('a place without a drawing loads nothing of it', async ({ page }) => {
 	expect(await withCode()).toBe(true);
 });
 
+test('the drawing comes and goes from a page to another, without loading the site again', async ({
+	page
+}) => {
+	await serve(page, () => 1);
+	await page.goto('/sea/places/bathing-bon-secours-0000?lang=fr');
+	await page.evaluate(() => Object.assign(window, { kept: true }));
+	/** A link of the page, to the place wanted: the router of the site takes it. */
+	const open = (path: string) =>
+		page.evaluate((href) => {
+			const link = Object.assign(document.createElement('a'), { href });
+			document.querySelector('h1')!.append(link);
+			link.click();
+		}, path);
+	const title = scene(page).getByRole('heading');
+	await expect(scene(page)).toHaveCount(0);
+	await open(HOSSEGOR);
+	await expect(title).toHaveText('La plage d’Hossegor, heure par heure');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	// From a drawing to another: the waves and the credits are those of the new one.
+	await open(BIARRITZ);
+	await expect(title).toHaveText('La Grande Plage de Biarritz, heure par heure');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(page.getByTestId('scene-hour')).toContainText(/vagues 1\sm/);
+	await expect(page.getByTestId('credit-beside')).toContainText(['Copernicus Marine Service']);
+	await page.goBack();
+	await expect(title).toHaveText('La plage d’Hossegor, heure par heure');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(page.getByText('Copernicus Marine Service')).toHaveCount(0);
+	await page.goBack();
+	await expect(page).toHaveURL(/bon-secours/);
+	await expect(scene(page)).toHaveCount(0);
+	expect(await page.evaluate(() => 'kept' in window)).toBe(true);
+});
+
 test('a drawing that cannot be shown leaves the page as it was, its credits too', async ({ page }) => {
 	const asked: string[] = [];
 	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
