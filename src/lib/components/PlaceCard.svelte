@@ -428,7 +428,7 @@
 <!-- Sea --------------------------------------------------------------------------------------------------- -->
 {#snippet seaSummary()}
 	{#if s.shore === 'calm'}
-		<p class="muted">{tr('card.seaCalm')}</p>
+		<p class="muted">{tr(s.tideHolds ? 'card.wavesUnknown' : 'card.seaCalm')}</p>
 	{:else if s.shore === 'failed'}
 		<p class="note">{tr('card.shoreFailed')}</p>
 		<button type="button" class="btn quiet" onclick={() => void s.askShores()}>{tr('near.seaRetry')}</button>

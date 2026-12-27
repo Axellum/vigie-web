@@ -128,6 +128,10 @@ describe('what a screen of a page reads', () => {
 		const noSea = (read: Awaited<ReturnType<typeof readBlocks>>) => [...read.values()].map((v) => v.noSea);
 		expect(noSea(await readBlocks(blocks, r))).toEqual(['calm', 'calm', undefined, undefined, undefined]);
 		expect(r.shores).toHaveBeenCalledTimes(1);
+		// Where the tide holds without the waves, the block of the sea alone is held back.
+		const at: [number, number] = [43.67, -1.4312];
+		const shores = vi.fn(async () => cached({ open: [], calm: [at], tide: [at] }));
+		expect(noSea(await readBlocks(blocks, readers({ shores }))).slice(0, 2)).toEqual(['calm', undefined]);
 		const down = vi.fn(async () => {
 			throw new ApiError('down', 502);
 		}) as never;

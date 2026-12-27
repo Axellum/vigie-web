@@ -60,7 +60,7 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
-import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
+import { hasShores, readShores, shoreAt, tideHoldsAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
 import type { WindMap } from './wind';
@@ -500,8 +500,16 @@ export class PlaceState {
 			? this.shore
 			: null
 	);
+	/** Whether the tide of the open sea is that of the place: also at a beach whose waves are not known, when the sea joins it widely. */
+	readonly tideHolds = $derived(
+		this.shore === 'open' ||
+			(this.shore === 'calm' &&
+				this.#shores?.status === 'ok' &&
+				this.place != null &&
+				tideHoldsAt(this.#shores.value, this.place))
+	);
 	/** The tide on show: none at a sheltered beach. */
-	readonly tideShown = $derived(this.shore === 'open' ? this.tide.value : null);
+	readonly tideShown = $derived(this.tideHolds ? this.tide.value : null);
 
 	// --- surf spots around, for the sea profiles --------------------------------------------------------
 	surfAll = $state<{ status: 'loading' | 'ok' | 'error'; value?: SurfOverview } | null>(null);
@@ -530,7 +538,7 @@ export class PlaceState {
 	readonly order = $derived(
 		cardOrder(this.profile, this.here.length > 0).filter(
 			(c) =>
-				(c !== 'tide' || (!this.tide.none && this.shore !== 'calm')) &&
+				(c !== 'tide' || (!this.tide.none && (this.shore !== 'calm' || this.tideHolds))) &&
 				(c !== 'surf' || this.withSurf) &&
 				(c !== 'climate' || this.climate != null)
 		)

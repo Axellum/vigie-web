@@ -8,7 +8,7 @@ import type { Fresh } from '#lib/tv/model.js';
 import type { SharedPage, SharedPlace } from './pageLinks';
 import type { Reading, SharedContext } from '#lib/tv/shared.js';
 import { drawnBlocks } from '#lib/tv/shared.js';
-import { shoreAt } from '#lib/sea/shores.js';
+import { shoreAt, tideHoldsAt } from '#lib/sea/shores.js';
 import {
 	ApiError,
 	BudgetError,
@@ -77,7 +77,7 @@ export async function readBlocks(page: SharedPage, readers: Readers = live): Pro
 		string,
 		ReturnType<typeof settled<NonNullable<Awaited<ReturnType<typeof getTvAurora>>>>>
 	>();
-	// A sheltered beach has neither the waves nor the tide of the open sea near it.
+	// A sheltered beach has neither the waves nor the tide of the open sea near it; one whose waves are not known may have the tide.
 	const shores = blocks.some((b) => b.type === 'sea' || b.type === 'tide')
 		? settled((readers.shores ?? live.shores!)())
 		: null;
@@ -95,7 +95,8 @@ export async function readBlocks(page: SharedPage, readers: Readers = live): Pro
 			const key = keyOf(b.place);
 			const ofSea = b.type === 'sea' || b.type === 'tide';
 			const list = ofSea ? await shores : null;
-			const shore = !ofSea ? null : list ? shoreAt(list.value, b.place) : 'failed';
+			let shore = !ofSea ? null : list ? shoreAt(list.value, b.place) : 'failed';
+			if (shore === 'calm' && b.type === 'tide' && list && tideHoldsAt(list.value, b.place)) shore = 'open';
 			return [
 				b.id,
 				{

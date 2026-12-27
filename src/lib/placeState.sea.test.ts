@@ -103,6 +103,18 @@ describe('the sea at a beach', () => {
 		expect(ps.credits).not.toContain('Tide: test.');
 	});
 
+	it('shows the tide without the waves where the list says that it holds, and credits it', async () => {
+		shores = () => Response.json({ open: [], calm: [[LAKE.lat, LAKE.lon]], tide: [[LAKE.lat, LAKE.lon]] });
+		const { ps, input } = await withSea();
+		input.place = LAKE;
+		expect(ps.tideShown).toBeNull();
+		await ps.askShores();
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['calm', null, curve]);
+		expect(ps.order).toContain('tide');
+		expect(row(ps, 'tide')).toBeDefined();
+		expect(ps.credits).toContain('Tide: test.');
+	});
+
 	it('shows neither when the list cannot be read, says so, and asks again', async () => {
 		const good = shores;
 		shores = down;
