@@ -15,9 +15,8 @@ object DayRain {
     if (seen == null || code == null || code < 51 || (h.weather?.rainMm ?: 0.0) >= HomeBoard.WET_HOUR_MM) h
     else h.copy(weather = h.weather?.copy(weatherCode = code))
 
-  /** Whether [day] has something that falls, whatever its hours say: an amount, or, when it would be dry, the code of snow, rain or a storm. */
-  fun falls(day: Day): Boolean =
-    HomeBoard.wetDay(day.rainMm) || (HomeBoard.dayRain(0.0, day.rainProbabilityPct) == HomeBoard.RainWord.Dry && (day.code ?: 0) >= 51)
+  /** Whether [day] is given with rain or snow, whatever its hours say (the site's rule). */
+  fun falls(day: Day): Boolean = HomeBoard.wetDay(day.rainMm) || (day.snowfallCm ?: 0.0) > 0
 
   /** Whether the whole frise is said dry: each of its hours is, [day] has nothing that falls and is not likelier wet than dry, and no rain is seen. */
   fun dry(hours: List<FriseHour>, day: Day?, seen: Boolean): Boolean =
