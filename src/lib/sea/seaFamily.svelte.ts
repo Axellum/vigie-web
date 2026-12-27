@@ -8,7 +8,7 @@ import type { Lang } from '../i18n';
 import type { SurfSpotNow } from '../surf';
 import { answerText } from './answer';
 import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from './choice';
-import { seaPins, type SeaPin } from './map';
+import { bestFirst, seaPins, type SeaPin } from './map';
 import { answerOf, NEAR_KM, rankSpots, type SeaOverview, type SeaRow, type SeaSpot } from './overview';
 
 /** The beaches of a place, under one pill of the map. */
@@ -118,8 +118,9 @@ export class SeaFamily {
 		this.chosen ? (this.overview?.spots.find((s) => s.id === this.chosen) ?? null) : null
 	);
 	/** The beaches listed, as their pills say them, the best first. */
+	/** The beaches of the list open, the best first: the one its pill gives the figures of. */
 	readonly groupPins = $derived<SeaPin[]>(
-		this.group ? this.pins.filter((p) => this.group!.ids.includes(p.id)).sort((a, b) => a.rank - b.rank) : []
+		this.group ? bestFirst(this.pins.filter((p) => this.group!.ids.includes(p.id))) : []
 	);
 	/** The page of the commune of the beaches listed, when it has one. */
 	readonly groupCommune = $derived(

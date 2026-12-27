@@ -1834,9 +1834,9 @@
 			selected?.kind === 'spot' ? selected.id : null,
 			(towns ?? []).filter((t) => t.own),
 			(p) => townMarkers!.ownBox(p),
-			[...portBoxes(), ...(townMarkers?.cityBoxes(towns ?? []) ?? [])],
+			portBoxes(),
 			kept ?? [],
-			!!towns
+			towns ? (townMarkers?.cityBoxes(towns) ?? []) : null
 		);
 	}
 	function syncPins() {

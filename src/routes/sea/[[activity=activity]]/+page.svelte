@@ -34,7 +34,7 @@
 	import { communePath } from '#lib/sea/communes.js';
 	import { communeText, ofCommune } from '#lib/sea/communes-text.js';
 	import { focusFirst } from '#lib/focusFirst.js';
-	import { seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
+	import { bestFirst, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
 	import { answerOf, NEAR_KM, orderSpots, rankSpots, SLUGS, type SeaOrder } from '#lib/sea/overview.js';
 	import SeaSettings from '#lib/sea/SeaSettings.svelte';
 	import SeaSpotRow from '#lib/sea/SeaSpotRow.svelte';
@@ -162,9 +162,7 @@
 	let chosen = $state<string | null>(null);
 	/** The place whose beaches are listed: under the card of one of them, back when that card closes. */
 	let group = $state<{ name: string; ids: string[] } | null>(null);
-	const groupPins = $derived(
-		group ? pins.filter((p) => group!.ids.includes(p.id)).sort((a, b) => a.rank - b.rank) : []
-	);
+	const groupPins = $derived(group ? bestFirst(pins.filter((p) => group!.ids.includes(p.id))) : []);
 	/** The page of the commune of the beaches listed, when it has one. */
 	const groupCommune = $derived(groupPins[0]?.place ? (data.communes?.[groupPins[0].place] ?? null) : null);
 	const chosenSpot = $derived(chosen ? (overview?.spots.find((s) => s.id === chosen) ?? null) : null);
@@ -211,10 +209,7 @@
 		chosen = null;
 		town = null;
 		// The keyboard goes back to the row or the pin that opened the card.
-		if (id)
-			void tick().then(() =>
-				focusFirst([`[data-row="${id}"]`, `[data-spot="${id}"]`, `[data-spots="${id}"]`])
-			);
+		if (id) void tick().then(() => focusFirst([`[data-row="${id}"]`, `[data-beaches~="${id}"]`]));
 	}
 	function onKey(event: KeyboardEvent) {
 		if (event.key === 'Escape' && (chosen || town || group)) close();
@@ -632,7 +627,9 @@
 										}
 									: null}
 								closeLabel={t('group.close')}
-								onpick={(id) => void open(id)}
+								onpick={(id) =>
+									// The row is gone: the keyboard goes to the card.
+									void open(id).then(() => focusFirst(['[data-testid="spot-bubble"] .close']))}
 								onclose={close}
 							/>
 						{/if}

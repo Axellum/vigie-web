@@ -128,3 +128,7 @@ export function seaPins(
 		};
 	});
 }
+
+/** The best verdict first; between two that are as good, always the same one. */
+export const bestFirst = (pins: readonly SeaPin[]): SeaPin[] =>
+	[...pins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));

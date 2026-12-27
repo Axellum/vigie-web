@@ -5,7 +5,7 @@
 // goes while the map is dragged. Pure functions, for the tests.
 import { distanceKm } from '../near';
 import { fold } from '../places';
-import type { SeaPin } from './map';
+import { bestFirst, type SeaPin } from './map';
 
 /** A pill: a beach, or the beaches of a place under one pill. */
 export interface SpotItem {
@@ -115,8 +115,7 @@ interface Placed {
 /** The beaches by place, the best first in each: those of one name near each other; a beach whose place is not known is alone. */
 export function byPlace(pins: readonly SeaPin[]): SeaPin[][] {
 	const groups: { key: string; pins: SeaPin[] }[] = [];
-	const best = [...pins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1));
-	for (const p of best) {
+	for (const p of bestFirst(pins)) {
 		const key = p.place ? fold(p.place) : '';
 		const known = key && groups.find((g) => g.key === key && distanceKm(g.pins[0], p) <= PLACE_KM);
 		if (known) known.pins.push(p);
@@ -224,9 +223,9 @@ export const boxesTouch = (a: SpotBox, b: SpotBox): boolean =>
 	a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /**
- * The pills on screen: those of the zoom, but for one a box of `avoid` covers (a place the visitor keeps, a city, a port of the
- * tides), and the chosen beach, always there, over those it would touch. `at` gives a pixel (null: off screen), `partsOf` what of its
- * box a pill covers.
+ * The pills on screen: those of the zoom, but for one a box of `avoid` covers (a place the visitor keeps, a port of the tides) or one of
+ * `cities`, which gives its room to a place the visitor keeps; and the chosen beach, always there, over those it would touch. `at`
+ * gives a pixel (null: off screen), `partsOf` what of its box a pill covers.
  */
 export function spotsOnScreen(
 	items: readonly SpotItem[],
@@ -234,10 +233,12 @@ export function spotsOnScreen(
 	at: (p: { lat: number; lon: number }) => [number, number] | null,
 	chosen: string | null,
 	avoid: readonly SpotBox[] = [],
-	partsOf: (item: SpotItem, box: SpotBox) => readonly SpotBox[] = (_, box) => [box]
+	partsOf: (item: SpotItem, box: SpotBox) => readonly SpotBox[] = (_, box) => [box],
+	cities: readonly SpotBox[] = []
 ): { item: SpotItem; box: SpotBox }[] {
 	const out: { item: SpotItem; box: SpotBox }[] = [];
 	const own = chosen ? items.find((p) => !p.place && p.id === chosen) : undefined;
+	const others = [...avoid, ...cities];
 	const place = (item: SpotItem) => {
 		const xy = at(item);
 		return xy && { item, box: boxOf(xy[0], xy[1], item) };
@@ -248,7 +249,8 @@ export function spotsOnScreen(
 		if (item === own) continue;
 		const p = place(item);
 		if (!p || (first && boxesTouch(first.box, p.box))) continue;
-		if (avoid.length && partsOf(item, p.box).some((b) => avoid.some((a) => boxesTouch(a, b)))) continue;
+		const before = item.star ? avoid : others;
+		if (before.length && partsOf(item, p.box).some((b) => before.some((a) => boxesTouch(a, b)))) continue;
 		out.push(p);
 	}
 	return out;

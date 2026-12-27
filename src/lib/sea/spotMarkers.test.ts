@@ -3,7 +3,8 @@ import type { Map as MlMap } from 'maplibre-gl';
 import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotBox } from './spotLayout';
-import { SpotMarkers, type SpotPick } from './spotMarkers';
+import { isKept, SpotMarkers, type SpotPick } from './spotMarkers';
+import type { KeptPlace } from '../keptPlaces';
 
 // The order the pills are given their room in: the places kept, the cities, the beaches of the sea. A map and a page made of what the
 // markers ask of them.
@@ -100,10 +101,26 @@ describe('the pills of the beaches on a map', () => {
 	const picked: SpotPick[] = [];
 	function draw(
 		zoom: number,
-		o: { chosen?: string; own?: TownPill[]; ownBox?: (p: TownPill) => SpotBox; avoid?: SpotBox[] } = {}
+		o: {
+			chosen?: string;
+			own?: TownPill[];
+			ownBox?: (p: TownPill) => SpotBox;
+			avoid?: SpotBox[];
+			places?: KeptPlace[];
+			cities?: SpotBox[] | null;
+		} = {}
 	) {
 		const m = new SpotMarkers(mapAt(zoom), { Marker } as never, (what) => picked.push(what));
-		m.draw(COAST, 'fr', o.chosen ?? null, o.own ?? [], o.ownBox ?? (() => [0, 0, 1, 1]), o.avoid ?? []);
+		m.draw(
+			COAST,
+			'fr',
+			o.chosen ?? null,
+			o.own ?? [],
+			o.ownBox ?? (() => [0, 0, 1, 1]),
+			o.avoid ?? [],
+			o.places,
+			o.cities
+		);
 		return m;
 	}
 	const names = () => [...drawn].map((e) => /class="nm">([^<]*)</.exec(e.innerHTML)?.[1]).sort();
@@ -145,13 +162,38 @@ describe('the pills of the beaches on a map', () => {
 
 	it('leaves a city its room and its weather', () => {
 		expect(names()).toEqual([]);
-		draw(9.5, { avoid: [[450, 450, 550, 550]] });
+		draw(9.5, { cities: [[450, 450, 550, 550]] });
 		expect(names()).toEqual(['Labenne']);
 		drawn.clear();
 		// Beside it, once it has the room: the weather of a town of that name goes, that of a city stays.
 		const m = draw(9.5);
 		expect(m.hides(town({}))).toBe(true);
 		expect(m.hides(town({ city: true }))).toBe(false);
+	});
+
+	it('keeps the great cities their room only where the weather of the towns is drawn', () => {
+		// San Sebastián is 25 px away at this zoom.
+		draw(5);
+		expect(names()).toHaveLength(1);
+		drawn.clear();
+		draw(5, { cities: [] });
+		expect(names()).toEqual([]);
+	});
+
+	it('has the beaches of a place kept from the search first, a city near it or not', () => {
+		const place = { id: 'k', name: 'Capbreton, Landes, France', ...CENTRE } as unknown as KeptPlace;
+		const item = { name: 'Capbreton', ...CENTRE, place: true };
+		for (const name of ['Capbreton', 'Capbreton, Landes, France', 'Capbreton, France', 'Capbreton, maison'])
+			expect(isKept(item, [{ ...place, name }]), name).toBe(true);
+		expect(isKept(item, [{ ...place, name: 'Labenne, Landes, France' }])).toBe(false);
+
+		const cities: SpotBox[] = [[400, 400, 600, 600]];
+		for (const zoom of [5, 9.5]) {
+			drawn.clear();
+			draw(zoom, { own: [own()], places: [place], cities });
+			expect(names(), `zoom ${zoom}`).toContain('Capbreton');
+			expect([...drawn].some((e) => e.attributes.has('data-own'))).toBe(true);
+		}
 	});
 
 	it('takes the place of the weather of its beaches, and of no other', () => {

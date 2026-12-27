@@ -182,6 +182,8 @@ test('from afar a place is one pill with the number of its beaches, which opens 
 	const card = page.getByTestId('spot-bubble');
 	await expect(card.getByRole('heading', { name: 'Plage du Port Vieux' })).toBeVisible({ timeout: 15_000 });
 	await expect(list).toHaveCount(0);
+	// The row that had the keyboard is gone: the card has it.
+	await expect(card.locator('.close')).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
 	await expect(rows.filter({ hasText: 'Plage du Port Vieux' }).getByRole('button')).toBeFocused();
@@ -195,4 +197,12 @@ test('from afar a place is one pill with the number of its beaches, which opens 
 		'Plage du Port Vieux'
 	);
 	await expect(biarritz).toHaveCount(0);
+
+	// The card of one of them open, the map taken far again: closing it goes to the pill of the place, whichever beach that shows.
+	await page.locator('[data-spot="biarritz-plage-du-port-vieux"]').click();
+	await expect(card).toBeVisible({ timeout: 15_000 });
+	await jump(page, -1.56, 43.47, 9.5);
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await expect(biarritz).toBeFocused();
 });

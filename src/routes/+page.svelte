@@ -1536,10 +1536,7 @@
 		const id = sea.chosen;
 		sea.chosen = null;
 		// Back to the list it was opened from, or to its pill.
-		if (id)
-			void tick().then(() =>
-				focusFirst([`[data-row="${id}"]`, `[data-spot="${id}"]`, `[data-spots="${id}"]`])
-			);
+		if (id) void tick().then(() => focusFirst([`[data-row="${id}"]`, `[data-beaches~="${id}"]`]));
 	}
 	/** The beaches of a place, from its pill. */
 	async function openGroup(group: { name: string; ids: string[]; kept?: string }) {
@@ -1581,10 +1578,16 @@
 			}))
 		];
 	});
-	/** A row of the list: its card, over the list, which is there again once it closes. */
-	function openRow(id: string) {
-		if (sea.group?.kept === id) townPicked = towns.towns.find((t) => t.id === id) ?? null;
-		else void openSpot(id);
+	/** A row of the list: its card, over the list, which is there again once it closes. The row is gone: the keyboard goes to the card. */
+	async function openRow(id: string) {
+		if (sea.group?.kept === id) {
+			townPicked = towns.towns.find((t) => t.id === id) ?? null;
+			return;
+		}
+		await openSpot(id);
+		await lazy.spotBubble.load();
+		await tick();
+		if (sea.chosen === id) focusFirst(['[data-testid="spot-bubble"] .close']);
 	}
 	/** The card of a town closed; back to the list, when it was opened from there. */
 	function closeTown() {
@@ -1595,7 +1598,7 @@
 	function closeGroup() {
 		const id = sea.group?.ids[0];
 		sea.group = null;
-		if (id) void tick().then(() => focusFirst([`[data-spots="${id}"]`, `[data-spot="${id}"]`]));
+		if (id) void tick().then(() => focusFirst([`[data-beaches~="${id}"]`]));
 	}
 	function pickHere() {
 		if (hereOn) leaveHere();

@@ -4,7 +4,7 @@
 // gives it its name and its star.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from '../i18n';
-import { SAME_NAME_KM, SAME_SPOT_KM, type KeptPlace } from '../keptPlaces';
+import { pillName, SAME_NAME_KM, SAME_SPOT_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { sameName } from '../places';
 import { STAR_MARK, type TownPill } from '../townMarkers';
@@ -41,14 +41,21 @@ export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | nul
 			: distanceKm(k, item) <= SAME_SPOT_KM || (k.own != null && distanceKm(k.own, item) <= SAME_SPOT_KM)
 	) ?? null;
 
-/** Whether a place the visitor keeps is that of a pill, by its name or at the beach itself, whether it has a pill of its own or not. */
+/**
+ * Whether a place the visitor keeps is that of a pill, by its name or at the beach itself, whether it has a pill of its own or not. Its
+ * name is the one it was kept under: with its region and its country from the search, or with a word of the visitor after a comma.
+ */
 export const isKept = (
 	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>,
 	places: readonly Pick<KeptPlace, 'name' | 'lat' | 'lon'>[]
 ): boolean =>
 	places.some((k) => {
 		const km = distanceKm(k, item);
-		return item.place ? km <= SAME_NAME_KM && sameName(k.name, item.name) : km <= SAME_SPOT_KM;
+		if (!item.place) return km <= SAME_SPOT_KM;
+		return (
+			km <= SAME_NAME_KM &&
+			[pillName(k.name), k.name.split(/,\s/)[0]].some((name) => sameName(name, item.name))
+		);
 	});
 
 export class SpotMarkers {
@@ -92,7 +99,8 @@ export class SpotMarkers {
 	/**
 	 * Draw the pills of the zoom (null: none). `own` are the kept places in view, whose boxes (`ownBox`) keep their room, and `avoid` the
 	 * boxes of what comes before them all. `places` are all the kept places, in view or not: their beaches come first.
-	 * `cities`: the weather of the towns is drawn too, and the great cities keep their room.
+	 * `cities` are the boxes of the great cities, where the weather of the towns is drawn (null: it is not): they come before the beaches,
+	 * and after those of a kept place, whose pill does not turn into that of its weather at the zooms a city is near.
 	 */
 	draw(
 		pins: readonly SeaPin[] | null,
@@ -102,14 +110,14 @@ export class SpotMarkers {
 		ownBox: (p: TownPill) => SpotBox,
 		avoid: readonly SpotBox[],
 		places: readonly KeptPlace[] = [],
-		cities = false
+		cities: readonly SpotBox[] | null = null
 	) {
 		const of = JSON.stringify(places.map((k) => [k.name, k.lat, k.lon]));
-		if (pins !== this.#pins || of !== this.#places || cities !== this.#cities) {
+		if (pins !== this.#pins || of !== this.#places || !!cities !== this.#cities) {
 			this.#pins = pins;
 			this.#places = of;
-			this.#cities = cities;
-			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places), cities) : [];
+			this.#cities = !!cities;
+			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places), !!cities) : [];
 		}
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
 		const zoom = this.map.getZoom();
@@ -120,13 +128,29 @@ export class SpotMarkers {
 		// The pills of the zoom without a word of the kept places, to know which of those they stand for.
 		const keptBy = new Map<string, TownPill>();
 		if (own.length)
-			for (const { item } of spotsOnScreen(this.#items, zoom, at, chosen, avoid, spotPillParts)) {
+			for (const { item } of spotsOnScreen(
+				this.#items,
+				zoom,
+				at,
+				chosen,
+				avoid,
+				spotPillParts,
+				cities ?? []
+			)) {
 				const k = keptAt(item, own);
 				if (k && ![...keptBy.values()].includes(k)) keptBy.set(item.id, k);
 			}
 		this.#kept = new Set([...keptBy.values()].map((k) => k.id));
 		const taken = own.filter((k) => !this.#kept.has(k.id)).map(ownBox);
-		const placed = spotsOnScreen(this.#items, zoom, at, chosen, [...avoid, ...taken], spotPillParts);
+		const placed = spotsOnScreen(
+			this.#items,
+			zoom,
+			at,
+			chosen,
+			[...avoid, ...taken],
+			spotPillParts,
+			cities ?? []
+		);
 		// A pill left out for another kept place does not keep the one it stood for off the map.
 		for (const [id, k] of keptBy) if (!placed.some((p) => p.item.id === id)) this.#kept.delete(k.id);
 		this.boxes = placed.flatMap((p) => spotPillParts(p.item, p.box));
@@ -146,7 +170,7 @@ export class SpotMarkers {
 			const html = spotPillHtml(lang, item, name, k ? STAR_MARK : '');
 			const label = spotPillLabel(lang, item, k?.name, !!k);
 			const on = !item.place && id === chosen;
-			const key = `${html}|${label}|${on}|${item.pins.length}|${k?.id ?? ''}`;
+			const key = `${html}|${label}|${on}|${item.pins.map((p) => p.id).join(' ')}|${k?.id ?? ''}`;
 			const known = this.#markers.get(id);
 			if (known?.key === key) continue;
 			const el = known?.el ?? document.createElement('button');
@@ -158,6 +182,8 @@ export class SpotMarkers {
 				el.dataset[item.place ? 'spots' : 'spot'] = item.pin.id;
 			}
 			el.dataset.verdict = item.pin.verdict ?? 'none';
+			// Every beach it stands for: the pill to go back to when the card of one of them closes.
+			el.dataset.beaches = item.pins.map((p) => p.id).join(' ');
 			el.toggleAttribute('data-own', !!k);
 			el.classList.toggle('open', on);
 			el.setAttribute('aria-label', label);
