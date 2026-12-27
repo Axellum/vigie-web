@@ -60,6 +60,77 @@ internal object AnalysisBoard {
       "At the warmest, between 8:00 and 20:00. Two calculations for the same place, not two measurements.",
     )
 
+  // ------------------------------------------------------------------------------------------- what was announced the day before
+
+  private const val WEEK_DAYS = 7
+
+  /** « Right »: the warmest of the day within 2 °C of what was announced the day before. */
+  private const val RIGHT_C = 2.0
+
+  /**
+   * The station a forecast may be judged on. Measured on the stations of France: two of them this near are within 2 °C of each other
+   * on nine days out of ten at least; with 200 to 400 m between them, on less than half of the days.
+   */
+  private const val JUDGE_MAX_KM = 10.0
+  private const val JUDGE_MAX_M = 100
+
+  /**
+   * The day of a station runs from 06:00 UTC to the next (the API says so of its rain): this far east (New Caledonia, Wallis), that is
+   * the evening, and its warmest hours may be those of the next day of the place.
+   */
+  private const val JUDGE_MAX_OFFSET_S = 6 * 3600
+
+  /** A day of the week; [right] is null when the announcement or the measure is missing. */
+  data class WeekDay(val name: String, val announcedC: Double?, val measuredC: Double?, val right: Boolean?)
+
+  sealed interface WeekAnswer
+
+  /** Why there is no answer: not [yet], or never one here. */
+  data class NoWeek(val why: String, val yet: Boolean = false) : WeekAnswer
+
+  data class Week(val said: String, val days: List<WeekDay>, val note: String, val drawn: String) : WeekAnswer
+
+  /**
+   * What this phone kept of the announcements against what the station measured, on the last seven days published; or why there is no
+   * answer. A missing day is a « ? », and is never counted as right.
+   */
+  fun wasRight(recent: ClimateRecent, announced: Map<String, Double>, p: PointNow, now: Long): WeekAnswer {
+    val silent = NoWeek(noRecentDay().why)
+    val none = NoWeek(Lang.pick("aucune station comparable assez près", "no comparable station near enough"))
+    if (recent.status == "no_recent_data") return silent
+    val station = recent.station ?: return none
+    val km = station.distanceKm?.takeIf { it <= JUDGE_MAX_KM } ?: return none
+    val name = PlaceBoard.stationPlace(station.name).ifEmpty { return none }
+    if (station.altitudeM == null || p.forecastElevationM == null) return NoWeek(noHeight().why)
+    if (abs(station.altitudeM - p.forecastElevationM) > JUDGE_MAX_M) return none
+    if (p.utcOffsetS > JUDGE_MAX_OFFSET_S) return NoWeek(Lang.pick("la journée mesurée n’est peut-être pas la même qu’ici", "the day measured may not be the same as here"))
+    val measured = recent.days.mapNotNull { d -> runCatching { LocalDate.parse(d.date).toEpochDay() }.getOrNull()?.let { it to d.tmaxC } }.toMap()
+    val end = measured.keys.maxOrNull() ?: return silent
+    if (Math.floorDiv(now, DAY_S) - end > RAIN_MAX_AGE_DAYS) return silent
+    val span = end - WEEK_DAYS + 1..end
+    val days =
+      span.map { day ->
+        val (told, seen) = announced[LocalDate.ofEpochDay(day).toString()] to measured[day]
+        WeekDay(HomeBoard.dayName(day), told, seen, if (told == null || seen == null) null else abs(told - seen) <= RIGHT_C + 1e-9)
+      }
+    val known = days.count { it.right != null }
+    val right = days.count { it.right == true }
+    if (known == 0) return NoWeek(Lang.pick("première réponse dans deux jours, puis une par jour où Vigie est lue", "the first answer comes in two days, then one for each day Vigie is read"), yet = true)
+    val near = Units.gap(RIGHT_C)
+    val note = Lang.pick("Raison, c’est à $near près, au plus chaud du jour. Mesuré à $name, à ${far(km)}.", "Right means within $near, at the warmest of the day. Measured at $name, ${far(km)} away.")
+    val missing = if (known < WEEK_DAYS) Lang.pick(" « ? » : prévision pas gardée, ou pas de mesure.", " \"?\": forecast not kept, or no measure.") else ""
+    val (from, to) = LocalDate.ofEpochDay(span.first).dayOfMonth to LocalDate.ofEpochDay(span.last).dayOfMonth
+    return Week(
+      if (known == WEEK_DAYS) Lang.pick("$right jours sur 7", "$right days out of 7") else Lang.pick("Raison $right fois sur $known", "Right $right out of $known"),
+      days,
+      note + missing,
+      Lang.pick(
+        "Du $from au $to : $right jours à $near près, ${known - right} plus loin, ${WEEK_DAYS - known} sans réponse",
+        "From the $from to the $to: $right days within $near, ${known - right} further off, ${WEEK_DAYS - known} without an answer",
+      ),
+    )
+  }
+
   // ------------------------------------------------------------------------------------------------------------ the season
 
   /** The gauge of the month, from its cold record to its heat record: the shares (0 to 1) of the normals and of the day. */
@@ -168,7 +239,7 @@ internal object AnalysisBoard {
     if (Math.floorDiv(now, DAY_S) - end > RAIN_MAX_AGE_DAYS) return noRecentDay()
     val days = (end - RAIN_DAYS + 1..end).map { RainDay(LocalDate.ofEpochDay(it).dayOfMonth, byDate[it]) }
     val rains = days.mapNotNull { it.mm }
-    if (rains.isEmpty()) return noRecentDay()
+    if (rains.isEmpty()) return NoRain(Lang.pick("la station la plus proche ne donne pas sa pluie", "the nearest station does not give its rain"))
     val total = rains.sum()
     val share = normals?.takeIf { it.station?.id != null && it.station.id == station.id }?.rainMm?.takeIf { it > 0 }?.let { total / it }
     val said =

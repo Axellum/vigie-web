@@ -652,4 +652,6 @@ data class Snapshot(
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
   val spotsLoaded: Boolean = true,
+  /** The warmest announced the day before for each of the last days, by date, as kept on this phone ([Announced]). */
+  val announced: Map<String, Double> = emptyMap(),
 )

@@ -102,6 +102,7 @@ class VigieRepository private constructor(
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
+              c.announce(place, coreSnapshot.point)
               c.read(place).also { p ->
                 prior = p
                 priorLoaded = true
@@ -110,7 +111,7 @@ class VigieRepository private constructor(
             }
           }
         }
-        onCore(coreSnapshot)
+        onCore(withAnnounced(place, coreSnapshot))
       }
 
       val overviewText = overviewTask?.await()
@@ -138,10 +139,16 @@ class VigieRepository private constructor(
         } else {
           parsedSnapshot
         }
-      if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
-      snapshot
+      if (snapshot.point.serverUtc > 0) copies?.let { c ->
+        onDisk { c.save(place, raw) }
+        onDisk { c.announce(place, snapshot.point) }
+      }
+      withAnnounced(place, snapshot)
     }
   }
+
+  private suspend fun withAnnounced(place: Place, snapshot: Snapshot): Snapshot =
+    copies?.let { c -> onDisk { snapshot.copy(announced = c.announcedAt(place, snapshot.point)) } } ?: snapshot
 
   /** The last good read of [place] kept on the phone, with the spots followed now; null without one. */
   suspend fun saved(place: Place, spotIds: List<String>): Snapshot? {
@@ -149,7 +156,7 @@ class VigieRepository private constructor(
     return onDisk {
       val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
       val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) avalancheRegions() else null
-      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }
+      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }?.let { it.copy(announced = c.announcedAt(place, it.point)) }
     }
   }
 
