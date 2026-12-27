@@ -2,12 +2,14 @@
 	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
 	import { page } from '$app/state';
 	import { currentAddress } from '#lib/address.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { LANG_NAMES, translator, type Lang } from '#lib/i18n.js';
+	import TranslationNote from '#lib/components/TranslationNote.svelte';
+	import { langHref } from '#lib/langHref.js';
 	import { parsePlace } from '#lib/near.js';
 	import { KEEPS_PLACE, MENU, menuCurrent, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
 	import { VIEW_ICONS } from '#lib/viewIcons.js';
 
-	let { lang, accounts }: { lang: Lang; accounts: boolean } = $props();
+	let { lang, langs, accounts }: { lang: Lang; langs: readonly Lang[]; accounts: boolean } = $props();
 	const tr = $derived(translator(lang));
 	const path = $derived(page.url.pathname);
 	const current = $derived(viewOf(path));
@@ -74,6 +76,26 @@
 					>
 				</li>
 			{/each}
+			{#if langs.length > 2}
+				<li class="langs">
+					<span id="dock-langs">{tr('shell.language')}</span>
+					<ul aria-labelledby="dock-langs">
+						{#each langs as to (to)}
+							<li>
+								<a
+									href={langHref(currentAddress(), to)}
+									rel="nofollow"
+									hreflang={to}
+									lang={to}
+									aria-current={to === lang ? 'true' : undefined}
+									data-sveltekit-reload>{LANG_NAMES[to]}</a
+								>
+							</li>
+						{/each}
+					</ul>
+					<div class="by-ai"><TranslationNote {lang} /></div>
+				</li>
+			{/if}
 		</ul>
 	</details>
 </nav>
@@ -150,7 +172,7 @@
 		font-size: 14.5px;
 		color: var(--island-muted);
 	}
-	.more ul {
+	.more > ul {
 		position: absolute;
 		right: 0;
 		bottom: calc(100% + 12px);
@@ -178,6 +200,41 @@
 	.more a[aria-current='page'] {
 		background: var(--accent-soft);
 		color: var(--accent);
+	}
+	.langs {
+		margin-top: 6px;
+		padding: 8px 6px 4px;
+		border-top: 1px solid var(--island-border-outer);
+	}
+	.langs > span {
+		padding-left: 6px;
+		font-size: 12.5px;
+		color: var(--island-muted);
+	}
+	.langs ul {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.by-ai :global(p) {
+		width: 240px;
+		margin: 8px 6px 4px;
+		font-size: 12.5px;
+		color: var(--island-muted);
+	}
+	.by-ai :global(a) {
+		display: inline;
+		padding: 0;
+		font-size: inherit;
+		color: var(--accent);
+		text-decoration: underline;
+	}
+	.langs a[aria-current] {
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-weight: 600;
 	}
 	.phone {
 		display: none;

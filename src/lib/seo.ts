@@ -1,5 +1,7 @@
 // What search engines are told about the site: the public pages worth indexing, as an XML sitemap.
 // Pure functions (no network), so that they are tested on their own.
+import { LOCALE } from './langRules';
+import { asLang, type Lang } from './i18n';
 import { isPlaceId } from './sea/places';
 
 /** Public pages that do not depend on the data: the same for every visitor. */
@@ -25,6 +27,42 @@ export const STATIC_PATHS = [
 	'/testers',
 	'/privacy'
 ] as const;
+
+/** The pages written whole in French and English only: a reader of another language has the English one. */
+export const BASE_ONLY_PATHS: readonly string[] = ['/about', '/testers', '/privacy'];
+
+/** The address of a page in a language. The bare one is French: what a search engine, which asks for no language, is given. */
+const addressIn = (url: string, lang: Lang): string => (lang === 'fr' ? url : url + '?lang=' + lang);
+
+/** The languages a page is written in, among the open ones. */
+const langsOf = (path: string, open: readonly Lang[]): readonly Lang[] =>
+	BASE_ONLY_PATHS.includes(path) ? open.filter((lang) => lang === 'fr' || lang === 'en') : open;
+
+/**
+ * What a page says of its languages: its own address (`canonical`) and its address in each language (`hreflang`). While only
+ * French and English are open, one address for both, as ever. `asked` is the `?lang=` of the visit.
+ */
+export function pageAddresses(
+	origin: string,
+	path: string,
+	asked: string | null,
+	open: readonly Lang[]
+): { canonical: string; alternates: { hreflang: string; href: string }[] } {
+	const url = `${origin}${path}`;
+	if (open.length <= 2) return { canonical: url, alternates: [] };
+	const langs = langsOf(path, open);
+	const lang = asLang(asked) ?? 'fr';
+	return {
+		canonical: addressIn(url, langs.includes(lang) ? lang : 'en'),
+		alternates: [
+			...langs.map((l) => ({ hreflang: l as string, href: addressIn(url, l) })),
+			{ hreflang: 'x-default', href: url }
+		]
+	};
+}
+
+/** The language of a page for a social preview (`og:locale`). */
+export const ogLocale = (lang: Lang): string => LOCALE[lang].replace('-', '_');
 
 /** The page of each country the API serves official warnings for; codes that are not two letters are ignored. */
 export function countryPaths(codes: string[]): string[] {
@@ -63,14 +101,28 @@ function escapeXml(text: string): string {
 		.replace(/'/g, '&apos;');
 }
 
-/** A sitemap listing `paths` under `origin` (no trailing slash). No `lastmod`: the pages change with the
+/** A sitemap listing `paths` under `origin` (no trailing slash). With more languages open than French and English, the fixed
+ *  pages are listed in each (the others say theirs in their own head: the file would be six times as large). No `lastmod`: the pages change with the
  *  data, and a date that is not known is not given. */
-export function sitemapXml(origin: string, paths: string[]): string {
+export function sitemapXml(origin: string, paths: string[], open: readonly Lang[] = []): string {
 	const base = origin.replace(/\/+$/, '');
-	const urls = [...new Set(paths)].map((p) => `\t<url><loc>${escapeXml(base + p)}</loc></url>`);
+	const fixed: readonly string[] = STATIC_PATHS;
+	const urls = [...new Set(paths)].flatMap((path) => {
+		const { alternates } = fixed.includes(path)
+			? pageAddresses(base, path, null, open)
+			: { alternates: [] as { hreflang: string; href: string }[] };
+		if (!alternates.length) return [`\t<url><loc>${escapeXml(base + path)}</loc></url>`];
+		const links = alternates
+			.map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${escapeXml(a.href)}"/>`)
+			.join('');
+		return alternates
+			.filter((a) => a.hreflang !== 'x-default')
+			.map((a) => `\t<url><loc>${escapeXml(a.href)}</loc>${links}</url>`);
+	});
+	const xhtml = open.length > 2 ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : '';
 	return [
 		'<?xml version="1.0" encoding="UTF-8"?>',
-		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${xhtml}>`,
 		...urls,
 		'</urlset>',
 		''

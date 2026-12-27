@@ -34,7 +34,7 @@
 	import {
 		IGN_DEM_PROTOCOL,
 		IGN_DEM_SOURCE_ID,
-		IGN_RGE_ALTI_ATTRIBUTION,
+		IGN_RELIEF_ATTRIBUTION,
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
@@ -69,6 +69,8 @@
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
 	import { compass } from '#lib/surf.js';
+	import { skiCamera } from '#lib/skiCamera.js';
+	import type { SkiPiste } from '#lib/skiPistes.js';
 	import {
 		badgeRadius,
 		declutter,
@@ -179,6 +181,10 @@
 		skiLifts?: FeatureCollection | null;
 		/** When true, enables IGN RGE ALTI HIGHRES 3D terrain on MapLibre. */
 		skiTerrain3d?: boolean;
+		/** The runs the map stands in front of when the 3D is turned on (`skiCamera.ts`). */
+		skiRuns?: readonly SkiPiste[] | null;
+		/** What covers the map while the runs are open, in pixels: they are framed in what is left. */
+		skiCover?: () => { left: number; top: number; right: number; bottom: number };
 		onselect?: (selection: Selection) => void;
 		onbeachpick?: (id: string) => void;
 		onskiarea?: (id: string) => void;
@@ -257,6 +263,8 @@
 		skiPistes = null,
 		skiLifts = null,
 		skiTerrain3d = false,
+		skiRuns = null,
+		skiCover,
 		onselect,
 		onbeachpick,
 		onskiarea,
@@ -1643,9 +1651,26 @@
 		syncSkiTerrain3d();
 	}
 
+	const SKI_EXAGGERATION = 1.15;
+	/** One move to the place, the tilt and the turn that show the runs: two moves, the second would cut the first short. */
+	function standBeforeRuns() {
+		if (!map) return;
+		const { clientWidth: width, clientHeight: height } = container;
+		const none = { left: 0, top: 0, right: 0, bottom: 0 };
+		const free = { width, height, ...(skiCover?.() ?? none) };
+		const to = skiRuns && skiCamera(skiRuns, free, { exaggeration: SKI_EXAGGERATION });
+		if (!to) return void map.jumpTo({ pitch: 55 });
+		// From afar the map goes there at once: on the way it would ask for the relief of everything in between.
+		const near = map.getBounds().contains(to.center) && to.zoom - map.getZoom() < 3;
+		if (near && !matchMedia('(prefers-reduced-motion: reduce)').matches) map.easeTo({ ...to, duration: 900 });
+		else map.jumpTo(to);
+	}
+
 	let terrainActive = false;
 	function syncSkiTerrain3d() {
-		if (!map || !map.isStyleLoaded()) return;
+		// Not `isStyleLoaded()`, false while any source is being read: the relief asked with the runs was then never drawn. A style
+		// being changed calls this again at the end of `addOverlay`.
+		if (!map || !overlayAdded) return;
 		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const duration = reduceMotion ? 0 : 650;
 		if (skiTerrain3d) {
@@ -1654,19 +1679,20 @@
 				map.addSource(IGN_DEM_SOURCE_ID, {
 					type: 'raster-dem',
 					tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
-					tileSize: 256,
+					tileSize: 512,
 					encoding: 'terrarium',
+					// Under this level a tile holds half a country, at the horizon.
+					minzoom: 8,
 					maxzoom: 14,
-					attribution: IGN_RGE_ALTI_ATTRIBUTION
+					attribution: IGN_RELIEF_ATTRIBUTION
 				});
 			}
-			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: 1.2 });
+			// There first: the relief is then asked for that place alone, not for the country in view until now.
 			map.setMaxPitch(72);
+			if (!terrainActive) standBeforeRuns();
+			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: SKI_EXAGGERATION });
 			map.dragRotate.enable();
 			map.touchPitch.enable();
-			if (!terrainActive && map.getPitch() < 30) {
-				map.easeTo({ pitch: 55, bearing: -15, duration });
-			}
 			terrainActive = true;
 		} else {
 			if (map.getTerrain()) map.setTerrain(null);
@@ -2831,7 +2857,9 @@
 	});
 	$effect(() => {
 		void skiTerrain3d;
-		if (ready) syncSkiTerrain3d();
+		// Untracked: a map moved at once tells the page where it is before this ends, and what the page then reads and writes would
+		// run this again, without end.
+		if (ready) untrack(syncSkiTerrain3d);
 	});
 	$effect(() => {
 		const picking = Boolean(onpick);
@@ -2849,6 +2877,8 @@
 		const key = f.join(',');
 		if (key === lastFrame) return;
 		lastFrame = key;
+		// The runs of a resort are open: the frame of the visitor does not take the map away from them.
+		if (untrack(() => skiTerrain3d)) return;
 		show(f);
 	});
 
