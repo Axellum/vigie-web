@@ -273,7 +273,9 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 	const tint = (kind: number, near: number) => {
 		const own = kinds[kind],
 			tone = toneAt(near);
-		const colour = own ? mix(tone, own[0], own[1] * (0.22 + 0.78 * dayShare) * (1 - 0.35 * grey)) : tone;
+		// The sand has the light of the moment already: a dune is as pale at night as the beach at its foot.
+		const shows = kind === KIND.sand ? 1 : (0.22 + 0.78 * dayShare) * (1 - 0.35 * grey);
+		const colour = own ? mix(tone, own[0], own[1] * shows) : tone;
 		return kind === KIND.conifer ? mix(colour, T.near, 0.12) : colour;
 	};
 

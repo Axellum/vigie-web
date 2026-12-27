@@ -159,7 +159,7 @@ const sandColumns = (W: number) => range(Math.ceil(W / SAND_STEP) + 3).map((i) =
 
 /** The sand of the foreground, from the shore to the foot of the drawing. */
 export function drawSand(g: Ink, look: Look, T: Tones, light: Light, stones?: string) {
-	const own = stones ? mix(T.beach, stones, 0.6 * (1 - light.night)) : T.beach;
+	const own = stones ? mix(T.beach, stones, 0.6 * (1 - light.night) * (1 - 0.6 * light.grey)) : T.beach;
 	g.beginPath();
 	g.moveTo(-8, 405);
 	for (const x of sandColumns(look.W))
