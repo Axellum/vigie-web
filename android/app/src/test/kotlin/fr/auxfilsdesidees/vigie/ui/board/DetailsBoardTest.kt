@@ -112,6 +112,14 @@ class DetailsBoardTest {
   }
 
   @Test
+  fun `a lull by quarter hour stays a lull where its hours have an amount and a high chance`() {
+    // Rain by quarter hour until 14 h 15, then from 15 h 30.
+    val rain = ShortTerm(15, List(20) { i -> (i !in 8..12).let { ShortStep(hour + 900 + i * 900L, 20.0, if (it) "rain" else "none", rainMm = if (it) 0.5 else 0.0) } })
+    val p = point(hours = hours { 1.0 }.map { it.copy(rainProbabilityPct = 80.0) }, shortTerm = rain)
+    assertEquals(DetailsBoard.Chip(false, "Accalmie", "15${nb}h${nb}30"), DetailsBoard.chips(p, now)!!.chips[1])
+  }
+
+  @Test
   fun `a short lull at a high chance stays part of the rain`() {
     // Showers by quarter hour from 12 h 15 to 16 h 15, dry from 14 h 45 to 15 h 15: 45 % in the first hour, 60 % in the second.
     val kinds = List(16) { if (it in 10..11) 0.0 to "none" else 0.5 to "rain" }

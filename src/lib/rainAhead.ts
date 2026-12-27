@@ -92,7 +92,7 @@ export interface LikelyRain {
 /**
  * The first hours in a row, of a time said dry from `from` to `to`, where rain is likelier than not. The amount and the chance come
  * from different models (Chamonix, 2026-12-27: 0 mm and 77 % at 9 h). An hour that has an amount is no such hour: a finer source
- * said it dry. Nor is the end of an hour, under a quarter of one. Where a radar sees it dry, `from` is the end of what it sees.
+ * said it dry. Nor is a time shorter than a quarter of an hour. Where a radar sees it dry, `from` is the end of what it sees.
  */
 export function likelyRain(hours: (DayHour | null)[], from: number, to: number): LikelyRain | null {
 	let run = null as LikelyRain | null;
@@ -102,9 +102,12 @@ export function likelyRain(hours: (DayHour | null)[], from: number, to: number):
 		const b = Math.min(h.t + HOUR, to);
 		if (b <= a) continue;
 		const pct = (h.mm ?? 0) >= WET ? 0 : (h.chance ?? 0);
-		if (run && (pct < LIKELY_PCT || a > run.to)) break;
-		if (pct < LIKELY_PCT || (!run && b - a < QUARTER)) continue;
+		if (run && (pct < LIKELY_PCT || a > run.to)) {
+			if (run.to - run.from >= QUARTER) break;
+			run = null;
+		}
+		if (pct < LIKELY_PCT) continue;
 		run = { from: run?.from ?? a, to: b, pct: Math.max(run?.pct ?? 0, pct) };
 	}
-	return run;
+	return run && run.to - run.from >= QUARTER ? run : null;
 }
