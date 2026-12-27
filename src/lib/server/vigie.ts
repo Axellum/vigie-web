@@ -1,6 +1,11 @@
 // The only place that talks to the Vigie API. Every call goes through the cache: the number of requests
 // to the API depends on the number of distinct keys and on the TTLs, not on the number of visitors.
-import { snowMeasuresFromApi, type SnowMeasures } from '#lib/snowMeasures.js';
+import {
+	snowLevelsFromApi,
+	snowMeasuresFromApi,
+	type SnowLevel,
+	type SnowMeasures
+} from '#lib/snowMeasures.js';
 import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
@@ -1302,6 +1307,26 @@ export function getSnowMeasures(
 	return cache.get(`snow-measures:${query}`, 3_600_000, async () =>
 		snowMeasuresFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000))
 	);
+}
+
+/**
+ * The levels of the snow model from an altitude to another at a place (the same call), for a drawing that shows the mountain under
+ * its ski area; kept an hour. `modelDate`: the day of the model the page goes by, so that a new day is not told with the levels of
+ * the day before. An answer without any level is an error, asked again and not kept.
+ */
+export function getSnowLevels(
+	lat: number,
+	lon: number,
+	fromM: number,
+	toM: number,
+	modelDate: string | null
+): Promise<Cached<SnowLevel[]>> {
+	const query = `lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&base_m=${fromM}&top_m=${toM}`;
+	return cache.get(`snow-levels:${modelDate}:${query}`, 3_600_000, async () => {
+		const levels = snowLevelsFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000));
+		if (!levels.length) throw new ApiError('Vigie API gave no level of the snow model', null);
+		return levels;
+	});
 }
 
 const unavailableBeachesMap = (): BeachMapData => ({

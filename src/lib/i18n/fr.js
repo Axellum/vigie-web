@@ -665,6 +665,9 @@ export default {
 	'sources.places': 'Lieux (recherche par nom, frontières)',
 	'sources.placesCredit':
 		"Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Lieux-dits, stations et lieux naturels de France : IGN, service de complétion de la Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 ; le serveur du site lui envoie le texte cherché, rien d'autre. Frontières : Natural Earth, domaine public.",
+	'sources.mountains': 'Dessins des montagnes',
+	'sources.mountainsText':
+		'Sur la page de quelques domaines skiables, le relief, la forêt, le soleil et la lune sont à leur vraie place ; le village est composé. Les traces claires dans la neige sont des pistes, en clin d’œil : rien ne dit qu’elles sont ouvertes. Relief, forêt et cascade : IGN (RGE ALTI, CoSIA et BD TOPO, Licence Ouverte 2.0), lus en décembre 2026. Pistes : © les contributeurs d’OpenStreetMap (ODbL), décembre 2026.',
 	'sources.unavailable': "L'état des sources n'a pas pu être lu.",
 	'about.title': 'À propos',
 	'about.description':
@@ -746,6 +749,22 @@ export default {
 	'mountain.neighbours': 'Domaines voisins',
 	'mountain.daysAt': 'Prochains jours · à {alt}',
 	'mountain.neighboursNote': 'neige du modèle, pied → sommet',
+	'mountain.scene.title': '{subject}, heure par heure',
+	'mountain.scene.alt': '{subject}, dessin. {hour}',
+	'mountain.scene.pick': 'Choisir l’heure du dessin',
+	'mountain.scene.snowFrom': 'Neige à partir de {m}',
+	'mountain.scene.snowFoot': 'Neige dès {m} ; plus bas, pas de donnée',
+	'mountain.scene.snowNone': 'Pas de neige au sol',
+	'mountain.scene.snowUncovered':
+		'Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.',
+	'mountain.scene.snowUnknown':
+		'L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.',
+	'mountain.scene.noWeather': 'Météo indisponible : le ciel du dessin ne dit rien du temps qu’il fait.',
+	'mountain.scene.noSky': 'Ciel non connu',
+	'mountain.scene.valley': 'vallée',
+	'mountain.scene.at': 'à {alt}',
+	'mountain.scene.by': 'Relief : IGN',
+	'mountain.scene.osm': '© contributeurs OpenStreetMap',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
 	'near.title': 'Autour de moi',

@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import MountainScene from '#lib/components/MountainScene.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import {
 		avalancheLevelLabel,
@@ -35,6 +36,7 @@
 	import { snapToGrid } from '#lib/near.js';
 	import { pistesHref } from '#lib/skiPistesLink.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { sceneOf } from '#lib/scene/scenes.js';
 	import {
 		boardPalette,
 		measuredNow,
@@ -126,6 +128,9 @@
 				])
 			: ''
 	);
+
+	/** The drawing of the mountain, for the few areas that have one. */
+	const scene = $derived(area ? sceneOf(area.id) : undefined);
 
 	// --- the cross-section
 	const split = $derived(dangerSplit(bulletin));
@@ -274,6 +279,28 @@
 			{/if}
 			<p class="note">{tr('ski.disclaimer')}</p>
 		</header>
+
+		{#if scene}
+			{#key scene.file}
+				<MountainScene
+					{lang}
+					{scene}
+					{area}
+					below={data.snowBelow}
+					model={data.summary?.modelDate
+						? tr(data.modelStopped ? 'mountain.modelStopped' : 'mountain.model', {
+								date: dateOf(data.summary.modelDate)
+							})
+						: null}
+					{w}
+					waiting={weather.status === 'loading' || weather.id !== area.id}
+					{now}
+					{f}
+					{P}
+					where={readAt == null ? tr('mountain.scene.valley') : tr('mountain.scene.at', { alt: m(readAt) })}
+				/>
+			{/key}
+		{/if}
 
 		<div class="board">
 			<section class="card section" aria-labelledby="m-section">
