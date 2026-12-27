@@ -188,9 +188,11 @@
 		right: 0;
 		bottom: calc(100% + 12px);
 		z-index: 40;
-		width: 268px;
-		max-height: calc(100dvh - 110px);
+		/* On a phone held sideways the list is taller than the screen: it scrolls, and its top stays in reach. */
+		max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
 		overflow-y: auto;
+		overscroll-behavior: contain;
+		width: 268px;
 		outline: none;
 		padding: 6px;
 		border-radius: var(--island-radius);
