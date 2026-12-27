@@ -129,7 +129,7 @@ internal fun WarningBanner(
   }
   val color = VigieColors.warning(view.level)
   val shape = RoundedCornerShape(22.dp)
-  val until = view.until?.let { Vigil.until(it, nowUtc, offsetS) } ?: stringResource(R.string.vigil_no_end)
+  val until = Vigil.moment(view, nowUtc, offsetS) ?: stringResource(R.string.vigil_no_end)
   val label = stringResource(if (unfolded) R.string.vigil_hide else R.string.vigil_open)
   Column(
     Modifier.fillMaxWidth()

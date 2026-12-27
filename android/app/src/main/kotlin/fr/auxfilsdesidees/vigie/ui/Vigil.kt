@@ -31,6 +31,7 @@ object Vigil {
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
    * come, the strongest first. [partial] = others may be in force that were not read or that no place can be given.
+   * [from]: when the first of the highest level starts, while none of them is in force yet.
    */
   data class View(
     val state: State,
@@ -40,6 +41,7 @@ object Vigil {
     val more: Int,
     val live: List<Vigilance>,
     val partial: Boolean = false,
+    val from: Long? = null,
   )
 
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
@@ -123,8 +125,17 @@ object Vigil {
     val top = live.maxOf { rank(it.level) }
     val highest = live.filter { rank(it.level) == top }
     val labels = highest.map(::bannerLabel).distinct()
-    val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
-    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, v.unavailable || v.unplaced > 0)
+    val from = highest.map { it.onsetUtc ?: nowUtc }.min().takeIf { it > nowUtc }
+    // While the highest level is still to come, a lower one already in force counts even for the same phenomenon: left out, the
+    // banner would read as nothing in force yet.
+    val others =
+      live
+        .filter { rank(it.level) != top }
+        .filter { (from != null && (it.onsetUtc ?: nowUtc) <= nowUtc) || bannerLabel(it) !in labels }
+        .map(::bannerLabel)
+        .distinct()
+    val partial = v.unavailable || v.unplaced > 0
+    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, partial, from)
   }
 
   /**
@@ -280,6 +291,13 @@ object Vigil {
       else -> "${dateShort(key)} $clock"
     }
   }
+
+  /**
+   * When the warnings of [view] apply: « jusqu'à 13 h »; « dès 5 h » while none is in force yet, an end alone read as a warning
+   * under way. Null without a start to come nor an end.
+   */
+  fun moment(view: View, nowUtc: Long, offsetS: Int): String? =
+    view.from?.let { "${Lang.pick("dès", "from")} ${moment(it, nowUtc, offsetS)}" } ?: view.until?.let { until(it, nowUtc, offsetS) }
 
   /** « Depuis 17 h · jusqu'à demain 16 h », « Dès 20 h · … », « En cours, sans heure de fin » (a river section). */
   fun period(w: Vigilance, nowUtc: Long, offsetS: Int): String {
