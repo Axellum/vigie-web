@@ -32,6 +32,7 @@ import fr.auxfilsdesidees.vigie.ui.board.BeachScene
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
 import fr.auxfilsdesidees.vigie.ui.board.HomeTileView
+import fr.auxfilsdesidees.vigie.ui.board.HomeThen
 import fr.auxfilsdesidees.vigie.ui.board.HomeTiles
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -69,13 +70,14 @@ internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val plac
 /**
  * The blocks of the Accueil the weather of its place does not fill, for [look] at [place]: the day and its hours; the tide, the water,
  * the surf and the swell of its first beach followed; the 0 °C, the avalanches and the fresh snow of its ski area. The day and the hour
- * are those of [chosen], in every block: the tide, the surf, the swell and the 0 °C are those of the hour [then] when it is not now; the
+ * are those of [chosen], in every block: the tide, the surf, the swell and the 0 °C are those of the hour of [away] when it is not now; the
  * water, the avalanches and the snow of the days to come go on saying now. Only what a block or a line of the hours shown needs is read, as often as the Mer and Pistes pages read it: an Accueil without them asks for nothing more than before. A place
  * by the sea without a beach followed offers to choose one; far from the sea or from the mountain, their blocks leave their room.
  */
 @Composable
-internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, then: Long? = null): Pair<HomeExtras, List<String>> {
+internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: HomeLook, now: Long, chosen: HomeHour, sea: SeaViewModel, nearby: NearbyViewModel, opens: HomeOpens?, away: HomeThen? = null): Pair<HomeExtras, List<String>> {
   val snap = state.snapshot
+  val then = away?.at
   val bySea = BlockFamily.Sea in look.families || BlockFamily.Surf in look.families
   val seaBlocks = look.drawn.filter { it.family == BlockFamily.Sea || it.family == BlockFamily.Surf }
   val readAt = remember(place.key) { snap.point.serverUtc }
@@ -160,7 +162,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
             if (choose && seaBlocks.isEmpty()) AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
           }
         choose && block == seaBlocks.firstOrNull() -> Box(modifier) { AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {}) }
-        block == HomeBlock.Scene -> BeachScene(beach, snap.point, then ?: now, then != null, b?.failed == true, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
+        block == HomeBlock.Scene -> BeachScene(beach, snap.point, (away?.point ?: snap.point).weatherCode, then ?: now, then != null, b?.failed == true, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         block == HomeBlock.Swell && beach != null && (then == null || SeaBoard.seaTiles(beach, then).isNotEmpty()) ->
           SwellBlock(beach, SeaBoard.shortName(beach.spot.name), then ?: now, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         else -> {

@@ -77,7 +77,13 @@ object SeaScene {
   ) {
     /** Whether the waves are drawn: their height and their period both given. */
     val waves: Boolean get() = wavesM != null && periodS != null
+
+    /** The same sea under the sky of a weather code, that of the icon beside the scene: two sources never show rain and dry at once. */
+    fun under(code: Int?): Moment =
+      if (code == null) this else copy(rainMm = if (code >= 51) max(rainMm, 0.1) else 0.0, clear = code <= 1, snow = isSnow(code))
   }
+
+  private fun isSnow(code: Int?): Boolean = code != null && (code in 71..77 || code == 85 || code == 86)
 
   /** The way of the wind against the coast for the scene: 1 from the sea, -1 from the land, 0 along it or not given. */
   fun windWay(rel: String?): Int =
@@ -179,7 +185,7 @@ object SeaScene {
       rainMm = air?.precipMm ?: 0.0,
       night = air?.isDay == false || sea?.daylight == false,
       clear = code != null && code <= 1,
-      snow = code != null && (code in 71..77 || code == 85 || code == 86),
+      snow = isSnow(code),
     )
   }
 

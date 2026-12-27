@@ -380,4 +380,17 @@ class SeaSceneTest {
     assertEquals(1f, night.dark, 1e-6f)
     assertTrue(night.sun.high < 0f)
   }
+
+  @Test
+  fun `the scene has the sky of the icon beside it`() {
+    val m = SeaScene.moment(beach, now)
+    val dry = m.copy(rainMm = 0.0)
+    assertEquals(m, m.under(null))
+    assertEquals(0.0, m.copy(rainMm = 1.2).under(3).rainMm, 0.0)
+    assertEquals(1.2, m.copy(rainMm = 1.2).under(61).rainMm, 0.0)
+    assertEquals(1f, SeaScene.drawn(dry.under(53)).rain, 0f)
+    assertEquals(1f, SeaScene.drawn(dry.under(73)).snow, 0f)
+    assertEquals(listOf(true, true, false), listOf(0, 1, 2).map { m.under(it).clear })
+    assertEquals(m.wavesM, m.under(0).wavesM)
+  }
 }

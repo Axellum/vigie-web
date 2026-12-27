@@ -112,11 +112,11 @@ internal fun Beach.hasScene(at: Long): Boolean = SeaScene.seaAt(this, at) != nul
 
 /**
  * The living scene of a beach at [at], the hour the page shows ([then]: not now): its light, its sun and its moon where they stand over
- * [p], its clouds, its rain, its waves and its tide. The room of the scene is there before the beach is read; an hour the forecast does
+ * [p], its clouds and its rain (those of the weather [code] the page shows), its waves and its tide. The room of the scene is there before the beach is read; an hour the forecast does
  * not reach keeps the last one, under a word that says so. Without figures: the blocks beside it have them.
  */
 @Composable
-internal fun BeachScene(beach: Beach?, p: PointNow, at: Long, then: Boolean, failed: Boolean, modifier: Modifier = Modifier) {
+internal fun BeachScene(beach: Beach?, p: PointNow, code: Int?, at: Long, then: Boolean, failed: Boolean, modifier: Modifier = Modifier) {
   val pal = BoardPalette.current
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
@@ -126,7 +126,7 @@ internal fun BeachScene(beach: Beach?, p: PointNow, at: Long, then: Boolean, fai
     val shown = kept[0]
     if (beach == null) Box(Modifier.fillMaxWidth().height((w * SeaScene.RATIO).dp).background(VigieColors.Ink.copy(alpha = 0.05f), RoundedCornerShape(12.dp)))
     else {
-      val m = remember(beach, shown) { SeaScene.moment(beach, shown) }
+      val m = remember(beach, shown, code) { SeaScene.moment(beach, shown).under(code) }
       val light = remember(p.lat, p.lon, p.utcOffsetS, p.moonPasses, shown) { SeaScene.light(p, shown) }
       val moon = remember(p.moonPasses, shown / 86_400) { HomeBoard.moonPhase(shown).let { moonLit(40f, it, moonRight(p, shown, it.waxing)) } }
       val words = remember(beach, shown, then, Lang.en) { SeaScene.aria(SeaScene.words(beach, shown, then)) }

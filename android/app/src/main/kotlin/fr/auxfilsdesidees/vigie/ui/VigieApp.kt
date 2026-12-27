@@ -827,7 +827,7 @@ private fun HomeTab(
       },
       places = openPlaces,
     )
-  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then?.at) else null
+  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
