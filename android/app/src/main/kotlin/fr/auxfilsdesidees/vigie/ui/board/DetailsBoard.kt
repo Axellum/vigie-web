@@ -166,11 +166,17 @@ object DetailsBoard {
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
-    val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
-    val next = runs.getOrNull(1)?.takeIf { !run.wet && run.chance == null && it.chance != null && it.from == to }
-    val likely = next?.let { Lang.pick(", puis pluie possible (${pct(it)})", ", then rain possible (${pct(it)})") }.orEmpty()
-    // The rain with an amount that follows the likely hours at once keeps its hour.
-    val then = next?.let { n -> runs.getOrNull(2)?.takeIf { it.wet && it.from == n.to } }?.let { HomeBoard.hm(it.from, p.utcOffsetS) }?.let { Lang.pick(", prévue vers $it", ", expected around $it") }.orEmpty()
+    val possible = if (run.chance != null) run else runs.getOrNull(1)?.takeIf { !run.wet && it.chance != null && it.from == to }
+    // The rain with an amount that follows the likely hours at once keeps its kind and its hour.
+    val coming = possible?.let { runs.getOrNull(runs.indexOf(it) + 1) }?.takeIf { it.wet && it.from == possible.to }
+    val then = coming?.let { "${it.word().lowercase(Locale.FRENCH)} ${Lang.pick("vers", "around")} ${HomeBoard.hm(it.from, p.utcOffsetS)}" }?.let { ", $it" }.orEmpty()
+    val rain =
+      when {
+        possible === run && coming != null -> what
+        to >= until -> Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours")
+        else -> Lang.pick("$what jusqu'à $end", "$what until $end")
+      }
+    val likely = possible?.takeIf { it !== run }?.let { Lang.pick(", puis pluie possible (${pct(it)})", ", then rain possible (${pct(it)})") }.orEmpty()
     return "$rain$likely$then${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
   }
 

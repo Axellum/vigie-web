@@ -99,7 +99,11 @@ class DetailsBoardTest {
     // 55 % at 17 h (index 5), then 8 mm from 18 h to 20 h: the rain is said, at its hour, on the tile and on the page.
     val before = at(mapOf(5 to 55.0), mapOf(6 to 4.0, 7 to 4.0))
     assertEquals("Prochaine pluie vers 18${nb}h", HomeBoard.nextRain(before, now, now + 3600))
-    assertEquals("Sec jusqu'à 17${nb}h, puis pluie possible (55${nb}%), prévue vers 18${nb}h.", DetailsBoard.sentence(before, now))
+    assertEquals("Sec jusqu'à 17${nb}h, puis pluie possible (55${nb}%), pluie vers 18${nb}h.", DetailsBoard.sentence(before, now))
+    // Snow is said snow, and a rain that follows hours likely from now on keeps its hour too.
+    val snow = before.copy(hours = before.hours.map { if ((it.rainMm ?: 0.0) > 0) it.copy(weatherCode = 73) else it })
+    assertEquals("Sec jusqu'à 17${nb}h, puis pluie possible (55${nb}%), neige vers 18${nb}h.", DetailsBoard.sentence(snow, now))
+    assertEquals("Pluie possible (90${nb}%), pluie vers 13${nb}h.", DetailsBoard.sentence(at(mapOf(0 to 90.0), mapOf(1 to 4.0)), now))
     // Likely from the end of the hour on: the tile keeps the rain.
     assertEquals("Prochaine pluie vers 16${nb}h", HomeBoard.nextRain(at(mapOf(1 to 60.0, 2 to 60.0, 3 to 60.0), mapOf(4 to 2.0)), now, now + 3600))
     // Likely hours right after a rain, and hours away from it.
