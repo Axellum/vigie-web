@@ -89,7 +89,7 @@ class SeaBoardTest {
   @Test
   fun `six tiles, the words shorter level by level`() {
     val t = SeaBoard.tiles(beach, now, offset)
-    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Plage surveillée"), t.map { text(it.key) })
+    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Surveillance"), t.map { text(it.key) })
     assertEquals("2,5${nb}m", t[0].value)
     assertEquals("14${nb}s · du nord-ouest", text(t[0].detail))
     assertEquals("11${nb}km/h", t[2].value)
@@ -104,6 +104,9 @@ class SeaBoardTest {
     assertEquals("jusqu’à 16${nb}h${nb}03", text(t[3].detail))
     assertEquals("Excellente", t[4].value)
     assertEquals("green", t[4].tone)
+    // Not « En saison », which said on 27 December that it was the season: the source gives neither its dates nor the day's.
+    assertEquals("Saisonnière", t[5].value)
+    assertEquals("pas forcément aujourd’hui", text(t[5].detail))
 
     val one = SeaBoard.tiles(beach, now, offset, level = 1)
     assertEquals("14${nb}s", text(one[0].detail))

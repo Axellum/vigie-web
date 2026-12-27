@@ -281,6 +281,8 @@ describe('pointFromApi', () => {
 		expect(point.current).toBeNull();
 		expect(point.daily).toEqual([
 			{
+				nightLow: null,
+				dayHigh: null,
 				date: '2026-10-20',
 				code: null,
 				tminC: null,
@@ -697,5 +699,23 @@ describe('point drought and disclaimer metadata', () => {
 		expect(withMed.mediumHourly?.map((h) => h.t)).toEqual([t0, t0 + 10800]);
 		expect(withMed.mediumHourly?.[0]).toMatchObject({ tempC: 13.5, windGustKmh: 22, weatherCode: 2 });
 		expect(withMed.mediumHourly?.[1]).toMatchObject({ tempC: 11.2, precipMm: 0.4, windDeg: 210 });
+	});
+});
+
+describe('the low of a night and the high of a day', () => {
+	it('are read with their hour, null without one or the other', () => {
+		const day = (raw: object) =>
+			pointFromApi({
+				latitude: 43.6,
+				longitude: -1.4,
+				daily: [{ date: '2026-12-08', tmin: 1, tmax: 9, ...raw }]
+			}).daily[0];
+		expect(day({ night_low: { temp_c: 0.4, time_utc: 1_796_695_200, whole: true } }).nightLow).toEqual({
+			c: 0.4,
+			t: 1_796_695_200,
+			whole: true
+		});
+		expect(day({ day_high: { temp_c: 9 } }).dayHigh).toBeNull();
+		expect(day({}).nightLow).toBeNull();
 	});
 });

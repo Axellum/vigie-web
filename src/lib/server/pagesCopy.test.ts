@@ -473,6 +473,7 @@ const DATA: Record<string, Case> = {
 	'avalanches.json': { url: () => '/data/avalanches.json?lat=44.9&lon=6.65' },
 	'card.json': { url: () => `/data/card.json?${PARIS}` },
 	'catnat.json': { url: () => `/data/catnat.json?${PARIS}` },
+	'climate-recent.json': { url: () => `/data/climate-recent.json?${PARIS}` },
 	'climate.json': { url: () => `/data/climate.json?${PARIS}&month=8` },
 	'cloud-field': { url: () => '/data/cloud-field' },
 	'drought.json': { url: () => `/data/drought.json?${PARIS}` },

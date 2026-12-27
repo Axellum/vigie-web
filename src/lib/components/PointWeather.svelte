@@ -12,6 +12,7 @@
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
+	import { daySky } from '#lib/dayPage.js';
 	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import type { Place } from '#lib/near.js';
@@ -29,6 +30,7 @@
 		RAIN_BAR_MIN
 	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { dayRainColour, rainTone, wetDay } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
@@ -376,13 +378,13 @@
 							<tr>
 								<th scope="row">{day(d.date)}</th>
 								<td
-									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
+									>{#if known(d.code)}{daySky(lang, weather, d, at)}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tminC)}{`${fmt.deg(d.tminC)}°`}{/if}</td
+									>{#if known(lowOf(d))}{`${fmt.deg(lowOf(d))}°`}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
+									>{#if known(highOf(d))}{`${fmt.deg(highOf(d))}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
 									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm) && !d.snowfallCm}{tr(

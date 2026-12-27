@@ -234,6 +234,13 @@ export interface StepSeries {
 	values: (number | null)[];
 }
 
+/** A temperature (°C) at an instant (epoch seconds); `whole` when its night or its day has not begun: every hour of it is known. */
+export interface TimedTemperature {
+	c: number;
+	t: number;
+	whole: boolean;
+}
+
 /** Weather at one point of the API's grid (`/v1/point`). Every value the API did not give stays null. */
 export interface PointWeather {
 	/** The grid point that was asked: the visitor's position rounded to the weather grid. */
@@ -287,7 +294,29 @@ export interface PointWeather {
 		 * ADR 0128): the icon of a day is that of its daytime and does not show it. Null for any other night, and an unknown one.
 		 */
 		heavyNightMm?: number | null;
+		/**
+		 * The lowest of the night that ends in the morning of the day and the highest of its daylight, with their hour (`night_low` and
+		 * `day_high`, ADR 0142 of the API): `tminC` and `tmaxC` are those of the 24 hours of the date. Null when over or not given.
+		 */
+		nightLow?: TimedTemperature | null;
+		dayHigh?: TimedTemperature | null;
 	}[];
+	/**
+	 * The warmest hour of today against that of yesterday, 8:00 to 20:00 at the place, and the 24 hours of each day
+	 * (`compared_with_yesterday`, ADR 0141 of vigie-api): both from the same models, neither measured. Null when not known.
+	 */
+	yesterday?: {
+		/** 20:00 of the day compared (UTC seconds): not to be announced from then on. */
+		untilUtc: number;
+		todayMaxC: number;
+		yesterdayMaxC: number;
+		differenceC: number;
+		/** The API finds the difference worth a mention of its own. */
+		notable: boolean;
+		/** 0:00 to 23:00 local time. */
+		todayC: (number | null)[];
+		yesterdayC: (number | null)[];
+	} | null;
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
 	 * vigie-api). The tiles of a radar frame the API may name (`radar_tile_url_template`) are not used (their terms).
