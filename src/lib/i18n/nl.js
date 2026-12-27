@@ -3374,6 +3374,7 @@ export default {
 	'rain in the next hour': 'regen in het komende uur',
 	'rain up to {mm} mm/h': 'regen tot {mm} mm/h',
 	'rain {mm} mm within 3 h': 'regen {mm} mm binnen 3 u',
+	'rain {v}': 'regen {v}',
 	'range {m} m': 'verval {m} m',
 	'range {r}': 'verval {r}',
 	'range {v}': 'verval {v}',

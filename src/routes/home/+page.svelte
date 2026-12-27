@@ -207,6 +207,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),

@@ -3400,6 +3400,7 @@ export default {
 	'rain in the next hour': 'Regen nächste Stunde',
 	'rain up to {mm} mm/h': 'Regen bis {mm} mm/h',
 	'rain {mm} mm within 3 h': 'Regen {mm} mm in 3 h',
+	'rain {v}': 'Regen {v}',
 	'range {m} m': 'Hub {m} m',
 	'range {r}': 'Tidenhub {r}',
 	'range {v}': 'Hub {v}',
