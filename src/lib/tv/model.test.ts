@@ -9,6 +9,8 @@ import {
 	beaufort,
 	buildScreen,
 	creditOf,
+	creditPages,
+	CREDIT_PAGE_CHARS,
 	heightAt,
 	hourIndex,
 	isDay,
@@ -209,7 +211,7 @@ describe('the screen of a spot', () => {
 		expect(s.credit).toContain('Weather data by Open-Meteo.com');
 		expect(s.credit).toContain('Tides computed by Vigie from the EOT20 ocean tide model');
 		expect(s.credit).not.toMatch(/https?:/);
-		expect(s.credit.match(/Open-Meteo/g)).toHaveLength(1);
+		expect(s.credit.match(/Open-Meteo\.com/g)).toHaveLength(1);
 		expect(s.credit).toContain('E.U. Copernicus Marine Service Information');
 	});
 
@@ -386,6 +388,24 @@ describe('the credits', () => {
 		).toBe(
 			'Weather data by Open-Meteo.com · Generated using X · Tides by Vigie, CC BY 4.0; rounded. Not for navigation'
 		);
+	});
+
+	it('cuts the credits in pages that hold all of them, in their order, each credit whole', () => {
+		const { credit } = buildScreen(input());
+		const pages = creditPages(credit);
+		expect(pages.length).toBeGreaterThan(3);
+		expect(pages.join(' · ')).toBe(credit);
+		for (const page of pages) expect(page.length).toBeLessThanOrEqual(CREDIT_PAGE_CHARS);
+		expect(creditPages('A · B')).toEqual(['A · B']);
+		expect(creditPages('')).toEqual([]);
+		// A credit longer than a page by itself goes on over the next one, without losing a word.
+		expect(creditPages('short · one two three four · end', 9)).toEqual([
+			'short',
+			'one two',
+			'three',
+			'four',
+			'end'
+		]);
 	});
 });
 

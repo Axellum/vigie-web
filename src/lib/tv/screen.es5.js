@@ -4,6 +4,7 @@
    checks it, and e2e/tv.spec.ts runs it against a page. What it does, with nothing to click:
    - the clock runs on the clock of the server (a television's own is often wrong) and on the time zone of the place;
    - the panels take turns; with one panel, or without this script, the first one stays;
+   - the credits at the foot take turns too, a few at a time, at their own pace;
    - the day and the night follow the sun (`data-windows`) unless the address fixed a theme;
    - a clock without a time zone stays empty (the screen of a personal page whose places did not give theirs);
    - every few minutes it reads the page again and puts the new screen in place of the old one; when the site does not answer it keeps
@@ -14,6 +15,8 @@
 	'use strict';
 
 	var index = 0; // the panel shown
+	var credit = 0; // the page of the credits shown
+	var CREDIT_SECONDS = 12;
 	var skew = 0; // seconds to add to the clock of the television to get the clock of the server
 	var rotation = null;
 	var rotationSeconds = 0;
@@ -122,20 +125,30 @@
 		}
 	}
 
-	function show(i) {
-		var host = byId('tv-panels');
-		if (!host) return;
-		var list = host.children;
+	/* Shows one child of an element and hides the others; gives the number of the one shown, or -1 when there is none. */
+	function showOne(host, i) {
+		var list = host ? host.children : [];
 		var n = list.length;
-		if (!n) return;
-		index = ((i % n) + n) % n;
+		if (!n) return -1;
+		var on = ((i % n) + n) % n;
 		for (var k = 0; k < n; k++) {
-			if (k === index) {
+			if (k === on) {
 				if (list[k].className.indexOf('tv-on') < 0) list[k].className += ' tv-on';
 			} else {
 				list[k].className = list[k].className.replace(/\s*\btv-on\b/g, '');
 			}
 		}
+		return on;
+	}
+
+	function showCredit(i) {
+		credit = Math.max(0, showOne(byId('tv-credits'), i));
+	}
+
+	function show(i) {
+		var on = showOne(byId('tv-panels'), i);
+		if (on < 0) return;
+		index = on;
 		var dots = byId('tv-dots');
 		if (dots) {
 			for (var j = 0; j < dots.children.length; j++) {
@@ -199,6 +212,7 @@
 		old.parentNode.replaceChild(document.importNode(fresh, true), old);
 		skew = number(attr('data-now', ''), serverNow()) - Date.now() / 1000;
 		show(index);
+		showCredit(credit);
 		startRotation();
 		moveScreen();
 		showClock();
@@ -332,6 +346,12 @@
 		showClock();
 		showTheme();
 		setInterval(guard(showClock), 1000);
+		setInterval(
+			guard(function () {
+				showCredit(credit + 1);
+			}),
+			CREDIT_SECONDS * 1000
+		);
 		setInterval(guard(showTheme), 30000);
 		setInterval(guard(moveScreen), 120000);
 		setInterval(guard(maybeReload), 60000);
