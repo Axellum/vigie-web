@@ -125,6 +125,8 @@
 		radar?: RadarOnMap | null;
 		/** The flashes of the last hour ($lib/lightning), each with its age in minutes `a`: over the rain, under the names. Null: off. */
 		lightning?: FeatureCollection | null;
+		/** Its credit, for the map's own list: the map alone shows no other. */
+		lightningCredit?: string;
 		/** Global/Europe/France forecast rain RGBA PNG overlays (ARPEGE/AROME), the coarsest first (`pickRainStack`), drawn above
 		 * warnings and below radar & labels. Null or empty: off. */
 		rainField?: RainFieldOnMap[] | null;
@@ -229,6 +231,7 @@
 		tideField = null,
 		radar = null,
 		lightning = null,
+		lightningCredit = '',
 		rainField = null,
 		rainWarm = [],
 		onrainmissing,
@@ -861,7 +864,7 @@
 		}
 		if (source) return void source.setData(lightning);
 		const before = firstRouteOrLabels();
-		map.addSource(LIGHTNING_SOURCE, { type: 'geojson', data: lightning });
+		map.addSource(LIGHTNING_SOURCE, { type: 'geojson', data: lightning, attribution: lightningCredit });
 		for (const layer of lightningLayers(currentTheme === 'dark')) map.addLayer(layer, before);
 	}
 

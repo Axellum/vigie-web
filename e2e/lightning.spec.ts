@@ -16,6 +16,15 @@ const layerIds = (page: Page) =>
 		const all = (window as unknown as MapWindow).vigieMap?.getStyle()?.layers ?? [];
 		return { ids: all.map((l) => l.id), firstLabel: all.findIndex((l) => l.type === 'symbol') };
 	});
+/** The dots over every image of the rain, under the line of a route and the names. */
+const dotsInPlace = async (page: Page) => {
+	const { ids, firstLabel } = await layerIds(page);
+	const rain = ids.flatMap((id, i) => (id.startsWith('radar-') ? [i] : []));
+	const [halo, dots, route] = ['lightning-halo', 'lightning-dots', 'vigie-route-line-casing'].map((id) =>
+		ids.indexOf(id)
+	);
+	return rain.length > 0 && Math.max(...rain) < halo && halo < dots && dots < route && dots < firstLabel;
+};
 const card = (page: Page) => page.getByTestId('lightning-card');
 
 async function openFrance(page: Page) {
@@ -65,15 +74,20 @@ test('off until it is ticked, then over the rain and under the names, with its c
 	const slider = page.getByTestId('radar-card').getByRole('slider');
 	const now = await slider.inputValue();
 	await slider.fill('0');
-	await expect(card(page)).toContainText('que pour maintenant');
+	await expect(card(page)).toContainText('un autre moment que maintenant');
 	expect((await layerIds(page)).ids).not.toContain('lightning-dots');
 	await slider.fill(now);
 	await expect.poll(async () => (await layerIds(page)).ids).toContain('lightning-dots');
-	// Images of the rain added since then still go under them.
-	const after = (await layerIds(page)).ids;
-	expect(Math.max(...after.flatMap((id, i) => (id.startsWith('radar-') ? [i] : [])))).toBeLessThan(
-		after.indexOf('lightning-halo')
-	);
+	// The rain taken off and put back while the dots are there: its images still go under them.
+	await openLayers(page, 'Météo');
+	await page.getByTestId('radar-toggle').uncheck();
+	await expect.poll(async () => (await layerIds(page)).ids.some((id) => id.startsWith('radar-'))).toBe(false);
+	await page.getByTestId('radar-toggle').check();
+	await closeLayers(page);
+	await expect.poll(() => dotsInPlace(page)).toBe(true);
+	// The dark theme builds the map again: the same order.
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect.poll(() => dotsInPlace(page), { timeout: 15_000 }).toBe(true);
 
 	// The choice is kept, and turned off the layers go.
 	await page.reload();

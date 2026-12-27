@@ -300,7 +300,7 @@ const answer = (req, res) => {
 				window_s: 3600,
 				area: { south: 40, west: -8, north: 53, east: 12 },
 				shift_km: { south: 8.9, west: 3.1 },
-				columns: ['longitude', 'latitude', 'age_min', 'radius_km'],
+				columns: ['lon', 'lat', 'age_min', 'radius_km'],
 				flashes: [
 					[3.4, 46.1, 4.2, 6],
 					[3.2, 46.15, 16, 7],

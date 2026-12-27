@@ -59,7 +59,8 @@ const get = async () => {
 	return (GET as unknown as () => Promise<Response>)();
 };
 
-describe('/data/lightning.json', () => {
+// The first import of the whole reader of the API may take several seconds on a busy machine.
+describe('/data/lightning.json', { timeout: 30_000 }, () => {
 	it('answers 404 and asks the API for nothing unless the server shows the lightning', async () => {
 		await expect(get()).rejects.toMatchObject({ status: 404 });
 		env.VIGIE_LIGHTNING = '0';

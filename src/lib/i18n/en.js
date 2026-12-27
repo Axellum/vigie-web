@@ -489,6 +489,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'map.failed': 'The map could not start in this browser (WebGL). The lists still work.',
 	'map.loading': 'Loading the map…',
 	'map.credit': '© OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors',
+	'lightning.credit':
+		'Lightning: Deutscher Wetterdienst, contains modified EUMETSAT Meteosat products (CC BY 4.0)',
 	'lightning.layer': 'Lightning',
 	'lightning.layerSub': 'Seen by satellite over France and around, a few minutes late',
 	'lightning.hint':
@@ -507,7 +509,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'lightning.late': 'Late reading: the storm may have moved on.',
 	'lightning.none': 'Lightning: no reading',
 	'lightning.unknown': 'The reading has stopped: the map does not say whether there is lightning.',
-	'lightning.onlyNow': 'The lightning is only shown for now.',
+	'lightning.onlyNow': 'The map shows another moment than now: the lightning is taken off.',
 	'radar.title': 'Rain radar',
 	'radar.at': 'Rain radar · {time}',
 	'radar.play': 'Play',

@@ -498,6 +498,8 @@ export default {
 	'map.failed': "La carte n'a pas pu démarrer dans ce navigateur (WebGL). Les listes restent utilisables.",
 	'map.loading': 'Chargement de la carte…',
 	'map.credit': '© OpenFreeMap © OpenMapTiles, données © contributeurs OpenStreetMap',
+	'lightning.credit':
+		'Éclairs : Deutscher Wetterdienst, contient des produits Meteosat d’EUMETSAT modifiés (CC BY 4.0)',
 	'lightning.layer': 'Éclairs',
 	'lightning.layerSub': 'Vus par satellite sur la France et autour, avec quelques minutes de retard',
 	'lightning.hint':
@@ -516,7 +518,7 @@ export default {
 	'lightning.late': 'Relevé en retard : l’orage a pu avancer.',
 	'lightning.none': 'Éclairs : pas de relevé',
 	'lightning.unknown': 'Relevé arrêté : la carte ne dit pas s’il y a des éclairs.',
-	'lightning.onlyNow': 'Les éclairs ne se montrent que pour maintenant.',
+	'lightning.onlyNow': 'La carte montre un autre moment que maintenant : les éclairs sont retirés.',
 	'radar.title': 'Radar de pluie',
 	'radar.at': 'Radar de pluie · {time}',
 	'radar.play': 'Lecture',

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Lightning } from './lightning';
+import { KEPT_AT } from './swRoutes';
 import { LIGHTNING_KEY, LightningLayer } from './lightningLayer.svelte';
 
 const START = 1_782_669_600_000;
@@ -109,6 +110,50 @@ describe('the lightning layer', () => {
 		await settle();
 		expect(layer.state).toBe('unknown');
 		expect(layer.delayMin).toBeNull();
+	});
+
+	it('a copy the service worker kept, given without a network, has the age it has', async () => {
+		const layer = new LightningLayer(() => true);
+		layer.on = true;
+		const kept = (minutes: number) => () =>
+			Response.json(answer({ flashes: [] }), {
+				headers: { [KEPT_AT]: String(Date.now() - minutes * 60_000) }
+			});
+		next = kept(8);
+		layer.sync();
+		await settle();
+		expect([layer.state, layer.delayMin]).toEqual(['late', 12]);
+		vi.setSystemTime(START + 180 * 60_000);
+		next = kept(180);
+		layer.sync();
+		await settle();
+		expect(asked).toBe(2);
+		expect(layer.state).toBe('unknown');
+	});
+
+	it('an answer read long after it was asked for (the computer slept) is not taken for a new one', async () => {
+		next = () => {
+			vi.setSystemTime(START + 40 * 60_000);
+			return Response.json(answer());
+		};
+		const layer = new LightningLayer(() => true);
+		layer.on = true;
+		layer.sync();
+		await settle();
+		expect(layer.state).toBe('unknown');
+	});
+
+	it('a clock that goes back drops what was held and reads again at once', async () => {
+		const layer = new LightningLayer(() => true);
+		layer.on = true;
+		layer.sync();
+		await settle();
+		next = () => new Response('', { status: 502 });
+		vi.setSystemTime(START - 120 * 60_000);
+		layer.sync();
+		await settle();
+		expect(asked).toBe(2);
+		expect(layer.state).toBe('unknown');
 	});
 
 	it('turned on again after a while, it does not show the old ages', async () => {

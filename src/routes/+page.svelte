@@ -645,6 +645,8 @@
 	// The dots are those of now: not drawn beside the rain of another moment, chosen on the ruler or played by the radar's card.
 	const lightningPast = $derived(
 		!moment.isNow ||
+			// The rain seen by NASA's satellites is that of several hours ago.
+			(observedRain.on && observedRain.activeFrame !== null) ||
 			(radar.open && radar.data !== null && radar.epoch !== null && radar.epoch !== radar.data.frames.at(-1))
 	);
 	$effect(() => {
@@ -2474,6 +2476,7 @@
 			sargassum={sargassum.pins(lang)}
 			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
 			lightning={othersBack || lightningPast ? null : lightning.features}
+			lightningCredit={tr('lightning.credit')}
 			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
@@ -2584,8 +2587,8 @@
 					class:above-tints={tintsShown &&
 						!shell.layersOpen &&
 						!(radar.shown && !(radar.ruled && radar.none))}
-					style:margin-bottom={lightning.on && !othersBack && viewportWidth < 900 && lightningCardH
-						? `${lightningCardH + 8}px`
+					style:bottom={lightning.on && !othersBack && viewportWidth < 900 && lightningCardH
+						? `calc(var(--radar-bottom) + ${lightningCardH + (lightningLift ? lightningLift + 8 : 0) + 8}px)`
 						: null}
 				>
 					{@render rainBadges()}

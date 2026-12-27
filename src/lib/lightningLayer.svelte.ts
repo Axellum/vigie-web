@@ -3,6 +3,7 @@
 // dots fade, then the map says that it does not know.
 import type { FeatureCollection } from 'geojson';
 import type { Box } from './geo';
+import { copyAgeMs } from './swRoutes';
 import {
 	flashesInView,
 	flashesNow,
@@ -85,6 +86,11 @@ export class LightningLayer {
 	sync() {
 		if (!this.on) return;
 		this.#now = Date.now();
+		// The clock of the device went back (set right after a start): the age of what is held is lost, so it is dropped and read again.
+		if (this.#now < Math.max(this.#held?.at ?? 0, this.#askedAt)) {
+			this.#held = null;
+			if (this.status !== 'loading') this.status = 'idle';
+		}
 		if (this.status === 'loading' || (typeof document !== 'undefined' && document.hidden)) return;
 		const wait = this.status === 'failed' || this.state === 'unknown' ? RETRY_MS : REFRESH_MS;
 		// A timer of one minute may ring a little early: 5 s of grace, or it would wait one more turn.
@@ -94,12 +100,14 @@ export class LightningLayer {
 
 	async #load() {
 		this.status = 'loading';
-		this.#askedAt = Date.now();
+		const askedAt = (this.#askedAt = Date.now());
 		try {
 			const response = await fetch('/data/lightning.json');
 			if (!response.ok) throw new Error(String(response.status));
 			const value = (await response.json()) as Lightning;
-			this.#held = { value, at: Date.now() };
+			// Counted from the request (a computer may have slept on the way), and from when the service worker kept the answer: without
+			// a network it gives its last copy, whatever its age.
+			this.#held = { value, at: askedAt - copyAgeMs(response.headers, Date.now()) };
 			this.status = 'ok';
 		} catch {
 			// What is held keeps ageing: late, then unknown.

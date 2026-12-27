@@ -6,7 +6,14 @@ import API_CREDITS from './apiCredits.json' with { type: 'json' };
 
 type Text = [fr: string, en: string];
 type Every = { min: number } | { h: number } | 'bulletin' | 'computed';
-type Source = { name: string | Text; what: Text; where: Text; every?: Every; url: string };
+type Source = {
+	name: string | Text;
+	what: Text;
+	where: Text;
+	every?: Every;
+	url: string;
+	only?: 'lightning';
+};
 export type SubjectKey =
 	'rain' | 'weather' | 'warnings' | 'sea' | 'mountain' | 'earth' | 'around' | 'travel' | 'places';
 export type SourceSubject = {
@@ -79,6 +86,14 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				where: FRANCE,
 				every: { min: 15 },
 				url: 'https://view.eumetsat.int/'
+			},
+			{
+				name: 'Deutscher Wetterdienst, Meteosat',
+				what: ['Les éclairs vus par satellite', 'The lightning seen by satellite'],
+				where: ['France et autour', 'France and around'],
+				every: { min: 5 },
+				url: 'https://www.dwd.de/copyright',
+				only: 'lightning'
 			},
 			{
 				name: 'Météo-France, AROME-PI',
@@ -364,19 +379,22 @@ function everyText(every: Every | undefined, lang: Lang): string | null {
 }
 
 /** The sources by subject, in one language: a page carries only the words it shows. */
-export function sourceSubjects(lang: Lang): SourceSubject[] {
+/** `lightning`: this server shows the lightning (`VIGIE_LIGHTNING`); its source is listed only then. */
+export function sourceSubjects(lang: Lang, lightning = false): SourceSubject[] {
 	const say = (x: string | Text) =>
 		(typeof x === 'string' ? x : x[lang === 'fr' ? 0 : 1]).replace(/ ([:;?!])/g, '\u00a0$1');
 	return SUBJECTS.map((s) => ({
 		key: s.key,
 		title: say(s.title),
-		sources: s.sources.map((x) => ({
-			name: say(x.name),
-			what: say(x.what),
-			where: say(x.where),
-			every: everyText(x.every, lang),
-			url: x.url
-		}))
+		sources: s.sources
+			.filter((x) => x.only !== 'lightning' || lightning)
+			.map((x) => ({
+				name: say(x.name),
+				what: say(x.what),
+				where: say(x.where),
+				every: everyText(x.every, lang),
+				url: x.url
+			}))
 	}));
 }
 
