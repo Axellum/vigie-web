@@ -1098,9 +1098,9 @@ const answer = (req, res) => {
 		const answer = read('sea-place-bathing.json');
 		const own = {
 			id: 'bathing-grande-plage-nord-palais-cf73',
-			name: 'GRANDE PLAGE NORD (PALAIS)',
-			lat: 43.4848, // vie-privee-ok
-			lon: -1.5586, // vie-privee-ok
+			name: 'Grande Plage Nord (Palais)',
+			lat: 43.4877, // vie-privee-ok
+			lon: -1.558, // vie-privee-ok
 			near: 'Biarritz',
 			commune: 'Biarritz',
 			exposure: 'open'

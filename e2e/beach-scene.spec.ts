@@ -130,6 +130,17 @@ test('on a phone, the days are above the drawing and the hours under it, as for 
 	expect([days, drawing, hour, strip]).toEqual([days, drawing, hour, strip].toSorted((a, b) => a - b));
 });
 
+test('the link to the beaches of the commune stays, between the name and the drawing', async ({ page }) => {
+	await serve(page, () => 1);
+	await page.goto(`${HOSSEGOR}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	const link = page.getByRole('link', { name: 'Toutes les plages de Soorts-Hossegor' });
+	await expect(link).toHaveAttribute('href', '/sea/communes/soorts-hossegor-40304');
+	const top = async (part: ReturnType<typeof canvas>) => (await part.boundingBox())!.y;
+	expect(await top(page.getByRole('heading', { level: 1 }))).toBeLessThan(await top(link));
+	expect(await top(link)).toBeLessThan(await top(scene(page)));
+});
+
 test('a beach without a drawing, or a file that does not come, leaves the page as it was', async ({
 	page
 }) => {
