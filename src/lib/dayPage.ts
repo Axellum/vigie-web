@@ -3,8 +3,9 @@
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
 import { number } from './format';
 import { type Lang, inLang, t, type translator } from './i18n';
+import { rainAhead, SNOW, WET } from './rainAhead';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
-import type { PointWeather, StepSeries } from './types';
+import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
 import { measuredNow, rainBars, rainFirst, rainHeadOf } from './widget/board';
 
@@ -180,15 +181,19 @@ export function dayExtremes(
 	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
 }
 
-/** The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. */
+/**
+ * The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. The gust is said
+ * where its `figure`, as written in the visitor's unit, is not that of the wind.
+ */
 export function dayWind(
 	day: PointWeather['daily'][number] | undefined,
-	hours: (DayHour | null)[]
+	hours: (DayHour | null)[],
+	figure: (kmh: number) => string = (kmh) => String(Math.round(kmh))
 ): { wind: number; gust: number | null } | null {
 	if (!known(day?.windMaxKmh) || hours.every((h) => known(h?.windKmh) && known(h?.gustKmh))) return null;
 	const wind = Math.max(day.windMaxKmh, ...hours.map((h) => h?.windKmh ?? 0));
 	const gust = Math.max(day.gustMaxKmh ?? 0, ...hours.map((h) => h?.gustKmh ?? 0));
-	return { wind, gust: gust > wind ? gust : null };
+	return { wind, gust: gust > wind && figure(gust) !== figure(wind) ? gust : null };
 }
 
 /** The sunrise, the sunset and the length of the day; what does not happen that day (polar day and night) is null. */
@@ -217,11 +222,10 @@ export interface Say {
 
 /** From this gust on (km/h) a sentence says it. */
 const STRONG_GUST = 50;
-/** From this rain on (mm in the hour) an hour is wet. */
-const WET = 0.1;
-const SNOW = new Set([71, 73, 75, 77, 85, 86]);
 /** From this code on, every WMO code is drizzle, rain, snow or a storm. */
 const FALLS = 51;
+/** The last code of drizzle, freezing drizzle included. */
+const LAST_DRIZZLE = 57;
 
 /** What the nowcast says of the hour to come: its rain in words, or until when it sees none. Both null without a nowcast. */
 export interface SoonSaid {
@@ -241,36 +245,52 @@ export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
 }
 
 /**
- * The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. `soon`
- * (the radar and its forecast of the hour) speaks before the hours, which are forecast some hours ahead: rain now or within the hour
- * is the sentence, and an hour forecast wet is not rain now where the radar sees none. Nor is anything said dry under a sky of drizzle,
- * rain or snow, which the radar can miss: that sky is said.
+ * The 12 hours from now in one sentence; null when the rain is not known up to the first one of them: nothing is claimed dry without
+ * data. `soon` (the radar and its forecast of the hour) speaks first, then the quarter hours of AROME-PI, then the hours
+ * (`rainAhead`): an hour forecast wet is not rain now where a finer source sees none. Nor is anything said dry under a sky of drizzle,
+ * rain or snow (`sky`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
  */
 export function next12Hours(
 	hours: (DayHour | null)[],
 	say: Say,
-	soon: SoonSaid = { rain: null, dryTo: null }
+	soon: SoonSaid = { rain: null, dryTo: null },
+	now: number = hours[0]?.t ?? 0,
+	quarters: ShortTermStep[] = [],
+	sky: SkyNow = { code: hours[0]?.code ?? null, read: false }
 ): string | null {
-	const given = hours.slice(0, 12);
-	const h = given.filter((x): x is DayHour => known(x?.mm));
-	if (soon.rain == null && (!h.length || h.length < given.length)) return null;
-	const dryTo = soon.dryTo ?? -Infinity;
-	const wet = h.findIndex((x) => x.mm! >= WET && x.t + 3600 > dryTo);
-	const raining = wet === 0 && soon.dryTo == null;
+	const end = now + 12 * 3600;
+	const h = hours.filter((x): x is DayHour => x != null && x.t < end && x.t + 3600 > now);
+	const ahead = soon.rain == null ? rainAhead(hours, quarters, soon.dryTo, now, end) : null;
+	if (soon.rain == null && !ahead) return null;
 	const head =
 		soon.rain ??
-		(raining && !SNOW.has(h[0].code ?? 0)
-			? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
-			: (h[0].code ?? 0) >= FALLS
-				? say.sky(h[0].code!)
-				: wet < 0
+		(!ahead!.dry
+			? say.tr(ahead!.snow ? 'towns.snowNow' : (ahead!.rate ?? Infinity) >= 1 ? 'day.raining' : 'day.drops')
+			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
+				? say.sky(sky.code!)
+				: ahead!.until == null
 					? say.tr('day.dry12')
-					: say.tr('day.dryUntil', { h: say.hour(Math.max(h[wet].t, dryTo)) }));
-	const strong = h.findLastIndex((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
-	if (strong < 0) return `${head}.`;
-	const now = (h[0].gustKmh ?? 0) >= STRONG_GUST;
-	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
+					: say.tr('day.dryUntil', { h: say.hour(ahead!.until) }));
+	const strong = h.findLast((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
+	if (!strong) return `${head}.`;
+	const blows = h[0].t <= now && (h[0].gustKmh ?? 0) >= STRONG_GUST;
+	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
 }
+
+/** The weather code of now, and whether it was read now rather than forecast for the hour. */
+export interface SkyNow {
+	code: number | null;
+	read: boolean;
+}
+
+/**
+ * Whether the sky of now is said rather than « sec »: `mm` is the rain of the hour under way, `radar` whether one sees it dry. Without
+ * a radar, the weather read now is said over a forecast dry.
+ */
+const skyOverDry = (mm: number | null, { code, read }: SkyNow, radar: boolean): boolean =>
+	code != null &&
+	code >= FALLS &&
+	((known(mm) && mm < WET) || (!radar && (!known(mm) || read)) || code <= LAST_DRIZZLE || SNOW.has(code));
 
 /**
  * The weather of a day's line. Today's drizzle, rain or snow that is not there yet is said with when it comes (« Bruine ce soir »):
@@ -355,6 +375,16 @@ export function daySentence(d: PointWeather['daily'][number] | undefined, say: S
 	return `${say.sky(d.code)}, ${say.tr('day.range', { lo: say.deg(d.tminC), hi: say.deg(d.tmaxC) })}${rain}.`;
 }
 
+/**
+ * The sky of now: that of `current` while it was read in the hour under way, else that forecast for the hour. An answer read before
+ * that hour began says the weather of its own time.
+ */
+function skyNow(w: PointWeather, own: (DayHour | null)[], now: number): SkyNow {
+	const start = hourFloor(now, w.utcOffsetS ?? 0);
+	const read = w.generated != null && w.generated >= start && w.current?.code != null;
+	return { code: read ? w.current!.code : (own.find((h) => h?.t === start)?.code ?? null), read };
+}
+
 /** The sentence at the head of a day. */
 export function sentenceOf(
 	w: PointWeather,
@@ -368,8 +398,20 @@ export function sentenceOf(
 	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
+	// The clock of a page moves by the minute: it may be a little behind the answer.
+	const at = Math.max(now, w.generated ?? now);
+	// The first hour drawn has the weather of now (`withCurrent`), which is not what its rain is made of; read before that hour, nor is
+	// it that of its gusts.
+	const served = servedHours(w);
+	const before = w.generated != null && w.generated < hourFloor(at, w.utcOffsetS ?? 0);
+	const own = hours.map((h) => {
+		const forecast = h && served.get(h.t);
+		return !forecast ? h : before ? forecast : { ...h, code: forecast.code };
+	});
 	return (
-		(today ? next12Hours(hours, say, soonSaid(w, now, say)) : wholeDay(hours, say)) ??
+		(today
+			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
+			: wholeDay(hours, say)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say

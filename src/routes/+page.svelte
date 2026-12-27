@@ -783,7 +783,7 @@
 	let townHover = $state<{ town: TownInView; left: number; top: number; above: boolean } | null>(null);
 	let townPicked = $state<TownInView | null>(null);
 	const TIP_W = 300;
-	const TIP_H = 290;
+	const TIP_H = 330;
 	/** The line of a beach or a ski area in the short card: its tide or its snow. */
 	const TIP_SAID_H = 24;
 	function onTownHover(id: string | null, at: DOMRect | null) {
