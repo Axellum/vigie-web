@@ -225,6 +225,7 @@ class SeaSceneTest {
     }
     assertEquals("ressenti 5°", second(61, 0.0))
     assertEquals("ressenti 5° · 0,6${nb}mm/h", second(61, 0.6))
+    assertEquals("ressenti 5° · 0,1${nb}mm/h", second(61, 0.07))
     assertEquals("ressenti 5° · 0${nb}mm/h", second(3, 0.0))
   }
 

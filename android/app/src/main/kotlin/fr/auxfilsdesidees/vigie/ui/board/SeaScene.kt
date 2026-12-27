@@ -219,7 +219,7 @@ object SeaScene {
     }
     val feels = if (future) null else w?.feelsLikeC
     // The sky of now may say a rain the hour does not have an amount of: no « 0 mm/h » under « Pluie faible ».
-    val rain = air?.precipMm?.takeUnless { (code ?: 0) >= 51 && it < HomeBoard.WET_HOUR_MM }
+    val rain = air?.precipMm?.takeUnless { !future && (code ?: 0) >= 51 && it < 0.05 }
     val second = buildList {
       feels?.let {
         add(Span(Lang.pick("ressenti ", "feels like ")))

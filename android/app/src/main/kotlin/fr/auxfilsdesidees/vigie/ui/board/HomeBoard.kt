@@ -777,11 +777,11 @@ object HomeBoard {
 
   /**
    * The weather code [h] is drawn by: under the rain the radar sees, the hour under way forecast without an amount takes the weather
-   * of now when that is a wet one, as the page of a day does ([fr.auxfilsdesidees.vigie.ui.DayRain.read]).
+   * of now when that is a wet one. An hour drawn with a storm, snow or rain of its own keeps it.
    */
   internal fun codeSeen(p: PointNow, now: Long, h: HourWeather): Int? =
     p.weatherCode?.takeIf {
-      it >= 51 && (h.rainMm ?: 0.0) < WET_HOUR_MM && h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true
+      it >= 51 && (h.weatherCode ?: 0) < 51 && (h.rainMm ?: 0.0) < WET_HOUR_MM && h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true
     } ?: h.weatherCode
 
   /** The first [n] slots of [step] hours of [hours] (hours from the current one, with a temperature). */
