@@ -112,4 +112,5 @@ test('a language about to be opened lacks nothing, or the check of --complete fa
 	assert.equal(stderr.split('\n').filter((line) => line.includes('no words for')).length, lacks);
 	assert.equal(status === 0, lacks === 0);
 	assert.notEqual(said('--complete', 'xx').status, 0);
+	assert.notEqual(said('--complete').status, 0);
 });

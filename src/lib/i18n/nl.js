@@ -1349,7 +1349,7 @@ export default {
 	'No notable pollen expected over the next 4 days (under one grain per m³ for the six species followed).':
 		'Geen noemenswaardige pollen verwacht in de komende 4 dagen (minder dan één korrel per m³ voor de zes gevolgde soorten).',
 	'No official coastal warning was read for this spot.':
-		'Voor deze spot is geen bron van officiële kustwaarschuwingen aangesloten.',
+		'Voor deze spot is geen officiële kustwaarschuwing gevonden.',
 	'No official source': 'Geen officiële bron',
 	'No official source is read for this country.': 'Voor dit land wordt geen officiële bron gelezen.',
 	'No official warning here.': 'Geen officiële waarschuwing hier.',
@@ -2798,7 +2798,7 @@ export default {
 		'Waarschuwingen sindsdien niet bijgewerkt, huidige toestand niet gecontroleerd: {countries}. Laatst opgehaald:',
 	'Warnings of the country without a precise area: see the place':
 		'Waarschuwingen van het land zonder precies gebied: zie de plaats',
-	'Warnings read on {time}, not again': 'Waarschuwingen van {time}, sindsdien niet bijgewerkt',
+	'Warnings read on {time}, not again': 'Waarschuwingen van {time}, niet bijgewerkt',
 	'Warnings that day': 'Waarschuwingen die dag',
 	'Warnings unavailable': 'Waarschuwingen niet beschikbaar',
 	'Warnings unavailable for now': 'Waarschuwingen nu niet beschikbaar',

@@ -1041,6 +1041,7 @@ export default {
 	Length: 'Lunghezza',
 	'Length shortened': 'Durata ridotta',
 	Level: 'Livello',
+	'filter.level ¦ Level': 'Allerta',
 	'Licences, credits and state of the services': 'Licenze, crediti e stato dei servizi',
 	Lifeguards: 'Sorveglianza',
 	'Lift wait': 'Attesa impianto',
@@ -1093,7 +1094,7 @@ export default {
 	'Low water': 'Bassa marea',
 	'Low, medium and high, forecast by AROME (Météo-France)':
 		'Basse, medie e alte, previste da AROME (Météo-France)',
-	'Lowest level': 'Livello minimo',
+	'Lowest level': 'Allerta minima',
 	'Made on': 'Creato',
 	'Madininair’s bulletin{ofDay}: very low or low gases in the {total} communes of the bulletin.':
 		'Bollettino Madininair{ofDay}: gas molto bassi o bassi nei {total} comuni del bollettino.',
@@ -1245,7 +1246,7 @@ export default {
 	'Natural disasters: {n} recognised since 1982, the latest in {year}':
 		'Catastrofi naturali: {n} riconosciute dal 1982, l’ultima nel {year}',
 	'Near me': 'Vicino a me',
-	'Near {of}': 'Nei pressi {of}',
+	'Near {of}': 'Vicino {of}',
 	Nearby: 'Nelle vicinanze',
 	'Nearby: {list}.': 'Nelle vicinanze: {list}.',
 	Nearest: 'Il più vicino',
@@ -1354,7 +1355,7 @@ export default {
 	'No notable pollen expected over the next 4 days (under one grain per m³ for the six species followed).':
 		'Nessun polline rilevante previsto nei prossimi 4 giorni (meno di un granulo per m³ per le sei specie seguite).',
 	'No official coastal warning was read for this spot.':
-		'Per questo spot non è collegata nessuna fonte di avvisi costieri ufficiali.',
+		'Per questo spot non è stato trovato nessun avviso costiero ufficiale.',
 	'No official source': 'Nessuna fonte ufficiale',
 	'No official source is read for this country.': 'Per questo Paese non viene letta nessuna fonte ufficiale.',
 	'No official warning here.': 'Nessun avviso ufficiale qui.',
@@ -3013,7 +3014,7 @@ export default {
 	'already in force when the zone was made': 'già in vigore alla creazione della zona',
 	'an ocean model, not a measure at the beach': 'modello oceanico, non una misura in spiaggia',
 	'an official coastal warning (phenomenon coastal; in France the wave-submersion vigilance) in force at the spot: red makes every verdict poor; orange keeps the boat and the shore fishing at possible at best; yellow changes nothing. Where the warnings could not be read, nothing is capped and vigilance.status says unknown':
-		'un avviso costiero ufficiale (fenomeno costiero; in Francia l’avviso per onde e inondazioni costiere) in vigore sullo spot: rosso rende ogni giudizio sconsigliato; arancione limita barca e pesca a piedi al massimo a possibile; giallo non cambia nulla. Se non è stato possibile leggere gli avvisi, nulla è limitato e lo stato degli avvisi è dato come sconosciuto',
+		'un’allerta costiera ufficiale (fenomeno costiero; in Francia l’allerta per onde e inondazioni costiere) in vigore sullo spot: rossa, rende ogni giudizio sconsigliato; arancione, limita barca e pesca a piedi al massimo a possibile; gialla, non cambia nulla. Se non è stato possibile leggere gli avvisi, nulla è limitato e lo stato delle allerte è dato come sconosciuto',
 	anchorage: 'ancoraggio',
 	and: 'e',
 	'and {n} other communes': 'e altri {n} comuni',

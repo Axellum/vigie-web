@@ -1359,7 +1359,7 @@ export default {
 	'No notable pollen expected over the next 4 days (under one grain per m³ for the six species followed).':
 		'No se espera polen destacable en los próximos 4 días (menos de un grano por m³ para las seis especies seguidas).',
 	'No official coastal warning was read for this spot.':
-		'No hay ninguna fuente de avisos costeros oficiales para este spot.',
+		'No se ha encontrado ningún aviso costero oficial para este spot.',
 	'No official source': 'Sin fuente oficial',
 	'No official source is read for this country.': 'No se lee ninguna fuente oficial para este país.',
 	'No official warning here.': 'Aquí no hay ningún aviso oficial.',
@@ -2816,7 +2816,7 @@ export default {
 		'Avisos sin actualizar desde entonces, estado actual sin comprobar: {countries}. Última consulta:',
 	'Warnings of the country without a precise area: see the place':
 		'Avisos del país sin zona precisa: vea el lugar',
-	'Warnings read on {time}, not again': 'Avisos del {time}, sin actualizar desde entonces',
+	'Warnings read on {time}, not again': 'Avisos del {time}, sin actualizar',
 	'Warnings that day': 'Avisos de ese día',
 	'Warnings unavailable': 'Avisos no disponibles',
 	'Warnings unavailable for now': 'Avisos no disponibles por ahora',
