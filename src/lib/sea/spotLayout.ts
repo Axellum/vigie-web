@@ -184,15 +184,17 @@ export const boxesTouch = (a: SpotBox, b: SpotBox): boolean =>
 	a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /**
- * The pills on screen: those of the zoom, but for one a box of `avoid` covers (a place the visitor keeps, a port of the tides), and
- * the chosen beach, always there, over those it would touch. `at` gives a pixel (null: off screen).
+ * The pills on screen: those of the zoom, but for one a box of `avoid` covers (a place the visitor keeps, a city, a port of the
+ * tides), and the chosen beach, always there, over those it would touch. `at` gives a pixel (null: off screen), `partsOf` what of its
+ * box a pill covers.
  */
 export function spotsOnScreen(
 	items: readonly SpotItem[],
 	zoom: number,
 	at: (p: { lat: number; lon: number }) => [number, number] | null,
 	chosen: string | null,
-	avoid: readonly SpotBox[] = []
+	avoid: readonly SpotBox[] = [],
+	partsOf: (item: SpotItem, box: SpotBox) => readonly SpotBox[] = (_, box) => [box]
 ): { item: SpotItem; box: SpotBox }[] {
 	const out: { item: SpotItem; box: SpotBox }[] = [];
 	const own = chosen ? items.find((p) => !p.place && p.id === chosen) : undefined;
@@ -205,7 +207,8 @@ export function spotsOnScreen(
 	for (const item of spotsAt(items, zoom)) {
 		if (item === own) continue;
 		const p = place(item);
-		if (!p || avoid.some((a) => boxesTouch(a, p.box)) || (first && boxesTouch(first.box, p.box))) continue;
+		if (!p || (first && boxesTouch(first.box, p.box))) continue;
+		if (avoid.length && partsOf(item, p.box).some((b) => avoid.some((a) => boxesTouch(a, b)))) continue;
 		out.push(p);
 	}
 	return out;

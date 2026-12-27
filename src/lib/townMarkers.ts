@@ -34,6 +34,8 @@ export interface TownInView {
 	placeId?: string;
 	/** A place the visitor keeps, drawn first and with its star; absent for any other. */
 	own?: OwnPlace;
+	/** A city of the base map, whose weather comes before the beaches of the sea; absent for any other. */
+	city?: true;
 }
 
 /** A pill to draw: a town and what it shows (null: its weather is not read yet, or not at all). */
@@ -244,7 +246,8 @@ export class TownMarkers {
 			if (seen.has(id)) continue;
 			const rank = finite(p.rank) ? p.rank : 99;
 			const order = (p.capital === 2 ? 0 : 1) * 1e6 + CLASS_ORDER[cls] * 1e4 + rank * 10;
-			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order });
+			const city = cls === 'city' ? { city: true as const } : {};
+			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order, ...city });
 		}
 		const own = kept.filter((k) => {
 			const xy = this.map.project([k.lon, k.lat]);
@@ -273,6 +276,7 @@ export class TownMarkers {
 			if (town.kind) out.kind = town.kind;
 			if (town.placeId) out.placeId = town.placeId;
 			if (town.own) out.own = town.own;
+			if (town.city) out.city = true;
 			return out;
 		});
 	}
@@ -425,6 +429,14 @@ export class TownMarkers {
 	ownBox(p: TownPill): Box {
 		const { x, y } = this.map.project([p.lon, p.lat]);
 		return boxAt(x, y, pillSize(p));
+	}
+
+	/** The room of the pills of the cities on screen, which the beaches of the sea leave them. */
+	cityBoxes(pills: readonly TownPill[]): Box[] {
+		return this.#layout(
+			pills.filter((p) => p.city && !p.own && p.reading),
+			(p) => pillSize(p)
+		).map((k) => k.box);
 	}
 
 	clear() {

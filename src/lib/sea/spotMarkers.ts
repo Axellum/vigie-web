@@ -10,7 +10,7 @@ import { sameName } from '../places';
 import { STAR_MARK, type TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
-import { spotPillHtml, spotPillLabel, spotPillSize } from './spotPill';
+import { spotPillHtml, spotPillLabel, spotPillParts, spotPillSize } from './spotPill';
 
 /** A place with this many beaches opens their list; with fewer, its best beach. */
 export const LIST_FROM = 3;
@@ -54,7 +54,7 @@ export class SpotMarkers {
 		private readonly pick: (what: SpotPick) => void
 	) {}
 
-	/** The room taken on screen by the pills drawn. */
+	/** The room taken on screen by the pills drawn, each and its name apart. */
 	boxes: SpotBox[] = [];
 
 	/** Whether a pill of the sea stands for this kept place, with its name and its star. */
@@ -98,16 +98,16 @@ export class SpotMarkers {
 		// The pills of the zoom without a word of the kept places, to know which of those they stand for.
 		const keptBy = new Map<string, TownPill>();
 		if (own.length)
-			for (const { item } of spotsOnScreen(this.#items, zoom, at, chosen, avoid)) {
+			for (const { item } of spotsOnScreen(this.#items, zoom, at, chosen, avoid, spotPillParts)) {
 				const k = keptAt(item, own);
 				if (k && ![...keptBy.values()].includes(k)) keptBy.set(item.id, k);
 			}
 		this.#kept = new Set([...keptBy.values()].map((k) => k.id));
 		const taken = own.filter((k) => !this.#kept.has(k.id)).map(ownBox);
-		const placed = spotsOnScreen(this.#items, zoom, at, chosen, [...avoid, ...taken]);
+		const placed = spotsOnScreen(this.#items, zoom, at, chosen, [...avoid, ...taken], spotPillParts);
 		// A pill left out for another kept place does not keep the one it stood for off the map.
 		for (const [id, k] of keptBy) if (!placed.some((p) => p.item.id === id)) this.#kept.delete(k.id);
-		this.boxes = placed.map((p) => p.box);
+		this.boxes = placed.flatMap((p) => spotPillParts(p.item, p.box));
 		this.#shown = placed.map((p) => p.item);
 		const wanted = new Map(this.#shown.map((s) => [s.id, s]));
 		for (const [id, m] of this.#markers) {

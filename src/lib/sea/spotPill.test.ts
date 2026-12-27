@@ -3,7 +3,7 @@ import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotItem } from './spotLayout';
 import { keptAt, pickOf } from './spotMarkers';
-import { countText, spotPillHtml, spotPillLabel, spotPillSize, verdictSign } from './spotPill';
+import { countText, spotPillHtml, spotPillLabel, spotPillParts, spotPillSize, verdictSign } from './spotPill';
 
 const pin = (over: Partial<SeaPin> = {}): SeaPin => ({
 	id: 'a',
@@ -53,6 +53,17 @@ describe('the pill of a beach', () => {
 		expect(html).toContain('<span class="nm">Plage Centrale</span>');
 		expect(html).toContain('data-verdict="good"');
 		expect(html).not.toContain('class="ct"');
+	});
+
+	it('leaves the room beside a short name to a town', () => {
+		const spot = item(beaches(4), true);
+		const { w, h } = spotPillSize(spot);
+		const [body, name] = spotPillParts(spot, [100, 200, 100 + w, 200 + h]);
+		expect(body[0]).toBeCloseTo(100, 0);
+		expect(body[2] - body[0]).toBeCloseTo(w, 0);
+		expect(name[0]).toBeGreaterThan(body[0] + 20);
+		expect(name[2]).toBeLessThan(body[2] - 20);
+		expect([body[3], name[3]]).toEqual([name[1], 200 + h]);
 	});
 
 	it('says how many beaches a place has, not for one', () => {

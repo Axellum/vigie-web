@@ -5,8 +5,11 @@ import type { Verdict } from '../activities';
 import type { Lang } from '../i18n';
 import { bandWidth, placeBand } from '../townMarkers';
 import type { SeaPin } from './map';
-import type { SpotItem } from './spotLayout';
+import type { SpotBox, SpotItem } from './spotLayout';
 import { seaText } from './text';
+
+/** The height of the pill itself, above its name, px. */
+const BODY_H = 26;
 
 /** Where the water stands on the band for the third of the range it is in: the middle of that third. */
 const THIRD = { low: 1 / 6, mid: 1 / 2, high: 5 / 6 } as const;
@@ -32,23 +35,36 @@ const arrow = (cls: string, from: number, path: string) =>
 export const countText = (lang: Lang, item: Pick<SpotItem, 'place' | 'pins'>): string | null =>
 	item.place && item.pins.length > 1 ? seaText(lang, 'pin.beaches', { count: item.pins.length }) : null;
 
-/** The room a pill takes with its name, px: a guess from its words, since a pill is laid out before it is drawn. */
-export function spotPillSize({ pin, pins, name, place }: Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place'>): {
-	w: number;
-	h: number;
-} {
-	const pill =
+type Drawn = Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place'>;
+
+/** The widths of a pill and of its name under it, px: a guess from its words, since a pill is laid out before it is drawn. */
+const nameWidth = (name: string) => Math.min(140, name.length * 6 + 6);
+function bodyWidth({ pin }: Pick<SpotItem, 'pin'>): number {
+	return (
 		bandWidth('beach', tideOf(pin) != null) +
 		(pin.swellFrom != null ? 14 : 0) +
 		(pin.text ? pin.text.length * 6.6 : 0) +
 		(pin.wind ? 12 + pin.wind.length * 6.6 : 0) +
 		(pin.windFrom != null ? 14 : 0) +
 		(pin.verdict ? 19 : 0) +
-		14;
-	return {
-		w: Math.round(Math.max(pill, Math.min(140, name.length * 6 + 6))),
-		h: place && pins.length > 1 ? 51 : 39
-	};
+		14
+	);
+}
+
+/** The room a pill takes with its name, px. */
+export const spotPillSize = (item: Drawn): { w: number; h: number } => ({
+	w: Math.round(Math.max(bodyWidth(item), nameWidth(item.name))),
+	h: item.place && item.pins.length > 1 ? 51 : 39
+});
+
+/** The pill and its name apart, in its box: a town may have its own pill beside the name, which is narrower. */
+export function spotPillParts(item: Drawn, [x0, y0, x1, y1]: SpotBox): [SpotBox, SpotBox] {
+	const x = (x0 + x1) / 2;
+	const [body, name] = [bodyWidth(item) / 2, nameWidth(item.name) / 2];
+	return [
+		[x - body, y0, x + body, y0 + BODY_H],
+		[x - name, y0 + BODY_H, x + name, y1]
+	];
 }
 
 const esc = (s: string) =>

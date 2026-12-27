@@ -136,6 +136,9 @@ describe('the pills on screen', () => {
 		const kept = spotsOnScreen(items, 9, at, null, [[x - 20, y - 20, x + 20, y + 20]]);
 		expect(kept.length).toBeLessThan(all.length);
 		expect(all.map((p) => p.item.id)).toEqual(expect.arrayContaining(kept.map((p) => p.item.id)));
+		// What a pill does not cover of its box is left to others.
+		const none = spotsOnScreen(items, 9, at, null, [[x - 20, y - 20, x + 20, y + 20]], () => []);
+		expect(none).toHaveLength(all.length);
 	});
 
 	it('always draws the beach chosen, over those it would touch', () => {
