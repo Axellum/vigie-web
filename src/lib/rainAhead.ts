@@ -65,8 +65,8 @@ export function rainAhead(
 	for (const h of hours)
 		if (h?.mm != null)
 			push({ from: h.t, to: h.t + HOUR, wet: h.mm >= WET, snow: SNOW.has(h.code ?? -1), rate: h.mm });
-	// The first quarter hour may start within the one under way: it says the rain from now.
-	let reached = now + QUARTER;
+	// A quarter hour or an hour to come says nothing of now: the rain is known from now on, or not said.
+	let reached = now;
 	for (const s of slots) {
 		if (s.from >= end) break;
 		if (s.from > reached) return null;

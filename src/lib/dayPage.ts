@@ -248,7 +248,7 @@ export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
  * The 12 hours from now in one sentence; null when the rain is not known up to the first one of them: nothing is claimed dry without
  * data. `soon` (the radar and its forecast of the hour) speaks first, then the quarter hours of AROME-PI, then the hours
  * (`rainAhead`): an hour forecast wet is not rain now where a finer source sees none. Nor is anything said dry under a sky of drizzle,
- * rain or snow (`code`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
+ * rain or snow (`sky`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
  */
 export function next12Hours(
 	hours: (DayHour | null)[],
@@ -256,7 +256,7 @@ export function next12Hours(
 	soon: SoonSaid = { rain: null, dryTo: null },
 	now: number = hours[0]?.t ?? 0,
 	quarters: ShortTermStep[] = [],
-	code: number | null = hours[0]?.code ?? null
+	sky: SkyNow = { code: hours[0]?.code ?? null, read: false }
 ): string | null {
 	const end = now + 12 * 3600;
 	const h = hours.filter((x): x is DayHour => x != null && x.t < end && x.t + 3600 > now);
@@ -266,8 +266,8 @@ export function next12Hours(
 		soon.rain ??
 		(!ahead!.dry
 			? say.tr(ahead!.snow ? 'towns.snowNow' : (ahead!.rate ?? Infinity) >= 1 ? 'day.raining' : 'day.drops')
-			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, code, soon.dryTo != null)
-				? say.sky(code!)
+			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
+				? say.sky(sky.code!)
 				: ahead!.until == null
 					? say.tr('day.dry12')
 					: say.tr('day.dryUntil', { h: say.hour(ahead!.until) }));
@@ -277,11 +277,20 @@ export function next12Hours(
 	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
 }
 
-/** Whether the sky of now is said rather than « sec »: `mm` is the rain of the hour under way, `radar` whether one sees it dry. */
-const skyOverDry = (mm: number | null, code: number | null, radar: boolean): boolean =>
+/** The weather code of now, and whether it was read now rather than forecast for the hour. */
+export interface SkyNow {
+	code: number | null;
+	read: boolean;
+}
+
+/**
+ * Whether the sky of now is said rather than « sec »: `mm` is the rain of the hour under way, `radar` whether one sees it dry. Without
+ * a radar, the weather read now is said over a forecast dry.
+ */
+const skyOverDry = (mm: number | null, { code, read }: SkyNow, radar: boolean): boolean =>
 	code != null &&
 	code >= FALLS &&
-	((known(mm) ? mm < WET : !radar) || code <= LAST_DRIZZLE || SNOW.has(code));
+	((known(mm) && mm < WET) || (!radar && (!known(mm) || read)) || code <= LAST_DRIZZLE || SNOW.has(code));
 
 /**
  * The weather of a day's line. Today's drizzle, rain or snow that is not there yet is said with when it comes (« Bruine ce soir »):
@@ -366,13 +375,16 @@ export function daySentence(d: PointWeather['daily'][number] | undefined, say: S
 	return `${say.sky(d.code)}, ${say.tr('day.range', { lo: say.deg(d.tminC), hi: say.deg(d.tmaxC) })}${rain}.`;
 }
 
-/** The code of now. An answer read before the hour under way began says the weather of its own time (`withCurrent`): the hour's is said. */
-const codeNow = (w: PointWeather, hours: (DayHour | null)[], now: number): number | null => {
-	const hour = hours[0] && hours[0].t <= now ? hours[0] : null;
-	return hour && w.generated != null && w.generated < hour.t
-		? (servedHours(w).get(hour.t)?.code ?? null)
-		: (hour?.code ?? null);
-};
+/**
+ * The sky of now: that of `current` while it was read in the hour under way, else that forecast for the hour. An answer read before
+ * that hour began says the weather of its own time.
+ */
+function skyNow(w: PointWeather, own: (DayHour | null)[], now: number): SkyNow {
+	const hour = own.find((h) => h != null && h.t <= now && h.t + 3600 > now);
+	const age = now - (w.generated ?? -Infinity);
+	const read = age < 3600 && !(hour && w.generated! < hour.t) && w.current?.code != null;
+	return { code: read ? w.current!.code : (hour?.code ?? null), read };
+}
 
 /** The sentence at the head of a day. */
 export function sentenceOf(
@@ -387,9 +399,12 @@ export function sentenceOf(
 	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
+	// The hours as forecast: the first one drawn has the weather of now (`withCurrent`), which is not what its rain is made of.
+	const served = servedHours(w);
+	const own = hours.map((h) => (h && served.get(h.t)) ?? h);
 	return (
 		(today
-			? next12Hours(hours, say, soonSaid(w, now, say), now, w.shortTerm?.steps ?? [], codeNow(w, hours, now))
+			? next12Hours(own, say, soonSaid(w, now, say), now, w.shortTerm?.steps ?? [], skyNow(w, own, now))
 			: wholeDay(hours, say)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
