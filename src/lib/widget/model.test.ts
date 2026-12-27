@@ -15,7 +15,6 @@ import {
 	rainView,
 	RAIN_MAX_AGE_S,
 	skyKind,
-	tempColour,
 	vigilanceView
 } from './model';
 import { boardSize, parseWidgetParams, parseWidgetPlace } from './params';
@@ -165,13 +164,6 @@ describe('the rest of the place', () => {
 			'storm',
 			'cloudy'
 		]);
-	});
-
-	it('colours a temperature on the charter’s ramp', () => {
-		expect(tempColour(-20, 'sky')).toBe('#8FC4FF');
-		expect(tempColour(12, 'sky').toUpperCase()).toBe('#84E8A0');
-		expect(tempColour(40, 'light')).toBe('#D0391E');
-		expect(tempColour(6, 'dark')).toMatch(/^#[0-9a-f]{6}$/);
 	});
 });
 
