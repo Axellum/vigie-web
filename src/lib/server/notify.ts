@@ -25,7 +25,7 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
-import { WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
+import { unreadSingles, WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
 import { deliverToAppDevice } from './appDevices';
 import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
@@ -218,8 +218,8 @@ export function warningAlerts(
 
 /**
  * The alerts in force, as the site's cache has them; `complete` is false when a source could not be read, `unread` the
- * countries whose official warnings were not, or not lately. `maxAgeMs`: the
- * hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
+ * countries whose official warnings were not, or not lately, and `FR:vigicrues` when only a source of one hazard was not.
+ * `maxAgeMs`: the hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
  */
 export async function collectAlerts(
 	countries: string[],
@@ -262,6 +262,7 @@ export async function collectAlerts(
 			found.push(...warningAlerts(data, now, allowStaleSnapshot, result.stale));
 			const sinceS = ageS(data.generated, now, allowStaleSnapshot);
 			if (sinceS > WARNINGS_SOURCE_MAX_AGE_S || !warningsRead(data.coverage, sinceS)) unread.push(cc);
+			else unread.push(...unreadSingles(data.coverage, sinceS).map((source) => `${cc}:${source}`));
 			return { found, ok: true };
 		} catch {
 			unread.push(cc);
@@ -976,8 +977,12 @@ export async function matchAndNotify(
 				p.outcome === 'quiet' &&
 				p.level === 'ORANGE' &&
 				(strongAt.get(`${p.zone_id}|${p.thread ?? p.alert_key}`) ?? 0) < p.matched_at.getTime();
-			raise(told, k, p.level);
-			if (!kept) raise(toldAloud, k, p.level);
+			// Over for a day, an official warning is no longer known by its identifier: Vigicrues names a stretch of river, whatever
+			// the flood, and the next one is news.
+			if (!(p.alert_key.startsWith('w:') && endedSince(p, 24))) {
+				raise(told, k, p.level);
+				if (!kept) raise(toldAloud, k, p.level);
+			}
 			const since = checkedAt.get(p.zone_id);
 			// A zone not compared yet (a place moved on the account) starts from nothing: what is in force there is kept in silence.
 			if (!comparedOnce.has(p.zone_id) || endedSince(p, 24)) continue;
@@ -1058,7 +1063,7 @@ export async function matchAndNotify(
 							thread = excluded.thread,
 							seen_at = excluded.seen_at,
 							ends_at = excluded.ends_at
-						where zone_alerts.outcome in ('failed', 'quiet')`;
+						where zone_alerts.outcome in ('failed', 'quiet') or zone_alerts.ends_at < ${dayAgo}`;
 			}
 
 			const recipientKey = owner(person);
@@ -1221,12 +1226,14 @@ export async function matchAndNotify(
 		// its own country could not be read for three hours past its end: what is found then is news. A thread that is listed
 		// lower was read, whatever else of its country was not.
 		const readWhole = (cc: string) => fetchedSet.has(cc) && !unread.includes(cc);
+		// The rivers' warnings of a country whose other warnings were read: their own source may not have been.
+		const sourceUnread = (thread: string) => unread.some((part) => thread.startsWith(`w:${part}:`));
 		const over = complete
 			? []
 			: previous.filter((p) => {
 					const cc = /^w:([^:]+):/.exec(p.thread ?? '')?.[1];
 					if (!cc || inForce.get(p.thread!)?.some((a) => rank(a.level) >= rank(p.level))) return false;
-					return readWhole(cc) || inForce.has(p.thread!) || endedSince(p, 3);
+					return (readWhole(cc) && !sourceUnread(p.thread!)) || inForce.has(p.thread!) || endedSince(p, 3);
 				});
 		const toEnd = over.filter((p) => p.seen_at != null);
 		if (toEnd.length)

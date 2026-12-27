@@ -165,6 +165,18 @@ describe('collectAlerts says whether the source of a warning was read again', ()
 		expect(alerts.map((x) => x.old)).toEqual([expected]);
 	});
 
+	it('the rivers alone were not read: the country was, and their own warnings are not over', async () => {
+		const { collectAlerts } = await import('./notify');
+		const unread = async (given: object[], minutes: number) => {
+			coverage = given;
+			vi.setSystemTime(T0 + minutes * 60_000);
+			return (await collectAlerts(['FR'], new Date(), { maxAgeMs: 60_000 })).unread;
+		};
+		expect(await unread([line('ok'), line('ok', 'vigicrues')], 0)).toEqual([]);
+		expect(await unread([line('ok'), line('unavailable', 'vigicrues')], 5)).toEqual(['FR:vigicrues']);
+		expect(await unread([line('unavailable'), line('unavailable', 'vigicrues')], 10)).toEqual(['FR']);
+	});
+
 	it('the site serves its own last copy, the API being away', async () => {
 		coverage = [line('ok')];
 		const { collectAlerts } = await import('./notify');

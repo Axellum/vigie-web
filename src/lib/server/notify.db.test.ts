@@ -2029,6 +2029,51 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		).toBe(1);
 	});
 
+	// Vigicrues names a warning by its stretch of river, whatever the flood: the identifier says nothing of which one it is.
+	it.each([true, false])(
+		'of a river is told at the next flood, days later, under the same identifier (all read: %s)',
+		async (all) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (x: number) => ({
+				...until(x + 24, 'vigicrues:AG12'),
+				thread: 'w:FR:vigicrues:adour:flood'
+			});
+			for (const x of [0, 6, 12]) await run(h(x), [flood(x)], all);
+			// One answer that lacks it is no end of it.
+			await run(h(13), [], all);
+			await run(h(14), [flood(14)], all);
+			expect(titles).toHaveLength(1);
+			for (const x of [30, 100, 239]) await run(h(x), [], all);
+			for (const x of [240, 241, 270, 300]) await run(h(x), [flood(x)], all);
+			expect(titles).toHaveLength(2);
+			const rows = await sql<{ outcome: string }[]>`select outcome from zone_alerts`;
+			expect(rows.map((r) => r.outcome)).toEqual(['sent']);
+		}
+	);
+
+	it.each([true, false])(
+		'of a river is not told again when Vigicrues alone could not be read meanwhile (all read: %s)',
+		async (all) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (hour: number) => ({
+				...until(hour, `crue-${hour}`),
+				thread: 'w:FR:vigicrues:adour:flood'
+			});
+			await run(h(0), [flood(24)], all);
+			for (const x of [1, 6, 12]) await run(h(x), [], all, ['FR:vigicrues']);
+			await run(h(13), [flood(37)], all);
+			expect(titles).toHaveLength(1);
+			// Read again, and no longer listed: it has ended, and the next one is news.
+			await run(h(14), [], all);
+			await run(h(15), [flood(39)], all);
+			expect(titles).toHaveLength(2);
+		}
+	);
+
 	it('is told once its last bulletin is over, though its country is still not read whole', async () => {
 		const second = until(30, 'b');
 		expect(
