@@ -39,7 +39,7 @@ import {
 	regionAt,
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
-import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
+import { catnatOf, isCoveredCatNatCountry, type CatNatResponse } from './catnat';
 import {
 	climateAltitude,
 	climateMayCome,
@@ -370,7 +370,7 @@ export class PlaceState {
 			this.catnatState?.status === 'ok' &&
 			this.catnatState.value &&
 			this.catnatState.value.status !== 'outside_coverage'
-			? this.catnatState.value
+			? catnatOf(this.catnatState.value, this.place)
 			: null
 	);
 	// The normals and records of the Météo-France station nearest the place (France and overseas), for the month of the
