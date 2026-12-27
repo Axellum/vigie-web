@@ -45,6 +45,7 @@
 		dark,
 		warnings,
 		staleWarnings = [],
+		onopen,
 		onclose
 	}: {
 		lang: Lang;
@@ -63,6 +64,8 @@
 		warnings: CardWarnings | null;
 		/** Those that come from an old copy, said under the card, which has no place for it. */
 		staleWarnings?: StaleWarningsOf[];
+		/** A place the visitor keeps is opened by the home page itself, which reads it at about 1 km; absent: the link to its page. */
+		onopen?: () => void;
 		onclose: () => void;
 	} = $props();
 	const tr = $derived(translator(lang));
@@ -247,7 +250,15 @@
 		<div>
 			<p class="kind">{heading} · <b>{name}</b></p>
 			{#if said}<p class="said" data-testid="place-said">{said}</p>{/if}
-			<a class="link" href="/near#{lat.toFixed(3)},{lon.toFixed(3)}">{tr('towns.placePage')}</a>
+			<a
+				class="link"
+				href="/near#{lat.toFixed(3)},{lon.toFixed(3)}"
+				onclick={(event) => {
+					if (!onopen || event.ctrlKey || event.metaKey || event.shiftKey) return;
+					event.preventDefault();
+					onopen();
+				}}>{tr('towns.placePage')}</a
+			>
 			{#if go}
 				<a class="go" href={go.href} title={go.about} aria-label={go.about} data-testid="place-go">
 					<svg viewBox="0 0 20 20" aria-hidden="true">

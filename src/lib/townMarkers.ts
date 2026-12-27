@@ -3,9 +3,12 @@
 // from the labels on screen: the labels change as the pills hide them, the tiles do not. The beaches and the ski areas of the
 // API's list of the towns (townPlaces.ts) are in the same list and spaced by the same rule, with a band at the head of their pill that
 // shows the tide or the snow (placeMarks.ts); they come after every town, so that they only take the room the towns leave.
+// The places the visitor keeps (keptPlaces.ts) come before them all, as on the Home Assistant card: each has the pill of a town, with
+// a star at its corner, and stands for the town, the beach or the ski area it was kept at, so that a place never has two labels.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
 import { townOf } from './sea/town';
+import { withKept, type KeptPlace, type OwnPlace } from './keptPlaces';
 import type { SnowMark, TideMark } from './placeMarks';
 import type { TownPlace, TownPlaceKind } from './townPlaces';
 import type { TownReading } from './townWeather';
@@ -29,6 +32,8 @@ export interface TownInView {
 	/** A beach or a ski area; absent for a town. `placeId` is a ski area's id in the API's catalogue (a beach has none). */
 	kind?: TownPlaceKind;
 	placeId?: string;
+	/** A place the visitor keeps, drawn first and with its star; absent for any other. */
+	own?: OwnPlace;
 }
 
 /** A pill to draw: a town and what it shows (null: its weather is not read yet, or not at all). */
@@ -120,6 +125,11 @@ export function placesInView(
 const PILL_H = 38;
 const PILL_TWO_H = 52;
 const PILL_GAP = 0;
+/** What the star of a kept place adds to its pill, px: past its right end and above its top. */
+const STAR_W = 8;
+const STAR_H = 6;
+/** The mark of a kept place drawn alone, px: its weather is not read yet, or its pill has no room. */
+const MARK = 26;
 /** The town's point is under its pill, above its name (the name is 13 px high). */
 const POINT_FROM_BOTTOM = 7;
 
@@ -147,11 +157,13 @@ export const bandWidth = (kind: TownPlaceKind | undefined, tide: boolean): numbe
 
 /** The room a pill takes with its name, px, before what it shows is known (its largest for a beach or a ski area) or once it is. */
 function pillSize(t: TownInView | TownPill): { w: number; h: number } {
+	const w = t.own ? STAR_W : 0;
+	const h = t.own ? STAR_H : 0;
 	if (!('reading' in t))
-		return { w: pillWidth(null, t.name, bandWidth(t.kind, true)), h: t.kind ? PILL_TWO_H : PILL_H };
+		return { w: pillWidth(null, t.name, bandWidth(t.kind, true)) + w, h: (t.kind ? PILL_TWO_H : PILL_H) + h };
 	return {
-		w: pillWidth(t.reading, t.name, bandWidth(t.kind, !!t.tide), t.line),
-		h: t.line ? PILL_TWO_H : PILL_H
+		w: pillWidth(t.reading, t.name, bandWidth(t.kind, !!t.tide), t.line) + w,
+		h: (t.line ? PILL_TWO_H : PILL_H) + h
 	};
 }
 
@@ -165,6 +177,8 @@ const boxAt = (x: number, y: number, { w, h }: { w: number; h: number }): Box =>
 	y + POINT_FROM_BOTTOM
 ];
 
+const markAt = (x: number, y: number): Box => [x - MARK / 2, y - MARK / 2, x + MARK / 2, y + MARK / 2];
+
 /** The names a pill's box covers: the label of a place is about 6.5 px a letter wide, 14 px high, centred on its point. */
 const labelBox = (x: number, y: number, name: string): Box => {
 	const w = name.length * 6.5;
@@ -173,6 +187,8 @@ const labelBox = (x: number, y: number, name: string): Box => {
 
 export class TownMarkers {
 	#markers = new Map<string, { marker: Marker; el: HTMLButtonElement; key: string }>();
+	/** The kept places of the last drawing, by their id: each has its pill or its mark, or is under the pill of another one. */
+	readonly kept = new Set<string>();
 	/** The filters the style gave the layers of places, before the names of the pills were taken out. */
 	#filters = new Map<string, unknown>();
 	#hidden = '';
@@ -203,9 +219,10 @@ export class TownMarkers {
 
 	/**
 	 * The towns in view the base map names at this zoom, the most important first: the capital, the cities, the towns, the
-	 * villages, then the ski areas and the beaches of `places` (from their zoom) in the room the towns leave.
+	 * villages, then the ski areas and the beaches of `places` (from their zoom) in the room the towns leave. The places the visitor
+	 * keeps (`kept`) come first, each in the stead of the one it was kept at (`withKept`).
 	 */
-	inView(lang: Lang, places: readonly TownPlace[] = []): TownInView[] {
+	inView(lang: Lang, places: readonly TownPlace[] = [], kept: readonly KeptPlace[] = []): TownInView[] {
 		const layers = this.#placeLayers();
 		if (!layers.length) return [];
 		const zoom = this.map.getZoom();
@@ -229,21 +246,35 @@ export class TownMarkers {
 			const order = (p.capital === 2 ? 0 : 1) * 1e6 + CLASS_ORDER[cls] * 1e4 + rank * 10;
 			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order });
 		}
-		const list = [...seen.values()].sort(byImportance);
-		return this.#layout(list, (t) => pillSize(t))
-			.slice(0, TOWNS_IN_VIEW)
-			.map(({ town }) => {
-				const out: TownInView = {
-					id: town.id,
-					name: town.name,
-					raw: town.raw,
-					lat: town.lat,
-					lon: town.lon
-				};
-				if (town.kind) out.kind = town.kind;
-				if (town.placeId) out.placeId = town.placeId;
-				return out;
-			});
+		const own = kept.filter((k) => {
+			const xy = this.map.project([k.lon, k.lat]);
+			return xy.x >= 0 && xy.y >= PILL_H && xy.x <= w && xy.y <= h;
+		});
+		const list = withKept([...seen.values()].sort(byImportance), own, places);
+		// A kept place is in the list whatever its room: without any, it is drawn by its mark alone (`draw`).
+		const first = list.filter((t) => t.own).map((town) => ({ town }));
+		const boxes = this.#layout(
+			first.map((f) => f.town),
+			(t) => pillSize(t)
+		).map((k) => k.box);
+		const others = this.#layout(
+			list.filter((t) => !t.own),
+			(t) => pillSize(t),
+			boxes
+		);
+		return [...first, ...others].slice(0, TOWNS_IN_VIEW).map(({ town }) => {
+			const out: TownInView = {
+				id: town.id,
+				name: town.name,
+				raw: town.raw,
+				lat: town.lat,
+				lon: town.lon
+			};
+			if (town.kind) out.kind = town.kind;
+			if (town.placeId) out.placeId = town.placeId;
+			if (town.own) out.own = town.own;
+			return out;
+		});
 	}
 
 	/**
@@ -267,26 +298,45 @@ export class TownMarkers {
 
 	/**
 	 * Draw the pills (null: the layer is off), and stop the base map writing the names they cover. `avoid` holds the boxes of the
-	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom. Gives the ids of the pills drawn.
+	 * spots of the sea on screen: a pill that would cover one waits for a closer zoom. The places the visitor keeps come first and the
+	 * others make room for them; one without room for its pill is drawn by its mark alone, or not at all under the pill of another
+	 * kept place, until a closer zoom parts them (`kept` holds them all). Gives the ids of the pills drawn.
 	 */
 	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []): string[] {
 		const P = boardPalette(theme);
-		const shown = pills
-			? this.#layout(
-					pills.filter((p) => p.reading || p.bare),
-					(p) => pillSize(p),
-					avoid
-				)
-			: [];
+		const list = pills ?? [];
+		const own = this.#layout(
+			list.filter((p) => p.own),
+			(p) => pillSize(p),
+			avoid
+		);
+		const alone = list
+			.filter((p) => p.own && !own.some((k) => k.town.id === p.id))
+			.map((town) => {
+				const { x, y } = this.map.project([town.lon, town.lat]);
+				return { town, x, y, box: markAt(x, y) };
+			})
+			.filter(({ x, y }) => !own.some(({ box: b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]));
+		const others = this.#layout(
+			list.filter((p) => !p.own && (p.reading || p.bare)),
+			(p) => pillSize(p),
+			[...avoid, ...own.map((k) => k.box), ...alone.map((k) => k.box)]
+		);
+		this.kept.clear();
+		for (const p of list) if (p.own) this.kept.add(p.id);
+		const shown = [...own, ...others];
 		const wanted = new Map(shown.map((s) => [s.town.id, s.town]));
+		for (const { town } of alone) wanted.set(`${ALONE}${town.id}`, town);
 		for (const [id, m] of this.#markers) {
 			if (wanted.has(id)) continue;
 			m.marker.remove();
 			this.#markers.delete(id);
 		}
-		for (const [id, pill] of wanted) {
-			const key = `${theme}|${lang}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}|${JSON.stringify([pill.tide, pill.snow, pill.line, pill.open])}`;
-			const known = this.#markers.get(id);
+		for (const [at, pill] of wanted) {
+			const id = pill.id;
+			const mark = at !== id;
+			const key = `${theme}|${lang}|${!!pill.own}|${JSON.stringify(pill.reading)}|${pill.name}|${pill.kind ?? ''}|${pill.label}|${JSON.stringify([pill.tide, pill.snow, pill.line, pill.open])}`;
+			const known = this.#markers.get(at);
 			if (known?.key === key) continue;
 			const el = known?.el ?? document.createElement('button');
 			if (!known) {
@@ -303,15 +353,21 @@ export class TownMarkers {
 			el.dataset.town = pill.name;
 			if (pill.kind) el.dataset.placeKind = pill.kind;
 			else delete el.dataset.placeKind;
+			if (pill.own) el.dataset.own = mark ? 'mark' : 'pill';
+			else delete el.dataset.own;
 			el.classList.toggle('open', !!pill.open);
 			el.setAttribute('aria-label', pill.label);
-			el.innerHTML = pillHtml(pill, P, lang);
+			el.innerHTML = mark ? OWN_MARK : pillHtml(pill, P, lang);
 			if (known) known.key = key;
 			else
-				this.#markers.set(id, {
+				this.#markers.set(at, {
 					el,
 					key,
-					marker: new this.ml.Marker({ element: el, anchor: 'bottom', offset: [0, POINT_FROM_BOTTOM] })
+					marker: new this.ml.Marker(
+						mark
+							? { element: el, anchor: 'center' }
+							: { element: el, anchor: 'bottom', offset: [0, POINT_FROM_BOTTOM] }
+					)
 						.setLngLat([pill.lon, pill.lat])
 						.addTo(this.map)
 				});
@@ -321,7 +377,7 @@ export class TownMarkers {
 			// A beach or a ski area has no name in the tiles: only the names its box covers are taken out.
 			shown.map((s) => s.town.raw).filter(Boolean)
 		);
-		return [...wanted.keys()];
+		return shown.map((s) => s.town.id);
 	}
 
 	/** The names of the pills' towns, and of the places their boxes cover, taken out of the base map's labels. */
@@ -359,10 +415,16 @@ export class TownMarkers {
 	clear() {
 		for (const m of this.#markers.values()) m.marker.remove();
 		this.#markers.clear();
+		this.kept.clear();
 		this.#hideNames([], []);
 	}
 }
 
+/** What the marker of a kept place drawn by its mark alone is kept under, before its id. */
+const ALONE = 'mark ';
+const STAR =
+	'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9Z"/></svg>';
+const OWN_MARK = `<span class="om">${STAR}</span>`;
 const DROP =
 	'<svg class="dr" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1Z"/></svg>';
 const ARROW = (from: number | null) =>
@@ -405,16 +467,19 @@ export function placeBand(kind: TownPlaceKind, p: Pick<TownPill, 'tide' | 'snow'
 /**
  * The inside of a pill: the icon of the sky, the temperature in its colour, the rain of the next hours, a strong wind in the
  * colour of its step (the card's `pillHtml`); its name under it. A beach and a ski area have their band first (`placeBand`), and under the
- * weather the hour of the next high or low water, or the depth of the snow.
+ * weather the hour of the next high or low water, or the depth of the snow. A place the visitor keeps has its star at the corner of its
+ * pill, or alone over its name until its weather is read.
  */
 export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 	const r = pill.reading;
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	const name = `<span class="nm">${esc(pill.name)}</span>`;
-	if (!r)
+	if (!r) {
+		if (pill.own) return `${OWN_MARK}${name}`;
 		return pill.bare && pill.kind
 			? `<span class="pl bare">${placeBand(pill.kind, pill)}${pill.line ? `<span class="l2">${pill.line}</span>` : ''}</span>${name}`
 			: '';
+	}
 	const rain = rainShown(r)
 		? `<span class="rn" style="color:${P.rain}">${DROP}${fmt(lang, r.rainMm, r.rainMm < 10 ? 1 : 0)}</span>`
 		: '';
@@ -428,9 +493,10 @@ export function pillHtml(pill: TownPill, P: BoardPalette, lang: Lang): string {
 			: '';
 	const weather = `${iconSvg(P, r.kind, 24)}${r.temp != null ? `<b style="color:${tempColour(P, r.temp)}">${fmt(lang, r.temp)}°</b>` : ''}${low}${rain}${wind}`;
 	const band = pill.kind ? placeBand(pill.kind, pill) : '';
+	const star = pill.own ? `<span class="po">${STAR}</span>` : '';
 	return (
 		(pill.line
-			? `<span class="pl two">${band}<span class="co"><span class="l1">${weather}</span><span class="l2">${pill.line}</span></span></span>`
-			: `<span class="pl">${band}${weather}</span>`) + name
+			? `<span class="pl two">${band}<span class="co"><span class="l1">${weather}</span><span class="l2">${pill.line}</span></span>${star}</span>`
+			: `<span class="pl">${band}${weather}${star}</span>`) + name
 	);
 }
