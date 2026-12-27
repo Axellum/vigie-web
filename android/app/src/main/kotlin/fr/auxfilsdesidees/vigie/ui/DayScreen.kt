@@ -501,7 +501,7 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
       val on = d == shown
       val day = daily[d]
       val shape = RoundedCornerShape(12.dp)
-      val words = Words.dayCell(d, day)
+      val words = Words.dayCell(d, day, day?.lowC, day?.highC)
       Column(
         Modifier.width(BAND_DAY.dp)
           .background(VigieColors.Ink.copy(alpha = 0.05f), shape)
@@ -522,8 +522,8 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
       ) {
         Text(if (d == today) HomeBoard.todayShort() else "${HomeBoard.dayName(d)} ${HomeBoard.dayOfMonth(d)}", color = if (on) pal.chosenInk else pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Bold, maxLines = 1)
         if (day?.code != null) FamilyIcon(HomeBoard.wmoKind(day.code), 28.dp, pal) else Spacer(Modifier.size(28.dp))
-        Text(day?.tmaxC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tmaxC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(day?.tminC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.tminC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(day?.highC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.highC), fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(day?.lowC?.let(Words::degrees) ?: " ", color = pal.temperature(day?.lowC), fontSize = fs(13f), fontWeight = FontWeight.Medium, maxLines = 1)
       }
     }
   }

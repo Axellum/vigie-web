@@ -47,6 +47,16 @@ class TownWeatherTest {
   }
 
   @Test
+  fun `a day of a town has the low of its night and the high of its daylight, once whole`() {
+    fun day(whole: Boolean) =
+      TownWeather.towns(
+        """{"towns":[{"lat":47.6,"lon":-3.05,"weather":{"lat":47.6,"lon":-3.05,"current":{"tempC":9},"hourly":[],"daily":[{"date":"2026-11-30","tminC":2,"tmaxC":12,"nightLow":{"c":5,"t":1,"whole":$whole},"dayHigh":{"c":11,"t":2,"whole":$whole}}]}}]}"""
+      ).towns.first().second!!.days.first()
+    assertEquals(5.0 to 11.0, day(true).let { it.tminC to it.tmaxC })
+    assertEquals(2.0 to 12.0, day(false).let { it.tminC to it.tmaxC })
+  }
+
+  @Test
   fun `the moments of the bar`() {
     val next = 1795881600L
     assertEquals(
