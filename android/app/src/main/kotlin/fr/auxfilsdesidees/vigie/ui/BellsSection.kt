@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -204,7 +205,14 @@ internal fun GhostButton(label: String, enabled: Boolean, modifier: Modifier = M
       .padding(horizontal = 12.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, color = if (enabled) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    // Two lines hold in the 48 dp: on one, "Sound and vibration" lost its last word on a phone 360 dp wide.
+    Text(
+      label,
+      color = if (enabled) VigieColors.Text else VigieColors.Text3,
+      style = MaterialTheme.typography.titleSmall,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+    )
   }
 }
 

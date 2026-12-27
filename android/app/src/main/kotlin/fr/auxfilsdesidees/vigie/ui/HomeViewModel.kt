@@ -240,6 +240,7 @@ class HomeViewModel(
    * stayed up to five minutes more ([tick]). A place read well keeps its pace.
    */
   fun networkBack() {
+    retellBells()
     val place = _app.value.choices.currentPlace ?: return
     if (failures[place.key] != null && jobs[place.key]?.isActive != true) load(place, forceRefresh = true)
   }
@@ -259,6 +260,7 @@ class HomeViewModel(
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     followPhone()
+    retellBells()
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     if (jobs[key]?.isActive == true) return
@@ -845,9 +847,17 @@ class HomeViewModel(
     syncBells()
   }
 
-  /** The page of the places opens: the server is asked once what it keeps, when a bell is on. */
+  /** The page of the places opens: the server is asked once what it keeps, when a bell is on, and again after a failure. */
   fun openBells() {
-    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells()
+    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells() else retellBells()
+  }
+
+  /**
+   * Tells the bells again when the last telling this page knows of failed: the one tried in the background may have succeeded
+   * since, and « Pas de réponse du serveur » stayed on the page until the app was closed.
+   */
+  private fun retellBells() {
+    if (_bells.value.state is BellState.Failed && !_bells.value.busy) syncBells()
   }
 
   // -------------------------------------------------------------------------------------------------- the rain alerts
@@ -1054,7 +1064,8 @@ class HomeViewModel(
           },
         )
       _bells.update { it.copy(testing = false, test = note) }
-      if (note == TestNote.Forgotten) syncBells()
+      // The server answers: a failure told above the result of the test is of the past.
+      if (note == TestNote.Forgotten) syncBells() else if (note == TestNote.Sent) retellBells()
     }
   }
 
