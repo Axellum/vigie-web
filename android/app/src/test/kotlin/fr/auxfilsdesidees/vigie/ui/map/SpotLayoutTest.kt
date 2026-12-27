@@ -95,11 +95,11 @@ class SpotLayoutTest {
   @Test
   fun `a followed beach comes first, whatever its verdict`() {
     val pins = listOf(pin("good", "Ici", 45.0), pin("poor", "Là", 45.05, verdict = "poor"))
-    assertEquals(listOf("Ici"), of(pins).at(6.0).map { it.name })
-    val pill = of(pins, setOf("poor")).at(6.0).single()
+    assertEquals(listOf("Ici"), of(pins).at(8.0).map { it.name })
+    val pill = of(pins, setOf("poor")).at(8.0).single()
     assertEquals("Là", pill.name)
     assertTrue(pill.starred)
-    assertTrue(shown(listOf(pill), 6.0, cities = listOf(SpotLayout.Taken(45.05, -1.2, room))).single().own)
+    assertTrue(shown(listOf(pill), 8.0, cities = listOf(SpotLayout.Taken(45.05, -1.2, room))).single().own)
   }
 
   @Test
@@ -107,8 +107,8 @@ class SpotLayoutTest {
     val pins = listOf(pin("good", "Bonne", 45.0), pin("poor", "Soorts-Gardée", 45.05, verdict = "poor"))
     val here = followed("Gardée", 45.04)
     val pills = SpotLayout.of(pins, emptySet(), listOf(here)) { room }
-    assertEquals(listOf("Soorts-Gardée"), pills.at(6.0).map { it.name })
-    assertEquals("Gardée", shown(pills, 6.0, here).single().name)
+    assertEquals(listOf("Soorts-Gardée"), pills.at(8.0).map { it.name })
+    assertEquals("Gardée", shown(pills, 8.0, here).single().name)
   }
 
   private val capbreton = of(listOf(pin("nord", "Capbreton", 43.655), pin("centre", "Capbreton", 43.65), pin("sud", "Capbreton", 43.645, verdict = "poor"), pin("seule", "Labenne", 43.59)))
@@ -143,6 +143,60 @@ class SpotLayoutTest {
     assertTrue(SpotLayout.hides(beach(43.651), pins, drawn))
     assertFalse(SpotLayout.hides(beach(43.7), pins, drawn))
     assertFalse(SpotLayout.hides(beach(43.651), emptyList(), emptyList()))
+  }
+
+  @Test
+  fun `the great cities have their room from the first zoom, so that no pill leaves when one arrives`() {
+    // Beside San Sebastián, that the tiles name from zoom 6 only: it came in before, and left when the city arrived.
+    val near = listOf(pin("a", "Biarritz", 43.48, -1.56))
+    assertTrue(of(near).minOf { it.from } in 7.0..9.0)
+    assertTrue(of(near, setOf("a")).minOf { it.from } < 4)
+    // Once there, a pill is there at every closer zoom, whenever each city comes in.
+    val pills = of(coast)
+    for (arrives in listOf(3.0, 5.0, 6.0, 7.0)) {
+      var before = emptySet<String>()
+      var zoom = 3.0
+      while (zoom < SpotLayout.PART_FROM) {
+        val cities = if (zoom < arrives) emptyList() else SpotLayout.CITIES.map { (lat, lon) -> SpotLayout.Taken(lat, lon, PillRoom(130f, 38f, 10f)) }
+        val now = shown(pills, zoom, cities = cities).map { it.pill.id }.toSet()
+        assertEquals("zoom $zoom, cities from $arrives", emptySet<String>(), before - now)
+        before = now
+        zoom += 0.05
+      }
+    }
+  }
+
+  @Test
+  fun `a followed place that is not drawn keeps no room, the label of a port does, even from a star`() {
+    val far = followed("Ailleurs", 43.66)
+    fun names(roomOf: (FollowedPlace) -> PillRoom?) = SpotLayout.shown(capbreton, 9.5, listOf(far), roomOf, emptyList()).map { it.name }
+    assertFalse("Capbreton" in names { PillRoom(100f, 38f, 10f) })
+    assertTrue("Capbreton" in names { null })
+    val here = followed("Capbreton", 43.64)
+    val port = SpotLayout.Taken(43.65, -1.2, PillRoom(140f, 20f, 20f), dx = 60f)
+    assertTrue(SpotLayout.shown(capbreton, 9.5, listOf(here), { null }, emptyList(), ports = listOf(port)).none { it.pill.place && it.pill.name == "Capbreton" })
+  }
+
+  @Test
+  fun `the beach whose sheet is open has the star of the place followed there, before its zoom too`() {
+    val here = followed("Ma plage", 43.6455)
+    assertTrue(SpotLayout.at(capbreton, 9.5).none { it.id == "sud" })
+    val open = shown(capbreton, 9.5, here, chosen = "sud").first()
+    assertEquals("Ma plage" to true, open.name to open.star)
+    assertTrue(open.over.isEmpty())
+  }
+
+  @Test
+  fun `a town has its room once no pill of the sea is there, nor comes at once`() {
+    val pill = of(listOf(pin("a", "Vieux-Boucau", 43.79, -1.4))).first { it.place }
+    val (x, y) = TownPool.worldX(-1.36) to TownPool.worldY(43.76)
+    val town = PillRoom(80f, 38f, 10f)
+    val apart = SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from, 0.5)
+    assertTrue(apart > pill.from)
+    // Just before the beach comes, it waits too; well before, it comes in.
+    assertEquals(apart, SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from - 0.3, 0.5), 1e-6)
+    assertEquals(pill.from - 0.6, SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from - 0.6, 0.5), 1e-6)
+    assertEquals(apart, SpotLayout.freeFrom(listOf(pill), x, y, town, apart, 0.5), 1e-6)
   }
 
   @Test

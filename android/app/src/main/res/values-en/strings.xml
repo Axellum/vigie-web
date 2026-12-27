@@ -286,7 +286,7 @@
     <string name="map_background_photo_ign">IGN Photo</string>
     <string name="map_background_photo_ign_detail">IGN aerial photography, in France and overseas. The sea stays dark.</string>
     <string name="map_background_failed">The IGN base map could not be loaded: staying on the dark map.</string>
-    <string name="map_legend">One pill per beach, or per town when there are several: the sea of the current hour and the verdict for the activity. Zoom in and the other beaches come.</string>
+    <string name="map_legend">One pill per beach, or per town when there are several: the sea or the wind of the current hour and the verdict for the activity. Zoom in and the other beaches come.</string>
     <string name="map_group_back">Back to the list: %1$s</string>
     <string name="map_group_followed">Followed place</string>
     <string name="map_star">Follow %1$s</string>

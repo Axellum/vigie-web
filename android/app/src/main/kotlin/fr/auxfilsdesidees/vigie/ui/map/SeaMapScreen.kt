@@ -341,7 +341,8 @@ fun SeaMapScreen(
     when (val pick = MapLayers.pick(m, ui.townLayers, at, with(density) { TOUCH.toPx() })) {
       // A beach, or the list of a place that has several, of one that is a followed place too also.
       is MapLayers.Pick.Spot ->
-        spotsOnMap.shown.value.firstOrNull { it.pill.id == pick.id }?.let { s ->
+        // The beach whose sheet is open keeps it, and the list it was opened from.
+        spotsOnMap.shown.value.firstOrNull { it.pill.id == pick.id && (it.pill.place || it.pill.id != (sheet as? SeaMapViewModel.Sheet.Spot)?.spot?.id) }?.let { s ->
           val group = SeaMapViewModel.Sheet.Group(s.name, s.pill.pins.map { it.id }, s.kept?.key)
           val sheet = if (s.kept != null || s.pill.pins.size >= LIST_FROM) group else viewModel.spot(s.pill.pin.id)?.let { SeaMapViewModel.Sheet.Spot(it) }
           sheet?.let {
@@ -540,14 +541,19 @@ fun SeaMapScreen(
       value = withContext(Dispatchers.Default) { SpotLayout.of(beaches, followedSpots, marked) { TownPillArt.spotRoom(it, density.density) } }
     }
   val openBeach = (sheet as? SeaMapViewModel.Sheet.Spot)?.spot?.id
-  LaunchedEffect(map, spotPills, marked, openBeach) { map?.let { spotsOnMap.run(it, spotPills, marked, openBeach, viewModel.townWeather) } }
+  LaunchedEffect(spotPills) { viewModel.townWeather.sea.value = spotPills }
+  LaunchedEffect(map, tidePainter, spotPills, marked, openBeach) { map?.let { spotsOnMap.run(it, spotPills, marked, openBeach, viewModel.townWeather, tidePainter?.taken) } }
   val shownSpots by spotsOnMap.shown.collectAsStateWithLifecycle()
-  LaunchedEffect(style, shownSpots) {
+  val freed by spotsOnMap.freed.collectAsStateWithLifecycle()
+  // The newest list only, once the one before is drawn: during a zoom it changes faster than a slow phone draws.
+  LaunchedEffect(style, configuration.locales) {
     val s = style ?: return@LaunchedEffect
-    MapLayers.showSpots(s, shownSpots, context) { n -> resources.getQuantityString(R.plurals.settings_spots, n, n) }
-    if (shownSpots.isNotEmpty()) timing.mark("pins shown")
+    snapshotFlow { shownSpots }.conflate().collect { spots ->
+      MapLayers.showSpots(s, spots, context) { n -> resources.getQuantityString(R.plurals.settings_spots, n, n) }
+      if (spots.isNotEmpty()) timing.mark("pins shown")
+    }
   }
-  val labelled = remember(marked, towns, shownSpots) { KeptPills.labelled(marked, towns).filterNot { SpotLayout.hides(it.key, shownSpots) } }
+  val labelled = remember(marked, towns, shownSpots, freed) { KeptPills.labelled(marked, towns, freed).filterNot { SpotLayout.hides(it.key, shownSpots) } }
   LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
   // layer turned on over a trip, where nothing is held back: for these tides only.
@@ -1302,7 +1308,7 @@ private fun SheetView(
           val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
           if (beachSpot != null) {
             SheetButton(R.drawable.ic_waves, stringResource(R.string.map_go_beach), filled = false, Modifier.fillMaxWidth()) {
-              viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot))
+              viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot), from = viewModel.behind.value)
             }
           } else if (skiId != null) {
             SheetButton(R.drawable.ic_mountain, stringResource(R.string.map_go_mountain), filled = false, Modifier.fillMaxWidth()) {
@@ -1504,9 +1510,9 @@ private fun GroupRow(name: String, text: String?, start: @Composable () -> Unit,
 
 /** The sign of a verdict, as on the pills of the map; a dash where the API gave none. */
 @Composable
-private fun VerdictSign(verdict: String?) {
+private fun VerdictSign(verdict: String?, said: Boolean = true) {
   val word = Words.verdict(verdict)
-  Canvas(Modifier.size(20.dp).semantics { contentDescription = word }) {
+  Canvas(Modifier.size(20.dp).then(if (said) Modifier.semantics { contentDescription = word } else Modifier)) {
     drawIntoCanvas { c -> if (!TownPillArt.sign(c.nativeCanvas, verdict, size.width / 2, size.height / 2, density)) drawLine(VigieColors.Text3, Offset(size.width * 0.3f, size.height / 2), Offset(size.width * 0.7f, size.height / 2), 2.dp.toPx()) }
   }
 }
@@ -1788,7 +1794,7 @@ private fun MapMenu(
         MenuLabel(stringResource(R.string.map_info_spots))
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
           listOf("good", "possible", "poor").forEach { v ->
-            VerdictSign(v)
+            VerdictSign(v, said = false)
             Text(Words.verdict(v), color = VigieColors.Text2, fontSize = 13.sp)
             Spacer(Modifier.size(6.dp))
           }

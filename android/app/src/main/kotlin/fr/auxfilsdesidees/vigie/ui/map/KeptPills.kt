@@ -130,12 +130,12 @@ internal object KeptPills {
   /**
    * The followed places drawn by a label, their name and a star: all of them while the layer of the towns is off or the map is far out,
    * and one whose weather is not read. One without room beside the pill of another has neither, until the map comes closer: over that
-   * pill, it would hide its weather.
+   * pill, it would hide its weather. [freed]: those that have their room all the same, a beach of the sea having taken that pill's stead.
    */
-  fun labelled(followed: List<FollowedPlace>, s: TownWeatherModel.State): List<FollowedPlace> {
+  fun labelled(followed: List<FollowedPlace>, s: TownWeatherModel.State, freed: Set<String> = emptySet()): List<FollowedPlace> {
     val pills = if (s.on && s.near) s.towns.filter { it.kept != null }.associateBy { it.kept } else emptyMap()
     return followed
-      .filter { f -> pills.isEmpty() || pills[f.key]?.let { s.readingOf(it) == null } == true }
+      .filter { f -> pills.isEmpty() || f.key in freed || pills[f.key]?.let { s.readingOf(it) == null } == true }
       .map { f -> f.copy(place = f.place.copy(name = pillName(f.place.name))) }
   }
 }

@@ -384,11 +384,12 @@ internal object TownPillArt {
     return w + if (toneOf(pin.verdict) != null) (if (pin.text != null) 5 else 0) + SIGN + 5 else 6f
   }
 
-  /** The room of the pill of a beach of the sea with its name, dp; [name]: that of the followed place it is the pill of too. */
+  /** The room of the pill of a beach of the sea with its name, dp, or that of the followed place it is the pill of too, and its star. */
   fun spotRoom(pill: SpotPill, density: Float): PillRoom {
     val names = names(density)
-    val out = if (pill.starred) STAR_OUT else 0f
-    val widest = max(spotWidth(pill.pin, density) + (if (pill.starred) STAR_GAP else 0f) + 2 * out, names.measureText(shortName(pill.name, names, density)) / density)
+    val out = if (pill.mine) STAR_OUT else 0f
+    val name = listOfNotNull(pill.name, pill.followed?.let { KeptPills.pillName(it.place.label) }).maxOf { names.measureText(shortName(it, names, density)) }
+    val widest = max(spotWidth(pill.pin, density) + (if (pill.mine) STAR_GAP else 0f) + 2 * out, name / density)
     return PillRoom(widest + 2 * MARGIN, MARGIN + PILL + 1 + NAME - TownPicker.POINT_FROM_BOTTOM + out, OFFSET + if (pill.count != null) COUNT else 0f)
   }
 

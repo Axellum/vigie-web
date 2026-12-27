@@ -302,7 +302,7 @@
     <string name="map_background_photo_ign">Photo IGN</string>
     <string name="map_background_photo_ign_detail">Les photographies aériennes de l\'IGN, en France et outre-mer. La mer reste sombre.</string>
     <string name="map_background_failed">Le fond de l\'IGN n\'a pas pu être lu : la carte reste sur le plan sombre.</string>
-    <string name="map_legend">Une pastille par plage, ou par ville quand elles sont plusieurs : la mer de l\'heure en cours et le verdict de l\'activité. En zoomant, les autres plages arrivent.</string>
+    <string name="map_legend">Une pastille par plage, ou par ville quand elles sont plusieurs : la mer ou le vent de l\'heure en cours et le verdict de l\'activité. En zoomant, les autres plages arrivent.</string>
     <string name="map_group_back">Retour à la liste : %1$s</string>
     <string name="map_group_followed">Lieu suivi</string>
     <string name="map_star">Suivre %1$s</string>

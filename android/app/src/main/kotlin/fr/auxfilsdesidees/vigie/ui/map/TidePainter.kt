@@ -20,7 +20,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -284,12 +286,21 @@ internal class TidePainter(
 
   // ----------------------------------------------------------------------------------------------------- the labels of the ports
 
+  private val _taken = MutableStateFlow<List<SpotLayout.Taken>>(emptyList())
+  /** The room of the ports on the map and of their labels, which the beaches leave them. */
+  val taken: StateFlow<List<SpotLayout.Taken>> = _taken.asStateFlow()
+
   private var places = emptyList<PinPlace>()
   private var placedFor: Any? = null
 
   /** The labels of the ports at the instant chosen, their sides chosen again when the map has moved or the view changed. */
   private fun labels(s: TideFieldModel.State): List<TidePin> {
-    val data = s.portsNear ?: return emptyList<TidePin>().also { placedFor = null }
+    val data =
+      s.portsNear
+        ?: return emptyList<TidePin>().also {
+          placedFor = null
+          _taken.value = emptyList()
+        }
     val zone = TimeZone.getDefault()
     val tides =
       TidePorts.ALL.mapNotNull { port -> data.ports.firstOrNull { it.id == port.id }?.let { port to TidePorts.now(it.extremes, s.t) } }
@@ -313,6 +324,8 @@ internal class TidePainter(
           mapView.height / density,
           overlays(),
         )
+      _taken.value =
+        places.map { (port, _, box) -> SpotLayout.Taken(port.lat, port.lon, PillRoom(box.right - box.left, -box.top, box.bottom), dx = (box.left + box.right) / 2) }
     }
     val now: Map<String, PortNow?> = tides.associate { (port, n) -> port.id to n }
     return places.map { place ->

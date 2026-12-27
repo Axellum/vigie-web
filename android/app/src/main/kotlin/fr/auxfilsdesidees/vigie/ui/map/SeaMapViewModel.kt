@@ -627,7 +627,8 @@ class SeaMapViewModel(
 
   fun choose(activity: MapActivity) {
     if (activity == _ui.value.activity) return
-    _ui.update { it.copy(activity = activity) }
+    // The ski areas are not beaches, while those are read.
+    _ui.update { it.copy(activity = activity, pins = if (it.activity == MapActivity.Ski) emptyList() else it.pins) }
     if (activity == MapActivity.Ski) {
       _ui.update { it.copy(pins = SeaMap.skiPins(skiAreas)) }
       lastBox?.let(::loadSkiAreas)
