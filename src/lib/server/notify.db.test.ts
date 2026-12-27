@@ -46,6 +46,7 @@ const { saveNativeDevice, saveSubscription } = await import('./push');
 const {
 	collectAlerts,
 	dispatchDeliveries,
+	listZoneAlerts,
 	matchAndNotify,
 	nextRetryDelayMs,
 	resolveAlertExpiry,
@@ -2074,6 +2075,56 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		}
 	);
 
+	it.each([
+		['ORANGE', 'YELLOW', true],
+		['ORANGE', 'YELLOW', false],
+		['RED', 'ORANGE', true]
+	] as const)(
+		'of a river that goes down from %s to %s is told once, and told again if it rises (all read: %s)',
+		async (high, low, all) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
+				...until(x + 24, 'vigicrues:AG12', level),
+				thread: 'w:FR:vigicrues:adour:flood'
+			});
+			for (let x = 0; x <= 24; x += 3) await run(h(x), [flood(x, high)], all);
+			for (let x = 27; x <= 120; x += 3) await run(h(x), [flood(x, low)], all);
+			expect(titles).toHaveLength(1);
+			for (let x = 123; x <= 180; x += 3) await run(h(x), [flood(x, high)], all);
+			expect(titles).toHaveLength(2);
+		}
+	);
+
+	it('of tomorrow is told at once, alone, when the same phenomenon is yellow today', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const bulletin = (n: number, dawn = 18, end = 96) => [
+			{ ...until(dawn, `b${n}:yellow`, 'YELLOW'), title: () => 'yellow' },
+			{ ...until(30, `b${n}`, 'ORANGE'), title: () => 'orange' },
+			{ ...until(end, `b${n}:yellow-2`, 'YELLOW'), title: () => 'yellow after' }
+		];
+		const over = (x: number) => (a: Alert) => a.expiresAt > h(x);
+		for (let x = 0; x <= 90; x += 3) await run(h(x), bulletin(Math.floor(x / 12)).filter(over(x)));
+		// Neither the yellow of today, nor the orange when it begins, nor the yellow that is left after it.
+		expect(titles).toHaveLength(1);
+		expect(titles[0]).toContain('orange');
+		const [{ id }] = await sql<{ id: string }[]>`select id from users`;
+		expect((await listZoneAlerts(sql, id)).map((x) => x.level)).toEqual(['ORANGE']);
+	});
+
+	it('is told at once when it joins a yellow already told', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		await run(h(0), [until(12, 'a', 'YELLOW')]);
+		await run(h(1), [until(12, 'b:yellow', 'YELLOW'), until(30, 'b', 'ORANGE')]);
+		await run(h(2), [until(12, 'b:yellow', 'YELLOW'), until(30, 'b', 'ORANGE')]);
+		expect(titles).toHaveLength(2);
+	});
+
 	it('is told once its last bulletin is over, though its country is still not read whole', async () => {
 		const second = until(30, 'b');
 		expect(
@@ -2102,7 +2153,8 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			[20, [until(30, 'c', 'RED')], ['FR']]
 		];
 		await play(steps);
-		expect(titles).toEqual(['Red · Alert RED', 'Yellow · Alert YELLOW', 'Red · Alert RED']);
+		// The yellow listed with the red says nothing more.
+		expect(titles).toEqual(['Red · Alert RED', 'Red · Alert RED']);
 	});
 
 	it('ends as usual when another country is the one that could not be read', async () => {

@@ -978,7 +978,8 @@ export async function matchAndNotify(
 				p.level === 'ORANGE' &&
 				(strongAt.get(`${p.zone_id}|${p.thread ?? p.alert_key}`) ?? 0) < p.matched_at.getTime();
 			// Over for a day, an official warning is no longer known by its identifier: Vigicrues names a stretch of river, whatever
-			// the flood, and the next one is news.
+			// the flood, and the next one is news. It gives no end: that is two days after it was last seen. So a flood that goes on
+			// while Vigicrues does not answer for longer is told again.
 			if (!(p.alert_key.startsWith('w:') && endedSince(p, 24))) {
 				raise(told, k, p.level);
 				if (!kept) raise(toldAloud, k, p.level);
@@ -1007,13 +1008,27 @@ export async function matchAndNotify(
 			isNews(z, a, toldAloud, goingAloud);
 		// Two bulletins of one thread, both in force: one of them is told.
 		const morning = new Set<string>();
-		const fresh = pairs.filter(([z, a]) => {
+		const newly = pairs.filter(([z, a]) => {
 			if (isNews(z, a, told, going)) return true;
 			const g = `${z.id}|${threadOf(a)}`;
 			if (morning.has(g) || !ofTheNight(z, a)) return false;
 			morning.add(g);
 			return true;
 		});
+		// A phenomenon can have several warnings, each with its hours: yellow today, orange tomorrow. The strongest one is told, at
+		// once, then the first to end; one already over is told by nobody.
+		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);
+		const strongest = new Map<string, Match>();
+		for (const m of newly) {
+			const g = `${m[0].id}|${threadOf(m[1])}`;
+			const best = strongest.get(g)?.[1];
+			const a = m[1];
+			const more = best
+				? live(a) - live(best) || rank(a.level) - rank(best.level) || +best.expiresAt - +a.expiresAt
+				: 1;
+			if (more > 0) strongest.set(g, m);
+		}
+		const fresh = newly.filter((m) => strongest.get(`${m[0].id}|${threadOf(m[1])}`) === m);
 
 		// Whether an alert of that kind found now in the zone is news. A first comparison made while another source failed is
 		// that of the official warnings alone: the rest waits for a complete run (`checked_at`), and is not told all at once then.
@@ -1034,11 +1049,11 @@ export async function matchAndNotify(
 			const news = group.filter((g) => compared(g.zone, alert));
 			let outcome: Outcome = 'baseline';
 			if (news.length) {
-				if (alert.level !== 'RED' && quietNow(person)) {
-					outcome = 'quiet';
-				} else if (alert.expiresAt.getTime() <= now.getTime()) {
+				if (alert.expiresAt.getTime() <= now.getTime()) {
 					// Already expired before delivery: do not queue retries.
 					continue;
+				} else if (alert.level !== 'RED' && quietNow(person)) {
+					outcome = 'quiet';
 				} else if (!person.has_target) {
 					outcome = 'none';
 				} else {
@@ -1144,6 +1159,31 @@ export async function matchAndNotify(
 							updated_at = excluded.updated_at
 						where notification_deliveries.status in ('sent', 'failed', 'expired', 'cancelled')`;
 			}
+		}
+
+		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
+		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread.
+		const threadLevel = (z: ZoneRow, a: Alert, level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
+		const written = new Set([
+			...previous.map((p) => `${p.zone_id}|${p.thread ?? p.alert_key}|${p.level}`),
+			...fresh.map(([z, a]) => threadLevel(z, a))
+		]);
+		const inForceHere = new Set(pairs.filter(([, a]) => live(a)).map(([z, a]) => threadLevel(z, a)));
+		for (const [z, a] of pairs) {
+			if (a.kind !== 'VIGILANCE' || !live(a) || written.has(threadLevel(z, a))) continue;
+			const above = (['ORANGE', 'RED'] as const).some(
+				(l) => rank(l) > rank(a.level) && inForceHere.has(threadLevel(z, a, l))
+			);
+			if (!above && (told.get(`${z.id}|${a.key}`) ?? -1) <= rank(a.level)) continue;
+			written.add(threadLevel(z, a));
+			await tx`
+				insert into zone_alerts (
+					user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at,
+					ends_at
+				)
+				values (${z.user_id}, ${z.device_id}, ${z.id}, ${a.key}, ${a.kind}, ${a.level}, ${a.title(z.lang)},
+					${a.url}, ${now}, 'baseline', ${threadOf(a)}, ${now}, ${a.expiresAt})
+				on conflict (zone_id, alert_key, level) do nothing`;
 		}
 
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
@@ -1346,7 +1386,10 @@ export async function matchAndNotify(
 	return { ...matchResult, sent };
 }
 
-/** The account's history: what its zones matched in the last 30 days, the latest first. */
+/**
+ * The account's history: what its zones matched in the last 30 days, the latest first; not what is only written to stay known, under a
+ * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ».
+ */
 export async function listZoneAlerts(sql: Sql, userId: string) {
 	return sql<
 		{
@@ -1362,5 +1405,8 @@ export async function listZoneAlerts(sql: Sql, userId: string) {
 		select a.matched_at, a.level, a.title, a.url, a.outcome, a.kind, z.name as zone
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.user_id = ${userId} and a.matched_at > now() - interval '30 days'
+			and not (a.outcome = 'baseline' and exists (
+				select 1 from zone_alerts b
+				where b.zone_id = a.zone_id and b.thread = a.thread and b.outcome <> 'baseline' and b.matched_at <= a.matched_at))
 		order by a.matched_at desc limit 200`;
 }
