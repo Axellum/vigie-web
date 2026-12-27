@@ -48,6 +48,29 @@ export function cameraForBox(
 	return { x: (mercatorX(west) + mercatorX(east)) / 2, y: constrainY(y, zoom, height), zoom };
 }
 
+/** What covers the edges of a map, in pixels. */
+export interface Cover {
+	top: number;
+	left: number;
+	bottom: number;
+}
+
+/** The view that fits a box in the part of the map left free by `cover`. */
+export function cameraBeside(
+	box: readonly number[],
+	width: number,
+	height: number,
+	cover: Cover,
+	padding: number,
+	maxZoom: number
+): Camera | null {
+	const free = cameraForBox(box, width - cover.left, height - cover.top - cover.bottom, padding, maxZoom);
+	if (!free) return null;
+	const world = TILE * 2 ** free.zoom;
+	const y = (mercatorY(box[1]) + mercatorY(box[3])) / 2 + (cover.bottom - cover.top) / 2 / world;
+	return { x: free.x - cover.left / 2 / world, y: constrainY(y, free.zoom, height), zoom: free.zoom };
+}
+
 // A picture is shown from this much smaller to this much larger than it was drawn (beyond, it is too blurred, or a heavy
 // picture for a small map).
 const MIN_SCALE = 0.4;

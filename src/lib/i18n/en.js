@@ -618,6 +618,16 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'country.descriptionNone':
 		'{country}: no official warning in force. The warnings of the country’s official source show here, area by area.',
 	'home.title': 'Weather, tides, snow and official warnings',
+	'greeting.title': 'The weather at home, at the beach and on the slopes',
+	'greeting.lead': 'With the official warnings. Free, no ads, no account.',
+	'greeting.uncovered': 'Vigie reads no official warnings for {country}: ask the local weather service.',
+	'greeting.here': 'Use my position',
+	'greeting.map': 'See the map',
+	'greeting.pages': 'A few pages',
+	'greeting.beaches': 'Beaches',
+	'greeting.surf': 'Surf spots',
+	'greeting.snow': 'Snow',
+	'greeting.countries': 'Warnings by country',
 	'home.description':
 		'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.',
 	'hazard.title': '{category}: {title}',
