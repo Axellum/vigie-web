@@ -12,7 +12,7 @@
 // to 5 km as before.
 // <border-departments.geojson> holds the departments along those borders, from the IGN's Géoplateforme (WFS, no key; the
 // script prints the address when the file is missing). The file of 19 December 2026 is the one used.
-// Run it again when the API covers new countries.
+// Run it again when the API covers new countries, then build-world-borders.mjs and build-border-areas.mjs, which read borders.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
