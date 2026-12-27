@@ -10,7 +10,10 @@ import {
 	nearestChoice,
 	nightsOf,
 	rainHeight,
-	turningPoints
+	turningPoints,
+	curveFigures,
+	highOf,
+	lowOf
 } from './timeLoupe';
 import type { PointWeather } from './types';
 
@@ -178,5 +181,34 @@ describe('the curve of the days', () => {
 		expect(hour(paris[1][0])).toBeLessThan(17.1);
 		expect(nightsOf(78.2, 15.6, DAY0, DAY0 + 86_400)).toEqual([[DAY0, DAY0 + 86_400]]);
 		expect(nightsOf(-78, 166, DAY0, DAY0 + 86_400)).toEqual([]);
+	});
+});
+
+describe('one low a night and one high a day', () => {
+	const day = (over: object = {}) =>
+		({ date: '2026-12-08', tminC: 2, tmaxC: 9, ...over }) as PointWeather['daily'][number];
+	const hour = (h: number) => 1_796_680_800 + h * 3600;
+	// Cold at 23:00 (2°), colder at 3:00 (0.4°), 9° at 14:00: hours 1, 5 and 16 of the series.
+	const pts = [6, 2, 4.5, 4.5, 2, 0.4, 2, ...Array(9).fill(6), 9, 6].map((v, i) => ({ t: hour(i), v }));
+	const nightLow = { c: 0.4, t: hour(5), whole: true },
+		dayHigh = { c: 9, t: hour(16), whole: true };
+
+	it('writes a night once, where its two dips were both written', () => {
+		expect(curveFigures(pts, [day()]).map((f) => pts[f.i].v)).toEqual([2, 4.5, 0.4, 9]);
+		expect(curveFigures(pts, [day({ nightLow, dayHigh })])).toEqual([
+			{ i: 5, top: false },
+			{ i: 16, top: true }
+		]);
+	});
+
+	it('never writes the first point, nor an hour the curve has not', () => {
+		expect(curveFigures(pts, [day({ nightLow: { ...nightLow, t: hour(0) } })])).toEqual([]);
+		expect(curveFigures(pts, [day({ nightLow: { ...nightLow, t: hour(99) }, dayHigh })])).toHaveLength(1);
+	});
+
+	it('gives a day on its own the same figures, once its night and its day are whole', () => {
+		expect([lowOf(day({ nightLow, dayHigh })), highOf(day({ nightLow, dayHigh }))]).toEqual([0.4, 9]);
+		expect(lowOf(day({ nightLow: { ...nightLow, whole: false } }))).toBe(2);
+		expect([lowOf(day()), highOf(day())]).toEqual([2, 9]);
 	});
 });

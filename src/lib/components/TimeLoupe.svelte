@@ -23,7 +23,9 @@
 		nearestChoice,
 		nightsOf,
 		fitText,
-		turningPoints,
+		curveFigures,
+		highOf,
+		lowOf,
 		rainHeight,
 		type LoupeSegment
 	} from '#lib/timeLoupe.js';
@@ -299,8 +301,8 @@
 		const temps: number[] = [];
 		hs.forEach((h) => h.tempC != null && h.t <= hourEnd && temps.push(h.tempC));
 		days.forEach((e, i) => {
-			const lo = onCurve(i) ? curve!.ext[i]!.lo : e.d.tminC,
-				hi = onCurve(i) ? curve!.ext[i]!.hi : e.d.tmaxC;
+			const lo = onCurve(i) ? curve!.ext[i]!.lo : lowOf(e.d),
+				hi = onCurve(i) ? curve!.ext[i]!.hi : highOf(e.d);
 			if (lo != null) temps.push(lo);
 			if (hi != null) temps.push(hi);
 		});
@@ -371,7 +373,10 @@
 				s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${r1(x(p.t))} ${r1(ty(p.v))}`).join('')}" fill="none" stroke="url(#${gradId})" stroke-width="2.4" stroke-linejoin="round" data-curve="days"/>`;
 				// Its peaks above, its dips below, in the order of the hours, inside the strip; one over another is left out.
 				const laid: { x: number; y: number; w: number; h: number }[] = [];
-				for (const tp of turningPoints(pts.map((p) => p.v))) {
+				for (const tp of curveFigures(
+					pts,
+					days.slice(0, curve.days).map((e) => e.d)
+				)) {
 					const p = pts[tp.i],
 						px = x(p.t),
 						py = ty(p.v),
@@ -399,11 +404,13 @@
 				}
 			}
 			days.forEach((e, i) => {
-				if (onCurve(i) || e.d.tminC == null || e.d.tmaxC == null) return;
+				const lo = lowOf(e.d),
+					hi = highOf(e.d);
+				if (onCurve(i) || lo == null || hi == null) return;
 				const cx = (e.x0 + e.x1) / 2;
-				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(e.d.tmaxC))}" y2="${r1(ty(e.d.tminC))}" stroke="${tempColour(P, (e.d.tminC + e.d.tmaxC) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
-				s += fig(cx, ty(e.d.tmaxC) - 6, 10, e.d.tmaxC, { anchor: 'middle', weight: 700 });
-				s += fig(cx, ty(e.d.tminC) + 13, 9.5, e.d.tminC, { anchor: 'middle' });
+				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(hi))}" y2="${r1(ty(lo))}" stroke="${tempColour(P, (lo + hi) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
+				s += fig(cx, ty(hi) - 6, 10, hi, { anchor: 'middle', weight: 700 });
+				s += fig(cx, ty(lo) + 13, 9.5, lo, { anchor: 'middle' });
 			});
 			stops.sort((a, b) => a.x - b.x);
 			const grad = stops.length

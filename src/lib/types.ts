@@ -232,6 +232,13 @@ export interface StepSeries {
 	values: (number | null)[];
 }
 
+/** A temperature (°C) at an instant (epoch seconds); `whole` when its night or its day has not begun: every hour of it is known. */
+export interface TimedTemperature {
+	c: number;
+	t: number;
+	whole: boolean;
+}
+
 /** Weather at one point of the API's grid (`/v1/point`). Every value the API did not give stays null. */
 export interface PointWeather {
 	/** The grid point that was asked: the visitor's position rounded to the weather grid. */
@@ -285,6 +292,12 @@ export interface PointWeather {
 		 * ADR 0128): the icon of a day is that of its daytime and does not show it. Null for any other night, and an unknown one.
 		 */
 		heavyNightMm?: number | null;
+		/**
+		 * The lowest of the night that ends in the morning of the day and the highest of its daylight, with their hour (`night_low` and
+		 * `day_high`, ADR 0142 of the API): `tminC` and `tmaxC` are those of the 24 hours of the date. Null when over or not given.
+		 */
+		nightLow?: TimedTemperature | null;
+		dayHigh?: TimedTemperature | null;
 	}[];
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of

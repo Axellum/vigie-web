@@ -211,6 +211,33 @@ export function turningPoints(values: number[], threshold = CURVE_TURN_C): { i: 
 	return out;
 }
 
+type Day = PointWeather['daily'][number];
+/**
+ * The low and the high of a day written on its own: those of its night and its daylight (`nightLow`, `dayHigh`), which the curve
+ * writes too, so that the two never disagree; those of its 24 hours once the night (the day) has begun, or when they are not given.
+ */
+export const lowOf = (d: Day): number | null => (d.nightLow?.whole ? d.nightLow.c : d.tminC);
+export const highOf = (d: Day): number | null => (d.dayHigh?.whole ? d.dayHigh.c : d.tmaxC);
+
+/**
+ * The figures of the curve of the days: one low a night and one high a day, at their hour, as the API tells them (the owner,
+ * 2026-12-27: a night cold at 23:00 and colder at 3:00 was written twice). Never the first point. An answer that tells none of
+ * them (an API from before its ADR 0142) keeps the peaks and dips.
+ */
+export function curveFigures(pts: { t: number; v: number }[], days: Day[]): { i: number; top: boolean }[] {
+	const told = days
+		.flatMap((d) => [
+			{ x: d.nightLow, top: false },
+			{ x: d.dayHigh, top: true }
+		])
+		.filter((e) => e.x != null);
+	if (!told.length) return turningPoints(pts.map((p) => p.v));
+	return told
+		.map((e) => ({ i: pts.findIndex((p) => p.t === e.x!.t), top: e.top }))
+		.filter((e) => e.i > 0)
+		.sort((a, b) => a.i - b.i);
+}
+
 const rad = (d: number) => (d * Math.PI) / 180;
 /** The height of the sun at a place and a time, in degrees (the almanac's short formulas: about 0.1°). */
 export function sunElevation(lat: number, lon: number, ts: number): number {

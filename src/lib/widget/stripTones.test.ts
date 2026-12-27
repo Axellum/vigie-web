@@ -121,7 +121,9 @@ describe('the steps of the figures of the strips, the card’s', () => {
 			new Function('SKY_RAIN', 'RAIN_LIGHT', `return ${chance![1]}`)(rain, rainLight)
 		);
 		// The temperature: every mark of its frost and above it, in both themes.
-		expect(TEMP_SCALE).toEqual(literal('TEMP_SCALE'));
+		// A card from before the owner's scale of 2026-12-27 starts at 0 °C: from the next one carried, the two are the same.
+		const carried = literal('TEMP_SCALE');
+		if (carried.dark.above[0][0] !== 0) expect(TEMP_SCALE).toEqual({ ...TEMP_SCALE, ...carried });
 		// The bounds of the words of a rain (light, moderate, heavy), at 2 and 8 mm/h (vigie-api#418), and the bars, on the same scale as
 		// the figures: a newer card moving either is seen here.
 		const bounds = card.match(/\nconst RAIN_MODERATE = (\d+(?:\.\d+)?), RAIN_HEAVY = (\d+(?:\.\d+)?);\n/);
@@ -374,14 +376,23 @@ describe('the rain of an hour of the widget', () => {
 });
 
 describe('the table of the temperature', () => {
-	it('has its frost from 0 °C down and the rest from 0 °C up, each from the coldest', () => {
+	it('has its frost from 0 °C down and the rest from 1 °C up, each from the coldest', () => {
 		for (const theme of ['dark', 'light'] as const) {
 			const { frost, above } = TEMP_SCALE[theme];
 			expect(frost.at(-1)![0]).toBe(0);
-			expect(above[0][0]).toBe(0);
+			expect(above[0][0]).toBe(1);
 			for (const marks of [frost, above])
 				for (let i = 1; i < marks.length; i++) expect(marks[i][0]).toBeGreaterThan(marks[i - 1][0]);
 		}
+	});
+
+	it('is the owner’s above 0 °C: blue, white at 14 °C, green from 18 to 20, yellow at 24, red at 35', () => {
+		const at = (d: number) => tempTone('dark', d)!.toLowerCase();
+		expect([14, 18, 19, 20, 24].map(at)).toEqual(['#ffffff', '#1fe05a', '#1fe05a', '#1fe05a', '#ffe600']);
+		const [r, g, b] = [1, 3, 5].map((i) => parseInt(at(5).slice(i, i + 2), 16));
+		expect(b).toBeGreaterThan(Math.max(r, g) + 60);
+		const red = [1, 3, 5].map((i) => parseInt(at(35).slice(i, i + 2), 16));
+		expect(red[0] - Math.max(red[1], red[2])).toBeGreaterThan(100);
 	});
 
 	it('writes every degree from -60 to 60 °C at 4.5:1 or more on every ground of its theme, page, column and loupe', () => {

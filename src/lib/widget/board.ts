@@ -10,6 +10,7 @@ import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
 import { dayLabel, type VigilanceView } from './model';
 import type { WidgetTheme } from './params';
+import { highOf, lowOf } from '../timeLoupe';
 import { RAIN_SCALE, scaleColour, tempTone, toneTheme, type ToneGround } from './stripTones';
 
 // --- the palette ---------------------------------------------------------------------------------------------------------------------
@@ -423,8 +424,8 @@ export function dayColumns(w: PointWeather | null, now: number, lang: Lang, coun
 			name: isToday ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : `${short} ${Number(d.date.slice(8))}`,
 			short: isToday ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : short,
 			kind: wmoKind(d.code),
-			tmax: d.tmaxC as number,
-			tmin: d.tminC as number,
+			tmax: highOf(d) as number,
+			tmin: lowOf(d) as number,
 			mm: d.rainMm,
 			sun: sunOfHours(lit) ?? sunOfCode(d.code),
 			storm: stormOfDay(w, d.date, now)

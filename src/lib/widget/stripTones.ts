@@ -6,6 +6,7 @@
 
 import { rounded } from '../rounded';
 import { WIND_STEPS } from '../wind';
+import temperatureScale from './temperature-scale.json' with { type: 'json' };
 
 /** `a` mixed toward `b` by `t` (0 to 1), as the card's `mix` (and `mix` of ./board, not imported: board reads this module). */
 export function mix(a: string, b: string, t: number): string {
@@ -237,41 +238,14 @@ export const dayRainTone = (
  * and pill takes the colour of its degree from it, mixed between the two marks around it. The frost has its own colours, from 0 °C
  * down, deeper as it gets colder, and a break at the freezing point: a value written « 0° » or below is frost, one written « 1° »
  * is not (the owner's choice of 2026-12-20, « Gel B »: « a very distinct colour code below 0, the freezing point well marked, a
- * gradient to show how cold »). `frost` and `above` are [°C, colour] marks, from the coldest: change a colour here and every page
- * follows, in both themes.
+ * gradient to show how cold »). Above it, the owner's scale of 2026-12-27: blue, white at 14 °C, green from 18 to 20, yellow up to
+ * 24, then red at 35. The marks are in `temperature-scale.json`, a copy of `docs/temperature-scale.json` of vigie-api, which the
+ * Android app reads in its tests too: `frost` and `above` are [°C, colour] marks, from the coldest.
  */
-export const TEMP_SCALE: Record<ToneTheme, { frost: [number, string][]; above: [number, string][] }> = {
-	dark: {
-		frost: [
-			[-30, '#FF6FB8'],
-			[-20, '#D86BF2'],
-			[-10, '#A57CFF'],
-			[-5, '#B39BFF'],
-			[0, '#D4C6FF']
-		],
-		above: [
-			[0, '#5CD6FF'],
-			[12, '#7BE495'],
-			[24, '#FFC94A'],
-			[36, '#FF6B4A']
-		]
-	},
-	light: {
-		frost: [
-			[-30, '#B5176F'],
-			[-20, '#9D1AA6'],
-			[-10, '#7024B8'],
-			[-5, '#6232C8'],
-			[0, '#6D4FD1']
-		],
-		above: [
-			[0, '#0A88B8'],
-			[12, '#2E9E55'],
-			[24, '#C77A00'],
-			[36, '#D0391E']
-		]
-	}
-};
+export const TEMP_SCALE = temperatureScale as unknown as Record<
+	ToneTheme,
+	{ frost: [number, string][]; above: [number, string][] }
+>;
 const TEMP_FROM = -60,
 	TEMP_TO = 60;
 const tempTables = new Map<string, string[]>();
