@@ -11,6 +11,6 @@ One file per mountain, gzip-compressed: a 32-bit length, a header in JSON, then 
 
 The runs are the ways `piste:type=downhill` of OpenStreetMap, without those OpenStreetMap calls `freeride` or `extreme`, projected on the drawing with their altitude, hidden where the mountain hides them and thinned to a third of a point. This derived database is offered under the ODbL 1.0 too: <https://opendatacommons.org/licenses/odbl/1-0/>.
 
-The other mountains have no runs: from the point of view of four of them none can be seen, and at Le Mont-Dore, which the snow model does not cover, no snow would ever show them.
+The other mountains have no runs: from the point of view of four of them none can be seen, and at Le Mont-Dore, whose massif Vigie has no snow depth for, no snow would show them.
 
 The village, the firs, the fence and the tree of the foreground are drawn by the code and come from no map.

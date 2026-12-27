@@ -1,11 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { snowLevelsFromApi } from '../snowMeasures';
 import { sunElevation } from '../timeLoupe';
 import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, type Moment } from './light';
 import { HEIGHT, colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
 import { runShows } from './runs';
-import { SCENES, sceneOf, snowDrawn, subjectOf, type SnowLine } from './scenes';
+import { SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
 
 const DATA = new URL('./data/', import.meta.url);
 const mountain = (file: string): Mountain => {
@@ -116,33 +117,51 @@ describe('the scenes', () => {
 
 describe('the snow', () => {
 	const area = {
+		id: 'ski-la-clusaz-74f9',
 		snowModelStatus: 'available',
 		footM: 1031,
-		topM: 2476,
 		snowlineM: 1600,
 		footDepthCm: 0,
 		topDepthCm: 153
 	} as const;
 	it('starts at the altitude of the model, and nowhere when it is not known', () => {
-		expect(snowDrawn(area)).toEqual({ fromM: 1600, atFoot: false, drawnFromM: 1600 });
-		expect(snowDrawn({ ...area, snowlineM: null })).toBe('unknown');
-		expect(snowDrawn({ ...area, snowlineM: null, topDepthCm: 0 })).toBe('none');
-		expect(snowDrawn({ ...area, snowModelStatus: 'unavailable' })).toBe('unknown');
-		expect(snowDrawn({ ...area, snowModelStatus: 'outside_coverage' })).toBe('uncovered');
+		expect(snowDrawn(area, null)).toEqual({ fromM: 1600, unknownBelow: false });
+		expect(snowDrawn({ ...area, snowlineM: null }, null)).toBe('unknown');
+		expect(snowDrawn({ ...area, snowlineM: null, topDepthCm: 0 }, null)).toBe('none');
+		expect(snowDrawn({ ...area, snowModelStatus: 'unavailable' }, null)).toBe('unknown');
+		expect(snowDrawn({ ...area, snowModelStatus: 'outside_coverage' }, null)).toBe('uncovered');
 	});
-	it('goes on under the foot of the area, where the model was asked nothing', () => {
-		// Gavarnie, whose village stands 450 m under its area: bare under 4 cm at the foot, white under a metre.
-		const gavarnie = { ...area, footM: 1817, topM: 2095, snowlineM: 1817 };
-		const thin = snowDrawn({ ...gavarnie, footDepthCm: 4, topDepthCm: 13 });
-		expect(thin).toMatchObject({ fromM: 1817, atFoot: true });
-		expect((thin as SnowLine).drawnFromM).toBeCloseTo(1737, 0);
-		const deep = snowDrawn({ ...gavarnie, footDepthCm: 100, topDepthCm: 150 }) as SnowLine;
-		expect(deep.drawnFromM).toBeLessThan(1365);
-		// Never further than 600 m, whatever the depths say.
-		for (const topDepthCm of [null, 90, 300])
-			expect(
-				(snowDrawn({ ...gavarnie, footDepthCm: 200, topDepthCm }) as SnowLine).drawnFromM
-			).toBeGreaterThanOrEqual(1217);
+	it('is read down to the village where there is some at the foot of the area', () => {
+		// The village of La Clusaz stands no lower than its area; that of Gavarnie, 450 m under it.
+		const snowy = { ...area, snowlineM: 1031, footDepthCm: 4 };
+		expect(askedBelow(snowy)).toBeNull();
+		expect(snowDrawn(snowy, null)).toEqual({ fromM: 1031, unknownBelow: false });
+		const gavarnie = {
+			...area,
+			id: 'ski-gavarnie-gedre-ec30',
+			footM: 1817,
+			snowlineM: 1817,
+			footDepthCm: 4,
+			topDepthCm: 13
+		};
+		expect(askedBelow(gavarnie)).toBe(1365);
+		expect(askedBelow({ ...gavarnie, footDepthCm: 0 })).toBeNull();
+		expect(askedBelow({ ...gavarnie, id: 'ski-les-grands-montets-2b69' })).toBeNull();
+		// As the API answered on 2026-12-27.
+		const levels = snowLevelsFromApi({
+			levels: [
+				{ elevation_m: 2095, depth_cm: 13 },
+				{ elevation_m: 1800, depth_cm: 3 },
+				{ elevation_m: 1500, depth_cm: 0 },
+				{ elevation_m: 1365, depth_cm: 0 },
+				{ elevation_m: 1200, depth_cm: null }
+			]
+		});
+		expect(levels.map((l) => l.elevationM)).toEqual([1365, 1500, 1800, 2095]);
+		expect(snowDrawn(gavarnie, levels)).toEqual({ fromM: 1800, unknownBelow: false });
+		// It did not come: the page says that it has nothing lower.
+		for (const none of [null, snowLevelsFromApi({ status: 'unavailable' })])
+			expect(snowDrawn(gavarnie, none)).toEqual({ fromM: 1817, unknownBelow: true });
 	});
 	it('takes the runs away with it', () => {
 		expect(runShows(1500, 1100)).toBe(1);

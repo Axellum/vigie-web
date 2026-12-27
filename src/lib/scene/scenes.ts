@@ -1,6 +1,7 @@
 // The mountains Vigie draws, by the ski areas whose page shows them: what each is called, where its file is, and the village of
 // its foreground. The side the village stands on is the real one; its houses, its firs and its size are composed, as on a poster.
 import { inLang, type Lang } from '../i18n';
+import type { SnowLevel } from '../snowMeasures';
 import type { SkiAreaSummary } from '../types';
 
 export interface VillageStyle {
@@ -160,37 +161,45 @@ export const SCENES: readonly SceneOf[] = [
 export const sceneOf = (areaId: string): SceneOf | undefined => SCENES.find((s) => s.areas.includes(areaId));
 export const subjectOf = (lang: Lang, s: SceneOf) => inLang(lang, s.subject);
 
-/** The snow on the ground, as the model gives it and as it is drawn. */
+/** The snow on the ground, as the model gives it. */
 export interface SnowLine {
-	/** The altitude the model gives (m). */
+	/** The lowest altitude it gives some at (m). */
 	fromM: number;
-	/** That is the foot of the area, where there is snow already: the model was asked nothing lower. */
-	atFoot: boolean;
-	/** The altitude the drawing starts it from: under the foot, it thins out as it does above. */
-	drawnFromM: number;
+	/** That is the foot of the area, and the model was not read lower: what lies there is not known. */
+	unknownBelow: boolean;
 }
-/** The depth lost going down (cm per m) where the area says less, and how far under its foot the snow is drawn at most (m). */
-const LOST = 0.05;
-const UNDER_FOOT_M = 600;
 
 /**
- * The snow a scene draws: where it starts, none on the ground, not known today, or never known there (the model does not cover the
- * massif). What is not known is said in words and not drawn.
+ * Down to which altitude the snow of an area is asked for its drawing: its village, under the foot of the area, where there is snow
+ * at that foot already. Null when the summary says enough, or when the area has no drawing.
+ */
+export function askedBelow(
+	area: Pick<SkiAreaSummary, 'id' | 'snowModelStatus' | 'footM' | 'footDepthCm'>
+): number | null {
+	const altitudeM = sceneOf(area.id)?.village.altitudeM;
+	return altitudeM != null &&
+		area.snowModelStatus === 'available' &&
+		area.footDepthCm &&
+		area.footM != null &&
+		altitudeM < area.footM
+		? altitudeM
+		: null;
+}
+
+/**
+ * The snow a scene draws: where it starts, none on the ground, not known today, or never known there (Vigie cannot place the area
+ * in a massif of the model). What is not known is said in words and not drawn. `below`: the levels of the model down to the village.
  */
 export function snowDrawn(
-	area: Pick<
-		SkiAreaSummary,
-		'snowModelStatus' | 'snowlineM' | 'footM' | 'topM' | 'footDepthCm' | 'topDepthCm'
-	>
+	area: Pick<SkiAreaSummary, 'id' | 'snowModelStatus' | 'snowlineM' | 'footM' | 'footDepthCm' | 'topDepthCm'>,
+	below: readonly SnowLevel[] | null
 ): SnowLine | 'none' | 'unknown' | 'uncovered' {
 	if (area.snowModelStatus === 'outside_coverage') return 'uncovered';
 	if (area.snowModelStatus !== 'available') return 'unknown';
-	const { snowlineM: fromM, footM, topM, footDepthCm, topDepthCm } = area;
-	if (fromM == null) return topDepthCm === 0 ? 'none' : 'unknown';
-	if (!footDepthCm) return { fromM, atFoot: false, drawnFromM: fromM };
-	const lost =
-		topDepthCm != null && topM != null && footM != null && topM > footM
-			? Math.max(LOST, (topDepthCm - footDepthCm) / (topM - footM))
-			: LOST;
-	return { fromM, atFoot: true, drawnFromM: fromM - Math.min(UNDER_FOOT_M, footDepthCm / lost) };
+	if (area.snowlineM == null) return area.topDepthCm === 0 ? 'none' : 'unknown';
+	if (askedBelow(area) == null) return { fromM: area.snowlineM, unknownBelow: false };
+	const lowest = below?.find((l) => l.depthCm > 0);
+	return lowest
+		? { fromM: lowest.elevationM, unknownBelow: false }
+		: { fromM: area.snowlineM, unknownBelow: true };
 }

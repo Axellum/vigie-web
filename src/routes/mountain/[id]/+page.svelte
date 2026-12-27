@@ -286,6 +286,7 @@
 					{lang}
 					{scene}
 					{area}
+					below={data.snowBelow}
 					model={data.summary?.modelDate
 						? tr(data.modelStopped ? 'mountain.modelStopped' : 'mountain.model', {
 								date: dateOf(data.summary.modelDate)

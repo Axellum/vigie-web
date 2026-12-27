@@ -753,9 +753,10 @@ export default {
 	'mountain.scene.alt': '{subject}, dessin. {hour}',
 	'mountain.scene.pick': 'Choisir l’heure du dessin',
 	'mountain.scene.snowFrom': 'Neige à partir de {m}',
-	'mountain.scene.snowFoot': 'Neige dès {m} ; plus bas, estimée',
+	'mountain.scene.snowFoot': 'Neige dès {m} ; plus bas, pas de donnée',
 	'mountain.scene.snowNone': 'Pas de neige au sol',
-	'mountain.scene.snowUncovered': 'Le modèle de neige ne couvre pas ce massif : le dessin n’en montre pas.',
+	'mountain.scene.snowUncovered':
+		'Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.',
 	'mountain.scene.snowUnknown':
 		'L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.',
 	'mountain.scene.noWeather': 'Météo indisponible : le ciel du dessin ne dit rien du temps qu’il fait.',

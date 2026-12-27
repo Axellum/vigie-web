@@ -24,6 +24,7 @@
 	import { weatherOf } from '#lib/scene/light.js';
 	import type { ScenePlayer } from '#lib/scene/player.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
+	import type { SnowLevel } from '#lib/snowMeasures.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
 	import { atNight, measuredNow, snowAt, wmoKind, type BoardPalette } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
@@ -32,6 +33,7 @@
 		lang,
 		scene,
 		area,
+		below,
 		model,
 		w,
 		waiting,
@@ -43,6 +45,8 @@
 		lang: Lang;
 		scene: SceneOf;
 		area: SkiAreaSummary;
+		/** The levels of the snow model from the village up, where the page asked for them. */
+		below: SnowLevel[] | null;
 		/** The date of the snow model in words, with whether it stopped: « modèle du 16 décembre ». */
 		model: string | null;
 		w: PointWeather | null;
@@ -106,7 +110,7 @@
 
 	// --- the snow, in the drawing and in words
 	const metres = (v: number) => f.unit(v, 'm', 0);
-	const snow = $derived(snowDrawn(area));
+	const snow = $derived(snowDrawn(area, below));
 	/** The runs go with the snow, and their credit with them. */
 	const runs = $derived(scene.runs && typeof snow === 'object');
 	const snowLine = $derived(
@@ -115,7 +119,7 @@
 			: [
 					snow === 'none'
 						? tr('mountain.scene.snowNone')
-						: tr(`mountain.scene.${snow.atFoot ? 'snowFoot' : 'snowFrom'}`, { m: metres(snow.fromM) }),
+						: tr(`mountain.scene.${snow.unknownBelow ? 'snowFoot' : 'snowFrom'}`, { m: metres(snow.fromM) }),
 					model
 				]
 					.filter((x) => x != null)
@@ -135,7 +139,7 @@
 				cloud: 0.95,
 				[falling]: Math.max(0.5, w?.rain?.radarMmH ?? 0)
 			};
-		return { t, offsetS, weather, snowFromM: typeof snow === 'object' ? snow.drawnFromM : null };
+		return { t, offsetS, weather, snowFromM: typeof snow === 'object' ? snow.fromM : null };
 	});
 
 	let canvas = $state<HTMLCanvasElement>();
