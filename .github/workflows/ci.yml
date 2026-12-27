@@ -4,17 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push to a pull request replaces its run in progress. Each commit of main keeps its own full run, never
-# cancelled by the next merge: a deployment takes a commit of main whose own run is green. Outside a pull request the
-# group is the run itself, as one shared group keeps a single run waiting and cancels the one before it.
+# A new push to a pull request replaces its run in progress. On main one run goes at a time and a single one waits: a
+# newer merge takes the place of the one that waits, never of the one in progress, so the latest commit always gets its
+# own full run, and a deployment takes a commit of main whose own run is green. A run started by hand is alone in its group.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# A draft pull request runs the quick checks only (the job `unit`); the long ones start when it is marked ready
+# (ready_for_review), on the same commit. A skipped job counts as passed for a required check, so on a draft each job
+# whose name is required takes another name: the required check stays missing, never green, until the full run.
 
 # The required check "Types, format, unit and end-to-end tests" is the job `test` at the end: it waits for the job
 # `unit` and for the four parts of the end-to-end tests, which run side by side, and fails if one of them did not pass.
@@ -71,9 +76,10 @@ jobs:
   # The end-to-end tests took most of a run (28 of 31 minutes in one job): Playwright deals them into four parts
   # (--shard), each run on a machine of its own. A pull request that changes only the Android app or documentation
   # does not need them (scripts/ci-scope.mjs says which paths, and why): each part then skips its steps and passes.
-  # Any other pull request, and every commit of main, runs all four parts.
+  # Any other pull request that is ready, and every run of main, runs all four parts.
   e2e:
     name: End-to-end tests, part ${{ matrix.part }} of 4
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -116,9 +122,9 @@ jobs:
           retention-days: 7
 
   test:
-    name: Types, format, unit and end-to-end tests
+    name: ${{ github.event.pull_request.draft && 'Once ready, every test' || 'Types, format, unit and end-to-end tests' }}
     needs: [unit, e2e]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: The unit job and the four parts of the end-to-end tests passed
@@ -130,7 +136,8 @@ jobs:
           test "$UNIT" = success && test "$E2E" = success
 
   image:
-    name: Container image builds and serves
+    name: ${{ github.event.pull_request.draft && 'Once ready, Container image builds and serves' || 'Container image builds and serves' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,6 +154,7 @@ jobs:
 
   db:
     name: Database image of the rented server builds and has PostGIS
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -167,6 +175,7 @@ jobs:
 
   brouter:
     name: BRouter image builds, answers and logs no position
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -196,7 +205,8 @@ jobs:
         run: docker run --rm -e JAVA_OPTS=-XnoSuchOption vigie-brouter 2>&1 | grep 'Unrecognized option'
 
   caddy:
-    name: Caddy of the rented server builds and accepts its Caddyfile
+    name: ${{ github.event.pull_request.draft && 'Once ready, Caddy of the rented server builds and accepts its Caddyfile' || 'Caddy of the rented server builds and accepts its Caddyfile' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
