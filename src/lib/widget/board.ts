@@ -5,6 +5,7 @@
 // (`PointWeather`), so that the card, the Android widgets and this page say one thing. The medium and large widgets are the card
 // itself (CardWidget.svelte).
 import { type Lang, inLang } from '../i18n';
+import { inSentence } from '../langRules';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import type { IconKind } from './familyIcons';
@@ -577,17 +578,19 @@ const LEVEL_WORD = {
 export function pillWords(lang: Lang, v: VigilanceView, short = false): string | null {
 	const level = v.level;
 	if (!level || !(level in LEVEL_WORD.fr)) return null;
-	const word = inLang(lang, LEVEL_WORD)[level as keyof typeof LEVEL_WORD.fr];
+	const other = lang !== 'fr' && lang !== 'en';
+	const named = inLang(lang, LEVEL_WORD)[level as keyof typeof LEVEL_WORD.fr];
+	const word = other ? inSentence(lang, named) : named;
 	const first = v.labels[0];
 	const base = first
 		? short
 			? first
-			: inLang(lang, { fr: '{what} {level}', en: '{level} {what}' })
-					.replace('{level}', word)
-					.replace(
-						'{what}',
-						lang !== 'fr' && lang !== 'de' ? first.charAt(0).toLowerCase() + first.slice(1) : first
-					)
+			: other
+				? // "Tormentas · rojo": the colour has no word to agree with.
+					`${first} · ${word}`
+				: inLang(lang, { fr: '{what} {level}', en: '{level} {what}' })
+						.replace('{level}', word)
+						.replace('{what}', lang === 'fr' ? first : first.charAt(0).toLowerCase() + first.slice(1))
 		: inLang(lang, { fr: 'Vigilance {level}', en: '{level} warning' }).replace('{level}', word);
 	const more = Math.max(0, v.labels.length - 1) + v.more;
 	return more > 0 ? `${base} +${more}` : base;

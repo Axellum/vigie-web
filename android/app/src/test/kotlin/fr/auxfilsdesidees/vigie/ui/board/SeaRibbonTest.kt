@@ -133,7 +133,7 @@ class SeaRibbonTest {
     assertEquals("${HomeBoard.fmt(h.windKmh)}${nb}km/h", tiles[2].value)
     assertFalse(tiles[0].value == SeaBoard.tiles(beach, now, offset)[0].value && tiles[2].value == SeaBoard.tiles(beach, now, offset)[2].value)
     // What the sea is made of, at that hour too.
-    assertEquals("La mer à ${HomeBoard.hourOnly(at, offset)}", SeaBoard.parts(beach, at, offset, w)!!.title)
+    assertEquals("à ${HomeBoard.hourOnly(at, offset)}", SeaBoard.parts(beach, at, offset)!!.at)
   }
 
   @Test
@@ -212,7 +212,7 @@ class SeaRibbonTest {
     assertTrue(at in SeaBoard.ribbonHours(holed, now))
     val names = SeaBoard.tiles(holed, at, offset).map { t -> t.key.joinToString("") { it.text } }
     assertTrue(names.toString(), names.none { it.startsWith("Vagues") || it.startsWith("Houle") || it.startsWith("Vent") })
-    assertNull(SeaBoard.parts(holed, at, offset, w))
+    assertNull(SeaBoard.parts(holed, at, offset))
     // The hour after the gap reads its own values, as the full forecast does.
     val after = all[12].jsonObject.getValue("time_utc").jsonPrimitive.long
     assertEquals(SeaBoard.tiles(beach, after, offset), SeaBoard.tiles(holed, after, offset))
@@ -351,7 +351,7 @@ class SeaRibbonTest {
       val words =
         SeaBoard.tiles(b, at, offset).flatMap { t -> t.key.map { it.text } + t.value + t.detail.map { it.text } } +
           SeaBoard.ribbon(b, now, offset, w)!!.words.map { it.text } +
-          (SeaBoard.parts(b, at, offset, w)?.parts?.flatMap { listOf(it.value, it.right, it.kind) } ?: emptyList()) +
+          (SeaBoard.parts(b, at, offset)?.let { p -> p.parts.flatMap { listOf(it.name, it.value, it.words) } + p.note(true) } ?: emptyList()) +
           listOfNotNull(SeaBoard.head(b, "Corsaires", now, offset).line, SeaBoard.head(b, "Corsaires", now, offset).water) +
           SeaBoard.ribbonLabel(hours, i, now, offset)
       words.forEach { assertFalse("« $it »", it.contains('–')) }

@@ -114,9 +114,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). The card's three tabs of the beach, Plage,
   Surf and Vent, share the ribbon. Surf (`pageSurf`, the third piece of sketch B): the round of the beach with the swell
   and the wind turned to where they come from, the note of Vigie of the hour, the swell's angle and the wind against the
-  shore, four tiles, the sea floor in section from its survey with the water at the tide of the hour and where the waves
-  break (the card's rule of thumb, an estimate), the profile to draw among those of the survey, what the profile says,
-  the 72 hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
+  shore, four tiles, the beach in section from its survey with the water at the tide of the hour and where the waves
+  break (the card's rule of thumb, an estimate), its heights five times its distances on every beach, the distances
+  counted from the edge of the water (drawing chosen by the author on 2026-12-27; a gap of 50 m at most joined by dashes,
+  a wider one hatched, « non mesuré »), its detail at a touch with the depths, the profile to draw among those of the
+  survey and its credit, where the waves come from (an arrow a swell on the same round), what the profile says, the 72
+  hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
   and the wind sea, the round, the wind and its gusts over the 24 hours around the hour chosen, the card's table of the
   wind, in km/h or knots (`ui/board/SeaWind.kt`). A beach is read when it is shown, its copy on the phone first
   (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute when the place is read again. Its

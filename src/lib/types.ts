@@ -85,6 +85,8 @@ export interface WarningSummary {
 	level: Level | null;
 	levelOriginal: string | null;
 	phenomenon: string | null;
+	/** MeteoAlarm's type "rain-flood", which the API counts as a flood; absent for any other. */
+	rainFlood?: true;
 	area: string | null;
 	sent: number | null;
 	onset: number | null;
@@ -436,7 +438,7 @@ export interface PointWeather {
 		attribution: string | null;
 		disclaimer: string | null;
 	} | null;
-	/** French VigiEau drought summary around the point, null outside coverage or when unavailable. */
+	/** French VigiEau drought summary around the point, null outside coverage; "unavailable" when it could not be read. */
 	drought: DroughtStatus | null;
 	/** The avalanche bulletin's summary inside a covered massif; null outside, or when the bulletin could not be read. */
 	avalanche: AvalancheStatus | null;

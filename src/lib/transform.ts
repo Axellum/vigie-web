@@ -215,6 +215,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 			level: asLevel(p.level),
 			levelOriginal: str(p.level_original),
 			phenomenon: str(p.phenomenon),
+			...(/^rain[- ]flood$/i.test(str(p.phenomenon_original) ?? '') ? { rainFlood: true as const } : {}),
 			area: str(area.description),
 			sent: num(p.sent_utc),
 			onset: num(p.onset_utc) ?? num(p.effective_utc),

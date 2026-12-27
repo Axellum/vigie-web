@@ -6,6 +6,7 @@
 	// the table of days stays empty. A block the API did not give is left out.
 	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
+	import { droughtInBubble } from '#lib/drought.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import FireRadar from '#lib/components/FireRadar.svelte';
 	import Time from '#lib/components/Time.svelte';
@@ -502,7 +503,7 @@
 		{/if}
 	</div>
 
-	{#if weather.drought && show('drought')}
+	{#if weather.drought && droughtInBubble(weather.drought) && show('drought')}
 		<DroughtPanel {lang} status={weather.drought} />
 	{/if}
 
