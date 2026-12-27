@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +89,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val area = if (mountain) skiAreaOf(place, nearby) else null
   val heights = HomeBlock.Freezing in look.drawn || HomeBlock.FreshSnow in look.drawn
   val danger = HomeBlock.Avalanches in look.drawn
-  LaunchedEffect(area?.id, heights, danger, again) {
+  LaunchedEffect(area?.id, heights, danger, snap.point.serverUtc) {
     if (area == null) return@LaunchedEffect
     if (heights) nearby.askEnds(area, age(15 * MIN))
     if (danger) nearby.ask(NearbyReader.avalanches(base, area), age(30 * MIN), NearbyParser::bulletin)
@@ -99,6 +100,8 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val top = topRead.of<PointNow>()
   val foot = footRead.of<PointNow>()
   val bulletin = bulletinRead.of<AvalancheBulletin>()
+  // A danger past its validity (a phone without a network since yesterday) is not the danger of now.
+  val over = bulletin?.inForce(now) == false
   val off = snap.point.utcOffsetS
 
   // A tile once read, null when the answer has nothing for it; a title alone while it is being read, or « non lu ».
@@ -116,7 +119,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
       BlockFamily.Mountain ->
         when {
           area == null -> null
-          block == HomeBlock.Avalanches -> if (bulletinRead?.known == true) HomeTiles.avalanches(area, bulletin) else HomeTiles.waiting(block, bulletinRead?.failed == true)
+          block == HomeBlock.Avalanches -> if (bulletinRead?.known == true && !over) HomeTiles.avalanches(area, bulletin) else HomeTiles.waiting(block, over || bulletinRead?.failed == true)
           top == null && foot == null -> HomeTiles.waiting(block, topRead?.failed == true)
           block == HomeBlock.Freezing -> HomeTiles.freezing(area, top, foot, now)
           else -> HomeTiles.freshSnow(area, top, now)
@@ -144,7 +147,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
             SectionHeader(stringResource(R.string.look_block_day_hours), BoardPalette.current, opens?.hours) {}
             DayHoursBlock(state, sea = seaBlocks.isNotEmpty(), short = opens == null)
           }
-        choose && block == seaBlocks.first() -> AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
+        choose && block == seaBlocks.first() -> Box(modifier) { AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {}) }
         block == HomeBlock.Swell && beach != null ->
           SwellBlock(beach, SeaBoard.shortName(beach.spot.name), now, if (openSea != null) modifier.clickable(role = Role.Button, onClick = openSea) else modifier)
         else -> (if (block == HomeBlock.Swell) HomeTiles.waiting(block, b?.failed == true) else tile(block))?.let { HomeTileView(it, modifier, if (block.family == BlockFamily.Mountain) openSki else openSea) }

@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,6 +75,7 @@ import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.StripEdge
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
@@ -380,7 +382,9 @@ private fun DayBand(days: List<Long>, shown: Long, today: Long, daily: Map<Long,
     val middle = with(density) { ((BAND_DAY + BAND_GAP) * at + BAND_DAY / 2).dp.roundToPx() }
     if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo((middle - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue))
   }
-  Row(Modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BAND_GAP.dp)) {
+  // On the Accueil, a swipe past the last day would show the next place.
+  val edge = remember(scroll) { StripEdge { scroll.maxValue > 0 } }
+  Row(Modifier.fillMaxWidth().nestedScroll(edge).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BAND_GAP.dp)) {
     days.forEach { d ->
       val on = d == shown
       val day = daily[d]

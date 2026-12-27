@@ -283,27 +283,106 @@ data class HomeLook(
 
 /**
  * Where the look is kept: the app's private preferences; [look], the Accueil of every place, and [layouts], the blocks of those that
- * have their own, follow every change at once.
+ * have their own, follow every change at once. What a change takes away is kept too, whatever closes the page: the blocks one had
+ * arranged before a ready made Accueil ([arranged]), and what the switch « only for this place » gives back ([Before]).
  */
-class HomeLookStore(private val kv: KeyValue) {
+class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = System::currentTimeMillis) {
   private val state = MutableStateFlow(HomeLook.decode(kv.read(KEY)))
   val look: StateFlow<HomeLook> = state.asStateFlow()
 
   private val own = MutableStateFlow(HomeLook.decodeLayouts(kv.read(PLACES)))
   val layouts: StateFlow<Map<String, HomeLayout>> = own.asStateFlow()
 
+  private val taken = MutableStateFlow(HomeLook.decodeLayouts(kv.read(ARRANGED)))
+
+  /** The blocks arranged by hand that a ready made Accueil took the place of: by the key of the place that had its own, [ALL] for those of every place. */
+  val arranged: StateFlow<Map<String, HomeLayout>> = taken.asStateFlow()
+
+  /** Before the changes made from [place]: the blocks of every place ([others]) and its own when it had some ([mine]); at [ms], the last change. */
+  private class Before(val place: String, val others: HomeLayout, val mine: HomeLayout?, val ms: Long)
+
+  private var before: Before? =
+    kv.read(BEFORE_PLACE)?.takeIf { it.isNotEmpty() }?.let { place ->
+      val l = HomeLook.decodeLayouts(kv.read(BEFORE))
+      l[OTHERS]?.let { Before(place, it, l[MINE], kv.read(BEFORE_MS)?.toLongOrNull() ?: 0L) }
+    }
+
   fun set(look: HomeLook) {
     state.value = look
     kv.write(KEY, HomeLook.encode(look))
   }
 
-  /** Gives [place] (its key) blocks of its own, or the ones of every place back when null. */
-  fun setLayout(place: String, layout: HomeLayout?) = write(if (layout == null) own.value - place else own.value + (place to layout))
+  private fun shownAt(place: String?): HomeLook = state.value.with(own.value[place])
 
-  /** Keeps the blocks shown at [place] for it alone: every other place finds back [others], those it had before they were changed here. */
-  fun keepOnlyAt(place: String, others: HomeLayout) {
-    setLayout(place, state.value.with(own.value[place]).layout)
-    set(state.value.with(others))
+  /** The key of the blocks a change made from [place] goes to: its own when it has some, else those of every place. */
+  fun scope(place: String?): String = place?.takeIf { it in own.value } ?: ALL
+
+  /** Gives [layout] to [place] when it has its own blocks, else to every place. */
+  fun arrange(place: String?, layout: HomeLayout) {
+    if (place != null && place in own.value) return write(own.value + (place to layout))
+    keep(place?.let { begun(it) ?: Before(it, state.value.layout, null, clockMs()) })
+    set(state.value.with(layout))
+  }
+
+  /** Shows a ready made Accueil from [place]; the blocks one had arranged are put aside ([arranged]). */
+  fun start(place: String?, template: HomeTemplate) {
+    val shown = shownAt(place)
+    if (HomeTemplate.of(shown) == null) aside(taken.value + (scope(place) to shown.layout))
+    arrange(place, template.layout)
+  }
+
+  /** Back to the blocks put aside by [start]. */
+  fun takeBack(place: String?) {
+    val scope = scope(place)
+    val layout = taken.value[scope] ?: return
+    arrange(place, layout)
+    aside(taken.value - scope)
+  }
+
+  /** [place] goes back to the blocks of every place; its own are kept for a while, should it take them again ([keepOnlyAt]). */
+  fun share(place: String) {
+    val mine = own.value[place] ?: return
+    keep(Before(place, state.value.layout, mine, clockMs()))
+    write(own.value - place)
+  }
+
+  /**
+   * Keeps the blocks shown at [place] for it alone. What was changed from it just before was changed for every place: the others
+   * find back what they had. Nothing changed since it gave up its own ([share]): it finds them back.
+   */
+  fun keepOnlyAt(place: String) {
+    val b = begun(place)
+    val shown = shownAt(place).layout
+    write(own.value + (place to if (b?.mine != null && shown == b.others) b.mine else shown))
+    if (b == null) return
+    set(state.value.with(b.others))
+    keep(null)
+  }
+
+  /**
+   * Forgets the blocks of the places that are no longer [followed] (their key says where they are). Asked at the start of the app and not
+   * as a place goes: « Annuler » finds them back. The place « Ici » keeps its own while it is off.
+   */
+  fun keepOnly(followed: Collection<String>) {
+    val known = followed + FollowedPlace.HERE_KEY + ALL
+    if (!known.containsAll(own.value.keys)) write(own.value.filterKeys { it in known })
+    if (!known.containsAll(taken.value.keys)) aside(taken.value.filterKeys { it in known })
+    if (before?.let { it.place !in known } == true) keep(null)
+  }
+
+  /** What was there before the changes made from [place], while they are recent ([SPELL_MS]): older, they were meant for every place. */
+  private fun begun(place: String): Before? = before?.takeIf { it.place == place && clockMs() - it.ms in 0 until SPELL_MS }?.let { Before(it.place, it.others, it.mine, clockMs()) }
+
+  private fun keep(b: Before?) {
+    before = b
+    kv.write(BEFORE_PLACE, b?.place.orEmpty())
+    kv.write(BEFORE, HomeLook.encodeLayouts(listOfNotNull(b?.let { OTHERS to it.others }, b?.mine?.let { MINE to it }).toMap()))
+    kv.write(BEFORE_MS, "${b?.ms ?: 0L}")
+  }
+
+  private fun aside(layouts: Map<String, HomeLayout>) {
+    taken.value = layouts
+    kv.write(ARRANGED, HomeLook.encodeLayouts(layouts))
   }
 
   private fun write(layouts: Map<String, HomeLayout>) {
@@ -314,6 +393,18 @@ class HomeLookStore(private val kv: KeyValue) {
   companion object {
     private const val KEY = "home_look"
     private const val PLACES = "home_look_places"
+    private const val ARRANGED = "home_look_arranged"
+    private const val BEFORE = "home_look_before"
+    private const val BEFORE_PLACE = "home_look_before_place"
+    private const val BEFORE_MS = "home_look_before_ms"
+    private const val OTHERS = "others"
+    private const val MINE = "mine"
+
+    /** The [scope] of the blocks of every place. */
+    const val ALL = "all"
+
+    /** How long after the last change the switch « only for this place » still takes it back from the others. */
+    const val SPELL_MS = 30 * 60_000L
 
     @Volatile private var shared: HomeLookStore? = null
 
