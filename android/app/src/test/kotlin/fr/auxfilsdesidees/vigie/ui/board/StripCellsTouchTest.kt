@@ -50,5 +50,7 @@ class StripCellsTouchTest {
     cells.open(1)
     assertEquals(listOf<Pair<Long, Long?>>(20_799L to null), opened)
     assertTrue(cells.label(1).startsWith("Samedi 12"))
+    // The two figures of its cell: 2.8° before noon, 7.4° from 8:00 to 20:00, not the 9.9° of its 24 hours.
+    assertTrue(cells.label(1), cells.label(1).endsWith("de 3° à 7°"))
   }
 }
