@@ -580,6 +580,8 @@ object Words {
   fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
     val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
     val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.let { Units.windFigure(it) }
+      // The same figure twice says nothing: compared as written, in the unit of the reader.
+      ?.takeIf { it != Units.windFigure(wind) }
     return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
     else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
   }
