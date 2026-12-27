@@ -28,11 +28,12 @@
 	const tr = $derived(translator(s.lang));
 	const { where } = $derived(placeFormat(s.lang));
 	// The subjects the board draws once the weather is there; before, their cards say it is loading (or why it failed).
-	const DRAWN: readonly Card[] = ['weather', 'sea', 'tide', 'sky', 'air'];
+	const DRAWN: readonly Card[] = ['weather', 'sea', 'tide', 'air'];
 	const drawn = $derived(!!s.w?.current);
 	const official = $derived(s.order.filter((c) => c === 'official' || c === 'hazards'));
 	const rest = $derived(
-		s.order.filter((c) => c !== 'official' && c !== 'hazards' && !(drawn && DRAWN.includes(c)))
+		// The sky is the board's alone, which draws it only when an aurora may be seen tonight.
+		s.order.filter((c) => c !== 'official' && c !== 'hazards' && c !== 'sky' && !(drawn && DRAWN.includes(c)))
 	);
 </script>
 

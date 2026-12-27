@@ -2,15 +2,22 @@
 // one. The verdicts and the figures of the hour are read once, when the family is first chosen (`/data/sea.json`, the same for
 // everybody); the activity is the one this browser chose last on the sea page, and a new choice is kept for it too. The rows,
 // the sentence, the pins and the frame come from the same functions as the sea page (`overview.ts`, `answer.ts`, `map.ts`).
-import type { FeatureCollection } from 'geojson';
 import type { ActivityId, Verdict } from '../activities';
 import type { Box } from '../geo';
 import type { Lang } from '../i18n';
 import type { SurfSpotNow } from '../surf';
 import { answerText } from './answer';
 import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from './choice';
-import { pinFeatures, seaPins, type SeaPin } from './map';
+import { bestFirst, seaPins, type SeaPin } from './map';
 import { answerOf, NEAR_KM, rankSpots, type SeaOverview, type SeaRow, type SeaSpot } from './overview';
+
+/** The beaches of a place, under one pill of the map. */
+export interface SeaGroup {
+	name: string;
+	ids: string[];
+	/** The kept place that the pill is too: its id among the pills of the towns. */
+	kept?: string;
+}
 
 export interface SeaFamilyInput {
 	lang: Lang;
@@ -27,6 +34,10 @@ export class SeaFamily {
 	choice = $state<SeaChoice>(DEFAULT_CHOICE);
 	/** The spot whose card is open over the map. */
 	chosen = $state<string | null>(null);
+	/** The place whose beaches are listed over the map: under the card of one of them, back when that card closes. */
+	group = $state<SeaGroup | null>(null);
+	/** The communes that have a page, by the place of the spots. */
+	communes = $state<Record<string, { id: string; name: string }>>({});
 	/** Whether the pins give the figures of the current hour: not while the map shows another moment. */
 	hourShown = $state(true);
 
@@ -54,10 +65,12 @@ export class SeaFamily {
 				overview: SeaOverview;
 				surf: SurfSpotNow[] | null;
 				surfStale?: boolean;
+				communes?: Record<string, { id: string; name: string }>;
 			};
 			this.overview = body.overview;
 			this.surf = body.surf;
 			this.surfStale = body.surfStale === true;
+			this.communes = body.communes ?? {};
 			this.status = 'ok';
 		} catch {
 			this.status = 'failed';
@@ -90,7 +103,6 @@ export class SeaFamily {
 			this.hourShown
 		)
 	);
-	readonly dots = $derived<FeatureCollection>(pinFeatures(this.pins));
 	/** The current hour of each spot the surf overview has (the figures of the board's cards). */
 	readonly surfById = $derived<Map<string, SurfSpotNow>>(new Map((this.surf ?? []).map((s) => [s.id, s])));
 	/** What the map shows: the spots near the place (with the place), else every spot. */
@@ -105,9 +117,23 @@ export class SeaFamily {
 	readonly chosenSpot = $derived<SeaSpot | null>(
 		this.chosen ? (this.overview?.spots.find((s) => s.id === this.chosen) ?? null) : null
 	);
+	/** The beaches of the list open, the best first: the one its pill gives the figures of. */
+	readonly groupPins = $derived<SeaPin[]>(
+		this.group ? bestFirst(this.pins.filter((p) => this.group!.ids.includes(p.id))) : []
+	);
+	/** The page of the commune of the beaches listed, when it has one. */
+	readonly groupCommune = $derived(
+		this.groupPins[0]?.place ? (this.communes[this.groupPins[0].place] ?? null) : null
+	);
 	readonly chosenSurf = $derived<SurfSpotNow | null>(
 		this.chosen ? (this.surf?.find((s) => s.id === this.chosen) ?? null) : null
 	);
+
+	/** Nothing of the sea is open over the map any more. */
+	leave(): void {
+		this.chosen = null;
+		this.group = null;
+	}
 
 	/** The best verdict of an activity among the spots near the place, else among all of them (the chips of the panel). */
 	bestOf(id: ActivityId): Verdict | null {
