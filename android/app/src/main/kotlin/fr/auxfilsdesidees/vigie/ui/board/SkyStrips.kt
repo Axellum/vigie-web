@@ -399,8 +399,7 @@ internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, v
   fun rainText(pal: BoardPalette, i: Int): Ink? = list[i].rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) }
 
   /** Where the line of 0 °C is, the lows written across it going under it ([lowTop]); null where it is not drawn. */
-  val zero: Float?
-    get() = daysZero(frame, list, ::yOf)
+  val zero: Float? by lazy(LazyThreadSafetyMode.NONE) { daysZero(frame, list, ::yOf) }
 
   /**
    * The line of 0 °C of the days ([daysFreeze]), giving way to the highs and lows [placed] on the curve and to those of the days
