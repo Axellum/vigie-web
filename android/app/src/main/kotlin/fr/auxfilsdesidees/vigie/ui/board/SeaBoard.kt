@@ -195,8 +195,11 @@ internal object SeaBoard {
     return tiles
   }
 
-  /** The first of them: the waves, the swell and the wind in the hour of [now] (null: not in the forecast), the words as short as [tiles] says. */
-  fun seaTiles(b: Beach, now: Long, level: Int = 0, toParts: Boolean = false): List<Tile> {
+  /**
+   * The first of them: the waves, the swell and the wind in the hour of [now] (null: not in the forecast), the words as short as [tiles]
+   * says. [away]: on a page of the weather of the place, whose own wind is another one: that of the beach says it is there.
+   */
+  fun seaTiles(b: Beach, now: Long, level: Int = 0, toParts: Boolean = false, away: Boolean = false): List<Tile> {
     val h0 = hourAt(b, now)
     val tight = level >= 2
     fun dir(deg: Double?) = if (level < 1 && deg != null) Lang.pick(FROM, FROM_EN)[sector(deg)] else null
@@ -219,9 +222,14 @@ internal object SeaBoard {
         if (Lang.en) mapOf("onshore" to ("onshore" to "orange"), "offshore" to ("offshore" to "green"), "cross_shore" to ("cross-shore" to "t2"))[rk]
         else mapOf("onshore" to ("de mer" to "orange"), "offshore" to ("de terre" to "green"), "cross_shore" to ("le long de la côte" to "t2"))[rk]
       val wWord = Lang.pick("Vent", "Wind")
-      val key = if (rel != null && !(tight && rk == "cross_shore")) listOf(Part("$wWord "), Part(rel.first, rel.second, bold = true)) else listOf(Part(wWord))
+      val way = rel?.takeUnless { rk == "cross_shore" && (tight || away && level > 0) }?.let { Part(it.first, it.second, bold = true) }
+      val key = if (away) listOf(Part(Lang.pick("Vent à la plage", "Beach wind"))) else listOfNotNull(Part(if (way != null) "$wWord " else wWord), way)
       val detail = mutableListOf<Part>()
-      h0.gustKmh?.let { detail += gustParts(it) }
+      if (away && way != null) detail += way
+      h0.gustKmh?.let {
+        if (detail.isNotEmpty()) detail += Part(" · ")
+        detail += if (away && tight) listOf(Part("${HomeBoard.gustsAbbr()} "), gustParts(it).last()) else gustParts(it)
+      }
       dir(h0.windFromDeg)?.let { detail += Part(if (detail.isEmpty()) it else " · $it") }
       tiles += Tile(key, Units.speed(v), WindScale.tileTone(v), h0.windFromDeg, detail)
     }
