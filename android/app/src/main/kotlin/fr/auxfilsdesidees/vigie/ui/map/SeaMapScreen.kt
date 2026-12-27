@@ -177,6 +177,7 @@ import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.BeachPartView
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -1466,6 +1467,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
       if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
       HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
+      DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     }
     t.failed -> {
       Text(stringResource(R.string.map_town_failed), color = VigieColors.Text2, fontSize = 14.sp)
