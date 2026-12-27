@@ -1687,6 +1687,8 @@ export default {
 	'card.seaNone': 'Pas de données de mer pour ce point (loin des côtes ?).',
 	'card.seaCalm':
 		'Pas de vagues ni de marée ici : cette plage est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.',
+	'card.wavesUnknown':
+		'Pas de vagues ici : Vigie ne sait pas si cette plage donne sur la mer ouverte. La marée, elle, y entre.',
 	'card.shoreFailed':
 		'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si la plage d’ici donne sur la mer ouverte.',
 	'card.airNone': 'Pas de données de qualité de l’air pour ce point.',
