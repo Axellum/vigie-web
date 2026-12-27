@@ -4,10 +4,12 @@
 	// the sky), then the next days. It reads the place's state (`placeState.svelte.ts`) as the cards of "near me" do; a value the
 	// API did not give is left out, a tile without data is not drawn. The official warnings and the hazards keep their own
 	// cards (`HerePanel`): their words are the issuer's.
+	import { untrack } from 'svelte';
 	import { sourceName } from '#lib/sourceNames.js';
 	import FogLine from '#lib/components/FogLine.svelte';
-	import NearSky from '#lib/components/NearSky.svelte';
+	import SkyCard from '#lib/components/SkyCard.svelte';
 	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
+	import { auroraReads } from '#lib/auroraRead.js';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
@@ -15,6 +17,7 @@
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { auroraTonight, type Aurora } from '#lib/sky.js';
 	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
@@ -60,6 +63,28 @@
 	const today = $derived(todayOf(w, now));
 	const todayLow = $derived(today ? lowOf(today) : null);
 	const todayHigh = $derived(today ? highOf(today) : null);
+
+	// --- the aurora of the cell, whose tile is drawn only when one may be seen tonight
+	let read = $state.raw<Aurora | null>(null);
+	const aurora = $derived(c && auroraTonight(read, s.now) ? read : null);
+	let auroraKey: string | null = null;
+	$effect(() => {
+		const at = s.order.includes('sky') ? s.cell : null;
+		const key = at && `${at.lat},${at.lon}`;
+		untrack(() => {
+			if (auroraKey === key) return;
+			auroraKey = key;
+			read = null;
+			if (!at) return;
+			void auroraReads.read(at).then((got) => {
+				if (auroraKey === key && got.status === 'ok') read = got.value;
+			});
+		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		s.skyCredit = aurora?.attribution ?? null;
+	});
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -375,7 +400,7 @@
 				</section>
 			{/if}
 
-			{#if s.order.includes('sky')}
+			{#if aurora}
 				<section class="tile wide">
 					<h4>{tr('card.sky')}</h4>
 					{#if w.space?.kp != null}
@@ -385,7 +410,7 @@
 						</div>
 					{/if}
 					<div class="s sky">
-						<NearSky {lang} cell={s.cell} bare onattribution={(a) => (s.skyCredit = a)} />
+						<SkyCard {lang} {aurora} bare />
 					</div>
 				</section>
 			{/if}

@@ -3,7 +3,8 @@ import '#lib/server/dictionaries.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { asLang, dictionaryUrls, langFromHeader, t, type Lang } from '#lib/i18n.js';
 import { openExtraLangs } from '#lib/server/extraLangs.js';
-import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
+import { LANG_COOKIE } from '#lib/langCookieName.js';
+import { setLangCookie } from '#lib/server/langCookie.js';
 import {
 	VIGIE_AURORA_ALERTS_INTERVAL_S,
 	VIGIE_GUST_ALERTS_INTERVAL_S,
@@ -296,7 +297,7 @@ export const init: ServerInit = async () => {
 };
 
 function chooseLang(event: Parameters<Handle>[0]['event']): Lang {
-	// ?lang=xx sets the choice (and the cookie); then the cookie; then the browser's languages.
+	// ?lang=xx sets the choice (and the cookie); then the cookie; then the browser's languages, French or English only (langFromHeader).
 	const fromQuery = asLang(event.url.searchParams.get('lang'));
 	if (fromQuery) {
 		setLangCookie(event.cookies, fromQuery, event.url.protocol === 'https:');

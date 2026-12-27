@@ -40,6 +40,9 @@ export const LANG_NAMES: Record<Lang, string> = {
 	nl: 'Nederlands'
 };
 
+/** Whether a language is translated from the English texts. */
+export const isTranslated = (lang: Lang): lang is OtherLang => !isBase(lang);
+
 const isBase = (lang: Lang): lang is BaseLang => lang === 'fr' || lang === 'en';
 
 let open: readonly Lang[] = ['fr', 'en'];
@@ -56,13 +59,20 @@ export function asLang(value: string | null | undefined): Lang | null {
 	return open.find((lang) => lang === v) ?? null;
 }
 
-/** The first open language of an Accept-Language header, French by default. */
-export function langFromHeader(header: string | null): Lang {
-	for (const part of (header ?? '').split(',')) {
-		const lang = asLang(part);
-		if (lang) return lang;
-	}
-	return 'fr';
+/**
+ * The language of a first visit from an Accept-Language header: the first of French and English in it. A translated language is
+ * never imposed: the page offers it (`offeredLang`). A browser that reads neither has English when it reads an open one, else
+ * French.
+ */
+export function langFromHeader(header: string | null): BaseLang {
+	const read = (header ?? '').split(',').map(asLang);
+	return read.find((lang) => lang === 'fr' || lang === 'en') ?? (read.some(Boolean) ? 'en' : 'fr');
+}
+
+/** The open translated language a browser reads before any other open one, or null: the one to offer on a first visit. */
+export function offeredLang(languages: readonly string[]): OtherLang | null {
+	const first = languages.map(asLang).find(Boolean);
+	return first && !isBase(first) ? first : null;
 }
 
 export type Key = keyof typeof fr;

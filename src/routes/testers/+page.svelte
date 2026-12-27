@@ -2,7 +2,7 @@
 	// How to try the Android app while it is in a closed test on Google Play. The site collects nothing: joining the
 	// Google group opens the test, and Google keeps the list.
 	import Seo from '#lib/components/Seo.svelte';
-	import { translator } from '#lib/i18n.js';
+	import { isTranslated, translator } from '#lib/i18n.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -23,8 +23,9 @@
 
 <Seo title={tr('testers.title')} description={tr('testers.description')} />
 
-<div class="page prose">
-	<h1>{tr('testers.title')}</h1>
+<div class="page prose" lang={isTranslated(lang) ? 'en' : lang}>
+	<h1 {lang}>{tr('testers.title')}</h1>
+	{#if isTranslated(lang)}<p class="note" {lang}>{tr('langs.englishPage')}</p>{/if}
 	{#if lang === 'fr'}
 		<p>
 			Vigie a aussi une appli Android&nbsp;: les vigilances météo et mer de vos lieux, les prévisions, des

@@ -5,6 +5,7 @@ import {
 	holdDictionaries,
 	inLang,
 	langFromHeader,
+	offeredLang,
 	LANGS,
 	openLangs,
 	OTHER_LANGS,
@@ -76,7 +77,18 @@ describe('the languages a reader is offered', () => {
 		expect(openLangs()).toEqual(['fr', 'en', 'de', 'nl']);
 		expect(asLang('de-AT')).toBe('de');
 		expect(asLang('es')).toBeNull();
-		expect(langFromHeader('es-ES,nl;q=0.5')).toBe('nl');
+	});
+
+	it('are offered on a first visit, never imposed', () => {
+		openExtraLangs('de,es,it,nl');
+		// The page comes in the French or the English the browser reads, else in English.
+		expect(langFromHeader('es-ES,fr;q=0.5')).toBe('fr');
+		expect(langFromHeader('es-ES,es;q=0.9')).toBe('en');
+		expect(langFromHeader('pl-PL')).toBe('fr');
+		expect(offeredLang(['es-MX', 'en'])).toBe('es');
+		expect(offeredLang(['pl', 'it'])).toBe('it');
+		expect(offeredLang(['en-GB', 'de'])).toBeNull();
+		expect(offeredLang([])).toBeNull();
 	});
 });
 

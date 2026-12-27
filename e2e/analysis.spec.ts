@@ -8,7 +8,7 @@ const at = (page: Page, time: string) => page.clock.setFixedTime(new Date(`2026-
 const HOSSEGOR = '#43.71,-1.41,50';
 const GOURETTE = '#42.958,-0.333,50';
 
-test('Hossegor: warmer than yesterday, milder than the season, ten wet days', async ({ page }) => {
+test('Hossegor: warmer than yesterday, warmer than the season, ten wet days', async ({ page }) => {
 	await at(page, '10:34');
 	await page.goto(`/near?lang=fr${HOSSEGOR}`);
 	const row = page.locator('details[data-row="climate"]');
@@ -22,7 +22,7 @@ test('Hossegor: warmer than yesterday, milder than the season, ten wet days', as
 	await expect(days.getByRole('img')).toHaveAccessibleName(/aujourd’hui 14° .*, hier 11°$/);
 
 	const season = card.getByTestId('analysis-season');
-	await expect(season).toContainText('Plus doux que la normale');
+	await expect(season).toContainText('Plus chaud que la normale');
 	await expect(season).toContainText('Surtout la nuit');
 
 	const rain = card.getByTestId('analysis-rain');
