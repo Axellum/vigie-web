@@ -1249,14 +1249,38 @@ export async function matchAndNotify(
 		}
 
 		// What waits to leave for an alert that has ended does not leave: to a second device either, nor when the message was
-		// on its way as the alert ended (`seen_at` is null since), though the next bulletin is there now.
+		// on its way as the alert ended (`seen_at` is null since), though the next bulletin is there now; nor when that one is worse.
 		const listed = new Set(alerts.map((a) => `${a.key}|${a.level}`));
 		const overNow = new Set(over);
+		// But one that a device already has, and that the next bulletin takes over at the same level, still leaves for the other
+		// devices, until the new end: the thread was told, and will not be news again for any of them. A worse one is news.
+		const zoneOf = new Map(zones.map((z) => [z.id, z]));
+		const takenOver = previous.flatMap((p) => {
+			const same = (p.outcome === 'sent' && p.seen_at && p.thread && inForce.get(p.thread)) || [];
+			const since = checkedAt.get(p.zone_id);
+			if (Math.max(...same.map((a) => rank(a.level))) !== rank(p.level) || (since && p.seen_at! < since))
+				return [];
+			return [
+				{
+					r: owner(zoneOf.get(p.zone_id)!),
+					k: p.alert_key,
+					l: p.level,
+					e: endOf(same, p.level).toISOString()
+				}
+			];
+		});
+		if (takenOver.length)
+			await tx`
+				update notification_deliveries d set expires_at = greatest(d.expires_at, s.e)
+				from jsonb_to_recordset(${tx.json(takenOver)}) as s(r text, k text, l text, e timestamptz)
+				where d.status in ('pending', 'sending') and d.recipient_key = s.r and d.alert_key = s.k and d.level = s.l`;
 		const unsent = previous.filter(
 			(p) =>
 				(p.outcome === 'pending' || p.outcome === 'sent') &&
 				(overNow.has(p) ||
-					(p.thread != null && p.seen_at == null && !listed.has(`${p.alert_key}|${p.level}`)))
+					(p.thread != null &&
+						!listed.has(`${p.alert_key}|${p.level}`) &&
+						(p.seen_at == null || inForce.get(p.thread)?.some((a) => rank(a.level) > rank(p.level)))))
 		);
 		if (complete || unsent.length) {
 			const overKeys = [...new Set(unsent.map((p) => `${p.alert_key}|${p.level}`))];
@@ -1265,6 +1289,7 @@ export async function matchAndNotify(
 					pairs
 						.filter(([, a]) => a.expiresAt.getTime() > now.getTime())
 						.map(([z, a]) => `${owner(z)}|${a.key}|${a.level}`)
+						.concat(takenOver.map((t) => `${t.r}|${t.k}|${t.l}`))
 				)
 			];
 			const ended = await tx<
