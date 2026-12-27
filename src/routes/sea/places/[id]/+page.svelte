@@ -11,6 +11,7 @@
 	import TideSection from '#lib/components/TideSection.svelte';
 	import { number } from '#lib/format.js';
 	import { colon, translator } from '#lib/i18n.js';
+	import { inSentence } from '#lib/langRules.js';
 	import { placeHash } from '#lib/near.js';
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
@@ -138,7 +139,7 @@
 					<!-- The nearest spot is said with its distance only. -->
 					{@render nearestSpot()}
 					<p class="small">
-						<a href="/sea/{SLUGS[active]}">{t('allSpots')} ({activityName.toLowerCase()})</a>
+						<a href="/sea/{SLUGS[active]}">{t('allSpots')} ({inSentence(lang, activityName)})</a>
 					</p>
 					{#if overview.stale}<p class="note small">{seaText(lang, 'stale')}</p>{/if}
 				</div>
@@ -306,7 +307,7 @@
 		margin: 6px 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
 		gap: 8px;
 	}
 	.foot {

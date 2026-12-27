@@ -214,6 +214,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 			level: asLevel(p.level),
 			levelOriginal: str(p.level_original),
 			phenomenon: str(p.phenomenon),
+			...(/^rain[- ]flood$/i.test(str(p.phenomenon_original) ?? '') ? { rainFlood: true as const } : {}),
 			area: str(area.description),
 			sent: num(p.sent_utc),
 			onset: num(p.onset_utc) ?? num(p.effective_utc),
@@ -514,18 +515,28 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
-/** Today against yesterday, when the API calls the difference worth a mention and gives every figure of it. */
+/** Today against yesterday, with the hours of both days, when the API gives every figure of it. */
 function yesterdayOf(raw: unknown): PointWeather['yesterday'] {
 	const y = raw == null ? null : obj(raw);
-	if (y?.notable !== true) return null;
 	const [untilUtc, todayMaxC, yesterdayMaxC, differenceC] = [
-		num(y.until_utc),
-		num(y.today_max_c),
-		num(y.yesterday_max_c),
-		num(y.difference_c)
+		num(y?.until_utc),
+		num(y?.today_max_c),
+		num(y?.yesterday_max_c),
+		num(y?.difference_c)
 	];
-	if (untilUtc == null || todayMaxC == null || yesterdayMaxC == null || !differenceC) return null;
-	return { untilUtc, todayMaxC, yesterdayMaxC, differenceC };
+	if (untilUtc == null || todayMaxC == null || yesterdayMaxC == null || differenceC == null) return null;
+	const hours = (v: unknown) => (Array.isArray(v) ? v.map(num) : []);
+	const [todayC, yesterdayC] = [hours(y?.today_hours_c), hours(y?.yesterday_hours_c)];
+	if (todayC.length !== 24 || yesterdayC.length !== 24) return null;
+	return {
+		untilUtc,
+		todayMaxC,
+		yesterdayMaxC,
+		differenceC,
+		notable: y?.notable === true,
+		todayC,
+		yesterdayC
+	};
 }
 
 /** Whether the river model gives a flow, or gives none of its three figures; false when all it gives is 0. */

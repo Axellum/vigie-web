@@ -225,6 +225,15 @@
 		color: var(--ink);
 		min-width: 0;
 	}
+	/* A phone whose text is twice as large: no wider than what holds it. */
+	@media (max-width: 280px) {
+		.search:not(.compact),
+		.search:not(.compact) input {
+			box-sizing: border-box;
+			width: 100%;
+			min-width: 0;
+		}
+	}
 	.search.compact {
 		position: static;
 		flex-direction: row;

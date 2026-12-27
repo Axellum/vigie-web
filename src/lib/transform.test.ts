@@ -305,28 +305,6 @@ describe('pointFromApi', () => {
 		expect(
 			pointFromApi({ daily: [night(11.2, true), night(6, false)] }).daily.map((d) => d.heavyNightMm)
 		).toEqual([11.2, null]);
-		// Today against yesterday is kept only when the API finds it worth a mention, and with every figure of it.
-		const compared = (extra: Record<string, unknown>) =>
-			pointFromApi({
-				compared_with_yesterday: {
-					date: '2026-12-27',
-					until_utc: 1798398000,
-					today_max_c: 2.1,
-					yesterday_max_c: 8.3,
-					difference_c: -6.2,
-					notable: true,
-					...extra
-				}
-			}).yesterday;
-		expect(compared({})).toEqual({
-			untilUtc: 1798398000,
-			todayMaxC: 2.1,
-			yesterdayMaxC: 8.3,
-			differenceC: -6.2
-		});
-		expect(compared({ notable: false })).toBeNull();
-		expect(compared({ yesterday_max_c: null })).toBeNull();
-		expect(point.yesterday).toBeNull();
 		expect(JSON.stringify(point)).not.toContain('example.org');
 		expect(JSON.stringify(point)).not.toContain('RED');
 		expect(point.rain?.mmPerStep).toBeNull();

@@ -70,8 +70,9 @@ shown with a button to copy it and a link to open it.
   When the API gives none, the card says "water" and "not available", without a figure. The credit of that answer joins the ones at the foot of
   the screen while the temperature is shown. (Needs a Vigie API that gives `marine.sea_surface_temperature_c`.)
 - **Old data** older than 30 minutes are said on the screen ("data of hh:mm", or "old data" when their time is not known).
-- **Credits and warning** are always at the foot of the screen: a television cannot follow a link. The QR code in a
-  corner opens the full page of the place on a phone.
+- **Credits and warning** are always at the foot of the screen: a television cannot follow a link. The warning stays; the
+  credits, too long to be read all together from afar, take turns every 12 seconds, a few whole ones at a time, with how many
+  pages there are ("Sources 2/8"). The QR code in a corner opens the full page of the place on a phone.
 
 ## A personal page on a screen
 

@@ -160,7 +160,7 @@ export class PlaceState {
 	);
 	/** The country the place is in, from simplified borders loaded with the first place (100 kB): undefined while they
 	 *  load, null outside every covered country. */
-	borders = $state<Borders | null>(null);
+	borders = $state.raw<Borders | null>(null);
 	/** The borders could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
 	bordersFailed = $state(false);
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
@@ -404,7 +404,7 @@ export class PlaceState {
 	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
 	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
 	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
-	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
+	regionOutlines = $state.raw<AvalancheRegionOutlines | 'failed' | null>(null);
 	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'

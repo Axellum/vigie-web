@@ -706,7 +706,7 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	).toBeVisible();
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
-	await page.getByRole('cell', { name: 'Ouganda' }).click();
+	await page.getByRole('rowheader', { name: 'Ouganda' }).getByRole('link').click();
 
 	await expect(page).toHaveURL(/\/travel\/ug$/);
 	await expect(
@@ -1495,8 +1495,9 @@ test('the map page has a heading, its own description and a WebSite for search e
 	await expect(page.locator('h1')).toHaveText('Weather and warnings by place');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^World map of official warnings/
+		/^The weather of a place hour by hour, the official warnings/
 	);
+	await expect(page).toHaveTitle('Vigie · Weather, tides, snow and official warnings');
 	const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
 	expect(ld).toMatchObject({
 		'@type': 'WebSite',
@@ -1728,7 +1729,7 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	);
 });
 
-test('"Is it normal?" sets the day against the normals and records of the nearest Météo-France station', async ({
+test('"Analysis" sets the day against the normals and records of the nearest Météo-France station', async ({
 	page,
 	request
 }) => {
@@ -1739,17 +1740,21 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	expect(await outside.json()).toMatchObject({ status: 'outside_coverage' });
 	expect((await request.get('/data/climate.json?lat=42.3&lon=9.15&month=13')).status()).toBe(400);
 
-	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C.
+	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C. The night is
+	// milder still, so that the day as a whole is above the normals.
 	// On the day of the recording: the high of the day is that of today's date, not of the first day of the answer.
 	await page.clock.setFixedTime(new Date(point.server_utc * 1000));
 	await page.goto('/near#42.306,9.15,300');
-	await expect(row(page, 'climate')).toContainText('2° de moins', { timeout: 15_000 });
+	await expect(row(page, 'climate')).toContainText('Plus doux que la normale', { timeout: 15_000 });
 	const card = await openRow(page, 'climate');
+	await expect(card.getByTestId('analysis-season')).toContainText('Surtout la nuit');
+	await card.getByText('Les chiffres du mois').click();
 	await expect(card.getByText('Max du jour 19 °C : 2° au-dessous de la normale d’octobre')).toBeVisible({
 		timeout: 15_000
 	});
-	await expect(card.getByRole('img', { name: /^Jauge du mois/ })).toBeVisible();
-	await expect(card.getByText('record 31° (2022)')).toBeVisible();
+	await expect(card.getByRole('img', { name: /^Du record de froid au record de chaleur/ })).toBeVisible();
+	// No station with recent days there: said, not left empty.
+	await expect(card.getByTestId('analysis-rain')).toContainText('Pas de réponse ici');
 	await expect(card.getByRole('heading', { name: 'Octobre · Corte (20)' })).toBeVisible();
 	await expect(card.getByText(/Station Météo-France Corte \(20\), à 3,8 km, altitude 350 m/)).toBeVisible();
 	await expect(card.getByRole('rowheader', { name: 'Max moyen' })).toBeVisible();

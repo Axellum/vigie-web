@@ -1,49 +1,43 @@
-import { readFileSync } from 'node:fs';
+import { openRow } from './near';
 import { expect, test, type Page } from './test';
 
-// « 6° de moins qu'hier » (vigie-api ADR 0141). The mock makes one up for Troyes alone, said until 5 hours after its answer.
-const { server_utc: read } = JSON.parse(
-	readFileSync(new URL('./fixtures/point-chamonix.json', import.meta.url), 'utf-8')
-) as { server_utc: number };
-const at = (page: Page, hours: number) => page.clock.setFixedTime(new Date((read + hours * 3600) * 1000));
-const TROYES = '#48.3,4.1,50';
+// The line of the home page against yesterday, off until it is asked for on « Analyse ». Gourette on 27 December 2026
+// (e2e/fixtures/analysis.json): 4° cooler than the day before.
+const GOURETTE = '#42.958,-0.333,50';
+const at = (page: Page, time: string) => page.clock.setFixedTime(new Date(`2026-12-27T${time}:00+01:00`));
 
-test('the home page says how far today is from yesterday, explains it, and hides it for good', async ({
+test('the home page says nothing of yesterday until it is asked to, and a touch opens « Analyse »', async ({
 	page
 }) => {
-	await at(page, 0.1);
-	await page.goto(`/home?lang=fr${TROYES}`);
+	await at(page, '10:34');
+	await page.goto(`/home?lang=fr${GOURETTE}`);
 	const now = page.getByRole('region', { name: /^Maintenant/ });
+	await expect(now.locator('.t')).toBeVisible({ timeout: 15_000 });
 	const line = now.getByTestId('yesterday');
-	await expect(line).toHaveText('6° de moins qu’hier', { timeout: 15_000 });
+	await expect(line).toHaveCount(0);
+
+	await page.goto(`/near?lang=fr${GOURETTE}`);
+	const card = await openRow(page, 'climate');
+	await card.getByRole('checkbox', { name: /L’écrire aussi sur l’accueil/ }).check();
+
+	await page.goto(`/home?lang=fr${GOURETTE}`);
+	await expect(line).toHaveText('4° de moins qu’hier', { timeout: 15_000 });
 	expect((await line.boundingBox())!.height).toBeLessThan(32);
-
 	await line.click();
-	await expect(now.getByTestId('yesterday-why')).toContainText('2,1° aujourd’hui, 8,3° hier');
-	await now.getByRole('button', { name: 'Ne plus afficher' }).click();
+	const days = page.locator('details[data-row="climate"]').getByTestId('analysis-days');
+	await expect(days).toBeInViewport({ timeout: 15_000 });
+	await days.getByRole('checkbox').uncheck();
+	await page.goto(`/home?lang=fr${GOURETTE}`);
+	await expect(now.locator('.t')).toBeVisible({ timeout: 15_000 });
 	await expect(line).toHaveCount(0);
-	await page.reload();
-	await expect(now.getByText('ressenti')).toBeVisible({ timeout: 15_000 });
-	await expect(line).toHaveCount(0);
-
-	await page.getByRole('button', { name: 'Comparer à hier' }).click();
-	await expect(line).toBeVisible();
 });
 
-test('it goes away at 20:00 on a page left open, and is not there where the API does not say it', async ({
-	page
-}) => {
-	await at(page, 0.1);
-	await page.goto(`/home?lang=en${TROYES}`);
-	await expect(page.getByTestId('yesterday')).toHaveText('6° cooler than yesterday', { timeout: 15_000 });
-	await at(page, 5);
+test('the line goes away at 20:00 on a page left open', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('vigie-yesterday', '1'));
+	await at(page, '19:50');
+	await page.goto(`/home?lang=en${GOURETTE}`);
+	await expect(page.getByTestId('yesterday')).toHaveText('4° cooler than yesterday', { timeout: 15_000 });
+	await at(page, '20:00');
 	await page.evaluate(() => dispatchEvent(new Event('pageshow')));
-	await expect(page.getByTestId('yesterday')).toHaveCount(0);
-
-	await at(page, 0.1);
-	await page.goto('/home?lang=en#45.924,6.869,50');
-	await expect(page.getByRole('region', { name: /^Now/ }).getByText('feels')).toBeVisible({
-		timeout: 15_000
-	});
 	await expect(page.getByTestId('yesterday')).toHaveCount(0);
 });

@@ -14,7 +14,7 @@
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
-	import Yesterday from '#lib/components/Yesterday.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -46,7 +46,6 @@
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
-	import { yesterdayLine } from '#lib/yesterdayLine.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand } from '#lib/weatherCharts.js';
 	import {
@@ -350,7 +349,7 @@
 						<div class="d">
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
-							<Yesterday {lang} weather={w} {f} part="line" />
+							<YesterdayLine {lang} weather={w} {f} {hash} />
 							{#if c.rainMm != null && c.rainMm > 0}
 								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
@@ -383,7 +382,6 @@
 							{/if}
 						</div>
 					</div>
-					<Yesterday {lang} weather={w} {f} part="why" />
 					<FogLine {lang} weather={w} {place} />
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
@@ -671,11 +669,6 @@
 		</div>
 		<footer class="foot">
 			<Credits {lang} credits={s.credits} />
-			{#if !yesterdayLine.on}
-				<button type="button" class="again" onclick={() => yesterdayLine.show()}
-					>{tr('w.yesterdayShow')}</button
-				>
-			{/if}
 			<span class="data muted">{shownName ? `${shownName} · ` : ''}{f.where(place)}</span>
 		</footer>
 	{/if}
@@ -894,15 +887,6 @@
 	.d b {
 		font-size: 18px;
 		color: var(--ink);
-	}
-	.again {
-		padding: 4px 0;
-		border: 0;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		text-decoration: underline;
-		cursor: pointer;
 	}
 	.wind-now {
 		display: inline-flex;

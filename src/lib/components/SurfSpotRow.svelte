@@ -3,6 +3,7 @@
 	// days, and how far it is when a place is known. Every figure is the API's; what it did not give is left out.
 	import { number } from '#lib/format.js';
 	import { colon, type Lang } from '#lib/i18n.js';
+	import { inSentence } from '#lib/langRules.js';
 	import { band, slotLabel, surfText, swellText, type SurfSpotNow } from '#lib/surf.js';
 
 	let { lang, spot, km = null }: { lang: Lang; spot: SurfSpotNow; km?: number | null } = $props();
@@ -14,7 +15,7 @@
 		const w = spot.now?.wind;
 		if (!w || w.speed == null) return null;
 		const side = w.relative ? ` ${surfText(lang, `relative.${w.relative}`)}` : '';
-		return `${surfText(lang, 'wind').toLowerCase()} ${number(lang, w.speed, 0)} km/h${side}`;
+		return `${inSentence(lang, surfText(lang, 'wind'))} ${number(lang, w.speed, 0)} km/h${side}`;
 	});
 </script>
 

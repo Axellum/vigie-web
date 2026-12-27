@@ -47,6 +47,7 @@ import { auroraFromApi, ovalFromApi, type Aurora } from '#lib/sky.js';
 import { droughtFromApi, type DroughtResponse } from '#lib/drought.js';
 import { avalanchesFromApi, type AvalanchesResponse } from '#lib/avalanches.js';
 import { catnatFromApi, type CatNatResponse } from '#lib/catnat.js';
+import { climateRecentFromApi, RAIN_DAYS, RAIN_MAX_KM, type ClimateRecent } from '#lib/analysis.js';
 import { climateElevation, climateFromApi, type ClimateResponse } from '#lib/climate.js';
 import {
 	radarFromApi,
@@ -75,6 +76,7 @@ import { quantizeElevation } from '#lib/route.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
+import { lightningFromApi } from '#lib/lightning.js';
 import { BULLETIN_AT, sargassumFromApi, type SargassumResponse } from '#lib/sargassum.js';
 import { spotStationFromApi, type SpotStationReading } from '#lib/stations.js';
 import { activitiesFromApi, buoysFromApi, type ActivitiesForecast, type SurfBuoys } from '#lib/activities.js';
@@ -235,10 +237,14 @@ export const TTL_S = {
 	pollens: 3600,
 	// Madininair publishes its sargassum bulletin once a day at noon in Martinique; the API keeps it 30 minutes.
 	sargassum: 1800,
+	// The API makes its answer again every 30 s at most; a visitor sees the ages counted from it.
+	lightning: 30,
 	// The CatNat decrees are a file bundled in the API (one vintage a year): the same answer all day.
 	catnat: 86_400,
 	// The climate sheets are bundled in the API (rebuilt about once a month): the same answer all day.
 	climate: 86_400,
+	// The days a station measured: a new one once a day, at midday; the API keeps them an hour.
+	climateRecent: 3600,
 	// The avalanche services publish once or twice a day (SLF at 08:00 and 17:00 local time).
 	avalanches: 1800,
 	// The places of the coast are a file bundled in the API (built once, ADR 0021 of the API): no provider is asked, and the
@@ -449,8 +455,10 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/drought') return 'drought';
 	if (pathname === '/v1/pollens') return 'pollens';
 	if (pathname === '/v1/sargassum/gases') return 'sargassum';
+	if (pathname === '/v1/lightning/recent') return 'lightning';
 	if (pathname === '/v1/history/catnat') return 'catnat';
 	if (pathname === '/v1/climate/normals') return 'climate';
+	if (pathname === '/v1/climate/recent') return 'climate_recent';
 	if (pathname === '/v1/avalanches') return 'avalanches';
 	return 'other';
 }
@@ -2466,6 +2474,19 @@ export function getSargassum(): Promise<Cached<SargassumResponse | null>> {
 	);
 }
 
+/**
+ * The lightning of the last hour (ADR 0137 of vigie-api), one answer for everybody. No copy past its time is given while it is read
+ * again: the first visitor after a quiet hour would be told that nothing is known.
+ */
+export function getLightning(): Promise<Cached<ReturnType<typeof lightningFromApi>>> {
+	return pointCache.get(
+		'lightning',
+		TTL_S.lightning * 1000,
+		async () => lightningFromApi(await getJson('/v1/lightning/recent', 15_000)),
+		PAGE_WAIT
+	);
+}
+
 /** The natural disasters recognised in the communes a place of the cell can be in (France only); the browser picks its own. */
 export function getCatNat(lat: number, lon: number): Promise<Cached<CatNatResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
@@ -2509,6 +2530,25 @@ export function getClimate(
 			});
 			if (metres != null) query.set('elevation', String(metres));
 			return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
+		},
+		PAGE
+	);
+}
+
+/** The last days a Météo-France station near one snapped position measured (France and overseas). */
+export function getClimateRecent(lat: number, lon: number): Promise<Cached<ClimateRecent | null>> {
+	const cell = snapToGrid({ lat, lon });
+	return pointCache.get(
+		`climate-recent:${cell.lat},${cell.lon}`,
+		TTL_S.climateRecent * 1000,
+		async () => {
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				days: String(RAIN_DAYS),
+				max_distance_km: String(RAIN_MAX_KM)
+			});
+			return climateRecentFromApi(await getJson(`/v1/climate/recent?${query}`, 15_000));
 		},
 		PAGE
 	);

@@ -268,7 +268,7 @@
 		padding: 0;
 		margin: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
 		gap: 8px;
 	}
 	.eclipses a {
@@ -312,6 +312,13 @@
 		text-align: left;
 		padding: 4px 12px 4px 0;
 		font-weight: normal;
+	}
+	/* A phone whose text is twice as large: the height of the sun under the hour, not past the edge. */
+	@media (max-width: 280px) {
+		tr {
+			display: flex;
+			flex-wrap: wrap;
+		}
 	}
 	h3 {
 		margin: 8px 0 0;

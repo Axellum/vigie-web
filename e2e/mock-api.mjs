@@ -286,6 +286,33 @@ const answer = (req, res) => {
 		res.end(JSON.stringify({ features }));
 		return;
 	}
+	// The lightning of the last hour (e2e/lightning.spec.ts): three flashes near Vichy, seen by an image 4 minutes old.
+	if (url.pathname === '/v1/lightning/recent') {
+		const now = Math.floor(Date.now() / 1000);
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				status: 'ok',
+				reason: null,
+				server_utc: now,
+				image_utc: now - 240,
+				delay_s: 240,
+				window_s: 3600,
+				area: { south: 40, west: -8, north: 53, east: 12 },
+				shift_km: { south: 8.9, west: 3.1 },
+				columns: ['lon', 'lat', 'age_min', 'radius_km'],
+				flashes: [
+					[3.4, 46.1, 4.2, 6],
+					[3.2, 46.15, 16, 7],
+					[2.9, 46.1, 45, 6]
+				],
+				derived: ['status', 'reason', 'delay_s', 'flashes'],
+				attribution:
+					'Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product 2026 (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie'
+			})
+		);
+		return;
+	}
 	if (url.pathname === '/v1/radar/france/nowcast') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'radar-france-nowcast.json')));
@@ -1045,6 +1072,24 @@ const answer = (req, res) => {
 				(url.pathname === '/v1/tides'
 					? `?lat=${url.searchParams.get('lat')}&lon=${url.searchParams.get('lon')}`
 					: '');
+	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
+	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
+	const analysed = Object.values(read('analysis.json')).find(
+		({ at }) =>
+			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.01 &&
+			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.01
+	);
+	if (url.pathname === '/v1/climate/recent' || (analysed && url.pathname === '/v1/climate/normals')) {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify(
+				url.pathname === '/v1/climate/normals'
+					? analysed.normals
+					: (analysed?.recent ?? { status: 'no_recent_data', station: null, days: [], attribution: '' })
+			)
+		);
+		return;
+	}
 	// Pollen in Europe, the natural disasters and the climate normals of France and the avalanche bulletin around Davos: one recorded answer each,
 	// whatever the position inside; outside, the empty answer the API gives (index.json says where they come from).
 	const extra = {
@@ -1285,21 +1330,14 @@ const answer = (req, res) => {
 					attribution: 'Source: Météo-France, observations infrahoraires 6 min (Licence Ouverte 2.0)'
 				}
 			};
-		// Troyes (a place no other test asks for): the point recorded at Chamonix, with a day made up 6 °C cooler than yesterday, compared
-		// until 5 hours after the answer (vigie-api ADR 0141; e2e/yesterday.spec.ts). No recorded answer compares the two days.
-		if (Math.abs(lat - 48.3) < 0.01 && Math.abs(lon - 4.1) < 0.01) {
-			const point = read('point-chamonix.json');
-			body = {
-				...point,
-				compared_with_yesterday: {
-					date: point.daily[0].date,
-					until_utc: point.server_utc + 5 * 3600,
-					today_max_c: 2.1,
-					yesterday_max_c: 8.3,
-					difference_c: -6.2,
-					notable: true
-				}
-			};
+		// Hossegor and Gourette: the point recorded at Chamonix, moved to 27 December 2026, with that day's temperatures there.
+		if (analysed) {
+			body = moved(read('point-chamonix.json'), 8 * 86400);
+			for (const d of body.daily)
+				d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + 8 * 86_400_000).toISOString().slice(0, 10);
+			body.daily[0] = { ...body.daily[0], tmax: analysed.tmax, tmin: analysed.tmin };
+			body.forecast_elevation_m = analysed.forecast_elevation_m;
+			body.compared_with_yesterday = analysed.compared_with_yesterday;
 		}
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium

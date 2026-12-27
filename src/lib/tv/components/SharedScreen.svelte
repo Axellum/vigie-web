@@ -2,9 +2,10 @@
 	import type { Lang } from '#lib/i18n.js';
 	import type { TvParams } from '../params.js';
 	import { cardLabel, dateAt, type SharedScreen, wallClock } from '../shared.js';
-	import { freshText, tvText } from '../text.js';
+	import { freshText } from '../text.js';
 	import AirTile from './AirTile.svelte';
 	import AuroraTile from './AuroraTile.svelte';
+	import Foot from './Foot.svelte';
 	import HazardsTile from './HazardsTile.svelte';
 	import OfficialTile from './OfficialTile.svelte';
 	import RainTile from './RainTile.svelte';
@@ -126,12 +127,7 @@
 						</section>
 					{/each}
 				</main>
-				<footer class="tv-foot">
-					<div class="tv-foot-text">
-						<b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}<br />
-						{screen.credit}
-					</div>
-				</footer>
+				<Foot credit={screen.credit} {lang} />
 			</div>
 		</div>
 		<div

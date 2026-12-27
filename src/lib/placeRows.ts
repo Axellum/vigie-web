@@ -3,6 +3,7 @@
 // from the place's state, without a network nor a clock. What is unknown has no row (never a dash); a warning in force and a
 // reading that failed are said in the row itself, so that they show without opening anything.
 import { avalancheLevelLabel, avalancheTone } from './avalanches';
+import { season, twoDays, twoDaysKey } from './analysis';
 import { climateDay } from './climate';
 import {
 	droughtAvailabilityOf,
@@ -12,6 +13,7 @@ import {
 } from './drought';
 import { dateTimeWords, number } from './format';
 import { t, tOr, type Key, type Lang } from './i18n';
+import { inSentence } from './langRules';
 import { rank } from './levels';
 import { placeFormat } from './placeFormat';
 import type { PlaceState } from './placeState.svelte';
@@ -27,7 +29,8 @@ import { skyLabel } from './weather';
 import { todayOf } from './widget/board';
 
 /** A part of a card shown on its own: the card of the official warnings and that of the weather each hold several answers. */
-export type Topic = 'warnings' | 'drought' | 'avalanche' | 'sargassum' | 'catnat' | 'forecast' | 'river';
+export type Topic =
+	'warnings' | 'drought' | 'avalanche' | 'sargassum' | 'catnat' | 'forecast' | 'river' | 'analysis';
 
 export type RowGroup = 'hinder' | 'weather' | 'around';
 export type RowId =
@@ -182,7 +185,7 @@ function warnings(s: RowsInput): RowAnswer {
 		first.phenomenon === 'other'
 			? (pickText(first.texts, lang)?.event ?? null)
 			: first.phenomenon
-				? tOr(lang, `phen.${first.phenomenon}`, first.phenomenon).toLowerCase()
+				? inSentence(lang, tOr(lang, `phen.${first.phenomenon}`, first.phenomenon))
 				: warningLabel(first, lang);
 	const others = all.length - 1;
 	return {
@@ -353,11 +356,19 @@ function weather(s: RowsInput): RowAnswer {
 	return { text, note };
 }
 
-function climate(s: RowsInput): RowAnswer | null {
+/** « Analyse »: a record of the month first, then today against yesterday, then against the season. */
+function analysis(s: RowsInput): RowAnswer | null {
 	const { lang, climate: value } = s;
+	const first = todayOf(s.w, s.now);
+	const [tmax, tmin] = [first?.tmaxC ?? null, first?.tminC ?? null];
+	const broken = value && climateDay(value, tmax, tmin)?.record;
+	const compared = twoDays(s.w, s.now);
+	if (compared && !broken) {
+		const n = placeFormat(lang, s.units).degApart(compared.differenceC);
+		return { text: t(lang, twoDaysKey(compared.differenceC, n), { n }) };
+	}
 	if (value) {
-		const first = todayOf(s.w, s.now);
-		const day = climateDay(value, first?.tmaxC ?? null, first?.tminC ?? null);
+		const day = season(value, tmax, tmin);
 		if (!day) {
 			const { tmin, tmax } = value.normals;
 			return {
@@ -367,11 +378,7 @@ function climate(s: RowsInput): RowAnswer | null {
 						: ''
 			};
 		}
-		if (day.record) return { text: t(lang, day.record === 'heat' ? 'row.recordHeat' : 'row.recordCold') };
-		// Rounded as the card writes it, a difference of temperatures in the reader's unit.
-		const d = Math.round(Math.abs(s.units.temperature === 'f' ? (day.difference * 9) / 5 : day.difference));
-		if (d === 0) return { text: t(lang, 'row.normal') };
-		return { text: t(lang, day.difference > 0 ? 'row.above' : 'row.below', { d }) };
+		return { text: t(lang, day.word) };
 	}
 	if (s.climatePending) return WAITING;
 	return s.climateCovered && s.climateState?.status === 'error' ? failed(lang, false) : null;
@@ -511,7 +518,14 @@ const ROWS: RowSpec[] = [
 		title: 'row.weatherTitle',
 		answer: weather
 	},
-	{ id: 'climate', group: 'weather', card: 'climate', title: 'card.climate', answer: climate },
+	{
+		id: 'climate',
+		group: 'weather',
+		card: 'climate',
+		topic: 'analysis',
+		title: 'an.title',
+		answer: analysis
+	},
 	{ id: 'surf', group: 'around', card: 'surf', title: 'card.surf', answer: surf },
 	{ id: 'sea', group: 'around', card: 'sea', title: 'card.sea', answer: sea },
 	{ id: 'tide', group: 'around', card: 'tide', title: 'card.tide', answer: tide },

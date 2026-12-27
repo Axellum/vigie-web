@@ -1,25 +1,25 @@
-// The line « 6° de moins qu'hier »: whether the reader keeps it (in their browser only), and whether its explanation is open.
+// The line « 6° de moins qu'hier » of the home page: off until the reader asks for it on the « Analyse » page; kept in their browser only.
 import type { PointWeather } from './types';
 
 export const YESTERDAY_KEY = 'vigie-yesterday';
 
-/** Today against yesterday while it may still be said; null past 20:00 at the place, on an answer kept since the day before too. */
+/**
+ * Today against yesterday, for the line: only a difference the API finds worth a mention, and until 20:00 at the place (an answer kept
+ * overnight included). The « Analyse » page, which one goes to, says the smaller ones too (`twoDays`).
+ */
 export function yesterdayNow(weather: PointWeather | null | undefined, now: number) {
 	const y = weather?.yesterday;
-	return y && now < y.untilUtc ? y : null;
+	return y?.notable && now < y.untilUtc ? y : null;
 }
 
 class YesterdayLine {
-	#on = $state(true);
-	open = $state(false);
-	/** Just hidden on this page: the way back is said where the line was. */
-	justHidden = $state(false);
+	#on = $state(false);
 
 	constructor() {
 		try {
-			this.#on = localStorage.getItem(YESTERDAY_KEY) !== '0';
+			this.#on = localStorage.getItem(YESTERDAY_KEY) === '1';
 		} catch {
-			// No storage (the server, a private window): shown, as by default.
+			// No storage (the server, a private window): off, as by default.
 		}
 	}
 
@@ -27,23 +27,11 @@ class YesterdayLine {
 		return this.#on;
 	}
 
-	hide() {
-		this.open = false;
-		this.#on = false;
-		this.justHidden = true;
-		this.#keep();
-	}
-
-	show() {
-		this.#on = true;
-		this.justHidden = false;
-		this.#keep();
-	}
-
-	#keep() {
+	set on(value: boolean) {
+		this.#on = value;
 		try {
-			if (this.#on) localStorage.removeItem(YESTERDAY_KEY);
-			else localStorage.setItem(YESTERDAY_KEY, '0');
+			if (value) localStorage.setItem(YESTERDAY_KEY, '1');
+			else localStorage.removeItem(YESTERDAY_KEY);
 		} catch {
 			// Not kept: the choice holds until the page is left.
 		}

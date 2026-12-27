@@ -1,3 +1,4 @@
+import { lightningEnabled } from '#lib/server/lightning.js';
 import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { exactCredits, sourceSubjects } from '#lib/server/sources.js';
 import { ApiError, getHazards, getProviders } from '#lib/server/vigie.js';
@@ -30,7 +31,7 @@ export const load: PageServerLoad = async ({ setHeaders, locals }) => {
 	const copy = pageCopy(...reads);
 	setHeaders({ 'cache-control': pageCacheControl(copy, 'public, max-age=60, s-maxage=60') });
 	return {
-		subjects: sourceSubjects(locals.lang),
+		subjects: sourceSubjects(locals.lang, lightningEnabled()),
 		providers,
 		credits: exactCredits(locals.lang, credits),
 		copy

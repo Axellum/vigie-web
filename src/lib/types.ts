@@ -85,6 +85,8 @@ export interface WarningSummary {
 	level: Level | null;
 	levelOriginal: string | null;
 	phenomenon: string | null;
+	/** MeteoAlarm's type "rain-flood", which the API counts as a flood; absent for any other. */
+	rainFlood?: true;
 	area: string | null;
 	sent: number | null;
 	onset: number | null;
@@ -287,15 +289,20 @@ export interface PointWeather {
 		heavyNightMm?: number | null;
 	}[];
 	/**
-	 * The warmest hour of today against that of yesterday, 8:00 to 20:00 at the place, when the API finds the difference worth a
-	 * mention (`compared_with_yesterday`, ADR 0141 of vigie-api): both from the same models, neither measured. Null otherwise.
+	 * The warmest hour of today against that of yesterday, 8:00 to 20:00 at the place, and the 24 hours of each day
+	 * (`compared_with_yesterday`, ADR 0141 of vigie-api): both from the same models, neither measured. Null when not known.
 	 */
 	yesterday?: {
-		/** 20:00 of the day compared (UTC seconds): not to be said from then on. */
+		/** 20:00 of the day compared (UTC seconds): not to be announced from then on. */
 		untilUtc: number;
 		todayMaxC: number;
 		yesterdayMaxC: number;
 		differenceC: number;
+		/** The API finds the difference worth a mention of its own. */
+		notable: boolean;
+		/** 0:00 to 23:00 local time. */
+		todayC: (number | null)[];
+		yesterdayC: (number | null)[];
 	} | null;
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of
