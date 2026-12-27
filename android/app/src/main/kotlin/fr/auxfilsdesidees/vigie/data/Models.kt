@@ -266,6 +266,8 @@ data class PointNow(
   val marine: Marine? = null,
   /** `coordinates.elevation_m`: the height the weather is read at, asked with `elevation=` (the Pistes tab) or the model's. */
   val elevationM: Double? = null,
+  /** `forecast_elevation_m`: the height of the place its forecast is made for; null when the API does not know it. */
+  val forecastElevationM: Double? = null,
   /** `rain_hourly`: the rain of each hour up to the 14 days of `daily`; null when the API does not serve it. */
   val rainHourly: RainHourly? = null,
   /** `temp_hourly`: the temperature at 2 m at the start of each hour up to the 14 days; null when the API does not serve it. */
@@ -286,6 +288,22 @@ data class PointNow(
   val hazardsSourcesTotal: Int? = null,
   /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
   val measuredFog: MeasuredFog? = null,
+  /** `compared_with_yesterday` (vigie-api ADR 0141): the two days of the place; null when an hour is not known. */
+  val yesterday: TwoDays? = null,
+)
+
+/**
+ * The warmest hour of today and of yesterday between 8:00 and 20:00 at the place, from the same models: yesterday is calculated,
+ * not measured. [notable] says whether it is worth a mention, until [untilUtc] (20:00); the 24 hours of each day are kept to draw them.
+ */
+data class TwoDays(
+  val untilUtc: Long,
+  val todayMaxC: Double,
+  val yesterdayMaxC: Double,
+  val differenceC: Double,
+  val notable: Boolean,
+  val todayC: List<Double?>,
+  val yesterdayC: List<Double?>,
 )
 
 /** A fog measured at a ground station near the place, not a forecast: where the station is, when it measured, how long that may be said. */

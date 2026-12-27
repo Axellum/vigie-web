@@ -12,6 +12,7 @@
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
+	import { daySky } from '#lib/dayPage.js';
 	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import type { Place } from '#lib/near.js';
@@ -377,7 +378,7 @@
 							<tr>
 								<th scope="row">{day(d.date)}</th>
 								<td
-									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
+									>{#if known(d.code)}{daySky(lang, weather, d, at)}{/if}</td
 								>
 								<td class="num data"
 									>{#if known(lowOf(d))}{`${fmt.deg(lowOf(d))}°`}{/if}</td
