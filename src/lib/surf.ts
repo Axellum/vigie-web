@@ -2,8 +2,9 @@
 // Channel coasts (OpenStreetMap), and for one of them the swell (MFWAM), the wind and the tide hour by hour, with the API's own
 // rating, criterion by criterion. Every figure is the API's; a value it did not give is left out, never guessed.
 import { clock, firstOfMonth, number, shortWeekday } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang, phrase } from './i18n';
 import { dateFormat } from './intl';
+import { LOCALE, point16 } from './langRules';
 import { distanceKm } from './near';
 import { nearestFirst } from './nearestFirst';
 
@@ -394,14 +395,9 @@ export function nearSurfSpots(at: { lat: number; lon: number } | null): boolean 
 /** The spots are all in France: times are shown in its time zone, the same on the server and in the browser. */
 export const SURF_TIME_ZONE = 'Europe/Paris';
 
-const COMPASS = {
-	fr: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'],
-	en: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
-} as const;
-
 /** A direction in degrees as one of the 16 points of the compass. */
 export function compass(lang: Lang, deg: number): string {
-	return COMPASS[lang][Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+	return point16(lang, deg);
 }
 
 /** The day of an hour in the spots' time zone, as a key (`2026-10-29`) and as words. */
@@ -412,7 +408,7 @@ export function dayKey(t: number): string {
 export function dayLabel(lang: Lang, t: number): string {
 	return firstOfMonth(
 		lang,
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		new Intl.DateTimeFormat(LOCALE[lang], {
 			timeZone: SURF_TIME_ZONE,
 			weekday: 'long',
 			day: 'numeric',
@@ -432,7 +428,7 @@ export function slotLabel(lang: Lang, t: number): string {
 
 /** The same inside a sentence: « jeudi 10 h », "Thu 10:00". */
 export function slotWords(lang: Lang, t: number): string {
-	if (lang === 'en') return slotLabel(lang, t);
+	if (lang !== 'fr') return slotLabel(lang, t);
 	const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: SURF_TIME_ZONE }).format(
 		t * 1000
 	);
@@ -726,7 +722,8 @@ export function ruleText(
 	name: Criterion | 'best_slot'
 ): string | null {
 	const api = rules[name] ?? null;
-	if (api == null || lang !== 'fr') return api;
+	if (api == null) return null;
+	if (lang !== 'fr') return phrase(lang, api);
 	const [from, fr] = RULES_FR[name];
 	return api === from ? fr : api;
 }
@@ -738,7 +735,7 @@ export function surfText(
 	key: SurfKey | string,
 	vars: Record<string, string | number> = {}
 ): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;

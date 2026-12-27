@@ -1,6 +1,9 @@
 import { t, type Lang } from './i18n';
 import { dateFormat, numberFormat } from './intl';
+import { LOCALE, percentSign } from './langRules';
 import { rounded } from './rounded';
+
+export { LOCALE, percentSign };
 
 // An unknown value is written as nothing, never as a dash (the owner, 2026-12-20: « aucun tiret pour une valeur inconnue », as
 // on the card): the element that writes it is left out by its caller.
@@ -9,7 +12,6 @@ import { rounded } from './rounded';
 // is « 9 h » or « 9 h 05 », a short day « Mer 23 »; in English "09:00" and "Wed 23". A negative figure has a true minus sign.
 // Every page and every module writes them through the functions below.
 
-export const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 const NBSP = '\u00a0';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -19,7 +21,7 @@ export const minus = (figure: string): string => figure.replace(/^-/, '\u2212');
 
 /** An hour of the clock: « 9 h », « 9 h 05 » in French, its spaces never breaking; "09:00" in English. */
 export function clockOf(lang: Lang, h: number, m = 0): string {
-	if (lang === 'en') return `${two(h)}:${two(m)}`;
+	if (lang !== 'fr') return `${two(h)}:${two(m)}`;
 	return m ? `${h}${NBSP}h${NBSP}${two(m)}` : `${h}${NBSP}h`;
 }
 
@@ -89,13 +91,13 @@ export function dateTime(lang: Lang, unix: number | null, timeZone?: string): st
  */
 export function dateTimeWords(lang: Lang, unix: number | null, timeZone?: string): string {
 	if (unix == null) return '';
-	if (lang === 'en') return dateTime(lang, unix, timeZone);
+	if (lang !== 'fr') return dateTime(lang, unix, timeZone);
 	return `${dayWords(lang, new Date(unix * 1000), timeZone)}, ${clock(lang, unix, timeZone)}`;
 }
 
 /** A day inside a sentence: « mercredi 23 décembre » in French, "Wed 23 Dec" in English. */
 export function dayWords(lang: Lang, at: Date, timeZone?: string): string {
-	if (lang === 'en') return shortDate(lang, at, timeZone);
+	if (lang !== 'fr') return shortDate(lang, at, timeZone);
 	return new Intl.DateTimeFormat(LOCALE.fr, { weekday: 'long', day: 'numeric', month: 'long', timeZone })
 		.format(at)
 		.replace(/ 1 /, ' 1er ');
@@ -129,11 +131,6 @@ export function relative(lang: Lang, unix: number | null, now: number): string {
 export function number(lang: Lang, value: number | null | undefined, digits = 1): string {
 	if (value == null || !Number.isFinite(value)) return '';
 	return minus(numberFormat(LOCALE[lang], { maximumFractionDigits: digits }).format(rounded(value, digits)));
-}
-
-/** The sign of a percentage: after a space that never breaks in French (« 30 % »), glued in English ("30%"). */
-export function percentSign(lang: Lang): string {
-	return lang === 'fr' ? '\u00a0%' : '%';
 }
 
 /** A percentage, `value` in percent (0 to 100), rounded to `digits`: « 30 % » in French, "30%" in English; nothing when unknown. */

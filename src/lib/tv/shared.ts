@@ -6,7 +6,8 @@
 // The size of a block (s, m, l) applies on the site only: on a television every block gets a full panel in the rotation.
 import { sourceName } from '../credits';
 import { clockAt, firstOfMonth, number } from '../format';
-import { t, tOr, type Key, type Lang } from '../i18n';
+import { t, tOr, type Key, type Lang, inLang } from '../i18n';
+import { LOCALE } from '../langRules';
 import { rank } from '../levels';
 import { countriesNear, countryAt, hazardsNear, warningsAt, type Borders } from '../near';
 import { placeStatus, type CountryWarnings } from '../placeStatus';
@@ -228,7 +229,7 @@ function windOf(point: PointWeather | null, lang: Lang): TvWind | null {
 		gustKn: knots(c.gustKmh),
 		deg: c.windDeg,
 		force,
-		word: force == null ? null : BEAUFORT_WORD[lang][force],
+		word: force == null ? null : inLang(lang, BEAUFORT_WORD)[force],
 		from: c.windDeg == null ? null : tvText(lang, 'from', { point: compass(lang, c.windDeg) }),
 		relative: null,
 		bars: []
@@ -280,7 +281,7 @@ function skyOf(
 export function dateAt(lang: Lang, t: number, offsetS: number): string {
 	return firstOfMonth(
 		lang,
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		new Intl.DateTimeFormat(LOCALE[lang], {
 			timeZone: 'UTC',
 			weekday: 'long',
 			day: 'numeric',

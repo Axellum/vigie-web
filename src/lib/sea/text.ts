@@ -1,6 +1,6 @@
 // The words of the sea pages (`/sea`, `/sea/<activity>`), in French and English. The words of the verdicts, of the activities
 // and of the reasons are those of `activities.ts` (the same ones as on a spot's page); only what the sea pages add is here.
-import type { Lang } from '../i18n';
+import { type Lang, inLang, phrase } from '../i18n';
 
 const TEXT = {
 	fr: {
@@ -329,7 +329,7 @@ export function seaText(
 	key: SeaKey | string,
 	vars: Record<string, string | number> = {}
 ): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
@@ -382,5 +382,7 @@ export function apiSentence(lang: Lang, text: string): { text: string; lang: Lan
 		const known = API_SENTENCES.find((s) => s.en === text.trim());
 		if (known) return { text: known.fr, lang: 'fr' };
 	}
+	const said = phrase(lang, text.trim());
+	if (said !== text.trim()) return { text: said, lang };
 	return { text, lang: 'en' };
 }

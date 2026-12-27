@@ -12,6 +12,7 @@
 	import { calendarDay, percent, number, dayWords } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import {
 		dayCurve,
 		dayStart,
@@ -231,7 +232,7 @@
 	const narrowDays = $derived(days.length > 0 && days[0].x1 - days[0].x0 < 46);
 	const dayAxis = (date: string) => {
 		if (!narrowDays) return calendarDay(lang, date, true);
-		const wd = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		const wd = new Intl.DateTimeFormat(LOCALE[lang], {
 			weekday: 'narrow',
 			timeZone: 'UTC'
 		}).format(new Date(`${date}T12:00:00Z`));
