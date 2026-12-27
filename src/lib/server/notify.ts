@@ -1183,7 +1183,7 @@ export async function matchAndNotify(
 		);
 		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
 		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread. Only
-		// once the stronger one has left: if its message fails, the lower one is still to be told.
+		// once the stronger one has left: if its message fails, or the quiet hours kept it, the lower one is still to be told.
 		const threadLevel = (z: ZoneRow, a: Alert, level: Level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
 		const written = new Set([
 			...previous
@@ -1200,6 +1200,7 @@ export async function matchAndNotify(
 					p.thread === threadOf(a) &&
 					rank(p.level) > rank(a.level) &&
 					p.outcome !== 'pending' &&
+					p.outcome !== 'quiet' &&
 					!ended.has(p) &&
 					(p.alert_key === a.key ||
 						ofOneStretch(a) ||

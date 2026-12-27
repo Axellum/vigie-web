@@ -2332,6 +2332,21 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		}
 	);
 
+	it('of a flood kept by the quiet hours is told in the morning at the level it went down to', async () => {
+		await seed();
+		const flood = (key: string, level: 'YELLOW' | 'ORANGE') => ({
+			...until(24, key, level),
+			thread: 'w:FR:vigicrues:AG12'
+		});
+		for (const hour of [1, 4, 6]) await run(paris(hour), [flood('night:AG12~AG12', 'ORANGE')]);
+		await run(paris(6, 54), [flood('night:AG12~AG12', 'ORANGE')]);
+		expect(titles).toHaveLength(0);
+		await run(paris(7, 6), [flood('morning:AG12~AG12', 'YELLOW')]);
+		await run(paris(10), [flood('morning:AG12~AG12', 'YELLOW')]);
+		expect(titles).toHaveLength(1);
+		expect(titles[0]).toContain('Yellow');
+	});
+
 	it('of a flood that goes down and rises again leaves no "already in force" in the history', async () => {
 		const userId = await seed();
 		await sql`update users set quiet_hours = false`;
