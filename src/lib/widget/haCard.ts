@@ -2,8 +2,8 @@
 // Do not edit by hand (src/lib/widget/haCard.test.ts checks the copy against it).
 
 /** The card of vigie-api (`custom_components/vigie/frontend/vigie-card.js`) at this commit. */
-export const HA_CARD_COMMIT = 'b12245e06210e6cf6963867e5f3404adcc98005d';
+export const HA_CARD_COMMIT = '3af04563d8f4527811afe8f1144ee8f87b9c76f6';
 /** The SHA-256 of `static/ha-card/vigie-card.js`. */
-export const HA_CARD_SHA256 = 'bbdad0eedf4d04f205924780b544e1c2a3df1aa674770ca2aa532a052253b6cf';
+export const HA_CARD_SHA256 = 'd7c62d7df86a0af4bb1cb0eeaaf69ac698b20bdca6ffa22f7ffe60bc7d456691';
 /** Where the page loads it from; the digest in the query, so that a new copy is never served from an old cache. */
 export const HA_CARD_URL = `/ha-card/vigie-card.js?v=${HA_CARD_SHA256.slice(0, 12)}`;
