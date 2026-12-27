@@ -159,7 +159,7 @@
 		type Borders,
 		type Place
 	} from '#lib/near.js';
-	import { placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
+	import { noneHere, placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
 	import { untilPhrase, type OfficialState } from '#lib/sentence.js';
 	import { BordersAround } from '#lib/bordersAround.svelte.js';
 	import { cardWarnings, type CardWarnings } from '#lib/widget/homeCard.js';
@@ -1744,7 +1744,7 @@
 		else {
 			const states = townCountries.map((cc) => countries.get(cc)?.status);
 			if (states.includes('loading') || states.includes(undefined) || country === undefined) return null;
-			state = states.includes('error') || (country && unread(countries.get(country))) ? 'failed' : 'none';
+			state = states.includes('error') ? 'failed' : country ? noneHere(countries.get(country)) : 'none';
 		}
 		const credits = new Set(
 			townCountries.flatMap((cc) => {
@@ -1754,7 +1754,7 @@
 					: [];
 			})
 		);
-		const after = country && unread(countries.get(country)) ? 'failed' : 'none';
+		const after = country ? noneHere(countries.get(country)) : 'none';
 		return cardWarnings(state, here, lang, towns.now, [...credits].join(' · ') || null, after);
 	});
 	const cards = $derived(

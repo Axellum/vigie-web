@@ -197,7 +197,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val label = Words.hourCell(hours[c].weather, hours[c].timeUtc, off)
   // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
   if (hasWeather || seaRows || warningRows > 0 || shown == today)
-    Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it) }) {
+    Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), Vigil.rest(report), warningRows, now, off, far, hasWeather, it) }) {
       FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label) {
         onChoose(shown, start + it * 3600L)
       }
