@@ -193,8 +193,8 @@ object PhoneBells {
             "The Vigie server cannot take any more phones for now.",
           )
           429 -> Lang.pick(
-            "Trop d'essais d'un coup : réessayez dans une heure.",
-            "Too many attempts at once: try again in an hour.",
+            "Trop d'essais d'un coup : réessayez plus tard.",
+            "Too many attempts at once: try again later.",
           )
           404 -> Lang.pick(
             "Le serveur de Vigie n'envoie pas encore de notification.",

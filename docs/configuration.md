@@ -303,7 +303,8 @@ alert but the solar storms; the notification's text is the name of the place, an
 that moved or changed level is compared again without notifying, except the one the app says follows the phone and has
 moved (`moved: true`): what is in force at its new point is told once, less what the phone was told already or had in silence when the bell of that
 place was set. What was sent to a phone is erased after a day, and the warnings carried from the point it left a day after their end. One address
-may register 30 new phones an hour; `VIGIE_MAX_APP_DEVICES` caps them all. A phone the app has not shown for 60 days is forgotten with its places: the
+may register 30 new phones an hour (an IPv6 one counts by its /64), and 60 in 24 hours, 20 once half the places are taken, a phone
+removed giving its place back (an IPv6 one by its /56, and a whole /48 as three of them); `VIGIE_MAX_APP_DEVICES` caps them all. A phone the app has not shown for 60 days is forgotten with its places: the
 app sends its places again at least once a day.
 
 ### The app linked to an account
