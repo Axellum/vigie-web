@@ -2390,14 +2390,20 @@ export function getSargassum(): Promise<Cached<SargassumResponse | null>> {
 	);
 }
 
-/** The natural disasters recognised in the commune nearest one snapped position (France only). */
+/** The natural disasters recognised in the communes a place of the cell can be in (France only); the browser picks its own. */
 export function getCatNat(lat: number, lon: number): Promise<Cached<CatNatResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
 		`catnat:${cell.lat},${cell.lon}`,
 		TTL_S.catnat * 1000,
 		async () => {
-			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			// Eight decrees a commune: what the card lists; the counts are those of all.
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				...cellQuery,
+				limit: '8'
+			});
 			return catnatFromApi(await getJson(`/v1/history/catnat?${query}`, 15_000));
 		},
 		PAGE

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The natural disasters the French State recognised in the commune of a place (`GET /v1/history/catnat`, GASPAR):
-	// the count by kind, then the decrees, most recent first. History, not a warning; the commune is named, because the API
-	// matches the nearest commune centre to the rounded position.
+	// the count by kind, then the decrees, most recent first. History, not a warning; the commune is named, because it is
+	// the one whose centre is nearest to the place (`catnatOf`), not always the one it stands in.
 	import { catnatText, catnatTypeLabel, type CatNatResponse } from '#lib/catnat.js';
 	import { calendarDay, number } from '#lib/format.js';
 	import { colon, type Lang } from '#lib/i18n.js';
@@ -18,7 +18,7 @@
 	{#if c}
 		<p class="small">
 			{c.distanceKm != null && c.distanceKm >= 1
-				? catnatText(lang, 'communeNear', {
+				? catnatText(lang, value.ofPlace ? 'communeOfPlace' : 'communeNear', {
 						name: c.name,
 						department: c.department ?? '',
 						km: number(lang, c.distanceKm, 0)

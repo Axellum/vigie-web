@@ -1675,6 +1675,27 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	// No avalanche bulletin is asked in France.
 	await expect(row(page, 'avalanche')).toHaveCount(0);
 
+	// When the API gives the communes of the cell, the card is that of the commune nearest to the place, not to the rounded point.
+	await page.context().route(
+		(url) => url.pathname === '/data/catnat.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const own = { inseeCode: '2B096', name: 'Corte', department: '2B', distanceKm: null };
+			const { status, lastDecreeDate, byType, decrees } = json;
+			const of = { status, lastDecreeDate, byType, decrees };
+			const communes = [
+				{ ...of, lat: 42.25, lon: 9.18, commune: json.commune, total: 3 },
+				{ ...of, lat: 42.29, lon: 9.15, commune: own, total: 5 }
+			];
+			await route.fulfill({ response, json: { ...json, communes } });
+		}
+	);
+	await page.reload();
+	const its = await openRow(page, 'catnat');
+	await expect(its.getByText(/Commune la plus proche\s: Corte \(2B\), son centre à 2 km/)).toBeVisible();
+	await expect(page.getByText(/5 reconnues depuis 1982/)).toBeVisible();
+
 	// Davos: the SLF bulletin, in English.
 	await page.goto('/near?lang=en#46.8,9.85,50');
 	const bulletin = await openRow(page, 'avalanche');
