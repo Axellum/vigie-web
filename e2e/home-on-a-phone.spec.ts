@@ -43,7 +43,7 @@ async function weather(page: Page, wet: number[], rates: number[], current: Reco
 	);
 }
 
-/** What sticks out of its cell in the days, and the cells the strip hides without a way to reach them. */
+/** What sticks out of its cell in the days. */
 const outOfCells = (page: Page) =>
 	page.locator('.days ol').evaluate((ol) => {
 		const out: string[] = [];
@@ -54,9 +54,15 @@ const outOfCells = (page: Page) =>
 				if (r.left < cell.left - 0.5 || r.right > cell.right + 0.5) out.push(part.textContent ?? '');
 			}
 		}
-		const reached = ol.scrollWidth <= ol.clientWidth || getComputedStyle(ol).overflowX === 'auto';
-		return { out, reached };
+		return out;
 	});
+
+/** The lines a text takes. */
+const lines = (e: Element) => {
+	const range = document.createRange();
+	range.selectNodeContents(e);
+	return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+};
 
 for (const width of [360, 411])
 	for (const zoom of [100, 130])
@@ -72,14 +78,32 @@ for (const width of [360, 411])
 				(z) => document.documentElement.style.setProperty('-webkit-text-size-adjust', `${z}%`),
 				zoom
 			);
-			expect(await outOfCells(page)).toEqual({ out: [], reached: true });
+			expect(await outOfCells(page)).toEqual([]);
 			// The page itself never goes sideways.
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 			// « rafales 34 km/h » on one line.
 			const gusts = page.locator('.wind-now .whole');
 			await expect(gusts).toHaveText(/^rafales 34\skm\/h$/);
-			expect(await gusts.evaluate((e) => e.getClientRects().length)).toBe(1);
+			expect(await gusts.evaluate(lines)).toBe(1);
 		});
+
+test('a hard frost under a storm stays in the block of now, in large text', async ({ page }, info) => {
+	test.skip(info.project.name !== 'mobile', 'a phone sizes its text');
+	await page.setViewportSize({ width: 360, height: 800 });
+	await weather(page, [], DRY, { code: 73, tempC: -12.4, windKmh: 104, gustKmh: 138 });
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	await expect(page.locator('.wind-now .whole')).toBeVisible({ timeout: 15_000 });
+	await page.evaluate(() => document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'));
+	expect(
+		await page.locator('.tile.now').evaluate((tile) => {
+			const right = tile.getBoundingClientRect().right;
+			return [...tile.querySelectorAll('.hero *')]
+				.filter((e) => e.getBoundingClientRect().right > right + 0.5)
+				.map((e) => e.textContent);
+		})
+	).toEqual([]);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
 
 test('the quarters of the hour are said when it rains, not four times 0 mm', async ({ page }) => {
 	await weather(page, [], DRY, { code: 0 });

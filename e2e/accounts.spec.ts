@@ -580,16 +580,16 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// As the site always wrote it: °C and km/h.
 		await page.goto('/me');
-		await expect(page.getByText(/\d °C/).first()).toBeVisible({ timeout: 15_000 });
-		await expect(page.getByText(/\d km\/h/).first()).toBeVisible();
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\skm\/h/).first()).toBeVisible();
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 
 		// Settings: nothing changes until they are saved; then the cards, at once, and the site, in the language chosen.
 		await page.getByText('Réglages', { exact: true }).click();
 		await page.getByLabel('Température').selectOption('f');
 		await page.getByLabel('Vent').selectOption('kn');
 		await page.getByLabel('Langue').selectOption('en');
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 		// The page is not reloaded: the site's code changes its language (and fetches the English texts first).
 		await page.evaluate(() => ((window as unknown as { vigieStayed?: boolean }).vigieStayed = true));
 		await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
@@ -598,15 +598,15 @@ test('the units and the language are kept in the account, and the cards of the p
 		expect(await page.evaluate(() => (window as unknown as { vigieStayed?: boolean }).vigieStayed)).toBe(
 			true
 		);
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		// The first knots in the page may be a current in the sea details of a place, folded away: the one that is shown is meant.
 		await expect(
 			page
-				.getByText(/\d kn\b/)
+				.getByText(/\d\skn\b/)
 				.filter({ visible: true })
 				.first()
 		).toBeVisible();
-		await expect(page.getByText(/\d °C/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/)).toHaveCount(0);
 		expect((await cookieNames(context)).includes('vigie-lang')).toBe(true);
 
 		const [row] = await sql`select lang, prefs from users where id = ${user.id}`;
@@ -615,7 +615,7 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// Read again from the account: a new visit, with the cookie of the language gone, still in °F.
 		await page.reload();
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByLabel('Temperature')).toHaveValue('f');
 	} finally {
 		await sql.end();

@@ -899,8 +899,9 @@
 	.d .wind-now b {
 		font-size: 14px;
 	}
+	/* On the next line as a whole, and cut only where a line is too short for it. */
 	.whole {
-		white-space: nowrap;
+		display: inline-block;
 	}
 	.rain {
 		grid-area: rain;
@@ -1221,7 +1222,6 @@
 			grid-auto-columns: minmax(max-content, 1fr);
 			overflow-x: auto;
 			overscroll-behavior-x: contain;
-			scrollbar-width: none;
 			padding: 2px 0;
 		}
 		.days {
