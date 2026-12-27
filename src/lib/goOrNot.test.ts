@@ -49,7 +49,14 @@ const morning = at(8);
 describe('beachAnswer', () => {
 	it('says the whole day when nothing stands in it', () => {
 		const { answer, tomorrow } = beachAnswer(w(), 'none', [], false, morning);
-		expect(answer).toEqual({ kind: 'yes', from: at(10), to: at(20), rainAt: null, allDay: true });
+		expect(answer).toEqual({
+			kind: 'yes',
+			from: at(10),
+			to: at(20),
+			rainAt: null,
+			allDay: true,
+			cool: false
+		});
 		expect(tomorrow).toBe(false);
 	});
 	it('takes an hour off beside the rain, and says when the rain comes', () => {
@@ -59,7 +66,8 @@ describe('beachAnswer', () => {
 			from: at(10),
 			to: at(14),
 			rainAt: at(15),
-			allDay: false
+			allDay: false,
+			cool: false
 		});
 	});
 	it('says no without three dry hours in a row', () => {
@@ -109,6 +117,16 @@ describe('beachAnswer', () => {
 		});
 		expect(beachAnswer(winter, 'none', [], false, at(15) + 60).tomorrow).toBe(true);
 	});
+	it('says it is cool from the felt temperature of the good hours alone', () => {
+		const cool = (change: (h: number) => Partial<HourlyWeatherPoint>) =>
+			(beachAnswer(w(hours(change)), 'none', [], false, morning).answer as { cool?: boolean }).cool;
+		expect(cool(() => ({ feelsLikeC: 10 }))).toBe(true);
+		expect(cool((h) => ({ feelsLikeC: h === 15 ? 20 : 17 }))).toBe(false);
+		// The warm hour is a wet one, out of the window.
+		expect(cool((h) => (h >= 17 ? { feelsLikeC: 26, precipMm: 1 } : { feelsLikeC: 17 }))).toBe(true);
+		expect(cool(() => ({ feelsLikeC: null, tempC: 14 }))).toBe(true);
+		expect(cool(() => ({ feelsLikeC: null, tempC: null }))).toBe(false);
+	});
 	it('waits while it rains on the place', () => {
 		const raining = w(hours(), { rain: { wetNow: true } });
 		expect(beachAnswer(raining, 'none', [], false, at(12)).answer).toEqual({ kind: 'wait', minutes: null });
@@ -132,6 +150,7 @@ describe('tripAnswer', () => {
 			peakRainMmH: r,
 			peakGustKmh: 20,
 			hasHail: false,
+			peakHailKgM2: 0,
 			maxWarningLevel: null,
 			risk: 'calm' as const,
 			...more
@@ -155,7 +174,10 @@ describe('tripAnswer', () => {
 	});
 	it('puts a warning first, and says no for hail or violent gusts', () => {
 		expect(say(result([0, 0, 0, 0, 0, 0, 0]), [warning('ORANGE')], false).kind).toBe('warning');
-		expect(say(result([0, 0], { hasHail: true })).kind).toBe('no');
+		const hail = (kg: number) => ({ hasHail: true, peakHailKgM2: kg });
+		expect(say(result([0, 0], hail(8)))).toEqual({ kind: 'no', why: 'hail' });
+		expect(say(result([0, 0], hail(0.1)))).toEqual({ kind: 'dry' });
+		expect(say(result([4, 4, 3, 1, 0, 0, 0], hail(0.1)))).toEqual({ kind: 'wet' });
 		expect(say(result([0, 0], { peakGustKmh: 130 }))).toEqual({ kind: 'no', why: 'gusts' });
 	});
 });

@@ -59,7 +59,8 @@
 				what: tOr(lang, `phen.${a.warning.phenomenon ?? 'other'}`, a.warning.phenomenon ?? '')
 			});
 		if (a.kind === 'unknown') return tr(`go.unread.${a.what}` as Key);
-		if (a.kind === 'yes') return tr('go.window', { from: hour(a.from), to: hour(a.to) });
+		if (a.kind === 'yes')
+			return tr(a.cool ? 'go.windowCool' : 'go.window', { from: hour(a.from), to: hour(a.to) });
 		if (a.kind === 'wait') return a.minutes ? tr('go.minutes', { n: a.minutes }) : tr('go.shower');
 		if (a.kind === 'no') return tr(`go.why.${a.why}` as Key);
 		return a.kind === 'dry' ? tr('go.noRain') : null;

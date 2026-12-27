@@ -5,6 +5,7 @@
 //
 // The hour taken off beside a rain (`EDGE_H`) and the strict rule of the wait (`WAIT_*`) come from a replay of past days, on the rain
 // alone: the gusts, the storms and the warnings were not replayed.
+import { HAIL_SMALL_KG_M2 } from './gustHail';
 import { rank } from './levels';
 import { PROFILE_GUST_THRESHOLDS, type RouteProfile } from './route';
 import type { RouteWindowResult } from './routeWindow';
@@ -21,6 +22,8 @@ export const BEACH_MIN_H = 3;
 const EDGE_H = 1;
 const DRY_BELOW_MM = 0.1;
 const BEACH_GUST_KMH = 50;
+/** Under this at the warmest of the hours told good, as felt, the beach is said cool: the answer itself does not change. */
+const COOL_BELOW_C = 20;
 
 const ROAD_DRY_BELOW = 0.5;
 const WAIT_FROM = 2;
@@ -32,9 +35,9 @@ export type GoUnknown = 'warnings' | 'rain' | 'gusts';
 export type GoAnswer =
 	| { kind: 'warning'; warning: WarningSummary }
 	| { kind: 'unknown'; what: GoUnknown }
-	| { kind: 'yes'; from: number; to: number; rainAt: number | null; allDay: boolean }
+	| { kind: 'yes'; from: number; to: number; rainAt: number | null; allDay: boolean; cool: boolean }
 	| { kind: 'wait'; minutes: number | null }
-	| { kind: 'no'; why: 'rain' | 'storm' | 'gusts' }
+	| { kind: 'no'; why: 'rain' | 'storm' | 'gusts' | 'hail' }
 	/** A trip with rain on it that waiting does not clearly avoid: a fact, not an advice. */
 	| { kind: 'wet' }
 	| { kind: 'dry' };
@@ -126,12 +129,15 @@ export function beachAnswer(
 	if (!tomorrow && w.rain?.wetNow === true && hours[from].t - now <= HOUR)
 		return said({ kind: 'wait', minutes: null });
 	const rainAt = hours.find((h, i) => i >= to && wet(h))?.t ?? null;
+	// An hour without its temperature says nothing; with none at all, the word is left out.
+	const felt = hours.slice(from, to).flatMap((h) => h.feelsLikeC ?? h.tempC ?? []);
 	return said({
 		kind: 'yes',
 		from: hours[from].t,
 		to: start + to * HOUR,
 		rainAt,
-		allDay: from === 0 && to === hours.length
+		allDay: from === 0 && to === hours.length,
+		cool: felt.length > 0 && Math.max(...felt) < COOL_BELOW_C
 	});
 }
 
@@ -152,11 +158,14 @@ export function tripAnswer(
 	if (!warningsRead) return { kind: 'unknown', what: 'warnings' };
 	if (now.incomplete || now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
 	if (now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
-	if (now.hasHail) return { kind: 'no', why: 'storm' };
+	// Météo-France's threshold of small hail, as the alerts: the model gives a trace of it in many a plain shower.
+	if ((now.peakHailKgM2 ?? 0) >= HAIL_SMALL_KG_M2) return { kind: 'no', why: 'hail' };
 	if (now.peakGustKmh >= PROFILE_GUST_THRESHOLDS[profile].high) return { kind: 'no', why: 'gusts' };
 	if (now.peakRainMmH < ROAD_DRY_BELOW) return { kind: 'dry' };
 	// Only the steps of 5 minutes can tell a departure from the next one.
-	if (now.peakRainMmH >= WAIT_FROM && result.rainResolution === '5m') {
+	// A trace of hail weighs more than the rain in the score: the departures cannot be told apart by their rain.
+	const hailTrace = result.slots.some((s) => s.hasHail);
+	if (!hailTrace && now.peakRainMmH >= WAIT_FROM && result.rainResolution === '5m') {
 		const s = result.slots;
 		const left = (i: number) => (s[i] && !s[i].incomplete ? s[i].score / now.score : Infinity);
 		// As replayed: the best departure alone is looked at, with the ones beside it.

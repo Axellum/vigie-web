@@ -52,6 +52,8 @@ export interface RouteWindowSlot {
 	peakRainMmH: number | null;
 	peakGustKmh: number | null;
 	hasHail: boolean;
+	/** The strongest hail diagnostic met (kg/m²), null when none was read: `hasHail` is true for a trace of it. */
+	peakHailKgM2: number | null;
 	maxWarningLevel: Level | null;
 	risk: RouteRiskLevel;
 }
@@ -163,6 +165,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				peakRainMmH: null,
 				peakGustKmh: null,
 				hasHail: false,
+				peakHailKgM2: null,
 				maxWarningLevel: null,
 				risk: 'unknown'
 			})),
@@ -210,6 +213,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 		let peakRainMmH: number | null = null;
 		let peakGustKmh: number | null = null;
 		let hasHail = false;
+		let peakHailKgM2: number | null = null;
 		let maxWarn: Level | null = null;
 		let slotRisk: RouteRiskLevel = 'calm';
 
@@ -260,6 +264,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			if (gustKmh !== null) {
 				peakGustKmh = peakGustKmh === null ? gustKmh : Math.max(peakGustKmh, gustKmh);
 			}
+			if (hailKgM2 !== null) peakHailKgM2 = Math.max(peakHailKgM2 ?? 0, hailKgM2);
 			if (hailKgM2 !== null && hailKgM2 > 0) hasHail = true;
 
 			const sampleRisk = classifySampleRisk(
@@ -284,6 +289,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			peakRainMmH,
 			peakGustKmh,
 			hasHail,
+			peakHailKgM2,
 			maxWarningLevel: maxWarn,
 			risk: slotRisk
 		};
