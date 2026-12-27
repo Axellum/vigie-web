@@ -145,7 +145,7 @@ object WidgetModel {
           state = v.state,
           level = v.level,
           title = Vigil.levelTitle(v.level),
-          until = v.until?.let { Vigil.until(it, nowUtc, s.point.utcOffsetS) },
+          until = Vigil.moment(v, nowUtc, s.point.utcOffsetS),
           detail = v.labels.joinToString(" · "),
           more = v.more,
           ago = if (readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) ago(nowUtc - readUtc) else null,

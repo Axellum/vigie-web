@@ -77,6 +77,21 @@ class VigilTest {
   }
 
   @Test
+  fun `the banner says from when while the highest level is still to come`() {
+    fun said(vararg w: Vigilance) = Vigil.moment(Vigil.view(fixture("vigilances_ajaccio.json").copy(items = w.toList()), now), now, off)
+    val evening = 1795377600L // 21 h
+    val end = 1795446000L // tomorrow 16 h
+    assertEquals("dès 21${nb}h", said(warning("YELLOW", evening, end)))
+    assertEquals("dès demain 16${nb}h", said(warning("YELLOW", end, null)))
+    // One of the same level is in force: the banner says until when, as before.
+    assertEquals("jusqu'à demain 16${nb}h", said(warning("YELLOW", evening, end), warning("YELLOW", now - 3600, now + 3600, "rain")))
+    assertEquals("jusqu'à demain 16${nb}h", said(warning("YELLOW", null, end)))
+    // A lower level in force does not make the orange one start.
+    assertEquals("dès 21${nb}h", said(warning("ORANGE", evening, end), warning("YELLOW", now - 3600, end)))
+    assertNull(said(warning("YELLOW", null, null)))
+  }
+
+  @Test
   fun `a river in flood names the river and its distance, has no hours and no place on the frise`() {
     val view = Vigil.view(fixture("vigilances_montreuil.json"), now)
     assertEquals("ORANGE", view.level)

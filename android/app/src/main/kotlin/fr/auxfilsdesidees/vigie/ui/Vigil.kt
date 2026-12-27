@@ -30,9 +30,9 @@ object Vigil {
   /**
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
-   * come, the strongest first.
+   * come, the strongest first. [from]: when the first of the highest level starts, while none of them is in force yet.
    */
-  data class View(val state: State, val level: String?, val labels: List<String>, val until: Long?, val more: Int, val live: List<Vigilance>)
+  data class View(val state: State, val level: String?, val labels: List<String>, val until: Long?, val more: Int, val live: List<Vigilance>, val from: Long? = null)
 
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
   data class Report(val view: View, val status: Status, val expired: List<Vigilance>)
@@ -113,7 +113,8 @@ object Vigil {
     val highest = live.filter { rank(it.level) == top }
     val labels = highest.map(::bannerLabel).distinct()
     val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
-    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live)
+    val from = highest.map { it.onsetUtc ?: nowUtc }.min().takeIf { it > nowUtc }
+    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, from)
   }
 
   /**
@@ -253,6 +254,13 @@ object Vigil {
       else -> "${dateShort(key)} $clock"
     }
   }
+
+  /**
+   * When the warnings of [view] apply: « jusqu'à 13 h »; « dès 5 h » while none is in force yet, an end alone read as a warning
+   * under way. Null without a start to come nor an end.
+   */
+  fun moment(view: View, nowUtc: Long, offsetS: Int): String? =
+    view.from?.let { "${Lang.pick("dès", "from")} ${moment(it, nowUtc, offsetS)}" } ?: view.until?.let { until(it, nowUtc, offsetS) }
 
   /** « Depuis 17 h · jusqu'à demain 16 h », « Dès 20 h · … », « En cours, sans heure de fin » (a river section). */
   fun period(w: Vigilance, nowUtc: Long, offsetS: Int): String {
