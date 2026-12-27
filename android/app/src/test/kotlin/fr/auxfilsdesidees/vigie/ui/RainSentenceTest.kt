@@ -114,6 +114,13 @@ class RainSentenceTest {
   }
 
   @Test
+  fun `an old copy without a radar believes the quarter hours over the hour`() {
+    val p = point(case("it rains now, no radar is read and the quarter hours are dry: never dry"))
+    assertEquals("Pluie faible.", flat(PageWords.nextHours(p, ten)))
+    assertEquals("Sec ces 12 prochaines heures.", flat(PageWords.nextHours(p.copy(serverUtc = ten - 600), ten)))
+  }
+
+  @Test
   fun `a copy read just before the hour does not lend its rain to the dry hour that starts`() {
     val dry = point(case("the radar sees none, the hour forecast wet does not count"))
     val read = dry.copy(serverUtc = ten - 600, weatherCode = 61, hours = dry.hours.map { it.copy(rainMm = 0.0, weatherCode = 3) })

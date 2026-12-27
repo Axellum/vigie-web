@@ -134,8 +134,9 @@ object DetailsBoard {
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
-    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
+    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now.
+    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 0
+    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + late } ?: return null
     val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
     // The first hour with no rain given ends what is known: nothing is said past it.
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
@@ -164,14 +165,17 @@ object DetailsBoard {
   /**
    * The weather code to say rather than « sec »: that of now where it is drizzle, rain or snow and the hour has none of it (its amount
    * is written 0, or not given and no radar says dry), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the
-   * radar does not see stays unsaid. A copy read before the hour under way is read by that hour, never by the weather of its time.
+   * radar does not see stays unsaid; without a radar, the weather read now is said over a forecast dry. A copy read before the hour
+   * under way is read by that hour, never by the weather of its time.
    */
   private fun skyOverDry(p: PointNow, now: Long): Int? {
     val hour = HomeBoard.currentHours(p, now).firstOrNull()?.takeIf { it.timeUtc <= now }
-    val before = hour != null && p.serverUtc < hour.timeUtc
-    val code = (if (before || HomeBoard.nowcastStale(p, now)) hour?.weatherCode else p.weatherCode) ?: return null
+    val old = HomeBoard.nowcastStale(p, now) || (hour != null && p.serverUtc < hour.timeUtc)
+    val code = (if (old) hour?.weatherCode else p.weatherCode) ?: return null
     if (code < 51) return null
-    val none = hour?.rainMm?.let { it < 0.1 } ?: (HomeBoard.nowcastFirst(p, now) == null)
+    val mm = hour?.rainMm
+    val radar = HomeBoard.nowcastFirst(p, now) != null
+    val none = if (mm != null && mm < 0.1) true else !radar && (mm == null || !old)
     return code.takeIf { none || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
 
