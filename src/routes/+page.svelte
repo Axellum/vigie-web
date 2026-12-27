@@ -319,8 +319,8 @@
 		// The zones of the world (4 kB) come while MapLibre's code does.
 		import('#lib/data/visitor-zones.json').then(
 			(zones) => {
-				// Too late for a map already moved, once something is chosen on it, or after the page renewed itself in place.
-				if (greeting && !start && !mapView?.touched()) visitor = worldView(zone, language, zones.default);
+				// Too late for a map already moved, or once something is chosen on it.
+				if (greeting && !mapView?.touched()) visitor = worldView(zone, language, zones.default);
 			},
 			() => {}
 		);
@@ -2550,7 +2550,7 @@
 		<MapView
 			bind:this={mapView}
 			{lang}
-			frame={visitor?.box ?? null}
+			frame={start ? null : (visitor?.box ?? null)}
 			cover={welcomeCover}
 			{start}
 			hazards={othersBack ? [] : mapHazards}

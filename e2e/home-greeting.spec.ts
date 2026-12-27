@@ -68,6 +68,8 @@ test('its search opens a place, and its buttons take the clicks', async ({ page 
 	const field = card.getByRole('searchbox');
 	// The only search in view, reached by the shortcut too; that of the top bar comes back with the map (above).
 	await expect(page.locator('#place-search')).toBeHidden();
+	// The field is enabled once the page listens to the keyboard.
+	await expect(field).toBeEnabled();
 	await page.keyboard.press('Control+k');
 	await expect(field).toBeFocused();
 	await field.click();
