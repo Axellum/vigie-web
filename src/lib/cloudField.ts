@@ -6,8 +6,8 @@
 // picture.
 import { clock } from './format';
 import type { Box } from './geo';
-import { LOCALE } from '#lib/langRules.js';
-import { type Lang } from '#lib/i18n.js';
+import { LOCALE } from './langRules';
+import { type Lang } from './i18n';
 
 /** The three tiers of Météo-France: low below about 2 km, medium from 2 to 6 km, high above. */
 export type CloudTier = 'low' | 'medium' | 'high';

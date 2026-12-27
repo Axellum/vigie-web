@@ -4,8 +4,8 @@
 // The site shows the last half hour as a small card on the map: a button that plays the images, a slider, the legend.
 import { clock } from './format';
 import type { Box } from './geo';
-import { LOCALE } from '#lib/langRules.js';
-import { type Lang } from '#lib/i18n.js';
+import { LOCALE } from './langRules';
+import { type Lang } from './i18n';
 
 /** The images kept for the animation: the last 35 minutes (8 images, 5 minutes apart). The API lists more. */
 export const RADAR_FRAMES = 8;

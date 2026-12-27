@@ -24,9 +24,9 @@ const PLACE = ' ¦ ';
  * warnings, whose sense must never drift, what limits a warning or a forecast, and what the site says of personal data.
  */
 export const HELD = {
-	keys: /rivacy|isclaimer|^level\.(?!(likely|possible|unlikely|very_unlikely)$)|^short\.(RED|ORANGE|YELLOW|GREEN)$|^(RED|ORANGE|YELLOW|GREEN)$|^warn(Red|Orange|Yellow)|^routeAlert\.warning\./,
+	keys: /rivacy|isclaimer|^(locate|settings|home)Note$|\.homeNote$|\.browserHelp$|whatKept$|^account\.delete|^level\.(?!(likely|possible|unlikely|very_unlikely)$)|^short\.(RED|ORANGE|YELLOW|GREEN)$|^(RED|ORANGE|YELLOW|GREEN)$|^warn(Red|Orange|Yellow)|^routeAlert\.warning\./,
 	texts:
-		/\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i
+		/\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i
 };
 export const isHeld = (text) =>
 	(text.key !== undefined && HELD.keys.test(text.key)) || HELD.texts.test(text.en);
@@ -116,7 +116,9 @@ export function textsOf(file, source) {
 		const visit = (n) => {
 			if (ts.isObjectLiteralExpression(n)) {
 				const side = (k) => n.properties.find((p) => ts.isPropertyAssignment(p) && nameOf(p) === k);
-				if (side('fr') && side('en')) return sides(side('en').initializer, side('fr').initializer);
+				// (a table with every language, the names of the languages, is not a table of texts)
+				if (side('fr') && side('en') && !side('de'))
+					return sides(side('en').initializer, side('fr').initializer);
 			}
 			// `lang === 'fr' ? 'Pluie' : 'Rain'`, `if (lang !== 'fr') return \`…\``: English no translation can reach.
 			const test = ts.isConditionalExpression(n)

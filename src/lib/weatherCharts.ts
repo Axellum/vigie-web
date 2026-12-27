@@ -6,7 +6,7 @@ import { calendarDay } from './format';
 import { distanceKm, type Place } from './near';
 import type { AirHourlyPoint, HourlyWeatherPoint, PointWeather, PressureHistoryPoint } from './types';
 import type { WindMap } from './wind';
-import { type Lang } from '#lib/i18n.js';
+import { type Lang } from './i18n';
 
 export type WeatherChartTab = 'meteogram' | 'barometer' | 'uv' | 'air' | 'compare';
 

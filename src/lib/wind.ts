@@ -8,7 +8,7 @@ import { clock } from './format';
 import type { Box } from './geo';
 import type { SeaBuoy } from './sea/buoys';
 import type { WindUnit } from './sea/choice';
-import { type Lang } from '#lib/i18n.js';
+import { type Lang } from './i18n';
 
 export interface WindPoint {
 	id: string;
