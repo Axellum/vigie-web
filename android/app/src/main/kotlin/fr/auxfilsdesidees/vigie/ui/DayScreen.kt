@@ -153,7 +153,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(r.days, r.shown, r.today, r.daily, goTo)
   val sentence =
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
-    else Words.wholeDay(r.hours.map { it.weather }, r.off) ?: r.day?.let(Words::daySentence)
+    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day?.rainProbabilityPct) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
@@ -214,6 +214,7 @@ private class DayReading(
   val daily: Map<Long, Day>,
   val report: Vigil.Report,
   val warningRows: Int,
+  wallNowUtc: Long,
 ) {
   val off = p.utcOffsetS
   val isToday = shown == today
@@ -230,6 +231,11 @@ private class DayReading(
 
   // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
   val dayWind = if (isToday || Frise.windWhole(hours)) null else Words.dayWind(day, far = far || !hasWeather, hours = hours.map { it.weather })
+
+  // The rain the radar sees now, for the hour under way; what the hour chosen says of its rain with it, and whether the whole day is dry.
+  val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
+  val read = DayRain.read(hours[c], radar, p.weatherCode)
+  val dry = DayRain.dry(hours, day?.rainProbabilityPct.takeIf { !isToday }, seen = isToday && DayRain.seen(p, now, now, wallNowUtc) != null)
 }
 
 /** The [day] (null: today) of the place read hour by hour, with the hours of [spot]; [hourUtc] null: now for today, noon for another. */
@@ -263,7 +269,7 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, today, days, shown, start, Frise.cursor(shown, hourUtc, now, off), hours, daily, report, warningRows)
+  return DayReading(p, spot, followsSpots, now, today, days, shown, start, Frise.cursor(shown, hourUtc, now, off), hours, daily, report, warningRows, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
@@ -279,11 +285,11 @@ private fun goToDay(r: DayReading, onChoose: (Long, Long?) -> Unit): (Long) -> U
 private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Composable (@Composable (Modifier) -> Unit, @Composable () -> Unit) -> Unit) {
   if (r.dayWind != null && !r.far) Text(r.dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
   val at = r.hours[r.c]
-  val label = Words.hourCell(at.weather, at.timeUtc, r.off)
+  val label = Words.hourCell(r.read.weather, r.read.timeUtc, r.off)
   // A day with no hour at all has nothing to read by the hour.
   if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
-    held({ if (r.hasWeather || r.warningRows > 0) Readout(at, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it) }) {
-      FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label) {
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
+      FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label, dry = r.dry) {
         onChoose(r.shown, r.start + it * 3600L)
       }
     }

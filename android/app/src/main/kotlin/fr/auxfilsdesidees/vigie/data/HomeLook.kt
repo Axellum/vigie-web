@@ -356,13 +356,15 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
 
   /**
    * Keeps the blocks shown at [place] for it alone. What was changed from it just before was changed for every place: the others
-   * find back what they had. Nothing changed since it gave up its own ([share]): it finds them back.
+   * find back what they had, and those blocks go aside for them, should they be meant for every place after all. Nothing changed since
+   * it gave up its own ([share]): it finds them back.
    */
   fun keepOnlyAt(place: String) {
     val b = begun(place)
     val shown = shownAt(place).layout
     write(own.value + (place to if (b?.mine != null && shown == b.others) b.mine else shown))
     if (b == null) return
+    if (!state.value.layout.sameAs(b.others)) aside(ALL, state.value)
     set(state.value.with(b.others))
     keep(null)
   }
@@ -405,8 +407,9 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     fun now(place: String) = keys[place] ?: place
     // One that came to the point of a place gone brings its own.
     fun <T> follow(m: Map<String, T>) = m.filterKeys { it !in keys && it !in keys.values } + m.filterKeys(keys::containsKey).mapKeys { now(it.key) }
-    if (own.value.keys.any(keys::containsKey)) write(follow(own.value))
-    if (taken.value.keys.any(keys::containsKey)) aside(follow(taken.value))
+    val touched = keys.keys + keys.values
+    if (own.value.keys.any { it in touched }) write(follow(own.value))
+    if (taken.value.keys.any { it in touched }) aside(follow(taken.value))
     before?.takeIf { it.place in keys }?.let { keep(Before(now(it.place), it.others, it.mine, it.ms)) }
   }
 

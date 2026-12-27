@@ -203,6 +203,30 @@ class HomeLookTest {
   }
 
   @Test
+  fun `the switch turned on by mistake, or on purpose, leaves the blocks arranged for every place within reach`() {
+    val kv = Memory()
+    val mine = HomeLook().move(0, 3)
+    store(kv).arrange("a", mine.layout)
+    store(kv).keepOnlyAt("a")
+    // The other places are as before, with a way back to what they just had.
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(store(kv).at("b")))
+    assertTrue(mine.layout.sameAs(store(kv).back("b")!!))
+    store(kv).share("a")
+    assertTrue(mine.layout.sameAs(store(kv).back("a")!!))
+    store(kv).takeBack("a")
+    assertEquals(listOf(mine.drawn, mine.drawn), listOf("a", "b").map { store(kv).at(it).drawn })
+  }
+
+  @Test
+  fun `a place that comes to the point of one gone does not take its blocks`() {
+    val kv = Memory()
+    store(kv).keepOnlyAt("b")
+    store(kv).start("b", HomeTemplate.Surf)
+    store(kv).moved(mapOf("a" to "b"))
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(store(kv).at("b")))
+  }
+
+  @Test
   fun `the blocks of a place follow it to its new point, two that swap theirs included`() {
     val kv = Memory()
     store(kv).keepOnlyAt("a")

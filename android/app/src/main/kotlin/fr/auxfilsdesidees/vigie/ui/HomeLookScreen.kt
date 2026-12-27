@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ import fr.auxfilsdesidees.vigie.data.HomeLayout
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.HomeTemplate
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
@@ -143,6 +146,10 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   if (rest.isNotEmpty()) {
     if (!adding) AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
     else {
+      // Asked here too: a place with beaches followed asks for no catalogue of its own.
+      val areas = place?.let { NearbyReader.areas(nearby.baseUrl, it.place.lat, it.place.lon) }
+      LaunchedEffect(areas) { if (areas != null) nearby.ask(areas, 24 * 60 * 60L, NearbyParser::areas) }
+      val reads by nearby.reads.collectAsStateWithLifecycle()
       val area = place?.let { skiAreaOf(it, nearby) }
       BlockFamily.entries.forEach { f ->
         val blocks = rest.filter { it.family == f }
@@ -153,7 +160,7 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
           when {
             place == null -> null
             (f == BlockFamily.Sea || f == BlockFamily.Surf) && place.spots.isEmpty() -> stringResource(R.string.home_no_beach)
-            f == BlockFamily.Mountain && area == null -> stringResource(R.string.home_no_area)
+            f == BlockFamily.Mountain && area == null && reads[areas?.first]?.known == true -> stringResource(R.string.home_no_area)
             else -> null
           }
         Glass(padding = 8.dp) {

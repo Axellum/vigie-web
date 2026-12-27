@@ -2021,6 +2021,7 @@ export default {
 	'day.now': 'maintenant',
 	'day.in': 'dans {n} h',
 	'day.dry': 'sec',
+	'day.wetChance': 'pluie {v}',
 	'day.chance': 'chance {v}',
 	'day.noHour': 'Pas de prévision à cette heure',
 	'day.noHours': 'Pas d’heure par heure si loin.',

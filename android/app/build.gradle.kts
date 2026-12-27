@@ -164,6 +164,8 @@ kotlin {
  * GridNodesTest reads that very file, never a copy, and runs again when it changes.
  */
 val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
+/** The cases of the rain shared with the site, the API and the card: RainWordTest reads that very file. */
+val rainWord: File = rootProject.file("../e2e/fixtures/rain-word.json")
 val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-regions.json")
 
 /**
@@ -176,6 +178,7 @@ val localesConfig: File = strings.resolve("xml/locales_config.xml")
 tasks.withType<Test>().configureEach {
   inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
+  inputs.file(rainWord).withPropertyName("rainWord").withPathSensitivity(PathSensitivity.NONE)
   inputs.file(siteAvalancheRegions).withPropertyName("siteAvalancheRegions").withPathSensitivity(PathSensitivity.NONE)
   inputs.files(strings.resolve("values/strings.xml"), strings.resolve("values-en/strings.xml"), localesConfig)
     .withPropertyName("strings").withPathSensitivity(PathSensitivity.RELATIVE)

@@ -140,3 +140,34 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 	await page.getByRole('slider', { name: 'Heure choisie' }).press('ArrowRight');
 	await expect(read).not.toContainText('31°');
 });
+
+test('an hour is said dry only without an amount and under one chance in two', async ({ page }) => {
+	// The next three hours: likely without an amount, dry, and drops too small for a tenth of a millimetre.
+	const next = [
+		{ precipMm: 0, precipProbPct: 77 },
+		{ precipMm: 0, precipProbPct: 20 },
+		{ precipMm: 0.07, precipProbPct: 20 }
+	];
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const now = Date.now() / 1000;
+			const under = json.hourly.findIndex((h: { t: number }) => h.t <= now && now < h.t + 3600);
+			next.forEach((over, k) => Object.assign(json.hourly[under + 1 + k], over, { weatherCode: 3 }));
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const read = page.getByTestId('day-hour');
+	const strip = page.getByRole('slider', { name: 'Heure choisie' });
+	await expect(read).toContainText('maintenant');
+	await strip.press('ArrowRight');
+	await expect(read).toContainText(/0\smm.*chance 77\s%/s);
+	await expect(read).not.toContainText('sec');
+	for (let k = 0; k < 2; k++) {
+		await strip.press('ArrowRight');
+		await expect(read).toContainText(/sec.*chance 20\s%/s);
+	}
+});

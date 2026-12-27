@@ -138,32 +138,32 @@ describe('the place in one sentence', () => {
 	it('adds what the profile looks at, after the weather', () => {
 		expect(placeSentence(input({ weather }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 2,6 m, 13 s, de nord-ouest.',
-			'Couvert, 13 °C.'
+			'Vagues de 2,6\u00a0m, 13 s, de nord-ouest.',
+			'Couvert, 13\u00a0°C.'
 		]);
 		expect(placeSentence(input({ profile: 'surf', weather }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 2,6 m, 13 s, de nord-ouest.',
-			'Couvert, 13 °C.',
-			"Vent 10 km/h d'est."
+			'Vagues de 2,6\u00a0m, 13 s, de nord-ouest.',
+			'Couvert, 13\u00a0°C.',
+			"Vent 10\u00a0km/h d'est."
 		]);
 		expect(placeSentence(input({ profile: 'sky', weather: { ...weather, marine: null } }))).toEqual([
 			"Rien d'officiel ici.",
 			'Activité géomagnétique\u00a0: indice Kp 1,3 (G0).',
-			'Couvert, 13 °C.'
+			'Couvert, 13\u00a0°C.'
 		]);
 		expect(
 			placeSentence(input({ lang: 'en', profile: 'allergy', weather: { ...weather, marine: null } }))
-		).toEqual(['No official warning here.', 'Air quality: European index 22.', 'Overcast, 13 °C.']);
+		).toEqual(['No official warning here.', 'Air quality: European index 22.', 'Overcast, 13\u00a0°C.']);
 	});
 
 	it('writes the figures in the units chosen, the same sentence otherwise', () => {
 		const units = { temperature: 'f', wind: 'kn', height: 'ft' } as const;
 		expect(placeSentence(input({ profile: 'surf', weather, units }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 8,6 ft, 13 s, de nord-ouest.',
-			'Couvert, 55 °F.',
-			"Vent 5 nœuds d'est."
+			'Vagues de 8,6\u00a0ft, 13 s, de nord-ouest.',
+			'Couvert, 55\u00a0°F.',
+			"Vent 5\u00a0nœuds d'est."
 		]);
 	});
 });

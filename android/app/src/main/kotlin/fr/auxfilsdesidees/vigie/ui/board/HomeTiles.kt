@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
 import kotlin.math.abs
 
 /**
@@ -37,6 +38,10 @@ internal object HomeTiles {
 
   /** The tile of [b] before its figures: being read, or not read ([failed]). */
   fun waiting(b: HomeBlock, failed: Boolean): Tile = Tile(title(b), if (failed) "—" else "…", if (failed) listOf(Lang.pick("non lu pour le moment", "not read for now")) else emptyList())
+
+  /** [t], from what was read at [readUtc]: with the time of that read in the place of its second line when it is old and could not be read again ([failed]), as the Mer page says it. */
+  fun aged(t: Tile, readUtc: Long, failed: Boolean, now: Long, offsetS: Int): Tile =
+    if (!failed || now - readUtc < Words.OLD_READ_S) t else t.copy(lines = t.lines.take(1) + (Lang.pick("données ", "data ") + Words.readTime(readUtc, now, offsetS)))
 
   /** The next low or high water, the one after it and the coefficient; null without a tide. */
   fun tide(b: Beach, now: Long, offsetS: Int): Tile? {

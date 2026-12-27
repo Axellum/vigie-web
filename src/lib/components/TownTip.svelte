@@ -25,7 +25,8 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { fmt, hourLabel, iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, wetDay } from '#lib/widget/stripTones.js';
+	import { dayRainTone, saidDry, stripTone, wetDay } from '#lib/widget/stripTones.js';
+	import { percent } from '#lib/format.js';
 	import { dayWord, widgetText } from '#lib/widget/text.js';
 	import type { TownPlaceKind } from '#lib/townPlaces.js';
 
@@ -200,7 +201,13 @@
 			{#if today.rainMm != null}<span
 					class="mmd"
 					style:color={wetDay(today.rainMm) ? dayRainTone(tone, today.rainPeakMmH) : undefined}
-					>{wetDay(today.rainMm) ? `${fmt(lang, today.rainMm, 1)} mm` : tr('towns.dry')}</span
+					>{wetDay(today.rainMm)
+						? `${fmt(lang, today.rainMm, 1)} mm`
+						: today.snowfallCm
+							? `❄ ${fmt(lang, today.snowfallCm, 1)} cm`
+							: saidDry(today.rainMm, today.rainProbabilityPct)
+								? tr('towns.dry')
+								: tr('day.wetChance', { v: percent(lang, today.rainProbabilityPct) })}</span
 				>{/if}
 		</div>
 	{/if}
