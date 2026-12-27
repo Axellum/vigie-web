@@ -697,6 +697,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.now': 'Now: {line}',
 	'mountain.feels': 'feels {v}',
 	'mountain.weatherNone': 'The weather of the valley is not available at the moment.',
+	'mountain.daysAt': 'Next days · at {alt}',
 	'mountain.neighbours': 'Neighbouring areas',
 	'mountain.neighboursNote': 'model snow, foot → top',
 	'mountain.failed': 'The snow of the ski areas is not available at the moment.',

@@ -190,3 +190,19 @@ test('the list of the ski areas keeps its place after "skip to content", and its
 	await expect(orders).toHaveText(['Près de votre lieu', 'Le plus de neige', 'A à Z']);
 	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a weather read far above the foot of the area says its altitude, not "vallée"', async ({ page }) => {
+	await at(page);
+	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), elevationM: 2492 } });
+		}
+	);
+	await page.goto(`${AREA}?lang=fr`);
+	const days = page.locator('section.valley');
+	await expect(days.getByRole('heading', { level: 2 })).toHaveText(n('Prochains jours · à 2 490 m'));
+	await expect(days.locator('.days li')).toHaveCount(5);
+});

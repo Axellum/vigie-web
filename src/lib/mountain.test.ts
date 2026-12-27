@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AvalancheBulletin, AvalanchesResponse } from './avalanches';
 import {
+	aboveValley,
 	bulletinState,
 	dangerSplit,
 	distanceKm,
@@ -281,5 +282,19 @@ describe('the state of the bulletin', () => {
 		expect(sameMassif('Haute-Maurienne', 'Haute Maurienne')).toBe(true);
 		expect(sameMassif('Belledonne', 'Bélledonne')).toBe(true);
 		expect(sameMassif('Mont-Blanc', 'Aravis')).toBe(false);
+	});
+});
+
+describe('the altitude of the weather of an area', () => {
+	it('is told when the grid point stands far above the foot of the area', () => {
+		expect(aboveValley(1030, 2492)).toBe(2490);
+		expect(aboveValley(1242, 1543)).toBe(1540);
+	});
+	it('is that of the valley near the foot or below it, and nothing is said without both', () => {
+		expect(aboveValley(1242, 1542)).toBeNull();
+		expect(aboveValley(1242, 900)).toBeNull();
+		expect(aboveValley(null, 2492)).toBeNull();
+		expect(aboveValley(1030, null)).toBeNull();
+		expect(aboveValley(1030, undefined)).toBeNull();
 	});
 });
