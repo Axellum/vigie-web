@@ -1395,6 +1395,11 @@
 				topWeather: topRes.status === 'fulfilled' ? topRes.value : null,
 				footWeather: footRes.status === 'fulfilled' ? footRes.value : null
 			};
+			// The panel first, painted, then the relief: on a slow machine the drawing of the relief holds everything else back.
+			await lazy.skiPistesPanel.load();
+			await tick();
+			await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+			if (controller.signal.aborted) return;
 			skiTerrain3d = true;
 		} catch (e) {
 			if ((e as { name?: string })?.name === 'AbortError') return;

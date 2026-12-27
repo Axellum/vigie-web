@@ -88,7 +88,8 @@ async function clickSkiPin(page: Page, id: string, lon: number, lat: number): Pr
 test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain toggle, and theme switch', async ({
 	page
 }) => {
-	test.slow();
+	// Without a graphics card, every step on the relief takes seconds.
+	test.setTimeout(300_000);
 	const errors = collectErrors(page);
 	const requests: string[] = [];
 	page.on('request', (req) => requests.push(req.url()));
@@ -129,7 +130,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 		})
 	);
 	await clickSkiPin(page, 'ski-zermatt-ch01', 7.7491, 46.0207);
-	await expect(page.getByTestId('ski-card')).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByTestId('ski-card')).toBeVisible({ timeout: 40_000 });
 	await expect(page.getByTestId('ski-open-pistes-btn')).toHaveCount(0);
 
 	// Pilot resort (Tignes - Val d'Isère) shows the pistes button and opens the pistes panel.
@@ -142,7 +143,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	);
 	await clickSkiPin(page, 'ski-tignes-val-d-isere-7747', 6.9188, 45.458);
 	const openBtn = page.getByTestId('ski-open-pistes-btn');
-	await expect(openBtn).toBeVisible({ timeout: 10_000 });
+	await expect(openBtn).toBeVisible({ timeout: 40_000 });
 
 	const areaRes = page.waitForResponse(
 		(r) => r.url().includes('/data/ski/pistes/ski-tignes-val-d-isere-7747.json') && r.status() === 200
@@ -167,7 +168,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 						m.queryRenderedFeatures(undefined, { layers: ['ski-pistes-line'] }).length > 0
 					);
 				}),
-			{ timeout: 15_000 }
+			{ timeout: 40_000 }
 		)
 		.toBe(true);
 
@@ -197,10 +198,10 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 					const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
 					return m.getTerrain()?.source ?? null;
 				}),
-			{ timeout: 10_000 }
+			{ timeout: 40_000 }
 		)
 		.toBe('ign-rge-alti-dem');
-	await expect.poll(() => bilRequests, { timeout: 15_000 }).toBeGreaterThan(0);
+	await expect.poll(() => bilRequests, { timeout: 40_000 }).toBeGreaterThan(0);
 
 	// Switch to Dark theme and ensure ski-pistes-line survives.
 	await page.emulateMedia({ colorScheme: 'dark' });
@@ -211,7 +212,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 					const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
 					return Boolean(m.getLayer('ski-pistes-line'));
 				}),
-			{ timeout: 15_000 }
+			{ timeout: 40_000 }
 		)
 		.toBe(true);
 
@@ -220,7 +221,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await expect
 		.poll(
 			() => page.evaluate(() => (window as unknown as { vigieMap: VigieMapLike }).vigieMap.getTerrain()),
-			{ timeout: 10_000 }
+			{ timeout: 40_000 }
 		)
 		.toBeNull();
 	await page.getByTestId('ski-pistes-close').click();
