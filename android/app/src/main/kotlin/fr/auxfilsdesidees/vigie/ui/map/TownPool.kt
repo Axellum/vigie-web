@@ -143,9 +143,12 @@ internal class TownPool {
     var again = still
     for (t in ranked) {
       val id = t.town.id
-      val place = t.town.kind != TownKind.Town
+      val kept = t.town.kept != null
+      val place = t.town.kind != TownKind.Town && !kept
       val fits =
         if (id in shown) t.fits(zoom) || t.fits(zoom + STAYS) || (!place && !whole && zoom < t.known.from)
+        // A followed place is there from the first zoom, but for another beside it.
+        else if (kept) t.fits(zoom + 0.01)
         // A zoom asked is reached to a hair.
         else t.fits(zoom + 0.01) && (!away || t.fits(zoom - 1.5)) && (id !in gone || (!place && zoom > gone.getValue(id) + BACK))
       if (!fits) {
@@ -244,7 +247,7 @@ internal class TownPool {
       fun wait(t: Ranked, step: Int) {
         if (step < steps.size) steps[step] += t
       }
-      val (towns, places) = all.partition { it.town.kind == TownKind.Town }
+      val (towns, places) = all.partition { it.town.kind == TownKind.Town || it.town.kept != null }
       for (t in towns) wait(t, ceil(t.known.from * STEP).toInt())
       for (i in steps.indices) {
         val zoom = i.toDouble() / STEP

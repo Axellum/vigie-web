@@ -348,7 +348,7 @@ fun SeaMapScreen(
       }
       is MapLayers.Pick.Followed ->
         choices.places.firstOrNull { it.key == pick.key }?.let {
-          viewModel.open(viewModel.followedSheet(it.place))
+          viewModel.open(viewModel.followedSheet(it))
           reveal(m, at, it.place.lat, it.place.lon)
         }
       is MapLayers.Pick.Town -> {
@@ -525,7 +525,11 @@ fun SeaMapScreen(
       if (ui.pins.isNotEmpty()) timing.mark("pins shown")
     }
   }
-  LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
+  // A followed place is a pill among the towns', and has its label while it has none (KeptPills).
+  val marked = if (alone) emptyList() else followedPlaces
+  LaunchedEffect(marked) { viewModel.townWeather.followed.value = marked }
+  val labelled = remember(marked, towns) { KeptPills.labelled(marked, towns) }
+  LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
   // layer turned on over a trip, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
@@ -1249,17 +1253,17 @@ private fun SheetView(
           if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
-          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea }
+          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
           if (beachSpot != null) {
             SheetButton(R.drawable.ic_waves, stringResource(R.string.map_go_beach), filled = false, Modifier.fillMaxWidth()) {
               viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot))
             }
           } else if (skiId != null) {
             SheetButton(R.drawable.ic_mountain, stringResource(R.string.map_go_mountain), filled = false, Modifier.fillMaxWidth()) {
-              viewModel.openSkiArea(skiId, sheet.place)
+              viewModel.openSkiArea(skiId, sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place)
             }
           }
-          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, marks, nearby)
+          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place, marks, nearby)
           skiId?.let { NearbyBoard.snowAtTop(marks.snowOf(it)?.topCm, marks.snowDay) }?.let { Text(it, color = VigieColors.Text, fontSize = 15.sp) }
           TownBody(sheet.place, viewModel)
         }
