@@ -71,6 +71,9 @@
 			.sort((a, b) => (b.gap ?? 0) - (a.gap ?? 0) || a.name.localeCompare(b.name, lang))
 	);
 	const linked = $derived(data.health ? data.health.agencies.filter((a) => !a.read) : []);
+	/** The rank of a level, written in its mark: four discs told apart by their colour alone say nothing to a reader who is colour-blind. */
+	const RANKS: Record<string, string> = { GREEN: '1', YELLOW: '2', ORANGE: '3', RED: '4' };
+	const rank = (level: string | null) => (level && RANKS[level]) || '–';
 	const levelWord = (id: string, level: string | null) => {
 		const m = read.find((x) => x.id === id);
 		const item = m && level ? legend(lang, m).find((l) => l.level === level) : null;
@@ -121,12 +124,16 @@
 			<ul class="legend">
 				{#each legend(lang, ministry) as item (item.level)}
 					<li>
-						<span class="swatch sev-{item.level}"></span>
+						<span class="swatch sev-{item.level}" aria-hidden="true">{rank(item.level)}</span>
 						<span lang={item.language}>{item.text}</span>
 						{#if item.ours}<span class="muted small">({travel(lang, 'oursLabel')})</span>{/if}
 					</li>
 				{/each}
-				<li><span class="swatch sev-NONE"></span><span>{t(lang, 'level.none')}</span></li>
+				<li>
+					<span class="swatch sev-NONE" aria-hidden="true">{rank(null)}</span><span
+						>{t(lang, 'level.none')}</span
+					>
+				</li>
 			</ul>
 			<p class="muted small">{travel(lang, 'mapNote')}</p>
 		</section>
@@ -177,8 +184,8 @@
 									class="dot sev-{level ?? 'NONE'}"
 									role="img"
 									title={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-									aria-label={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-								></span></span
+									aria-label={`${shortName(m.id)} : ${levelWord(m.id, level)}`}>{rank(level)}</span
+								></span
 							>
 						{/each}
 					</div>
@@ -302,9 +309,30 @@
 		align-items: center;
 		gap: 6px;
 	}
+	.swatch,
+	.dot {
+		display: inline-grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		font-family: var(--font-data);
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1;
+		color: var(--on-sev);
+	}
+	.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.sev-GREEN,
+	.sev-ORANGE {
+		color: var(--on-orange);
+	}
+	.sev-NONE {
+		--c: transparent;
+		color: var(--muted);
+	}
 	.swatch {
-		width: 14px;
-		height: 14px;
 		border-radius: 3px;
 		background: var(--c);
 		flex: none;
@@ -359,9 +387,6 @@
 		text-align: center;
 	}
 	.dot {
-		display: inline-block;
-		width: 14px;
-		height: 14px;
 		border-radius: 50%;
 		background: var(--c);
 	}
