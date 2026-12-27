@@ -260,7 +260,8 @@ private fun DrawScope.drawScene(m: SeaScene.Drawn, phase: Float, run: SeaScene.R
   if (m.dark > 0f) drawRect(p.skyNight, Offset.Zero, sky, alpha = m.dark)
   if (m.deep > 0f) drawRect(p.skyDeep, Offset.Zero, sky, alpha = m.deep)
   val dry = m.clear * (1 - m.rain) * (1 - m.snow)
-  val day = dry * if (m.sun == null) 1 - m.dark else 1f
+  // A sun under the horizon goes out behind the hills: none is seen before its rise.
+  val day = dry * (m.sun?.let { (1 + it.high / 0.06f).coerceIn(0f, 1f) } ?: (1 - m.dark))
   if (day > 0f) {
     val at = m.sun?.let(::aloft) ?: Offset(590f, 64f)
     drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f * day), 44f, at)
