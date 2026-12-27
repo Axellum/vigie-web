@@ -401,16 +401,23 @@ object HomeBoard {
   /** One slot of the rain to come: [wet], its kind in the words of AROME-PI when known, its rate in mm/h when known. */
   data class Slot(val from: Long, val to: Long, val wet: Boolean, val r: Double?, val kind: String? = null)
 
-  /** The rain from now on: the nowcast, then AROME-PI by 15 minutes, then the hours; each only after the one before. */
+  /** The rain from now on: the nowcast, then AROME-PI by 15 minutes, then the hours; each only where the one before says nothing. */
   fun rainSlots(p: PointNow, now: Long): List<Slot> {
     val out = ArrayList<Slot>()
-    var end = now
+    // Only the time no finer source has said: past the last one, and the holes between two, never before the first.
     fun push(from: Long, to: Long, wet: Boolean, r: Double?, kind: String?) {
-      if (to <= end) return
-      out += Slot(maxOf(from, end), to, wet, r, kind)
-      end = to
+      var at = maxOf(from, out.firstOrNull()?.from ?: now)
+      for (s in out.toList()) {
+        if (s.to <= at) continue
+        if (s.from >= to) break
+        if (s.from > at) out += Slot(at, s.from, wet, r, kind)
+        at = s.to
+      }
+      if (to > at) out += Slot(at, to, wet, r, kind)
+      out.sortBy { it.from }
     }
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, null)
+    // The radar says that it falls, not what: snow and freezing rain are those of the moment; the rest is rain.
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, if (b.r > 0) kindAt(p, now, maxOf(b.at, now)).takeIf { it in SNOWY || it == "freezing" } ?: "rain" else null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, rainsAt(s), s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })
@@ -848,8 +855,8 @@ object HomeBoard {
         name = if (day == today) todayShort() else "${dayName(day)} ${dayOfMonth(day)}",
         nameShort = if (day == today) todayShort() else dayName(day),
         kind = wmoKind(d.code),
-        tmax = d.tmaxC!!,
-        tmin = d.tminC!!,
+        tmax = d.highC!!,
+        tmin = d.lowC!!,
         rainMm = d.rainMm,
         chance = d.rainProbabilityPct,
         windMax = d.windMaxKmh,
@@ -1525,8 +1532,35 @@ object HomeBoard {
 
   fun wetDay(mm: Double?): Boolean = mm != null && mm >= WET_DAY_MM
 
-  /** The text of the rain of a day whose hours are not known (it never looks dry): « 3,5 mm », « sec » under 0.5 mm; null without its amount. */
-  fun dayRainText(mm: Double?): String? = mm?.let { if (wetDay(it)) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else dryWord() }
+  /** The amount from which an hour is said to have rain, mm. */
+  const val WET_HOUR_MM = 0.1
+
+  /** From this chance of rain (%), rain is the likelier of the two: neither an hour nor a day is said dry. */
+  const val LIKELY_PCT = 50.0
+
+  /** What is said of the rain of an hour or of a day: its amount, that it rains, its chance alone, or that it is dry. */
+  enum class RainWord { Amount, Raining, Chance, Dry }
+
+  /**
+   * What an hour says of its rain, the one rule of the site, the app and the card (`e2e/fixtures/rain-word.json`): dry only under
+   * [WET_HOUR_MM] and under [LIKELY_PCT]. [measured]: the radar sees rain now, in this hour; it goes before a dry forecast. Null: unknown.
+   */
+  fun hourRain(mm: Double?, chance: Double?, measured: Boolean = false): RainWord? =
+    if (mm != null && mm >= WET_HOUR_MM) RainWord.Amount else if (measured) RainWord.Raining else mm?.let { dryOrChance(chance) }
+
+  /** What a day says of its rain, by the same rule from [WET_DAY_MM]. */
+  fun dayRain(mm: Double?, chance: Double?): RainWord? = if (wetDay(mm)) RainWord.Amount else mm?.let { dryOrChance(chance) }
+
+  private fun dryOrChance(chance: Double?) = if (chance != null && chance >= LIKELY_PCT) RainWord.Chance else RainWord.Dry
+
+  /** The text of the rain of a day whose hours are not known: « 3,5 mm », « sec », or its [chance] alone (« 98 % »); null without its amount. */
+  fun dayRainText(mm: Double?, chance: Double?): String? =
+    when (dayRain(mm, chance)) {
+      null -> null
+      RainWord.Amount -> "${if (mm!! < 1) fmt(mm, 1) else fmt(mm)}${NBSP}mm"
+      RainWord.Chance -> "${fmt(chance!!)}$NBSP%"
+      else -> dryWord()
+    }
 
   /** « sec », « dry »: a day or a column without rain. */
   fun dryWord(): String = Lang.pick("sec", "dry")

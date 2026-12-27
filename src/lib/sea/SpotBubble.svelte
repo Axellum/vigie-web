@@ -51,7 +51,7 @@
 	import type { SeaPlaceList } from './places.js';
 	import { placesText } from './places-text.js';
 	import SpotFrieze from './SpotFrieze.svelte';
-	import { spotDetailUrl, spotSitesUrl, spotTideAt, spotWeatherUrl } from './spotRequests.js';
+	import { spotDetailUrl, spotSitesUrl, spotWeatherUrl } from './spotRequests.js';
 	import { seaText } from './text.js';
 	import { KMH_PER_KN, windText as windInUnit } from './units.js';
 
@@ -148,7 +148,7 @@
 		}
 	}
 	const tide = new TideAt();
-	const tideAt = $derived(spotTideAt(spot));
+	const tideAt = $derived({ spot: spot.id });
 	$effect(() => {
 		const at = tideAt;
 		untrack(() => tide.follow(at));

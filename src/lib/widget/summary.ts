@@ -71,7 +71,8 @@ export function widgetSummary(input: {
 			(vigilance == null || vigilance.state !== 'loading') && !input.weatherLoading && !input.spotLoading,
 		name: input.name,
 		vigilance: vigilance && {
-			state: vigilance.state,
+			// The app has no words for warnings without an area: "not read" is what the page says of them too.
+			state: vigilance.state === 'unplaced' ? 'failed' : vigilance.state,
 			level: vigilance.level,
 			labels: vigilance.labels,
 			until: vigilance.until,

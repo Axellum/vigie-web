@@ -244,7 +244,7 @@
 		<dl class="small">
 			{#each rules as r (r.key)}
 				<dt>{t(`rule_${r.key}`)}</dt>
-				<dd lang={lang === 'fr' && r.text !== v.rules[r.key] ? 'fr' : 'en'}>{r.text}</dd>
+				<dd lang={r.text !== v.rules[r.key] ? lang : 'en'}>{r.text}</dd>
 			{/each}
 		</dl>
 		{#if v.limits}
@@ -260,7 +260,7 @@
 	}
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 		gap: 10px;
 		margin: 10px 0;
 	}
@@ -286,7 +286,7 @@
 		font-weight: 600;
 	}
 	.v-good {
-		background: var(--sev-green);
+		background: var(--good);
 		color: var(--on-sev);
 	}
 	.v-possible {

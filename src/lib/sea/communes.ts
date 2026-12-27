@@ -84,6 +84,10 @@ export function exposureOf(beach: unknown): Exposure {
 	return b.exposure === 'open' || b.exposure === 'sheltered' ? b.exposure : null;
 }
 
+/** Whether a site faces the open sea: its own answer, or that of the beach beside it from an API that gives the sites none. */
+export const siteExposure = ({ place, beach }: Pick<CommuneSite, 'place' | 'beach'>): Exposure =>
+	place.exposure !== undefined ? place.exposure : (beach?.exposure ?? null);
+
 const COVES = ['', 'anse ', 'baie ', 'crique ', 'calanque ', 'conche '];
 const OF = ['', 'de ', 'de la ', "de l'", 'du ', 'des ', "d'"];
 
@@ -239,6 +243,27 @@ function weatherByCell(now: TownsNowAnswer): Map<string, BeachWeather & { timeUt
 
 const slugOf = (id: string) => id.replace(/^bathing-/, '');
 
+/** A beach of the open sea without a tide of its own takes that of the nearest one within this distance: about a cell of the
+ *  model of the tide (1/30 of a degree: 3.7 km north to south, 2.4 km west to east in the north of France). */
+export const SAME_TIDE_KM = 3;
+
+/** The turns at the beach beside a site of the open sea, else at the nearest beach that has some. */
+function turnsNear(
+	{ place, beach }: CommuneSite,
+	turns: ReadonlyMap<string, TideExtreme[]>,
+	points: readonly { lat: number; lon: number }[]
+): TideExtreme[] | null {
+	const own = beach && turns.get(beachKey(beach));
+	if (own) return own;
+	let best: { lat: number; lon: number } | null = null;
+	let nearest = SAME_TIDE_KM;
+	for (const point of points) {
+		const km = distanceKm(place, point);
+		if (km <= nearest) [best, nearest] = [point, km];
+	}
+	return best && (turns.get(beachKey(best)) ?? null);
+}
+
 /** The beaches of a commune with their weather, their tide and the verdict of the surf, from answers every visitor shares. */
 export function communeBeaches(
 	answer: CommuneAnswer,
@@ -248,8 +273,10 @@ export function communeBeaches(
 ): CommuneBeach[] {
 	const cells = weatherByCell(now);
 	const turns = beachTides(tides);
-	return answer.sites.map(({ place, beach }) => {
-		const exposure = beach?.exposure ?? null;
+	const points = tides.usable ? tides.beaches.map(([lat, lon]) => ({ lat, lon })) : [];
+	return answer.sites.map((site) => {
+		const { place, beach } = site;
+		const exposure = siteExposure(site);
 		const open = exposure === 'open';
 		let surf: BeachSurf | null = null;
 		if (open && overview) {
@@ -271,7 +298,7 @@ export function communeBeaches(
 			quality: place.quality,
 			exposure,
 			weather: (beach && cells.get(cellKey(beach))) ?? cells.get(cellKey(place)) ?? null,
-			turns: open && beach ? (turns.get(beachKey(beach)) ?? null) : null,
+			turns: open ? turnsNear(site, turns, points) : null,
 			surf
 		};
 	});

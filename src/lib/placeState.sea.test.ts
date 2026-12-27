@@ -4,6 +4,10 @@ import bordersJson from './data/borders.json';
 import type { Borders, Place } from './near';
 import { placeRows } from './placeRows';
 import { PlaceState } from './placeState.svelte';
+import { render } from 'svelte/server';
+import HereBoard from './components/HereBoard.svelte';
+import { hasShores, resetShores } from './sea/shores';
+import type { TideCurve } from './tides';
 
 // The sea is asked in addition to a weather already read: when that reading fails, the weather stays and the sea alone is said to
 // have failed; opening its row again asks again. The effects do not run here: `followWeather` is what they call.
@@ -11,6 +15,9 @@ const HERE: Place = { lat: 43.661, lon: -1.441 };
 /** Another place of the same 0.05° cell. */
 const BESIDE: Place = { lat: 43.655, lon: -1.445 };
 
+/** The lake of Hossegor, 0.9 km from `HERE`, which is at no beach. */
+const LAKE: Place = { lat: 43.6648, lon: -1.4313 }; // vie-privee-ok
+let shores: () => Response;
 let answers: (Response | Promise<Response>)[] = [];
 const asked: string[] = [];
 const point = (marine: unknown = null) =>
@@ -18,10 +25,16 @@ const point = (marine: unknown = null) =>
 const down = () => new Response('', { status: 502 });
 
 beforeEach(() => {
+	resetShores();
+	shores = () => Response.json({ open: [[43.6639, -1.4422]], calm: [[LAKE.lat, LAKE.lon]] }); // vie-privee-ok
 	answers = [];
 	asked.length = 0;
 	vi.stubGlobal('fetch', async (url: string) => {
 		asked.push(url);
+		if (url === '/data/sea-shores.json') {
+			asked.pop();
+			return shores();
+		}
 		const next = answers.shift();
 		if (!next) throw new Error(`nothing expected: ${url}`);
 		return next;
@@ -42,7 +55,7 @@ function state() {
 		served: [],
 		uncovered: []
 	}));
-	ps.borders = bordersJson as unknown as Borders;
+	ps.around.give(bordersJson as unknown as Borders);
 	return { ps, input };
 }
 const row = (ps: PlaceState, id: string) =>
@@ -55,8 +68,130 @@ async function withWeather() {
 	answers = [point()];
 	await made.ps.followWeather();
 	expect(made.ps.w?.current?.tempC).toBe(12);
+	await made.ps.askShores();
 	return made;
 }
+
+describe('the sea at a beach', () => {
+	const curve = { attribution: 'Tide: test.' } as unknown as TideCurve;
+	const withSea = async () => {
+		const { ps, input } = state();
+		ps.marine = true;
+		ps.tide.state = { key: 'k', status: 'ok', value: curve };
+		answers = [point({ waveM: 1.8, wavePeriodS: 9 })];
+		await ps.followWeather();
+		return { ps, input };
+	};
+
+	it('waits for the list of the beaches, then shows the sea and its tide away from a sheltered one', async () => {
+		const { ps } = await withSea();
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['loading', null, null]);
+		expect(ps.w?.current?.tempC).toBe(12);
+		await ps.askShores();
+		expect(ps.shore).toBe('open');
+		expect(ps.w?.marine?.waveM).toBe(1.8);
+		expect(ps.tideShown).toEqual(curve);
+		expect(ps.credits).toContain('Tide: test.');
+	});
+
+	it('shows neither at the marine lake of the same cell, and credits neither', async () => {
+		const { ps, input } = await withSea();
+		await ps.askShores();
+		input.place = LAKE;
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['calm', null, null]);
+		expect(ps.order).not.toContain('tide');
+		expect(ps.credits).not.toContain('Tide: test.');
+	});
+
+	it('shows neither when the list cannot be read, says so, and asks again', async () => {
+		const good = shores;
+		shores = down;
+		const { ps } = await withSea();
+		await ps.askShores();
+		expect([ps.shore, ps.w?.marine, ps.tideShown]).toEqual(['failed', null, null]);
+		expect(row(ps, 'sea')?.tone).toBe('failed');
+		shores = good;
+		await ps.askShores();
+		expect(ps.shore).toBe('open');
+	});
+
+	it.each([
+		['Saint-Martin', { lat: 18.0646, lon: -63.1145 }], // vie-privee-ok
+		['Saint-Barthélemy', { lat: 17.9096, lon: -62.8018 }], // vie-privee-ok
+		['Saint-Pierre-et-Miquelon', { lat: 46.9775, lon: -56.3414 }], // vie-privee-ok
+		['Mayotte', { lat: -12.98, lon: 45.19 }]
+	])('knows the sheltered beaches of %s', async (_, place) => {
+		shores = () => Response.json({ open: [[43.6639, -1.4422]], calm: [[place.lat, place.lon]] }); // vie-privee-ok
+		const { ps, input } = await withSea();
+		input.place = place;
+		expect(ps.shore).toBe('loading');
+		await ps.askShores();
+		expect(ps.shore).toBe('calm');
+	});
+
+	it('asks for the list when the borders cannot be read: the place may be in France', async () => {
+		const { ps, input } = await withSea();
+		ps.around.give(null);
+		input.place = LAKE;
+		await ps.loadBorders(() => Promise.reject(new Error('the file is gone')));
+		expect([ps.shore, ps.tideShown]).toEqual(['loading', null]);
+		await ps.askShores();
+		expect(ps.shore).toBe('calm');
+	});
+
+	const board = (ps: PlaceState) => render(HereBoard, { props: { state: ps, dark: false } }).body;
+	const CALM = 'cette plage est abritée';
+	const FAILED = 'n’a pas pu lire si la plage';
+
+	it('says on the home page why the sea is not there, sheltered or not known', async () => {
+		const { ps, input } = await withSea();
+		input.place = LAKE;
+		await ps.askShores();
+		expect(board(ps)).toContain(CALM);
+
+		resetShores();
+		shores = down;
+		const { ps: other } = await withSea();
+		await other.askShores();
+		expect(board(other)).toContain(FAILED);
+		expect(board(other)).toContain('Réessayer');
+	});
+
+	it.each([
+		['the tide failed', 'error'],
+		['the tide is asked', 'loading']
+	] as const)('has no tile of the sea inland while %s', async (_, status) => {
+		for (const list of [shores, down]) {
+			resetShores();
+			shores = list;
+			const { ps, input } = state();
+			input.place = LAKE; // as a beach of an inland lake: in the list, among the sheltered ones
+			answers = [point()];
+			await ps.followWeather();
+			ps.tide.state = { key: 'k', status } as typeof ps.tide.state;
+			await ps.askShores();
+			expect(ps.shore).toBe(list === down ? 'failed' : 'calm');
+			expect(ps.seaHeldBack).toBeNull();
+			expect(board(ps)).not.toContain('Ni vagues ni marée');
+			expect(board(ps)).not.toContain(CALM);
+		}
+	});
+
+	it('knows each territory of France the list holds', () => {
+		for (const cc of ['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'MF', 'BL', 'PM'])
+			expect(hasShores(cc), cc).toBe(true);
+		for (const cc of ['ES', 'IT', 'GB', 'MC']) expect(hasShores(cc), cc).toBe(false);
+	});
+
+	it('needs no list out of France, nor where there is no sea', async () => {
+		const { ps, input } = await withSea();
+		input.place = { lat: 43.46, lon: -3.8 }; // Santander
+		expect(ps.shore).toBe('open');
+		input.place = LAKE;
+		ps.tide.state = { key: 'k', status: 'none' };
+		expect(ps.shore).toBe('open');
+	});
+});
 
 describe('the sea asked where the weather is on show', () => {
 	it('fails alone: the weather stays, is settled, and the row asks again when it is opened again', async () => {

@@ -122,6 +122,8 @@ class BellLink(
   val sync: suspend () -> BellState,
   val test: suspend () -> Result<Int?>,
   val alerts: suspend () -> Result<AlertList?> = { Result.success(null) },
+  /** [sync] after a failure, leaving the tries of the background at their own pace. */
+  val again: suspend () -> BellState = sync,
 ) {
   companion object {
     val NONE = BellLink({ BellState.Off }, { Result.success(null) })
@@ -178,6 +180,9 @@ class HomeViewModel(
   /** One talk with the bells' server at a time, in the order asked: the last change is the one the server keeps. */
   private val bellTalk = Mutex()
   private var syncsWaiting = 0
+
+  /** When the server was last told the bells, or could not be. */
+  private var bellsToldMs = 0L
 
   init {
     _app.value.choices.currentPlace?.let { load(it, forceRefresh = initialForceRefresh) }
@@ -236,6 +241,16 @@ class HomeViewModel(
   }
 
   /**
+   * The phone has the Internet again, the app in front: a place whose last read failed is read now, « Pas de réponse du serveur »
+   * stayed up to five minutes more ([tick]). A place read well keeps its pace.
+   */
+  fun networkBack() {
+    retellBells()
+    val place = _app.value.choices.currentPlace ?: return
+    if (failures[place.key] != null && jobs[place.key]?.isActive != true) load(place, forceRefresh = true)
+  }
+
+  /**
    * Reload the current place for fresh 5-minute rain while the app is open in the foreground. The screen calls it every
    * [intervalMs]; it reads unless a read of the place was asked less than that ago (the screen just came back, or was pulled
    * down). Counted from when the read was asked, with [RAIN_REFRESH_SLACK_MS] of slack: a read ends a moment after the call
@@ -250,6 +265,7 @@ class HomeViewModel(
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     followPhone()
+    retellBells()
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     if (jobs[key]?.isActive == true) return
@@ -836,9 +852,22 @@ class HomeViewModel(
     syncBells()
   }
 
-  /** The page of the places opens: the server is asked once what it keeps, when a bell is on. */
+  /** The page of the places opens: the server is asked once what it keeps, when a bell is on, and again after a failure. */
   fun openBells() {
-    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells()
+    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells() else retellBells()
+  }
+
+  /**
+   * Tells the bells again when the last telling this page knows of failed: the one tried in the background may have succeeded
+   * since, and « Pas de réponse du serveur » stayed on the page until the app was closed. Not before [BELLS_AGAIN_MS], nor
+   * before [BELLS_FULL_MS] when the server asked to be left alone, unless it just [answered] a test.
+   */
+  private fun retellBells(answered: Boolean = false) {
+    val state = _bells.value.state
+    val rainFailed = ((state as? BellState.On)?.rain as? RainSync.Failed)?.later == true
+    if (_bells.value.busy || !(state is BellState.Failed || rainFailed)) return
+    val wait = if ((state as? BellState.Failed)?.full == true) BELLS_FULL_MS else BELLS_AGAIN_MS
+    if (answered || clock() - bellsToldMs !in 0 until wait) tellBells(bellLink.again)
   }
 
   // -------------------------------------------------------------------------------------------------- the rain alerts
@@ -981,19 +1010,22 @@ class HomeViewModel(
   }
 
   /** Tells the server the bells of now; a failure is tried again in the background by [BellLink.sync]. */
-  fun syncBells() {
+  fun syncBells() = tellBells(bellLink.sync)
+
+  private fun tellBells(tell: suspend () -> BellState) {
     syncsWaiting++
     _bells.update { it.copy(busy = true) }
     viewModelScope.launch {
       val state =
         try {
-          bellTalk.withLock { bellLink.sync() }
+          bellTalk.withLock { tell() }
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
           BellState.Failed(errorMessage(err))
         } finally {
           syncsWaiting--
+          bellsToldMs = clock()
         }
       _bells.update {
         val rain = (state as? BellState.On)?.rain
@@ -1045,7 +1077,8 @@ class HomeViewModel(
           },
         )
       _bells.update { it.copy(testing = false, test = note) }
-      if (note == TestNote.Forgotten) syncBells()
+      // The server answers: a failure told above the result of the test is of the past.
+      if (note == TestNote.Forgotten) syncBells() else if (note == TestNote.Sent || note == TestNote.NotSent) retellBells(answered = true)
     }
   }
 
@@ -1106,6 +1139,12 @@ class HomeViewModel(
     /** Past this a read is taken for lost: longer than its own time limit of 25 s ([fr.auxfilsdesidees.vigie.data.Http]). */
     internal const val READ_LOST_MS = 30_000L
     internal const val RAIN_REFRESH_SLACK_MS = 5_000L
+
+    /** After a failure, the bells are told again with the next read of the rain ([RAIN_REFRESH_MS]), and no sooner. */
+    private const val BELLS_AGAIN_MS = 4 * 60_000L
+
+    /** The server counts the phones that register by the hour. */
+    private const val BELLS_FULL_MS = 60 * 60_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
     internal const val REFRESH_COOLDOWN_MS = 20_000L
     private const val COLD_START_GRACE_MS = 2_000L

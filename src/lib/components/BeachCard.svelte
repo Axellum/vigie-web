@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Credits from './Credits.svelte';
 	import { number } from '#lib/format.js';
-	import { countryName, translator, type Lang } from '#lib/i18n.js';
+	import { countryName, translator, type Lang, inLang } from '#lib/i18n.js';
 	import { distanceKm, placeHash } from '#lib/near.js';
 	import { BEACH_FLAG_COLORS } from '#lib/poiIcons.js';
 	import type { SeaSpot } from '#lib/sea/overview.js';
@@ -35,7 +35,7 @@
 		if (flag === 'green') return tr('level.GREEN');
 		if (flag === 'yellow') return tr('level.YELLOW');
 		if (flag === 'red') return tr('level.RED');
-		return lang === 'fr' ? 'Violet' : 'Purple';
+		return inLang(lang, { fr: 'Violet', en: 'Purple' });
 	}
 
 	const nearestSpot = $derived.by(() => {

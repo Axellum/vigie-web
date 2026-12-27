@@ -3,6 +3,7 @@
 import { calendarDay, clock, clockAt, number } from './format';
 import { rounded } from './rounded';
 import type { Lang } from './i18n';
+import { CARDINALS } from './langRules';
 import {
 	DEFAULT_UNITS,
 	height,
@@ -22,7 +23,7 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 		coord,
 		/** "43,660° N, 1,440° O": the position of a place that has no name. */
 		where: (p: { lat: number; lon: number }) =>
-			`${coord(p.lat, 'N', 'S')}, ${coord(p.lon, 'E', lang === 'fr' ? 'O' : 'W')}`,
+			`${coord(p.lat, CARDINALS[lang][0], CARDINALS[lang][2])}, ${coord(p.lon, CARDINALS[lang][1], CARDINALS[lang][3])}`,
 		km: (value: number) => number(lang, value, value < 10 ? 1 : 0),
 		unit: (value: number | null | undefined, u: string, digits = 1) =>
 			value == null ? '' : `${number(lang, value, digits)} ${u}`,
@@ -39,6 +40,8 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 		// that rounds to zero is written 0, never "-0".
 		deg: (c: number | null | undefined, digits = 0) =>
 			c == null ? '' : number(lang, rounded(temperature(c, units.temperature), digits), digits),
+		/** The size of a difference of temperature given in °C, whole, without its sign nor its unit: 3 °C is « 5 » in °F. */
+		degApart: (c: number) => number(lang, Math.round(Math.abs(units.temperature === 'f' ? c * 1.8 : c)), 0),
 		/** A wind or a current given in km/h: "11 km/h", "6 nœuds". */
 		wind: (kmh: number | null | undefined, digits = 0) =>
 			kmh == null ? '' : `${number(lang, speed(kmh, units.wind), digits)} ${speedLabel(lang, units.wind)}`,

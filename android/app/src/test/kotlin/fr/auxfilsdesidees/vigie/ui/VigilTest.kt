@@ -114,6 +114,41 @@ class VigilTest {
   }
 
   @Test
+  fun `warnings that no place can be given are not an all-clear`() {
+    val italy = { unplaced: Int, warnings: String ->
+      VigieParser.vigilances(
+        """{"server_utc":$now,"countries":["IT"],"vigilances":[$warnings],
+          "coverage":[{"source":"meteoalarm","country":"IT","status":"ok","fetched_age_s":0,"warnings_not_matchable":$unplaced}]}"""
+      )
+    }
+    val hidden = italy(4, "")
+    assertEquals(Vigil.State.Unread, Vigil.view(hidden, now).state)
+    assertEquals(Vigil.Status.Unread, Vigil.report(hidden, now, stale = false).status)
+    assertEquals(Vigil.Status.Unread, Vigil.report(hidden, now, stale = true).status)
+    assertNull(Welcome.vigil(Vigil.view(hidden, now)))
+    assertEquals(Vigil.State.None, Vigil.view(italy(0, ""), now).state)
+    // One found at the place is told, whatever the others; once it is over, nothing says that none is left.
+    val orange = """{"id":"w","source":"meteoalarm","level":"ORANGE","phenomenon":"wind","ends_utc":${now + 3600}}"""
+    assertEquals("ORANGE", Vigil.view(italy(3, orange), now).level)
+    assertEquals(Vigil.State.Unread, Vigil.view(italy(3, orange), now + 7200).state)
+    // The hours it does not cover are not free of warnings either.
+    assertEquals(Vigil.Status.Unread, Vigil.rest(Vigil.report(italy(3, orange), now, stale = false)))
+    assertEquals(Vigil.Status.None, Vigil.rest(Vigil.report(italy(0, orange), now, stale = false)))
+    assertEquals(Vigil.Status.StatusUnknown, Vigil.rest(Vigil.report(italy(0, orange), now, stale = true)))
+  }
+
+  @Test
+  fun `warnings of a neighbour that no place can be given say nothing of the place`() {
+    val menton =
+      VigieParser.vigilances(
+        """{"server_utc":$now,"countries":["FR","IT"],"vigilances":[],"coverage":[
+          {"source":"meteofrance","country":"FR","status":"ok","fetched_age_s":0,"warnings_not_matchable":0},
+          {"source":"meteoalarm","country":"IT","status":"ok","fetched_age_s":0,"warnings_not_matchable":167}]}"""
+      )
+    assertEquals(Vigil.State.None, Vigil.view(menton, now).state)
+  }
+
+  @Test
   fun `the frise draws each warning over its hours, cut to the window`() {
     val live = Vigil.view(fixture("vigilances_ajaccio.json"), now).live
     val t0 = 1795370400L // 19 h

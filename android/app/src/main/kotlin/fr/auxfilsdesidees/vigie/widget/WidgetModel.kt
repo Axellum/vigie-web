@@ -219,7 +219,7 @@ object WidgetModel {
       .mapNotNull { d -> dateKey(d.date)?.let { it to d } }
       .filter { (key, _) -> key >= today }
       .take(5)
-      .map { (key, d) -> DayView(dayLabel(key), skyOf(d.code, true), d.tmaxC, d.tminC, key == today) }
+      .map { (key, d) -> DayView(dayLabel(key), skyOf(d.code, true), d.highC, d.lowC, key == today) }
   }
 
   /** « Lun » … « Dim »: the short day of the site's widget (`dayLabel`), without its dot. */

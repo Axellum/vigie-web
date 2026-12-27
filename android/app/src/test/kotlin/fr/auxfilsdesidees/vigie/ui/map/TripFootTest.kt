@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TripFootTest {
@@ -12,5 +14,12 @@ class TripFootTest {
     // Sideways the panel is left of the buttons.
     assertEquals(0, tripFoot(summary = 0, buttons = 460, wide = true, typing = false))
     assertEquals(0, tripFoot(summary = 900, buttons = 460, wide = false, typing = true))
+  }
+
+  @Test
+  fun `the map's menu closes under a sheet and under the trip's panel`() {
+    assertTrue(menuCloses(sheet = false, trip = true))
+    assertTrue(menuCloses(sheet = true, trip = false))
+    assertFalse(menuCloses(sheet = false, trip = false))
   }
 }

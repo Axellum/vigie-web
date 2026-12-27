@@ -3,6 +3,7 @@
 // from the place's state, without a network nor a clock. What is unknown has no row (never a dash); a warning in force and a
 // reading that failed are said in the row itself, so that they show without opening anything.
 import { avalancheLevelLabel, avalancheTone } from './avalanches';
+import { season, twoDays, twoDaysKey } from './analysis';
 import { climateDay } from './climate';
 import {
 	droughtAvailabilityOf,
@@ -12,6 +13,7 @@ import {
 } from './drought';
 import { dateTimeWords, number } from './format';
 import { t, tOr, type Key, type Lang } from './i18n';
+import { inSentence } from './langRules';
 import { rank } from './levels';
 import { placeFormat } from './placeFormat';
 import type { PlaceState } from './placeState.svelte';
@@ -27,7 +29,8 @@ import { skyLabel } from './weather';
 import { todayOf } from './widget/board';
 
 /** A part of a card shown on its own: the card of the official warnings and that of the weather each hold several answers. */
-export type Topic = 'warnings' | 'drought' | 'avalanche' | 'sargassum' | 'catnat' | 'forecast' | 'river';
+export type Topic =
+	'warnings' | 'drought' | 'avalanche' | 'sargassum' | 'catnat' | 'forecast' | 'river' | 'analysis';
 
 export type RowGroup = 'hinder' | 'weather' | 'around';
 export type RowId =
@@ -95,6 +98,7 @@ export type RowsInput = Pick<
 	| 'droughtWanted'
 	| 'droughtState'
 	| 'droughtCellPart'
+	| 'droughtAtSea'
 	| 'avalanchesCovered'
 	| 'regionsNeeded'
 	| 'placeRegion'
@@ -118,6 +122,8 @@ export type RowsInput = Pick<
 	| 'pollenPeaks'
 	| 'marine'
 	| 'withSea'
+	| 'shore'
+	| 'tideShown'
 	| 'seaPending'
 	| 'seaFailed'
 	| 'withSurf'
@@ -179,7 +185,7 @@ function warnings(s: RowsInput): RowAnswer {
 		first.phenomenon === 'other'
 			? (pickText(first.texts, lang)?.event ?? null)
 			: first.phenomenon
-				? tOr(lang, `phen.${first.phenomenon}`, first.phenomenon).toLowerCase()
+				? inSentence(lang, tOr(lang, `phen.${first.phenomenon}`, first.phenomenon))
 				: warningLabel(first, lang);
 	const others = all.length - 1;
 	return {
@@ -224,7 +230,7 @@ function drought(s: RowsInput): RowAnswer | null {
 		// So are an old copy, and an answer read on the French part of the cell: its zone may not be the place's.
 		const note = notes([
 			partial && t(lang, 'row.droughtPartial'),
-			s.droughtCellPart && t(lang, 'row.droughtCellPart'),
+			s.droughtCellPart && t(lang, s.droughtAtSea ? 'row.droughtCellLand' : 'row.droughtCellPart'),
 			s.drought?.stale && t(lang, 'row.stale')
 		]);
 		if (level) {
@@ -237,7 +243,7 @@ function drought(s: RowsInput): RowAnswer | null {
 		}
 		if (partial) return { text: t(lang, 'row.droughtNoneRead'), note };
 		if (status === 'confirmed_none') return { text: t(lang, 'row.droughtNone'), tone: 'calm', note };
-		return { text: t(lang, 'row.unavailable'), tone: 'failed', note };
+		return { text: t(lang, 'row.droughtUnknown'), tone: 'failed', note };
 	}
 	if (s.country === undefined && !s.bordersFailed) return WAITING;
 	if (!s.droughtCovered) return null;
@@ -350,11 +356,19 @@ function weather(s: RowsInput): RowAnswer {
 	return { text, note };
 }
 
-function climate(s: RowsInput): RowAnswer | null {
+/** « Analyse »: a record of the month first, then today against yesterday, then against the season. */
+function analysis(s: RowsInput): RowAnswer | null {
 	const { lang, climate: value } = s;
+	const first = todayOf(s.w, s.now);
+	const [tmax, tmin] = [first?.tmaxC ?? null, first?.tminC ?? null];
+	const broken = value && climateDay(value, tmax, tmin)?.record;
+	const compared = twoDays(s.w, s.now);
+	if (compared && !broken) {
+		const n = placeFormat(lang, s.units).degApart(compared.differenceC);
+		return { text: t(lang, twoDaysKey(compared.differenceC, n), { n }) };
+	}
 	if (value) {
-		const first = todayOf(s.w, s.now);
-		const day = climateDay(value, first?.tmaxC ?? null, first?.tminC ?? null);
+		const day = season(value, tmax, tmin);
 		if (!day) {
 			const { tmin, tmax } = value.normals;
 			return {
@@ -364,11 +378,7 @@ function climate(s: RowsInput): RowAnswer | null {
 						: ''
 			};
 		}
-		if (day.record) return { text: t(lang, day.record === 'heat' ? 'row.recordHeat' : 'row.recordCold') };
-		// Rounded as the card writes it, a difference of temperatures in the reader's unit.
-		const d = Math.round(Math.abs(s.units.temperature === 'f' ? (day.difference * 9) / 5 : day.difference));
-		if (d === 0) return { text: t(lang, 'row.normal') };
-		return { text: t(lang, day.difference > 0 ? 'row.above' : 'row.below', { d }) };
+		return { text: t(lang, day.word) };
 	}
 	if (s.climatePending) return WAITING;
 	return s.climateCovered && s.climateState?.status === 'error' ? failed(lang, false) : null;
@@ -389,8 +399,10 @@ function surf(s: RowsInput): RowAnswer | null {
 function sea(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
 	// The sea is asked on a touch (the profiles of the sea ask for it at once): offered where there is a tide, not inland.
+	if (s.shore === 'calm') return { text: t(lang, 'row.seaCalm'), tone: 'calm' };
+	if (s.shore === 'failed') return { ...failed(lang), opens: true };
 	if (!s.withSea)
-		return s.tide.value || s.tide.state?.status === 'error' ? { text: t(lang, 'row.seaAsk') } : null;
+		return s.tideShown || s.tide.state?.status === 'error' ? { text: t(lang, 'row.seaAsk') } : null;
 	const m = s.w?.marine;
 	if (m) {
 		const { length, unit } = placeFormat(lang, s.units);
@@ -401,14 +413,16 @@ function sea(s: RowsInput): RowAnswer | null {
 	}
 	if (s.seaPending) return PENDING;
 	if (weatherFailed(s) || s.seaFailed) return failed(lang);
-	if (!s.w) return PENDING;
+	if (!s.w || s.shore === 'loading') return PENDING;
 	// Asked, by a touch or by a profile of the sea: that there is none here is the answer.
 	return { text: t(lang, 'row.seaNone'), tone: 'calm' };
 }
 
 function tide(s: RowsInput): RowAnswer | null {
 	const { lang } = s;
-	const curve = s.tide.value;
+	if (s.shore === 'calm') return null;
+	if (s.shore === 'failed') return failed(lang);
+	const curve = s.tideShown;
 	if (curve) {
 		const n = tideReading(curve, s.tide.now);
 		if (!n) return { text: t(lang, 'row.tideCurve') };
@@ -504,7 +518,14 @@ const ROWS: RowSpec[] = [
 		title: 'row.weatherTitle',
 		answer: weather
 	},
-	{ id: 'climate', group: 'weather', card: 'climate', title: 'card.climate', answer: climate },
+	{
+		id: 'climate',
+		group: 'weather',
+		card: 'climate',
+		topic: 'analysis',
+		title: 'an.title',
+		answer: analysis
+	},
 	{ id: 'surf', group: 'around', card: 'surf', title: 'card.surf', answer: surf },
 	{ id: 'sea', group: 'around', card: 'sea', title: 'card.sea', answer: sea },
 	{ id: 'tide', group: 'around', card: 'tide', title: 'card.tide', answer: tide },

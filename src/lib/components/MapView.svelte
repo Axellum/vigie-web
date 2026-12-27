@@ -1,10 +1,4 @@
 <script lang="ts" module>
-	/** A place the visitor keeps, drawn on the map as a pin with its name. */
-	export interface KeptPin {
-		lat: number;
-		lon: number;
-		name: string;
-	}
 	export type Selection =
 		| { kind: 'hazard'; id: string }
 		| { kind: 'zone'; key: string }
@@ -35,7 +29,7 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import '#lib/townPills.css';
 	import { BASEMAP_HOST, BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
-	import { cameraAt, cameraForBox, previewFor } from '#lib/basemapPreview.js';
+	import { cameraAt, cameraBeside, cameraForBox, previewFor, type Cover } from '#lib/basemapPreview.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import {
 		IGN_DEM_PROTOCOL,
@@ -43,11 +37,12 @@
 		IGN_RGE_ALTI_ATTRIBUTION,
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { colon, translator, type Lang } from '#lib/i18n.js';
 	import type { Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
 	import type { Hazard } from '#lib/types.js';
 	import type { RadarOnMap } from '#lib/radar.js';
+	import { LIGHTNING_DOTS, LIGHTNING_HALO, LIGHTNING_SOURCE, lightningLayers } from '#lib/lightningPaint.js';
 	import type { RainFieldOnMap } from '#lib/rainField.js';
 	import type { PaintedRain, RainFieldPainter } from '#lib/rainFieldPainter.js';
 	import type { ObservedRainOnMap } from '#lib/observedRain.js';
@@ -68,9 +63,11 @@
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
+	import type { KeptPlace } from '#lib/keptPlaces.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
+	import type { Camera } from '#lib/freshVersion.js';
 	import { compass } from '#lib/surf.js';
 	import {
 		badgeRadius,
@@ -100,6 +97,10 @@
 		countries?: FeatureCollection | null;
 		selected?: Selection | null;
 		frame?: Box | null;
+		/** What covers the map when `frame` is shown, measured then: the box is framed in the part left free. */
+		cover?: (() => Cover | null) | null;
+		/** Where the map looks at its start, instead of its frame: where it looked before the page renewed itself. */
+		start?: Camera | null;
 		globe?: boolean;
 		label?: string;
 		/** The forecast of the selected hazard: a storm's cone, track, positions and coastal warnings, a tsunami's
@@ -122,6 +123,10 @@
 		/** The rain radar: the images to draw (only the active one, or all of them once `preload` is set, so that a slider and an
 		 * animation do not wait for tiles), drawn over the warnings and under the labels of the base map. Null: no radar. */
 		radar?: RadarOnMap | null;
+		/** The flashes of the last hour ($lib/lightning), each with its age in minutes `a`: over the rain, under the names. Null: off. */
+		lightning?: FeatureCollection | null;
+		/** Its credit, for the map's own list: the map alone shows no other. */
+		lightningCredit?: string;
 		/** Global/Europe/France forecast rain RGBA PNG overlays (ARPEGE/AROME), the coarsest first (`pickRainStack`), drawn above
 		 * warnings and below radar & labels. Null or empty: off. */
 		rainField?: RainFieldOnMap[] | null;
@@ -200,10 +205,10 @@
 		 * of Home Assistant (ADR 0081 of vigie-api); the map's own zoom on a double click is then off.
 		 */
 		onhold?: (place: Place) => void;
-		/** The places the visitor keeps, drawn as a pin with their name and no figure; null: none. */
-		kept?: KeptPin[] | null;
+		/** The places the visitor keeps: a pill among the towns' with a star, else a pin with their name and no figure; null: none. */
+		kept?: KeptPlace[] | null;
 		/** A kept place's pin was clicked. */
-		onkeptpick?: (pin: KeptPin) => void;
+		onkeptpick?: (pin: KeptPlace) => void;
 	}
 
 	let {
@@ -214,6 +219,8 @@
 		countries = null,
 		selected = null,
 		frame = null,
+		cover = null,
+		start = null,
 		globe = false,
 		label,
 		place = null,
@@ -225,6 +232,8 @@
 		tides = null,
 		tideField = null,
 		radar = null,
+		lightning = null,
+		lightningCredit = '',
 		rainField = null,
 		rainWarm = [],
 		onrainmissing,
@@ -831,6 +840,7 @@
 
 	function firstRouteOrLabels(): string | undefined {
 		if (!map) return labelsFrom;
+		if (map.getLayer(LIGHTNING_HALO)) return LIGHTNING_HALO; // the rain stays under the lightning
 		return map.getLayer('vigie-route-line-casing') ? 'vigie-route-line-casing' : labelsFrom;
 	}
 
@@ -842,6 +852,22 @@
 			map.getStyle().layers.find((l) => /^(rain-field-|observed-rain|radar-)/.test(l.id))?.id ??
 			firstRouteOrLabels()
 		);
+	}
+
+	/** The lightning: its two layers are there only while it is on, so that a map without it is what it was. */
+	function syncLightning() {
+		if (!map || !overlayAdded) return;
+		const source = map.getSource(LIGHTNING_SOURCE) as GeoJSONSource | undefined;
+		if (!lightning) {
+			if (!source) return;
+			for (const id of [LIGHTNING_DOTS, LIGHTNING_HALO]) if (map.getLayer(id)) map.removeLayer(id);
+			map.removeSource(LIGHTNING_SOURCE);
+			return;
+		}
+		if (source) return void source.setData(lightning);
+		const before = firstRouteOrLabels();
+		map.addSource(LIGHTNING_SOURCE, { type: 'geojson', data: lightning, attribution: lightningCredit });
+		for (const layer of lightningLayers(currentTheme === 'dark')) map.addLayer(layer, before);
 	}
 
 	function attachClouds() {
@@ -1422,6 +1448,7 @@
 		syncObservedRain();
 		syncRainField();
 		syncRadar();
+		syncLightning();
 		map.addSource('route-line', { type: 'geojson', data: routeLineData() });
 		map.addSource('route-stops', { type: 'geojson', data: routeStopsData() });
 		map.addSource('route-bailout', { type: 'geojson', data: routeBailoutLineData() });
@@ -1793,7 +1820,7 @@
 				el.classList.add('vigie-wind');
 				el.dataset.testid = 'wind-badge';
 			}
-			el.setAttribute('aria-label', `${windName(p)} : ${windLines(p).slice(0, -1).join(', ')}`);
+			el.setAttribute('aria-label', `${windName(p)}${colon(lang)} ${windLines(p).slice(0, -1).join(', ')}`);
 			el.innerHTML =
 				windBadgeSvg(p, unit, radius) +
 				(gustShown(p) ? `<span class="gust">${windValue(p.gustKmh as number, unit)}</span>` : '');
@@ -1964,13 +1991,22 @@
 		showSargassum();
 	}
 
-	// The places the visitor keeps: a pin and its name, no figure (the weather is asked when one is opened, not for every pin).
+	// The places the visitor keeps, where they have no pill among the towns' (`TownMarkers`, which gives them their weather): the
+	// "Weather" layer is off, or the map is too far for it. A pin and its name then, without a figure.
 	let keptMarkers: Marker[] = [];
-	function syncKept() {
+	let pinned = '';
+	function syncKept(anew = false) {
+		const drawn = new Set(
+			(towns ?? []).flatMap((t) => (t.own && townMarkers?.kept.has(t.id) ? [`${t.lat},${t.lon}`] : []))
+		);
+		const pins = (kept ?? []).filter((p) => !drawn.has(`${p.lat},${p.lon}`));
+		const now = JSON.stringify(pins);
+		if (!anew && now === pinned) return;
+		pinned = now;
 		for (const m of keptMarkers) m.remove();
 		keptMarkers = [];
-		if (!map || !ml || !kept) return;
-		for (const p of kept) {
+		if (!map || !ml) return;
+		for (const p of pins) {
 			const el = document.createElement('button');
 			el.type = 'button';
 			el.className = 'vigie-kept';
@@ -2007,9 +2043,10 @@
 			return [box[0] + x - 8, box[1] + y, box[2] + x + 8, box[3] + y];
 		});
 		townMarkers?.draw(towns, lang, currentTheme, [...spotBoxes, ...ports]);
+		syncKept();
 	}
 	function reportTowns() {
-		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces));
+		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces, kept ?? []));
 	}
 	let stopTownsWait: (() => void) | null = null;
 	let stopDrawnWait: (() => void) | null = null;
@@ -2082,6 +2119,26 @@
 		return map != null;
 	}
 
+	/** Whether the visitor has moved the map by hand. */
+	export function touched(): boolean {
+		return moved;
+	}
+
+	/** The padding of MapLibre that keeps a box clear of what covers the map, or null: nothing does, or no room is left. */
+	function besidePadding() {
+		const c = cover?.();
+		if (!c || container.clientWidth - c.left < 60 || container.clientHeight - c.top - c.bottom < 60)
+			return null;
+		return { top: c.top + 12, left: c.left + 12, bottom: c.bottom + 12, right: 12 };
+	}
+
+	/** Where the map looks now; null before it is made. */
+	export function camera(): Camera | null {
+		if (!map) return null;
+		const { lng, lat } = map.getCenter();
+		return { lon: lng, lat, zoom: map.getZoom() };
+	}
+
 	/** Frames a box (with a margin) or a point. */
 	export function show(target: Box | [number, number], maxZoom = 7) {
 		if (!map) return;
@@ -2092,7 +2149,7 @@
 					[target[0], target[1]],
 					[target[2], target[3]]
 				],
-				{ padding: 40, maxZoom, duration }
+				{ padding: besidePadding() ?? 40, maxZoom, duration }
 			);
 		} else {
 			map.flyTo({ center: target, zoom: Math.max(map.getZoom(), 4), duration });
@@ -2130,8 +2187,13 @@
 		if (typeof base !== 'string' || w <= 60 || h <= 60) return;
 		// The view the map starts on (below): the frame given, or the world.
 		const first = frame ?? given;
-		const camera = first ? cameraForBox(first, w, h, 30, 7) : cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
-		const placed = camera && previewFor(camera, w, h);
+		const beside = first && !start ? cover?.() : null;
+		const looks = start
+			? cameraAt([start.lon, start.lat], start.zoom, h)
+			: first
+				? ((beside && cameraBeside(first, w, h, beside, 12, 7)) ?? cameraForBox(first, w, h, 30, 7))
+				: cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
+		const placed = looks && previewFor(looks, w, h);
 		if (!placed) return;
 		preview = {
 			src: `${base}/preview/${theme()}-${placed.key}.webp`,
@@ -2208,14 +2270,17 @@
 				map.touchZoomRotate.disableRotation();
 				map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
 				const first = frame ?? given;
-				if (first) {
+				if (start) {
+					map.jumpTo({ center: [start.lon, start.lat], zoom: start.zoom });
+					if (first) lastFrame = first.join(',');
+				} else if (first) {
 					const fit = () =>
 						map?.fitBounds(
 							[
 								[first[0], first[1]],
 								[first[2], first[3]]
 							],
-							{ padding: 30, duration: 0, maxZoom: 7 }
+							{ padding: besidePadding() ?? 30, duration: 0, maxZoom: 7 }
 						);
 					// A container with no size yet (a page still laying out, a hidden tab) cannot be framed:
 					// it is framed at its first size instead of staying on the whole world.
@@ -2601,6 +2666,10 @@
 		if (ready) syncRadar();
 	});
 	$effect(() => {
+		void lightning;
+		if (ready) syncLightning();
+	});
+	$effect(() => {
 		void rainField;
 		if (ready) syncRainField();
 	});
@@ -2646,7 +2715,11 @@
 	$effect(() => {
 		void kept;
 		void lang;
-		if (ready) syncKept();
+		if (!ready) return;
+		untrack(() => {
+			if (townsOn) reportTowns();
+			syncKept(true);
+		});
 	});
 	// Where no point can be held any more (the route), a finger already down holds nothing.
 	$effect(() => {

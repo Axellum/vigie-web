@@ -23,11 +23,13 @@ import {
 	type Borders,
 	type Place
 } from './near';
+import { BordersAround } from './bordersAround.svelte';
 import { pointCredits } from './credits';
 import {
 	droughtOfPlace,
 	isCoveredDroughtCountry,
 	nearDroughtTerritory,
+	nodeAtSea,
 	type DroughtResponse
 } from './drought';
 import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches';
@@ -38,8 +40,14 @@ import {
 	regionAt,
 	type AvalancheRegionOutlines
 } from './avalancheRegions';
-import { isCoveredCatNatCountry, type CatNatResponse } from './catnat';
-import { climateMayCome, climateShown, isCoveredClimateCountry, type ClimateResponse } from './climate';
+import { catnatOf, isCoveredCatNatCountry, type CatNatResponse } from './catnat';
+import {
+	climateAltitude,
+	climateMayCome,
+	climateShown,
+	isCoveredClimateCountry,
+	type ClimateResponse
+} from './climate';
 import { pollenPeaks, type PollensResponse } from './pollens';
 import { avalancheDetailWanted, droughtDetailWanted, pollensWanted, type DetailsInput } from './placeDetails';
 import {
@@ -53,10 +61,12 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
+import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
+import { keepForecast } from './forecastKept';
 import type { WindMap } from './wind';
-import { nearestMeasuredFromWindMap } from './weatherCharts';
+import { localDayKey, nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
 import {
 	asOfClock,
@@ -150,11 +160,12 @@ export class PlaceState {
 			.flatMap((r) => r.here)
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)))
 	);
-	/** The country the place is in, from simplified borders loaded with the first place (100 kB): undefined while they
-	 *  load, null outside every covered country. */
-	borders = $state<Borders | null>(null);
-	/** The borders could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
-	bordersFailed = $state(false);
+	readonly around = new BordersAround();
+	/** The simplified borders around the place, loaded with the first place of each area (`borderAreas.ts`): null while they load. */
+	readonly borders = $derived(this.place ? this.around.of(this.place) : null);
+	/** They could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
+	readonly bordersFailed = $derived(this.place != null && this.around.failed(this.place));
+	/** The country the place is in: undefined while the borders load, null outside every covered country. */
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	/** Why the API reads no source for that country, when it says (a known reason code only). */
 	readonly why = $derived(
@@ -164,7 +175,7 @@ export class PlaceState {
 	readonly unplaced = $derived(
 		[...this.results.entries()]
 			.filter(([cc, r]) => cc === this.country && r.unplaced.length > 0)
-			.map(([cc, r]) => ({ cc, n: r.unplaced.length }))
+			.map(([cc, r]) => ({ cc, n: r.unplaced.length, level: maxLevel(r.unplaced.map((w) => w.level)) }))
 	);
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
@@ -245,7 +256,11 @@ export class PlaceState {
 	#fineRead = $state(false);
 	/** The API gave the forecast of the kept place at its node too (`x-vigie-fine-forecast`), not only the rain. */
 	#fineForecastRead = $state(false);
-	readonly w = $derived(this.weather?.status === 'ok' ? (this.weather.value ?? null) : null);
+	/** The weather on show; without its sea until the place is known not to be at a sheltered beach (`shore`). */
+	readonly w = $derived.by(() => {
+		const value = this.weather?.status === 'ok' ? (this.weather.value ?? null) : null;
+		return value?.marine && this.shore !== 'open' ? { ...value, marine: null } : value;
+	});
 	/**
 	 * The weather of this place has answered, well or not: what it summarises (drought, avalanche, the first day) is there, or
 	 * known to be missing. What is asked after it waits for this, and holds what it has while the weather is read again.
@@ -311,6 +326,15 @@ export class PlaceState {
 	readonly hasDrought = $derived(this.drought != null || (this.droughtCovered && this.pointDrought != null));
 	/** The drought shown was read on the French part of the cell, not at its node: the card says so. */
 	readonly droughtCellPart = $derived(this.drought?.cellPart ?? this.pointDrought?.cellPart ?? null);
+	/** That node is at sea: the card says « la partie terrestre », not « la partie française » of a coast that is all French. */
+	readonly droughtAtSea = $derived(
+		this.droughtCellPart != null &&
+			this.cell != null &&
+			!!this.borders &&
+			// A place past the border, on the coast too (Monaco, La Panne), keeps « la partie française ».
+			isCoveredDroughtCountry(this.country) &&
+			nodeAtSea(this.borders, this.cell)
+	);
 	// The decrees and usages of the zones, and the bulletin in full, are asked where a card draws them (`placeDetails.ts`).
 	readonly droughtWanted = $derived(droughtDetailWanted(this.#details()));
 
@@ -349,7 +373,7 @@ export class PlaceState {
 			this.catnatState?.status === 'ok' &&
 			this.catnatState.value &&
 			this.catnatState.value.status !== 'outside_coverage'
-			? this.catnatState.value
+			? catnatOf(this.catnatState.value, this.place)
 			: null
 	);
 	// The normals and records of the Météo-France station nearest the place (France and overseas), for the month of the
@@ -383,7 +407,7 @@ export class PlaceState {
 	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
 	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
 	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
-	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
+	regionOutlines = $state.raw<AvalancheRegionOutlines | 'failed' | null>(null);
 	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
@@ -453,6 +477,34 @@ export class PlaceState {
 
 	/** The tide of the same rounded position, computed by the API; no card where the model has no point near. */
 	readonly tide = new TideAt();
+	#shores = $state<{ status: 'loading' | 'error' } | { status: 'ok'; value: SeaShores } | null>(null);
+	/** The list of the beaches holds those of France: it is needed where a place of the cell may be in France. */
+	readonly #shoresNeeded = $derived(
+		this.bordersFailed
+			? true
+			: this.cellCountries === undefined
+				? undefined
+				: this.cellCountries.some(hasShores)
+	);
+	/**
+	 * Whether the waves and the tide, which are those of the open sea near the cell, may be shown at the place: `calm` when it is at a
+	 * beach that does not face the open sea, or is not known to. `open` too where no beach says otherwise, and where there is no sea.
+	 */
+	readonly shore = $derived.by((): Shore | 'loading' | 'failed' => {
+		if (!this.place || this.tide.none || this.#shoresNeeded === false) return 'open';
+		if (this.#shores?.status === 'error') return 'failed';
+		if (this.#shores?.status !== 'ok') return 'loading';
+		return shoreAt(this.#shores.value, this.place) ?? 'open';
+	});
+	/** Why the sea that was read near the place is not shown there; null where none was read: inland, or not known yet. */
+	readonly seaHeldBack = $derived(
+		(this.shore === 'calm' || this.shore === 'failed') &&
+			(this.tide.value || (this.weather?.status === 'ok' && this.weather.value?.marine))
+			? this.shore
+			: null
+	);
+	/** The tide on show: none at a sheltered beach. */
+	readonly tideShown = $derived(this.shore === 'open' ? this.tide.value : null);
 
 	// --- surf spots around, for the sea profiles --------------------------------------------------------
 	surfAll = $state<{ status: 'loading' | 'ok' | 'error'; value?: SurfOverview } | null>(null);
@@ -481,7 +533,7 @@ export class PlaceState {
 	readonly order = $derived(
 		cardOrder(this.profile, this.here.length > 0).filter(
 			(c) =>
-				(c !== 'tide' || !this.tide.none) &&
+				(c !== 'tide' || (!this.tide.none && this.shore !== 'calm')) &&
 				(c !== 'surf' || this.withSurf) &&
 				(c !== 'climate' || this.climate != null)
 		)
@@ -541,23 +593,14 @@ export class PlaceState {
 		this.pollens?.attribution ?? null,
 		this.sargassum?.attribution ?? null,
 		this.skyCredit,
-		this.tide.value?.attribution ?? null,
+		this.tideShown?.attribution ?? null,
 		this.nearestMeasured?.attribution ?? null,
 		this.withSurf && this.surfNear.length ? (this.surfAll?.value?.attribution ?? null) : null
 	]);
 
-	/** Loads the borders, with the first place (the `$effect` of the constructor); a failure is said, never a load without end. */
-	loadBorders(
-		load: () => Promise<{ default: unknown }> = () => import('./data/borders.json')
-	): Promise<void> {
-		return load().then(
-			(m) => {
-				this.borders = m.default as Borders;
-			},
-			() => {
-				this.bordersFailed = true;
-			}
-		);
+	/** Loads the borders around the place (the `$effect` of the constructor); a failure is said, never a load without end. */
+	async loadBorders(read?: (area: string) => Promise<Borders>): Promise<void> {
+		if (this.place) await this.around.load(this.place, read);
 	}
 
 	constructor(input: () => PlaceInput) {
@@ -581,7 +624,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
+			void this.loadBorders();
 		});
 
 		$effect(() => {
@@ -614,6 +657,16 @@ export class PlaceState {
 				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
 					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
 			});
+		});
+
+		// What is announced for tomorrow at a kept place, kept in this browser: « And yesterday, was Vigie right? » (`forecastKept`).
+		$effect(() => {
+			const { cell, w } = this;
+			// The answer of this very place, not that of the one just left.
+			if (this.weather?.key !== this.weatherKey) return;
+			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null || !w.generated) return;
+			// The day of the answer, by the server's clock: a wrong clock here, or an old copy, never makes today's forecast the day before's.
+			keepForecast(cell, w.elevationM, localDayKey(w.generated, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {
@@ -656,15 +709,23 @@ export class PlaceState {
 			const at = this.cell;
 			const covered = this.climateAsked;
 			const month = this.climateMonth;
+			const elevation = climateAltitude(this.w);
 			const settled = this.weatherSettled;
-			// The month is the forecast's first day: asked once the weather has said it, not once with today's month then again.
+			// The month is the forecast's first day, the altitude the forecast's: asked once the weather has said them, not twice.
 			if (at && covered && !settled) return;
-			untrack(() => this.#follow('climate', at && covered ? at : null, `&month=${month}`));
+			const extra = `&month=${month}${elevation}`;
+			untrack(() => this.#follow('climate', at && covered ? at : null, extra));
 		});
 
 		$effect(() => {
 			const at = this.cell;
 			untrack(() => this.tide.follow(at));
+		});
+		$effect(() => {
+			// Asked once the tide says that there is a sea near, not for a place inland.
+			const status = this.tide.state?.status;
+			if (!this.#shoresNeeded || (status !== 'ok' && status !== 'error')) return;
+			untrack(() => void this.askShores());
 		});
 
 		// The reading of "now" of the tide grows old: the curve is asked again (the clock moves every minute).
@@ -797,6 +858,17 @@ export class PlaceState {
 		// what is on show stays until the new answer. So it does when the sea is asked of the same place.
 		const keep = this.weather?.status === 'ok' && this.#shownFor === this.#placeId();
 		await this.#loadWeather(key, at, this.withSea, this.fine, keep);
+	}
+
+	/** Reads the list of the beaches, unless it is there or asked; again after a failure. */
+	async askShores() {
+		if (this.#shores && this.#shores.status !== 'error') return;
+		this.#shores = { status: 'loading' };
+		try {
+			this.#shores = { status: 'ok', value: await readShores() };
+		} catch {
+			this.#shores = { status: 'error' };
+		}
 	}
 
 	/** Asks the conditions at sea, on a touch; again when their reading failed. */

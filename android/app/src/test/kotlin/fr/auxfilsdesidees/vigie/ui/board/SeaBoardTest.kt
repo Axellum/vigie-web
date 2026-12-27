@@ -89,7 +89,7 @@ class SeaBoardTest {
   @Test
   fun `six tiles, the words shorter level by level`() {
     val t = SeaBoard.tiles(beach, now, offset)
-    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Plage surveillée"), t.map { text(it.key) })
+    assertEquals(listOf("Vagues · agitée", "Houle", "Vent de terre", "Baïnes", "Qualité de l’eau", "Surveillance"), t.map { text(it.key) })
     assertEquals("2,5${nb}m", t[0].value)
     assertEquals("14${nb}s · du nord-ouest", text(t[0].detail))
     assertEquals("11${nb}km/h", t[2].value)
@@ -104,6 +104,9 @@ class SeaBoardTest {
     assertEquals("jusqu’à 16${nb}h${nb}03", text(t[3].detail))
     assertEquals("Excellente", t[4].value)
     assertEquals("green", t[4].tone)
+    // Not « En saison », which said on 27 December that it was the season: the source gives neither its dates nor the day's.
+    assertEquals("Saisonnière", t[5].value)
+    assertEquals("pas forcément aujourd’hui", text(t[5].detail))
 
     val one = SeaBoard.tiles(beach, now, offset, level = 1)
     assertEquals("14${nb}s", text(one[0].detail))
@@ -205,52 +208,75 @@ class SeaBoardTest {
   private val minou: Beach = BeachParser.beach(BeachParser.keep(fixture("beach_minou_surf.json"), null, null, null, minouNow)!!)!!
 
   @Test
-  fun `what the sea is made of, its three parts on a rose`() {
-    val p = SeaBoard.parts(minou, minouNow, offset, 355f, SeaBoard.partsHeight(minou))!!
-    assertEquals("La mer à 14${nb}h", p.title)
-    // In the height of three rows of activities (102 px): a rose of 37 px in a square of 102.
-    assertEquals(102f, p.bodyH, 0f)
-    assertEquals(37f, p.r, 0f)
-    assertEquals(102f, p.s, 0f)
-    assertEquals(listOf("N" to (51f to 9f), "E" to (97f to 55f), "S" to (51f to 101f), "O" to (5f to 55f)), p.letters.map { it.text to (it.x to it.y) })
-    assertEquals(listOf("Houle principale", "Houle secondaire", "Mer du vent"), p.parts.map { it.name })
-    assertEquals(listOf("période moyenne", "période courte", "clapot local"), p.parts.map { it.kind })
-    assertEquals(listOf("rain", "night", "yellow"), p.parts.map { it.tone })
+  fun `where the waves come from, its three parts on the round of the Surf tab`() {
+    val p = SeaBoard.parts(minou, minouNow, offset)!!
+    assertEquals("D’où viennent les vagues", p.title)
+    assertEquals("à 14${nb}h", p.at)
+    assertEquals(208.0, p.facingDeg!!, 0.0)
+    assertEquals(listOf("Houle", "Autre houle", "Vagues du vent"), p.parts.map { it.name })
+    assertEquals(listOf("d’ouest, une vague toutes les 9${nb}s", "du sud, toutes les 5${nb}s", "du sud-ouest, levées par le vent d’ici"), p.parts.map { it.words })
+    assertEquals(listOf("rain", "night", "wind"), p.parts.map { it.tone })
     assertEquals(listOf("2,4${nb}m", "0,1${nb}m", "1,3${nb}m"), p.parts.map { it.value })
-    assertEquals(listOf("9${nb}s · de O", "5${nb}s · de S", "vent de SO"), p.parts.map { it.right })
-    // Each line goes where its part goes (the swell from 264° towards 84°), as long as its height on a rose of 3 m.
-    assertEquals(listOf(80.9f, 50.5f, 58.3f), p.parts.map { it.x })
-    assertEquals(listOf(47.9f, 49.6f, 37.3f), p.parts.map { it.y })
-    // On a phone the note holds on one line; 2.76 m of waves: 5.1 m for one wave in about a thousand.
-    assertEquals("Mer du vent : sens du vent · vague max probable 5,1${nb}m", p.note)
-    assertEquals("Météo-France", p.model)
+    // Each arrow comes from where its part comes, as those of the swell and of the wind on the round of the Surf tab.
+    val h = SeaBoard.hourAt(minou, minouNow)!!
+    assertEquals(listOf(h.swellFromDeg, h.secondarySwellFromDeg, h.windFromDeg), p.parts.map { it.arrow!!.fromDeg })
+    assertEquals(264.0, p.parts[0].arrow!!.fromDeg, 0.5)
+    // Side by side, from the circle to the middle, the wind's dashed; the higher the thicker, its head with it.
+    assertEquals(listOf(0f, -15f, 15f), p.parts.map { it.arrow!!.aside })
+    assertEquals(listOf(12f, 14.5f, 14.5f), p.parts.map { it.arrow!!.start })
+    assertEquals(listOf(54f, 51f, 51f), p.parts.map { it.arrow!!.end })
+    assertEquals(listOf(false, false, true), p.parts.map { it.arrow!!.dashed })
+    val width = p.parts.map { it.arrow!!.width }
+    assertEquals((1.6 + 1.6 * h.swellM!!).toFloat(), width[0], 0.01f)
+    assertTrue(width.toString(), width[0] > width[2] && width[2] > width[1])
+    // 2.76 m of waves: 5.1 m for one wave in about a thousand.
+    assertEquals("Trait blanc : la plage. Flèche épaisse : vagues hautes. Une vague isolée peut atteindre 5,1${nb}m.", p.note(true))
+    assertTrue(p.note(false).startsWith("Trait noir : la plage."))
   }
 
   @Test
-  fun `the waves and the swell open it, a wide page has it whole`() {
+  fun `a long swell is named, arrows stay apart in a high sea, no beach line without its facing`() {
+    val h = SeaBoard.hourAt(minou, minouNow)!!
+    fun with(x: fr.auxfilsdesidees.vigie.data.SeaHour) = SeaBoard.parts(minou.copy(hours = listOf(x)), minouNow, offset)!!
+    val long = with(h.copy(secondarySwellM = 0.7, secondarySwellPeriodS = 16.0, secondarySwellFromDeg = 307.0)).parts[1]
+    assertEquals("Houle longue", long.name)
+    assertEquals("du nord-ouest, toutes les 16${nb}s, venue de loin", long.words)
+    // The longer of the two is the first: the other one is not « the long one ».
+    val first = with(h.copy(swellPeriodS = 16.0, secondarySwellPeriodS = 11.0))
+    assertEquals(listOf("Houle", "Autre houle"), first.parts.take(2).map { it.name })
+    assertTrue(first.parts[0].words.endsWith("toutes les 16${nb}s, venue de loin"))
+    // Nothing known of it but its height: no arrow, and nothing said of the rest.
+    val bare = with(h.copy(secondarySwellPeriodS = null, secondarySwellFromDeg = null, swellPeriodS = null)).parts
+    assertEquals("", bare[1].words)
+    assertNull(bare[1].arrow)
+    assertEquals("d’ouest", bare[0].words)
+    // The thickness stops growing before an arrow reaches its neighbour, 15 away.
+    val high = with(h.copy(swellM = 9.0, secondarySwellM = 5.0, windWaveM = 6.0)).parts.map { it.arrow!!.width }
+    assertEquals(listOf(6.5f, 5f, 5f), high)
+    assertTrue(high[0] / 2 + high[1] / 2 < 15)
+    assertFalse("plage" in SeaBoard.parts(minou.copy(spot = minou.spot.copy(facingDeg = null)), minouNow, offset)!!.note(true))
+  }
+
+  @Test
+  fun `the waves and the swell open it, in the place of the rows of the activities`() {
     val t = SeaBoard.tiles(minou, minouNow, offset, 0, toParts = true)
     assertEquals(listOf(true, true, false), t.take(3).map { it.opens })
     assertEquals(listOf(SeaBoard.Part("Houle "), SeaBoard.Part("›", "accent", bold = true)), t[1].key)
     assertTrue(SeaBoard.tiles(minou, minouNow, offset).none { it.opens })
-    // A wide page has no height to keep: the rose from the width, the note whole.
-    val wide = SeaBoard.parts(minou, minouNow, offset, 403f)!!
-    assertEquals(55f, wide.r, 0f)
-    assertEquals("Longueur des traits = hauteur ; la mer du vent suit le vent. Vague max probable : 5,1${nb}m (une vague sur environ mille).", wide.note)
     // Four activities: the parts stand in for their four rows.
     assertEquals(136f, SeaBoard.partsHeight(beach), 0f)
+    assertEquals(102f, SeaBoard.partsHeight(minou), 0f)
   }
 
   @Test
-  fun `a part next to nothing has no line, and without the three heights there is no rose`() {
+  fun `a part next to nothing has no arrow, and without the three heights there is no round`() {
     val calm = minou.copy(hours = minou.hours.map { it.copy(secondarySwellM = 0.05) })
-    val p = SeaBoard.parts(calm, minouNow, offset, 355f, 102f)!!.parts[1]
-    assertTrue(p.none)
-    assertEquals("presque rien", p.kind)
+    val p = SeaBoard.parts(calm, minouNow, offset)!!.parts[1]
+    assertEquals("presque rien", p.words)
     assertEquals("", p.value) // « presque rien » says it, no dash in place of a figure
-    assertEquals("", p.right)
-    assertNull(p.x)
+    assertNull(p.arrow)
     // The recordings of before (the Corsaires) have neither the secondary swell nor the wind sea: the tiles stay tiles.
-    assertNull(SeaBoard.parts(beach, now, offset, 355f, 136f))
-    assertNull(SeaBoard.parts(minou.copy(hours = minou.hours.map { it.copy(windWaveM = null) }), minouNow, offset, 355f, 102f))
+    assertNull(SeaBoard.parts(beach, now, offset))
+    assertNull(SeaBoard.parts(minou.copy(hours = minou.hours.map { it.copy(windWaveM = null) }), minouNow, offset))
   }
 }

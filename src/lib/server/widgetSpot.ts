@@ -11,7 +11,7 @@ import {
 	getActivities,
 	getPoint,
 	getSurfForecast,
-	getTides
+	getPlaceTides
 } from '#lib/server/vigie.js';
 import type { Lang } from '#lib/i18n.js';
 
@@ -45,7 +45,8 @@ export function within<T>(work: Promise<T>, ms: number, late: T): Promise<T> {
 	return Promise.race([work, wait]).finally(() => clearTimeout(timer));
 }
 
-export async function widgetSpot(spotId: string, lang: Lang): Promise<WidgetSpot> {
+/** `asker`: the network address of the visitor (`getPoint`). */
+export async function widgetSpot(spotId: string, lang: Lang, asker?: string): Promise<WidgetSpot> {
 	const [activities, forecast] = await Promise.all([
 		settled(getActivities(spotId)),
 		settled(getSurfForecast(spotId))
@@ -55,8 +56,8 @@ export async function widgetSpot(spotId: string, lang: Lang): Promise<WidgetSpot
 	const spot: SurfSpot | undefined = activities?.value.spot ?? forecast?.value.spot;
 	if (!spot) return { status: 'unavailable', screen: null };
 	const [tide, sky] = await Promise.all([
-		settled(getTides(spot.lat, spot.lon)),
-		settled(getPoint(spot.lat, spot.lon, true))
+		settled(getPlaceTides(spot)),
+		settled(getPoint(spot.lat, spot.lon, true, undefined, undefined, asker))
 	]);
 	const screen = buildScreen({
 		now: Math.floor(Date.now() / 1000),

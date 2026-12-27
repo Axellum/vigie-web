@@ -1,8 +1,10 @@
 // The words of the pages of the places of the coast (`/sea/places`, `/sea/places/<id>`), in French and English. The words of the
 // verdicts and of the activities are those of `activities.ts`, the ones around a spot's verdicts those of `text.ts`; only what a
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
-import { number } from '../format';
-import type { Lang } from '../i18n';
+import { firstOfMonth, number } from '../format';
+import { type Lang, inLang } from '../i18n';
+import { LOCALE } from '../langRules';
+import { territoryAt } from '../ignPlaces';
 import type { PlaceType, Quality, SeaPlace } from './places';
 
 const TEXT = {
@@ -10,7 +12,7 @@ const TEXT = {
 		page: 'Lieux du littoral',
 		title: 'Les lieux du littoral',
 		intro:
-			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de la France métropolitaine, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
+			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de France, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
 		meta: 'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade du littoral français, avec leur position. Un catalogue, pas une prévision.',
 		'metaPlace.port': '{title} : port du littoral français.',
 		'metaPlace.slipway': '{title} : cale de mise à l’eau.',
@@ -117,13 +119,14 @@ const TEXT = {
 		waterCount: '{quality} ({count})',
 		updated: 'Catalogue construit le {date}.',
 		'licenceRole.bathing quality': 'qualité des baignades',
+		'licenceRole.bathing quality; IGN, BD TOPO': 'qualité des baignades ; IGN, BD TOPO',
 		licenceTitle: 'Données et licences'
 	},
 	en: {
 		page: 'Places of the coast',
 		title: 'The places of the coast',
 		intro:
-			'Ports, slipways, anchorages, dive sites and bathing sites of mainland France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
+			'Ports, slipways, anchorages, dive sites and bathing sites of France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
 		meta: 'Ports, slipways, anchorages, dive sites and bathing sites of the French coast, with their position. A catalogue, not a forecast.',
 		'metaPlace.port': '{title}: a port of the French coast.',
 		'metaPlace.slipway': '{title}: a slipway.',
@@ -230,6 +233,7 @@ const TEXT = {
 		waterCount: '{quality} ({count})',
 		updated: 'Catalogue built on {date}.',
 		'licenceRole.bathing quality': 'bathing quality',
+		'licenceRole.bathing quality; IGN, BD TOPO': 'bathing quality; IGN, BD TOPO',
 		licenceTitle: 'Data and licences'
 	}
 } as const;
@@ -243,7 +247,7 @@ export function placesText(
 	key: PlacesKey | string,
 	vars: Record<string, string | number> = {}
 ): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
@@ -255,7 +259,7 @@ export function placesText(
  * English prose. The parts we know (`licenceRole.*`) are said in the language of the page; any other stays as the API gives it.
  */
 export function licenceText(lang: Lang, licence: string): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	return licence.replace(/\(([^()]+)\)/g, (whole, role: string) => {
 		const said = table[`licenceRole.${role}`];
 		return said ? `(${said})` : whole;
@@ -273,9 +277,20 @@ export function placeTitle(
 	return placesText(lang, 'unnamedAt', { type, lat: place.lat.toFixed(3), lon: place.lon.toFixed(3) });
 }
 
-/** The words after a title: the commune, or the locality when the place has a name and the locality is not the commune. */
-export function placeWhere(place: Pick<SeaPlace, 'name' | 'near' | 'commune'>): string | null {
-	const parts = [place.commune, place.name && place.near && place.near !== place.commune ? place.near : null];
+/**
+ * The words after a title: the commune, or the locality when the place has a name and the locality is not the commune; then the overseas
+ * territory, for two communes of the same name (Sainte-Anne of Guadeloupe and of Martinique).
+ */
+export function placeWhere(
+	place: Pick<SeaPlace, 'name' | 'near' | 'commune'> & Partial<Pick<SeaPlace, 'lat' | 'lon'>>
+): string | null {
+	const territory =
+		place.lat != null && place.lon != null ? (territoryAt(place.lat, place.lon)?.name ?? null) : null;
+	const parts = [
+		place.commune,
+		place.name && place.near && place.near !== place.commune ? place.near : null,
+		territory
+	];
 	const text = parts.filter(Boolean).join(' · ');
 	return text || null;
 }
@@ -354,10 +369,13 @@ export const typeLabel = (lang: Lang, type: PlaceType): string => placesText(lan
 
 /** A date in Paris, in words (`8 novembre 2026`): when the catalogue was built. */
 export function dateLabel(lang: Lang, unix: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: 'Europe/Paris',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric'
-	}).format(unix * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(LOCALE[lang], {
+			timeZone: 'Europe/Paris',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric'
+		}).format(unix * 1000)
+	);
 }

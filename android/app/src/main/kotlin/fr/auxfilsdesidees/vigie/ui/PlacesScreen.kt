@@ -9,6 +9,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,13 +50,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -360,17 +367,17 @@ internal fun PlacesScreen(
       Credits(stringResource(R.string.credits_ski_areas))
     }
 
-    val nearestSpotKm =
-      (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.nearest(it, f.place.lat, f.place.lon).firstOrNull()?.second }
+    // Far from the sea, no spot is « near » the place (457 km for Bron): nothing followed, their distance on a button first.
+    val farKm = (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.farKm(it, f.place.lat, f.place.lon) }
     var showFarSpots by rememberSaveable(f.key) { mutableStateOf(false) }
-    val hideFarSpots = nearbyAreas.isNotEmpty() && f.spots.isEmpty() && nearestSpotKm != null && nearestSpotKm > Geo.SUGGEST_KM && !showFarSpots
-    if (hideFarSpots) {
+    val near = if (farKm != null) "" else Words.near(f.place.nearName)
+    if (farKm != null && f.spots.isEmpty() && !showFarSpots) {
       TextButton(onClick = { showFarSpots = true }) {
-        Text(stringResource(R.string.spots_show_far, Words.km(nearestSpotKm)), color = VigieColors.Text2)
+        Text(stringResource(R.string.spots_show_far, Words.km(farKm)), color = VigieColors.Text2)
       }
     } else {
       val bySpot = (catalogue as? CatalogueState.Ready)?.spots?.associateBy { it.id }.orEmpty()
-      Section(stringResource(R.string.spots_header, Words.near(f.place.nearName)))
+      Section(stringResource(R.string.spots_header, near).trim())
       Text(stringResource(R.string.spots_star_hint), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
       Glass {
         if (f.spots.isEmpty()) Text(stringResource(R.string.spots_none), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
@@ -394,7 +401,7 @@ internal fun PlacesScreen(
         }
       }
 
-      Section(stringResource(R.string.spots_add_header, Words.near(f.place.nearName)))
+      Section(stringResource(R.string.spots_add_header, near).trim())
       when (val c = catalogue) {
         CatalogueState.Idle,
         CatalogueState.Loading -> Text(stringResource(R.string.spots_loading), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
@@ -403,9 +410,10 @@ internal fun PlacesScreen(
           TextButton(onClick = { viewModel.loadCatalogue(force = true) }) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
         }
         is CatalogueState.Ready -> {
-          var shownCount by rememberSaveable(f.key) { mutableIntStateOf(ADD_STEP) }
+          var steps by rememberSaveable(f.key, showFarSpots) { mutableIntStateOf(if (showFarSpots) 1 else 0) }
           val others = Geo.nearest(c.spots, f.place.lat, f.place.lon).filter { it.first.id !in f.spots }
-          Glass {
+          val shownCount = Geo.listed(others.map { it.second }, steps, ADD_STEP)
+          if (shownCount > 0) Glass {
             others.take(shownCount).forEach { (spot, _) ->
               SpotLine(spot, spot.name, f.place) {
                 IconButton(onClick = { viewModel.follow(spot.id) }) {
@@ -415,7 +423,7 @@ internal fun PlacesScreen(
             }
           }
           if (others.size > shownCount) {
-            TextButton(onClick = { shownCount += ADD_STEP }) { Text(stringResource(R.string.spots_more), color = VigieColors.Accent) }
+            TextButton(onClick = { steps++ }) { Text(stringResource(R.string.spots_more), color = VigieColors.Accent) }
           }
         }
       }
@@ -441,6 +449,20 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   var locating by remember { mutableStateOf(false) }
   var locateError by remember { mutableStateOf<Int?>(null) }
   val myPosition = stringResource(R.string.my_position)
+  val current = search.query == text
+
+  // The keyboard hid the answers: once they come, the page moves until the field is at its top and they are between the two.
+  val page = LocalPageScroll.current
+  val bar = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+  val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+  var field by remember { mutableStateOf<LayoutCoordinates?>(null) }
+  var typing by remember { mutableStateOf(false) }
+  LaunchedEffect(page, typing, search.hits) {
+    if (page == null || !typing || search.hits.isEmpty()) return@LaunchedEffect
+    // The page is as long as its new answers from the next frame on only.
+    repeat(2) { withFrameNanos {} }
+    field?.takeIf { it.isAttached }?.let { page.animateScrollBy(it.positionInRoot().y - bar - gap) }
+  }
 
   // A place chosen: the keyboard goes away, so the next step (« Suivant », the spots) is in sight.
   fun pick(place: Place, skiAreaId: String? = null) {
@@ -471,7 +493,10 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
       text = it
       viewModel.search(it)
     },
-    modifier = Modifier.fillMaxWidth(),
+    modifier =
+      Modifier.fillMaxWidth()
+        .onGloballyPositioned { field = it }
+        .onFocusChanged { typing = it.isFocused },
     singleLine = true,
     placeholder = { Text(stringResource(R.string.search_hint), color = VigieColors.Text3) },
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3) },
@@ -488,16 +513,25 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
         unfocusedContainerColor = VigieColors.Ink.copy(alpha = 0.06f),
       ),
   )
-  val current = search.query == text
   when {
     text.trim().length == 1 -> Hint(stringResource(R.string.search_short))
     current && search.busy -> Hint(stringResource(R.string.search_busy))
     current && search.error != null -> Hint(search.error.orEmpty(), VigieColors.Warning)
     current && search.done && search.hits.isEmpty() -> Hint(stringResource(R.string.search_none))
   }
-  if (current) search.hits.forEach { hit ->
-    HitLine(hit, picked != null && samePoint(picked, hit)) {
-      pick(Place(hit.name, hit.lat, hit.lon, Words.placeWhere(hit.region, hit.country).ifEmpty { null }), hit.skiAreaId)
+  if (current) {
+    val hamlets = remember(search.hits) { namesakes(search.hits) }
+    var allHamlets by remember(search.hits) { mutableStateOf(false) }
+    search.hits.forEach { hit ->
+      val chosen = picked != null && samePoint(picked, hit)
+      if (allHamlets || chosen || hit !in hamlets) {
+        HitLine(hit, chosen) { pick(Place(hit.name, hit.lat, hit.lon, Words.hitWhere(hit).ifEmpty { null }), hit.skiAreaId) }
+      }
+    }
+    if (hamlets.isNotEmpty() && !allHamlets) {
+      TextButton(onClick = { allHamlets = true }) {
+        Text(stringResource(R.string.search_hamlets, hamlets.size, hamlets.first().name), color = VigieColors.Accent)
+      }
     }
   }
   if (picked != null && picked.here) HitLine(PlaceHit(myPosition, null, null, picked.lat, picked.lon, null), true) {}
@@ -511,6 +545,15 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   if (picked?.here == true) Hint(stringResource(R.string.locate_follows))
   Credits(stringResource(R.string.credits_places))
   if (current && search.hits.any { it.skiAreaId != null }) Credits(stringResource(R.string.credits_ski_areas))
+}
+
+/**
+ * The hamlets of the answers [hits] that have the name of a town among them, on one line until it is touched: « Bron » came six
+ * times, the town then five hamlets. None for a single one, nor where no town has the name (« Hossegor »).
+ */
+internal fun namesakes(hits: List<PlaceHit>): List<PlaceHit> {
+  val towns = hits.filter { it.commune == null && it.skiAreaId == null }.map { it.name.lowercase() }.toSet()
+  return hits.filter { it.commune != null && it.name.lowercase() in towns }.takeIf { it.size > 1 }.orEmpty()
 }
 
 /** A chosen line: ringed in green over its veil, as every choice. */
@@ -545,7 +588,7 @@ private fun HitLine(hit: PlaceHit, selected: Boolean, onClick: () -> Unit) {
             Words.skiRange(hit.footM, hit.topM),
           )
         } else {
-          listOf(Words.placeWhere(hit.region, hit.country), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
+          listOf(Words.hitWhere(hit), hit.population?.takeIf { it > 0 }?.let(Words::population).orEmpty()).filter { it.isNotEmpty() }
         }
       if (where.isNotEmpty()) Text(where.joinToString(" · "), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
     }

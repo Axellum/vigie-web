@@ -139,6 +139,29 @@ class SkiResortSearchTest {
   }
 
   @Test
+  fun `a ski area of France comes before the larger town abroad of its name`() {
+    // The answers of 27/12/2026: the site puts the far larger namesake abroad first.
+    val valberg = listOf(PlaceHit("Vålberg", "Värmland", "SE", 59.4, 13.19, 2848), PlaceHit("Valberg", "Provence-Alpes-Côte d'Azur", "FR", 44.1, 6.93, null))
+    val skiValberg = listOf(PlaceHit("Domaine skiable Valberg", null, "FR", 44.0786, 6.9441, null, skiAreaId = "ski-valberg"))
+    assertEquals("ski-valberg", VigieRepository.mergePlaceAndSkiHits(valberg, skiValberg).first().skiAreaId)
+    val isola = listOf(PlaceHit("Isola", "Lazio", "IT", 41.68, 13.57, 22859))
+    val skiIsola = listOf(PlaceHit("Isola 2000", null, "FR", 44.18, 7.16, null, skiAreaId = "ski-isola"))
+    assertEquals(listOf("Isola 2000", "Isola"), VigieRepository.mergePlaceAndSkiHits(isola, skiIsola).map { it.name })
+    for (name in listOf("Isola", "Domaine d'Isola", "Domaine skiable de l'Isola", "Station de ski Isola 2000")) {
+      val area = listOf(PlaceHit(name, null, "FR", 44.18, 7.16, null, skiAreaId = "ski-isola"))
+      assertEquals(name, "ski-isola", VigieRepository.mergePlaceAndSkiHits(isola, area).first().skiAreaId)
+    }
+    // The town keeps its place when the ski area is abroad, or of another name.
+    val davos = listOf(PlaceHit("Davos", "Grisons", "CH", 46.8, 9.84, 10862))
+    val skiDavos = listOf(PlaceHit("Davos Parsenn", null, "CH", 46.83, 9.81, null, skiAreaId = "ski-davos"))
+    assertEquals("Davos", VigieRepository.mergePlaceAndSkiHits(davos, skiDavos).first().name)
+    for (name in listOf("Isolaccia", "Domaine skiable Isolaccia", "Col d'Isola")) {
+      val other = listOf(PlaceHit(name, null, "FR", 44.0, 7.0, null, skiAreaId = "ski-other"))
+      assertEquals(name, "IT", VigieRepository.mergePlaceAndSkiHits(isola, other).first().country)
+    }
+  }
+
+  @Test
   fun `searchPlaces keeps towns when ski areas endpoint fails`() = runTest {
     val repo =
       VigieRepository.forTest(

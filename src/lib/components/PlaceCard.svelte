@@ -7,6 +7,7 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import CatNatPanel from '#lib/components/CatNatPanel.svelte';
+	import AnalysisPanel from '#lib/components/AnalysisPanel.svelte';
 	import ClimatePanel from '#lib/components/ClimatePanel.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
 	import PollenPanel from '#lib/components/PollenPanel.svelte';
@@ -21,8 +22,10 @@
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import TideCurve from '#lib/components/TideCurve.svelte';
 	import { number } from '#lib/format.js';
-	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
+	import { colon, countryName, tOr, translator, type Key } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { warningsVerdict } from '#lib/placeStatus.js';
 	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
@@ -75,7 +78,8 @@
 		avalanche: 'row.avalancheTitle',
 		sargassum: 'row.sargassumTitle',
 		catnat: 'row.catnatTitle',
-		river: 'row.riverTitle'
+		river: 'row.riverTitle',
+		analysis: 'an.title'
 	};
 	const CARD_TITLE: Record<Card, Key> = {
 		official: 'card.official',
@@ -121,15 +125,9 @@
 		</p>
 	{/if}
 {/snippet}
-{#snippet warningsVerdict()}
+{#snippet officialVerdict()}
 	<p class="verdict">
-		{s.here.length
-			? tr('card.inForce', { n: s.here.length })
-			: s.official === 'none' || (s.official === 'unplaced' && !s.unreadHere)
-				? tr('card.noneHere')
-				: s.official === 'loading'
-					? tr('detail.loading')
-					: tr('point.placeFailed')}
+		{warningsVerdict(lang, s)}
 	</p>
 	{#if s.loading.length && !s.here.length}
 		<p class="muted small">
@@ -160,19 +158,19 @@
 			<p class="muted small">
 				{tr('near.why', { reason: tOr(lang, `uncovered.${s.why.reasonCode}`, s.why.reasonCode ?? '') })}
 				<!-- The API's own sentence is in English: an English page only. -->
-				{#if s.why.reason && lang === 'en'}<span lang="en">{s.why.reason}</span>{/if}
+				{#if s.why.reason && lang !== 'fr'}<span lang="en">{s.why.reason}</span>{/if}
 			</p>
 		{/if}
 		{@render sargassumLine()}
 	{:else}
-		{#if has('warnings')}{@render warningsVerdict()}{/if}
+		{#if has('warnings')}{@render officialVerdict()}{/if}
 		{#if s.hasDrought && has('drought')}
 			{@const dSummary = droughtSummary(
 				lang,
 				s.drought?.status ?? s.pointDrought?.status,
 				s.drought?.maxLevel ?? s.pointDrought?.maxLevel,
 				droughtAvailabilityOf(s.drought, s.pointDrought),
-				{ cellPart: s.droughtCellPart != null }
+				{ cellPart: s.droughtCellPart != null, atSea: s.droughtAtSea }
 			)}
 			{#if dSummary}
 				<p class="small" data-testid="drought-summary">
@@ -217,7 +215,9 @@
 	{/if}
 	{#if s.hasDrought && has('drought')}
 		{#if s.droughtCellPart}
-			<p class="muted small" data-testid="drought-cell-part">{droughtText(lang, 'cellPartNote')}</p>
+			<p class="muted small" data-testid="drought-cell-part">
+				{droughtText(lang, s.droughtAtSea ? 'cellLandNote' : 'cellPartNote')}
+			</p>
 		{/if}
 		<DroughtPanel {lang} status={s.pointDrought} detail={s.drought} />
 	{/if}
@@ -254,7 +254,7 @@
 		<p class="small muted">
 			{s.w.fires.count === 0
 				? tr('w.firesNone', { km: fkm })
-				: `${tr('w.firesCount', { km: fkm })} : ${s.w.fires.count}`}
+				: `${tr('w.firesCount', { km: fkm })}${colon(lang)} ${s.w.fires.count}`}
 		</p>
 	{/if}
 {/snippet}
@@ -364,8 +364,8 @@
 						? 'near.weatherFine'
 						: 'near.weatherFineQuarter',
 				{
-					lat: coord(s.weatherNode.lat, 'N', 'S'),
-					lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
+					lat: coord(s.weatherNode.lat, CARDINALS[lang][0], CARDINALS[lang][2]),
+					lon: coord(s.weatherNode.lon, CARDINALS[lang][1], CARDINALS[lang][3]),
 					time: fmt.hour(s.readAt, s.w?.utcOffsetS)
 				}
 			)}
@@ -374,8 +374,8 @@
 		<!-- The position that was sent for the weather: the grid point, not the place. -->
 		<p class="muted small">
 			{tr('near.weatherCell', {
-				lat: coord(s.cell.lat, 'N', 'S'),
-				lon: coord(s.cell.lon, 'E', lang === 'fr' ? 'O' : 'W')
+				lat: coord(s.cell.lat, CARDINALS[lang][0], CARDINALS[lang][2]),
+				lon: coord(s.cell.lon, CARDINALS[lang][1], CARDINALS[lang][3])
 			})}
 		</p>
 	{/if}
@@ -410,7 +410,7 @@
 		/>
 	{/if}
 {/snippet}
-{#snippet climateDetails()}
+{#snippet climateTable()}
 	{#if s.climate}
 		<ClimatePanel
 			{lang}
@@ -418,14 +418,32 @@
 			value={s.climate}
 			tmax={today?.tmaxC ?? null}
 			tmin={today?.tminC ?? null}
-			part="details"
+			part={topic === 'analysis' ? 'all' : 'details'}
 		/>
 	{/if}
 {/snippet}
+{#snippet climateDetails()}
+	{#if topic === 'analysis'}
+		<!-- The figures of the station, folded: the page says its answers with drawings. -->
+		<details class="figures">
+			<summary>{tr('an.figures')}</summary>
+			{@render climateTable()}
+		</details>
+	{:else}
+		{@render climateTable()}
+	{/if}
+{/snippet}
+
+{#snippet analysisSummary()}<AnalysisPanel state={s} />{/snippet}
 
 <!-- Sea --------------------------------------------------------------------------------------------------- -->
 {#snippet seaSummary()}
-	{#if !s.withSea}
+	{#if s.shore === 'calm'}
+		<p class="muted">{tr('card.seaCalm')}</p>
+	{:else if s.shore === 'failed'}
+		<p class="note">{tr('card.shoreFailed')}</p>
+		<button type="button" class="btn quiet" onclick={() => void s.askShores()}>{tr('near.seaRetry')}</button>
+	{:else if !s.withSea}
 		<button type="button" class="btn quiet" onclick={() => (s.marine = true)}>{tr('near.marine')}</button>
 	{:else if s.w?.marine}
 		{@const m = s.w.marine}
@@ -453,7 +471,7 @@
 	{:else if s.seaFailed}
 		<p class="note">{tr(s.seaFailed === 'budget' ? 'near.weatherBudget' : 'near.seaFailed')}</p>
 		<button type="button" class="btn quiet" onclick={() => void s.askSea()}>{tr('near.seaRetry')}</button>
-	{:else if s.w && !s.seaPending}
+	{:else if s.w && !s.seaPending && s.shore === 'open'}
 		<p class="muted small">{tr('card.seaNone')}</p>
 	{:else}
 		{@render weatherState()}
@@ -465,8 +483,8 @@
 
 <!-- Tide -------------------------------------------------------------------------------------------------- -->
 {#snippet tideSummary()}
-	{#if s.tide.value && tideReading(s.tide.value, s.tide.now)}
-		{@const n = tideReading(s.tide.value, s.tide.now)!}
+	{#if s.tideShown && tideReading(s.tideShown, s.tide.now)}
+		{@const n = tideReading(s.tideShown, s.tide.now)!}
 		<div class="figs">
 			<div>
 				<p class="fig">{signed(n.h)}</p>
@@ -481,9 +499,11 @@
 			{/each}
 		</div>
 		<!-- Who computed or predicted it: the model's tide or a national service's prediction ($lib/tideSource). -->
-		<p class="muted small">{tideSourceText(lang, s.tide.value).note}</p>
-	{:else if s.tide.value}
+		<p class="muted small">{tideSourceText(lang, s.tideShown).note}</p>
+	{:else if s.tideShown}
 		<p class="muted">{tr('tide.noNow')}</p>
+	{:else if s.shore === 'failed'}
+		<p class="note">{tr('card.shoreFailed')}</p>
 	{:else if s.tide.state?.status === 'error'}
 		<p class="note">{tr('tide.failed')}</p>
 	{:else}
@@ -491,7 +511,7 @@
 	{/if}
 {/snippet}
 {#snippet tideDetails()}
-	{#if s.tide.value}<TideCurve {lang} {units} curve={s.tide.value} now={s.tide.now} />{/if}
+	{#if s.tideShown}<TideCurve {lang} {units} curve={s.tideShown} now={s.tide.now} />{/if}
 	{#if nearSurfSpots(s.cell)}<p class="small"><a href="/surf">{surfText(lang, 'tideLink')}</a></p>{/if}
 {/snippet}
 
@@ -580,7 +600,7 @@
 		weather: topic === 'river' ? riverDetails : s.w ? weatherDetails : undefined,
 		climate: s.climate ? climateDetails : undefined,
 		sea: s.w?.marine ? seaDetails : undefined,
-		tide: s.tide.value ? tideDetails : undefined,
+		tide: s.tideShown ? tideDetails : undefined,
 		surf: undefined,
 		sky: undefined,
 		air: s.w?.air || s.pollens ? airDetails : undefined
@@ -589,7 +609,7 @@
 		official: officialSummary,
 		hazards: hazardsSummary,
 		weather: topic === 'river' ? nothing : weatherSummary,
-		climate: climateSummary,
+		climate: topic === 'analysis' ? analysisSummary : climateSummary,
 		sea: seaSummary,
 		tide: tideSummary,
 		surf: surfSummary,
@@ -613,6 +633,18 @@
 {@render card()}
 
 <style>
+	.figures {
+		display: flow-root;
+	}
+	.figures > summary {
+		padding: 6px 0;
+		font-size: 14px;
+		color: var(--accent);
+		cursor: pointer;
+	}
+	.figures > :global(* + *) {
+		margin-top: 8px;
+	}
 	.weather-origin {
 		display: flex;
 		align-items: baseline;

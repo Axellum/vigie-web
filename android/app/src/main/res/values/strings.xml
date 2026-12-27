@@ -69,6 +69,8 @@
     <string name="readout_no_warning">aucune vigilance à cette heure</string>
     <string name="readout_no_hour">Pas de prévision à cette heure</string>
     <string name="readout_chance">chance %1$d %%</string>
+    <string name="readout_chance_word">chance de pluie</string>
+    <string name="readout_radar">vu par le radar</string>
     <string name="day_sea_far">Marée et activités : pas encore calculées pour ce jour.</string>
     <string name="day_rise">Lever</string>
     <string name="day_set">Coucher</string>
@@ -129,6 +131,8 @@
     <string name="search_hint">Ville, village ou station de ski</string>
     <string name="search_short">Deux lettres au moins.</string>
     <string name="search_none">Aucun lieu trouvé.</string>
+    <!-- %1$d: always 2 or more -->
+    <string name="search_hamlets">Voir aussi %1$d hameaux nommés %2$s</string>
     <string name="search_busy">Recherche…</string>
     <string name="locate">Utiliser ma position (à 1 km près)</string>
     <string name="locating">Position en cours…</string>
@@ -690,6 +694,8 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_what">unités, repos</string>
+    <string name="settings_source">Code source</string>
+    <string name="settings_source_licence">libre, AGPL</string>
     <string name="look_preview">Aperçu · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d j</string>

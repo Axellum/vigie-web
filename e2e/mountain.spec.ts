@@ -20,7 +20,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
-	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontée(s)'))).toBeVisible();
+	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontées'))).toBeVisible();
 	await expect(page.getByText('Ne pas utiliser pour la sécurité').first()).toBeVisible();
 	await expect(page.getByTestId('site-dock').locator('[data-view="mountain"]')).toHaveAttribute(
 		'aria-current',
@@ -50,7 +50,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(page.getByRole('heading', { name: 'Bulletin d’avalanches', exact: true })).toBeVisible();
 
 	// The valley: five days with the snow of those that have some, and the rain of the hour.
-	const valley = page.getByRole('region', { name: '5 prochains jours · vallée' });
+	const valley = page.getByRole('region', { name: 'Prochains jours · vallée' });
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
 	await expect(valley).toContainText('Pluie ou neige dans l’heure');
@@ -189,4 +189,20 @@ test('the list of the ski areas keeps its place after "skip to content", and its
 	await page.goBack();
 	await expect(orders).toHaveText(['Près de votre lieu', 'Le plus de neige', 'A à Z']);
 	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a weather read far above the foot of the area says its altitude, not "vallée"', async ({ page }) => {
+	await at(page);
+	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), elevationM: 2492 } });
+		}
+	);
+	await page.goto(`${AREA}?lang=fr`);
+	const days = page.locator('section.valley');
+	await expect(days.getByRole('heading', { level: 2 })).toHaveText(n('Prochains jours · à 2 490 m'));
+	await expect(days.locator('.days li')).toHaveCount(5);
 });

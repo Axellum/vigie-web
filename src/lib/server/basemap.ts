@@ -75,6 +75,12 @@ export async function inlineTiles(style: Json, read: (url: string) => Promise<Js
 		const taken = Object.fromEntries(
 			TILE_FIELDS.filter((key) => description[key] !== undefined).map((key) => [key, description[key]])
 		);
+		// « Data from » is English on every page: the credit OpenStreetMap asks for says the same in both languages.
+		if (typeof taken.attribution === 'string')
+			taken.attribution = taken.attribution.replace(
+				/Data from (<a [^>]*>)?OpenStreetMap/,
+				'$1© OpenStreetMap'
+			);
 		inlined[id] = { ...taken, ...own };
 	}
 	return { ...style, sources: inlined };

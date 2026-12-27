@@ -18,7 +18,7 @@ const data = (cc: string, coverage: Coverage[] = []): WarningsData => ({
 
 function widget() {
 	const w = new PlaceWidget(() => ({ place: { lat: 48.857, lon: 2.352 }, served: Object.keys(BOXES) }));
-	w.borders = bordersJson as unknown as Borders;
+	w.around.give(bordersJson as unknown as Borders);
 	return w;
 }
 
@@ -72,6 +72,15 @@ const inForce = (cc: string, ends: number | null): WarningsData => ({
 	]
 });
 
+describe('the country of the widget', () => {
+	it('comes from the borders around its place, once they are read', async () => {
+		const w = new PlaceWidget(() => ({ place: { lat: 48.857, lon: 2.352 }, served: Object.keys(BOXES) }));
+		expect(w.country).toBeUndefined();
+		await w.loadBorders();
+		expect(w.country).toBe('FR');
+	});
+});
+
 describe('a warning read long ago', () => {
 	const T0 = 1_797_800_000;
 	const kept = (body: WarningsData) =>
@@ -102,7 +111,7 @@ describe('a warning read long ago', () => {
 	it('is not aged by a neighbour that could not be read for hours', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
 		const w = new PlaceWidget(() => ({ place: { lat: 48.573, lon: 7.752 }, served: Object.keys(BOXES) }));
-		w.borders = bordersJson as unknown as Borders;
+		w.around.give(bordersJson as unknown as Borders);
 		expect(w.nearCountries).toEqual(expect.arrayContaining(['DE', 'FR']));
 		await readAll(w, feed(true));
 		vi.setSystemTime((T0 + 10 * 3600) * 1000);
@@ -118,6 +127,46 @@ describe('a warning read long ago', () => {
 		await readAll(w, kept(inForce('FR', T0 + 10 * 3600)));
 		expect(w.official).toBe('warnings');
 		expect(w.oldReadAt).toBeNull();
+	});
+});
+
+describe('warnings of the country without an area', () => {
+	const T0 = 1_797_800_000;
+	const answers = (body: WarningsData) =>
+		new WarningsFeed(async (url) => {
+			const codes = new URL(url, 'https://site.test').searchParams.get('cc')!.split(',');
+			return Response.json({
+				countries: Object.fromEntries(codes.map((cc) => [cc, cc === body.cc ? body : data(cc)]))
+			});
+		});
+	const noArea = (cc: string): WarningsData => {
+		const d = inForce(cc, null);
+		return { ...d, shapes: {}, warnings: d.warnings.map((w) => ({ ...w, shape: null })) };
+	};
+
+	it('are no all-clear', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const w = widget();
+		await readAll(w, answers(noArea('FR')));
+		expect(w.official).toBe('unplaced');
+	});
+
+	it('are no all-clear either once the one over the place has ended', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const w = widget();
+		const body = inForce('FR', T0 + 3600);
+		body.warnings.push(...noArea('FR').warnings);
+		await readAll(w, answers(body));
+		expect(w.official).toBe('warnings');
+		expect(w.officialAfter).toBe('unplaced');
+	});
+
+	it('of a neighbour say nothing of the place', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const w = new PlaceWidget(() => ({ place: { lat: 48.573, lon: 7.752 }, served: Object.keys(BOXES) }));
+		w.around.give(bordersJson as unknown as Borders);
+		await readAll(w, answers(noArea('DE')));
+		expect(w.official).toBe('none');
 	});
 });
 

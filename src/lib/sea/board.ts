@@ -4,6 +4,7 @@
 import type { Verdict } from '../activities';
 import { SURF_TIME_ZONE } from '../surf';
 import type { SeaRow } from './overview';
+import { dateFormat } from '../intl';
 
 export interface VerdictCounts {
 	good: number;
@@ -52,7 +53,7 @@ export function slotOnTrack(
 
 /** The hour of a time in the spots' time zone (0 to 23). */
 function hourIn(t: number): number {
-	const h = new Intl.DateTimeFormat('en-GB', { timeZone: SURF_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' })
+	const h = dateFormat('en-GB', { timeZone: SURF_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' })
 		.formatToParts(t * 1000)
 		.find((p) => p.type === 'hour');
 	return Number(h?.value ?? 0);

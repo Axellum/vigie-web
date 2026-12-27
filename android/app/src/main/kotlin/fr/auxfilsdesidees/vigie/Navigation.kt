@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** How long a change of the places waits before it goes to the account. */
@@ -92,7 +93,10 @@ fun MainNavigation(
       AppData.places(context),
       // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
       onChange = { WidgetRefresh.afterChange(context) },
-      bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
+      bellLink =
+        BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }) {
+          PhoneBells.run(context, retry = false)
+        },
       phone = { if (Locator.granted(context)) Locator.fix(context) else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
@@ -113,6 +117,7 @@ fun MainNavigation(
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(lifecycleOwner, viewModel) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      launch { networkBack(context).collect { viewModel.networkBack() } }
       while (true) {
         delay(HomeViewModel.TICK_MS)
         viewModel.tick()

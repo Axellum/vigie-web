@@ -1031,7 +1031,7 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 		const canvas = page.locator('.maplibregl-canvas');
 		const box = (await canvas.boundingBox())!;
 		for (const [x, y] of points) await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText(`${points.length} coin(s)`)).toBeVisible();
+		await expect(page.getByText(`${points.length} coins`)).toBeVisible();
 	}
 	await draw([
 		[0.3, 0.3],
@@ -1126,7 +1126,7 @@ test.describe(() => {
 			[0.5, 0.7]
 		])
 			await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText('3 coin(s)')).toBeVisible();
+		await expect(page.getByText('3 coins')).toBeVisible();
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
@@ -2322,7 +2322,7 @@ test('my subscription: free plan, gift code redemption, history, and remote sess
 	}
 });
 
-test('a point held on the map is kept in the account, then drawn as a pin', async ({ page }) => {
+test('a point held on the map is kept in the account, then drawn with a star', async ({ page }) => {
 	await authenticator(page);
 	const name = unique('Pointe');
 	await createAccount(page, name);
@@ -2367,7 +2367,7 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	const kept = body.kept.find((k) => k.name === 'Bastille');
 	expect(kept).toBeTruthy();
 	expect(Math.abs(kept!.lat - 45.188)).toBeLessThan(0.06);
-	// Held again (beside its pin, which is its own, closely enough to be the same spot), it is not offered to the account twice.
+	// Held again (under its pill, which is its own, closely enough to be the same spot: 50 m), it is not offered to the account twice.
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
 	await page.evaluate(
 		([lon, lat]) =>
@@ -2379,13 +2379,14 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 		([lon, lat]) => (window as unknown as { vigieMap: Handle }).vigieMap.project([lon, lat]),
 		[kept!.lon, kept!.lat]
 	);
-	await page.mouse.click(box.x + dot.x - 12, box.y + dot.y, { button: 'right' });
+	await page.mouse.click(box.x + dot.x, box.y + dot.y + 60, { button: 'right' });
 	await expect(sheet.getByRole('status')).toHaveText('Ce point est déjà dans votre compte.');
 	await expect(sheet.getByRole('button', { name: 'Garder dans mon compte' })).toHaveCount(0);
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
-	// Opened from its pin, it is read at about 1 km.
+	// Opened from its pill, it is read at about 1 km.
 	const fine = page.waitForRequest((r) => r.url().includes('/data/point.json') && r.url().includes('fine=1'));
-	await page.getByTestId('kept-pin').filter({ hasText: 'Bastille' }).click();
+	await page.locator('[data-testid="town-pill"][data-town="Bastille"]').click();
+	await page.getByTestId('town-card').getByRole('link', { name: 'Toute la page du lieu' }).click();
 	await fine;
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();

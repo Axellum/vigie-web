@@ -35,7 +35,8 @@
 		// What the timeline and the radar show over the map: the bar of every forecast of the place here (it comes with the place's
 		// weather) and the radar's card (it comes with the radar's images). The radar's state and its images stay with the page.
 		timeLoupe: new LazyComponent(() => import('#lib/components/TimeLoupe.svelte')),
-		radarCard: new LazyComponent(() => import('#lib/components/RadarCard.svelte'))
+		radarCard: new LazyComponent(() => import('#lib/components/RadarCard.svelte')),
+		lightningCard: new LazyComponent(() => import('#lib/components/LightningCard.svelte'))
 	};
 </script>
 
@@ -44,6 +45,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -61,6 +63,9 @@
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
 	import type { HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
+	import WelcomeCard from '#lib/components/WelcomeCard.svelte';
+	import { isFirstVisit, noteAccount, noteClosed } from '#lib/firstVisit.js';
+	import { nearView, visitorSays, worldView, type VisitorView } from '#lib/visitorView.js';
 	import HomeContextDrawer from '#lib/components/HomeContextDrawer.svelte';
 	import HomeTimelineIsland from '#lib/components/HomeTimelineIsland.svelte';
 	import HomeSourcesModal from '#lib/components/HomeSourcesModal.svelte';
@@ -77,6 +82,7 @@
 	import { pillLine, placeSaid } from '#lib/placeMarks.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
+	import { keepView, RENEW_EVENT, tabStore, takeView } from '#lib/freshVersion.js';
 	import { pillLabel } from '#lib/townWeather.js';
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
 	import { sourceName } from '#lib/sourceNames.js';
@@ -91,6 +97,7 @@
 	import { wallNow } from '#lib/wallClock.svelte.js';
 	import { unread } from '#lib/warningsRead.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
+	import { LightningLayer } from '#lib/lightningLayer.svelte.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
@@ -152,8 +159,9 @@
 		type Borders,
 		type Place
 	} from '#lib/near.js';
-	import { placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
+	import { noneHere, placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
 	import { untilPhrase, type OfficialState } from '#lib/sentence.js';
+	import { BordersAround } from '#lib/bordersAround.svelte.js';
 	import { cardWarnings, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { fireLevel, tilesInView } from '#lib/fires.js';
 	import {
@@ -296,6 +304,50 @@
 	}
 	let signedIn = $state(false);
 
+	// --- the greeting of who follows no place ($lib/firstVisit): the server writes it in every page, src/app.html hides it
+	// before the first paint from the others, and the map opens on the visitor's country, told by the browser alone -----------
+	const greeted = browser && isFirstVisit(location);
+	let welcome = $state(true);
+	let welcomeBox = $state<HTMLElement>();
+	const says = greeted ? visitorSays() : null;
+	let visitor = $state.raw<VisitorView | null>(says && nearView(says.zone, says.language));
+	onMount(() => {
+		welcome = greeted;
+		delete document.documentElement.dataset.homeKnown;
+		if (!says?.zone || visitor) return;
+		const { zone, language } = says;
+		// The zones of the world (4 kB) come while MapLibre's code does.
+		import('#lib/data/visitor-zones.json').then(
+			(zones) => {
+				// Too late for a map already moved, or once something is chosen on it.
+				if (greeting && !mapView?.touched()) visitor = worldView(zone, language, zones.default);
+			},
+			() => {}
+		);
+	});
+	const visitorUncovered = $derived(
+		visitor?.country && !data.served.includes(visitor.country) ? countryName(lang, visitor.country) : null
+	);
+	function closeWelcome() {
+		welcome = false;
+		noteClosed();
+		// The button that had the focus is gone: the map takes it.
+		mapwrap?.querySelector<HTMLElement>('canvas')?.focus({ preventScroll: true });
+	}
+	/** What the greeting and the bar of the top cover, once drawn. */
+	function welcomeCover() {
+		if (!welcomeBox || !mapwrap) return null;
+		const map = mapwrap.getBoundingClientRect();
+		const card = welcomeBox.getBoundingClientRect();
+		if (!card.height) return null;
+		const wide = window.innerWidth >= 900;
+		return {
+			top: wide ? 58 : 106,
+			left: wide ? card.right - map.left : 0,
+			bottom: wide ? 90 : map.bottom - card.top
+		};
+	}
+
 	async function loadWorld() {
 		worldStatus = 'loading';
 		try {
@@ -311,6 +363,8 @@
 	async function loadPlaces() {
 		const own = readFollowed();
 		places = own;
+		// A place just kept from the map: this is no first visit any more.
+		if (own.length) welcome = false;
 		if (!data.accounts) return;
 		try {
 			const response = await fetch('/account/places.json');
@@ -321,6 +375,8 @@
 				kept?: AccountKept[];
 			};
 			signedIn = Boolean(body.signedIn);
+			noteAccount(signedIn);
+			if (signedIn) welcome = false;
 			accountKept = body.kept ?? [];
 			const account = body.places;
 			places = [...account, ...own.filter((p) => !account.some((a) => sameKeptSpot(a, p)))];
@@ -376,6 +432,17 @@
 		null
 	);
 	let mapView: MapView | undefined = $state();
+	// Where the map looked just before the page renewed itself for a new version of the site (freshVersion.ts, +layout.svelte).
+	const store = tabStore();
+	const start = store && takeView(store, Date.now());
+	onMount(() => {
+		const keep = () => {
+			const camera = mapView?.camera();
+			if (store && camera) keepView(store, camera, Date.now());
+		};
+		addEventListener(RENEW_EVENT, keep);
+		return () => removeEventListener(RENEW_EVENT, keep);
+	});
 
 	const shell = new HomeShellState();
 	let timelineHeight = $state(0);
@@ -521,6 +588,15 @@
 	$effect(() => pollWhileVisible(() => radar.sync(), 60_000));
 	$effect(() => () => radar.pause());
 
+	// --- the lightning of the last hour (off until the visitor turns it on, and only on a server that shows it) ------------------------
+	const lightning = new LightningLayer(() => data.lightning);
+	onMount(() => lightning.restore());
+	$effect(() => {
+		if (lightning.on) void lazy.lightningCard.load();
+		untrack(() => lightning.sync());
+	});
+	$effect(() => pollWhileVisible(() => lightning.sync(), 60_000));
+
 	// --- the forecast rain (Météo-France ARPEGE/AROME overlays; off until the visitor turns it on) ------------------------------
 	const rainField = new RainFieldLayer();
 	onMount(() => rainField.restore());
@@ -631,6 +707,13 @@
 			times.length && !back ? moment.offer('flow', times, { stepS: 3600 }) : moment.withdraw('flow')
 		);
 	});
+	// The dots are those of now: not drawn beside the rain of another moment, chosen on the ruler or played by the radar's card.
+	const lightningPast = $derived(
+		!moment.isNow ||
+			// The rain seen by NASA's satellites is that of several hours ago.
+			(observedRain.on && observedRain.activeFrame !== null) ||
+			(radar.open && radar.data !== null && radar.epoch !== null && radar.epoch !== radar.data.frames.at(-1))
+	);
 	$effect(() => {
 		const latest = moment.isNow;
 		const frame = moment.frame('radar');
@@ -684,11 +767,12 @@
 	const townPills = $derived(
 		towns.pills?.map((p) => {
 			const r = p.reading;
-			if (!r) return p;
-			// A beach or a ski area says what it is after its name.
-			const name = p.kind
+			// A beach or a ski area says what it is after its name; a place kept, that it is one.
+			const what = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
+			const name = p.own ? tr('hold.pin', { name: what }) : what;
+			if (!r) return { ...p, label: name };
 			if (!p.kind) return { ...p, label: pillLabel(lang, name, r) };
 			const said = [pillLabel(lang, name, r), placeSaid(lang, p)].filter(Boolean).join(', ');
 			return { ...p, label: said, line: pillLine(lang, p) };
@@ -699,7 +783,7 @@
 	let townHover = $state<{ town: TownInView; left: number; top: number; above: boolean } | null>(null);
 	let townPicked = $state<TownInView | null>(null);
 	const TIP_W = 300;
-	const TIP_H = 290;
+	const TIP_H = 330;
 	/** The line of a beach or a ski area in the short card: its tide or its snow. */
 	const TIP_SAID_H = 24;
 	function onTownHover(id: string | null, at: DOMRect | null) {
@@ -730,6 +814,11 @@
 		sea.chosen = null;
 		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = towns.towns.find((t) => t.id === id) ?? null;
+	}
+	/** A place kept, opened from its card as from its pin. */
+	function openKept(town: TownInView) {
+		townPicked = null;
+		setHere(town, town.name);
 	}
 	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
 		townHover = null;
@@ -769,6 +858,8 @@
 	const SargassumPanel = $derived(lazy.sargassumPanel.current);
 	const TimeLoupe = $derived(lazy.timeLoupe.current);
 	const RadarCard = $derived(lazy.radarCard.current);
+	const LightningCard = $derived(lazy.lightningCard.current);
+
 	/** The list of alerts reached by the pointer or the keyboard: the code of what an alert of it opens comes now. */
 	function preloadDetails() {
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
@@ -812,8 +903,10 @@
 		if (!at || hereName) return null;
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			// A place kept under a name of the visitor's: the name of the town it stands for, if any.
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	});
@@ -824,13 +917,14 @@
 	);
 	const herePlaceName = $derived(hereName ?? hereNamer.name ?? (hereNamer.read ? null : hereTown));
 	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
-	// kept are drawn as pins, without figures.
+	// kept have a pill with a star among the towns' (keptPlaces.ts), a pin without figures where the map has none.
 	let held = $state<{ at: Place; name: string } | null>(null);
 	function townNear(at: Place): string | null {
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	}
@@ -842,12 +936,16 @@
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
 		[
-			...accountPoints.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i),
-			...browserPoints.filter(
-				(p, i, all) =>
-					all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
-			)
-		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+			...accountPoints
+				.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i)
+				.map((p) => ({ ...p, rounded: true })),
+			...browserPoints
+				.filter(
+					(p, i, all) =>
+						all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
+				)
+				.map((p) => ({ ...p, rounded: false }))
+		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p), rounded: p.rounded }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -1467,7 +1565,10 @@
 	}
 	onMount(() => {
 		const at = parsePlace(location.hash);
-		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+		if (at) {
+			setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+			if (start) hereToShow = false;
+		}
 		// From the sea page ("Tides map"): the sea mode with the tides on, for this visit only (nothing is stored).
 		else if (page.url.searchParams.get('marees') === '1') {
 			tides.on = true;
@@ -1524,6 +1625,7 @@
 			Number(beachFlagsOn) +
 			Number(skiOn) +
 			Number(radar.open && radar.reaches) +
+			Number(lightning.on) +
 			Number(observedRain.on) +
 			Number(rainField.on) +
 			Number(flow.on) +
@@ -1593,7 +1695,7 @@
 	const staleCountries = $derived(staleWarnings(visibleCountries, (cc) => countries.get(cc)));
 
 	// --- the places followed: what is in force there, matched in this browser as "near me" does ---------------
-	let borders = $state<Borders | null>(null);
+	let borders = $state.raw<Borders | null>(null);
 	const placeCountries = $derived(places.map((p) => countriesNear(p, data.served)));
 	$effect(() => {
 		const wanted = new Set(placeCountries.flat());
@@ -1601,10 +1703,16 @@
 			for (const cc of wanted) void loadCountry(cc);
 		});
 	});
-	// The country a place is in, from simplified borders (100 kB) loaded only when places are followed or a town's card is open.
+	// The country a followed place is in, from the simplified borders of the whole world: the page does not send the node of the
+	// place's cell, so it must not ask for the borders of its area either (borderAreas.ts).
 	$effect(() => {
-		if ((places.length || townPicked) && !borders)
+		if (places.length && !borders)
 			import('#lib/data/borders.json').then((m) => (borders = m.default as unknown as Borders));
+	});
+	// The country of the town whose card is open: the borders around it, since the card asks for the weather of its cell.
+	const townBorders = new BordersAround();
+	$effect(() => {
+		if (townPicked && !borders) void townBorders.load(townPicked);
 	});
 	// The official warnings of the town whose card is open, for the card as the widget gives them (`cardWarnings`): those of the
 	// countries around it, which the map has mostly read already; null while one of them is still read (the card then waits).
@@ -1624,7 +1732,8 @@
 				return d ? warningsAt(d, town).here : [];
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
-		const country = borders ? countryAt(borders, town) : undefined;
+		const around = borders ?? townBorders.of(town);
+		const country = around ? countryAt(around, town) : undefined;
 		let state: OfficialState;
 		if (
 			townCountries.length === 0 ||
@@ -1635,7 +1744,7 @@
 		else {
 			const states = townCountries.map((cc) => countries.get(cc)?.status);
 			if (states.includes('loading') || states.includes(undefined) || country === undefined) return null;
-			state = states.includes('error') || (country && unread(countries.get(country))) ? 'failed' : 'none';
+			state = states.includes('error') ? 'failed' : country ? noneHere(countries.get(country)) : 'none';
 		}
 		const credits = new Set(
 			townCountries.flatMap((cc) => {
@@ -1645,7 +1754,7 @@
 					: [];
 			})
 		);
-		const after = country && unread(countries.get(country)) ? 'failed' : 'none';
+		const after = country ? noneHere(countries.get(country)) : 'none';
 		return cardWarnings(state, here, lang, towns.now, [...credits].join(' · ') || null, after);
 	});
 	const cards = $derived(
@@ -1772,6 +1881,17 @@
 		return tintFeatures(worldBorders, tintStates(Object.keys(worldBorders), levelsIn, data.served, missing));
 	});
 	const tintsShown = $derived(tints !== null && tints.features.length > 0 && zoom < WARNINGS_MIN_ZOOM);
+	// The lightning's card stands over the radar's, or on a phone over the key of the countries when that one is at the foot.
+	let radarCardH = $state(0);
+	let tintsKeyH = $state(0);
+	let lightningCardH = $state(0);
+	const radarCardShown = $derived(radar.shown && !(radar.ruled && radar.none));
+	const lightningLift = $derived(
+		Math.max(
+			radarCardShown ? radarCardH : 0,
+			viewportWidth < 900 && tintsShown && !shell.layersOpen ? tintsKeyH : 0
+		)
+	);
 	const tintsQuiet = $derived(tints?.features.some((f) => f.properties?.state === 'quiet') ?? false);
 	const tintsNone = $derived(tints?.features.some((f) => f.properties?.state === 'none') ?? false);
 	const mapSelected = $derived.by((): Selection | null => {
@@ -1974,7 +2094,7 @@
 		const list: (string | null | undefined)[] = [...credits];
 		if (hereOn) {
 			if (hereState.w) list.push(...pointCredits(hereState.w));
-			if (hereState.tide.value?.attribution) list.push(hereState.tide.value.attribution);
+			if (hereState.tideShown?.attribution) list.push(hereState.tideShown.attribution);
 			if (hereState.skyCredit) list.push(hereState.skyCredit);
 			if (hereState.drought?.attribution) list.push(hereState.drought.attribution);
 			if (hereState.catnat?.attribution) list.push(hereState.catnat.attribution);
@@ -2007,6 +2127,7 @@
 		if (!othersBack && radar.open && radar.covered && radar.nowcastAttribution)
 			list.push(radar.nowcastAttribution);
 		if (!othersBack) for (const credit of radar.otherAttributions) list.push(credit);
+		if (!othersBack && lightning.attribution) list.push(lightning.attribution);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -2121,7 +2242,7 @@
 	// come back, as by the button. An alert opened from the lists: they come back too, for these tides only.
 	const heldLayers = $derived(
 		[showFires, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean).length +
-			[rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
+			[rainField.on, flow.on, wind.on, clouds.on, lightning.on].filter(Boolean).length
 	);
 	let heldBefore = Infinity;
 	$effect(() => {
@@ -2205,6 +2326,12 @@
 			(selection?.kind === 'beach' && selectedBeach) ||
 			(selection?.kind === 'skiArea' && selectedSkiArea)
 		)
+	);
+	/** The greeting is in view: it steps aside while something is chosen on the map. */
+	const greeting = $derived(
+		welcome &&
+			!(hasRightDetail || held || selection || hereOn || seaOn || skyOn || travelOn || routeOn) &&
+			!(shell.pureMap || shell.layersOpen)
 	);
 	const hasDetailCard = $derived(
 		!shell.pureMap &&
@@ -2294,7 +2421,7 @@
 	});
 </script>
 
-<Seo title={tr('nav.map')} description={tr('home.description')} />
+<Seo title={tr('home.title')} description={tr('home.description')} />
 {#snippet rainBadges()}
 	{#if observedRain.on && observedRain.activeFrame}
 		<div class="rf-badge" role="status" data-testid="observed-rain-badge">
@@ -2407,15 +2534,25 @@
 	class="app-viewport"
 	class:pure={shell.pureMap}
 	class:drawer-open={shell.drawerOpen}
+	class:greeting
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
 	style:--map-foot={mapFootCss}
 	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
 >
-	<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>
-	<div class="mapwrap" bind:this={mapwrap}>
+	{#if !greeting}<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>{/if}
+	<!-- A route being drawn is kept nowhere: the page does not renew itself meanwhile. -->
+	<div
+		class="mapwrap"
+		data-in-use={routeOn || held ? '' : undefined}
+		data-playing={moment.playing ? '' : undefined}
+		bind:this={mapwrap}
+	>
 		<MapView
 			bind:this={mapView}
 			{lang}
+			frame={start ? null : (visitor?.box ?? null)}
+			cover={welcomeCover}
+			{start}
 			hazards={othersBack ? [] : mapHazards}
 			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
@@ -2442,6 +2579,8 @@
 			{tideField}
 			sargassum={sargassum.pins(lang)}
 			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			lightning={othersBack || lightningPast ? null : lightning.features}
+			lightningCredit={tr('lightning.credit')}
 			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
@@ -2511,13 +2650,25 @@
 			{#if othersBack}
 				<!-- the radar is held back while the tides are drawn: its card with it -->
 			{:else if RadarCard}
-				<RadarCard {lang} {radar} />
+				<RadarCard {lang} {radar} bind:height={radarCardH} />
 			{:else if radar.shown && !(radar.ruled && radar.none)}
 				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
 			{/if}
 
+			{#if LightningCard && !othersBack}
+				<LightningCard
+					{lang}
+					{lightning}
+					{view}
+					{dark}
+					past={lightningPast}
+					lift={lightningLift}
+					bind:height={lightningCardH}
+				/>
+			{/if}
+
 			{#if tintsShown && !othersBack && !shell.layersOpen}
-				<div class="tints-key" data-testid="country-tints-key">
+				<div bind:offsetHeight={tintsKeyH} class="tints-key" data-testid="country-tints-key">
 					<p class="eyebrow">{tr('map.tints.title')}</p>
 					<ul>
 						{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
@@ -2540,6 +2691,9 @@
 					class:above-tints={tintsShown &&
 						!shell.layersOpen &&
 						!(radar.shown && !(radar.ruled && radar.none))}
+					style:bottom={lightning.on && !othersBack && viewportWidth < 900 && lightningCardH
+						? `calc(var(--radar-bottom) + ${lightningCardH + (lightningLift ? lightningLift + 8 : 0) + 8}px)`
+						: null}
 				>
 					{@render rainBadges()}
 				</div>
@@ -2614,6 +2768,7 @@
 						staleWarnings={townWarnings?.vigilances.length
 							? staleWarnings(townCountries, (cc) => countries.get(cc))
 							: []}
+						onopen={townPicked.own ? () => townPicked && openKept(townPicked) : undefined}
 						onclose={() => (townPicked = null)}
 					/>
 				{:else}
@@ -2726,6 +2881,7 @@
 					{lang}
 					{hereOn}
 					locating={locate === 'busy'}
+					greetingSearchId={greeting ? 'welcome-search' : null}
 					onreset={resetToWorld}
 					onpick={(p, label) => setHere(p, knownAt(p)?.name ?? label)}
 					onhere={handleTopHere}
@@ -2764,6 +2920,7 @@
 					onsettides={openTides}
 					{towns}
 					{radar}
+					lightning={data.lightning ? lightning : null}
 					{observedRain}
 					{rainField}
 					{clouds}
@@ -3130,6 +3287,23 @@
 				{/if}
 			{/snippet}
 
+			{#if greeting}
+				<WelcomeCard
+					{lang}
+					uncovered={visitorUncovered}
+					bind:element={welcomeBox}
+					onpick={(at, name) => {
+						closeWelcome();
+						setHere(at, name);
+					}}
+					onhere={() => {
+						closeWelcome();
+						locateMe();
+					}}
+					onmap={closeWelcome}
+				/>
+			{/if}
+
 			<HomeContextDrawer
 				{lang}
 				drawerOpen={shell.drawerOpen}
@@ -3242,6 +3416,19 @@
 		--radar-left: 12px;
 		--radar-right: auto;
 		--radar-bottom: calc(10px + var(--map-foot, 0px));
+	}
+	/* The greeting takes the place of the side panel, and on a phone that of everything at the foot of the map; not for who follows
+	   a place, whom src/app.html marks until the page has read it. */
+	:global(html:not([data-home-known])) .greeting :global(.context-drawer) {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		:global(html:not([data-home-known])) .greeting :global(:is(.tints-key, .map-badges, .card-wait)),
+		:global(html:not([data-home-known]))
+			.greeting
+			:global(:is(.timeline-island, [data-testid='radar-card'], [data-testid='lightning-card'])) {
+			display: none;
+		}
 	}
 	@media (max-width: 639px) {
 		.app-viewport:not(.pure) {

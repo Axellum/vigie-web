@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -26,6 +27,17 @@ class WordsTest {
     assertEquals("−3°", Words.degrees(-3.2)) // typographic minus
     assertEquals("0°", Words.degrees(-0.4)) // never « −0° »
     assertEquals("—", Words.degrees(null))
+  }
+
+  @Test
+  fun `two hamlets of the same name are told by their commune`() {
+    // The two « Hossegor » of the site's search on 27/12/2026: both read « Landes ».
+    val hossegor = listOf("Soorts-Hossegor", "Geloux").map { PlaceHit("Hossegor", "Landes", "FR", 43.7, -1.4, null, commune = it) }
+    assertEquals(listOf("Soorts-Hossegor, Landes", "Geloux, Landes"), hossegor.map(Words::hitWhere))
+    // A town, or a hamlet with the name of its commune: as before.
+    assertEquals("Bretagne", Words.hitWhere(PlaceHit("Brest", "Brittany", "FR", 48.4, -4.5, 144_899)))
+    assertEquals("Charente", Words.hitWhere(PlaceHit("Valence", "Charente", "FR", 45.9, 0.3, null, commune = "Valence")))
+    assertEquals("", Words.hitWhere(PlaceHit("Ici", null, null, 43.7, -1.4, null)))
   }
 
   @Test
@@ -171,6 +183,14 @@ class WordsTest {
     assertEquals("Pluie toute la journée, 24${nb}mm, de 7° à 12°.", Words.wholeDay(day((0..23).associateWith { 1.0 }), off))
     assertEquals("Neige de 6${nb}h à 9${nb}h, de 7° à 12°.", Words.wholeDay(day((6..8).associateWith { 1.0 }, code = 73), off))
     assertEquals("Sec toute la journée, de 7° à 12°, rafales à 62${nb}km/h vers 21${nb}h.", Words.wholeDay(day(gust = 21 to 62.0), off))
+  }
+
+  @Test
+  fun `a day without an amount but likelier wet than dry says its chance, never dry`() {
+    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, 98.0))
+    assertEquals("Chance de pluie 50${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, 50.0))
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off, 49.0))
+    assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off, 98.0))
   }
 
   @Test

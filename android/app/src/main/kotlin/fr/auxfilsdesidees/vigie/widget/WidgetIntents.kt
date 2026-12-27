@@ -241,7 +241,7 @@ internal fun TranslucentShell(
     if (read != null) {
       // Written in dp: larger letters of the phone would push it out of the margin, onto the content.
       val letters = (READ_SIZE / context.resources.configuration.fontScale).sp
-      Box(GlanceModifier.fillMaxSize().padding(end = 22.dp), contentAlignment = Alignment.BottomEnd) {
+      Box(GlanceModifier.fillMaxSize().padding(end = 22.dp, bottom = (paddingBottom - READ_ROOM.dp).coerceAtLeast(0.dp)), contentAlignment = Alignment.BottomEnd) {
         Text(read, style = TextStyle(color = ColorProvider(if (RainArt.shaded(colors)) colors.text else colors.textSecondary), fontSize = letters), maxLines = 1)
       }
     }
@@ -250,6 +250,9 @@ internal fun TranslucentShell(
 
 /** The letters (dp) of when the data was read: they hold in the margin under the content. */
 internal const val READ_SIZE = 8.5f
+
+/** The height (dp) of that line: what the margin has more is left under it. */
+private const val READ_ROOM = 10f
 
 /** Native Android [android.widget.TextClock] embedded via [AndroidRemoteViews]: updates every minute with zero battery use. */
 @Composable

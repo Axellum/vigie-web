@@ -25,6 +25,8 @@ export interface Cached<T> {
 	value: T;
 	stale: boolean;
 	fetchedAt: number;
+	/** The last copy, given because the reading was refused to this caller (`getForCaller`): not to be kept for another. */
+	refused?: boolean;
 }
 
 /** How a caller reads a key; every option is off by default. */
@@ -60,7 +62,7 @@ export interface ReadOptions<T = unknown> {
 	maxStaleMs?: number | ((ttlMs: number) => number);
 	/**
 	 * False for an error that is about the caller and not about the key: it is thrown even when there is a copy, which stays as
-	 * it was (`peek`), and the next caller asks.
+	 * it was (`peek`), and the next caller asks. `getForCaller` is `get` with it.
 	 */
 	keepError?: (error: unknown) => boolean;
 }
@@ -167,6 +169,58 @@ export class TtlCache {
 			this.touch(key, entry as Entry<unknown>);
 		}
 		return this.bounded(entry, this.waited(entry, this.refresh(key, entry, ttlMs, load, opts), opts), opts);
+	}
+
+	/**
+	 * `get` for a caller whose own reading may be refused (`keepError` false for that error): the refusal is for them alone. They
+	 * take the last copy, said stale and `refused`, if there is one no older than they accept. With `staleWhileRefresh`, `load`
+	 * refuses before it waits for anything. A caller who waited for the reading of another, which was refused, asks for the key
+	 * again; after `refusedWaits` of them (2, more where a refusal is immediate) they read it in their own name.
+	 */
+	async getForCaller<T>(
+		key: string,
+		ttlMs: number | ((value: T) => number),
+		load: () => Promise<T>,
+		opts: ReadOptions<T> & { keepError: (error: unknown) => boolean; refusedWaits?: number }
+	): Promise<Cached<T>> {
+		let mine = false;
+		let refused = false;
+		const read = (): Promise<T> => {
+			mine = true;
+			let reading: Promise<T>;
+			try {
+				reading = load();
+			} catch (error) {
+				reading = Promise.reject(error);
+			}
+			// Known by the time a copy served at once, with this reading behind it, comes back below.
+			reading.catch((error: unknown) => {
+				refused = !opts.keepError(error);
+			});
+			return reading;
+		};
+		for (let reads = 0; ; reads++) {
+			try {
+				if (reads < (opts.refusedWaits ?? 2)) {
+					const got = await this.get<T>(key, ttlMs, read, opts);
+					return refused ? { ...got, stale: true, refused } : got;
+				}
+				// Not `get` for ever: it may give at once the refusal a caller without `keepError` left there.
+				const value = await read();
+				this.put(key, value, typeof ttlMs === 'function' ? ttlMs(value) : ttlMs);
+				return { value, stale: false, fetchedAt: this.now() };
+			} catch (error) {
+				if (opts.keepError(error)) throw error;
+				if (!mine) continue;
+				const entry = this.entries.get(key) as Entry<T> | undefined;
+				if (
+					entry?.value === undefined ||
+					tooOld(this.now(), entry.fetchedAt, entry.ttlMs, opts as ReadOptions<never>)
+				)
+					throw error;
+				return { value: entry.value, stale: true, fetchedAt: entry.fetchedAt, refused: true };
+			}
+		}
 	}
 
 	/** Reads a key into its entry: the one request in flight for it, which every caller of the key shares. */

@@ -1,8 +1,9 @@
 // Labels for the weather values of a point: the WMO weather codes and the wind directions. These words are
 // the site's own (the source gives a number); the page says so.
-import type { Lang } from './i18n';
+import { type Lang, inLang, type BaseLang } from './i18n';
+import { point8 } from './langRules';
 
-const WMO: Record<Lang, Record<number, string>> = {
+const WMO: Record<BaseLang, Record<number, string>> = {
 	fr: {
 		0: 'Ciel clair',
 		1: 'Plutôt dégagé',
@@ -71,17 +72,12 @@ const WMO: Record<Lang, Record<number, string>> = {
  */
 export function skyLabel(lang: Lang, code: number | null): string {
 	if (code == null) return '';
-	return WMO[lang][code] ?? `WMO ${code}`;
+	return inLang(lang, WMO)[code] ?? `WMO ${code}`;
 }
-
-const POINTS: Record<Lang, string[]> = {
-	fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
-	en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-};
 
 /** The direction a wind comes from, as one of 8 points; nothing when unknown. */
 export function compass(lang: Lang, degrees: number | null): string {
 	// Unknown: nothing, never a dash (« aucun tiret pour une valeur inconnue »); its caller leaves its words out.
 	if (degrees == null) return '';
-	return POINTS[lang][Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+	return point8(lang, degrees);
 }

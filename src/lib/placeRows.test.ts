@@ -41,6 +41,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		droughtWanted: false,
 		droughtState: null,
 		droughtCellPart: null,
+		droughtAtSea: false,
 		avalanchesCovered: true,
 		regionsNeeded: false,
 		placeRegion: null,
@@ -70,6 +71,8 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		surfAll: null,
 		surfNear: [],
 		tide: { value: null, state: { key: 'k', status: 'none' }, none: true, now: NOW },
+		shore: 'open',
+		tideShown: (over.tide as { value: unknown } | undefined)?.value ?? null,
 		...over,
 		w
 	} as unknown as RowsInput;
@@ -152,6 +155,14 @@ describe('a reading that failed shows without opening its row', () => {
 		expect(row(place(), 'sky', { status: 'error' })?.tone).toBe('failed');
 	});
 
+	it('a drought that could not be read at all is said not known, never free of restrictions nor left out', () => {
+		const pointDrought = { status: 'unavailable', maxLevel: null, availability: {} };
+		expect(row(place({ hasDrought: true, pointDrought }), 'drought')).toMatchObject({
+			text: 'inconnue',
+			tone: 'failed'
+		});
+	});
+
 	it('a water type that could not be read is never shown as free of restrictions', () => {
 		const pointDrought = {
 			status: 'confirmed_none',
@@ -187,6 +198,9 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 		const drought = { status: 'available', maxLevel: 'vigilance', availability: {}, stale: true };
 		const over = { hasDrought: true, drought, droughtCellPart: { lat: 50.78, lon: 3.12, country: 'FR' } };
 		expect(row(place(over), 'drought')?.note).toBe(`${fr['row.droughtCellPart']} · ${OLD}`);
+		expect(row(place({ ...over, droughtAtSea: true }), 'drought')?.note).toBe(
+			`${fr['row.droughtCellLand']} · ${OLD}`
+		);
 		const free = { ...drought, status: 'confirmed_none', maxLevel: null };
 		expect(row(place({ hasDrought: true, drought: free }), 'drought')).toMatchObject({
 			text: 'aucune restriction',
@@ -273,6 +287,20 @@ describe('the sea', () => {
 		});
 	});
 
+	it('has neither the waves nor the tide of the open sea at a sheltered beach, and says so', () => {
+		const calm = place({ ...coast, tideShown: null, shore: 'calm', marine: true, withSea: true });
+		expect(row(calm, 'sea')).toMatchObject({ text: 'pas de vagues ni de marée du large', opens: true });
+		expect(row(calm, 'tide')).toBeUndefined();
+	});
+
+	it('shows nothing of the sea while the beach is looked for, nor when that failed', () => {
+		const asked = { ...coast, tideShown: null, withSea: true };
+		expect(row(place({ ...asked, shore: 'loading' }), 'sea')?.tone).toBe('pending');
+		expect(row(place({ ...asked, shore: 'loading' }), 'tide')?.tone).toBe('pending');
+		expect(row(place({ ...asked, shore: 'failed' }), 'sea')).toMatchObject({ tone: 'failed', opens: true });
+		expect(row(place({ ...asked, shore: 'failed' }), 'tide')?.tone).toBe('failed');
+	});
+
 	it('says that its reading failed, the weather staying on show, and that it is made again', () => {
 		const asked = { ...coast, marine: true, withSea: true };
 		const lost = place({ ...asked, seaFailed: 'error' });
@@ -282,20 +310,29 @@ describe('the sea', () => {
 	});
 });
 
-describe('the difference with the normal', () => {
+describe('the analysis of the day', () => {
 	const climate = {
 		station: { active: true },
 		normals: { tmax: { value: 7 }, tmin: { value: 1 } },
 		records: { tmax: { value: 19 }, tmin: { value: -15 } }
 	};
+	const day = (tmaxC: number, tminC = 1) => ({ daily: [{ date: '2026-12-22', code: 3, tminC, tmaxC }] });
 	it.each([
-		[9.1, '2° de plus'],
-		[4, '3° de moins'],
-		[7.2, 'dans la normale'],
-		[20, 'record de chaleur du mois']
+		[9.1, 'Plus doux que la normale'],
+		[4, 'Plus frais que la normale'],
+		[7.2, 'Proche des normales'],
+		[20, 'Record de chaleur du mois battu']
 	])('%s °C', (tmaxC, text) => {
-		const w = weather({ daily: [{ date: '2026-12-22', code: 3, tminC: 0, tmaxC }] });
-		expect(row(place({ climate, w }), 'climate')?.text).toBe(text);
+		expect(row(place({ climate, w: weather(day(tmaxC)) }), 'climate')?.text).toBe(text);
+	});
+	it('is said after the difference with yesterday, but for a record', () => {
+		const yesterday = { untilUtc: NOW + 3600, differenceC: -3.6 };
+		const text = (tmaxC: number, more = {}) =>
+			row(place({ climate, w: weather({ ...day(tmaxC), yesterday }), ...more }), 'climate')?.text;
+		expect(text(9.1)).toBe('4° de moins qu’hier');
+		expect(text(20)).toBe('Record de chaleur du mois battu');
+		// Outside France there is no climate, and the row is there for the two days alone.
+		expect(text(9.1, { climate: null })).toBe('4° de moins qu’hier');
 	});
 });
 

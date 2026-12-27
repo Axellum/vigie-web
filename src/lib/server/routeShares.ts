@@ -12,9 +12,14 @@ const DAY_MS = 86_400_000;
  */
 export const LOOKUPS_AT_ONCE = 12;
 
-/** One network address's share of a day of `perDay` lookups: a tenth, a fiftieth once half of them are used, never under 20. */
+/**
+ * One network address's share of a day of `perDay` lookups: a tenth until half of them are used, then less and less, down to a
+ * fiftieth when three quarters of them are; never under 20. Not a step: an address that has used a fifth of its share (the subscribers of a
+ * mobile operator may have one between them) would be refused at once, for the rest of the day.
+ */
 export function dayShare(perDay: number, used: number): number {
-	return Math.max(20, Math.floor(perDay / (used >= perDay / 2 ? 50 : 10)));
+	const fall = perDay > 0 ? Math.min(1, Math.max(0, (4 * used) / perDay - 2)) : 0;
+	return Math.max(20, Math.floor((perDay * (5 - 4 * fall)) / 50));
 }
 
 export class LookupShares {

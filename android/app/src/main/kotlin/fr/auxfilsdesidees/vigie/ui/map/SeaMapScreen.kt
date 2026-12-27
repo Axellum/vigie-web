@@ -161,6 +161,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -177,6 +178,7 @@ import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.BeachPartView
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
@@ -347,7 +349,7 @@ fun SeaMapScreen(
       }
       is MapLayers.Pick.Followed ->
         choices.places.firstOrNull { it.key == pick.key }?.let {
-          viewModel.open(viewModel.followedSheet(it.place))
+          viewModel.open(viewModel.followedSheet(it))
           reveal(m, at, it.place.lat, it.place.lon)
         }
       is MapLayers.Pick.Town -> {
@@ -524,7 +526,11 @@ fun SeaMapScreen(
       if (ui.pins.isNotEmpty()) timing.mark("pins shown")
     }
   }
-  LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
+  // A followed place is a pill among the towns', and has its label while it has none (KeptPills).
+  val marked = if (alone) emptyList() else followedPlaces
+  LaunchedEffect(marked) { viewModel.townWeather.followed.value = marked }
+  val labelled = remember(marked, towns) { KeptPills.labelled(marked, towns) }
+  LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
   // layer turned on over a trip, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
@@ -654,7 +660,7 @@ fun SeaMapScreen(
   BackHandler(enabled = sheet != null) { viewModel.close() }
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
-  LaunchedEffect(sheet) { if (sheet != null) menuOpen = false }
+  LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
 
   fun locate() {
     scope.launch {
@@ -737,7 +743,17 @@ fun SeaMapScreen(
           val held = Favourites.placeAt(c, shown.place)
           if (held != null) {
             val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
-            home.unstarTown(held.key)?.let { u -> note = Note(resources.getString(words, held.place.label)) { home.undoUnstar(u) } }
+            // The ski area it stands for was followed with it, and has no pill of its own to be let go from: it goes too, unless
+            // another followed place has it.
+            val ski = keptSkiOf(c, held, shown.stands, keptNearby)
+            home.unstarTown(held.key)?.let { u ->
+              ski?.let { nearby?.unkeep(it) }
+              note =
+                Note(resources.getString(words, held.place.label)) {
+                  ski?.let { nearby?.keep(it) }
+                  home.undoUnstar(u)
+                }
+            }
           } else {
             home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
           }
@@ -1070,6 +1086,13 @@ fun SeaMapScreen(
 /** A note of the map: what the star did, and « Annuler » while it shows; or what a wind's badge measured, under its [title]. */
 private class Note(val text: String, val title: String? = null, val undo: (() -> Unit)? = null)
 
+/** The ski area among [kept] that goes with [held], a followed place no longer followed: the one it [stands] for, when no other followed place has it. */
+internal fun keptSkiOf(choices: Choices, held: FollowedPlace, stands: TownPlace?, kept: Collection<String>): String? =
+  stands
+    ?.takeIf { it.kind == TownKind.SkiArea && it.placeId in kept }
+    ?.takeIf { skiHolder(choices.copy(places = choices.places - held), it.lat, it.lon) == null }
+    ?.placeId
+
 /** Nearest followed place without sea spots within [NearbyBoard.SKI_KM] whose Slopes tab covers ([lat], [lon]). */
 private fun skiHolder(choices: Choices, lat: Double, lon: Double): FollowedPlace? =
   choices.places
@@ -1111,6 +1134,9 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
     }
   }
 }
+
+/** The map's menu closes when a [sheet] opens or a [trip] is asked: the trip's panel comes over it, both were read one through the other. */
+internal fun menuCloses(sheet: Boolean, trip: Boolean): Boolean = sheet || trip
 
 /**
  * What the trip's panel leaves free at the foot of the map, in pixels: its [summary] when there is one, else, upright, the round
@@ -1245,17 +1271,17 @@ private fun SheetView(
           if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
-          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea }
+          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
           if (beachSpot != null) {
             SheetButton(R.drawable.ic_waves, stringResource(R.string.map_go_beach), filled = false, Modifier.fillMaxWidth()) {
               viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot))
             }
           } else if (skiId != null) {
             SheetButton(R.drawable.ic_mountain, stringResource(R.string.map_go_mountain), filled = false, Modifier.fillMaxWidth()) {
-              viewModel.openSkiArea(skiId, sheet.place)
+              viewModel.openSkiArea(skiId, sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place)
             }
           }
-          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, marks, nearby)
+          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place, marks, nearby)
           skiId?.let { NearbyBoard.snowAtTop(marks.snowOf(it)?.topCm, marks.snowDay) }?.let { Text(it, color = VigieColors.Text, fontSize = 15.sp) }
           TownBody(sheet.place, viewModel)
         }
@@ -1463,6 +1489,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
       if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
       HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
+      DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     }
     t.failed -> {
       Text(stringResource(R.string.map_town_failed), color = VigieColors.Text2, fontSize = 14.sp)

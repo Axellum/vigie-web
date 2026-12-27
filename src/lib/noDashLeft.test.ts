@@ -317,7 +317,7 @@ describe('the last figures of the site', () => {
 	it('of the travel advices: a disagreement without its gap, a date unknown', () => {
 		expect(disagreement('fr', null)).toBe('Désaccord');
 		expect(disagreement('en', null)).toBe('Disagreement');
-		expect(disagreement('fr', 2)).toBe('Désaccord : 2 niveau(x) d’écart');
+		expect(disagreement('fr', 2)).toBe('Désaccord : 2 niveaux d’écart');
 		expect(travelDate('fr', null)).toBe('');
 	});
 });

@@ -1,12 +1,19 @@
 // The page « Nos sources »: who gives what, where and how often, by subject. The exact credits their licences ask
 // for are below on the same page, from the API. `every` is only what the source or its documentation states.
 import { creditInLang } from '#lib/credits.js';
-import type { Lang } from '#lib/i18n.js';
+import { type Lang, inLang } from '#lib/i18n.js';
 import API_CREDITS from './apiCredits.json' with { type: 'json' };
 
 type Text = [fr: string, en: string];
 type Every = { min: number } | { h: number } | 'bulletin' | 'computed';
-type Source = { name: string | Text; what: Text; where: Text; every?: Every; url: string };
+type Source = {
+	name: string | Text;
+	what: Text;
+	where: Text;
+	every?: Every;
+	url: string;
+	only?: 'lightning';
+};
 export type SubjectKey =
 	'rain' | 'weather' | 'warnings' | 'sea' | 'mountain' | 'earth' | 'around' | 'travel' | 'places';
 export type SourceSubject = {
@@ -79,6 +86,14 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				where: FRANCE,
 				every: { min: 15 },
 				url: 'https://view.eumetsat.int/'
+			},
+			{
+				name: 'Deutscher Wetterdienst, Meteosat',
+				what: ['Les éclairs vus par satellite', 'The lightning seen by satellite'],
+				where: ['France et autour', 'France and around'],
+				every: { min: 5 },
+				url: 'https://www.dwd.de/copyright',
+				only: 'lightning'
 			},
 			{
 				name: 'Météo-France, AROME-PI',
@@ -357,26 +372,28 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 
 function everyText(every: Every | undefined, lang: Lang): string | null {
 	if (!every) return null;
-	const fr = lang === 'fr';
-	if (every === 'bulletin') return fr ? 'Au bulletin' : 'Each bulletin';
-	if (every === 'computed') return fr ? 'Calcul' : 'Computed';
+	if (every === 'bulletin') return inLang(lang, { fr: 'Au bulletin', en: 'Each bulletin' });
+	if (every === 'computed') return inLang(lang, { fr: 'Calcul', en: 'Computed' });
 	return 'min' in every ? `${every.min}\u00a0min` : `${every.h}\u00a0h`;
 }
 
 /** The sources by subject, in one language: a page carries only the words it shows. */
-export function sourceSubjects(lang: Lang): SourceSubject[] {
+/** `lightning`: this server shows the lightning (`VIGIE_LIGHTNING`); its source is listed only then. */
+export function sourceSubjects(lang: Lang, lightning = false): SourceSubject[] {
 	const say = (x: string | Text) =>
-		(typeof x === 'string' ? x : x[lang === 'fr' ? 0 : 1]).replace(/ ([:;?!])/g, '\u00a0$1');
+		(typeof x === 'string' ? x : inLang(lang, { fr: x[0], en: x[1] })).replace(/ ([:;?!])/g, '\u00a0$1');
 	return SUBJECTS.map((s) => ({
 		key: s.key,
 		title: say(s.title),
-		sources: s.sources.map((x) => ({
-			name: say(x.name),
-			what: say(x.what),
-			where: say(x.where),
-			every: everyText(x.every, lang),
-			url: x.url
-		}))
+		sources: s.sources
+			.filter((x) => x.only !== 'lightning' || lightning)
+			.map((x) => ({
+				name: say(x.name),
+				what: say(x.what),
+				where: say(x.where),
+				every: everyText(x.every, lang),
+				url: x.url
+			}))
 	}));
 }
 

@@ -70,6 +70,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.fs
@@ -181,7 +182,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(days, shown, today, daily, goTo)
   val sentence =
     if (shown == today) PageWords.nextHours(p, now) ?: daily[shown]?.let(Words::daySentence)
-    else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
+    else Words.wholeDay(hours.map { it.weather }, off, daily[shown]?.rainProbabilityPct) ?: daily[shown]?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
 
   // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
@@ -193,11 +194,14 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
   val dayWind = if (shown == today || Frise.windWhole(hours)) null else Words.dayWind(daily[shown], far = far || !hasWeather, hours = hours.map { it.weather })
   if (dayWind != null && !far) Text(dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-  val label = Words.hourCell(hours[c].weather, hours[c].timeUtc, off)
+  val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
+  val read = DayRain.read(hours[c], radar, p.weatherCode)
+  val dry = DayRain.dry(hours, daily[shown]?.rainProbabilityPct.takeIf { shown != today }, seen = shown == today && DayRain.seen(p, now, now, wallNowUtc) != null)
+  val label = Words.hourCell(read.weather, read.timeUtc, off)
   // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
   if (hasWeather || seaRows || warningRows > 0 || shown == today)
-    Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it) }) {
-      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label) {
+    Pinned({ if (hasWeather || warningRows > 0) Readout(read, Vigil.at(live, hours[c].timeUtc), Vigil.rest(report), warningRows, now, off, far, hasWeather, it, radar) }) {
+      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label, dry = dry) {
         onChoose(shown, start + it * 3600L)
       }
     }
@@ -210,6 +214,8 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
     else -> Mention(stringResource(R.string.hours_no_spot))
   }
   if (hasWeather && p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
+  // The image counts for the next 4 hours at most: a later day owes it nothing.
+  if (hasWeather && start < now + 4 * 3600) DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   if (seaRows && spot != null) Credits(stringResource(R.string.credits_sea))
   if (live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(live)))
 }

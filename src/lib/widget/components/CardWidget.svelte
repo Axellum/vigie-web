@@ -5,7 +5,7 @@
 	// the part of Home Assistant as for the home face (HomeCard.svelte): the card asks its data with `callWS` and gets the latest
 	// the page read; the same configuration set again tells it to read again.
 	import { onMount } from 'svelte';
-	import type { Lang } from '../../i18n';
+	import { type Lang, inLang } from '../../i18n';
 	import { CARD_BACKGROUND, cardFrame, cardStyle, type CardSize } from '../cardFit';
 	import { HA_CARD_URL } from '../haCard';
 	import { fakeHass, type CardData } from '../homeCard';
@@ -100,7 +100,9 @@
 		style:transform={fitted ? `scale(${fitted.scale})` : undefined}
 	></div>
 	{#if failed}
-		<p class="failed">{lang === 'fr' ? 'La carte ne s’est pas chargée.' : 'The card did not load.'}</p>
+		<p class="failed">
+			{inLang(lang, { fr: 'La carte ne s’est pas chargée.', en: 'The card did not load.' })}
+		</p>
 	{/if}
 </div>
 

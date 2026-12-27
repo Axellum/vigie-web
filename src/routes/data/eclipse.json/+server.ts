@@ -11,7 +11,7 @@ import {
 import type { RequestHandler } from './$types';
 
 /** One eclipse seen from a place (`date`, `lat`, `lon`): its contacts, the share hidden, the disc, the clouds near the date. */
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const date = url.searchParams.get('date') ?? '';
 	const rawLat = url.searchParams.get('lat'),
 		rawLon = url.searchParams.get('lon');
@@ -22,9 +22,9 @@ export const GET: RequestHandler = async ({ url }) => {
 		error(400, 'lat and lon are required');
 	}
 	try {
-		const { value, stale } = await getEclipsePlace(date, lat, lon);
+		const { value, stale, refused } = await getEclipsePlace(date, lat, lon, getClientAddress());
 		const ttl = eclipseSoon(date) ? TTL_S.eclipseSoon : TTL_S.eclipsePlace;
-		return json({ ...value, stale }, { headers: cacheHeaders(ttl, stale) });
+		return json({ ...value, stale }, { headers: cacheHeaders(ttl, stale, refused) });
 	} catch (e) {
 		if (e instanceof BudgetError) {
 			return json(
