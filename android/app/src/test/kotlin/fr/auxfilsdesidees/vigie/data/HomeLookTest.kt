@@ -157,10 +157,65 @@ class HomeLookTest {
     store(kv).start("a", HomeTemplate.Surf)
     store(kv).start("a", HomeTemplate.Weather)
     clock += 24 * 3_600_000L
-    assertEquals(mine.layout, store(kv).arranged.value[store(kv).scope("a")])
+    assertTrue(mine.layout.sameAs(store(kv).back("a")!!))
     store(kv).takeBack("a")
     assertEquals(mine.drawn, store(kv).at("b").drawn)
-    assertTrue(store(kv).arranged.value.isEmpty())
+    assertEquals(null, store(kv).back("a"))
+  }
+
+  @Test
+  fun `a ready made Accueil touched up does not cover the blocks one had before, and both can be had back`() {
+    val kv = Memory()
+    val mine = HomeLook().show(HomeBlock.Tide, true)
+    store(kv).arrange("a", mine.layout)
+    store(kv).start("a", HomeTemplate.Surf)
+    val touched = store(kv).at("a").show(HomeBlock.Swell, false)
+    store(kv).arrange("a", touched.layout)
+    // Still offered beside the start touched up.
+    assertTrue(mine.layout.sameAs(store(kv).back("a")!!))
+    store(kv).start("a", HomeTemplate.Beach)
+    store(kv).takeBack("a")
+    assertEquals(touched.drawn, store(kv).at("a").drawn)
+    store(kv).takeBack("a")
+    assertEquals(mine.drawn, store(kv).at("a").drawn)
+    store(kv).takeBack("a")
+    assertEquals(touched.drawn, store(kv).at("a").drawn)
+    // The oldest goes once there are too many.
+    repeat(HomeLookStore.ASIDE + 2) {
+      store(kv).arrange("a", HomeLook().move(0, 1 + it % 5).show(HomeBlock.entries[6 + it], true).layout)
+      store(kv).start("a", HomeTemplate.Weather)
+    }
+    assertEquals(HomeLookStore.ASIDE, store(kv).arranged.value.getValue(HomeLookStore.ALL).size)
+  }
+
+  @Test
+  fun `blocks a place had for itself come back after another choice made while it shared those of all`() {
+    val kv = Memory()
+    val mine = HomeLook().move(0, 3)
+    store(kv).keepOnlyAt("a")
+    store(kv).arrange("a", mine.layout)
+    store(kv).share("a")
+    store(kv).start("a", HomeTemplate.Mountain)
+    clock += HomeLookStore.SPELL_MS
+    store(kv).keepOnlyAt("a")
+    store(kv).takeBack("a")
+    assertEquals(mine.drawn, store(kv).at("a").drawn)
+  }
+
+  @Test
+  fun `the blocks of a place follow it to its new point, two that swap theirs included`() {
+    val kv = Memory()
+    store(kv).keepOnlyAt("a")
+    store(kv).arrange("a", HomeLook().move(0, 1).layout)
+    store(kv).start("a", HomeTemplate.Surf)
+    store(kv).keepOnlyAt("b")
+    store(kv).start("b", HomeTemplate.Mountain)
+    store(kv).moved(mapOf("a" to "b", "b" to "a"))
+    assertEquals(listOf(HomeTemplate.Mountain, HomeTemplate.Surf), listOf("a", "b").map { HomeTemplate.of(store(kv).at(it)) })
+    store(kv).moved(mapOf("b" to "c"))
+    store(kv).takeBack("c")
+    assertEquals(HomeLook().move(0, 1).drawn, store(kv).at("c").drawn)
+    assertEquals(setOf("a", "c"), store(kv).layouts.value.keys)
   }
 
   @Test

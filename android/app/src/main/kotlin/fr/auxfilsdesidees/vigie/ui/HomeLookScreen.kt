@@ -118,9 +118,9 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   val look = lookAt(place)
   val own = place != null && place.key in layouts
   val set = { l: HomeLayout -> store.arrange(place?.key, l) }
-  // Blocks one had arranged, while a ready made Accueil stands in their place.
+  // Blocks one had arranged, for as long as something else stands in their place.
   val aside by store.arranged.collectAsStateWithLifecycle()
-  val before = aside[store.scope(place?.key)]?.takeIf { HomeTemplate.of(look) != null }
+  val before = remember(aside, look, own) { store.back(place?.key) }
   var adding by rememberSaveable { mutableStateOf(false) }
 
   BlockTitle(stringResource(R.string.home_start))

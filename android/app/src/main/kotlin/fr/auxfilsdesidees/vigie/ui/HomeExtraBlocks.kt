@@ -91,8 +91,8 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val danger = HomeBlock.Avalanches in look.drawn
   LaunchedEffect(area?.id, heights, danger, snap.point.serverUtc) {
     if (area == null) return@LaunchedEffect
-    if (heights) nearby.askEnds(area, age(15 * MIN))
-    if (danger) nearby.ask(NearbyReader.avalanches(base, area), age(30 * MIN), NearbyParser::bulletin)
+    if (heights) nearby.askEnds(area, 15 * MIN)
+    if (danger) nearby.ask(NearbyReader.avalanches(base, area), 30 * MIN, NearbyParser::bulletin)
   }
   val topRead = area?.let { reads[NearbyReader.height(base, it, it.topM).first] }
   val footRead = area?.footM?.takeIf { f -> area.topM != null && f < area.topM }?.let { reads[NearbyReader.height(base, area, it).first] }
