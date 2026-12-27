@@ -2384,7 +2384,8 @@ export default {
 	'ski.openNear': 'Ouvrir dans Autour de moi',
 	'ski.disclaimer':
 		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.',
-	'ski.pistes.open': 'Pistes et meilleures heures',
+	'ski.pistes.open': 'Pistes en 3D',
+	'ski.pistes.openAbout': 'Pistes en 3D : {name}',
 	'ski.pistes.loading': 'Chargement des pistes…',
 	'ski.pistes.failed': 'Impossible de charger les pistes de ce domaine.',
 	'ski.pistes.outside': 'Ce domaine ne fait pas encore partie du pilote pistes.',

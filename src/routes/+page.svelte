@@ -177,7 +177,7 @@
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
 	import { filterBeachesForMap } from '#lib/beachesMap.js';
 	import { filterSkiAreasForMap } from '#lib/skiAreas.js';
-	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
+	import { IGN_RELIEF_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
 		buildSkiLiftsGeoJson,
 		buildSkiPistesGeoJson,
@@ -189,6 +189,7 @@
 		type SkiPisteIndexData,
 		type SkiPistesAreaData
 	} from '#lib/skiPistes.js';
+	import { mayHavePistes, PISTES_PARAM, pistesAreaOf } from '#lib/skiPistesLink.js';
 	import { pointCredits } from '#lib/credits.js';
 	import { byLevelThenTime, LEVELS } from '#lib/levels.js';
 	import { hazardHref, hazardRow, warningHref, warningRow, warningTitle, type Row } from '#lib/rows.js';
@@ -266,11 +267,17 @@
 		)
 	);
 
+	/** The query of the map: its filters, and the ski area whose runs are open. */
+	function mapQuery(f: EventFilter): string {
+		const query = filterQuery(f);
+		if (!skiPistesSession) return query;
+		return `${query ? `${query}&` : '?'}${PISTES_PARAM}=${encodeURIComponent(skiPistesSession.areaId)}`;
+	}
 	function setFilter(next: EventFilter) {
 		allEvents = false;
 		unfold = false;
 		filter = next;
-		goto(`/${filterQuery(next)}${location.hash}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(next)}${location.hash}`, { shallow: true, replace: true });
 	}
 	const toggleFamily = (f: Family) =>
 		setFilter({
@@ -957,7 +964,7 @@
 		leaveRoute();
 		locate = 'idle';
 		selection = null;
-		goto(`/${filterQuery(filter)}${placeHash(herePlace, HERE_KM)}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(filter)}${placeHash(herePlace, HERE_KM)}`, { shallow: true, replace: true });
 		// The map may not be drawn yet (a place in the address): it goes to the place on its first move.
 		hereToShow = true;
 		showHere();
@@ -975,7 +982,7 @@
 	function leaveHere() {
 		hereOn = false;
 		locate = 'idle';
-		goto(`/${filterQuery(filter)}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(filter)}`, { shallow: true, replace: true });
 	}
 	function locateMe() {
 		hereOn = true;
@@ -1215,7 +1222,21 @@
 		if (!on && selection?.kind === 'beach') selection = null;
 		writeBoolLayerChoice(BEACH_FLAGS_KEY, on);
 	}
+	/** The address of the map says whose runs are open, so that it can be kept, sent or read again. */
+	function notePistesInAddress(id: string | null) {
+		const url = new URL(location.href);
+		if (url.searchParams.get(PISTES_PARAM) === id) return;
+		if (id) url.searchParams.set(PISTES_PARAM, id);
+		else url.searchParams.delete(PISTES_PARAM);
+		void goto(url.pathname + url.search + url.hash, {
+			replace: true,
+			shallow: true,
+			reset: false,
+			state: page.state
+		});
+	}
 	function closeSkiPistes() {
+		if (skiPistesSession) notePistesInAddress(null);
 		skiPistesAbort?.abort();
 		skiPistesAbort = null;
 		skiPistesSession = null;
@@ -1263,8 +1284,13 @@
 	$effect(() => {
 		if (beachFlagsOn) untrack(() => void loadBeachesMap());
 	});
-	async function loadSkiPistesIndex() {
-		if (skiPistesIndexStatus === 'loading' || skiPistesIndexStatus === 'ok') return;
+	let skiPistesIndexRead: Promise<void> | null = null;
+	/** The list of the areas with runs, asked once; whoever comes while it is on its way waits for the same answer. */
+	function loadSkiPistesIndex(): Promise<void> {
+		if (skiPistesIndexStatus === 'ok') return Promise.resolve();
+		return (skiPistesIndexRead ??= readSkiPistesIndex().finally(() => (skiPistesIndexRead = null)));
+	}
+	async function readSkiPistesIndex() {
 		skiPistesIndexStatus = 'loading';
 		try {
 			const response = await fetch('/data/ski/pistes.json');
@@ -1276,13 +1302,40 @@
 			skiPistesIndexStatus = 'failed';
 		}
 	}
-	async function openSkiPistes(area: SkiSnowSummaryData['areas'][number]) {
+	/** What the card of the runs and the bars cover: the card stands on the right, or at the foot of a phone. */
+	function skiCover() {
+		const wide = window.innerWidth >= 900;
+		const height = mapwrap?.clientHeight ?? window.innerHeight;
+		return wide
+			? { left: 50, top: 90, right: 440, bottom: 70 }
+			: { left: 18, top: 116, right: 18, bottom: Math.round(height * 0.42) };
+	}
+	/** The runs of the area an address names (`/?pistes=<id>`). */
+	async function openSkiPistesOf(id: string) {
+		const none = { areaId: id, data: null, topWeather: null, footWeather: null };
+		const opening = (skiPistesSession = { status: 'loading', ...none });
+		await loadSkiPistesIndex();
+		if (skiPistesSession?.areaId !== opening.areaId || skiPistesSession.status !== 'loading') return;
+		const area = skiPistesIndex?.areas.find((a) => a.id === id);
+		if (area) await openSkiPistes(area);
+		else skiPistesSession = { status: skiPistesIndexStatus === 'ok' ? 'outside' : 'error', ...none };
+	}
+	/** The runs of a ski area, on the relief: from the card of a resort, of the area, or from its address. */
+	async function openSkiPistes(
+		area: Pick<SkiSnowSummaryData['areas'][number], 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
+	) {
+		townPicked = null;
+		// The snow of the last day, which the marks of the runs count, whichever way they were opened.
+		void loadSkiSummary();
+		// The tides hold the other layers back, the runs among them: these come back, as for an alert opened.
+		if (tides.on) othersForNow = true;
 		skiPistesAbort?.abort();
 		const controller = new AbortController();
 		skiPistesAbort = controller;
 		skiSelectedPisteId = null;
 		skiSelectedDayIdx = 0;
 		skiTerrain3d = false;
+		notePistesInAddress(area.id);
 		skiPistesSession = {
 			status: 'loading',
 			areaId: area.id,
@@ -1342,7 +1395,12 @@
 				topWeather: topRes.status === 'fulfilled' ? topRes.value : null,
 				footWeather: footRes.status === 'fulfilled' ? footRes.value : null
 			};
-			if (data.bbox.some((v) => v !== 0)) mapView?.show(data.bbox, 13.5);
+			// The panel first, painted, then the relief: on a slow machine the drawing of the relief holds everything else back.
+			await lazy.skiPistesPanel.load();
+			await tick();
+			await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+			if (controller.signal.aborted) return;
+			skiTerrain3d = true;
 		} catch (e) {
 			if ((e as { name?: string })?.name === 'AbortError') return;
 			skiPistesSession = {
@@ -1377,6 +1435,11 @@
 			? (skiSummary?.areas.find((a) => a.id === (selection as { id: string }).id) ?? null)
 			: null
 	);
+	// The card of a place in France: the list of the areas with runs (2 kB), to know whether it offers them.
+	$effect(() => {
+		if (townPicked && mayHavePistes(townPicked)) untrack(() => void loadSkiPistesIndex());
+	});
+	const townPistes = $derived(townPicked ? pistesAreaOf(skiPistesIndex?.areas, townPicked) : null);
 	const skiPilotIds = $derived(new Set(skiPistesIndex?.areas.map((a) => a.id) ?? []));
 	const skiForecastDays = $derived(
 		skiPistesSession?.status === 'ok'
@@ -1564,6 +1627,9 @@
 		mapView?.show(VIEWS[0].box, 2);
 	}
 	onMount(() => {
+		// Read from the browser and first: `page.url` does not follow what the map writes in its address, and going back to the map
+		// would open again runs that were closed; a place in the address then writes it anew.
+		const pistes = new URL(location.href).searchParams.get(PISTES_PARAM);
 		const at = parsePlace(location.hash);
 		if (at) {
 			setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
@@ -1583,6 +1649,8 @@
 				state: page.state
 			});
 		}
+		// A link to the runs of a ski area: they open on the relief, whatever else the address holds.
+		if (pistes) void openSkiPistesOf(pistes);
 		shell.hydrate({
 			innerWidth: window.innerWidth,
 			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
@@ -2147,7 +2215,7 @@
 			list.push(skiPistesSession.data.attribution);
 		if (skiPistesSession?.status === 'ok')
 			list.push(skiPistesSession.topWeather?.attribution, skiPistesSession.footWeather?.attribution);
-		if (skiTerrain3d) list.push(IGN_RGE_ALTI_ATTRIBUTION);
+		if (skiTerrain3d) list.push(IGN_RELIEF_ATTRIBUTION);
 		if (selection?.kind === 'skiArea') list.push(summitCredit);
 		if (!othersBack && clouds.on) list.push(clouds.field?.attribution);
 		return list;
@@ -2572,6 +2640,8 @@
 			skiPistes={othersBack ? null : skiPistesGeoJson}
 			skiLifts={othersBack ? null : skiLiftsGeoJson}
 			{skiTerrain3d}
+			skiRuns={skiPistesSession?.data?.pistes ?? null}
+			{skiCover}
 			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			fires={othersBack ? null : fires}
@@ -2768,6 +2838,8 @@
 						staleWarnings={townWarnings?.vigilances.length
 							? staleWarnings(townCountries, (cc) => countries.get(cc))
 							: []}
+						pistes={townPistes}
+						onpistes={(area) => void openSkiPistes(area)}
 						onopen={townPicked.own ? () => townPicked && openKept(townPicked) : undefined}
 						onclose={() => (townPicked = null)}
 					/>

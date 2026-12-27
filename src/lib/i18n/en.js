@@ -2347,7 +2347,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.openNear': 'Open in Near me',
 	'ski.disclaimer':
 		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.',
-	'ski.pistes.open': 'Pistes & best hours',
+	'ski.pistes.open': 'Pistes in 3D',
+	'ski.pistes.openAbout': 'Pistes in 3D: {name}',
 	'ski.pistes.loading': 'Loading pistes…',
 	'ski.pistes.failed': 'Could not load pistes for this ski area.',
 	'ski.pistes.outside': 'This ski area is not yet part of the downhill piste pilot.',

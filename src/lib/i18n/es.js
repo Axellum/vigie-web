@@ -244,6 +244,7 @@ export default {
 	Areas: 'Estaciones',
 	Around: 'Alrededor',
 	'Around my position': 'Alrededor de mi posición',
+	'Around the Alps and the Pyrenees': 'Alrededor de los Alpes y los Pirineos',
 	'Around this place': 'Alrededor de este lugar',
 	'Around your home': 'Alrededor de su casa',
 	'Around {place}': 'Alrededor de {place}',
@@ -1706,7 +1707,8 @@ export default {
 	'Pick a place on the coast and a style: Vigie composes the address of a screen of wind, tide, swell and sky to open on the television of a harbour, a club or a shop. Free, no account.':
 		'Elija un lugar de la costa y un estilo: Vigie compone la dirección de una pantalla de viento, marea, mar de fondo y cielo para abrir en el televisor de un puerto, un club o una tienda. Gratis, sin cuenta.',
 	'Pick on map': 'Marcar en mapa',
-	'Pistes & best hours': 'Pistas y mejores horas',
+	'Pistes in 3D': 'Pistas en 3D',
+	'Pistes in 3D: {name}': 'Pistas en 3D: {name}',
 	Place: 'Lugar',
 	'Place chosen: {lat}, {lon}': 'Lugar elegido: {lat}, {lon}',
 	'Place search does not answer for now.': 'La búsqueda de lugares no responde por ahora.',
@@ -2428,6 +2430,8 @@ export default {
 	'The reading has stopped: the map does not say whether there is lightning.':
 		'Ya no llegan datos: el mapa no dice si hay rayos.',
 	'The recognised natural disasters': 'Las catástrofes naturales reconocidas',
+	'The relief beyond the border, seen from the pistes':
+		'El relieve más allá de la frontera, visto desde las pistas',
 	'The relief, the refuges, the aerial photos': 'El relieve, los refugios, las fotos aéreas',
 	'The request expired. Try again.': 'La petición ha caducado. Inténtelo de nuevo.',
 	'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)':

@@ -244,6 +244,7 @@ export default {
 	Areas: 'Gebieden',
 	Around: 'Rondom',
 	'Around my position': 'Rond mijn positie',
+	'Around the Alps and the Pyrenees': 'Rond de Alpen en de Pyreneeën',
 	'Around this place': 'Rond deze plek',
 	'Around your home': 'Rond je huis',
 	'Around {place}': 'Rond {place}',
@@ -1693,7 +1694,8 @@ export default {
 	'Pick a place on the coast and a style: Vigie composes the address of a screen of wind, tide, swell and sky to open on the television of a harbour, a club or a shop. Free, no account.':
 		'Kies een plek aan de kust en een stijl: Vigie maakt het adres van een scherm met wind, getij, deining en lucht, om te openen op de tv van een haven, club of winkel. Gratis, zonder account.',
 	'Pick on map': 'Op de kaart',
-	'Pistes & best hours': 'Pistes en beste uren',
+	'Pistes in 3D': 'Pistes in 3D',
+	'Pistes in 3D: {name}': 'Pistes in 3D: {name}',
 	Place: 'Plaats',
 	'Place chosen: {lat}, {lon}': 'Gekozen plaats: {lat}, {lon}',
 	'Place search does not answer for now.': 'Zoeken naar plaatsen reageert even niet.',
@@ -2420,6 +2422,7 @@ export default {
 	'The reading has stopped: the map does not say whether there is lightning.':
 		'Er komen geen gegevens meer binnen: de kaart zegt niet of het bliksemt.',
 	'The recognised natural disasters': 'De erkende natuurrampen',
+	'The relief beyond the border, seen from the pistes': 'Het reliëf voorbij de grens, gezien vanaf de pistes',
 	'The relief, the refuges, the aerial photos': 'Het reliëf, de berghutten, de luchtfoto’s',
 	'The request expired. Try again.': 'Het verzoek is verlopen. Probeer het opnieuw.',
 	'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)':

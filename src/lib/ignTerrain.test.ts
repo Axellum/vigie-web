@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	elevationToTerrariumRgb,
+	heightsOfTile,
 	ignBilUrl,
 	lonLatToIgnWgs84gTile,
-	mercatorTileToBounds
+	mercatorTileToBounds,
+	sampleBil,
+	srtmBilUrl
 } from './ignTerrain';
 
 describe('ignTerrain helpers', () => {
@@ -43,5 +46,48 @@ describe('ignTerrain helpers', () => {
 		expect(url).toContain('TILEROW=2006');
 		expect(url).toContain('TILECOL=8504');
 		expect(url).toContain('FORMAT=image/x-bil;bits=32');
+	});
+});
+
+describe('the heights of a tile of the relief', () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const tileOf = (height: (x: number, y: number) => number) => {
+		const data = new Float32Array(256 * 256);
+		for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) data[y * 256 + x] = height(x, y);
+		return data.buffer;
+	};
+	const answering = (heightOf: (url: string) => (x: number, y: number) => number) => {
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			return { ok: true, arrayBuffer: async () => tileOf(heightOf(url)) };
+		});
+		return asked;
+	};
+
+	it('reads one level under the number of its own, a few tiles in all', async () => {
+		const asked = answering(() => () => 2100);
+		const heights = await heightsOfTile(12, 2126, 1465);
+		expect(heights.every((h) => h === 2100)).toBe(true);
+		expect(asked.length).toBeLessThanOrEqual(4);
+		expect(asked.every((url) => url.includes('HIGHRES') && url.includes('TILEMATRIX=11&'))).toBe(true);
+	});
+
+	it('takes the heights of SRTM where RGE ALTI has none, beyond the border', async () => {
+		const asked = answering((url) => (url.includes('SRTM3') ? () => 3000 : (x) => (x < 128 ? 1000 : -99999)));
+		const heights = await heightsOfTile(13, 4260, 2932);
+		expect(heights).toContain(1000);
+		expect(heights).toContain(3000);
+		expect(heights.some((h) => Number.isNaN(h) || h < 0)).toBe(false);
+		expect(asked.some((url) => url.includes('SRTM3') && url.includes('TILEMATRIX=10&'))).toBe(true);
+	});
+
+	it('has no height next to a missing one', () => {
+		const data = new Float32Array(256 * 256).fill(1500);
+		data[1] = -99999;
+		expect(sampleBil(data, 0.5, 0)).toBeNaN();
+		expect(sampleBil(data, 5.5, 5)).toBe(1500);
+		expect(sampleBil(null, 5, 5)).toBeNaN();
+		expect(srtmBilUrl(10, 252, 1058)).toContain('SRTM3');
 	});
 });

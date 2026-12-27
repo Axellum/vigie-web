@@ -25,7 +25,8 @@ describe('who the home map greets', () => {
 		['the greeting closed', false, '', '', {}, { [CLOSED_KEY]: '1' }],
 		['a link to a place', false, '', '#48.853,2.349', {}, {}],
 		['a filter of the map', false, '?lang=fr&level=RED', '', {}, {}],
-		['the tides of the sea page', false, '?marees=1', '', {}, {}]
+		['the tides of the sea page', false, '?marees=1', '', {}, {}],
+		['the runs of a ski area', false, '?pistes=ski-tignes-val-d-isere-7747', '', {}, {}]
 	])('%s: %s', (_, greeted, search, hash, local, session) => {
 		const dataset: Record<string, string> = {};
 		vi.stubGlobal('localStorage', storage(local));
