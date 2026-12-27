@@ -56,6 +56,10 @@ export default defineConfig({
 			// map's (30 kB, 6 kB sent) had grown past the 16 KiB of before (e2e/first-paint.spec.ts keeps watch).
 			inlineStyleThreshold: 32 * 1024,
 
+			// Addresses from the root in the page. A relative « ./service-worker.js » is resolved when the page has loaded: /sea opened
+			// on a remembered activity is already /sea/boat by then, and the service worker was asked under /sea/.
+			paths: { relative: false },
+
 			csp: {
 				mode: 'auto',
 				directives: {

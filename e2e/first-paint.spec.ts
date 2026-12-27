@@ -20,3 +20,11 @@ for (const path of [
 		const links = html.match(/<link\b[^>]*\brel="stylesheet"[^>]*>/g) ?? [];
 		expect(links.filter((link) => !/\sdisabled\b/.test(link))).toEqual([]);
 	});
+
+// The page may change its own address before it has loaded (/sea goes to /sea/boat): a relative address of the service worker
+// would then be another one.
+test('the service worker is asked at the root of the site, whatever the page', async ({ request }) => {
+	const html = await (await request.get('/sea')).text();
+	expect(html).toContain('service-worker.js');
+	expect(html).not.toMatch(/\.\/service-worker\.js/);
+});
