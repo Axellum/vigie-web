@@ -47,17 +47,15 @@ describe('where the tide of a point comes from', () => {
 				'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.'
 		);
 		expect(bergen.title).toBe('Marées · prédiction officielle de Kartverket');
-		expect(bergen.note).toBe('Prédiction officielle de Kartverket, pas pour la navigation.');
-		expect(bergen.limits).toMatch(
-			/^Pas pour la navigation\. C’est la marée astronomique que prédit le service/
-		);
+		expect(bergen.note).toBe('Prédiction officielle de Kartverket.');
+		expect(bergen.limits).toMatch(/^C’est la marée astronomique que prédit le service/);
 
 		const newYork = tideSourceText('fr', curve('tides-new-york'));
 		expect(newYork.origin).toBe(
 			'Prédiction officielle de la NOAA (CO-OPS, États-Unis) à sa station Brooklyn Bridge, à 0,6 km. ' +
 				'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.'
 		);
-		expect(newYork.note).toBe('Prédiction officielle de la NOAA, pas pour la navigation.');
+		expect(newYork.note).toBe('Prédiction officielle de la NOAA.');
 		expect(tideSourceText('en', curve('tides-new-york')).origin).toMatch(
 			/^Official prediction of NOAA \(CO-OPS, United States\) at its station Brooklyn Bridge, 0\.6 km away\./
 		);
@@ -82,8 +80,8 @@ describe('where the tide of a point comes from', () => {
 				'Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.'
 		);
 		expect(brest.title).toBe('Marées · calcul Vigie (EOT20)');
-		expect(brest.note).toBe('Calculée par Vigie, pas pour la navigation.');
-		expect(brest.limits).toMatch(/^Pas pour la navigation\. C’est la marée de la côte ouverte/);
+		expect(brest.note).toBe('Calculée par Vigie.');
+		expect(brest.limits).toMatch(/^C’est la marée de la côte ouverte/);
 		expect(tideSourceText('en', curve('tides-brest')).origin).toMatch(
 			/^Computed by Vigie with the global EOT20 model, at a point 3 km away\./
 		);

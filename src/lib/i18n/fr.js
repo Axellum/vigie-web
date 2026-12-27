@@ -14,7 +14,6 @@ export default {
 	'offline.unreachable': 'Vigie ne répond pas',
 	'offline.detail': 'Cette page n’est pas gardée sur cet appareil.',
 	'offline.back': 'Page précédente',
-	'site.disclaimer': 'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.',
 	'site.personal': "Projet personnel, non commercial, fait avec l'aide de l'IA.",
 	'site.app': 'Appli Android en test :',
 	'site.appLink': 'devenez testeur',
@@ -22,6 +21,7 @@ export default {
 	'nav.countries': 'Pays',
 	'nav.sources': 'Sources',
 	'nav.about': 'À propos',
+	'nav.terms': 'Conditions',
 	'nav.mapShort': 'Carte',
 	'nav.place': 'Le Lieu',
 	'nav.placeShort': 'Lieu',
@@ -78,8 +78,7 @@ export default {
 	'here.all': 'Tout voir pour ce lieu',
 	'here.back': 'Revenir au point du monde',
 	'here.near': 'Les cartes de ce lieu, en court',
-	'sea.intro':
-		'Un avis par spot, d’après des règles de Vigie : regardez la mer et les drapeaux avant d’y aller.',
+	'sea.intro': 'Un avis par spot, d’après des règles de Vigie.',
 	'sea.best': 'Les meilleurs maintenant',
 	'sea.loading': 'Lecture des verdicts des spots…',
 	'skyFamily.pick':
@@ -200,7 +199,7 @@ export default {
 	'towns.beach.tide': 'Marée',
 	'towns.beach.hardly': 'Faible',
 	'towns.beach.stale': 'Vagues et eau : valeurs d’une réponse précédente.',
-	'towns.beach.tideNote': 'Marée calculée par Vigie, pas pour la navigation.',
+	'towns.beach.tideNote': 'Marée calculée par Vigie.',
 	'towns.goBeach': 'Plage',
 	'towns.goBeachAbout': 'Page Mer du spot {name}, à {km} km',
 	'towns.goMountain': 'Montagne',
@@ -263,9 +262,9 @@ export default {
 	'tide.utc': 'Heures en UTC.',
 	'sea.tidesMap': 'Carte des marées',
 	'tide.limits':
-		'Pas pour la navigation. C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
+		'C’est la marée de la côte ouverte : au fond d’une baie, d’un port, d’un estuaire ou d’une lagune, la marée réelle peut arriver une heure plus tard ou davantage, et la météo (surcote) n’y est pas comprise.',
 	'tide.limitsRefmar':
-		'Pas pour la navigation. Marée astronomique calée sur les observations REFMAR du SHOM (port, baie ou estuaire proche) : la météo (vent, pression, surcote) n’y est pas comprise.',
+		'Marée astronomique calée sur les observations REFMAR du SHOM (port, baie ou estuaire proche) : la météo (vent, pression, surcote) n’y est pas comprise.',
 	'tide.officialKartverket':
 		'Prédiction officielle de Kartverket (service hydrographique de Norvège) pour ce point{fromGauge}. Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines.',
 	'tide.officialCoops':
@@ -282,7 +281,7 @@ export default {
 	'tide.part.byModel': ' ({model})',
 	'tide.part.station': ', station {station}',
 	'tide.limitsOfficial':
-		'Pas pour la navigation. C’est la marée astronomique que prédit le service, relayée telle quelle par Vigie : la météo (surcote) n’y est pas comprise, et un port ou une baie voisine peut avoir sa marée plus tôt ou plus tard.',
+		'C’est la marée astronomique que prédit le service, relayée telle quelle par Vigie : la météo (surcote) n’y est pas comprise, et un port ou une baie voisine peut avoir sa marée plus tôt ou plus tard.',
 	'tide.ofKartverket': 'de Kartverket',
 	'tide.ofCoops': 'de la NOAA',
 	'tide.ofOther': 'd’un service national',
@@ -662,7 +661,7 @@ export default {
 		"Jusqu'au zoom 5 pour le monde et 8 pour la France et ses départements d'outre-mer, le site sert sa propre copie de ces tuiles, réduite à ce que la carte dessine : données © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC BY 4.0), Natural Earth (domaine public), tuiles, icônes et polices Noto (OFL) d'OpenFreeMap.",
 	'sources.alerts': 'Alertes calculées par Vigie',
 	'sources.alertsCredit':
-		"Pluie : prévision immédiate PIAF de Météo-France, et son radar prolongé par Vigie aux Antilles. Rafales et grêle : modèle AROME-PI de Météo-France. Trajets : PIAF, AROME-PI et AROME de Météo-France, ou Open-Meteo. Créneaux des spots : Open-Meteo et Copernicus Marine. Neige : AROME et ARPEGE de Météo-France, ou Open-Meteo. Aurores : Kp prévu par la NOAA (SWPC), nuages d'Open-Meteo ou de MET Norway. Ce sont des prévisions, pas des vigilances officielles ni des conseils de sécurité.",
+		"Pluie : prévision immédiate PIAF de Météo-France, et son radar prolongé par Vigie aux Antilles. Rafales et grêle : modèle AROME-PI de Météo-France. Trajets : PIAF, AROME-PI et AROME de Météo-France, ou Open-Meteo. Créneaux des spots : Open-Meteo et Copernicus Marine. Neige : AROME et ARPEGE de Météo-France, ou Open-Meteo. Aurores : Kp prévu par la NOAA (SWPC), nuages d'Open-Meteo ou de MET Norway.",
 	'sources.places': 'Lieux (recherche par nom, frontières)',
 	'sources.placesCredit':
 		"Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Lieux-dits, stations et lieux naturels de France : IGN, service de complétion de la Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 ; le serveur du site lui envoie le texte cherché, rien d'autre. Frontières : Natural Earth, domaine public.",
@@ -851,8 +850,7 @@ export default {
 	'w.rainQuarterOnly': "Ici, la pluie de l'heure n'existe que par pas de 15 minutes.",
 	'w.st.title': 'Prévision du modèle, prochaines heures',
 	'w.st.from': 'dès',
-	'w.st.note':
-		'Prévision du modèle AROME-PI de Météo-France, pas une alerte : les vigilances officielles sont affichées à part.',
+	'w.st.note': 'Prévision du modèle AROME-PI de Météo-France.',
 	'w.st.run': 'Calcul de {run}, heure de Paris.',
 	'w.st.gust.strong': "Rafales fortes prévues par le modèle, jusqu'à {v}",
 	'w.st.gust.very_strong': "Rafales très fortes prévues par le modèle, jusqu'à {v}",
@@ -881,9 +879,8 @@ export default {
 	'w.ens.legend':
 		"Chaque barre est la chance d'au moins 1 mm de pluie pendant 3 heures, nommée par son heure de fin ; les pastilles apparaissent à partir de 10 %. « Orage » compte aussi les fortes averses. C'est une chance pour la zone d'environ 5 km autour du lieu, pas pour un point précis : sur un point précis, la pluie annoncée arrive moins souvent que le pourcentage.",
 	'w.ens.credit':
-		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), calcul de {run}, heure de Paris. Prévision d'un modèle : les vigilances officielles sont affichées à part.",
-	'w.ens.creditNoRun':
-		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0). Prévision d'un modèle : les vigilances officielles sont affichées à part.",
+		"Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0), calcul de {run}, heure de Paris.",
+	'w.ens.creditNoRun': "Prévision d'ensemble PE-AROME, Météo-France (Licence Ouverte 2.0).",
 	'w.days': 'Prochains jours',
 	'w.day': 'Jour',
 	'w.sky': 'Ciel',
@@ -1675,8 +1672,8 @@ export default {
 	'card.sea': 'Mer',
 	'card.tide': 'Marée',
 	'card.surf': 'Surf · spots à moins de {km} km',
-	'card.tideNote': 'Calculée par Vigie, pas pour la navigation.',
-	'card.tideNoteOfficial': 'Prédiction officielle {of}, pas pour la navigation.',
+	'card.tideNote': 'Calculée par Vigie.',
+	'card.tideNoteOfficial': 'Prédiction officielle {of}.',
 	'card.sky': 'Ciel',
 	'card.air': 'Air',
 	'card.details': 'Détail',
@@ -1802,7 +1799,6 @@ export default {
 	'rainField.legendQuarter': 'Prévision {model} pour {time}, pluie du quart d’heure en mm/h.',
 	'rainField.badgeNow': 'Pluie prévue {model} · {time}',
 	'rainField.legendNow': 'Prévision {model} pour {time}, cumul sur 1 heure.',
-	'rainField.notRadar': 'Prévision, pas un radar. Ne remplace pas les vigilances officielles.',
 	'rainField.notRadarShort': 'Prévision, pas un radar.',
 	'rainField.credit': 'Pluie prévue : Météo-France (Licence Ouverte 2.0)',
 	'rainField.loading': 'Chargement de la pluie prévue…',
@@ -1840,10 +1836,8 @@ export default {
 	'observedRain.rainScale': 'Pluie',
 	'observedRain.snowScale': 'Neige',
 	'observedRain.badge': 'Pluie observée (satellite) · {time}',
-	'observedRain.notRadar':
-		'Estimation satellite (~{km} km, délai typique ~{delay}), pas un radar au sol. Ne remplace pas les vigilances officielles.',
-	'observedRain.notRadarPlain':
-		'Estimation satellite, pas un radar au sol. Ne remplace pas les vigilances officielles.',
+	'observedRain.notRadar': 'Estimation satellite (~{km} km, délai typique ~{delay}), pas un radar au sol.',
+	'observedRain.notRadarPlain': 'Estimation satellite, pas un radar au sol.',
 	'observedRain.notRadarShort': 'Estimation satellite (~{km} km, délai ~{delay}), pas un radar.',
 	'observedRain.notRadarShortPlain': 'Estimation satellite, pas un radar.',
 	'observedRain.credit': 'Pluie observée : NASA GIBS / GPM IMERG (domaine public)',
@@ -2142,8 +2136,6 @@ export default {
 	'rainField.ruled': 'Le moment se choisit sur la règle sous la carte.',
 	'flow.noFrame': 'Pas de prévision de vent pour ce moment.',
 	'route.title': 'Météo le long d’un trajet',
-	'route.disclaimer':
-		'Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.',
 	'route.profile.label': 'Mode de déplacement',
 	'route.profile.car': 'Voiture',
 	'route.profile.bike': 'Vélo',
@@ -2351,7 +2343,6 @@ export default {
 	'shell.theme': 'Thème',
 	'shell.close': 'Fermer',
 	'shell.allSources': 'Toutes les sources et licences',
-	'shell.disclaimerShort': 'Vigie ne remplace pas les alertes officielles',
 	'shell.installApp': 'Installer l’application',
 	'shell.installTitle': 'Installer Vigie',
 	'shell.installDesc': 'Ajoutez Vigie comme application autonome sans barre d’adresse.',
@@ -2400,7 +2391,7 @@ export default {
 	'ski.summitFailed': 'Impossible de charger la météo au sommet.',
 	'ski.openNear': 'Ouvrir dans Autour de moi',
 	'ski.disclaimer':
-		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture. Ne pas utiliser pour la sécurité.',
+		'Modèle de neige en terrain plat par massif, pas l’enneigement des pistes ni l’état d’ouverture.',
 	'ski.pistes.open': 'Pistes en 3D',
 	'ski.pistes.openAbout': 'Pistes en 3D : {name}',
 	'ski.pistes.loading': 'Chargement des pistes…',

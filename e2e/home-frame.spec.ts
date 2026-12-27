@@ -419,10 +419,9 @@ async function verifyLot1Acceptance(
 			await expect(drawer).toBeVisible();
 			await expect(timeline).toBeVisible();
 			await expect(creditsBar).toBeVisible();
-			// The warning is read whole beside the link to the sources, on a phone too.
-			expect(
-				await creditsBar.locator('.disclaimer-short').evaluate((el) => el.scrollWidth - el.clientWidth)
-			).toBeLessThanOrEqual(0);
+			// The sources and the terms are read whole, on a phone too.
+			await expect(creditsBar.locator('a[href="/about#conditions"]')).toBeVisible();
+			expect(await creditsBar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
 			const searchBox = (await searchPill.boundingBox())!;
 			const actionsBox = (await actionsPill.boundingBox())!;
@@ -465,9 +464,7 @@ async function verifyLot1Acceptance(
 
 	await openSources(page);
 	const sources = page.getByTestId('sources-popover');
-	await expect(sources).toContainText(
-		'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.'
-	);
+	await expect(sources.locator('a[href="/about#conditions"]')).toHaveText('Conditions');
 	await expect(sources).toContainText('OpenFreeMap');
 	await expect(sources.locator('a[href="/sources"]')).toBeVisible();
 	await closeSources(page);
@@ -725,8 +722,8 @@ test('Lot 1 regression: top pills never overlap at 320px/720px and PlaceSearch d
 		expect(actionsBox.x).toBeGreaterThanOrEqual(0);
 		expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(size.width);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
-		// The warning is read whole beside the link to the sources.
-		const cut = page.locator('.disclaimer-short');
+		// The sources and the terms are read whole.
+		const cut = page.getByTestId('bottom-credits-bar');
 		expect(await cut.evaluate((el) => el.scrollWidth - el.clientWidth), `${size.width} px`).toBe(0);
 	}
 

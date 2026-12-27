@@ -366,9 +366,9 @@ class SeaSurfTest {
     assertEquals("Levé de 2020-2022$nb: le sable bouge. Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · pas pour la navigation", p.floorCredit)
     assertTrue(p.note, p.note.startsWith("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge"))
     val small = SeaSurf.page(swell(beach, 1.0), now, now, offset)
-    assertTrue(small.note, small.note.endsWith("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité."))
+    assertTrue(small.note, small.note.endsWith("Le déferlement est une estimation."))
     // The swell of the day breaks past the survey: no estimate is made, none is spoken of.
-    assertTrue(p.note, p.note.endsWith("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité."))
+    assertTrue(p.note, p.note.endsWith("après une tempête."))
     // The credit at the foot of the Surf tab names the survey's providers, that of the other tabs does not.
     assertTrue(SeaBoard.credits(beach, floor = true)!!, "IGN" in SeaBoard.credits(beach, floor = true)!!)
     assertFalse(SeaBoard.credits(beach)!!, "IGN" in SeaBoard.credits(beach)!!)
@@ -412,7 +412,7 @@ class SeaSurfTest {
     // Without a survey, the note says nothing of one, nor of a breaking point it did not estimate.
     assertNull(none.surveyYears)
     assertNull(none.floorCredit)
-    assertEquals("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.", none.note)
+    assertEquals("", none.note)
     assertFalse("IGN" in SeaBoard.credits(beach.copy(seabed = null), floor = true).orEmpty())
   }
 

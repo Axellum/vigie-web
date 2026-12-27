@@ -370,10 +370,6 @@
 						{@const said = apiSentence(lang, overview.limits)}
 						<p class="muted small" lang={said.lang}>{said.text}</p>
 					{/if}
-					{#if overview.disclaimer}
-						{@const said = apiSentence(lang, overview.disclaimer)}
-						<p class="note small" lang={said.lang}>{said.text}</p>
-					{/if}
 				</div>
 			{:else}
 				<p class="note">{t('unavailable')} {t('unavailableHint')}</p>
@@ -391,8 +387,10 @@
 					rainField.on ? rainField.field?.attribution : null
 				]}
 			/>
-			<!-- A page that is a map in a frame has no footer: its link to the sources is here. -->
-			<p class="small"><SourcesAccess {lang} /></p>
+			<!-- A page that is a map in a frame has no footer: its links to the sources and the terms are here. -->
+			<p class="small">
+				<SourcesAccess {lang} /> · <a href="/about#conditions">{tr('nav.terms')}</a>
+			</p>
 		</div>
 	</div>
 
@@ -579,7 +577,7 @@
 										})}
 									</p>
 									<RainScale {lang} legend={rainField.field.legend} testid="rain-field-scale" />
-									<p class="muted small">{tr('rainField.notRadar')}</p>
+									<p class="muted small">{tr('rainField.notRadarShort')}</p>
 								{:else}
 									<p class="muted small">{tr('rainField.loading')}</p>
 								{/if}

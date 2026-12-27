@@ -808,7 +808,7 @@ internal object SeaBoard {
   fun tileOpenLabel(open: Boolean): String = if (open) Lang.pick("Revenir aux activités", "Back to activities") else Lang.pick("Voir de quoi la mer est faite", "See what the sea is made of")
   fun activitiesHeader(): String = Lang.pick("ACTIVITÉS", "ACTIVITIES")
   fun in24hLabel(): String = Lang.pick("dans les 24 h", "next 24 h")
-  fun rulesNote(): String = Lang.pick("Règles de Vigie, pas pour la sécurité ni la navigation", "Vigie rules, not for safety or navigation")
+  fun rulesNote(): String = Lang.pick("Règles de Vigie", "Vigie rules")
   fun slotBellLabel(followed: Boolean, name: String): String =
     if (followed) Lang.pick("Créneau $name : alerte réglée", "$name slot: alert set")
     else Lang.pick("Me prévenir d'un bon créneau de $name", "Alert me for a good $name slot")

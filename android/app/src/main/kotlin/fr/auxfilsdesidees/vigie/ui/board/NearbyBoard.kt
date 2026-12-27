@@ -111,15 +111,15 @@ object NearbyBoard {
 
   /**
    * « marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/…, constantes arrondies) et REFMAR (Shom,
-   * Licence Ouverte 2.0, refmar.shom.fr), pas pour la navigation »: its sources in short, with the links the answer's
+   * Licence Ouverte 2.0, refmar.shom.fr) »: its sources in short, with the links the answer's
    * `attribution` gives (`/v1/tides`; [TideSources]); when the app cannot say it all, their names then the `attribution` as the
    * API writes it; without a source when the answer names none.
    */
   fun tideCredit(model: String?, attribution: String? = null): String {
     val sources = TideSources.pointNames(model, attribution)
     val head =
-      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
-      else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
+      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources", "tide computed by Vigie with $sources")
+      else Lang.pick("marée calculée par Vigie", "tide computed by Vigie")
     return TideSources.rawCredit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
   }
 

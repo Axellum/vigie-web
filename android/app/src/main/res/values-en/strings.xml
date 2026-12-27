@@ -459,7 +459,6 @@
     <string name="route_err_france_only">For now, Vigie plans routes in France only (not in New Caledonia or Polynesia).</string>
     <string name="route_err_upstream">Could not calculate this route. Check that every point is in France, then try again.</string>
     <string name="route_err_weather">Route weather is unavailable right now.</string>
-    <string name="route_disclaimer">Calculated by Vigie from model forecasts — does not replace official warnings.</string>
     <string name="route_credits_toggle">Sources and credits</string>
     <string name="route_credits_combined">Routing: IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Weather: %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
@@ -690,9 +689,8 @@
     <string name="map_tides_port_curve">Curve of the tide %1$s</string>
     <string name="map_tides_port_weather">Weather at this port</string>
     <string name="map_tides_port_none">The tide of this port could not be read.</string>
-    <string name="map_tides_port_limits">Heights relative to mean sea level, not to the chart datum. Not for navigation: the weather (wind, pressure, surge) is not included.</string>
-    <string name="map_tides_tail_model">%1$s model, not for navigation.</string>
-    <string name="map_tides_tail">Not for navigation.</string>
+    <string name="map_tides_port_limits">Heights relative to mean sea level, not to the chart datum. The weather (wind, pressure, surge) is not included.</string>
+    <string name="map_tides_tail_model">%1$s model.</string>
     <string name="map_tides_loading">Loading the tides…</string>
     <string name="map_tides_unavailable">The map of the tides is not available on this server.</string>
     <string name="map_tides_failed">The map of the tides could not be loaded.</string>
@@ -714,6 +712,8 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d on</item><item quantity="other">%1$d on</item></plurals>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_what">units, left alone</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="settings_terms_site">on the site</string>
     <string name="settings_source">Source code</string>
     <string name="settings_source_licence">free, AGPL</string>
     <string name="look_preview">Preview · %1$s</string>

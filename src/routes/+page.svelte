@@ -2309,7 +2309,6 @@
 			hereOn && hereState.hasFireNear ? hazardsDisclaimer : null,
 			showFires ? fireFirst?.disclaimer : null,
 			beachFlagsOn ? beachesMap?.note : null,
-			skiOn ? skiSummary?.note : null,
 			skiOn ? tr('ski.disclaimer') : null,
 			skiPistesSession?.status === 'ok' ? tr('ski.pistes.disclaimer') : null
 		].filter(Boolean) as string[]
@@ -3027,7 +3026,6 @@
 							area={selectedSkiArea}
 							modelDate={skiSummary && !modelStopped(skiSummary) ? skiSummary.modelDate : null}
 							attribution={skiSummary?.attribution}
-							note={skiSummary?.note}
 							hasPistes={skiPilotIds.has(selectedSkiArea.id)}
 							onopenpistes={() => void openSkiPistes(selectedSkiArea)}
 							onsummitcredit={(credit) => (summitCredit = credit)}

@@ -124,8 +124,8 @@ describe('the weather of a place writes no dash for an unknown value', () => {
 			expect(out).toContain(translator(lang)('w.swell'));
 			expect(out).toContain(
 				lang === 'fr'
-					? 'PE-AROME, Météo-France (Licence Ouverte 2.0). Prévision'
-					: 'PE-AROME, Météo-France (Licence Ouverte 2.0). A model'
+					? 'PE-AROME, Météo-France (Licence Ouverte 2.0).'
+					: 'PE-AROME, Météo-France (Licence Ouverte 2.0).'
 			);
 		});
 });

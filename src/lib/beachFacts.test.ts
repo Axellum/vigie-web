@@ -118,7 +118,7 @@ describe('the sea of a beach in its card', () => {
 		expect(said(old, false)).toEqual([]);
 		expect(said(weather(sea, 1.2), true)).toEqual([]);
 		const tide = beachTide('fr', TURNS, [], CAPBRETON, NOW);
-		expect(beachNotes('fr', null, [], tide)).toEqual(['Marée calculée par Vigie, pas pour la navigation.']);
+		expect(beachNotes('fr', null, [], tide)).toEqual(['Marée calculée par Vigie.']);
 	});
 
 	it('gives the class of the bathing site beside it, and nothing for one that has none', () => {

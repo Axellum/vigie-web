@@ -30,7 +30,6 @@ const SHELL_KEYS: Key[] = [
 	'shell.theme',
 	'shell.close',
 	'shell.allSources',
-	'shell.disclaimerShort',
 	'shell.installApp',
 	'shell.installTitle',
 	'shell.installDesc',

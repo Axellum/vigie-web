@@ -87,10 +87,10 @@ object GustWords {
     )
 
   /** The source under the title of the sheet. */
-  val OFFICIAL: String
+  val SOURCE: String
     get() = Lang.pick(
-      "Une alerte calculée par Vigie d'après le modèle AROME-PI de Météo-France, pas une vigilance officielle.",
-      "An alert computed by Vigie from Météo-France's AROME-PI model, not an official warning.",
+      "D'après le modèle AROME-PI de Météo-France.",
+      "From Météo-France's AROME-PI model.",
     )
 
   /**

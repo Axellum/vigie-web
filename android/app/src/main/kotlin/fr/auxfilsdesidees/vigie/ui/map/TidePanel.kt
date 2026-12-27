@@ -503,7 +503,7 @@ internal fun TidesPage(tide: TideFieldModel.State, model: TideFieldModel, lightM
     Why(tide, centreLon)
     Days(tide, model, zone)
     val resources = LocalResources.current
-    TideNote(TideFieldWords.tail(tide.meta?.model, resources::getString) { id, m -> resources.getString(id, m) })
+    TideFieldWords.tail(tide.meta?.model) { id, m -> resources.getString(id, m) }?.let { TideNote(it) }
   }
 }
 

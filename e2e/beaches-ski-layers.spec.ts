@@ -295,7 +295,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await expect(skiCard).toContainText('82 remontées');
 	await expect(skiCard).toContainText('1550 m');
 	await expect(skiCard).toContainText('Neige fraîche 24 h');
-	await expect(skiCard).toContainText('Ne pas utiliser pour la sécurité');
+	await expect(skiCard).toContainText('pas l’enneigement des pistes');
 
 	const summitBtn = page.getByTestId('ski-summit-weather-btn');
 	const summitReq = page.waitForResponse(
@@ -329,7 +329,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await expect(sourcesPopover).toContainText('Météo-France');
 	await expect(sourcesPopover).toContainText('Copernicus DEM');
 	await expect(sourcesPopover).toContainText('OpenStreetMap');
-	await expect(sourcesPopover).toContainText('Ne pas utiliser pour la sécurité');
+	await expect(sourcesPopover).toContainText('pas l’enneigement des pistes');
 	await closeSources(page);
 
 	expect(errors).toEqual([]);
@@ -397,7 +397,7 @@ test('beach flags and ski areas work in English and survive Light/Dark Atlas Tac
 	const skiCard = page.getByTestId('ski-card');
 	await expect(skiCard).toBeVisible();
 	await expect(skiCard).toContainText('Model snowline:');
-	await expect(skiCard).toContainText('Not for safety.');
+	await expect(skiCard).toContainText('not piste snowpack');
 	await expect(page.getByTestId('ski-summit-weather-btn')).toHaveText('Summit weather (3456 m)');
 
 	// Also ensure Light view preset works cleanly when jumping back to France.

@@ -147,7 +147,6 @@ class EnglishAlertsTest {
     assertTrue(AlertSheetWords.saveHereNoName("rain alerts").contains("\"Here\""))
     assertEquals("Lorient joins your places at today's point: it no longer follows the phone.", AlertSheetWords.saveHereNote("Lorient"))
     assertEquals("\"Here\" follows the phone: Vigie does not track it for rain. Save the place to be alerted.", AlertSheetWords.hereRainNote())
-    assertEquals("An alert computed by Vigie, not an official warning.", AlertSheetWords.rainOfficialNote())
     assertEquals("Android does not allow Vigie notifications: the alert was not created.", AlertSheetWords.deniedNote())
 
     LangRes.french()
@@ -185,7 +184,7 @@ class EnglishAlertsTest {
     )
     assertEquals("+ Nouvelle alerte", AlertSheetWords.addAlertButton())
     assertEquals("CE QU'ELLES ONT DIT · 30 JOURS", AlertSheetWords.historyHeader())
-    assertTrue(AlertSheetWords.credits().contains("elles ne remplacent pas les vigilances."))
+    assertTrue(AlertSheetWords.credits().endsWith("pour les aurores."))
     assertEquals("Enregistrer ce lieu pour être prévenu de la pluie", AlertSheetWords.rainSave().button)
     assertEquals("de la pluie", AlertSheetWords.rainSave().of)
     assertEquals(
@@ -198,7 +197,6 @@ class EnglishAlertsTest {
     )
     assertEquals("Lorient rejoint vos lieux, à son point d'aujourd'hui : il ne suit plus le téléphone.", AlertSheetWords.saveHereNote("Lorient"))
     assertEquals("« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu.", AlertSheetWords.hereRainNote())
-    assertEquals("Une alerte calculée par Vigie, pas une vigilance officielle.", AlertSheetWords.rainOfficialNote())
     assertEquals("Android n'autorise pas les notifications de Vigie : l'alerte n'est pas créée.", AlertSheetWords.deniedNote())
   }
 
@@ -235,8 +233,6 @@ class EnglishAlertsTest {
       "Star a ski area in the Slopes tab, or tap \"Alert me\" on a ski area, to be alerted for fresh snow.",
       SpotSheetWords.noAreaHint(),
     )
-    assertEquals("An alert computed by Vigie: a rule, not safety advice.", SpotSheetWords.ruleNote())
-    assertEquals("An alert computed by Vigie from the forecast, not an official bulletin.", SpotSheetWords.snowNote())
 
     assertEquals("3. When should I alert you?", AuroraSheetWords.qWhen(numbered = true))
     assertEquals("When should I alert you?", AuroraSheetWords.qWhen(numbered = false))
@@ -279,8 +275,6 @@ class EnglishAlertsTest {
       "Gardez un domaine (l'étoile) dans l'onglet Pistes, ou touchez « Me prévenir » sur un domaine, pour être prévenu de la neige fraîche.",
       SpotSheetWords.noAreaHint(),
     )
-    assertEquals("Une alerte calculée par Vigie : une règle, pas un conseil de sécurité.", SpotSheetWords.ruleNote())
-    assertEquals("Une alerte calculée par Vigie d'après la prévision, pas un bulletin officiel.", SpotSheetWords.snowNote())
 
     assertEquals("3. Quand me prévenir ?", AuroraSheetWords.qWhen(numbered = true))
     assertEquals("Me prévenir quand ?", AuroraSheetWords.qWhen(numbered = false))
