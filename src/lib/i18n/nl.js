@@ -3571,7 +3571,6 @@ export default {
 	'too small': 'te klein',
 	'too strong': 'te sterk',
 	trade: 'handel',
-	unavailable: 'niet beschikbaar',
 	'unavailable for {types}': 'niet beschikbaar voor {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'onder 10 km/h: 2; aflandig (vanaf het land, binnen 45 graden) onder 35 km/h: 2; langs de kust onder 20 km/h: 1; al het andere: 0',

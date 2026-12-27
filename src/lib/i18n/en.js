@@ -1526,7 +1526,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'row.failed': 'could not be read',
 	'row.someFailed': 'some of the warnings could not be read',
 	'row.stale': 'data older than usual',
-	'row.unavailable': 'unavailable',
 	'row.warningsNone': 'none',
 	'row.unplaced': 'in the country, without a precise area',
 	'row.hazardsNone': 'none',
