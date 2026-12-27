@@ -329,7 +329,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? '__unmatched__';
 	const isInternalMetrics =
 		event.url.pathname === '/internal/metrics' || event.url.pathname.startsWith('/internal/metrics/');
-	if (!isInternalMetrics && !allow(event.getClientAddress(), event.url.pathname)) {
+	if (!isInternalMetrics && !allow(event.getClientAddress(), event.route.id)) {
 		recordRateLimit429('global');
 		recordHttpRequest(event.request.method, route, 429, (performance.now() - started) / 1000);
 		// In the reader's language, as the error page: a visitor may see it in place of a page.
