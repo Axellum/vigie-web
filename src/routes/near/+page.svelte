@@ -484,6 +484,12 @@
 	.title .btn {
 		flex: none;
 	}
+	/* A phone whose text is twice as large: the name keeps its words whole, the button goes under it. */
+	@media (max-width: 280px) {
+		.title {
+			flex-wrap: wrap;
+		}
+	}
 	.near .btn {
 		min-height: 44px;
 	}

@@ -1133,12 +1133,12 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		return shown;
 	}
 
-	const run = (now: Date, alerts: Alert[]) =>
+	const run = (now: Date, alerts: Alert[], unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => now,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete: true })
+			readAlerts: async () => ({ alerts, complete: true, unread })
 		});
 	const at = (iso: string) => new Date(iso);
 	const avis = (tag: string) => /MF-VIGILANCE-(\d+-\d+)-/.exec(tag)?.[1];
@@ -1246,6 +1246,21 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
 			await go(pau, true);
 			await next('2026-12-20T21:10:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is not told again, back after bulletins that put the end off and a run that could not read them', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			await go(sabres, true);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			shown.length = 0;
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			await next('2026-12-21T05:05:00Z', '2026-12-21T05:00:00Z');
+			await run(at('2026-12-21T06:00:00Z'), [], ['FR']);
+			await go(pau, true);
+			await next('2026-12-21T07:00:00Z', '2026-12-21T05:00:00Z');
 			expect(told(shown)).toEqual([]);
 		});
 
@@ -1511,6 +1526,35 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
 			expect(told(shown)).toEqual([]);
 		});
+	});
+
+	it('13 ter. does not tell a warning again when MeteoAlarm stands in for Météo-France, nor when Météo-France is back', async () => {
+		await accountZoneAtLabenne();
+		const shown = phone();
+		const first = at('2026-12-20T09:27:00Z');
+		await run(first, bulletin(RECORDED_STAMP, first));
+		expect(shown).toHaveLength(9);
+		// MeteoAlarm's copy of the same warnings: its own identifiers, and its own word for "pluie-inondation".
+		shown.length = 0;
+		const during = at('2026-12-20T11:00:00Z');
+		await run(
+			during,
+			bulletin(RECORDED_STAMP, during, {
+				change: (id, p) => {
+					p.source = 'meteoalarm';
+					p.identifier = `2.49.0.0.250.0.FR.${id}`;
+					if (p.phenomenon === 'rain') {
+						p.phenomenon = 'flood';
+						p.phenomenon_original = 'Rain-flood';
+						p.texts = []; // its CAP document was not read yet
+					}
+				}
+			})
+		);
+		expect(shown.map((m) => m.title)).toEqual([]);
+		const back = at('2026-12-20T15:05:00Z');
+		await run(back, bulletin('2026-12-20T15:00:00Z', back));
+		expect(shown.map((m) => m.title)).toEqual([]);
 	});
 
 	it('14. says when a warning falls beside the place of the zone, in its circle but not where the zone is', async () => {
@@ -1917,12 +1961,12 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		);
 		return userId;
 	}
-	const run = (at: Date, alerts: Alert[], complete = true) =>
+	const run = (at: Date, alerts: Alert[], complete = true, unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => at,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete })
+			readAlerts: async () => ({ alerts, complete, unread })
 		});
 	const outcomes = async () =>
 		(
@@ -1960,6 +2004,78 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await seed();
 		await run(paris(12), [orange({ old })]);
 		expect(bodies).toEqual([body]);
+	});
+
+	/** What the runs of `steps` tell: hours from noon, the alerts listed, the countries whose warnings were not read. */
+	async function play(steps: [hour: number, alerts: Alert[], unread?: string[]][]) {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		for (const [h, alerts, unread] of steps)
+			await run(new Date(paris(12).getTime() + h * HOUR), alerts, true, unread);
+		return titles.length;
+	}
+	const HOUR = 3_600_000;
+	const until = (hour: number, key: string, level: 'YELLOW' | 'ORANGE' | 'RED' = 'ORANGE') =>
+		orange({ key: `w:FR:${key}`, level, expiresAt: new Date(paris(12).getTime() + hour * HOUR) });
+
+	it('is not told again when its country could not be read meanwhile, before its own end', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[1, [], ['FR']],
+				[2, [], ['FR']],
+				[3, [until(6, 'b')]]
+			])
+		).toBe(1);
+	});
+
+	it('is told once its last bulletin is over, though its country is still not read whole', async () => {
+		const second = until(30, 'b');
+		expect(
+			await play([
+				[0, [until(3, 'a')]],
+				[4, [], ['FR']],
+				[20, [second], ['FR']],
+				[21, [second], ['FR']]
+			])
+		).toBe(2);
+	});
+
+	it('is told again when it rises again, listed lower by an incomplete list meanwhile', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(9, 'a', 'RED')], []],
+			[2, [until(9, 'b', 'YELLOW')], ['FR']],
+			[6, [until(9, 'c', 'RED')], ['FR']]
+		];
+		expect(await play(steps)).toBe(2);
+	});
+
+	it('ends at its own level: a yellow that lasts longer does not hold the red back', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(3, 'a', 'RED'), until(30, 'b', 'YELLOW')], []],
+			[5, [], ['FR']],
+			[20, [until(30, 'c', 'RED')], ['FR']]
+		];
+		await play(steps);
+		expect(titles).toEqual(['Red · Alert RED', 'Yellow · Alert YELLOW', 'Red · Alert RED']);
+	});
+
+	it('ends as usual when another country is the one that could not be read', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[2, [], ['ES']],
+				[5, [until(9, 'b')], ['ES']]
+			])
+		).toBe(2);
+	});
+
+	it('kept at night, still leaves in the morning when its country could not be read meanwhile', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(3), [], true, ['FR']);
+		await run(paris(7), [orange()]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
 	});
 
 	it('is never sent when it ended in the night', async () => {

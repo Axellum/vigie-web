@@ -53,8 +53,10 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   vigilances des pays alentour (une zone qui contient le lieu, un tronçon de cours d'eau à moins de 5 km, les zones à
   moins de 2 km quand une côte simplifiée laisse le lieu dehors, comme les marges de l'API) et les dangers dans le rayon.
   Le pays où se trouve le lieu vient de frontières simplifiées (`src/lib/data/borders.json`, tous les pays des
-  frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli,
-  chargés avec le premier lieu). Seuls la météo et le nom d'une position ont besoin du serveur : la
+  frontières du monde de l'API, les frontières terrestres de la France et de la Guyane venant de l'IGN ; 216 ko en Brotli).
+  Un lieu ne charge que celles de sa zone, une parmi une vingtaine (`src/lib/borderAreas.ts` ; 15 ko pour la métropole et la
+  Corse), qui donnent les mêmes réponses que le fichier entier ; la zone est choisie d'après le nœud de la maille du lieu, jamais
+  d'après le lieu, et une page qui n'envoie pas ce nœud (les lieux suivis de la carte) lit le fichier entier. Seuls la météo et le nom d'une position ont besoin du serveur : la
   page envoie la position arrondie à la grille météo de l'API (0,05°, environ 5 km), et le serveur met en cache chaque
   point de grille et borne les requêtes qui atteignent l'API (`docs/configuration.fr.md`, « Météo par lieu »). Si le lieu
   est à une plage qui ne donne pas sur la mer ouverte, où les vagues et la marée de la maille ne valent pas, cela se cherche aussi
@@ -91,7 +93,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (8 images, espacées de 5 minutes), Lecture, un curseur, la légende. La liste des images est `/data/radar.json`
   (gardée 5 minutes, demandée au plus une fois toutes les 5) ; les tuiles sont relayées par
   `/data/radar/<epoch>/<z>/<x>/<y>.png` (seulement les images que l'API liste ; gardées un jour par les navigateurs, la
-  limite de débit du site ne compte pas les `.png`), de sorte que les requêtes d'un visiteur vont au site, jamais à la
+  limite de débit du site compte les images à part), de sorte que les requêtes d'un visiteur vont au site, jamais à la
   façade de l'API qui a une limite de débit. La carte ne dessine que l'image affichée jusqu'à la première lecture ou au
   premier mouvement du curseur, puis charge les 8 images (environ 20 tuiles chacune sur un écran) pour que l'animation
   n'attende pas. De la pluie mesurée, pas une prévision.
@@ -153,7 +155,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Service worker** (`src/service-worker/index.ts` ; la façon de répondre à chaque requête est dans
   `src/lib/swRoutes.ts`, testée). Il garde les fichiers propres au site à son installation, sauf ceux dont la plupart
   des visites ne se servent pas, gardés quand une page les demande : la carte Home Assistant des widgets, les WOFF de
-  secours des polices, et ce que les pages n'importent qu'à la demande, comme les frontières détaillées d'un lieu
+  secours des polices, et ce que les pages n'importent qu'à la demande, comme les frontières détaillées autour d'un lieu
   (`precachePlan` dans `src/lib/swCache.ts`, d'après le manifeste du build client). Il garde aussi les fichiers du fond de
   carte dont l'adresse change avec leur contenu (les tuiles d'une planète d'OpenFreeMap, les glyphes, les sprites et le
   relief ; sous `/data/basemap/`, tout sauf un style) d'une version du site à la suivante, 400 au plus. Les pages viennent
@@ -190,6 +192,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/transform.ts`                                  | Des réponses de l'API aux modèles du site (fonctions pures, testées).                                                                                                                                                                              |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`         | Les boîtes de chaque pays dont l'API a une frontière (Natural Earth, domaine public, par `scripts/build-countries.mjs` ; relancez-le quand les frontières de l'API changent).                                                                      |
 | `src/lib/near.ts`, `src/lib/data/borders.json`          | Où se trouve un lieu : les vigilances qui le couvrent, les cours d'eau et les dangers alentour, son pays (frontières simplifiées par `scripts/build-countries.mjs` ; frontières terrestres de la France : IGN, Licence Ouverte 2.0).               |
+| `src/lib/borderAreas.ts`, `src/lib/data/border-areas/`  | Les frontières de chaque zone du monde, découpées dans `borders.json` sans changer une réponse par `scripts/build-border-areas.mjs` ; à relancer après `build-countries.mjs`.                                                                      |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`            | Autour de moi : le lieu en une phrase, et l'ordre des cartes pour chaque profil.                                                                                                                                                                   |
 | `src/lib/events.ts`                                     | Le monde en événements (`/v1/events`, compact, lu par le serveur toutes les 5 min et servi périmé pendant qu'on le relit) : les titres, la phrase.                                                                                                 |
 | `src/lib/followed.ts`                                   | Les lieux suivis dans le navigateur (localStorage, jamais envoyés) ; ceux d'un compte viennent de `/account/places.json` (privé).                                                                                                                  |

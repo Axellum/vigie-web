@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 	import { number, clock, shortDay } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import {
 		curveGeometry,
 		extremesShown,
@@ -24,7 +25,6 @@
 		units = DEFAULT_UNITS
 	}: { lang: Lang; curve: TideCurve; now: number; units?: Units } = $props();
 	const tr = $derived(translator(lang));
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
 	const W = 640;
 	const H = 170;
 	const GRAD_ID = $props.id();

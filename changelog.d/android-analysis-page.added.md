@@ -1,0 +1,1 @@
+- **Android app, Place tab: « Analyse »** takes the place of « Normal? »: today against yesterday as two curves, against the normals and the records of the season, and the rain a station near the place measured over the last ten days. The thermometer of the month is folded under them.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { askEarly, EARLY_KEEP_MS, fetchEarly } from './earlyFetch';
 import { SURF_URL, townCardUrl, warmTownCard } from './townCardRequests';
-import { spotDetailUrl, spotSitesUrl, spotTideAt, spotWeatherUrl, warmSpot } from './sea/spotRequests';
+import { spotDetailUrl, spotSitesUrl, spotWeatherUrl, warmSpot } from './sea/spotRequests';
 import { tideUrl } from './tideAt.svelte';
 
 // The answers are kept in the module between tests: each test asks for its own addresses.
@@ -91,10 +91,10 @@ describe('the requests of the cards', () => {
 			'/data/spot/hossegor-la-graviere.json',
 			spotWeatherUrl(spot),
 			'/data/sea-places.json?lat=43.67&lon=-1.44&type=bathing&radius_km=2&limit=10',
-			'/data/tides.json?lat=43.65&lon=-1.45'
+			'/data/tides.json?spot=hossegor-la-graviere'
 		]);
 		expect(spotDetailUrl(spot)).toBe('/data/spot/hossegor-la-graviere.json');
 		expect(spotSitesUrl(spot)).toContain('radius_km=2');
-		expect(tideUrl(spotTideAt(spot))).toBe('/data/tides.json?lat=43.65&lon=-1.45');
+		expect(tideUrl({ spot: spot.id })).toBe('/data/tides.json?spot=hossegor-la-graviere');
 	});
 });

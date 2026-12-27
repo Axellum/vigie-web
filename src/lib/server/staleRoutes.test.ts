@@ -109,7 +109,11 @@ describe('the ski areas and the beaches', () => {
 describe('the answers of /data/* that carry an old copy', () => {
 	it('the towns', async () => {
 		const { GET } = await import('../../routes/data/towns.json/+server');
-		const call = () => GET({ url: new URL('http://site.test/data/towns.json?at=48.86,2.35') } as never);
+		const call = () =>
+			GET({
+				url: new URL('http://site.test/data/towns.json?at=48.86,2.35'),
+				getClientAddress: () => '203.0.113.1'
+			} as never);
 		const town = { lat: 48.86, lon: 2.35, weather: {}, credit: null };
 		read.getTowns.mockResolvedValue({ towns: [town], attribution: null, paused: false, stale: false });
 		expect((await call()).headers.get('cache-control')).toMatch(/^public, max-age=150/);
@@ -242,7 +246,9 @@ describe('every /data/* route gives `stale` to its Cache-Control', () => {
 				if (WITHOUT_STALE[name] !== undefined && (WITHOUT_STALE[name] === '' || call === WITHOUT_STALE[name]))
 					continue;
 				const given = argsOf(args);
-				expect(given, call).toHaveLength(2);
+				// A reading that may be refused to who asks says so third: its old copy is for them only. The towns say `paused`.
+				const mayRefuse = source.includes('getClientAddress()') && name !== 'towns.json/+server.ts';
+				expect(given.slice(2), call).toEqual(mayRefuse ? ['refused'] : []);
 				expect(given[1], call).toMatch(STALE_ARG);
 				// `result.stale`, or `const { value, stale } = ...`.
 				expect(source, `${name} reads no \`stale\``).toMatch(/\.stale\b|[{,]\s*stale\s*[,}]/);

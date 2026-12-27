@@ -789,7 +789,7 @@
 		font-weight: 700;
 	}
 	.v-good {
-		background: var(--sev-green);
+		background: var(--good);
 		color: var(--on-sev);
 	}
 	.v-possible {
@@ -892,6 +892,12 @@
 	.where p,
 	.links p {
 		margin: 4px 0;
+	}
+	/* 24 px high for a finger, without the lines moving away from each other. */
+	.links a {
+		display: inline-block;
+		padding-block: 4px;
+		margin-block: -4px;
 	}
 	.where .btn {
 		min-height: 44px;

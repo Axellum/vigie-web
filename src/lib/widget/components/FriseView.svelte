@@ -36,7 +36,7 @@
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
 	import { labelOf } from '../summary';
-	import { strengthWords, widgetText, type WidgetKey } from '../text';
+	import { dayWord, strengthWords, widgetText, type WidgetKey } from '../text';
 	import Glyph from './Glyph.svelte';
 
 	let {
@@ -118,19 +118,6 @@
 							? tx('snowLight')
 							: tx(soon?.key === 'towns.snowIn' ? 'snowSoon' : 'rainSoon', { n: soon?.minutes ?? first })
 	);
-	/** `demain `, `samedi `… before an hour that is not today, at the place (the card's dayWord). */
-	const dayWord = (ts: number) => {
-		const day = (t: number) => Math.floor((t + offset) / 86400);
-		const d = day(ts) - day(now);
-		if (d <= 0) return '';
-		if (d === 1) return `${tx('tomorrow')} `;
-		if (d === 2) return `${tx('dayAfter')} `;
-		const word = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		}).format((ts + offset) * 1000);
-		return `${word.toLowerCase()} `;
-	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';
 		if (note.kind === 'strength') return strengthWords(lang, note);
@@ -143,7 +130,7 @@
 				? 'nextRain'
 				: 'dryUntil';
 		return tx(key, {
-			d: dayWord(at),
+			d: dayWord(lang, at, now, offset),
 			t: hourLabel(lang, at, offset)
 		});
 	});

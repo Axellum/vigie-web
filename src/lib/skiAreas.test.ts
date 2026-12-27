@@ -367,7 +367,8 @@ describe('readSkiSnowSummary, /data/ski.json & point elevation plumbing', () => 
 		const req = (query: string) =>
 			GET({
 				url: new URL(`http://site.test/data/point.json?${query}`),
-				cookies: { get: () => undefined }
+				cookies: { get: () => undefined },
+				getClientAddress: () => '203.0.113.1'
 			} as unknown as Parameters<typeof GET>[0]);
 
 		// Valid summit elevation quantized to 50m (3230 -> 3250) and distinct from ground cache.

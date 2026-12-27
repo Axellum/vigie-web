@@ -1,6 +1,6 @@
 // The words of the page that sets a television screen up (`/screens`), in French and English. Its own table, like the screen's: this
 // page is about one thing and its words are not shared with the rest of the site.
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
 
 const TEXT = {
 	fr: {
@@ -133,5 +133,5 @@ export type SetupKey = keyof (typeof TEXT)['fr'];
 export const SETUP_TEXT = TEXT;
 
 export function setupText(lang: Lang, key: SetupKey): string {
-	return TEXT[lang][key];
+	return inLang(lang, TEXT)[key];
 }

@@ -35,7 +35,7 @@
 	};
 
 	// The borders (100 kB) come after the page: the list is there first.
-	let borders = $state<Borders | null>(null);
+	let borders = $state.raw<Borders | null>(null);
 	$effect(() => {
 		if (!borders) import('#lib/data/borders.json').then((m) => (borders = m.default as unknown as Borders));
 	});
@@ -71,6 +71,9 @@
 			.sort((a, b) => (b.gap ?? 0) - (a.gap ?? 0) || a.name.localeCompare(b.name, lang))
 	);
 	const linked = $derived(data.health ? data.health.agencies.filter((a) => !a.read) : []);
+	/** The rank of a level, written in its mark: four discs told apart by their colour alone say nothing to a reader who is colour-blind. A level not known has no rank: its disc stays grey and empty. */
+	const RANKS: Record<string, string> = { GREEN: '1', YELLOW: '2', ORANGE: '3', RED: '4' };
+	const rank = (level: string | null) => (level && RANKS[level]) || '';
 	const levelWord = (id: string, level: string | null) => {
 		const m = read.find((x) => x.id === id);
 		const item = m && level ? legend(lang, m).find((l) => l.level === level) : null;
@@ -121,12 +124,16 @@
 			<ul class="legend">
 				{#each legend(lang, ministry) as item (item.level)}
 					<li>
-						<span class="swatch sev-{item.level}"></span>
+						<span class="swatch sev-{item.level}" aria-hidden="true">{rank(item.level)}</span>
 						<span lang={item.language}>{item.text}</span>
 						{#if item.ours}<span class="muted small">({travel(lang, 'oursLabel')})</span>{/if}
 					</li>
 				{/each}
-				<li><span class="swatch sev-NONE"></span><span>{t(lang, 'level.none')}</span></li>
+				<li>
+					<span class="swatch sev-NONE" aria-hidden="true">{rank(null)}</span><span
+						>{t(lang, 'level.none')}</span
+					>
+				</li>
 			</ul>
 			<p class="muted small">{travel(lang, 'mapNote')}</p>
 		</section>
@@ -160,17 +167,26 @@
 				</div>
 				{#each shown as r (r.cc)}
 					<div class="row" role="row">
-						<a role="cell" href="/travel/{r.cc.toLowerCase()}"
-							>{r.name}{#if r.disagree}<span class="flag" title={disagreement(lang, r.gap)}>≠</span>{/if}</a
+						<span role="rowheader"
+							><a href="/travel/{r.cc.toLowerCase()}"
+								>{r.name}{#if r.disagree}<span
+										class="flag"
+										role="img"
+										title={disagreement(lang, r.gap)}
+										aria-label={disagreement(lang, r.gap)}>≠</span
+									>{/if}</a
+							></span
 						>
 						{#each read as m (m.id)}
 							{@const level = r.marks[m.id] ?? null}
 							<span role="cell" class="mark"
 								><span
 									class="dot sev-{level ?? 'NONE'}"
-									title={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-									aria-label={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-								></span></span
+									role="img"
+									title={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
+									aria-label={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
+									>{rank(level)}</span
+								></span
 							>
 						{/each}
 					</div>
@@ -294,9 +310,26 @@
 		align-items: center;
 		gap: 6px;
 	}
+	.swatch,
+	.dot {
+		display: inline-grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		font-family: var(--font-data);
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1;
+		color: var(--on-sev);
+	}
+	.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.sev-GREEN,
+	.sev-ORANGE {
+		color: var(--on-orange);
+	}
 	.swatch {
-		width: 14px;
-		height: 14px;
 		border-radius: 3px;
 		background: var(--c);
 		flex: none;
@@ -336,6 +369,15 @@
 		padding: 6px 0;
 		border-bottom: 1px solid var(--line);
 	}
+	/* A phone whose text is twice as large: the name on a line of its own, its marks under it. */
+	@media (max-width: 280px) {
+		.row {
+			grid-template-columns: repeat(var(--n, 5), minmax(0, 36px));
+		}
+		.row > :first-child {
+			grid-column: 1 / -1;
+		}
+	}
 	.row.head {
 		font-size: 12px;
 		color: var(--muted);
@@ -345,9 +387,7 @@
 		text-align: center;
 	}
 	.dot {
-		display: inline-block;
-		width: 14px;
-		height: 14px;
+		vertical-align: middle;
 		border-radius: 50%;
 		background: var(--c);
 	}

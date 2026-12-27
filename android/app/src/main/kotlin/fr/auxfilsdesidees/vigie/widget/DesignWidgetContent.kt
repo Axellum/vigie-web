@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
@@ -71,7 +72,8 @@ internal fun DesignAdaptiveBody(
     paddingH = padH,
     // On one row the content goes up by 3 dp: under it, when the data was read.
     paddingV = if (tier == WidgetLayout.HeightTier.OneRow) padV - 3.dp else padV,
-    paddingBottom = if (tier == WidgetLayout.HeightTier.OneRow) padV + 3.dp else padV,
+    // Taller, it is the margin that grows: the words stood on the edge.
+    paddingBottom = padV + 3.dp,
     wholeClick = fallbackClick,
     view = (content as? Content.Ready)?.view,
   ) {
@@ -79,7 +81,7 @@ internal fun DesignAdaptiveBody(
       is Content.Waiting -> WidgetFallbackMessage(content.name, context.getString(R.string.loading), colors)
       is Content.Gone -> WidgetFallbackMessage(content.name, context.getString(R.string.widget_gone), colors)
       is Content.NoPlace -> WidgetFallbackMessage(null, context.getString(R.string.widget_no_place), colors)
-      is Content.Ready -> DesignAdaptiveReady(content, colors, tier, shortcutCfg, size.width.value - padH.value * 2, size.height.value - padV.value * 2)
+      is Content.Ready -> DesignAdaptiveReady(content, colors, tier, shortcutCfg, size.width.value - padH.value * 2, size.height.value - padV.value * 2 - (if (tier == WidgetLayout.HeightTier.OneRow) 0f else 3f))
     }
   }
 }
@@ -245,6 +247,20 @@ private fun DesignAdaptiveReady(
 
     Spacer(GlanceModifier.height(7.dp))
 
+    // What the header, the banner and the shortcuts take of the height, from their sizes under: what is left says whether the title
+    // of the hours would stand alone.
+    val used =
+      remember(view, flash, tier, facts, extraFacts, shortcuts) {
+        val metrics = context.resources.displayMetrics
+        val letters = { sp: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density }
+        val two = tier == WidgetLayout.HeightTier.TwoRows
+        val header = WidgetLayout.linesDp(letters, if (two) 26f else 30f, 11f)
+        val lines = (if (!two && facts != null) 4f + WidgetLayout.linesDp(letters, 11f) else 0f) +
+          (if (tier == WidgetLayout.HeightTier.FourPlusRows && extraFacts != null) 2f + WidgetLayout.linesDp(letters, 10.5f) else 0f)
+        val banner = 14f + WidgetLayout.linesDp(letters, 12.5f, if (WidgetFlash.warningBeside(flash, view) != null) 11f else 0f, if (flash.detail != null) 11f else 0f)
+        header + lines + 7f + banner + (if (shortcuts.isNotEmpty()) 6f + SHORTCUTS else 0f)
+      }
+
     // Vertically scrollable deck taking 100% of remaining height: Flash -> Shortcuts -> All Hours -> All Days.
     LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
       item(itemId = 10L) {
@@ -259,7 +275,7 @@ private fun DesignAdaptiveReady(
       }
       if (hourRows.isNotEmpty()) {
         item(itemId = 30L) {
-          DesignSectionTitle(context.getString(R.string.widget_page_hours), colors, topPad = 8.dp)
+          DesignSectionTitle(context.getString(R.string.widget_page_hours), colors, topPad = (8f + WidgetLayout.underFold(roomH - used)).dp)
         }
         itemsIndexed(hourRows, itemId = { idx, _ -> 100L + idx }) { _, row ->
           DesignHoursRow(ready, row, colors)
@@ -378,6 +394,9 @@ private const val BANNER_BARS_FROM = 250f
 
 /** Under this room (dp) the header beside the clock leaves out its weather glyph, for the temperature to stay whole. */
 private const val HEADER_GLYPH_FROM = 250f
+
+/** The height of the row of the shortcuts. */
+private const val SHORTCUTS = 29f
 
 @Composable
 private fun DesignFlashBanner(ready: Content.Ready, flash: WidgetFlash.Item, colors: WidgetColors, showBars: Boolean) {

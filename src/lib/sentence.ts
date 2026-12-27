@@ -2,7 +2,8 @@
 // page already has. The sentence is the site's own (the page says so); a warning keeps the issuer's word when
 // the issuer wrote one in the reader's language, else the site's label of its phenomenon. Pure functions.
 import { clock, dayWords, number } from './format';
-import { t, tOr, type Key, type Lang } from './i18n';
+import { t, tOr, type Key, type Lang, inLang, type BaseLang } from './i18n';
+import { inSentence } from './langRules';
 import { rank } from './levels';
 import type { Profile } from './profiles';
 import type { Hazard, PointWeather, WarningSummary } from './types';
@@ -32,7 +33,7 @@ export interface SentenceInput {
 	units?: Units;
 }
 
-const FROM: Record<Lang, string[]> = {
+const FROM: Record<BaseLang, string[]> = {
 	fr: ['du nord', 'de nord-est', "d'est", 'de sud-est', 'du sud', 'de sud-ouest', "d'ouest", 'de nord-ouest'],
 	en: [
 		'from the north',
@@ -49,7 +50,7 @@ const FROM: Record<Lang, string[]> = {
 /** Where a wind or a wave comes from, in words; null when unknown. */
 export function fromDirection(lang: Lang, degrees: number | null): string | null {
 	if (degrees == null) return null;
-	return FROM[lang][Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+	return inLang(lang, FROM)[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }
 
 /** The label of a warning in the reader's language: the issuer's word when it wrote one, else the site's. */
@@ -57,7 +58,7 @@ export function warningLabel(warning: WarningSummary, lang: Lang): string | null
 	const own = warning.texts.find((x) => x.language.toLowerCase().startsWith(lang))?.event;
 	if (own) return own;
 	if (!warning.phenomenon) return null;
-	return tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon).toLowerCase();
+	return inSentence(lang, tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon));
 }
 
 function dayKey(unix: number, timeZone?: string): string {
@@ -98,9 +99,12 @@ function officialPart(input: SentenceInput): string | null {
 	if (level && labels.length && labels.every((l) => l.toLowerCase().includes(levelWord.toLowerCase())))
 		return until ? `${what}, ${until}.` : `${what}.`;
 	const params = {
-		level: lang === 'fr' ? levelWord.toLowerCase() : levelWord,
+		level: lang === 'en' ? levelWord : inSentence(lang, levelWord),
 		what
 	};
+	// Only French and English say « Vigilance niveau inconnu »: elsewhere "unknown level" does not follow the word for a warning.
+	if (!level && lang !== 'fr' && lang !== 'en')
+		return `${[what ? `${levelWord}: ${what}` : levelWord, until].filter(Boolean).join(', ')}.`;
 	// Warnings without words of their own: the level alone, never « : – ».
 	if (!what)
 		return until

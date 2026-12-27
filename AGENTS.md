@@ -63,7 +63,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    reach no other server (`playwright.config.ts`).
 8. **Everything in the repository is in English** (code, comments, commits). The site itself speaks
    French and English (`src/lib/i18n/fr.js` and `en.js`, read by `src/lib/i18n.ts`); a new text gets both. A page
-   downloads the dictionary of its language only.
+   downloads the dictionary of its language only. The other languages (`de.js`, `es.js`, `it.js`, `nl.js`) are translated from
+   the English text and never hold up a change: a text without its translation is said in English
+   (`docs/translations.md`). For them to be reached, a text is a whole sentence with `{placeholders}` in the dictionary or in
+   a `{ fr, en }` table read by `inLang`, never one put together with `${…}`.
 9. **Public-facing text stays modest**: a personal project, made with AI, shared in case it helps; no
    promise, no marketing word, no detail of a private network or machine.
 10. **Git**: work on a branch, one commit per topic, stage files one by one, open a pull request against

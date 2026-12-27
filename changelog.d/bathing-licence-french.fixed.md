@@ -1,0 +1,1 @@
+- The licence line of the bathing sites is in French again: « qualité des baignades ; IGN, BD TOPO », no longer "bathing quality" on a French page.

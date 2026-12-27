@@ -22,6 +22,7 @@
 	import { percent, dateTimeWords, dayWords } from '#lib/format.js';
 	import { homeDays, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
+	import { CARDINALS, LOCALE } from '#lib/langRules.js';
 	import {
 		ASPECTS,
 		aboveValley,
@@ -100,7 +101,6 @@
 	const dark = $derived(siteTheme.dark ?? true);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
 
-	const LOCALE = { fr: 'fr-FR', en: 'en-GB' } as const;
 	/** A day of Paris inside a sentence, with its hour when asked: « samedi 20 décembre, 16 h ». */
 	const dateOf = (iso: string, withHour = false) => {
 		const at = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
@@ -379,7 +379,7 @@
 							{#each ASPECTS as a, i (a)}
 								<path d={petal(i)} class="petal" class:on={named.has(a)} />
 							{/each}
-							{#each lang === 'fr' ? ['N', 'E', 'S', 'O'] : ['N', 'E', 'S', 'W'] as l, i (l)}
+							{#each CARDINALS[lang] as l, i (l)}
 								<text
 									x={60 + 56 * Math.sin((i * Math.PI) / 2)}
 									y={60 - 56 * Math.cos((i * Math.PI) / 2) + 4}
@@ -730,7 +730,7 @@
 	}
 	.band-lab.above {
 		transform: translateY(calc(-100% - 4px));
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.band-lab.above.sev-GREEN {
 		color: color-mix(in srgb, var(--sev-green) 70%, var(--text));
@@ -744,6 +744,13 @@
 	.band-lab.below {
 		transform: translateY(4px);
 		color: var(--muted);
+	}
+	/* A phone whose text is twice as large: on two lines rather than past the edge. */
+	@media (max-width: 280px) {
+		.band-lab {
+			right: 0;
+			white-space: normal;
+		}
 	}
 	.bra-main {
 		display: flex;
@@ -777,7 +784,7 @@
 		width: 40px;
 		height: 40px;
 		border-radius: 8px;
-		color: #fff;
+		color: var(--on-orange);
 		background: var(--sev-orange);
 	}
 	.level.sev-GREEN b {
@@ -789,16 +796,17 @@
 		color: #222;
 	}
 	.level.sev-RED b {
+		color: #fff;
 		background: var(--sev-red);
 	}
 	.warn {
 		margin: 8px 0 0;
 		font-size: 14px;
 		font-weight: 600;
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.tag.expired {
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 		border-color: currentColor;
 	}
 	.band,

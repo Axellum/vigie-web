@@ -155,6 +155,14 @@ describe('a reading that failed shows without opening its row', () => {
 		expect(row(place(), 'sky', { status: 'error' })?.tone).toBe('failed');
 	});
 
+	it('a drought that could not be read at all is said not known, never free of restrictions nor left out', () => {
+		const pointDrought = { status: 'unavailable', maxLevel: null, availability: {} };
+		expect(row(place({ hasDrought: true, pointDrought }), 'drought')).toMatchObject({
+			text: 'inconnue',
+			tone: 'failed'
+		});
+	});
+
 	it('a water type that could not be read is never shown as free of restrictions', () => {
 		const pointDrought = {
 			status: 'confirmed_none',
@@ -302,20 +310,29 @@ describe('the sea', () => {
 	});
 });
 
-describe('the difference with the normal', () => {
+describe('the analysis of the day', () => {
 	const climate = {
 		station: { active: true },
 		normals: { tmax: { value: 7 }, tmin: { value: 1 } },
 		records: { tmax: { value: 19 }, tmin: { value: -15 } }
 	};
+	const day = (tmaxC: number, tminC = 1) => ({ daily: [{ date: '2026-12-22', code: 3, tminC, tmaxC }] });
 	it.each([
-		[9.1, '2° de plus'],
-		[4, '3° de moins'],
-		[7.2, 'dans la normale'],
-		[20, 'record de chaleur du mois']
+		[9.1, 'Plus doux que la normale'],
+		[4, 'Plus frais que la normale'],
+		[7.2, 'Proche des normales'],
+		[20, 'Record de chaleur du mois battu']
 	])('%s °C', (tmaxC, text) => {
-		const w = weather({ daily: [{ date: '2026-12-22', code: 3, tminC: 0, tmaxC }] });
-		expect(row(place({ climate, w }), 'climate')?.text).toBe(text);
+		expect(row(place({ climate, w: weather(day(tmaxC)) }), 'climate')?.text).toBe(text);
+	});
+	it('is said after the difference with yesterday, but for a record', () => {
+		const yesterday = { untilUtc: NOW + 3600, differenceC: -3.6 };
+		const text = (tmaxC: number, more = {}) =>
+			row(place({ climate, w: weather({ ...day(tmaxC), yesterday }), ...more }), 'climate')?.text;
+		expect(text(9.1)).toBe('4° de moins qu’hier');
+		expect(text(20)).toBe('Record de chaleur du mois battu');
+		// Outside France there is no climate, and the row is there for the two days alone.
+		expect(text(9.1, { climate: null })).toBe('4° de moins qu’hier');
 	});
 });
 

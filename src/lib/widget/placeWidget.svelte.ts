@@ -6,8 +6,9 @@
 // The state owns effects: make it while a component is being created.
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { BordersAround } from '../bordersAround.svelte';
 import { byLevelThenTime } from '../levels';
-import { countriesNear, countryAt, snapToGrid, warningsAt, type Borders, type Place } from '../near';
+import { countriesNear, countryAt, snapToGrid, warningsAt, type Place } from '../near';
 import { warningRow } from '../rows';
 import type { OfficialState } from '../sentence';
 import { keptOnFailure, PAGE_STALE_MIN_MS } from '../staleCopy';
@@ -57,7 +58,9 @@ export class PlaceWidget {
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
 	});
-	borders = $state<Borders | null>(null);
+	readonly around = new BordersAround();
+	/** The borders around the place (`borderAreas.ts`): null while they load. */
+	readonly borders = $derived(this.place ? this.around.of(this.place) : null);
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	readonly official = $derived.by((): OfficialState => {
 		if (
@@ -120,8 +123,7 @@ export class PlaceWidget {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders)
-				import('../data/borders.json').then((m) => (this.borders = m.default as unknown as Borders));
+			void this.loadBorders();
 		});
 
 		$effect(() => {
@@ -139,6 +141,11 @@ export class PlaceWidget {
 	}
 	get served(): string[] {
 		return this.#input().served;
+	}
+
+	/** Loads the borders around the place, once per area. */
+	async loadBorders(): Promise<void> {
+		if (this.place) await this.around.load(this.place);
 	}
 
 	/** Read everything again (the site's cache answers when nothing changed). */

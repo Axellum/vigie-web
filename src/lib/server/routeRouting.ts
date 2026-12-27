@@ -109,8 +109,11 @@ const IGN_NODATA = -99999;
 const IGN_MAX_RPS = 4;
 /** The longest a request waits for its turn at the IGN. */
 const IGN_MAX_WAIT_MS = 8000;
-/** The longest a route waits for the one before it from the same network address: a little more than an engine may take. */
-const ENGINE_MAX_WAIT_MS = 15_000;
+/**
+ * The longest a route waits for those before it from the same network address: a little more than two engines that take all of their
+ * 12 seconds, the second asked after the first. The site listens as long as that; the Android app stops after 20 seconds without an answer.
+ */
+const ENGINE_MAX_WAIT_MS = 26_000;
 /** The IGN still joins a stop this far across the border to its own roads, km: Geneva is at 4, Lausanne at 13, San Sebastián, which it does not, at 16. */
 const IGN_REACH_ABROAD_KM = 15;
 const ORS_MAX_PER_MIN = 35;
@@ -226,9 +229,8 @@ function shares(): LookupShares {
 }
 
 /**
- * An answer of a cache; one it does not hold is looked up within the share of the network address that asks. A caller who is
- * refused takes the last copy, if there is one. A caller who waited for the lookup of another, which was refused, reads the
- * cache once more, then looks it up in its own name.
+ * An answer of a cache; one it does not hold is looked up within the share of the network address that asks, whose refusal is
+ * for it alone (`TtlCache.getForCaller`).
  */
 async function cachedLookup<T>(
 	cache: TtlCache,
@@ -237,9 +239,7 @@ async function cachedLookup<T>(
 	network: string,
 	load: () => Promise<T>
 ): Promise<T> {
-	let mine = false;
 	const run = async () => {
-		mine = true;
 		const refused = shares().enter(network, routingBudget().used());
 		if (refused) throw refusal(refused);
 		try {
@@ -248,20 +248,7 @@ async function cachedLookup<T>(
 			shares().leave(network);
 		}
 	};
-	for (let reads = 0; ; reads++) {
-		try {
-			if (reads < 2) return (await cache.get<T>(key, ttlMs, run, { keepError })).value;
-			const value = await run();
-			cache.put(key, value, typeof ttlMs === 'function' ? ttlMs(value) : ttlMs);
-			return value;
-		} catch (err) {
-			if (keepError(err)) throw err;
-			if (!mine) continue;
-			const copy = cache.peek<T>(key);
-			if (!copy) throw err;
-			return copy.value;
-		}
-	}
+	return (await cache.getForCaller<T>(key, ttlMs, run, { keepError })).value;
 }
 
 function takeRoutingBudget(service: UpstreamService, operation: string, network: string): void {

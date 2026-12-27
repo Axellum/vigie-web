@@ -2,19 +2,20 @@
  "places": [
   {
    "name": "Brest",
+   "region": "Brittany",
+   "regionFr": "Bretagne",
+   "cc": "FR",
+   "lat": 48.3903,
+   "lon": -4.4863,
+   "population": 144899
+  },
+  {
+   "name": "Brest",
    "region": "Brest",
    "cc": "BY",
    "lat": 52.1089,
    "lon": 23.7175,
    "population": 347138
-  },
-  {
-   "name": "Brest",
-   "region": "Brittany",
-   "cc": "FR",
-   "lat": 48.3903,
-   "lon": -4.4863,
-   "population": 144899
   },
   {
    "name": "Břest",
@@ -27,6 +28,7 @@
   {
    "name": "Brest",
    "region": "Lower Saxony",
+   "regionFr": "Basse-Saxe",
    "cc": "DE",
    "lat": 53.4502,
    "lon": 9.384,
@@ -35,6 +37,7 @@
   {
    "name": "Bresternica",
    "region": "Urban Municipality of Maribor",
+   "regionFr": "Maribor",
    "cc": "SI",
    "lat": 46.5697,
    "lon": 15.575,
@@ -51,6 +54,7 @@
   {
    "name": "Brestovec",
    "region": "Trenčín Region",
+   "regionFr": "Trenčín",
    "cc": "SK",
    "lat": 48.7941,
    "lon": 17.5663,
@@ -63,7 +67,40 @@
    "lat": 45.3564,
    "lon": 16.9586,
    "population": 809
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Brest",
+   "commune": "Esboz-Brest",
+   "region": "Haute-Saône",
+   "cc": "FR",
+   "lat": 47.7965,
+   "lon": 6.4248,
+   "population": null
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Brest",
+   "commune": "Teyssières",
+   "region": "Drôme",
+   "cc": "FR",
+   "lat": 44.4655,
+   "lon": 5.1287,
+   "population": null
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Brest Bihan",
+   "commune": "Guiclan",
+   "region": "Finistère",
+   "cc": "FR",
+   "lat": 48.5675,
+   "lon": -3.9902,
+   "population": null
   }
  ],
- "attribution": "Places: GeoNames (https://www.geonames.org/), CC BY 4.0"
+ "attribution": "Places: GeoNames (https://www.geonames.org/), CC BY 4.0; Localities: IGN, Géoplateforme (data.geopf.fr), Licence Ouverte 2.0"
 }

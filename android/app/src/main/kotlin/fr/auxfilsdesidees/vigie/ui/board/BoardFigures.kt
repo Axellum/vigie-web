@@ -46,20 +46,23 @@ internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Floa
 
 /**
  * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the high and the low of each day at their hour (the
- * first of the hours that reach it), each inside the column of its day, for the same two figures every day; one not kept when it
+ * first of the hours that reach it; the low of each night and the high of each day where the API tells them), each inside the column of its day, for the same two figures every day; one not kept when it
  * would overlap one already placed. [measure] as [placeTurnsOf].
  */
 internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Float, measure: (String, Boolean) -> Float): List<PlacedTurn> {
   val laid = ArrayList<DayCurve.Box>()
   val out = ArrayList<PlacedTurn>()
+  val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
   for (j in 0 until f.cols) {
     val from = f.s.starts[f.first + j]
     val to = f.s.starts[f.first + j + 1]
     val day = f.hours.indices.filter { f.hours[it].t >= from && f.hours[it].t < to }
     if (day.isEmpty()) continue
+    // The low of the night and the high of the day the API tells, those whose hour is in this column.
+    val told = if (f.s.byNight) f.s.turns.mapNotNull { t -> f.s.hours.getOrNull(t.index)?.let { byTime[it.t] }?.takeIf { it in day }?.let { it to t.peak } } else null
     val top = day.maxBy { f.hours[it].c }
     val dip = day.minBy { f.hours[it].c }
-    for ((i, isPeak) in if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
+    for ((i, isPeak) in told ?: if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
       val v = f.hours[i].c
       val text = Units.deg(v)
       val size = if (isPeak) peak else bottom

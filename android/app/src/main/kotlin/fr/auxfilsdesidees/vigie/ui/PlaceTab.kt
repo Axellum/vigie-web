@@ -46,13 +46,13 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
   // A pull to refresh reads the place again: the water and the gases are then read again after a minute.
   val firstRead = remember(place.pointKey) { snap.point.serverUtc }
   val again = snap.point.serverUtc != firstRead
-  val normals = PlaceAsks.normals(base, place.lat, place.lon)
+  val normals = PlaceAsks.normals(base, place.lat, place.lon, snap.point.forecastElevationM)
   val recent = PlaceAsks.recent(base, place.lat, place.lon)
   val water = PlaceAsks.water(base, place.lat, place.lon)
   val risks = PlaceAsks.risks(base, place.lat, place.lon)
   val eclipses = PlaceAsks.eclipses(base, place.lat, place.lon)
   val sargassum = PlaceAsks.sargassum(base, place.lat, place.lon).takeIf { PlaceAsks.inMartinique(place.lat, place.lon) }
-  LaunchedEffect(place.pointKey, again) {
+  LaunchedEffect(place.pointKey, again, normals.first) {
     nearby.ask(normals, DAY, PlaceParser::normals)
     nearby.ask(recent, sinceNoonUtc(System.currentTimeMillis() / 1000), PlaceParser::recent)
     nearby.ask(water, if (again) MIN else 15 * MIN, PlaceParser::water)
@@ -66,9 +66,11 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
   var chosen by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
   val names = listOfNotNull(normals.first, water.first, risks.first, sargassum?.first)
   val failed = names.all { reads[it]?.failed == true && reads[it]?.known != true }
+  val allRead = names.all { reads[it]?.known == true }
   PlaceBoardView(
     normals = reads[normals.first].of<ClimateNormals>(),
     recent = reads[recent.first].of<ClimateRecent>(),
+    recentFailed = reads[recent.first]?.failed == true,
     water = reads[water.first].of<WaterLevels>(),
     risks = reads[risks.first].of<PlaceRisks>(),
     sargassum = sargassum?.let { reads[it.first].of<SargassumGases>() },
@@ -76,7 +78,8 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
     point = snap.point,
     vigilances = snap.vigilances,
     now = now,
-    status = if (names.all { reads[it]?.known == true }) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    status = if (allRead) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    waiting = !allRead,
     chosen = chosen,
     onChoose = { chosen = it },
     onLink = { url -> openHttpsUri(uri, url) },

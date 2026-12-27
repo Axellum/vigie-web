@@ -3,7 +3,8 @@
 // Vigie works out (the common scale, the comparison, the colours of the map, the labels of the FCDO's statuses, the
 // countries an ECDC item names), always said to be Vigie's. A value the API did not give stays null.
 import { firstOfMonth } from './format';
-import { agreed, type Lang } from './i18n';
+import { agreed, type Lang, inLang } from './i18n';
+import { LOCALE } from './langRules';
 import type { Level } from './types';
 
 type Json = Record<string, unknown>;
@@ -595,7 +596,7 @@ export function travelDate(lang: Lang, unix: number | null): string {
 	if (unix == null) return '';
 	return firstOfMonth(
 		lang,
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		new Intl.DateTimeFormat(LOCALE[lang], {
 			day: 'numeric',
 			month: 'long',
 			year: 'numeric',
@@ -820,7 +821,7 @@ export function disagreement(lang: Lang, gap: number | null): string {
 export function travel(lang: Lang, key: TravelKey, params: Record<string, string | number> = {}): string {
 	let text = agreed(
 		lang,
-		TEXT[lang][key] ?? TEXT.fr[key],
+		inLang(lang, TEXT)[key] ?? TEXT.fr[key],
 		typeof params.gap === 'number' ? params.gap : null
 	);
 	for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));

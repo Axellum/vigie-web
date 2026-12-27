@@ -25,7 +25,8 @@
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -196,7 +197,7 @@
 	// --- the answer first, then the hours: the same as the page of the day they open
 	const offsetS = $derived(w?.utcOffsetS ?? 0);
 	const today = $derived(dateAt(now, offsetS));
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const hours0 = $derived(stripStart(today, now, offsetS));
 	const hours = $derived(served ? stripHours(served, hours0) : []);
 	const dayUrl = $derived(dayHref(hash, w ? today : null));
@@ -301,7 +302,7 @@
 										<span class="more">+{a.more}</span>{/if}</a
 								>
 							{:else if a.kind === 'avalanche'}
-								<span class="lvl" aria-hidden="true">{a.level}</span>
+								<span class="lvl sev-{avalancheTone(a.level) ?? 'NONE'}" aria-hidden="true">{a.level}</span>
 								<span
 									>{tr('start.alert.avalanche', { n: a.level })}{#if a.region}{' · '}{a.region}{/if}</span
 								>
@@ -597,7 +598,9 @@
 				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
 				{#if avalanche}
 					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
-						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
+						<span class="lvl sev-{avalancheTone(avalanche.maxLevel) ?? 'NONE'}" aria-hidden="true"
+							>{avalanche.maxLevel}</span
+						>
 						<span>
 							<b
 								>{avalancheText(lang, 'summary', {
@@ -841,6 +844,13 @@
 		background: var(--tone);
 		color: var(--on-sev);
 		font: 700 14px/1 var(--font-data);
+	}
+	.lvl.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.lvl.sev-GREEN,
+	.lvl.sev-ORANGE {
+		color: var(--on-orange);
 	}
 	.bolt {
 		color: var(--tone);

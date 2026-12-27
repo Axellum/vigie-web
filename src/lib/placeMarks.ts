@@ -5,6 +5,7 @@
 // Pure functions, shared by the server and the page.
 import { calendarDay, clock, minus } from './format';
 import { translator, type Lang } from './i18n';
+import { decimal } from './langRules';
 import { HARDLY_ANY_M, portNow } from './tidePorts';
 import type { TideExtreme } from './tides';
 
@@ -177,7 +178,7 @@ export function zoneOffset(timeZone: string, t: number): number {
 export function snowDepth(lang: Lang, cm: number): string {
 	if (cm < 100) return `${cm}\u00a0cm`;
 	const m = minus((cm / 100).toFixed(1));
-	return `${lang === 'fr' ? m.replace('.', ',') : m}\u00a0m`;
+	return `${decimal(lang, m)}\u00a0m`;
 }
 
 /** What a beach or a ski area shows of itself on its pill; both absent for a town. */
