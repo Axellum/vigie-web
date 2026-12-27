@@ -616,14 +616,11 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			// Each minute and on the return to the page, for the readings to make again while it stays open (`loadCountry` decides
-			// when). A page in the background asks nothing.
+			// Each minute and on the return to the page, for the readings to make again while it stays open. A page in the
+			// background asks nothing.
 			wallNow();
 			if (document.hidden) return;
-			untrack(() => {
-				for (const cc of this.nearCountries)
-					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
-			});
+			untrack(() => this.rereadCountries());
 		});
 
 		$effect(() => {
@@ -822,6 +819,18 @@ export class PlaceState {
 		return this.#input().uncovered;
 	}
 
+	/** Reads again the warnings of the countries around whose last reading, or its failure, is `REREAD_MS` old. */
+	rereadCountries(feed: WarningsFeed = warningsFeed) {
+		for (const cc of this.nearCountries) {
+			const known = this.stored.get(cc);
+			if (
+				known?.status === 'ok' ||
+				(known?.status === 'error' && Date.now() - (known.triedAt ?? 0) >= REREAD_MS)
+			)
+				void this.loadCountry(cc, feed);
+		}
+	}
+
 	/** Reads a country's warnings, again after a failure or `REREAD_MS`; `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
@@ -838,9 +847,9 @@ export class PlaceState {
 			// has just read is not read again.
 			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
 			const kept = keptWarnings(previous, reading, Date.now());
-			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
+			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error', triedAt: now });
 		} catch {
-			this.stored.set(cc, { status: 'error' });
+			this.stored.set(cc, { status: 'error', triedAt: now });
 		}
 	}
 

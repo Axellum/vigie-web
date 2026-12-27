@@ -164,6 +164,23 @@ describe('a page left open on screen', () => {
 		expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1);
 	});
 
+	it('opened while the site did not answer, asks again five minutes later', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		at(0);
+		const { asked, feed } = site();
+		asked.down = true;
+		const page = state(PARIS);
+		await page.loadCountry('FR', feed);
+		expect(page.countries.get('FR')?.status).toBe('error');
+		asked.down = false;
+		at(4);
+		page.rereadCountries(feed);
+		expect(page.countries.get('FR')?.status).toBe('error');
+		at(5);
+		page.rereadCountries(feed);
+		await vi.waitFor(() => expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1));
+	});
+
 	it('keeps what it had when that reading fails, says so, and asks again five minutes later', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		at(0);
