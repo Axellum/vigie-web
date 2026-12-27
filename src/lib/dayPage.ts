@@ -2,10 +2,11 @@
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
 import { number } from './format';
-import { type Lang, type translator, inLang } from './i18n';
+import { type Lang, inLang, t, type translator } from './i18n';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, StepSeries } from './types';
 import { skyLabel } from './weather';
+import { measuredNow, rainBars, rainFirst, rainHeadOf } from './widget/board';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -219,23 +220,97 @@ const STRONG_GUST = 50;
 /** From this rain on (mm in the hour) an hour is wet. */
 const WET = 0.1;
 const SNOW = new Set([71, 73, 75, 77, 85, 86]);
+/** From this code on, every WMO code is drizzle, rain, snow or a storm. */
+const FALLS = 51;
 
-/** The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. */
-export function next12Hours(hours: (DayHour | null)[], say: Say): string | null {
-	const h = hours.slice(0, 12);
-	if (!h.length || !h.every((x): x is DayHour => known(x?.mm))) return null;
-	const wet = h.findIndex((x) => x.mm! >= WET);
+/** What the nowcast says of the hour to come: its rain in words, or until when it sees none. Both null without a nowcast. */
+export interface SoonSaid {
+	rain: string | null;
+	dryTo: number | null;
+}
+
+/** The hour to come in the words of the tile « Pluie dans l'heure » (`rainHeadOf`), so that the sentence over it never says another thing. */
+export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
+	const bars = rainBars(w, now);
+	const head = rainHeadOf(w, rainFirst(bars, now, measuredNow(w.rain, now)), now);
+	if (!head) return { rain: null, dryTo: null };
+	if (head.key !== 'towns.dryHour' && head.key !== 'towns.dryHalfHour')
+		return { rain: say.tr(head.key, { minutes: head.minutes ?? 0 }), dryTo: null };
+	const last = bars.at(-1);
+	return { rain: null, dryTo: last?.known ? last.at + last.minutes * 60 : null };
+}
+
+/**
+ * The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. `soon`
+ * (the radar and its forecast of the hour) speaks before the hours, which are forecast some hours ahead: rain now or within the hour
+ * is the sentence, and an hour forecast wet is not rain now where the radar sees none. Nor is anything said dry under a sky of drizzle,
+ * rain or snow, which the radar can miss: that sky is said.
+ */
+export function next12Hours(
+	hours: (DayHour | null)[],
+	say: Say,
+	soon: SoonSaid = { rain: null, dryTo: null }
+): string | null {
+	const given = hours.slice(0, 12);
+	const h = given.filter((x): x is DayHour => known(x?.mm));
+	if (soon.rain == null && (!h.length || h.length < given.length)) return null;
+	const dryTo = soon.dryTo ?? -Infinity;
+	const wet = h.findIndex((x) => x.mm! >= WET && x.t + 3600 > dryTo);
+	const raining = wet === 0 && soon.dryTo == null;
 	const head =
-		wet < 0
-			? say.tr('day.dry12')
-			: wet === 0
-				? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
-				: say.tr('day.dryUntil', { h: say.hour(h[wet].t) });
+		soon.rain ??
+		(raining && !SNOW.has(h[0].code ?? 0)
+			? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
+			: (h[0].code ?? 0) >= FALLS
+				? say.sky(h[0].code!)
+				: wet < 0
+					? say.tr('day.dry12')
+					: say.tr('day.dryUntil', { h: say.hour(Math.max(h[wet].t, dryTo)) }));
 	const strong = h.findLastIndex((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
 	if (strong < 0) return `${head}.`;
 	const now = (h[0].gustKmh ?? 0) >= STRONG_GUST;
 	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
 }
+
+/**
+ * The weather of a day's line. Today's drizzle, rain or snow that is not there yet is said with when it comes (« Bruine ce soir »):
+ * the line is read under the weather of now, and « Ciel clair » then « Bruine » on one screen look like a contradiction. The part of
+ * the day is the first with two hours of it, so that a rain starting at 17 h is this evening's; the first hour's when none has two.
+ * Only the hours of that very weather count: a storm at 17 h is not this morning's because a drizzle is. Without one still to come, or
+ * with rain now or within the hour, nothing more is said than the day's own word.
+ */
+export function daySky(lang: Lang, w: PointWeather, d: PointWeather['daily'][number], now: number): string {
+	const label = skyLabel(lang, d.code);
+	const offset = w.utcOffsetS ?? 0;
+	if ((d.code ?? 0) < FALLS || d.date !== dateAt(now, offset)) return label;
+	const code = w.current?.code;
+	const soon = rainFirst(rainBars(w, now), now, measuredNow(w.rain, now)) ?? -1;
+	if (code == null || code >= FALLS || soon >= 0) return label;
+	const falls = [...servedHours(w).values()]
+		.filter((h) => h.t + 3600 > now && dateAt(h.t, offset) === d.date && kindOf(h.code) === kindOf(d.code))
+		.sort((a, b) => a.t - b.t)
+		.map((h) => ({ t: h.t, own: h.code === d.code, part: partOfDay(hourAt(h.t, offset)) }));
+	const parts = falls.filter((h) => h.own).map((h) => h.part);
+	const part = parts.find((p, i) => parts.indexOf(p) < i) ?? parts[0];
+	// It falls before that part of the day, by more than the hour that leads into it: « ce soir » would send someone out in the rain of
+	// 14 h, under another code.
+	const first = falls.findIndex((h) => h.part === part);
+	const early = first > 1 || (first === 1 && falls[1].t - falls[0].t > 3600);
+	return part && !early ? `${label} ${t(lang, part)}` : label;
+}
+
+/** What falls under a code: a storm, snow, or rain (drizzle and showers too); null when nothing does. */
+const kindOf = (code: number | null) =>
+	code == null || code < FALLS ? null : code >= 95 ? 'storm' : SNOW.has(code) ? 'snow' : 'rain';
+
+const partOfDay = (hour: number): Parameters<typeof t>[1] =>
+	hour < 5
+		? 'auroraAlert.tonight'
+		: hour < 12
+			? 'snowAlert.today.morning'
+			: hour < 18
+				? 'snowAlert.today.afternoon'
+				: 'snowAlert.today.evening';
 
 /** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
 export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
@@ -294,7 +369,7 @@ export function sentenceOf(
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
 	return (
-		(today ? next12Hours(hours, say) : wholeDay(hours, say)) ??
+		(today ? next12Hours(hours, say, soonSaid(w, now, say)) : wholeDay(hours, say)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say

@@ -606,8 +606,8 @@ export default {
 		'Droogte (VigiEau), gelezen op het Franse deel van het vak van 5 km',
 	'Drought (VigiEau), read on the land part of the 5 km cell':
 		'Droogte (VigiEau), gelezen op het landdeel van het vak van 5 km',
-	'Drought (VigiEau): data partially unavailable': 'Droogte (VigiEau): gegevens deels niet beschikbaar',
 	'Drought (VigiEau): no active restriction': 'Droogte (VigiEau): geen actieve beperking',
+	'Drought (VigiEau): not known': 'Droogte (VigiEau): onbekend',
 	'Drought (VigiEau): watch (no mandatory restriction)':
 		'Droogte (VigiEau): waakzaamheid (geen verplichte beperking)',
 	'Drought (VigiEau): {level}': 'Droogte (VigiEau): {level}',
@@ -2754,8 +2754,8 @@ export default {
 		'Zeer zware windstoten verwacht door het model, tot {v}',
 	View: 'Bekijken',
 	Views: 'Weergaven',
-	'VigiEau availability is incomplete: no restriction shown here does not guarantee none applies.':
-		'De gegevens van VigiEau zijn onvolledig: dat hier geen beperking staat, garandeert niet dat er geen geldt.',
+	'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.':
+		'VigiEau heeft niet geantwoord, of heeft niet alles voor deze plaats gepubliceerd. Waterbeperkingen zijn mogelijk.',
 	Vigicrues: 'Vigicrues',
 	'Vigie Web contacts no source: it reads the Vigie API, which asks each source once for everybody and keeps its answers in a cache.':
 		'Vigie Web benadert geen enkele bron: het leest de Vigie-API, die elke bron één keer voor iedereen bevraagt en de antwoorden in een cache bewaart.',
@@ -3285,6 +3285,7 @@ export default {
 	'normals {min} to {max}': 'normaal {min} tot {max}',
 	'normals {min}° to {max}°': 'normaal {min}° tot {max}°',
 	northern: 'noordelijke',
+	'not known': 'onbekend',
 	'not available': 'niet beschikbaar',
 	'not counted': 'niet meegeteld',
 	'not known as open sea': 'niet bevestigd als open zee',

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,9 +47,12 @@ import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 
+/** Where the source of the app is: its licence (AGPL) asks that whoever has the app can find it. */
+internal const val SOURCE_CODE_URL = "https://github.com/Axellum/vigie-web"
+
 /**
  * « Réglages », opened by the gear (the owner's sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order, each line
- * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded. [onAlerts] null: a
+ * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded, and the source code. [onAlerts] null: a
  * build without notifications has no alert.
  */
 @Composable
@@ -117,6 +121,10 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
         }
         Text(stringResource(R.string.idle_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
       }
+    }
+    Glass(padding = 12.dp) {
+      val uri = LocalUriHandler.current
+      LinkRow(stringResource(R.string.settings_source), stringResource(R.string.settings_source_licence)) { openHttpsUri(uri, SOURCE_CODE_URL) }
     }
   }
 }

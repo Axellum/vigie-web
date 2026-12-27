@@ -491,7 +491,7 @@ object DetailsBoard {
   /** A row of the chances: its label, its [tone] (`rain`, `orange`, `red`, `yellow`, `t2`) and a chance per window. */
   data class ChanceRow(val label: String, val tone: String, val values: List<Double?>)
 
-  data class Chances(val title: String, val source: String, val labelWidth: Float, val hours: List<String>, val rows: List<ChanceRow>)
+  data class Chances(val title: String, val source: String, val labelWidth: Float, val hours: List<String>, val rows: List<ChanceRow>, val area: String)
 
   private class RowSpec(val key: String, val label: String, val tone: String, val always: Boolean)
 
@@ -523,6 +523,10 @@ object DetailsBoard {
    * The chances per window of the ensembles (PE-AROME), as many windows as the width holds (4 to 16, 34 px each): rain of
    * 1 mm or more, gusts of 56 km/h (30 kt) or more and thunderstorms always; gusts of 93 km/h (50 kt), snow and hail when a
    * window has some. Each window is named by its end. The labels have 84 px, 104 on a [wide] page.
+   *
+   * [Chances.area]: these chances are not the place's own. Météo-France spreads them over the land around (measured on the maps of
+   * 25 to 27/12/2026: a bell of 13 km, 9 parts in 10 of it within 27 km): at Gourette, gusts of 56 km/h at 80 % from ridges
+   * 12 km away, where the forecast of the place stayed under 40.
    */
   fun chances(p: PointNow, now: Long, w: Float, wide: Boolean = false): Chances? {
     val pr = p.probabilities ?: return null
@@ -536,8 +540,15 @@ object DetailsBoard {
     val source =
       if (pr.members != null) Lang.pick("${pr.members} scénarios PE-AROME · fin du créneau", "${pr.members} PE-AROME scenarios · end of window")
       else Lang.pick("PE-AROME · fin du créneau", "PE-AROME · end of window")
-    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows)
+    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows, chancesArea())
   }
+
+  /** What the chances are the chances of, under them. */
+  private fun chancesArea(): String =
+    Lang.pick(
+      "Chances à 25${NBSP}km à la ronde, pas pour ce lieu seul.",
+      "Chances for 25${NBSP}km around, not for this place alone.",
+    )
 
   /** The alpha of a cell of the chances: 0.08 at 0 %, 0.9 at 100 %. */
   fun chanceAlpha(v: Double): Float = (0.08 + v.coerceIn(0.0, 100.0) / 100 * 0.82).toFloat()

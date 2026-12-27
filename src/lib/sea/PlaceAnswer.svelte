@@ -147,7 +147,7 @@
 		margin: 4px 0;
 	}
 	.v-good {
-		background: var(--sev-green);
+		background: var(--good);
 		color: var(--on-sev);
 	}
 	.v-possible {

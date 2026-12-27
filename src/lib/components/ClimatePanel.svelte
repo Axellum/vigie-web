@@ -35,7 +35,8 @@
 		};
 		tmax: number | null;
 		tmin: number | null;
-		part: 'summary' | 'details';
+		/** `all`: the table, with the line of the day over it, where no summary stands above. */
+		part: 'summary' | 'details' | 'all';
 	} = $props();
 
 	const n = $derived(value.normals);
@@ -165,6 +166,7 @@
 {:else}
 	{@const s = value.station}
 	{@const name = stationName(s.name)}
+	{#if part === 'all' && dayLine}<p class="small">{dayLine}</p>{/if}
 	<h4>{climateText(lang, 'heading', { month: monthName(lang, value.month), station: name })}</h4>
 	<p class="small muted">
 		{climateText(lang, 'station', {
@@ -210,7 +212,7 @@
 		margin: 0;
 	}
 	.line.above {
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.record {
 		font-weight: 600;

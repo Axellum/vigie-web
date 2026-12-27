@@ -606,8 +606,8 @@ export default {
 		'Dürre (VigiEau), auf dem französischen Teil der 5-km-Zelle gelesen',
 	'Drought (VigiEau), read on the land part of the 5 km cell':
 		'Dürre (VigiEau), auf dem Landteil der 5-km-Zelle gelesen',
-	'Drought (VigiEau): data partially unavailable': 'Dürre (VigiEau): Daten teilweise nicht verfügbar',
 	'Drought (VigiEau): no active restriction': 'Dürre (VigiEau): keine Beschränkung in Kraft',
+	'Drought (VigiEau): not known': 'Dürre (VigiEau): unbekannt',
 	'Drought (VigiEau): watch (no mandatory restriction)':
 		'Dürre (VigiEau): Wachsamkeit (keine verpflichtende Beschränkung)',
 	'Drought (VigiEau): {level}': 'Dürre (VigiEau): {level}',
@@ -2775,8 +2775,8 @@ export default {
 	'Very strong gusts forecast by the model, up to {v}': 'Das Modell sagt sehr starke Böen voraus, bis {v}',
 	View: 'Ansehen',
 	Views: 'Ansichten',
-	'VigiEau availability is incomplete: no restriction shown here does not guarantee none applies.':
-		'Die Daten von VigiEau sind unvollständig: Dass hier keine Beschränkung angezeigt wird, garantiert nicht, dass keine gilt.',
+	'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.':
+		'VigiEau hat nicht geantwortet oder für diesen Ort nicht alles veröffentlicht. Wasserbeschränkungen sind möglich.',
 	Vigicrues: 'Vigicrues',
 	'Vigie Web contacts no source: it reads the Vigie API, which asks each source once for everybody and keeps its answers in a cache.':
 		'Vigie Web fragt keine Quelle selbst ab: Es liest die Vigie-API, die jede Quelle einmal für alle abfragt und die Antworten zwischenspeichert.',
@@ -3312,6 +3312,7 @@ export default {
 	'normals {min} to {max}': 'Normalwerte {min} bis {max}',
 	'normals {min}° to {max}°': 'Normalwerte {min}° bis {max}°',
 	northern: 'nördlichen',
+	'not known': 'unbekannt',
 	'not available': 'nicht verfügbar',
 	'not counted': 'nicht gewertet',
 	'not known as open sea': 'offenes Meer nicht bestätigt',
