@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { holdDictionaries } from '../i18n';
 import { pointFromApi } from '../transform';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import {
@@ -659,6 +660,15 @@ describe('the pill of the warning', () => {
 		expect(pillWords('fr', view({ labels: ['Avalanches'] }), true)).toBe('Avalanches');
 		expect(pillWords('en', view({ labels: ['Wind', 'Storms'] }), true)).toBe('Wind +1');
 		expect(pillWords('fr', view({ state: 'none', level: null, labels: [] }))).toBeNull();
+	});
+
+	it('names the level after the phenomenon in the languages translated from English', () => {
+		const words = { Yellow: 'Gelb', '{level} warning': 'Warnstufe {level}' };
+		holdDictionaries({}, { de: words, es: { Yellow: 'Amarillo', '{level} warning': 'Aviso {level}' } });
+		expect(pillWords('de', view({ labels: ['Wind'] }))).toBe('Wind · Gelb');
+		expect(pillWords('es', view({ labels: ['Tormentas'], more: 1 }))).toBe('Tormentas · amarillo +1');
+		expect(pillWords('es', view({ labels: [] }))).toBe('Aviso amarillo');
+		holdDictionaries({}, { de: {}, es: {} });
 	});
 });
 
