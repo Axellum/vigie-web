@@ -118,6 +118,26 @@ test('nothing moves for who asked for no motion, and the page keeps its place wh
 	expect(await picture()).toBe(first);
 });
 
+test('on a phone, the finger on the hours still sees the whole mountain', async ({ page }) => {
+	await page.setViewportSize({ width: 393, height: 730 });
+	await serve(page, () => 1);
+	await page.goto(`${AREA}?lang=fr`);
+	await expect(page.getByTestId('scene-hour')).toContainText('Plutôt dégagé');
+	const strip = scene(page).getByRole('slider');
+	// The strip right above the dock, as one puts it to slide on it.
+	const dock = (await page.getByTestId('site-dock').boundingBox())!;
+	const box = (await strip.boundingBox())!;
+	await page.evaluate((by) => window.scrollBy(0, by), box.y + box.height - dock.y);
+	await expect
+		.poll(async () => {
+			const at = (await strip.boundingBox())!;
+			return Math.abs(at.y + at.height - dock.y);
+		})
+		.toBeLessThan(3);
+	const header = (await page.getByRole('banner').boundingBox())!;
+	expect((await canvas(page).boundingBox())!.y).toBeGreaterThan(header.y + header.height);
+});
+
 test('an area without a drawing, or a file that does not come, leaves the page as it was', async ({
 	page
 }) => {

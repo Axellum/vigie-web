@@ -114,8 +114,9 @@
 		if (waiting || !now) return null;
 		const t = underWay || !w ? Math.floor(now / 600) * 600 : start + cursor * 3600 + 1800;
 		let weather = weatherOf(hour);
-		// The rain the radar sees goes before the forecast of the hour in progress, as in the words of the page.
-		if (underWay && w && measuredNow(w.rain, now) === true && !weather.rain && !weather.snow) {
+		// The rain the radar sees goes before the forecast of the hour in progress, as in the words of the page. Without any hour
+		// the page says that this sky says nothing: it holds to it.
+		if (drawn && underWay && w && measuredNow(w.rain, now) === true && !weather.rain && !weather.snow) {
 			const mm = Math.max(0.5, w.rain?.radarMmH ?? 0);
 			weather = { ...weather, known: true, cloud: 0.95, ...(snowAt(w, now) ? { snow: mm } : { rain: mm }) };
 		}
@@ -156,6 +157,22 @@
 
 {#if !failed}
 	<section class="scene" aria-labelledby="m-scene" data-testid="mountain-scene">
+		<h2 id="m-scene" class="kicker">{tr('mountain.scene.title', { subject: subjectOf(lang, scene) })}</h2>
+		<div class="over">
+			{#if drawn}
+				<div class="days" role="group" aria-label={tr('day.band')}>
+					{#each dates as d (d)}
+						{@const code = w?.daily.find((x) => x.date === d)?.code}
+						<button type="button" aria-pressed={d === date} onclick={() => open(d)}>
+							<b>{shortDay(d)}</b>
+							<span class="icon" aria-hidden="true">{@html iconSvg(P, wmoKind(code), 26)}</span>
+						</button>
+					{/each}
+				</div>
+			{:else}
+				<p class="muted">{tr(waiting ? 'start.loading' : 'mountain.scene.noWeather')}</p>
+			{/if}
+		</div>
 		<div
 			class="picture"
 			role="img"
@@ -173,22 +190,10 @@
 					rel="noopener">{tr('mountain.scene.osm')}</a
 				>{/if}
 		</p>
-		<div class="told">
-			<h2 id="m-scene" class="kicker">
-				{tr('mountain.scene.title', { subject: subjectOf(lang, scene) })}
-			</h2>
-			{#if drawn}
-				{@const [when, ...rest] = wordsOf(cursor)}
-				<div class="days" role="group" aria-label={tr('day.band')}>
-					{#each dates as d (d)}
-						{@const code = w?.daily.find((x) => x.date === d)?.code}
-						<button type="button" aria-pressed={d === date} onclick={() => open(d)}>
-							<b>{shortDay(d)}</b>
-							<span class="icon" aria-hidden="true">{@html iconSvg(P, wmoKind(code), 26)}</span>
-						</button>
-					{/each}
-				</div>
-				<div class="hour" data-testid="scene-hour">
+		{#if waiting || drawn}
+			<div class="hour" data-testid="scene-hour">
+				{#if drawn}
+					{@const [when, ...rest] = wordsOf(cursor)}
 					<span class="icon" aria-hidden="true"
 						>{@html iconSvg(P, atNight(wmoKind(hour?.code), hour?.isDay ?? true), 40)}</span
 					>
@@ -199,15 +204,8 @@
 						><br />
 						{rest.join(' · ')}
 					</p>
-				</div>
-			{:else if !waiting}
-				<p class="muted">{tr('mountain.scene.noWeather')}</p>
-			{:else}
-				<p class="muted wait">{tr('start.loading')}</p>
-			{/if}
-			<p class="snow">{snowLine}</p>
-		</div>
-		{#if waiting || drawn}
+				{/if}
+			</div>
 			<div class="strip">
 				{#if drawn}<HourStrip
 						{hours}
@@ -223,6 +221,7 @@
 					/>{/if}
 			</div>
 		{/if}
+		<p class="snow">{snowLine}</p>
 	</section>
 {/if}
 
@@ -230,10 +229,13 @@
 	.scene {
 		display: grid;
 		grid-template:
-			'picture told' auto
-			'credit told' 1fr
+			'picture title' auto
+			'picture over' auto
+			'picture hour' auto
+			'picture snow' 1fr
+			'credit credit' auto
 			'strip strip' auto / minmax(0, 1.4fr) minmax(0, 1fr);
-		gap: 14px 18px;
+		gap: 10px 18px;
 		margin-top: 14px;
 		padding: 14px 16px;
 		background: var(--surface);
@@ -259,23 +261,25 @@
 		opacity: 1;
 		transition: opacity 0.4s;
 	}
-	.told {
-		grid-area: told;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		min-width: 0;
-	}
-	.told p {
+	.scene p {
 		margin: 0;
+	}
+	/* As tall as the days that come there: nothing moves when the weather does. */
+	.over {
+		grid-area: over;
+		min-width: 0;
+		min-height: 60px;
+	}
+	.snow {
+		grid-area: snow;
 	}
 	.credit {
 		grid-area: credit;
-		margin: -8px 0 0;
 		font-size: 12px;
 		color: var(--muted);
 	}
 	.kicker {
+		grid-area: title;
 		margin: 0;
 		font-size: 12px;
 		letter-spacing: 0.08em;
@@ -316,6 +320,7 @@
 		flex: none;
 	}
 	.hour {
+		grid-area: hour;
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -327,10 +332,6 @@
 	.small {
 		font-size: 12px;
 	}
-	/* As tall as what comes there, days and hour, then hours: nothing moves when the weather does. */
-	.wait {
-		min-height: 118px;
-	}
 	.strip {
 		grid-area: strip;
 		min-width: 0;
@@ -338,7 +339,9 @@
 	}
 	@media (max-width: 860px) {
 		.scene {
-			grid-template: 'picture' 'credit' 'told' 'strip' / minmax(0, 1fr);
+			/* The finger on the strip still sees the mountain: only the hour is between them. */
+			grid-template: 'title' 'over' 'picture' 'credit' 'hour' 'strip' 'snow' / minmax(0, 1fr);
+			gap: 8px;
 			padding: 10px;
 		}
 		.picture {

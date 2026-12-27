@@ -2,7 +2,7 @@
 // shapes the canvas lacks. No image and no library. Pure but for the canvas it is given.
 
 export type Point = readonly [number, number];
-export type Ink = CanvasRenderingContext2D;
+export type Ink = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** The stops of a gradient: a place from 0 to 1 and its colour. */
 type Stops = readonly (readonly [number, string])[];
 

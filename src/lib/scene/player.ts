@@ -31,8 +31,8 @@ const MAX_RATIO = 2;
 const FPS = 30;
 /** How long the light takes to go from an hour to another (ms). */
 const CHANGE_MS = 320;
-/** Hours kept painted: a slide back over them costs nothing. */
-const KEPT = 8;
+/** Hours kept painted: a step back costs nothing. More of them cost a phone 6 MB each, and a long slide is past them anyway. */
+const KEPT = 3;
 /** The top of what the village covers, in points. */
 const VILLAGE_TOP = 240;
 
@@ -54,7 +54,7 @@ interface Told {
 
 /** A layer painted once: a picture and where it goes, in points. */
 interface Layer {
-	picture: HTMLCanvasElement;
+	picture: ImageBitmap;
 	x: number;
 	y: number;
 	w: number;
@@ -70,13 +70,15 @@ interface Painted {
 }
 
 function paintLayer(scale: number, box: Omit<Layer, 'picture'>, draw: (g: Ink) => void): Layer {
-	const picture = document.createElement('canvas');
-	picture.width = Math.ceil(box.w * scale);
-	picture.height = Math.ceil(box.h * scale);
-	const g = picture.getContext('2d')!;
+	const canvas = new OffscreenCanvas(Math.ceil(box.w * scale), Math.ceil(box.h * scale));
+	const g = canvas.getContext('2d')!;
 	g.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
 	draw(g);
-	return { picture, ...box };
+	return { picture: canvas.transferToImageBitmap(), ...box };
+}
+/** Gives its memory back at once: the browser would wait. */
+function wipe({ clouds, mountain, village }: Painted) {
+	for (const { picture } of [...clouds, mountain, village]) picture.close();
 }
 
 /** The light keeps its real side; when the sun faces the eye it is drawn aside, so that the faces can still be told apart. */
@@ -111,6 +113,7 @@ class Relief {
 	#worker: Worker | null = null;
 	#shape: Shape | null = null;
 	#id = 0;
+	#closed = false;
 	#waiting = new Map<number, (answer: ReliefAnswer | null) => void>();
 
 	constructor(
@@ -149,18 +152,22 @@ class Relief {
 			});
 			if (answer) return new ImageData(answer.pixels, width, height);
 		}
+		// The page was left in the meantime: nobody waits for it.
+		if (this.#closed) throw new Error('scene closed');
 		if (this.#shape?.width !== width || this.#shape.height !== height)
 			this.#shape = shapeOf(this.mountain, width, height);
 		return new ImageData(colourShape(this.mountain, this.#shape, lighting), width, height);
 	}
 	close() {
+		this.#closed = true;
 		this.#stop();
 		this.#shape = null;
 	}
 }
 
 /** Whether the browser can show a scene: it unzips the file of the mountain itself. */
-export const canShow = () => typeof DecompressionStream === 'function';
+export const canShow = () =>
+	typeof DecompressionStream === 'function' && typeof OffscreenCanvas === 'function';
 
 async function readFile(file: string): Promise<ArrayBuffer> {
 	const url = await FILES[`./data/${file}.bin`]();
@@ -252,7 +259,13 @@ export class ScenePlayer {
 		// The last used goes last.
 		this.#kept.delete(key);
 		this.#kept.set(key, painted);
-		if (this.#kept.size > KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+		for (const [old, hour] of this.#kept) {
+			if (this.#kept.size <= KEPT) break;
+			// Those on the screen are still laid down.
+			if (hour === painted || hour === this.#from || hour === this.#to) continue;
+			this.#kept.delete(old);
+			wipe(hour);
+		}
 		return painted;
 	}
 
@@ -279,8 +292,9 @@ export class ScenePlayer {
 		cancelAnimationFrame(this.#frame);
 		this.#watcher?.disconnect();
 		this.#relief.close();
-		this.#kept.clear();
 		this.#from = this.#to = null;
+		for (const hour of this.#kept.values()) wipe(hour);
+		this.#kept.clear();
 	}
 
 	#size() {
