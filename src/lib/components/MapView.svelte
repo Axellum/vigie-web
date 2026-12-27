@@ -1932,7 +1932,8 @@
 		// The labels of the ports of the tides come first too, and the beaches of the sea: a pill makes room for them (`pillWidth` falls up
 		// to 8 px short on each side of one with the rain and the wind).
 		const pills = towns && pins ? towns.filter((t) => !spotMarkers?.hides(t)) : towns;
-		townMarkers?.draw(pills, lang, currentTheme, portBoxes(), {
+		const first = [...portBoxes(), ...(spotMarkers?.chosenBoxes ?? [])];
+		townMarkers?.draw(pills, lang, currentTheme, first, {
 			boxes: spotMarkers?.boxes ?? [],
 			names: pills && towns ? towns.filter((t) => t.raw && !pills.includes(t)).map((t) => t.raw) : []
 		});

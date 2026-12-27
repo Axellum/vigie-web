@@ -3,6 +3,8 @@ import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotItem } from './spotLayout';
 import { keptAt, pickOf } from './spotMarkers';
+import { t } from '../i18n';
+import { beachCount } from './text';
 import { countText, spotPillHtml, spotPillLabel, spotPillParts, spotPillSize, verdictSign } from './spotPill';
 
 const pin = (over: Partial<SeaPin> = {}): SeaPin => ({
@@ -72,6 +74,16 @@ describe('the pill of a beach', () => {
 		expect(countText('fr', item(beaches(1), true))).toBeNull();
 		expect(spotPillLabel('fr', item(beaches(4), true))).toBe('Capbreton, 4 plages. Plage Centrale, bon');
 		expect(spotPillLabel('fr', item([pin()], false))).toBe('Plage Centrale, bon');
+		// A place with one beach shows the name of the place, and a kept place its own.
+		expect(spotPillLabel('fr', item([pin()], true))).toBe('Capbreton. Plage Centrale, bon');
+		expect(spotPillLabel('fr', item([pin()], false), 'Ma plage', true)).toBe(
+			`${t('fr', 'hold.pin', { name: 'Ma plage' })}. Plage Centrale, bon`
+		);
+	});
+
+	it('counts one beach and several', () => {
+		expect([beachCount('fr', 1), beachCount('fr', 4)]).toEqual(['1 plage', '4 plages']);
+		expect([beachCount('en', 1), beachCount('en', 4)]).toEqual(['1 beach', '4 beaches']);
 	});
 
 	it('has a sign of its own for each verdict, and none without one', () => {

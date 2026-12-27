@@ -2,11 +2,11 @@
 // as high on the sand as the tide is, the figures of the hour for the activity chosen, the sign of the verdict, and the name under it.
 // Several beaches of a place are one pill with the name of the place and how many they are (spotLayout.ts).
 import type { Verdict } from '../activities';
-import type { Lang } from '../i18n';
+import { t, type Lang } from '../i18n';
 import { bandWidth, placeBand } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotBox, SpotItem } from './spotLayout';
-import { seaText } from './text';
+import { beachCount } from './text';
 
 /** The height of the pill itself, above its name, px. */
 const BODY_H = 26;
@@ -33,7 +33,7 @@ const arrow = (cls: string, from: number, path: string) =>
 
 /** How many beaches a pill stands for, in words; null for one alone. */
 export const countText = (lang: Lang, item: Pick<SpotItem, 'place' | 'pins'>): string | null =>
-	item.place && item.pins.length > 1 ? seaText(lang, 'pin.beaches', { count: item.pins.length }) : null;
+	item.place && item.pins.length > 1 ? beachCount(lang, item.pins.length) : null;
 
 type Drawn = Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place'>;
 
@@ -84,8 +84,12 @@ export function spotPillHtml(lang: Lang, item: SpotItem, name = item.name, star 
 	);
 }
 
-/** What a screen reader says of a pill. */
-export const spotPillLabel = (lang: Lang, item: SpotItem): string => {
-	const count = countText(lang, item);
-	return count ? `${item.name}, ${count}. ${item.pin.label}` : item.pin.label;
+/** What a screen reader says of a pill: the name it shows, how many beaches it stands for, then the beach its figures are of. */
+export const spotPillLabel = (lang: Lang, item: SpotItem, name = item.name, kept = false): string => {
+	const said = [
+		kept ? t(lang, 'hold.pin', { name }) : name === item.pin.name ? null : name,
+		countText(lang, item)
+	];
+	const head = said.filter(Boolean).join(', ');
+	return head ? `${head}. ${item.pin.label}` : item.pin.label;
 };

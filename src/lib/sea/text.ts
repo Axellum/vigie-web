@@ -81,6 +81,7 @@ const TEXT = {
 		placesPage: 'Les lieux du littoral : ports, cales, mouillages, plongée, baignade',
 		updated: 'Verdicts calculés {time}.',
 		legend: 'Vert ✓ bon · jaune ~ possible · rouge ✕ déconseillé · tireté ? pas de verdict',
+		'pin.beach': '1 plage',
 		'pin.beaches': '{count} plages',
 		'group.close': 'Fermer la liste des plages',
 		'pin.swellFrom': 'houle de {dir}',
@@ -241,6 +242,7 @@ const TEXT = {
 		placesPage: 'The places of the coast: ports, slipways, anchorages, diving, bathing',
 		updated: 'Verdicts worked out {time}.',
 		legend: 'Green ✓ good · yellow ~ possible · red ✕ poor · dashed ? no verdict',
+		'pin.beach': '1 beach',
 		'pin.beaches': '{count} beaches',
 		'group.close': 'Close the list of beaches',
 		'pin.swellFrom': 'swell from {dir}',
@@ -338,6 +340,10 @@ export function seaText(
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
 }
+
+/** « 1 plage », « 4 plages ». */
+export const beachCount = (lang: Lang, count: number): string =>
+	count === 1 ? seaText(lang, 'pin.beach') : seaText(lang, 'pin.beaches', { count });
 
 /**
  * Sentences of the API that come in English, the same in every answer: the limits and the disclaimer of the overview

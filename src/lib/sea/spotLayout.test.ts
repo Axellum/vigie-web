@@ -9,6 +9,7 @@ import {
 	gapAt,
 	HEAD,
 	layoutCoast,
+	PART_FROM,
 	PART_TILL,
 	spotsAt,
 	spotsOnScreen,
@@ -93,12 +94,29 @@ describe('the pills of the coast', () => {
 		expect(ids(spotsAt(items, 16))).toEqual(COAST.map((p) => p.id).sort());
 	});
 
-	it('keeps a pill once it is there, until its place parts into its beaches', () => {
-		for (let zoom = 4; zoom < 16; zoom += 0.1) {
-			const next = new Set(ids(spotsAt(items, zoom + 0.1)));
-			for (const p of spotsAt(items, zoom))
-				if (!next.has(p.id)) expect([p.place, p.until <= zoom + 0.11]).toEqual([true, true]);
-		}
+	/** The zoom the first beach of each place comes in at, less that its place leaves at. */
+	const gaps = (all: readonly SpotItem[]) =>
+		all
+			.filter((p) => p.place && p.until < Infinity)
+			.map((p) => all.find((q) => !q.place && q.id === p.pin.id)!.from - p.until);
+
+	it('keeps a pill once it is there, until the first of its beaches takes its stead', () => {
+		for (const p of items) if (!p.place) expect(p.until).toBe(Infinity);
+		for (const gap of gaps(items)) expect(Math.abs(gap)).toBeLessThan(1e-6);
+	});
+
+	it('does not give the room of a place that parts to a neighbour with a better verdict that waited', () => {
+		// From afar « Loin » is drawn beside « Phare », and « Entre » has no room; at the zoom the places part, it would have some if
+		// the beach of « Loin » had to wait for its turn.
+		const coast = [
+			pin('phare', 'Phare', 45, -1.2),
+			pin('entre', 'Entre', 45 - 0.6 * 0.0645, -1.2, 'possible'),
+			pin('loin', 'Loin', 45 - 0.0645, -1.2, 'poor')
+		];
+		const all = layoutCoast(coast, sizeOf);
+		expect(spotsAt(all, 9.5).map((p) => p.name)).toEqual(['Phare', 'Loin']);
+		expect(ids(spotsAt(all, PART_FROM))).toEqual(['loin', 'phare']);
+		expect(ids(spotsAt(all, 12))).toEqual(['entre', 'loin', 'phare']);
 	});
 
 	it('parts a place at one zoom for all its beaches, never both at once', () => {

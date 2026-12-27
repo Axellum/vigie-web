@@ -145,8 +145,15 @@ export function layoutCoast(
 		const parted = [...there, ...waiting].filter((p) => p.item.until <= zoom + 1e-6);
 		if (parted.length) {
 			const gone = new Set(parted);
-			there = there.filter((p) => !gone.has(p));
-			waiting = [...waiting.filter((p) => !gone.has(p)), ...parted.flatMap((p) => p.then)].sort(order);
+			// Where the place was drawn, the first of its beaches takes its stead at once, in its room: a neighbour that has waited, with a
+			// better verdict, does not take it. The others wait for theirs, as do all those of a place that was not drawn.
+			const heirs = there.filter((p) => gone.has(p)).map((p) => p.then[0]);
+			for (const p of heirs) p.item.from = zoom;
+			there = [...there.filter((p) => !gone.has(p)), ...heirs];
+			waiting = [
+				...waiting.filter((p) => !gone.has(p)),
+				...parted.flatMap((p) => p.then).filter((p) => !heirs.includes(p))
+			].sort(order);
 		}
 		const last = zoom >= TILL - STEP / 2;
 		// A pill never leaves once there: a small place that has room now does not take that of a greater one, still too near another,

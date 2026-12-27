@@ -56,6 +56,8 @@ export class SpotMarkers {
 
 	/** The room taken on screen by the pills drawn, each and its name apart. */
 	boxes: SpotBox[] = [];
+	/** That of the beach whose card is open: the kept places leave it too, its own pill may be the one it stood under. */
+	chosenBoxes: SpotBox[] = [];
 
 	/** Whether a pill of the sea stands for this kept place, with its name and its star. */
 	standsFor(id: string): boolean {
@@ -67,8 +69,10 @@ export class SpotMarkers {
 		if (!this.#pins) return false;
 		if (t.own) return this.#kept.has(t.id);
 		if (t.kind === 'beach') return this.#pins.some((p) => distanceKm(p, t) <= BESIDE_KM);
+		// A city keeps its weather beside the pill of its beaches, which leaves it its room.
 		return (
 			!t.kind &&
+			!t.city &&
 			this.#shown.some((s) => s.place && sameName(s.name, t.name) && distanceKm(s, t) <= SAME_NAME_KM)
 		);
 	}
@@ -108,6 +112,9 @@ export class SpotMarkers {
 		// A pill left out for another kept place does not keep the one it stood for off the map.
 		for (const [id, k] of keptBy) if (!placed.some((p) => p.item.id === id)) this.#kept.delete(k.id);
 		this.boxes = placed.flatMap((p) => spotPillParts(p.item, p.box));
+		this.chosenBoxes = placed
+			.filter((p) => !p.item.place && p.item.id === chosen)
+			.flatMap((p) => spotPillParts(p.item, p.box));
 		this.#shown = placed.map((p) => p.item);
 		const wanted = new Map(this.#shown.map((s) => [s.id, s]));
 		for (const [id, m] of this.#markers) {
@@ -119,7 +126,7 @@ export class SpotMarkers {
 			const k = keptBy.get(id);
 			const name = k?.name ?? item.name;
 			const html = spotPillHtml(lang, item, name, k ? STAR_MARK : '');
-			const label = spotPillLabel(lang, item);
+			const label = spotPillLabel(lang, item, k?.name, !!k);
 			const on = !item.place && id === chosen;
 			const key = `${html}|${label}|${on}|${item.pins.length}|${k?.id ?? ''}`;
 			const known = this.#markers.get(id);
@@ -158,6 +165,7 @@ export class SpotMarkers {
 		for (const m of this.#markers.values()) m.marker.remove();
 		this.#markers.clear();
 		this.boxes = [];
+		this.chosenBoxes = [];
 		this.#shown = [];
 		this.#kept.clear();
 	}

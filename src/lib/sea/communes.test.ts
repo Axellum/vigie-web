@@ -12,12 +12,14 @@ import {
 	communeCode,
 	communeListFromApi,
 	communePaths,
+	communesOfSpots,
 	exposureOf,
 	coveNames,
 	siteSeaFromApi,
 	freshWeather,
 	qualities,
 	seaPoint,
+	type Commune,
 	type CommuneAnswer
 } from './communes';
 import { COMMUNE_TEXT, namesText, ofCommune, qualityText } from './communes-text';
@@ -360,4 +362,35 @@ it('knows a cove by the whole name of a beach, not by a word of it', () => {
 		expect(names).toContain(same);
 	for (const other of ['baie de saint-brieuc', 'golfe de saint-malo', 'calanque', 'anse', ''])
 		expect(names).not.toContain(other);
+});
+
+describe('the pages of the communes of the spots', () => {
+	const commune = (over: Partial<Commune>): Commune => ({
+		id: 'capbreton-40065',
+		code: '40065',
+		name: 'Capbreton',
+		department: '40',
+		lat: 43.64,
+		lon: -1.43,
+		bathing: 5,
+		...over
+	});
+	const spot = { place: 'Capbreton', lat: 43.65, lon: -1.44 };
+
+	it('finds the commune of the name a spot gives, near it', () => {
+		expect(communesOfSpots([spot], [commune({})])).toEqual({
+			Capbreton: { id: 'capbreton-40065', name: 'Capbreton' }
+		});
+		expect(communesOfSpots([spot], [commune({ lat: 47 })])).toEqual({});
+		expect(communesOfSpots([spot], [commune({ bathing: 1 })])).toEqual({});
+		expect(communesOfSpots([{ ...spot, place: null }], [commune({})])).toEqual({});
+	});
+
+	it('takes « Lacanau-Océan » for a place of Lacanau, and Lacanau itself before', () => {
+		const lacanau = commune({ id: 'lacanau-33214', code: '33214', name: 'Lacanau', lat: 45, lon: -1.2 });
+		const at = { lat: 45, lon: -1.2 };
+		expect(communesOfSpots([{ ...at, place: 'Lacanau-Océan' }], [lacanau])).toEqual({
+			'Lacanau-Océan': { id: 'lacanau-33214', name: 'Lacanau' }
+		});
+	});
 });

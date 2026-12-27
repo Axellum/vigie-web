@@ -116,7 +116,7 @@
 	import { SkyFamily } from '#lib/families/skyFamily.svelte.js';
 	import { TravelFamily } from '#lib/families/travelFamily.svelte.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
-	import { seaText } from '#lib/sea/text.js';
+	import { beachCount, seaText } from '#lib/sea/text.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
 	import LevelPill from '#lib/components/LevelPill.svelte';
@@ -822,6 +822,8 @@
 	/** A place kept, opened from its card as from its pin. */
 	function openKept(town: TownInView) {
 		townPicked = null;
+		// The list its card was opened from goes with it.
+		sea.leave();
 		setHere(town, town.name);
 	}
 	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
@@ -1593,7 +1595,7 @@
 	function closeGroup() {
 		const id = sea.group?.ids[0];
 		sea.group = null;
-		if (id) void tick().then(() => document.querySelector<HTMLElement>(`[data-spots="${id}"]`)?.focus());
+		if (id) void tick().then(() => focusFirst([`[data-spots="${id}"]`, `[data-spot="${id}"]`]));
 	}
 	function pickHere() {
 		if (hereOn) leaveHere();
@@ -2394,7 +2396,7 @@
 	const hasRightDetail = $derived(
 		Boolean(
 			townPicked ||
-			(spotsOn && (sea.chosenSpot || sea.group)) ||
+			(spotsOn && (sea.chosenSpot || sea.groupPins.length)) ||
 			(travelOn && trips.picked) ||
 			skiPistesSession ||
 			(selection?.kind === 'beach' && selectedBeach) ||
@@ -2411,7 +2413,7 @@
 		!shell.pureMap &&
 			Boolean(
 				townPicked ||
-				(spotsOn && (sea.chosen || sea.group)) ||
+				(spotsOn && (sea.chosen || sea.groupPins.length)) ||
 				(travelOn && trips.picked) ||
 				skiPistesSession ||
 				selection
@@ -2833,7 +2835,7 @@
 					{#if GroupCard}
 						<GroupCard
 							{lang}
-							kind={seaText(lang, 'pin.beaches', { count: sea.groupPins.length })}
+							kind={beachCount(lang, sea.groupPins.length)}
 							title={sea.group.name}
 							rows={groupRows}
 							more={sea.groupCommune

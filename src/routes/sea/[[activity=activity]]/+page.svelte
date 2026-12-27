@@ -42,7 +42,7 @@
 	import SpotBubble from '#lib/sea/SpotBubble.svelte';
 	import TownBubble from '#lib/sea/TownBubble.svelte';
 	import type { Town } from '#lib/sea/town.js';
-	import { apiSentence, seaText } from '#lib/sea/text.js';
+	import { apiSentence, beachCount, seaText } from '#lib/sea/text.js';
 	import { windRangeText } from '#lib/sea/units.js';
 	import { dayLabel, hourLabel } from '#lib/surf.js';
 	import { windTime } from '#lib/wind.js';
@@ -166,7 +166,7 @@
 		group ? pins.filter((p) => group!.ids.includes(p.id)).sort((a, b) => a.rank - b.rank) : []
 	);
 	/** The page of the commune of the beaches listed, when it has one. */
-	const groupCommune = $derived(groupPins[0]?.place ? (data.communes[groupPins[0].place] ?? null) : null);
+	const groupCommune = $derived(groupPins[0]?.place ? (data.communes?.[groupPins[0].place] ?? null) : null);
 	const chosenSpot = $derived(chosen ? (overview?.spots.find((s) => s.id === chosen) ?? null) : null);
 	const chosenSurf = $derived(chosen ? (data.surf?.find((s) => s.id === chosen) ?? null) : null);
 
@@ -617,7 +617,7 @@
 						{:else if group}
 							<GroupCard
 								{lang}
-								kind={t('pin.beaches', { count: groupPins.length })}
+								kind={beachCount(lang, groupPins.length)}
 								title={group.name}
 								rows={groupPins.map((p) => ({
 									id: p.id,
