@@ -9,8 +9,10 @@
 	import '@fontsource/barlow-semi-condensed/latin-600.css';
 	import '@fontsource/barlow-semi-condensed/latin-700.css';
 	import '../app.css';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { translator } from '#lib/i18n.js';
+	import { COPY_MARK, type CopyMessage } from '#lib/swRoutes.js';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
@@ -41,6 +43,24 @@
 		offline = !navigator.onLine;
 	};
 	$effect(readOnline);
+	// A device that says it has a network may reach nothing: the worker marks the page it answers from a copy then, and tells of the
+	// data of a page it gives the router from one. Forgotten when the page is left, or when the network comes back.
+	const copies = new SvelteSet<string>();
+	$effect(() => {
+		const root = document.documentElement;
+		if (root.hasAttribute(COPY_MARK)) copies.add(location.pathname);
+		root.removeAttribute(COPY_MARK);
+		const told = ({ data }: MessageEvent<CopyMessage | undefined>) => {
+			if (data?.vigieCopyOf) copies.add(data.vigieCopyOf);
+		};
+		navigator.serviceWorker?.addEventListener('message', told);
+		return () => navigator.serviceWorker?.removeEventListener('message', told);
+	});
+	$effect(() => {
+		const shown = path;
+		return () => copies.delete(shown);
+	});
+	const fromCopy = $derived(offline || copies.has(path));
 
 	/** To the content without its `#main` in the address, whose fragment is the place on many pages: it would be lost. */
 	function skip(event: MouseEvent) {
@@ -65,7 +85,13 @@
 	});
 </script>
 
-<svelte:window ononline={readOnline} onoffline={readOnline} />
+<svelte:window
+	ononline={() => {
+		copies.clear();
+		readOnline();
+	}}
+	onoffline={readOnline}
+/>
 
 {#if !isBare}<a class="skip" href="#main" onclick={skip}>{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
@@ -92,7 +118,7 @@
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
-		{#if offline && !isHome && !isBare}
+		{#if fromCopy && !isHome && !isBare}
 			<div class="page-copy">
 				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
 			</div>

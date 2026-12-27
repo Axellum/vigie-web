@@ -186,6 +186,41 @@ export function fallbackOnStatus(status: number): boolean {
  */
 export const GATEWAY_COPY_MAX_AGE = 5 * 60;
 
+/** The screens for televisions and the widgets: pages shown without the site around them, by an app or a screen. */
+const BARE = /^\/(tv|widget)(\/|$)/;
+
+/**
+ * Whether a request that found neither the network nor a copy is answered with the worker's own page (src/lib/offlinePage.ts):
+ * a page of the site opened in a window. Not one in a frame, nor a television screen or a widget: the app or the script that
+ * opened them must see the failure to try again.
+ */
+export function wantsOfflinePage(request: { mode: string; destination: string }, pathname: string): boolean {
+	return request.mode === 'navigate' && request.destination === 'document' && !BARE.test(pathname);
+}
+
+/** The attribute, on the `html` of a page, by which the page knows it is a copy shown for want of the site's answer. */
+export const COPY_MARK = 'data-vigie-copy';
+
+/** What the worker tells the page that asked for the data of a page (`path`) and got a copy, for want of a network. */
+export interface CopyMessage {
+	vigieCopyOf: string;
+}
+
+/**
+ * A copy of a page as it is shown when the network fails, marked so that the page says it is one (src/routes/+layout.svelte):
+ * a device that says it has a network may reach nothing, and `navigator.onLine` alone would show old warnings as current. The
+ * data of a page the site's router asks for cannot be marked: the worker sends a message instead (`CopyMessage`).
+ */
+export async function markCopy(copy: Response): Promise<Response> {
+	if (!/^text\/html/i.test(copy.headers.get('content-type') ?? '')) return copy;
+	const html = await copy.text();
+	return new Response(html.replace(/<html(?=[\s>])/i, `<html ${COPY_MARK}`), {
+		status: copy.status,
+		statusText: copy.statusText,
+		headers: copy.headers
+	});
+}
+
 /** What `answerNetworkFirst` needs of the worker: what is asked, its clock, the network, the kept copy, language noting, and keeping a copy. */
 export interface NetworkFirstWorker {
 	/** A page (or the data of a page the site's router asks for), or `/data/*`. */
@@ -196,6 +231,10 @@ export interface NetworkFirstWorker {
 	copy(): Promise<Response | undefined>;
 	noteLang(response: Response): Lang | null;
 	keep(lang: Lang, response: Response): void;
+	/** Told when the copy of a page stands in for a network that failed. */
+	copyShown?(): void;
+	/** The answer without a network nor a copy; the browser's own error when there is none. */
+	otherwise?(): Promise<Response>;
 }
 
 /**
@@ -223,7 +262,13 @@ export async function answerNetworkFirst(worker: NetworkFirstWorker): Promise<Re
 		}
 		return response;
 	} catch {
-		return (await worker.copy()) ?? Response.error();
+		const copy = await worker.copy();
+		if (copy && worker.kind === 'pages') {
+			worker.copyShown?.();
+			return markCopy(copy);
+		}
+		if (copy) return copy;
+		return (await worker.otherwise?.()) ?? Response.error();
 	}
 }
 

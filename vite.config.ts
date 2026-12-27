@@ -5,6 +5,13 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import de from './src/lib/i18n/de.js';
+import en from './src/lib/i18n/en.js';
+import es from './src/lib/i18n/es.js';
+import fr from './src/lib/i18n/fr.js';
+import it from './src/lib/i18n/it.js';
+import nl from './src/lib/i18n/nl.js';
+import { pickOfflineWords } from './src/lib/offlineWords.ts';
 import { builtOnFirstUse, unmatchedRules, type BuiltChunk } from './src/lib/swCache.ts';
 
 // The two third-party hosts are those of the map: the base map (tiles, glyphs and sprites of OpenFreeMap) and the IGN's
@@ -44,9 +51,24 @@ function firstUseFiles(): Plugin {
 	};
 }
 
+// The few words of the page the service worker answers without a network (src/lib/offlinePage.ts), taken from the dictionaries, as
+// the module `virtual:vigie-offline-words`: the worker is spared their hundreds of kilobytes.
+function offlineWords(): Plugin {
+	const id = 'virtual:vigie-offline-words';
+	return {
+		name: 'vigie-offline-words',
+		resolveId: (source) => (source === id ? `\0${id}` : undefined),
+		load(resolved) {
+			if (resolved !== `\0${id}`) return;
+			return `export const words = ${JSON.stringify(pickOfflineWords({ fr, en }, { de, es, it, nl }))};`;
+		}
+	};
+}
+
 export default defineConfig({
 	plugins: [
 		firstUseFiles(),
+		offlineWords(),
 		sveltekit({
 			preprocess: vitePreprocess(),
 			adapter: adapter({ out: 'build', precompress: true }),
