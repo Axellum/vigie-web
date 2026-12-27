@@ -95,6 +95,13 @@
 		font-size: 16px;
 		color: var(--ink);
 	}
+	/* The answers as wide as the field, over the words of the card. */
+	.field :global(.search.compact .results),
+	.field :global(.status-dropdown) {
+		box-sizing: border-box;
+		width: 100%;
+		background: var(--surface);
+	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
