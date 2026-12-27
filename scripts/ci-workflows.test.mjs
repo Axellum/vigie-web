@@ -46,7 +46,8 @@ test('each required check is one job, which never bears that name on a draft', (
 	for (const required of REQUIRED) {
 		const found = all.filter((job) => names(job.name).ready === required);
 		assert.equal(found.length, 1, required);
-		assert.ok(found[0].if.includes(`!${DRAFT}`), `${required}: not run on a draft`);
+		const always = found[0].id === 'test' ? '!cancelled() && ' : '';
+		assert.equal(found[0].if, `\${{ ${always}!${DRAFT} }}`, `${required}: skipped on a draft only`);
 	}
 	for (const job of all) assert.ok(!REQUIRED.includes(names(job.name).draft), job.id);
 });
@@ -64,7 +65,30 @@ test('the last job fails unless the unit job and the end-to-end tests both passe
 	assert.match(last.block, /^ {4}needs: \[unit, e2e\]$/m);
 	// Also when one of them failed: a skipped last job would count as passed.
 	assert.equal(last.if, `\${{ !cancelled() && !${DRAFT} }}`);
+	assert.match(last.block, /^ {10}UNIT: \$\{\{ needs\.unit\.result \}\}$/m);
+	assert.match(last.block, /^ {10}E2E: \$\{\{ needs\.e2e\.result \}\}$/m);
 	assert.match(last.block, /test "\$UNIT" = success && test "\$E2E" = success/);
+});
+
+test('no job may fail and count as passed, and no filter on the paths keeps the CI from starting', () => {
+	for (const name of ['ci.yml', 'secret-scan.yml']) {
+		assert.ok(!read(name).includes('continue-on-error'), name);
+		assert.ok(!/^ {4}paths(-ignore)?:/m.test(read(name)), name);
+	}
+});
+
+test('the secret scan, required too, runs on every pull request, drafts included', () => {
+	const [scan, ...others] = jobs(read('secret-scan.yml'));
+	assert.equal(others.length, 0);
+	assert.equal(scan.name, 'Gitleaks, full history');
+	assert.equal(scan.if, undefined);
+	assert.match(read('secret-scan.yml'), /^ {2}pull_request:$/m);
+});
+
+test('the Android build waits until the pull request is ready', () => {
+	const [app] = jobs(read('android.yml'));
+	assert.equal(app.if, `\${{ !${DRAFT} }}`);
+	assert.equal(app.name, 'Android app, unit tests and debug build');
 });
 
 test('marking a pull request ready starts the CI and the Android build', () => {

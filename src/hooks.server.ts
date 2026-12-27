@@ -1,4 +1,3 @@
-import "$lib/deliberate";
 // First: the dictionaries, before anything that writes a text (src/lib/i18n.ts).
 import '#lib/server/dictionaries.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';

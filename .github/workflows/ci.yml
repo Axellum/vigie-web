@@ -19,7 +19,8 @@ concurrency:
 
 # A draft pull request runs the quick checks only (the job `unit`); the long ones start when it is marked ready
 # (ready_for_review), on the same commit. A skipped job counts as passed for a required check, so on a draft each job
-# whose name is required takes another name: the required check stays missing, never green, until the full run.
+# whose name is required takes another name (GitHub then shows the expression itself): the required check stays missing, never green, until the
+# full run.
 
 # The required check "Types, format, unit and end-to-end tests" is the job `test` at the end: it waits for the job
 # `unit` and for the four parts of the end-to-end tests, which run side by side, and fails if one of them did not pass.
