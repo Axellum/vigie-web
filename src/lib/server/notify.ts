@@ -1253,8 +1253,8 @@ export async function matchAndNotify(
 		const listed = new Set(alerts.map((a) => `${a.key}|${a.level}`));
 		const overNow = new Set(over);
 		// But one that a device already has, and that the next bulletin takes over for the zone at the same level, still leaves
-		// for the other devices, with the page and the end of that bulletin: the thread was told, and will not be news again for
-		// any of them. A worse one is news, and one told more than a day after its end too (see `going`).
+		// for the other devices, with the page of that bulletin and until its end at least: the thread was told, and will not
+		// be news again for any of them. A worse one is news, and one told more than a day after its end too (see `going`).
 		const zoneOf = new Map(zones.map((z) => [z.id, z]));
 		const takenOver = previous.flatMap((p) => {
 			const since = checkedAt.get(p.zone_id);
@@ -1267,7 +1267,7 @@ export async function matchAndNotify(
 		});
 		if (takenOver.length)
 			await tx`
-				update notification_deliveries d set expires_at = s.e, url = s.u
+				update notification_deliveries d set expires_at = greatest(d.expires_at, s.e), url = s.u
 				from jsonb_to_recordset(${tx.json(takenOver)}) as s(r text, k text, l text, u text, e timestamptz)
 				where d.status in ('pending', 'sending') and d.recipient_key = s.r and d.alert_key = s.k and d.level = s.l`;
 		const unsent = previous.filter(
