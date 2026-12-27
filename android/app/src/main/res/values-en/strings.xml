@@ -532,9 +532,34 @@
     <string name="look_block_season">Line of the season</string>
     <string name="look_block_hours">Hours</string>
     <string name="look_block_days">Days</string>
-    <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
     <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
-    <string name="look_hint">The same settings for every place, kept on this phone.</string>
+    <string name="look_hint">The drawing is the same for every place; all is kept on this phone.</string>
+    <!-- « Accueil »: its blocks, to add, remove and move. -->
+    <string name="home_customise">Customise this home page</string>
+    <string name="home_start">Start from a ready-made one</string>
+    <string name="home_weather">Weather</string>
+    <string name="home_surf">Surf</string>
+    <string name="home_beach">Beach</string>
+    <string name="home_mountain">Mountain</string>
+    <string name="home_take_back">Bring back my arrangement</string>
+    <string name="home_add">Add a block</string>
+    <string name="home_add_one">Add: %1$s</string>
+    <string name="home_remove">Remove: %1$s</string>
+    <string name="home_no_beach">no beach followed here</string>
+    <string name="home_no_area">no ski area within 15 km</string>
+    <string name="home_choose_beach">Choose a beach</string>
+    <string name="home_only_here">Only for %1$s</string>
+    <string name="home_only_here_on">The other places keep their home page.</string>
+    <string name="home_only_here_off">These blocks are those of every place.</string>
+    <string name="home_first">Back to the first home page</string>
+    <string name="look_block_day_hours">Day and hours</string>
+    <string name="look_block_tide">Tide</string>
+    <string name="look_block_water">Water and waves</string>
+    <string name="look_block_surf">Surf rating</string>
+    <string name="look_block_swell">Swell and wind</string>
+    <string name="look_block_freezing">Freezing level</string>
+    <string name="look_block_avalanches">Avalanches</string>
+    <string name="look_block_fresh_snow">Snow ahead</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
     <string name="colors_open">Colours</string>

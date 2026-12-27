@@ -1,0 +1,122 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachParser
+import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The small tiles of the sea, the surf and the mountain say what the Mer and Pistes pages say of the same beach and the same area. */
+class HomeTilesTest {
+  private val nb = '\u00A0'
+  private val t0 = 1795856400L // 28/11/2026 at 9 h UTC
+  private val now = t0 + 600
+  private val offset = 3600
+
+  private fun fixture(name: String): String = requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
+
+  private val beach: Beach =
+    BeachParser.beach(
+      BeachParser.keep(fixture("beach_corsaires_surf.json"), fixture("beach_corsaires_activities.json"), fixture("beach_corsaires_point.json"), fixture("beach_corsaires_bathing.json"), now)!!
+    )!!
+
+  @Test
+  fun `the tide says the next water, the one after it and the coefficient`() {
+    val t = HomeTiles.tide(beach, now, offset)!!
+    // As the head of the Mer page: « La mer descend · basse mer 13 h 03 · coef. 85 (estimé) ».
+    assertEquals("Basse à 13${nb}h${nb}03", t.value)
+    assertEquals(2, t.lines.size)
+    assertTrue(t.lines[0], t.lines[0].startsWith("puis haute à "))
+    assertEquals("coef. 85 (estimé)", t.lines[1])
+  }
+
+  @Test
+  fun `hardly any tide is said so, no tide leaves its room`() {
+    val flat = beach.copy(hours = beach.hours.map { it.copy(tideM = if (it.timeUtc / 3600 % 2 == 0L) 0.1 else 0.2) })
+    assertEquals("Presque aucune", HomeTiles.tide(flat, now, offset)!!.value)
+    assertNull(HomeTiles.tide(beach.copy(hours = emptyList(), extremes = emptyList()), now, offset))
+  }
+
+  @Test
+  fun `the water says its temperature and the waves of the hour, or the waves alone`() {
+    val h = SeaBoard.hourAt(beach, now)!!
+    val t = HomeTiles.water(beach, now)!!
+    assertEquals("16°", t.value)
+    assertEquals("mer ${SeaBoard.seaState(h.waveM!!)}", t.lines[1])
+    val dry = HomeTiles.water(beach.copy(waterC = null), now)!!
+    assertEquals(SeaBoard.tiles(beach, now, offset)[0].value, dry.value)
+    assertNull(HomeTiles.water(beach.copy(waterC = null, hours = emptyList()), now))
+  }
+
+  @Test
+  fun `the surf says the rating of the hour and a better one to come, never a night's`() {
+    val day = beach.hours.filter { it.timeUtc >= t0 }.mapIndexed { i, h -> h.copy(points = if (i == 5) 7.0 else 3.0, outOf = 8.0, daylight = i < 8) }
+    val b = beach.copy(hours = day)
+    val t = HomeTiles.surf(b, now, offset)!!
+    assertEquals("3", t.value)
+    assertEquals("sur 8", t.unit)
+    assertEquals(listOf("mieux à 15${nb}h", "7 sur 8"), t.lines)
+    // The best hour is this one.
+    assertEquals(listOf("au mieux maintenant"), HomeTiles.surf(b, t0 + 5 * 3600 + 600, offset)!!.lines)
+    // By night, the best to come; without one, nothing.
+    val night = b.copy(hours = day.mapIndexed { i, h -> h.copy(daylight = i > 3) })
+    assertEquals("7", HomeTiles.surf(night, now, offset)!!.value)
+    assertEquals(listOf("au mieux à 15${nb}h"), HomeTiles.surf(night, now, offset)!!.lines)
+    assertNull(HomeTiles.surf(b.copy(hours = day.map { it.copy(points = null) }), now, offset))
+  }
+
+  @Test
+  fun `the first tiles of the Mer page are the block of the swell`() {
+    val all = SeaBoard.tiles(beach, now, offset)
+    val first = SeaBoard.seaTiles(beach, now)
+    assertEquals(3, first.size)
+    assertEquals(first, all.take(3))
+  }
+
+  private val area = SkiArea("a", "Le Brévent", 45.93, 6.84, 2.0, 1030, 2525, 10)
+  private val top = VigieParser.point(fixture("mountain_chamonix_top_72h.json"))
+  private val foot = VigieParser.point(fixture("mountain_chamonix_foot_72h.json"))
+  private val at = top.serverUtc
+
+  @Test
+  fun `the mountain says the 0 °C, the avalanches and the snow ahead as the Pistes page`() {
+    val iso = HomeTiles.freezing(area, top, foot, at)!!
+    assertEquals(NearbyBoard.freezingNow(top, foot, at)!!.first, iso.value)
+    assertEquals("Le Brévent", iso.lines.last())
+    val bulletin = NearbyParser.bulletin(fixture("mountain_chamonix_avalanches.json"))!!
+    val av = HomeTiles.avalanches(area, bulletin)!!
+    assertEquals(NearbyBoard.areaLevel(area, bulletin), av.level)
+    assertEquals(HomeBoard.avalancheWord(av.level!!), av.value)
+    assertNull(HomeTiles.avalanches(area, null))
+  }
+
+  @Test
+  fun `the snow ahead says the most of the next six days and its day, none, or leaves its room`() {
+    val from = HomeBoard.localDay(at, top.utcOffsetS)
+    fun days(vararg cm: Double?) = top.copy(days = cm.mapIndexed { i, c -> Day(LocalDate.ofEpochDay(from + i).toString(), null, null, null, null, snowfallCm = c) })
+    val some = HomeTiles.freshSnow(area, days(30.0, 0.0, 12.0, 4.0), at)!!
+    // Today's 30 cm are not ahead; the day is that of the 12.
+    assertEquals("12${nb}cm", some.value)
+    assertEquals("${NearbyBoard.dayFull(from + 2, from)}, en haut", some.lines[0])
+    assertEquals("2,5${nb}cm", HomeTiles.freshSnow(area, days(0.0, 2.5), at)!!.value)
+    assertEquals("Aucune", HomeTiles.freshSnow(area, days(0.0, 0.0, 0.0), at)!!.value)
+    // This answer has no days.
+    assertNull(HomeTiles.freshSnow(area, top, at))
+    assertNull(HomeTiles.freshSnow(area, null, at))
+  }
+
+  @Test
+  fun `a tile not read yet has its title, one that failed says so`() {
+    HomeBlock.entries.filter { it.half }.forEach { b ->
+      assertTrue(b.key, HomeTiles.waiting(b, false).title.isNotEmpty())
+      assertEquals(listOf("non lu pour le moment"), HomeTiles.waiting(b, true).lines)
+    }
+  }
+}

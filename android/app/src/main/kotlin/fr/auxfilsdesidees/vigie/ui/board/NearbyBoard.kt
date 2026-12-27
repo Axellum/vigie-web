@@ -276,7 +276,7 @@ object NearbyBoard {
   private val DAY_FULL_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
 
   /** « demain », else the day's full name (« jeudi »); « tomorrow » or « Thursday » in English. */
-  private fun dayFull(day: Long, today: Long): String =
+  fun dayFull(day: Long, today: Long): String =
     if (day == today + 1) Lang.pick("demain", "tomorrow") else Lang.pick(DAY_FULL, DAY_FULL_EN)[Math.floorMod(day, 7L).toInt()]
 
   /** « ce matin », « cet après-midi », « ce soir », « cette nuit », at the place. */

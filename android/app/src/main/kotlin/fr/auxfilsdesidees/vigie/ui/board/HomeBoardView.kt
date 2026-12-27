@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -105,17 +106,19 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
- * when null. [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
+ * when null. [extras]: the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
+ * weather ([HomeLook.weatherOnly]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
-  val l = look ?: kept
+  val l = (look ?: kept).let { if (extras == null) it.weatherOnly else it }
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(gapDp(8))) {
-      l.drawn.forEach { block ->
+      HomeLook.rows(l.drawn.filter { !it.added || extras?.has(it) == true }).forEach { row ->
+        val block = row.first()
         key(block) {
           when (block) {
             HomeBlock.Now ->
@@ -136,6 +139,12 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
                 // The drawn sky starts tomorrow, a day further ([DaysBlock]).
                 HomeBoard.heavyNightLine(p, now, l.daysShown + if (l.days == StripStyle.Sky) 1 else 0)?.let { NightRainLine(it, pal) }
               }
+            else ->
+              if (row.size == 1) extras?.draw?.invoke(block, Modifier.fillMaxWidth())
+              else
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  row.forEach { extras?.draw?.invoke(it, Modifier.weight(1f).fillMaxHeight()) }
+                }
           }
         }
       }

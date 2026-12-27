@@ -283,6 +283,7 @@ fun MainNavigation(
             nearby,
             onSettings = { backStack.add(Settings) },
             onPlaces = { backStack.add(PlacesPage) },
+            onHomeLook = { if (backStack.lastOrNull() == Main) backStack.add(HomeLookPage) },
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
             onAlerts = { backStack.add(AlertsPage) },
@@ -319,8 +320,8 @@ fun MainNavigation(
           ) { backStack.removeLastOrNull() }
         }
         entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
-        entry<HomeLookPage> { HomeLookScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<AppColorsPage> { AppColorsScreen(viewModel) { backStack.removeLastOrNull() } }
+        entry<HomeLookPage> { HomeLookScreen(viewModel, sea, nearby, onPlaces = { backStack.add(PlacesPage) }) { backStack.removeLastOrNull() } }
+        entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby) { backStack.removeLastOrNull() } }
         entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }

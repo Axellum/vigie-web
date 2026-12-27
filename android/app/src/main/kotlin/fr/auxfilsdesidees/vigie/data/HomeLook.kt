@@ -17,8 +17,9 @@ import kotlinx.serialization.json.put
 
 /*
  * How the Accueil is drawn: the settings of the Home Assistant card of 2026-12-12 and 13 (vigie-api #270 to #275), kept on the
- * phone, the same for every place. Without a setting the Accueil is the card's: both strips in « Nuages », every block shown,
- * and the drawn sky still, its rain in a veil and its wind in a band.
+ * phone, the same for every place but for the blocks and their order, which a place can have for itself. Without a setting the
+ * Accueil is the card's: both strips in « Nuages », the card's six blocks, and the drawn sky still, its rain in a veil and its wind
+ * in a band. The blocks of the app alone (the day and its hours, the sea, the mountain) are there to be added.
  */
 
 /** The style of a strip of the Accueil: the card's `hours_style` and `days_style`. */
@@ -69,17 +70,74 @@ enum class SkyWind(val key: String) {
   }
 }
 
-/** A block of the Accueil, in the order of the page: the card's `home_blocks`. */
-enum class HomeBlock(val key: String) {
+/** What a block of the Accueil tells: the blocks to add are listed by it. */
+enum class BlockFamily {
+  Weather,
+  Sea,
+  Surf,
+  Mountain,
+}
+
+/**
+ * A block of the Accueil, in the order of the page: the card's `home_blocks`, then those of the app alone, which are not shown until
+ * they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
+ */
+enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weather, val added: Boolean = false, val half: Boolean = false) {
   Now("now"),
   SkyBand("sky_band"),
   RainHour("rain_hour"),
   Season("season"),
   Hours("hours"),
-  Days("days");
+  Days("days"),
+
+  /** A day to touch, then the mark on its hours: the « Heures » page in a block. */
+  DayHours("day_hours", added = true),
+
+  /** The tide of the first beach followed: the next low and high waters and the coefficient. */
+  Tide("tide", BlockFamily.Sea, added = true, half = true),
+
+  /** The temperature of its water and its waves. */
+  Water("water", BlockFamily.Sea, added = true, half = true),
+
+  /** The rating of its surf, now and at its best. */
+  Surf("surf", BlockFamily.Surf, added = true, half = true),
+
+  /** Its waves, its swell and the wind over it, each with its arrow. */
+  Swell("swell", BlockFamily.Surf, added = true),
+
+  /** The height of 0 °C over the ski area of the place. */
+  Freezing("freezing", BlockFamily.Mountain, added = true, half = true),
+
+  /** The danger of avalanches on it. */
+  Avalanches("avalanches", BlockFamily.Mountain, added = true, half = true),
+
+  /** The most fresh snow of the days to come at its top. */
+  FreshSnow("fresh_snow", BlockFamily.Mountain, added = true, half = true);
 
   companion object {
     fun of(key: String?): HomeBlock? = entries.firstOrNull { it.key == key }
+
+    /** The Accueil without a setting. */
+    val START = entries.filterNot { it.added }
+  }
+}
+
+/** The blocks shown and the order of all of them: what a place can have for itself. */
+data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>)
+
+/** An Accueil ready made, for a start: the blocks it shows, from top to bottom. The weather's is the Accueil without a setting. */
+enum class HomeTemplate(val blocks: List<HomeBlock>) {
+  Weather(HomeBlock.START),
+  Surf(listOf(HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours)),
+  Beach(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours)),
+  Mountain(listOf(HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours));
+
+  val layout: HomeLayout
+    get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks))
+
+  companion object {
+    /** The one [look] shows as it is; null once a block was added, removed or moved. */
+    fun of(look: HomeLook): HomeTemplate? = entries.firstOrNull { it.blocks == look.drawn }
   }
 }
 
@@ -91,7 +149,7 @@ enum class HomeBlock(val key: String) {
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
   val days: StripStyle = StripStyle.Clouds,
-  val blocks: Set<HomeBlock> = HomeBlock.entries.toSet(),
+  val blocks: Set<HomeBlock> = HomeBlock.START.toSet(),
   val skyRain: SkyRain = SkyRain.Veil,
   val skyWind: SkyWind = SkyWind.Band,
   val skyAnimation: Boolean = false,
@@ -108,6 +166,22 @@ data class HomeLook(
   /** Whether a strip is in the drawn sky: its own settings apply. */
   val drawsSky: Boolean
     get() = hours == StripStyle.Sky || days == StripStyle.Sky
+
+  val layout: HomeLayout
+    get() = HomeLayout(blocks, order)
+
+  /** With the blocks of [layout], in its order; as it is without one. */
+  fun with(layout: HomeLayout?): HomeLook = if (layout == null) this else copy(blocks = layout.blocks, order = layout.order)
+
+  /** For a board that has the weather of a place alone (the sheet of a town on the map): the first Accueil in place of one with other blocks. */
+  val weatherOnly: HomeLook
+    get() = if (drawn.any { it.added }) with(HomeTemplate.Weather.layout) else this
+
+  /** With the block shown [from]th now [to]th among those shown; those not shown keep their place. */
+  fun move(from: Int, to: Int): HomeLook {
+    val next = moved(drawn, from, to).iterator()
+    return copy(order = order.map { if (it in blocks) next.next() else it })
+  }
 
   /** With [block] shown or not; the last block shown stays. */
   fun show(block: HomeBlock, on: Boolean): HomeLook {
@@ -151,11 +225,10 @@ data class HomeLook(
      * and so does an unreadable text.
      */
     fun decode(text: String?): HomeLook {
-      val o = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: return DEFAULT
+      val o = objectOf(text) ?: return DEFAULT
       fun key(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
-      fun blocksOf(k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
       fun number(k: String, among: List<Int>, other: Int) = (o[k] as? JsonPrimitive)?.intOrNull?.takeIf { it in among } ?: other
-      val blocks = blocksOf("blocks").toSet()
+      val blocks = blocksOf(o, "blocks").toSet()
       return HomeLook(
         hours = StripStyle.of(key("hours")) ?: DEFAULT.hours,
         days = StripStyle.of(key("days")) ?: DEFAULT.days,
@@ -163,26 +236,84 @@ data class HomeLook(
         skyRain = SkyRain.of(key("sky_rain")) ?: DEFAULT.skyRain,
         skyWind = SkyWind.of(key("sky_wind")) ?: DEFAULT.skyWind,
         skyAnimation = (o["sky_animation"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.skyAnimation,
-        order = wholeOrder(blocksOf("order")),
+        order = wholeOrder(blocksOf(o, "order")),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
       )
     }
+
+    private fun objectOf(text: String?): JsonObject? = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+
+    private fun blocksOf(o: JsonObject, k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
+
+    /** The lines of the page: a block each, but two small tiles that follow each other, side by side. */
+    fun rows(blocks: List<HomeBlock>): List<List<HomeBlock>> {
+      val out = mutableListOf<List<HomeBlock>>()
+      blocks.forEach { b ->
+        val last = out.lastOrNull()
+        if (b.half && last != null && last.size == 1 && last[0].half) out[out.lastIndex] = last + b else out += listOf(b)
+      }
+      return out
+    }
+
+    /** The layouts of the places that have their own, by the key of the place. */
+    fun encodeLayouts(layouts: Map<String, HomeLayout>): String =
+      buildJsonObject {
+          layouts.forEach { (place, l) ->
+            put(
+              place,
+              buildJsonObject {
+                put("blocks", buildJsonArray { l.order.filter { it in l.blocks }.forEach { add(JsonPrimitive(it.key)) } })
+                put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+              },
+            )
+          }
+        }
+        .toString()
+
+    /** The layouts written by [encodeLayouts]; one that shows nothing this version knows is left out: the place then has the Accueil of all. */
+    fun decodeLayouts(text: String?): Map<String, HomeLayout> =
+      objectOf(text).orEmpty().mapNotNull { (place, v) ->
+        val o = v as? JsonObject ?: return@mapNotNull null
+        val blocks = blocksOf(o, "blocks").toSet().ifEmpty { return@mapNotNull null }
+        place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")))
+      }.toMap()
   }
 }
 
-/** Where the look is kept: the app's private preferences; [look] follows every change at once. */
+/**
+ * Where the look is kept: the app's private preferences; [look], the Accueil of every place, and [layouts], the blocks of those that
+ * have their own, follow every change at once.
+ */
 class HomeLookStore(private val kv: KeyValue) {
   private val state = MutableStateFlow(HomeLook.decode(kv.read(KEY)))
   val look: StateFlow<HomeLook> = state.asStateFlow()
+
+  private val own = MutableStateFlow(HomeLook.decodeLayouts(kv.read(PLACES)))
+  val layouts: StateFlow<Map<String, HomeLayout>> = own.asStateFlow()
 
   fun set(look: HomeLook) {
     state.value = look
     kv.write(KEY, HomeLook.encode(look))
   }
 
+  /** Gives [place] (its key) blocks of its own, or the ones of every place back when null. */
+  fun setLayout(place: String, layout: HomeLayout?) = write(if (layout == null) own.value - place else own.value + (place to layout))
+
+  /** Keeps the blocks shown at [place] for it alone: every other place finds back [others], those it had before they were changed here. */
+  fun keepOnlyAt(place: String, others: HomeLayout) {
+    setLayout(place, state.value.with(own.value[place]).layout)
+    set(state.value.with(others))
+  }
+
+  private fun write(layouts: Map<String, HomeLayout>) {
+    own.value = layouts
+    kv.write(PLACES, HomeLook.encodeLayouts(layouts))
+  }
+
   companion object {
     private const val KEY = "home_look"
+    private const val PLACES = "home_look_places"
 
     @Volatile private var shared: HomeLookStore? = null
 

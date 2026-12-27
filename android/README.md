@@ -91,6 +91,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
   line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
   nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
+- The blocks of the Accueil (`data/HomeLook.kt`): those above, in that order, are the first Accueil and stay as they are
+  until one asks otherwise. « Personnaliser cet accueil », under it (and Réglages, `ui/HomeLookScreen.kt`), adds, removes
+  and moves blocks, starts from four ready-made pages (Météo, Surf, Plage, Montagne) and can keep them for one place.
+  The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
+  tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
+  area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
+  place leaves its room, and the settings say why.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and

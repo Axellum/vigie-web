@@ -18,11 +18,11 @@ class HomeLookTest {
   }
 
   @Test
-  fun `without a setting the Accueil is the card's, both strips in clouds and every block`() {
+  fun `without a setting the Accueil is the card's, both strips in clouds and its six blocks`() {
     val l = HomeLookStore(Memory()).look.value
     assertEquals(StripStyle.Clouds, l.hours)
     assertEquals(StripStyle.Clouds, l.days)
-    assertTrue(HomeBlock.entries.all { l.shows(it) })
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Season, HomeBlock.Hours, HomeBlock.Days), l.drawn)
   }
 
   @Test
@@ -43,6 +43,92 @@ class HomeLookTest {
     assertEquals(StripStyle.Classic, l.days)
     assertEquals(setOf(HomeBlock.Hours), l.blocks)
     assertEquals(HomeLook.DEFAULT.blocks, HomeLook.decode("""{"blocks":[]}""").blocks)
+  }
+
+  @Test
+  fun `an Accueil arranged before the blocks of the sea and the mountain stays as it was`() {
+    // As version 1.8 wrote it: the season removed, the days first.
+    val l = HomeLook.decode("""{"hours":"classic","days":"sky","blocks":["now","sky_band","rain_hour","hours","days"],"order":["days","now","sky_band","rain_hour","season","hours"]}""")
+    assertEquals(listOf(HomeBlock.Days, HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Hours), l.drawn)
+    assertEquals(HomeBlock.entries.toSet(), l.order.toSet())
+    assertEquals(HomeBlock.entries.size, l.order.size)
+    // And every block of then, written without an order.
+    assertEquals(HomeLook.DEFAULT, HomeLook.decode("""{"hours":"clouds","days":"clouds","blocks":["now","sky_band","rain_hour","season","hours","days"]}"""))
+  }
+
+  @Test
+  fun `a block moves among those shown, and those not shown keep their place`() {
+    val l = HomeLook().show(HomeBlock.Season, false).show(HomeBlock.Tide, true)
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Hours, HomeBlock.Days, HomeBlock.Tide), l.drawn)
+    val up = l.move(5, 1)
+    assertEquals(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.SkyBand, HomeBlock.RainHour, HomeBlock.Hours, HomeBlock.Days), up.drawn)
+    assertEquals(l.order.indexOf(HomeBlock.Season), up.order.indexOf(HomeBlock.Season))
+    assertEquals(l, up.move(1, 5))
+  }
+
+  @Test
+  fun `the four ready made show their blocks in their order, and the weather's is the first Accueil`() {
+    HomeTemplate.entries.forEach { t ->
+      val l = HomeLook(hoursShown = 24).with(t.layout)
+      assertEquals(t.blocks, l.drawn)
+      assertEquals(t, HomeTemplate.of(l))
+      assertEquals(24, l.hoursShown)
+    }
+    assertEquals(HomeLook.DEFAULT, HomeLook.DEFAULT.with(HomeTemplate.Surf.layout).with(HomeTemplate.Weather.layout))
+    assertEquals(null, HomeTemplate.of(HomeLook().move(0, 1)))
+  }
+
+  @Test
+  fun `a place can have its own blocks, the others keep those of all`() {
+    val kv = Memory()
+    val store = HomeLookStore(kv)
+    val arranged = HomeLook().with(HomeTemplate.Beach.layout).move(3, 1)
+    store.setLayout("a", arranged.layout)
+    store.setLayout("b", HomeTemplate.Mountain.layout)
+    val back = HomeLookStore(kv)
+    assertEquals(HomeLook.DEFAULT, back.look.value)
+    assertEquals(arranged.drawn, back.look.value.with(back.layouts.value["a"]).drawn)
+    assertEquals(HomeTemplate.Mountain.blocks, back.look.value.with(back.layouts.value["b"]).drawn)
+    assertEquals(HomeLook.DEFAULT, back.look.value.with(back.layouts.value["c"]))
+    // The drawing of the hours is every place's.
+    back.set(HomeLook(hours = StripStyle.Classic))
+    assertEquals(StripStyle.Classic, back.look.value.with(back.layouts.value["a"]).hours)
+    back.setLayout("a", null)
+    assertEquals(setOf("b"), HomeLookStore(kv).layouts.value.keys)
+  }
+
+  @Test
+  fun `blocks kept for one place alone give the others back theirs`() {
+    val kv = Memory()
+    val store = HomeLookStore(kv)
+    val others = store.look.value.layout
+    // « Surf » chosen first, for every place, then kept for this one alone.
+    store.set(store.look.value.with(HomeTemplate.Surf.layout))
+    store.keepOnlyAt("a", others)
+    val back = HomeLookStore(kv)
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(back.look.value))
+    assertEquals(HomeTemplate.Surf, HomeTemplate.of(back.look.value.with(back.layouts.value["a"])))
+  }
+
+  @Test
+  fun `two small tiles that follow each other share a line, a third has its own`() {
+    assertEquals(HomeBlock.START.map { listOf(it) }, HomeLook.rows(HomeBlock.START))
+    assertEquals(
+      listOf(listOf(HomeBlock.Now), listOf(HomeBlock.Freezing, HomeBlock.Avalanches), listOf(HomeBlock.FreshSnow), listOf(HomeBlock.DayHours)),
+      HomeLook.rows(HomeTemplate.Mountain.blocks - HomeBlock.DayHours + HomeBlock.FreshSnow + HomeBlock.DayHours),
+    )
+    assertEquals(
+      listOf(listOf(HomeBlock.Tide), listOf(HomeBlock.Now), listOf(HomeBlock.Surf)),
+      HomeLook.rows(listOf(HomeBlock.Tide, HomeBlock.Now, HomeBlock.Surf)),
+    )
+  }
+
+  @Test
+  fun `the blocks of a place this version cannot read give way to those of all`() {
+    assertEquals(emptyMap<String, HomeLayout>(), HomeLook.decodeLayouts("not json"))
+    val l = HomeLook.decodeLayouts("""{"a":{"blocks":["moon"],"order":["moon"]},"b":3,"c":{"blocks":["tide","moon"],"order":["tide"]}}""")
+    assertEquals(setOf("c"), l.keys)
+    assertEquals(listOf(HomeBlock.Tide), HomeLook().with(l["c"]).drawn)
   }
 
   @Test

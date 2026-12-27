@@ -69,6 +69,7 @@ import fr.auxfilsdesidees.vigie.DayPage
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
@@ -141,24 +142,112 @@ internal fun DayScreen(viewModel: HomeViewModel, page: DayPage, onBack: () -> Un
  */
 @Composable
 internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, hourUtc: Long?, onChoose: (Long, Long?) -> Unit) {
+  val r = readDay(state, state.snapshot.favourite, followsSpots, day, hourUtc)
+  val goTo = goToDay(r, onChoose)
+  val p = r.p
+  Column(Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    DayTitle(r.shown, r.days, goTo)
+  }
+  DayBand(r.days, r.shown, r.today, r.daily, goTo)
+  val sentence =
+    if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
+    else Words.wholeDay(r.hours.map { it.weather }, r.off) ?: r.day?.let(Words::daySentence)
+  PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
+  DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
+  if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
+  DayFoot(p, r.shown, if (r.isToday) r.now else null, r.day)
+  when {
+    r.seaFar -> Mention(stringResource(R.string.day_sea_far))
+    r.spot != null -> Mention(stringResource(R.string.hours_drag, r.spot.name))
+    followsSpots -> Mention(stringResource(R.string.hours_sea_unread))
+    else -> Mention(stringResource(R.string.hours_no_spot))
+  }
+  if (r.hasWeather && p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
+  // The image counts for the next 4 hours at most: a later day owes it nothing.
+  if (r.hasWeather && r.start < r.now + 4 * 3600) DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
+  if (r.seaRows && r.spot != null) Credits(stringResource(R.string.credits_sea))
+  if (r.live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(r.live)))
+}
+
+/**
+ * The same day and its hours in a block of the Accueil: the band of the days, the hour chosen and the frise, without the date, the
+ * sentence and the foot of the page of a day. It opens on now; [sea]: with the rows of the first beach followed, once its hours are read;
+ * [short]: without the frise, for the small Accueil of the settings, which would shrink all the rest to hold it.
+ */
+@Composable
+internal fun DayHoursBlock(state: HomeState.Ready, sea: Boolean, modifier: Modifier = Modifier, short: Boolean = false) {
+  var day by rememberSaveable { mutableStateOf<Long?>(null) }
+  var hour by rememberSaveable { mutableStateOf<Long?>(null) }
+  val onChoose = { d: Long, h: Long? ->
+    day = d
+    hour = h
+  }
+  val spot = state.snapshot.favourite.takeIf { sea }
+  val r = readDay(state, spot, spot != null, day, hour)
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    DayBand(r.days, r.shown, r.today, r.daily, goToDay(r, onChoose))
+    DayFrise(r, onChoose) { head, body ->
+      head(Modifier)
+      if (!short) body()
+    }
+    if (r.seaRows && !short) SeaReadout(r.hours[r.c], r.spot, r.off)
+  }
+}
+
+/**
+ * A day read hour by hour, for the page of a day and the block of the Accueil: the day [shown] among [days] and its [hours] from
+ * [start], the one chosen ([c]), the warnings, and what of the weather and of the sea is known that day.
+ */
+private class DayReading(
+  val p: PointNow,
+  val spot: SpotHours?,
+  followsSpots: Boolean,
+  val now: Long,
+  val today: Long,
+  val days: List<Long>,
+  val shown: Long,
+  val start: Long,
+  val cursor: Long,
+  val hours: List<FriseHour>,
+  val daily: Map<Long, Day>,
+  val report: Vigil.Report,
+  val warningRows: Int,
+) {
+  val off = p.utcOffsetS
+  val isToday = shown == today
+  val c = ((cursor - start) / 3600).toInt()
+  val day = daily[shown]
+  val live = report.view.live
+
+  // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
+  // on a day the sea is not worked out for yet.
+  val seaFar = spot != null && !Frise.seaCovers(start, spot)
+  val seaRows = (spot != null || followsSpots) && !seaFar && (spot != null || isToday)
+  val hasWeather = hours.any { it.weather != null }
+  val far = hasWeather && hours.none { it.weather?.windKmh != null }
+
+  // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
+  val dayWind = if (isToday || Frise.windWhole(hours)) null else Words.dayWind(day, far = far || !hasWeather, hours = hours.map { it.weather })
+}
+
+/** The [day] (null: today) of the place read hour by hour, with the hours of [spot]; [hourUtc] null: now for today, noon for another. */
+@Composable
+private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Boolean, day: Long?, hourUtc: Long?): DayReading {
   val snap = state.snapshot
   val p = snap.point
-  val spot = snap.favourite
   val off = p.utcOffsetS
   val wallNowUtc = rememberWallNowUtc()
   // The phone's clock, as the Accueil's: a copy read hours ago starts at the hour it is, not at the hour of its read (that one
   // stays in the head of the page). The frise is worked out again when the hour turns, not each minute.
   val friseNow = Frise.now(wallNowUtc, p)
   val now = friseNow.utc
-  val today = Words.dayKey(now, off)
   val days = remember(p, friseNow.key) { Frise.days(p, now) }
+  val today = Words.dayKey(now, off)
   // A day gone by, or further than what is served now: the nearest one there is.
   val shown = (day ?: today).coerceIn(days.first(), days.last())
   val start = Frise.start(shown, now, off)
-  val cursor = Frise.cursor(shown, hourUtc, now, off)
   val byHour = remember(p) { Frise.hourly(p) }
   val hours = remember(byHour, spot, start) { Frise.window(start, byHour, spot) }
-  val c = ((cursor - start) / 3600).toInt()
   val daily =
     remember(p, friseNow.key) {
       p.days.mapNotNull { d ->
@@ -172,49 +261,30 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
+  return DayReading(p, spot, followsSpots, now, today, days, shown, start, Frise.cursor(shown, hourUtc, now, off), hours, daily, report, warningRows)
+}
 
-  val choose by rememberUpdatedState { d: Long -> if (d != shown && d in days) onChoose(d, if (shown == today && cursor == start) null else Frise.sameHour(d, cursor, now, off)) }
-  // One and the same at every hour chosen: the band of the days is then left alone while the finger slides on the frise.
-  val goTo = remember { { d: Long -> choose(d) } }
-  Column(Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    DayTitle(shown, days, goTo)
-  }
-  DayBand(days, shown, today, daily, goTo)
-  val sentence =
-    if (shown == today) PageWords.nextHours(p, now) ?: daily[shown]?.let(Words::daySentence)
-    else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
-  PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
+/** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
+ *  the finger slides on the frise. */
+@Composable
+private fun goToDay(r: DayReading, onChoose: (Long, Long?) -> Unit): (Long) -> Unit {
+  val choose by rememberUpdatedState { d: Long -> if (d != r.shown && d in r.days) onChoose(d, if (r.isToday && r.cursor == r.start) null else Frise.sameHour(d, r.cursor, r.now, r.off)) }
+  return remember { { d: Long -> choose(d) } }
+}
 
-  // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
-  // on a day the sea is not worked out for yet.
-  val seaFar = spot != null && !Frise.seaCovers(start, spot)
-  val seaRows = (spot != null || followsSpots) && !seaFar && (spot != null || shown == today)
-  val hasWeather = hours.any { it.weather != null }
-  val far = hasWeather && hours.none { it.weather?.windKmh != null }
-  // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
-  val dayWind = if (shown == today || Frise.windWhole(hours)) null else Words.dayWind(daily[shown], far = far || !hasWeather, hours = hours.map { it.weather })
-  if (dayWind != null && !far) Text(dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-  val label = Words.hourCell(hours[c].weather, hours[c].timeUtc, off)
-  // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
-  if (hasWeather || seaRows || warningRows > 0 || shown == today)
-    Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it) }) {
-      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label) {
-        onChoose(shown, start + it * 3600L)
+/** The hour chosen over the frise of its day, [held] together: the page keeps the first in sight while it goes down along the second. */
+@Composable
+private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Composable (@Composable (Modifier) -> Unit, @Composable () -> Unit) -> Unit) {
+  if (r.dayWind != null && !r.far) Text(r.dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+  val at = r.hours[r.c]
+  val label = Words.hourCell(at.weather, at.timeUtc, r.off)
+  // A day with no hour at all has nothing to read by the hour.
+  if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(at, Vigil.at(r.live, at.timeUtc), r.warningRows, r.now, r.off, r.far, r.hasWeather, it) }) {
+      FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label) {
+        onChoose(r.shown, r.start + it * 3600L)
       }
     }
-  if (seaRows) SeaReadout(hours[c], spot, off)
-  DayFoot(p, shown, if (shown == today) now else null, daily[shown])
-  when {
-    seaFar -> Mention(stringResource(R.string.day_sea_far))
-    spot != null -> Mention(stringResource(R.string.hours_drag, spot.name))
-    followsSpots -> Mention(stringResource(R.string.hours_sea_unread))
-    else -> Mention(stringResource(R.string.hours_no_spot))
-  }
-  if (hasWeather && p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
-  // The image counts for the next 4 hours at most: a later day owes it nothing.
-  if (hasWeather && start < now + 4 * 3600) DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
-  if (seaRows && spot != null) Credits(stringResource(R.string.credits_sea))
-  if (live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(live)))
 }
 
 /** The scroll of the page a content is on ([SkyPage], the tabs), for what stays in sight on it ([Pinned]); null without one. */
