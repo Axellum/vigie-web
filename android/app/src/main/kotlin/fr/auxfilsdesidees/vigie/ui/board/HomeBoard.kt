@@ -416,8 +416,8 @@ object HomeBoard {
       if (to > at) out += Slot(at, to, wet, r, kind)
       out.sortBy { it.from }
     }
-    // The radar says that it falls, not what: snow is that of the moment, as the rain tile (« Il neige »); the rest is rain.
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, if (b.r > 0) kindAt(p, now, maxOf(b.at, now)).takeIf { it in SNOWY } ?: "rain" else null)
+    // The radar says that it falls, not what: snow and freezing rain are those of the moment; the rest is rain.
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r > 0, b.r, if (b.r > 0) kindAt(p, now, maxOf(b.at, now)).takeIf { it in SNOWY || it == "freezing" } ?: "rain" else null)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) if (s.precipitation != null) push(s.timeUtc, s.timeUtc + m, rainsAt(s), s.rainMm?.let { it * 3600 / m }, s.precipitation.takeIf { it != "none" })

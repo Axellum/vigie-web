@@ -107,6 +107,13 @@ class RainSentenceTest {
   }
 
   @Test
+  fun `a freezing rain under the radar keeps its word of danger`() {
+    val p = point(case("the radar sees rain now")).let { p -> p.copy(weatherCode = 66, hours = p.hours.map { it.copy(weatherCode = 66) }) }
+    val said = flat(PageWords.nextHours(p, ten))
+    assertTrue(said, said.orEmpty().startsWith("Pluie verglaçante"))
+  }
+
+  @Test
   fun `a copy read just before the hour does not lend its rain to the dry hour that starts`() {
     val dry = point(case("the radar sees none, the hour forecast wet does not count"))
     val read = dry.copy(serverUtc = ten - 600, weatherCode = 61, hours = dry.hours.map { it.copy(rainMm = 0.0, weatherCode = 3) })
