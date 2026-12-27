@@ -96,6 +96,9 @@ class LineReadingTest {
     val start = delhi.hours[0].timeUtc
     val far = HomeBoard.dayOf(delhi.days[6].date)!! * 86_400L - delhi.utcOffsetS
     assertEquals(48, sameAsTheTop(delhi, start + 900, start) + sameAsTheTop(delhi, start + 900, far))
+    // Its hours begin at the half hour of ours: the night of the hour under way is its own up to its last minute.
+    val evening = delhi.hours.zipWithNext().first { (a, b) -> a.isDay == true && b.isDay == false }.first.timeUtc
+    for (minute in listOf(0L, 29L, 31L, 59L)) sameAsTheTop(delhi.copy(weatherCode = 0), evening + minute * 60, evening)
     val day = Frise.window(far, Frise.hourly(delhi), null)
     val seen = hoursOfThePage(day, delhi, start + 900)
     assertEquals(listOf(true, false), listOf(seen[2].night, seen[12].night))

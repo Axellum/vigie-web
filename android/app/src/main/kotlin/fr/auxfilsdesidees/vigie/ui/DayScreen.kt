@@ -241,7 +241,7 @@ internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List
   val sea =
     remember(r.hours, p, beach, spot, r.now, top, foot, r.seen, r.dry) {
       // The place itself is the foot where no ski area is read: its own temperature judges the 0 °C too.
-      lineReading(r, beach, spot) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
+      lineReading(r, beach, spot) { NearbyBoard.isoShown(top, foot ?: p.takeIf { top == null }, it, r.now) }
     }
   val now = r.isToday && r.c == 0
   Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,7 +283,7 @@ internal fun homeThen(state: HomeState.Ready, chosen: HomeHour): HomeThen? {
   val m = remember(p, now.key, chosen.day, chosen.hourUtc) { DayMoment(p, now.utc, chosen.day, chosen.hourUtc) }
   if (m.shown == m.today && m.cursor == m.start) return null
   val hours = remember(p) { Frise.hourly(p) }
-  return remember(hours, m.cursor) { HomeThen.of(p, hours, m.cursor) }
+  return remember(p, m.cursor) { HomeThen.of(p, hours, m.cursor) }
 }
 
 /** The hours of a day ([r]) with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */

@@ -217,7 +217,8 @@ object HomeBoard {
   fun sky(code: Int?, isDay: Boolean?): String? = if (isDay == false && code == 0) Lang.pick("Nuit claire", "Clear night") else code?.let { Lang.pick(WMO, WMO_EN)[it] }
 
   fun now(p: PointNow, now: Long): Now {
-    val first = currentHours(p, now).firstOrNull()
+    // The hour under way at the place, half an hour away from ours in India.
+    val first = p.hours.lastOrNull { it.timeUtc <= now && now < it.timeUtc + 3600 } ?: currentHours(p, now).firstOrNull()
     val isDay = first?.isDay ?: if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
     return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, sky(p.weatherCode, isDay), p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
   }
