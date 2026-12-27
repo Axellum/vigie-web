@@ -292,8 +292,14 @@ describe('the sea', () => {
 
 	it('has neither the waves nor the tide of the open sea at a sheltered beach, and says so', () => {
 		const calm = place({ ...coast, tideShown: null, shore: 'calm', marine: true, withSea: true });
-		expect(row(calm, 'sea')).toMatchObject({ text: 'pas de vagues ni de marée du large', opens: true });
+		expect(row(calm, 'sea')).toMatchObject({ text: 'mer ouverte non confirmée ici', opens: true });
 		expect(row(calm, 'tide')).toBeUndefined();
+	});
+
+	it('keeps the tide, not the waves, at a beach the sea joins widely', () => {
+		const calm = place({ ...coast, shore: 'calm', tideHolds: true, marine: true, withSea: true });
+		expect(row(calm, 'sea')).toMatchObject({ text: 'mer ouverte non confirmée ici', opens: true });
+		expect(row(calm, 'tide')?.text).toBe('courbe des marées');
 	});
 
 	it('shows nothing of the sea while the beach is looked for, nor when that failed', () => {

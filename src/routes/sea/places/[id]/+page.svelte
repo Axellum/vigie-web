@@ -175,7 +175,7 @@
 		{/if}
 	</section>
 
-	{#if !data.calm}
+	{#if !data.calm || data.calm === 'tideOnly'}
 		<TideSection {lang} at={{ place: place.id }} given={data.tide} />
 	{/if}
 

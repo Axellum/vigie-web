@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 
@@ -14,9 +15,13 @@ object DayRain {
     if (seen == null || code == null || code < 51 || (h.weather?.rainMm ?: 0.0) >= HomeBoard.WET_HOUR_MM) h
     else h.copy(weather = h.weather?.copy(weatherCode = code))
 
-  /** Whether the whole frise is said dry: each of its hours is, its day is not likelier wet than dry ([chance]), and no rain is seen. */
-  fun dry(hours: List<FriseHour>, chance: Double?, seen: Boolean): Boolean =
+  /** Whether [day] is given with rain or snow, whatever its hours say (the site's rule). */
+  fun falls(day: Day): Boolean = HomeBoard.wetDay(day.rainMm) || (day.snowfallCm ?: 0.0) > 0
+
+  /** Whether the whole frise is said dry: each of its hours is, [day] has nothing that falls and is not likelier wet than dry, and no rain is seen. */
+  fun dry(hours: List<FriseHour>, day: Day?, seen: Boolean): Boolean =
     !seen &&
-      HomeBoard.dayRain(0.0, chance) == HomeBoard.RainWord.Dry &&
+      HomeBoard.dayRain(0.0, day?.rainProbabilityPct) == HomeBoard.RainWord.Dry &&
+      (day == null || !falls(day)) &&
       hours.all { HomeBoard.hourRain(it.weather?.rainMm, it.weather?.rainProbabilityPct) == HomeBoard.RainWord.Dry }
 }

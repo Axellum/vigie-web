@@ -153,7 +153,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(r.days, r.shown, r.today, r.daily, goTo)
   val sentence =
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
-    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day?.rainProbabilityPct) ?: r.day?.let(Words::daySentence)
+    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
@@ -235,7 +235,7 @@ private class DayReading(
   // The rain the radar sees now, for the hour under way; what the hour chosen says of its rain with it, and whether the whole day is dry.
   val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
   val read = DayRain.read(hours[c], radar, p.weatherCode)
-  val dry = DayRain.dry(hours, day?.rainProbabilityPct.takeIf { !isToday }, seen = isToday && DayRain.seen(p, now, now, wallNowUtc) != null)
+  val dry = DayRain.dry(hours, day.takeIf { !isToday }, seen = isToday && DayRain.seen(p, now, now, wallNowUtc) != null)
 }
 
 /** The [day] (null: today) of the place read hour by hour, with the hours of [spot]; [hourUtc] null: now for today, noon for another. */

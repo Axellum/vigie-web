@@ -50,8 +50,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
   the card, no bar at the bottom. The head of the glass card holds the place (and a dot per followed place on the
-  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings and the
-  gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
+  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the

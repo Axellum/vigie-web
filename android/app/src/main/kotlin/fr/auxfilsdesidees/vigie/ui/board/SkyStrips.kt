@@ -398,6 +398,9 @@ internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, v
   /** The rain of day [i] as written under its sky (« sec » or its chance under 0.5 mm, in grey); null unknown. */
   fun rainText(pal: BoardPalette, i: Int): Ink? = list[i].rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm, list[i].chance)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) }
 
+  /** Where the line of 0 °C is, the lows written across it going under it ([lowTop]); null where it is not drawn. */
+  val zero: Float? by lazy(LazyThreadSafetyMode.NONE) { daysZero(frame, list, ::yOf) }
+
   /**
    * The line of 0 °C of the days ([daysFreeze]), giving way to the highs and lows [placed] on the curve and to those of the days
    * after it: 16 and 14 px, 27 px over and 7 under their point beside the curve; 15 and 13 px, 23 over and 6 under without it.
@@ -500,7 +503,7 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
     drawCircle(SkyColours.halo, 3.5f * k, Offset(o.x * k, o.y * k))
     drawCircle(c, 3.5f * k, Offset(o.x * k, o.y * k), style = Stroke(2.3f * k))
   }
-  val placed = f?.let { placeDaily(tm, it, 16f, 14f, 27f) }.orEmpty()
+  val placed = f?.let { placeDaily(tm, it, 16f, 14f, 27f, h.zero) }.orEmpty()
   // The line of 0 °C gives way to the figures written across it: the highs and lows of the curve, those of the other days.
   drawFreeze(tm, pal, h.freezeWith(placed))
   scale(k, Offset.Zero) {
@@ -539,15 +542,15 @@ private fun DrawScope.skyTemps(tm: TextMeasurer, h: SkyDaysPlan, pal: BoardPalet
     dot(mn[i], pal.temperature(d.tmin))
     val big = if (f == null) 15f to 13f else 16f to 14f
     val up = if (f == null) 23f else 27f
-    val down = if (f == null) 6f else 7f
+    val low = lowTop(d.tmin, mn[i].y + (if (f == null) 6f else 7f), big.second * 1.2f, h.zero)
     skyLabel(tm, Units.deg(d.tmax), mx[i].x, mx[i].y - up, big.first, pal.temperature(d.tmax))
-    skyLabel(tm, Units.deg(d.tmin), mn[i].x, mn[i].y + down, big.second, pal.temperature(d.tmin), FontWeight.Medium)
+    skyLabel(tm, Units.deg(d.tmin), mn[i].x, low, big.second, pal.temperature(d.tmin), FontWeight.Medium)
     if (f == null) {
       boxes?.add(Box(mx[i].x - 15, mx[i].y - 21, 30f, 18f))
-      boxes?.add(Box(mn[i].x - 15, mn[i].y + 8, 30f, 16f))
+      boxes?.add(Box(mn[i].x - 15, low + 2, 30f, 16f))
     } else {
       boxes?.add(Box(mx[i].x - 16, mx[i].y - 26, 32f, 19f))
-      boxes?.add(Box(mn[i].x - 16, mn[i].y + 8, 32f, 17f))
+      boxes?.add(Box(mn[i].x - 16, low + 1, 32f, 17f))
     }
   }
   placed.forEach { t ->
