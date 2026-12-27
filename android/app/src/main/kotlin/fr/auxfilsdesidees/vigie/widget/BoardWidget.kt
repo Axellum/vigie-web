@@ -124,7 +124,7 @@ object BoardWidget {
    * A column of the frise: an hour ([ts], its temperature in [high], its rain in [mm]) or a day ([name], its highest and its
    * lowest), its icon and the sun that tints it.
    */
-  data class FriseColumn(val ts: Long?, val name: String?, val kind: String?, val sun: Double?, val day: Boolean, val high: Double, val low: Double?, val mm: Double?, val peak: Double? = null) {
+  data class FriseColumn(val ts: Long?, val name: String?, val kind: String?, val sun: Double?, val day: Boolean, val high: Double, val low: Double?, val mm: Double?, val peak: Double? = null, val chance: Double? = null) {
     /** The rate that colours its rain: an hour's own, a day's wettest hour. */
     val rate: Double get() = (if (low != null) peak else mm) ?: 0.0
   }
@@ -138,7 +138,7 @@ object BoardWidget {
     val skip = if (afterBox) 1 else 0
     if (forecast == Forecast.Days) {
       val days = HomeBoard.days(p, now, count + skip).let { d -> if (afterBox) d.filterNot { it.today } else d }.take(count)
-      return if (days.size < 2) emptyList() else days.map { FriseColumn(null, it.nameShort, it.kind, it.sun, true, it.tmax, it.tmin, it.rainMm, it.rainPeak) }
+      return if (days.size < 2) emptyList() else days.map { FriseColumn(null, it.nameShort, it.kind, it.sun, true, it.tmax, it.tmin, it.rainMm, it.rainPeak, it.chance) }
     }
     return slots(p, now, 1).take(count + skip).drop(skip).map { FriseColumn(it.ts, null, it.kind, it.sun, it.day, it.temp, null, it.mm) }
   }

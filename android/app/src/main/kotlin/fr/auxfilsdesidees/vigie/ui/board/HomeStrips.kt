@@ -400,7 +400,7 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
         if (bh > 0 && bw > 0.3f) rainColumn(pal, x0, bw, bh, yR, zone, b.r)
       }
     } else {
-      HomeBoard.dayRainText(d.rainMm)?.let { txt ->
+      HomeBoard.dayRainText(d.rainMm, d.chance)?.let { txt ->
         val wet = (d.rainMm ?: 0.0) >= 0.5
         val size = if (h.tight) 11f else 12f
         label(m, txt, cx * k, yR + 26 - size - 1, size, if (wet) pal.rainInk(d.rainPeak ?: 0.0) else pal.t3, lineHeight = 1f)

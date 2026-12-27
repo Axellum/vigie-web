@@ -6,6 +6,7 @@
 	import type { DayHour } from '#lib/dayPage.js';
 	import { dateAt, hourAt } from '#lib/dayPage.js';
 	import type { placeFormat } from '#lib/placeFormat.js';
+	import { WET } from '#lib/rainAhead.js';
 	import { rainHeight } from '#lib/timeLoupe.js';
 	import { polylinePath } from '#lib/weatherCharts.js';
 	import { atNight, rainColour, wmoKind, type BoardPalette } from '#lib/widget/board.js';
@@ -141,7 +142,7 @@
 				/>{/each}
 		</g>
 		{#each hours as h, i (i)}
-			{#if h?.mm != null && h.mm >= 0.05}
+			{#if h?.mm != null && h.mm >= WET}
 				{@const bar = rainHeight(h.mm, 40)}
 				<rect
 					x={i * cw + 1}

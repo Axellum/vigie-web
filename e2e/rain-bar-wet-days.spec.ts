@@ -67,10 +67,16 @@ for (const where of ['home', 'massif'] as const)
 					rainMm: number | null;
 					rainPeakMmH?: number | null;
 					snowfallCm?: number | null;
+					rainProbabilityPct?: number | null;
 				}[];
 				const i0 = days.findIndex((d) => d.date === today);
 				[0.5, 0.4, 0, 0, 0].forEach((mm, k) =>
-					Object.assign(days[i0 + k], { rainMm: mm, rainPeakMmH: null, snowfallCm: 0 })
+					Object.assign(days[i0 + k], {
+						rainMm: mm,
+						rainPeakMmH: null,
+						snowfallCm: 0,
+						rainProbabilityPct: k === 4 ? 98 : 10
+					})
 				);
 				await route.fulfill({ response, json });
 			}
@@ -80,5 +86,7 @@ for (const where of ['home', 'massif'] as const)
 		await expect(bar(0)).toHaveCSS('visibility', 'visible');
 		await expect.poll(() => widthOf(bar(0))).toBe('100%');
 		await expect(rain(1)).toHaveText('sec');
+		// No amount beside a chance of 98 %: the chance speaks alone, never « sec ».
+		await expect(rain(4)).toHaveText(where === 'home' ? '98 %' : 'pluie 98 %');
 		for (const i of [1, 2, 3, 4]) await expect(bar(i)).toHaveCSS('visibility', 'hidden');
 	});

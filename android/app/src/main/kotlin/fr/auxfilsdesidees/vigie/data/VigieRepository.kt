@@ -209,7 +209,8 @@ class VigieRepository private constructor(
       }
       val skiJob = async { searchSkiAreas(q) }
       val (towns, placesCredit) = townsJob.await()
-      val (skiHits, skiCredit) = skiJob.await()
+      val (areas, skiCredit) = skiJob.await()
+      val skiHits = areas.filterNot { insideAWord(it.name, q) }
       val merged = mergePlaceAndSkiHits(towns, skiHits)
       val credit =
         when {
@@ -273,6 +274,7 @@ class VigieRepository private constructor(
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L
     private val MARKS = Regex("""\p{Mn}+""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val SKI_AREA_OF = Regex("""^(domaine|station)( skiable| nordique| de ski)?( de la | de l['’]| du | des | de | d['’]| )""")
     private val WORD_2 = Regex("""\b2\b""")
     private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
@@ -308,6 +310,13 @@ class VigieRepository private constructor(
         }
       if (leadTown == null) return topSki + towns
       return listOf(leadTown) + topSki + towns.drop(1)
+    }
+
+    /** Whether [query] is only found inside a word of [name], never at the start of one: « Kaltenbronn » for « Bron ». */
+    internal fun insideAWord(name: String, query: String): Boolean {
+      val words = " " + bare(name).replace(NOT_WORD, " ")
+      val asked = bare(query).replace(NOT_WORD, " ").trim()
+      return asked in words && " $asked" !in words
     }
 
     /** Whether the ski area [area] has the name of the town [town]: « Domaine skiable Valberg », « Isola 2000 ». */

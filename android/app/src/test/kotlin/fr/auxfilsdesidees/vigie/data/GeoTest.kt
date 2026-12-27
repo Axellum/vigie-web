@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Distances and suggestions, checked on real spots of the catalogue (22/11/2026) around Lorient. */
@@ -29,6 +30,10 @@ class GeoTest {
     assertEquals(listOf(kerou.id, plouharnel.id), Geo.suggested(listOf(torche, trestel, plouharnel, kerou), 47.75, -3.37))
     // Paris: no spot within 60 km, none suggested.
     assertEquals(emptyList<String>(), Geo.suggested(listOf(torche, trestel, plouharnel, kerou), 48.8534, 2.3488))
+    // Its nearest is far, and « near » no longer holds; it does by the sea, and nothing is said without a catalogue.
+    assertEquals(Geo.nearest(listOf(torche, trestel, plouharnel, kerou), 48.8534, 2.3488).first().second, Geo.farKm(listOf(torche, trestel, plouharnel, kerou), 48.8534, 2.3488)!!, 0.0)
+    assertNull(Geo.farKm(listOf(torche, trestel, plouharnel, kerou), 47.75, -3.37))
+    assertNull(Geo.farKm(emptyList(), 47.75, -3.37))
   }
 
   @Test
