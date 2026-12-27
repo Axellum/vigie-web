@@ -10,6 +10,10 @@ export default {
 	'site.tagline': 'Alertes du monde, au même endroit',
 	'site.offline':
 		'Hors connexion : cette page montre ce que ce navigateur a gardé de votre dernière visite. Les vigilances ont pu changer depuis.',
+	'offline.title': 'Pas de réseau',
+	'offline.unreachable': 'Vigie ne répond pas',
+	'offline.detail': 'Cette page n’est pas gardée sur cet appareil.',
+	'offline.back': 'Page précédente',
 	'site.disclaimer': 'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.',
 	'site.personal': "Projet personnel, non commercial, fait avec l'aide de l'IA.",
 	'site.app': 'Appli Android en test :',

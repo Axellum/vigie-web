@@ -216,6 +216,158 @@ test('while the front answers 502, a page kept less than five minutes ago shows 
 	await context.unrouteAll();
 });
 
+test('a page never opened says there is no network, leads to the kept ones, and opens once the network is back', async ({
+	page,
+	context
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => {
+		if (m.type() === 'error' && /Content Security Policy/.test(m.text())) errors.push(m.text());
+	});
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto('/home');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/home')).toBe(true);
+	await page.goto('/sources');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/sources')).toBe(true);
+
+	await context.setOffline(true);
+	// By the dock, as a visitor does: the site's router fails to read the page, then opens it.
+	await page.locator('[data-view="sea"]').click();
+	const own = page.getByTestId('offline-page');
+	await expect(own.getByRole('heading')).toHaveText('Pas de réseau');
+	expect(new URL(page.url()).pathname).toBe('/sea');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+	// The dock has the views in their places; only the one with a copy is a link.
+	await expect(page.locator('nav > *')).toHaveText(['Accueil', 'Carte', 'Mer', 'Montagne', 'Lieu']);
+	await expect(page.locator('nav a')).toHaveText(['Accueil']);
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				[...document.fonts].some((f) => /Barlow Semi Condensed/.test(f.family) && f.status === 'loaded')
+			)
+		)
+		.toBe(true);
+	// Nothing on it can be wider than a small phone.
+	await page.setViewportSize({ width: 320, height: 568 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	// It is never kept as the page asked for.
+	expect(await kept(page, 'vigie-pages-', '/sea')).toBe(false);
+
+	// Trying again without a network: the same page; then back to the page before, which says it is a copy.
+	const again = page.waitForEvent('load');
+	await own.getByRole('button', { name: 'Réessayer' }).click();
+	await again;
+	await expect(own).toBeVisible();
+	await own.getByRole('button', { name: 'Page précédente' }).click();
+	await expect(page).toHaveURL('/sources');
+	await expect(page.getByTestId('offline-note')).toBeVisible();
+
+	// The place in the address goes with the link to a kept view.
+	await page.goto('/mountain#48.11,-1.68');
+	await expect(own).toBeVisible();
+	await page.locator('nav a').click();
+	await expect(page).toHaveURL('/home#48.11,-1.68');
+	await expect(page.getByTestId('offline-note')).toBeVisible();
+
+	// The network back, the page asked for opens by itself.
+	await page.goto('/mountain');
+	await expect(own).toBeVisible();
+	await context.setOffline(false);
+	await expect(own).toHaveCount(0);
+	await expect(page.getByTestId('site-dock')).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test('a device that says it has a network but reaches nothing is told so, and a kept page says it is a copy', async ({
+	page,
+	context
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto('/home');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/home')).toBe(true);
+	// A page read through the site's router: the worker keeps its data, not its HTML.
+	await page.locator('.dock summary').click();
+	await page.locator('.dock a[href="/countries"]').click();
+	await expect(page).toHaveURL('/countries');
+	await expect.poll(() => everythingKept(page)).toContain('/countries/__data.json');
+	// The worker's own requests are refused, the device staying online; a route does not see the navigation preload.
+	await page.evaluate(async () => (await navigator.serviceWorker.ready).navigationPreload.disable());
+	await context.route('**', (route) => route.abort('connectionrefused'));
+	await page.goto('/mountain');
+	expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+	await expect(page.getByTestId('offline-page').getByRole('heading')).toHaveText('Vigie ne répond pas');
+	await page.locator('nav a').click();
+	await expect(page).toHaveURL('/home');
+	const note = page.getByTestId('offline-note');
+	await expect(note).toBeVisible();
+	// Another page by the site's own router, whose data the worker kept: a copy too.
+	await page.locator('.dock summary').click();
+	await page.locator('.dock a[href="/countries"]').click();
+	await expect(page).toHaveURL('/countries');
+	await expect(note).toBeVisible();
+	await context.unrouteAll();
+	// Read again from the site, it is no longer a copy.
+	await page.reload();
+	await expect(page.getByTestId('site-dock')).toBeVisible();
+	await expect(page.getByTestId('offline-note')).toHaveCount(0);
+});
+
+test('without a network, a page asked for in another language or in a new tab leads back to what is kept', async ({
+	page,
+	context
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	await page.goto('/home');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/home')).toBe(true);
+	await page.goto('/sources');
+	await expect.poll(() => kept(page, 'vigie-pages-fr-', '/sources')).toBe(true);
+	await context.setOffline(true);
+	const [tab] = await Promise.all([
+		context.waitForEvent('page'),
+		page.evaluate(() => {
+			const link = Object.assign(document.createElement('a'), {
+				href: '/sky',
+				target: '_blank',
+				rel: 'opener'
+			});
+			document.body.append(link);
+			link.click();
+		})
+	]);
+	// A new tab has no page before.
+	await expect(tab.getByTestId('offline-page')).toBeVisible();
+	await expect(tab.getByRole('button', { name: 'Page précédente' })).toHaveCount(0);
+	// Nor has it one when the visitor comes back to it from a kept page.
+	await tab.locator('nav a').click();
+	await expect(tab).toHaveURL('/home');
+	await tab.goBack();
+	await expect(tab.getByTestId('offline-page')).toBeVisible();
+	await expect(tab.getByRole('button', { name: 'Page précédente' })).toHaveCount(0);
+	await tab.close();
+	await page.goto('/home?lang=en');
+	await expect(page.getByTestId('offline-page')).toContainText('This page is not kept on this device.');
+	await page.locator('nav a').click();
+	await expect(page).toHaveURL('/home');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+	await context.setOffline(false);
+});
+
+test('a widget without a network nor a copy still fails, for the app that shows it to try again', async ({
+	page,
+	context
+}) => {
+	await page.goto('/sources');
+	await controlled(page);
+	await context.setOffline(true);
+	await expect(page.goto('/widget?size=small')).rejects.toThrow();
+	await context.setOffline(false);
+});
+
 test('never shows a page in the language the visit has left', async ({ page, context }) => {
 	await page.goto('/about');
 	await controlled(page);
@@ -226,8 +378,10 @@ test('never shows a page in the language the visit has left', async ({ page, con
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
 	await context.setOffline(true);
-	// The only copy of /about is in French: the browser's own page without a network, not that copy.
-	await expect(page.goto('/about')).rejects.toThrow();
+	// The only copy of /about is in French: the worker's page without a network, in English, not that copy.
+	await page.goto('/about');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	await expect(page.getByTestId('offline-page').getByRole('heading')).toHaveText('No network');
 	await context.setOffline(false);
 
 	await page.goto('/about');
@@ -282,7 +436,11 @@ test('keeps nothing of an account, its sign-in or its invitations', async ({ pag
 	expect(all.filter((p) => /^\/(account|me|login|join|recover)(\/|$)/.test(p))).toEqual([]);
 
 	await context.setOffline(true);
-	await expect(page.goto('/login')).rejects.toThrow();
+	await page.goto('/login');
+	await expect(page.getByTestId('offline-page')).toBeVisible();
+	// No address of an account leads back to a copy, and the page without a network is not kept either.
+	await expect(page.getByRole('button', { name: 'Page précédente' })).toHaveCount(0);
+	expect((await everythingKept(page)).filter((p) => p.startsWith('/login'))).toEqual([]);
 	await context.setOffline(false);
 });
 

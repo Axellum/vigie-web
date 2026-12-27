@@ -9,6 +9,10 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'site.tagline': 'World alerts, in one place',
 	'site.offline':
 		'Offline: this page shows what this browser kept from your last visit. The warnings may have changed since.',
+	'offline.title': 'No network',
+	'offline.unreachable': 'Vigie is not answering',
+	'offline.detail': 'This page is not kept on this device.',
+	'offline.back': 'Previous page',
 	'site.disclaimer': 'Vigie does not replace official warnings: follow the instructions of your authorities.',
 	'site.personal': 'A personal, non-commercial project, made with the help of AI.',
 	'site.app': 'Android app in testing:',
