@@ -151,8 +151,11 @@ object WidgetLayout {
    */
   fun underFold(left: Float): Float = if (left > 0f && left < TITLE + SEEN) left else 0f
 
-  /** The height (dp) of lines of text of these [sizes] (sp), one under the other, with the phone's letters ([fontScale]). */
-  fun linesDp(fontScale: Float, vararg sizes: Float): Float = sizes.sum() * LINE * fontScale
+  /**
+   * The height (dp) of lines of text of these [sizes] (sp), one under the other. [dp] is the phone's own size of its letters: from
+   * Android 14 on, the larger ones grow less than the small ones.
+   */
+  fun linesDp(dp: (Float) -> Float, vararg sizes: Float): Float = sizes.sumOf { dp(it).toDouble() }.toFloat() * LINE
 
   /** The height of a line of the phone's letters for its size, the room Android keeps over and under them included. */
   private const val LINE = 1.33f

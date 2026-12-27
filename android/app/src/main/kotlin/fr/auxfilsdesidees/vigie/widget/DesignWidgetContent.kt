@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.widget
 
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
@@ -250,7 +251,8 @@ private fun DesignAdaptiveReady(
     // of the hours would stand alone.
     val used =
       remember(view, flash, tier, facts, extraFacts, shortcuts) {
-        val letters = context.resources.configuration.fontScale
+        val metrics = context.resources.displayMetrics
+        val letters = { sp: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density }
         val two = tier == WidgetLayout.HeightTier.TwoRows
         val header = WidgetLayout.linesDp(letters, if (two) 26f else 30f, 11f)
         val lines = (if (!two && facts != null) 4f + WidgetLayout.linesDp(letters, 11f) else 0f) +

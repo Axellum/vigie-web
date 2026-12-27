@@ -208,12 +208,14 @@ class WidgetLayoutTest {
     assertEquals(23f, WidgetLayout.underFold(23f), 0f)
     // Its title and the top of the hours in sight: they say that there is more under them.
     assertEquals(0f, WidgetLayout.underFold(50f), 0f)
+    // Less of them than that is a cut line: it goes under with its title.
+    assertEquals(49f, WidgetLayout.underFold(49f), 0f)
     assertEquals(0f, WidgetLayout.underFold(120f), 0f)
     // Nothing left: the title is out of sight already.
     assertEquals(0f, WidgetLayout.underFold(0f), 0f)
     assertEquals(0f, WidgetLayout.underFold(-12f), 0f)
     // The header of the clock: its temperature and the line of the place, 55 dp, more with larger letters.
-    assertEquals(54.5f, WidgetLayout.linesDp(1f, 30f, 11f), 0.1f)
-    assertEquals(70.9f, WidgetLayout.linesDp(1.3f, 30f, 11f), 0.1f)
+    assertEquals(54.5f, WidgetLayout.linesDp({ it }, 30f, 11f), 0.1f)
+    assertEquals(70.9f, WidgetLayout.linesDp({ it * 1.3f }, 30f, 11f), 0.1f)
   }
 }
