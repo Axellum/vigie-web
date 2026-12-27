@@ -110,8 +110,8 @@ export interface RecentRain {
 const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / (DAY_S * 1000));
 const isoOf = (day: number) => new Date(day * DAY_S * 1000).toISOString().slice(0, 10);
 
-/** Why no rain is shown: no station near enough, one at another height, one without a recent day, a place whose height is not known. */
-export type NoRain = 'an.noStation' | 'an.otherHeight' | 'an.noRecentDay' | 'an.noHeight';
+/** Why no rain is shown: no station near enough, one at another height, one without a recent day or without rain, a place whose height is not known. */
+export type NoRain = 'an.noStation' | 'an.otherHeight' | 'an.noRecentDay' | 'an.noRain' | 'an.noHeight';
 
 /**
  * The rain of the last ten days at the nearest station, or why it is not shown (`NoRain`). The word is a rule of Vigie: the ten days against a third of the month's normal, under a half « dry », over one and a half
@@ -139,7 +139,7 @@ export function recentRain(
 		return { date, rainMm: byDate.get(date) ?? null };
 	});
 	const rains = days.flatMap((d) => (d.rainMm == null ? [] : [d.rainMm]));
-	if (!rains.length) return 'an.noRecentDay';
+	if (!rains.length) return 'an.noRain';
 	const totalMm = rains.reduce((sum, mm) => sum + mm, 0);
 	const normal = climate?.station?.id === station.id ? climate.normals.rain.value : null;
 	const share = normal ? totalMm / normal : null;
@@ -185,6 +185,9 @@ export const RIGHT_C = 2;
  *  nine days out of ten at least; with 200 to 400 m between them, on less than half of the days. */
 const JUDGE_MAX_KM = 10;
 const JUDGE_MAX_M = 100;
+/** The day of a station runs from 06:00 UTC to the next (the API says so of its rain): this far east (New Caledonia, Wallis), that is
+ *  the evening, and its warmest hours may be those of the next day of the place. */
+const JUDGE_MAX_OFFSET_S = 6 * 3600;
 
 export interface Week {
 	/** The seven days, from the oldest; `right` is null when the announcement or the measure is missing. */
@@ -195,11 +198,12 @@ export interface Week {
 	station: NonNullable<ClimateRecent['station']>;
 }
 
-/** Why there is no answer: never one here (the first three), or not yet. */
+/** Why there is no answer: never one here (the first four), or not yet. */
 export type NoWeek =
 	| 'an.notComparable'
 	| 'an.noHeight'
 	| 'an.noRecentDay'
+	| 'an.dayApart'
 	| 'an.followFirst'
 	| 'an.keepsNothing'
 	| 'an.firstSoon';
@@ -213,7 +217,7 @@ export function wasRight(
 	recent: ClimateRecent,
 	followed: boolean,
 	announced: Announced | null,
-	elevationM: number | null | undefined,
+	{ elevationM, utcOffsetS }: { elevationM?: number | null; utcOffsetS: number | null },
 	now: number
 ): Week | NoWeek {
 	const { station } = recent;
@@ -225,6 +229,7 @@ export function wasRight(
 	if (!last) return 'an.noRecentDay';
 	const end = dayNumber(last.date);
 	if (Math.floor(now / DAY_S) - end > RAIN_MAX_AGE_DAYS) return 'an.noRecentDay';
+	if (utcOffsetS == null || utcOffsetS > JUDGE_MAX_OFFSET_S) return 'an.dayApart';
 	if (!followed) return 'an.followFirst';
 	if (!announced) return 'an.keepsNothing';
 	const measured = new Map(recent.days.map((d) => [d.date, d.tmaxC]));

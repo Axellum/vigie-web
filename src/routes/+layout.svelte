@@ -42,6 +42,16 @@
 	};
 	$effect(readOnline);
 
+	// What was announced at the places once followed goes after some ten days, on any page; its code is read only where there is some.
+	$effect(() => {
+		try {
+			if (localStorage.getItem('vigie-forecasts') == null) return;
+		} catch {
+			return;
+		}
+		void import('#lib/forecastKept.js').then((m) => m.dropOldForecasts()).catch(() => {});
+	});
+
 	/** To the content without its `#main` in the address, whose fragment is the place on many pages: it would be lost. */
 	function skip(event: MouseEvent) {
 		const main = document.getElementById('main');

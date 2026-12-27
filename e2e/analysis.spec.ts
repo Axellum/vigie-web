@@ -115,6 +115,19 @@ test('and yesterday, was Vigie right? A missing day is never a success', async (
 	await expect(right).toContainText('Pas encore de réponse');
 });
 
+test('a clock that is wrong never makes the forecast of a day that of the day before', async ({ page }) => {
+	// The answers are of 27 December; this browser is still on the 26th.
+	await page.clock.setFixedTime(new Date('2026-12-26T21:00:00+01:00'));
+	await followed(page, ANNOUNCED);
+	await page.goto(`/near?lang=fr${HOSSEGOR}`);
+	const kept = () =>
+		page.evaluate(() =>
+			Object.keys(JSON.parse(localStorage.getItem('vigie-forecasts') ?? '{}')['43.7,-1.4,0'] ?? {})
+		);
+	await expect.poll(kept, { timeout: 15_000 }).toContain('2026-12-28');
+	expect(await kept()).not.toContain('2026-12-27');
+});
+
 test('and yesterday: a place that is not followed is asked for nothing, and keeps nothing', async ({
 	page
 }) => {

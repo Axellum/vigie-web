@@ -1645,6 +1645,8 @@ export default {
 	'an.rightDrawn': 'Du {from} au {to} : {right} jours à {n}° près, {wrong} plus loin, {missing} sans réponse',
 	'an.notYet': 'Pas encore de réponse',
 	'an.notComparable': 'aucune station comparable assez près',
+	'an.dayApart': 'la journée mesurée n’est peut-être pas la même qu’ici',
+	'an.noRain': 'la station la plus proche ne donne pas sa pluie',
 	'an.followFirst': 'suivez ce lieu : Vigie comparera, jour après jour, sa prévision et la mesure',
 	'an.firstSoon': 'première réponse dans deux jours, puis une par jour où vous ouvrez Vigie',
 	'an.keepsNothing': 'ce navigateur refuse de garder les prévisions',

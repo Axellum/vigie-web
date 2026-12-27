@@ -120,7 +120,7 @@ describe('the rain of the last days', () => {
 		).toBe('an.otherHeight');
 		expect(recentRain(recent('hossegor'), at, 10, NOON + 3 * 86_400)).toBe('an.noRecentDay');
 		expect(rain([])).toBe('an.noRecentDay');
-		expect(rain(days(() => null))).toBe('an.noRecentDay');
+		expect(rain(days(() => null))).toBe('an.noRain');
 		// A place whose height is not known is not given the rain of a station that may stand far above it.
 		expect(recentRain(recent('hossegor'), at, null, NOON)).toBe('an.noHeight');
 	});
@@ -139,7 +139,7 @@ describe('the rain of the last days', () => {
 });
 
 describe('and yesterday, was Vigie right?', () => {
-	const at = recorded.hossegor.forecast_elevation_m;
+	const at = { elevationM: recorded.hossegor.forecast_elevation_m, utcOffsetS: 3600 };
 	const measures = recent('hossegor');
 	// The seven days of the drawing chosen, 19 to 25 December 2026.
 	const dates = measures.days.slice(-7).map((d) => d.date);
@@ -174,9 +174,11 @@ describe('and yesterday, was Vigie right?', () => {
 		expect(wasRight(measures, true, {}, at, NOON)).toBe('an.firstSoon');
 		expect(wasRight(measures, true, null, at, NOON)).toBe('an.keepsNothing');
 		expect(wasRight(measures, false, null, at, NOON)).toBe('an.followFirst');
-		expect(wasRight(measures, true, {}, null, NOON)).toBe('an.noHeight');
+		expect(wasRight(measures, true, {}, { ...at, elevationM: null }, NOON)).toBe('an.noHeight');
+		// Nouméa: the station's day begins there at 17:00.
+		expect(wasRight(measures, true, {}, { ...at, utcOffsetS: 11 * 3600 }, NOON)).toBe('an.dayApart');
 		// Gourette: the nearest station is 380 m lower, followed or not.
-		const high = recorded.gourette.forecast_elevation_m;
+		const high = { ...at, elevationM: recorded.gourette.forecast_elevation_m };
 		for (const followed of [true, false])
 			expect(wasRight(recent('gourette'), followed, {}, high, NOON)).toBe('an.notComparable');
 		expect(judge([0, 0, 0, 0, 0, 0, 0], { station: { ...measures.station!, distanceKm: 10.1 } })).toBe(

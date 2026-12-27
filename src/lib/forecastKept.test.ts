@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	announcedAt,
+	dropOldForecasts,
 	FORECASTS_KEY,
 	forgetAllForecasts,
 	forgetForecasts,
@@ -46,6 +47,17 @@ describe('what was announced for the next day', () => {
 
 	it('keeps nothing without a figure, and says so where the browser keeps nothing', () => {
 		keepForecast(HOSSEGOR, 5, '2026-12-20', daily(20, 11, null));
+		expect(announcedAt(HOSSEGOR, 5)).toEqual({});
+		// A full storage reads, and refuses to write.
+		const { getItem, removeItem } = localStorage;
+		vi.stubGlobal('localStorage', {
+			getItem,
+			removeItem,
+			setItem: () => {
+				throw new Error('full');
+			}
+		});
+		keepForecast(HOSSEGOR, 5, '2026-12-20', daily(20, 11, 14));
 		expect(announcedAt(HOSSEGOR, 5)).toBeNull();
 		vi.stubGlobal('localStorage', {
 			getItem: () => {
@@ -65,6 +77,14 @@ describe('what was announced for the next day', () => {
 		expect(announcedAt(HOSSEGOR, 5)).toEqual({});
 		keepForecast(HOSSEGOR, 5, '2026-12-20', daily(20, 11, 14));
 		forgetAllForecasts();
+		expect(store.size).toBe(0);
+	});
+
+	it('is let go after some ten days even when no place is followed any more', () => {
+		keepForecast(HOSSEGOR, 5, '2026-12-01', [{ date: '2026-12-02', tmaxC: 9 }]);
+		dropOldForecasts(Date.parse('2026-12-13T10:00:00Z'));
+		expect(store.size).toBe(1);
+		dropOldForecasts(Date.parse('2026-12-27T10:00:00Z'));
 		expect(store.size).toBe(0);
 	});
 

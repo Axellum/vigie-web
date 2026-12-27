@@ -664,8 +664,9 @@ export class PlaceState {
 			const { cell, w } = this;
 			// The answer of this very place, not that of the one just left.
 			if (this.weather?.key !== this.weatherKey) return;
-			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null) return;
-			keepForecast(cell, w.elevationM, localDayKey(this.now, w.utcOffsetS), w.daily);
+			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null || !w.generated) return;
+			// The day of the answer, by the server's clock: a wrong clock here, or an old copy, never makes today's forecast the day before's.
+			keepForecast(cell, w.elevationM, localDayKey(w.generated, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {

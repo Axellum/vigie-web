@@ -1618,6 +1618,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'From {from} to {to}: {right} days within {n}°, {wrong} further off, {missing} without an answer',
 	'an.notYet': 'No answer yet',
 	'an.notComparable': 'no comparable station near enough',
+	'an.dayApart': 'the day measured may not be the same as here',
+	'an.noRain': 'the nearest station does not give its rain',
 	'an.followFirst': 'follow this place: day after day, Vigie will set its forecast against the measure',
 	'an.firstSoon': 'the first answer comes in two days, then one for each day you open Vigie',
 	'an.keepsNothing': 'this browser refuses to keep the forecasts',

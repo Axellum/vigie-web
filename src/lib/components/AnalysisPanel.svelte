@@ -146,7 +146,7 @@
 					read.value,
 					s.fine,
 					s.w.elevationM == null ? null : announcedAt(s.cell, s.w.elevationM),
-					s.w.elevationM,
+					s.w,
 					s.now
 				)
 			: null

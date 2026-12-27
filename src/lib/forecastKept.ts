@@ -1,6 +1,6 @@
 // What Vigie announced for the next day at the places a visitor keeps, to be set against what a station measured (« And yesterday, was
 // Vigie right? »). In this browser only (localStorage), never sent to the site: for a cell of the weather grid (about 5 km) and a height,
-// the warmest of the next day, as last read the day before. A day is let go after `KEPT_DAYS`, at the next visit of any kept place.
+// the warmest of the next day, as last read the day before. A day is let go after `KEPT_DAYS`, at the next visit of any page.
 import { snapToGrid } from './near';
 
 export const FORECASTS_KEY = 'vigie-forecasts';
@@ -11,6 +11,8 @@ const HEIGHT_STEP_M = 50;
 /** The warmest announced (°C), by the date it was announced for. */
 export type Announced = Record<string, number>;
 type Kept = Record<string, Announced>;
+/** The browser refused the last writing (a private window, a full storage). */
+let refused = false;
 
 const cellOf = (at: { lat: number; lon: number }) => {
 	const cell = snapToGrid(at);
@@ -56,23 +58,39 @@ export function keepForecast(
 		const all = parseForecasts(localStorage.getItem(FORECASTS_KEY));
 		const key = keyOf(at, elevationM);
 		all[key] = { ...all[key], [next.date]: next.tmaxC };
-		const oldest = dayAfter(today, -KEPT_DAYS);
-		for (const [k, days] of Object.entries(all)) {
-			const recent = Object.entries(days).filter(([date]) => date >= oldest);
-			if (recent.length) all[k] = Object.fromEntries(recent);
-			else delete all[k];
-		}
-		localStorage.setItem(FORECASTS_KEY, JSON.stringify(all));
+		write(all, today);
+		refused = false;
 	} catch {
-		// A browser that keeps nothing: `announcedAt` says so.
+		refused = true;
+	}
+}
+
+/** Writes what is kept without the days gone by, and nothing at all once none is left. */
+function write(all: Kept, today: string) {
+	const oldest = dayAfter(today, -KEPT_DAYS);
+	const recent = Object.entries(all).flatMap(([key, days]) => {
+		const some = Object.entries(days).filter(([date]) => date >= oldest);
+		return some.length ? [[key, Object.fromEntries(some)] as const] : [];
+	});
+	if (recent.length) localStorage.setItem(FORECASTS_KEY, JSON.stringify(Object.fromEntries(recent)));
+	else localStorage.removeItem(FORECASTS_KEY);
+}
+
+/** On any page, whatever place is still followed: the days gone by are let go. */
+export function dropOldForecasts(now = Date.now()): void {
+	try {
+		const raw = localStorage.getItem(FORECASTS_KEY);
+		if (raw != null) write(parseForecasts(raw), new Date(now).toISOString().slice(0, 10));
+	} catch {
+		// Nothing was kept.
 	}
 }
 
 /** What was announced for this place; null when this browser keeps nothing. */
 export function announcedAt(at: { lat: number; lon: number }, elevationM: number): Announced | null {
 	try {
-		const raw = localStorage.getItem(FORECASTS_KEY);
-		return raw == null ? null : (parseForecasts(raw)[keyOf(at, elevationM)] ?? {});
+		const all = parseForecasts(localStorage.getItem(FORECASTS_KEY));
+		return refused ? null : (all[keyOf(at, elevationM)] ?? {});
 	} catch {
 		return null;
 	}
@@ -88,7 +106,8 @@ export function forgetForecasts(
 	try {
 		const all = parseForecasts(localStorage.getItem(FORECASTS_KEY));
 		for (const key of Object.keys(all)) if (key.startsWith(`${cell},`)) delete all[key];
-		localStorage.setItem(FORECASTS_KEY, JSON.stringify(all));
+		if (Object.keys(all).length) localStorage.setItem(FORECASTS_KEY, JSON.stringify(all));
+		else localStorage.removeItem(FORECASTS_KEY);
 	} catch {
 		// Nothing was kept.
 	}
