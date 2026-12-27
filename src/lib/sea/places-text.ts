@@ -118,6 +118,7 @@ const TEXT = {
 		waterCount: '{quality} ({count})',
 		updated: 'Catalogue construit le {date}.',
 		'licenceRole.bathing quality': 'qualité des baignades',
+		'licenceRole.bathing quality; IGN, BD TOPO': 'qualité des baignades ; IGN, BD TOPO',
 		licenceTitle: 'Données et licences'
 	},
 	en: {
@@ -231,6 +232,7 @@ const TEXT = {
 		waterCount: '{quality} ({count})',
 		updated: 'Catalogue built on {date}.',
 		'licenceRole.bathing quality': 'bathing quality',
+		'licenceRole.bathing quality; IGN, BD TOPO': 'bathing quality; IGN, BD TOPO',
 		licenceTitle: 'Data and licences'
 	}
 } as const;
