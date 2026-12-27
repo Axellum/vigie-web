@@ -12,7 +12,8 @@ export const GET: RequestHandler = async ({ request }) => {
 		const headers = { ...cacheHeaders(TTL_S.hazards, stale), etag };
 		if (etagMatches(request.headers.get('if-none-match'), etag))
 			return new Response(null, { status: 304, headers });
-		return json({ ...value, stale }, { headers });
+		// When the site read it: an old copy tells its age.
+		return json({ ...value, stale, readAt: Math.floor(fetchedAt / 1000) }, { headers });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

@@ -112,6 +112,20 @@ describe('hazardsFreshAt, run as in a browser', () => {
 		p.stop();
 	});
 
+	it('counts a page the service worker kept for two days from when the site made it, though it says it is fresh', () => {
+		const p = page({ ...loadAt(T0 - 48 * H, 0, false) });
+		expect(p.keeper.value).toBe(T0 - 48 * H);
+		expect(keptAt(p.keeper, T0 + MIN)).toBe(false);
+		p.stop();
+	});
+
+	it('is not taken for unread by a browser whose clock is late', () => {
+		const p = page(loadAt(T0 + 10 * MIN, 0, false));
+		expect(p.keeper.value).toBe(T0);
+		expect(keptAt(p.keeper, T0 + MIN)).toBe(true);
+		p.stop();
+	});
+
 	it('counts each new load from when it arrives', () => {
 		const p = page(loadAt(T0, 10));
 		vi.setSystemTime(T0 + H);

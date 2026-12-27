@@ -1,7 +1,8 @@
 // What every page that shows the cards of a place loads on the server, the same for everybody: the hazards, the
 // countries that have official warnings, and why the others have none. The place itself is never here: the browser
-// matches it against this (src/lib/placeState.svelte.ts), and never reads these hazards again: an old copy of them is said
-// by the layout (`copy`, from `pageCopy()`), and the page that gives it is kept 30 s (`pageCacheControl`).
+// matches it against this (src/lib/placeState.svelte.ts), and reads these hazards again while the page stays open
+// (src/lib/hazardsReading.svelte.ts). An old copy of them is said by the layout (`copy`, from `pageCopy()`), and the page that gives
+// it is kept 30 s (`pageCacheControl`).
 import type { Hazard, UncoveredCountry } from '#lib/types.js';
 import { pageCopy, type PageCopy } from './pageCopy';
 import { ApiError, getHazards, getUncovered, servedCodes } from './vigie';
@@ -10,6 +11,8 @@ export interface PlaceContext {
 	hazards: Hazard[];
 	hazardsAttribution: string | null;
 	hazardsDisclaimer: string | null;
+	/** When the site read the hazards (seconds); null when the API did not answer. */
+	hazardsReadAt: number | null;
 	served: string[];
 	uncovered: UncoveredCountry[];
 	apiDown: boolean;
@@ -48,6 +51,7 @@ export async function placeContext(): Promise<PlaceContext> {
 		hazards,
 		hazardsAttribution,
 		hazardsDisclaimer,
+		hazardsReadAt: hazardsResult ? Math.floor(hazardsResult.fetchedAt / 1000) : null,
 		served,
 		uncovered,
 		apiDown,

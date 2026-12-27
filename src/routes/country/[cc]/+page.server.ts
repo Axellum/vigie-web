@@ -28,12 +28,14 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 
 	let hazards: Awaited<ReturnType<typeof getHazards>>['value']['items'] = [];
 	let hazardsAttribution: string | null = null;
+	let hazardsReadAt: number | null = null;
 	try {
 		const read = await getHazards();
 		reads.push(read);
 		const { value } = read;
 		hazards = box ? value.items.filter((h) => pointInBox(box, h.lon, h.lat)) : [];
 		hazardsAttribution = value.attribution;
+		hazardsReadAt = Math.floor(read.fetchedAt / 1000);
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 	}
@@ -54,6 +56,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		apiDown,
 		hazards,
 		hazardsAttribution,
+		hazardsReadAt,
 		now: Math.floor(Date.now() / 1000)
 	};
 };

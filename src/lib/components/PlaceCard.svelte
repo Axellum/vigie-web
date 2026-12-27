@@ -15,6 +15,7 @@
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import NearCard from '#lib/components/NearCard.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
@@ -248,6 +249,7 @@
 		<p class="verdict">
 			{s.near.length ? tr('card.hazardsSome', { n: s.near.length }) : tr('card.hazardsNone')}
 		</p>
+		<StaleCopy {lang} stale={s.hazardsOldSince != null} at={s.hazardsOldSince} />
 	{/if}
 	<!-- A count of fires is said with its radius only: without it, it says nothing. -->
 	{#if s.w?.fires && s.w.fires.count != null && s.w.fires.radiusKm != null}

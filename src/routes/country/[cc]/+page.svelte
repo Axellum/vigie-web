@@ -7,11 +7,14 @@
 	import { coverageCount, sourceName } from '#lib/credits.js';
 	import { countryName, t, translator, type Key } from '#lib/i18n.js';
 	import { byLevelThenTime, LEVELS, maxLevel, rank } from '#lib/levels.js';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { slug } from '#lib/transform.js';
 	import { travel } from '#lib/travel.js';
 	import { CountryReading } from '#lib/countryReading.svelte.js';
+	import { HazardsReading } from '#lib/hazardsReading.svelte.js';
+	import { pointInBox } from '#lib/geo.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -43,7 +46,15 @@
 			}))
 			.sort((a, b) => rank(b.level) - rank(a.level) || a.area.localeCompare(b.area, lang));
 	});
-	const hazardRows = $derived(data.hazards.map(hazardRow).sort(byLevelThenTime));
+	const hazardsRead = new HazardsReading(() => data);
+	const hazards = $derived.by(() => {
+		const box = data.box;
+		return box ? hazardsRead.items.filter((h) => pointInBox(box, h.lon, h.lat)) : [];
+	});
+	/** Not read, or not for too long: without a word, the section that goes would say that there is none. Said once when nothing of
+	 *  the page could be read. */
+	const hazardsUnread = $derived(data.box != null && hazardsRead.failed && country.data != null);
+	const hazardRows = $derived(hazards.map(hazardRow).sort(byLevelThenTime));
 </script>
 
 <!-- Without an answer from the API the number of warnings is unknown: the description does not give one. -->
@@ -94,7 +105,7 @@
 				{lang}
 				cc={data.cc}
 				{warnings}
-				hazards={data.hazards}
+				{hazards}
 				frame={data.box}
 				now={country.now}
 				since={country.data.shapes}
@@ -151,14 +162,20 @@
 		</section>
 	{/if}
 
-	{#if hazardRows.length}
-		<section class="block">
+	{#if hazardRows.length || hazardsUnread}
+		<section class="block" data-testid="country-hazards">
 			<h2>{tr('country.hazards')}</h2>
-			<div class="list">
-				{#each hazardRows as row (row.key)}
-					<AlertRow {lang} {row} now={data.now} />
-				{/each}
-			</div>
+			{#if hazardsUnread}
+				<p class="note">{tr('error.api')}</p>
+			{:else}
+				<!-- The time of the page is that of its warnings: a list of hazards that could not be read again has its own. -->
+				<StaleCopy {lang} stale={hazardsRead.oldSince != null} at={hazardsRead.oldSince} />
+				<div class="list">
+					{#each hazardRows as row (row.key)}
+						<AlertRow {lang} {row} now={country.now} />
+					{/each}
+				</div>
+			{/if}
 		</section>
 	{/if}
 
@@ -167,7 +184,7 @@
 		credits={[
 			...(country.data?.attributions ?? []),
 			country.data?.disclaimer,
-			hazardRows.length ? data.hazardsAttribution : null
+			hazardRows.length ? hazardsRead.attribution : null
 		]}
 	/>
 </div>

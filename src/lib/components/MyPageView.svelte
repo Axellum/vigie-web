@@ -39,6 +39,8 @@
 		title,
 		hazards,
 		hazardsAttribution,
+		hazardsFailed = false,
+		hazardsOldSince = null,
 		served,
 		uncovered,
 		now,
@@ -52,6 +54,10 @@
 		title: string;
 		hazards: Hazard[];
 		hazardsAttribution: string | null;
+		/** The hazards could not be read: their empty list says nothing of a place. */
+		hazardsFailed?: boolean;
+		/** When they were last read (epoch seconds), when the page could not read them again since. */
+		hazardsOldSince?: number | null;
 		served: string[];
 		uncovered: UncoveredCountry[];
 		now: number;
@@ -77,6 +83,8 @@
 						now,
 						hazards,
 						hazardsAttribution,
+						hazardsFailed,
+						hazardsOldSince,
 						served,
 						uncovered,
 						// Every place of the account is kept: read at about 1 km.
