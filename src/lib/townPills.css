@@ -221,6 +221,10 @@
 	padding-right: 8px;
 	border-style: dashed;
 }
+/* The star of a place the visitor keeps leaves the sign of the verdict its own corner. */
+.vigie-town.vigie-spot[data-own] .pl {
+	padding-right: 11px;
+}
 .vigie-town.vigie-spot .pl b {
 	font: 700 13px/1 var(--font-body);
 }

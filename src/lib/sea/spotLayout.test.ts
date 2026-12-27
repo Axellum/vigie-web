@@ -105,6 +105,13 @@ describe('the pills of the coast', () => {
 		for (const gap of gaps(items)) expect(Math.abs(gap)).toBeLessThan(1e-6);
 	});
 
+	it('puts a place the visitor keeps before the best verdict', () => {
+		const coast = [pin('good', 'Bonne', 45, -1.2), pin('poor', 'Gardée', 45.05, -1.2, 'poor')];
+		expect(spotsAt(layoutCoast(coast, sizeOf), 6).map((p) => p.name)).toEqual(['Bonne']);
+		const kept = layoutCoast(coast, sizeOf, (p) => p.name === 'Gardée');
+		expect(spotsAt(kept, 6).map((p) => p.name)).toEqual(['Gardée']);
+	});
+
 	it('does not give the room of a place that parts to a neighbour with a better verdict that waited', () => {
 		// From afar « Loin » is drawn beside « Phare », and « Entre » has no room; at the zoom the places part, it would have some if
 		// the beach of « Loin » had to wait for its turn.

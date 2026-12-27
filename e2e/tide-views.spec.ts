@@ -170,8 +170,12 @@ test('the other layers but the towns leave the sea to the tides, and come back w
 		)
 		.toBe(0);
 	await page.getByTestId('tides-restore').click();
-	await expect(spots.first()).toBeAttached({ timeout: 15_000 });
 	await expect(pin(page, 'brest')).toBeAttached();
+	// The beaches make room for the labels of the ports too: close to one that has no port beside it.
+	await page.evaluate(() =>
+		(window as unknown as { vigieMap: TestMap }).vigieMap.jumpTo({ center: [-1.44, 43.66], zoom: 11 })
+	);
+	await expect(spots.first()).toBeAttached({ timeout: 15_000 });
 	await page.getByTestId('tides-restore').click();
 	await expect(spots).toHaveCount(0);
 	await page.getByTestId('tide-toggle').uncheck();

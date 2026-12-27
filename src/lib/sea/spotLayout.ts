@@ -20,6 +20,8 @@ export interface SpotItem {
 	pins: SeaPin[];
 	/** Whether it stands for a place rather than for a beach. */
 	place: boolean;
+	/** Whether it is a place the visitor keeps, drawn with a star. */
+	star: boolean;
 	/** Drawn from this zoom, and up to that one. */
 	from: number;
 	until: number;
@@ -92,30 +94,26 @@ export function byPlace(pins: readonly SeaPin[]): SeaPin[][] {
 }
 
 /**
- * The pills of the coast, each with the zooms it is drawn at. `sizeOf` gives the room of a pill with its name, px. The best verdict
- * comes first, then the place with the most beaches; one that would touch another already there waits for a closer zoom.
+ * The pills of the coast, each with the zooms it is drawn at. `sizeOf` gives the room of a pill with its name, px. Those of the places
+ * the visitor keeps (`kept`) come first, then the best verdict, then the place with the most beaches; one that would touch another
+ * already there waits for a closer zoom.
  */
 export function layoutCoast(
 	pins: readonly SeaPin[],
-	sizeOf: (item: Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place'>) => { w: number; h: number }
+	sizeOf: (item: Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place' | 'star'>) => {
+		w: number;
+		h: number;
+	},
+	kept: (item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>) => boolean = () => false
 ): SpotItem[] {
 	const make = (list: SeaPin[], place: boolean): Placed => {
 		const pin = list[0];
 		const name = place ? (pin.place ?? pin.name) : pin.name;
-		const size = sizeOf({ pin, pins: list, name, place });
+		const id = place ? `place:${pin.id}` : pin.id;
+		const item = { id, name, lat: pin.lat, lon: pin.lon, pin, pins: list, place };
+		const star = kept(item);
 		return {
-			item: {
-				id: place ? `place:${pin.id}` : pin.id,
-				name,
-				lat: pin.lat,
-				lon: pin.lon,
-				pin,
-				pins: list,
-				place,
-				from: Infinity,
-				until: Infinity,
-				...size
-			},
+			item: { ...item, star, from: Infinity, until: Infinity, ...sizeOf({ ...item, star }) },
 			at: world(pin),
 			then: []
 		};
@@ -134,6 +132,7 @@ export function layoutCoast(
 		return place;
 	});
 	const order = (a: Placed, b: Placed) =>
+		Number(b.item.star) - Number(a.item.star) ||
 		a.item.pin.rank - b.item.pin.rank ||
 		b.item.pins.length - a.item.pins.length ||
 		(a.item.id < b.item.id ? -1 : 1);

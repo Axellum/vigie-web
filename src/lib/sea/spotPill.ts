@@ -35,11 +35,11 @@ const arrow = (cls: string, from: number, path: string) =>
 export const countText = (lang: Lang, item: Pick<SpotItem, 'place' | 'pins'>): string | null =>
 	item.place && item.pins.length > 1 ? beachCount(lang, item.pins.length) : null;
 
-type Drawn = Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place'>;
+type Drawn = Pick<SpotItem, 'pin' | 'pins' | 'name' | 'place' | 'star'>;
 
 /** The widths of a pill and of its name under it, px: a guess from its words, since a pill is laid out before it is drawn. */
 const nameWidth = (name: string) => Math.min(140, name.length * 6 + 6);
-function bodyWidth({ pin }: Pick<SpotItem, 'pin'>): number {
+function bodyWidth({ pin, star }: Pick<SpotItem, 'pin' | 'star'>): number {
 	return (
 		bandWidth('beach', tideOf(pin) != null) +
 		(pin.swellFrom != null ? 14 : 0) +
@@ -47,6 +47,8 @@ function bodyWidth({ pin }: Pick<SpotItem, 'pin'>): number {
 		(pin.wind ? 12 + pin.wind.length * 6.6 : 0) +
 		(pin.windFrom != null ? 14 : 0) +
 		(pin.verdict ? 19 : 0) +
+		// The star, out of the corner of the pill, and what it moves the sign of the verdict by (townPills.css).
+		(star ? 14 : 0) +
 		14
 	);
 }

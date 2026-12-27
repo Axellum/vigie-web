@@ -4,7 +4,7 @@
 // gives it its name and its star.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from '../i18n';
-import { SAME_NAME_KM, SAME_SPOT_KM } from '../keptPlaces';
+import { SAME_NAME_KM, SAME_SPOT_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { sameName } from '../places';
 import { STAR_MARK, type TownPill } from '../townMarkers';
@@ -41,9 +41,20 @@ export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | nul
 			: distanceKm(k, item) <= SAME_SPOT_KM || (k.own != null && distanceKm(k.own, item) <= SAME_SPOT_KM)
 	) ?? null;
 
+/** Whether a place the visitor keeps is that of a pill, by its name or at the beach itself, whether it has a pill of its own or not. */
+export const isKept = (
+	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>,
+	places: readonly Pick<KeptPlace, 'name' | 'lat' | 'lon'>[]
+): boolean =>
+	places.some((k) => {
+		const km = distanceKm(k, item);
+		return item.place ? km <= SAME_NAME_KM && sameName(k.name, item.name) : km <= SAME_SPOT_KM;
+	});
+
 export class SpotMarkers {
 	#markers = new Map<string, { marker: Marker; el: HTMLButtonElement; key: string }>();
 	#pins: readonly SeaPin[] | null = null;
+	#places = '';
 	#items: SpotItem[] = [];
 	#shown: SpotItem[] = [];
 	#kept = new Set<string>();
@@ -79,7 +90,7 @@ export class SpotMarkers {
 
 	/**
 	 * Draw the pills of the zoom (null: none). `own` are the kept places in view, whose boxes (`ownBox`) keep their room, and `avoid` the
-	 * boxes of what comes before them all.
+	 * boxes of what comes before them all. `places` are all the kept places, in view or not: their beaches come first.
 	 */
 	draw(
 		pins: readonly SeaPin[] | null,
@@ -87,11 +98,14 @@ export class SpotMarkers {
 		chosen: string | null,
 		own: readonly TownPill[],
 		ownBox: (p: TownPill) => SpotBox,
-		avoid: readonly SpotBox[]
+		avoid: readonly SpotBox[],
+		places: readonly KeptPlace[] = []
 	) {
-		if (pins !== this.#pins) {
+		const of = JSON.stringify(places.map((k) => [k.name, k.lat, k.lon]));
+		if (pins !== this.#pins || of !== this.#places) {
 			this.#pins = pins;
-			this.#items = pins ? layoutCoast(pins, spotPillSize) : [];
+			this.#places = of;
+			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places)) : [];
 		}
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
 		const zoom = this.map.getZoom();

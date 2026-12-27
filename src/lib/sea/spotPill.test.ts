@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotItem } from './spotLayout';
-import { keptAt, pickOf } from './spotMarkers';
+import { isKept, keptAt, pickOf } from './spotMarkers';
 import { t } from '../i18n';
 import { beachCount } from './text';
 import { countText, spotPillHtml, spotPillLabel, spotPillParts, spotPillSize, verdictSign } from './spotPill';
@@ -32,6 +32,7 @@ const item = (pins: SeaPin[], place: boolean): SpotItem => ({
 	pin: pins[0],
 	pins,
 	place,
+	star: false,
 	from: 0,
 	until: 20,
 	w: 100,
@@ -105,6 +106,11 @@ describe('the pill of a beach', () => {
 		expect(wind.w).toBeGreaterThan(one.w + 40);
 		expect(many.h).toBeGreaterThan(one.h);
 	});
+
+	it('takes more room with the star of a kept place', () => {
+		const one = item([pin()], false);
+		expect(spotPillSize({ ...one, star: true }).w).toBeGreaterThan(spotPillSize(one).w + 10);
+	});
 });
 
 describe('what a pill opens', () => {
@@ -137,6 +143,16 @@ describe('the kept place a pill stands for', () => {
 		expect(
 			keptAt(hossegor, [kept({ name: 'Hossegor', own: { of: null } as TownPill['own'] })])
 		).not.toBeNull();
+	});
+
+	it('comes first by its name near there, or at the beach itself', () => {
+		const at = { lat: 43.64, lon: -1.44 };
+		const [place, beach] = [item([pin({ place: 'Soorts-Hossegor' })], true), item([pin()], false)];
+		expect(isKept(place, [{ ...at, name: 'Hossegor' }])).toBe(true);
+		expect(isKept(place, [{ ...at, name: 'Labenne' }])).toBe(false);
+		expect(isKept(place, [{ ...at, lat: 45, name: 'Hossegor' }])).toBe(false);
+		expect(isKept(beach, [{ ...at, name: 'Ma plage' }])).toBe(true);
+		expect(isKept(beach, [{ ...at, lat: 43.65, name: 'Ma plage' }])).toBe(false);
 	});
 
 	it('is not one of another name, or of that name far away', () => {
