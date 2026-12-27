@@ -73,7 +73,10 @@ internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = nu
         }
       }
     } else {
-      Text(stringResource(R.string.first_spots, Words.near(place.nearName)), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
+      // Far from the sea, no spot is « near » the place: the title does not say so, and the list waits behind its distance.
+      val farKm = (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.farKm(it, place.lat, place.lon) }
+      var showFarSpots by rememberSaveable(place.lat, place.lon) { mutableStateOf(false) }
+      Text(stringResource(R.string.first_spots, if (farKm != null) "" else Words.near(place.nearName)).trimEnd(' ', ','), color = VigieColors.Text, style = MaterialTheme.typography.headlineSmall)
       when (val c = catalogue) {
         CatalogueState.Idle,
         CatalogueState.Loading -> Text(stringResource(R.string.spots_loading), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
@@ -89,7 +92,9 @@ internal fun FirstLaunch(viewModel: HomeViewModel, nearby: NearbyViewModel? = nu
             color = VigieColors.Text2,
             style = MaterialTheme.typography.bodyMedium,
           )
-          Glass {
+          if (farKm != null && !showFarSpots && ticked == null) {
+            TextButton(onClick = { showFarSpots = true }) { Text(stringResource(R.string.spots_show_far, Words.km(farKm)), color = VigieColors.Text2) }
+          } else Glass {
             near.forEach { (spot, _) ->
               val on = spot.id in chosen
               SpotLine(spot, spot.name, place) {

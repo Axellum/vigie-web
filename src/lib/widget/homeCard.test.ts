@@ -82,6 +82,14 @@ describe('the warnings of the place for the card', () => {
 		).toBeNull();
 	});
 
+	it('keeps with the warnings of the place that nothing can be told after them', () => {
+		const w = (after: 'none' | 'failed' | 'unplaced') =>
+			cardWarnings('warnings', [here({ level: 'ORANGE' })], 'fr', NOW, null, after);
+		expect([w('unplaced').max_level, w('unplaced').unknown_after]).toEqual(['orange', true]);
+		expect(w('failed').unknown_after).toBe(true);
+		expect(w('none')).not.toHaveProperty('unknown_after');
+	});
+
 	it('says when nothing can be told, and when no source covers the place', () => {
 		for (const state of ['loading', 'failed', 'unplaced'] as const) {
 			const w = cardWarnings(state, [], 'fr', NOW, null);

@@ -13,7 +13,7 @@
 	import { nearestBathing } from '#lib/sea/bathing.js';
 	import { placesText } from '#lib/sea/places-text.js';
 	import type { SeaPlaceList } from '#lib/sea/places.js';
-	import { spotSitesUrl, spotTideAt } from '#lib/sea/spotRequests.js';
+	import { nodeTideAt, spotSitesUrl } from '#lib/sea/spotRequests.js';
 	import { TideAt } from '#lib/tideAt.svelte.js';
 	import { showsFrenchCoefficient } from '#lib/tides.js';
 	import type { PointWeather } from '#lib/types.js';
@@ -38,7 +38,7 @@
 	let sites = $state<SeaPlaceList | null>(null);
 	$effect(() => {
 		if (!turns || !showsFrenchCoefficient(lat, lon)) return;
-		const at = spotTideAt({ lat, lon });
+		const at = nodeTideAt({ lat, lon });
 		untrack(() => tide.follow(at));
 	});
 	$effect(() => {

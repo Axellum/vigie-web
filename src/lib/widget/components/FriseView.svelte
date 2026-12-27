@@ -9,7 +9,6 @@
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import { number } from '#lib/format.js';
 	import type { Lang } from '../../i18n';
-	import { inSentence, LOCALE } from '../../langRules';
 	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
@@ -37,7 +36,7 @@
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
 	import { labelOf } from '../summary';
-	import { strengthWords, widgetText, type WidgetKey } from '../text';
+	import { dayWord, strengthWords, widgetText, type WidgetKey } from '../text';
 	import Glyph from './Glyph.svelte';
 
 	let {
@@ -79,15 +78,15 @@
 	);
 	const warningWords = $derived(pillWords(lang, vigilance));
 	const quiet = $derived(
-		vigilance.state === 'none' || vigilance.state === 'unplaced'
+		vigilance.state === 'none'
 			? tx('quiet')
 			: vigilance.state === 'nosource'
 				? tx('vigilanceNoSource')
-				: vigilance.state === 'failed'
+				: vigilance.state === 'failed' || vigilance.state === 'unplaced'
 					? tx('vigilanceFailed')
 					: tx('vigilanceLoading')
 	);
-	const calm = $derived(vigilance.state === 'none' || vigilance.state === 'unplaced');
+	const calm = $derived(vigilance.state === 'none');
 
 	// --- the rain of the hour: the card's rule, unless the reading is too old to say it ---
 	const read = $derived(rainView(w, now));
@@ -119,19 +118,6 @@
 							? tx('snowLight')
 							: tx(soon?.key === 'towns.snowIn' ? 'snowSoon' : 'rainSoon', { n: soon?.minutes ?? first })
 	);
-	/** `demain `, `samedi `… before an hour that is not today, at the place (the card's dayWord). */
-	const dayWord = (ts: number) => {
-		const day = (t: number) => Math.floor((t + offset) / 86400);
-		const d = day(ts) - day(now);
-		if (d <= 0) return '';
-		if (d === 1) return `${tx('tomorrow')} `;
-		if (d === 2) return `${tx('dayAfter')} `;
-		const word = new Intl.DateTimeFormat(LOCALE[lang], {
-			weekday: 'long',
-			timeZone: 'UTC'
-		}).format((ts + offset) * 1000);
-		return `${inSentence(lang, word)} `;
-	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';
 		if (note.kind === 'strength') return strengthWords(lang, note);
@@ -144,7 +130,7 @@
 				? 'nextRain'
 				: 'dryUntil';
 		return tx(key, {
-			d: dayWord(at),
+			d: dayWord(lang, at, now, offset),
 			t: hourLabel(lang, at, offset)
 		});
 	});

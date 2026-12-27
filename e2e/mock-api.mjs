@@ -136,9 +136,11 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
-// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one. A
+// place of a public list is asked at its own position; its tide was recorded at the nearest node of 0.05 degree.
 function tideKey(q) {
-	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const node = (name) => Math.round(Number(q.get(name)) * 20) / 20;
+	const at = `?lat=${node('lat')}&lon=${node('lon')}`;
 	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
 	return index[`/v1/tides${from}`] ? from : at;
 }
@@ -1079,12 +1081,12 @@ const answer = (req, res) => {
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
 				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
-	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
+	// The cell beside Hossegor and that of Gourette on 27 December 2026, or their node of a kept place (places no other test asks for): the two days compared, the normals and the days a station
 	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
 	const analysed = Object.values(read('analysis.json')).find(
 		({ at }) =>
-			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.01 &&
-			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.01
+			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.015 &&
+			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.015
 	);
 	if (url.pathname === '/v1/climate/recent' || (analysed && url.pathname === '/v1/climate/normals')) {
 		res.writeHead(200, { 'content-type': 'application/json' });

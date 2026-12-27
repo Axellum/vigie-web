@@ -296,13 +296,13 @@
 	"Orange coastal warning": {
 		"de": "7efbffa7",
 		"es": "771748c6",
-		"it": "35c49540",
+		"it": "79846534",
 		"nl": "68b08e9b"
 	},
 	"Orange warning": {
 		"de": "a11c352c",
 		"es": "dc1b53d0",
-		"it": "8b6f4424",
+		"it": "0dd15601",
 		"nl": "ede8fe98"
 	},
 	"Places followed in this browser only, without an account: they are not sent to the site.": {
@@ -326,25 +326,25 @@
 	"Quiet hours: from 22:00 to 07:00, red alerts only; an orange warning still in force is sent at 07:00": {
 		"de": "9f14836f",
 		"es": "8549502f",
-		"it": "1da2218d",
+		"it": "78563c4a",
 		"nl": "94a51b1a"
 	},
 	"Red": {
 		"de": "2207deb6",
 		"es": "7069e90c",
-		"it": "4b3b8535",
+		"it": "2777dc77",
 		"nl": "8ceda966"
 	},
 	"Red coastal warning": {
 		"de": "54764037",
 		"es": "24044217",
-		"it": "c8d8ac17",
+		"it": "5ca2d71d",
 		"nl": "87a4026e"
 	},
 	"Red warning": {
 		"de": "b964fbce",
 		"es": "b9735255",
-		"it": "867514d3",
+		"it": "dfe17e9b",
 		"nl": "31af3a2a"
 	},
 	"Reinforced alert": {
@@ -380,7 +380,7 @@
 	"Show or hide the {level} level": {
 		"de": "06b4c6b0",
 		"es": "d2341aa6",
-		"it": "002242d0",
+		"it": "06742aff",
 		"nl": "5894b9e0"
 	},
 	"Straight-line, not routed; opening state and guardianship are not verified.": {
@@ -426,10 +426,10 @@
 		"nl": "6ce00571"
 	},
 	"The swell is Météo-France's MFWAM wave model on its grid of about 8 km, computed every 3 hours (Open-Meteo gives it every hour): it does not see the sandbanks, the reefs, the jetties or nearshore wave refraction, and the waves on the beach can be much smaller or larger. `open_water_sectors` and `swell_sheltered` are straight-line geometric visibility over 20 km against OpenStreetMap coastlines and breakwaters, not a wave-refraction model. `bottom` comes from SHOM's 1/50 000 seafloor survey (where mapped, not for navigation). The wind is a forecast at 10 m. The tide is computed from a global model and can be an hour late or more inside a bay. The facing of a spot is worked out from the OpenStreetMap coastline. The rating is Vigie's own rule: a few thresholds, given in `rules`; it knows neither the spot nor the surfer.": {
-		"de": "c144c5b8",
-		"es": "fdea9f72",
-		"it": "96d1c458",
-		"nl": "89d6e47f"
+		"de": "a8c0f2d7",
+		"es": "d75b133d",
+		"it": "dde4c612",
+		"nl": "ad01c686"
 	},
 	"The values come from forecast models for the chosen place, not from measures on the spot. The screen does not replace the official warnings and says so at the bottom.": {
 		"de": "1deffb7b",
@@ -530,13 +530,13 @@
 	"Yellow": {
 		"de": "5fa3188c",
 		"es": "8a7ae3ac",
-		"it": "464dabe2",
+		"it": "7c088aee",
 		"nl": "7e80575c"
 	},
 	"Yellow warning": {
 		"de": "1baae7e6",
 		"es": "67515930",
-		"it": "d44bc1ca",
+		"it": "9570a730",
 		"nl": "9460334e"
 	},
 	"Your data": {
@@ -590,13 +590,13 @@
 	"orange warning": {
 		"de": "a11c352c",
 		"es": "8ff6a227",
-		"it": "fb7e044a",
+		"it": "8ac18b8b",
 		"nl": "14e2c81d"
 	},
 	"red warning": {
 		"de": "b964fbce",
 		"es": "aca6da49",
-		"it": "fff924a4",
+		"it": "4493c279",
 		"nl": "408716f8"
 	},
 	"very high": {
@@ -614,7 +614,7 @@
 	"yellow warning": {
 		"de": "1baae7e6",
 		"es": "7ed12a72",
-		"it": "f99277c7",
+		"it": "ccd576b4",
 		"nl": "994f1604"
 	},
 	"{level} gases": {
@@ -650,31 +650,31 @@
 	"{level} warning": {
 		"de": "03dca3ff",
 		"es": "495948ca",
-		"it": "237ff81f",
+		"it": "23fd85e2",
 		"nl": "78d08368"
 	},
 	"{level} warning, {until}.": {
 		"de": "c4896fe9",
 		"es": "e3f6927d",
-		"it": "064c1bba",
+		"it": "fa88d30e",
 		"nl": "82f5a64f"
 	},
 	"{level} warning.": {
 		"de": "23a6cd10",
 		"es": "d37a86f7",
-		"it": "3343d267",
+		"it": "3069ae25",
 		"nl": "99c4fde1"
 	},
 	"{level} warning: {what}, {until}.": {
 		"de": "bc10337c",
 		"es": "f5e8164f",
-		"it": "3f3956c4",
+		"it": "5edc0bbb",
 		"nl": "062600f1"
 	},
 	"{level} warning: {what}.": {
 		"de": "6a4f7ff8",
 		"es": "a1aada4b",
-		"it": "32ea5693",
+		"it": "7628d916",
 		"nl": "23f8590d"
 	},
 	"{name}: {level} gases, {n} sensors": {
@@ -684,9 +684,9 @@
 		"nl": "7b3ffb92"
 	},
 	"{name}: {level} gases, {value} ppm of H2S at most, {n} sensors": {
-		"de": "051ffcdc",
-		"es": "9b45d434",
-		"it": "c4b4d9b4",
-		"nl": "43752e92"
+		"de": "2998cd10",
+		"es": "0c4bd018",
+		"it": "1a209177",
+		"nl": "84822ed1"
 	}
 }

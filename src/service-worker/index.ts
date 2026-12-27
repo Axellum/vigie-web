@@ -2,13 +2,17 @@
 // at once: at its install the files every page needs, and the others (the card of the widgets, the WOFF fonts, what a page
 // imports on demand such as the detailed borders of a place) once a page asks for them (precachePlan in src/lib/swCache.ts).
 // Pages come from the network first (an alert site must not show old alerts as current), with the last copy in
-// the same language as a fallback; data is served from its copy only as long as its own Cache-Control allows. How each
-// request is answered is decided in src/lib/swRoutes.ts, where it is tested.
+// the same language as a fallback, else a page of the worker's own that says there is no network (src/lib/offlinePage.ts);
+// data is served from its copy only as long as its own Cache-Control allows. How each request is answered is decided in
+// src/lib/swRoutes.ts, where it is tested.
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self as sw } from '$app/service-worker';
 import { firstUse as builtFirstUse } from 'virtual:vigie-first-use';
-import { asLang, OTHER_LANGS, setOpenLangs, type Lang } from '#lib/i18n.js';
+import { words } from 'virtual:vigie-offline-words';
+import { asLang, langFromHeader, OTHER_LANGS, setOpenLangs, type Lang } from '#lib/i18n.js';
+import { offlineResponse } from '#lib/offlinePage.js';
+import { VIEWS, type ViewId } from '#lib/siteNav.js';
 import {
 	fromKeptCopy,
 	MAX_IMAGES,
@@ -21,18 +25,21 @@ import {
 	answerImage,
 	answerNetworkFirst,
 	cacheNames,
+	type CopyMessage,
 	copyKey,
 	cachesToDelete,
 	dataStrategy,
 	freshPageRequest,
 	KEPT_AT,
+	isPrivatePath,
 	langOf,
 	pageLangsOf,
 	MAX_BASEMAP,
 	MAX_DATA,
 	MAX_PAGES,
 	mayKeep,
-	routeOf
+	routeOf,
+	wantsOfflinePage
 } from '#lib/swRoutes.js';
 
 const NAMES = cacheNames(version);
@@ -141,6 +148,45 @@ async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promi
 	return lang ? (await caches.open(NAMES.data(lang))).match(request, { ignoreVary: true }) : undefined;
 }
 
+/** Tells a page that the data it asked for another page is a copy: the page says so once it shows it (src/routes/+layout.svelte). */
+function tellCopy(event: FetchEvent, url: URL): void {
+	if (!url.pathname.endsWith('/__data.json')) return;
+	const message: CopyMessage = { vigieCopyOf: url.pathname.slice(0, -'/__data.json'.length) || '/' };
+	event.waitUntil(sw.clients.get(event.clientId).then((client) => client?.postMessage(message)));
+}
+
+/**
+ * The worker's own page, when neither the network nor a copy answers a page (`wantsOfflinePage`): it says so in the language of
+ * the visit and leads to the views of the site this browser kept. It holds nothing that was read, and is never kept itself.
+ */
+async function offline(event: FetchEvent, url: URL): Promise<Response> {
+	if (!wantsOfflinePage(event.request, url.pathname)) return Response.error();
+	const seen = await readLang().catch(() => null);
+	// A language the site may not offer (`?lang=de`) gives way to the one it last answered in.
+	const lang =
+		pageLangsOf(url, seen).at(-1) ??
+		langFromHeader(sw.navigator.languages.filter((tag) => /^(fr|en)\b/i.test(tag)).join(','));
+	const isKept = async (address: string) => {
+		const target = new URL(address, sw.location.origin);
+		if (target.origin !== sw.location.origin || isPrivatePath(target.pathname)) return false;
+		return (await copyOf(event.request, target, 'pages').catch(() => undefined)) !== undefined;
+	};
+	const views: ViewId[] = [];
+	for (const { id, href } of VIEWS) if (await isKept(href)) views.push(id);
+	// The page the visitor comes from, unless it is one of these views or this very page.
+	const from = event.request.referrer;
+	const isView = (address: string) => VIEWS.some((v) => v.href === new URL(address).pathname);
+	const back = from !== '' && from !== url.href && !isView(from) && (await isKept(from));
+	return offlineResponse({
+		lang,
+		words: words[lang],
+		views,
+		back,
+		online: sw.navigator.onLine,
+		assets: ASSETS
+	});
+}
+
 /**
  * The network first; its answer kept in the language it is in; the copy in the visit's language without a network, or for
  * a page while the front answers 502 or 504 if that copy is less than five minutes old (`answerNetworkFirst`).
@@ -155,7 +201,9 @@ function networkFirst(event: FetchEvent, url: URL, kind: 'pages' | 'data'): Prom
 		keep: (lang, response) =>
 			kind === 'pages'
 				? keep(event, NAMES.pages(lang), copyKey(url), response, MAX_PAGES)
-				: keep(event, NAMES.data(lang), event.request, response, MAX_DATA)
+				: keep(event, NAMES.data(lang), event.request, response, MAX_DATA),
+		copyShown: () => tellCopy(event, url),
+		otherwise: () => offline(event, url)
 	});
 }
 
@@ -270,7 +318,8 @@ sw.addEventListener('fetch', (event) => {
 	if (route === 'skip') {
 		// A page that is not kept (an account) still gets the answer the browser asked for while the worker started. A form
 		// sent (a POST) is left to the browser, as before.
-		if (request.mode === 'navigate' && request.method === 'GET') event.respondWith(network(event));
+		if (request.mode === 'navigate' && request.method === 'GET')
+			event.respondWith(network(event).catch(() => offline(event, url)));
 		return;
 	}
 	if (route === 'shell') {

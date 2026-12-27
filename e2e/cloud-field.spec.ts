@@ -76,7 +76,7 @@ test('the clouds on the home map: a row of the weather family, at the moment of 
 	await ruler.focus();
 	await page.keyboard.press('End');
 	await openLayers(page, 'Météo');
-	await expect(page.getByTestId('cloud-hour')).toHaveText('Pas de nuages prévus pour cette heure.');
+	await expect(page.getByTestId('cloud-hour')).toHaveText('Pas de prévision de nuages pour cette heure.');
 	await closeLayers(page);
 	await ruler.focus();
 	await page.keyboard.press('Home');

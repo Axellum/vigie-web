@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +51,7 @@ import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.PointNow
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -61,11 +65,17 @@ private const val W = 316f
 
 /** The view; [figures] draws what the station gives of the month, shown when the reader unfolds it. */
 @Composable
-internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, recentFailed: Boolean, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
+internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, recentFailed: Boolean, announced: Map<String, Double>, here: Boolean, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     AnalysisBoard.twoDays(point, now)?.let { c ->
       val d = AnalysisBoard.days(c)
       Tile(Lang.pick("Aujourd’hui et hier", "Today and yesterday"), d.said, AnalysisBoard.daysNote(), pal) { DaysDrawing(d, pal) }
+    }
+    val judged = Lang.pick("Et hier, Vigie avait raison ?", "And yesterday, was Vigie right?")
+    when (val week = recent?.let { AnalysisBoard.wasRight(it, announced, point, now, here) }) {
+      is AnalysisBoard.Week -> Tile(judged, week.said, week.note, pal) { WeekDrawing(week, pal) }
+      is AnalysisBoard.NoWeek -> Tile(judged, if (week.yet) Lang.pick("Pas encore de réponse", "No answer yet") else Lang.pick("Pas de réponse ici", "No answer here"), week.why, pal) {}
+      null -> if (recentFailed) Tile(judged, null, Lang.pick("Les mesures des derniers jours n’ont pas pu être lues.", "The measures of the last days could not be read."), pal) {}
     }
     normals?.let { AnalysisBoard.season(it, point, now) }?.let { s ->
       Tile(Lang.pick("Pour la saison", "For the season"), s.said, s.note, pal) { SeasonDrawing(s, pal) }
@@ -157,6 +167,60 @@ private fun DaysDrawing(d: AnalysisBoard.Days, pal: BoardPalette) {
     mark(d.yesterdayC, d.yesterdayAt, !d.warmer, pal.t3, words.second)
     mark(d.todayC, d.todayAt, d.warmer, pal.orange, words.first)
     hours.forEach { (h, text) -> textAt(m, text, x(h), 146f, 13f, pal.t3, FontWeight.Medium, align = 0) }
+  }
+}
+
+@Composable
+private fun WeekDrawing(w: AnalysisBoard.Week, pal: BoardPalette) {
+  val m = rememberTextMeasurer()
+  val known = w.days.filter { it.right != null }.flatMap { listOf(it.announcedC!!, it.measuredC!!) }
+  val middle = (known.min() + known.max()) / 2
+  // Six degrees high at least: two degrees never look like a gulf.
+  val half = max(3.0, known.max() - middle)
+  fun y(c: Double) = (33 + (middle - c) / half * 23).toFloat()
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Drawing(118f, w.drawn) {
+      val k = density
+      w.days.forEachIndexed { i, d ->
+        val x = (i + 0.5f) * W / w.days.size
+        if (d.right == null) textAt(m, "?", x, 88f, 13f, pal.t3, FontWeight.Medium, align = 0)
+        else {
+          val (told, seen) = y(d.announcedC!!) to y(d.measuredC!!)
+          drawLine(pal.rule, Offset(x * k, 2 * k), Offset(x * k, 64 * k), 1.5f * k)
+          drawLine(pal.t3, Offset(x * k, told * k), Offset(x * k, seen * k), 2.5f * k)
+          drawCircle(pal.orange, 5.5f * k, Offset(x * k, seen * k))
+          drawCircle(pal.text, (if (abs(told - seen) < 2) 9f else 5.5f) * k, Offset(x * k, told * k), style = Stroke(2.5f * k))
+          val ink = if (d.right) pal.accent else pal.t3
+          val line = Stroke(1.8f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
+          drawCircle(ink, 9 * k, Offset(x * k, 84 * k), style = line)
+          val sign = Path()
+          if (d.right) {
+            sign.moveTo((x - 4) * k, 84.5f * k)
+            sign.lineTo((x - 1.2f) * k, 87.5f * k)
+            sign.lineTo((x + 4.2f) * k, 81 * k)
+          } else {
+            sign.moveTo((x - 3.2f) * k, 80.8f * k)
+            sign.lineTo((x + 3.2f) * k, 87.2f * k)
+            sign.moveTo((x + 3.2f) * k, 80.8f * k)
+            sign.lineTo((x - 3.2f) * k, 87.2f * k)
+          }
+          drawPath(sign, ink, style = line)
+        }
+        textAt(m, d.name, x, 112f, 13f, pal.t3, FontWeight.Medium, align = 0)
+      }
+    }
+    Column {
+      Legend(Lang.pick("prévu la veille", "forecast the day before"), pal.text, false, pal)
+      Legend(Lang.pick("mesuré", "measured"), pal.orange, true, pal)
+    }
+  }
+}
+
+@Composable
+private fun Legend(text: String, colour: Color, full: Boolean, pal: BoardPalette) {
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Canvas(Modifier.size(12.dp)) { if (full) drawCircle(colour) else drawCircle(colour, size.minDimension / 2 - 1.25.dp.toPx(), style = Stroke(2.5.dp.toPx())) }
+    Text(text, color = pal.t2, fontSize = fs(14f), fontWeight = FontWeight.Medium)
   }
 }
 

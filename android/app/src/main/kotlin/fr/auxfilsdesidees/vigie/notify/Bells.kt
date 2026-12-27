@@ -465,8 +465,8 @@ sealed interface BellState {
   /** The server has [count] places of this phone with a bell; [rain] says what became of the rain alerts. */
   data class On(val count: Int, val rain: RainSync = RainSync.None) : BellState
 
-  /** It could not be told; the app tries again later. */
-  data class Failed(val message: String) : BellState
+  /** It could not be told; the app tries again later. [full]: the server asks to be left alone for a while (429, 503). */
+  data class Failed(val message: String, val full: Boolean = false) : BellState
 }
 
 /** The rain alerts after a sync: the bells never wait for them, nor fail with them. */

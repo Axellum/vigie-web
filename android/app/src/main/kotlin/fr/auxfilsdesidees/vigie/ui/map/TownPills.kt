@@ -157,7 +157,8 @@ internal object TownPicker {
   /**
    * The pills, the first to come in first, as GeoJSON: each one's picture, its town (to open its sheet when touched) and the class of
    * its order. Of two that touch, MapLibre keeps the lowest class and, in a class, the last it was given in a tile: so they are written
-   * backwards.
+   * backwards. A followed place ([KeptPills]) has its key, and with it, at the point of the town of its name, the empty picture
+   * [NOTHING], which keeps the base map from writing that name again.
    */
   fun features(pills: List<TownPill>): String =
     JsonObject(
@@ -165,31 +166,42 @@ internal object TownPicker {
           "type" to JsonPrimitive("FeatureCollection"),
           "features" to
             JsonArray(
-              pills.asReversed().map { p ->
-                JsonObject(
-                  mapOf(
-                    "type" to JsonPrimitive("Feature"),
-                    "geometry" to JsonObject(mapOf("type" to JsonPrimitive("Point"), "coordinates" to JsonArray(listOf(JsonPrimitive(p.town.lon), JsonPrimitive(p.town.lat))))),
-                    "properties" to
-                      JsonObject(
-                        mapOf(
-                          "id" to JsonPrimitive(p.town.id),
-                          "name" to JsonPrimitive(p.town.name),
-                          "lat" to JsonPrimitive(p.town.lat),
-                          "lon" to JsonPrimitive(p.town.lon),
-                          "class" to JsonPrimitive((p.town.order / ORDER_CLASS).toInt()),
-                          "kind" to JsonPrimitive(p.town.kind.wire),
-                          "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
-                          "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark)),
-                        )
-                      ),
-                  )
+              pills.asReversed().flatMap { p ->
+                val hidden = p.town.hides?.let { (lat, lon) -> feature(lat, lon, mapOf("own" to JsonPrimitive(true), "image" to JsonPrimitive(NOTHING))) }
+                listOfNotNull(
+                  hidden,
+                  feature(
+                    p.town.lat,
+                    p.town.lon,
+                    mapOf(
+                      "id" to JsonPrimitive(p.town.id),
+                      "name" to JsonPrimitive(p.town.name),
+                      "lat" to JsonPrimitive(p.town.lat),
+                      "lon" to JsonPrimitive(p.town.lon),
+                      "class" to JsonPrimitive((p.town.order / ORDER_CLASS).toInt()),
+                      "kind" to JsonPrimitive(p.town.kind.wire),
+                      "placeId" to JsonPrimitive(p.town.placeId.orEmpty()),
+                      "image" to JsonPrimitive(TownWeather.pillKey(p.reading, p.town.name, p.town.kind, p.mark, p.town.kept != null)),
+                    ) + (p.town.kept?.let { mapOf("own" to JsonPrimitive(true), "key" to JsonPrimitive(it)) } ?: emptyMap()),
+                  ),
                 )
               }
             ),
         )
       )
       .toString()
+
+  /** The name of the empty picture that takes the room of a name of the base map. */
+  const val NOTHING = "vigie-nothing"
+
+  private fun feature(lat: Double, lon: Double, properties: Map<String, JsonPrimitive>) =
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive("Feature"),
+        "geometry" to JsonObject(mapOf("type" to JsonPrimitive("Point"), "coordinates" to JsonArray(listOf(JsonPrimitive(lon), JsonPrimitive(lat))))),
+        "properties" to JsonObject(properties),
+      )
+    )
 
   private fun value(f: Feature, key: String): Any? {
     val v = f.getProperty(key) ?: return null
@@ -227,6 +239,8 @@ internal object TownPillArt {
   private const val MARGIN = 3f
   private const val PILL = 28f
   private const val NAME = 13f
+  /** How far the star of a followed place stands out of its pill, dp. */
+  private const val STAR_OUT = 6f
 
   /** How far under the point the picture's bottom is, dp: the site's offset, and the margin. */
   const val OFFSET = TownPicker.POINT_FROM_BOTTOM + MARGIN
@@ -268,7 +282,10 @@ internal object TownPillArt {
     val name = TextUtils.ellipsize(town.name, namePaint, 140 * d, TextUtils.TruncateAt.END).toString()
     val nameW = namePaint.measureText(name)
     val m = MARGIN * d
-    val height = ceil((PILL + 1 + NAME) * d + 2 * m).toInt()
+    val kept = town.kept != null
+    // The star of a followed place stands out of the corner of the pill: room for it above, and as much on both sides.
+    val out = if (kept) STAR_OUT * d else 0f
+    val height = ceil((PILL + 1 + NAME) * d + 2 * m + out).toInt()
     if (r == null) return blank(nameW + 2 * m, height, densityDpi).also { name(Canvas(it), name, nameW, namePaint, it.width, d) }
     val temp = paint(15f * d, Typeface.DEFAULT_BOLD, P.temperature(r.temp).toArgb())
     val tempText = Units.deg(r.temp)
@@ -283,9 +300,11 @@ internal object TownPillArt {
     low?.let { (p, s) -> pillW += 3 * d + p.measureText(s) }
     rain?.let { (p, s) -> pillW += part + p.measureText(s) }
     wind?.let { (p, s) -> pillW += part + p.measureText(s) }
-    val bitmap = blank(max(pillW, nameW) + 2 * m, height, densityDpi)
+    if (kept) pillW += 3 * d
+    val bitmap = blank(max(pillW + 2 * out, nameW) + 2 * m, height, densityDpi)
     val width = bitmap.width
     val canvas = Canvas(bitmap)
+    canvas.translate(0f, out)
     val left = (width - pillW) / 2
     val top = m
     val pill = RectF(left + d / 2, top + d / 2, left + pillW - d / 2, top + PILL * d - d / 2)
@@ -313,6 +332,7 @@ internal object TownPillArt {
       write(canvas, s, p, x + 11 * d, cy)
     }
     name(canvas, name, nameW, namePaint, width, d)
+    if (kept) Marks.badge(canvas, pill.right - 2.5f * d, pill.top + 1.5f * d, 9.5f * d, d)
     return bitmap
   }
 

@@ -64,8 +64,9 @@ import { spotsAround, type SurfOverview } from './surf';
 import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
+import { keepForecast } from './forecastKept';
 import type { WindMap } from './wind';
-import { nearestMeasuredFromWindMap } from './weatherCharts';
+import { localDayKey, nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
 import {
 	asOfClock,
@@ -174,7 +175,7 @@ export class PlaceState {
 	readonly unplaced = $derived(
 		[...this.results.entries()]
 			.filter(([cc, r]) => cc === this.country && r.unplaced.length > 0)
-			.map(([cc, r]) => ({ cc, n: r.unplaced.length }))
+			.map(([cc, r]) => ({ cc, n: r.unplaced.length, level: maxLevel(r.unplaced.map((w) => w.level)) }))
 	);
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
@@ -656,6 +657,16 @@ export class PlaceState {
 				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
 					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
 			});
+		});
+
+		// What is announced for tomorrow at a kept place, kept in this browser: « And yesterday, was Vigie right? » (`forecastKept`).
+		$effect(() => {
+			const { cell, w } = this;
+			// The answer of this very place, not that of the one just left.
+			if (this.weather?.key !== this.weatherKey) return;
+			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null || !w.generated) return;
+			// The day of the answer, by the server's clock: a wrong clock here, or an old copy, never makes today's forecast the day before's.
+			keepForecast(cell, w.elevationM, localDayKey(w.generated, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {

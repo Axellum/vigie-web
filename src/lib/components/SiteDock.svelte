@@ -5,6 +5,7 @@
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { parsePlace } from '#lib/near.js';
 	import { KEEPS_PLACE, MENU, menuCurrent, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
+	import { VIEW_ICONS } from '#lib/viewIcons.js';
 
 	let { lang, accounts }: { lang: Lang; accounts: boolean } = $props();
 	const tr = $derived(translator(lang));
@@ -87,23 +88,7 @@
 		stroke="currentColor"
 		stroke-width="1.9"
 	>
-		{#if id === 'home'}
-			<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" stroke-linejoin="round" />
-		{:else if id === 'map'}
-			<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z" stroke-linejoin="round" />
-			<path d="M9 4v13.5M15 6.5V20" />
-		{:else if id === 'sea'}
-			<path
-				d="M3 9c3-2 6 2 9 0s6 2 9 0M3 14c3-2 6 2 9 0s6 2 9 0M3 19c3-2 6 2 9 0s6 2 9 0"
-				stroke-linecap="round"
-			/>
-		{:else if id === 'mountain'}
-			<path d="M2.5 19.5 9 8l3.6 6.2L15 10.5l6.5 9Z" stroke-linejoin="round" />
-			<path d="m7.2 11.2 1.8 1.3 1.6-1.4" stroke-linejoin="round" stroke-linecap="round" />
-		{:else}
-			<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11Z" stroke-linejoin="round" />
-			<circle cx="12" cy="10" r="2.4" />
-		{/if}
+		{@html VIEW_ICONS[id]}
 	</svg>
 {/snippet}
 

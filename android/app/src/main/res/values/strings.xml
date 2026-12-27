@@ -129,6 +129,8 @@
     <string name="search_hint">Ville, village ou station de ski</string>
     <string name="search_short">Deux lettres au moins.</string>
     <string name="search_none">Aucun lieu trouvé.</string>
+    <!-- %1$d: always 2 or more -->
+    <string name="search_hamlets">Voir aussi %1$d hameaux nommés %2$s</string>
     <string name="search_busy">Recherche…</string>
     <string name="locate">Utiliser ma position (à 1 km près)</string>
     <string name="locating">Position en cours…</string>
