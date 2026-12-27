@@ -193,8 +193,8 @@ describe('the days of the bubble of a town', () => {
 	it('write no dash for an unknown temperature', () => {
 		const src = readFileSync(join(process.cwd(), 'src/lib/sea/TownBubble.svelte'), 'utf-8');
 		expect(src).not.toMatch(/['"`]–['"`]/);
-		expect(src.replace(/\s+/g, '')).toContain('{#ifd.tmaxC!=null}<strong>{deg(d.tmaxC)}</strong>{/if}');
-		expect(src.replace(/\s+/g, '')).toContain('{#ifd.tminC!=null}<span>{deg(d.tminC)}</span>{/if}');
+		expect(src.replace(/\s+/g, '')).toContain('{#ifhi!=null}<strong>{deg(hi)}</strong>{/if}');
+		expect(src.replace(/\s+/g, '')).toContain('{#iflo!=null}<span>{deg(lo)}</span>{/if}');
 	});
 });
 

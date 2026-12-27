@@ -35,6 +35,7 @@
 	import type { Card } from '#lib/profiles.js';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import { tideReading } from '#lib/tides.js';
 	import { droughtAvailabilityOf, droughtSummary, droughtText } from '#lib/drought.js';
@@ -336,7 +337,7 @@
 		{#if w.daily.some((d) => d.date > todayAt(w, s.now))}
 			<ul class="days">
 				{#each w.daily.filter((d) => d.date > todayAt(w, s.now)).slice(0, 3) as d (d.date)}
-					{@const temps = [d.tminC, d.tmaxC].filter((t) => t != null).map((t) => `${deg(t)}°`)}
+					{@const temps = [lowOf(d), highOf(d)].filter((t) => t != null).map((t) => `${deg(t)}°`)}
 					{#if temps.length}
 						<li>
 							<span class="muted">{day(d.date)}</span>
