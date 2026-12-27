@@ -248,10 +248,11 @@ class VigieRepository private constructor(
 
     /**
      * Builds the `/v1/point` URL for a kept place snapped to the 0.01° rain grid node with `cell=0.01`
-     * (never sending the raw coordinates, never sending `forecast_grid`).
+     * (never sending the raw coordinates, never sending `forecast_grid`). `device_type=web` adds `medium_hourly`, the steps of
+     * 3 hours from day 3 to day 7 the bar of time reads; `max_hazards` keeps the hazards as many as without that profile.
      */
     internal fun pointUrl(baseUrl: String, place: Place): String =
-      "$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon, stepDeg = RAIN_GRID_DEG)}&cell=0.01&compact=false"
+      "$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon, stepDeg = RAIN_GRID_DEG)}&cell=0.01&compact=false&device_type=web&max_hazards=15"
 
     /** Builds the `/v1/vigilances` URL snapped to the 0.01° grid node (~1 km, never sending raw coordinates). */
     internal fun vigilancesUrl(baseUrl: String, place: Place): String =

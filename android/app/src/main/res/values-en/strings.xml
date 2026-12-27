@@ -60,6 +60,12 @@
     <string name="credits_vigil">Warnings: %1$s, read by the Vigie API.</string>
     <string name="day_open">Open the day</string>
     <string name="details_open">Open the details</string>
+    <!-- The bar of time of the home page. -->
+    <string name="time_label">Time shown on the page</string>
+    <string name="time_play">Run through the hours</string>
+    <string name="time_pause">Stop the hours</string>
+    <string name="time_back">Back to now</string>
+    <string name="time_choose">Show this time on the page</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
     <string name="readout_no_warning">no warning at this hour</string>

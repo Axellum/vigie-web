@@ -42,6 +42,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -105,34 +106,34 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
- * when null. [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
+ * when null. [place]: the place itself, from which the distance of a measured fog is counted; no such line when null. [moment]: the
+ * instant of the bar of time every block follows, the hours and the days moving it in turn: a touch on one chooses it, a second one
+ * opens its page; null (the map, a preview), a board of now.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, moment: HomeMoment? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = look ?: kept
+  val reading = remember(p, now, moment != null) { if (moment != null) HomeReading(p, now) else null }
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(gapDp(8))) {
       l.drawn.forEach { block ->
         key(block) {
           when (block) {
-            HomeBlock.Now ->
-              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NowBlock(p, now, w, pal)
-                place?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
+            HomeBlock.Now -> NowAt(p, now, w, pal, place, moment, reading)
+            HomeBlock.SkyBand -> SkyAt(p, now, w, pal, moment, reading)
+            HomeBlock.RainHour -> RainOfMoment(p, now, w, pal, onRain, rainAlert, moment, reading)
+            HomeBlock.Season -> SeasonAt(p, now, pal, moment)
+            HomeBlock.Hours ->
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (moment != null && reading != null) MomentLine(p, now, w, pal, moment, reading)
+                HoursBlock(p, now, w, pal, l.hours, l, onDay, moment)
               }
-            HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
-            HomeBlock.RainHour -> {
-              val storm = HomeBoard.stormTile(p, now)
-              if (storm != null) StormTileView(storm, HomeBoard.stormRain(p, now), pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
-            }
-            HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
-            HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
             HomeBlock.Days ->
               Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DaysBlock(p, now, w, pal, l.days, l, onDay)
+                DaysBlock(p, now, w, pal, l.days, l, onDay, moment)
                 // The drawn sky starts tomorrow, a day further ([DaysBlock]).
                 HomeBoard.heavyNightLine(p, now, l.daysShown + if (l.days == StripStyle.Sky) 1 else 0)?.let { NightRainLine(it, pal) }
               }
@@ -169,16 +170,25 @@ internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
 /** What a screen reader says a touch on an hour, a day or their title opens. */
 internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
-/** The hours of a strip as things to touch: each opens its day on it. */
-internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
+/**
+ * The hours of a strip as things to touch: each opens its day on it. Tied to the instant of the page ([link]), a touch chooses the
+ * hour first, and one on the hour chosen opens its day. Null: nothing to touch.
+ */
+internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay?, link: StripLink? = null): StripCells? {
+  if (onDay == null && link == null) return null
   val byHour = p.hours.associateBy { it.timeUtc }
-  return StripCells(starts.size, left, width, { Words.hourCell(byHour[starts[it]], starts[it], p.utcOffsetS) }) { onDay(HomeBoard.localDay(starts[it], p.utcOffsetS), starts[it]) }
+  return StripCells(starts.size, left, width, { Words.hourCell(byHour[starts[it]], starts[it], p.utcOffsetS) }, { link?.picks(it) == true }) {
+    if (link?.picks(it) == true) link.pick(it) else onDay?.invoke(HomeBoard.localDay(starts[it], p.utcOffsetS), starts[it])
+  }
 }
 
-/** The days of a strip ([dates], as `2026-11-28`) as things to touch: each opens on its own hour (now for today, noon for the others). */
-internal fun dayCells(p: PointNow, dates: List<String>, cw: Float, onDay: OpenDay): StripCells {
+/** The days of a strip ([dates], as `2026-11-28`) as things to touch: each opens on its own hour (now for today, noon for the others), after a first touch that chooses it as in [hourCells]. */
+internal fun dayCells(p: PointNow, dates: List<String>, cw: Float, onDay: OpenDay?, link: StripLink? = null): StripCells? {
+  if (onDay == null && link == null) return null
   val keys = dates.map { HomeBoard.dayOf(it) ?: 0L }
-  return StripCells.even(dates.size, cw, { i -> Words.dayCell(keys[i], p.days.firstOrNull { it.date == dates[i] }) }) { onDay(keys[it], null) }
+  return StripCells.even(dates.size, cw, { i -> Words.dayCell(keys[i], p.days.firstOrNull { it.date == dates[i] }) }, { link?.picks(it) == true }) {
+    if (link?.picks(it) == true) link.pick(it) else onDay?.invoke(keys[it], null)
+  }
 }
 
 /** A size in the card's px, as text that ignores the phone's font scale. */
@@ -200,10 +210,11 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
 
 /**
  * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
- * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC.
+ * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. [moment]: the
+ * instant of the bar of time, which the clock then shows, in the yellow of the bar.
  */
 @Composable
-internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
+internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, moment: HomeMoment? = null) {
   val pal = BoardPalette.current
   val now by
     produceState(System.currentTimeMillis() / 1000) {
@@ -213,7 +224,8 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
         value = System.currentTimeMillis() / 1000
       }
     }
-  val c = HomeBoard.clock(now, offsetS)
+  val at = moment?.at(now)
+  val c = HomeBoard.clock(at ?: now, offsetS)
   val sup = fs(14f * 0.62f)
   // « 1er décembre », « December 1 » (the card's `clockTop`).
   val words = HomeBoard.clockDate(c)
@@ -225,7 +237,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
       c.time,
-      color = pal.text,
+      color = if (at == null) pal.text else pal.yellow,
       style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
       maxLines = 1,
     )
@@ -244,9 +256,8 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
  * the card's `homeNow`.
  */
 @Composable
-private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+internal fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges: List<HomeBoard.Gauge>) {
   val m = HomeBoard.now(p, now)
-  val gauges = HomeBoard.gauges(p, now)
   if (w < 448) {
     val tiny = w < 308
     val col = if (tiny) 90f else (w * 0.32f).roundToInt().coerceIn(100, 128).toFloat()
@@ -328,7 +339,7 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
     modifier
       .height((if (small) 36 else 38).dp)
       .background(col.copy(alpha = 0.08f), shape)
-      .border(1.dp, col.copy(alpha = 0.4f), shape)
+      .then(if (g.level.isNaN()) Modifier.dashedBorder(1.dp, col.copy(alpha = 0.4f), 12.dp) else Modifier.border(1.dp, col.copy(alpha = 0.4f), shape))
       .padding(horizontal = (if (mini) 3 else if (small) 4 else 5).dp, vertical = 3.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(gap),
@@ -366,6 +377,11 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
 private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette) {
   fun sz(n: Int) = (n * z).roundToInt().toFloat()
   val measurer = rememberTextMeasurer()
+  // No value at the instant shown: the room of the drawing stays, empty.
+  if (g.level.isNaN()) {
+    Box(Modifier.width(sz(28).dp))
+    return
+  }
   when (g.kind) {
     HomeBoard.GaugeKind.Wind -> sz(28).let { s ->
       // Where the wind comes from, for a screen reader, when the words beside the dial leave it to the dial.
@@ -477,7 +493,7 @@ private fun DrawScope.airRing(pal: BoardPalette, s: Float, i: Int) {
  * place's position.
  */
 @Composable
-private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalette) {
+internal fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalette) {
   val day = remember(p, now / 60) { HomeBoard.sunDay(p, now) } ?: return
   val yesterday = remember(p, now / 3600) { HomeBoard.sunDay(p, now, 1) }
   val moon = remember(now / 600) { HomeBoard.moonPhase(now) }
@@ -602,7 +618,7 @@ private fun DrawScope.moonDisc(pal: BoardPalette, s: Float, mo: HomeBoard.Moon, 
  * 00:00 to 01:00 » in English, on a 360 dp phone) goes on two and the tile grows, as on the rain tile, rather than losing its hour.
  */
 @Composable
-private fun StormTileView(t: HomeBoard.StormTile, rain: String?, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
+internal fun StormTileView(t: HomeBoard.StormTile, rain: String?, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
   val col = if (t.rank >= 3) pal.orange else pal.yellow
   val shape = RoundedCornerShape(12.dp)
   Row(
@@ -632,10 +648,10 @@ private fun StormTileView(t: HomeBoard.StormTile, rain: String?, pal: BoardPalet
  * rain of AROME-PI within its six hours, a bar per quarter hour. A title too long for one line (« Pas de pluie dans la
  * demi-heure » in the Antilles, on a phone) goes on two and the tile grows, rather than being cut; a title that fits keeps the
  * tile at 56 dp. The vertical margin belongs to the text alone: the bars and their hours already fill the 56 dp, and a margin
- * around them grew every tile with hours from 56 to 67 dp on a phone.
+ * around them grew every tile with hours from 56 to 67 dp on a phone. [chosen]: the bar of the instant of the page, in yellow.
  */
 @Composable
-private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?) {
+internal fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onClick: (() -> Unit)?, alert: (@Composable () -> Unit)?, chosen: Int = -1) {
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
@@ -670,8 +686,8 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
             }
           }
         Row(Modifier.fillMaxWidth().height(30.dp).then(band), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (t.bars.size > 14 || bw <= 130) 2.dp else 4.dp)) {
-          t.bars.forEach { b ->
-            Box(Modifier.weight(1f).height(HomeBoard.tileBar(b.r).dp).background(if (b.r > 0) pal.rainOf(b.r) else pal.hollow, RoundedCornerShape(3.dp)))
+          t.bars.forEachIndexed { i, b ->
+            Box(Modifier.weight(1f).height(HomeBoard.tileBar(b.r).dp).background(if (i == chosen) pal.yellow else if (b.r > 0) pal.rainOf(b.r) else pal.hollow, RoundedCornerShape(3.dp)))
           }
         }
         // The card's container rule: the middle hour goes under 130 dp, all of them under 80.
@@ -688,16 +704,16 @@ private fun RainTileView(t: HomeBoard.RainTile, w: Float, pal: BoardPalette, onC
 
 // ------------------------------------------------------------------------------------------------------------- season
 
-/** The strongest line of the season (avalanches, drought, pollen), « +n » for the others. */
+/** The strongest line of the season (avalanches, drought, pollen), « +n » for the others. [still]: it says now while the page shows another instant. */
 @Composable
-private fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette) {
+internal fun SeasonPillView(s: HomeBoard.SeasonPill, pal: BoardPalette, still: Boolean = false) {
   val col = pal.tone(s.tone)
   val neutral = s.tone == "neutre"
   val shape = RoundedCornerShape(12.dp)
   Row(
     Modifier.fillMaxWidth()
       .background(if (neutral) Color.Transparent else col.copy(alpha = 0.2f), shape)
-      .border(1.5.dp, if (neutral) pal.rule else col.copy(alpha = 0.65f), shape)
+      .then((if (neutral) pal.rule else col.copy(alpha = 0.65f)).let { c -> if (still) Modifier.dashedBorder(1.5.dp, c, 12.dp).alpha(PALE) else Modifier.border(1.5.dp, c, shape) })
       .padding(horizontal = 12.dp, vertical = 7.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),

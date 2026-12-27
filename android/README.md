@@ -91,6 +91,14 @@ The user chooses the places and their spots; two home screen widgets show one of
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
   line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
   nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
+- One bar of time under the Accueil (`ui/board/TimeBar*.kt`; asked for by the author on 27/12/2026): one instant
+  (`HomeMoment`) for the clock, the block of the weather, the sky band, the rain and both strips. Four stretches of the
+  same bar, each finer than the next: 1 h by 5 minutes where PIAF covers it (else 15), 6 h by 15 minutes, 48 h by the hour,
+  then 14 days by 3 hours to the seventh and by 6. The values of an instant are read in `HomeReading.kt`, from the answer
+  already on the phone: its hours, then `medium_hourly`, then the hourly temperature and the day alone. « Maintenant » shows
+  what was measured or analysed and says when; any other instant is written « prévision », its hour in yellow (« peu sûr »
+  past the seventh day). A warning or a season line in force now keeps its words under a dashed outline once the bar is
+  elsewhere, and a value no forecast gives is a dash. The bar comes back to now after ten minutes away.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and

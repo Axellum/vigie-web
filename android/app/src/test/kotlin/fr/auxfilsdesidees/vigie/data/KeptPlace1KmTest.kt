@@ -53,18 +53,18 @@ class KeptPlace1KmTest {
   fun `kept place point URL uses the 0_01 degree grid node with half-to-even rounding and cell=0_01`() {
     val raw = Place("Lorient", 47.7483, -3.3749)
     val url = VigieRepository.pointUrl("https://api.test", raw)
-    assertEquals("https://api.test/v1/point?lat=47.75&lon=-3.37&cell=0.01&compact=false", url)
+    assertEquals("https://api.test/v1/point?lat=47.75&lon=-3.37&cell=0.01&compact=false&device_type=web&max_hazards=15", url)
     assertFalse(url.contains("47.7483"))
     assertFalse(url.contains("-3.3749"))
     assertFalse(url.contains("forecast_grid"))
 
     // Half-to-even rounding (Python round): 47.745 -> 47.74, 47.755 -> 47.76, never -0.00.
     assertEquals(
-      "https://api.test/v1/point?lat=47.74&lon=0.00&cell=0.01&compact=false",
+      "https://api.test/v1/point?lat=47.74&lon=0.00&cell=0.01&compact=false&device_type=web&max_hazards=15",
       VigieRepository.pointUrl("https://api.test", Place("HalfEven", 47.745, -0.004)),
     )
     assertEquals(
-      "https://api.test/v1/point?lat=47.76&lon=0.02&cell=0.01&compact=false",
+      "https://api.test/v1/point?lat=47.76&lon=0.02&cell=0.01&compact=false&device_type=web&max_hazards=15",
       VigieRepository.pointUrl("https://api.test", Place("HalfOdd", 47.755, 0.015)),
     )
   }
@@ -136,7 +136,7 @@ class KeptPlace1KmTest {
     val vm = HomeViewModel(repo, store, bellLink = BellLink({ BellState.Off }, { Result.success(null) }), clock = { nowMs })
     advanceUntilIdle()
     assertEquals(1, pointCalls.size)
-    assertTrue(pointCalls[0].first.contains("lat=47.75&lon=-3.37&cell=0.01&compact=false"))
+    assertTrue(pointCalls[0].first.contains("lat=47.75&lon=-3.37&cell=0.01&compact=false&device_type=web&max_hazards=15"))
 
     // 4 min 50 s later: no reload.
     nowMs += HomeViewModel.RAIN_REFRESH_MS - 10_000L

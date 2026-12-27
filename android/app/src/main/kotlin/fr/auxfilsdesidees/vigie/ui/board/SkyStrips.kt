@@ -651,7 +651,7 @@ private fun DrawScope.shownPart(scroll: ScrollState, w: Float): ClosedFloatingPo
  * the window, redrawn at each frame), then a picture of the rest over them.
  */
 @Composable
-internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: OpenDay? = null) {
+internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: OpenDay? = null, moment: HomeMoment? = null) {
   val tm = rememberTextMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
   var seen by remember { mutableStateOf(true) }
@@ -661,9 +661,10 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
   val lines = remember(h) { listOf(h.clearLine) }
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    SectionHeader(HomeBoard.hoursTitle(h.n, 1, NB), pal, onDay?.let { { it(HomeBoard.localDay(h.now, h.p.utcOffsetS), null) } }) {}
-    val cells = remember(h, onDay) { onDay?.let { hourCells(h.p, h.list.map { s -> s.ts }, h::left, h::width, it) } }
-    ScrollStripBox(w, h.height, cells) { scroll ->
+    val link = remember(h, moment) { moment?.let { m -> StripLink.hours(m, h.now, h.list.map { it.ts }, h::left, h::width) } }
+    SectionHeader(hoursTitle(h.list.map { it.ts }, h.now, h.p.utcOffsetS, link), pal, onDay?.let { { it(HomeBoard.localDay(h.now, h.p.utcOffsetS), null) } }) {}
+    val cells = remember(h, onDay, link) { hourCells(h.p, h.list.map { s -> s.ts }, h::left, h::width, onDay, link) }
+    ScrollStripBox(w, h.height, cells, link) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
           SkyLayer(scroll, w, h.wa, h.height, true) {
@@ -695,7 +696,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
  * the blues of the sky, [tighter] where the title leaves little room, then the strip.
  */
 @Composable
-internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: Boolean, onDay: OpenDay? = null, open: (() -> Unit)? = null) {
+internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: Boolean, onDay: OpenDay? = null, open: (() -> Unit)? = null, moment: HomeMoment? = null) {
   val tm = rememberTextMeasurer()
   val moving = h.look.skyAnimation && !lessMotion() && (h.falls.any { it.isNotEmpty() } || h.flashes.isNotEmpty())
   var seen by remember { mutableStateOf(true) }
@@ -706,8 +707,9 @@ internal fun SkyDaysView(h: SkyDaysPlan, w: Float, pal: BoardPalette, tighter: B
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(HomeBoard.daysTitle(h.n, !(w < 352 || h.curve != null), NB), pal, open) { RainScale(pal, tighter, SKY_RAIN.map { it.second }) }
-    val cells = remember(h, onDay) { onDay?.let { dayCells(h.p, h.list.map { d -> d.date }, h.cw, it) } }
-    ScrollStripBox(w, h.height, cells) { scroll ->
+    val link = remember(h, moment) { dayLink(h.p, h.now, h.list.map { it.date }, h.cw, moment) }
+    val cells = remember(h, onDay, link) { dayCells(h.p, h.list.map { d -> d.date }, h.cw, onDay, link) }
+    ScrollStripBox(w, h.height, cells, link) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {
           SkyLayer(scroll, w, h.wa, h.height, true) { drawSkyUnder(h.sky) }

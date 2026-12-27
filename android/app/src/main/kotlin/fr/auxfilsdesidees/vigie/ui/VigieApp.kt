@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -97,17 +99,22 @@ import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
+import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeClock
+import fr.auxfilsdesidees.vigie.ui.board.HomeMoment
 import fr.auxfilsdesidees.vigie.ui.board.LocalOpenWords
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.OpenDay
 import fr.auxfilsdesidees.vigie.ui.board.PlaceBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
+import fr.auxfilsdesidees.vigie.ui.board.TimeBar
+import fr.auxfilsdesidees.vigie.ui.board.TimeBarView
+import fr.auxfilsdesidees.vigie.ui.board.dashedOver
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -333,6 +340,18 @@ private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDir
 
 @Composable
 private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+  // The instant of the bar of time: kept from a tab and a place to another, and by the page of a day; it runs on the Accueil alone.
+  val moment = rememberSaveable(saver = HomeMoment.saver()) { HomeMoment() }
+  LaunchedEffect(tab) { if (tab != Tab.Home) moment.pause() }
+  // Left for a while, the app comes back to now rather than to an hour chosen earlier.
+  val left = remember { longArrayOf(0L) }
+  LifecycleStartEffect(moment) {
+    if (left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeMoment.KEPT_MS) moment.choose(null)
+    onStopOrDispose {
+      moment.pause()
+      left[0] = SystemClock.elapsedRealtime()
+    }
+  }
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VigieColors.SkyTop, VigieColors.SkyBottom)))) {
     val place = app.choices.currentPlace
     if (place != null) {
@@ -342,7 +361,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
-        Tab.Details -> HomePager(app, viewModel, nearby, tab, onTab, onSettings, onWarnings)
+        Tab.Details -> HomePager(app, viewModel, nearby, tab, moment, onTab, onSettings, onWarnings)
         Tab.Hours ->
           PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
@@ -388,39 +407,51 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
  * Accueil and Détails: one page per followed place, swiped left and right. The pager starts on the place shown last and tells
  * the view model which page settled; it is not restored from a saved state, so a place chosen in the settings wins. Its first
  * settled page is not told: it is only the page the pager was made on, and telling it put back the place shown before when a
- * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »).
+ * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »). At the
+ * bottom of the Accueil, over the pages, the bar of time of the place shown ([TimeBarView]), one for them all.
  */
 @Composable
-private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyViewModel, tab: Tab, moment: HomeMoment, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
   LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { viewModel.select(it) } }
   LaunchedEffect(app.choices.current) { if (pager.currentPage != app.choices.current) pager.scrollToPage(app.choices.current) }
+  val now = rememberWallNowUtc()
+  val read = (places.getOrNull(pager.settledPage)?.let(app::stateOf) as? HomeState.Ready)?.snapshot?.point
+  val timed = read?.takeIf { tab == Tab.Home && TimeBar.available(it, now) }
+  var barHeight by remember { mutableStateOf(0.dp) }
   HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
     val f = places.getOrNull(page)
     if (f != null) {
-      PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
+      PlaceContent(app.stateOf(f), tab, viewModel::refresh, below = if (timed != null) barHeight else 0.dp) {
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =
           if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
-        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey) {
+        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey, moment.takeIf { timed != null }) {
           viewModel.select(page)
           onWarnings()
         }
       }
     }
   }
+  if (timed != null) {
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(horizontal = evenSide() + gapSide(), vertical = 6.dp), contentAlignment = Alignment.BottomCenter) {
+      TimeBarView(timed, now, moment, Modifier.widthIn(max = 900.dp).onSizeChanged { barHeight = with(density) { it.height.toDp() } })
+    }
+  }
 }
 
 /**
  * What was read for a place: a wait, a failure with « Réessayer », or the [content] with « pull to refresh ». The page opens at
- * its top for each [tab]: the rain tile opens the Détails at the top of the card, not in the middle of it.
+ * its top for each [tab]: the rain tile opens the Détails at the top of the card, not in the middle of it. [below]: the room a bar
+ * over the bottom of the page takes, left empty at its end.
  */
 @Composable
-private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, content: @Composable (HomeState.Ready) -> Unit) {
+private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, below: Dp = 0.dp, content: @Composable (HomeState.Ready) -> Unit) {
   when (state) {
     HomeState.Loading -> Centered { CircularProgressIndicator(color = VigieColors.Accent); Text(stringResource(R.string.loading), color = VigieColors.Text2) }
     is HomeState.Failed ->
@@ -428,7 +459,7 @@ private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, cont
         Text(state.message, color = VigieColors.Text, textAlign = TextAlign.Center)
         TextButton(onClick = onRefresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
       }
-    is HomeState.Ready -> Refreshable(state, tab, onRefresh) { content(state) }
+    is HomeState.Ready -> Refreshable(state, tab, below, onRefresh) { content(state) }
   }
 }
 
@@ -458,7 +489,7 @@ internal fun evenSide(): Dp {
 /** The page that scrolls: the system bars are space inside it (the card goes under them as it scrolls), not a frame around. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+private fun Refreshable(state: HomeState.Ready, tab: Tab, below: Dp, onRefresh: () -> Unit, content: @Composable () -> Unit) {
   val scroll = rememberSaveable(tab, saver = ScrollState.Saver) { ScrollState(0) }
   val pull = rememberPullToRefreshState()
   PullToRefreshBox(
@@ -480,7 +511,7 @@ private fun Refreshable(state: HomeState.Ready, tab: Tab, onRefresh: () -> Unit,
       verticalArrangement = Arrangement.spacedBy(gapDp(14)),
     ) {
       CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(8.dp + below))
     }
   }
 }
@@ -514,7 +545,8 @@ private class Dots(val page: Int, val count: Int)
 /**
  * The head of the glass card, on every tab: the place (and its dots on the Accueil), when it was read, a mark for its
  * warnings, the gear; under them, the banner of the warnings in force (Accueil and Détails) and the bar of tabs. The [board]
- * of the Accueil, the Détails and the Mer goes on in the same card; Heures has its own cards under it.
+ * of the Accueil, the Détails and the Mer goes on in the same card; Heures has its own cards under it. [moment]: the instant of the
+ * bar of time, which the clock shows; the warnings stay those in force now, their outline dashed at another instant.
  */
 @Composable
 private fun CardHead(
@@ -525,6 +557,7 @@ private fun CardHead(
   onSettings: () -> Unit,
   onWarnings: () -> Unit,
   clock: Boolean = false,
+  moment: HomeMoment? = null,
   board: (@Composable () -> Unit)? = null,
 ) {
   val snap = state.snapshot
@@ -637,7 +670,7 @@ private fun CardHead(
         HereAge.note(app.hereReadUtc, wallNowUtc, app.locating)?.let { Text(it.text, color = if (it.quiet) VigieColors.Text3 else VigieColors.Warning, style = MaterialTheme.typography.labelMedium) }
       }
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
-      if (clock) HomeClock(p.utcOffsetS)
+      if (clock) HomeClock(p.utcOffsetS, moment = moment)
       val showBanner =
         vigilReport.status == Vigil.Status.Warnings ||
           vigilReport.status == Vigil.Status.LastKnownWarnings ||
@@ -646,7 +679,8 @@ private fun CardHead(
       if (showBanner && (tab == Tab.Home || tab == Tab.Details)) {
         val ref = Vigil.readUtc(snap, vigilNow)
         val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
-        WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onOpen = onWarnings)
+        val away = moment?.at(wallNowUtc) != null
+        Box(if (away) Modifier.dashedOver(BoardPalette.current.grounds.first(), 22.dp) else Modifier) { WarningBanner(vigilReport, vigilNow, p.utcOffsetS, readTime, onOpen = onWarnings) }
       }
       val hazardReport = HazardCoverage.assess(p)
       val showHazardNotice =
@@ -743,7 +777,7 @@ internal fun Credits(text: String) {
  * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
  * journey of « Ici » ([TravelCardView]), above the board. The rain of [place] has the button of its rain alert, on the rain
  * tile (D1) and under the rain of the Détails (D2); its gusts and its hail have their bells in the block by quarter hour
- * of the Détails (G2).
+ * of the Détails (G2). [moment]: the instant of the bar of time the board follows; null without the bar.
  */
 @Composable
 private fun HomeTab(
@@ -754,6 +788,7 @@ private fun HomeTab(
   onTab: (Tab) -> Unit,
   onSettings: () -> Unit,
   journey: (@Composable () -> Unit)?,
+  moment: HomeMoment?,
   onWarnings: () -> Unit,
 ) {
   val snap = state.snapshot
@@ -792,7 +827,7 @@ private fun HomeTab(
       hasDetails -> ({ onTab(Tab.Details) })
       else -> null
     }
-  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
+  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p), moment = moment) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
@@ -821,7 +856,7 @@ private fun HomeTab(
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
-        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place)
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place, moment = moment)
       }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))

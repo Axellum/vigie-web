@@ -40,28 +40,7 @@ object VigieParser {
         )
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
-    val hours =
-      root["hourly"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
-        val t = h["time_utc"].long() ?: return@mapNotNull null
-        HourWeather(
-          timeUtc = t,
-          tempC = h["temp_c"].dbl(),
-          rainMm = h["precipitation_mm"].dbl(),
-          windKmh = h["wind_kmh"].dbl(),
-          gustKmh = h["wind_gust_kmh"].dbl(),
-          windDeg = h["wind_deg"].dbl(),
-          weatherCode = h["weather_code"].int(),
-          isDay = h["is_day"].bool(),
-          rainProbabilityPct = h["precipitation_probability_pct"].dbl(),
-          cloudCoverPct = h["cloud_cover_pct"].dbl(),
-          feelsLikeC = h["feels_like_c"].dbl(),
-          freezingLevelM = h["freezing_level_m"].dbl(),
-          cloudLowPct = h["cloud_low_pct"].dbl(),
-          cloudMidPct = h["cloud_mid_pct"].dbl(),
-          cloudHighPct = h["cloud_high_pct"].dbl(),
-          shortwaveWm2 = h["shortwave_wm2"].dbl(),
-        )
-      }
+    val hours = hoursOf(root["hourly"])
     // A step without a number makes the whole hour unread rather than dry: nothing is claimed without data.
     val nowcast = root["rain_nowcast"].objOrNull()
     val steps = nowcast?.get("mm_per_step").arr().map { it.dbl() }
@@ -147,6 +126,11 @@ object VigieParser {
       weatherAttribution = root["weather_attribution"].str(),
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
+      mediumHours = hoursOf(root["medium_hourly"]).sortedBy { it.timeUtc },
+      airHours =
+        root["air_hourly"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+          (h["time_utc"].long() ?: return@mapNotNull null) to (h["european_aqi"].dbl() ?: return@mapNotNull null)
+        }.toMap(),
       elevationM = coordinates?.get("elevation_m").dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
@@ -194,6 +178,33 @@ object VigieParser {
       hazardsSourcesTotal = root["hazards_sources_total"].int()?.takeIf { it >= 0 },
     )
   }
+
+  /** The hours of `hourly`, or the steps of 3 hours of `medium_hourly`: both have the same fields. */
+  private fun hoursOf(e: JsonElement?): List<HourWeather> =
+    e.arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+      val t = h["time_utc"].long() ?: return@mapNotNull null
+      HourWeather(
+        timeUtc = t,
+        tempC = h["temp_c"].dbl(),
+        rainMm = h["precipitation_mm"].dbl(),
+        windKmh = h["wind_kmh"].dbl(),
+        gustKmh = h["wind_gust_kmh"].dbl(),
+        windDeg = h["wind_deg"].dbl(),
+        weatherCode = h["weather_code"].int(),
+        isDay = h["is_day"].bool(),
+        rainProbabilityPct = h["precipitation_probability_pct"].dbl(),
+        cloudCoverPct = h["cloud_cover_pct"].dbl(),
+        feelsLikeC = h["feels_like_c"].dbl(),
+        freezingLevelM = h["freezing_level_m"].dbl(),
+        cloudLowPct = h["cloud_low_pct"].dbl(),
+        cloudMidPct = h["cloud_mid_pct"].dbl(),
+        cloudHighPct = h["cloud_high_pct"].dbl(),
+        shortwaveWm2 = h["shortwave_wm2"].dbl(),
+        pressureHpa = h["pressure_hpa"].dbl(),
+        dewPointC = h["dew_point_c"].dbl(),
+        uvIndex = h["uv_index"].dbl(),
+      )
+    }
 
   /**
    * The places of an answer of `/v1/points` asked at altitudes (`at=lat,lon,m`, one per height of [asked], in its order; vigie-api

@@ -64,6 +64,12 @@
     <string name="credits_vigil">Vigilances : %1$s, lues par l\'API de Vigie.</string>
     <string name="day_open">Ouvrir la journée</string>
     <string name="details_open">Ouvrir les Détails</string>
+    <!-- The bar of time of the Accueil. -->
+    <string name="time_label">Heure affichée sur la page</string>
+    <string name="time_play">Faire défiler les heures</string>
+    <string name="time_pause">Arrêter le défilement</string>
+    <string name="time_back">Revenir à maintenant</string>
+    <string name="time_choose">Afficher cette heure sur la page</string>
     <string name="day_previous">Jour précédent</string>
     <string name="day_next">Jour suivant</string>
     <string name="readout_no_warning">aucune vigilance à cette heure</string>

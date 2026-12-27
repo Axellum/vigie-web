@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -329,7 +331,7 @@ internal fun DrawScope.drawAiryHours(m: TextMeasurer, h: AiryHourPlan, pal: Boar
     // Its amount or its chance, the wind and its arrow, its gust under it: each in the colour of its step ([AiryHourPlan.cells]).
     h.cells(pal).forEachIndexed { i, cell ->
       val cx = cw * (i + 0.5f)
-      cell.rain?.let { label(m, it.text, cx * k, h.yA, 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal) }
+      cell.rain?.let { if (it.text.endsWith('%')) chanceLine(m, it, cx, h.yA, 10f, 1.17f) else label(m, it.text, cx * k, h.yA, 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal) }
       cell.wind?.let { arrowLine(m, AnnotatedString(it.text), 13f, it.colour, cx, h.yWind + 13 * 1.25f / 2, list[i].deg, 11f, 2f, it.arrow) }
       cell.gust?.let { label(m, it.text, cx * k, h.yWind + 13 * 1.25f, 11f, it.colour, FontWeight.Bold, 1.25f) }
     }
@@ -616,7 +618,7 @@ internal fun DrawScope.drawClassicHours(m: TextMeasurer, h: ClassicHourPlan, pal
       dropGlyph(left / k, mid - 5, 10f, it.colour)
       drawText(r, topLeft = Offset(left + 12 * k, mid * k - r.size.height / 2f))
     }
-    c.chance?.let { label(m, it.text, cx * k, mid - 12 * 1.15f / 2, 12f, it.colour, FontWeight.Medium, lineHeight = 1.15f) }
+    c.chance?.let { chanceLine(m, it, cx, mid - 12 * 1.15f / 2, 12f, 1.15f) }
     c.wind?.let { arrowLine(m, AnnotatedString(it.text), 13f, it.colour, cx, tops[3] + 13 * 1.15f / 2, x.deg, 11f, 2f, it.arrow) }
     if (h.hasG) c.gust?.let { label(m, it.text, cx * k, tops[4], 10f, it.colour, if (it.bold) FontWeight.Bold else FontWeight.Normal, 1.2f) }
   }
@@ -763,38 +765,50 @@ private fun DrawScope.glyphLine(m: TextMeasurer, cx: Float, mid: Float, gw: Floa
  * its rain, its wind and its motion from [look]; without the place (no sky to draw), the clouds style.
  */
 @Composable
-internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null, moment: HomeMoment? = null) {
   val p = remember(whole, now, look.hoursShown) { HomeBoard.firstHours(whole, now, look.hoursShown) }
   if (style == StripStyle.Sky) {
     val sky = remember(p, now, w, look) { SkyHoursPlan.of(p, now, w, look) }
     if (sky != null) {
-      SkyHoursView(sky, w, pal, onDay)
+      SkyHoursView(sky, w, pal, onDay, moment)
       return
     }
   }
   val strip = remember(p, now, w) { HomeBoard.homeHours(p, now, w) } ?: return
   val cw = w / strip.shown
   val measurer = rememberTextMeasurer()
-  val title = HomeBoard.hoursTitle(strip.slots.size)
+  val link = remember(strip, now, cw, moment) { moment?.let { m -> StripLink.hours(m, now, strip.slots.map { it.ts }, { cw * it }, { cw }) } }
+  val title = hoursTitle(strip.slots.map { it.ts }, now, p.utcOffsetS, link)
   // The title opens today on now, an hour its day on it.
   val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS), null) } }
-  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
+  val cells = remember(strip, p, cw, onDay, link) { hourCells(p, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, onDay, link) }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,
       StripStyle.Sky -> {
         val plan = remember(strip, p, now) { AiryHourPlan(p, now, strip, cw) }
         SectionHeader(title, pal, open) { GlowLegend(pal) }
-        ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryHours(measurer, plan, pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells, link) { drawAiryHours(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
         val plan = remember(strip, p, now) { ClassicHourPlan(p, now, strip, cw) }
         SectionHeader(title, pal, open) { DropLegend(pal) }
-        ScrollStrip(w, plan.wa, plan.height, cells) { drawClassicHours(measurer, plan, pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells, link) { drawClassicHours(measurer, plan, pal) }
       }
     }
   }
 }
+
+/** The title of the hours ([starts]); where they stop before the instant of the page ([link]), when they do. */
+@Composable
+internal fun hoursTitle(starts: List<Long>, now: Long, offsetS: Int, link: StripLink?): String {
+  val beyond by remember(link) { derivedStateOf { link?.beyond() == true } }
+  return if (beyond) StripLink.ended(starts.size, starts.last() + 3600, now, offsetS) else HomeBoard.hoursTitle(starts.size)
+}
+
+/** The days [dates] of a strip tied to the instant of the page; null without one. */
+internal fun dayLink(p: PointNow, now: Long, dates: List<String>, cw: Float, moment: HomeMoment?): StripLink? =
+  moment?.let { StripLink.days(it, now, p.utcOffsetS, TimeBar.end(p) ?: Long.MAX_VALUE, dates.map { d -> HomeBoard.dayOf(d) ?: 0L }, cw) }
 
 /** « 💧 mm ▬ km/h »: the legend of the classic hours, the drop in the first class of the rain, the swatch the steps of the wind. */
 @Composable
@@ -814,7 +828,7 @@ private fun DropLegend(pal: BoardPalette) {
  * tighter, as the card measures it). « Classique »: the title alone, « max et min » from 352 px.
  */
 @Composable
-internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null) {
+internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, style: StripStyle, look: HomeLook = HomeLook.DEFAULT, onDay: OpenDay? = null, moment: HomeMoment? = null) {
   // The drawn sky starts tomorrow: a day more for as many cases.
   val read = look.daysShown + if (style == StripStyle.Sky) 1 else 0
   val p = remember(whole, now, read) { HomeBoard.firstDays(whole, now, read) }
@@ -840,13 +854,14 @@ internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, 
     val sky = remember(p, now, w, look) { SkyDaysPlan.of(p, now, w, look) }
     if (sky != null) {
       val tighter = remember(w, sky.n, sky.curve == null) { level(sky.n, sky.curve == null) >= 2 }
-      SkyDaysView(sky, w, pal, tighter, onDay, open)
+      SkyDaysView(sky, w, pal, tighter, onDay, open, moment)
       return
     }
   }
   val days = remember(p, now) { HomeBoard.days(p, now, 14) }.takeIf { it.size >= 2 } ?: return
   val cw = w / minOf(days.size, HomeBoard.dayCols(w))
-  val cells = remember(days, p, cw, onDay) { onDay?.let { dayCells(p, days.map { d -> d.date }, cw, it) } }
+  val link = remember(days, now, cw, moment) { dayLink(p, now, days.map { it.date }, cw, moment) }
+  val cells = remember(days, p, cw, onDay, link) { dayCells(p, days.map { d -> d.date }, cw, onDay, link) }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,
@@ -855,12 +870,12 @@ internal fun DaysBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette, 
         val maxMin = plan.curve == null
         val level = remember(w, days.size, maxMin) { level(days.size, maxMin) }
         SectionHeader(HomeBoard.daysTitle(days.size, level == 0 && maxMin), pal, open) { RainScale(pal, level >= 2) }
-        ScrollStrip(w, plan.wa, plan.height, cells) { drawAiryDays(measurer, plan, pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells, link) { drawAiryDays(measurer, plan, pal) }
       }
       StripStyle.Classic -> {
         val plan = remember(days, p, now, w) { ClassicDayPlan(days, cw, stormsOfDays(p, now, days), HomeBoard.dayRainPeaks(p, now, days), days.map { d -> p.days.firstOrNull { it.date == d.date }?.uvMax }) }
         SectionHeader(HomeBoard.daysTitle(days.size, w >= 352), pal, open) {}
-        ScrollStrip(w, plan.wa, plan.height, cells) { drawClassicDays(measurer, plan, pal) }
+        ScrollStrip(w, plan.wa, plan.height, cells, link) { drawClassicDays(measurer, plan, pal) }
       }
     }
   }

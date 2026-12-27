@@ -96,7 +96,7 @@ class FollowPhoneTest {
     assertEquals(vm.app.value.choices, PlacesStore(kv).load())
     // Only two decimals of the position leave the phone.
     assertTrue(asked.contains("https://site.test/data/places.json?lat=14.44&lon=-60.88"))
-    assertTrue(asked.contains("https://api.test/v1/point?lat=14.44&lon=-60.88&cell=0.01&compact=false"))
+    assertTrue(asked.contains("https://api.test/v1/point?lat=14.44&lon=-60.88&cell=0.01&compact=false&device_type=web&max_hazards=15"))
     val state = vm.app.value.states[FollowedPlace.HERE_KEY] as HomeState.Ready
     assertEquals("Ici · Sainte-Anne", state.snapshot.place.label)
   }
@@ -239,7 +239,7 @@ class FollowPhoneTest {
       vm.followPhone()
       advanceUntilIdle()
       assertEquals(47.75 to -3.30, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
-      assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.30&cell=0.01&compact=false"))
+      assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.30&cell=0.01&compact=false&device_type=web&max_hazards=15"))
     }
 
   @Test
@@ -284,7 +284,7 @@ class FollowPhoneTest {
     advanceUntilIdle()
     assertEquals(2, reads)
     assertEquals(47.75 to -3.26, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
-    assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.26&cell=0.01&compact=false"))
+    assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.26&cell=0.01&compact=false&device_type=web&max_hazards=15"))
 
     // Pulled down two minutes later: the phone has gone on.
     at = 47.75 to -3.15

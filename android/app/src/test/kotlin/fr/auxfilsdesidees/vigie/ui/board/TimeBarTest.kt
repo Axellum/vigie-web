@@ -1,0 +1,134 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import androidx.compose.runtime.saveable.SaverScope
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The bar of time of the Accueil on an answer of Paris read on Sunday 27/12/2026 at 10 h 56 (UTC+1), asked for as the app does. */
+class TimeBarTest {
+  private val nb = '\u00A0'
+  private val hour = 3600L
+  private val day = 86_400L
+  private val paris = VigieParser.point(fixture("point_paris_time_bar.json"))
+  private val now = 1_798_365_361L
+  private val anchor = 1_798_365_300L // 10 h 55
+  private val notches = TimeBar.notches(paris, now)
+
+  private fun fixture(name: String) = requireNotNull(javaClass.classLoader?.getResource(name)) { "missing fixture $name" }.readText()
+
+  private fun of(r: TimeBar.Range) = notches.filter { it.range == r }.map { it.t }
+
+  @Test
+  fun `the notches go by 5 minutes, a quarter hour, an hour, then 3 and 6 hours of the place`() {
+    assertEquals((0..12).map { anchor + it * 300L }, of(TimeBar.Range.Hour))
+    val short = of(TimeBar.Range.Short)
+    assertEquals(1_798_369_200L, short.first()) // 12 h
+    assertTrue(short.zipWithNext().all { (a, b) -> b - a == 900L } && short.last() <= anchor + 6 * hour)
+    val two = of(TimeBar.Range.TwoDays)
+    assertTrue(two.all { it % hour == 0L } && two.zipWithNext().all { (a, b) -> b - a == hour })
+    assertTrue(two.last() <= anchor + 48 * hour && two.last() > anchor + 47 * hour)
+    val days = of(TimeBar.Range.Days)
+    val local = days.map { (it + 3600) % day / hour }
+    assertTrue(local.all { it % 3 == 0L })
+    val (near, far) = days.partition { it <= anchor + 7 * day }
+    assertTrue(near.zipWithNext().all { (a, b) -> b - a == 3 * hour } && far.zipWithNext().all { (a, b) -> b - a == 6 * hour })
+    // Never past the last temperature known.
+    assertTrue(days.last() <= TimeBar.end(paris)!!)
+    assertTrue(days.last() > anchor + 13 * day)
+  }
+
+  @Test
+  fun `the notches only go forward, whatever the offset of the place`() {
+    for (offset in listOf(19_800, -14_400, 20_700, 0)) {
+      val n = TimeBar.notches(paris.copy(utcOffsetS = offset), now)
+      assertTrue(n.zipWithNext().all { (a, b) -> b.t > a.t })
+      // The days stay on whole hours, which the answer gives.
+      assertTrue(n.filter { it.range == TimeBar.Range.Days }.all { it.t % hour == 0L })
+    }
+  }
+
+  @Test
+  fun `without the rain by 5 minutes the first hour goes by quarter hour`() {
+    val n = TimeBar.notches(paris.copy(rainSoon = null), now)
+    assertEquals(listOf(anchor, 1_798_365_600L, 1_798_366_500L), n.take(3).map { it.t })
+  }
+
+  @Test
+  fun `no bar without hours to show`() {
+    assertFalse(TimeBar.available(paris.copy(hours = emptyList(), tempHourly = null), now))
+    assertEquals(emptyList<TimeBar.Notch>(), TimeBar.notches(paris.copy(hours = emptyList(), tempHourly = null), now))
+    // An old copy whose forecast is over.
+    assertFalse(TimeBar.available(paris, now + 20 * day))
+  }
+
+  @Test
+  fun `a run stops at the end of its stretch, then goes on in the next`() {
+    assertEquals(anchor + hour, TimeBar.runEnd(notches, null))
+    assertEquals(of(TimeBar.Range.Short).last(), TimeBar.runEnd(notches, anchor + hour))
+    assertEquals(of(TimeBar.Range.TwoDays).last(), TimeBar.runEnd(notches, of(TimeBar.Range.TwoDays)[3]))
+    assertNull(TimeBar.runEnd(notches, notches.last().t))
+    // Five minutes later the first hour ends a notch further: the button goes on through the next stretch, not that notch alone.
+    val later = TimeBar.notches(paris, now + 300)
+    assertEquals(later.last { it.range == TimeBar.Range.Short }.t, TimeBar.runEnd(later, anchor + hour))
+    assertEquals(anchor + 300, TimeBar.after(notches, null)!!.t)
+  }
+
+  @Test
+  fun `a place on the ruler and its notch are each other's`() {
+    val parts = TimeBar.parts(notches, 1000f, 9f) { if (it == TimeBar.Range.Short) 4f else 1f }
+    assertEquals(4, parts.size)
+    assertEquals(0f, parts.first().x0)
+    assertEquals(1000f, parts.last().x1, 0.01f)
+    for (part in parts) for (i in part.first..part.last) assertEquals(i, TimeBar.rankAt(parts, part.xOf(i.toFloat())))
+    assertEquals(0, TimeBar.rankAt(parts, -20f))
+    assertEquals(notches.lastIndex, TimeBar.rankAt(parts, 1200f))
+    assertEquals(0f, TimeBar.rankOf(notches, null))
+    // An hour of the strip between two notches stands between them.
+    val noon = notches.indexOfFirst { it.range == TimeBar.Range.Days }
+    assertEquals(noon + 1 / 3f, TimeBar.rankOf(notches, notches[noon].t + hour), 0.01f)
+  }
+
+  @Test
+  fun `the bar says the instant, how far it is and that it is a forecast`() {
+    assertEquals("Maintenant", TimeBar.title(null, now, 3600))
+    assertEquals("relevé à 10${nb}h${nb}56", TimeBar.read(paris, now))
+    assertTrue(TimeBar.read(paris, now + 5 * hour).startsWith("données de 10"))
+    assertEquals("Auj. · 11${nb}h${nb}10", TimeBar.title(1_798_366_200L, now, 3600))
+    assertEquals("dans 14${nb}min · prévision", TimeBar.under(1_798_366_200L, now))
+    assertEquals("Demain · 8${nb}h", TimeBar.title(1_798_441_200L, now, 3600))
+    assertEquals("dans 21${nb}h · prévision", TimeBar.under(1_798_441_200L, now))
+    assertEquals("Mar${nb}29 · 15${nb}h", TimeBar.title(1_798_552_800L, now, 3600))
+    assertEquals("dans 2${nb}jours · prévision", TimeBar.under(1_798_552_800L, now))
+    assertEquals("dans 9${nb}jours · peu sûr", TimeBar.under(now + 9 * day, now))
+    assertEquals("14${nb}jours", TimeBar.name(TimeBar.Range.Days, notches, true))
+  }
+
+  @Test
+  fun `an instant that has come is now again, and a hand stops the run`() {
+    val m = HomeMoment()
+    assertNull(m.at(now))
+    m.play()
+    m.runTo(now + 300)
+    assertTrue(m.playing)
+    assertEquals(now + 300, m.at(now))
+    assertNull(m.at(now + 301))
+    m.choose(now + 900)
+    assertFalse(m.playing)
+  }
+
+  @Test
+  fun `the instant comes back with its page, not after a long time away`() {
+    var clock = 1_000_000L
+    val saver = HomeMoment.saver { clock }
+    val kept = with(saver) { SaverScope { true }.save(HomeMoment(now + 900)) }!!
+    clock += 9 * 60_000
+    assertEquals(now + 900, saver.restore(kept)!!.chosen)
+    clock += 60_000
+    assertNull(saver.restore(kept)!!.chosen)
+    assertNull(saver.restore(with(saver) { SaverScope { true }.save(HomeMoment()) }!!)!!.chosen)
+  }
+}

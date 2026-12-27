@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.Velocity
 import fr.auxfilsdesidees.vigie.data.IconStyle
 import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
+import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.curveTop
 import fr.auxfilsdesidees.vigie.ui.smoothPath
@@ -436,8 +438,8 @@ internal fun DrawScope.drawDayStrip(m: TextMeasurer, h: DayPlan, pal: BoardPalet
  * 14 px (the card's `.defil`, `fg`, `fd`).
  */
 @Composable
-internal fun ScrollStrip(w: Float, wa: Float, height: Float, cells: StripCells? = null, draw: DrawScope.() -> Unit) {
-  ScrollStripBox(w, height, cells) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
+internal fun ScrollStrip(w: Float, wa: Float, height: Float, cells: StripCells? = null, link: StripLink? = null, draw: DrawScope.() -> Unit) {
+  ScrollStripBox(w, height, cells, link) { Canvas(Modifier.width(wa.dp).height(height.dp)) { draw() } }
 }
 
 /**
@@ -459,7 +461,15 @@ internal class StripEdge(private val scrolls: () -> Boolean) : NestedScrollConne
  * The columns of a strip as things to touch: how many, where each starts and how wide it is (dp), what a screen reader says of it
  * and what its touch opens. The strips are drawings: without them they are one mute picture.
  */
-internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (Int) -> Float, val label: (Int) -> String, val open: (Int) -> Unit) {
+internal class StripCells(
+  val count: Int,
+  val left: (Int) -> Float,
+  val width: (Int) -> Float,
+  val label: (Int) -> String,
+  /** Whether a touch on a column chooses it for the page ([StripLink.picks]) rather than opens something. */
+  val picks: (Int) -> Boolean = { false },
+  val open: (Int) -> Unit,
+) {
   /** The columns seen in a window [w] wide scrolled to [at] (dp), one more on each side for a screen reader to move on to. */
   fun seen(at: Float, w: Float): IntRange {
     val first = (0 until count).firstOrNull { left(it) + width(it) > at } ?: return IntRange.EMPTY
@@ -469,7 +479,7 @@ internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (
 
   companion object {
     /** Columns all [cw] wide. */
-    fun even(count: Int, cw: Float, label: (Int) -> String, open: (Int) -> Unit) = StripCells(count, { cw * it }, { cw }, label, open)
+    fun even(count: Int, cw: Float, label: (Int) -> String, picks: (Int) -> Boolean = { false }, open: (Int) -> Unit) = StripCells(count, { cw * it }, { cw }, label, picks, open)
   }
 }
 
@@ -478,9 +488,10 @@ internal class StripCells(val count: Int, val left: (Int) -> Float, val width: (
 private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height: Float) {
   val density = LocalDensity.current.density
   val seen by remember(cells, w, density) { derivedStateOf { cells.seen(state.value / density, w) } }
-  val label = stringResource(LocalOpenWords.current)
   for (i in seen) {
     key(i) {
+      val picks by remember(cells) { derivedStateOf { cells.picks(i) } }
+      val label = stringResource(if (picks) R.string.time_choose else LocalOpenWords.current)
       Box(
         Modifier.offset(x = cells.left(i).dp)
           .width(cells.width(i).dp)
@@ -495,16 +506,23 @@ private fun CellTouches(cells: StripCells, state: ScrollState, w: Float, height:
 
 /**
  * The window of [ScrollStrip] around any [content] (the drawn sky stacks its canvases in it), which gets the scroll: where the
- * window is over the strip. [cells]: its columns to touch, over it; none, a strip that only scrolls.
+ * window is over the strip. [cells]: its columns to touch, over it; none, a strip that only scrolls. [link]: the instant of the page
+ * the strip follows and moves, its column outlined; the whole strip pale once it stops before that instant.
  */
 @Composable
-internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, content: @Composable (ScrollState) -> Unit) {
+internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, link: StripLink? = null, content: @Composable (ScrollState) -> Unit) {
   val state = rememberScrollState()
+  val sight = remember { StripSight() }
+  if (link != null) FollowMoment(state, link, sight)
   val edge = remember(state) { StripEdge { state.maxValue > 0 } }
   Box(
     Modifier.width(w.dp)
       .height(height.dp)
-      .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+      .then(if (link != null) Modifier.onGloballyPositioned { sight.at = it } else Modifier)
+      .graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+        alpha = if (link?.beyond() == true) PALE else 1f
+      }
       .drawWithContent {
         drawContent()
         val fade = 14.dp.toPx()
@@ -523,7 +541,9 @@ internal fun ScrollStripBox(w: Float, height: Float, cells: StripCells? = null, 
       .nestedScroll(edge)
       .horizontalScroll(state)
   ) {
-    content(state)
+    // The drawing in a layer of its own: the outline that moves over it, and the cells that come in sight, do not draw it again.
+    Box(Modifier.graphicsLayer()) { content(state) }
+    if (link != null) ChosenColumn(link, BoardPalette.current, Modifier.matchParentSize())
     if (cells != null) CellTouches(cells, state, w, height)
   }
 }

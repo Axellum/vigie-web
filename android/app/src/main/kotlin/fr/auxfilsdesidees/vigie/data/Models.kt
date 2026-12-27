@@ -285,6 +285,13 @@ data class PointNow(
   val hazardsSourcesTotal: Int? = null,
   /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
   val measuredFog: MeasuredFog? = null,
+  /**
+   * `medium_hourly`: the forecast every 3 hours after [hours], up to day 7 (wind, gust, chance of rain, feeling); empty where the
+   * API does not serve it. Kept apart: the strips, the widgets and the pages of a day count on [hours] going hour by hour.
+   */
+  val mediumHours: List<HourWeather> = emptyList(),
+  /** `air_hourly`: the European air quality index forecast for each hour (its start, UTC), up to 72 hours; empty without it. */
+  val airHours: Map<Long, Double> = emptyMap(),
 )
 
 /** A fog measured at a ground station near the place, not a forecast: where the station is, when it measured, how long that may be said. */
@@ -521,6 +528,11 @@ data class HourWeather(
   val cloudHighPct: Double? = null,
   /** The mean solar radiation in W/m² over the hour that ends at [timeUtc] (`shortwave_wm2`, Open-Meteo's rule). */
   val shortwaveWm2: Double? = null,
+  /** The pressure at sea level in hPa and the dew point at 2 m in °C, at the start of the hour. */
+  val pressureHpa: Double? = null,
+  val dewPointC: Double? = null,
+  /** The mean UV index over the hour. */
+  val uvIndex: Double? = null,
 )
 
 /** One spot of `/v1/activities/overview` with its verdicts for the next 24 hours. */
