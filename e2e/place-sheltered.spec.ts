@@ -5,6 +5,8 @@ import { openRow, row } from './near';
 // ocean's. The mock API gives a beach of the lake without a curve (`/v1/beaches/tides`), as the API does.
 const OCEAN = '43.6639,-1.4422'; // vie-privee-ok
 const LAKE = '43.6648,-1.4313'; // vie-privee-ok
+// Below the walls of Saint-Malo the waves are not known, and the tide of the sea comes in (`tide_without_waves` of the API).
+const WALLS = '48.6484,-2.029';
 
 for (const width of [375, 1280])
 	test.describe(`${width} px`, () => {
@@ -27,6 +29,20 @@ for (const width of [375, 1280])
 			await expect(row(page, 'weather')).toContainText('°');
 			expect(sent.some((u) => u.endsWith('/data/sea-shores.json'))).toBe(true);
 			expect(sent.filter((u) => /43\.6648|1\.4313/.test(new URL(u).search))).toEqual([]);
+		});
+
+		test('a place whose waves alone are unknown keeps its tide, and says why it has no waves', async ({
+			page
+		}) => {
+			await page.goto(`/near?lang=fr#${WALLS},50,sea`);
+			await expect(row(page, 'tide')).toContainText(/courbe des marées|pleine mer|basse mer/i);
+			await expect(row(page, 'sea')).toContainText('mer ouverte non confirmée ici');
+			const card = await openRow(page, 'sea');
+			await expect(card).toContainText('La marée, elle, y entre');
+			await expect(card.locator('.figs')).toHaveCount(0);
+			await page.goto(`/?lang=fr#${WALLS},50`);
+			const board = page.locator('section.here').getByTestId('here-board');
+			await expect(board).toContainText('La marée, elle, y entre', { timeout: 15_000 });
 		});
 
 		test('the summary of the home page says it too, in place of the sea and the tide', async ({ page }) => {

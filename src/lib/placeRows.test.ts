@@ -296,6 +296,12 @@ describe('the sea', () => {
 		expect(row(calm, 'tide')).toBeUndefined();
 	});
 
+	it('keeps the tide, not the waves, at a beach the sea joins widely', () => {
+		const calm = place({ ...coast, shore: 'calm', tideHolds: true, marine: true, withSea: true });
+		expect(row(calm, 'sea')).toMatchObject({ text: 'mer ouverte non confirmée ici', opens: true });
+		expect(row(calm, 'tide')?.text).toBe('courbe des marées');
+	});
+
 	it('shows nothing of the sea while the beach is looked for, nor when that failed', () => {
 		const asked = { ...coast, tideShown: null, withSea: true };
 		expect(row(place({ ...asked, shore: 'loading' }), 'sea')?.tone).toBe('pending');
