@@ -152,6 +152,13 @@ object Vigil {
     return Report(view, status, emptyList())
   }
 
+  /**
+   * Whether the head says [status] in words under its mark. Only « none in force » is left to the green check alone: warnings
+   * that could not be read, or that no source gives here, are written, as on the Home Assistant card, or the lack of
+   * information would pass for good news.
+   */
+  fun inWords(status: Status): Boolean = status != Status.None
+
   /** What can be said of an hour none of the live warnings covers: [Status.None] only when every warning was read, placed and is recent. */
   fun rest(report: Report): Status =
     when {
