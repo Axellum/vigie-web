@@ -143,6 +143,19 @@ class HomeTilesTest {
   }
 
   @Test
+  fun `the line of the 0 °C says for now what its tile says, whatever was forecast of the hour`() {
+    val hour = foot.hours[0].timeUtc
+    // Forecast above 0 °C at the foot, and under it now: the two would not judge the height of the model alike.
+    val low = foot.copy(tempC = -0.7, elevationM = 1050.0, hours = foot.hours.map { it.copy(tempC = 0.3, freezingLevelM = 1200.0) })
+    val high = top.copy(tempC = -9.0, hours = top.hours.map { it.copy(tempC = -9.0) })
+    fun line(h: Long) = NearbyBoard.freezingSaid(NearbyBoard.isoShown(high, low, h, hour + 600)!!).first
+    assertEquals("<${nb}1${nb}050${nb}m", line(hour))
+    assertEquals(HomeTiles.freezing(area, high, low, hour + 600)!!.value, line(hour))
+    assertEquals("1${nb}200${nb}m", line(hour + 3600))
+    assertEquals(HomeTiles.freezing(area, high, low, hour + 600, at = hour + 3600)!!.value, line(hour + 3600))
+  }
+
+  @Test
   fun `the snow ahead says the most of the next six days and its day, none, or leaves its room`() {
     val from = HomeBoard.localDay(at, top.utcOffsetS)
     fun days(vararg cm: Double?) = top.copy(days = cm.mapIndexed { i, c -> Day(LocalDate.ofEpochDay(from + i).toString(), null, null, null, null, snowfallCm = c) })
