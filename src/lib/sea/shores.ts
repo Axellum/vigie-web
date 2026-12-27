@@ -90,7 +90,7 @@ export function shoreAt(shores: SeaShores, place: { lat: number; lon: number }):
 
 /**
  * Whether the tide of the open sea holds at a place that is `calm` for `shoreAt`: at every beach that may be its own. A breakwater
- * stops the waves, not the tide (ADR 0138 of vigie-api).
+ * stops the waves, not the tide (ADR 0139 of vigie-api).
  */
 export function tideHoldsAt(shores: SeaShores, place: { lat: number; lon: number }): boolean {
 	const holds = new Set(shores.tide?.map(String));
