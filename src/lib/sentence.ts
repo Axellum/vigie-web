@@ -99,9 +99,12 @@ function officialPart(input: SentenceInput): string | null {
 	if (level && labels.length && labels.every((l) => l.toLowerCase().includes(levelWord.toLowerCase())))
 		return until ? `${what}, ${until}.` : `${what}.`;
 	const params = {
-		level: lang === 'fr' ? levelWord.toLowerCase() : levelWord,
+		level: lang === 'en' ? levelWord : inSentence(lang, levelWord),
 		what
 	};
+	// Only French and English say « Vigilance niveau inconnu »: elsewhere "unknown level" does not follow the word for a warning.
+	if (!level && lang !== 'fr' && lang !== 'en')
+		return `${[what ? `${levelWord}: ${what}` : levelWord, until].filter(Boolean).join(', ')}.`;
 	// Warnings without words of their own: the level alone, never « : – ».
 	if (!what)
 		return until

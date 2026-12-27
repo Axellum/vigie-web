@@ -156,6 +156,7 @@
 	} from '#lib/near.js';
 	import { placeLine, placeStatus, type PlaceStatus } from '#lib/placeStatus.js';
 	import { untilPhrase, type OfficialState } from '#lib/sentence.js';
+	import { BordersAround } from '#lib/bordersAround.svelte.js';
 	import { cardWarnings, type CardWarnings } from '#lib/widget/homeCard.js';
 	import { fireLevel, tilesInView } from '#lib/fires.js';
 	import {
@@ -702,11 +703,12 @@
 	const townPills = $derived(
 		towns.pills?.map((p) => {
 			const r = p.reading;
-			if (!r) return p;
-			// A beach or a ski area says what it is after its name.
-			const name = p.kind
+			// A beach or a ski area says what it is after its name; a place kept, that it is one.
+			const what = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
+			const name = p.own ? tr('hold.pin', { name: what }) : what;
+			if (!r) return { ...p, label: name };
 			if (!p.kind) return { ...p, label: pillLabel(lang, name, r) };
 			const said = [pillLabel(lang, name, r), placeSaid(lang, p)].filter(Boolean).join(', ');
 			return { ...p, label: said, line: pillLine(lang, p) };
@@ -748,6 +750,11 @@
 		sea.chosen = null;
 		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = towns.towns.find((t) => t.id === id) ?? null;
+	}
+	/** A place kept, opened from its card as from its pin. */
+	function openKept(town: TownInView) {
+		townPicked = null;
+		setHere(town, town.name);
 	}
 	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
 		townHover = null;
@@ -832,8 +839,10 @@
 		if (!at || hereName) return null;
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			// A place kept under a name of the visitor's: the name of the town it stands for, if any.
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	});
@@ -844,13 +853,14 @@
 	);
 	const herePlaceName = $derived(hereName ?? hereNamer.name ?? (hereNamer.read ? null : hereTown));
 	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
-	// kept are drawn as pins, without figures.
+	// kept have a pill with a star among the towns' (keptPlaces.ts), a pin without figures where the map has none.
 	let held = $state<{ at: Place; name: string } | null>(null);
 	function townNear(at: Place): string | null {
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	}
@@ -862,12 +872,16 @@
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
 		[
-			...accountPoints.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i),
-			...browserPoints.filter(
-				(p, i, all) =>
-					all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
-			)
-		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+			...accountPoints
+				.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i)
+				.map((p) => ({ ...p, rounded: true })),
+			...browserPoints
+				.filter(
+					(p, i, all) =>
+						all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
+				)
+				.map((p) => ({ ...p, rounded: false }))
+		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p), rounded: p.rounded }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -1622,10 +1636,16 @@
 			for (const cc of wanted) void loadCountry(cc);
 		});
 	});
-	// The country a place is in, from simplified borders (100 kB) loaded only when places are followed or a town's card is open.
+	// The country a followed place is in, from the simplified borders of the whole world: the page does not send the node of the
+	// place's cell, so it must not ask for the borders of its area either (borderAreas.ts).
 	$effect(() => {
-		if ((places.length || townPicked) && !borders)
+		if (places.length && !borders)
 			import('#lib/data/borders.json').then((m) => (borders = m.default as unknown as Borders));
+	});
+	// The country of the town whose card is open: the borders around it, since the card asks for the weather of its cell.
+	const townBorders = new BordersAround();
+	$effect(() => {
+		if (townPicked && !borders) void townBorders.load(townPicked);
 	});
 	// The official warnings of the town whose card is open, for the card as the widget gives them (`cardWarnings`): those of the
 	// countries around it, which the map has mostly read already; null while one of them is still read (the card then waits).
@@ -1645,7 +1665,8 @@
 				return d ? warningsAt(d, town).here : [];
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
-		const country = borders ? countryAt(borders, town) : undefined;
+		const around = borders ?? townBorders.of(town);
+		const country = around ? countryAt(around, town) : undefined;
 		let state: OfficialState;
 		if (
 			townCountries.length === 0 ||
@@ -2664,6 +2685,7 @@
 						staleWarnings={townWarnings?.vigilances.length
 							? staleWarnings(townCountries, (cc) => countries.get(cc))
 							: []}
+						onopen={townPicked.own ? () => townPicked && openKept(townPicked) : undefined}
 						onclose={() => (townPicked = null)}
 					/>
 				{:else}

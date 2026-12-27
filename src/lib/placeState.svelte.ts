@@ -23,6 +23,7 @@ import {
 	type Borders,
 	type Place
 } from './near';
+import { BordersAround } from './bordersAround.svelte';
 import { pointCredits } from './credits';
 import {
 	droughtOfPlace,
@@ -159,11 +160,12 @@ export class PlaceState {
 			.flatMap((r) => r.here)
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)))
 	);
-	/** The country the place is in, from simplified borders loaded with the first place (100 kB): undefined while they
-	 *  load, null outside every covered country. */
-	borders = $state.raw<Borders | null>(null);
-	/** The borders could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
-	bordersFailed = $state(false);
+	readonly around = new BordersAround();
+	/** The simplified borders around the place, loaded with the first place of each area (`borderAreas.ts`): null while they load. */
+	readonly borders = $derived(this.place ? this.around.of(this.place) : null);
+	/** They could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
+	readonly bordersFailed = $derived(this.place != null && this.around.failed(this.place));
+	/** The country the place is in: undefined while the borders load, null outside every covered country. */
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	/** Why the API reads no source for that country, when it says (a known reason code only). */
 	readonly why = $derived(
@@ -596,18 +598,9 @@ export class PlaceState {
 		this.withSurf && this.surfNear.length ? (this.surfAll?.value?.attribution ?? null) : null
 	]);
 
-	/** Loads the borders, with the first place (the `$effect` of the constructor); a failure is said, never a load without end. */
-	loadBorders(
-		load: () => Promise<{ default: unknown }> = () => import('./data/borders.json')
-	): Promise<void> {
-		return load().then(
-			(m) => {
-				this.borders = m.default as Borders;
-			},
-			() => {
-				this.bordersFailed = true;
-			}
-		);
+	/** Loads the borders around the place (the `$effect` of the constructor); a failure is said, never a load without end. */
+	async loadBorders(read?: (area: string) => Promise<Borders>): Promise<void> {
+		if (this.place) await this.around.load(this.place, read);
 	}
 
 	constructor(input: () => PlaceInput) {
@@ -631,7 +624,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
+			void this.loadBorders();
 		});
 
 		$effect(() => {
