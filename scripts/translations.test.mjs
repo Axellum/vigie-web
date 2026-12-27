@@ -11,7 +11,7 @@ const site = await siteTexts();
 for (const lang of LANGS)
 	test(`the ${lang} translations hold nothing broken (a missing one is no fault)`, async () => {
 		const { default: translations } = await import(`../src/lib/i18n/${lang}.js`);
-		assert.deepEqual(faults(translations, site.texts), []);
+		assert.deepEqual(faults(translations, site.texts, lang), []);
 	});
 
 test('every translated language is checked', () => {
@@ -74,18 +74,14 @@ test('a held text is refused, but not the same word at another place', () => {
 	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Violet': 'Violett' }, texts), []);
 });
 
-test('an approved text is translated in the four languages, and held again when its English changes', async () => {
-	const text = site.texts.find((t) => APPROVED.has(t.en) && /\{level\}/.test(t.en));
-	assert.ok(!isHeld(text));
-	assert.ok(isHeld({ ...text, en: `${text.en} Now.` }));
-	for (const lang of LANGS) {
-		const { default: words } = await import(`../src/lib/i18n/${lang}.js`);
-		const { missing } = coverage(
-			words,
-			site.texts.filter((t) => APPROVED.has(t.en))
-		);
-		assert.deepEqual(missing, []);
-	}
+test('an approved text is held again when its English changes, and its words cannot change without a word', () => {
+	const [en, words] = Object.entries(APPROVED).find(([text]) => /\{level\} warning: /.test(text));
+	assert.ok(!isHeld({ en }));
+	assert.ok(isHeld({ en: `${en} Now.` }));
+	assert.match(words.de, /^[0-9a-f]{8}$/);
+	assert.match(faults({ [en]: en }, [{ en }], 'de')[0], /not the words approved/);
+	assert.match(faults({ Red: 'Grün' }, [{ en: 'Red', key: 'level.RED' }], 'de')[0], /not the words approved/);
+	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Red': 'Rote' }, [{ en: 'Red' }], 'de'), []);
 });
 
 test('what a language lacks is listed, without the held texts, with what it no longer needs', () => {

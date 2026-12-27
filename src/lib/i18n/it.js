@@ -3285,7 +3285,7 @@ export default {
 	'of a national service': 'di un servizio nazionale',
 	'of which {n} with no known outline: in the list, not on the map':
 		'di cui {n} senza contorno noto: nell’elenco, non sulla mappa',
-	'of {day}': 'del {day}',
+	'of {day}': 'di {day}',
 	'of {name}': 'di {name}',
 	'off the axis of the beach': 'fuori dall’asse della spiaggia',
 	'official warnings': 'avvisi ufficiali',

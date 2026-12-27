@@ -8,6 +8,7 @@
 //   node scripts/translations.mjs                    how many texts each language lacks, and the errors (exit 1)
 //   node scripts/translations.mjs --lang de          also the texts German lacks, one a line
 //   node scripts/translations.mjs --json out.json    every text to translate, with its French and where it is
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -28,13 +29,12 @@ export const HELD = {
 	texts:
 		/\{level\}|\b(does|do) not replace\b|\bnot for (navigation|safety)\b|\bpersonal data\b|\bconsent\b|\b(stays?|kept) in (your|this) browser\b|\bsent to (nobody|the site)\b|\bshown to nobody\b|\bnor a warning\b|\bnot a (current )?warning\b|\bdoes not mean there is none\b|\bthe site keeps\b|^official warning\b|\b(red|orange|yellow|green) (\w+ )?warnings?\b/i
 };
-/** The English texts whose words the owner approved, in the four languages. One whose English changes since is held again. */
-export const APPROVED = new Set(
-	JSON.parse(readFileSync(join(import.meta.dirname, 'approved-texts.json'), 'utf-8'))
-);
-export const isHeld = (text) =>
-	!APPROVED.has(text.en) &&
-	((text.key !== undefined && HELD.keys.test(text.key)) || HELD.texts.test(text.en));
+/** The texts whose words the owner approved, by their English, with the digest of those words in each language. */
+export const APPROVED = JSON.parse(readFileSync(join(import.meta.dirname, 'approved-texts.json'), 'utf-8'));
+export const digest = (words) => createHash('sha256').update(words).digest('hex').slice(0, 8);
+const isReserved = (text) => (text.key !== undefined && HELD.keys.test(text.key)) || HELD.texts.test(text.en);
+/** Reserved, and not approved: one whose English changes since is held again. */
+export const isHeld = (text) => isReserved(text) && !Object.hasOwn(APPROVED, text.en);
 
 /** Tables written another way than `{ fr, en }`: where they are, and how a pair is read there. */
 const TABLES = [
@@ -222,7 +222,7 @@ const edges = (s) => `${/^\s*/.exec(s)[0]}|${/\s*$/.exec(s)[0]}`;
 const variables = (text) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(' ');
 
 /** What is wrong in the translations of a language: one sentence a fault. */
-export function faults(translations, texts) {
+export function faults(translations, texts, lang) {
 	const held = new Set(texts.filter(isHeld).map((t) => t.en));
 	const found = [];
 	for (const [key, said] of Object.entries(translations)) {
@@ -243,6 +243,13 @@ export function faults(translations, texts) {
 			fault('a plural without a count ({n} or {count}) in the English text');
 		if (place === undefined ? held.has(english) : isHeld({ en: english, key: place }))
 			fault('held: its words wait for approval (docs/translations.md)');
+		const approved = lang && Object.hasOwn(APPROVED, english) && APPROVED[english][lang];
+		if (
+			approved &&
+			(place === undefined || isReserved({ en: english, key: place })) &&
+			approved !== digest(said)
+		)
+			fault(`not the words approved (docs/translations.md): their digest is ${digest(said)}`);
 	}
 	return found;
 }
@@ -288,7 +295,7 @@ async function main(args) {
 		if (!existsSync(path)) continue;
 		const translations = (await import(pathToFileURL(path).href)).default;
 		const { total, missing, unused } = coverage(translations, texts);
-		const bad = faults(translations, texts);
+		const bad = faults(translations, texts, lang);
 		wrong += bad.length;
 		console.log(
 			`${lang}: ${total - missing.length} of ${total} texts, ${missing.length} said in English, ${unused.length} unused`

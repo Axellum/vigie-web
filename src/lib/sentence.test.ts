@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { holdDictionaries, type OtherLang } from './i18n';
-import de from './i18n/de.js';
-import es from './i18n/es.js';
-import it_ from './i18n/it.js';
-import nl from './i18n/nl.js';
+import en from './i18n/en.js';
 import { fromDirection, placeSentence, untilPhrase, warningLabel, type SentenceInput } from './sentence';
 import type { Hazard, Level, PointWeather, WarningSummary } from './types';
 
@@ -172,18 +169,23 @@ describe('the place in one sentence', () => {
 });
 
 describe('the warning in a language translated from the English texts', () => {
-	afterEach(() => holdDictionaries({}, { de: {}, es: {}, it: {}, nl: {} }));
+	afterEach(() => holdDictionaries({}, { de: {}, es: {} }));
 
-	it.each([
-		['de', 'Warnstufe Rot: Wind.', 'Stufe unbekannt: Wind.'],
-		['es', 'Aviso rojo: viento.', 'Nivel desconocido: viento.'],
-		['it', 'Avviso rosso: vento.', 'Livello sconosciuto: vento.'],
-		['nl', 'Code rood: wind.', 'Niveau onbekend: wind.']
-	] as [OtherLang, string, string][])('names its level as the country does: %s', (lang, red, unknown) => {
-		holdDictionaries({}, { de, es, it: it_, nl });
-		const said = (level: Level | null) =>
+	it('writes the level as the language does, and says an unknown level first', () => {
+		const warn = en['sentence.warning'];
+		const none = en['level.none'];
+		holdDictionaries(
+			{},
+			{
+				de: { Red: 'Rot', [none]: 'Stufe unbekannt', [warn]: 'Warnstufe {level}: {what}.' },
+				es: { Red: 'Rojo', [none]: 'Nivel desconocido', [warn]: 'Aviso {level}: {what}.' }
+			}
+		);
+		const said = (lang: OtherLang, level: Level | null) =>
 			placeSentence(input({ lang, official: 'warnings', warnings: [warning(level, 'wind')] }));
-		expect(said('RED')).toContain(red);
-		expect(said(null)).toContain(unknown);
+		expect(said('de', 'RED')).toContain('Warnstufe Rot: Wind.');
+		expect(said('es', 'RED')).toContain('Aviso rojo: wind.');
+		expect(said('de', null)).toContain('Stufe unbekannt: Wind.');
+		expect(said('es', null)).toContain('Nivel desconocido: wind.');
 	});
 });
