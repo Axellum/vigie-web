@@ -11,7 +11,6 @@ export const GET: RequestHandler = async ({ url }) => {
 	}
 	try {
 		const { value, stale } = await getClimateRecent(lat, lon);
-		if (!value) error(502, 'no reading of the API');
 		return json(value, { headers: cacheHeaders(TTL_S.climateRecent, stale) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);

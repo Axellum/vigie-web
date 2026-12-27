@@ -2536,7 +2536,7 @@ export function getClimate(
 }
 
 /** The last days a Météo-France station near one snapped position measured (France and overseas). */
-export function getClimateRecent(lat: number, lon: number): Promise<Cached<ClimateRecent | null>> {
+export function getClimateRecent(lat: number, lon: number): Promise<Cached<ClimateRecent>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
 		`climate-recent:${cell.lat},${cell.lon}`,
@@ -2548,7 +2548,10 @@ export function getClimateRecent(lat: number, lon: number): Promise<Cached<Clima
 				days: String(RAIN_DAYS),
 				max_distance_km: String(RAIN_MAX_KM)
 			});
-			return climateRecentFromApi(await getJson(`/v1/climate/recent?${query}`, 15_000));
+			// A source the API could not read is an error, asked again soon: not an answer to keep an hour.
+			const value = climateRecentFromApi(await getJson(`/v1/climate/recent?${query}`, 15_000));
+			if (!value) throw new ApiError('the recent days could not be read', null);
+			return value;
 		},
 		PAGE
 	);
