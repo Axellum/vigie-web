@@ -6,6 +6,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -134,6 +135,21 @@ class TideFieldTest {
     assertEquals("-10,70,10,80", TideField.snapBox(GeoBox(-10.0, 70.0, 10.0, 80.0), -80.0 to 80.0))
     assertEquals("-180,-80,180,80", TideField.snapBox(null, -80.0 to 80.0))
     assertEquals("-180,-66,180,66", TideField.snapBox(GeoBox(Double.NaN, 0.0, 10.0, 10.0)))
+  }
+
+  @Test
+  fun `knows whether there is sea on the part of the map shown`() {
+    // Cells of a quarter of a degree, the sea west of 1.5° W: the coast of the Landes.
+    val (w, h) = 81 to 41
+    val grid = TideFieldGrid("v", 0, w, h, -10.0, 40.0, 10.0, 50.0, 0.005, ByteArray(w * h) { if (-10 + (it % w) * 0.25 < -1.5) 1 else 0 }, ShortArray(0))
+    assertTrue(TideField.seaIn(grid, GeoBox(-2.4, 43.0, -0.4, 44.2)))
+    // A beach whose map holds in a cell of land, next to the sea.
+    assertTrue(TideField.seaIn(grid, GeoBox(-1.45, 43.62, -1.40, 43.68)))
+    assertFalse(TideField.seaIn(grid, GeoBox(2.6, 45.0, 3.0, 45.4)))
+    // Not said: no view, one across the antimeridian, a grid of elsewhere.
+    assertTrue(TideField.seaIn(grid, null))
+    assertTrue(TideField.seaIn(grid, GeoBox(170.0, 45.0, -170.0, 46.0)))
+    assertTrue(TideField.seaIn(grid, GeoBox(100.0, 45.0, 101.0, 46.0)))
   }
 
   private fun assertThrowsMsg(substring: String, block: () -> Unit) {

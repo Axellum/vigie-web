@@ -90,7 +90,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -190,7 +189,6 @@ import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
-import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
@@ -310,14 +308,11 @@ fun SeaMapScreen(
     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).padding(0.0, if (open) topPx else 0.0, 0.0, bottom).build()))
   }
 
-  /**
-   * For the tides, turned on too close to see more than one colour: a whole coast around the middle of the map, which goes up to
-   * where their bar does not hide it.
-   */
+  /** For the tides, asked for where there is no sea: the coasts around the middle of the map, which goes up to where their bar does not hide it. */
   fun standBack() {
     val m = map ?: return
     val at = m.cameraPosition.target ?: return
-    if (m.cameraPosition.zoom <= TIDES_CLOSE_ZOOM) return
+    if (m.cameraPosition.zoom <= TIDES_ZOOM) return
     val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
     val down = mapView.height / density.density * (0.5 - TIDES_AT)
     val lat = TideFrame.unmercator(TideFrame.mercator(at.latitude) - down / dpPerDegree)
@@ -661,6 +656,9 @@ fun SeaMapScreen(
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
   LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
+  // The hint of the long press is said once: read, it does not come back behind the menu or a sheet that is closed.
+  val hinted = pickHint && ui.style != null
+  LaunchedEffect(menuOpen, sheet) { if (hinted && (menuOpen || sheet != null)) viewModel.pickHintDone() }
 
   fun locate() {
     scope.launch {
@@ -937,7 +935,7 @@ fun SeaMapScreen(
           TideFieldWords.shortOf(tide, resources::getString),
         ).joinToString(" · ")
       val credits: @Composable () -> Unit = {
-        ShortCredits(shortCredits, lightMap = lightMap) {
+        ShortCredits(shortCredits) {
           menuOpen = true
           page = MenuPage.Info
         }
@@ -966,13 +964,10 @@ fun SeaMapScreen(
               lightMap = lightMap,
               centreLon = camera[1],
               onPage = { page = it },
-              // Turned on, the tides are looked at: their bar takes the menu's place, from far enough to see them travel.
+              // Turned on, the tides are looked at: their bar takes the menu's place, on the coast the map is at.
               onTides = { on ->
                 viewModel.tideField.show(on)
-                if (on) {
-                  menuOpen = false
-                  standBack()
-                }
+                if (on) menuOpen = false
               },
               onLink = { url -> openExternalUri(context, url) },
               onBackground = {
@@ -1008,6 +1003,7 @@ fun SeaMapScreen(
                     menuOpen = true
                     page = MenuPage.Tides
                   },
+                  onCoast = ::standBack,
                   modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 )
               }
@@ -1996,25 +1992,25 @@ private fun MenuButton(open: Boolean, lit: Boolean, onClick: () -> Unit) {
 
 /** The credits in short, on the map itself: touched, they open the menu's page of every source. */
 @Composable
-private fun ShortCredits(text: String, lightMap: Boolean, onOpen: () -> Unit) {
+private fun ShortCredits(text: String, onOpen: () -> Unit) {
   val label = stringResource(R.string.map_info)
   val shape = RoundedCornerShape(8.dp)
-  // On the map itself, in light with a shadow whatever the theme; on the light plan of the IGN, on a pill of the theme.
-  val tint = if (lightMap) VigieColors.Text else AppPalette.Sky.text2
-  val chrome = if (lightMap) Modifier.background(VigieColors.Bar, shape).border(1.dp, VigieColors.GlassBorder, shape) else Modifier
   Row(
-    Modifier.clip(shape).then(chrome).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
+    // On a pill, whatever the background: the names and the pills of the map go on under it.
+    Modifier.clip(shape)
+      .background(VigieColors.Bar, shape)
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
+      .padding(horizontal = 6.dp, vertical = 3.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = VigieColors.Text2, modifier = Modifier.size(14.dp))
     Spacer(Modifier.size(5.dp))
     Text(
       text,
-      color = tint,
+      color = VigieColors.Text2,
       fontSize = 10.5.sp,
       lineHeight = 13.sp,
-      maxLines = 2,
-      style = if (lightMap) TextStyle.Default else TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)),
     )
   }
 }
@@ -2448,8 +2444,7 @@ private const val SPOT_ZOOM = 12.5
 private const val TOWN_ZOOM = 11.0
 private const val LOCATE_ZOOM = 11.0
 
-/** Turned on closer than [TIDES_CLOSE_ZOOM], where the sea is of one colour, the tides are shown from [TIDES_ZOOM]: a whole coast. */
-private const val TIDES_CLOSE_ZOOM = 7.0
+/** From inland, the coasts are shown from here. */
 private const val TIDES_ZOOM = 5.0
 private const val TIDES_BACK_MS = 900
 

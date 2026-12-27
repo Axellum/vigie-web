@@ -193,6 +193,21 @@ object TideField {
     if (east - west > 120.0) return world
     return "${fmtCoord(west)},${fmtCoord(south)},${fmtCoord(east)},${fmtCoord(north)}"
   }
+
+  /**
+   * Whether the [grid] has sea in [view], or within a cell of it: a bay or a beach narrower than a cell is on its edge. True when that
+   * cannot be said (no view, one across the antimeridian, a grid of elsewhere).
+   */
+  fun seaIn(grid: TideFieldGrid, view: GeoBox?): Boolean {
+    if (view == null || view.east <= view.west) return true
+    val dx = (grid.east - grid.west) / (grid.width - 1)
+    val dy = (grid.north - grid.south) / (grid.height - 1)
+    val cols = max(0, floor((view.west - grid.west) / dx).toInt() - 1)..min(grid.width - 1, ceil((view.east - grid.west) / dx).toInt() + 1)
+    val rows = max(0, floor((grid.north - view.north) / dy).toInt() - 1)..min(grid.height - 1, ceil((grid.north - view.south) / dy).toInt() + 1)
+    if (cols.isEmpty() || rows.isEmpty()) return true
+    return rows.any { r -> cols.any { c -> grid.mask[r * grid.width + c].toInt() != 0 } }
+  }
+
   private fun fmtCoord(v: Double): String {
     val asInt = v.toInt()
     return if (v == asInt.toDouble()) asInt.toString() else v.toString()

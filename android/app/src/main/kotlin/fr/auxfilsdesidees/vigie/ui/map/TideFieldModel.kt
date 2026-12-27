@@ -64,6 +64,8 @@ class TideFieldModel(
     val restored: Boolean = false,
     /** The ports in view: their hours, the coefficients and the gauges are said for these coasts only. */
     val near: List<TidePort> = emptyList(),
+    /** What of the world the map shows. */
+    val seen: GeoBox? = null,
     val ports: TidePortsData? = null,
     val portsFailed: Boolean = false,
   ) {
@@ -78,9 +80,13 @@ class TideFieldModel(
     val lost: Boolean
       get() = failed && !ready && grid?.let { it.east - it.west < 350 } == true
 
+    /** Whether there is no sea to colour on the part of the map shown: in the mountains, the tides have nothing to say. */
+    val inland: Boolean
+      get() = on && ready && grid?.let { !TideField.seaIn(it, seen) } == true
+
     /** Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. */
     val alone: Boolean
-      get() = on && !restored
+      get() = on && !restored && !inland
 
     /** The tides of the ports, near them only. */
     val portsNear: TidePortsData?
@@ -246,7 +252,7 @@ class TideFieldModel(
   fun move(view: GeoBox?) {
     lastView = view
     box = snap(view, _state.value.meta)
-    _state.update { it.copy(near = TidePorts.inView(view)) }
+    _state.update { it.copy(near = TidePorts.inView(view), seen = view) }
     sync()
   }
 

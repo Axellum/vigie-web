@@ -42,6 +42,7 @@ class TideFieldModelTest {
   private var metaStatus = 200
   private var metaJson = TideFieldTest.META_JSON
   private var gridStatus = 200
+  private var land = false
   private var portsStatus = 200
   private var portsJson = TidePortsTest.PORTS_JSON
 
@@ -52,7 +53,7 @@ class TideFieldModelTest {
       fetchBytes = { url ->
         asked += url
         if (gridStatus != 200) throw ApiException(gridStatus)
-        TideFieldTest.makeVtid(9, 5)
+        TideFieldTest.makeVtid(9, 5).also { if (land) it.fill(0, 32, 32 + 9 * 5) }
       },
       fetch = { url ->
         asked += url
@@ -370,6 +371,29 @@ class TideFieldModelTest {
     runCurrent()
     assertTrue(m.state.value.alone)
     assertEquals(0, m.state.value.stop)
+  }
+
+  @Test
+  fun `inland, the tides have nothing to say and the other layers stay`() = runTest {
+    land = true
+    val m = model(backgroundScope)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    // Not said before the sea of the place is known.
+    assertFalse(m.state.value.inland)
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    m.show(false)
+    assertFalse(m.state.value.inland)
+
+    land = false
+    val coast = model(backgroundScope)
+    coast.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    coast.show(true)
+    runCurrent()
+    assertFalse(coast.state.value.inland)
+    assertTrue(coast.state.value.alone)
   }
 
   @Test

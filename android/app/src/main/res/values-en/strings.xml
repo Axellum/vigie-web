@@ -612,6 +612,8 @@
     <string name="map_tides_back">Other layers held back</string>
     <string name="map_tides_restore">Bring them back</string>
     <string name="map_tides_restored">Other layers shown</string>
+    <string name="map_tides_inland">No sea here.</string>
+    <string name="map_tides_coast">See the coast</string>
     <string name="map_tides_hold">Hold them back</string>
     <string name="map_tides_play">Run through the hours</string>
     <string name="map_tides_pause">Stop the hours</string>
