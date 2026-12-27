@@ -6,6 +6,7 @@
 	// the table of days stays empty. A block the API did not give is left out.
 	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
+	import { droughtInBubble } from '#lib/drought.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import FireRadar from '#lib/components/FireRadar.svelte';
 	import Time from '#lib/components/Time.svelte';
@@ -28,6 +29,7 @@
 		RAIN_BAR_MIN
 	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { dayRainColour, rainTone, wetDay } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
@@ -378,10 +380,10 @@
 									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tminC)}{`${fmt.deg(d.tminC)}°`}{/if}</td
+									>{#if known(lowOf(d))}{`${fmt.deg(lowOf(d))}°`}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
+									>{#if known(highOf(d))}{`${fmt.deg(highOf(d))}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
 									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm) && !d.snowfallCm}{tr(
@@ -501,7 +503,7 @@
 		{/if}
 	</div>
 
-	{#if weather.drought && show('drought')}
+	{#if weather.drought && droughtInBubble(weather.drought) && show('drought')}
 		<DroughtPanel {lang} status={weather.drought} />
 	{/if}
 

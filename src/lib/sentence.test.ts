@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { holdDictionaries, type OtherLang } from './i18n';
+import en from './i18n/en.js';
 import { fromDirection, placeSentence, untilPhrase, warningLabel, type SentenceInput } from './sentence';
 import type { Hazard, Level, PointWeather, WarningSummary } from './types';
 
@@ -163,5 +165,27 @@ describe('the place in one sentence', () => {
 			'Couvert, 55 °F.',
 			"Vent 5 nœuds d'est."
 		]);
+	});
+});
+
+describe('the warning in a language translated from the English texts', () => {
+	afterEach(() => holdDictionaries({}, { de: {}, es: {} }));
+
+	it('writes the level as the language does, and says an unknown level first', () => {
+		const warn = en['sentence.warning'];
+		const none = en['level.none'];
+		holdDictionaries(
+			{},
+			{
+				de: { Red: 'Rot', [none]: 'Stufe unbekannt', [warn]: 'Warnstufe {level}: {what}.' },
+				es: { Red: 'Rojo', [none]: 'Nivel desconocido', [warn]: 'Aviso {level}: {what}.' }
+			}
+		);
+		const said = (lang: OtherLang, level: Level | null) =>
+			placeSentence(input({ lang, official: 'warnings', warnings: [warning(level, 'wind')] }));
+		expect(said('de', 'RED')).toContain('Warnstufe Rot: Wind.');
+		expect(said('es', 'RED')).toContain('Aviso rojo: wind.');
+		expect(said('de', null)).toContain('Stufe unbekannt: Wind.');
+		expect(said('es', null)).toContain('Nivel desconocido: wind.');
 	});
 });

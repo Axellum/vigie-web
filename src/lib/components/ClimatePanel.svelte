@@ -210,7 +210,7 @@
 		margin: 0;
 	}
 	.line.above {
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.record {
 		font-weight: 600;
