@@ -201,4 +201,19 @@ class WidgetLayoutTest {
     assertEquals(WidgetLayout.Fold(facts = false, season = true, rowDp = null), fold(181f))
     assertEquals(WidgetLayout.Fold(facts = true, season = true, rowDp = null), WidgetLayout.fold(200f, 94f, 0f, 64f, 0f, 226f))
   }
+
+  @Test
+  fun `a title is not left alone at the foot, it starts under the fold with its hours`() {
+    // The clock as it is first placed (203 dp high on 27/12/2026): 23 dp left, the title and nothing under it.
+    assertEquals(23f, WidgetLayout.underFold(23f), 0f)
+    // Its title and the top of the hours in sight: they say that there is more under them.
+    assertEquals(0f, WidgetLayout.underFold(50f), 0f)
+    assertEquals(0f, WidgetLayout.underFold(120f), 0f)
+    // Nothing left: the title is out of sight already.
+    assertEquals(0f, WidgetLayout.underFold(0f), 0f)
+    assertEquals(0f, WidgetLayout.underFold(-12f), 0f)
+    // The header of the clock: its temperature and the line of the place, 55 dp, more with larger letters.
+    assertEquals(54.5f, WidgetLayout.linesDp(1f, 30f, 11f), 0.1f)
+    assertEquals(70.9f, WidgetLayout.linesDp(1.3f, 30f, 11f), 0.1f)
+  }
 }

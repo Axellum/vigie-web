@@ -335,17 +335,18 @@ private fun WidgetConfigScreen(
         }
 
         if (showShortcuts) {
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          // On a phone 360 dp wide the second chip was cut in the middle of its word: it goes to the next line.
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
               selected = shortcutsAuto,
               onClick = { onShortcutsAuto(true) },
-              label = { Text(stringResource(R.string.widget_config_shortcuts_auto)) },
+              label = { Text(stringResource(R.string.widget_config_shortcuts_auto), maxLines = 1) },
               colors = configChipColors(),
             )
             FilterChip(
               selected = !shortcutsAuto,
               onClick = { onShortcutsAuto(false) },
-              label = { Text(stringResource(R.string.widget_config_shortcuts_custom)) },
+              label = { Text(stringResource(R.string.widget_config_shortcuts_custom), maxLines = 1) },
               colors = configChipColors(),
             )
           }
@@ -582,10 +583,11 @@ private fun LiveWidgetPreview(
             shown.forEachIndexed { idx, sc ->
               val iconOnly = shown.size >= 4 && idx == shown.lastIndex
               Row(
-                Modifier.let { if (iconOnly) it else it.weight(1f) }
+                // Each as wide as its word asks: of equal widths, « Montagne » was cut on a phone 360 dp wide.
+                Modifier.let { if (iconOnly) it else it.weight(SHORTCUT_ICON_LETTERS + shortcutLabel(context, sc).length) }
                   .clip(RoundedCornerShape(10.dp))
                   .background(colors.chipBg)
-                  .padding(horizontal = 8.dp, vertical = 6.dp),
+                  .padding(horizontal = if (iconOnly) 8.dp else 4.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
@@ -602,3 +604,6 @@ private fun LiveWidgetPreview(
     }
   }
 }
+
+/** What the icon and the margins of a shortcut take of its width in the example, in letters. */
+private const val SHORTCUT_ICON_LETTERS = 5f

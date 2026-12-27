@@ -140,6 +140,23 @@ object WidgetLayout {
     return Fold(facts = room >= base + facts, season = true, rowDp = null)
   }
 
+  /** The title of a strip or of a list, its gap over it included, and what must be seen under it to be worth its line. */
+  private const val TITLE = 26f
+  private const val SEEN = 24f
+
+  /**
+   * The gap to leave over a title that would stand alone at the foot of a widget, « Prochaines heures » with nothing under it: what is
+   * [left] (dp) under the content before it, so that it starts under the fold and comes with its hours when scrolled. 0 where
+   * enough of them is in sight, or where the title is out of sight already.
+   */
+  fun underFold(left: Float): Float = if (left > 0f && left < TITLE + SEEN) left else 0f
+
+  /** The height (dp) of lines of text of these [sizes] (sp), one under the other, with the phone's letters ([fontScale]). */
+  fun linesDp(fontScale: Float, vararg sizes: Float): Float = sizes.sum() * LINE * fontScale
+
+  /** The height of a line of the phone's letters for its size, the room Android keeps over and under them included. */
+  private const val LINE = 1.33f
+
   /** The gap over the compact row. */
   const val ROW_GAP = 8f
 
