@@ -496,32 +496,60 @@ internal fun DrawScope.drawGust(g: FriseGeometry, hours: List<FriseHour>, measur
   text(measurer, String.format(Locale.ROOT, said, Words.kmh(gust)), xr, g.y(190f), VigieColors.Text, Anchor.Middle, avoid = xc, clear = g.clear)
 }
 
-/** The hours over the columns and the name of the day where one begins, each making way for the pill of the hour chosen at [xc]. */
-internal fun DrawScope.drawHourTags(g: FriseGeometry, hours: List<FriseHour>, offsetS: Int, measurer: TextMeasurer, xc: Float) {
-  val k = density
-  class Tag(val x: Float, val s: String, val day: Boolean)
-  val tags = mutableListOf<Tag>()
+/** A word over the columns of a frise: the name of the day that begins there, from [x], or an hour, centred on it. */
+internal data class HourTag(val x: Float, val word: String, val day: Boolean)
+
+/** Where the pill of the hour chosen stands over [xc], [wide] as its word needs, kept within the frise. */
+internal fun FriseGeometry.pillAt(xc: Float, wide: Float): ClosedFloatingPointRange<Float> = (xc - wide / 2).coerceIn(6 * k, width - wide - 6 * k).let { it..(it + wide) }
+
+/**
+ * The hours over the columns and the name of the day where one begins, each making way for the [pill] of the hour chosen at [xc]: the name of
+ * a day still to come stands just after the pill that would cover it, that of the day of the hour chosen goes. [wide]: how wide a word is written.
+ */
+internal fun FriseGeometry.hourTags(hours: List<FriseHour>, offsetS: Int, xc: Float, pill: ClosedFloatingPointRange<Float>, wide: (String) -> Float): List<HourTag> {
+  val left = pill.start - 4 * k
+  val right = pill.endInclusive + 4 * k
+  val tags = mutableListOf<HourTag>()
   hours.forEachIndexed { i, h ->
-    if (dayStarts(i, h, offsetS)) tags += Tag(g.gx + g.step * i + 2 * k, Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix("."), true)
+    if (!dayStarts(i, h, offsetS)) return@forEachIndexed
+    val word = Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix(".")
+    val w = wide(word)
+    val at = gx + step * i + 2 * k
+    val covered = at < right && at + w > left
+    if (covered && xC(i) <= xc) return@forEachIndexed
+    val x = if (covered) right else at
+    if (x + w <= width) tags += HourTag(x, word, true)
   }
   for (i in 0 until Frise.HOURS step 4) {
-    val x = g.xC(i)
+    val x = xC(i)
     if (tags.any { it.day && abs(it.x + 14 * k - x) < 30 * k }) continue
-    if (abs(x - xc) < 40 * k) continue // the cursor's pill takes the place
-    tags += Tag(x, Words.hour(hours[i].timeUtc, offsetS), false)
+    val word = Words.hour(hours[i].timeUtc, offsetS)
+    val half = wide(word) / 2
+    // the cursor's pill takes the place
+    if (abs(x - xc) < 40 * k || (x - half < right && x + half > left)) continue
+    tags += HourTag(x, word, false)
   }
+  return tags
+}
+
+/** The word of the pill of the hour chosen, as it is written in it. */
+private fun pillWord(measurer: TextMeasurer, word: String, color: Color) = measurer.measure(word, TextStyle(color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+
+/** The hours and the days over the columns ([hourTags]), beside the pill that says [word] at [xc]. */
+internal fun DrawScope.drawHourTags(g: FriseGeometry, hours: List<FriseHour>, offsetS: Int, word: String, measurer: TextMeasurer, xc: Float) {
+  val pill = g.pillAt(xc, pillWord(measurer, word, VigieColors.Text).size.width + 16 * density)
+  val tags = g.hourTags(hours, offsetS, xc, pill) { measurer.measure(it, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)).size.width.toFloat() }
   for (tag in tags) {
-    if (tag.day && abs(tag.x + 14 * k - xc) < 34 * k) continue
-    if (tag.day) text(measurer, tag.s, tag.x, g.y(22f), VigieColors.Text2) else text(measurer, tag.s, tag.x, g.y(22f), VigieColors.Text3, Anchor.Middle)
+    if (tag.day) text(measurer, tag.word, tag.x, g.y(22f), VigieColors.Text2) else text(measurer, tag.word, tag.x, g.y(22f), VigieColors.Text3, Anchor.Middle)
   }
 }
 
 /** The pill of the hour chosen, over its ring. */
 internal fun DrawScope.drawHourPill(g: FriseGeometry, word: String, measurer: TextMeasurer, xc: Float, pal: BoardPalette) {
   val k = density
-  val r = measurer.measure(word, TextStyle(color = pal.chosenInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+  val r = pillWord(measurer, word, pal.chosenInk)
   val cw = r.size.width + 16 * k
-  val xl = (xc - cw / 2).coerceIn(6 * k, g.width - cw - 6 * k)
+  val xl = g.pillAt(xc, cw).start
   drawRoundRect(pal.accent.copy(alpha = CHOSEN_VEIL), Offset(xl, g.y(6f)), Size(cw, 22 * k), CornerRadius(11 * k))
   drawRoundRect(pal.accent, Offset(xl, g.y(6f)), Size(cw, 22 * k), CornerRadius(11 * k), style = Stroke(1.5f * k))
   drawText(r, topLeft = Offset(xl + 8 * k, g.y(6f) + (22 * k - r.size.height) / 2))
@@ -559,7 +587,8 @@ private fun DrawScope.drawFriseReading(
   // A line of text of a row starts after the cursor when it stands at the start (« Maint. »), as the warnings' lanes do.
   val lineX = if (xc < gx + 14 * k) xc + 5 * k else gx
 
-  drawHourTags(g, hours, offsetS, measurer, xc)
+  val chosen = if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS)
+  drawHourTags(g, hours, offsetS, chosen, measurer, xc)
   if (hasWeather) {
     drawTemperatureEnds(g, hours, measurer, xc)
     drawGust(g, hours, measurer, w.gusts, xc)
@@ -613,7 +642,7 @@ private fun DrawScope.drawFriseReading(
     hourRing(xc, g.step, g.y(30f), g.y(190f), accent)
     hourRing(xc, g.step, g.y(232f), g.gridBottom, accent)
   } else hourRing(xc, g.step, g.y(30f), g.gridBottom, accent)
-  drawHourPill(g, if (today && cursor == 0) w.now else Words.hour(hours[cursor].timeUtc, offsetS), measurer, xc, pal)
+  drawHourPill(g, chosen, measurer, xc, pal)
 }
 
 /** The tide of the favourite spot between the API's extremes: the height in px of a level, and the points of its curve. */
