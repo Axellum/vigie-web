@@ -60,6 +60,9 @@ object VigieParser {
           cloudMidPct = h["cloud_mid_pct"].dbl(),
           cloudHighPct = h["cloud_high_pct"].dbl(),
           shortwaveWm2 = h["shortwave_wm2"].dbl(),
+          pressureHpa = h["pressure_hpa"].dbl(),
+          dewPointC = h["dew_point_c"].dbl(),
+          uvIndex = h["uv_index"].dbl(),
         )
       }
     // A step without a number makes the whole hour unread rather than dry: nothing is claimed without data.
@@ -147,6 +150,10 @@ object VigieParser {
       weatherAttribution = root["weather_attribution"].str(),
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
+      airHours =
+        root["air_hourly"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
+          (h["time_utc"].long() ?: return@mapNotNull null) to (h["european_aqi"].dbl() ?: return@mapNotNull null)
+        }.toMap(),
       elevationM = coordinates?.get("elevation_m").dbl(),
       forecastElevationM = root["forecast_elevation_m"].dbl(),
       rainHourly =

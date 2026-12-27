@@ -38,6 +38,22 @@ class HomeTilesTest {
   }
 
   @Test
+  fun `at another hour the surf and the 0 °C are those of that hour`() {
+    val day = beach.hours.filter { it.timeUtc >= t0 }.mapIndexed { i, h -> h.copy(points = if (i == 5) 7.0 else 3.0, outOf = 8.0, daylight = i < 8) }
+    val b = beach.copy(hours = day)
+    // The best one chosen: it is said so, without calling it now; another one keeps the best of the days to come.
+    val best = HomeTiles.surf(b, now, offset, at = t0 + 5 * 3600)!!
+    assertEquals("7" to listOf("au mieux à cette heure"), best.value to best.lines)
+    assertEquals("3", HomeTiles.surf(b, now, offset, at = t0 + 6 * 3600)!!.value)
+    val top = VigieParser.point(fixture("mountain_chamonix_top_72h.json"))
+    val foot = VigieParser.point(fixture("mountain_chamonix_foot_72h.json"))
+    val h = top.hours[30]
+    assertEquals(NearbyBoard.freezingSaid(NearbyBoard.isoAt(top, foot, h.timeUtc)!!).first, HomeTiles.freezing(area, top, foot, top.hours[2].timeUtc, at = h.timeUtc)!!.value)
+    assertNull(HomeTiles.freezing(area, top, foot, top.hours[2].timeUtc, at = top.hours.last().timeUtc + 7200))
+    assertEquals(listOf("pas de prévision"), HomeTiles.nothing(HomeBlock.Freezing).lines)
+  }
+
+  @Test
   fun `hardly any tide is said so, no tide leaves its room`() {
     val flat = beach.copy(hours = beach.hours.map { it.copy(tideM = if (it.timeUtc / 3600 % 2 == 0L) 0.1 else 0.2) })
     assertEquals("Presque aucune", HomeTiles.tide(flat, now, offset)!!.value)

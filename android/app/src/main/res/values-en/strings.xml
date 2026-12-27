@@ -552,6 +552,14 @@
     <string name="home_only_here_on">The other places keep their home page.</string>
     <string name="home_only_here_off">These blocks are those of every place.</string>
     <string name="home_first">Back to the first home page</string>
+    <string name="line_temperature">Temperature</string>
+    <string name="line_swell">Swell</string>
+    <string name="line_freezing">Frost from</string>
+    <string name="line_nothing">no forecast for that day</string>
+    <string name="lines_title">The lines of “Day and hours”</string>
+    <string name="lines_add">Add a line</string>
+    <string name="lines_at_now">now</string>
+    <string name="lines_now">Now</string>
     <string name="look_block_day_hours">Day and hours</string>
     <string name="look_block_tide">Tide</string>
     <string name="look_block_water">Water and waves</string>

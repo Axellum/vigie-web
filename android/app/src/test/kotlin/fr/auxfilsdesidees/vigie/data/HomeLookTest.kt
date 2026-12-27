@@ -132,6 +132,42 @@ class HomeLookTest {
   }
 
   @Test
+  fun `the lines of the hours are those of the Heures page until some are picked, in their order`() {
+    assertEquals(listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Wind), HomeLook.DEFAULT.lines)
+    val l = HomeLook().show(HourLine.Rain, false).show(HourLine.Tide, true)
+    assertEquals(listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Tide), l.lines)
+    val kv = Memory()
+    HomeLookStore(kv).set(l)
+    assertEquals(l, HomeLookStore(kv).look.value)
+    // One stays, whatever is taken off.
+    val one = HomeLook(lines = listOf(HourLine.Swell))
+    assertEquals(one, one.show(HourLine.Swell, false))
+    // Lines of a later version are left out; none left, the first ones.
+    assertEquals(listOf(HourLine.Wind, HourLine.Sky), HomeLook.decode("""{"hour_lines":["wind","snow","sky","wind"]}""").lines)
+    assertEquals(HourLine.START, HomeLook.decode("""{"hour_lines":["snow"]}""").lines)
+  }
+
+  @Test
+  fun `a place keeps its own lines, and a start brings its own`() {
+    val kv = Memory()
+    val mine = HomeLook().with(HomeTemplate.Surf.layout).show(HourLine.Temperature, true)
+    HomeLookStore(kv).setLayout("a", mine.layout)
+    val back = HomeLookStore(kv)
+    assertEquals(mine.lines, back.look.value.with(back.layouts.value["a"]).lines)
+    assertEquals(HourLine.START, back.look.value.lines)
+    // Other lines than those of the start: it is no longer that start, unless the block that has them is not shown.
+    assertEquals(null, HomeTemplate.of(mine))
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(HomeLook().show(HourLine.Tide, true)))
+  }
+
+  @Test
+  fun `the sea and the mountain are read for a line as for a block, and only when the lines are shown`() {
+    val l = HomeLook().show(HomeBlock.DayHours, true).show(HourLine.Tide, true)
+    assertEquals(setOf(BlockFamily.Weather, BlockFamily.Sea), l.families)
+    assertEquals(setOf(BlockFamily.Weather), l.show(HomeBlock.DayHours, false).families)
+  }
+
+  @Test
   fun `a block goes and comes back, and the last one stays`() {
     val one = HomeLook(blocks = setOf(HomeBlock.Days))
     assertEquals(one, one.show(HomeBlock.Days, false))

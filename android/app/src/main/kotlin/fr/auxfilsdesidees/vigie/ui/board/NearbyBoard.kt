@@ -784,6 +784,11 @@ object NearbyBoard {
     val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
     val f = foot?.takeIf { it !== top }
     val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    return freezingSaid(g)
+  }
+
+  /** An isotherm as a tile writes it, and what it says when it is not the model's ([freezingNow]). */
+  fun freezingSaid(g: Iso): Pair<String, String?> {
     val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
     return when (g.kind) {
       IsoKind.MODEL -> hundreds(g.m) to null

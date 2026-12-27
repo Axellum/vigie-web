@@ -569,6 +569,14 @@
     <string name="home_only_here_on">Les autres lieux gardent leur accueil.</string>
     <string name="home_only_here_off">Ces blocs sont ceux de tous les lieux.</string>
     <string name="home_first">Revenir à l\'accueil d\'origine</string>
+    <string name="line_temperature">Température</string>
+    <string name="line_swell">Houle</string>
+    <string name="line_freezing">Gel dès</string>
+    <string name="line_nothing">pas de prévision ce jour-là</string>
+    <string name="lines_title">Les lignes de « Jour et heures »</string>
+    <string name="lines_add">Ajouter une ligne</string>
+    <string name="lines_at_now">maintenant</string>
+    <string name="lines_now">Maintenant</string>
     <string name="look_block_day_hours">Jour et heures</string>
     <string name="look_block_tide">Marée</string>
     <string name="look_block_water">Eau et vagues</string>
