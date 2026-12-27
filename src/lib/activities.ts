@@ -8,6 +8,7 @@ import type { Lang } from './i18n';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
+import { dateFormat } from './intl';
 
 export type Verdict = 'good' | 'possible' | 'poor';
 export type ActivityId = 'surf' | 'kite' | 'boat' | 'shore_fishing';
@@ -314,9 +315,7 @@ export function buoyOf(buoys: SurfBuoys, spotId: string): SpotBuoy | null {
 
 const hourNumber = (t: number): number =>
 	Number(
-		new Intl.DateTimeFormat('en-GB', { timeZone: SURF_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(
-			t * 1000
-		)
+		dateFormat('en-GB', { timeZone: SURF_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(t * 1000)
 	);
 
 export interface VerdictDay {
