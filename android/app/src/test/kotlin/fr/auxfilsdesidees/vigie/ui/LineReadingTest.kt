@@ -48,6 +48,16 @@ class LineReadingTest {
   }
 
   @Test
+  fun `the rain is said as on the page of a day, the radar before the forecast of the hour under way`() {
+    val likely = hours.map { h -> h.copy(weather = h.weather?.copy(rainProbabilityPct = if (h.timeUtc == t0 + 3600) 70.0 else 10.0)) }
+    val x = LineReading(likely, r.swell, tide, r.freezing, now = t0 + 60, seen = 0.6, code = 61, dry = false)
+    assertEquals(listOf("il pleut", "70${nb}%", "sec", "1,2${nb}mm"), List(4) { x.said(HourLine.Rain, it, "sec") })
+    // The sky with it, or the line above would say « Couvert » while it rains.
+    assertEquals(Words.weatherAt(61, true), x.said(HourLine.Sky, 0, "sec"))
+    assertEquals("Couvert", x.said(HourLine.Sky, 1, "sec"))
+  }
+
+  @Test
   fun `an hour without a forecast says nothing, a line without one is empty`() {
     assertNull(said(HourLine.Swell, 21))
     assertTrue(r.has(HourLine.Swell))

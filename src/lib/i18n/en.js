@@ -1990,6 +1990,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'day.now': 'now',
 	'day.in': 'in {n} h',
 	'day.dry': 'dry',
+	'day.wetChance': 'rain {v}',
 	'day.chance': 'chance {v}',
 	'day.noHour': 'No forecast at this hour',
 	'day.noHours': 'No hour by hour this far.',

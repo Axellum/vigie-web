@@ -150,7 +150,11 @@ enum class HourLine(val key: String, val family: BlockFamily = BlockFamily.Weath
 }
 
 /** The blocks shown, the order of all of them, and the [lines] of the hours from top to bottom: what a place can have for itself. */
-data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, val lines: List<HourLine> = HourLine.START)
+data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
+  /** Whether both show the same Accueil: the order of the blocks they do not show does not count, nor the lines without the block that has them. */
+  fun sameAs(other: HomeLayout): Boolean =
+    order.filter { it in blocks } == other.order.filter { it in other.blocks } && (HomeBlock.DayHours !in blocks || lines == other.lines)
+}
 
 /** An Accueil ready made, for a start: the blocks it shows and the lines of its hours, from top to bottom. The weather's is the Accueil without a setting. */
 enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
@@ -340,10 +344,13 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
   private val own = MutableStateFlow(HomeLook.decodeLayouts(kv.read(PLACES)))
   val layouts: StateFlow<Map<String, HomeLayout>> = own.asStateFlow()
 
-  private val taken = MutableStateFlow(HomeLook.decodeLayouts(kv.read(ARRANGED)))
+  private val taken = MutableStateFlow(HomeLook.decodeLayouts(kv.read(ARRANGED)).entries.groupBy({ it.key.substringBefore(NTH) }, { it.value }))
 
-  /** The blocks arranged by hand that a ready made Accueil took the place of: by the key of the place that had its own, [ALL] for those of every place. */
-  val arranged: StateFlow<Map<String, HomeLayout>> = taken.asStateFlow()
+  /**
+   * The Accueils arranged by hand that another took the place of, the last one at the end ([ASIDE] at most): by the key of the place
+   * that had its own, [ALL] for those of every place.
+   */
+  val arranged: StateFlow<Map<String, List<HomeLayout>>> = taken.asStateFlow()
 
   /** Before the changes made from [place]: the blocks of every place ([others]) and its own when it had some ([mine]); at [ms], the last change. */
   private class Before(val place: String, val others: HomeLayout, val mine: HomeLayout?, val ms: Long)
@@ -373,35 +380,39 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
 
   /** Shows a ready made Accueil from [place]; the blocks one had arranged are put aside ([arranged]). */
   fun start(place: String?, template: HomeTemplate) {
-    val shown = shownAt(place)
-    if (HomeTemplate.of(shown) == null) aside(taken.value + (scope(place) to shown.layout))
+    aside(scope(place), shownAt(place))
     arrange(place, template.layout)
   }
 
-  /** Back to the blocks put aside by [start]. */
+  /** The blocks [takeBack] gives [place]: the last put aside that it does not show; null without any. */
+  fun back(place: String?): HomeLayout? = shownAt(place).layout.let { shown -> taken.value[scope(place)]?.lastOrNull { !it.sameAs(shown) } }
+
+  /** Back to the blocks put aside; those shown go aside in their turn when they were arranged, behind the others: none is lost on the way. */
   fun takeBack(place: String?) {
-    val scope = scope(place)
-    val layout = taken.value[scope] ?: return
+    val layout = back(place) ?: return
+    aside(scope(place), shownAt(place), last = false, but = layout)
     arrange(place, layout)
-    aside(taken.value - scope)
   }
 
-  /** [place] goes back to the blocks of every place; its own are kept for a while, should it take them again ([keepOnlyAt]). */
+  /** [place] goes back to the blocks of every place; its own are kept aside, and for a while should it take them again ([keepOnlyAt]). */
   fun share(place: String) {
     val mine = own.value[place] ?: return
+    aside(place, shownAt(place))
     keep(Before(place, state.value.layout, mine, clockMs()))
     write(own.value - place)
   }
 
   /**
    * Keeps the blocks shown at [place] for it alone. What was changed from it just before was changed for every place: the others
-   * find back what they had. Nothing changed since it gave up its own ([share]): it finds them back.
+   * find back what they had, and those blocks go aside for them, should they be meant for every place after all. Nothing changed since
+   * it gave up its own ([share]): it finds them back.
    */
   fun keepOnlyAt(place: String) {
     val b = begun(place)
     val shown = shownAt(place).layout
     write(own.value + (place to if (b?.mine != null && shown == b.others) b.mine else shown))
     if (b == null) return
+    if (!state.value.layout.sameAs(b.others)) aside(ALL, state.value)
     set(state.value.with(b.others))
     keep(null)
   }
@@ -427,9 +438,27 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     kv.write(BEFORE_MS, "${b?.ms ?: 0L}")
   }
 
-  private fun aside(layouts: Map<String, HomeLayout>) {
-    taken.value = layouts
-    kv.write(ARRANGED, HomeLook.encodeLayouts(layouts))
+  /** Puts what [look] shows aside for [scope], once, unless it is a ready made Accueil: at the end ([last]) or behind the others, and without [but]. */
+  private fun aside(scope: String, look: HomeLook, last: Boolean = true, but: HomeLayout? = null) {
+    val mine = listOfNotNull(look.layout.takeIf { HomeTemplate.of(look) == null })
+    val rest = taken.value[scope].orEmpty().filterNot { l -> mine.any(l::sameAs) || but?.sameAs(l) == true }
+    aside(taken.value + (scope to (if (last) rest + mine else mine + rest).takeLast(ASIDE)))
+  }
+
+  private fun aside(layouts: Map<String, List<HomeLayout>>) {
+    taken.value = layouts.filterValues { it.isNotEmpty() }
+    kv.write(ARRANGED, HomeLook.encodeLayouts(taken.value.flatMap { (scope, l) -> l.mapIndexed { i, x -> "$scope$NTH$i" to x } }.toMap()))
+  }
+
+  /** Follows places whose point changed ([keys]: the key of before to the one of now), two of which may have swapped theirs. */
+  fun moved(keys: Map<String, String>) {
+    fun now(place: String) = keys[place] ?: place
+    // One that came to the point of a place gone brings its own.
+    fun <T> follow(m: Map<String, T>) = m.filterKeys { it !in keys && it !in keys.values } + m.filterKeys(keys::containsKey).mapKeys { now(it.key) }
+    val touched = keys.keys + keys.values
+    if (own.value.keys.any { it in touched }) write(follow(own.value))
+    if (taken.value.keys.any { it in touched }) aside(follow(taken.value))
+    before?.takeIf { it.place in keys }?.let { keep(Before(now(it.place), it.others, it.mine, it.ms)) }
   }
 
   private fun write(layouts: Map<String, HomeLayout>) {
@@ -446,6 +475,12 @@ class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = 
     private const val BEFORE_MS = "home_look_before_ms"
     private const val OTHERS = "others"
     private const val MINE = "mine"
+
+    /** Between the key of a place and the rank of a layout put aside there. */
+    private const val NTH = "#"
+
+    /** How many Accueils arranged by hand are kept aside at a place. */
+    const val ASIDE = 5
 
     /** The [scope] of the blocks of every place. */
     const val ALL = "all"

@@ -45,6 +45,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard.Iso
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -57,8 +58,20 @@ import kotlin.math.roundToInt
  * those of the frise of the « Heures » page, moved to their place here; the swell and the 0 °C are drawn only here.
  */
 
-/** What the lines read: the 24 [hours], the swell of each in m (null: not known) and the tide of the beach. */
-internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>, val tide: List<TideExtreme>, val freezing: List<Iso?>, val now: Long) {
+/**
+ * What the lines read: the 24 [hours], the swell of each in m (null: not known) and the tide of the beach. [seen]: the rate of the rain
+ * the radar sees now, with the weather of now ([code]); [dry]: whether the whole of it is said dry ([DayRain]).
+ */
+internal class LineReading(
+  val hours: List<FriseHour>,
+  val swell: List<Double?>,
+  val tide: List<TideExtreme>,
+  val freezing: List<Iso?>,
+  val now: Long,
+  val seen: Double? = null,
+  val code: Int? = null,
+  val dry: Boolean = true,
+) {
   /** Whether [l] has something to draw in these hours. */
   fun has(l: HourLine): Boolean =
     when (l) {
@@ -74,11 +87,20 @@ internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>,
   /** What [l] says of the hour [i]; null when it is not known. */
   fun said(l: HourLine, i: Int, dry: String): String? {
     val h = hours[i]
-    val w = h.weather
+    // The rain the radar sees goes before the forecast of the hour under way, as on the page of a day.
+    val raining = seen?.takeIf { h.timeUtc <= now && now < h.timeUtc + 3600 }
+    val w = DayRain.read(h, raining, code).weather
     return when (l) {
       HourLine.Sky -> w?.weatherCode?.let { Words.weatherAt(it, !h.night) }
       HourLine.Temperature -> w?.tempC?.let(Words::degrees)
-      HourLine.Rain -> w?.rainMm?.let { if (it < 0.05) dry else Words.mm(it) }
+      HourLine.Rain ->
+        when (HomeBoard.hourRain(w?.rainMm, w?.rainProbabilityPct, raining != null)) {
+          null -> null
+          HomeBoard.RainWord.Amount -> Words.mm(w?.rainMm ?: 0.0)
+          HomeBoard.RainWord.Raining -> Words.rainsNow(w?.weatherCode)
+          HomeBoard.RainWord.Chance -> "${w?.rainProbabilityPct?.roundToInt()}\u00A0%"
+          HomeBoard.RainWord.Dry -> dry
+        }
       HourLine.Wind -> w?.windKmh?.let(Words::kmh)
       HourLine.Swell -> swell[i]?.let { Units.sea(it) }
       HourLine.Tide -> Frise.nextExtreme(tide, Frise.tideInstant(h.timeUtc, now))?.takeIf { Frise.tideHeight(tide, h.timeUtc) != null }?.let { Words.tideTrend(it, 0).first }
@@ -221,7 +243,7 @@ private fun LinesGround(lines: List<HourLine>, r: LineReading, offsetS: Int, day
           when (l) {
             HourLine.Sky -> drawSky(g, r.hours, pal)
             HourLine.Temperature -> drawTemperature(g, r.hours)
-            HourLine.Rain -> drawRain(g, r.hours, measurer, dry, pal, total = false)
+            HourLine.Rain -> drawRain(g, r.hours, measurer, dry.takeIf { r.dry }, pal, total = false)
             HourLine.Wind -> drawWind(g, r.hours, measurer, dayWind)
             HourLine.Tide -> drawTide(g, r.tide)
             HourLine.Swell -> swellGround(g, r.swell)

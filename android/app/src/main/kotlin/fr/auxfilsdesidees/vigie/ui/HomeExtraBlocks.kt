@@ -101,8 +101,8 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
   val danger = HomeBlock.Avalanches in look.drawn
   LaunchedEffect(area?.id, heights, danger, snap.point.serverUtc) {
     if (area == null) return@LaunchedEffect
-    if (heights) nearby.askEnds(area, age(15 * MIN))
-    if (danger) nearby.ask(NearbyReader.avalanches(base, area), age(30 * MIN), NearbyParser::bulletin)
+    if (heights) nearby.askEnds(area, 15 * MIN)
+    if (danger) nearby.ask(NearbyReader.avalanches(base, area), 30 * MIN, NearbyParser::bulletin)
   }
   val topRead = area?.let { reads[NearbyReader.height(base, it, it.topM).first] }
   val footRead = area?.footM?.takeIf { f -> area.topM != null && f < area.topM }?.let { reads[NearbyReader.height(base, area, it).first] }
@@ -123,7 +123,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
           spot == null -> null
           beach == null -> HomeTiles.waiting(block, b?.failed == true)
           block == HomeBlock.Tide -> HomeTiles.tide(beach, if (at == now) now else Frise.tideInstant(at, now), off)
-          block == HomeBlock.Water -> HomeTiles.water(beach, now)
+          block == HomeBlock.Water -> HomeTiles.water(beach, now)?.let { HomeTiles.aged(it, beach.readUtc, b?.failed == true || state.error != null, now, off) }
           else -> HomeTiles.surf(beach, now, off, at)
         }
       BlockFamily.Mountain ->
@@ -131,7 +131,12 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
           area == null -> null
           block == HomeBlock.Avalanches -> if (bulletinRead?.known == true && !over) HomeTiles.avalanches(area, bulletin) else HomeTiles.waiting(block, over || bulletinRead?.failed == true)
           top == null && foot == null -> HomeTiles.waiting(block, topRead?.failed == true)
-          block == HomeBlock.Freezing -> HomeTiles.freezing(area, top, foot, now, at)
+          block == HomeBlock.Freezing ->
+            HomeTiles.freezing(area, top, foot, now, at)?.let { t ->
+              // Judged by the temperatures of the two ends: as old as the older one. Another hour has only its forecast.
+              val ends = listOfNotNull(topRead, footRead).filter { it.value != null }
+              if (at != now) t else HomeTiles.aged(t, ends.minOf { it.readUtc }, ends.any { it.failed } || state.error != null, now, off)
+            }
           else -> HomeTiles.freshSnow(area, top, now)
         }
       BlockFamily.Weather -> null

@@ -1,13 +1,14 @@
 // A day hour by hour (/home/day), as the Android app shows it: the days that can be opened, the 24 hours of one, and one sentence
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
-import { number } from './format';
+import { number, percent } from './format';
 import { type Lang, inLang, t, type translator } from './i18n';
 import { rainAhead, SNOW, WET } from './rainAhead';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
 import { measuredNow, rainBars, rainFirst, rainHeadOf } from './widget/board';
+import { saidDry, wetDay } from './widget/stripTones';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -160,7 +161,7 @@ export function withCurrent(
  * Whether the rain of an hour can be written beside its sky: no « sec » under « Pluie faible », when it rains now in an hour forecast
  * dry. From 51 on, every WMO code is drizzle, rain, snow or a storm.
  */
-export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < 0.05 && (h.code ?? 0) >= 51);
+export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < WET && (h.code ?? 0) >= 51);
 
 /** The 24 hours from `start`: null for an hour the answer does not serve. */
 export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
@@ -212,6 +213,7 @@ export function dayOfSun(lat: number, lon: number, date: string, offsetS: number
 
 /** How a sentence writes its figures: the page's own (`placeFormat`), so that they follow the visitor's units. */
 export interface Say {
+	lang: Lang;
 	tr: Translate;
 	hour: (t: number) => string;
 	deg: (c: number) => string;
@@ -332,12 +334,32 @@ const partOfDay = (hour: number): Parameters<typeof t>[1] =>
 				? 'snowAlert.today.afternoon'
 				: 'snowAlert.today.evening';
 
-/** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
-export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
+/**
+ * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
+ * rain in a day (`given`) whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance. Nor
+ * are they in a day given with rain or snow, which falls too little at a time to wet an hour: the sky of that day is said, or its snow.
+ */
+export function wholeDay(
+	hours: (DayHour | null)[],
+	say: Say,
+	given?: PointWeather['daily'][number]
+): string | null {
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
-	let head = say.tr('day.dryAll');
+	let head = saidDry(0, given?.rainProbabilityPct)
+		? say.tr('day.dryAll')
+		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
+	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm)) {
+		// Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
+		const snows = !!given.snowfallCm && (given.code ?? 0) < FALLS;
+		if (!snows && !known(given.code)) return null;
+		const mm =
+			wetDay(given.rainMm) && !snows && !SNOW.has(given.code ?? -1)
+				? `, ${say.mm(Math.round(given.rainMm))}`
+				: '';
+		head = `${snows ? say.tr('day.snow') : say.sky(given.code!)}${mm}`;
+	}
 	if (wet.length) {
 		const first = wet[0],
 			last = wet[wet.length - 1];
@@ -411,7 +433,7 @@ export function sentenceOf(
 	return (
 		(today
 			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
-			: wholeDay(hours, say)) ??
+			: wholeDay(hours, say, given)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say

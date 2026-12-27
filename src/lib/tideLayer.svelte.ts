@@ -3,6 +3,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import type { Feature, FeatureCollection } from 'geojson';
 import type { Box } from './geo';
+import { creditLines } from './credits';
 import { TIDE_DOTS_FROM_ZOOM, tideLevel, tideTilesInView, type TideTile } from './tides';
 
 /** A tile is asked again after this delay: the API's answer holds for five minutes. */
@@ -38,8 +39,9 @@ export class TideLayer {
 
 	readonly tooFar = $derived(this.on && this.keys === null);
 	readonly failed = $derived((this.keys ?? []).some((key) => this.#tiles.get(key)?.status === 'error'));
+	/** The credits of every tile in view: only the tiles whose tides come from the gauges name them. */
 	readonly attribution = $derived(
-		(this.keys ?? []).map((key) => this.#tiles.get(key)?.value?.attribution).find((a) => a) ?? null
+		creditLines((this.keys ?? []).map((key) => this.#tiles.get(key)?.value?.attribution)).join(' | ') || null
 	);
 
 	/** The map moved: load what the new view needs. */

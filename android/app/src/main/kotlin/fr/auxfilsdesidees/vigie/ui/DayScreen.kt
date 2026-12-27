@@ -166,7 +166,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(r.days, r.shown, r.today, r.daily, goTo)
   val sentence =
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
-    else Words.wholeDay(r.hours.map { it.weather }, r.off) ?: r.day?.let(Words::daySentence)
+    else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day?.rainProbabilityPct) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
@@ -239,9 +239,9 @@ internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List
   val spot = state.snapshot.favourite
   val p = state.snapshot.point
   val sea =
-    remember(r.hours, beach, spot, r.now, top, foot) {
+    remember(r.hours, beach, spot, r.now, top, foot, r.seen, r.dry) {
       // The place itself is the foot where no ski area is read: its own temperature judges the 0 °C too.
-      lineReading(r.hours, beach, spot, r.now) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
+      lineReading(r, beach, spot) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
     }
   val now = r.isToday && r.c == 0
   Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,10 +282,11 @@ internal fun homeThen(state: HomeState.Ready, chosen: HomeHour): HomeThen? {
   return remember(hours, m.cursor) { HomeThen.of(p, hours, m.cursor) }
 }
 
-/** The hours of a day with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */
-private fun lineReading(hours: List<FriseHour>, beach: Beach?, spot: SpotHours?, now: Long, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
+/** The hours of a day ([r]) with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */
+private fun lineReading(r: DayReading, beach: Beach?, spot: SpotHours?, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
   val swell = beach?.hours.orEmpty().associate { it.timeUtc to it.swellM }
-  return LineReading(hours, hours.map { swell[it.timeUtc] }, beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty(), hours.map { freezing(it.timeUtc) }, now)
+  val tide = beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty()
+  return LineReading(r.hours, r.hours.map { swell[it.timeUtc] }, tide, r.hours.map { freezing(it.timeUtc) }, r.now, r.seen, r.p.weatherCode, r.dry)
 }
 
 /**
@@ -306,6 +307,7 @@ private class DayReading(
   val daily: Map<Long, Day>,
   val report: Vigil.Report,
   val warningRows: Int,
+  wallNowUtc: Long,
 ) {
   val off = p.utcOffsetS
   val isToday = shown == today
@@ -322,6 +324,12 @@ private class DayReading(
 
   // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
   val dayWind = if (isToday || Frise.windWhole(hours)) null else Words.dayWind(day, far = far || !hasWeather, hours = hours.map { it.weather })
+
+  // The rain the radar sees now, for the hour under way; what the hour chosen says of its rain with it, and whether the whole day is dry.
+  val seen = DayRain.seen(p, now, now, wallNowUtc)
+  val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
+  val read = DayRain.read(hours[c], radar, p.weatherCode)
+  val dry = DayRain.dry(hours, day?.rainProbabilityPct.takeIf { !isToday }, seen = isToday && seen != null)
 }
 
 /** A [day] and an hour asked for, held in the days there are: the day [shown], the [start] of its 24 hours and the hour of the [cursor]. */
@@ -363,7 +371,7 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, warningRows)
+  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, warningRows, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
@@ -379,11 +387,11 @@ private fun goToDay(r: DayReading, onChoose: (Long, Long?) -> Unit): (Long) -> U
 private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Composable (@Composable (Modifier) -> Unit, @Composable () -> Unit) -> Unit) {
   if (r.dayWind != null && !r.far) Text(r.dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
   val at = r.hours[r.c]
-  val label = Words.hourCell(at.weather, at.timeUtc, r.off)
+  val label = Words.hourCell(r.read.weather, r.read.timeUtc, r.off)
   // A day with no hour at all has nothing to read by the hour.
   if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
-    held({ if (r.hasWeather || r.warningRows > 0) Readout(at, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it) }) {
-      FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label) {
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
+      FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label, dry = r.dry) {
         onChoose(r.shown, r.start + it * 3600L)
       }
     }

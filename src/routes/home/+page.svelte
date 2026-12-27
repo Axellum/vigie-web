@@ -207,6 +207,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -376,9 +377,9 @@
 										><b class="data">{f.wind(c.windKmh)}</b>{#if c.windDeg != null}{' '}{compass(
 												lang,
 												c.windDeg
-											)}{/if}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
-												v: f.wind(c.gustKmh)
-											})}{/if}</span
+											)}{/if}{#if c.gustKmh != null}{' · '}<span class="whole"
+												>{tr('board.gusts', { v: f.wind(c.gustKmh) })}</span
+											>{/if}</span
 									>
 								</span>
 							{/if}
@@ -455,7 +456,8 @@
 							{/each}
 						</svg>
 					</div>
-					{#if quarters.length}
+					<!-- Under a dry hour, four times « 0 mm » would say again what the title says. -->
+					{#if quarters.some((q) => q.mm !== 0)}
 						<ol class="quarters">
 							{#each quarters as q, i (q.from)}
 								<li>
@@ -550,7 +552,7 @@
 												class="gust"
 												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
 												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
-												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(/\s/)[0] })}</span
 											>{/if}
 									</span>
 								{/if}
@@ -763,9 +765,9 @@
 	.waiting .now {
 		min-height: 154px;
 	}
-	/* The bars of the hour with their quarters under them. */
+	/* The bars of a dry hour, the most common: the quarters of a wet one come under them. */
 	.waiting .rain {
-		min-height: 168px;
+		min-height: 112px;
 	}
 	.waiting .days {
 		min-height: 262px;
@@ -910,6 +912,10 @@
 	}
 	.d .wind-now b {
 		font-size: 14px;
+	}
+	/* On the next line as a whole, and cut only where a line is too short for it. */
+	.whole {
+		display: inline-block;
 	}
 	.rain {
 		grid-area: rain;
@@ -1221,20 +1227,33 @@
 		.links header {
 			grid-column: 1 / -1;
 		}
-		/* Every figure of a day stays, under each other in a narrow column. */
+		/* Every figure of a day stays, under each other in a narrow column, never wider than its cell: a column takes the room of its
+		   words, and the strip scrolls where six do not fit (snow, large text). */
 		.days ol {
 			gap: 4px;
+			grid-template-columns: none;
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(max-content, 1fr);
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			padding: 2px 0;
 		}
 		.days {
 			padding-inline: 8px;
 		}
 		.days li {
-			padding: 8px 0;
+			padding: 8px 2px;
 			gap: 4px;
 			font-size: 11px;
 		}
 		.days .wind {
 			font-size: 11px;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.days .facts,
+		.days .wind {
+			font-family: var(--font-body);
 		}
 		.temps {
 			display: flex;

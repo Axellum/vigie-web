@@ -294,7 +294,7 @@ object NearbyBoard {
   // ---------------------------------------------------------------------------------------------------- rain and sun
 
   /**
-   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm), else when the first rain starts
+   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm, null when only the radar sees it), else when the first rain starts
    * ([firstUtc], null when none comes in the [span] hours read).
    */
   data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?)
@@ -304,7 +304,8 @@ object NearbyBoard {
     if (hours.isEmpty() || hours.all { it.rainMm == null }) return null
     val first = hours.firstOrNull { (it.rainMm ?: 0.0) >= 0.1 }
     val under = first != null && first.timeUtc <= now
-    return Showers(under, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
+    val seen = p.rainSoon?.measuredNow(now) == true
+    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
   }
 
   /** The next sunset while the sun is up (« coucher »), else the next sunrise (« lever »); null without the point. */

@@ -7,6 +7,7 @@ import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.Words
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -72,6 +73,15 @@ class HomeTilesTest {
     val dry = HomeTiles.water(beach.copy(waterC = null), now)!!
     assertEquals(SeaBoard.tiles(beach, now, offset)[0].value, dry.value)
     assertNull(HomeTiles.water(beach.copy(waterC = null, hours = emptyList()), now))
+  }
+
+  @Test
+  fun `figures of now read a while ago, the network gone since, say their hour`() {
+    val t = HomeTiles.water(beach, now)!!
+    assertEquals(t, HomeTiles.aged(t, now - 5 * 3600, failed = false, now, offset))
+    assertEquals(t, HomeTiles.aged(t, now - 60, failed = true, now, offset))
+    val old = HomeTiles.aged(t, now - 5 * 3600, failed = true, now, offset)
+    assertEquals(listOf(t.lines[0], "données ${Words.readTime(now - 5 * 3600, now, offset)}"), old.lines)
   }
 
   @Test
