@@ -247,7 +247,11 @@ describe('rainBarWidth', () => {
 	});
 
 	it('says the amount of a wet day, « dry » under it, and nothing when it is unknown or on a day of light snow', () => {
-		const said = (mm: number | null, snowCm: number | null = null) => rainSaid({ mm, snowCm });
+		const said = (
+			mm: number | null,
+			snowCm: number | null = null,
+			rainProbabilityPct: number | null = null
+		) => rainSaid({ mm, snowCm, rainProbabilityPct });
 		expect([said(0.5), said(0.4), said(0), said(0.3, 0), said(null)]).toEqual([
 			'amount',
 			'dry',
@@ -256,6 +260,13 @@ describe('rainBarWidth', () => {
 			null
 		]);
 		expect([said(0.3, 0.4), said(0, 1), said(2, 3)]).toEqual([null, null, 'amount']);
+		// Chamonix, 2026-12-26: « sec » beside 98 %. From one chance in two the chance speaks alone.
+		expect([said(0, 0, 98), said(0, 0, 50), said(0, 0, 49), said(2, 0, 98)]).toEqual([
+			null,
+			null,
+			'dry',
+			'amount'
+		]);
 	});
 
 	it('draws a bar exactly for the days said to have rain', () => {

@@ -3443,6 +3443,7 @@ export default {
 	'rain in the next hour': 'lluvia en la próxima hora',
 	'rain up to {mm} mm/h': 'lluvia de hasta {mm} mm/h',
 	'rain {mm} mm within 3 h': 'lluvia {mm} mm en 3 h',
+	'rain {v}': 'lluvia {v}',
 	'range {m} m': 'carrera {m} m',
 	'range {r}': 'carrera {r}',
 	'range {v}': 'carrera {v}',

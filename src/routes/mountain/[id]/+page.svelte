@@ -433,6 +433,8 @@
 					<ol class="days">
 						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
+							<!-- No amount, yet a high chance: the chance speaks, never "dry". A day of snow says its snow. -->
+							{@const likely = d.mm != null && rainSaid(d) == null && !(d.snowCm != null && d.snowCm > 0)}
 							<li class:today={d.today}>
 								<b
 									>{d.name}{#if d.storm}<span
@@ -457,8 +459,9 @@
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span
-										>{/if}{#if rainSaid(d) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span>{:else if likely}<span
+											>{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span
+										>{/if}{#if (rainSaid(d) || likely) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
 										>{/if}</span
