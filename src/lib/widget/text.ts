@@ -183,5 +183,6 @@ export function dayWord(lang: Lang, ts: number, now: number, offsetS: number): s
 	const word = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone: 'UTC' }).format(
 		(ts + offsetS) * 1000
 	);
-	return `${inSentence(lang, word)} `;
+	// English keeps the capital of its days.
+	return `${lang === 'en' ? word : inSentence(lang, word)} `;
 }

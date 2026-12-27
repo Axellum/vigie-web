@@ -410,7 +410,7 @@ export function sentenceOf(
 	});
 	return (
 		(today
-			? next12Hours(own, say, soonSaid(w, at, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
+			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
 			: wholeDay(hours, say)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,

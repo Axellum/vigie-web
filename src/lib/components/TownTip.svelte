@@ -116,7 +116,9 @@
 				? widgetText(lang, 'nextRain', { d: later, t: hourLabel(lang, note.at, off) })
 				: tr('towns.nextRain', { time: hourLabel(lang, note.at, off) })
 			: note?.kind === 'dry'
-				? tr('towns.dryUntil', { time: `${later}${hourLabel(lang, note.until, off)}` })
+				? later
+					? widgetText(lang, 'dryUntil', { d: later, t: hourLabel(lang, note.until, off) })
+					: tr('towns.dryUntil', { time: hourLabel(lang, note.until, off) })
 				: note?.kind === 'strength'
 					? tr(`towns.${snows ? 'snow' : 'rain'}.${note.peak}`)
 					: ''

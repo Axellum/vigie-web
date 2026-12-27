@@ -49,10 +49,11 @@ describe('the hour of the rain on the short card of a town', () => {
 		expect(tip('fr', 52)).toContain('Prochaine pluie après-demain vers 18 h');
 		expect(tip('fr', 71)).toContain('Prochaine pluie jeudi vers 13 h');
 		expect(tip('en', 28)).toMatch(/Next rain tomorrow around/);
+		expect(tip('en', 71)).toMatch(/Next rain Thursday around/);
 	});
 	it('ends a dry spell with its day too', () => {
 		expect(tip('fr', null, 6)).toContain('Au sec jusqu’à 20 h au moins');
-		expect(tip('fr', null, 47)).toContain('Au sec jusqu’à après-demain 13 h au moins');
+		expect(tip('fr', null, 47)).toContain('Sec jusqu’à après-demain 13 h');
 	});
 	it('counts the day at the place', () => {
 		expect(tip('fr', 4, 72, 6 * 3600)).toContain('Prochaine pluie demain vers 0 h');
