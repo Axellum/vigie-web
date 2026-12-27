@@ -4,7 +4,7 @@
 // gusts. An answer is never a promise: at most "rather yes", never beside such a warning, and nothing is said of the bathing.
 //
 // The hour taken off beside a rain (`EDGE_H`) and the strict rule of the wait (`WAIT_*`) come from a replay of past days, on the rain
-// alone: the gusts, the storms and the warnings were not replayed.
+// alone. The gusts and the warnings were replayed after, their thresholds unchanged; the storms could not be judged (no measurement).
 import { HAIL_SMALL_KG_M2 } from './gustHail';
 import { rank } from './levels';
 import { PROFILE_GUST_THRESHOLDS, type RouteProfile } from './route';

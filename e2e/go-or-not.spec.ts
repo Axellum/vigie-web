@@ -1,0 +1,356 @@
+import { expect, test, type Page } from './test';
+
+// "Shall I go or not?" on the home page: the beach of the place, and the first route saved in the account. The place is a beach of the
+// mock's list; the weather, the warnings and the route's weather are answered here, so that each answer is asked for by name.
+const DAY = Date.UTC(2027, 6, 14) / 1000;
+/** 9:00 on 14 July in France. */
+const NOW = DAY + 7 * 3600;
+const PLACE = { lat: 43.48, lon: -1.56 };
+const at = (h: number) => DAY + (h - 2) * 3600;
+
+type Hour = Record<string, unknown>;
+/** The weather of the trip: its rain by the minute from now, its gusts, its warnings. */
+interface Trip {
+	rain?: (m: number) => number;
+	gust?: number | null;
+	read?: boolean;
+	level?: string;
+}
+interface Say {
+	hour?: (h: number) => Hour;
+	warnings?: { level: string; phenomenon: string; from: number; to: number }[];
+	unread?: boolean;
+	trip?: Trip;
+}
+
+// The square the warnings and the trip stand in.
+const AREA = {
+	type: 'Polygon',
+	coordinates: [
+		[
+			[-3, 42.5],
+			[1, 42.5],
+			[1, 45],
+			[-3, 45],
+			[-3, 42.5]
+		]
+	]
+};
+const warningOf = (level: string, phenomenon: string, from: number, to: number) => ({
+	id: `w-${level}`,
+	apiId: null,
+	cc: 'FR',
+	source: 'meteofrance',
+	level,
+	levelOriginal: null,
+	phenomenon,
+	area: 'Landes',
+	sent: NOW - 3600,
+	onset: from,
+	expires: null,
+	ends: to,
+	shape: 'area',
+	texts: []
+});
+
+const hourAt = (t: number, h: number) => ({
+	t,
+	tempC: 24,
+	feelsLikeC: 24,
+	precipMm: 0,
+	precipProbPct: null,
+	windKmh: 10,
+	windGustKmh: 20,
+	windDeg: 270,
+	weatherCode: 1,
+	isDay: h % 24 >= 7 && h % 24 < 22
+});
+
+/** A trip of 40 minutes between two points of one cell each, saved in the account. */
+const TRIP = {
+	id: 'trip-1',
+	name: 'Le travail',
+	profile: 'car',
+	waypoints: [
+		{ lat: 43.71, lon: -1.05, label: 'Dax' },
+		{ lat: 43.49, lon: -1.47, label: 'Bayonne' }
+	],
+	distanceM: 50_000,
+	nominalDurationS: 2400,
+	samples: [0, 1200, 2400].map((offsetS, index) => ({
+		index,
+		lat: 43.71,
+		lon: -1.05,
+		eleM: null,
+		distM: index * 25_000,
+		offsetS,
+		cell001: 'a',
+		cell005: 'a'
+	})),
+	geomCoords: [
+		[-1.05, 43.71],
+		[-1.47, 43.49]
+	],
+	isPrivate: true,
+	schedules: [],
+	createdAt: NOW - 86_400,
+	updatedAt: NOW - 86_400
+};
+
+async function open(page: Page, say: Say = {}) {
+	await page.clock.setFixedTime(new Date(NOW * 1000));
+	const context = page.context();
+	const warnings = (say.warnings ?? []).map((w) => warningOf(w.level, w.phenomenon, w.from, w.to));
+	await context.route(
+		(url) => url.pathname === '/data/sea-shores.json',
+		(route) => route.fulfill({ json: { open: [[PLACE.lat, PLACE.lon]], calm: [] } })
+	);
+	await context.route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			await route.fulfill({
+				response,
+				json: {
+					...json,
+					utcOffsetS: 7200,
+					storms: null,
+					rain: null,
+					hourly: Array.from({ length: 48 }, (_, h) => ({ ...hourAt(at(h), h), ...say.hour?.(h) }))
+				}
+			});
+		}
+	);
+	await context.route(
+		(url) => url.pathname === '/data/warnings.json',
+		(route) => {
+			const codes = new URL(route.request().url()).searchParams.getAll('cc').flatMap((v) => v.split(','));
+			const countries = Object.fromEntries(
+				codes.map((cc) => [
+					cc,
+					{
+						cc,
+						generated: NOW - 60,
+						coverage: [
+							{
+								source: 'meteofrance',
+								sourceId: null,
+								country: cc,
+								status: say.unread ? 'error' : 'ok',
+								warningsInFeed: 0,
+								warningsNotMatchable: 0,
+								fetchedAgeS: 60,
+								note: null
+							}
+						],
+						attributions: [],
+						disclaimer: null,
+						shapes: { area: AREA },
+						warnings: cc === 'FR' ? warnings : [],
+						stale: false
+					}
+				])
+			);
+			return route.fulfill({ json: { countries, failed: [] } });
+		}
+	);
+	const trip = say.trip;
+	if (trip) {
+		await context.route(
+			(url) => url.pathname === '/me/routes',
+			(route) => route.fulfill({ json: { routes: [TRIP], maxRoutes: 20, enforced: false } })
+		);
+		await context.route(
+			(url) => url.pathname === '/api/route/weather',
+			(route) => {
+				const along = trip.level ? [warningOf(trip.level, 'wind', NOW - 3600, NOW + 7200)] : [];
+				const rates = Array.from({ length: 24 }, (_, i) => trip.rain?.(i * 5) ?? 0);
+				return route.fulfill({
+					json: {
+						samples: TRIP.samples.map((s) => ({
+							index: s.index,
+							t: NOW + s.offsetS,
+							tempC: 24,
+							rainMmH: 0,
+							rainSource: 'piaf',
+							precipProbPct: null,
+							gustKmh: 20,
+							gustSource: 'hourly',
+							hailKgM2: null,
+							elevationCorrectedM: null,
+							warnings: along,
+							risk: 'calm'
+						})),
+						segments: [],
+						warnings: along,
+						warningsRead: trip.read !== false,
+						cellSeries: {
+							points: {
+								a: {
+									lat: 43.71,
+									lon: -1.05,
+									utcOffsetS: 7200,
+									provider: null,
+									current: null,
+									rain: null,
+									daily: [],
+									hourly: Array.from({ length: 48 }, (_, h) => ({
+										...hourAt(at(h), h),
+										windGustKmh: trip.gust === undefined ? 20 : trip.gust
+									}))
+								}
+							},
+							rainSoon: {
+								a: {
+									status: 'ok',
+									source: 'meteofrance_piaf',
+									horizonMinutes: 120,
+									wetNow: false,
+									rainStartsUtc: null,
+									rainEndsUtc: null,
+									maxMmH: null,
+									startUtc: NOW,
+									intervalMinutes: 5,
+									rate5mMmH: rates
+								}
+							},
+							gustHailSoon: {}
+						},
+						attributions: [],
+						disclaimer: '',
+						paused: false
+					}
+				});
+			}
+		);
+	}
+	await page.goto(`/home?lang=fr#${PLACE.lat},${PLACE.lon},50`);
+}
+
+const BEACH: { name: string; say: Say; kind: string; words: RegExp[] }[] = [
+	{ name: 'a fine day', say: {}, kind: 'yes', words: [/Plutôt oui/, /de 10\sh à 20\sh\s*$/] },
+	{
+		name: 'a cool day, said cool',
+		say: { hour: () => ({ feelsLikeC: 17 }) },
+		kind: 'yes',
+		words: [/Plutôt oui/, /de 10\sh à 20\sh, frais\s*$/]
+	},
+	{
+		name: 'rain in the afternoon, an hour kept clear of it',
+		say: { hour: (h) => (h >= 15 ? { precipMm: 1 } : {}) },
+		kind: 'yes',
+		words: [/Plutôt oui/, /de 10\sh à 14\sh/, /Pluie vers 15\sh/]
+	},
+	{
+		name: 'strong gusts all day',
+		say: { hour: () => ({ windGustKmh: 60 }) },
+		kind: 'no',
+		words: [/Plutôt non/, /Fortes rafales/]
+	},
+	{
+		name: 'an hour of rain that was not read',
+		say: { hour: (h) => (h === 13 ? { precipMm: null } : {}) },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Pluie non lue/]
+	},
+	{
+		name: 'gusts that were not read',
+		say: { hour: () => ({ windGustKmh: null }) },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Vent non lu/]
+	},
+	{
+		name: 'warnings that were not read',
+		say: { unread: true },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Vigilances non lues/]
+	},
+	{
+		name: 'an orange warning under a fine sky',
+		say: { warnings: [{ level: 'ORANGE', phenomenon: 'wind', from: at(12), to: at(18) }] },
+		kind: 'warning',
+		words: [/Plutôt non/, /Vigilance orange/]
+	},
+	{
+		name: 'a red warning before the orange one, and before what was not read',
+		say: {
+			hour: () => ({ precipMm: null }),
+			warnings: [
+				{ level: 'ORANGE', phenomenon: 'wind', from: at(12), to: at(18) },
+				{ level: 'RED', phenomenon: 'thunderstorm', from: at(12), to: at(18) }
+			]
+		},
+		kind: 'warning',
+		words: [/Plutôt non/, /Vigilance rouge/]
+	},
+	{
+		name: 'a yellow warning, which leaves the answer',
+		say: { warnings: [{ level: 'YELLOW', phenomenon: 'wind', from: at(12), to: at(18) }] },
+		kind: 'yes',
+		words: [/Plutôt oui/]
+	}
+];
+
+for (const { name, say, kind, words } of BEACH)
+	test(`the beach: ${name}`, async ({ page }) => {
+		await open(page, say);
+		const block = page.getByTestId('go-beach');
+		await expect(block).toHaveAttribute('data-answer', kind, { timeout: 15_000 });
+		for (const w of words) await expect(block).toContainText(w);
+		// Never a "yes" beside an orange or red warning, and never a word on the bathing.
+		if (kind === 'warning' || kind === 'unknown') await expect(block).not.toContainText('oui');
+		await expect(block).not.toContainText(/baign/i);
+		await expect(page.getByTestId('go-trip')).toHaveCount(0);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			page.viewportSize()!.width
+		);
+	});
+
+const TRIPS: { name: string; trip: Trip; kind: string; words: RegExp[] }[] = [
+	{
+		name: 'dry all along',
+		trip: {},
+		kind: 'dry',
+		words: [/Le travail/, /Plutôt oui/, /Pas de pluie prévue/]
+	},
+	{
+		name: 'a shower that fades out in 20 minutes',
+		trip: { rain: (m) => (m < 15 ? 6 : m < 20 ? 1 : 0) },
+		kind: 'wait',
+		words: [/Attendez/, /20 minutes/]
+	},
+	{ name: 'rain all along', trip: { rain: () => 3 }, kind: 'wet', words: [/Pluie sur la route/] },
+	{ name: 'very strong gusts', trip: { gust: 95 }, kind: 'no', words: [/Plutôt non/, /Fortes rafales/] },
+	{ name: 'gusts that were not read', trip: { gust: null }, kind: 'unknown', words: [/On ne sait pas/] },
+	{
+		name: 'warnings that were not read',
+		trip: { read: false },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Vigilances non lues/]
+	},
+	{
+		name: 'an orange warning',
+		trip: { level: 'ORANGE' },
+		kind: 'warning',
+		words: [/Plutôt non/, /Vigilance orange/]
+	},
+	{ name: 'a red warning', trip: { level: 'RED', read: false }, kind: 'warning', words: [/Vigilance rouge/] }
+];
+
+for (const { name, trip, kind, words } of TRIPS)
+	test(`the trip: ${name}`, async ({ page }) => {
+		await open(page, { trip });
+		const block = page.getByTestId('go-trip');
+		await expect(block).toHaveAttribute('data-answer', kind, { timeout: 15_000 });
+		for (const w of words) await expect(block).toContainText(w);
+		if (kind === 'warning' || kind === 'unknown') await expect(block).not.toContainText('oui');
+	});
+
+test('a place away from the sea, without a saved trip, has no block', async ({ page }) => {
+	await open(page);
+	await expect(page.getByTestId('go-beach')).toBeVisible({ timeout: 15_000 });
+	await page.goto('/home?lang=fr#45.924,6.869,50');
+	await expect(page.getByRole('region', { name: /^Maintenant/ })).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByTestId('start-go')).toHaveCount(0);
+});
