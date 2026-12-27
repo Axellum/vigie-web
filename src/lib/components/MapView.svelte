@@ -48,6 +48,7 @@
 	import { circleRing, type Place } from '#lib/near.js';
 	import type { Hazard } from '#lib/types.js';
 	import type { RadarOnMap } from '#lib/radar.js';
+	import { LIGHTNING_DOTS, LIGHTNING_HALO, LIGHTNING_SOURCE, lightningLayers } from '#lib/lightningPaint.js';
 	import type { RainFieldOnMap } from '#lib/rainField.js';
 	import type { PaintedRain, RainFieldPainter } from '#lib/rainFieldPainter.js';
 	import type { ObservedRainOnMap } from '#lib/observedRain.js';
@@ -122,6 +123,8 @@
 		/** The rain radar: the images to draw (only the active one, or all of them once `preload` is set, so that a slider and an
 		 * animation do not wait for tiles), drawn over the warnings and under the labels of the base map. Null: no radar. */
 		radar?: RadarOnMap | null;
+		/** The flashes of the last hour ($lib/lightning), each with its age in minutes `a`: over the rain, under the names. Null: off. */
+		lightning?: FeatureCollection | null;
 		/** Global/Europe/France forecast rain RGBA PNG overlays (ARPEGE/AROME), the coarsest first (`pickRainStack`), drawn above
 		 * warnings and below radar & labels. Null or empty: off. */
 		rainField?: RainFieldOnMap[] | null;
@@ -225,6 +228,7 @@
 		tides = null,
 		tideField = null,
 		radar = null,
+		lightning = null,
 		rainField = null,
 		rainWarm = [],
 		onrainmissing,
@@ -831,6 +835,7 @@
 
 	function firstRouteOrLabels(): string | undefined {
 		if (!map) return labelsFrom;
+		if (map.getLayer(LIGHTNING_HALO)) return LIGHTNING_HALO; // the rain stays under the lightning
 		return map.getLayer('vigie-route-line-casing') ? 'vigie-route-line-casing' : labelsFrom;
 	}
 
@@ -842,6 +847,22 @@
 			map.getStyle().layers.find((l) => /^(rain-field-|observed-rain|radar-)/.test(l.id))?.id ??
 			firstRouteOrLabels()
 		);
+	}
+
+	/** The lightning: its two layers are there only while it is on, so that a map without it is what it was. */
+	function syncLightning() {
+		if (!map || !overlayAdded) return;
+		const source = map.getSource(LIGHTNING_SOURCE) as GeoJSONSource | undefined;
+		if (!lightning) {
+			if (!source) return;
+			for (const id of [LIGHTNING_DOTS, LIGHTNING_HALO]) if (map.getLayer(id)) map.removeLayer(id);
+			map.removeSource(LIGHTNING_SOURCE);
+			return;
+		}
+		if (source) return void source.setData(lightning);
+		const before = firstRouteOrLabels();
+		map.addSource(LIGHTNING_SOURCE, { type: 'geojson', data: lightning });
+		for (const layer of lightningLayers(currentTheme === 'dark')) map.addLayer(layer, before);
 	}
 
 	function attachClouds() {
@@ -1422,6 +1443,7 @@
 		syncObservedRain();
 		syncRainField();
 		syncRadar();
+		syncLightning();
 		map.addSource('route-line', { type: 'geojson', data: routeLineData() });
 		map.addSource('route-stops', { type: 'geojson', data: routeStopsData() });
 		map.addSource('route-bailout', { type: 'geojson', data: routeBailoutLineData() });
@@ -2599,6 +2621,10 @@
 	$effect(() => {
 		void radar;
 		if (ready) syncRadar();
+	});
+	$effect(() => {
+		void lightning;
+		if (ready) syncLightning();
 	});
 	$effect(() => {
 		void rainField;

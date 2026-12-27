@@ -35,7 +35,8 @@
 		// What the timeline and the radar show over the map: the bar of every forecast of the place here (it comes with the place's
 		// weather) and the radar's card (it comes with the radar's images). The radar's state and its images stay with the page.
 		timeLoupe: new LazyComponent(() => import('#lib/components/TimeLoupe.svelte')),
-		radarCard: new LazyComponent(() => import('#lib/components/RadarCard.svelte'))
+		radarCard: new LazyComponent(() => import('#lib/components/RadarCard.svelte')),
+		lightningCard: new LazyComponent(() => import('#lib/components/LightningCard.svelte'))
 	};
 </script>
 
@@ -91,6 +92,7 @@
 	import { wallNow } from '#lib/wallClock.svelte.js';
 	import { unread } from '#lib/warningsRead.js';
 	import { pollWhileVisible } from '#lib/pollVisible.js';
+	import { LightningLayer } from '#lib/lightningLayer.svelte.js';
 	import { RadarLayer } from '#lib/radarLayer.svelte.js';
 	import { MapMoment } from '#lib/mapMoment.svelte.js';
 	import { RainFieldLayer } from '#lib/rainFieldLayer.svelte.js';
@@ -521,6 +523,15 @@
 	$effect(() => pollWhileVisible(() => radar.sync(), 60_000));
 	$effect(() => () => radar.pause());
 
+	// --- the lightning of the last hour (off until the visitor turns it on, and only on a server that shows it) ------------------------
+	const lightning = new LightningLayer(() => data.lightning);
+	onMount(() => lightning.restore());
+	$effect(() => {
+		if (lightning.on) void lazy.lightningCard.load();
+		untrack(() => lightning.sync());
+	});
+	$effect(() => pollWhileVisible(() => lightning.sync(), 60_000));
+
 	// --- the forecast rain (Météo-France ARPEGE/AROME overlays; off until the visitor turns it on) ------------------------------
 	const rainField = new RainFieldLayer();
 	onMount(() => rainField.restore());
@@ -631,6 +642,11 @@
 			times.length && !back ? moment.offer('flow', times, { stepS: 3600 }) : moment.withdraw('flow')
 		);
 	});
+	// The dots are those of now: not drawn beside the rain of another moment, chosen on the ruler or played by the radar's card.
+	const lightningPast = $derived(
+		!moment.isNow ||
+			(radar.open && radar.data !== null && radar.epoch !== null && radar.epoch !== radar.data.frames.at(-1))
+	);
 	$effect(() => {
 		const latest = moment.isNow;
 		const frame = moment.frame('radar');
@@ -769,6 +785,8 @@
 	const SargassumPanel = $derived(lazy.sargassumPanel.current);
 	const TimeLoupe = $derived(lazy.timeLoupe.current);
 	const RadarCard = $derived(lazy.radarCard.current);
+	const LightningCard = $derived(lazy.lightningCard.current);
+
 	/** The list of alerts reached by the pointer or the keyboard: the code of what an alert of it opens comes now. */
 	function preloadDetails() {
 		for (const code of [lazy.warningBody, lazy.hazardFacts, lazy.forecastDetails]) void code.load();
@@ -1524,6 +1542,7 @@
 			Number(beachFlagsOn) +
 			Number(skiOn) +
 			Number(radar.open && radar.reaches) +
+			Number(lightning.on) +
 			Number(observedRain.on) +
 			Number(rainField.on) +
 			Number(flow.on) +
@@ -1772,6 +1791,17 @@
 		return tintFeatures(worldBorders, tintStates(Object.keys(worldBorders), levelsIn, data.served, missing));
 	});
 	const tintsShown = $derived(tints !== null && tints.features.length > 0 && zoom < WARNINGS_MIN_ZOOM);
+	// The lightning's card stands over the radar's, or on a phone over the key of the countries when that one is at the foot.
+	let radarCardH = $state(0);
+	let tintsKeyH = $state(0);
+	let lightningCardH = $state(0);
+	const radarCardShown = $derived(radar.shown && !(radar.ruled && radar.none));
+	const lightningLift = $derived(
+		Math.max(
+			radarCardShown ? radarCardH : 0,
+			viewportWidth < 900 && tintsShown && !shell.layersOpen ? tintsKeyH : 0
+		)
+	);
 	const tintsQuiet = $derived(tints?.features.some((f) => f.properties?.state === 'quiet') ?? false);
 	const tintsNone = $derived(tints?.features.some((f) => f.properties?.state === 'none') ?? false);
 	const mapSelected = $derived.by((): Selection | null => {
@@ -2007,6 +2037,7 @@
 		if (!othersBack && radar.open && radar.covered && radar.nowcastAttribution)
 			list.push(radar.nowcastAttribution);
 		if (!othersBack) for (const credit of radar.otherAttributions) list.push(credit);
+		if (!othersBack && lightning.attribution) list.push(lightning.attribution);
 		if (ign.on) list.push(tr('relief.credit'));
 		if (ign.photo) list.push(tr('photo.credit'));
 		if (ign.details) list.push(tr('details.credit'));
@@ -2121,7 +2152,7 @@
 	// come back, as by the button. An alert opened from the lists: they come back too, for these tides only.
 	const heldLayers = $derived(
 		[showFires, beachesOn, beachFlagsOn, skiOn, radar.open, observedRain.on].filter(Boolean).length +
-			[rainField.on, flow.on, wind.on, clouds.on].filter(Boolean).length
+			[rainField.on, flow.on, wind.on, clouds.on, lightning.on].filter(Boolean).length
 	);
 	let heldBefore = Infinity;
 	$effect(() => {
@@ -2442,6 +2473,7 @@
 			{tideField}
 			sargassum={sargassum.pins(lang)}
 			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			lightning={othersBack || lightningPast ? null : lightning.features}
 			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
@@ -2511,13 +2543,25 @@
 			{#if othersBack}
 				<!-- the radar is held back while the tides are drawn: its card with it -->
 			{:else if RadarCard}
-				<RadarCard {lang} {radar} />
+				<RadarCard {lang} {radar} bind:height={radarCardH} />
 			{:else if radar.shown && !(radar.ruled && radar.none)}
 				<div class="card-wait radar-wait"><LazyNote code={lazy.radarCard} {lang} /></div>
 			{/if}
 
+			{#if LightningCard && !othersBack}
+				<LightningCard
+					{lang}
+					{lightning}
+					{view}
+					{dark}
+					past={lightningPast}
+					lift={lightningLift}
+					bind:height={lightningCardH}
+				/>
+			{/if}
+
 			{#if tintsShown && !othersBack && !shell.layersOpen}
-				<div class="tints-key" data-testid="country-tints-key">
+				<div bind:offsetHeight={tintsKeyH} class="tints-key" data-testid="country-tints-key">
 					<p class="eyebrow">{tr('map.tints.title')}</p>
 					<ul>
 						{#each ['RED', 'ORANGE', 'YELLOW'] as const as level (level)}
@@ -2540,6 +2584,9 @@
 					class:above-tints={tintsShown &&
 						!shell.layersOpen &&
 						!(radar.shown && !(radar.ruled && radar.none))}
+					style:margin-bottom={lightning.on && !othersBack && viewportWidth < 900 && lightningCardH
+						? `${lightningCardH + 8}px`
+						: null}
 				>
 					{@render rainBadges()}
 				</div>
@@ -2764,6 +2811,7 @@
 					onsettides={openTides}
 					{towns}
 					{radar}
+					lightning={data.lightning ? lightning : null}
 					{observedRain}
 					{rainField}
 					{clouds}
