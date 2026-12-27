@@ -35,6 +35,20 @@ export function warningsRead(coverage: readonly Coverage[] | undefined, sinceS =
 	return telling(coverage).some((c) => answered(c, sinceS));
 }
 
+/**
+ * The warnings a source lists are an old copy: none of its services gave a recent one. An answer that lacks a part (`stale`, without
+ * its age) tells no absence, but what it lists is as fresh as `copyAgeS` says.
+ */
+export function oldCopy(coverage: readonly Coverage[] | undefined, sinceS = 0): boolean {
+	if (sinceS > WARNINGS_SOURCE_MAX_AGE_S) return true;
+	if (!coverage?.length) return false;
+	return !coverage.some(
+		(c) =>
+			answered(c, sinceS) ||
+			(c.status === 'stale' && c.copyAgeS != null && c.copyAgeS + sinceS <= WARNINGS_SOURCE_MAX_AGE_S)
+	);
+}
+
 /** The age (s) of the most recent copy among the sources that tell, when none of them answered; null when there is none. */
 export function copyAgeOf(coverage: readonly Coverage[] | undefined): number | null {
 	const sources = telling(coverage ?? []);
