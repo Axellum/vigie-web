@@ -106,9 +106,8 @@ object PhoneBells {
    */
   suspend fun renewRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
-    val choices = AppData.places(context).load()
-    val s = telling.withLock { sync(context).renewSecret(choices, TimeZone.getDefault().id) }
-    if (choices.needsServer) later(context)
+    val s = telling.withLock { sync(context).renewSecret(AppData.places(context).load(), TimeZone.getDefault().id) }
+    if (AppData.places(context).load().needsServer) later(context)
     return s
   }
 
