@@ -513,6 +513,18 @@ class TideFieldModelTest {
     m.layerTurnedOn(trip = false)
     assertTrue(m.state.value.restored)
     assertNull(kept.map[TideField.OTHERS_KEY])
+
+    // Turned on again elsewhere, the failure is not that of this place; a layer turned on before its grid is there is for now too.
+    m.show(false)
+    gridStatus = 200
+    land = false
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    m.show(true)
+    m.move(GeoBox(11.0, 48.0, 11.4, 48.4))
+    assertFalse(m.state.value.failed)
+    m.layerTurnedOn(trip = false)
+    assertTrue(m.state.value.restored)
+    assertNull(kept.map[TideField.OTHERS_KEY])
   }
 
   @Test

@@ -244,7 +244,8 @@ private fun WholeBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap
       TideKey(tide, lightMap)
       TideTime(tide, model, said = brief)
     }
-    Others(tide.restored, model::restoreOthers)
+    // Without tides to see, no layer was held back.
+    if (tide.alone || tide.restored) Others(tide.restored, model::restoreOthers)
   }
 }
 

@@ -178,7 +178,8 @@ class TideFieldModel(
     // Nor does the grid read last, unless it is that of the place shown now.
     val known = _state.value.meta?.let { grids["${it.version}:$box"] }
     _state.update {
-      val fresh = it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = null, ready = false, land = false)
+      val fresh =
+        it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = null, ready = false, failed = false, land = false)
       if (known != null) fresh.read(known) else fresh
     }
     if (on) sync()
