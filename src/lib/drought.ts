@@ -1,7 +1,7 @@
 // French VigiEau drought restrictions (`GET /v1/point.drought` and `GET /v1/drought`).
 // Only defined for French metropolitan and DROM territories (`FR`, `GP`, `MQ`, `GF`, `RE`, `YT`);
 // outside coverage or when `outside_coverage` is returned, nothing is fabricated or displayed.
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 import { edgeDistanceKm, geometryHolds, type Borders, type Place } from './near';
 import type { Level } from './types';
 
@@ -562,7 +562,7 @@ export function droughtText(
 	key: DroughtTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }

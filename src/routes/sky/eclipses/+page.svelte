@@ -21,6 +21,7 @@
 	import { percent } from '#lib/format.js';
 	import type { Box } from '#lib/geo.js';
 	import { parsePlace, type Place } from '#lib/near.js';
+	import { inLang } from '#lib/i18n.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -124,7 +125,7 @@
 
 <div class="page">
 	<header class="intro">
-		<p class="small"><a href="/sky">← {lang === 'fr' ? 'Le ciel' : 'The sky'}</a></p>
+		<p class="small"><a href="/sky">← {inLang(lang, { fr: 'Le ciel', en: 'The sky' })}</a></p>
 		<h1>{eclipseText(lang, 'page')}</h1>
 		<p class="muted">{eclipseText(lang, 'pageIntro')}</p>
 		<p class="note">{eclipseText(lang, 'safety')}</p>

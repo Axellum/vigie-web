@@ -22,6 +22,7 @@
 	import TideCurve from '#lib/components/TideCurve.svelte';
 	import { number } from '#lib/format.js';
 	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -160,7 +161,7 @@
 			<p class="muted small">
 				{tr('near.why', { reason: tOr(lang, `uncovered.${s.why.reasonCode}`, s.why.reasonCode ?? '') })}
 				<!-- The API's own sentence is in English: an English page only. -->
-				{#if s.why.reason && lang === 'en'}<span lang="en">{s.why.reason}</span>{/if}
+				{#if s.why.reason && lang !== 'fr'}<span lang="en">{s.why.reason}</span>{/if}
 			</p>
 		{/if}
 		{@render sargassumLine()}
@@ -366,8 +367,8 @@
 						? 'near.weatherFine'
 						: 'near.weatherFineQuarter',
 				{
-					lat: coord(s.weatherNode.lat, 'N', 'S'),
-					lon: coord(s.weatherNode.lon, 'E', lang === 'fr' ? 'O' : 'W'),
+					lat: coord(s.weatherNode.lat, CARDINALS[lang][0], CARDINALS[lang][2]),
+					lon: coord(s.weatherNode.lon, CARDINALS[lang][1], CARDINALS[lang][3]),
 					time: fmt.hour(s.readAt, s.w?.utcOffsetS)
 				}
 			)}
@@ -376,8 +377,8 @@
 		<!-- The position that was sent for the weather: the grid point, not the place. -->
 		<p class="muted small">
 			{tr('near.weatherCell', {
-				lat: coord(s.cell.lat, 'N', 'S'),
-				lon: coord(s.cell.lon, 'E', lang === 'fr' ? 'O' : 'W')
+				lat: coord(s.cell.lat, CARDINALS[lang][0], CARDINALS[lang][2]),
+				lon: coord(s.cell.lon, CARDINALS[lang][1], CARDINALS[lang][3])
 			})}
 		</p>
 	{/if}

@@ -4,7 +4,8 @@
 // value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
 import { clock as clockTime, percent as percentOf } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
+import { LOCALE } from './langRules';
 
 type Json = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -381,15 +382,13 @@ export function eclipseText(
 	key: EclipseKey,
 	params: Record<string, string | number> = {}
 ): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text: string = inLang(lang, TEXT)[key] ?? TEXT.fr[key];
 	for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
 	return text;
 }
 
 /** The two dictionaries have the same keys (for the test). */
 export const ECLIPSE_KEYS = { fr: Object.keys(TEXT.fr), en: Object.keys(TEXT.en) };
-
-const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
 
 /** A length of time in minutes and seconds ("4 min 48 s"). */
 export function duration(lang: Lang, seconds: number): string {

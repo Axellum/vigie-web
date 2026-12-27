@@ -115,12 +115,17 @@ export function unmatchedRules(
 	return installed.filter((rule) => !sources.some((s) => rule.test(s)));
 }
 
+/** The file of a translated language in the build (`de.<hash>.js`), which only its readers load. The languages are
+ * OTHER_LANGS of i18n.ts, which the build cannot import here (vite.config.ts reads this module); a test compares them. */
+const TRANSLATED = /\/(?:de|es|it|nl)\.[\w-]+\.js$/;
+
 /**
  * Splits the site's own files (`files`: the build and `static/`, `/`-rooted) between those the worker downloads at its install
  * and those it keeps at their first use, which most visits never ask for (1.6 MB brotli at the first visit, before):
  * - the Home Assistant card of `static/ha-card/` (0.17 MB): only the medium and large widgets load it (widget/haCard.ts);
  * - the WOFF fonts (0.14 MB): the fallback of the WOFF2 ones, for a browser that cannot read those, which no browser with a
  *   service worker is;
+ * - the dictionaries of the languages translated from the English texts (src/lib/i18n/de.js…): a reader needs one of them at most;
  * - `built`, what the pages only import on demand (builtOnFirstUse).
  * Kept at its first use in a cache of the version, such a file opens again without a network (src/service-worker/index.ts).
  */
@@ -130,6 +135,6 @@ export function precachePlan(
 ): { install: string[]; firstUse: string[] } {
 	const later = new Set(built);
 	const onFirstUse = (path: string) =>
-		path.startsWith('/ha-card/') || path.endsWith('.woff') || later.has(path);
+		path.startsWith('/ha-card/') || path.endsWith('.woff') || TRANSLATED.test(path) || later.has(path);
 	return { install: files.filter((p) => !onFirstUse(p)), firstUse: files.filter(onFirstUse) };
 }

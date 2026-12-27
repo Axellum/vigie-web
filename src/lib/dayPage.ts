@@ -2,7 +2,7 @@
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
 import { number } from './format';
-import type { Lang, translator } from './i18n';
+import { type Lang, type translator, inLang } from './i18n';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, StepSeries } from './types';
 import { skyLabel } from './weather';
@@ -323,14 +323,12 @@ export const dayHref = (hash: string, date: string | null, hour: number | null =
 	`/home/day${date == null ? '' : `?d=${date}${hour == null ? '' : `&h=${hour}`}`}${hash}`;
 
 /** « 10 mm », « 0,4 mm »: a height of rain in a sentence, whole from 10 mm on. */
-export const mmWords = (lang: 'fr' | 'en', v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
+export const mmWords = (lang: Lang, v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
 
 /** The sky of an hour in words, a clear one at night said as the app does. */
 export const hourSky = (lang: Lang, h: DayHour) =>
 	h.code == null
 		? null
 		: h.code === 0 && !h.isDay
-			? lang === 'fr'
-				? 'Nuit claire'
-				: 'Clear night'
+			? inLang(lang, { fr: 'Nuit claire', en: 'Clear night' })
 			: skyLabel(lang, h.code);

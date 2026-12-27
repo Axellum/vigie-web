@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { Lang } from '#lib/i18n.js';
+import type { BaseLang, Lang } from '#lib/i18n.js';
 import '#lib/server/dictionaries.js';
 import type { RouteProfile } from '../route';
 import RoutePanel from './RoutePanel.svelte';
@@ -126,11 +126,11 @@ describe('the words of a route that could not be saved', () => {
 });
 
 /** Whether the form says `words` and whether its button can be clicked. */
-function saveFormSays(words: Record<Lang, string>, lang: Lang, route: RouteFamily) {
+function saveFormSays(words: Record<BaseLang, string>, lang: Lang, route: RouteFamily) {
 	const html = signedInPanel(lang, route);
 	const button = html.match(/<button[^>]*data-testid="route-save-btn"[^>]*>/)?.[0];
 	expect(button).toBeDefined();
-	return { says: html.includes(words[lang]), disabled: /\sdisabled/.test(button!) };
+	return { says: html.includes(words[lang as BaseLang]), disabled: /\sdisabled/.test(button!) };
 }
 
 describe('a route shown with too few stops left to be saved', () => {

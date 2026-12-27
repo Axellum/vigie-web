@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import nodemailer from 'nodemailer';
-import type { Lang } from '#lib/i18n.js';
+import { inLang, type Lang } from '#lib/i18n.js';
 
 export interface MailMessage {
 	to: string;
@@ -68,6 +68,21 @@ export function outboxMailer(dir: string, from: string): Mailer {
 /** A code as it is read in a message: two groups of three digits. */
 export const spacedCode = (code: string): string => `${code.slice(0, 3)} ${code.slice(3)}`;
 
+const CODE_MAIL = {
+	fr: {
+		subject: '{code} est votre code Vigie',
+		code: 'Votre code pour vous connecter à Vigie : {code}',
+		once: 'Il fonctionne {minutes} minutes, une fois, et seulement sur {host}. Ne le donnez à personne : Vigie ne vous le demandera jamais.',
+		ignore: 'Vous n’avez rien demandé ? Ignorez ce message : sans le code, personne ne peut se connecter.'
+	},
+	en: {
+		subject: '{code} is your Vigie code',
+		code: 'Your code to sign in to Vigie: {code}',
+		once: 'It works for {minutes} minutes, once, and only on {host}. Never give it to anyone: Vigie never asks for it.',
+		ignore: 'You did not ask for it? Ignore this message: without the code, nobody can sign in.'
+	}
+};
+
 /** The message that carries a code, in the person's language. `host` is the site's own name, so that a code asked for on
  *  another site that imitates this one is not given away. */
 export function codeMessage(
@@ -76,30 +91,14 @@ export function codeMessage(
 	host: string,
 	minutes: number
 ): Omit<MailMessage, 'to'> {
-	const shown = spacedCode(code);
-	if (lang === 'en')
-		return {
-			subject: `${shown} is your Vigie code`,
-			text: [
-				`Your code to sign in to Vigie: ${shown}`,
-				'',
-				`It works for ${minutes} minutes, once, and only on ${host}. Never give it to anyone: Vigie never asks for it.`,
-				'',
-				'You did not ask for it? Ignore this message: without the code, nobody can sign in.',
-				'',
-				`Vigie · https://${host}`
-			].join('\n')
-		};
+	const words = inLang(lang, CODE_MAIL);
+	const filled = (text: string) =>
+		text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+			const value = { code: spacedCode(code), host, minutes: String(minutes) }[name];
+			return value ?? whole;
+		});
 	return {
-		subject: `${shown} est votre code Vigie`,
-		text: [
-			`Votre code pour vous connecter à Vigie : ${shown}`,
-			'',
-			`Il fonctionne ${minutes} minutes, une fois, et seulement sur ${host}. Ne le donnez à personne : Vigie ne vous le demandera jamais.`,
-			'',
-			'Vous n’avez rien demandé ? Ignorez ce message : sans le code, personne ne peut se connecter.',
-			'',
-			`Vigie · https://${host}`
-		].join('\n')
+		subject: filled(words.subject),
+		text: [words.code, words.once, words.ignore, `Vigie · https://${host}`].map(filled).join('\n\n')
 	};
 }

@@ -2,7 +2,8 @@
 // verdicts and of the activities are those of `activities.ts`, the ones around a spot's verdicts those of `text.ts`; only what a
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
 import { firstOfMonth, number } from '../format';
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
+import { LOCALE } from '../langRules';
 import { territoryAt } from '../ignPlaces';
 import type { PlaceType, Quality, SeaPlace } from './places';
 
@@ -246,7 +247,7 @@ export function placesText(
 	key: PlacesKey | string,
 	vars: Record<string, string | number> = {}
 ): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
@@ -258,7 +259,7 @@ export function placesText(
  * English prose. The parts we know (`licenceRole.*`) are said in the language of the page; any other stays as the API gives it.
  */
 export function licenceText(lang: Lang, licence: string): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	return licence.replace(/\(([^()]+)\)/g, (whole, role: string) => {
 		const said = table[`licenceRole.${role}`];
 		return said ? `(${said})` : whole;
@@ -370,7 +371,7 @@ export const typeLabel = (lang: Lang, type: PlaceType): string => placesText(lan
 export function dateLabel(lang: Lang, unix: number): string {
 	return firstOfMonth(
 		lang,
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		new Intl.DateTimeFormat(LOCALE[lang], {
 			timeZone: 'Europe/Paris',
 			day: 'numeric',
 			month: 'long',

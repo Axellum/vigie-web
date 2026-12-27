@@ -1,0 +1,91 @@
+// Tests of scripts/translations.mjs, and of the translations themselves: node --test scripts/ (no network, no browser).
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { LANGS, ambiguous, coverage, faults, isHeld, siteTexts, textsOf } from './translations.mjs';
+
+const i18n = join(import.meta.dirname, '../src/lib/i18n');
+const site = await siteTexts();
+
+for (const lang of LANGS)
+	test(`the ${lang} translations hold nothing broken (a missing one is no fault)`, async () => {
+		const { default: translations } = await import(`../src/lib/i18n/${lang}.js`);
+		assert.deepEqual(faults(translations, site.texts), []);
+	});
+
+test('every translated language is checked', () => {
+	const files = readdirSync(i18n).map((f) => f.replace(/\.js$/, ''));
+	assert.deepEqual(files.sort(), ['en', 'fr', ...LANGS].sort());
+});
+
+test('the texts of the dictionary and of the tables are found, with their place', () => {
+	const has = (en) => site.texts.find((t) => t.en === en);
+	assert.equal(has('Skip to content')?.key, 'nav.skip');
+	assert.ok(site.texts.length > 3000);
+	assert.ok(site.texts.some((t) => t.where.startsWith('src/lib/sea/text.ts')));
+	assert.ok(site.texts.some((t) => t.where.startsWith('src/lib/server/sources.ts')));
+});
+
+test('a component is read in its script and in its markup', () => {
+	const { texts, untranslatable } = textsOf(
+		'src/A.svelte',
+		`<script lang="ts">
+	const TEXT = { fr: { a: 'Pluie', b: ['Un', 'Deux'] }, en: { a: 'Rain', b: ['One', 'Two'] } };
+	const far = (n: number) => (lang === 'fr' ? \`à \${n} km d'ici\` : \`\${n} km from here\`);
+</script>
+<p title="x">{inLang(lang, { fr: 'Vent (moyen)', en: 'Wind (mean)' })}</p>
+{phrase(lang, 'at {name}')}`
+	);
+	assert.deepEqual(texts, [
+		{ en: 'Rain', fr: 'Pluie', key: 'a', where: 'src/A.svelte:2' },
+		{ en: 'One', fr: 'Un', where: 'src/A.svelte:2' },
+		{ en: 'Two', fr: 'Deux', where: 'src/A.svelte:2' },
+		{ en: 'Wind (mean)', fr: 'Vent (moyen)', where: 'src/A.svelte:5' },
+		{ en: 'at {name}', where: 'src/A.svelte:6' }
+	]);
+	assert.equal(untranslatable.length, 1);
+	assert.equal(untranslatable[0].where, 'src/A.svelte:3');
+});
+
+test('a lost or invented variable, a bad plural and an empty text are faults', () => {
+	const texts = [{ en: '{n} day(s)' }, { en: 'Rain' }, { en: 'at {name}' }];
+	assert.deepEqual(
+		faults({ '{n} day(s)': '{n} [Tag|Tage]', Rain: 'Regen', 'at {name}': 'in {name}' }, texts),
+		[]
+	);
+	assert.match(faults({ 'at {name}': 'in Name' }, texts)[0], /variables/);
+	assert.match(faults({ Rain: '{x} Regen' }, texts)[0], /variables/);
+	assert.match(faults({ '{n} day(s)': '{n} [Tage]' }, texts)[0], /plural/);
+	assert.match(faults({ Rain: '[Regen|Regen]' }, texts)[0], /without a count/);
+	assert.match(faults({ Rain: ' ' }, texts)[0], /empty/);
+});
+
+test('a held text is refused, but not the same word at another place', () => {
+	const texts = [
+		{ en: 'Red', key: 'level.RED' },
+		{ en: 'Red', key: 'ski.pistes.difficulty.intermediate' }
+	];
+	assert.ok(isHeld(texts[0]));
+	assert.ok(!isHeld(texts[1]));
+	assert.match(faults({ Red: 'Rot' }, texts)[0], /held/);
+	assert.match(faults({ 'level.RED ¦ Red': 'Rot' }, texts)[0], /held/);
+	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Red': 'Rot' }, texts), []);
+});
+
+test('what a language lacks is listed, without the held texts, with what it no longer needs', () => {
+	const texts = [
+		{ en: 'Rain', fr: 'Pluie' },
+		{ en: 'Wind', fr: 'Vent', key: 'w.wind' },
+		{ en: 'Privacy', key: 'nav.privacy' },
+		{ en: 'Rain', fr: 'Averse' }
+	];
+	const { total, missing, unused } = coverage({ 'w.wind ¦ Wind': 'Wind', Sun: 'Sonne' }, texts);
+	assert.equal(total, 2);
+	assert.deepEqual(
+		missing.map((t) => t.en),
+		['Rain']
+	);
+	assert.deepEqual(unused, ['Sun']);
+	assert.deepEqual(ambiguous(texts), [{ en: 'Rain', fr: ['Pluie', 'Averse'] }]);
+});

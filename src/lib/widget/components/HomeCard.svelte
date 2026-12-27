@@ -5,7 +5,7 @@
 	// asks its data with `callWS` and gets the latest the page read. When they change, the page sets the same configuration again, which is how a
 	// Lovelace card is told to read again (`setConfig` asks for the data when it already has `hass`).
 	import { onMount } from 'svelte';
-	import type { Lang } from '../../i18n';
+	import { type Lang, inLang } from '../../i18n';
 	import { HA_CARD_URL } from '../haCard';
 	import { fakeHass, type CardData } from '../homeCard';
 
@@ -76,7 +76,9 @@
 
 <div class="host" class:dark bind:this={host} bind:clientHeight={hostHeight} data-card={card ? 'yes' : 'no'}>
 	{#if failed}
-		<p class="failed">{lang === 'fr' ? 'La carte ne s’est pas chargée.' : 'The card did not load.'}</p>
+		<p class="failed">
+			{inLang(lang, { fr: 'La carte ne s’est pas chargée.', en: 'The card did not load.' })}
+		</p>
 	{/if}
 </div>
 
