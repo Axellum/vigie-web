@@ -2784,8 +2784,9 @@ export default {
 		'Warnungen weltweit aus der letzten Antwort, die Quelle antwortet nicht.',
 	'World alerts, in one place': 'Warnungen weltweit, an einem Ort',
 	'World map': 'Weltkarte',
-	'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.':
-		'Weltkarte der amtlichen Warnungen (Wetter, Hochwasser) und Katastrophen (Erdbeben, Zyklone, Vulkane, Brände), mit der Quelle jeder Warnung. Ein persönliches Projekt, kein amtlicher Dienst.',
+	'Weather, tides, snow and official warnings': 'Wetter, Gezeiten, Schnee und amtliche Warnungen',
+	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
+		'Das Wetter eines Ortes Stunde für Stunde, die amtlichen Warnungen, die Gezeiten und das Wasser der Strände Frankreichs, der Schnee seiner Skigebiete, auf einer Karte. Jede Zahl mit ihrer Quelle. Ein persönliches Projekt, kein amtlicher Dienst.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
 		'Steht in der Adresse: Der Browser eines Fernsehers spricht nicht unbedingt die Sprache des Geschäfts.',
 	'Yellow and above': 'Ab Gelb',

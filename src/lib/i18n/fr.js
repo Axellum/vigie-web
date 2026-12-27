@@ -627,8 +627,9 @@ export default {
 		'{country} : {n} vigilance(s) officielle(s) en cours, zone par zone, avec le niveau et la source de chacune.',
 	'country.descriptionNone':
 		'{country} : aucune vigilance officielle en cours. Les vigilances de la source officielle du pays s’affichent ici, zone par zone.',
+	'home.title': 'Météo, marées, neige et vigilances officielles',
 	'home.description':
-		'Carte mondiale des vigilances officielles (météo, crues) et des catastrophes (séismes, cyclones, volcans, feux), avec la source de chaque alerte. Projet personnel, sans valeur officielle.',
+		'La météo d’un lieu heure par heure, les vigilances officielles, la marée et l’eau des plages de France, la neige de ses stations, sur une carte. Chaque chiffre avec sa source. Projet personnel, sans valeur officielle.',
 	'hazard.title': '{category} : {title}',
 	'sources.title': 'Nos sources',
 	'sources.home': 'Sources et crédits',

@@ -2763,8 +2763,9 @@ export default {
 		'Wereldwijde waarschuwingen uit het laatst ontvangen antwoord, de bron reageert niet.',
 	'World alerts, in one place': 'Waarschuwingen wereldwijd, op één plek',
 	'World map': 'Wereldkaart',
-	'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.':
-		'Wereldkaart van officiële waarschuwingen (weer, overstromingen) en rampen (aardbevingen, cyclonen, vulkanen, branden), met de bron van elke waarschuwing. Een persoonlijk project, geen officiële dienst.',
+	'Weather, tides, snow and official warnings': 'Weer, getijden, sneeuw en officiële waarschuwingen',
+	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
+		'Het weer van een plek uur voor uur, de officiële waarschuwingen, het getij en het water van de stranden van Frankrijk, de sneeuw van de skigebieden, op één kaart. Elk cijfer met zijn bron. Een persoonlijk project, geen officiële dienst.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
 		'In het adres geschreven: de browser van een televisie spreekt niet per se de taal van de winkel.',
 	'Yellow and above': 'Geel en hoger',

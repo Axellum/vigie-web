@@ -2770,8 +2770,9 @@ export default {
 		'Avvisi dal mondo dall’ultima risposta ricevuta, la fonte non risponde.',
 	'World alerts, in one place': 'Avvisi dal mondo, in un solo posto',
 	'World map': 'Mappa del mondo',
-	'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.':
-		'Mappa mondiale degli avvisi ufficiali (meteo, piene) e delle catastrofi (terremoti, cicloni, vulcani, incendi), con la fonte di ogni avviso. Progetto personale, non un servizio ufficiale.',
+	'Weather, tides, snow and official warnings': 'Meteo, maree, neve e avvisi ufficiali',
+	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
+		'Il meteo di un luogo ora per ora, gli avvisi ufficiali, la marea e l’acqua delle spiagge della Francia, la neve delle sue stazioni sciistiche, su una mappa. Ogni dato con la sua fonte. Progetto personale, non un servizio ufficiale.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
 		'Scritta nell’indirizzo: il browser di una televisione non usa per forza la lingua del negozio.',
 	'Yellow and above': 'Giallo e oltre',
