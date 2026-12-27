@@ -60,7 +60,7 @@ class RainFirstTest {
   @Test
   fun `a day under half a millimetre is dry on the pages of the widget, as in the app`() {
     assertEquals(listOf(null, null, null, "0,5", "9,6", "12"), listOf(null, 0.1, 0.4, 0.5, 9.6, 12.3).map(RainFirst::dayMm))
-    assertEquals(listOf("sec", "0,5 mm"), listOf(0.4, 0.5).map { HomeBoard.dayRainText(it)!!.plain() })
+    assertEquals(listOf("sec", "0,5 mm"), listOf(0.4, 0.5).map { HomeBoard.dayRainText(it, null)!!.plain() })
   }
 
   @Test

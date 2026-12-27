@@ -1532,8 +1532,35 @@ object HomeBoard {
 
   fun wetDay(mm: Double?): Boolean = mm != null && mm >= WET_DAY_MM
 
-  /** The text of the rain of a day whose hours are not known (it never looks dry): « 3,5 mm », « sec » under 0.5 mm; null without its amount. */
-  fun dayRainText(mm: Double?): String? = mm?.let { if (wetDay(it)) "${if (it < 1) fmt(it, 1) else fmt(it)}${NBSP}mm" else dryWord() }
+  /** The amount from which an hour is said to have rain, mm. */
+  const val WET_HOUR_MM = 0.1
+
+  /** From this chance of rain (%), rain is the likelier of the two: neither an hour nor a day is said dry. */
+  const val LIKELY_PCT = 50.0
+
+  /** What is said of the rain of an hour or of a day: its amount, that it rains, its chance alone, or that it is dry. */
+  enum class RainWord { Amount, Raining, Chance, Dry }
+
+  /**
+   * What an hour says of its rain, the one rule of the site, the app and the card (`e2e/fixtures/rain-word.json`): dry only under
+   * [WET_HOUR_MM] and under [LIKELY_PCT]. [measured]: the radar sees rain now, in this hour; it goes before a dry forecast. Null: unknown.
+   */
+  fun hourRain(mm: Double?, chance: Double?, measured: Boolean = false): RainWord? =
+    if (mm != null && mm >= WET_HOUR_MM) RainWord.Amount else if (measured) RainWord.Raining else mm?.let { dryOrChance(chance) }
+
+  /** What a day says of its rain, by the same rule from [WET_DAY_MM]. */
+  fun dayRain(mm: Double?, chance: Double?): RainWord? = if (wetDay(mm)) RainWord.Amount else mm?.let { dryOrChance(chance) }
+
+  private fun dryOrChance(chance: Double?) = if (chance != null && chance >= LIKELY_PCT) RainWord.Chance else RainWord.Dry
+
+  /** The text of the rain of a day whose hours are not known: « 3,5 mm », « sec », or its [chance] alone (« 98 % »); null without its amount. */
+  fun dayRainText(mm: Double?, chance: Double?): String? =
+    when (dayRain(mm, chance)) {
+      null -> null
+      RainWord.Amount -> "${if (mm!! < 1) fmt(mm, 1) else fmt(mm)}${NBSP}mm"
+      RainWord.Chance -> "${fmt(chance!!)}$NBSP%"
+      else -> dryWord()
+    }
 
   /** « sec », « dry »: a day or a column without rain. */
   fun dryWord(): String = Lang.pick("sec", "dry")
