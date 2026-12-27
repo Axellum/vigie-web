@@ -251,6 +251,12 @@ class NearbyBoardTest {
     assertEquals("mer agitée", minis[0].label)
     assertEquals("km/h d’est", minis[3].label)
     assertEquals("jusqu’à 22${nb}h", minis[6].label)
+    // No amount, and yet rain likelier than not: the dry spell ends there, or is not said when it is now.
+    fun rain(vararg pct: Pair<Int, Double>) =
+      NearbyBoard.seaAround(p.copy(hours = hours.mapIndexed { i, h -> h.copy(rainProbabilityPct = pct.toMap()[i]) }), now)[6].let { it.value to it.label }
+    assertEquals("sec" to "jusqu’à 17${nb}h", rain(4 to 77.0))
+    assertEquals("sec" to "jusqu’à 22${nb}h", rain(4 to 49.0))
+    assertEquals("pluie" to "possible", rain(0 to 77.0))
     // 18 km/h has no step, its gust of 38 the second.
     assertEquals(listOf("text", "wind2"), minis.subList(3, 5).map { it.tone })
     assertEquals("wind5", NearbyBoard.beachTiles(p.copy(windKmh = 64.0), now, null, null).first { it.key == "Vent" }.tone)

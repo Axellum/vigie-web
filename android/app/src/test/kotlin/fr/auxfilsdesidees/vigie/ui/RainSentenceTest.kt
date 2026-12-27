@@ -39,7 +39,7 @@ class RainSentenceTest {
       (0 until doc.getValue("hours").jsonPrimitive.long.toInt()).map { i ->
         val given = wet["${i + 10}"]?.jsonArray
         val mm = if (i + 10 in unknown) null else given?.get(0)?.jsonPrimitive?.doubleOrNull ?: 0.0
-        HourWeather(first + i * 3600L, 5.0, mm, 10.0, 15.0, 270.0, if (given == null) 3 else given[1].jsonPrimitive.intOrNull, true)
+        HourWeather(first + i * 3600L, 5.0, mm, 10.0, 15.0, 270.0, if (given == null) 3 else given[1].jsonPrimitive.intOrNull, true, rainProbabilityPct = c["chances"]?.jsonObject?.get("${i + 10}")?.jsonPrimitive?.doubleOrNull)
       }
     val quarters =
       c["quarters"]?.jsonArray?.map { it.jsonObject }?.map {
