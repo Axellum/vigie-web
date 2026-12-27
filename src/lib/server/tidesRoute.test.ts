@@ -46,18 +46,41 @@ describe('/data/tides.json', () => {
 		expect(tides).toEqual(['/v1/tides 48.6 -2.05']);
 	});
 
-	it('is the only one to read the hours of a tide at a rounded position: a page asks for a place it lists where it is', () => {
-		const sources = import.meta.glob('../../routes/**/*.ts', {
+	// Every file of the site but its tests, by its path without the dots.
+	const sources = Object.entries(
+		import.meta.glob(['../../**/*.ts', '../../**/*.svelte', '!../../**/*.test.ts'], {
 			query: '?raw',
 			import: 'default',
 			eager: true
-		});
-		const rounded = Object.entries(sources).filter(([, text]) => /\bgetTides\(/.test(text as string));
-		expect(rounded.map(([file]) => file).sort()).toEqual([
-			'../../routes/data/tides.json/+server.ts',
+		}) as Record<string, string>
+	).map(([file, text]) => ({ file: file.replace(/^(\.{1,2}\/)+/, ''), text }));
+
+	it('is the only one to read the hours of a tide at a rounded position: a page asks for a place it lists where it is', () => {
+		const rounded = sources.filter(({ text }) => /\bgetTides\b/.test(text)).map(({ file }) => file);
+		expect(rounded.sort()).toEqual([
+			'routes/data/tides.json/+server.ts',
 			// The coefficient alone, worked out at one port for the whole coast.
-			'../../routes/sea/communes/[id]/+page.server.ts'
+			'routes/sea/communes/[id]/+page.server.ts',
+			// The shared screen, at the place of a visitor.
+			'tvShared.ts',
+			// Where it is written.
+			'vigie.ts'
 		]);
+	});
+
+	it('is asked by its name for a spot or a place that is listed, never by its position', () => {
+		const given = sources.flatMap(({ file, text }) =>
+			[...text.matchAll(/<TideSection\b[^>]*?\bat=\{(.+?)\}\s/g)].map((m) => `${file}: ${m[1]}`)
+		);
+		expect(given.sort()).toEqual([
+			// The two places a visitor chooses: the zone, and the point touched on the map.
+			'components/ZoneTide.svelte: point',
+			'routes/+page.svelte: { lat: selection.lat, lon: selection.lon }',
+			'routes/sea/places/[id]/+page.svelte: { place: place.id }',
+			'sea/SpotBubble.svelte: tideAt'
+		]);
+		const bubble = sources.find(({ file }) => file === 'sea/SpotBubble.svelte');
+		expect(bubble?.text).toContain('const tideAt = $derived({ spot: spot.id });');
 	});
 
 	it('asks nothing for a spot or a place it does not know, nor without either', async () => {
