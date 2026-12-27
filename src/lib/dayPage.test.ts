@@ -142,8 +142,12 @@ describe('the sentence of today and the rain of the hour say one thing', () => {
 			horizonMinutes: 60,
 			...over
 		}) as never;
+	const words = {
+		...say,
+		sky: (code: number) => (code === 73 ? 'Neige' : code === 53 ? 'Bruine' : 'Couvert')
+	};
 	const said = (r: unknown, hours: (DayHour | null)[] = day({ 17: 0.4 }).slice(11)) =>
-		flat(sentenceOf(point({ rain: r as never }), '2026-11-23', hours, now, say));
+		flat(sentenceOf(point({ rain: r as never }), '2026-11-23', hours, now, words));
 	const dry = new Array(12).fill(0);
 
 	it('says it rains when it rains now, whatever the hours forecast', () => {
@@ -176,8 +180,32 @@ describe('the sentence of today and the rain of the hour say one thing', () => {
 		);
 	});
 	it('says no rain of now from the hours where the radar sees none', () => {
-		expect(said(rain(dry), day({ 11: 1.2 }).slice(11))).toBe('Sec ces 12 prochaines heures.');
-		expect(said(rain(dry), day({ 11: 1.2, 12: 1.2 }).slice(11))).toBe("Sec jusqu'à 12 h 30.");
+		// The sky of now is grey: the API takes the rain off it when the radar is dry.
+		const grey = (mm: Record<number, number>) =>
+			day(mm)
+				.slice(11)
+				.map((h, i) => (i === 0 ? { ...h, code: 3 } : h));
+		expect(said(rain(dry), grey({ 11: 1.2 }))).toBe('Sec ces 12 prochaines heures.');
+		expect(said(rain(dry), grey({ 11: 1.2, 12: 1.2 }))).toBe("Sec jusqu'à 12 h 30.");
+	});
+	it('never says dry under a sky of drizzle or snow that the radar does not see', () => {
+		const under = (code: number, mm: Record<number, number>) =>
+			said(
+				rain(dry),
+				day(mm)
+					.slice(11)
+					.map((h) => (h.mm ? { ...h, code } : h))
+			);
+		expect(under(73, { 11: 1, 12: 1, 13: 1 })).toBe('Neige.');
+		expect(under(53, { 11: 0.3 })).toBe('Bruine.');
+	});
+	it('says the snow of now as snow, also without a nowcast', () => {
+		const hours = day({ 11: 1.2, 12: 1.2 }).slice(11);
+		hours[0].code = 73;
+		expect(said(null, hours)).toBe('Neige.');
+	});
+	it('says the rain of the radar without any hour served', () => {
+		expect(said(rain([2, ...dry.slice(1)]), [])).toBe('Il pleut.');
 	});
 	it('still says the rain of now where the rain of a later hour is unknown', () => {
 		const hours = [...day().slice(11, 14), null, ...day().slice(15)];
@@ -192,7 +220,8 @@ describe("the word of today's line says when its rain comes", () => {
 		codes: Record<number, number>,
 		over: Partial<PointWeather> = {},
 		code = 53,
-		date = '2026-11-23'
+		date = '2026-11-23',
+		at = now
 	) =>
 		daySky(
 			'fr',
@@ -207,7 +236,7 @@ describe("the word of today's line says when its rain comes", () => {
 				...over
 			}),
 			daily(date, { code }),
-			now
+			at
 		);
 
 	it('names the part of the day', () => {
@@ -215,6 +244,18 @@ describe("the word of today's line says when its rain comes", () => {
 		expect(line(span(14, 23, 53))).toBe('Bruine cet après-midi');
 		expect(line({ 13: 53 })).toBe('Bruine cet après-midi');
 		expect(line({ 13: 0, 20: 53 })).toBe('Bruine ce soir');
+	});
+	it('never gives the word of one rain the hour of another', () => {
+		const at8 = midnight + 8 * 3600;
+		// Drizzle in the morning, a storm at 17 h: the word of the day is the storm's.
+		expect(line({ 9: 53, 10: 53, 17: 95 }, {}, 95, '2026-11-23', at8)).toBe('Orage cet après-midi');
+		expect(line({ 9: 61, 10: 61, 16: 73, 17: 73 }, {}, 73, '2026-11-23', at8)).toBe('Neige cet après-midi');
+		// Its heavy rain is over, a drizzle is left.
+		expect(line({ 8: 65, 9: 65, 20: 53, 21: 53 }, {}, 65)).toBe('Pluie forte');
+	});
+	it('says the day alone where the tile announces rain within the hour', () => {
+		const soon = { rate5mMmH: [0, 0, 0, 0, 2, 2], startUtc: now, horizonMinutes: 60 } as never;
+		expect(line(span(17, 20, 53), { rain: soon })).toBe('Bruine');
 	});
 	it('says the day alone when it falls now, when none is left, on a dry day and on another day', () => {
 		expect(line(span(12, 23, 53), { current: { code: 53 } as never })).toBe('Bruine');

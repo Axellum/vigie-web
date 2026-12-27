@@ -103,7 +103,10 @@
 						{#each days as d (d.date)}
 							<li>
 								<b>{dayName(d.date)}</b>
-								<span class="sky" title={d.code != null ? sky(d) : undefined}
+								<span
+									class="sky"
+									class:when={d.date === days[0].date}
+									title={d.code != null ? sky(d) : undefined}
 									>{#if d.code != null}{sky(d)}{/if}</span
 								>
 								<!-- An unknown temperature is left out, never a dash. -->
@@ -326,6 +329,11 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		overflow-wrap: anywhere;
+	}
+	/* Today's can say when: « Averses faibles cet après-midi ». */
+	.days .sky.when {
+		-webkit-line-clamp: 5;
+		line-clamp: 5;
 	}
 	.days .temps strong {
 		font-size: 16px;

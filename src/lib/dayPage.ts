@@ -243,7 +243,8 @@ export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
 /**
  * The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. `soon`
  * (the radar and its forecast of the hour) speaks before the hours, which are forecast some hours ahead: rain now or within the hour
- * is the sentence, and an hour forecast wet is not rain now where the radar sees none. Nor is anything said dry under a sky of rain.
+ * is the sentence, and an hour forecast wet is not rain now where the radar sees none. Nor is anything said dry under a sky of drizzle,
+ * rain or snow, which the radar can miss: that sky is said.
  */
 export function next12Hours(
 	hours: (DayHour | null)[],
@@ -252,15 +253,15 @@ export function next12Hours(
 ): string | null {
 	const given = hours.slice(0, 12);
 	const h = given.filter((x): x is DayHour => known(x?.mm));
-	if (!h.length || (soon.rain == null && h.length < given.length)) return null;
+	if (soon.rain == null && (!h.length || h.length < given.length)) return null;
 	const dryTo = soon.dryTo ?? -Infinity;
 	const wet = h.findIndex((x) => x.mm! >= WET && x.t + 3600 > dryTo);
 	const raining = wet === 0 && soon.dryTo == null;
 	const head =
 		soon.rain ??
-		(raining
+		(raining && !SNOW.has(h[0].code ?? 0)
 			? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
-			: (h[0].code ?? 0) >= FALLS && h[0].mm! < WET
+			: (h[0].code ?? 0) >= FALLS
 				? say.sky(h[0].code!)
 				: wet < 0
 					? say.tr('day.dry12')
@@ -275,18 +276,19 @@ export function next12Hours(
  * The weather of a day's line. Today's drizzle, rain or snow that is not there yet is said with when it comes (« Bruine ce soir »):
  * the line is read under the weather of now, and « Ciel clair » then « Bruine » on one screen look like a contradiction. The part of
  * the day is the first with two hours of it, so that a rain starting at 17 h is this evening's; the first hour's when none has two.
- * Without an hour of it still to come, nothing more is said than the day's own word.
+ * Only the hours of that very weather count: a storm at 17 h is not this morning's because a drizzle is. Without one still to come, or
+ * with rain now or within the hour, nothing more is said than the day's own word.
  */
 export function daySky(lang: Lang, w: PointWeather, d: PointWeather['daily'][number], now: number): string {
 	const label = skyLabel(lang, d.code);
 	const offset = w.utcOffsetS ?? 0;
 	if ((d.code ?? 0) < FALLS || d.date !== dateAt(now, offset)) return label;
 	const code = w.current?.code;
-	if (code == null || code >= FALLS || rainFirst(rainBars(w, now), now, measuredNow(w.rain, now)) === 0)
-		return label;
+	const soon = rainFirst(rainBars(w, now), now, measuredNow(w.rain, now)) ?? -1;
+	if (code == null || code >= FALLS || soon >= 0) return label;
 	const parts = [...servedHours(w).values()]
 		.filter((h) => h.t + 3600 > now && dateAt(h.t, offset) === d.date)
-		.filter((h) => (h.code ?? 0) >= FALLS || (h.mm ?? 0) >= WET)
+		.filter((h) => h.code === d.code)
 		.sort((a, b) => a.t - b.t)
 		.map((h) => partOfDay(hourAt(h.t, offset)));
 	const part = parts.find((p, i) => parts.indexOf(p) < i) ?? parts[0];
