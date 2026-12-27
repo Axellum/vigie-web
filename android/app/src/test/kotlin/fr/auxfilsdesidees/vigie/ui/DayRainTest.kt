@@ -12,7 +12,7 @@ import org.junit.Test
 
 /** The rain of the page of a day, and of « Autour », with a radar that sees rain in an hour forecast dry. */
 class DayRainTest {
-  private val at = 1_798_383_600L
+  private val at = 1_798_381_800L
   private val now = at + 1800
 
   private fun hour(i: Int, mm: Double? = 0.0, chance: Double? = 18.0, code: Int = 3) =
