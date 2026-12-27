@@ -1,0 +1,635 @@
+{
+	"hossegor": {
+		"at": {
+			"lat": 43.65,
+			"lon": -1.45
+		},
+		"forecast_elevation_m": 10,
+		"tmax": 14.0,
+		"tmin": 12.8,
+		"compared_with_yesterday": {
+			"date": "2026-12-27",
+			"until_utc": 1798398000,
+			"today_max_c": 13.6,
+			"yesterday_max_c": 11.2,
+			"difference_c": 2.4,
+			"notable": false,
+			"today_hours_c": [
+				14.0,
+				14.0,
+				13.4,
+				13.3,
+				13.3,
+				13.3,
+				13.2,
+				13.1,
+				13.0,
+				13.0,
+				13.2,
+				13.4,
+				13.6,
+				13.3,
+				13.0,
+				13.1,
+				13.4,
+				13.6,
+				13.2,
+				13.5,
+				13.4,
+				13.5,
+				13.5,
+				13.4
+			],
+			"yesterday_hours_c": [
+				7.4,
+				7.0,
+				7.0,
+				7.2,
+				6.8,
+				6.3,
+				6.4,
+				6.1,
+				5.9,
+				5.4,
+				5.4,
+				6.2,
+				7.6,
+				9.2,
+				10.7,
+				10.5,
+				10.0,
+				10.2,
+				10.6,
+				10.7,
+				11.2,
+				12.7,
+				13.6,
+				13.7
+			]
+		},
+		"normals": {
+			"status": "available",
+			"lat": 43.665,
+			"lon": -1.443,
+			"month": 12,
+			"station": {
+				"id": "40304001",
+				"name": "SOORTS-HOSSEGOR (40)",
+				"lat": 43.66972,
+				"lon": -1.42611,
+				"altitude_m": 10,
+				"distance_km": 1.5,
+				"sheet_edited": "2026-11-06",
+				"records_until": "2026-11-02",
+				"active": true,
+				"altitude_near": null
+			},
+			"nearest_distance_km": null,
+			"dataset_updated": "2026-11-06",
+			"normals": {
+				"tmax_mean_c": {
+					"value": 12.9,
+					"period": "1991-2020"
+				},
+				"tmin_mean_c": {
+					"value": 4.8,
+					"period": "1991-2020"
+				},
+				"tmean_c": {
+					"value": 8.9,
+					"period": "1991-2020"
+				},
+				"rain_mm": {
+					"value": 123.3,
+					"period": "1991-2020"
+				},
+				"rain_days": {
+					"value": 13.3,
+					"period": "1991-2020"
+				},
+				"frost_days": {
+					"value": 4.9,
+					"period": "1991-2020"
+				},
+				"hot_days": {
+					"value": 0.0,
+					"period": "1991-2020"
+				},
+				"sunshine_h": {
+					"value": null,
+					"period": null
+				}
+			},
+			"records": {
+				"tmax_c": {
+					"value": 24.2,
+					"date": "1985-12-04",
+					"since": "1954-01-01",
+					"until": "2026-11-02"
+				},
+				"tmin_c": {
+					"value": -10.2,
+					"date": "1962-12-25",
+					"since": "1954-01-01",
+					"until": "2026-11-02"
+				},
+				"rain_day_mm": {
+					"value": 79.9,
+					"date": "2020-12-04",
+					"since": "1953-08-01",
+					"until": "2026-11-02"
+				},
+				"gust_ms": {
+					"value": null,
+					"date": null,
+					"since": null,
+					"until": null
+				}
+			},
+			"records_all_year": {
+				"tmax_c": {
+					"value": 44.1,
+					"date": "2026",
+					"since": "1954-01-01",
+					"until": "2026-11-02"
+				},
+				"tmin_c": {
+					"value": -13.3,
+					"date": "1985",
+					"since": "1954-01-01",
+					"until": "2026-11-02"
+				},
+				"rain_day_mm": {
+					"value": 130.0,
+					"date": "2009",
+					"since": "1953-08-01",
+					"until": "2026-11-02"
+				},
+				"gust_ms": {
+					"value": null,
+					"date": null,
+					"since": null,
+					"until": null
+				}
+			},
+			"derived": [
+				"station",
+				"station.distance_km",
+				"station.active",
+				"comparison"
+			],
+			"note": "Normals and records of the Météo-France station SOORTS-HOSSEGOR (40) (altitude 10 m), 1.5 km from the position, as its climate sheet gives them (edited 2026-11-06). A normal is the mean of the whole month, not of one day; a station at another altitude than the position can differ by several degrees.",
+			"attribution": "Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+		},
+		"recent": {
+			"status": "available",
+			"lat": 43.665,
+			"lon": -1.443,
+			"station": {
+				"id": "40304001",
+				"name": "SOORTS-HOSSEGOR (40)",
+				"lat": 43.66972,
+				"lon": -1.42611,
+				"altitude_m": 10,
+				"distance_km": 1.5,
+				"sheet_edited": "2026-11-06",
+				"records_until": "2026-11-02",
+				"active": true,
+				"altitude_near": null
+			},
+			"last_day": "2026-12-25",
+			"fetched_at_utc": 1798294937,
+			"days": [
+				{
+					"date": "2026-12-16",
+					"rain_mm": 0.6,
+					"tmin_c": 2.0,
+					"tmax_c": 17.9,
+					"tmean_c": 9.7,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-17",
+					"rain_mm": 2.2,
+					"tmin_c": 8.2,
+					"tmax_c": 12.0,
+					"tmean_c": 10.1,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-18",
+					"rain_mm": 13.1,
+					"tmin_c": 6.2,
+					"tmax_c": 14.8,
+					"tmean_c": 10.7,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-19",
+					"rain_mm": 23.7,
+					"tmin_c": 8.3,
+					"tmax_c": 15.7,
+					"tmean_c": 11.9,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-20",
+					"rain_mm": 7.2,
+					"tmin_c": 7.1,
+					"tmax_c": 14.0,
+					"tmean_c": 11.9,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-21",
+					"rain_mm": 18.9,
+					"tmin_c": 9.6,
+					"tmax_c": 13.6,
+					"tmean_c": 11.5,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-22",
+					"rain_mm": 12.8,
+					"tmin_c": 7.7,
+					"tmax_c": 11.7,
+					"tmean_c": 9.4,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-23",
+					"rain_mm": 0.6,
+					"tmin_c": 7.0,
+					"tmax_c": 12.3,
+					"tmean_c": 9.3,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-24",
+					"rain_mm": 0.2,
+					"tmin_c": 8.5,
+					"tmax_c": 13.5,
+					"tmean_c": 9.5,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-25",
+					"rain_mm": 0.0,
+					"tmin_c": 5.7,
+					"tmax_c": 12.2,
+					"tmean_c": 8.5,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				}
+			],
+			"normals_month": {
+				"month": 12,
+				"tmax_mean_c": 12.9,
+				"tmin_mean_c": 4.8,
+				"period": "1991-2020"
+			},
+			"derived": [
+				"station",
+				"station.distance_km"
+			],
+			"note": "Measures of the station named in `station` (altitude 10 m, 1.5 km from the position), as Météo-France's daily climatological data give them, validated or only filtered at the time they were read (a measure under verification is left out and named in `doubtful`). The rain of a day is the one of 06:00 UTC that day to 06:00 UTC the next. Yesterday is published from 11:30 UTC. A station at another altitude than the position can differ by several degrees. `normals_month` is the mean of the whole month, not the normal of a day.",
+			"attribution": "Source: Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway and dated as in the answer (fetched_at_utc); a measure Météo-France marks doubtful is left out; the choice of the station and its distance are calculated by Vigie | Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+		}
+	},
+	"gourette": {
+		"at": {
+			"lat": 42.95,
+			"lon": -0.35
+		},
+		"forecast_elevation_m": 1400,
+		"tmax": 2.3,
+		"tmin": -3.2,
+		"compared_with_yesterday": {
+			"date": "2026-12-27",
+			"until_utc": 1798398000,
+			"today_max_c": 2.1,
+			"yesterday_max_c": 6.2,
+			"difference_c": -4.1,
+			"notable": true,
+			"today_hours_c": [
+				-2.3,
+				-2.6,
+				-3.0,
+				-2.1,
+				-2.5,
+				-2.8,
+				0.5,
+				1.3,
+				1.9,
+				2.1,
+				1.8,
+				-0.0,
+				-0.6,
+				0.2,
+				0.4,
+				0.5,
+				0.4,
+				0.6,
+				0.3,
+				0.6,
+				1.0,
+				1.3,
+				1.3,
+				1.6
+			],
+			"yesterday_hours_c": [
+				3.3,
+				3.2,
+				3.3,
+				3.5,
+				3.4,
+				3.1,
+				3.1,
+				3.3,
+				3.3,
+				3.4,
+				3.9,
+				5.2,
+				6.0,
+				6.2,
+				5.8,
+				5.2,
+				4.3,
+				2.7,
+				1.5,
+				0.7,
+				-0.4,
+				-1.7,
+				-2.4,
+				-2.3
+			]
+		},
+		"normals": {
+			"status": "available",
+			"lat": 42.958,
+			"lon": -0.333,
+			"month": 12,
+			"station": {
+				"id": "65188005",
+				"name": "GAVARNIE_SAPC (65)",
+				"lat": 42.73361,
+				"lon": -0.01056,
+				"altitude_m": 1410,
+				"distance_km": 36.2,
+				"sheet_edited": "2026-11-06",
+				"records_until": "2026-11-02",
+				"active": true,
+				"altitude_near": true
+			},
+			"nearest_distance_km": null,
+			"dataset_updated": "2026-11-06",
+			"normals": {
+				"tmax_mean_c": {
+					"value": 7.2,
+					"period": "2007-2020"
+				},
+				"tmin_mean_c": {
+					"value": -1.8,
+					"period": "2007-2020"
+				},
+				"tmean_c": {
+					"value": 2.7,
+					"period": "2007-2020"
+				},
+				"rain_mm": {
+					"value": 96.5,
+					"period": "2007-2020"
+				},
+				"rain_days": {
+					"value": 9.5,
+					"period": "2007-2020"
+				},
+				"frost_days": {
+					"value": 20.9,
+					"period": "2007-2020"
+				},
+				"hot_days": {
+					"value": 0.0,
+					"period": "2007-2020"
+				},
+				"sunshine_h": {
+					"value": null,
+					"period": null
+				}
+			},
+			"records": {
+				"tmax_c": {
+					"value": 18.6,
+					"date": "2018-12-05",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"tmin_c": {
+					"value": -14.6,
+					"date": "2010-12-26",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"rain_day_mm": {
+					"value": 87.1,
+					"date": "2019-12-19",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"gust_ms": {
+					"value": null,
+					"date": null,
+					"since": null,
+					"until": null
+				}
+			},
+			"records_all_year": {
+				"tmax_c": {
+					"value": 35.6,
+					"date": "2025",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"tmin_c": {
+					"value": -18.1,
+					"date": "2012",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"rain_day_mm": {
+					"value": 223.4,
+					"date": "2012",
+					"since": "2007-12-01",
+					"until": "2026-11-02"
+				},
+				"gust_ms": {
+					"value": null,
+					"date": null,
+					"since": null,
+					"until": null
+				}
+			},
+			"derived": [
+				"station",
+				"station.distance_km",
+				"station.active",
+				"station.altitude_near",
+				"comparison"
+			],
+			"note": "Normals and records of the Météo-France station GAVARNIE_SAPC (65) (altitude 1410 m), 36.2 km from the position, as its climate sheet gives them (edited 2026-11-06). A normal is the mean of the whole month, not of one day; a station at another altitude than the position can differ by several degrees.",
+			"attribution": "Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+		},
+		"recent": {
+			"status": "available",
+			"lat": 42.95,
+			"lon": -0.35,
+			"station": {
+				"id": "65018001",
+				"name": "ARBEOST_SAPC (65)",
+				"lat": 42.98833,
+				"lon": -0.27833,
+				"altitude_m": 1015,
+				"distance_km": 7.2,
+				"sheet_edited": "2026-11-06",
+				"records_until": "2026-11-02",
+				"active": true,
+				"altitude_near": null
+			},
+			"last_day": "2026-12-25",
+			"fetched_at_utc": 1798363983,
+			"days": [
+				{
+					"date": "2026-12-16",
+					"rain_mm": 0.0,
+					"tmin_c": 5.3,
+					"tmax_c": 15.7,
+					"tmean_c": 8.7,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-17",
+					"rain_mm": 0.0,
+					"tmin_c": 4.0,
+					"tmax_c": 9.2,
+					"tmean_c": 5.8,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-18",
+					"rain_mm": 0.6,
+					"tmin_c": 2.1,
+					"tmax_c": 12.3,
+					"tmean_c": 7.5,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-19",
+					"rain_mm": 11.4,
+					"tmin_c": 2.2,
+					"tmax_c": 13.7,
+					"tmean_c": 8.4,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-20",
+					"rain_mm": 38.9,
+					"tmin_c": 1.9,
+					"tmax_c": 5.1,
+					"tmean_c": 3.9,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-21",
+					"rain_mm": 25.1,
+					"tmin_c": 0.4,
+					"tmax_c": 8.4,
+					"tmean_c": 3.7,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-22",
+					"rain_mm": 14.8,
+					"tmin_c": -0.3,
+					"tmax_c": 2.8,
+					"tmean_c": 1.9,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-23",
+					"rain_mm": 0.0,
+					"tmin_c": -1.4,
+					"tmax_c": 6.2,
+					"tmean_c": 2.2,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-24",
+					"rain_mm": 0.0,
+					"tmin_c": 2.5,
+					"tmax_c": 12.1,
+					"tmean_c": 7.6,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				},
+				{
+					"date": "2026-12-25",
+					"rain_mm": 0.0,
+					"tmin_c": 6.5,
+					"tmax_c": 12.4,
+					"tmean_c": 10.0,
+					"wind_mean_ms": null,
+					"gust_ms": null,
+					"doubtful": []
+				}
+			],
+			"normals_month": {
+				"month": 12,
+				"tmax_mean_c": 9.5,
+				"tmin_mean_c": 1.5,
+				"period": "2007-2020"
+			},
+			"derived": [
+				"station",
+				"station.distance_km"
+			],
+			"note": "Measures of the station named in `station` (altitude 1015 m, 7.2 km from the position), as Météo-France's daily climatological data give them, validated or only filtered at the time they were read (a measure under verification is left out and named in `doubtful`). The rain of a day is the one of 06:00 UTC that day to 06:00 UTC the next. Yesterday is published from 11:30 UTC. A station at another altitude than the position can differ by several degrees. `normals_month` is the mean of the whole month, not the normal of a day.",
+			"attribution": "Source: Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway and dated as in the answer (fetched_at_utc); a measure Météo-France marks doubtful is left out; the choice of the station and its distance are calculated by Vigie | Source: Météo-France, Fiches climatologiques (https://www.data.gouv.fr/datasets/fiches-climatologiques, Licence Ouverte 2.0), dated as in the answer (sheet_edited); the choice of the station, its distance and the comparison with a given value are calculated by Vigie"
+		}
+	}
+}

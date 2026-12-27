@@ -1,0 +1,1 @@
+- **« Analyse », on the page of a place**: today against yesterday as two curves, against the normals and the records of the season, and the rain a station near the place measured over the last ten days, against a month. It takes the place of « Is it normal? », whose table it keeps.
