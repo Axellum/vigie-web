@@ -83,6 +83,21 @@ describe('the address of a message, opened after the next bulletin', () => {
 		return () => vi.useRealTimers();
 	});
 
+	it('overseas, shows the cyclone of the next bulletin, not the wind of the same island', async () => {
+		const reunion = (number: number, stamp: string): Given => ({
+			id: `meteofrance:974:${number}:${stamp}`,
+			identifier: `MF-VIGILANCE-974-${number}-${stamp}`,
+			source: 'meteofrance',
+			level: 'RED',
+			area: 'La Réunion',
+			phenomenon: 'wind',
+			expires: S + number * 3600
+		});
+		expect(await opened('RE', reunion(10, 'a'), reunion(1, 'b'), reunion(10, 'b'))).toBe(
+			'MF-VIGILANCE-974-10-b RED'
+		);
+	});
+
 	it('shows the bulletin that replaced it, whatever its level', async () => {
 		expect(await opened('FR', flood('1'), flood('1'))).toBe('1:AG12 ORANGE');
 		expect(await opened('FR', flood('1'), flood('2', { level: 'YELLOW' }))).toBe('2:AG12 YELLOW');
