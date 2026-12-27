@@ -12,6 +12,7 @@ import {
 } from './drought';
 import { dateTimeWords, number } from './format';
 import { t, tOr, type Key, type Lang } from './i18n';
+import { inSentence } from './langRules';
 import { rank } from './levels';
 import { placeFormat } from './placeFormat';
 import type { PlaceState } from './placeState.svelte';
@@ -182,7 +183,7 @@ function warnings(s: RowsInput): RowAnswer {
 		first.phenomenon === 'other'
 			? (pickText(first.texts, lang)?.event ?? null)
 			: first.phenomenon
-				? tOr(lang, `phen.${first.phenomenon}`, first.phenomenon).toLowerCase()
+				? inSentence(lang, tOr(lang, `phen.${first.phenomenon}`, first.phenomenon))
 				: warningLabel(first, lang);
 	const others = all.length - 1;
 	return {
