@@ -1,11 +1,12 @@
 // A day hour by hour (/home/day), as the Android app shows it: the days that can be opened, the 24 hours of one, and one sentence
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
-import { number } from './format';
+import { number, percent } from './format';
 import type { Lang, translator } from './i18n';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, StepSeries } from './types';
 import { skyLabel } from './weather';
+import { saidDry } from './widget/stripTones';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -173,6 +174,7 @@ export function dayOfSun(lat: number, lon: number, date: string, offsetS: number
 
 /** How a sentence writes its figures: the page's own (`placeFormat`), so that they follow the visitor's units. */
 export interface Say {
+	lang: Lang;
 	tr: Translate;
 	hour: (t: number) => string;
 	deg: (c: number) => string;
@@ -204,12 +206,17 @@ export function next12Hours(hours: (DayHour | null)[], say: Say): string | null 
 	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
 }
 
-/** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
-export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
+/**
+ * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
+ * rain in a day whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance.
+ */
+export function wholeDay(hours: (DayHour | null)[], say: Say, chancePct?: number | null): string | null {
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
-	let head = say.tr('day.dryAll');
+	let head = saidDry(0, chancePct)
+		? say.tr('day.dryAll')
+		: `${say.tr('day.rainChance')} ${percent(say.lang, chancePct)}`;
 	if (wet.length) {
 		const first = wet[0],
 			last = wet[wet.length - 1];
@@ -261,7 +268,7 @@ export function sentenceOf(
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
 	return (
-		(today ? next12Hours(hours, say) : wholeDay(hours, say)) ??
+		(today ? next12Hours(hours, say) : wholeDay(hours, say, given?.rainProbabilityPct)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say

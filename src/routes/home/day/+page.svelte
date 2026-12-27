@@ -42,7 +42,7 @@
 	import { uvBand } from '#lib/weatherCharts.js';
 	import { atNight, boardPalette, gustWritten, wmoKind } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { rainTone, saidDry, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -155,6 +155,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, date, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -350,7 +351,9 @@
 							<div>
 								<p class="big mid">
 									<b style:color={rainTone(siteTheme.tone, hour.mm)}
-										>{hour.mm < 0.05 ? tr('day.dry') : f.unit(hour.mm, 'mm')}</b
+										>{hour.mm < 0.05 && saidDry(hour.mm, hour.chance)
+											? tr('day.dry')
+											: f.unit(hour.mm, 'mm')}</b
 									>
 								</p>
 								{#if hour.chance != null}<p class="muted">

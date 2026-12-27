@@ -53,8 +53,9 @@ describe('a forecast day under 0.5 mm is dry', () => {
 	});
 
 	it('on the short card of a town', () => {
-		const tip = (mm: number, chance = 20) => {
+		const tip = (mm: number, chance = 20, snowfallCm: number | null = null) => {
 			const p = withRain(mm, chance);
+			p.daily[0] = { ...p.daily[0], snowfallCm };
 			const weather = { ...p, hourly: [] } as unknown as TownWeather;
 			const props = { lang: 'fr' as const, name: 'Paris', weather, now: NOW, dark: false, left: 0, top: 0 };
 			return text(render(TownTip, { props }).body);
@@ -65,6 +66,9 @@ describe('a forecast day under 0.5 mm is dry', () => {
 		// Beside no other figure of the chance, the card gives it in the place of « sec ».
 		expect(tip(0, 98)).toMatch(/Aujourd’hui.* pluie 98 % /);
 		expect(tip(0, 98)).not.toMatch(/ sec /);
+		// A little snow: neither dry nor rain.
+		expect(tip(0.3, 98, 0.4)).toMatch(/Aujourd’hui.* ❄ 0,4 cm /);
+		expect(tip(0.3, 98, 0.4)).not.toMatch(/Aujourd’hui.*( sec | pluie 98)/);
 	});
 
 	it('on the board of a place', () => {

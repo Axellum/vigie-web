@@ -115,6 +115,8 @@
 									<span class="rain" style:color={dayRainColour(tone, d)}
 										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
 									>
+								{:else if d.snowfallCm}
+									<span class="muted">❄ {number(lang, d.snowfallCm, 1)} cm</span>
 								{:else if saidDry(d.rainMm, d.rainProbabilityPct)}
 									<span class="muted">{t('town.dry')}</span>
 								{:else if d.rainMm != null}

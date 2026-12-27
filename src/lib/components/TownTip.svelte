@@ -192,9 +192,11 @@
 					style:color={wetDay(today.rainMm) ? dayRainTone(tone, today.rainPeakMmH) : undefined}
 					>{wetDay(today.rainMm)
 						? `${fmt(lang, today.rainMm, 1)} mm`
-						: saidDry(today.rainMm, today.rainProbabilityPct)
-							? tr('towns.dry')
-							: tr('day.wetChance', { v: percent(lang, today.rainProbabilityPct) })}</span
+						: today.snowfallCm
+							? `❄ ${fmt(lang, today.snowfallCm, 1)} cm`
+							: saidDry(today.rainMm, today.rainProbabilityPct)
+								? tr('towns.dry')
+								: tr('day.wetChance', { v: percent(lang, today.rainProbabilityPct) })}</span
 				>{/if}
 		</div>
 	{/if}
