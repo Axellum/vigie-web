@@ -23,7 +23,7 @@ class SpotLayoutTest {
   /** A coast that runs north to south, a beach every 2 km, three of them to a place. */
   private val coast = List(60) { i -> pin("b$i", "Place ${i / 3}", 45.6 - i * 0.018, -1.2 - i * 0.004, verdicts[(i * 7) % 3]) }
 
-  private fun of(pins: List<MapPin>, followed: Set<String> = emptySet()) = SpotLayout.of(pins, followed) { room }
+  private fun of(pins: List<MapPin>, followed: Set<String> = emptySet(), beside: Boolean = false) = SpotLayout.of(pins, followed, beside = beside) { room }
 
   private fun List<SpotPill>.at(zoom: Double) = SpotLayout.at(this, zoom)
 
@@ -95,11 +95,11 @@ class SpotLayoutTest {
   @Test
   fun `a followed beach comes first, whatever its verdict`() {
     val pins = listOf(pin("good", "Ici", 45.0), pin("poor", "Là", 45.05, verdict = "poor"))
-    assertEquals(listOf("Ici"), of(pins).at(8.0).map { it.name })
-    val pill = of(pins, setOf("poor")).at(8.0).single()
+    assertEquals(listOf("Ici"), of(pins).at(6.0).map { it.name })
+    val pill = of(pins, setOf("poor")).at(6.0).single()
     assertEquals("Là", pill.name)
     assertTrue(pill.starred)
-    assertTrue(shown(listOf(pill), 8.0, cities = listOf(SpotLayout.Taken(45.05, -1.2, room))).single().own)
+    assertTrue(shown(listOf(pill), 6.0, cities = listOf(SpotLayout.Taken(45.05, -1.2, room))).single().own)
   }
 
   @Test
@@ -107,8 +107,8 @@ class SpotLayoutTest {
     val pins = listOf(pin("good", "Bonne", 45.0), pin("poor", "Soorts-Gardée", 45.05, verdict = "poor"))
     val here = followed("Gardée", 45.04)
     val pills = SpotLayout.of(pins, emptySet(), listOf(here)) { room }
-    assertEquals(listOf("Soorts-Gardée"), pills.at(8.0).map { it.name })
-    assertEquals("Gardée", shown(pills, 8.0, here).single().name)
+    assertEquals(listOf("Soorts-Gardée"), pills.at(6.0).map { it.name })
+    assertEquals("Gardée", shown(pills, 6.0, here).single().name)
   }
 
   private val capbreton = of(listOf(pin("nord", "Capbreton", 43.655), pin("centre", "Capbreton", 43.65), pin("sud", "Capbreton", 43.645, verdict = "poor"), pin("seule", "Labenne", 43.59)))
@@ -149,10 +149,12 @@ class SpotLayoutTest {
   fun `the great cities have their room from the first zoom, so that no pill leaves when one arrives`() {
     // Beside San Sebastián, that the tiles name from zoom 6 only: it came in before, and left when the city arrived.
     val near = listOf(pin("a", "Biarritz", 43.48, -1.56))
-    assertTrue(of(near).minOf { it.from } in 7.0..9.0)
-    assertTrue(of(near, setOf("a")).minOf { it.from } < 4)
+    assertTrue(of(near, beside = true).minOf { it.from } in 7.0..9.0)
+    assertTrue(of(near, setOf("a"), beside = true).minOf { it.from } < 4)
+    // The weather of the towns turned off, no city is drawn there.
+    assertTrue(of(near).minOf { it.from } < 4)
     // Once there, a pill is there at every closer zoom, whenever each city comes in.
-    val pills = of(coast)
+    val pills = of(coast, beside = true)
     for (arrives in listOf(3.0, 5.0, 6.0, 7.0)) {
       var before = emptySet<String>()
       var zoom = 3.0

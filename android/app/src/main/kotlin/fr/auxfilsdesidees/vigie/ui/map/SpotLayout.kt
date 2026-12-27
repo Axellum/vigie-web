@@ -81,9 +81,9 @@ internal object SpotLayout {
   private const val EPS = 1e-6
 
   /**
-   * The great cities beside that coast, whose weather comes before the beaches, latitude and longitude. Their room is kept from the
-   * first zoom, before the tiles that name them are read: no beach comes in there, to leave again when the city arrives. Those of the
-   * site (`CITIES` of `spotLayout.ts`).
+   * The great cities beside that coast, whose weather comes before the beaches, latitude and longitude. While the map draws it, their
+   * room is kept from the first zoom, before the tiles that name them are read: no beach comes in there, to leave again when the city
+   * arrives. Those of the site (`CITIES` of `spotLayout.ts`).
    */
   val CITIES =
     listOf(
@@ -156,9 +156,15 @@ internal object SpotLayout {
   /**
    * The pills of the coast, each with the zooms it is drawn at. [roomOf] gives the room of a pill with its name. The [followed] beaches
    * and those of the followed [places] come first, then the best verdict, then the place with the most beaches; one that would touch
-   * another already there, or a great city, waits for a closer zoom.
+   * another already there, or a great city while the weather of the towns is drawn ([beside]), waits for a closer zoom.
    */
-  fun of(pins: List<MapPin>, followed: Set<String> = emptySet(), places: List<FollowedPlace> = emptyList(), roomOf: (SpotPill) -> PillRoom): List<SpotPill> {
+  fun of(
+    pins: List<MapPin>,
+    followed: Set<String> = emptySet(),
+    places: List<FollowedPlace> = emptyList(),
+    beside: Boolean = false,
+    roomOf: (SpotPill) -> PillRoom,
+  ): List<SpotPill> {
     fun make(list: List<MapPin>, place: Boolean): SpotPill {
       val pin = list[0]
       val name = if (place) pin.place ?: pin.name else pin.name
@@ -197,7 +203,7 @@ internal object SpotLayout {
       // A pill never leaves once there: a small place that has room now does not take that of a greater one, still too near another,
       // that would come in a little closer.
       val soon = ArrayList<Pair<SpotPill, Double>>()
-      fun taken(p: SpotPill, z: Double) = there.any { touch(p, it, z) } || (!p.mine && cities.any { covers(p, it, z) })
+      fun taken(p: SpotPill, z: Double) = there.any { touch(p, it, z) } || (beside && !p.mine && cities.any { covers(p, it, z) })
       waiting =
         waiting.filter { p ->
           if (i < steps) {

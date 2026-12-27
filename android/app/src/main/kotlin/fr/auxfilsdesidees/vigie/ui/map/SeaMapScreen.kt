@@ -537,8 +537,8 @@ fun SeaMapScreen(
   // The beaches of the sea: laid out once for the whole coast, then drawn by the zoom.
   val beaches = if (alone || ski) emptyList() else ui.pins
   val spotPills by
-    produceState(emptyList<SpotPill>(), beaches, followedSpots, marked, configuration.locales) {
-      value = withContext(Dispatchers.Default) { SpotLayout.of(beaches, followedSpots, marked) { TownPillArt.spotRoom(it, density.density) } }
+    produceState(emptyList<SpotPill>(), beaches, followedSpots, marked, towns.on, configuration.locales) {
+      value = withContext(Dispatchers.Default) { SpotLayout.of(beaches, followedSpots, marked, towns.on) { TownPillArt.spotRoom(it, density.density) } }
     }
   val openBeach = (sheet as? SeaMapViewModel.Sheet.Spot)?.spot?.id
   LaunchedEffect(spotPills) { viewModel.townWeather.sea.value = spotPills }

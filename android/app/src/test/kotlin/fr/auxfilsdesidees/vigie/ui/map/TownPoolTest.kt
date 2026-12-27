@@ -60,7 +60,7 @@ class TownPoolTest {
   @Test
   fun `a town leaves its room to the beaches of the sea, a city and a followed place do not`() {
     val pin = MapPin("a", "Grande plage", "Biarritz", 43.48, -1.56, "good", 0, "1,2 m · 9 s", null)
-    val sea = SpotLayout.of(listOf(pin)) { PillRoom(130f, 38f, 22f) }
+    val sea = SpotLayout.of(listOf(pin), beside = true) { PillRoom(130f, 38f, 22f) }
     val beach = sea.first { it.place }
     val towns = listOf(town("Bayonne", 43.49, -1.47, from = beach.from - 0.3), town("Dax", 43.71, -1.05, from = 5.0))
     fun zooms(sea: List<SpotPill>, change: (TownPool.Known) -> TownPool.Known = { it }): Map<String, Double> {
