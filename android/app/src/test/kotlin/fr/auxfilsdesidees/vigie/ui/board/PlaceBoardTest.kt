@@ -147,6 +147,14 @@ class PlaceBoardTest {
   }
 
   @Test
+  fun `a drought not known does not hide that the reads of the place are still to come`() {
+    val w = PlaceParser.water(fixture("place_water_nimes.json"))
+    assertTrue(PlaceBoard.stillToRead(true, null, null, null, null))
+    assertFalse(PlaceBoard.stillToRead(true, null, w, null, null))
+    assertFalse(PlaceBoard.stillToRead(false, null, null, null, null))
+  }
+
+  @Test
   fun `Water at Nîmes - the river falling since the day before yesterday, its flow above December's, the well high for the season`() {
     val w = PlaceParser.water(fixture("place_water_nimes.json"))!!
     val none = Vigilances(covered = true, unavailable = false, items = emptyList(), disclaimer = null)

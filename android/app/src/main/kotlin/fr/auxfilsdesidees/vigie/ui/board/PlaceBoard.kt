@@ -68,6 +68,10 @@ internal object PlaceBoard {
       View.Eclipse.takeIf { eclipse != null && eclipse.endUtc > now },
     )
 
+  /** Nothing of the place was read yet: a view that needs none of the reads must not pass for the whole answer. */
+  fun stillToRead(waiting: Boolean, normals: ClimateNormals?, water: WaterLevels?, risks: PlaceRisks?, sargassum: SargassumGases?): Boolean =
+    waiting && normals == null && water == null && risks == null && sargassum == null
+
   // ------------------------------------------------------------------------------------------------------------ words
 
   private val MONTHS = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")

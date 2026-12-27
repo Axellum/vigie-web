@@ -319,7 +319,7 @@ export function droughtOfPlace<T extends { cellPart?: DroughtCellPart | null }>(
 
 /**
  * Whether the bubble of a town, which has no borders to tell on which side the town is, shows the summary of its cell: not one that
- * could not be read on the French part of the cell. Geneva would be told of a French outage; "Near me", which has the borders, says it.
+ * could not be read on the French part of the cell. The centre of Geneva would be told of a French outage; "Near me", which has the borders, says it.
  */
 export function droughtInBubble(
 	drought: Pick<DroughtStatus, 'status' | 'cellPart'> | null | undefined

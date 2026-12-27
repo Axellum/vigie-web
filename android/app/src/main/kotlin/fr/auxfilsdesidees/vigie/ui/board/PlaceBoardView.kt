@@ -134,7 +134,8 @@ private fun BoardPalette.sargColour(level: Int): Color = if (level == 1) green.c
 
 /**
  * The tab: its chips, then the view chosen ([chosen], the first one when it has nothing to show). [status] is said while nothing
- * is read yet (« Chargement… », or that the server does not answer). [onLink] opens the report of Géorisques.
+ * is read yet (« Chargement… », or that the server does not answer); while [waiting] it stays under a view that needs none of the
+ * reads (a drought not known, an eclipse), so that neither hides that Vigie itself is still to answer. [onLink] opens the report of Géorisques.
  */
 @Composable
 fun PlaceBoardView(
@@ -148,6 +149,7 @@ fun PlaceBoardView(
   vigilances: Vigilances?,
   now: Long,
   status: String?,
+  waiting: Boolean,
   chosen: String?,
   onChoose: (String) -> Unit,
   onLink: (String) -> Unit,
@@ -184,6 +186,7 @@ fun PlaceBoardView(
         PlaceBoard.View.Eclipse -> EclipseView(PlaceBoard.eclipse(eclipse!!, now, PlaceBoard.eclipseOffset(eclipse, point.utcOffsetS, now)), pal)
       }
     }
+    if (status != null && PlaceBoard.stillToRead(waiting, normals, water, risks, sargassum)) Note(status, pal, pal.t2)
   }
 }
 
