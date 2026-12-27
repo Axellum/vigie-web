@@ -145,6 +145,8 @@ fun PlaceBoardView(
   sargassum: SargassumGases?,
   eclipse: Eclipse?,
   point: PointNow,
+  announced: Map<String, Double>,
+  here: Boolean,
   vigilances: Vigilances?,
   now: Long,
   status: String?,
@@ -179,7 +181,7 @@ fun PlaceBoardView(
       val w = maxWidth.value
       when (shown) {
         PlaceBoard.View.Analysis ->
-          AnalysisView(normals, recent, recentFailed, point, now, pal, normals?.let { n -> { NormalView(PlaceBoard.normal(n, recent, point, now, w), w, pal) } })
+          AnalysisView(normals, recent, recentFailed, announced, here, point, now, pal, normals?.let { n -> { NormalView(PlaceBoard.normal(n, recent, point, now, w), w, pal) } })
         PlaceBoard.View.Water -> WaterView(PlaceBoard.water(water, vigilances, now, point.utcOffsetS, point.season.drought), w, pal, onLink)
         PlaceBoard.View.Risks -> RisksView(PlaceBoard.risks(risks!!), pal, onLink)
         PlaceBoard.View.Sargassum -> SargassumView(PlaceBoard.sargassum(sargassum!!), w, pal)

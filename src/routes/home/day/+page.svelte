@@ -167,7 +167,7 @@
 				sky: (code) => skyLabel(lang, code)
 			})
 	);
-	const windOfDay = $derived(date === today ? null : dayWind(day, hours));
+	const windOfDay = $derived(date === today ? null : dayWind(day, hours, (v) => f.wind(v)));
 	/** The official warnings in force during the hours drawn. */
 	const warnings = $derived(
 		s.here

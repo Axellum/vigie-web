@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.RainHour
@@ -63,6 +64,19 @@ class WidgetModelTest {
     assertEquals(63, wind.gust)
     assertEquals("prévision du modèle", wind.note)
     assertNull(v.age)
+  }
+
+  @Test
+  fun `warnings that no place can be given are not said absent`() {
+    val italy =
+      VigieParser.vigilances(
+        """{"server_utc":$server,"countries":["IT"],"vigilances":[],
+          "coverage":[{"source":"meteoalarm","country":"IT","status":"ok","fetched_age_s":0,"warnings_not_matchable":4}]}"""
+      )
+    val hidden = WidgetModel.view("Roma", snapshot(vigilances = italy), server + 60).warnings
+    assertEquals(Vigil.State.Unread, hidden.state)
+    assertEquals("Vigilances non lues", hidden.title)
+    assertEquals("Aucune vigilance en cours", WidgetModel.view("Roma", snapshot(), server + 60).warnings.title)
   }
 
   @Test

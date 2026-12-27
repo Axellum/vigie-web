@@ -2,6 +2,8 @@
 // The site's own texts in Dutch, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	'{n}° cooler than yesterday': '{n}° koeler dan gisteren',
+	'{n}° warmer than yesterday': '{n}° warmer dan gisteren',
 	' and ': ' en ',
 	' at its station {station}': ' op het station {station}',
 	' if the sky is clear': ' als de lucht helder is',
@@ -294,7 +296,7 @@ export default {
 		'Zwemvlag: kijk ter plaatse, Vigie kent die niet.',
 	'Bathing site': 'Zwemplek',
 	'Baïnes: from 3 hours before to 3 hours after low water, by the {source}; the hours of the tide and the coast where the card speaks of them are Vigie’s. Swim on a lifeguarded beach.':
-		'Baïnes: van 3 uur voor tot 3 uur na laagwater, volgens de {source}; de getijtijden en de kust waar de kaart ze noemt, zijn die van Vigie. Zwem op een bewaakt strand.',
+		'Muistromen (baïnes): van 3 uur voor tot 3 uur na laagwater, volgens de {source}; de getijtijden en de kust waar de kaart ze noemt, zijn die van Vigie. Zwem op een bewaakt strand.',
 	Beach: 'Strand',
 	'Beach facing {dir} ({deg}°)': 'Strand gericht op {dir} ({deg}°)',
 	'Beach facing {facing}; swell from {swell}; wind from {wind}':
@@ -449,7 +451,7 @@ export default {
 	'Coefficient (estimated by Vigie)': 'Coëfficiënt (geschat door Vigie)',
 	Cold: 'Kou',
 	'Cold / powder snow': 'Koude sneeuw / poedersneeuw',
-	'Cold pool': 'Koudeput',
+	'Cold pool': 'Koudeluchtmeer',
 	'Cold record of the month beaten': 'Kouderecord van de maand gebroken',
 	'Collapse timeline': 'Tijdbalk inklappen',
 	Color: 'Kleur',
@@ -766,6 +768,7 @@ export default {
 	'Fourteen days of tides': 'Veertien dagen getijden',
 	'Framework decree (PDF)': 'Kaderbesluit (PDF)',
 	France: 'Frankrijk',
+	'France and around': 'Frankrijk en omgeving',
 	'France, Antilles, Réunion, New Caledonia': 'Frankrijk, Antillen, Réunion, Nieuw-Caledonië',
 	Free: 'Gratis',
 	'Free period: no payment is open yet, everything is available without limits for now.':
@@ -1029,6 +1032,8 @@ export default {
 	'Last used': 'Laatst gebruikt',
 	'Last {h} hours. A circle counts the detections of a cell; up close, each dot is a detection.':
 		'Laatste {h} uur. Een cirkel telt de detecties in een vak; van dichtbij is elke stip een detectie.',
+	'Late reading: the storm may have moved on.':
+		'Gegevens met vertraging: het onweer kan verder getrokken zijn.',
 	Later: 'Later',
 	Latest: 'Nieuwste',
 	'Latest bulletin': 'Laatste bericht',
@@ -1047,6 +1052,11 @@ export default {
 	'Light rain': 'Lichte regen',
 	'Light showers': 'Lichte buien',
 	'Light snow': 'Lichte sneeuw',
+	Lightning: 'Bliksem',
+	'Lightning up to {time}': 'Bliksem tot {time}',
+	'Lightning: Deutscher Wetterdienst, contains modified EUMETSAT Meteosat products (CC BY 4.0)':
+		'Bliksem: Deutscher Wetterdienst, bevat gewijzigde Meteosat-producten van EUMETSAT (CC BY 4.0)',
+	'Lightning: no reading': 'Bliksem: geen gegevens',
 	Limits: 'Grenzen',
 	'Link revoked.': 'Link ingetrokken.',
 	'Living room, kitchen tablet…': 'Woonkamer, keukentablet…',
@@ -1290,11 +1300,12 @@ export default {
 		'Geen waarschuwing met deze filters in dit deel van de kaart.',
 	'No answer from {sources}: their warnings are missing here.':
 		'Geen antwoord van {sources}: hun waarschuwingen ontbreken hier.',
-	'No avalanche bulletin served for this area.': 'Geen lawinebericht voor dit gebied.',
+	'No avalanche bulletin served for this area.': 'Vigie geeft voor dit gebied geen lawinebericht door.',
 	'No block of this page can be drawn for now: the screen will say there is nothing to show.':
 		'Van deze pagina kan nu geen blok worden getekend: het scherm zegt dat er niets te tonen is.',
 	'No buoy has sent a record in the last {hours} hours.':
 		'Geen boei heeft in de laatste {hours} uur gemeten.',
+	'No cloud forecast for this time.': 'Geen bewolkingsverwachting voor dit tijdstip.',
 	'No complete hazard-free departure slot on that day.':
 		'Geen volledig vertrekmoment zonder gevaar op die dag.',
 	'No current bulletin for this area: off season, or not published yet.':
@@ -1306,12 +1317,13 @@ export default {
 	'No detection in 24 h within {km} km.': 'Geen detectie in 24 u binnen {km} km.',
 	'No device yet.': 'Nog geen apparaat.',
 	'No distinct avalanche problem': 'Geen uitgesproken lawineprobleem',
+	'No flash seen for an hour over France and around, the only area read.':
+		'Al een uur geen bliksem gezien boven Frankrijk en omgeving, het enige gebied dat wordt gevolgd.',
+	'No flash seen here for an hour.': 'Hier al een uur geen bliksem gezien.',
 	'No followed place in this browser.': 'Geen gevolgde plaats in deze browser.',
 	'No forecast at this hour': 'Geen verwachting op dit uur',
-	'No forecast clouds for this time.': 'Geen verwachte bewolking voor dit tijdstip.',
 	'No forecast rain map at this moment.': 'Geen kaart met verwachte regen op dit moment.',
 	'No forecast to draw': 'Geen verwachting om te tekenen',
-	'No forecast wind at this moment.': 'Geen verwachte wind op dit moment.',
 	'No hazard reported within {km} km': 'Geen gevaar gemeld binnen {km} km',
 	'No height for the present hour: the curve is in the details.':
 		'Geen hoogte voor het huidige uur: de kromme staat bij de details.',
@@ -1339,12 +1351,12 @@ export default {
 	'No notable pollen expected over the next 4 days (under one grain per m³ for the six species followed).':
 		'Geen noemenswaardige pollen verwacht in de komende 4 dagen (minder dan één korrel per m³ voor de zes gevolgde soorten).',
 	'No official coastal warning was read for this spot.':
-		'Voor deze spot is geen officiële kustwaarschuwing gelezen.',
+		'Voor deze spot is geen officiële kustwaarschuwing gevonden.',
 	'No official source': 'Geen officiële bron',
 	'No official source is read for this country.': 'Voor dit land wordt geen officiële bron gelezen.',
 	'No official warning here.': 'Geen officiële waarschuwing hier.',
 	'No official warning in force at this place.': 'Geen actieve officiële waarschuwing op deze plaats.',
-	'No official warning read here': 'Hier geen officiële waarschuwing gelezen',
+	'No official warning read here': 'Hier geen bron van officiële waarschuwingen',
 	'No other place yet.': 'Nog geen andere plaats.',
 	'No passkey yet: you sign in with a code by e-mail or Google.':
 		'Nog geen passkey: je logt in met een code per e-mail of met Google.',
@@ -1385,9 +1397,9 @@ export default {
 	'No spot within {radius} km. The nearest one, {name}, is {km} km away: {verdict}.':
 		'Geen spot binnen {radius} km. De dichtstbijzijnde, {name}, ligt op {km} km: {verdict}.',
 	'No subscription change recorded.': 'Geen wijziging van het abonnement geregistreerd.',
+	'No tide computed for this day.': 'Geen getij berekend voor deze dag.',
 	'No tide computed here: the model has no point within 30 km.':
 		'Hier geen getij berekend: het model heeft geen punt binnen 30 km.',
-	'No tide for this day.': 'Geen getij voor deze dag.',
 	'No tide model near this spot, or none for these dates: shore fishing cannot be judged here.':
 		'Geen getijmodel bij deze spot, of geen voor deze data: schelpen rapen kan hier niet worden beoordeeld.',
 	'No verdict': 'Geen oordeel',
@@ -1399,16 +1411,17 @@ export default {
 	'No warning in force here': 'Geen actieve waarschuwing hier',
 	'No warning in force.': 'Geen actieve waarschuwing.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
-		'Voorlopig geen golven of getij: Vigie kon niet lezen of het strand hier aan open zee ligt.',
+		'Voorlopig geen gegevens over golven en getij: Vigie kon niet nagaan of het strand hier aan open zee ligt.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
-		'Voorlopig geen golven of getij: Vigie kon niet lezen of dit strand aan open zee ligt.',
+		'Voorlopig geen gegevens over golven en getij: Vigie kon niet nagaan of dit strand aan open zee ligt.',
 	'No waves nor tide here: Vigie does not know whether this beach faces the open sea.':
-		'Hier geen golven of getij: Vigie weet niet of dit strand aan open zee ligt.',
+		'Hier geen gegevens over golven en getij: Vigie weet niet of dit strand aan open zee ligt.',
 	'No waves nor tide here: this beach is sheltered, or Vigie does not know whether it faces the open sea.':
-		'Hier geen golven of getij: dit strand ligt beschut, of Vigie weet niet of het aan open zee ligt.',
+		'Hier geen gegevens over golven en getij: dit strand ligt beschut, of Vigie weet niet of het aan open zee ligt.',
 	'No waves nor tide here: those of the open sea do not hold for these sheltered waters.':
-		'Hier geen golven of getij: die van de open zee gelden niet voor dit beschutte water.',
-	'No wind measured in this area.': 'Geen wind gemeten in dit gebied.',
+		'Hier geen gegevens over golven en getij: die van de open zee gelden niet voor dit beschutte water.',
+	'No wind forecast for this moment.': 'Geen windverwachting voor dit moment.',
+	'No wind measurement in this area.': 'Geen windmeting in dit gebied.',
 	'No zone yet.': 'Nog geen zone.',
 	'No, keep': 'Nee, behouden',
 	'No, keep it': 'Nee, behouden',
@@ -1583,7 +1596,7 @@ export default {
 	"Our neighbours' warnings": 'De waarschuwingen van onze buren',
 	'Our sources': 'Onze bronnen',
 	'Out at sea, beyond the reach of the radars, no measurement corrects the forecast rain: it may be overestimated.':
-		'Ver op zee, buiten bereik van de radars, corrigeert geen meting de verwachte regen: ze kan te hoog zijn ingeschat.',
+		'Ver op zee, buiten bereik van de radars, corrigeert geen meting de verwachte regen: die kan te hoog zijn ingeschat.',
 	Outbound: 'Heen',
 	Outlook: 'Vooruitzicht',
 	'Outside 48 h ruler': 'Buiten de tijdbalk van 48 u',
@@ -1745,7 +1758,7 @@ export default {
 	'Rain now · {place}': 'Nu regen · {place}',
 	'Rain of the hour at the point {lat}, {lon} (about 1 km), read at {time}; hourly rain, temperature, wind and days: cell of about 5 km for now.':
 		'Regen van het uur op het punt {lat}, {lon} (ongeveer 1 km), gelezen om {time}; regen per uur, temperatuur, wind en dagen: voorlopig een vak van ongeveer 5 km.',
-	'Rain of the hour not read': 'Regen van het uur niet gelezen',
+	'Rain of the hour not read': 'Regen van het uur niet beschikbaar',
 	'Rain of the hour…': 'Regen van het uur…',
 	'Rain of the month': 'Regen van de maand',
 	'Rain on snow': 'Regen op sneeuw',
@@ -1786,6 +1799,7 @@ export default {
 	'Reading of the page (seconds)': 'Pagina opnieuw lezen (seconden)',
 	'Reading the aurora oval…': 'Poollichtovaal lezen…',
 	'Reading the detections…': 'Detecties lezen…',
+	'Reading the lightning…': 'Bliksem wordt geladen…',
 	'Reading the sargassum bulletin…': 'Sargassumbericht lezen…',
 	'Reading the travel advice…': 'Reisadviezen lezen…',
 	'Reading the verdicts of the spots…': 'Oordelen van de spots lezen…',
@@ -1912,6 +1926,8 @@ export default {
 	'See it on OpenStreetMap': 'Bekijk op OpenStreetMap',
 	'See the place': 'De plaats bekijken',
 	Seen: 'Gezien',
+	'Seen by satellite over France and around, a few minutes late':
+		'Per satelliet gezien boven Frankrijk en omgeving, met enkele minuten vertraging',
 	'Send a test notification': 'Testmelding sturen',
 	'Send to screen': 'Naar scherm sturen',
 	'Sending failed.': 'Versturen mislukt.',
@@ -2249,6 +2265,9 @@ export default {
 		'De laatste metingen van de boeien van Météo-France op zee: golven, zeetemperatuur, wind en luchtdruk, in de Middellandse Zee, de Golf van Biskaje en de Antillen.',
 	"The level and phenomenon shown are derived by Vigie; the text and the original level are the issuer's.":
 		'Het getoonde niveau en verschijnsel zijn door Vigie afgeleid; de tekst en het oorspronkelijke niveau zijn van de afgever.',
+	'The lightning is read over France and around only.':
+		'Bliksem wordt alleen boven Frankrijk en omgeving gevolgd.',
+	'The lightning seen by satellite': 'De per satelliet geziene bliksem',
 	'The list of places does not answer for now. Enter the id of a place of the Surf page.':
 		'De lijst met plekken reageert nu niet. Voer de id van een plek van de Surfpagina in.',
 	'The major disasters': 'De grote rampen',
@@ -2259,6 +2278,8 @@ export default {
 		'De kaart kon niet starten in deze browser (WebGL). De lijsten werken nog wel.',
 	'The map of the tides stops six days from now: choose a closer moment.':
 		'De getijkaart gaat tot zes dagen vooruit: kies een eerder moment.',
+	'The map shows another moment than now: the lightning is taken off.':
+		'De kaart toont een ander moment dan nu: de bliksem is verborgen.',
 	'The mark = the WHO guideline (24-hour mean; ozone: 8 hours), compared with the current hour: a landmark, not an exceedance.':
 		'Het streepje = de WHO-richtwaarde (24-uursgemiddelde; ozon: 8 uur), vergeleken met het huidige uur: een houvast, geen overschrijding.',
 	"The ministries compared agree (Vigie's scale).":
@@ -2291,7 +2312,7 @@ export default {
 	'The next hours, everywhere (Météo-France)': 'De komende uren, overal (Météo-France)',
 	'The official services of other countries': 'De officiële diensten van andere landen',
 	'The official warnings and the natural hazards. Tap an area or a dot for its card, in the panel.':
-		'De officiële waarschuwingen en natuurrampen. Tik op een gebied of stip voor de kaart ervan, in het paneel.',
+		'De officiële waarschuwingen en natuurgevaren. Tik op een gebied of stip voor de kaart ervan, in het paneel.',
 	'The offshore buoys': 'De boeien op zee',
 	'The offshore buoys: waves, water and wind measured out at sea':
 		'De boeien op zee: golven, water en wind gemeten op volle zee',
@@ -2306,6 +2327,8 @@ export default {
 	'The place is added.': 'De plaats is toegevoegd.',
 	'The place is changed.': 'De plaats is gewijzigd.',
 	'The place is deleted.': 'De plaats is verwijderd.',
+	'The place of a flash is right to within a few kilometres. The satellite misses some, mostly in full daylight: no flash seen does not mean no danger.':
+		'De plaats van een bliksemflits klopt op enkele kilometers na. De satelliet mist er een deel, vooral overdag: geen bliksem gezien betekent niet dat er geen gevaar is.',
 	'The places of the coast': 'De plekken aan de kust',
 	'The places of the coast: ports, slipways, anchorages, diving, bathing':
 		'De plekken aan de kust: havens, trailerhellingen, ankerplaatsen, duiken, zwemmen',
@@ -2341,6 +2364,8 @@ export default {
 		'Het verval: hoeveel het water stijgt van laagwater tot hoogwater.',
 	'The rating is a rule of ours: a few thresholds, given here; it knows neither the spot nor the surfer.':
 		'De score is een eigen regel: een paar drempels, hier gegeven; hij kent de spot en de surfer niet.',
+	'The reading has stopped: the map does not say whether there is lightning.':
+		'Er komen geen gegevens meer binnen: de kaart zegt niet of het bliksemt.',
 	'The recognised natural disasters': 'De erkende natuurrampen',
 	'The relief, the refuges, the aerial photos': 'Het reliëf, de berghutten, de luchtfoto’s',
 	'The request expired. Try again.': 'Het verzoek is verlopen. Probeer het opnieuw.',
@@ -2399,7 +2424,7 @@ export default {
 	'The surf hour by hour': 'Surfen per uur',
 	'The swell': 'De deining',
 	"The swell is Météo-France's MFWAM wave model on its grid of about 8 km, computed every 3 hours (Open-Meteo gives it every hour): it does not see the sandbanks, the reefs, the jetties or nearshore wave refraction, and the waves on the beach can be much smaller or larger. `open_water_sectors` and `swell_sheltered` are straight-line geometric visibility over 20 km against OpenStreetMap coastlines and breakwaters, not a wave-refraction model. `bottom` comes from SHOM's 1/50 000 seafloor survey (where mapped, not for navigation). The wind is a forecast at 10 m. The tide is computed from a global model and can be an hour late or more inside a bay. The facing of a spot is worked out from the OpenStreetMap coastline. The rating is Vigie's own rule: a few thresholds, given in `rules`; it knows neither the spot nor the surfer.":
-		'De deining komt van het golfmodel MFWAM van Météo-France, op een raster van ongeveer 8 km, om de 3 uur berekend (Open-Meteo geeft haar per uur): het ziet geen zandbanken, riffen, pieren of refractie van golven dicht bij de kust, en de golven op het strand kunnen veel kleiner of groter zijn. `open_water_sectors` en `swell_sheltered` zijn alleen zichtlijnen in rechte lijn over 20 km, tegen de kustlijn en de golfbrekers van OpenStreetMap, geen model van golfrefractie. `bottom` komt uit de zeebodemkaart 1/50 000 van SHOM (waar die bestaat, niet voor navigatie). De wind is een verwachting op 10 m. Het getij is berekend met een wereldwijd model en kan in een baai een uur of meer te laat zijn. De ligging van een spot is bepaald aan de hand van de kustlijn van OpenStreetMap. De score is een eigen regel van Vigie: enkele drempels, gegeven in `rules`; die kent de spot niet en de surfer niet.',
+		'De deining komt van het golfmodel MFWAM van Météo-France, op een raster van ongeveer 8 km, om de 3 uur berekend (Open-Meteo geeft haar per uur): het ziet geen zandbanken, riffen, pieren of refractie van golven dicht bij de kust, en de golven op het strand kunnen veel kleiner of groter zijn. De sectoren naar open zee en de beschutting tegen de deining zijn alleen zichtlijnen in rechte lijn over 20 km, tegen de kustlijn en de golfbrekers van OpenStreetMap, geen model van golfrefractie. Het bodemtype komt uit de zeebodemkaart 1/50 000 van SHOM (waar die bestaat, niet voor navigatie). De wind is een verwachting op 10 m. Het getij is berekend met een wereldwijd model en kan in een baai een uur of meer te laat zijn. De ligging van een spot is bepaald aan de hand van de kustlijn van OpenStreetMap. De score is een eigen regel van Vigie: enkele drempels; die kent de spot niet en de surfer niet.',
 	'The swell, the wind and the tide hour by hour at spots on the Atlantic, Basque coast and the Channel, and a rating of ours, explained criterion by criterion.':
 		'De deining, de wind en het getij per uur op spots aan de Atlantische Oceaan, de Baskische kust en het Kanaal, en een eigen score, criterium per criterium uitgelegd.',
 	'The swell, the wind and the tide.': 'De deining, de wind en het getij.',
@@ -2423,7 +2448,7 @@ export default {
 		'De oordelen van de vier activiteiten, het getij, de lucht en een QR-code naar de volledige pagina.',
 	'The verdicts only': 'Alleen de oordelen',
 	'The verdicts, then the instruments': 'De oordelen, dan de instrumenten',
-	'The volcanoes on alert': 'De vulkanen in alarm',
+	'The volcanoes on alert': 'De vulkanen met een waarschuwing',
 	'The warnings': 'De waarschuwingen',
 	'The warnings and the hazards first, like the Home Assistant integration of Vigie.':
 		'Eerst de waarschuwingen en gevaren, zoals de Home Assistant-integratie van Vigie.',
@@ -2770,12 +2795,12 @@ export default {
 	Warnings: 'Waarschuwingen',
 	'Warnings from the last answer received, the source does not answer: {countries}.':
 		'Waarschuwingen uit het laatst ontvangen antwoord, de bron reageert niet: {countries}.',
-	'Warnings not read': 'Waarschuwingen niet gelezen',
+	'Warnings not read': 'Waarschuwingen niet beschikbaar',
 	'Warnings not read again since, current state not checked: {countries}. Read on':
-		'Waarschuwingen sindsdien niet opnieuw gelezen, huidige toestand niet gecontroleerd: {countries}. Gelezen op',
+		'Waarschuwingen sindsdien niet bijgewerkt, huidige toestand niet gecontroleerd: {countries}. Laatst opgehaald:',
 	'Warnings of the country without a precise area: see the place':
 		'Waarschuwingen van het land zonder precies gebied: zie de plaats',
-	'Warnings read on {time}, not again': 'Waarschuwingen gelezen om {time}, niet opnieuw',
+	'Warnings read on {time}, not again': 'Waarschuwingen van {time}, niet bijgewerkt',
 	'Warnings that day': 'Waarschuwingen die dag',
 	'Warnings unavailable': 'Waarschuwingen niet beschikbaar',
 	'Warnings unavailable for now': 'Waarschuwingen nu niet beschikbaar',
@@ -2898,6 +2923,16 @@ export default {
 	'World alerts, in one place': 'Waarschuwingen wereldwijd, op één plek',
 	'World map': 'Wereldkaart',
 	'Weather, tides, snow and official warnings': 'Weer, getijden, sneeuw en officiële waarschuwingen',
+	'The weather at home, at the beach and on the slopes': 'Het weer thuis, aan het strand en op de piste',
+	'With the official warnings. Free, no ads, no account.':
+		'Met de officiële waarschuwingen. Gratis, zonder reclame, zonder account.',
+	'Vigie reads no official warnings for {country}: ask the local weather service.':
+		'Vigie leest geen officiële waarschuwingen voor {country}: raadpleeg de plaatselijke weerdienst.',
+	'Use my position': 'Mijn positie gebruiken',
+	'See the map': 'Kaart bekijken',
+	'A few pages': 'Enkele pagina’s',
+	'Surf spots': 'Surfspots',
+	'Warnings by country': 'Waarschuwingen per land',
 	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
 		'Het weer van een plek uur voor uur, de officiële waarschuwingen, het getij en het water van de stranden van Frankrijk, de sneeuw van de skigebieden, op één kaart. Elk cijfer met zijn bron. Een persoonlijk project, geen officiële dienst.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
@@ -2983,7 +3018,7 @@ export default {
 	'already in force when the zone was made': 'al actief toen de zone werd gemaakt',
 	'an ocean model, not a measure at the beach': 'een oceaanmodel, geen meting op het strand',
 	'an official coastal warning (phenomenon coastal; in France the wave-submersion vigilance) in force at the spot: red makes every verdict poor; orange keeps the boat and the shore fishing at possible at best; yellow changes nothing. Where the warnings could not be read, nothing is capped and vigilance.status says unknown':
-		'een actieve officiële kustwaarschuwing (verschijnsel coastal; in Frankrijk de waarschuwing golven en overstroming) op de spot: rood maakt elk oordeel afgeraden; bij oranje zijn boot en schelpen rapen hooguit mogelijk; geel verandert niets. Konden de waarschuwingen niet worden gelezen, dan wordt niets begrensd en staat vigilance.status op unknown',
+		'een actieve officiële kustwaarschuwing (verschijnsel kust; in Frankrijk de waarschuwing voor golven en kustoverstroming) op de spot: rood maakt elk oordeel afgeraden; bij oranje zijn boot en schelpen rapen hooguit mogelijk; geel verandert niets. Konden de waarschuwingen niet worden gelezen, dan wordt niets begrensd en staat de stand van de waarschuwingen op onbekend',
 	anchorage: 'ankerplaats',
 	and: 'en',
 	'and {n} other communes': 'en {n} andere [gemeente|gemeenten]',
@@ -3038,7 +3073,7 @@ export default {
 	'clear sky': 'heldere lucht',
 	'cloudy (≥ 75 %)': 'bewolkt (≥ 75 %)',
 	'coastal warning in force': 'actieve kustwaarschuwing',
-	'coastal warnings not read': 'kustwaarschuwingen niet gelezen',
+	'coastal warnings not read': 'kustwaarschuwingen niet beschikbaar',
 	'coef.': 'coëf.',
 	'coef. {c} (estimated)': 'coëf. {c} (geschat)',
 	'coef. {n} (estimated)': 'coëf. {n} (geschat)',
@@ -3167,6 +3202,7 @@ export default {
 	'index {v}': 'index {v}',
 	island: 'eiland',
 	issued: 'uitgegeven',
+	'just now': 'zojuist',
 	kite: 'kiten',
 	knots: 'knopen',
 	large: 'groot',
@@ -3454,6 +3490,7 @@ export default {
 	'unavailable for {types}': 'niet beschikbaar voor {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'onder 10 km/h: 2; aflandig (vanaf het land, binnen 45 graden) onder 35 km/h: 2; langs de kust onder 20 km/h: 1; al het andere: 0',
+	'under 10 min': 'minder dan 10 min',
 	'under 6 h': 'minder dan 6 u',
 	'under 8 s: 0; 8 to 11 s: 1; 11 s and over: 2': 'onder 8 s: 0; 8 tot 11 s: 1; 11 s en meer: 2',
 	'under a quarter of the points': 'minder dan een kwart van de punten',
@@ -3558,6 +3595,7 @@ export default {
 	'{level} warning.': 'Code {level}.',
 	'{level} warning: {what}, {until}.': 'Code {level}: {what}, {until}.',
 	'{level} warning: {what}.': 'Code {level}: {what}.',
+	'{min} min ago': '{min} min geleden',
 	'{min} to {max} {unit}': '{min} tot {max} {unit}',
 	'{mm} and gusts up to {v} today': '{mm} en windstoten tot {v} vandaag',
 	'{model} forecast for {time}': 'Verwachting van {model} voor {time}',
@@ -3578,7 +3616,7 @@ export default {
 	'{name}, {km} km away.': '{name}, op {km} km.',
 	'{name}: {level} gases, {n} sensors': '{name}: gasniveau {level}, {n} sensoren',
 	'{name}: {level} gases, {value} ppm of H2S at most, {n} sensors':
-		'{name}: gasniveau {level}, hoogstens {value} ppm H2S, {n} sensoren',
+		'{name}: gasniveau {level}, piek van {value} ppm H2S, {n} sensoren',
 	'{name}: {n} sensors': '{name}: {n} sensoren',
 	'{night} (about {v})': '{night} (ongeveer {v})',
 	'{n} areas': '{n} [gebied|gebieden]',

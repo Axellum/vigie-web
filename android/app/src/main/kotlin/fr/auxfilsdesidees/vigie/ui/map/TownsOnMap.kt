@@ -55,7 +55,10 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
         closest = map.cameraPosition.zoom
         read()
         places()
-        if (pool.size == 0) ready = true
+        if (pool.size == 0) {
+          ready = true
+          if (model.followed.value.isNotEmpty()) ranks.trySend(Unit)
+        }
       }
       lay(whole = true)
     }
@@ -97,15 +100,18 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
         }
         // What the pills show changes their width, and so the room they leave.
         launch {
-          model.state.distinctUntilChanged { a, b -> a.summary === b.summary && a.cells === b.cells && a.moment == b.moment }.collect { if (pool.size > 0) ranks.trySend(Unit) }
+          model.state.distinctUntilChanged { a, b -> a.summary === b.summary && a.cells === b.cells && a.moment == b.moment }.collect { if (pool.size > 0 || ready) ranks.trySend(Unit) }
         }
         // The layer turned on, the lists of the beaches and of the ski areas read: at the rest of the map that follows a drawing.
         launch {
           combine(model.state.map { it.on }.distinctUntilChanged(), model.extraPlaces) { on, _ -> on }.collect {
             changed = true
             map.triggerRepaint()
+            // What a followed place stands for may be in them.
+            if (ready && model.followed.value.isNotEmpty()) ranks.trySend(Unit)
           }
         }
+        launch { model.followed.collect { if (ready) ranks.trySend(Unit) } }
       }
     } finally {
       view.removeOnSourceChangedListener(onSource)
@@ -153,8 +159,16 @@ internal class TownsOnMap(private val view: MapView, private val map: MapLibreMa
     val known = pool.known(at.latitude, at.longitude, map.cameraPosition.zoom, width, height)
     val version = pool.version
     val now = model.state.value
-    pool.rankedAs(withContext(Dispatchers.Default) { TownPool.rank(known) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) } }, version)
+    val followed = model.followed.value
+    val places = model.extraPlaces.value
+    val list =
+      withContext(Dispatchers.Default) {
+        TownPool.rank(KeptPills.merge(known, followed, places)) { t -> TownPicker.roomWidth(now.readingOf(t), t.name, t.kind) + if (t.kept != null) KeptPills.STAR_ROOM else 0f }
+      }
+    pool.rankedAs(list, version)
     ready = true
+    // Changed while they were ranked: ranked again with them.
+    if (followed != model.followed.value || (followed.isNotEmpty() && places !== model.extraPlaces.value)) ranks.trySend(Unit)
     lay()
   }
 

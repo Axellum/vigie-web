@@ -378,8 +378,11 @@ class DetailsBoardTest {
   fun the_sentence_starts_with_the_first_step_of_arome_pi_without_a_nowcast() {
     val p = brest.copy(rainSoon = null)
     val first = p.shortTerm!!.steps.first { it.precipitation != null }.timeUtc
-    assertNotNull(DetailsBoard.sentence(p, first - 831))
+    // The API gives the quarter hour under way: it starts before the answer.
+    assertTrue(first <= p.serverUtc)
+    assertNotNull(DetailsBoard.sentence(p, p.serverUtc))
+    assertNotNull(DetailsBoard.sentence(p, first - 59)) // the clock of the screen moves by the minute
     // Known only from later on: nothing is said of the time before it.
-    assertNull(DetailsBoard.sentence(p, first - 901))
+    assertNull(DetailsBoard.sentence(p, first - 61))
   }
 }

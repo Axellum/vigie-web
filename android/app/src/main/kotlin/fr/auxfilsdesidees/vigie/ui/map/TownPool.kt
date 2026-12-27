@@ -143,9 +143,12 @@ internal class TownPool {
     var again = still
     for (t in ranked) {
       val id = t.town.id
-      val place = t.town.kind != TownKind.Town
+      val kept = t.town.kept != null
+      val place = t.town.kind != TownKind.Town && !kept
       val fits =
         if (id in shown) t.fits(zoom) || t.fits(zoom + STAYS) || (!place && !whole && zoom < t.known.from)
+        // A followed place is there from the first zoom, but for another beside it.
+        else if (kept) t.fits(zoom + 0.01)
         // A zoom asked is reached to a hair.
         else t.fits(zoom + 0.01) && (!away || t.fits(zoom - 1.5)) && (id !in gone || (!place && zoom > gone.getValue(id) + BACK))
       if (!fits) {
@@ -244,13 +247,15 @@ internal class TownPool {
       fun wait(t: Ranked, step: Int) {
         if (step < steps.size) steps[step] += t
       }
-      val (towns, places) = all.partition { it.town.kind == TownKind.Town }
+      val (towns, places) = all.partition { it.town.kind == TownKind.Town || it.town.kept != null }
       for (t in towns) wait(t, ceil(t.known.from * STEP).toInt())
       for (i in steps.indices) {
         val zoom = i.toDouble() / STEP
         for (t in steps[i].sortedBy { nth.getValue(it) }) {
           val until = near(t, floor(zoom).toInt()).maxOfOrNull { apart(t, it) } ?: zoom
-          if (until > zoom) wait(t, if (until < TILL) max(i + 1, ceil(until * STEP).toInt()) else steps.size) else enter(t, zoom)
+          // Two followed places side by side: the second is there at the closest zoom at the latest, over the first if it must.
+          val last = if (t.town.kept != null) steps.lastIndex else steps.size
+          if (until > zoom && i < last) wait(t, if (until < TILL) max(i + 1, ceil(until * STEP).toInt()) else last) else enter(t, zoom)
         }
       }
       for (p in places) {

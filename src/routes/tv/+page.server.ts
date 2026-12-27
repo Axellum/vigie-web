@@ -11,7 +11,7 @@ import {
 	getActivities,
 	getSurfForecast,
 	getSurfSpots,
-	getTides,
+	getPlaceTides,
 	getTvPoint
 } from '#lib/server/vigie.js';
 import type { PageServerLoad } from './$types';
@@ -81,7 +81,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }): Promise
 	if (!spot) return { ...base, mode: 'unavailable' };
 
 	const [tide, sky] = await Promise.all([
-		settled(getTides(spot.lat, spot.lon)),
+		settled(getPlaceTides(spot)),
 		settled(getTvPoint(spot.lat, spot.lon))
 	]);
 	const now = Math.floor(Date.now() / 1000);

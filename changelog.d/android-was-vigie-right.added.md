@@ -1,0 +1,1 @@
+- **« And yesterday, was Vigie right? », on the « Analyse » page of the Android app**: what was announced the day before against what a comparable station measured, over seven days, as on the site. The forecasts are kept on the phone only and the drawing fills day after day; a day without an answer is a « ? », never a success.
