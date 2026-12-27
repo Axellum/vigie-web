@@ -90,15 +90,13 @@ internal object HomeTiles {
       if (day == today) Lang.pick("à $hour", "at $hour") else "${HomeBoard.dayName(day)} $hour"
     }
     val title = title(HomeBlock.Surf)
-    // An hour chosen by night, or without a rating: the figure of another hour is never shown under it.
-    if (mine == null && at != now)
+    // By night, or without a rating: the figure of another hour is never shown in its place, now as at an hour chosen.
+    if (mine == null)
       return Tile(
         title,
         "—",
         listOfNotNull(if (SeaBoard.hourAt(b, at)?.daylight == false) Lang.pick("de nuit", "by night") else HomeThen.nothing(), Lang.pick("mieux $whenBest", "better $whenBest")),
       )
-    // By night, or without a rating of this hour: the best to come takes its place.
-    if (mine == null) return Tile(title, HomeBoard.fmt(best?.points), listOf(Lang.pick("au mieux $whenBest", "at best $whenBest")), SeaSurf.scoreOf(best?.outOf ?: 0.0), SeaBoard.pointsTone(best?.points, best?.outOf))
     val lines = if (top != null && top > mine + 1e-6) listOf(Lang.pick("mieux $whenBest", "better $whenBest"), said(best?.points, best?.outOf)) else listOf(if (at == now) Lang.pick("au mieux maintenant", "at its best now") else Lang.pick("au mieux à cette heure", "at its best at that hour"))
     return Tile(title, HomeBoard.fmt(h?.points), lines, SeaSurf.scoreOf(h?.outOf ?: 0.0), SeaBoard.pointsTone(h?.points, h?.outOf))
   }

@@ -245,7 +245,11 @@ internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List
     }
   val now = r.isToday && r.c == 0
   Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    DayBand(r.days, r.shown, r.today, r.daily, goToDay(r, chosen::choose))
+    // The 24 hours from now run into tomorrow: the day ringed is the one the mark is on, and today is then a way back to now.
+    val ringed = Words.dayKey(r.cursor, r.off)
+    val goTo = goToDay(r, chosen::choose)
+    val back by rememberUpdatedState(r.isToday && ringed != r.today)
+    DayBand(r.days, ringed, r.today, r.daily, remember(goTo, r.today) { { d: Long -> if (back && d == r.today) chosen.choose(null, null) else goTo(d) } })
     // As tall with its button as without: the lines under it never move away from the finger.
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
       val pal = BoardPalette.current
