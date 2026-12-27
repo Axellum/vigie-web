@@ -168,8 +168,9 @@ export const stripHours = (served: Map<number, DayHour>, start: number): (DayHou
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
 
 /**
- * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws, so that the
- * band of the days never says another figure; null else (today, the last days), where the figures of `daily` stand.
+ * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws. The
+ * band of the days says them when the low of the night and the high of the daylight are not given (`lowOf`, `highOf`); null else
+ * (today, the last days), where the figures of `daily` stand.
  */
 export function dayExtremes(
 	served: Map<number, DayHour>,

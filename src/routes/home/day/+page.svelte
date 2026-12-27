@@ -125,8 +125,9 @@
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
-				lo: own?.lo ?? given?.tminC ?? null,
-				hi: own?.hi ?? given?.tmaxC ?? null
+				// A list of days: the low of its night and the high of its daylight, as the days of the home page.
+				lo: given?.nightLow?.whole ? given.nightLow.c : (own?.lo ?? given?.tminC ?? null),
+				hi: given?.dayHigh?.whole ? given.dayHigh.c : (own?.hi ?? given?.tmaxC ?? null)
 			};
 		})
 	);
