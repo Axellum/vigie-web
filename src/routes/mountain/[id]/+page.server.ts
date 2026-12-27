@@ -73,7 +73,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const below =
 		villageM != null && area.topM != null
 			? await within(
-					settled(getSnowLevels(area.lat, area.lon, villageM, area.topM)),
+					settled(getSnowLevels(area.lat, area.lon, villageM, area.topM, summary.modelDate)),
 					BELOW_WAIT_MS,
 					undefined
 				)

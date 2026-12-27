@@ -198,8 +198,8 @@ export function snowDrawn(
 	if (area.snowModelStatus !== 'available') return 'unknown';
 	if (area.snowlineM == null) return area.topDepthCm === 0 ? 'none' : 'unknown';
 	if (askedBelow(area) == null) return { fromM: area.snowlineM, unknownBelow: false };
-	const lowest = below?.find((l) => l.depthCm > 0);
-	return lowest
-		? { fromM: lowest.elevationM, unknownBelow: false }
-		: { fromM: area.snowlineM, unknownBelow: true };
+	if (!below?.length) return { fromM: area.snowlineM, unknownBelow: true };
+	// The levels go by steps of 300 m and the foot is none of them: the snow it has counts too.
+	const lowest = below.find((l) => l.depthCm > 0);
+	return { fromM: Math.min(area.snowlineM, lowest?.elevationM ?? Infinity), unknownBelow: false };
 }

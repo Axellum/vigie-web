@@ -159,6 +159,23 @@ describe('the snow', () => {
 		});
 		expect(levels.map((l) => l.elevationM)).toEqual([1365, 1500, 1800, 2095]);
 		expect(snowDrawn(gavarnie, levels)).toEqual({ fromM: 1800, unknownBelow: false });
+		// Gresse, the same day: nothing at the village, 3 cm at the foot of the area, and no level between it and 1 500 m.
+		const gresse = {
+			...area,
+			id: 'ski-gresse-en-vercors-c3db',
+			footM: 1248,
+			snowlineM: 1248,
+			footDepthCm: 3,
+			topDepthCm: 30
+		};
+		const steps = snowLevelsFromApi({
+			levels: [
+				{ elevation_m: 1697, depth_cm: 30 },
+				{ elevation_m: 1500, depth_cm: 19 },
+				{ elevation_m: 1205, depth_cm: 0 }
+			]
+		});
+		expect(snowDrawn(gresse, steps)).toEqual({ fromM: 1248, unknownBelow: false });
 		// It did not come: the page says that it has nothing lower.
 		for (const none of [null, snowLevelsFromApi({ status: 'unavailable' })])
 			expect(snowDrawn(gavarnie, none)).toEqual({ fromM: 1817, unknownBelow: true });
