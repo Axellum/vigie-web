@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
 import fr.auxfilsdesidees.vigie.data.TempHourly
+import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.TimedTemperature
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve.Hour
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve.Span
@@ -193,6 +195,44 @@ class DayCurveTest {
       assertEquals(inside.minOf { it.c }, s.extremes(j)!!.lo, 0.0)
       assertEquals(inside.maxOf { it.c }, s.extremes(j)!!.hi, 0.0)
     }
+  }
+
+  @Test
+  fun `the low of each night and the high of each day the API tells take the place of the tops and bottoms`() {
+    val p = paris()
+    val now = p.serverUtc
+    val zigzag = DayCurve.prepare(p, HomeBoard.days(p, now, 14), now)!!
+    assertEquals(false, zigzag.byNight)
+    // Made up on the real hours: the low at 6:00 and the high at 14:00 of each day but the first, whose night is over.
+    val told =
+      p.copy(
+        days =
+          p.days.mapIndexed { j, d ->
+            val low = zigzag.starts[j] + 6 * 3600
+            val high = zigzag.starts[j] + 14 * 3600
+            d.copy(nightLow = if (j == 0) null else TimedTemperature(-3.0, low, true), dayHigh = TimedTemperature(21.0, high, j > 0))
+          }
+      )
+    val columns = HomeBoard.days(told, now, 14)
+    val s = DayCurve.prepare(told, columns, now)!!
+    assertTrue(s.byNight)
+    assertEquals(27, s.turns.size) // 14 days, 13 nights
+    assertEquals(s.turns, s.turns.sortedBy { it.index })
+    assertTrue(s.turns.zipWithNext().all { (a, b) -> a.peak != b.peak })
+    for (t in s.turns) assertEquals(if (t.peak) 14L else 6L, (s.hours[t.index].t - s.starts[0]) % 86_400 / 3600)
+    // A day on its own: today's daylight has begun, it keeps the high of its 24 hours.
+    assertEquals(p.days[0].tmaxC!!, columns[0].tmax, 0.0)
+    assertEquals(21.0 to -3.0, columns[1].tmax to columns[1].tmin)
+  }
+
+  @Test
+  fun `the first point of the curve is never written, nor an hour it has not`() {
+    val h = listOf(DayCurve.Hour(0, 50), DayCurve.Hour(3600, 20), DayCurve.Hour(7200, 90))
+    fun day(low: Long) = Day(date = "2026-12-08", code = null, tminC = 1.0, tmaxC = 9.0, rainMm = null, nightLow = TimedTemperature(2.0, low, true))
+    assertEquals(emptyList<Turn>(), DayCurve.told(h, listOf(day(0))))
+    assertEquals(emptyList<Turn>(), DayCurve.told(h, listOf(day(90_000))))
+    assertEquals(listOf(Turn(1, false)), DayCurve.told(h, listOf(day(3600))))
+    assertEquals(null, DayCurve.told(h, listOf(day(0).copy(nightLow = null))))
   }
 
   @Test

@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TempHourly
 import kotlin.math.roundToInt
@@ -51,6 +52,8 @@ internal object DayCurve {
     private val extremes: List<Extremes>,
     val nights: List<List<Span>>,
     val turns: List<Turn>,
+    /** Whether [turns] are the low of each night and the high of each day, as the API tells them ([told]), not a zigzag's. */
+    val byNight: Boolean = false,
   ) {
     /** The extremes of the curve in the column [j]; null when the column keeps its highest and lowest. */
     fun extremes(j: Int): Extremes? = extremes.getOrNull(j)
@@ -128,6 +131,18 @@ internal object DayCurve {
       }
     }
     return out
+  }
+
+  /**
+   * One low a night and one high a day, at their hour, as the API tells them (`night_low`, `day_high`; the owner, 2026-12-27: a
+   * night cold at 23:00 and colder at 3:00 was written twice). Never the first point. Null when the answer tells none of them (an
+   * API from before its ADR 0142): the tops and bottoms are then those of [turns].
+   */
+  fun told(h: List<Hour>, days: List<Day>): List<Turn>? {
+    val all = days.flatMap { d -> listOf(d.nightLow to false, d.dayHigh to true) }.mapNotNull { (x, peak) -> x?.let { it.t to peak } }
+    if (all.isEmpty()) return null
+    val rank = h.withIndex().associate { (i, x) -> x.t to i }
+    return all.mapNotNull { (t, peak) -> rank[t]?.takeIf { it > 0 }?.let { Turn(it, peak) } }.sortedBy { it.index }
   }
 
   /**
@@ -232,6 +247,7 @@ internal object DayCurve {
         val sun = HomeBoard.sunDay(p, now, (today - nums[j]).toInt())
         if (sun == null) emptyList() else nightsOf(starts[j], starts[j + 1], sun.rise, sun.set, sun.top)
       }
-    return Series(hours, starts, columns, extremes, nights, turns(hours))
+    val told = told(hours, p.days)
+    return Series(hours, starts, columns, extremes, nights, told ?: turns(hours), byNight = told != null)
   }
 }
