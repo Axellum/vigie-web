@@ -158,6 +158,7 @@ internal fun FriseCard(
   offsetS: Int,
   dayWind: String?,
   label: String,
+  dry: Boolean,
   onCursor: (Int) -> Unit,
 ) {
   val hasWeather = hours.any { it.weather != null }
@@ -218,7 +219,7 @@ internal fun FriseCard(
         }
       }
   ) {
-    FriseGround(hours, spot, seaRows, lanes, offsetS, hasWeather, shift, vb, sea, words, dayWind, pal, Modifier.matchParentSize())
+    FriseGround(hours, spot, seaRows, lanes, offsetS, hasWeather, shift, vb, sea, words, dayWind, pal, dry, Modifier.matchParentSize())
     // The words are the same from one hour to the next, but for a few: all of them fit in the cache.
     val measurer = rememberTextMeasurer(cacheSize = 48)
     Spacer(
@@ -247,12 +248,13 @@ private fun FriseGround(
   words: FriseWords,
   dayWind: String?,
   pal: BoardPalette,
+  dry: Boolean,
   modifier: Modifier,
 ) {
   val measurer = rememberTextMeasurer()
   Spacer(
     modifier.graphicsLayer().drawBehind {
-      drawFriseGround(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, spot, seaRows, lanes, offsetS, hasWeather, measurer, words, dayWind, pal)
+      drawFriseGround(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, spot, seaRows, lanes, offsetS, hasWeather, measurer, words, dayWind, pal, dry)
     }
   )
 }
@@ -345,6 +347,7 @@ private fun DrawScope.drawFriseGround(
   w: FriseWords,
   dayWind: String?,
   pal: BoardPalette,
+  dry: Boolean,
 ) {
   val k = density
   val gx = g.gx
@@ -369,7 +372,7 @@ private fun DrawScope.drawFriseGround(
     rowName(measurer, w.temp, g.y(106f))
     drawTemperature(g, hours)
     rowName(measurer, w.rain, g.y(166f))
-    drawRain(g, hours, measurer, w.dry, pal)
+    drawRain(g, hours, measurer, w.dry.takeIf { dry }, pal)
     rowName(measurer, w.wind, g.y(214f))
     drawWind(g, hours, measurer, dayWind)
   } else {
@@ -426,14 +429,14 @@ internal fun DrawScope.drawTemperature(g: FriseGeometry, hours: List<FriseHour>)
 }
 
 /** The row of the rain: pill bars on a square-root scale, the day's total; [dry] only when every hour is known and dry. */
-internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measurer: TextMeasurer, dry: String, pal: BoardPalette, total: Boolean = true) {
+internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measurer: TextMeasurer, dry: String?, pal: BoardPalette, total: Boolean = true) {
   val k = density
   drawRect(VigieColors.Ink.copy(alpha = 0.1f), Offset(g.gx, g.y(179f)), Size(g.gw, 1.5f * k))
   val rains = hours.map { it.weather?.rainMm }
   val known = rains.filterNotNull()
   if (known.isEmpty()) return
   val sum = known.sum()
-  if (sum > 0) {
+  if (known.max() >= HomeBoard.WET_HOUR_MM) {
     val mMax = max(2.0, known.max())
     val lw = 7 * k
     rains.forEachIndexed { i, mm ->
@@ -442,7 +445,7 @@ internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measur
       drawRoundRect(pal.rainOf(mm), Offset(g.xC(i) - lw / 2, g.y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
     }
     if (total) text(measurer, Words.mm(sum), g.gx + g.gw, g.y(146f), pal.rainInk(known.max()), Anchor.End)
-  } else if (known.size == rains.size) {
+  } else if (dry != null && known.size == rains.size) {
     text(measurer, dry, g.gx + g.gw / 2, g.y(170f), VigieColors.Text3, Anchor.Middle)
   }
 }
@@ -698,12 +701,13 @@ private fun DrawScope.drawSeaReading(g: FriseGeometry, spot: SpotHours?, offsetS
 /**
  * The hour chosen, over the frise: its weather and its warnings ([SeaReadout] has its sea). Its height is the same at every hour of the day ([warningRows]:
  * the most warnings one of them has), or the frise under it would move away from the finger that slides on it. [far]: a day with no wind
- * nor chance of rain hour by hour, nor a feeling: no line is kept for them.
+ * nor chance of rain hour by hour, nor a feeling: no line is kept for them. [raining]: the rate the radar sees now, in the hour under way.
  */
 @Composable
-internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier) {
+internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier, raining: Double? = null) {
   val wx = h.weather
   val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc, offsetS)
+  val said = HomeBoard.hourRain(wx?.rainMm, wx?.rainProbabilityPct, raining != null)
   Glass(modifier, padding = 14.dp) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Text(Words.readoutTitle(h.timeUtc, offsetS), color = BoardPalette.current.accent, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
@@ -759,18 +763,32 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status
       }
       Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(36.dp)) {
-          wx?.rainMm?.let { rain ->
+          said?.let { word ->
+            val rain = if (word == HomeBoard.RainWord.Raining) raining ?: 0.0 else wx?.rainMm ?: 0.0
             Icon(painterResource(R.drawable.ic_drop), null, tint = BoardPalette.current.rainInk(rain), modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(
-              if (rain <= 0) stringResource(R.string.frise_dry) else Words.mm(rain),
-              color = if (rain > 0) BoardPalette.current.rainInk(rain) else VigieColors.Text,
+              when (word) {
+                HomeBoard.RainWord.Amount -> Words.mm(rain)
+                HomeBoard.RainWord.Raining -> Words.rainsNow(wx?.weatherCode)
+                HomeBoard.RainWord.Chance -> "${wx?.rainProbabilityPct?.roundToInt()}\u00A0%"
+                HomeBoard.RainWord.Dry -> stringResource(R.string.frise_dry)
+              },
+              color = if (word == HomeBoard.RainWord.Amount || word == HomeBoard.RainWord.Raining) BoardPalette.current.rainInk(rain) else VigieColors.Text,
               fontSize = 18.sp,
               maxLines = 1,
             )
           }
         }
-        if (!far) Small(wx?.rainProbabilityPct?.let { stringResource(R.string.readout_chance, it.roundToInt()) }.orEmpty(), VigieColors.Text2)
+        if (!far)
+          Small(
+            when (said) {
+              HomeBoard.RainWord.Raining -> stringResource(R.string.readout_radar)
+              HomeBoard.RainWord.Chance -> stringResource(R.string.readout_chance_word)
+              else -> wx?.rainProbabilityPct?.let { stringResource(R.string.readout_chance, it.roundToInt()) }.orEmpty()
+            },
+            VigieColors.Text2,
+          )
       }
       // A day too far has its wind in the frise's own words. Everywhere, what the hour does not have is left out, never a « — ».
       if (!far)

@@ -103,6 +103,8 @@ fun MainNavigation(
       phone = { if (Locator.granted(context)) Locator.fix(context) else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
+      // The blocks a place has for itself are kept by its point.
+      onPlacesMoved = { keys -> HomeLookStore.of(context).moved(keys) },
       describeError = { err ->
         when (err) {
           is ApiException -> context.getString(R.string.error_server_status, err.status)

@@ -39,13 +39,14 @@
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
+	import { WET } from '#lib/rainAhead.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { uvBand } from '#lib/weatherCharts.js';
 	import { atNight, boardPalette, gustWritten, wmoKind } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
+	import { rainTone, saidDry, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -159,6 +160,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, date, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -207,7 +209,7 @@
 			`${weekday(dateAt(t, offsetS))} ${f.hour(t, offsetS)}`,
 			h ? hourSky(lang, h) : tr('day.noHour'),
 			h?.tempC != null ? `${f.deg(h.tempC)}°` : null,
-			h?.mm != null && h.mm >= 0.05 ? mmWords(lang, h.mm) : null,
+			h?.mm != null && h.mm >= WET ? mmWords(lang, h.mm) : null,
 			h?.windKmh != null ? f.wind(h.windKmh) : null
 		]
 			.filter((x) => x != null)
@@ -353,9 +355,9 @@
 						{#if hour.mm != null && rainAgrees(hour)}
 							<div>
 								<p class="big mid">
-									<b style:color={rainTone(siteTheme.tone, hour.mm)}
-										>{hour.mm < 0.05 ? tr('day.dry') : f.unit(hour.mm, 'mm')}</b
-									>
+									{#if hour.mm < WET && saidDry(hour.mm, hour.chance)}<b>{tr('day.dry')}</b>{:else}<b
+											style:color={rainTone(siteTheme.tone, hour.mm)}>{f.unit(hour.mm, 'mm')}</b
+										>{/if}
 								</p>
 								{#if hour.chance != null}<p class="muted">
 										{tr('day.chance', { v: percent(lang, hour.chance) })}

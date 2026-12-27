@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,8 @@ import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.HomeTemplate
 import fr.auxfilsdesidees.vigie.data.HourLine
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
@@ -120,9 +123,9 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   val look = lookAt(place)
   val own = place != null && place.key in layouts
   val set = { l: HomeLayout -> store.arrange(place?.key, l) }
-  // Blocks one had arranged, while a ready made Accueil stands in their place.
+  // Blocks one had arranged, for as long as something else stands in their place.
   val aside by store.arranged.collectAsStateWithLifecycle()
-  val before = aside[store.scope(place?.key)]?.takeIf { HomeTemplate.of(look) != null }
+  val before = remember(aside, look, own) { store.back(place?.key) }
   var adding by rememberSaveable { mutableStateOf(false) }
 
   BlockTitle(stringResource(R.string.home_start))
@@ -164,7 +167,11 @@ private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyVie
   val families = SHELVES[shelf]
   // Said here, or a block added would seem not to work: it has nothing to draw at this place.
   val dry = place != null && place.spots.isEmpty() && BlockFamily.Sea in families
-  val flat = place != null && BlockFamily.Mountain in families && skiAreaOf(place, nearby) == null
+  // Asked here too: a place with beaches followed asks for no catalogue of its own.
+  val areas = place?.let { NearbyReader.areas(nearby.baseUrl, it.place.lat, it.place.lon) }
+  LaunchedEffect(areas) { if (areas != null) nearby.ask(areas, 24 * 60 * 60L, NearbyParser::areas) }
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val flat = place != null && BlockFamily.Mountain in families && reads[areas?.first]?.known == true && skiAreaOf(place, nearby) == null
   AddSheet(stringResource(R.string.home_add), onClose) {
     Pills(SHELVES, families, { stringResource(familyLabel(it.first())) }) { shelf = SHELVES.indexOf(it) }
     if (dry || flat) Text(stringResource(if (dry) R.string.home_no_beach else R.string.home_no_area), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)

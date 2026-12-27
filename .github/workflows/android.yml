@@ -12,6 +12,7 @@ on:
         'android/**',
         'e2e/fixtures/grid-nodes.json',
         'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]
@@ -22,6 +23,7 @@ on:
         'android/**',
         'e2e/fixtures/grid-nodes.json',
         'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]

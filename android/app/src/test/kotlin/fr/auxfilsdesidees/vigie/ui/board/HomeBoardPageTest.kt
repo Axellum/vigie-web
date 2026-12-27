@@ -355,9 +355,9 @@ class HomeBoardPageTest {
 
   @Test
   fun `a day whose hours are not known writes its rain`() {
-    assertEquals("3${nb}mm", HomeBoard.dayRainText(3.2))
-    assertEquals("0,6${nb}mm", HomeBoard.dayRainText(0.6))
-    assertEquals("sec", HomeBoard.dayRainText(0.3))
-    assertNull(HomeBoard.dayRainText(null))
+    assertEquals("3${nb}mm", HomeBoard.dayRainText(3.2, null))
+    assertEquals("0,6${nb}mm", HomeBoard.dayRainText(0.6, null))
+    assertEquals("sec", HomeBoard.dayRainText(0.3, null))
+    assertNull(HomeBoard.dayRainText(null, null))
   }
 }

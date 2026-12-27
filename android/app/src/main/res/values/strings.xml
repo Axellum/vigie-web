@@ -69,6 +69,8 @@
     <string name="readout_no_warning">aucune vigilance à cette heure</string>
     <string name="readout_no_hour">Pas de prévision à cette heure</string>
     <string name="readout_chance">chance %1$d %%</string>
+    <string name="readout_chance_word">chance de pluie</string>
+    <string name="readout_radar">vu par le radar</string>
     <string name="day_sea_far">Marée et activités : pas encore calculées pour ce jour.</string>
     <string name="day_rise">Lever</string>
     <string name="day_set">Coucher</string>
