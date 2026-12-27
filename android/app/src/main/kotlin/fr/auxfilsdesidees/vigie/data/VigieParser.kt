@@ -48,6 +48,11 @@ object VigieParser {
           dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
       }
+    val offsetS = root["utc_offset_s"].int() ?: 0
+    val tempHourly =
+      root["temp_hourly"].objOrNull()?.let { r ->
+        TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
+      }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
     val hours =
       root["hourly"].arr().mapNotNull { it.objOrNull() }.mapNotNull { h ->
@@ -130,7 +135,7 @@ object VigieParser {
       }
     return PointNow(
       serverUtc = root["server_utc"].long() ?: 0L,
-      utcOffsetS = root["utc_offset_s"].int() ?: 0,
+      utcOffsetS = offsetS,
       provider = root["weather_provider"].str(),
       alertLevel = root["local_alert_level"].str(),
       tempC = current?.get("temp_c").dbl(),
@@ -140,7 +145,7 @@ object VigieParser {
       windDeg = current?.get("wind_deg").dbl(),
       rain1hMm = current?.get("rain_1h_mm").dbl(),
       weatherCode = current?.get("weather_code").int(),
-      days = days,
+      days = DayExtremes.filled(days, tempHourly, offsetS),
       hours = hours.sortedBy { it.timeUtc },
       rainSoon = rainSoon,
       humidityPct = current?.get("humidity_pct").dbl(),
@@ -174,10 +179,7 @@ object VigieParser {
             yesterdayC = c["yesterday_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
           )
         },
-      tempHourly =
-        root["temp_hourly"].objOrNull()?.let { r ->
-          TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
-        },
+      tempHourly = tempHourly,
       skyHourly =
         root["sky_hourly"].objOrNull()?.let { r ->
           SkyHourly(

@@ -122,6 +122,7 @@
     <string name="search_hint">Town, village or ski area</string>
     <string name="search_short">At least two letters.</string>
     <string name="search_none">No place found.</string>
+    <string name="search_hamlets">Also show %1$d hamlets named %2$s</string>
     <string name="search_busy">Searching…</string>
     <string name="locate">Use my position (within 1 km)</string>
     <string name="locating">Locating…</string>
