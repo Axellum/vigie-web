@@ -58,8 +58,10 @@ class KeptPillsTest {
     assertEquals("ski-valloire", list.first().of)
     assertEquals("its label too", listOf("Valloire"), KeptPills.labelled(listOf(followed("Valloire, Savoie, France", 45.16, 6.43)), TownWeatherModel.State(zoom = 2.0)).map { it.place.name })
     val grand = TownPlace("ski-grand", "Le Grand Bornand", 45.95, 6.45, TownKind.SkiArea, "ski-grand")
-    assertEquals("ski-grand", KeptPills.merge(emptyList(), listOf(followed("Le Grand-Bornand", 45.94, 6.43)), listOf(grand)).single().town.of)
+    assertEquals("ski-grand", KeptPills.merge(emptyList(), listOf(followed("Le Grand-Bornand", 45.92, 6.43)), listOf(grand)).single().town.of)
     assertEquals("ski-grand", KeptPills.merge(emptyList(), listOf(followed("le grand–bornand", 45.92, 6.43)), listOf(grand)).single().town.of)
+    val huez = TownPlace("ski-huez", "Alpe d'Huez", 45.12, 6.08, TownKind.SkiArea, "ski-huez")
+    assertEquals("ski-huez", KeptPills.merge(emptyList(), listOf(followed("Alpe d’Huez", 45.09, 6.06)), listOf(huez)).single().town.of)
     for ((said, name) in
       listOf(
         "Capbreton, Landes, France" to "Capbreton",
