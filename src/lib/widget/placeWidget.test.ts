@@ -164,7 +164,7 @@ describe('warnings of the country without an area', () => {
 	it('of a neighbour say nothing of the place', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
 		const w = new PlaceWidget(() => ({ place: { lat: 48.573, lon: 7.752 }, served: Object.keys(BOXES) }));
-		w.borders = bordersJson as unknown as Borders;
+		w.around.give(bordersJson as unknown as Borders);
 		await readAll(w, answers(noArea('DE')));
 		expect(w.official).toBe('none');
 	});
