@@ -92,6 +92,16 @@ class VigilTest {
   }
 
   @Test
+  fun `a lower level in force is counted while the highest is still to come, even for the same phenomenon`() {
+    fun more(vararg w: Vigilance) = Vigil.view(fixture("vigilances_ajaccio.json").copy(items = w.toList()), now).more
+    val yellowNow = warning("YELLOW", now - 3600, now + 7200)
+    assertEquals(1, more(warning("ORANGE", now + 7200, now + 90000), yellowNow))
+    // Once the orange one is in force, or while the yellow one is to come too, the same phenomenon is said once.
+    assertEquals(0, more(warning("ORANGE", now - 60, now + 90000), yellowNow))
+    assertEquals(0, more(warning("ORANGE", now + 7200, now + 90000), warning("YELLOW", now + 3600, now + 7200)))
+  }
+
+  @Test
   fun `a river in flood names the river and its distance, has no hours and no place on the frise`() {
     val view = Vigil.view(fixture("vigilances_montreuil.json"), now)
     assertEquals("ORANGE", view.level)

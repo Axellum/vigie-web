@@ -125,8 +125,15 @@ object Vigil {
     val top = live.maxOf { rank(it.level) }
     val highest = live.filter { rank(it.level) == top }
     val labels = highest.map(::bannerLabel).distinct()
-    val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
     val from = highest.map { it.onsetUtc ?: nowUtc }.min().takeIf { it > nowUtc }
+    // While the highest level is still to come, a lower one already in force counts even for the same phenomenon: left out, the
+    // banner would read as nothing in force yet.
+    val others =
+      live
+        .filter { rank(it.level) != top }
+        .filter { (from != null && (it.onsetUtc ?: nowUtc) <= nowUtc) || bannerLabel(it) !in labels }
+        .map(::bannerLabel)
+        .distinct()
     val partial = v.unavailable || v.unplaced > 0
     return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, partial, from)
   }
