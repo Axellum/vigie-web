@@ -25,10 +25,12 @@ export interface OwnPlace {
 }
 
 /**
- * A kept place named as a town, a beach or a ski area this near is that one: the search gives a village, which can be
- * a kilometre or two from the middle of the ski area of its name. Two beaches of one name can be nearer than that to each other: the nearest is taken.
+ * A kept place named as a beach or a ski area this near is that one: the search gives a village, which can be a kilometre or two from
+ * the middle of the ski area of its name. Two beaches of one name can be nearer than that to each other: the nearest is taken.
  */
 export const SAME_NAME_KM = 5;
+/** Named as a town this near, it takes the pill of the town: farther, they are two places, and the town keeps its pill. */
+export const SAME_TOWN_KM = 2;
 /**
  * Kept under another name, it is the place whose point is this near, a finger not being on the metre. One of the account is kept at a
  * node of 0.01°: it is the place that has the same node.
@@ -39,8 +41,15 @@ const NODE_KM = 0.8;
 /** Kept under another name this near the middle of a ski area, it is in it: its pill has the snow, the ski area keeps its own. */
 export const IN_SKI_AREA_KM = 3;
 
-/** The name of a place kept from the search ("Valloire, Savoie, France"), without its region and its country. */
-const shortName = (name: string) => name.split(',')[0].trim();
+/**
+ * The name on the pill of a kept place. One kept from the search has its region and its country after its name ("Valloire, Savoie,
+ * France"), or its country alone, the same for a city-state: they go. A comma the visitor typed ("Capbreton, maison") stays.
+ */
+export function pillName(name: string): string {
+	const parts = name.split(',').map((p) => p.trim());
+	const fromSearch = parts.length > 2 || (parts.length === 2 && fold(parts[0]) === fold(parts[1]));
+	return fromSearch && parts[0] ? parts[0] : name;
+}
 
 interface Spot {
 	name: string;
@@ -81,26 +90,30 @@ export function withKept(
 	let left = [...list];
 	const towns = list.filter((t) => !t.kind);
 	const own = kept.map((k): Ranked => {
-		const at = { ...k, name: shortName(k.name) };
+		const at = { ...k, name: pillName(k.name) };
 		const short = fold(at.name);
 		const same = (t: Spot) => fold(t.name) === short;
 		const here = (t: Spot) => !k.rounded || sameKeptSpot(k, t);
 		const hereKm = k.rounded ? NODE_KM : SAME_SPOT_KM;
-		// By its name, a village is hidden with the ski area named after it. Under another name, it is the nearest of all.
+		// The beach or the ski area of its name, else the nearest of all where it was kept (a place kept on a beach has often the name of
+		// the town), else the town of its name.
 		let place = nearest(places, at, SAME_NAME_KM, same);
-		let town = nearest(towns, at, SAME_NAME_KM, same);
-		const named = place ?? town;
-		if (!named) {
+		let town: Ranked | null = null;
+		if (!place) {
 			place = nearest(places, at, hereKm, here);
 			town = nearest(towns, at, place ? distanceKm(place, at) : hereKm, here);
 			if (town) place = null;
 		}
+		// The town of its name makes one with it, whatever it stands for: one name, one pill.
+		const namesake = nearest(towns, at, place?.kind === 'ski_area' ? SAME_NAME_KM : SAME_TOWN_KM, same);
+		town ??= namesake;
 		const it = place ?? town;
-		left = left.filter((t) => ![place, town].some((p) => p && p.lat === t.lat && p.lon === t.lon));
+		const gone = [place, town, namesake];
+		left = left.filter((t) => !gone.some((p) => p && p.lat === t.lat && p.lon === t.lon));
 		if (!it) place = nearest(places, at, IN_SKI_AREA_KM, (p) => p.kind === 'ski_area');
 		const out: Ranked = {
 			id: `kept:${k.lat},${k.lon}`,
-			name: named ? named.name : k.name,
+			name: at.name,
 			// The name the base map writes, which the pill takes the place of.
 			raw: town?.raw ?? '',
 			lat: k.lat,

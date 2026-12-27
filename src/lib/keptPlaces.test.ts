@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { withKept, type KeptPlace } from './keptPlaces';
-import { pillHtml, type Ranked, type TownPill } from './townMarkers';
+import { describe, expect, it, vi } from 'vitest';
+import { pillName, withKept, type KeptPlace } from './keptPlaces';
+import { pillHtml, TownMarkers, type Ranked, type TownPill } from './townMarkers';
 import type { TownPlace } from './townPlaces';
 import { boardPalette } from './widget/board';
 
@@ -91,6 +91,34 @@ describe('a kept place among the pills', () => {
 		expect(list.filter((t) => t.name === 'Plage Centrale' && !t.own)).toEqual([ranked(north)]);
 	});
 
+	it('on a beach under the name of the town, as the sheet offers it, is the beach, the town in view or not', () => {
+		const at = [kept('Capbreton', south.lat, south.lon)];
+		for (const list of [all, []]) {
+			const [own, ...others] = withKept(list, at, places);
+			expect(own).toMatchObject({ name: 'Capbreton', kind: 'beach', own: { of: 'Plage Centrale' } });
+			expect(names(others)).not.toContain('Capbreton'); // 1.6 km away: one name, one pill
+		}
+	});
+
+	it('named as a town some way out of it, leaves the pill of the town', () => {
+		const list = withKept([capbreton], [kept('Capbreton', 43.606, -1.4)]);
+		expect(names(list)).toEqual(['* Capbreton', 'Capbreton']);
+		expect(list[0]).toMatchObject({ raw: '', own: { of: null } });
+	});
+
+	it('loses the region and the country the search wrote, not what the visitor typed after a comma', () => {
+		expect(pillName('Capbreton, Landes, France')).toBe('Capbreton');
+		expect(pillName('Monaco, Monaco')).toBe('Monaco');
+		expect(pillName('Capbreton, maison')).toBe('Capbreton, maison');
+		expect(pillName('Capbreton')).toBe('Capbreton');
+		expect(pillName(', , ')).toBe(', , ');
+		// The same name whatever is in view.
+		for (const list of [all, []])
+			expect(withKept(list, [kept('Capbreton, Landes, France', 43.642, -1.431)], places)[0].name).toBe(
+				'Capbreton'
+			);
+	});
+
 	it('at a town, hides the name the base map writes', () => {
 		const [own] = withKept(all, [kept('Maison', 43.642, -1.431)], places);
 		expect(own).toMatchObject({ name: 'Maison', raw: 'Capbreton', own: { of: 'Capbreton' } });
@@ -176,5 +204,73 @@ describe('the pill of a kept place', () => {
 		const html = pillHtml(pill({ own, name: 'Notre chalet', reading: null }), P, 'fr');
 		expect(html).toContain('class="om"');
 		expect(html).toContain('Notre chalet');
+	});
+});
+
+describe('the kept places drawn on the map', () => {
+	// A map of its projection only, and markers that say whether they are on it.
+	const on = new Set<{ element: { dataset: Record<string, string> } }>();
+	class Marker {
+		constructor(private o: { element: { dataset: Record<string, string> } }) {}
+		setLngLat = () => this;
+		addTo = () => (on.add(this.o), this);
+		remove = () => (on.delete(this.o), this);
+	}
+	const mapAt = (zoom: number, lon: number, lat: number) => {
+		const s = 512 * 2 ** zoom;
+		const xy = (x: number, y: number) => ({
+			x: (x / 360 + 0.5) * s,
+			y: (0.5 - Math.log(Math.tan(Math.PI / 4 + (y * Math.PI) / 360)) / (2 * Math.PI)) * s
+		});
+		const o = xy(lon, lat);
+		return {
+			getZoom: () => zoom,
+			getContainer: () => ({ clientWidth: 1000, clientHeight: 700 }),
+			getStyle: () => ({ layers: [{ id: 'p', type: 'symbol', source: 'b', 'source-layer': 'place' }] }),
+			project: ([x, y]: [number, number]) => {
+				const p = xy(x, y);
+				return { x: p.x - o.x + 500, y: p.y - o.y + 350 };
+			},
+			getBounds: () => ({ getWest: () => -180, getEast: () => 180, getSouth: () => -85, getNorth: () => 85 }),
+			querySourceFeatures: () => [],
+			getFilter: () => null,
+			setFilter: () => {}
+		};
+	};
+	/** How each kept place is drawn, by its name: `pill`, `mark`, or not at all. */
+	function drawn(zoom: number, at: [number, number], ...places: KeptPlace[]) {
+		on.clear();
+		vi.stubGlobal('document', {
+			createElement: () => ({ dataset: {}, classList: { toggle() {} }, setAttribute() {}, innerHTML: '' })
+		});
+		const markers = new TownMarkers(
+			mapAt(zoom, ...at) as never,
+			{ Marker } as never,
+			{ hover() {}, pick() {} } as never
+		);
+		const list = markers.inView('fr', [], places);
+		markers.draw(
+			list.map((t) => ({ ...t, reading: null, label: t.name })),
+			'fr',
+			'light'
+		);
+		vi.unstubAllGlobals();
+		return {
+			kept: markers.kept.size,
+			as: Object.fromEntries([...on].map((o) => [o.element.dataset.town, o.element.dataset.own]))
+		};
+	}
+	const two = [kept('Maison', 46.5, 2.5), kept('Bureau', 46.5, 2.9)];
+
+	it('each has its pill when there is room, the second its star alone when there is less, none under the pill of the first', () => {
+		expect(drawn(10, [2.7, 46.5], ...two)).toEqual({ kept: 2, as: { Maison: 'pill', Bureau: 'pill' } });
+		expect(drawn(6.3, [2.7, 46.5], ...two)).toEqual({ kept: 2, as: { Maison: 'pill', Bureau: 'mark' } });
+		// No pin for it either (`kept`): it would be over the pill. A closer zoom parts them.
+		expect(drawn(5, [2.7, 46.5], ...two)).toEqual({ kept: 2, as: { Maison: 'pill' } });
+	});
+
+	it('under the top edge of the map, where a pill would be cut, it is a star, not a pin beside the pill of its place', () => {
+		// 330 px above the middle of the view at zoom 10.
+		expect(drawn(10, [2.5, 46.344], two[0])).toEqual({ kept: 1, as: { Maison: 'mark' } });
 	});
 });

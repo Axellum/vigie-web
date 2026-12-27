@@ -248,7 +248,7 @@ export class TownMarkers {
 		}
 		const own = kept.filter((k) => {
 			const xy = this.map.project([k.lon, k.lat]);
-			return xy.x >= 0 && xy.y >= PILL_H && xy.x <= w && xy.y <= h;
+			return xy.x >= 0 && xy.y >= 0 && xy.x <= w && xy.y <= h;
 		});
 		const list = withKept([...seen.values()].sort(byImportance), own, places);
 		// A kept place is in the list whatever its room: without any, it is drawn by its mark alone (`draw`).
@@ -305,8 +305,10 @@ export class TownMarkers {
 	draw(pills: TownPill[] | null, lang: Lang, theme: 'light' | 'dark', avoid: Box[] = []): string[] {
 		const P = boardPalette(theme);
 		const list = pills ?? [];
+		// Under the top edge of the map there is no room for the pill: its mark alone.
+		const top = (p: TownPill) => this.map.project([p.lon, p.lat]).y < PILL_H;
 		const own = this.#layout(
-			list.filter((p) => p.own),
+			list.filter((p) => p.own && !top(p)),
 			(p) => pillSize(p),
 			avoid
 		);

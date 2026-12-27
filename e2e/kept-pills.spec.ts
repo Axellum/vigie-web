@@ -84,6 +84,14 @@ test('a place kept in a town has the pill of the town, and a pin when the pills 
 	await expect(labels(page, 'Maison')).toHaveCount(1);
 	await expect(pill(page, 'Capbreton')).toHaveCount(0);
 
+	// The map too far for any pill, then close again: always one label.
+	await jump(page, -1.41, 43.655, 2.5);
+	await expect(page.getByTestId('kept-pin')).toHaveText('Maison', { timeout: 20_000 });
+	await expect(page.getByTestId('town-pill')).toHaveCount(0);
+	await jump(page, -1.41, 43.655, 11);
+	await expect(own.locator('.po')).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId('kept-pin')).toHaveCount(0);
+
 	// The choice of the visitor: no weather on the map.
 	await page.evaluate(() => localStorage.setItem('vigie-towns-map', JSON.stringify({ on: false })));
 	await page.reload();

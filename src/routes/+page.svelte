@@ -840,7 +840,7 @@
 		for (const t of towns.towns) {
 			// A place kept under a name of the visitor's: the name of the town it stands for, if any.
 			const name = t.own ? t.own.of : t.name;
-			const km = distanceKm(at, t);
+			const km = distanceKm(at, t.own ?? t);
 			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
@@ -858,7 +858,7 @@
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
 			const name = t.own ? t.own.of : t.name;
-			const km = distanceKm(at, t);
+			const km = distanceKm(at, t.own ?? t);
 			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
