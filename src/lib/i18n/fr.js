@@ -1592,7 +1592,7 @@ export default {
 	'row.spotsNone': 'aucun spot',
 	'row.seaAsk': 'vagues, houle, courant',
 	'row.seaNone': 'pas de données ici',
-	'row.seaCalm': 'pas de vagues ni de marée du large',
+	'row.seaCalm': 'mer ouverte non confirmée ici',
 	'row.riverTitle': 'Rivière',
 	'card.official': 'Vigilances officielles',
 	'card.hazards': 'Dangers à moins de {km} km',

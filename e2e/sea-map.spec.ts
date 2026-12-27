@@ -129,7 +129,7 @@ test('the card says the water, the swell, the wind and the class of the water of
 	const sea = fixture('tv-point-hossegor.json').marine.sea_surface_temperature_c as number;
 	const swell = hossegor.now.swell.height_m.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 	await expect(card.locator('p.lead')).toHaveText(
-		new RegExp(`^Eau à ${sea.toLocaleString('fr-FR')} °C, houle de ${swell} m, vent .+\\.$`)
+		new RegExp(`^Eau à ${sea.toLocaleString('fr-FR')}\\s°C, houle de ${swell}\\sm, vent .+\\.$`)
 	);
 	// The nearest monitored bathing site on the shore (Notre Dame, Capbreton, 0.4 km south), not the lake behind the beach.
 	const quality = card.getByTestId('bathing-quality');

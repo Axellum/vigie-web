@@ -647,7 +647,7 @@ test('near me shows the warnings and the weather of a place given in the address
 	await expect(
 		weather.getByRole('heading', { name: 'Prévision du modèle, prochaines heures' })
 	).toBeVisible();
-	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74 km\/h/)).toBeVisible();
+	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74\skm\/h/)).toBeVisible();
 	await expect(weather.getByText('pas une alerte', { exact: false })).toBeVisible();
 	// The sources are one link away, the same on every page; Open-Meteo, which asks for a link beside its data, by name.
 	await expect(page.locator('footer a[href="/sources"]')).toHaveText('nos autres sources ›');
