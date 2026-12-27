@@ -97,4 +97,4 @@ les localités et les stations de France, du service de complétion de l'IGN (Li
 serveur) ; les frontières viennent de Natural Earth (domaine public), sauf les frontières terrestres de la France et de la
 Guyane : les départements ADMIN EXPRESS COG CARTO de l'IGN (Licence Ouverte 2.0, `scripts/build-countries.mjs`). Les
 montagnes dessinées sur les pages de quelques domaines skiables viennent de l'IGN et, pour leurs pistes, d'OpenStreetMap
-(ODbL) : `src/lib/scene/data/NOTICE.md`.
+(ODbL) : `src/lib/scene/data/NOTICE.md` ; les plages dessinées, de l'IGN et de SRTM : `src/lib/scene/coasts/NOTICE.md`.

@@ -6,6 +6,9 @@ export type Ink = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** The stops of a gradient: a place from 0 to 1 and its colour. */
 type Stops = readonly (readonly [number, string])[];
 
+/** The height of every scene, in points; it is as wide as its frame asks. */
+export const HEIGHT = 400;
+
 export const TAU = Math.PI * 2;
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -32,11 +35,20 @@ export function seeded(seed: number): () => number {
 }
 /** The chance number `i` of the series `seed`, 0 to 1. */
 export const chance = (i: number, seed = 0) => seeded(Math.floor(i) * 7919 + seed * 104729 + 13)();
+/** The chance numbers of a smooth line, kept: the waves read thousands of them in each frame. */
+const lines = new Map<number, Map<number, number>>();
 /** A smooth random line, -1 to 1. */
 export function noise(x: number, seed = 0): number {
+	let line = lines.get(seed);
+	if (!line) lines.set(seed, (line = new Map()));
+	const at = (i: number) => {
+		let v = line.get(i);
+		if (v === undefined) line.set(i, (v = chance(i, seed)));
+		return v;
+	};
 	const i = Math.floor(x),
 		f = x - i;
-	return lerp(chance(i, seed), chance(i + 1, seed), f * f * (3 - 2 * f)) * 2 - 1;
+	return lerp(at(i), at(i + 1), f * f * (3 - 2 * f)) * 2 - 1;
 }
 
 // --- colours, `#rrggbb`: mixed in OKLab, so that a dusk does not go through grey
@@ -110,10 +122,29 @@ export function polygon(g: Ink, points: readonly Point[], fill: string | CanvasG
 	g.fillStyle = fill;
 	g.fill();
 }
+/** A line through the middles of its points: always soft. */
+export function softLine(g: Ink, points: readonly Point[]) {
+	g.moveTo(points[0][0], points[0][1]);
+	for (let i = 1; i < points.length - 1; i++)
+		g.quadraticCurveTo(
+			points[i][0],
+			points[i][1],
+			(points[i][0] + points[i + 1][0]) / 2,
+			(points[i][1] + points[i + 1][1]) / 2
+		);
+	const last = points[points.length - 1];
+	g.lineTo(last[0], last[1]);
+}
 export function disc(g: Ink, x: number, y: number, r: number, fill: string) {
 	g.beginPath();
 	g.arc(x, y, Math.max(0, r), 0, TAU);
 	g.fillStyle = fill;
+	g.fill();
+}
+/** In the colour already chosen. */
+export function ellipse(g: Ink, x: number, y: number, a: number, b: number) {
+	g.beginPath();
+	g.ellipse(x, y, a, b, 0, 0, TAU);
 	g.fill();
 }
 function withStops(gradient: CanvasGradient, stops: Stops): CanvasGradient {
@@ -123,6 +154,8 @@ function withStops(gradient: CanvasGradient, stops: Stops): CanvasGradient {
 /** A gradient from a height to another. */
 export const fall = (g: Ink, y0: number, y1: number, stops: Stops) =>
 	withStops(g.createLinearGradient(0, y0, 0, y1), stops);
+export const across = (g: Ink, x0: number, x1: number, stops: Stops) =>
+	withStops(g.createLinearGradient(x0, 0, x1, 0), stops);
 export const halo = (g: Ink, x: number, y: number, r: number, stops: Stops) =>
 	withStops(g.createRadialGradient(x, y, 0, x, y, r), stops);
 /** The ground under a line, down to the foot of the drawing. */
@@ -172,4 +205,25 @@ export function fir(g: Ink, x: number, y: number, h: number, colour: string, k =
 	}
 	g.fill();
 	g.fillRect(x - h * 0.015, y - h * 0.08, h * 0.03, h * 0.1);
+}
+
+// --- layers
+
+/** A layer painted once: a picture and where it goes, in points. */
+export interface Layer {
+	picture: ImageBitmap;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+/** The size in pixels of a box in points: a width in points comes back from its pixels a hair over, not a pixel more for it. */
+const pixelsOf = (points: number, scale: number) => Math.ceil(points * scale - 1e-6);
+export function paintLayer(scale: number, box: Omit<Layer, 'picture'>, draw: (g: Ink) => void): Layer {
+	const canvas = new OffscreenCanvas(pixelsOf(box.w, scale), pixelsOf(box.h, scale));
+	const g = canvas.getContext('2d')!;
+	g.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
+	draw(g);
+	return { picture: canvas.transferToImageBitmap(), ...box };
 }

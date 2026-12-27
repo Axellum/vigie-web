@@ -1,0 +1,154 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from './test';
+
+// The beach drawn on the page of a bathing site (src/lib/scene). The Grande Plage of Biarritz faces the open sea and has a surf spot
+// near; the beach of Hossegor is one the mock API does not know to face it. The hours of the weather and of the waves are made up
+// here: a clear day, waves that grow. The answers are changed on the way: no worker of the site must take them first.
+test.use({ serviceWorkers: 'block' });
+
+const chamonix = JSON.parse(
+	readFileSync(new URL('./fixtures/point-chamonix.json', import.meta.url), 'utf-8')
+) as { server_utc: number };
+const now = chamonix.server_utc + 60;
+const first = Math.floor(now / 3600) * 3600;
+const BIARRITZ = '/sea/places/bathing-grande-plage-nord-palais-cf73';
+const HOSSEGOR = '/sea/places/bathing-plage-centrale-sud-27f1';
+const scene = (page: Page) => page.getByTestId('beach-scene');
+const canvas = (page: Page) => scene(page).locator('canvas');
+
+/** `waves`: the height of each hour; null: the spot does not answer. */
+async function serve(page: Page, waves: ((hour: number) => number | null) | null) {
+	await page.clock.setFixedTime(new Date(now * 1000));
+	await page.route('**/data/point.json*', async (route) => {
+		const answer = await route.fetch({
+			url: new URL('/data/point.json?lat=45.9&lon=6.85', route.request().url()).href
+		});
+		const body = await answer.json();
+		body.hourly = Array.from({ length: 96 }, (_, i) => ({
+			t: first + i * 3600,
+			tempC: 12,
+			feelsLikeC: 11,
+			precipMm: 0,
+			precipProbPct: 0,
+			windKmh: 12,
+			windGustKmh: 20,
+			windDeg: 300,
+			weatherCode: 1,
+			isDay: true
+		}));
+		body.current = { ...body.current, code: 1 };
+		body.rain = null;
+		await route.fulfill({ response: answer, json: body });
+	});
+	await page.route('**/data/spot/*.json', async (route) => {
+		if (!waves) return route.fulfill({ status: 502, body: '' });
+		const hours = Array.from({ length: 60 }, (_, i) => ({
+			t: first + i * 3600,
+			waves: { height: waves(i), period: 11, from: 300 }
+		}));
+		const attribution =
+			'Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017';
+		await route.fulfill({ json: { forecast: { hours, attribution }, verdicts: null, stale: false } });
+	});
+}
+/** How light a line of the drawing is, 0 to 255: `share` of its height from the top. */
+const lightAt = (page: Page, share: number) =>
+	canvas(page).evaluate((c: HTMLCanvasElement, share) => {
+		const { data } = c.getContext('2d')!.getImageData(0, Math.round(c.height * share), c.width, 1);
+		let sum = 0;
+		for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+		return sum / (data.length / 4) / 3;
+	}, share);
+
+test('the beach follows the hour chosen, with its waves in words', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(r.url()));
+	await serve(page, (i) => (i < 3 ? 0.4 : 2.5));
+	await page.goto(`${BIARRITZ}?lang=fr`);
+	await expect(scene(page).getByRole('heading')).toHaveText('La Grande Plage de Biarritz, heure par heure');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	const hour = page.getByTestId('scene-hour');
+	await expect(hour).toContainText('Plutôt dégagé');
+	await expect(hour).toContainText(/vagues 0,4\sm, toutes les 11 s/);
+	await expect(scene(page)).toContainText('Vagues au large : modèle de Météo-France, sur trois jours');
+	const noon = { sky: await lightAt(page, 0.05), sand: await lightAt(page, 0.9) };
+
+	// At night, the sky and the sand are dark: the night is seen as the night.
+	await scene(page).getByRole('slider', { name: 'Choisir l’heure du dessin' }).focus();
+	for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
+	await expect(hour).toContainText(/Auj\. 23\sh/);
+	await expect(hour).toContainText(/vagues 2,5\sm/);
+	await expect.poll(() => lightAt(page, 0.05)).toBeLessThan(noon.sky / 2);
+	await expect.poll(() => lightAt(page, 0.9)).toBeLessThan(noon.sand / 2);
+	await expect(scene(page).getByRole('img').first()).toHaveAttribute(
+		'aria-label',
+		/La Grande Plage de Biarritz, dessin\. .*vagues/
+	);
+
+	// Past the three days of the wave model, the weather is still there and the waves are said not to be known.
+	const days = scene(page).getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
+	await days.nth(3).click();
+	await expect(hour).toContainText('vagues non connues');
+
+	await expect(page.getByTestId('scene-credit')).toHaveText('Relief : IGN et SRTM');
+	await expect(page.getByTestId('credit-beside')).toContainText(['Copernicus Marine Service']);
+	const own = new URL(page.url()).origin;
+	expect(asked.some((url) => url.endsWith('.bin'))).toBe(true);
+	expect(asked.filter((url) => ![own, 'null'].includes(new URL(url).origin))).toEqual([]);
+});
+
+test('waves that are not known are said once, and the sea is drawn calm', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(r.url()));
+	await serve(page, () => 2);
+	await page.goto(`${HOSSEGOR}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(scene(page)).toContainText('Vagues non connues ici : la mer est dessinée calme.');
+	await expect(page.getByTestId('scene-hour')).not.toContainText('vagues');
+	// This beach may be sheltered: the waves of the open sea off it are not asked.
+	expect(asked.filter((url) => url.includes('/data/spot/'))).toEqual([]);
+
+	await page.unrouteAll();
+	await serve(page, null);
+	await page.goto(`${BIARRITZ}?lang=en`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(scene(page)).toContainText('Waves not known here: the sea is drawn calm.');
+});
+
+test('on a phone, the days are above the drawing and the hours under it, as for a mountain', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 393, height: 830 });
+	await serve(page, () => 1);
+	await page.goto(`${BIARRITZ}?lang=fr`);
+	await expect(page.getByTestId('scene-hour')).toContainText('Plutôt dégagé');
+	const top = async (part: ReturnType<typeof canvas>) => (await part.boundingBox())!.y;
+	const days = await top(scene(page).getByRole('group', { name: 'Choisir un jour' }));
+	const drawing = await top(canvas(page));
+	const hour = await top(page.getByTestId('scene-hour'));
+	const strip = await top(scene(page).getByRole('slider'));
+	expect([days, drawing, hour, strip]).toEqual([days, drawing, hour, strip].toSorted((a, b) => a - b));
+});
+
+test('a beach without a drawing, or a file that does not come, leaves the page as it was', async ({
+	page
+}) => {
+	await serve(page, () => 1);
+	await page.goto('/sea/places/bathing-bon-secours-0000?lang=fr');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(scene(page)).toHaveCount(0);
+	await page.route('**/*.bin', (route) => route.abort());
+	await page.goto(`${BIARRITZ}?lang=fr`);
+	await expect(page.getByRole('heading', { name: 'Y aller aujourd’hui ?' })).toBeVisible();
+	await expect(scene(page)).toHaveCount(0);
+});
+
+test('« Our sources » says what is real in the beaches, and whose it is', async ({ page }) => {
+	await page.goto('/sources?lang=fr');
+	await page.getByTestId('sources-all').locator('summary').click();
+	const words = page.getByTestId('sources-beaches');
+	await expect(words).toBeVisible();
+	await expect(words).toContainText('la marée ne s’y lit pas');
+	await expect(words).toContainText('Licence Ouverte 2.0');
+	await expect(words).toContainText('SRTM (NASA et NGA)');
+});

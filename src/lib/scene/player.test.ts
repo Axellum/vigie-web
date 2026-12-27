@@ -2,7 +2,9 @@
 // The player on a canvas that only notes what is laid on it: the mountain never leaves the screen, whatever is asked and when.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ScenePlayer, type Ask } from './player';
+import { BEACHES } from './beaches';
+import { playBeach, type BeachAsk } from './beachStage';
+import { playMountain, type MountainAsk } from './mountainStage';
 import { SCENES } from './scenes';
 
 const FILE = readFileSync(new URL('./data/la-clusaz.bin', import.meta.url));
@@ -37,7 +39,8 @@ function context(page: boolean) {
 			if (key === 'globalAlpha') return state[key];
 			if (key === 'drawImage')
 				return (picture: Picture) => {
-					expect(picture.open).toBe(true);
+					// Never a picture given back; the canvas two hours are mixed on is none.
+					expect(picture.open).not.toBe(false);
 					if (page) laid.push({ picture, share: state.globalAlpha as number });
 				};
 			return () => gradient;
@@ -109,7 +112,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const ask = (hour: number): Ask => ({
+const ask = (hour: number): MountainAsk => ({
 	t: Date.parse('2026-12-21T09:30:00Z') / 1000 + hour * 3600,
 	offsetS: 3600,
 	weather: { known: true, cloud: 0.2, rain: 0, snow: 0, storm: false, fog: false, windKmh: 5 },
@@ -117,7 +120,7 @@ const ask = (hour: number): Ask => ({
 });
 const open = async (still = false) => {
 	const failed = vi.fn();
-	const player = await ScenePlayer.open(canvas(), scene, still, { painted: () => {}, failed });
+	const player = await playMountain(canvas(), scene, still, { painted: () => {}, failed });
 	return {
 		player,
 		failed,
@@ -200,6 +203,50 @@ describe('a scene on the screen', () => {
 			frame(400);
 		}
 		expect(pictures.filter((p) => p.open).length).toBeLessThan(pictures.length);
+		player.close();
+		expect(pictures.filter((p) => p.open)).toEqual([]);
+	});
+});
+
+describe('a beach on the screen', () => {
+	const COAST = readFileSync(new URL('./coasts/biarritz.bin', import.meta.url));
+	const biarritz = BEACHES.find((b) => b.file === 'biarritz')!;
+	const beachAsk = (hour: number, waveM: number | null = 1.5): BeachAsk => {
+		const { t, offsetS, weather } = ask(hour);
+		return { t, offsetS, weather, waveM, periodS: waveM == null ? null : 10 };
+	};
+	const openBeach = async (still: boolean) => {
+		vi.stubGlobal('fetch', async () => new Response(new Uint8Array(COAST)));
+		const failed = vi.fn();
+		const player = await playBeach(canvas(), biarritz, still, { painted: () => {}, failed });
+		return {
+			player,
+			async show(wanted: BeachAsk) {
+				laid = [];
+				player.show(wanted);
+				await new Promise((done) => setTimeout(done));
+				await vi.waitFor(() => expect(failed).not.toHaveBeenCalled());
+			}
+		};
+	};
+
+	it('lays its land, then what stands on its sand', async () => {
+		const { show } = await openBeach(true);
+		await show(beachAsk(0));
+		expect(mountains()).toHaveLength(2);
+		expect(mountains().every(({ share }) => share === 1)).toBe(true);
+	});
+
+	it('is drawn too when its waves are not known, and gives every picture back', async () => {
+		const { player, show } = await openBeach(false);
+		await show(beachAsk(0, null));
+		frame(33);
+		expect(mountains()).toHaveLength(2);
+		for (const hour of [6, 12, 18]) {
+			await show(beachAsk(hour));
+			frame(100);
+			frame(400);
+		}
 		player.close();
 		expect(pictures.filter((p) => p.open)).toEqual([]);
 	});
