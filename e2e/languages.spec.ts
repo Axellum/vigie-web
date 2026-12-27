@@ -3,8 +3,7 @@
 // runs on a port of its own, without accounts, against the same recorded answers.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import type { Page } from '@playwright/test';
-import { expect, test } from './test';
+import { expect, test, type Page } from './test';
 
 let site = '';
 let server: ChildProcess;
