@@ -628,6 +628,17 @@ export default {
 	'country.descriptionNone':
 		'{country} : aucune vigilance officielle en cours. Les vigilances de la source officielle du pays s’affichent ici, zone par zone.',
 	'home.title': 'Météo, marées, neige et vigilances officielles',
+	'greeting.title': 'La météo de chez vous, de la plage et des pistes',
+	'greeting.lead': 'Avec les vigilances officielles. Gratuit, sans pub, sans compte.',
+	'greeting.uncovered':
+		'Vigie ne lit pas de vigilances officielles pour ce lieu ({country}) : voyez le service météo local.',
+	'greeting.here': 'Me localiser',
+	'greeting.map': 'Voir la carte',
+	'greeting.pages': 'Quelques pages',
+	'greeting.beaches': 'Plages',
+	'greeting.surf': 'Spots de surf',
+	'greeting.snow': 'Neige',
+	'greeting.countries': 'Vigilances par pays',
 	'home.description':
 		'La météo d’un lieu heure par heure, les vigilances officielles, la marée et l’eau des plages de France, la neige de ses stations, sur une carte. Chaque chiffre avec sa source. Projet personnel, sans valeur officielle.',
 	'hazard.title': '{category} : {title}',

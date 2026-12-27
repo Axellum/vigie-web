@@ -35,7 +35,7 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import '#lib/townPills.css';
 	import { BASEMAP_HOST, BASEMAP_STYLE_PATHS, localizedTextField } from '#lib/basemap.js';
-	import { cameraAt, cameraForBox, previewFor } from '#lib/basemapPreview.js';
+	import { cameraAt, cameraBeside, cameraForBox, previewFor, type Cover } from '#lib/basemapPreview.js';
 	import { BASEMAP_PROTOCOL, loadTile } from '#lib/basemapTiles.js';
 	import {
 		IGN_DEM_PROTOCOL,
@@ -101,6 +101,8 @@
 		countries?: FeatureCollection | null;
 		selected?: Selection | null;
 		frame?: Box | null;
+		/** What covers the map when `frame` is shown, measured then: the box is framed in the part left free. */
+		cover?: (() => Cover | null) | null;
 		globe?: boolean;
 		label?: string;
 		/** The forecast of the selected hazard: a storm's cone, track, positions and coastal warnings, a tsunami's
@@ -219,6 +221,7 @@
 		countries = null,
 		selected = null,
 		frame = null,
+		cover = null,
 		globe = false,
 		label,
 		place = null,
@@ -2107,6 +2110,14 @@
 		return map != null;
 	}
 
+	/** The padding of MapLibre that keeps a box clear of what covers the map, or null: nothing does, or no room is left. */
+	function besidePadding() {
+		const c = cover?.();
+		if (!c || container.clientWidth - c.left < 60 || container.clientHeight - c.top - c.bottom < 60)
+			return null;
+		return { top: c.top + 12, left: c.left + 12, bottom: c.bottom + 12, right: 12 };
+	}
+
 	/** Frames a box (with a margin) or a point. */
 	export function show(target: Box | [number, number], maxZoom = 7) {
 		if (!map) return;
@@ -2117,7 +2128,7 @@
 					[target[0], target[1]],
 					[target[2], target[3]]
 				],
-				{ padding: 40, maxZoom, duration }
+				{ padding: besidePadding() ?? 40, maxZoom, duration }
 			);
 		} else {
 			map.flyTo({ center: target, zoom: Math.max(map.getZoom(), 4), duration });
@@ -2155,7 +2166,10 @@
 		if (typeof base !== 'string' || w <= 60 || h <= 60) return;
 		// The view the map starts on (below): the frame given, or the world.
 		const first = frame ?? given;
-		const camera = first ? cameraForBox(first, w, h, 30, 7) : cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
+		const beside = first ? cover?.() : null;
+		const camera = first
+			? ((beside && cameraBeside(first, w, h, beside, 12, 7)) ?? cameraForBox(first, w, h, 30, 7))
+			: cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
 		const placed = camera && previewFor(camera, w, h);
 		if (!placed) return;
 		preview = {
@@ -2240,7 +2254,7 @@
 								[first[0], first[1]],
 								[first[2], first[3]]
 							],
-							{ padding: 30, duration: 0, maxZoom: 7 }
+							{ padding: besidePadding() ?? 30, duration: 0, maxZoom: 7 }
 						);
 					// A container with no size yet (a page still laying out, a hidden tab) cannot be framed:
 					// it is framed at its first size instead of staying on the whole world.

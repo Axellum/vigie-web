@@ -45,6 +45,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { onMount, tick, untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -62,6 +63,9 @@
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
 	import HomeTopActionsPill, { type AlertBadgeCounts } from '#lib/components/HomeTopActionsPill.svelte';
 	import type { HomeModeKey } from '#lib/components/HomeLayersPopover.svelte';
+	import WelcomeCard from '#lib/components/WelcomeCard.svelte';
+	import { isFirstVisit, noteAccount, noteClosed } from '#lib/firstVisit.js';
+	import { nearView, visitorSays, worldView, type VisitorView } from '#lib/visitorView.js';
 	import HomeContextDrawer from '#lib/components/HomeContextDrawer.svelte';
 	import HomeTimelineIsland from '#lib/components/HomeTimelineIsland.svelte';
 	import HomeSourcesModal from '#lib/components/HomeSourcesModal.svelte';
@@ -298,6 +302,45 @@
 	}
 	let signedIn = $state(false);
 
+	// --- the greeting of who follows no place ($lib/firstVisit): the server writes it in every page, src/app.html hides it
+	// before the first paint from the others, and the map opens on the visitor's country, told by the browser alone -----------
+	const greeted = browser && isFirstVisit(location);
+	let welcome = $state(true);
+	let welcomeBox = $state<HTMLElement>();
+	const says = greeted ? visitorSays() : null;
+	let visitor = $state.raw<VisitorView | null>(says && nearView(says.zone, says.language));
+	onMount(() => {
+		welcome = greeted;
+		delete document.documentElement.dataset.homeKnown;
+		if (!says?.zone || visitor) return;
+		const { zone, language } = says;
+		// The zones of the world (4 kB) come while MapLibre's code does.
+		import('#lib/data/visitor-zones.json').then(
+			(zones) => (visitor = worldView(zone, language, zones.default)),
+			() => {}
+		);
+	});
+	const visitorUncovered = $derived(
+		visitor?.country && !data.served.includes(visitor.country) ? countryName(lang, visitor.country) : null
+	);
+	function closeWelcome() {
+		welcome = false;
+		noteClosed();
+	}
+	/** What the greeting and the bar of the top cover, once drawn. */
+	function welcomeCover() {
+		if (!welcomeBox || !mapwrap) return null;
+		const map = mapwrap.getBoundingClientRect();
+		const card = welcomeBox.getBoundingClientRect();
+		if (!card.height) return null;
+		const wide = window.innerWidth >= 900;
+		return {
+			top: wide ? 58 : 106,
+			left: wide ? card.right - map.left : 0,
+			bottom: wide ? 90 : map.bottom - card.top
+		};
+	}
+
 	async function loadWorld() {
 		worldStatus = 'loading';
 		try {
@@ -323,6 +366,8 @@
 				kept?: AccountKept[];
 			};
 			signedIn = Boolean(body.signedIn);
+			noteAccount(signedIn);
+			if (signedIn) welcome = false;
 			accountKept = body.kept ?? [];
 			const account = body.places;
 			places = [...account, ...own.filter((p) => !account.some((a) => sameKeptSpot(a, p)))];
@@ -2239,6 +2284,12 @@
 			(selection?.kind === 'skiArea' && selectedSkiArea)
 		)
 	);
+	/** The greeting is in view: it steps aside while something is chosen on the map. */
+	const greeting = $derived(
+		welcome &&
+			!(hasRightDetail || selection || hereOn || seaOn || skyOn || travelOn || routeOn) &&
+			!(shell.pureMap || shell.layersOpen)
+	);
 	const hasDetailCard = $derived(
 		!shell.pureMap &&
 			Boolean(
@@ -2440,15 +2491,18 @@
 	class="app-viewport"
 	class:pure={shell.pureMap}
 	class:drawer-open={shell.drawerOpen}
+	class:greeting
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
 	style:--map-foot={mapFootCss}
 	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
 >
-	<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>
+	{#if !greeting}<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>{/if}
 	<div class="mapwrap" bind:this={mapwrap}>
 		<MapView
 			bind:this={mapView}
 			{lang}
+			frame={visitor?.box ?? null}
+			cover={welcomeCover}
 			hazards={othersBack ? [] : mapHazards}
 			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
@@ -3181,6 +3235,23 @@
 				{/if}
 			{/snippet}
 
+			{#if greeting}
+				<WelcomeCard
+					{lang}
+					uncovered={visitorUncovered}
+					bind:element={welcomeBox}
+					onpick={(at, name) => {
+						closeWelcome();
+						setHere(at, name);
+					}}
+					onhere={() => {
+						closeWelcome();
+						locateMe();
+					}}
+					onmap={closeWelcome}
+				/>
+			{/if}
+
 			<HomeContextDrawer
 				{lang}
 				drawerOpen={shell.drawerOpen}
@@ -3293,6 +3364,19 @@
 		--radar-left: 12px;
 		--radar-right: auto;
 		--radar-bottom: calc(10px + var(--map-foot, 0px));
+	}
+	/* The greeting takes the place of the side panel, and on a phone that of everything at the foot of the map; not for who follows
+	   a place, whom src/app.html marks until the page has read it. */
+	:global(html:not([data-home-known])) .greeting :global(.context-drawer) {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		:global(html:not([data-home-known])) .greeting :global(:is(.tints-key, .map-badges, .card-wait)),
+		:global(html:not([data-home-known]))
+			.greeting
+			:global(:is(.timeline-island, [data-testid='radar-card'], [data-testid='lightning-card'])) {
+			display: none;
+		}
 	}
 	@media (max-width: 639px) {
 		.app-viewport:not(.pure) {
