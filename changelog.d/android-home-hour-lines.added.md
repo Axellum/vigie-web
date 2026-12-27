@@ -2,4 +2,5 @@
   wants: the sky, the temperature, the rain, the wind, the swell, the tide and the height of 0 °C. Each says beside its name
   what it is at the hour chosen. The green mark on these hours commands the rest of the page: the weather and its gauges, the
   sun, the tide, the surf, the swell and the 0 °C are those of that hour, « Maintenant » goes back, and what goes on saying
-  now (a warning, the rain of the hour, the avalanches) has the word on it.
+  now (a warning, the rain of the hour, the avalanches) has the word on it. The lines and the top of the page always say the
+  same sky, temperature and wind for the same hour, and the wind of the beach says that it is there.

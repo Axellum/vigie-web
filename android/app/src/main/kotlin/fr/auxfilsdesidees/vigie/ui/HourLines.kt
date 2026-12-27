@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.HourLine
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
@@ -59,8 +60,24 @@ import kotlin.math.roundToInt
  */
 
 /**
- * What the lines read: the 24 [hours], the swell of each in m (null: not known) and the tide of the beach. [seen]: the rate of the rain
- * the radar sees now, with the weather of now ([code]); [dry]: whether the whole of it is said dry ([DayRain]).
+ * The [hours] as the top of the Accueil has them: the hour under way takes the sky, the temperature and the wind of [now], those the top
+ * of the page and its gauges show, and no longer what was forecast of it (« Couvert » and 6 km/h over « Bruine » and 15 km/h, seen by the
+ * owner on 27/12/2026); a night is one by the sun of the place where the API does not say it.
+ */
+internal fun hoursOfThePage(hours: List<FriseHour>, p: PointNow, now: Long): List<FriseHour> =
+  hours.map { h ->
+    val w = h.weather ?: return@map h
+    val underWay = h.timeUtc <= now && now < h.timeUtc + 3600
+    val day = w.isDay ?: if (p.lat != null && p.lon != null) HomeBoard.sunUp(p.lat, p.lon, if (underWay) now else h.timeUtc) else !h.night
+    if (!underWay) return@map h.copy(night = !day)
+    // The gust and the way of a wind go with it.
+    val wind = if (p.windKmh != null) w.copy(windKmh = p.windKmh, gustKmh = p.gustKmh, windDeg = p.windDeg) else w
+    h.copy(weather = wind.copy(weatherCode = p.weatherCode ?: w.weatherCode, tempC = p.tempC ?: w.tempC), night = !day)
+  }
+
+/**
+ * What the lines read: the 24 [hours] ([hoursOfThePage]), the swell of each in m (null: not known) and the tide of the beach. [seen]: the
+ * rate of the rain the radar sees now; [dry]: whether the whole of it is said dry ([DayRain]).
  */
 internal class LineReading(
   val hours: List<FriseHour>,
@@ -69,7 +86,6 @@ internal class LineReading(
   val freezing: List<Iso?>,
   val now: Long,
   val seen: Double? = null,
-  val code: Int? = null,
   val dry: Boolean = true,
 ) {
   /** Whether [l] has something to draw in these hours. */
@@ -87,11 +103,11 @@ internal class LineReading(
   /** What [l] says of the hour [i]; null when it is not known. */
   fun said(l: HourLine, i: Int, dry: String): String? {
     val h = hours[i]
+    val w = h.weather
     // The rain the radar sees goes before the forecast of the hour under way, as on the page of a day.
     val raining = seen?.takeIf { h.timeUtc <= now && now < h.timeUtc + 3600 }
-    val w = DayRain.read(h, raining, code).weather
     return when (l) {
-      HourLine.Sky -> w?.weatherCode?.let { Words.weatherAt(it, !h.night) }
+      HourLine.Sky -> HomeBoard.sky(w?.weatherCode, !h.night)
       HourLine.Temperature -> w?.tempC?.let(Words::degrees)
       HourLine.Rain ->
         when (HomeBoard.hourRain(w?.rainMm, w?.rainProbabilityPct, raining != null)) {

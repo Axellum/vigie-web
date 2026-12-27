@@ -2,7 +2,11 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.HomeThen
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard.Iso
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard.IsoKind
 import org.junit.Assert.assertEquals
@@ -50,11 +54,51 @@ class LineReadingTest {
   @Test
   fun `the rain is said as on the page of a day, the radar before the forecast of the hour under way`() {
     val likely = hours.map { h -> h.copy(weather = h.weather?.copy(rainProbabilityPct = if (h.timeUtc == t0 + 3600) 70.0 else 10.0)) }
-    val x = LineReading(likely, r.swell, tide, r.freezing, now = t0 + 60, seen = 0.6, code = 61, dry = false)
+    val x = LineReading(hoursOfThePage(likely, brest.copy(weatherCode = 61), t0 + 60), r.swell, tide, r.freezing, now = t0 + 60, seen = 0.6, dry = false)
     assertEquals(listOf("il pleut", "70${nb}%", "sec", "1,2${nb}mm"), List(4) { x.said(HourLine.Rain, it, "sec") })
     // The sky with it, or the line above would say « Couvert » while it rains.
-    assertEquals(Words.weatherAt(61, true), x.said(HourLine.Sky, 0, "sec"))
+    assertEquals("Pluie faible", x.said(HourLine.Sky, 0, "sec"))
     assertEquals("Couvert", x.said(HourLine.Sky, 1, "sec"))
+  }
+
+  private fun point(name: String) = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("$name.json")) { "missing fixture" }.readText())
+
+  private val brest = point("point_brest_details")
+
+  /** Compares what the lines say with what the top of the page says at each hour of the day that starts at [start]; how many hours. */
+  private fun sameAsTheTop(p: PointNow, now: Long, start: Long): Int {
+    val byHour = Frise.hourly(p)
+    val day = Frise.window(start, byHour, null)
+    val lines = LineReading(hoursOfThePage(day, p, now), day.map { null }, emptyList(), day.map { null }, now)
+    day.forEachIndexed { i, h ->
+      if (h.weather == null) return@forEachIndexed
+      val underWay = now - h.timeUtc in 0 until 3600
+      val then = if (underWay) null else HomeThen.of(p, byHour, h.timeUtc)
+      val at = if (underWay) now else h.timeUtc
+      val top = HomeBoard.now(then?.point ?: p, at)
+      assertEquals("the sky, hour $i from $start", top.label, lines.said(HourLine.Sky, i, "sec"))
+      assertEquals("the temperature, hour $i from $start", top.temp?.let(Words::degrees), lines.said(HourLine.Temperature, i, "sec"))
+      val gauge = HomeBoard.gauges(then?.point ?: p, at).firstOrNull { it.kind == HomeBoard.GaugeKind.Wind && then?.windOfDay != true }
+      assertEquals("the wind, hour $i from $start", gauge?.let { it.value + it.unit }?.replace(' ', nb), lines.said(HourLine.Wind, i, "sec")?.replace(' ', nb))
+    }
+    return day.count { it.weather != null }
+  }
+
+  @Test
+  fun `at every hour the lines say what the top of the page says, now as well as on a far day`() {
+    // What the top shows of now is not what was forecast of the hour under way.
+    val here = brest.copy(weatherCode = 3, tempC = 11.0, windKmh = 6.0, gustKmh = 12.0, windDeg = 225.0)
+    assertTrue(brest.hours[0].weatherCode != 3 || brest.hours[0].windKmh != 6.0)
+    val now = here.hours[0].timeUtc + 900
+    assertEquals(48, sameAsTheTop(here, now, here.hours[0].timeUtc) + sameAsTheTop(here, now, here.hours[24].timeUtc))
+    // Past the hourly forecast: the sky and the temperature of each hour are known, its night by the sun, its wind for the day only.
+    val delhi = point("point_delhi_half_hour")
+    val start = delhi.hours[0].timeUtc
+    val far = HomeBoard.dayOf(delhi.days[6].date)!! * 86_400L - delhi.utcOffsetS
+    assertEquals(48, sameAsTheTop(delhi, start + 900, start) + sameAsTheTop(delhi, start + 900, far))
+    val day = Frise.window(far, Frise.hourly(delhi), null)
+    val seen = hoursOfThePage(day, delhi, start + 900)
+    assertEquals(listOf(true, false), listOf(seen[2].night, seen[12].night))
   }
 
   @Test

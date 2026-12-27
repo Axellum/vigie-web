@@ -108,6 +108,19 @@ class HomeTilesTest {
     assertEquals(first, all.take(3))
   }
 
+  @Test
+  fun `beside the wind of the place, that of the beach says where it is`() {
+    fun text(parts: List<SeaBoard.Part>) = parts.joinToString("") { it.text }
+    val b = beach.copy(hours = beach.hours.map { it.copy(windKmh = 23.0, gustKmh = 44.0, windRelative = "offshore", windFromDeg = 90.0) })
+    fun wind(level: Int, away: Boolean = true, of: Beach = b) = SeaBoard.seaTiles(of, now, level, away = away).last().let { text(it.key) to text(it.detail) }
+    assertEquals("Vent à la plage" to "de terre · rafales 44 · d’est", wind(0))
+    assertEquals("Vent à la plage" to "de terre · raf. 44", wind(2))
+    val along = b.copy(hours = b.hours.map { it.copy(windRelative = "cross-shore") })
+    assertEquals("Vent à la plage" to "rafales 44", wind(1, of = along))
+    // On the page of the beach nothing changes.
+    assertEquals("Vent de terre" to "rafales 44 · d’est", wind(0, away = false))
+  }
+
   private val area = SkiArea("a", "Le Brévent", 45.93, 6.84, 2.0, 1030, 2525, 10)
   private val top = VigieParser.point(fixture("mountain_chamonix_top_72h.json"))
   private val foot = VigieParser.point(fixture("mountain_chamonix_foot_72h.json"))
