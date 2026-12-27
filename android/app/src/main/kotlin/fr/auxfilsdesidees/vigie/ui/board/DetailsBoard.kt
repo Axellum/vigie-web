@@ -127,20 +127,14 @@ object DetailsBoard {
       }
       i++
     }
-    return runs.flatMapIndexed { k, r -> if (r.wet) listOf(r) else likelyWithin(p, now, r, afterRain = k > 0, beforeRain = k < runs.lastIndex) }
+    return runs.flatMap { r -> if (r.wet) listOf(r) else likelyWithin(p, now, r) }
   }
 
-  /**
-   * The dry period [r] cut where rain is likely all the same ([HomeBoard.likelyRain]). Likely hours that touch a rain with an amount
-   * are left dry: that rain is said already, a few hours off.
-   */
-  private fun likelyWithin(p: PointNow, now: Long, r: Run, afterRain: Boolean, beforeRain: Boolean): List<Run> {
-    val slots = HomeBoard.rainSlots(p, now).filter { it.from < r.to && it.to > r.from }.map { it to HomeBoard.likelyRain(p, now, it) }
-    val from = if (afterRain) slots.indexOfFirst { it.second == null } else 0
-    val end = if (beforeRain) slots.indexOfLast { it.second == null } else slots.lastIndex
+  /** The dry period [r] cut where rain is likely all the same ([HomeBoard.likelyRain]). */
+  private fun likelyWithin(p: PointNow, now: Long, r: Run): List<Run> {
     val out = ArrayList<Run>()
-    slots.forEachIndexed { i, (s, pct) ->
-      val chance = pct.takeIf { from in 0..i && i <= end }
+    for (s in HomeBoard.rainSlots(p, now).filter { it.from < r.to && it.to > r.from }) {
+      val chance = HomeBoard.likelyRain(p, now, s)
       val last = out.lastOrNull()
       val a = maxOf(s.from, r.from)
       val b = minOf(s.to, r.to)
@@ -150,10 +144,10 @@ object DetailsBoard {
     return out
   }
 
-  /** « 77 % », « jusqu'à 77 % » over more than an hour: the chance of a period where rain is likely. */
+  /** « 77 % », « 77 % au plus » over more than an hour: the chance of a period where rain is likely. */
   private fun pct(r: Run): String {
     val chance = "${r.chance!!.roundToInt()}$NBSP%"
-    return if (r.to - r.from > 3600) Lang.pick("jusqu'à $chance", "up to $chance") else chance
+    return if (r.to - r.from > 3600) Lang.pick("$chance au plus", "up to $chance") else chance
   }
 
   /**
@@ -175,7 +169,9 @@ object DetailsBoard {
     val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
     val next = runs.getOrNull(1)?.takeIf { !run.wet && run.chance == null && it.chance != null && it.from == to }
     val likely = next?.let { Lang.pick(", puis pluie possible (${pct(it)})", ", then rain possible (${pct(it)})") }.orEmpty()
-    return "$rain$likely${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
+    // The rain with an amount that follows the likely hours at once keeps its hour.
+    val then = next?.let { n -> runs.getOrNull(2)?.takeIf { it.wet && it.from == n.to } }?.let { HomeBoard.hm(it.from, p.utcOffsetS) }?.let { Lang.pick(", prévue vers $it", ", expected around $it") }.orEmpty()
+    return "$rain$likely$then${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour

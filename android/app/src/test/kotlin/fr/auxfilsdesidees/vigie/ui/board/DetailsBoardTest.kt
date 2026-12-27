@@ -75,7 +75,7 @@ class DetailsBoardTest {
     // 12 h 20 at the place; 77 % at 15 h (index 3) and 55 % at 16 h, no amount anywhere.
     fun chances(vararg c: Pair<Int, Double>) = hours().mapIndexed { i, x -> x.copy(rainProbabilityPct = c.toMap()[i - 1] ?: 10.0) }
     val p = point(hours = chances(3 to 77.0, 4 to 55.0))
-    assertEquals("Sec jusqu'à 15${nb}h, puis pluie possible (jusqu'à 77${nb}%).", DetailsBoard.sentence(p, now))
+    assertEquals("Sec jusqu'à 15${nb}h, puis pluie possible (77${nb}% au plus).", DetailsBoard.sentence(p, now))
     assertEquals(
       listOf(DetailsBoard.Chip(false, "Sec", "15${nb}h"), DetailsBoard.Chip(true, "Pluie possible", "17${nb}h"), DetailsBoard.Chip(false, "Sec", "12${nb}h")),
       DetailsBoard.chips(p, now)!!.chips,
@@ -99,20 +99,20 @@ class DetailsBoardTest {
     // 55 % at 17 h (index 5), then 8 mm from 18 h to 20 h: the rain is said, at its hour, on the tile and on the page.
     val before = at(mapOf(5 to 55.0), mapOf(6 to 4.0, 7 to 4.0))
     assertEquals("Prochaine pluie vers 18${nb}h", HomeBoard.nextRain(before, now, now + 3600))
-    assertEquals("Sec jusqu'à 18${nb}h.", DetailsBoard.sentence(before, now))
+    assertEquals("Sec jusqu'à 17${nb}h, puis pluie possible (55${nb}%), prévue vers 18${nb}h.", DetailsBoard.sentence(before, now))
     // Likely from the end of the hour on: the tile keeps the rain.
     assertEquals("Prochaine pluie vers 16${nb}h", HomeBoard.nextRain(at(mapOf(1 to 60.0, 2 to 60.0, 3 to 60.0), mapOf(4 to 2.0)), now, now + 3600))
-    // Likely hours after a rain, and hours away from it.
+    // Likely hours right after a rain, and hours away from it.
     val after = at(mapOf(3 to 60.0, 7 to 80.0), mapOf(2 to 2.0))
-    assertEquals(listOf("Sec", "Pluie", "Sec", "Pluie possible", "Sec"), DetailsBoard.chips(after, now)!!.chips.map { it.what })
+    assertEquals(listOf("Sec", "Pluie", "Pluie possible", "Sec", "Pluie possible", "Sec"), DetailsBoard.chips(after, now)!!.chips.map { it.what })
   }
 
   @Test
   fun `a short lull at a high chance stays part of the rain`() {
-    // Showers by quarter hour from 12 h 15, dry from 13 h to 13 h 30 across the hour, every hour at 90 %.
-    val kinds = List(16) { if (it in 3..4) 0.0 to "none" else 0.5 to "rain" }
+    // Showers by quarter hour from 12 h 15 to 16 h 15, dry from 14 h 45 to 15 h 15: 45 % in the first hour, 60 % in the second.
+    val kinds = List(16) { if (it in 10..11) 0.0 to "none" else 0.5 to "rain" }
     val showers = ShortTerm(15, kinds.mapIndexed { i, (mm, k) -> ShortStep(hour + 900 + i * 900L, 20.0, k, rainMm = mm) })
-    val p = point(hours = hours().map { it.copy(rainProbabilityPct = 90.0) }, shortTerm = showers)
+    val p = point(hours = hours().mapIndexed { i, x -> x.copy(rainProbabilityPct = if (i == 3) 45.0 else if (i == 4) 60.0 else 10.0) }, shortTerm = showers)
     assertEquals("Pluie jusqu'à 16${nb}h${nb}15.", DetailsBoard.sentence(p, now))
   }
 
