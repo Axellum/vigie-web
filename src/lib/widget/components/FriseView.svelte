@@ -9,7 +9,7 @@
 	// its columns larger, in the middle of the height; the large one shows the hours in its band and the days under it.
 	import { number } from '#lib/format.js';
 	import type { Lang } from '../../i18n';
-	import { LOCALE } from '../../langRules';
+	import { inSentence, LOCALE } from '../../langRules';
 	import { rounded } from '../../rounded';
 	import { sunWindows } from '../../tv/sun';
 	import {
@@ -130,7 +130,7 @@
 			weekday: 'long',
 			timeZone: 'UTC'
 		}).format((ts + offset) * 1000);
-		return `${word.toLowerCase()} `;
+		return `${inSentence(lang, word)} `;
 	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';

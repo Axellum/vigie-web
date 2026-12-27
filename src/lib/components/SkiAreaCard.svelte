@@ -3,6 +3,7 @@
 	import Credits from './Credits.svelte';
 	import { calendarDay, number, percent } from '#lib/format.js';
 	import { agreed, countryName, translator, type Lang, inLang } from '#lib/i18n.js';
+	import { inSentence } from '#lib/langRules.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import { areaWind } from '#lib/skiAreas.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
@@ -47,8 +48,8 @@
 		const k = area.liftKinds;
 		if (!k) return [];
 		const parts: string[] = [];
-		if (k.gondola > 0) parts.push(`${k.gondola} ${tr('details.gondola').toLowerCase()}`);
-		if (k.chair > 0) parts.push(`${k.chair} ${tr('details.chairlift').toLowerCase()}`);
+		if (k.gondola > 0) parts.push(`${k.gondola} ${inSentence(lang, tr('details.gondola'))}`);
+		if (k.chair > 0) parts.push(`${k.chair} ${inSentence(lang, tr('details.chairlift'))}`);
 		if (k.drag > 0)
 			parts.push(`${k.drag} ${agreed(lang, inLang(lang, { fr: 'téléski(s)', en: 'drag lift(s)' }), k.drag)}`);
 		if (k.other > 0)

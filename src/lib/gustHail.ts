@@ -12,7 +12,7 @@
 //   ahead (`GUST_HAIL_CROSS_QUIET_HOURS`).
 import { number } from './format';
 import { t, type Lang } from './i18n';
-import { LOCALE } from './langRules';
+import { inSentence } from './langRules';
 import { snapToGrid } from './near';
 import { clockLabel } from './widget/model';
 
@@ -295,7 +295,7 @@ export function gustHailMessage(
 	const items = places.map((place) => {
 		const parts = told
 			.filter((x) => x.place === place)
-			.map((x) => (x.kind === 'gusts_soon' ? gust(x) : hail(x)).toLocaleLowerCase(LOCALE[lang]));
+			.map((x) => inSentence(lang, x.kind === 'gusts_soon' ? gust(x) : hail(x)));
 		return t(lang, 'gustAlert.item', { place, what: parts.join(t(lang, 'gustAlert.and')) });
 	});
 	return { title, body: `${items.join(t(lang, 'gustAlert.sep'))}.` };
