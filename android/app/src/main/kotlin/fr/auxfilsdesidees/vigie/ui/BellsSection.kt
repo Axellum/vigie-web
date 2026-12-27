@@ -151,20 +151,34 @@ private val CHOICES =
     null to R.string.bell_choice_never,
   )
 
-/**
- * The part « Notifications » of the page of the places: what the server keeps for this phone (or why not), the result of
- * a test, the test and Android's settings of the app's notifications, and what leaves the phone. [denied]: the person
- * just refused Android's permission, so the bell stayed off.
- */
+/** What Android hides of the app's notifications, read again on the return from its settings. */
 @Composable
-internal fun NotificationsSection(bells: BellsUi, belled: Int, denied: Boolean, onTest: () -> Unit) {
+internal fun mutedNow(): Muted {
   val context = LocalContext.current
   var muted by remember { mutableStateOf(VigieNotifications.muted(context)) }
-  // Back from Android's settings: the permission, or the switch of a category, may have changed there.
   LifecycleResumeEffect(Unit) {
     muted = VigieNotifications.muted(context)
     onPauseOrDispose {}
   }
+  return muted
+}
+
+/** The result of a test the server sent: on its way, or hidden by Android ([muted]). */
+@Composable
+internal fun TestSentLine(muted: Muted) {
+  if (muted.hidesTest) Line(stringResource(R.string.notify_test_hidden), VigieColors.Warning)
+  else Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+}
+
+/**
+ * The part « Notifications » of the page of the places: what the server keeps for this phone (or why not), the result of
+ * a test, the test and Android's settings of the app's notifications, and what leaves the phone. [onlyRed]: every bell is
+ * for the red alerts alone. [denied]: the person just refused Android's permission, so the bell stayed off.
+ */
+@Composable
+internal fun NotificationsSection(bells: BellsUi, belled: Int, onlyRed: Boolean, denied: Boolean, onTest: () -> Unit) {
+  val context = LocalContext.current
+  val muted = mutedNow()
   Section(stringResource(R.string.notify_header))
   Glass {
     val state = bells.state
@@ -174,15 +188,14 @@ internal fun NotificationsSection(bells: BellsUi, belled: Int, denied: Boolean, 
       muted == Muted.All -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
       bells.busy -> Line(stringResource(R.string.notify_busy), VigieColors.Text2)
       state is BellState.Failed -> Line(state.message, VigieColors.Warning)
+      // Nothing of what these bells ask for would come: the line below alone.
+      onlyRed && muted == Muted.Red -> Unit
       else -> Line(pluralStringResource(R.plurals.notify_on, belled, belled), VigieColors.Text)
     }
-    // One category off: the line above stays true for the other one.
     if (belled > 0 && muted == Muted.Red) Line(stringResource(R.string.notify_red_off), VigieColors.Warning)
     if (belled > 0 && muted == Muted.Others) Line(stringResource(R.string.notify_others_off), VigieColors.Warning)
     when (val note = bells.test) {
-      TestNote.Sent ->
-        if (muted.hidesTest) Line(stringResource(R.string.notify_test_hidden), VigieColors.Warning)
-        else Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+      TestNote.Sent -> TestSentLine(muted)
       TestNote.NotSent -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
       TestNote.Forgotten -> Line(stringResource(R.string.notify_test_forgotten), VigieColors.Text2)
       is TestNote.Failed -> Line(note.message, VigieColors.Warning)
