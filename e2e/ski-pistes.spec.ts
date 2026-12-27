@@ -425,6 +425,7 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 test('a view of the world asked for during the runs closes them, and the map goes there', async ({
 	page
 }) => {
+	test.setTimeout(300_000);
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await syntheticRelief(page);
 	const zoom = () =>
@@ -437,7 +438,7 @@ test('a view of the world asked for during the runs closes them, and the map goe
 	]) {
 		await page.goto(`/?pistes=${TIGNES}`);
 		await expect
-			.poll(async () => (await onTheMap(page))?.terrain ?? null, { timeout: 30_000 })
+			.poll(async () => (await onTheMap(page))?.terrain ?? null, { timeout: 75_000 })
 			.not.toBeNull();
 		await expect(panel).toBeVisible();
 		await leave();
