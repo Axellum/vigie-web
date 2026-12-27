@@ -1767,7 +1767,7 @@ test('"Analysis" sets the day against the normals and records of the nearest Mé
 	// On the day of the recording: the high of the day is that of today's date, not of the first day of the answer.
 	await page.clock.setFixedTime(new Date(point.server_utc * 1000));
 	await page.goto('/near#42.306,9.15,300');
-	await expect(row(page, 'climate')).toContainText('Plus doux que la normale', { timeout: 15_000 });
+	await expect(row(page, 'climate')).toContainText('Plus chaud que la normale', { timeout: 15_000 });
 	const card = await openRow(page, 'climate');
 	await expect(card.getByTestId('analysis-season')).toContainText('Surtout la nuit');
 	await card.getByText('Les chiffres du mois').click();

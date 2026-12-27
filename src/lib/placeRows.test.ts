@@ -327,7 +327,7 @@ describe('the analysis of the day', () => {
 	};
 	const day = (tmaxC: number, tminC = 1) => ({ daily: [{ date: '2026-12-22', code: 3, tminC, tmaxC }] });
 	it.each([
-		[9.1, 'Plus doux que la normale'],
+		[9.1, 'Plus chaud que la normale'],
 		[4, 'Plus frais que la normale'],
 		[7.2, 'Proche des normales'],
 		[20, 'Record de chaleur du mois battu']

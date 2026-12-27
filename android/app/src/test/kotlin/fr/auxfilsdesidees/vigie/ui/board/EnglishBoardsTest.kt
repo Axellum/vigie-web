@@ -341,7 +341,7 @@ class EnglishBoardsTest {
         attribution = "Météo-France",
       )
     val normal = PlaceBoard.normal(normals, recent, point, now, 360f)
-    assertEquals("Milder than normal", AnalysisBoard.season(normals, point, now)!!.said)
+    assertEquals("Warmer than normal", AnalysisBoard.season(normals, point, now)!!.said)
     assertTrue(normal.credit.startsWith("Data: Météo-France"))
     assertEquals("Yesterday at Lorient", normal.measured!!.title)
 
@@ -428,7 +428,7 @@ class EnglishBoardsTest {
     assertEquals("Éclipse", PlaceBoard.View.Eclipse.label)
     assertEquals("1,25", PlaceBoard.fixed(1.25, 2))
     assertEquals("1er nov. 2020", PlaceBoard.recordDay("2020-11-01"))
-    assertEquals("Plus doux que la normale", AnalysisBoard.season(normals, point, now)!!.said)
+    assertEquals("Plus chaud que la normale", AnalysisBoard.season(normals, point, now)!!.said)
     assertEquals("moyen", PlaceBoard.SARG_WORDS[3])
     assertEquals("Ne jamais regarder le Soleil sans lunettes d’éclipse.", PlaceBoard.eclipseWarning())
     val waterLevels =

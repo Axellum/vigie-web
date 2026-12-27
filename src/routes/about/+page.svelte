@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
-	import { translator } from '#lib/i18n.js';
+	import { isTranslated, translator } from '#lib/i18n.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -11,8 +11,9 @@
 
 <Seo title={tr('about.title')} description={tr('about.description')} />
 
-<div class="page prose">
-	<h1>{tr('about.title')}</h1>
+<div class="page prose" lang={isTranslated(lang) ? 'en' : lang}>
+	<h1 {lang}>{tr('about.title')}</h1>
+	{#if isTranslated(lang)}<p class="note" {lang}>{tr('langs.englishPage')}</p>{/if}
 	{#if lang === 'fr'}
 		<p>
 			Vigie est un projet personnel, non commercial, fait avec l'aide de l'IA et partagé au cas où il
