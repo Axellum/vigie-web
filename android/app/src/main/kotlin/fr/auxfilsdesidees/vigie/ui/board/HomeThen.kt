@@ -3,7 +3,10 @@ package fr.auxfilsdesidees.vigie.ui.board
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,26 +103,36 @@ internal fun BackToNow(onNow: () -> Unit) {
 
 /**
  * A block that keeps saying now while the page shows another hour ([away]): the rain of the hour, the season, a warning in force. The
- * word « maintenant » stands on its edge, in the space between two blocks: nothing moves when it comes.
+ * word « maintenant » stands on its edge, in the space between two blocks: nothing moves when it comes. A [line] of words has no edge
+ * and no room over it: the word stands at its end, never on it.
  */
 @Composable
-internal fun StaysNow(away: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun StaysNow(away: Boolean, modifier: Modifier = Modifier, line: Boolean = false, content: @Composable () -> Unit) {
+  if (line) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.weight(1f)) { content() }
+      if (away) NowTag(Modifier)
+    }
+    return
+  }
   Box(modifier, propagateMinConstraints = true) {
     content()
-    if (away) {
-      val pal = BoardPalette.current
-      val shape = RoundedCornerShape(50)
-      Box(propagateMinConstraints = false, contentAlignment = Alignment.TopEnd, modifier = Modifier.matchParentSize()) {
-        Text(
-          stringResource(R.string.lines_at_now),
-          color = pal.text,
-          fontSize = fs(11f),
-          lineHeight = fs(13f),
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-          modifier = Modifier.offset(x = (-12).dp, y = (-8).dp).background(VigieColors.Sheet.copy(alpha = 1f), shape).border(1.dp, pal.t3, shape).padding(horizontal = 8.dp, vertical = 1.dp),
-        )
-      }
-    }
+    if (away) Box(propagateMinConstraints = false, contentAlignment = Alignment.TopEnd, modifier = Modifier.matchParentSize()) { NowTag(Modifier.offset(x = (-12).dp, y = (-8).dp)) }
   }
+}
+
+/** The word « maintenant » in its pill. */
+@Composable
+private fun NowTag(modifier: Modifier) {
+  val pal = BoardPalette.current
+  val shape = RoundedCornerShape(50)
+  Text(
+    stringResource(R.string.lines_at_now),
+    color = pal.text,
+    fontSize = fs(11f),
+    lineHeight = fs(13f),
+    fontWeight = FontWeight.Bold,
+    maxLines = 1,
+    modifier = modifier.background(VigieColors.Sheet.copy(alpha = 1f), shape).border(1.dp, pal.t3, shape).padding(horizontal = 8.dp, vertical = 1.dp),
+  )
 }

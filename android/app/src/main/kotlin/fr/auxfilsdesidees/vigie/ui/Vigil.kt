@@ -170,6 +170,9 @@ object Vigil {
    */
   fun inWords(status: Status): Boolean = status != Status.None
 
+  /** Whether these words are a plain line, without the card a warning has around it. */
+  fun oneLine(status: Status): Boolean = status == Status.None || status == Status.NoSource || status == Status.Unread
+
   /** What can be said of an hour none of the live warnings covers: [Status.None] only when every warning was read, placed and is recent. */
   fun rest(report: Report): Status =
     when {
