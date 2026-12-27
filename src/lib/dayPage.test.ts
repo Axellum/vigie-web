@@ -89,13 +89,37 @@ describe('a whole day in one sentence', () => {
 	])('%s', (words, hours) => expect(flat(wholeDay(hours, say))).toBe(words));
 
 	it('is not said dry when its chance of rain is one in two or more', () => {
-		expect(flat(wholeDay(day(), say, 98))).toBe('Chance de pluie 98 %, de 7° à 12°.');
-		expect(flat(wholeDay(day(), say, 49))).toBe('Sec toute la journée, de 7° à 12°.');
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 98 })))).toBe(
+			'Chance de pluie 98 %, de 7° à 12°.'
+		);
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0.4, rainProbabilityPct: 49 })))).toBe(
+			'Sec toute la journée, de 7° à 12°.'
+		);
 		const w = point({
 			daily: [daily('2026-11-22'), daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 90 })]
 		});
 		expect(flat(sentenceOf(w, '2026-11-23', day(), midnight - 7200, say))).toBe(
 			'Chance de pluie 90 %, de 7° à 12°.'
+		);
+	});
+
+	it('is not said dry when the day has rain or snow of which no hour has its 0.1 mm', () => {
+		const said = (over: object) =>
+			flat(
+				sentenceOf(
+					point({ daily: [daily('2026-11-22'), daily('2026-11-23', over)] }),
+					'2026-11-23',
+					day(),
+					midnight - 7200,
+					{ ...say, sky: (c) => skyLabel('fr', c) }
+				)
+			);
+		expect(said({ rainMm: 1.2, rainProbabilityPct: 40 })).toBe('Couvert, de 7° à 12°, 1 mm.');
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 71, rainProbabilityPct: 98 })).toBe(
+			'Neige faible, de 7° à 12°.'
+		);
+		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
+			'Sec toute la journée, de 7° à 12°.'
 		);
 	});
 

@@ -8,7 +8,7 @@ import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
 import { measuredNow, rainBars, rainFirst, rainHeadOf } from './widget/board';
-import { saidDry } from './widget/stripTones';
+import { saidDry, wetDay } from './widget/stripTones';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -336,15 +336,21 @@ const partOfDay = (hour: number): Parameters<typeof t>[1] =>
 
 /**
  * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
- * rain in a day whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance.
+ * rain in a day (`given`) whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance. Nor
+ * are they in a day given with rain or snow, which falls too little at a time to wet an hour: null, for the words of the day itself.
  */
-export function wholeDay(hours: (DayHour | null)[], say: Say, chancePct?: number | null): string | null {
+export function wholeDay(
+	hours: (DayHour | null)[],
+	say: Say,
+	given?: PointWeather['daily'][number]
+): string | null {
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
-	let head = saidDry(0, chancePct)
+	if (!wet.length && (wetDay(given?.rainMm) || given?.snowfallCm)) return null;
+	let head = saidDry(0, given?.rainProbabilityPct)
 		? say.tr('day.dryAll')
-		: `${say.tr('day.rainChance')} ${percent(say.lang, chancePct)}`;
+		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
 	if (wet.length) {
 		const first = wet[0],
 			last = wet[wet.length - 1];
@@ -418,7 +424,7 @@ export function sentenceOf(
 	return (
 		(today
 			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
-			: wholeDay(hours, say, given?.rainProbabilityPct)) ??
+			: wholeDay(hours, say, given)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say

@@ -99,6 +99,7 @@ describe('a forecast day under 0.5 mm is dry', () => {
 	it.each(['src/lib/sea/TownBubble.svelte', 'src/routes/home/+page.svelte'])('in %s', (file) => {
 		const src = readFileSync(join(process.cwd(), file), 'utf-8');
 		expect(src).toContain('wetDay(d.rainMm)');
+		if (file.includes('TownBubble')) expect(src).toContain('saidDry(d.rainMm, d.rainProbabilityPct)');
 		expect(src).not.toMatch(/d\.(rainMm|mm) >= 0\.\d/);
 	});
 });

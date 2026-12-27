@@ -209,7 +209,7 @@
 			`${weekday(dateAt(t, offsetS))} ${f.hour(t, offsetS)}`,
 			h ? hourSky(lang, h) : tr('day.noHour'),
 			h?.tempC != null ? `${f.deg(h.tempC)}°` : null,
-			h?.mm != null && h.mm >= 0.05 ? mmWords(lang, h.mm) : null,
+			h?.mm != null && h.mm >= WET ? mmWords(lang, h.mm) : null,
 			h?.windKmh != null ? f.wind(h.windKmh) : null
 		]
 			.filter((x) => x != null)
@@ -355,11 +355,9 @@
 						{#if hour.mm != null && rainAgrees(hour)}
 							<div>
 								<p class="big mid">
-									<b style:color={rainTone(siteTheme.tone, hour.mm)}
-										>{hour.mm < WET && saidDry(hour.mm, hour.chance)
-											? tr('day.dry')
-											: f.unit(hour.mm, 'mm')}</b
-									>
+									{#if hour.mm < WET && saidDry(hour.mm, hour.chance)}<b>{tr('day.dry')}</b>{:else}<b
+											style:color={rainTone(siteTheme.tone, hour.mm)}>{f.unit(hour.mm, 'mm')}</b
+										>{/if}
 								</p>
 								{#if hour.chance != null}<p class="muted">
 										{tr('day.chance', { v: percent(lang, hour.chance) })}
