@@ -52,7 +52,9 @@ export default defineConfig({
 			adapter: adapter({ out: 'build', precompress: true }),
 			// The site's stylesheets are small: inlined in the page, they do not delay the first paint (Lighthouse
 			// counted 1.3 s on a slow mobile connection for five separate files).
-			inlineStyleThreshold: 16 * 1024,
+			// Above this size a page waits for the file before it draws anything: the layout's (19 kB, 4 kB sent) and the home
+			// map's (30 kB, 6 kB sent) had grown past the 16 KiB of before (e2e/first-paint.spec.ts keeps watch).
+			inlineStyleThreshold: 32 * 1024,
 
 			csp: {
 				mode: 'auto',
