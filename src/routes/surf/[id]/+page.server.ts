@@ -7,7 +7,7 @@ import {
 	getSpotStation,
 	getSurfBuoys,
 	getSurfForecast,
-	getTides
+	getPlaceTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy, type Reading } from '#lib/server/pageCopy.js';
 import { tideWindow } from '#lib/sea/beachBoard.js';
@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			settled(getSurfBuoys()),
 			settled(getSpotStation(params.id)),
 			// A tide the API cannot give leaves the loupe to the tide of the forecast's hours.
-			settled(getTides(forecast.spot.lat, forecast.spot.lon, tideWindow(forecast.hours)))
+			settled(getPlaceTides(forecast.spot, tideWindow(forecast.hours)))
 		]);
 		reads.push(activities, buoys, stationRead, tideRead);
 		tides = tideRead?.value ?? null;

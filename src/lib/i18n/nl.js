@@ -2898,6 +2898,16 @@ export default {
 	'World alerts, in one place': 'Waarschuwingen wereldwijd, op één plek',
 	'World map': 'Wereldkaart',
 	'Weather, tides, snow and official warnings': 'Weer, getijden, sneeuw en officiële waarschuwingen',
+	'The weather at home, at the beach and on the slopes': 'Het weer thuis, aan het strand en op de piste',
+	'With the official warnings. Free, no ads, no account.':
+		'Met de officiële waarschuwingen. Gratis, zonder reclame, zonder account.',
+	'Vigie reads no official warnings for {country}: ask the local weather service.':
+		'Vigie leest geen officiële waarschuwingen voor {country}: raadpleeg de plaatselijke weerdienst.',
+	'Use my position': 'Mijn positie gebruiken',
+	'See the map': 'Kaart bekijken',
+	'A few pages': 'Enkele pagina’s',
+	'Surf spots': 'Surfspots',
+	'Warnings by country': 'Waarschuwingen per land',
 	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
 		'Het weer van een plek uur voor uur, de officiële waarschuwingen, het getij en het water van de stranden van Frankrijk, de sneeuw van de skigebieden, op één kaart. Elk cijfer met zijn bron. Een persoonlijk project, geen officiële dienst.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
