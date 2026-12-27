@@ -140,6 +140,8 @@ export interface Coverage {
 	warningsNotMatchable: number | null;
 	/** How long ago the API last read the source, in seconds, when it answered; null: not said. */
 	fetchedAgeS: number | null;
+	/** `stale` for being incomplete, not old: the age of the parts that were read, in seconds; null: not said. */
+	copyAgeS?: number | null;
 	note: string | null;
 }
 

@@ -252,6 +252,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 			warningsInFeed: num(o.warnings_in_feed),
 			warningsNotMatchable: num(o.warnings_not_matchable),
 			fetchedAgeS: num(o.fetched_age_s),
+			copyAgeS: num(o.copy_age_s),
 			note: str(o.note)
 		};
 	});
