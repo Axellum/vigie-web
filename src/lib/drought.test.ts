@@ -11,6 +11,7 @@ import {
 	nearDroughtTerritory,
 	nodeAtSea,
 	droughtFromApi,
+	droughtInBubble,
 	droughtLevelLabel,
 	droughtSeverityTone,
 	droughtStatusFromApi,
@@ -25,6 +26,17 @@ import {
 
 const fixture = (name: string) =>
 	JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'e2e', 'fixtures', name), 'utf-8'));
+
+describe('the bubble of a town, which has no borders', () => {
+	const cellPart = { lat: 46.18, lon: 6.1, country: 'FR' };
+
+	it('says a drought not known, but not that of the French part of a cell across the border', () => {
+		expect(droughtInBubble({ status: 'unavailable', cellPart: null })).toBe(true);
+		expect(droughtInBubble({ status: 'unavailable', cellPart })).toBe(false);
+		expect(droughtInBubble({ status: 'available', cellPart })).toBe(true);
+		expect(droughtInBubble(null)).toBe(false);
+	});
+});
 
 describe('VigiEau drought restrictions', () => {
 	const raw = fixture('drought-fr.json');
@@ -194,7 +206,7 @@ describe('VigiEau drought restrictions told water type by water type', () => {
 		});
 		for (const availability of [point.availability, {}]) {
 			expect(droughtSummary('fr', 'unavailable', null, availability)).toEqual({
-				text: droughtText('fr', 'summaryUnavailable'),
+				text: 'Sécheresse (VigiEau) : inconnue',
 				muted: true
 			});
 			expect(droughtSummary('en', 'unavailable', null, availability)?.text).toBe(
@@ -287,7 +299,7 @@ describe('VigiEau drought restrictions told water type by water type', () => {
 						if (!anyUnavailable) continue;
 						expect(line, JSON.stringify(availability)).not.toBe(droughtText(lang, 'summaryNone'));
 						expect(line, JSON.stringify(availability)).toMatch(
-							lang === 'fr' ? /indisponible/ : /unavailable/
+							lang === 'fr' ? /indisponible|inconnue/ : /unavailable|not known/
 						);
 						const b = droughtWaterBreakdown(availability);
 						expect(b.none.some((wt) => b.unavailable.includes(wt))).toBe(false);

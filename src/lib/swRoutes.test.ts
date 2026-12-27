@@ -10,6 +10,7 @@ import {
 	cachesToDelete,
 	dataStrategy,
 	fallbackOnStatus,
+	freshPageRequest,
 	GATEWAY_COPY_MAX_AGE,
 	type ImageWorker,
 	imageStrategy,
@@ -666,5 +667,23 @@ describe('without a network nor a copy', () => {
 		expect(wantsOfflinePage({ mode: 'navigate', destination: 'iframe' }, '/sea')).toBe(false);
 		// The data of a page the site's router asks for: it then opens the page itself.
 		expect(wantsOfflinePage({ mode: 'cors', destination: '' }, '/sea/__data.json')).toBe(false);
+	});
+});
+
+describe('freshPageRequest', () => {
+	/** A request as the browser makes it: a script cannot build one of the mode of a page. */
+	const asked = (mode: string, cache: RequestCache) =>
+		Object.defineProperty(new Request(`${ORIGIN}/sea`, { cache }), 'mode', { value: mode });
+
+	it('asks the network for a page the browser would take from its own cache, however old', () => {
+		const fresh = freshPageRequest(asked('navigate', 'force-cache'));
+		expect(fresh?.cache).toBe('no-cache');
+		expect(fresh?.url).toBe(`${ORIGIN}/sea`);
+	});
+
+	it('leaves any other request as it is', () => {
+		expect(freshPageRequest(asked('navigate', 'default'))).toBeNull();
+		expect(freshPageRequest(asked('navigate', 'reload'))).toBeNull();
+		expect(freshPageRequest(asked('cors', 'force-cache'))).toBeNull();
 	});
 });

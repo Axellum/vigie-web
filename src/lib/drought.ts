@@ -317,6 +317,16 @@ export function droughtOfPlace<T extends { cellPart?: DroughtCellPart | null }>(
 	return !value.cellPart || near === true ? value : null;
 }
 
+/**
+ * Whether the bubble of a town, which has no borders to tell on which side the town is, shows the summary of its cell: not one that
+ * could not be read on the French part of the cell. The centre of Geneva would be told of a French outage; "Near me", which has the borders, says it.
+ */
+export function droughtInBubble(
+	drought: Pick<DroughtStatus, 'status' | 'cellPart'> | null | undefined
+): boolean {
+	return !!drought && !(drought.status === 'unavailable' && drought.cellPart != null);
+}
+
 /** The order the water types are told in: drinking water, surface water, groundwater. */
 const WATER_ORDER: readonly DroughtWaterType[] = ['AEP', 'SUP', 'SOU'];
 
@@ -369,7 +379,7 @@ export function waterTypeList(
 /**
  * The one-line summary of a place's drought restrictions, or null when there is nothing to say. When VigiEau answers for
  * some water types and not for others it names both, so that a type it could not read is never shown as free of
- * restrictions; when it could read none, the line says the data are unavailable.
+ * restrictions; when it could read none, the line says the drought is not known.
  */
 export function droughtSummary(
 	lang: Lang,
@@ -451,7 +461,7 @@ const TEXT = {
 		summaryActive: 'Sécheresse (VigiEau) : {level}',
 		summaryVigilance: 'Sécheresse (VigiEau) : vigilance (pas de restriction obligatoire)',
 		summaryNone: 'Sécheresse (VigiEau) : aucune restriction en cours',
-		summaryUnavailable: 'Sécheresse (VigiEau) : données partiellement indisponibles',
+		summaryUnavailable: 'Sécheresse (VigiEau) : inconnue',
 		'waterLower.AEP': 'eau potable',
 		'waterLower.SUP': 'eaux superficielles (rivières, plans d’eau)',
 		'waterLower.SOU': 'eaux souterraines (nappes)',
@@ -472,7 +482,7 @@ const TEXT = {
 			'Niveau de vigilance : sensibilisation aux économies d’eau, sans restriction obligatoire à ce stade.',
 		noneInForce: 'Aucune zone de restriction sécheresse active signalée par VigiEau ici.',
 		unavailableNote:
-			'La disponibilité VigiEau est incomplète : l’absence affichée ne garantit pas l’absence de restriction.',
+			'VigiEau n’a pas répondu, ou n’a pas tout publié pour ce lieu. Des restrictions d’eau sont possibles.',
 		stale: 'Données VigiEau plus anciennes que d’habitude : le service n’a pas répondu.',
 		ambiguousNote:
 			'Ressource ou secteur partagé pour : {types}. Plusieurs arrêtés ou zones peuvent s’appliquer selon l’origine exacte de votre eau : vérifiez à l’adresse précise sur VigiEau.',
@@ -513,7 +523,7 @@ const TEXT = {
 		summaryActive: 'Drought (VigiEau): {level}',
 		summaryVigilance: 'Drought (VigiEau): watch (no mandatory restriction)',
 		summaryNone: 'Drought (VigiEau): no active restriction',
-		summaryUnavailable: 'Drought (VigiEau): data partially unavailable',
+		summaryUnavailable: 'Drought (VigiEau): not known',
 		'waterLower.AEP': 'drinking water',
 		'waterLower.SUP': 'surface water (rivers, lakes)',
 		'waterLower.SOU': 'groundwater (aquifers)',
@@ -534,7 +544,7 @@ const TEXT = {
 			'Watch level: water-saving awareness only, no mandatory restriction at this stage.',
 		noneInForce: 'No active drought restriction zone reported by VigiEau here.',
 		unavailableNote:
-			'VigiEau availability is incomplete: no restriction shown here does not guarantee none applies.',
+			'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.',
 		stale: 'Older VigiEau data than usual: the service did not answer.',
 		ambiguousNote:
 			'Multiple or overlapping zones apply for: {types}. Restrictions depend on your exact water origin or sector: check your exact street address on VigiEau.',

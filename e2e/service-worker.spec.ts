@@ -41,17 +41,19 @@ function everythingKept(page: Page) {
 	});
 }
 
-/** The detailed borders of the countries (src/lib/data/borders.json) as the client build names them. */
-const BORDERS = `/${
-	(
-		JSON.parse(
-			readFileSync(
-				join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'),
-				'utf-8'
-			)
-		) as Record<string, { file: string }>
-	)['src/lib/data/borders.json'].file
-}`;
+const MANIFEST = JSON.parse(
+	readFileSync(
+		join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'),
+		'utf-8'
+	)
+) as Record<string, { file: string }>;
+const built = (source: string) => `/${MANIFEST[source].file}`;
+/** The detailed borders as the client build names them: those of the world, and those of each area (src/lib/borderAreas.ts). */
+const ALL_BORDERS = Object.keys(MANIFEST)
+	.filter((source) => /^src\/lib\/data\/(borders\.json|border-areas\/)/.test(source))
+	.map(built);
+/** The area of a place in metropolitan France. */
+const BORDERS = built('src/lib/data/border-areas/-6_41_10_52.json');
 
 test('downloads at install neither the card of the widgets, the WOFF fonts nor the detailed borders', async ({
 	page
@@ -59,7 +61,10 @@ test('downloads at install neither the card of the widgets, the WOFF fonts nor t
 	await page.goto('/sources');
 	await controlled(page);
 	const all = await everythingKept(page);
-	expect(all.filter((p) => p.startsWith('/ha-card/') || p.endsWith('.woff') || p === BORDERS)).toEqual([]);
+	expect(
+		all.filter((p) => p.startsWith('/ha-card/') || p.endsWith('.woff') || ALL_BORDERS.includes(p))
+	).toEqual([]);
+	expect(ALL_BORDERS.length).toBeGreaterThan(10);
 	// What the pages need from their start is there: their code and the WOFF2 fonts.
 	expect(all.some((p) => p.startsWith('/_app/immutable/nodes/'))).toBe(true);
 	expect(all.some((p) => p.endsWith('.woff2'))).toBe(true);
@@ -80,6 +85,9 @@ test('a place and a medium widget opened once open again without a network', asy
 	await page.goto(`/near#${place},25`);
 	await expect(verdict).toBeVisible({ timeout: 15_000 });
 	await expect.poll(() => kept(page, 'vigie-first-use-', BORDERS)).toBe(true);
+	// The borders of its area, and no others.
+	const all = await everythingKept(page);
+	expect(all.filter((p) => ALL_BORDERS.includes(p))).toEqual([BORDERS]);
 	await page.setViewportSize({ width: 300, height: 303 });
 	await page.goto(widget);
 	await expect(page.locator('.widget')).toHaveAttribute('data-ready', 'yes');

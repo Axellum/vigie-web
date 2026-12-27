@@ -10,7 +10,10 @@ import {
 	nearestChoice,
 	nightsOf,
 	rainHeight,
-	turningPoints
+	turningPoints,
+	curveFigures,
+	highOf,
+	lowOf
 } from './timeLoupe';
 import type { PointWeather } from './types';
 
@@ -178,5 +181,64 @@ describe('the curve of the days', () => {
 		expect(hour(paris[1][0])).toBeLessThan(17.1);
 		expect(nightsOf(78.2, 15.6, DAY0, DAY0 + 86_400)).toEqual([[DAY0, DAY0 + 86_400]]);
 		expect(nightsOf(-78, 166, DAY0, DAY0 + 86_400)).toEqual([]);
+	});
+});
+
+describe('one low a night and one high a day', () => {
+	const day = (over: object = {}) =>
+		({ date: '2026-12-08', tminC: 2, tmaxC: 9, ...over }) as PointWeather['daily'][number];
+	const hour = (h: number) => 1_796_680_800 + h * 3600;
+	// Cold at 23:00 (2°), colder at 3:00 (0.4°), 9° at 14:00: hours 1, 5 and 16 of the series.
+	const pts = [6, 2, 4.5, 4.5, 2, 0.4, 2, ...Array(9).fill(6), 9, 6].map((v, i) => ({ t: hour(i), v }));
+	const nightLow = { c: 0.4, t: hour(5), whole: true },
+		dayHigh = { c: 9, t: hour(16), whole: true };
+
+	// The midnight of the day is the hour 2 of the series, the one after it the hour 26.
+	const midnight = hour(2);
+	const values = (days: PointWeather['daily'], after = hour(0), of = pts) =>
+		curveFigures(of, days, [midnight, midnight + 86_400], after).map((f) => [of[f.i].v, f.top]);
+
+	it('writes a night once, where its two dips were both written', () => {
+		expect(values([day()]).map(([v]) => v)).toEqual([2, 4.5, 0.4, 9]);
+		expect(values([day({ nightLow, dayHigh })])).toEqual([
+			[0.4, false],
+			[9, true]
+		]);
+	});
+
+	it('never writes the temperature of now, nor what is left of a day under way', () => {
+		const now = hour(5);
+		expect(values([day({ nightLow, dayHigh })], now)).toEqual([[9, true]]);
+		expect(values([day({ dayHigh })], now)).toEqual([[9, true]]);
+	});
+
+	it('gives a day to come left without a figure those of its own hours', () => {
+		expect(values([day({ dayHigh })])).toEqual([
+			[0.4, false],
+			[9, true]
+		]);
+		expect(values([day({ nightLow })])).toEqual([
+			[0.4, false],
+			[9, true]
+		]);
+		// The low of 23:00 is before a curve that starts at midnight: the joint with the hours is not written, the next lowest is.
+		const joint = pts.slice(2).map((p, i) => ({ t: p.t, v: i ? p.v : -3 }));
+		expect(values([day({ nightLow: { ...nightLow, t: hour(1) }, dayHigh })], midnight, joint)).toEqual([
+			[0.4, false],
+			[9, true]
+		]);
+	});
+
+	it('writes once an hour that is both the low of the night and the high of the day', () => {
+		// A cold front: colder at each hour, 9:00 ends the night and starts the day.
+		const front = pts.map((p, i) => ({ t: p.t, v: 20 - i }));
+		const both = { c: 9, t: hour(11), whole: true };
+		expect(values([day({ nightLow: both, dayHigh: both })], hour(0), front)).toEqual([[9, true]]);
+	});
+
+	it('gives a day on its own the same figures, once its night and its day are whole', () => {
+		expect([lowOf(day({ nightLow, dayHigh })), highOf(day({ nightLow, dayHigh }))]).toEqual([0.4, 9]);
+		expect(lowOf(day({ nightLow: { ...nightLow, whole: false } }))).toBe(2);
+		expect([lowOf(day()), highOf(day())]).toEqual([2, 9]);
 	});
 });
