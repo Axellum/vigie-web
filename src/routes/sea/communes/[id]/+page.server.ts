@@ -1,5 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
-import { bestSurf, communeBeaches, communePath, seaPoint, turnsAround } from '#lib/sea/communes.js';
+import {
+	bestSurf,
+	communeBeaches,
+	communePath,
+	seaPoint,
+	siteExposure,
+	turnsAround
+} from '#lib/sea/communes.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import {
 	ApiError,
@@ -44,7 +51,7 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 	const { commune, sites, ports, attribution } = found.value;
 	if (params.id !== commune.id) redirect(308, communePath(commune.id) + url.search);
 
-	const open = sites.some((s) => s.beach?.exposure === 'open');
+	const open = sites.some((s) => siteExposure(s) === 'open');
 	const [now, tides, overview, brest] = await Promise.all([
 		within(settled(getTownsNow()), WAIT_MS),
 		open ? within(settled(getBeachTides()), WAIT_MS) : null,
