@@ -1,7 +1,7 @@
 // The page « Nos sources »: who gives what, where and how often, by subject. The exact credits their licences ask
 // for are below on the same page, from the API. `every` is only what the source or its documentation states.
 import { creditInLang } from '#lib/credits.js';
-import type { Lang } from '#lib/i18n.js';
+import { type Lang, inLang } from '#lib/i18n.js';
 import API_CREDITS from './apiCredits.json' with { type: 'json' };
 
 type Text = [fr: string, en: string];
@@ -357,16 +357,15 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 
 function everyText(every: Every | undefined, lang: Lang): string | null {
 	if (!every) return null;
-	const fr = lang === 'fr';
-	if (every === 'bulletin') return fr ? 'Au bulletin' : 'Each bulletin';
-	if (every === 'computed') return fr ? 'Calcul' : 'Computed';
+	if (every === 'bulletin') return inLang(lang, { fr: 'Au bulletin', en: 'Each bulletin' });
+	if (every === 'computed') return inLang(lang, { fr: 'Calcul', en: 'Computed' });
 	return 'min' in every ? `${every.min}\u00a0min` : `${every.h}\u00a0h`;
 }
 
 /** The sources by subject, in one language: a page carries only the words it shows. */
 export function sourceSubjects(lang: Lang): SourceSubject[] {
 	const say = (x: string | Text) =>
-		(typeof x === 'string' ? x : x[lang === 'fr' ? 0 : 1]).replace(/ ([:;?!])/g, '\u00a0$1');
+		(typeof x === 'string' ? x : inLang(lang, { fr: x[0], en: x[1] })).replace(/ ([:;?!])/g, '\u00a0$1');
 	return SUBJECTS.map((s) => ({
 		key: s.key,
 		title: say(s.title),

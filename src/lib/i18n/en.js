@@ -33,7 +33,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'theme.light': 'Light',
 	'theme.dark': 'Dark',
 	'theme.system': 'System',
-	'lang.switch': 'Français',
 	'level.RED': 'Red',
 	'level.ORANGE': 'Orange',
 	'level.YELLOW': 'Yellow',

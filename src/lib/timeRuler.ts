@@ -5,7 +5,8 @@
 // reads wide while reaching two weeks ahead. Pure: TimeRuler.svelte draws what these functions place, and mapMoment.svelte.ts
 // keeps the instant chosen.
 import { clockAt, shortDate, shortWeekday } from './format';
-import { t as tr, type Key, type Lang } from './i18n';
+import { t as tr, type Key, type Lang, inLang } from './i18n';
+import { LOCALE } from './langRules';
 
 export type RulerZoneKey = 'nowcast' | 'short' | 'hourly' | 'extended';
 
@@ -164,8 +165,6 @@ const parts = (t: number, offsetS: number) => {
 /** A clock time at the place: "23 h" or "23 h 05" in French, "23:00" in English. */
 export const clockTime = clockAt;
 
-const LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB' };
-
 const weekday = (lang: Lang, t: number, offsetS: number, style: 'long' | 'short') =>
 	style === 'short'
 		? shortWeekday(lang, parts(t, offsetS).date, 'UTC')
@@ -261,7 +260,7 @@ export function rulerTicks(
 	widthPx?: number
 ): RulerTick[] {
 	const anchor = rulerAnchor(now);
-	const dayMark = (d: number) => (lang === 'fr' ? `J+${d}` : `D+${d}`);
+	const dayMark = (d: number) => inLang(lang, { fr: 'J+{d}', en: 'D+{d}' }).replace('{d}', String(d));
 	const cands: { t: number; text: string }[] = [
 		{ t: anchor, text: tr(lang, 'ruler.tick.now') },
 		{ t: anchor + 3600, text: '+1 h' },

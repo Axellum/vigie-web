@@ -11,7 +11,7 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { translator } from '#lib/i18n.js';
-	import { langHref } from '#lib/langHref.js';
+	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
 	import SiteDock from '#lib/components/SiteDock.svelte';
@@ -19,7 +19,6 @@
 
 	let { data, children } = $props();
 	const tr = $derived(translator(data.lang));
-	const other = $derived(data.lang === 'fr' ? 'en' : 'fr');
 	const path = $derived(page.url.pathname);
 	// The pages that are a map in a frame fill the screen on a computer, without the footer: the home map and the sea map.
 	const isHome = $derived(path === '/');
@@ -78,14 +77,7 @@
 			</a>
 			<FavoritesRibbon lang={data.lang} />
 			<div class="tools">
-				<a
-					class="lang"
-					href={langHref(currentAddress(), other)}
-					rel="nofollow"
-					hreflang={other}
-					lang={other}
-					data-sveltekit-reload>{tr('lang.switch')}</a
-				>
+				<LangSwitch lang={data.lang} langs={data.langs} url={currentAddress()} look="lang" />
 				{#if data.accounts}
 					<a class="account" href="/me" aria-current={path.startsWith('/me') ? 'page' : undefined}
 						>{tr('nav.me')}</a
@@ -234,7 +226,6 @@
 		gap: 8px;
 		flex: none;
 	}
-	.lang,
 	.account {
 		font-size: 13px;
 		padding: 6px 8px;

@@ -3,7 +3,7 @@
 // puts it in words; a value the API did not give is left out, never guessed. Nothing here is for safety.
 import { compass } from '../surf';
 import { number } from '../format';
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
 
 export interface SeaBuoy {
 	id: string;
@@ -161,7 +161,7 @@ const TEXT = {
 export const BUOYS_TEXT = TEXT;
 
 export function buoysText(lang: Lang, key: string, vars: Record<string, string | number> = {}): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
