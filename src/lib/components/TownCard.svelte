@@ -10,6 +10,7 @@
 	// Assistant card, 2026-12-19, taken for the site: "Le masquer"). A beach has its sea over its weather (`BeachFacts`), a ski area
 	// the depth of its snow (`said`).
 	import { onMount } from 'svelte';
+	import { homeStyle } from '#lib/homeStyle.svelte.js';
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import BeachFacts from '#lib/components/BeachFacts.svelte';
 	import { droughtInBubble } from '#lib/drought.js';
@@ -243,7 +244,10 @@
 	}
 
 	let closeButton: HTMLButtonElement;
-	onMount(() => closeButton?.focus({ preventScroll: true }));
+	onMount(() => {
+		homeStyle.start();
+		closeButton?.focus({ preventScroll: true });
+	});
 </script>
 
 <section class="townCard" aria-label={tr('towns.cardOf', { name })} data-testid="town-card">
@@ -290,7 +294,7 @@
 		{/if}
 		{#if kind === 'beach'}<BeachFacts {lang} {lat} {lon} {weather} {turns} />{/if}
 		{#if data && drawsHome}
-			<div class="card"><HomeCard {name} {lang} {dark} {data} /></div>
+			<div class="card"><HomeCard {name} {lang} {dark} {data} style={homeStyle.value ?? 'sky'} /></div>
 			<StaleWarnings {lang} countries={staleWarnings} />
 		{:else if weather}
 			<div class="own" data-testid="town-card-own">

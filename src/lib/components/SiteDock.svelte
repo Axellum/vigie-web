@@ -1,6 +1,8 @@
 <script lang="ts">
-	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
+	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages
+	// and the style of the home page.
 	import { page } from '$app/state';
+	import HomeStyleChoice from './HomeStyleChoice.svelte';
 	import { currentAddress } from '#lib/address.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { parsePlace } from '#lib/near.js';
@@ -66,15 +68,19 @@
 			</svg>
 			<span>{tr('nav.more')}</span>
 		</summary>
-		<ul>
-			{#each menu as link (link.href)}
-				<li class:phone={link.phone}>
-					<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
-						>{tr(link.key)}</a
-					>
-				</li>
-			{/each}
-		</ul>
+		<!-- Focusable by a press on it, not by Tab: a press on a choice of it does not take the focus out of the menu, which closes it. -->
+		<div class="panel" tabindex="-1">
+			<ul>
+				{#each menu as link (link.href)}
+					<li class:phone={link.phone}>
+						<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
+							>{tr(link.key)}</a
+						>
+					</li>
+				{/each}
+			</ul>
+			<HomeStyleChoice {lang} />
+		</div>
 	</details>
 </nav>
 
@@ -151,14 +157,20 @@
 		color: var(--island-muted);
 	}
 	.more ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.panel {
 		position: absolute;
 		right: 0;
 		bottom: calc(100% + 12px);
 		z-index: 40;
-		min-width: 200px;
-		margin: 0;
+		width: 268px;
+		max-height: calc(100dvh - 110px);
+		overflow-y: auto;
+		outline: none;
 		padding: 6px;
-		list-style: none;
 		border-radius: var(--island-radius);
 		background: var(--island-bg-strong);
 		border: 1px solid var(--island-border-outer);
