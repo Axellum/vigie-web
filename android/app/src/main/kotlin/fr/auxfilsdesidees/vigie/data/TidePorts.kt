@@ -222,8 +222,14 @@ object TidePorts {
   /** A view without a port says the tide of the nearest, this near its middle. */
   private const val NEAR_KM = 150.0
 
-  /** The port nearest to a point. */
-  fun nearest(lat: Double, lon: Double): TidePort = ALL.minBy { Geo.km(lat, lon, it.lat, it.lon) }
+  /** Those that have a tide to show: Marseille has hardly any. */
+  private val TIDAL = ALL.filter { it.id != "marseille" }
+
+  private fun nearest(ports: List<TidePort>, lat: Double, lon: Double, within: Double): TidePort? =
+    ports.minBy { Geo.km(lat, lon, it.lat, it.lon) }.takeIf { Geo.km(lat, lon, it.lat, it.lon) <= within }
+
+  /** The port with a tide nearest to a point, no farther than [within] km. */
+  fun nearestTidal(lat: Double, lon: Double, within: Double): TidePort? = nearest(TIDAL, lat, lon, within)
 
   /**
    * The ports a view speaks of: those it has in it, or the nearest one along that coast, whose name is said with its tide. The ports,
@@ -234,8 +240,7 @@ object TidePorts {
     // The phone gives a view across the antimeridian as a west above its east: none of these ports is there.
     ALL.filter { it.lat in view.south..view.north && it.lon in view.west..view.east }.takeIf { it.isNotEmpty() }?.let { return it }
     if (view.east <= view.west) return emptyList()
-    val (lat, lon) = (view.south + view.north) / 2 to (view.west + view.east) / 2
-    return listOf(nearest(lat, lon)).filter { Geo.km(lat, lon, it.lat, it.lon) <= NEAR_KM }
+    return listOfNotNull(nearest(ALL, (view.south + view.north) / 2, (view.west + view.east) / 2, NEAR_KM))
   }
 
   /** The start of the day [days] days after that of [t], at midnight in [zone] (a day of a change of hour has 23 or 25 hours). */

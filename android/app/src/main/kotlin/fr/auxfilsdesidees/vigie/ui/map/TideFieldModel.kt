@@ -87,11 +87,16 @@ class TideFieldModel(
       get() = on && land
 
     /**
-     * Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. Not before the
-     * first of them are read, or known not to come: in the mountains the others would leave, and come back at once.
+     * Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. Not before there
+     * are some: in the mountains the others would leave, and come back at once.
      */
     val alone: Boolean
-      get() = on && !restored && !inland && (grid != null || failed || unavailable)
+      get() = on && !restored && !inland && grid != null
+
+    /** Inland, the coast the tides are to be seen at, latitude and longitude; null: none to go to. */
+    val coast: Pair<Double, Double>? by lazy {
+      if (!inland || grid == null || seen == null) null else TideField.coast(grid, (seen.south + seen.north) / 2, (seen.west + seen.east) / 2)
+    }
 
     /** The tides of the ports, near them only. */
     val portsNear: TidePortsData?
@@ -170,7 +175,11 @@ class TideFieldModel(
     if (on == _state.value.on) return
     pause()
     // The hour chosen, and the others shown for now, last as long as the tides stay on; the others asked back stay so.
-    _state.update { it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000) }
+    // Nor is the grid read last of another place, unless it is that of this one.
+    val known = _state.value.meta?.let { grids["${it.version}:$box"] }
+    _state.update {
+      it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = known, ready = false, land = false)
+    }
     if (on) sync()
   }
 
@@ -188,8 +197,14 @@ class TideFieldModel(
     _state.update { it.copy(restored = restored) }
   }
 
-  /** A layer of the map was turned on: all of them are back over the tides, for good, or for these only where none was held back. */
-  fun layerTurnedOn(trip: Boolean) = if (trip || _state.value.inland) showOthersForNow() else restoreOthers(true)
+  /**
+   * A layer of the map was turned on: all of them are back over the tides, for good, or for these only over a [trip]. Inland nothing was
+   * held back: nothing changes for the coast.
+   */
+  fun layerTurnedOn(trip: Boolean) {
+    if (_state.value.inland) return
+    if (trip) showOthersForNow() else restoreOthers(true)
+  }
 
   /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged. */
   fun showOthersForNow() {
@@ -334,7 +349,10 @@ class TideFieldModel(
     }
     _state.update { it.copy(ready = false) }
     if (key in inFlight) return
-    if (clock() - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) return
+    if (clock() - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) {
+      _state.update { it.copy(loading = false, failed = true, land = false) }
+      return
+    }
     inFlight += key
     _state.update { it.copy(loading = true) }
     scope.launch {

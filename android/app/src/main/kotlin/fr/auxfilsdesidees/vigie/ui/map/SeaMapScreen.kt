@@ -158,7 +158,6 @@ import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
-import fr.auxfilsdesidees.vigie.data.TideField
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
@@ -309,17 +308,14 @@ fun SeaMapScreen(
     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).padding(0.0, if (open) topPx else 0.0, 0.0, bottom).build()))
   }
 
-  /** For the tides, asked for where there is no sea: the nearest that has a tide, up to where their bar does not hide it. */
-  fun toTheCoast() {
+  /** For the tides, asked for where there is no sea: the coast found for them, up to where their bar does not hide it. */
+  fun toTheCoast(sea: Pair<Double, Double>) {
     val m = map ?: return
-    val at = m.cameraPosition.target ?: return
-    val grid = viewModel.tideField.state.value.grid
-    val (seaLat, seaLon) = grid?.let { TideField.nearestSea(it, at.latitude, at.longitude) } ?: TidePorts.nearest(at.latitude, at.longitude).let { it.lat to it.lon }
     val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
     val down = mapView.height / density.density * (0.5 - TIDES_AT)
-    val lat = TideFrame.unmercator(TideFrame.mercator(seaLat) - down / dpPerDegree)
+    val lat = TideFrame.unmercator(TideFrame.mercator(sea.first) - down / dpPerDegree)
     // Without the room a sheet closed since had been given.
-    val coast = CameraPosition.Builder().target(LatLng(lat, seaLon)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
+    val coast = CameraPosition.Builder().target(LatLng(lat, sea.second)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
     m.animateCamera(CameraUpdateFactory.newCameraPosition(coast), TIDES_BACK_MS)
   }
 
@@ -529,7 +525,7 @@ fun SeaMapScreen(
   val labelled = remember(marked, towns) { KeptPills.labelled(marked, towns) }
   LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
-  // layer turned on over a trip or inland, where nothing is held back: for these tides only.
+  // layer turned on over a trip, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
   var layersBefore by remember { mutableStateOf(chosenLayers to ui.activity) }
   LaunchedEffect(chosenLayers, ui.activity) {
@@ -657,11 +653,6 @@ fun SeaMapScreen(
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
   LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
-  // The hint of the long press is said once: read, it does not come back behind the menu, a sheet or a trip that is closed, nor on the
-  // next visit.
-  val hinted by rememberUpdatedState(pickHint && ui.style != null)
-  LaunchedEffect(menuOpen, sheet, routeState.active) { if (hinted && (menuOpen || sheet != null || routeState.active)) viewModel.pickHintDone() }
-  DisposableEffect(Unit) { onDispose { if (hinted) viewModel.pickHintDone() } }
 
   fun locate() {
     scope.launch {
@@ -852,7 +843,12 @@ fun SeaMapScreen(
           )
         }
       }
-      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
+      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) {
+        PickHint(viewModel::pickHintDone)
+        // Said once: shown, it does not come back behind the menu, a sheet or a trip that is closed, nor on the next visit. A phone only
+        // turned has it still.
+        DisposableEffect(Unit) { onDispose { if ((context as? Activity)?.isChangingConfigurations != true) viewModel.pickHintDone() } }
+      }
       // The foot of the search, where the towns' pills may begin.
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {

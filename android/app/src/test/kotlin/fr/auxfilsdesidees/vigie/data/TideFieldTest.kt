@@ -151,19 +151,29 @@ class TideFieldTest {
     assertTrue(TideField.seaIn(grid, null))
     assertTrue(TideField.seaIn(grid, GeoBox(170.0, 45.0, -170.0, 46.0)))
     assertTrue(TideField.seaIn(grid, GeoBox(100.0, 45.0, 101.0, 46.0)))
+  }
 
-    // The way to the coast: due west of a place inland, its nearest sea.
-    val (lat, lon) = TideField.nearestSea(grid, 45.0, 3.0)!!
-    assertEquals(45.0, lat, 0.26)
-    assertEquals(-1.75, lon, 1e-9)
-    val none = TideFieldGrid("v", 0, w, h, -10.0, 40.0, 10.0, 50.0, 0.005, ByteArray(w * h), ShortArray(0))
-    assertNull(TideField.nearestSea(none, 45.0, 3.0))
-    // A sea with hardly any tide, nearer in the east, is passed over; alone, it is still the coast.
-    val mask = ByteArray(w * h) { val x = -10 + (it % w) * 0.25; if (x < -1.5 || x > 5) 1 else 0 }
-    fun tides(west: Int, east: Int) = ShortArray(2 * w * h) { if (it >= w * h) 0 else if (-10 + (it % w) * 0.25 < 0) west.toShort() else east.toShort() }
-    fun sea(constants: ShortArray) = TideFieldGrid("v", 1, w, h, -10.0, 40.0, 10.0, 50.0, 0.005, mask, constants)
-    assertEquals(-1.75, TideField.nearestSea(sea(tides(200, 10)), 45.0, 3.0)!!.second, 1e-9)
-    assertEquals(5.25, TideField.nearestSea(sea(tides(10, 10)), 45.0, 3.0)!!.second, 1e-9)
+  @Test
+  fun `the way to the coast is the nearest one with a tide, in the grid or by a port`() {
+    // The box read inland in France: from Greenwich to 10° E, the Channel at its north-west, the Mediterranean at its south.
+    val (w, h) = 41 to 41
+    fun grid(channel: Int, med: Int): TideFieldGrid {
+      fun lat(i: Int) = 50 - (i / w) * 0.25
+      fun lon(i: Int) = (i % w) * 0.25
+      fun north(i: Int) = lat(i) >= 49.5 && lon(i) <= 1.5
+      fun south(i: Int) = lat(i) <= 43 && lon(i) >= 3.25
+      val mask = ByteArray(w * h) { if ((channel > 0 && north(it)) || (med > 0 && south(it))) 1 else 0 }
+      return TideFieldGrid("v", 1, w, h, 0.0, 40.0, 10.0, 50.0, 0.005, mask, ShortArray(2 * w * h) { if (it < w * h) (if (north(it)) channel else med).toShort() else 0 })
+    }
+    val france = grid(channel = 600, med = 10)
+    val biarritz = 43.5 to -1.55
+    assertEquals(biarritz, TideField.coast(france, 43.6, 1.44)) // Toulouse
+    assertEquals(biarritz, TideField.coast(france, 42.82, 0.32)) // Saint-Lary
+    assertEquals(46.15 to -1.2, TideField.coast(france, 45.83, 1.26)) // Limoges
+    assertEquals(49.5 to 1.5, TideField.coast(france, 47.32, 5.04)) // Dijon
+    // Far from the ports and from any tide, the sea of the grid; no sea at all, nowhere to go.
+    assertEquals(43.0 to 10.0, TideField.coast(grid(channel = 0, med = 10), 45.0, 30.0))
+    assertNull(TideField.coast(grid(channel = 0, med = 0), 39.74, -104.99))
   }
 
   private fun assertThrowsMsg(substring: String, block: () -> Unit) {

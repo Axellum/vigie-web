@@ -159,7 +159,7 @@ internal fun tideViewName(view: TideView): Int =
  * sideways), the colours, the hour with Play and a slider over two days, and what the tides hold back. [onMore] opens the page that
  * explains them. [folded], only the hour, Play and the slider are left, so that the foot of the map is seen: its handle is touched or
  * pulled, as the one of the sheets ([onFold]). With no sea on the map ([TideFieldModel.State.inland]), one line says it, with the way to
- * the coast ([onCoast]).
+ * the coast ([onCoast]) when there is one to go to.
  */
 @Composable
 internal fun TideBar(
@@ -170,16 +170,19 @@ internal fun TideBar(
   folded: Boolean,
   onFold: (Boolean) -> Unit,
   onMore: () -> Unit,
-  onCoast: () -> Unit,
+  onCoast: (Pair<Double, Double>) -> Unit,
   modifier: Modifier,
 ) {
   val shape = RoundedCornerShape(22.dp)
   if (tide.inland) {
+    val coast = tide.coast
     Text(
       buildAnnotatedString {
         append(stringResource(R.string.map_tides_inland))
-        append(" ")
-        withStyle(SpanStyle(color = VigieColors.Accent, fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.map_tides_coast)) }
+        if (coast != null) {
+          append(" ")
+          withStyle(SpanStyle(color = VigieColors.Accent, fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.map_tides_coast)) }
+        }
       },
       color = VigieColors.Text2,
       fontSize = 13.sp,
@@ -189,7 +192,7 @@ internal fun TideBar(
           .clip(shape)
           .background(VigieColors.Bar.copy(alpha = 0.97f))
           .border(1.dp, VigieColors.GlassBorder, shape)
-          .clickable(role = Role.Button, onClick = onCoast)
+          .then(if (coast != null) Modifier.clickable(role = Role.Button) { onCoast(coast) } else Modifier)
           .heightIn(min = 48.dp)
           .wrapContentHeight()
           .padding(horizontal = 14.dp, vertical = 8.dp),
