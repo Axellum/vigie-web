@@ -351,9 +351,13 @@ export function wholeDay(
 		? say.tr('day.dryAll')
 		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
 	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm)) {
-		const snows = !!given.snowfallCm && !SNOW.has(given.code ?? -1);
+		// Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
+		const snows = !!given.snowfallCm && (given.code ?? 0) < FALLS;
 		if (!snows && !known(given.code)) return null;
-		const mm = wetDay(given.rainMm) && !given.snowfallCm ? `, ${say.mm(Math.round(given.rainMm))}` : '';
+		const mm =
+			wetDay(given.rainMm) && !snows && !SNOW.has(given.code ?? -1)
+				? `, ${say.mm(Math.round(given.rainMm))}`
+				: '';
 		head = `${snows ? say.tr('day.snow') : say.sky(given.code!)}${mm}`;
 	}
 	if (wet.length) {

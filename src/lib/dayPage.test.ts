@@ -124,6 +124,10 @@ describe('a whole day in one sentence', () => {
 		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 3 })).toBe(
 			'Neige, de 7° à 12°, rafales à 95 km/h vers 15 h.'
 		);
+		// A trace of snow hides neither freezing rain nor rain.
+		const end = 'de 7° à 12°, rafales à 95 km/h vers 15 h.';
+		expect(said({ rainMm: 0.4, snowfallCm: 0.1, code: 66 })).toBe(`${skyLabel('fr', 66)}, ${end}`);
+		expect(said({ rainMm: 1.2, snowfallCm: 0.1, code: 61 })).toBe(`${skyLabel('fr', 61)}, 1 mm, ${end}`);
 		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
 			'Sec toute la journée, de 7° à 12°, rafales à 95 km/h vers 15 h.'
 		);
