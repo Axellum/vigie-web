@@ -458,6 +458,64 @@ class TideFieldModelTest {
   }
 
   @Test
+  fun `the map of the tides kept is drawn when what describes it cannot be read again`() = runTest {
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    runCurrent()
+    m.show(false)
+    metaStatus = 503
+    nowMs += TideField.META_REFRESH_MS + 1
+    m.show(true)
+    assertTrue(m.state.value.ready)
+    runCurrent()
+    assertTrue(m.state.value.ready)
+    assertTrue(m.state.value.alone)
+
+    // Another place meanwhile: its own grid is read, not the last one's word kept.
+    land = true
+    nowMs += TideField.RETRY_MS + 1
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    // No more map of the tides at all: that is said, not that there is no sea.
+    metaStatus = 404
+    nowMs += TideField.RETRY_MS + 1
+    m.sync()
+    runCurrent()
+    assertTrue(m.state.value.unavailable)
+    assertFalse(m.state.value.inland)
+  }
+
+  @Test
+  fun `the other layers stay where the tides could not be read, and one turned on then is for now`() = runTest {
+    land = true
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    // The activity changed inland: they still step back at the coast.
+    runCurrent()
+    m.showOthersForNow()
+    assertFalse(m.state.value.restored)
+    gridStatus = 503
+    m.move(GeoBox(1.0, 51.0, 1.4, 51.4))
+    runCurrent()
+    assertTrue(m.state.value.lost)
+    assertFalse(m.state.value.alone)
+    // Asked again a minute later, they do not leave meanwhile.
+    nowMs += TideField.RETRY_MS + 1
+    m.sync()
+    assertFalse(m.state.value.alone)
+    runCurrent()
+    assertFalse(m.state.value.alone)
+
+    m.layerTurnedOn(trip = false)
+    assertTrue(m.state.value.restored)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+  }
+
+  @Test
   fun `a layer turned on inland changes nothing for the coast, one over a trip nothing for the next tides`() = runTest {
     land = true
     val kept = Memory()

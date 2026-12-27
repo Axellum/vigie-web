@@ -88,10 +88,10 @@ class TideFieldModel(
 
     /**
      * Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. Not before there
-     * are some: in the mountains the others would leave, and come back at once.
+     * are some: in the mountains the others would leave, and come back at once. Nor where they could not be read.
      */
     val alone: Boolean
-      get() = on && !restored && !inland && grid != null
+      get() = on && !restored && !inland && grid != null && !lost
 
     /** Inland, the coast the tides are to be seen at, latitude and longitude; null: none to go to. */
     val coast: Pair<Double, Double>? by lazy {
@@ -175,10 +175,11 @@ class TideFieldModel(
     if (on == _state.value.on) return
     pause()
     // The hour chosen, and the others shown for now, last as long as the tides stay on; the others asked back stay so.
-    // Nor is the grid read last of another place, unless it is that of this one.
+    // Nor does the grid read last, unless it is that of the place shown now.
     val known = _state.value.meta?.let { grids["${it.version}:$box"] }
     _state.update {
-      it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = known, ready = false, land = false)
+      val fresh = it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = null, ready = false, land = false)
+      if (known != null) fresh.read(known) else fresh
     }
     if (on) sync()
   }
@@ -198,17 +199,17 @@ class TideFieldModel(
   }
 
   /**
-   * A layer of the map was turned on: all of them are back over the tides, for good, or for these only over a [trip]. Inland nothing was
-   * held back: nothing changes for the coast.
+   * A layer of the map was turned on: all of them are back over the tides, for good, or for these only over a [trip] or before there are
+   * tides to see, where none was held back. Inland, nothing changes for the coast.
    */
   fun layerTurnedOn(trip: Boolean) {
-    if (_state.value.inland) return
-    if (trip) showOthersForNow() else restoreOthers(true)
+    val s = _state.value
+    if (trip || s.grid == null || s.lost) showOthersForNow() else if (!s.inland) restoreOthers(true)
   }
 
-  /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged. */
+  /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged; inland they never left. */
   fun showOthersForNow() {
-    _state.update { if (it.on) it.copy(restored = true) else it }
+    _state.update { if (it.on && !it.inland) it.copy(restored = true) else it }
   }
 
   // ------------------------------------------------------------------------------------------------------------------ the time
@@ -303,12 +304,12 @@ class TideFieldModel(
     metaLoading = true
     metaAt = clock()
     metaFailed = false
-    _state.update { it.copy(loading = it.meta == null, failed = false, unavailable = false) }
+    _state.update { it.copy(loading = it.meta == null, failed = it.failed && it.meta != null, unavailable = false) }
     scope.launch {
       try {
         val meta = reader.tideFieldMeta()
         if (meta == null) {
-          _state.update { it.copy(meta = null, grid = null, ready = false, loading = false, unavailable = true) }
+          _state.update { it.copy(meta = null, grid = null, ready = false, loading = false, failed = false, unavailable = true, land = false) }
           return@launch
         }
         if (_state.value.meta?.version != meta.version) {
@@ -325,7 +326,9 @@ class TideFieldModel(
       } catch (_: Exception) {
         metaFailed = true
         // The last ones hold for days: the picture stays, and goes on with the clock.
-        _state.update { it.copy(loading = false, failed = it.meta == null) }
+        val last = _state.value.meta
+        _state.update { it.copy(loading = false, failed = it.failed || last == null) }
+        if (last != null && _state.value.on) box?.let { ensureGrid(last.version, it) }
       } finally {
         metaLoading = false
       }
