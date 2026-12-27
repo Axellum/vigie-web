@@ -287,10 +287,12 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 		await lift.click();
 		await expect.poll(async () => (await onTheMap(page))?.terrain, { timeout: 15_000 }).toBeNull();
 		await lift.click();
-		await expect.poll(() => onTheMap(page), { timeout: 30_000 }).toMatchObject({
-			terrain: 'ign-rge-alti-dem',
-			near: true
-		});
+		await expect
+			.poll(() => onTheMap(page), { timeout: 30_000 })
+			.toMatchObject({
+				terrain: 'ign-rge-alti-dem',
+				near: true
+			});
 	}
 
 	// Closed, the address is the map's again, and the relief lies flat.
