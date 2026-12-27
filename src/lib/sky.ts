@@ -137,6 +137,16 @@ function estimateFrom(v: unknown): AuroraEstimate | null {
 	};
 }
 
+/**
+ * Whether an aurora may be seen from the place in the coming night: from the level « possible » (20 % at the best hour, clouds
+ * included when they are known: `LEVELS` of the API). The pages which do not speak of the aurora say it only then: most places never
+ * have one, and « very unlikely » there every day is no news. An estimate that is missing, or of a night now over, says nothing either.
+ */
+export function auroraTonight(aurora: Aurora | null | undefined, now: number): boolean {
+	const e = aurora?.place?.estimate;
+	return (e?.level === 'possible' || e?.level === 'likely') && (e.nightEnd ?? 0) > now;
+}
+
 /** The answer of `/v1/sky/aurora`. */
 function messageId(x: Record<string, unknown>): string | null {
 	if (num(x.issued_utc) == null || str(x.message) == null) return null;

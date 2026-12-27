@@ -12,6 +12,7 @@
 	import type { LazyComponent } from '#lib/lazy.svelte.js';
 	import { placeRows, type AuroraState, type PlaceRow, type RowId } from '#lib/placeRows.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import { auroraTonight } from '#lib/sky.js';
 
 	let {
 		lang,
@@ -44,7 +45,9 @@
 			void auroraReads.read(at).then((read) => {
 				if (auroraKey !== key) return;
 				aurora = read;
-				if (read.status === 'ok') s.skyCredit = read.value.attribution ?? null;
+				// Credited where it is shown.
+				if (read.status === 'ok' && auroraTonight(read.value, s.now))
+					s.skyCredit = read.value.attribution ?? null;
 			});
 		});
 	});

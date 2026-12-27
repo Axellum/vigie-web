@@ -1556,7 +1556,6 @@ export default {
 	'row.failed': 'lecture en échec',
 	'row.someFailed': 'une partie des vigilances n’a pas pu être lue',
 	'row.stale': 'données plus anciennes que d’habitude',
-	'row.unavailable': 'indisponible',
 	'row.warningsNone': 'aucune',
 	'row.unplaced': 'dans le pays, sans zone précise',
 	'row.hazardsNone': 'aucun',

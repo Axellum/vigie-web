@@ -3564,7 +3564,6 @@ export default {
 	'too small': 'troppo piccola',
 	'too strong': 'troppo forte',
 	trade: 'commercio',
-	unavailable: 'non disponibile',
 	'unavailable for {types}': 'non disponibile per {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'sotto 10 km/h: 2; da terra (entro 45°) sotto 35 km/h: 2; parallelo alla costa sotto 20 km/h: 1; altrimenti: 0',
