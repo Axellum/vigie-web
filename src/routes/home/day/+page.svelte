@@ -14,7 +14,6 @@
 		addDays,
 		columnOf,
 		dateAt,
-		dayExtremes,
 		dayHref,
 		dayOfSun,
 		dayWind,
@@ -119,13 +118,12 @@
 	const band = $derived(
 		dates.map((d) => {
 			const given = w?.daily.find((x) => x.date === d);
-			const own = served && dayExtremes(served, d, now, offsetS);
 			return {
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
-				lo: own?.lo ?? given?.tminC ?? null,
-				hi: own?.hi ?? given?.tmaxC ?? null
+				lo: given?.tminC ?? null,
+				hi: given?.tmaxC ?? null
 			};
 		})
 	);
@@ -400,6 +398,7 @@
 					{P}
 					{cursor}
 					label={tr('day.strip')}
+					range={date > today ? { lo: day?.tminC ?? null, hi: day?.tmaxC ?? null } : null}
 					words={hourWords}
 					dayName={shortDay}
 					onpick={(i) => pick({ date, hour: hourAt(start, offsetS) + i })}

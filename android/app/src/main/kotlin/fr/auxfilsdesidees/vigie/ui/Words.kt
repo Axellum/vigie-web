@@ -514,9 +514,11 @@ object Words {
   /**
    * A whole day in one sentence, from the hours its frise draws ([hours], midnight to midnight): « Sec toute la journée, de 7° à
    * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
-   * after it. Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
+   * after it. Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part. The lowest
+   * and the highest are those of [day], said by every page: past three days the hours lie between steps of 3 hours, which miss the top
+   * of the day by a degree or two.
    */
-  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int): String? {
+  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int, day: fr.auxfilsdesidees.vigie.data.Day? = null): String? {
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
@@ -547,7 +549,9 @@ object Words {
         "$what $span${if (snow || total < 0.5) "" else ", ${mm(total)}"}"
       }
     val temps = h.map { it.tempC!! }
-    val range = Lang.pick("de ${degrees(temps.min())} à ${degrees(temps.max())}", "from ${degrees(temps.min())} to ${degrees(temps.max())}")
+    val lo = degrees(day?.tminC ?: temps.min())
+    val hi = degrees(day?.tmaxC ?: temps.max())
+    val range = Lang.pick("de $lo à $hi", "from $lo to $hi")
     // The strongest gust is one of the whole day, never of the hours known alone.
     val gust = h.takeIf { l -> l.all { it.gustKmh != null } }?.maxByOrNull { it.gustKmh!! }?.takeIf { it.gustKmh!! >= 50.0 }
     val wind =

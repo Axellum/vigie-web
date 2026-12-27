@@ -20,6 +20,7 @@
 		P,
 		cursor = null,
 		label,
+		range = null,
 		words,
 		dayName,
 		onpick,
@@ -33,6 +34,8 @@
 		P: BoardPalette;
 		cursor?: number | null;
 		label: string;
+		/** The lowest and highest of the day drawn, written at the ends of its curve: past three days the hours miss them (`wholeDay`). */
+		range?: { lo: number | null; hi: number | null } | null;
 		/** What an hour says, read aloud. */
 		words: (i: number) => string;
 		/** The short name of a day (« Mer 23 »), written where the strip goes past midnight. */
@@ -147,9 +150,10 @@
 			<path class="curve" d={curve} stroke="url(#strip-t-{start})" />
 		{/if}
 		{#if temps.length > 1}
-			{#each hi > lo ? [{ i: iHi, c: hi, dy: -9 }, { i: iLo, c: lo, dy: 18 }] : [{ i: iHi, c: hi, dy: -9 }] as m (m.dy)}
-				<text class="temp" x={inside(x(m.i))} y={y(m.c) + m.dy} fill={tempTone(theme, m.c, 'column')}
-					>{f.deg(m.c)}°</text
+			{@const top = { i: iHi, c: hi, dy: -9, said: range?.hi ?? hi }}
+			{#each hi > lo ? [top, { i: iLo, c: lo, dy: 18, said: range?.lo ?? lo }] : [top] as m (m.dy)}
+				<text class="temp" x={inside(x(m.i))} y={y(m.c) + m.dy} fill={tempTone(theme, m.said, 'column')}
+					>{f.deg(m.said)}°</text
 				>
 			{/each}
 		{/if}

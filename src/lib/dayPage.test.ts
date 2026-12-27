@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	columnOf,
-	dayExtremes,
 	dayHref,
 	dayOfSun,
 	daySentence,
@@ -91,15 +90,17 @@ describe('a whole day in one sentence', () => {
 		const hours = day({}, 3, [2, 62]).map((h, i) => (i > 14 ? { ...h, gustKmh: null } : h));
 		expect(flat(wholeDay(hours, say))).toBe('Sec toute la journée, de 7° à 12°.');
 	});
-	it('falls back on the sky of the day with the figures of its curve, never two temperatures for one day', () => {
-		const w = point({ daily: [daily('2026-11-23', { tminC: 1, tmaxC: 30 })] });
+	it("says the day's own lowest and highest, which every page says, not those of its hours", () => {
+		// Dax, Thursday 31 December 2026 read on the 27th: 10.3 °C at most, 9.6 °C at the steps of 3 hours the hours come from.
+		const given = daily('2026-11-23', { tminC: 6.5, tmaxC: 10.3 });
+		const steps = day().map((h, i) => ({ ...h, tempC: i === 15 ? 9.6 : 6.6 }));
+		expect(flat(wholeDay(steps, say, given))).toBe('Sec toute la journée, de 7° à 10°.');
+		const w = point({ daily: [daily('2026-11-23', { tminC: 5.4, tmaxC: 13.6 })] });
+		expect(flat(sentenceOf(w, '2026-11-23', day(), midnight - 3600, say))).toBe(
+			'Sec toute la journée, de 5° à 14°.'
+		);
 		const dry = day().map((h) => ({ ...h, mm: null }));
-		expect(flat(sentenceOf(w, '2026-11-23', dry, midnight - 86_400, say))).toBe(
-			'Couvert, de 7° à 12°, 4 mm.'
-		);
-		expect(flat(sentenceOf(w, '2026-11-23', [null], midnight - 86_400, say))).toBe(
-			'Couvert, de 1° à 30°, 4 mm.'
-		);
+		expect(flat(sentenceOf(w, '2026-11-23', dry, midnight - 3600, say))).toBe('Couvert, de 5° à 14°, 4 mm.');
 	});
 	it('falls back on the figures of the day', () => {
 		expect(flat(daySentence(daily('2026-11-23'), say))).toBe('Couvert, de 7° à 12°, 4 mm.');
@@ -173,8 +174,6 @@ describe('the days and the hours of a page', () => {
 		});
 		expect(served.get(t)?.isDay).toBe(false);
 		expect(stripHours(served, t).every(Boolean)).toBe(true);
-		expect(dayExtremes(served, '2026-11-24', now, off)).toEqual({ lo: 8, hi: 8 });
-		expect(dayExtremes(served, '2026-11-25', now, off)).toBeNull();
 	});
 
 	it('says the wind of the day only when an hour lacks its own, never under an hour', () => {

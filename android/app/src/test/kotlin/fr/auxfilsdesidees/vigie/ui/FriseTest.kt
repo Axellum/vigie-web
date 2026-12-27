@@ -94,16 +94,6 @@ class FriseTest {
   }
 
   @Test
-  fun `the band says the figures of the curve where the day is whole`() {
-    val p = VigieParser.point(fixture("point_paris_temp_hourly.json"))
-    val byHour = Frise.hourly(p)
-    val temps = Frise.window(Frise.start(20_800L, p.serverUtc, p.utcOffsetS), p, null).map { it.weather!!.tempC!! }
-    assertEquals(temps.min() to temps.max(), Frise.extremes(20_800L, byHour, p.serverUtc, p.utcOffsetS))
-    assertNull(Frise.extremes(20_798L, byHour, p.serverUtc, p.utcOffsetS)) // today, begun
-    assertNull(Frise.extremes(20_812L, byHour, p.serverUtc, p.utcOffsetS)) // served in part
-  }
-
-  @Test
   fun `the hours of a place at half past are found`() {
     // Delhi, UTC+5:30: the API serves its hours at half past in UTC, round at the place.
     val p = VigieParser.point(fixture("point_delhi_half_hour.json"))

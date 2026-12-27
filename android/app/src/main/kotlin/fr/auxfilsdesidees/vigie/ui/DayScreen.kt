@@ -159,13 +159,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   val byHour = remember(p) { Frise.hourly(p) }
   val hours = remember(byHour, spot, start) { Frise.window(start, byHour, spot) }
   val c = ((cursor - start) / 3600).toInt()
-  val daily =
-    remember(p, friseNow.key) {
-      p.days.mapNotNull { d ->
-        val key = HomeBoard.dayOf(d.date) ?: return@mapNotNull null
-        key to (Frise.extremes(key, byHour, now, off)?.let { (lo, hi) -> d.copy(tminC = lo, tmaxC = hi) } ?: d)
-      }.toMap()
-    }
+  val daily = remember(p) { p.days.mapNotNull { d -> HomeBoard.dayOf(d.date)?.let { it to d } }.toMap() }
 
   val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
   val stale = Vigil.isStale(snap, vigilNow, state.error != null)
@@ -182,7 +176,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   DayBand(days, shown, today, daily, goTo)
   val sentence =
     if (shown == today) PageWords.nextHours(p, now) ?: daily[shown]?.let(Words::daySentence)
-    else Words.wholeDay(hours.map { it.weather }, off) ?: daily[shown]?.let(Words::daySentence)
+    else Words.wholeDay(hours.map { it.weather }, off, daily[shown]) ?: daily[shown]?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(shown - 1) }, { goTo(shown + 1) }))
 
   // No spot followed at the place: the rows of the sea (tide, coast, activities) would only say « non lue », so they go; they go too
@@ -198,7 +192,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
   if (hasWeather || seaRows || warningRows > 0 || shown == today)
     Pinned({ if (hasWeather || warningRows > 0) Readout(hours[c], Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it) }) {
-      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label) {
+      FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label, day = daily[shown].takeIf { shown != today }) {
         onChoose(shown, start + it * 3600L)
       }
     }

@@ -164,21 +164,6 @@ export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < 0.05
 export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
 
-/**
- * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws, so that the
- * band of the days never says another figure; null else (today, the last days), where the figures of `daily` stand.
- */
-export function dayExtremes(
-	served: Map<number, DayHour>,
-	date: string,
-	now: number,
-	offsetS: number
-): { lo: number; hi: number } | null {
-	if (date <= dateAt(now, offsetS)) return null;
-	const temps = stripHours(served, dayStart(date, offsetS)).map((h) => h?.tempC ?? null);
-	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
-}
-
 /** The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. */
 export function dayWind(
 	day: PointWeather['daily'][number] | undefined,
@@ -237,8 +222,16 @@ export function next12Hours(hours: (DayHour | null)[], say: Say): string | null 
 	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
 }
 
-/** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
-export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
+/**
+ * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Its lowest and
+ * highest are those of `given`, the day's own, said by every page: past three days the hours lie between steps of 3 hours, which miss
+ * the top of the day by a degree or two.
+ */
+export function wholeDay(
+	hours: (DayHour | null)[],
+	say: Say,
+	given?: PointWeather['daily'][number]
+): string | null {
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
@@ -263,7 +256,9 @@ export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
 		}${snow || total < 0.5 ? '' : `, ${say.mm(total)}`}`;
 	}
 	const temps = h.map((x) => x.tempC!);
-	const range = say.tr('day.range', { lo: say.deg(Math.min(...temps)), hi: say.deg(Math.max(...temps)) });
+	const lo = given?.tminC ?? Math.min(...temps),
+		hi = given?.tmaxC ?? Math.max(...temps);
+	const range = say.tr('day.range', { lo: say.deg(lo), hi: say.deg(hi) });
 	// The strongest gust is one of the whole day, never of the hours known alone.
 	const top = h.every((x) => known(x.gustKmh)) ? h.reduce((a, x) => (x.gustKmh! > a.gustKmh! ? x : a)) : null;
 	const gust =
@@ -290,16 +285,7 @@ export function sentenceOf(
 ): string | null {
 	const today = date <= dateAt(now, w.utcOffsetS ?? 0);
 	const given = w.daily.find((d) => d.date === date);
-	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
-	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
-	const whole = temps.length > 0 && temps.every(known);
-	return (
-		(today ? next12Hours(hours, say) : wholeDay(hours, say)) ??
-		daySentence(
-			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
-			say
-		)
-	);
+	return (today ? next12Hours(hours, say) : wholeDay(hours, say, given)) ?? daySentence(given, say);
 }
 
 // --- the address ---------------------------------------------------------------------------------------------------------------------

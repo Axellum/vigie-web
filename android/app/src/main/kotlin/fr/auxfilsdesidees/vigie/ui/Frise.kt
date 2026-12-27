@@ -116,17 +116,6 @@ object Frise {
     }
   }
 
-  /**
-   * The lowest and the highest of [day], midnight to midnight, when each of its hours is served: what the curve of its frise draws, so
-   * that the band over it never says another figure; null else (today, the last days), where the figures of `daily` stand.
-   */
-  fun extremes(day: Long, weather: Map<Long, HourWeather>, nowUtc: Long, offsetS: Int): Pair<Double, Double>? {
-    if (day <= dayKey(nowUtc, offsetS)) return null
-    val start = start(day, nowUtc, offsetS)
-    val temps = (0 until HOURS).map { weather[start + it * 3600L]?.tempC ?: return null }
-    return temps.min() to temps.max()
-  }
-
   /** Whether each of [hours] has its wind and its gust: else the wind of the day is said too, or a stronger one would be kept silent. */
   fun windWhole(hours: List<FriseHour>): Boolean = hours.all { it.weather?.windKmh != null && it.weather.gustKmh != null }
 

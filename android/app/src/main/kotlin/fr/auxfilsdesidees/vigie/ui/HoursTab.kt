@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -143,7 +144,8 @@ private fun PointerInputScope.hourAt(x: Float): Int {
 /**
  * The frise of [hours], a card of 24 columns: sky, temperature, rain, wind, the official warnings of the place, then the sea of the
  * followed spot. The cursor follows the finger; a screen reader moves it by its steps ([label], what it says of the hour). [dayWind]:
- * the line written in the row of the wind on a day too far to have it hour by hour.
+ * the line written in the row of the wind on a day too far to have it hour by hour. [day]: the day drawn, whose lowest and highest are
+ * written at the ends of the curve ([Words.wholeDay]); null for today, whose frise goes past midnight.
  */
 @Composable
 internal fun FriseCard(
@@ -156,6 +158,7 @@ internal fun FriseCard(
   offsetS: Int,
   dayWind: String?,
   label: String,
+  day: Day? = null,
   onCursor: (Int) -> Unit,
 ) {
   val hasWeather = hours.any { it.weather != null }
@@ -221,7 +224,7 @@ internal fun FriseCard(
     val measurer = rememberTextMeasurer(cacheSize = 48)
     Spacer(
       Modifier.matchParentSize().drawBehind {
-        drawFriseReading(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, measurer, words, dayWind, pal)
+        drawFriseReading(FriseGeometry(hours, density, size.width, shift, vb, sea), hours, cursor, today, spot, seaRows, report, lanes, offsetS, hasWeather, measurer, words, dayWind, pal, day)
       }
     )
   }
@@ -474,6 +477,7 @@ private fun DrawScope.drawFriseReading(
   w: FriseWords,
   dayWind: String?,
   pal: BoardPalette,
+  day: Day?,
 ) {
   val accent = pal.accent
   val k = density
@@ -505,8 +509,10 @@ private fun DrawScope.drawFriseReading(
     g.temperatures(hours)?.let { (temps, pts) ->
       val jMax = temps.indices.maxBy { temps[it].second }
       val jMin = temps.indices.minBy { temps[it].second }
-      text(measurer, Words.degrees(temps[jMax].second), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(temps[jMax].second), Anchor.Middle, avoid = xc)
-      if (jMin != jMax) text(measurer, Words.degrees(temps[jMin].second), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(temps[jMin].second), Anchor.Middle, avoid = xc)
+      val hi = day?.tmaxC ?: temps[jMax].second
+      val lo = day?.tminC ?: temps[jMin].second
+      text(measurer, Words.degrees(hi), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(hi), Anchor.Middle, avoid = xc)
+      if (jMin != jMax) text(measurer, Words.degrees(lo), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(lo), Anchor.Middle, avoid = xc)
     }
     val gusts = hours.mapIndexedNotNull { i, h -> h.weather?.gustKmh?.let { i to it } }
     if (gusts.isNotEmpty()) {

@@ -162,6 +162,13 @@ class WordsTest {
     (0 until 24).map { i -> HourWeather(midnight + i * 3600, 7.0 + i % 6, rain[i] ?: 0.0, 10.0, if (gust?.first == i) gust.second else 20.0, 0.0, if (i in rain) code else 3, true) }
 
   @Test
+  fun `a whole day says its own lowest and highest, which every page says`() {
+    // Its hours lie between steps of 3 hours past three days, and miss the top of the day.
+    val given = fr.auxfilsdesidees.vigie.data.VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_paris_temp_hourly.json")).readText()).days[3].copy(tminC = 5.4, tmaxC = 13.6)
+    assertEquals("Sec toute la journée, de 5° à 14°.", Words.wholeDay(day(), off, given))
+  }
+
+  @Test
   fun `a whole day in one sentence, from its hours`() {
     assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off))
     assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off))
