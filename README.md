@@ -66,16 +66,18 @@ variables, listed in [`docs/configuration.md`](docs/configuration.md).
 
 ## Licence, data and credits
 
-The code of the site and of the Android app is free software under the
+The code written for the site and the Android app is free software under the
 [GNU Affero General Public License, version 3 or later](LICENSE), with a
-[permission for Google's libraries](android/ADDITIONAL-PERMISSION.md) in the app. One file is apart: the copy of the Home
+[permission for Google's libraries](android/ADDITIONAL-PERMISSION.md) in the app. The copy of the Home
 Assistant card in `static/ha-card/` stays under the [MIT licence](LICENSES/MIT.txt), as in
-[vigie-api](https://github.com/Axellum/vigie-api). In short (the text of the licence is what counts):
+[vigie-api](https://github.com/Axellum/vigie-api). What others made keeps its own licence: the libraries, the fonts, the
+[base maps the app carries](android/app/src/main/assets/map/README.md) and the Gradle wrapper. In short
+(the text of the licence is what counts):
 
 - use it, change it and run it for yourself as you like;
 - if you pass it on, or let others use a version you changed over a network, offer them its source under the same licence;
 - what was published under the MIT licence before this change stays under it;
-- the licence covers the code, not the name Vigie or its logo: please give a changed version another name.
+- the licence gives no right to use the name Vigie or its logo as your own brand: please give a changed version another name.
 
 Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
 

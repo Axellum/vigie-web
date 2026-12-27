@@ -14,4 +14,4 @@ is that permission, in the words the Free Software Foundation proposes
 > Program grant you additional permission to convey the resulting work.
 
 It covers the code of the app and nothing else: the libraries stay under Google's own terms. You may leave this permission out
-of a version you changed.
+of any copy you pass on.

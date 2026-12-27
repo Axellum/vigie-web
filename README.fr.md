@@ -71,17 +71,20 @@ d'environnement, listées dans [`docs/configuration.fr.md`](docs/configuration.f
 
 ## Licence, données et crédits
 
-Le code du site et de l'appli Android est un logiciel libre sous
+Le code écrit pour le site et l'appli Android est un logiciel libre sous
 [licence GNU Affero GPL, version 3 ou suivante](LICENSE) (texte en anglais), avec une
-[permission pour les bibliothèques de Google](android/ADDITIONAL-PERMISSION.md) dans l'appli. Un fichier est à part : la copie
-de la carte Home Assistant dans `static/ha-card/` reste sous [licence MIT](LICENSES/MIT.txt), comme dans
-[vigie-api](https://github.com/Axellum/vigie-api). En bref (c'est le texte de la licence qui compte) :
+[permission pour les bibliothèques de Google](android/ADDITIONAL-PERMISSION.md) dans l'appli. La copie de la
+carte Home Assistant dans `static/ha-card/` reste sous [licence MIT](LICENSES/MIT.txt), comme dans
+[vigie-api](https://github.com/Axellum/vigie-api). Ce que d'autres ont fait garde sa licence : les bibliothèques, les polices,
+les [fonds de carte embarqués dans l'appli](android/app/src/main/assets/map/README.md) et le lanceur Gradle. En bref
+(c'est le texte de la licence qui compte) :
 
 - utilisez-le, modifiez-le et faites-le tourner pour vous comme vous voulez ;
 - si vous le transmettez, ou si vous ouvrez à d'autres, par le réseau, une version que vous avez modifiée, proposez-leur son
   code source sous la même licence ;
 - ce qui a été publié sous licence MIT avant ce changement le reste ;
-- la licence couvre le code, pas le nom Vigie ni son logo : merci de donner un autre nom à une version modifiée.
+- la licence ne donne pas le droit de prendre le nom Vigie ou son logo comme marque : merci de donner un autre nom à une
+  version modifiée.
 
 Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
 
