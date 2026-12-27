@@ -67,6 +67,7 @@
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
+	import type { Camera } from '#lib/freshVersion.js';
 	import { compass } from '#lib/surf.js';
 	import {
 		badgeRadius,
@@ -96,6 +97,8 @@
 		countries?: FeatureCollection | null;
 		selected?: Selection | null;
 		frame?: Box | null;
+		/** Where the map looks at its start, instead of its frame: where it looked before the page renewed itself. */
+		start?: Camera | null;
 		globe?: boolean;
 		label?: string;
 		/** The forecast of the selected hazard: a storm's cone, track, positions and coastal warnings, a tsunami's
@@ -214,6 +217,7 @@
 		countries = null,
 		selected = null,
 		frame = null,
+		start = null,
 		globe = false,
 		label,
 		place = null,
@@ -2112,6 +2116,13 @@
 		return map != null;
 	}
 
+	/** Where the map looks now; null before it is made. */
+	export function camera(): Camera | null {
+		if (!map) return null;
+		const { lng, lat } = map.getCenter();
+		return { lon: lng, lat, zoom: map.getZoom() };
+	}
+
 	/** Frames a box (with a margin) or a point. */
 	export function show(target: Box | [number, number], maxZoom = 7) {
 		if (!map) return;
@@ -2160,8 +2171,12 @@
 		if (typeof base !== 'string' || w <= 60 || h <= 60) return;
 		// The view the map starts on (below): the frame given, or the world.
 		const first = frame ?? given;
-		const camera = first ? cameraForBox(first, w, h, 30, 7) : cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
-		const placed = camera && previewFor(camera, w, h);
+		const looks = start
+			? cameraAt([start.lon, start.lat], start.zoom, h)
+			: first
+				? cameraForBox(first, w, h, 30, 7)
+				: cameraAt([12, 25], w < 700 ? 0.6 : 1.4, h);
+		const placed = looks && previewFor(looks, w, h);
 		if (!placed) return;
 		preview = {
 			src: `${base}/preview/${theme()}-${placed.key}.webp`,
@@ -2238,7 +2253,10 @@
 				map.touchZoomRotate.disableRotation();
 				map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
 				const first = frame ?? given;
-				if (first) {
+				if (start) {
+					map.jumpTo({ center: [start.lon, start.lat], zoom: start.zoom });
+					if (first) lastFrame = first.join(',');
+				} else if (first) {
 					const fit = () =>
 						map?.fitBounds(
 							[
