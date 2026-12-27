@@ -83,7 +83,7 @@ const filesOf = (chunk: BuiltChunk) => [chunk.file, ...(chunk.css ?? []), ...(ch
  * The files of the client build the worker keeps at their first use rather than at its install (`/`-rooted paths, as it
  * compares them): those no entry of the build (the start of the app, the code of each page) reaches by its static imports,
  * only by an `import()`, unless their module is one of `installed`. Today the detailed borders of the countries (0.2 MB
- * brotli, 2026-12-18), which only a place needs; a component split from a page later with an `import()` is kept when first
+ * brotli, 2026-12-18) and those of each area (borderAreas.ts), which only a place needs; a component split from a page later with an `import()` is kept when first
  * shown in the same way, with no change here.
  */
 export function builtOnFirstUse(

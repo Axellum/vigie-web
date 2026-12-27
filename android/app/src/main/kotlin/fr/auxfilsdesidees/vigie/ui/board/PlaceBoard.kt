@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.ClimateRecord
 import fr.auxfilsdesidees.vigie.data.CloudOdds
+import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.Eclipse
 import fr.auxfilsdesidees.vigie.data.EclipseContact
 import fr.auxfilsdesidees.vigie.data.EclipseFrame
@@ -50,14 +51,27 @@ internal object PlaceBoard {
   fun available(p: PointNow): Boolean = DetailsBoard.inFrance(p)
 
   /** The views that have something to show, in their order; an eclipse over at the place is gone. [days]: today can be set against yesterday. */
-  fun views(normals: ClimateNormals?, water: WaterLevels?, risks: PlaceRisks?, sargassum: SargassumGases?, eclipse: Eclipse?, now: Long, days: Boolean = false): List<View> =
+  fun views(
+    normals: ClimateNormals?,
+    water: WaterLevels?,
+    risks: PlaceRisks?,
+    sargassum: SargassumGases?,
+    eclipse: Eclipse?,
+    now: Long,
+    drought: Drought? = null,
+    days: Boolean = false,
+  ): List<View> =
     listOfNotNull(
       View.Analysis.takeIf { normals != null || days },
-      View.Water.takeIf { water != null },
+      View.Water.takeIf { water != null || droughtUnread(drought) },
       View.Risks.takeIf { risks != null },
       View.Sargassum.takeIf { sargassum != null },
       View.Eclipse.takeIf { eclipse != null && eclipse.endUtc > now },
     )
+
+  /** Nothing of the place was read yet: a view that needs none of the reads must not pass for the whole answer. */
+  fun stillToRead(waiting: Boolean, normals: ClimateNormals?, water: WaterLevels?, risks: PlaceRisks?, sargassum: SargassumGases?): Boolean =
+    waiting && normals == null && water == null && risks == null && sargassum == null
 
   // ------------------------------------------------------------------------------------------------------------ words
 
@@ -335,7 +349,25 @@ internal object PlaceBoard {
   /** The groundwater: its words for the season and their tone, its depth, where it stands (0 to 1) and its line of notes. */
   data class Well(val words: String, val tone: String?, val depth: String?, val share: Double?, val gauge: Boolean, val note: String)
 
-  data class WaterPage(val river: River?, val well: Well?, val credit: String)
+  /** [droughtUnknown]: VigiEau could not be read for the place, which is said rather than left to look like "no restriction". */
+  data class WaterPage(val river: River?, val well: Well?, val credit: String, val droughtUnknown: Boolean = false)
+
+  /** The API says `unavailable`: VigiEau did not answer, or did not publish every kind of water. A null block is a place it does not cover. */
+  fun droughtUnread(d: Drought?): Boolean = d?.status == "unavailable"
+
+  fun droughtTitle(): String = Lang.pick("Sécheresse", "Drought")
+
+  fun droughtUnknownWord(): String = Lang.pick("Inconnue", "Not known")
+
+  fun droughtUnknownWhy(): String =
+    Lang.pick(
+      "VigiEau n’a pas répondu, ou n’a pas tout publié pour ce lieu. Des restrictions d’eau sont possibles.",
+      "VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.",
+    )
+
+  fun droughtLinkLabel(): String = Lang.pick("Vérifier sur VigiEau", "Check on VigiEau")
+
+  const val VIGIEAU_URL = "https://vigieau.gouv.fr"
 
   /** A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash: the river and the town. */
   fun riverName(s: String?): String = (s ?: "").replace(Regex("""\s*\[[^\]]*\]"""), "").replace(Regex("""\s+-\s+.*$"""), "").trim()
@@ -364,9 +396,11 @@ internal object PlaceBoard {
   /**
    * The Water view (the card's `riverBlock` and `wellBlock`): the station nearest the place that measures a flow, its 48 hours,
    * its flow against its month and the flood warning of the place (Vigicrues, from [vigilances]: said only when they were read),
-   * then the other stations near it (the app's own), then the groundwater.
+   * then the other stations near it (the app's own), then the groundwater, then a [drought] VigiEau could not be read for.
    */
-  fun water(wl: WaterLevels, vigilances: Vigilances?, now: Long, offsetS: Int): WaterPage {
+  fun water(levels: WaterLevels?, vigilances: Vigilances?, now: Long, offsetS: Int, drought: Drought? = null): WaterPage {
+    val unread = droughtUnread(drought)
+    val wl = levels ?: return WaterPage(null, null, "", unread)
     val r = wl.rivers.firstOrNull { it.code == wl.mainCode } ?: wl.rivers.firstOrNull()
     val river = r?.let { st ->
       val series = if (wl.mainCode == st.code) wl.series else emptyList()
@@ -442,7 +476,7 @@ internal object PlaceBoard {
       )
     }
     val names = listOfNotNull("Vigicrues".takeIf { vigilances != null && riversKnown(vigilances) }, "Hub'Eau (OFB, BRGM)")
-    return WaterPage(river, well, Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie"))
+    return WaterPage(river, well, Lang.pick("Données${NBSP}: ${names.joinToString(", ")} · relayées par Vigie", "Data: ${names.joinToString(", ")} · relayed by Vigie"), unread)
   }
 
   /** Vigicrues was read, or a warning of it is known: its silence is told only when it was read. */

@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"description": "Website for the Vigie API: world hazards and official weather warnings on maps.",
-	"license": "MIT",
+	"license": "AGPL-3.0-or-later",
 	"engines": {
 		"node": ">=22.17"
 	},

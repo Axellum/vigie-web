@@ -1,10 +1,4 @@
 <script lang="ts" module>
-	/** A place the visitor keeps, drawn on the map as a pin with its name. */
-	export interface KeptPin {
-		lat: number;
-		lon: number;
-		name: string;
-	}
 	export type Selection =
 		| { kind: 'hazard'; id: string }
 		| { kind: 'zone'; key: string }
@@ -69,6 +63,7 @@
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
+	import type { KeptPlace } from '#lib/keptPlaces.js';
 	import { TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
@@ -205,10 +200,10 @@
 		 * of Home Assistant (ADR 0081 of vigie-api); the map's own zoom on a double click is then off.
 		 */
 		onhold?: (place: Place) => void;
-		/** The places the visitor keeps, drawn as a pin with their name and no figure; null: none. */
-		kept?: KeptPin[] | null;
+		/** The places the visitor keeps: a pill among the towns' with a star, else a pin with their name and no figure; null: none. */
+		kept?: KeptPlace[] | null;
 		/** A kept place's pin was clicked. */
-		onkeptpick?: (pin: KeptPin) => void;
+		onkeptpick?: (pin: KeptPlace) => void;
 	}
 
 	let {
@@ -1989,13 +1984,22 @@
 		showSargassum();
 	}
 
-	// The places the visitor keeps: a pin and its name, no figure (the weather is asked when one is opened, not for every pin).
+	// The places the visitor keeps, where they have no pill among the towns' (`TownMarkers`, which gives them their weather): the
+	// "Weather" layer is off, or the map is too far for it. A pin and its name then, without a figure.
 	let keptMarkers: Marker[] = [];
-	function syncKept() {
+	let pinned = '';
+	function syncKept(anew = false) {
+		const drawn = new Set(
+			(towns ?? []).flatMap((t) => (t.own && townMarkers?.kept.has(t.id) ? [`${t.lat},${t.lon}`] : []))
+		);
+		const pins = (kept ?? []).filter((p) => !drawn.has(`${p.lat},${p.lon}`));
+		const now = JSON.stringify(pins);
+		if (!anew && now === pinned) return;
+		pinned = now;
 		for (const m of keptMarkers) m.remove();
 		keptMarkers = [];
-		if (!map || !ml || !kept) return;
-		for (const p of kept) {
+		if (!map || !ml) return;
+		for (const p of pins) {
 			const el = document.createElement('button');
 			el.type = 'button';
 			el.className = 'vigie-kept';
@@ -2032,9 +2036,10 @@
 			return [box[0] + x - 8, box[1] + y, box[2] + x + 8, box[3] + y];
 		});
 		townMarkers?.draw(towns, lang, currentTheme, [...spotBoxes, ...ports]);
+		syncKept();
 	}
 	function reportTowns() {
-		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces));
+		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces, kept ?? []));
 	}
 	let stopTownsWait: (() => void) | null = null;
 	let stopDrawnWait: (() => void) | null = null;
@@ -2675,7 +2680,11 @@
 	$effect(() => {
 		void kept;
 		void lang;
-		if (ready) syncKept();
+		if (!ready) return;
+		untrack(() => {
+			if (townsOn) reportTowns();
+			syncKept(true);
+		});
 	});
 	// Where no point can be held any more (the route), a finger already down holds nothing.
 	$effect(() => {

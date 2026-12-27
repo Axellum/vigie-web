@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui.board
 import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.ShortStep
@@ -15,6 +16,7 @@ import fr.auxfilsdesidees.vigie.ui.sinceNoonUtc
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,6 +119,29 @@ class PlaceBoardTest {
     assertEquals("Ploumanac'h", PlaceBoard.stationPlace("PLOUMANAC'H"))
     assertEquals("Arbeost", PlaceBoard.stationPlace("ARBEOST_SAPC (65)"))
     assertEquals("", PlaceBoard.stationPlace(null))
+  }
+
+  @Test
+  fun `a drought VigiEau could not be read for is said, even without a river, and only then`() {
+    val unread = Drought("unavailable", null, null)
+    val w = PlaceParser.water(fixture("place_water_nimes.json"))!!
+    assertTrue(PlaceBoard.water(w, null, now, 3600, unread).droughtUnknown)
+    assertTrue(PlaceBoard.water(null, null, now, 3600, unread).droughtUnknown)
+    assertEquals("", PlaceBoard.water(null, null, now, 3600, unread).credit)
+    listOf(null, Drought("confirmed_none", null, false), Drought("available", "alerte", true)).forEach {
+      assertFalse(PlaceBoard.water(w, null, now, 3600, it).droughtUnknown)
+      assertTrue(PlaceBoard.views(null, null, null, null, null, now, it).isEmpty())
+    }
+    assertEquals(listOf("Eau"), PlaceBoard.views(null, null, null, null, null, now, unread).map { it.label })
+    assertEquals("Inconnue", PlaceBoard.droughtUnknownWord())
+  }
+
+  @Test
+  fun `a drought not known does not hide that the reads of the place are still to come`() {
+    val w = PlaceParser.water(fixture("place_water_nimes.json"))
+    assertTrue(PlaceBoard.stillToRead(true, null, null, null, null))
+    assertFalse(PlaceBoard.stillToRead(true, null, w, null, null))
+    assertFalse(PlaceBoard.stillToRead(false, null, null, null, null))
   }
 
   @Test
