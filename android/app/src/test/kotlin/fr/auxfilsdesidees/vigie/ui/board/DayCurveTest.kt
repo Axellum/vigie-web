@@ -261,6 +261,14 @@ class DayCurveTest {
   }
 
   @Test
+  fun `the coldest hour of the night under way leaves its night without a low`() {
+    // 23:10, warmer from then on: the first hour of the next day is not a low.
+    val h = (0..30).map { Hour((it - 1) * 3600L, if (it == 0) 20 else 20 + 5 * it) }
+    val turns = DayCurve.told(h, listOf(day(-1, 14)), longArrayOf(0, 86_400), -3000)!!
+    assertEquals(listOf(true), turns.map { it.peak })
+  }
+
+  @Test
   fun `an hour that is both the low of the night and the high of the day is written once`() {
     assertEquals(listOf(9 to true), told(day(9, 9), -1) { 200 - 10 * it })
   }

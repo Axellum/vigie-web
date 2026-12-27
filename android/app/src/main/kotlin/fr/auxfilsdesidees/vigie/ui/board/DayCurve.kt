@@ -147,13 +147,14 @@ internal object DayCurve {
     days.forEachIndexed { j, d ->
       for (peak in listOf(true, false)) {
         val t = (if (peak) d?.dayHigh else d?.nightLow)?.t
-        var i = if (t != null && t > now) h.indexOfFirst { it.t == t } else -1
-        if (i < 0 && starts[j] >= now) {
+        // Told for the hour under way: neither that hour nor another in its place.
+        var i = if (t != null) h.indexOfFirst { it.t == t } else -1
+        if (i < 0 && starts[j] > now) {
           val window = if (peak) starts[j] + 8 * 3600..starts[j] + 20 * 3600 else starts[j]..starts[j] + 11 * 3600
           val own = h.indices.filter { h[it].t > now && h[it].t in window }
           i = (if (peak) own.maxByOrNull { h[it].dix } else own.minByOrNull { h[it].dix }) ?: -1
         }
-        if (i >= 0 && out.none { it.index == i }) out += Turn(i, peak)
+        if (i >= 0 && h[i].t > now && out.none { it.index == i }) out += Turn(i, peak)
       }
     }
     return out.sortedBy { it.index }
