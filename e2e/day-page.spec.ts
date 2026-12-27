@@ -119,7 +119,8 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 				code: 61
 			};
 			const now = Date.now() / 1000;
-			for (const h of json.hourly) if (h.t <= now && now < h.t + 3600) h.precipMm = 0;
+			for (const h of json.hourly)
+				if (h.t <= now && now < h.t + 3600) Object.assign(h, { precipMm: 0, precipProbPct: 18 });
 			await route.fulfill({
 				response,
 				json: { ...json, generated: Math.floor(Date.now() / 1000), current }
