@@ -1645,7 +1645,9 @@
 
 	let terrainActive = false;
 	function syncSkiTerrain3d() {
-		if (!map || !map.isStyleLoaded()) return;
+		// Not `isStyleLoaded()`, false while any source is being read: the relief asked with the runs was then never drawn. A style
+		// being changed calls this again at the end of `addOverlay`.
+		if (!map || !overlayAdded) return;
 		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const duration = reduceMotion ? 0 : 650;
 		if (skiTerrain3d) {

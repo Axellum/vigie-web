@@ -2,7 +2,13 @@ import { error } from '@sveltejs/kit';
 import { avalancheOfPlace, type AvalanchesResponse } from '#lib/avalanches.js';
 import { neighbourAreas, sameMassif } from '#lib/mountain.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
-import { ApiError, getAvalanches, getSnowMeasures, readSkiSnowSummary } from '#lib/server/vigie.js';
+import {
+	ApiError,
+	getAvalanches,
+	getSnowMeasures,
+	readSkiPistesIndex,
+	readSkiSnowSummary
+} from '#lib/server/vigie.js';
 import { settled } from '#lib/server/widgetSpot.js';
 import { modelStopped } from '#lib/snowMeasures.js';
 import type { PageServerLoad } from './$types';
@@ -26,8 +32,12 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const area = summary.areas.find((a) => a.id === params.id);
 	if (!area) error(404, 'No such ski area');
 
-	// Only for an area that exists: a made-up address costs the API nothing.
-	const read = await settled(getAvalanches(area.lat, area.lon));
+	// Only for an area that exists: a made-up address costs the API nothing. The list of the areas with runs is kept 6 hours; one
+	// that cannot be read takes the button away, nothing else.
+	const [read, runs] = await Promise.all([
+		settled(getAvalanches(area.lat, area.lon)),
+		settled(readSkiPistesIndex())
+	]);
 	// The bulletin of the area's own massif (`FR-BRA-<code>` of Météo-France) where the cell touches several; the cell's own
 	// answer for the services without massifs (SLF, NVE); none when the area is in no massif of a cell that holds several. A
 	// bulletin of Météo-France for another massif than the area's (the cell's own, when its list misses the area's) is not shown.
@@ -52,7 +62,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			? await settled(getSnowMeasures(area.lat, area.lon, area.footM, area.topM))
 			: null;
 	const failed = read === undefined || otherMassif || snow === undefined;
-	const copy = pageCopy(summaryRead, read, snow ?? undefined);
+	const copy = pageCopy(summaryRead, read, snow ?? undefined, runs);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
@@ -62,6 +72,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		copy,
 		id: params.id,
+		hasPistes: runs?.value.areas.some((a) => a.id === area.id) ?? false,
 		area,
 		neighbours: neighbourAreas(summary.areas, area),
 		summary: { modelDate: summary.modelDate, attribution: summary.attribution },

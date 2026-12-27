@@ -1666,7 +1666,8 @@ export default {
 	'Pick a place on the coast and a style: Vigie composes the address of a screen of wind, tide, swell and sky to open on the television of a harbour, a club or a shop. Free, no account.':
 		'Kies een plek aan de kust en een stijl: Vigie maakt het adres van een scherm met wind, getij, deining en lucht, om te openen op de tv van een haven, club of winkel. Gratis, zonder account.',
 	'Pick on map': 'Op de kaart',
-	'Pistes & best hours': 'Pistes en beste uren',
+	'Pistes in 3D': 'Pistes in 3D',
+	'Pistes in 3D: {name}': 'Pistes in 3D: {name}',
 	Place: 'Plaats',
 	'Place chosen: {lat}, {lon}': 'Gekozen plaats: {lat}, {lon}',
 	'Place search does not answer for now.': 'Zoeken naar plaatsen reageert even niet.',

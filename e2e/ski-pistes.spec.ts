@@ -181,9 +181,9 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await expect(inspector).toContainText('Horizon 360°');
 	await expect(inspector).toContainText('Profil altimétrique IGN');
 
-	// Toggle IGN 3D terrain on and verify terrain activates + BIL protocol decodes tiles.
+	// The runs open on the relief: the terrain is on and the BIL protocol decodes its tiles.
 	const toggle3d = page.getByTestId('ski-3d-toggle');
-	await toggle3d.click();
+	await expect(toggle3d).toHaveAttribute('aria-pressed', 'true');
 	await expect
 		.poll(
 			() =>
@@ -221,4 +221,76 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await expect(panel).toHaveCount(0);
 
 	expect(errors).toEqual([]);
+});
+
+const TIGNES = 'ski-tignes-val-d-isere-7747';
+
+async function syntheticRelief(page: Page): Promise<void> {
+	await page.route('https://data.geopf.fr/wmts**', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/octet-stream',
+			headers: { 'access-control-allow-origin': '*' },
+			body: SYNTHETIC_BIL
+		})
+	);
+}
+
+/** The terrain of the map and whether the runs are drawn on it, with the centre of the map. */
+const onTheMap = (page: Page) =>
+	page.evaluate(() => {
+		const m = (
+			window as unknown as { vigieMap?: VigieMapLike & { getCenter(): { lng: number; lat: number } } }
+		).vigieMap;
+		if (!m) return null;
+		const { lng, lat } = m.getCenter();
+		return {
+			terrain: m.getTerrain()?.source ?? null,
+			runs:
+				Boolean(m.getLayer('ski-pistes-line')) &&
+				m.queryRenderedFeatures(undefined, { layers: ['ski-pistes-line'] }).length > 0,
+			near: Math.abs(lng - 6.966) < 0.3 && Math.abs(lat - 45.457) < 0.3
+		};
+	});
+
+test('the Mountain page of a resort opens its runs on the relief, at an address that can be kept', async ({
+	page
+}) => {
+	test.slow();
+	await syntheticRelief(page);
+	// An area whose runs are not drawn has no button.
+	await page.goto('/mountain/ski-cauterets-e610?lang=fr');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cauterets');
+	await expect(page.getByTestId('mountain-pistes')).toHaveCount(0);
+
+	await page.goto(`/mountain/${TIGNES}?lang=fr`);
+	const button = page.getByTestId('mountain-pistes');
+	await expect(button).toHaveText('Pistes en 3D');
+	await button.click();
+	await expect(page).toHaveURL(new RegExp(`/\\?pistes=${TIGNES}$`));
+	const panel = page.getByTestId('ski-pistes-panel');
+	await expect(panel).toContainText("Tignes - Val d'Isère", { timeout: 20_000 });
+	await expect
+		.poll(() => onTheMap(page), { timeout: 30_000 })
+		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
+
+	// Read again from its address, as a link received: the same runs, without the greeting of a first visit.
+	await page.reload();
+	await expect(panel).toBeVisible({ timeout: 20_000 });
+	await expect
+		.poll(() => onTheMap(page), { timeout: 30_000 })
+		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
+
+	// Closed, the address is the map's again, and the relief lies flat.
+	await page.getByTestId('ski-pistes-close').click();
+	await expect(panel).toHaveCount(0);
+	await expect(page).not.toHaveURL(/pistes=/);
+	await expect.poll(async () => (await onTheMap(page))?.terrain).toBeNull();
+});
+
+test('an address with an area whose runs are not drawn says so', async ({ page }) => {
+	await page.goto('/?pistes=ski-nowhere');
+	await expect(page.getByText('Ce domaine ne fait pas encore partie du pilote pistes.')).toBeVisible({
+		timeout: 20_000
+	});
 });

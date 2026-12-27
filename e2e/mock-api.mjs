@@ -1139,6 +1139,18 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, index['/v1/avalanches?bra'])));
 		return;
 	}
+	// Tignes: the same bulletin put on its massif, with the danger that changes at 1,800 m, 250 m over the foot of the area, as the
+	// one in force there on 27 December 2026 (its words are those of the Mont-Blanc: only the drawing of the area reads this one).
+	if (
+		url.pathname === '/v1/avalanches' &&
+		Math.abs(Number(url.searchParams.get('lat')) - 45.458) < 0.03 &&
+		Math.abs(Number(url.searchParams.get('lon')) - 6.9188) < 0.03
+	) {
+		const text = readFileSync(join(dir, index['/v1/avalanches?bra']), 'utf-8');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(text.replaceAll('2700', '1800').replaceAll('Mont-Blanc', 'Haute-Tarentaise'));
+		return;
+	}
 	// Cauterets, in the Haute-Bigorre massif: its bulletin of 20 December 2026, whose level rises during the day (2, then 3), as
 	// vigie-api gives it since its pull request 380; without `cell_regions` for a query without `cell`, as the API does.
 	if (

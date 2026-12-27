@@ -162,6 +162,29 @@ test('a ski area has its pill from zoom 5, its card a button to its Mountain pag
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('the card of a resort offers its runs in 3D, and opens them on this map', async ({ page }, info) => {
+	// The recorded runs (Tignes) given to the area of the recorded places, whose own are not recorded.
+	const id = 'ski-les-grands-montets-2b69';
+	await page.route('**/data/ski/pistes.json', async (route) => {
+		const body = await (await route.fetch()).json();
+		body.areas[0] = { ...body.areas[0], id, name: 'Les Grands Montets', lat: 45.964, lon: 6.9453 }; // vie-privee-ok
+		await route.fulfill({ json: body });
+	});
+	const runs = page.waitForRequest((r) => r.url().endsWith(`/data/ski/pistes/${id}.json`));
+	await openHome(page);
+	await jump(page, 6.9453, 45.964, 11);
+	await expect(place(page, 'Les Grands Montets')).toBeVisible({ timeout: 20_000 });
+	const card = await openCard(page, 'Les Grands Montets', info.project.name === 'mobile');
+	const button = card.getByTestId('place-pistes');
+	await expect(button).toHaveText('Pistes en 3D');
+	await expect(button).toHaveAttribute('href', `/?pistes=${id}`);
+	await expect(button).toHaveAccessibleName('Pistes en 3D : Les Grands Montets');
+	await button.click();
+	await runs;
+	await expect(card).toHaveCount(0);
+	await expect(page).toHaveURL(new RegExp(`\\?pistes=${id}`));
+});
+
 test('a beach has its pill from zoom 6.5, its card a button to the Sea page of the surf spot within 5 km', async ({
 	page
 }, info) => {

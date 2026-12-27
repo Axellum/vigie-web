@@ -1680,7 +1680,8 @@ export default {
 	'Pick a place on the coast and a style: Vigie composes the address of a screen of wind, tide, swell and sky to open on the television of a harbour, a club or a shop. Free, no account.':
 		'Elija un lugar de la costa y un estilo: Vigie compone la dirección de una pantalla de viento, marea, mar de fondo y cielo para abrir en el televisor de un puerto, un club o una tienda. Gratis, sin cuenta.',
 	'Pick on map': 'Marcar en mapa',
-	'Pistes & best hours': 'Pistas y mejores horas',
+	'Pistes in 3D': 'Pistas en 3D',
+	'Pistes in 3D: {name}': 'Pistas en 3D: {name}',
 	Place: 'Lugar',
 	'Place chosen: {lat}, {lon}': 'Lugar elegido: {lat}, {lon}',
 	'Place search does not answer for now.': 'La búsqueda de lugares no responde por ahora.',
