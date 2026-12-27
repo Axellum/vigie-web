@@ -1,0 +1,1 @@
+- **Android app, home page: touching the temperature of now opens « Analyse »** in the Place tab, where there is something to compare. « Comparer à hier » in the settings of the home page, off by default, adds « 6° de moins qu'hier » under it, on the days when the difference can be felt.

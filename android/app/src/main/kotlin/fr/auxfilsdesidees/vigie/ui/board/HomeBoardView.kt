@@ -106,9 +106,10 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
  * when null. [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
+ * [onTemperature]: what a touch on the temperature of now opens (the « Analyse » view of the place), nothing when null.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, onTemperature: (() -> Unit)? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = look ?: kept
@@ -120,7 +121,8 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
           when (block) {
             HomeBlock.Now ->
               Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NowBlock(p, now, w, pal)
+                NowBlock(p, now, w, pal, onTemperature)
+                if (l.againstYesterday) HomeBoard.yesterdayLine(p, now)?.let { YesterdayPill(it, pal, onTemperature) }
                 place?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
               }
             HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
@@ -244,7 +246,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
  * the card's `homeNow`.
  */
 @Composable
-private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, onTemperature: (() -> Unit)?) {
   val m = HomeBoard.now(p, now)
   val gauges = HomeBoard.gauges(p, now)
   if (w < 448) {
@@ -252,7 +254,7 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
     val col = if (tiny) 90f else (w * 0.32f).roundToInt().coerceIn(100, 128).toFloat()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.width(col.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.opensAnalysis(onTemperature), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           FamilyIcon(m.kind, (if (tiny) 30 else 34).dp, pal)
           NowTemp(m.temp, if (tiny) 32f else 36f, pal)
         }
@@ -263,12 +265,34 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
   } else {
     val k = (w / 448f).coerceIn(0.8f, 1f)
     Row(Modifier.fillMaxWidth().heightIn(min = (64 * k).roundToInt().dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
-      NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
+      Row(Modifier.opensAnalysis(onTemperature), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
+        NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
+      }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { NowWords(m, k, pal) }
       if (gauges.isNotEmpty()) GaugeGrid(gauges, 1f, 212f, pal)
     }
   }
+}
+
+/** A touch opens the « Analyse » view of the place, said as such to a screen reader; nothing to touch when [open] is null. */
+@Composable
+private fun Modifier.opensAnalysis(open: (() -> Unit)?): Modifier =
+  if (open == null) this else clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.analysis_open), onClick = open)
+
+/** « 6° de moins qu’hier » under now ([HomeBoard.yesterdayLine]), as the pill of the site: a touch opens what the temperature opens. */
+@Composable
+private fun YesterdayPill(words: String, pal: BoardPalette, open: (() -> Unit)?) {
+  val shape = RoundedCornerShape(50)
+  Text(
+    words,
+    Modifier.clip(shape).background(pal.text.copy(alpha = 0.1f), shape).opensAnalysis(open).padding(horizontal = 10.dp, vertical = 3.dp),
+    color = pal.text,
+    fontSize = fs(12f),
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+  )
 }
 
 @Composable

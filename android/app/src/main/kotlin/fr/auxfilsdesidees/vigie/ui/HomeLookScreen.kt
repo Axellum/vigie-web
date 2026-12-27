@@ -92,6 +92,11 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
         }
       }
       Text(stringResource(R.string.look_blocks_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+      // Said under the temperature of now: nothing to say it under without that block.
+      Glass(padding = 8.dp) {
+        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = look.shows(HomeBlock.Now)) { store.set(look.copy(againstYesterday = it)) }
+      }
+      Text(stringResource(R.string.look_yesterday_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
       BlockTitle(stringResource(R.string.tap_title))
       Glass {

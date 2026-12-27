@@ -86,7 +86,8 @@ enum class HomeBlock(val key: String) {
 /**
  * The look of the Accueil: the style of its hours and of its days, how many of each it gives ([HOURS], [DAYS]), the blocks it shows
  * (at least one) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
- * fall and the bolt lights the cloud, never when the phone asks for less motion).
+ * fall and the bolt lights the cloud, never when the phone asks for less motion); [againstYesterday]: whether now is followed by
+ * « 6° de moins qu'hier », off until it is asked for (chosen by the author on 27/12/2026).
  */
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
@@ -98,6 +99,7 @@ data class HomeLook(
   val order: List<HomeBlock> = HomeBlock.entries,
   val hoursShown: Int = HOURS.last(),
   val daysShown: Int = DAYS.last(),
+  val againstYesterday: Boolean = false,
 ) {
   /** The blocks drawn, from top to bottom. */
   val drawn: List<HomeBlock>
@@ -143,6 +145,7 @@ data class HomeLook(
           if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
+          if (l.againstYesterday) put("against_yesterday", true)
         }
         .toString()
 
@@ -166,6 +169,7 @@ data class HomeLook(
         order = wholeOrder(blocksOf("order")),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
+        againstYesterday = (o["against_yesterday"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.againstYesterday,
       )
     }
   }

@@ -59,6 +59,7 @@
     <string name="vigil_credit_fold">Hide attributions</string>
     <string name="credits_vigil">Warnings: %1$s, read by the Vigie API.</string>
     <string name="day_open">Open the day</string>
+    <string name="analysis_open">Open the analysis</string>
     <string name="details_open">Open the details</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
@@ -533,6 +534,8 @@
     <string name="look_block_hours">Hours</string>
     <string name="look_block_days">Days</string>
     <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
+    <string name="look_yesterday">Compare with yesterday</string>
+    <string name="look_yesterday_hint">Warmer or cooler than yesterday, said under the temperature of now: only when the difference can be felt, and until 20:00.</string>
     <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
     <string name="look_hint">The same settings for every place, kept on this phone.</string>
 

@@ -35,6 +35,18 @@ class HomeLookTest {
   }
 
   @Test
+  fun `yesterday is compared only once asked for, and a look of before stays without it`() {
+    assertFalse(HomeLook.DEFAULT.againstYesterday)
+    assertFalse(HomeLook.decode("""{"hours":"classic","days":"clouds"}""").againstYesterday)
+    val kv = Memory()
+    HomeLookStore(kv).set(HomeLook(againstYesterday = true))
+    assertTrue(HomeLookStore(kv).look.value.againstYesterday)
+    // Off is the default: it is not written.
+    HomeLookStore(kv).set(HomeLook())
+    assertFalse("against_yesterday" in kv.map.values.single())
+  }
+
+  @Test
   fun `a value this version does not know, or an unreadable text, falls back to the default`() {
     assertEquals(HomeLook.DEFAULT, HomeLook.decode("not json"))
     assertEquals(HomeLook.DEFAULT, HomeLook.decode(null))

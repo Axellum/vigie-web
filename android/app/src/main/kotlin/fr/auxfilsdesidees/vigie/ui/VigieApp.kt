@@ -87,14 +87,18 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppPage
 import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
+import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Idle
+import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Tap
 import fr.auxfilsdesidees.vigie.data.TravelCard
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.ui.board.AnalysisBoard
 import fr.auxfilsdesidees.vigie.ui.board.BeachStar
 import fr.auxfilsdesidees.vigie.ui.board.BoardPages
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
@@ -406,13 +410,33 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
         val journey: (@Composable () -> Unit)? =
           if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
-        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey) {
+        val analysis =
+          if (analysisShown(it.snapshot, nearby)) ({
+            viewModel.select(page)
+            onTab(Tab.Place)
+          })
+          else null
+        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey, analysis) {
           viewModel.select(page)
           onWarnings()
         }
       }
     }
   }
+}
+
+/**
+ * Whether the « Lieu » tab of [snap] opens on « Analyse », by the rule of the tab itself: two days to compare, or normals already
+ * read. The Accueil asks for nothing: a touch it cannot be sure of is not offered.
+ */
+@Composable
+private fun analysisShown(snap: Snapshot, nearby: NearbyViewModel): Boolean {
+  val p = snap.point
+  if (!PlaceBoard.available(p)) return false
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val normals = reads[PlaceAsks.normals(nearby.baseUrl, snap.place.lat, snap.place.lon, p.forecastElevationM).first].of<ClimateNormals>()
+  val now = rememberWallNowUtc()
+  return PlaceBoard.View.Analysis in PlaceBoard.views(normals, null, null, null, null, now, days = AnalysisBoard.twoDays(p, now) != null)
 }
 
 /**
@@ -754,6 +778,7 @@ private fun HomeTab(
   onTab: (Tab) -> Unit,
   onSettings: () -> Unit,
   journey: (@Composable () -> Unit)?,
+  onTemperature: (() -> Unit)?,
   onWarnings: () -> Unit,
 ) {
   val snap = state.snapshot
@@ -821,7 +846,7 @@ private fun HomeTab(
     if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
-        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place)
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place, onTemperature = onTemperature)
       }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
