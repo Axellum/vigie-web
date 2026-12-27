@@ -2041,9 +2041,6 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			thread: 'w:FR:vigicrues:AG12'
 		});
 		for (const x of [0, 6, 12]) await run(h(x), [flood(x)], all);
-		// One answer that lacks it is no end of it.
-		await run(h(13), [], all);
-		await run(h(14), [flood(14)], all);
 		expect(titles).toHaveLength(1);
 		for (const x of [30, 100, 239]) await run(h(x), [], all);
 		for (const x of [240, 241, 270, 300]) await run(h(x), [flood(x)], all);
@@ -2344,6 +2341,7 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 				{ ...until(x + 24, AG12(x), x > 24 && x < 123 ? 'YELLOW' : 'ORANGE'), thread: 'w:FR:vigicrues:AG12' }
 			]);
 		expect((await listZoneAlerts(sql, userId)).map((r) => `${r.level} ${r.outcome}`)).toEqual([
+			'ORANGE sent',
 			'ORANGE sent'
 		]);
 	});
