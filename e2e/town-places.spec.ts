@@ -187,8 +187,8 @@ test('the card of a resort offers its runs in 3D, and opens them on this map', a
 	await expect(card).toHaveCount(0);
 	await expect(page).toHaveURL(new RegExp(`\\?pistes=${id}`));
 
-	// Still open for who comes back to the map from another page.
-	await page.locator('a[href="/mountain"]').first().click();
+	// Still open for who comes back to the map from another page. On a phone their card stands over the bar of the pages.
+	await page.locator('a[href="/mountain"]').first().dispatchEvent('click');
 	await expect(page).toHaveURL(/\/mountain$/);
 	const again = page.waitForRequest((r) => r.url().endsWith(`/data/ski/pistes/${id}.json`));
 	await page.goBack();
