@@ -51,6 +51,18 @@ const sky = (page: Page) =>
 		for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
 		return sum / (data.length / 4) / 3;
 	});
+/** The same once the light has stopped changing: an hour comes over the one before it in a third of a second. */
+async function settled(page: Page) {
+	let light = await sky(page);
+	await expect
+		.poll(async () => {
+			const before = light;
+			light = await sky(page);
+			return Math.abs(light - before);
+		})
+		.toBeLessThan(0.5);
+	return light;
+}
 
 test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 	const asked: string[] = [];
@@ -75,7 +87,7 @@ test('the mountain of a ski area follows the hour chosen', async ({ page }) => {
 	await expect.poll(() => sky(page)).toBeLessThan(afternoon / 2);
 
 	// Another day, at the same hour, in the snow: its clouds are paler than a clear night.
-	const clear = await sky(page);
+	const clear = await settled(page);
 	const days = scene(page).getByRole('group', { name: 'Choisir un jour' }).getByRole('button');
 	await days.nth(1).click();
 	await expect(days.nth(1)).toHaveAttribute('aria-pressed', 'true');
