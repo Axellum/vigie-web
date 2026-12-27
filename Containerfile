@@ -15,7 +15,7 @@ FROM docker.io/library/node:22-slim
 LABEL org.opencontainers.image.title="Vigie Web" \
       org.opencontainers.image.description="Website for the Vigie API. A personal project, shared in case it helps." \
       org.opencontainers.image.source="https://github.com/Axellum/vigie-web" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
 COPY --from=build /app/package.json ./
