@@ -34,7 +34,7 @@
 	import {
 		IGN_DEM_PROTOCOL,
 		IGN_DEM_SOURCE_ID,
-		IGN_RGE_ALTI_ATTRIBUTION,
+		IGN_RELIEF_ATTRIBUTION,
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
@@ -1679,17 +1679,20 @@
 				map.addSource(IGN_DEM_SOURCE_ID, {
 					type: 'raster-dem',
 					tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
-					tileSize: 256,
+					tileSize: 512,
 					encoding: 'terrarium',
+					// Under this level a tile holds half a country, at the horizon.
+					minzoom: 8,
 					maxzoom: 14,
-					attribution: IGN_RGE_ALTI_ATTRIBUTION
+					attribution: IGN_RELIEF_ATTRIBUTION
 				});
 			}
-			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: SKI_EXAGGERATION });
+			// There first: the relief is then asked for that place alone, not for the country in view until now.
 			map.setMaxPitch(72);
+			if (!terrainActive) standBeforeRuns();
+			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: SKI_EXAGGERATION });
 			map.dragRotate.enable();
 			map.touchPitch.enable();
-			if (!terrainActive) standBeforeRuns();
 			terrainActive = true;
 		} else {
 			if (map.getTerrain()) map.setTerrain(null);

@@ -2381,6 +2381,8 @@ export default {
 	'The reading has stopped: the map does not say whether there is lightning.':
 		'Ya no llegan datos: el mapa no dice si hay rayos.',
 	'The recognised natural disasters': 'Las catástrofes naturales reconocidas',
+	'The relief beyond the border, seen from the pistes':
+		'El relieve más allá de la frontera, visto desde las pistas',
 	'The relief, the refuges, the aerial photos': 'El relieve, los refugios, las fotos aéreas',
 	'The request expired. Try again.': 'La petición ha caducado. Inténtelo de nuevo.',
 	'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)':

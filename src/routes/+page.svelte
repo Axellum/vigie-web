@@ -177,7 +177,7 @@
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
 	import { filterBeachesForMap } from '#lib/beachesMap.js';
 	import { filterSkiAreasForMap } from '#lib/skiAreas.js';
-	import { IGN_RGE_ALTI_ATTRIBUTION } from '#lib/ignTerrain.js';
+	import { IGN_RELIEF_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
 		buildSkiLiftsGeoJson,
 		buildSkiPistesGeoJson,
@@ -2200,7 +2200,7 @@
 			list.push(skiPistesSession.data.attribution);
 		if (skiPistesSession?.status === 'ok')
 			list.push(skiPistesSession.topWeather?.attribution, skiPistesSession.footWeather?.attribution);
-		if (skiTerrain3d) list.push(IGN_RGE_ALTI_ATTRIBUTION);
+		if (skiTerrain3d) list.push(IGN_RELIEF_ATTRIBUTION);
 		if (selection?.kind === 'skiArea') list.push(summitCredit);
 		if (!othersBack && clouds.on) list.push(clouds.field?.attribution);
 		return list;

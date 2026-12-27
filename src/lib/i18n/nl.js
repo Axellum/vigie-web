@@ -2368,6 +2368,7 @@ export default {
 	'The reading has stopped: the map does not say whether there is lightning.':
 		'Er komen geen gegevens meer binnen: de kaart zegt niet of het bliksemt.',
 	'The recognised natural disasters': 'De erkende natuurrampen',
+	'The relief beyond the border, seen from the pistes': 'Het reliëf voorbij de grens, gezien vanaf de pistes',
 	'The relief, the refuges, the aerial photos': 'Het reliëf, de berghutten, de luchtfoto’s',
 	'The request expired. Try again.': 'Het verzoek is verlopen. Probeer het opnieuw.',
 	'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)':
