@@ -29,6 +29,13 @@ object Geo {
   fun suggested(spots: List<CatalogueSpot>, lat: Double, lon: Double): List<String> =
     nearest(spots, lat, lon).takeWhile { it.second <= SUGGEST_KM }.take(SUGGEST_COUNT).map { it.first.id }
 
+  /**
+   * How many of the spots to add, [kms] away and nearest first, are listed: those within [SUGGEST_KM], [step] at first and [step]
+   * more at each touch of « Plus loin » ([steps]); farther ones only once it was touched. None: there is no spot « near » the place.
+   */
+  fun listed(kms: List<Double>, steps: Int, step: Int): Int =
+    minOf(kms.size, minOf(step, kms.count { it <= SUGGEST_KM }) + steps * step)
+
   const val SUGGEST_KM = 60.0
   const val SUGGEST_COUNT = 3
 
