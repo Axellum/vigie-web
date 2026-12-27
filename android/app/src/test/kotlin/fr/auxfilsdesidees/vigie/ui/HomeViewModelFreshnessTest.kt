@@ -234,6 +234,35 @@ class HomeViewModelFreshnessTest {
   }
 
   @Test
+  fun `the network back, a place whose read failed is read at once, another keeps its pace`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    advanceUntilIdle()
+    assertEquals(1, pointRequests.size)
+    nowMs += HomeViewModel.TICK_MS
+    vm.networkBack()
+    advanceUntilIdle()
+    assertEquals(1, pointRequests.size)
+
+    failReads = true
+    nowMs += HomeViewModel.RAIN_REFRESH_MS
+    vm.tick()
+    advanceUntilIdle()
+    val failed = pointRequests.size
+    assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).error != null)
+    failReads = false
+    nowMs += 5_000L
+    vm.networkBack()
+    advanceUntilIdle()
+    assertEquals(failed + 1, pointRequests.size)
+    assertTrue((vm.app.value.states[lorient.key] as HomeState.Ready).error == null)
+    // Read well: a second network says nothing new.
+    vm.networkBack()
+    advanceUntilIdle()
+    assertEquals(failed + 1, pointRequests.size)
+  }
+
+  @Test
   fun `cold-start notification for the current place deduplicates the active init load`() = runTest {
     val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
     val gate = CompletableDeferred<Unit>()
