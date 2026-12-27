@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.DayPage
 import fr.auxfilsdesidees.vigie.R
@@ -84,6 +86,7 @@ import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeThen
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
@@ -195,22 +198,49 @@ internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
   }
 
   companion object {
-    val Saver = Saver<HomeHour, LongArray>({ longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE) }, { (d, h) -> HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }) })
+    /** How long an hour chosen is kept while the page is away: after it the page opens on now, not on an hour chosen earlier. */
+    const val KEPT_MS = 10 * 60_000L
+
     private const val NONE = Long.MIN_VALUE
+
+    /** The hour and when it was left, for a return from the page of a day or a turn of the phone. */
+    fun saver(clockMs: () -> Long = System::currentTimeMillis): Saver<HomeHour, LongArray> =
+      Saver(
+        { longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE, clockMs()) },
+        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }) else HomeHour() },
+      )
   }
+}
+
+/** The hour chosen on the Accueil of the place [key]: now again once the app has been left for a while ([HomeHour.KEPT_MS]). */
+@Composable
+internal fun rememberHomeHour(key: String): HomeHour {
+  val chosen = rememberSaveable(key, saver = HomeHour.saver()) { HomeHour() }
+  val left = remember(chosen) { longArrayOf(0L) }
+  LifecycleStartEffect(chosen) {
+    if (left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeHour.KEPT_MS) chosen.choose(null, null)
+    onStopOrDispose { left[0] = SystemClock.elapsedRealtime() }
+  }
+  return chosen
 }
 
 /**
  * The same day and its hours in a block of the Accueil: the band of the days, the hour [chosen], and the [lines] the reader picked
  * ([HourLines]), without the date, the sentence, the warnings and the foot of the page of a day. [beach]: the first beach followed, for
- * its swell and its tide, null while it is not read. [short]: without the lines, for the small Accueil of the settings, which would
+ * its swell and its tide, null while it is not read. [top] and [foot]: the two ends of the ski area the page
+ * tells of, whose 0 °C is then the one of the line. [short]: without the lines, for the small Accueil of the settings, which would
  * shrink all the rest to hold them.
  */
 @Composable
-internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List<HourLine>, beach: Beach?, modifier: Modifier = Modifier, short: Boolean = false) {
+internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List<HourLine>, beach: Beach?, modifier: Modifier = Modifier, short: Boolean = false, top: PointNow? = null, foot: PointNow? = null) {
   val r = readDay(state, null, false, chosen.day, chosen.hourUtc)
   val spot = state.snapshot.favourite
-  val sea = remember(r.hours, beach, spot) { lineReading(r.hours, beach, spot) }
+  val p = state.snapshot.point
+  val sea =
+    remember(r.hours, beach, spot, top, foot) {
+      // The place itself is the foot where no ski area is read: its own temperature judges the 0 °C too.
+      lineReading(r.hours, beach, spot) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
+    }
   val now = r.isToday && r.c == 0
   Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     DayBand(r.days, r.shown, r.today, r.daily, goToDay(r, chosen::choose))
@@ -250,10 +280,10 @@ internal fun homeThen(state: HomeState.Ready, chosen: HomeHour): HomeThen? {
   return remember(hours, m.cursor) { HomeThen.of(p, hours, m.cursor) }
 }
 
-/** The hours of a day with the swell off [beach] at each, and its tide: that of the verdicts of the spot while the beach is not read. */
-private fun lineReading(hours: List<FriseHour>, beach: Beach?, spot: SpotHours?): LineReading {
+/** The hours of a day with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */
+private fun lineReading(hours: List<FriseHour>, beach: Beach?, spot: SpotHours?, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
   val swell = beach?.hours.orEmpty().associate { it.timeUtc to it.swellM }
-  return LineReading(hours, hours.map { swell[it.timeUtc] }, beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty())
+  return LineReading(hours, hours.map { swell[it.timeUtc] }, beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty(), hours.map { freezing(it.timeUtc) })
 }
 
 /**

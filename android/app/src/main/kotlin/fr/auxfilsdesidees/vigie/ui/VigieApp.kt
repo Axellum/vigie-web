@@ -810,7 +810,7 @@ private fun HomeTab(
     }
   val board = !(hasDetails && tab == Tab.Details)
   val look = lookAt(place)
-  val chosen = rememberSaveable(place.key, saver = HomeHour.Saver) { HomeHour() }
+  val chosen = rememberHomeHour(place.key)
   // Only the block « Jour et heures » chooses an hour: without it the whole page is now.
   val then = if (board && HomeBlock.DayHours in look.drawn) homeThen(state, chosen) else null
   // The other pages show the place shown last: this one, even touched while it slides in.

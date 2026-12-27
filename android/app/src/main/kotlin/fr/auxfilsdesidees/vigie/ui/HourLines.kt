@@ -46,6 +46,7 @@ import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard.Iso
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -57,7 +58,7 @@ import kotlin.math.roundToInt
  */
 
 /** What the lines read: the 24 [hours], the swell of each in m (null: not known) and the tide of the beach. */
-internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>, val tide: List<TideExtreme>) {
+internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>, val tide: List<TideExtreme>, val freezing: List<Iso?>) {
   /** Whether [l] has something to draw in these hours. */
   fun has(l: HourLine): Boolean =
     when (l) {
@@ -67,7 +68,7 @@ internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>,
       HourLine.Wind -> hours.count { it.weather?.windKmh != null } > 1
       HourLine.Swell -> swell.any { it != null }
       HourLine.Tide -> hours.count { Frise.tideHeight(tide, it.timeUtc) != null } > 1
-      HourLine.Freezing -> hours.count { it.weather?.freezingLevelM != null } > 1
+      HourLine.Freezing -> freezing.count { it != null } > 1
     }
 
   /** What [l] says of the hour [i]; null when it is not known. */
@@ -82,7 +83,7 @@ internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>,
       HourLine.Swell -> swell[i]?.let { Units.sea(it) }
       // The middle of the hour: the one a high water falls in rises or falls by its larger part.
       HourLine.Tide -> Frise.nextExtreme(tide, h.timeUtc + 1800)?.takeIf { Frise.tideHeight(tide, h.timeUtc) != null }?.let { Words.tideTrend(it, 0).first }
-      HourLine.Freezing -> w?.freezingLevelM?.let { NearbyBoard.metres((it / 100).roundToInt() * 100) }
+      HourLine.Freezing -> freezing[i]?.let { NearbyBoard.freezingSaid(it).first }
     }
   }
 }
@@ -173,7 +174,7 @@ internal fun HourLines(lines: List<HourLine>, r: LineReading, cursor: Int, now: 
               HourLine.Wind -> drawGust(g, r.hours, measurer, gusts, xc)
               HourLine.Tide -> g.tide(r.tide)?.let { drawTideTimes(g, r.tide, it, offsetS, measurer, xc) }
               HourLine.Swell -> swellReading(g, r.swell, cursor, measurer, xc)
-              HourLine.Freezing -> freezingReading(g, r.hours, measurer, xc)
+              HourLine.Freezing -> freezingReading(g, r.freezing, measurer, xc)
               else -> {}
             }
           }
@@ -221,11 +222,11 @@ private fun LinesGround(lines: List<HourLine>, r: LineReading, offsetS: Int, day
           when (l) {
             HourLine.Sky -> drawSky(g, r.hours, pal)
             HourLine.Temperature -> drawTemperature(g, r.hours)
-            HourLine.Rain -> drawRain(g, r.hours, measurer, dry, pal)
+            HourLine.Rain -> drawRain(g, r.hours, measurer, dry, pal, total = false)
             HourLine.Wind -> drawWind(g, r.hours, measurer, dayWind)
             HourLine.Tide -> drawTide(g, r.tide)
             HourLine.Swell -> swellGround(g, r.swell)
-            HourLine.Freezing -> freezingGround(g, r.hours)
+            HourLine.Freezing -> freezingGround(g, r.freezing)
           }
         }
       }
@@ -268,12 +269,12 @@ private fun DrawScope.swellReading(g: FriseGeometry, swell: List<Double?>, curso
   val top = swell.indices.filter { swell[it] != null }.maxByOrNull { swell[it]!! } ?: return
   swell[cursor]?.let { swellColumn(g, cursor, it, swell, VigieColors.Water) }
   val x = g.xC(top).coerceIn(g.gx + 16 * k, g.gx + g.gw - 16 * k)
-  text(measurer, Units.sea(swell[top]!!), x, SWELL_FOOT * k - g.swellBar(swell[top]!!, swell) - 5 * k, VigieColors.Text, Anchor.Middle, avoid = xc)
+  text(measurer, Units.sea(swell[top]!!), x, SWELL_FOOT * k - g.swellBar(swell[top]!!, swell) - 5 * k, VigieColors.Text, Anchor.Middle, avoid = xc, clear = g.clear)
 }
 
 /** The heights of 0 °C and their curve, on 600 m at least so that a steady day stays flat. */
-private fun FriseGeometry.freezing(hours: List<FriseHour>): Pair<List<Pair<Int, Double>>, List<Offset>>? {
-  val levels = hours.mapIndexedNotNull { i, h -> h.weather?.freezingLevelM?.let { i to it } }
+private fun FriseGeometry.freezing(isos: List<Iso?>): Pair<List<Pair<Int, Double>>, List<Offset>>? {
+  val levels = isos.mapIndexedNotNull { i, g -> g?.let { i to it.m } }
   if (levels.size < 2) return null
   val lo = levels.minOf { it.second }
   val hi = levels.maxOf { it.second }
@@ -282,8 +283,8 @@ private fun FriseGeometry.freezing(hours: List<FriseHour>): Pair<List<Pair<Int, 
   return levels to curve(levels, mid - half, mid + half, y(20f), 26 * k)
 }
 
-private fun DrawScope.freezingGround(g: FriseGeometry, hours: List<FriseHour>) {
-  val (_, pts) = g.freezing(hours) ?: return
+private fun DrawScope.freezingGround(g: FriseGeometry, isos: List<Iso?>) {
+  val (_, pts) = g.freezing(isos) ?: return
   val ink = VigieColors.temperature(0.0)
   val foot = g.y(56f)
   val fill = smoothPath(pts).apply {
@@ -295,13 +296,13 @@ private fun DrawScope.freezingGround(g: FriseGeometry, hours: List<FriseHour>) {
   drawPath(smoothPath(pts), ink, style = Stroke(2.5f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-private fun DrawScope.freezingReading(g: FriseGeometry, hours: List<FriseHour>, measurer: TextMeasurer, xc: Float) {
+private fun DrawScope.freezingReading(g: FriseGeometry, isos: List<Iso?>, measurer: TextMeasurer, xc: Float) {
   val k = density
-  val (levels, pts) = g.freezing(hours) ?: return
+  val (levels, pts) = g.freezing(isos) ?: return
   val top = levels.indices.maxBy { levels[it].second }
   val low = levels.indices.minBy { levels[it].second }
   fun said(j: Int, dy: Float) =
-    text(measurer, NearbyBoard.metres((levels[j].second / 100).roundToInt() * 100), pts[j].x.coerceIn(g.gx + 20 * k, g.gx + g.gw - 20 * k), pts[j].y + dy, VigieColors.Text, Anchor.Middle, avoid = xc)
+    text(measurer, NearbyBoard.freezingSaid(isos[levels[j].first]!!).first, pts[j].x.coerceIn(g.gx + 20 * k, g.gx + g.gw - 20 * k), pts[j].y + dy, VigieColors.Text, Anchor.Middle, avoid = xc, clear = g.clear)
   said(top, -7 * k)
   // Two heights that round to the same hundred are said once.
   if ((levels[top].second / 100).roundToInt() != (levels[low].second / 100).roundToInt()) said(low, 17 * k)

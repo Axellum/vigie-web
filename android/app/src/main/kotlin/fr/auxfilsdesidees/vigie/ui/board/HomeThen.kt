@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -82,13 +81,6 @@ internal class HomeThen(val at: Long, val point: PointNow, val windOfDay: Boolea
       return (100 * e(dew) / e(t)).coerceIn(0.0, 100.0)
     }
   }
-}
-
-/** Keeps a block at least as tall as it was [away] from now or before leaving it: the page stays still while the finger slides on it. */
-internal fun Modifier.holdHeight(held: IntArray, away: Boolean): Modifier = layout { m, c ->
-  val p = m.measure(if (away) c.copy(minHeight = held[0].coerceIn(c.minHeight, c.maxHeight)) else c)
-  held[0] = if (away) maxOf(held[0], p.height) else p.height
-  layout(p.width, p.height) { p.place(0, 0) }
 }
 
 /** « Maintenant »: back from the hour chosen to the time it is. */

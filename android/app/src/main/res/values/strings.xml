@@ -573,6 +573,7 @@
     <string name="line_freezing">Gel dès</string>
     <string name="line_nothing">pas de prévision ce jour-là</string>
     <string name="lines_title">Les lignes de « Jour et heures »</string>
+    <string name="lines_no_beach">Houle et marée : choisir d\'abord une plage pour ce lieu.</string>
     <string name="lines_add">Ajouter une ligne</string>
     <string name="lines_at_now">maintenant</string>
     <string name="lines_now">Maintenant</string>

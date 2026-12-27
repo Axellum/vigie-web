@@ -262,6 +262,9 @@ internal class FriseGeometry(hours: List<FriseHour>, val k: Float, val width: Fl
   val gx = labels * k
   val gw = width - (labels + RIGHT_PAD) * k
   val step = gw / Frise.HOURS
+
+  /** How far from the line of the cursor stands a label it would cross: out of its ring too where the names take more room. */
+  val clear = if (labels > LABEL_COLUMN) step / 2 + 3 * k else 5 * k
   val t0 = hours.first().timeUtc
   val t1 = t0 + Frise.HOURS * 3600L
   val gridTop = y(32f)
@@ -312,6 +315,7 @@ internal fun DrawScope.text(
   size: Float = 12f,
   bold: Boolean = false,
   avoid: Float? = null,
+  clear: Float = 5 * density,
 ) {
   val r = measurer.measure(s, TextStyle(color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal))
   var left =
@@ -321,8 +325,8 @@ internal fun DrawScope.text(
       Anchor.End -> x - r.size.width
     }
   // [avoid] is the cursor's line: a label it would cross moves beside it, to the right, else to the left near the edge
-  if (avoid != null && avoid > left - 3 * density && avoid < left + r.size.width + 3 * density) {
-    left = if (avoid + 5 * density + r.size.width <= this.size.width - 4 * density) avoid + 5 * density else avoid - 5 * density - r.size.width
+  if (avoid != null && avoid > left - clear + 2 * density && avoid < left + r.size.width + clear - 2 * density) {
+    left = if (avoid + clear + r.size.width <= this.size.width - 4 * density) avoid + clear else avoid - clear - r.size.width
   }
   drawText(r, topLeft = Offset(left, baseline - r.firstBaseline))
 }
@@ -422,14 +426,14 @@ internal fun DrawScope.drawTemperature(g: FriseGeometry, hours: List<FriseHour>)
 }
 
 /** The row of the rain: pill bars on a square-root scale, the day's total; [dry] only when every hour is known and dry. */
-internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measurer: TextMeasurer, dry: String, pal: BoardPalette) {
+internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measurer: TextMeasurer, dry: String, pal: BoardPalette, total: Boolean = true) {
   val k = density
   drawRect(VigieColors.Ink.copy(alpha = 0.1f), Offset(g.gx, g.y(179f)), Size(g.gw, 1.5f * k))
   val rains = hours.map { it.weather?.rainMm }
   val known = rains.filterNotNull()
   if (known.isEmpty()) return
-  val total = known.sum()
-  if (total > 0) {
+  val sum = known.sum()
+  if (sum > 0) {
     val mMax = max(2.0, known.max())
     val lw = 7 * k
     rains.forEachIndexed { i, mm ->
@@ -437,7 +441,7 @@ internal fun DrawScope.drawRain(g: FriseGeometry, hours: List<FriseHour>, measur
       val hp = (6 + (34 - 6) * sqrt(min(mm, mMax) / mMax)).toFloat() * k
       drawRoundRect(pal.rainOf(mm), Offset(g.xC(i) - lw / 2, g.y(180f) - hp), Size(lw, hp), CornerRadius(lw / 2))
     }
-    text(measurer, Words.mm(total), g.gx + g.gw, g.y(146f), pal.rainInk(known.max()), Anchor.End)
+    if (total) text(measurer, Words.mm(sum), g.gx + g.gw, g.y(146f), pal.rainInk(known.max()), Anchor.End)
   } else if (known.size == rains.size) {
     text(measurer, dry, g.gx + g.gw / 2, g.y(170f), VigieColors.Text3, Anchor.Middle)
   }
@@ -474,8 +478,8 @@ internal fun DrawScope.drawTemperatureEnds(g: FriseGeometry, hours: List<FriseHo
   g.temperatures(hours)?.let { (temps, pts) ->
     val jMax = temps.indices.maxBy { temps[it].second }
     val jMin = temps.indices.minBy { temps[it].second }
-    text(measurer, Words.degrees(temps[jMax].second), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(temps[jMax].second), Anchor.Middle, avoid = xc)
-    if (jMin != jMax) text(measurer, Words.degrees(temps[jMin].second), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(temps[jMin].second), Anchor.Middle, avoid = xc)
+    text(measurer, Words.degrees(temps[jMax].second), pts[jMax].x, pts[jMax].y - 8 * k, VigieColors.temperature(temps[jMax].second), Anchor.Middle, avoid = xc, clear = g.clear)
+    if (jMin != jMax) text(measurer, Words.degrees(temps[jMin].second), pts[jMin].x, pts[jMin].y + 18 * k, VigieColors.temperature(temps[jMin].second), Anchor.Middle, avoid = xc, clear = g.clear)
   }
 }
 
@@ -486,7 +490,7 @@ internal fun DrawScope.drawGust(g: FriseGeometry, hours: List<FriseHour>, measur
   if (gusts.isEmpty()) return
   val (iG, gust) = gusts.maxBy { it.second }
   val xr = g.xC(iG).coerceIn(g.gx + 34 * k, g.gx + g.gw - 34 * k)
-  text(measurer, String.format(Locale.ROOT, said, Words.kmh(gust)), xr, g.y(190f), VigieColors.Text, Anchor.Middle, avoid = xc)
+  text(measurer, String.format(Locale.ROOT, said, Words.kmh(gust)), xr, g.y(190f), VigieColors.Text, Anchor.Middle, avoid = xc, clear = g.clear)
 }
 
 /** The hours over the columns and the name of the day where one begins, each making way for the pill of the hour chosen at [xc]. */
@@ -642,7 +646,7 @@ internal fun DrawScope.drawTideTimes(g: FriseGeometry, extremes: List<TideExtrem
     if (e.timeUtc < g.t0 || e.timeUtc > g.t1) continue
     val xe = g.xT(e.timeUtc).coerceIn(g.gx + 16 * k, g.gx + g.gw - 16 * k)
     val ye = tide.yT(e.heightM)
-    text(measurer, Words.clock(e.timeUtc, offsetS), xe, if (e.high) ye - 8 * k else ye + 18 * k, VigieColors.Text, Anchor.Middle, avoid = xc)
+    text(measurer, Words.clock(e.timeUtc, offsetS), xe, if (e.high) ye - 8 * k else ye + 18 * k, VigieColors.Text, Anchor.Middle, avoid = xc, clear = g.clear)
   }
 }
 

@@ -36,7 +36,6 @@ import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SectionHeader
 import fr.auxfilsdesidees.vigie.ui.board.StaysNow
 import fr.auxfilsdesidees.vigie.ui.board.SwellBlock
-import fr.auxfilsdesidees.vigie.ui.board.holdHeight
 
 private const val MIN = 60L
 
@@ -151,7 +150,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
             SectionHeader(stringResource(R.string.look_block_day_hours), BoardPalette.current, opens?.hours) {}
             // A place without a beach followed has no line of the sea; one line stays whatever was picked.
             val lines = look.lines.filter { spot != null || (it.family != BlockFamily.Sea && it.family != BlockFamily.Surf) }.ifEmpty { HourLine.START }
-            DayHoursBlock(state, chosen, lines, beach, short = opens == null)
+            DayHoursBlock(state, chosen, lines, beach, short = opens == null, top = top, foot = foot)
             if (choose && seaBlocks.isEmpty()) AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})
           }
         choose && block == seaBlocks.firstOrNull() -> AccentAction(R.drawable.ic_add, stringResource(R.string.home_choose_beach), opens?.places ?: {})

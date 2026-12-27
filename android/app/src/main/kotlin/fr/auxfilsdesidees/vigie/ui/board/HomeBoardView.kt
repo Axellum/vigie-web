@@ -88,6 +88,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.gapDp
+import fr.auxfilsdesidees.vigie.ui.holdHeight
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs

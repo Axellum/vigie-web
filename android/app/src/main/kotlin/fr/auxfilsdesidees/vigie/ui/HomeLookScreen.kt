@@ -53,10 +53,12 @@ import fr.auxfilsdesidees.vigie.data.HomeLayout
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.HomeTemplate
+import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.data.Tap
+import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -151,6 +153,7 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
 
   AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
   if (adding) BlocksSheet(place, look, nearby, onPlaces, set) { adding = false }
+  if (look.shows(HomeBlock.DayHours)) LinesChoice(place, look, onPlaces, set)
 
   if (place != null) {
     Glass(padding = 8.dp) {
@@ -190,6 +193,38 @@ private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyVie
       }
   }
 }
+
+/**
+ * The lines of the block « Jour et heures », in their order: a handle to move one, a cross to take it off, and the drawer of all of
+ * them. The last one stays.
+ */
+@Composable
+private fun LinesChoice(place: FollowedPlace?, look: HomeLook, onPlaces: () -> Unit, set: (HomeLayout) -> Unit) {
+  var adding by rememberSaveable { mutableStateOf(false) }
+  BlockTitle(stringResource(R.string.lines_title))
+  Glass(padding = 8.dp) {
+    OrderedRows(look.lines, { it.key }, { stringResource(lineName(it)) }, { from, to -> set(look.copy(lines = moved(look.lines, from, to)).layout) }) { _, l ->
+      val name = stringResource(lineName(l))
+      BlockRow(name, stringResource(R.string.home_remove, name), if (look.lines.size > 1) ({ set(look.show(l, false).layout) }) else null)
+    }
+  }
+  AccentAction(R.drawable.ic_add, stringResource(R.string.lines_add)) { adding = true }
+  if (!adding) return
+  val dry = place != null && place.spots.isEmpty()
+  AddSheet(stringResource(R.string.lines_title), onClose = { adding = false }) {
+    PieceGrid(HourLine.entries, { it in look.lines }, { look.lines.singleOrNull() == it }, { stringResource(lineName(it)) }) { l, on -> set(look.show(l, on).layout) }
+    if (dry) {
+      Text(stringResource(R.string.lines_no_beach), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
+        adding = false
+        onPlaces()
+      }
+    }
+  }
+}
+
+/** The name of a line in a list, where no height follows « Gel dès »: that of the block of the 0 °C. */
+private fun lineName(l: HourLine): Int = if (l == HourLine.Freezing) R.string.look_block_freezing else lineLabel(l)
 
 /** A block in the list: its [name], and the cross that takes it off ([said]: what a screen reader says); none on the last one ([onRemove] null). */
 @Composable

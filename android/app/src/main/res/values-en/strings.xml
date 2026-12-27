@@ -556,6 +556,7 @@
     <string name="line_freezing">Frost from</string>
     <string name="line_nothing">no forecast for that day</string>
     <string name="lines_title">The lines of “Day and hours”</string>
+    <string name="lines_no_beach">Swell and tide: choose a beach for this place first.</string>
     <string name="lines_add">Add a line</string>
     <string name="lines_at_now">now</string>
     <string name="lines_now">Now</string>

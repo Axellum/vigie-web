@@ -94,7 +94,7 @@ internal object HomeTiles {
   /** The height of 0 °C over the area, now or in the hour of [at]; null without it. How it was worked out is told on the Pistes page: a tile keeps the first words. */
   fun freezing(a: SkiArea, top: PointNow?, foot: PointNow?, now: Long, at: Long = now): Tile? {
     val (value, why) = (if (at == now) NearbyBoard.freezingNow(top, foot, now) else NearbyBoard.isoAt(top, foot, at)?.let(NearbyBoard::freezingSaid)) ?: return null
-    return Tile(title(HomeBlock.Freezing), value, listOf(why?.substringBefore(", ") ?: Lang.pick("au-dessus, il gèle", "freezing above"), NearbyBoard.shortName(a.name)))
+    return Tile(title(HomeBlock.Freezing), value, listOf(why?.substringBefore(", ")?.substringBefore(" entre ") ?: Lang.pick("au-dessus, il gèle", "freezing above"), NearbyBoard.shortName(a.name)))
   }
 
   /** The danger of avalanches on the area, and the massif or how much higher it goes above; null without a bulletin in force. */
