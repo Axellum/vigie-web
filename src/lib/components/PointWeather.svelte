@@ -228,6 +228,8 @@
 				<p>{tr('w.rainNone')}</p>
 			{:else if rain.wet}
 				<p>{@render rainSome('w.rainSome', rain.peak)}</p>
+			{:else if !rates?.length}
+				<p>{tr('start.rainNone')}</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>

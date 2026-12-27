@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import Credits from './Credits.svelte';
 	import { calendarDay, number, percent } from '#lib/format.js';
-	import { countryName, translator, type Lang } from '#lib/i18n.js';
+	import { agreed, countryName, translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import { areaWind } from '#lib/skiAreas.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
@@ -49,8 +49,9 @@
 		const parts: string[] = [];
 		if (k.gondola > 0) parts.push(`${k.gondola} ${tr('details.gondola').toLowerCase()}`);
 		if (k.chair > 0) parts.push(`${k.chair} ${tr('details.chairlift').toLowerCase()}`);
-		if (k.drag > 0) parts.push(`${k.drag} ${lang === 'fr' ? 'téléski(s)' : 'drag lift(s)'}`);
-		if (k.other > 0) parts.push(`${k.other} ${lang === 'fr' ? 'autre(s)' : 'other'}`);
+		if (k.drag > 0)
+			parts.push(`${k.drag} ${agreed(lang, lang === 'fr' ? 'téléski(s)' : 'drag lift(s)', k.drag)}`);
+		if (k.other > 0) parts.push(`${k.other} ${lang === 'fr' ? agreed(lang, 'autre(s)', k.other) : 'other'}`);
 		return parts;
 	});
 

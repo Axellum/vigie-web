@@ -211,7 +211,7 @@ test('the country page tells its sources in its own words, and keeps the credit 
 	const sources = page.locator('ul.coverage');
 	await expect(sources.getByText('Vigicrues')).toBeVisible();
 	const vigicrues = fr.metadata.coverage.find((c: Json) => c.source === 'vigicrues');
-	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
+	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilances en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
 	// Their credits are on /sources, one link away; MeteoAlarm asks for its own beside its warnings.
@@ -712,7 +712,7 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	await expect(
 		page.getByRole('heading', { level: 1, name: 'Ouganda : conseils aux voyageurs' })
 	).toBeVisible();
-	await expect(page.getByText('Désaccord : 2 niveau(x) d’écart')).toBeVisible();
+	await expect(page.getByText('Désaccord : 2 niveaux d’écart')).toBeVisible();
 	// Canada gives its words in French; the FCDO's statuses get a label said to be Vigie's.
 	await expect(
 		page.getByText('Éviter tout voyage non-essentiel (avec avertissements régionaux)', { exact: true })
@@ -1510,12 +1510,12 @@ test('a country and an area with warnings say how many are in force', async ({ p
 	await page.goto('/country/fr?lang=en');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^France: \d+ official warning\(s\) in force/
+		/^France: \d+ official warnings? in force/
 	);
 	await page.goto('/country/fr/haute-corse?lang=en');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^Haute-Corse \(France\): \d+ official warning\(s\) in force/
+		/^Haute-Corse \(France\): \d+ official warnings? in force/
 	);
 });
 
@@ -1729,7 +1729,7 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	});
 	await expect(card.getByRole('img', { name: /^Jauge du mois/ })).toBeVisible();
 	await expect(card.getByText('record 31° (2022)')).toBeVisible();
-	await expect(card.getByRole('heading', { name: 'Octobre à Corte (20)' })).toBeVisible();
+	await expect(card.getByRole('heading', { name: 'Octobre · Corte (20)' })).toBeVisible();
 	await expect(card.getByText(/Station Météo-France Corte \(20\), à 3,8 km, altitude 350 m/)).toBeVisible();
 	await expect(card.getByRole('rowheader', { name: 'Max moyen' })).toBeVisible();
 	await expect(card.getByText(/record 31 °C le 22 oct\. 2022/)).toBeVisible();

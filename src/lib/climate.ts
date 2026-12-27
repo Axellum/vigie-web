@@ -232,9 +232,16 @@ const SMALL = new Set([
 	'aux'
 ]);
 
-/** "CORTE (20)" → "Corte (20)", "ST-GIRONS" → "St-Girons": the sheets write station names in capitals. */
+/**
+ * "CORTE (20)" → "Corte (20)", "ST-GIRONS" → "St-Girons": the sheets write station names in capitals. An article put after the name
+ * comes back before it ("HOUCHES (LES) (74)"), and the mark of the kind of station goes ("LE BRULE - VAL FLEURI_SAPC").
+ */
 export function stationName(raw: string): string {
-	const parts = raw.toLowerCase().split(/([\s\-'’()]+)/);
+	const name = raw
+		.replace(/^(.+?) ?\((LA|LE|LES)\)/i, '$2 $1')
+		.replace(/[ -]+SA(?:_RCE)?(?= ?\(|$)|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b/i, '')
+		.replaceAll('_', ' ');
+	const parts = name.toLowerCase().split(/([\s\-'’()]+)/);
 	return parts
 		.map((part, i) => {
 			if (!/\p{L}/u.test(part)) return part;
@@ -306,7 +313,7 @@ const TEXT = {
 		gaugeLabel:
 			'Jauge du mois : du record de froid au record de chaleur, la plage des normales et le maximum du jour',
 		gaugeLabelNoDay: 'Jauge du mois : du record de froid au record de chaleur, et la plage des normales',
-		heading: '{month} à {station}',
+		heading: '{month} · {station}',
 		station: 'Station Météo-France {name}, à {km} km, altitude {alt} m',
 		stopped: 'Cette station ne mesure plus depuis le {date} : ses records ne bougent plus.',
 		altitude:

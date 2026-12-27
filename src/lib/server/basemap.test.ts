@@ -57,6 +57,17 @@ describe('inlineTiles', () => {
 		expect(out.sources).toMatchObject({ openmaptiles: { maxzoom: 12, attribution: 'ours', tiles: [TILES] } });
 	});
 
+	it('credits OpenStreetMap in words of no language', async () => {
+		const link = '<a href="https://www.openstreetmap.org/copyright" target="_blank">';
+		const out = await inlineTiles(style(), async () => ({
+			...description,
+			attribution: `OpenFreeMap © OpenMapTiles Data from ${link}OpenStreetMap</a>`
+		}));
+		expect(out.sources).toMatchObject({
+			openmaptiles: { attribution: `OpenFreeMap © OpenMapTiles ${link}© OpenStreetMap</a>` }
+		});
+	});
+
 	it('refuses tiles that are not on OpenFreeMap, or none', async () => {
 		for (const tiles of [
 			['https://elsewhere.example/{z}/{x}/{y}.pbf'],

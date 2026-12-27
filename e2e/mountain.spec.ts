@@ -20,7 +20,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
-	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontée(s)'))).toBeVisible();
+	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontées'))).toBeVisible();
 	await expect(page.getByText('Ne pas utiliser pour la sécurité').first()).toBeVisible();
 	await expect(page.getByTestId('site-dock').locator('[data-view="mountain"]')).toHaveAttribute(
 		'aria-current',
@@ -50,7 +50,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(page.getByRole('heading', { name: 'Bulletin d’avalanches', exact: true })).toBeVisible();
 
 	// The valley: five days with the snow of those that have some, and the rain of the hour.
-	const valley = page.getByRole('region', { name: '5 prochains jours · vallée' });
+	const valley = page.getByRole('region', { name: 'Prochains jours · vallée' });
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
 	await expect(valley).toContainText('Pluie ou neige dans l’heure');

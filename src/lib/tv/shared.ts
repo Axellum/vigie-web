@@ -5,7 +5,7 @@
 //
 // The size of a block (s, m, l) applies on the site only: on a television every block gets a full panel in the rotation.
 import { sourceName } from '../credits';
-import { clockAt, number } from '../format';
+import { clockAt, firstOfMonth, number } from '../format';
 import { t, tOr, type Key, type Lang } from '../i18n';
 import { rank } from '../levels';
 import { countriesNear, countryAt, hazardsNear, warningsAt, type Borders } from '../near';
@@ -278,12 +278,15 @@ function skyOf(
 
 /** The date as words at a place whose clock is `offsetS` seconds ahead of UTC: `dimanche 8 novembre`. */
 export function dateAt(lang: Lang, t: number, offsetS: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: 'UTC',
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long'
-	}).format((t + offsetS) * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			timeZone: 'UTC',
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long'
+		}).format((t + offsetS) * 1000)
+	);
 }
 
 /** The offset of the clock of a place, seconds ahead of UTC, from the weather answer; null when the API did not give one. */

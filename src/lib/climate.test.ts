@@ -88,6 +88,14 @@ describe('climate', () => {
 		expect(monthOf('en', 4)).toBe('April');
 		expect(stationName('CORTE (20)')).toBe('Corte (20)');
 		expect(stationName('ST-GIRONS')).toBe('St-Girons');
+		expect(stationName('HOUCHES (LES) (74)')).toBe('Les Houches (74)');
+		expect(stationName('GUICHE(LA) (71)')).toBe('La Guiche (71)');
+		expect(stationName('LE BRULE - VAL FLEURI_SAPC (974)')).toBe('Le Brule - Val Fleuri (974)');
+		expect(stationName('CHOMERAC SA_RCE (07)')).toBe('Chomerac (07)');
+		expect(stationName('EVIAN SA (74)')).toBe('Evian (74)');
+		expect(stationName('ROUFFACH - SA (68)')).toBe('Rouffach (68)');
+		expect(stationName('GUILLONVILLE_CA28 (28)')).toBe('Guillonville (28)');
+		expect(stationName('GORO_ANCIENNE_PEPINIERE (988)')).toBe('Goro Ancienne Pepiniere (988)');
 		expect(stationName('LE PUY-CHADRAC')).toBe('Le Puy-Chadrac');
 		expect(stationName("PLOUMANAC'H")).toBe("Ploumanac'h");
 		expect(stationName("L'ISLE-D'ABEAU")).toBe("L'Isle-d'Abeau");

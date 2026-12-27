@@ -1,7 +1,7 @@
 // The words of the pages of the places of the coast (`/sea/places`, `/sea/places/<id>`), in French and English. The words of the
 // verdicts and of the activities are those of `activities.ts`, the ones around a spot's verdicts those of `text.ts`; only what a
 // catalogue of places adds is here. A catalogue is not a forecast, and the texts say so before anything else.
-import { number } from '../format';
+import { firstOfMonth, number } from '../format';
 import type { Lang } from '../i18n';
 import { territoryAt } from '../ignPlaces';
 import type { PlaceType, Quality, SeaPlace } from './places';
@@ -11,7 +11,7 @@ const TEXT = {
 		page: 'Lieux du littoral',
 		title: 'Les lieux du littoral',
 		intro:
-			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de la France métropolitaine, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
+			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de France, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
 		meta: 'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade du littoral français, avec leur position. Un catalogue, pas une prévision.',
 		'metaPlace.port': '{title} : port du littoral français.',
 		'metaPlace.slipway': '{title} : cale de mise à l’eau.',
@@ -124,7 +124,7 @@ const TEXT = {
 		page: 'Places of the coast',
 		title: 'The places of the coast',
 		intro:
-			'Ports, slipways, anchorages, dive sites and bathing sites of mainland France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
+			'Ports, slipways, anchorages, dive sites and bathing sites of France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
 		meta: 'Ports, slipways, anchorages, dive sites and bathing sites of the French coast, with their position. A catalogue, not a forecast.',
 		'metaPlace.port': '{title}: a port of the French coast.',
 		'metaPlace.slipway': '{title}: a slipway.',
@@ -366,10 +366,13 @@ export const typeLabel = (lang: Lang, type: PlaceType): string => placesText(lan
 
 /** A date in Paris, in words (`8 novembre 2026`): when the catalogue was built. */
 export function dateLabel(lang: Lang, unix: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: 'Europe/Paris',
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric'
-	}).format(unix * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			timeZone: 'Europe/Paris',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric'
+		}).format(unix * 1000)
+	);
 }

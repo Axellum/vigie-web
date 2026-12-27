@@ -41,6 +41,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		droughtWanted: false,
 		droughtState: null,
 		droughtCellPart: null,
+		droughtAtSea: false,
 		avalanchesCovered: true,
 		regionsNeeded: false,
 		placeRegion: null,
@@ -189,6 +190,9 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 		const drought = { status: 'available', maxLevel: 'vigilance', availability: {}, stale: true };
 		const over = { hasDrought: true, drought, droughtCellPart: { lat: 50.78, lon: 3.12, country: 'FR' } };
 		expect(row(place(over), 'drought')?.note).toBe(`${fr['row.droughtCellPart']} · ${OLD}`);
+		expect(row(place({ ...over, droughtAtSea: true }), 'drought')?.note).toBe(
+			`${fr['row.droughtCellLand']} · ${OLD}`
+		);
 		const free = { ...drought, status: 'confirmed_none', maxLevel: null };
 		expect(row(place({ hasDrought: true, drought: free }), 'drought')).toMatchObject({
 			text: 'aucune restriction',

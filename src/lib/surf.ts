@@ -1,7 +1,7 @@
 // The surf forecast of the API (vigie-api `GET /v1/surf/spots`, `GET /v1/surf/spots/{id}`): the spots of the French Atlantic and
 // Channel coasts (OpenStreetMap), and for one of them the swell (MFWAM), the wind and the tide hour by hour, with the API's own
 // rating, criterion by criterion. Every figure is the API's; a value it did not give is left out, never guessed.
-import { clock, number, shortWeekday } from './format';
+import { clock, firstOfMonth, number, shortWeekday } from './format';
 import type { Lang } from './i18n';
 import { distanceKm } from './near';
 import { nearestFirst } from './nearestFirst';
@@ -409,12 +409,15 @@ export function dayKey(t: number): string {
 }
 
 export function dayLabel(lang: Lang, t: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: SURF_TIME_ZONE,
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long'
-	}).format(t * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			timeZone: SURF_TIME_ZONE,
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long'
+		}).format(t * 1000)
+	);
 }
 
 export function hourLabel(lang: Lang, t: number): string {

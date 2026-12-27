@@ -172,7 +172,7 @@
 				s.drought?.status ?? s.pointDrought?.status,
 				s.drought?.maxLevel ?? s.pointDrought?.maxLevel,
 				droughtAvailabilityOf(s.drought, s.pointDrought),
-				{ cellPart: s.droughtCellPart != null }
+				{ cellPart: s.droughtCellPart != null, atSea: s.droughtAtSea }
 			)}
 			{#if dSummary}
 				<p class="small" data-testid="drought-summary">
@@ -217,7 +217,9 @@
 	{/if}
 	{#if s.hasDrought && has('drought')}
 		{#if s.droughtCellPart}
-			<p class="muted small" data-testid="drought-cell-part">{droughtText(lang, 'cellPartNote')}</p>
+			<p class="muted small" data-testid="drought-cell-part">
+				{droughtText(lang, s.droughtAtSea ? 'cellLandNote' : 'cellPartNote')}
+			</p>
 		{/if}
 		<DroughtPanel {lang} status={s.pointDrought} detail={s.drought} />
 	{/if}
