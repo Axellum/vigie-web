@@ -93,7 +93,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   On the home map a point is kept or opened by holding it, as on the Vigie card of Home Assistant (ADR 0081 of vigie-api): a
   double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
   (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or
-  opens it. The kept places are drawn as pins with their name and no figure: a pin asks nothing until it is opened.
+  opens it. The kept places come first among the pills of the "Weather" layer, with a star and the weather of
+  their 5 km cell, asked with that of the towns (`src/lib/keptPlaces.ts`); one kept at a town, a beach or a ski area stands for it.
+  Where there are no pills (the layer off, the map too far) they are pins with their name, which ask nothing until opened.
 - **Search by name** (`/data/places.json?q=`, and `&first=fr` from the pages in French: the places of France first). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
