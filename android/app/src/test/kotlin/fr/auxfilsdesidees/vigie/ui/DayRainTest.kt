@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
@@ -55,12 +56,16 @@ class DayRainTest {
     assertEquals("il neige", Words.rainsNow(73))
   }
 
+  private fun daily(chance: Double?, mm: Double = 0.0, code: Int = 3) = Day("2026-12-28", code, 5.0, 10.0, mm, chance)
+
   @Test
   fun `the frise is dry when nothing says otherwise`() {
     val day = List(24) { hour(it) }
-    assertTrue(DayRain.dry(day, 49.0, seen = false))
-    assertFalse(DayRain.dry(day, 50.0, seen = false))
+    assertTrue(DayRain.dry(day, daily(49.0), seen = false))
+    assertFalse(DayRain.dry(day, daily(50.0), seen = false))
     assertFalse(DayRain.dry(day, null, seen = true))
+    assertFalse(DayRain.dry(day, daily(30.0, mm = 0.5), seen = false))
+    assertFalse(DayRain.dry(day, daily(30.0, code = 71), seen = false))
     assertFalse(DayRain.dry(day.drop(1) + hour(23, chance = 77.0), null, seen = false))
     assertFalse(DayRain.dry(day.drop(1) + hour(23, mm = 0.1), null, seen = false))
   }

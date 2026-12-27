@@ -525,13 +525,16 @@ object Words {
   /**
    * A whole day in one sentence, from the hours its frise draws ([hours], midnight to midnight): « Sec toute la journée, de 7° à
    * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
-   * after it. A day without an amount whose [chance] of rain is one in two or more is not said dry: « Chance de pluie 98 %, de 7° à
-   * 12°. ». Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
+   * after it. A day without an amount whose chance of rain ([day]) is one in two or more is not said dry: « Chance de pluie 98 %, de 7° à
+   * 12°. ». Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part; and when
+   * [day] has rain or snow that wets none of its hours: [daySentence] then says it, never « Sec » beside its drops.
    */
-  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int, chance: Double? = null): String? {
+  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int, day: fr.auxfilsdesidees.vigie.data.Day? = null): String? {
+    val chance = day?.rainProbabilityPct
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
+    if (wet.isEmpty() && day != null && DayRain.falls(day)) return null
     val sky =
       if (wet.isEmpty() && chance != null && chance >= fr.auxfilsdesidees.vigie.ui.board.HomeBoard.LIKELY_PCT)
         Lang.pick("Chance de pluie ${chance.roundToInt()}$NBSP%", "Chance of rain ${chance.roundToInt()}%")

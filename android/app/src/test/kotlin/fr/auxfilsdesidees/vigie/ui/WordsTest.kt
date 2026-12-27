@@ -185,12 +185,21 @@ class WordsTest {
     assertEquals("Sec toute la journée, de 7° à 12°, rafales à 62${nb}km/h vers 21${nb}h.", Words.wholeDay(day(gust = 21 to 62.0), off))
   }
 
+  private fun daily(chance: Double?, mm: Double = 0.0, code: Int = 3) = Day("2026-11-23", code, 7.0, 12.0, mm, chance)
+
+  @Test
+  fun `a day with rain or snow that wets no hour is left to its own sentence, never dry`() {
+    assertNull(Words.wholeDay(day(), off, daily(30.0, mm = 0.5, code = 51)))
+    assertNull(Words.wholeDay(day(), off, daily(30.0, mm = 0.2, code = 71)))
+    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(98.0, mm = 0.4, code = 61)))
+  }
+
   @Test
   fun `a day without an amount but likelier wet than dry says its chance, never dry`() {
-    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, 98.0))
-    assertEquals("Chance de pluie 50${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, 50.0))
-    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off, 49.0))
-    assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off, 98.0))
+    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(98.0)))
+    assertEquals("Chance de pluie 50${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(50.0)))
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off, daily(49.0)))
+    assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off, daily(98.0)))
   }
 
   @Test
