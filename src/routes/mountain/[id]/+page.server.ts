@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (!area) error(404, 'No such ski area');
 
 	// Only for an area that exists: a made-up address costs the API nothing. The list of the areas with runs is kept 6 hours; one
-	// that cannot be read, or not soon enough, takes the button away, nothing else: neither the date of the page nor its wait.
+	// that cannot be read, or not soon enough, takes the button away, nothing else.
 	const [read, runs] = await Promise.all([
 		settled(getAvalanches(area.lat, area.lon)),
 		within(settled(readSkiPistesIndex()), PISTES_WAIT_MS, undefined)
@@ -65,7 +65,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			? await settled(getSnowMeasures(area.lat, area.lon, area.footM, area.topM))
 			: null;
 	const failed = read === undefined || otherMassif || snow === undefined;
-	const copy = pageCopy(summaryRead, read, snow ?? undefined);
+	const copy = pageCopy(summaryRead, read, snow ?? undefined, runs);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,
