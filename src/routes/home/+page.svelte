@@ -7,9 +7,10 @@
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
+	import HomeStrips from '#lib/components/HomeStrips.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
@@ -38,6 +39,9 @@
 		rainBarWidth,
 		rainSaid
 	} from '#lib/homeBoard.js';
+	import { askEarly } from '#lib/earlyFetch.js';
+	import { stripsUrl, touchedHref } from '#lib/homeStrips.js';
+	import { homeStyle } from '#lib/homeStyle.svelte.js';
 	import { number, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -85,6 +89,7 @@
 	let now = $state(Math.floor(Date.now() / 1000));
 
 	onMount(() => {
+		homeStyle.start();
 		const stop = at.listen(data.accounts);
 		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => {
@@ -101,6 +106,20 @@
 	// The site's one reading of it (`siteTheme`), light until it is known.
 	const dark = $derived(siteTheme.dark ?? false);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+
+	// The hours and the days in a style of the card, when one is chosen in the menu. Asked for before the page's own weather: the site
+	// reads the two from one answer of the API.
+	const strips = $derived(homeStyle.value && place ? stripsUrl(place, at.kept) : null);
+	/** The strips that did not come: the site's own blocks instead, until another place or another style. */
+	let stripsFailed = $state<string | null>(null);
+	const stripsKey = $derived(`${strips} ${homeStyle.value}`);
+	/** The strips are slow to come: the site's own blocks until they are drawn. */
+	let stripsLate = $state(false);
+	const asksStrips = $derived(strips !== null && stripsFailed !== stripsKey);
+	const drawsStrips = $derived(asksStrips && !stripsLate);
+	$effect(() => {
+		if (strips) askEarly(strips);
+	});
 
 	// The place's own state, as on the map's "here": what the weather already sums up (the drought, the avalanche danger) is
 	// not asked again in full.
@@ -488,7 +507,26 @@
 				{/if}
 			</section>
 
-			<section class="tile days" aria-labelledby="start-days">
+			{#if asksStrips && homeStyle.value && strips && place}
+				<div class="card-strips" class:late={stripsLate}>
+					{#key `${place.lat},${place.lon}`}
+						<HomeStrips
+							style={homeStyle.value}
+							{lang}
+							{dark}
+							name={title}
+							label={tr('homeStyle.strips')}
+							url={strips}
+							readAt={s.readAt}
+							bind:late={stripsLate}
+							onopen={(key, offset) => void goto(touchedHref(hash, key, dateAt(now, offset), offset))}
+							onfail={() => (stripsFailed = stripsKey)}
+						/>
+					{/key}
+				</div>
+			{/if}
+
+			<section class="tile days" hidden={drawsStrips} aria-labelledby="start-days">
 				<header>
 					<h2 id="start-days">
 						<a href={dayUrl}>{tr('start.days')}<span aria-hidden="true">›</span></a>
@@ -578,7 +616,7 @@
 			</section>
 
 			{#if !w || hours.some((h) => h?.tempC != null)}
-				<section class="tile hours" aria-labelledby="start-hours">
+				<section class="tile hours" hidden={drawsStrips} aria-labelledby="start-hours">
 					<header>
 						<h2 id="start-hours">
 							<a href={dayUrl}>{tr('start.hours')}<span aria-hidden="true">›</span></a>
@@ -969,6 +1007,24 @@
 	.quarters b.word {
 		font-weight: 600;
 		color: var(--ink);
+	}
+	.tile[hidden] {
+		display: none;
+	}
+	/* The room of the two blocks it stands for, side by side on a computer, one over the other on a phone. */
+	.card-strips {
+		grid-row: days-start / hours-end;
+		grid-column: 1 / -1;
+		min-width: 0;
+		padding-block: 6px;
+	}
+	/* Under the blocks of the site that stand for them: as wide as they will be, which the card measures, and no height. */
+	.card-strips.late {
+		align-self: start;
+		height: 0;
+		padding: 0;
+		overflow: hidden;
+		visibility: hidden;
 	}
 	.massif {
 		grid-area: massif;
