@@ -101,6 +101,19 @@ class RainSentenceTest {
   fun `a heavy rain under a code of drizzle is not called drizzle`() {
     val p = point(case("the radar sees rain now")).let { p -> p.copy(rainSoon = p.rainSoon?.copy(rate5mMmH = List(6) { 10.0 } + List(6) { 0.0 }), weatherCode = 51, hours = p.hours.map { it.copy(weatherCode = 51) }) }
     assertEquals("Pluie jusqu'à 10 h 30.", flat(PageWords.nextHours(p, ten)))
+    // Nor by the drizzle that comes after it.
+    val then = p.copy(rainSoon = p.rainSoon?.copy(rate5mMmH = List(12) { 10.0 }), hours = p.hours.mapIndexed { i, h -> if (i == 1) h.copy(rainMm = 0.4) else h })
+    assertEquals("Pluie jusqu'à 12 h.", flat(PageWords.nextHours(then, ten)))
+  }
+
+  @Test
+  fun `a copy read just before the hour does not lend its rain to the dry hour that starts`() {
+    val dry = point(case("the radar sees none, the hour forecast wet does not count"))
+    val read = dry.copy(serverUtc = ten - 600, weatherCode = 61, hours = dry.hours.map { it.copy(rainMm = 0.0, weatherCode = 3) })
+    assertEquals("Sec ces 12 prochaines heures.", flat(PageWords.nextHours(read, ten + 300)))
+    // The amount of the hour not given: the dry radar is believed.
+    val unknown = dry.copy(hours = dry.hours.mapIndexed { i, h -> h.copy(rainMm = if (i == 0) null else 0.0) })
+    assertEquals("Sec ces 12 prochaines heures.", flat(PageWords.nextHours(unknown, ten)))
   }
 
   @Test

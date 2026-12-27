@@ -163,14 +163,16 @@ object DetailsBoard {
 
   /**
    * The weather code to say rather than « sec »: that of now where it is drizzle, rain or snow and the hour has none of it (its amount
-   * is written 0), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the radar does not see stays unsaid. An
-   * old copy is read by the hour under way, never by the weather of the time it was read.
+   * is written 0, or not given and no radar says dry), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the
+   * radar does not see stays unsaid. A copy read before the hour under way is read by that hour, never by the weather of its time.
    */
   private fun skyOverDry(p: PointNow, now: Long): Int? {
-    val hour = HomeBoard.currentHours(p, now).firstOrNull()
-    val code = (if (HomeBoard.nowcastStale(p, now)) hour?.weatherCode else p.weatherCode) ?: return null
+    val hour = HomeBoard.currentHours(p, now).firstOrNull()?.takeIf { it.timeUtc <= now }
+    val before = hour != null && p.serverUtc < hour.timeUtc
+    val code = (if (before || HomeBoard.nowcastStale(p, now)) hour?.weatherCode else p.weatherCode) ?: return null
     if (code < 51) return null
-    return code.takeIf { (hour?.rainMm ?: 0.0) < 0.1 || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
+    val none = hour?.rainMm?.let { it < 0.1 } ?: (HomeBoard.nowcastFirst(p, now) == null)
+    return code.takeIf { none || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour
