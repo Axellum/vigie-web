@@ -1581,6 +1581,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'At the warmest, between 8:00 and 20:00. Two calculations for the same place, not two measurements.',
 	'an.twoDaysDrawn':
 		'Temperature curves: today {today}° at the warmest between 8:00 and 20:00, yesterday {yesterday}°',
+	'an.onHome': 'Write it on the home page too',
+	'an.onHomeWhen': 'when the difference counts, until 20:00',
 	'an.season': 'For the season',
 	'an.milder': 'Milder than normal',
 	'an.cooler': 'Cooler than normal',

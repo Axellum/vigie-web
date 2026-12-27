@@ -1,0 +1,1 @@
+- **« 6° de moins qu'hier » on the home page, for who wants it.** Off until you tick it on the « Analyse » page of a place, then written under the feels-like temperature when the difference counts, until 20:00. A touch opens « Analyse ».

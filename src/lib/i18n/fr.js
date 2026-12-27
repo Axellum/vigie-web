@@ -1610,6 +1610,8 @@ export default {
 	'an.twoDaysNote': 'Au plus chaud, entre 8 h et 20 h. Deux calculs pour le même endroit, pas deux mesures.',
 	'an.twoDaysDrawn':
 		'Courbes de température : aujourd’hui {today}° au plus chaud entre 8 h et 20 h, hier {yesterday}°',
+	'an.onHome': 'L’écrire aussi sur l’accueil',
+	'an.onHomeWhen': 'quand l’écart compte, jusqu’à 20 h',
 	'an.season': 'Pour la saison',
 	'an.milder': 'Plus doux que la normale',
 	'an.cooler': 'Plus frais que la normale',

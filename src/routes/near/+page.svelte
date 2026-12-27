@@ -406,7 +406,7 @@
 	<div class="layout">
 		<div class="main">
 			{#if place}
-				<PlaceSummary {lang} state={s} card={lazyPlaceCard} />
+				<PlaceSummary {lang} state={s} card={lazyPlaceCard} opened={page.url.searchParams.get('open')} />
 			{:else}
 				<p class="card choose">{tr('near.choose')}</p>
 				<!-- Opened with a place in its address, the page is marked by src/app.html before its first paint: the room of the

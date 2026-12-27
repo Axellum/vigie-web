@@ -10,6 +10,7 @@
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { boardPalette, r1, tempColour, todayOf } from '#lib/widget/board.js';
+	import { yesterdayLine } from '#lib/yesterdayLine.svelte.js';
 
 	let { state: s }: { state: PlaceState } = $props();
 	const lang = $derived(s.lang);
@@ -159,6 +160,10 @@
 					>{/each}
 			</svg>
 			<p class="foot">{tr('an.twoDaysNote')}</p>
+			<label class="home"
+				><input type="checkbox" bind:checked={yesterdayLine.on} />
+				<span>{tr('an.onHome')} <small>{tr('an.onHomeWhen')}</small></span></label
+			>
 		</section>
 	{/if}
 
@@ -291,6 +296,25 @@
 </div>
 
 <style>
+	.home {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		margin-top: 6px;
+		cursor: pointer;
+	}
+	.home input {
+		width: 20px;
+		height: 20px;
+		flex: none;
+		margin: 0;
+		accent-color: var(--accent);
+	}
+	.home small {
+		display: block;
+		color: var(--muted);
+	}
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr));
