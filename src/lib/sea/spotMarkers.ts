@@ -45,10 +45,10 @@ export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | nul
 /**
  * Whether a place the visitor keeps is that of a pill, by its name or at the beach itself, whether it has a pill of its own or not. Its
  * name is the one it was kept under: with its region and its country from the search, with a word of the visitor after a comma, or one
- * of theirs alone ("Maison"), which is in the place it is this near.
+ * of theirs alone ("Maison"), which is in the place that has a beach this near.
  */
 export const isKept = (
-	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>,
+	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place' | 'pins'>,
 	places: readonly KeptPlace[]
 ): boolean =>
 	places.some((k) => {
@@ -56,7 +56,7 @@ export const isKept = (
 		if (!item.place) return k.rounded ? sameKeptSpot(k, item) : km <= SAME_SPOT_KM;
 		const name = pillName(k.name);
 		return (
-			(km <= SAME_TOWN_KM && name === k.name) ||
+			(name === k.name && item.pins.some((p) => distanceKm(k, p) <= SAME_TOWN_KM)) ||
 			(km <= SAME_NAME_KM && [name, name.split(/,\s/)[0]].some((n) => sameName(n, item.name)))
 		);
 	});
@@ -146,7 +146,8 @@ export class SpotMarkers {
 		this.#kept = new Set([...keptBy.values()].map((k) => k.id));
 		const taken = own.filter((k) => !this.#kept.has(k.id)).map(ownBox);
 		const placed = spotsOnScreen(
-			this.#items,
+			// Only a pill that has the star takes the room of a city: one near a kept place of another name may be that of the next town.
+			this.#items.map((i) => (i.star && !keptBy.has(i.id) ? { ...i, star: false } : i)),
 			zoom,
 			at,
 			chosen,

@@ -182,13 +182,15 @@ describe('the pills of the beaches on a map', () => {
 
 	it('has the beaches of a place kept from the search first, a city near it or not', () => {
 		const place = { id: 'k', name: 'Capbreton, Landes, France', ...CENTRE } as unknown as KeptPlace;
-		const item = { name: 'Capbreton', ...CENTRE, place: true };
+		const item = { name: 'Capbreton', ...CENTRE, place: true, pins: COAST.slice(0, 3) };
 		for (const name of ['Capbreton', 'Capbreton, Landes, France', 'Capbreton, France', 'Capbreton, maison'])
 			expect(isKept(item, [{ ...place, name }]), name).toBe(true);
 		expect(isKept(item, [{ ...place, name: 'Labenne, Landes, France' }])).toBe(false);
-		// Under a name of the visitor's own, it is in the place it is near.
-		expect(isKept(item, [{ ...place, name: 'Maison', lat: 43.665 }])).toBe(true);
-		expect(isKept(item, [{ ...place, name: 'Maison', lat: 43.68 }])).toBe(false);
+		// Under a name of the visitor's own, it is in the place that has a beach near it, the best one or not.
+		const home = { ...place, name: 'Maison', lat: 43.665 };
+		expect(isKept(item, [home])).toBe(true);
+		expect(isKept({ ...item, lat: 43.63 }, [home])).toBe(true);
+		expect(isKept(item, [{ ...home, lat: 43.68 }])).toBe(false);
 
 		const cities: SpotBox[] = [[400, 400, 600, 600]];
 		for (const zoom of [5, 9.5]) {
@@ -199,8 +201,21 @@ describe('the pills of the beaches on a map', () => {
 		}
 	});
 
+	it('leaves a city its room where the place kept is only near, in the next town', () => {
+		const next = { name: 'Ailleurs', lat: 43.665, lon: -1.44 };
+		const cities: SpotBox[] = [[450, 450, 550, 550]];
+		const at = own({ id: 'own:ailleurs', ...next, own: { of: 'Ailleurs', ...next } as TownPill['own'] });
+		draw(9.5, { own: [at], places: [next], cities });
+		expect(names()).toEqual(['Labenne']);
+		drawn.clear();
+		// The same place, in the town itself.
+		const home = own({ id: 'own:maison', name: 'Maison' });
+		draw(9.5, { own: [home], places: [{ ...CENTRE, name: 'Maison' }], cities });
+		expect(names()).toContain('Maison');
+	});
+
 	it('knows a beach kept at its point, or at the node of 0.01° of the account', () => {
-		const beach = { name: 'Plage nord', lat: 43.654, lon: -1.436, place: false };
+		const beach = { name: 'Plage nord', lat: 43.654, lon: -1.436, place: false, pins: [] };
 		const kept = (over: Partial<KeptPlace>) =>
 			isKept(beach, [{ name: 'x', lat: 43.65, lon: -1.44, ...over }]);
 		expect(kept({ lat: 43.655, lon: -1.435 })).toBe(true);

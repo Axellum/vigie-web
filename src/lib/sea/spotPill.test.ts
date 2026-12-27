@@ -149,7 +149,7 @@ describe('the kept place a pill stands for', () => {
 		const at = { lat: 43.64, lon: -1.44 };
 		const [place, beach] = [item([pin({ place: 'Soorts-Hossegor' })], true), item([pin()], false)];
 		expect(isKept(place, [{ ...at, name: 'Hossegor' }])).toBe(true);
-		expect(isKept(place, [{ ...at, lat: 43.6, name: 'Labenne' }])).toBe(false);
+		expect(isKept(place, [{ ...at, name: 'Labenne, Landes, France' }])).toBe(false);
 		expect(isKept(place, [{ ...at, lat: 45, name: 'Hossegor' }])).toBe(false);
 		expect(isKept(beach, [{ ...at, name: 'Ma plage' }])).toBe(true);
 		expect(isKept(beach, [{ ...at, lat: 43.65, name: 'Ma plage' }])).toBe(false);

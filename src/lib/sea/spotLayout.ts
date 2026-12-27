@@ -135,7 +135,7 @@ export function layoutCoast(
 		w: number;
 		h: number;
 	},
-	kept: (item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>) => boolean = () => false,
+	kept: (item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place' | 'pins'>) => boolean = () => false,
 	cities = false
 ): SpotItem[] {
 	const make = (list: SeaPin[], place: boolean): Placed => {
