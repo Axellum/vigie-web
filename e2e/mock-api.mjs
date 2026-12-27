@@ -286,6 +286,33 @@ const answer = (req, res) => {
 		res.end(JSON.stringify({ features }));
 		return;
 	}
+	// The lightning of the last hour (e2e/lightning.spec.ts): three flashes near Vichy, seen by an image 4 minutes old.
+	if (url.pathname === '/v1/lightning/recent') {
+		const now = Math.floor(Date.now() / 1000);
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify({
+				status: 'ok',
+				reason: null,
+				server_utc: now,
+				image_utc: now - 240,
+				delay_s: 240,
+				window_s: 3600,
+				area: { south: 40, west: -8, north: 53, east: 12 },
+				shift_km: { south: 8.9, west: 3.1 },
+				columns: ['lon', 'lat', 'age_min', 'radius_km'],
+				flashes: [
+					[3.4, 46.1, 4.2, 6],
+					[3.2, 46.15, 16, 7],
+					[2.9, 46.1, 45, 6]
+				],
+				derived: ['status', 'reason', 'delay_s', 'flashes'],
+				attribution:
+					'Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product 2026 (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie'
+			})
+		);
+		return;
+	}
 	if (url.pathname === '/v1/radar/france/nowcast') {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, 'radar-france-nowcast.json')));

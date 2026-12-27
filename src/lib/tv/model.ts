@@ -586,6 +586,31 @@ export function creditOf(attributions: (string | null | undefined)[]): string {
 	return pieces.join(' · ');
 }
 
+/** What the three lines of the foot hold (`.tv-foot` in tv.css), with room for lines that end early: e2e/tv.spec.ts measures it. */
+export const CREDIT_PAGE_CHARS = 320;
+
+/**
+ * The credits in pages that the foot of the screen shows one after the other: every word of them, in their order, a credit whole
+ * on one page unless it is longer than a page by itself.
+ */
+export function creditPages(credit: string, max = CREDIT_PAGE_CHARS): string[] {
+	const pages: string[] = [];
+	let page = '';
+	const add = (text: string, joint: string) => {
+		if (page && page.length + joint.length + text.length > max) {
+			pages.push(page);
+			page = '';
+		}
+		page += (page ? joint : '') + text;
+	};
+	for (const piece of credit.split(' · ')) {
+		if (piece.length <= max) add(piece, ' · ');
+		else piece.split(' ').forEach((word, i) => add(word, i === 0 ? ' · ' : ' '));
+	}
+	if (page) pages.push(page);
+	return pages;
+}
+
 // --- the whole screen ----------------------------------------------------------------------------------------------------------
 
 export function buildScreen(input: TvInput): TvScreen {

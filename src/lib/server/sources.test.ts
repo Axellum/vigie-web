@@ -16,6 +16,12 @@ describe('the sources by subject', () => {
 		}
 	});
 
+	it('name the source of the lightning only on a server that shows it', () => {
+		const names = (on: boolean) => sourceSubjects('fr', on).flatMap((s) => s.sources.map((x) => x.name));
+		expect(names(false)).not.toContain('Deutscher Wetterdienst, Meteosat');
+		expect(names(true)).toContain('Deutscher Wetterdienst, Meteosat');
+	});
+
 	it('give a rhythm in words, or none', () => {
 		const of = (key: string, name: string) =>
 			sourceSubjects('fr')

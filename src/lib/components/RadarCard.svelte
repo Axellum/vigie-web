@@ -8,7 +8,8 @@
 	import { radarLeadMinutes, radarTime, rate } from '#lib/radar.js';
 	import type { RadarLayer } from '#lib/radarLayer.svelte.js';
 
-	let { lang, radar }: { lang: Lang; radar: RadarLayer } = $props();
+	// `height`: that of the card shown (0 when none is), for what stands over it.
+	let { lang, radar, height = $bindable(0) }: { lang: Lang; radar: RadarLayer; height?: number } = $props();
 	const tr = $derived(translator(lang));
 
 	const data = $derived(radar.data);
@@ -48,13 +49,21 @@
 
 {#if radar.shown && !(radar.ruled && radar.none)}
 	{#if !radar.open}
-		<button type="button" class="fold" onclick={() => (radar.open = true)}>{tr('radar.show')}</button>
+		<button type="button" class="fold" bind:offsetHeight={height} onclick={() => (radar.open = true)}
+			>{tr('radar.show')}</button
+		>
 	{:else if radar.status === 'failed' && !data}
-		<div class="card" role="status">
+		<div class="card" role="status" bind:offsetHeight={height}>
 			<p class="note">{tr('radar.failed')}</p>
 		</div>
 	{:else if data}
-		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card" data-kind={frame?.kind}>
+		<section
+			class="card"
+			aria-label={tr('radar.title')}
+			data-testid="radar-card"
+			data-kind={frame?.kind}
+			bind:offsetHeight={height}
+		>
 			<div class="head">
 				<h2 class="eyebrow">
 					{#if isNowcast && lead != null}
