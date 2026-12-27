@@ -13,7 +13,7 @@ import { countriesNear, countryAt, hazardsNear, warningsAt, type Borders } from 
 import { placeStatus, type CountryWarnings } from '../placeStatus';
 import type { Card } from '../profiles';
 import { warningTitle } from '../rows';
-import { untilPhrase } from '../sentence';
+import { whenPhrase } from '../sentence';
 import { activityWords, auroraSentence, type Aurora, type AuroraLevel } from '../sky';
 import { band, compass, spotsAround, type SurfOverview } from '../surf';
 import type { TideCurve } from '../tides';
@@ -327,7 +327,6 @@ function officialOf(
 		attributions.push(...w.value.attributions);
 		const found = warningsAt(w.value, place);
 		for (const h of found.here) {
-			const end = h.warning.ends ?? h.warning.expires;
 			items.push({
 				id: `${h.warning.cc}:${h.warning.id}`,
 				cc: h.warning.cc,
@@ -335,7 +334,7 @@ function officialOf(
 				title: warningTitle(h.warning, lang),
 				area: h.warning.area,
 				source: sourceName(lang, h.warning.source),
-				until: end && end > now ? untilPhrase(lang, end, now) : null,
+				until: whenPhrase(lang, [h.warning], now),
 				river: h.river,
 				distanceKm: h.distanceKm
 			});
