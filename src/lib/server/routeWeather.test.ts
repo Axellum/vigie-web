@@ -333,7 +333,11 @@ describe('POST /api/route/weather endpoint', () => {
 			})
 		});
 
-		const response = await POST({ request: req } as Parameters<typeof POST>[0]);
+		const { VisitorBudget } = await import('./visitorBudget');
+		const take = vi.spyOn(VisitorBudget.prototype, 'take');
+		const response = await POST({ request: req, getClientAddress: () => '203.0.113.1' } as Parameters<
+			typeof POST
+		>[0]);
 		expect(response.status).toBe(200);
 		expect(response.headers.get('cache-control')).toBe('private, no-store');
 		const body = await response.json();
@@ -351,6 +355,8 @@ describe('POST /api/route/weather endpoint', () => {
 		expect(body.attributions).toContain('Open-Meteo');
 		expect(body.attributions).toContain('Météo-France PIAF');
 		expect(body.cellSeries.points['45,6']).toBeDefined();
+		// Its two cells and its two relief points, each counted for the network address of who asks.
+		expect(take.mock.calls).toEqual(Array(4).fill(['203.0.113.1']));
 	});
 
 	it('aligns IEEE-754 half-way coords (0.235/0.075) and preserves single-summit elevationSamples against full-route median', async () => {
@@ -437,7 +443,9 @@ describe('POST /api/route/weather endpoint', () => {
 			})
 		});
 
-		const res = await POST({ request: req } as Parameters<typeof POST>[0]);
+		const res = await POST({ request: req, getClientAddress: () => '203.0.113.1' } as Parameters<
+			typeof POST
+		>[0]);
 		expect(res.status).toBe(200);
 		const body = await res.json();
 

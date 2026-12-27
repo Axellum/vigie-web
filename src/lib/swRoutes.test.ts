@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { OTHER_LANGS, setOpenLangs } from './i18n';
 import {
 	ageOf,
 	answerImage,
 	answerNetworkFirst,
+	COPY_MARK,
 	copyKey,
 	cacheNames,
 	cachesToDelete,
 	dataStrategy,
 	fallbackOnStatus,
+	freshPageRequest,
 	GATEWAY_COPY_MAX_AGE,
 	type ImageWorker,
 	imageStrategy,
@@ -18,7 +21,9 @@ import {
 	lifetimeOf,
 	mayKeep,
 	type NetworkFirstWorker,
-	routeOf
+	pageLangsOf,
+	routeOf,
+	wantsOfflinePage
 } from './swRoutes';
 
 const ORIGIN = 'https://vigie.example';
@@ -536,6 +541,18 @@ describe('the language of a copy', () => {
 		expect(langOf(new URL('/sea', ORIGIN), null)).toBe(null);
 	});
 
+	it('is the one of the visit for a page asked for in a language the site does not offer', () => {
+		setOpenLangs(OTHER_LANGS); // as the worker does
+		try {
+			expect(pageLangsOf(new URL('/sea?lang=de', ORIGIN), 'fr')).toEqual(['de', 'fr']);
+			expect(pageLangsOf(new URL('/sea?lang=de', ORIGIN), 'de')).toEqual(['de']);
+			expect(pageLangsOf(new URL('/sea?lang=en', ORIGIN), 'fr')).toEqual(['en']);
+			expect(pageLangsOf(new URL('/sea', ORIGIN), null)).toEqual([]);
+		} finally {
+			setOpenLangs([]);
+		}
+	});
+
 	it('keeps the pages and the data of each language apart', () => {
 		const n = cacheNames('42');
 		expect(n.pages('fr')).not.toBe(n.pages('en'));
@@ -594,4 +611,79 @@ it('keeps a tile computed between two radar images as an immutable one', () => {
 	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png')).toBe(true);
 	expect(at('/data/radar/europe/computed/1000/1300/1060/6/32/22.png?x=1')).toBe(false);
 	expect(at('/data/radar/europe/computed/1000/1300/6/32/22.png')).toBe(false);
+});
+
+describe('without a network nor a copy', () => {
+	const unread = (otherwise?: () => Promise<Response>): NetworkFirstWorker => ({
+		kind: 'pages',
+		now: () => 0,
+		fetch: () => Promise.reject(new TypeError('no network')),
+		copy: async () => undefined,
+		noteLang: () => null,
+		keep: () => {
+			throw new Error('nothing to keep');
+		},
+		otherwise
+	});
+
+	it("answers with the worker's own page, which a copy comes before", async () => {
+		const own = async () => new Response('own', { status: 503 });
+		expect(await (await answerNetworkFirst(unread(own))).text()).toBe('own');
+		const copy = { ...unread(own), copy: async () => new Response('copy') };
+		expect(await (await answerNetworkFirst(copy)).text()).toBe('copy');
+		expect((await answerNetworkFirst(unread())).type).toBe('error');
+	});
+
+	it('marks the copy of a page, so that it says it is one', async () => {
+		const html = () =>
+			new Response('<!doctype html>\n<html lang="fr"><body></body></html>', {
+				headers: { 'content-type': 'text/html; charset=utf-8' }
+			});
+		const shown = await answerNetworkFirst({ ...unread(), copy: async () => html() });
+		expect(await shown.text()).toContain(`<html ${COPY_MARK} lang="fr">`);
+		// What the router or the map reads is given as it was kept.
+		const json = () => new Response('{"a":"<html >"}', { headers: { 'content-type': 'application/json' } });
+		const data = await answerNetworkFirst({ ...unread(), copy: async () => json() });
+		expect(await data.text()).toBe('{"a":"<html >"}');
+	});
+
+	it('is told of the copy of a page, not of data nor of an answer read', async () => {
+		let told = 0;
+		const w = { ...unread(), copy: async () => new Response('copy'), copyShown: () => void told++ };
+		await answerNetworkFirst({ ...w, kind: 'data' });
+		await answerNetworkFirst({ ...w, fetch: async () => new Response('read') });
+		expect(told).toBe(0);
+		await answerNetworkFirst(w);
+		expect(told).toBe(1);
+	});
+
+	it('has that page for a page opened in a window only', () => {
+		const opened = { mode: 'navigate', destination: 'document' };
+		for (const path of ['/', '/sea', '/mountain', '/login', '/television'])
+			expect(wantsOfflinePage(opened, path), path).toBe(true);
+		// The app and the script that show these must see the failure, to try again.
+		for (const path of ['/widget', '/tv', '/tv/p/secret'])
+			expect(wantsOfflinePage(opened, path), path).toBe(false);
+		expect(wantsOfflinePage({ mode: 'navigate', destination: 'iframe' }, '/sea')).toBe(false);
+		// The data of a page the site's router asks for: it then opens the page itself.
+		expect(wantsOfflinePage({ mode: 'cors', destination: '' }, '/sea/__data.json')).toBe(false);
+	});
+});
+
+describe('freshPageRequest', () => {
+	/** A request as the browser makes it: a script cannot build one of the mode of a page. */
+	const asked = (mode: string, cache: RequestCache) =>
+		Object.defineProperty(new Request(`${ORIGIN}/sea`, { cache }), 'mode', { value: mode });
+
+	it('asks the network for a page the browser would take from its own cache, however old', () => {
+		const fresh = freshPageRequest(asked('navigate', 'force-cache'));
+		expect(fresh?.cache).toBe('no-cache');
+		expect(fresh?.url).toBe(`${ORIGIN}/sea`);
+	});
+
+	it('leaves any other request as it is', () => {
+		expect(freshPageRequest(asked('navigate', 'default'))).toBeNull();
+		expect(freshPageRequest(asked('navigate', 'reload'))).toBeNull();
+		expect(freshPageRequest(asked('cors', 'force-cache'))).toBeNull();
+	});
 });

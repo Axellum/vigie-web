@@ -114,9 +114,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   their 24 hours; then who the values are from (`ui/board/SeaBoard*.kt`). The card's three tabs of the beach, Plage,
   Surf and Vent, share the ribbon. Surf (`pageSurf`, the third piece of sketch B): the round of the beach with the swell
   and the wind turned to where they come from, the note of Vigie of the hour, the swell's angle and the wind against the
-  shore, four tiles, the sea floor in section from its survey with the water at the tide of the hour and where the waves
-  break (the card's rule of thumb, an estimate), the profile to draw among those of the survey, what the profile says,
-  the 72 hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
+  shore, four tiles, the beach in section from its survey with the water at the tide of the hour and where the waves
+  break (the card's rule of thumb, an estimate), its heights five times its distances on every beach, the distances
+  counted from the edge of the water (drawing chosen by the author on 2026-12-27; a gap of 50 m at most joined by dashes,
+  a wider one hatched, « non mesuré »), its detail at a touch with the depths, the profile to draw among those of the
+  survey and its credit, where the waves come from (an arrow a swell on the same round), what the profile says, the 72
+  hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
   and the wind sea, the round, the wind and its gusts over the 24 hours around the hour chosen, the card's table of the
   wind, in km/h or knots (`ui/board/SeaWind.kt`). A beach is read when it is shown, its copy on the phone first
   (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute when the place is read again. Its
@@ -177,8 +180,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
   follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
-  where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill
-  with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
+  where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot. A followed place has a pill
+  among those of the towns, first of all, with its name and a star, in the stead of the town, the beach or the ski area it was
+  followed at, whose tide or snow it has (`ui/map/KeptPills.kt`, the rule of the site's `keptPlaces.ts`); its name and a star alone
+  while the towns are off or its weather is not read. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
   the search stays at the top: everything else is under one button at the foot of the map, whose menu has a page for
   each part (the activity, the rain radar, the wind measured and forecast, the towns' weather, the base map, the legend
   with every source); the radar's frise of time (Play and the slider) shows at the foot of the map only when chosen
@@ -497,8 +502,9 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/PointGate.kt` | the sea map's share of `/v1/point`: 4 a minute (tested on the JVM) |
 | `ui/map/SeaMapViewModel.kt` | the sea map's state: the base map chosen and kept, each read once, the pins again after 10 minutes, the activity, the search, the sheet and what it reads |
 | `ui/map/SeaMapScreen.kt` | the sea map: MapLibre's view and its life, the search, the base maps, the activities, the legend, the position, the credits, the sheet, its star and its note |
-| `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the pills of the followed places, what a touch finds |
+| `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the labels of the followed places without a pill, what a touch finds |
 | `ui/map/TownPool.kt`, `TownsOnMap.kt` | which towns have a pill, from which zoom, whatever the view (tested on the JVM); the towns read from the tiles and laid out while the map moves |
+| `ui/map/KeptPills.kt` | the followed places among those pills: one place, one pill, and what each stands for (tested on the JVM) |
 | `data/TideField.kt`, `TideWave.kt` | the grid of the tide model and its metadata, read and checked; the tide worked out from it: the state of the sea, the next high water, the range (tested on the JVM) |
 | `data/MoonSun.kt` | where the Moon and the Sun are, and the Moon's distance and phase (tested on the JVM) |
 | `data/TidePorts.kt` | the ten ports of the map of the tides: their hours, the tide gauges, the estimated coefficients (tested on the JVM) |

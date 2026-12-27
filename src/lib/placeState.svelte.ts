@@ -23,6 +23,7 @@ import {
 	type Borders,
 	type Place
 } from './near';
+import { BordersAround } from './bordersAround.svelte';
 import { pointCredits } from './credits';
 import {
 	droughtOfPlace,
@@ -63,8 +64,9 @@ import { spotsAround, type SurfOverview } from './surf';
 import { hasShores, readShores, shoreAt, tideHoldsAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
+import { keepForecast } from './forecastKept';
 import type { WindMap } from './wind';
-import { nearestMeasuredFromWindMap } from './weatherCharts';
+import { localDayKey, nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
 import {
 	asOfClock,
@@ -158,11 +160,12 @@ export class PlaceState {
 			.flatMap((r) => r.here)
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)))
 	);
-	/** The country the place is in, from simplified borders loaded with the first place (100 kB): undefined while they
-	 *  load, null outside every covered country. */
-	borders = $state<Borders | null>(null);
-	/** The borders could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
-	bordersFailed = $state(false);
+	readonly around = new BordersAround();
+	/** The simplified borders around the place, loaded with the first place of each area (`borderAreas.ts`): null while they load. */
+	readonly borders = $derived(this.place ? this.around.of(this.place) : null);
+	/** They could not be loaded (a file of the site that fails): no country will be known, and nothing waits for one. */
+	readonly bordersFailed = $derived(this.place != null && this.around.failed(this.place));
+	/** The country the place is in: undefined while the borders load, null outside every covered country. */
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	/** Why the API reads no source for that country, when it says (a known reason code only). */
 	readonly why = $derived(
@@ -172,7 +175,7 @@ export class PlaceState {
 	readonly unplaced = $derived(
 		[...this.results.entries()]
 			.filter(([cc, r]) => cc === this.country && r.unplaced.length > 0)
-			.map(([cc, r]) => ({ cc, n: r.unplaced.length }))
+			.map(([cc, r]) => ({ cc, n: r.unplaced.length, level: maxLevel(r.unplaced.map((w) => w.level)) }))
 	);
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')
@@ -404,7 +407,7 @@ export class PlaceState {
 	// loaded near the mountains only): the API answers for the node, and lists the answer of every region of its cell. They are
 	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
 	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
-	regionOutlines = $state<AvalancheRegionOutlines | 'failed' | null>(null);
+	regionOutlines = $state.raw<AvalancheRegionOutlines | 'failed' | null>(null);
 	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
@@ -603,18 +606,9 @@ export class PlaceState {
 		this.withSurf && this.surfNear.length ? (this.surfAll?.value?.attribution ?? null) : null
 	]);
 
-	/** Loads the borders, with the first place (the `$effect` of the constructor); a failure is said, never a load without end. */
-	loadBorders(
-		load: () => Promise<{ default: unknown }> = () => import('./data/borders.json')
-	): Promise<void> {
-		return load().then(
-			(m) => {
-				this.borders = m.default as Borders;
-			},
-			() => {
-				this.bordersFailed = true;
-			}
-		);
+	/** Loads the borders around the place (the `$effect` of the constructor); a failure is said, never a load without end. */
+	async loadBorders(read?: (area: string) => Promise<Borders>): Promise<void> {
+		if (this.place) await this.around.load(this.place, read);
 	}
 
 	constructor(input: () => PlaceInput) {
@@ -638,7 +632,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders && !this.bordersFailed) void this.loadBorders();
+			void this.loadBorders();
 		});
 
 		$effect(() => {
@@ -671,6 +665,16 @@ export class PlaceState {
 				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
 					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
 			});
+		});
+
+		// What is announced for tomorrow at a kept place, kept in this browser: « And yesterday, was Vigie right? » (`forecastKept`).
+		$effect(() => {
+			const { cell, w } = this;
+			// The answer of this very place, not that of the one just left.
+			if (this.weather?.key !== this.weatherKey) return;
+			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null || !w.generated) return;
+			// The day of the answer, by the server's clock: a wrong clock here, or an old copy, never makes today's forecast the day before's.
+			keepForecast(cell, w.elevationM, localDayKey(w.generated, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {

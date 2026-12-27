@@ -1,8 +1,8 @@
 // The names of the sources as a reader knows them: « Météo-France », never the API's own id (`meteofrance`). Apart from
 // `credits.ts`, whose table of credits is heavy, so that a drawing can name its source without it.
-import type { Lang } from './i18n';
+import { type Lang, type BaseLang, inLang } from './i18n';
 
-const SOURCE_NAMES: Record<string, Record<Lang, string>> = {
+const SOURCE_NAMES: Record<string, Record<BaseLang, string>> = {
 	meteoalarm: { fr: 'MeteoAlarm', en: 'MeteoAlarm' },
 	vigicrues: { fr: 'Vigicrues', en: 'Vigicrues' },
 	dwd: { fr: 'Deutscher Wetterdienst (DWD)', en: 'Deutscher Wetterdienst (DWD)' },
@@ -25,5 +25,6 @@ const SOURCE_NAMES: Record<string, Record<Lang, string>> = {
 
 /** The name of a source of warnings (`coverage[].source`) or of a forecast (`provider`); an unknown one keeps the API's words. */
 export function sourceName(lang: Lang, source: string): string {
-	return SOURCE_NAMES[source]?.[lang] ?? source;
+	const names = SOURCE_NAMES[source];
+	return names ? inLang(lang, names) : source;
 }

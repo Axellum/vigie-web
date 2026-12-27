@@ -28,6 +28,7 @@
 	import MapView from '#lib/components/MapView.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import PlaceSummary from '#lib/components/PlaceSummary.svelte';
+	import { forgetForecasts } from '#lib/forecastKept.js';
 	import {
 		follow,
 		MAX_FOLLOWED,
@@ -176,8 +177,10 @@
 
 	function toggleFollow() {
 		if (!place) return;
-		if (isFollowed) save(unfollow(followed, place));
-		else if (followed.length >= MAX_FOLLOWED) followNote = 'full';
+		if (isFollowed) {
+			save(unfollow(followed, place));
+			forgetForecasts(place, [...followed, ...account, ...accountKept]);
+		} else if (followed.length >= MAX_FOLLOWED) followNote = 'full';
 		else save(follow(followed, { lat: place.lat, lon: place.lon, radiusKm, name: shownName, profile }));
 	}
 
@@ -406,7 +409,7 @@
 	<div class="layout">
 		<div class="main">
 			{#if place}
-				<PlaceSummary {lang} state={s} card={lazyPlaceCard} />
+				<PlaceSummary {lang} state={s} card={lazyPlaceCard} opened={page.url.searchParams.get('open')} />
 			{:else}
 				<p class="card choose">{tr('near.choose')}</p>
 				<!-- Opened with a place in its address, the page is marked by src/app.html before its first paint: the room of the
@@ -483,6 +486,12 @@
 	}
 	.title .btn {
 		flex: none;
+	}
+	/* A phone whose text is twice as large: the name keeps its words whole, the button goes under it. */
+	@media (max-width: 280px) {
+		.title {
+			flex-wrap: wrap;
+		}
 	}
 	.near .btn {
 		min-height: 44px;

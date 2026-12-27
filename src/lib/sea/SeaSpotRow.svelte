@@ -78,4 +78,10 @@
 	.warn {
 		font-weight: 600;
 	}
+	/* A phone whose text is twice as large: the place under its verdict, not past the edge. */
+	@media (max-width: 280px) {
+		.row {
+			flex-wrap: wrap;
+		}
+	}
 </style>

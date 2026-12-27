@@ -57,8 +57,11 @@ class PageWordsTest {
   fun `the next hours are said as the periods of the rain under them`() {
     val p = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_brest_details.json")).readText())
     val now = p.serverUtc
-    val said = PageWords.nextHours(p, now)!!
-    val first = DetailsBoard.chips(p, now, now + 12 * 3600)!!.chips.first()
+    // The radar announces rain within the hour: the words of the rain tile. Without it, those of the first period.
+    assertTrue(PageWords.nextHours(p, now)!!.startsWith(HomeBoard.rainTile(p, now)!!.head))
+    val model = p.copy(rainSoon = null)
+    val said = PageWords.nextHours(model, now)!!
+    val first = DetailsBoard.chips(model, now, now + 12 * 3600)!!.chips.first()
     assertTrue("$said / $first", said.startsWith(first.what))
     // Hours only, from here: dry for twelve hours, then with a shower, gusts, an hour not given, few hours left, none.
     val start = now - Math.floorMod(now + p.utcOffsetS, 3600L)
@@ -69,8 +72,9 @@ class PageWordsTest {
     assertEquals("Sec ces 12 prochaines heures.", said(dry))
     assertEquals("Sec jusqu'à ${hour(3)}.", said(with(3) { it.copy(rainMm = 0.4) }))
     assertEquals("Sec ces 12 prochaines heures, rafales fortes vers ${hour(5)}.", said(with(5) { it.copy(gustKmh = 62.0) }))
-    assertEquals("Sec jusqu'à ${hour(6)}.", said(with(6) { it.copy(rainMm = null) }))
-    assertEquals("Sec jusqu'à ${hour(4)}.", said(dry.take(4)))
+    // Never dry until where the data ends: an hour not given, few hours left.
+    assertNull(said(with(6) { it.copy(rainMm = null) }))
+    assertNull(said(dry.take(4)))
     assertNull(said(with(0) { it.copy(rainMm = null) }))
     assertNull(said(emptyList()))
   }

@@ -6,6 +6,7 @@ import type { FeatureCollection } from 'geojson';
 import { activityText, type ActivityId, type Verdict } from '../activities';
 import { number } from '../format';
 import type { Lang } from '../i18n';
+import { plainColonOf } from '../langRules';
 import { compass, surfText, type SurfSpotNow } from '../surf';
 import type { WindUnit } from './choice';
 import { VERDICT_RANK, type SeaRow } from './overview';
@@ -101,7 +102,7 @@ export function seaPins(
 		const swellFrom = activity === 'surf' && text != null && now ? now.swell.from : null;
 		const tide = now?.tide?.trend ?? null;
 		const said = [
-			`${spot.name} : ${verdictWord(a.verdict).toLowerCase()}`,
+			`${spot.name}${plainColonOf(lang)} ${verdictWord(a.verdict).toLowerCase()}`,
 			text,
 			swellFrom != null ? seaText(lang, 'pin.swellFrom', { dir: compass(lang, swellFrom) }) : null,
 			wind,

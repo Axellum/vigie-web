@@ -48,6 +48,19 @@ class TempScaleTest {
   }
 
   @Test
+  fun `the marks are those of the reference shared with the site, the card and Meridien`() {
+    // The tests run in `android/app`: the reference is the site's, in the same repository.
+    val reference = Json.parseToJsonElement(java.io.File("../../src/lib/widget/temperature-scale.json").readText()).jsonObject
+    for ((name, theme) in listOf("dark" to TempScale.Theme.Dark, "light" to TempScale.Theme.Light)) {
+      fun marks(part: String) =
+        reference.getValue(name).jsonObject.getValue(part).jsonArray.map { m ->
+          m.jsonArray[0].jsonPrimitive.content.toInt() to m.jsonArray[1].jsonPrimitive.content.drop(1).toInt(16)
+        }
+      assertEquals(name, marks("frost") to marks("above"), TempScale.marksOf(theme))
+    }
+  }
+
+  @Test
   fun `frost is what is written 0 or below`() {
     assertEquals(0, TempScale.degree(-0.5))
     assertEquals(0, TempScale.degree(-0.4))

@@ -2,7 +2,7 @@
 // the "Fiches climatologiques", ADR 0027 of the API). The site sets the forecast of the day against them: the difference with
 // the normal maximum of the month, and whether a record of the month falls. A normal is the mean of a whole month, not of one
 // day, and the station can stand at another altitude than the place: the card names the station, its distance and altitude.
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 
 /** The territories the sheets cover (France and its overseas departments and collectivities). */
 export const CLIMATE_COUNTRIES = new Set([
@@ -287,14 +287,14 @@ const MONTHS = {
 
 /** "Novembre" / "November": the name of a month, capitalised. */
 export function monthName(lang: Lang, month: number): string {
-	const name: string = MONTHS[lang][month - 1] ?? '';
+	const name: string = inLang(lang, MONTHS)[month - 1] ?? '';
 	return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** "de novembre" / "d'avril" in French, "November" in English. */
 export function monthOf(lang: Lang, month: number): string {
-	const name = MONTHS[lang][month - 1] ?? '';
-	if (lang === 'en') return name;
+	const name = inLang(lang, MONTHS)[month - 1] ?? '';
+	if (lang !== 'fr') return name;
 	return /^[aeiouéè]/.test(name) ? `d’${name}` : `de ${name}`;
 }
 
@@ -384,7 +384,7 @@ export function climateText(
 	key: ClimateTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }

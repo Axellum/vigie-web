@@ -7,8 +7,11 @@
 	import { sourceName } from '#lib/sourceNames.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
+	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -156,6 +159,7 @@
 							)}{/if}</span
 					>
 				{/if}
+				<YesterdayLine {lang} weather={w} {f} hash={s.place ? placeHash(s.place, s.radiusKm, null) : ''} />
 				<!-- The line of today with something of it known only: never its word alone. -->
 				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
 					<span
@@ -248,11 +252,9 @@
 					<div class="row">
 						<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
 							<circle cx="32" cy="32" r="27" class="ring" />
-							{#each ['N', 'E', 'S', 'O'] as l, i (l)}
+							{#each CARDINALS[lang] as l, i (i)}
 								{@const a = (i * Math.PI) / 2}
-								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal"
-									>{lang === 'en' && l === 'O' ? 'W' : l}</text
-								>
+								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal">{l}</text>
 							{/each}
 							{#if windTo != null}
 								<g transform="rotate({windTo} 32 32)">

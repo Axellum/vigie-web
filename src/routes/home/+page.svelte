@@ -14,6 +14,7 @@
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -146,7 +147,9 @@
 				? null
 				: s.unreadHere
 					? 'start.alert.failed'
-					: 'start.alert.none';
+					: s.unplaced.length
+						? 'start.alert.unplaced'
+						: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',
@@ -204,6 +207,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -301,7 +305,7 @@
 										<span class="more">+{a.more}</span>{/if}</a
 								>
 							{:else if a.kind === 'avalanche'}
-								<span class="lvl" aria-hidden="true">{a.level}</span>
+								<span class="lvl sev-{avalancheTone(a.level) ?? 'NONE'}" aria-hidden="true">{a.level}</span>
 								<span
 									>{tr('start.alert.avalanche', { n: a.level })}{#if a.region}{' · '}{a.region}{/if}</span
 								>
@@ -348,6 +352,7 @@
 						<div class="d">
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
+							<YesterdayLine {lang} weather={w} {f} {hash} />
 							{#if c.rainMm != null && c.rainMm > 0}
 								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
@@ -597,7 +602,9 @@
 				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
 				{#if avalanche}
 					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
-						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
+						<span class="lvl sev-{avalancheTone(avalanche.maxLevel) ?? 'NONE'}" aria-hidden="true"
+							>{avalanche.maxLevel}</span
+						>
 						<span>
 							<b
 								>{avalancheText(lang, 'summary', {
@@ -841,6 +848,13 @@
 		background: var(--tone);
 		color: var(--on-sev);
 		font: 700 14px/1 var(--font-data);
+	}
+	.lvl.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.lvl.sev-GREEN,
+	.lvl.sev-ORANGE {
+		color: var(--on-orange);
 	}
 	.bolt {
 		color: var(--tone);

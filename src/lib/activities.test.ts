@@ -134,7 +134,7 @@ describe('the words of the verdicts', () => {
 
 	it('says a reason as a criterion and a state, and shows nothing for a code it does not know', () => {
 		expect(reasonText('fr', 'swell_height.too_small')).toBe('Hauteur de la houle : trop petite');
-		expect(reasonText('en', 'wind.too_strong')).toBe('Wind : too strong');
+		expect(reasonText('en', 'wind.too_strong')).toBe('Wind: too strong');
 		expect(reasonText('fr', 'vigilance.red')).toBe('Vigilance côtière : rouge');
 		expect(reasonText('fr', 'tsunami.red')).toBeNull();
 		expect(reasonText('fr', null)).toBeNull();

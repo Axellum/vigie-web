@@ -12,7 +12,8 @@ import {
 	type Verdict
 } from '../activities';
 import { firstOfMonth, number } from '../format';
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
+import { LOCALE } from '../langRules';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, type SurfSpot } from '../surf';
 import { showsFrenchCoefficient, type TideCurve } from '../tides';
@@ -120,7 +121,7 @@ const dayOf = (t: number): string =>
 export function dateLabel(lang: Lang, t: number): string {
 	return firstOfMonth(
 		lang,
-		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		new Intl.DateTimeFormat(LOCALE[lang], {
 			timeZone: SURF_TIME_ZONE,
 			weekday: 'long',
 			day: 'numeric',
@@ -294,7 +295,7 @@ function windView(forecast: SurfForecast | null, now: number, lang: Lang): TvWin
 		gustKn: knots(h.wind.gust),
 		deg: h.wind.from,
 		force,
-		word: force == null ? null : BEAUFORT_WORD[lang][force],
+		word: force == null ? null : inLang(lang, BEAUFORT_WORD)[force],
 		from: h.wind.from == null ? null : tvText(lang, 'from', { point: compass(lang, h.wind.from) }),
 		relative: h.wind.relative ? tvText(lang, h.wind.relative) : null,
 		bars: barsOf(
@@ -583,6 +584,31 @@ export function creditOf(attributions: (string | null | undefined)[]): string {
 		}
 	}
 	return pieces.join(' · ');
+}
+
+/** What the three lines of the foot hold (`.tv-foot` in tv.css), with room for lines that end early: e2e/tv.spec.ts measures it. */
+export const CREDIT_PAGE_CHARS = 320;
+
+/**
+ * The credits in pages that the foot of the screen shows one after the other: every word of them, in their order, a credit whole
+ * on one page unless it is longer than a page by itself.
+ */
+export function creditPages(credit: string, max = CREDIT_PAGE_CHARS): string[] {
+	const pages: string[] = [];
+	let page = '';
+	const add = (text: string, joint: string) => {
+		if (page && page.length + joint.length + text.length > max) {
+			pages.push(page);
+			page = '';
+		}
+		page += (page ? joint : '') + text;
+	};
+	for (const piece of credit.split(' · ')) {
+		if (piece.length <= max) add(piece, ' · ');
+		else piece.split(' ').forEach((word, i) => add(word, i === 0 ? ' · ' : ' '));
+	}
+	if (page) pages.push(page);
+	return pages;
 }
 
 // --- the whole screen ----------------------------------------------------------------------------------------------------------

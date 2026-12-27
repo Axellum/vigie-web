@@ -236,14 +236,12 @@ class EnglishWidgetsTest {
 
   @Test
   fun `board art pure labels follow the app language`() {
-    assertEquals("dry", BoardArt.dryDayLabel())
     assertEquals("feels 11° · 70 %", BoardArt.feelsLine(11.0, 70.0, showHumidity = true))
     assertEquals("feels 11°", BoardArt.feelsLine(11.0, 70.0, showHumidity = false))
     assertEquals(" · gusts ", BoardArt.gustInlinePrefix())
     assertEquals(Triple("Gusts ", "75", " around 14:00"), BoardArt.gustPeakParts(75.0, "14:00"))
 
     LangRes.french()
-    assertEquals("sec", BoardArt.dryDayLabel())
     assertEquals("ressenti 11° · 70 %", BoardArt.feelsLine(11.0, 70.0, showHumidity = true))
     assertEquals("ressenti 11°", BoardArt.feelsLine(11.0, 70.0, showHumidity = false))
     assertEquals(" · raf. ", BoardArt.gustInlinePrefix())

@@ -30,9 +30,17 @@ object Vigil {
   /**
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
-   * come, the strongest first.
+   * come, the strongest first. [partial] = others may be in force that were not read or that no place can be given.
    */
-  data class View(val state: State, val level: String?, val labels: List<String>, val until: Long?, val more: Int, val live: List<Vigilance>)
+  data class View(
+    val state: State,
+    val level: String?,
+    val labels: List<String>,
+    val until: Long?,
+    val more: Int,
+    val live: List<Vigilance>,
+    val partial: Boolean = false,
+  )
 
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
   data class Report(val view: View, val status: Status, val expired: List<Vigilance>)
@@ -96,7 +104,10 @@ object Vigil {
       .filter { it.endUtc != null && it.endUtc <= nowUtc }
       .sortedWith(compareByDescending<Vigilance> { rank(it.level) }.thenByDescending { it.endUtc ?: Long.MIN_VALUE })
 
-  /** [v] null = the warnings could not be read; a place no source covers, or whose sources all failed, says so. */
+  /**
+   * [v] null = the warnings could not be read; a place no source covers, or whose sources all failed, says so. Warnings that no
+   * place can be given ([Vigilances.unplaced]) are no all-clear either, as in the Home Assistant integration.
+   */
   fun view(v: Vigilances?, nowUtc: Long): View {
     if (v == null) return View(State.Unread, null, emptyList(), null, 0, emptyList())
     val live = live(v, nowUtc)
@@ -104,7 +115,7 @@ object Vigil {
       val state =
         when {
           !v.covered -> State.NoSource
-          v.unavailable -> State.Unread
+          v.unavailable || v.unplaced > 0 -> State.Unread
           else -> State.None
         }
       return View(state, null, emptyList(), null, 0, emptyList())
@@ -113,7 +124,7 @@ object Vigil {
     val highest = live.filter { rank(it.level) == top }
     val labels = highest.map(::bannerLabel).distinct()
     val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
-    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live)
+    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, v.unavailable || v.unplaced > 0)
   }
 
   /**
@@ -137,9 +148,18 @@ object Vigil {
     if (view.live.isNotEmpty()) return Report(view, Status.LastKnownWarnings, emptyList())
     val ended = expired(v, nowUtc)
     if (ended.isNotEmpty()) return Report(view, Status.ExpiredUnknown, ended)
-    val status = if (v.unavailable) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
+    val status = if (v.unavailable || v.unplaced > 0) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
     return Report(view, status, emptyList())
   }
+
+  /** What can be said of an hour none of the live warnings covers: [Status.None] only when every warning was read, placed and is recent. */
+  fun rest(report: Report): Status =
+    when {
+      report.view.live.isEmpty() -> report.status
+      report.view.partial -> Status.Unread
+      report.status == Status.LastKnownWarnings -> Status.StatusUnknown
+      else -> Status.None
+    }
 
   /** Warnings whose issuers should be credited in the UI (live warnings, or expired ones under [Status.ExpiredUnknown]). */
   fun credited(report: Report): List<Vigilance> =

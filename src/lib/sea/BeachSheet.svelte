@@ -271,7 +271,7 @@
 		font-size: 13px;
 	}
 	.v-good {
-		--c: var(--sev-green);
+		--c: var(--good);
 	}
 	.v-possible {
 		--c: var(--sev-yellow);

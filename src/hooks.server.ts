@@ -1,7 +1,8 @@
-// First: both dictionaries, before anything that writes a text (src/lib/i18n.ts).
+// First: the dictionaries, before anything that writes a text (src/lib/i18n.ts).
 import '#lib/server/dictionaries.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { asLang, dictionaryUrl, langFromHeader, t, type Lang } from '#lib/i18n.js';
+import { asLang, dictionaryUrls, langFromHeader, t, type Lang } from '#lib/i18n.js';
+import { openExtraLangs } from '#lib/server/extraLangs.js';
 import { LANG_COOKIE, setLangCookie } from '#lib/server/langCookie.js';
 import {
 	VIGIE_AURORA_ALERTS_INTERVAL_S,
@@ -47,6 +48,7 @@ function matchInterval(): number {
 // whose due date passed are settled (subscriptions.ts). A database that does not answer does not stop the public site:
 // the account pages fail until it answers.
 export const init: ServerInit = async () => {
+	openExtraLangs();
 	registerRuntimeDeps({ accountsEnabled, db, mailsPerDay });
 
 	// When the site is told to stop (SIGTERM, at each restart of its container), adapter-node closes the HTTP server: the
@@ -320,7 +322,9 @@ function readLang(event: Parameters<Handle>[0]['event']): Lang {
  */
 function dictionaryPreload(html: string, lang: Lang): string {
 	return html.includes('rel="modulepreload"')
-		? `<link rel="modulepreload" href="${dictionaryUrl(lang)}" />`
+		? dictionaryUrls(lang)
+				.map((url) => `<link rel="modulepreload" href="${url}" />`)
+				.join('')
 		: '';
 }
 
@@ -329,7 +333,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? '__unmatched__';
 	const isInternalMetrics =
 		event.url.pathname === '/internal/metrics' || event.url.pathname.startsWith('/internal/metrics/');
-	if (!isInternalMetrics && !allow(event.getClientAddress(), event.url.pathname)) {
+	if (!isInternalMetrics && !allow(event.getClientAddress(), event.route.id)) {
 		recordRateLimit429('global');
 		recordHttpRequest(event.request.method, route, 429, (performance.now() - started) / 1000);
 		// In the reader's language, as the error page: a visitor may see it in place of a page.

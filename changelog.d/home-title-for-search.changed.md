@@ -1,0 +1,1 @@
+- Home page: the title and the description that search engines and shared links show say what Vigie does today (the weather of a place, the official warnings, the tides and the beaches, the snow), where they still said « World map » of warnings and disasters. The page itself does not change.

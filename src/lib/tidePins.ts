@@ -3,6 +3,7 @@
 // screen reader and touched: a touch opens the curve of the port.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import { translator, type Lang } from './i18n';
+import { inSentence } from './langRules';
 import type { PixelBox } from './tideDraw';
 import type { TideView } from './tideField';
 import {
@@ -43,7 +44,7 @@ export function pinLabel(lang: Lang, name: string, view: TideView, now: PortNow 
 	if (!said || !now) return `${name}. ${tr('tide.pin.open')}`;
 	const way =
 		view === 'now' && !now.slack && now.range >= HARDLY_ANY_M
-			? `${tr(now.rising ? 'tide.rising' : 'tide.falling').toLowerCase()}, `
+			? `${inSentence(lang, tr(now.rising ? 'tide.rising' : 'tide.falling'))}, `
 			: '';
 	return `${name}${lang === 'fr' ? ' : ' : ': '}${way}${said}. ${tr('tide.pin.open')}`;
 }

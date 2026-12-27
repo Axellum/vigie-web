@@ -9,9 +9,25 @@
 	import '@fontsource/barlow-semi-condensed/latin-600.css';
 	import '@fontsource/barlow-semi-condensed/latin-700.css';
 	import '../app.css';
-	import { page } from '$app/state';
+	import { onMount } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { beforeNavigate } from '$app/navigation';
+	import { page, updated } from '$app/state';
 	import { translator } from '#lib/i18n.js';
-	import { langHref } from '#lib/langHref.js';
+	import { COPY_MARK, type CopyMessage } from '#lib/swRoutes.js';
+	import LangSwitch from '#lib/components/LangSwitch.svelte';
+	import {
+		type Field,
+		inUse,
+		mayRenew,
+		moved,
+		nextPage,
+		noteRenewal,
+		RENEW_EVENT,
+		renewedAt,
+		tabStore,
+		type Presence
+	} from '#lib/freshVersion.js';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import FavoritesRibbon from '#lib/components/FavoritesRibbon.svelte';
 	import SiteDock from '#lib/components/SiteDock.svelte';
@@ -19,7 +35,6 @@
 
 	let { data, children } = $props();
 	const tr = $derived(translator(data.lang));
-	const other = $derived(data.lang === 'fr' ? 'en' : 'fr');
 	const path = $derived(page.url.pathname);
 	// The pages that are a map in a frame fill the screen on a computer, without the footer: the home map and the sea map.
 	const isHome = $derived(path === '/');
@@ -42,6 +57,118 @@
 		offline = !navigator.onLine;
 	};
 	$effect(readOnline);
+	// A device that says it has a network may reach nothing: the worker marks the page it answers from a copy then, and tells of the
+	// data of a page it gives the router from one. Forgotten when the page is left, or when the network comes back.
+	const copies = new SvelteSet<string>();
+	$effect(() => {
+		const root = document.documentElement;
+		if (root.hasAttribute(COPY_MARK)) copies.add(location.pathname);
+		root.removeAttribute(COPY_MARK);
+		const told = ({ data }: MessageEvent<CopyMessage | undefined>) => {
+			if (data?.vigieCopyOf) copies.add(data.vigieCopyOf);
+		};
+		navigator.serviceWorker?.addEventListener('message', told);
+		return () => navigator.serviceWorker?.removeEventListener('message', told);
+	});
+	$effect(() => {
+		const shown = path;
+		return () => copies.delete(shown);
+	});
+	const fromCopy = $derived(offline || copies.has(path));
+
+	// What was announced at the places once followed goes after some ten days, on any page; its code is read only where there is some.
+	$effect(() => {
+		try {
+			if (localStorage.getItem('vigie-forecasts') == null) return;
+		} catch {
+			return;
+		}
+		void import('#lib/forecastKept.js').then((m) => m.dropOldForecasts()).catch(() => {});
+	});
+
+	// A new version of the site is online: the page of a link is asked of the server, which gives it with its own code, and not drawn by
+	// the code this one was loaded with.
+	beforeNavigate((move) => {
+		const href = updated.current ? nextPage(move) : null;
+		if (href === null) return;
+		move.cancel();
+		location.href = href;
+	});
+
+	// A page nobody leaves renews itself, when nobody is using it (src/lib/freshVersion.ts).
+	onMount(() => {
+		const presence: Presence = {
+			shownAt: document.hidden ? null : Date.now(),
+			hiddenAt: document.hidden ? Date.now() : null,
+			awayMs: Infinity,
+			touchedAt: null,
+			renewedAt: null
+		};
+		let renewing = false;
+		const written = new Set<Field>();
+		const renew = async () => {
+			const store = tabStore();
+			// Without a storage nothing would stop a second reload: the next page has the new version.
+			if (renewing || !updated.current || !store) return;
+			try {
+				presence.renewedAt = renewedAt(store);
+				const may = () => mayRenew(presence, Date.now()) && !inUse(document, location.pathname, written);
+				if (!may()) return;
+				renewing = true;
+				// The site answers: a reload during a cut would leave the visitor with nothing.
+				const answer = await fetch('/_app/version.json', { cache: 'no-store' });
+				if (!answer.ok || !may()) return;
+				noteRenewal(store, Date.now());
+				window.dispatchEvent(new Event(RENEW_EVENT));
+				location.reload();
+			} catch {
+				// No network, or a full storage: later, or at the next page.
+			} finally {
+				renewing = false;
+			}
+		};
+		const onVisibility = () => {
+			const now = Date.now();
+			if (document.hidden) {
+				presence.shownAt = null;
+				presence.hiddenAt = now;
+				return;
+			}
+			presence.awayMs = presence.hiddenAt === null ? 0 : now - presence.hiddenAt;
+			presence.shownAt = now;
+			presence.hiddenAt = null;
+			presence.touchedAt = null;
+			// SvelteKit asks for the version at this very moment: its answer is awaited, not asked twice.
+			void updated.check().then(renew, () => {});
+		};
+		const onTouch = () => (presence.touchedAt = Date.now());
+		const onMove = () => (presence.touchedAt = moved(presence, Date.now()));
+		const onInput = (event: Event) => {
+			for (const field of written) if (!field.isConnected) written.delete(field);
+			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+				written.add(event.target);
+		};
+		const touches = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+		for (const name of touches) addEventListener(name, onTouch, { capture: true, passive: true });
+		addEventListener('pointermove', onMove, { capture: true, passive: true });
+		addEventListener('input', onInput, { capture: true });
+		document.addEventListener('visibilitychange', onVisibility);
+		// A page just opened can be an old one too, kept by the browser: asked once it is quiet, then every minute if it was so.
+		const first = setTimeout(() => void updated.check().then(renew, () => {}), 1500);
+		const timer = setInterval(() => {
+			// The radar or the wind playing on screen is being watched, without a touch.
+			if (!document.hidden && document.querySelector('[data-playing]')) onTouch();
+			void renew();
+		}, 60_000);
+		return () => {
+			clearTimeout(first);
+			clearInterval(timer);
+			removeEventListener('pointermove', onMove, { capture: true });
+			removeEventListener('input', onInput, { capture: true });
+			document.removeEventListener('visibilitychange', onVisibility);
+			for (const name of touches) removeEventListener(name, onTouch, { capture: true });
+		};
+	});
 
 	/** To the content without its `#main` in the address, whose fragment is the place on many pages: it would be lost. */
 	function skip(event: MouseEvent) {
@@ -66,7 +193,13 @@
 	});
 </script>
 
-<svelte:window ononline={readOnline} onoffline={readOnline} />
+<svelte:window
+	ononline={() => {
+		copies.clear();
+		readOnline();
+	}}
+	onoffline={readOnline}
+/>
 
 {#if !isBare}<a class="skip" href="#main" onclick={skip}>{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
@@ -78,14 +211,7 @@
 			</a>
 			<FavoritesRibbon lang={data.lang} />
 			<div class="tools">
-				<a
-					class="lang"
-					href={langHref(currentAddress(), other)}
-					rel="nofollow"
-					hreflang={other}
-					lang={other}
-					data-sveltekit-reload>{tr('lang.switch')}</a
-				>
+				<LangSwitch lang={data.lang} langs={data.langs} url={currentAddress()} look="lang" />
 				{#if data.accounts}
 					<a class="account" href="/me" aria-current={path.startsWith('/me') ? 'page' : undefined}
 						>{tr('nav.me')}</a
@@ -100,7 +226,7 @@
 		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
-		{#if offline && !isHome && !isBare}
+		{#if fromCopy && !isHome && !isBare}
 			<div class="page-copy">
 				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
 			</div>
@@ -234,7 +360,6 @@
 		gap: 8px;
 		flex: none;
 	}
-	.lang,
 	.account {
 		font-size: 13px;
 		padding: 6px 8px;
@@ -343,6 +468,18 @@
 		}
 		.account {
 			display: none;
+		}
+	}
+	/* A phone whose text is twice as large (206 px of page on a screen of 412): the tools on a line of their own, or the page would
+	   be wider than the screen; the three lines go up with the page, or they would hold a quarter of the screen. */
+	@media (max-width: 280px) {
+		.top {
+			position: relative;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			grid-template-areas:
+				'brand here find'
+				'tools tools tools'
+				'places places places';
 		}
 	}
 	/* The tools sit over the brand's line: below 360 px, the logo leaves them its room. */

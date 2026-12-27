@@ -21,7 +21,7 @@ import {
 	getSearchPlaceIds,
 	getSeaShores,
 	getSiteSea,
-	getTides
+	getPlaceTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { tideHoldsAtSite } from '#lib/sea/shores.js';
@@ -83,7 +83,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		// Only a bathing site can be the page of its commune: the other kinds do not wait for the list.
 		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
 		answer.place.communeCode ? within(settled(getSeaCommunes()), WAIT_MS) : null,
-		within(settled(getTides(at.lat, at.lon)), WAIT_MS),
+		within(settled(getPlaceTides(at)), WAIT_MS),
 		// An API that does not say it of the site itself says it of the beaches around.
 		answer.place.type === 'bathing' && answer.place.exposure === undefined
 			? within(settled(getSiteSea(answer.place)), WAIT_MS)

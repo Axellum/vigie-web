@@ -294,7 +294,7 @@ object NearbyBoard {
   // ---------------------------------------------------------------------------------------------------- rain and sun
 
   /**
-   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm), else when the first rain starts
+   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm, null when only the radar sees it), else when the first rain starts
    * ([firstUtc], null when none comes in the [span] hours read).
    */
   data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?)
@@ -304,7 +304,8 @@ object NearbyBoard {
     if (hours.isEmpty() || hours.all { it.rainMm == null }) return null
     val first = hours.firstOrNull { (it.rainMm ?: 0.0) >= 0.1 }
     val under = first != null && first.timeUtc <= now
-    return Showers(under, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
+    val seen = p.rainSoon?.measuredNow(now) == true
+    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
   }
 
   /** The next sunset while the sun is up (« coucher »), else the next sunrise (« lever »); null without the point. */
@@ -575,16 +576,24 @@ object NearbyBoard {
   /** Whether the lines of a bulletin say its danger changes during the day. */
   fun changesInTheDay(bands: List<RatingBand>): Boolean = bands.any { it.period != null || it.peak }
 
-  /** The bands to draw on the altitude bar: unchanged when there are no periods, merged otherwise (same level both parts). */
+  /**
+   * The bands to draw over the altitude: the bulletin's own when its danger does not change during the day. When it does, the
+   * highest level each height reaches in the day (so the drawing never says less than the words beside it), neighbours of one level joined: the bulletin gives no hour for "earlier" and "later", so no hour can choose.
+   */
   fun chartBands(b: AvalancheBulletin): List<DangerBand> {
     if (b.bands.none { it.period != null }) return b.bands
-    val kept = LinkedHashMap<String, DangerBand>()
-    for (r in b.bands) {
-      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
-      val had = kept[key]
-      if (had == null) kept[key] = r.copy(period = null)
+    val out = mutableListOf<DangerBand>()
+    val edges = listOf(null) + b.bands.flatMap { listOfNotNull(it.lowerM, it.upperM) }.distinct().sorted() + null
+    for ((lo, hi) in edges.zipWithNext()) {
+      val held = b.bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= (lo ?: Int.MIN_VALUE) && (hi ?: Int.MAX_VALUE) <= (it.upperM ?: Int.MAX_VALUE) }
+      if (held.isEmpty()) continue
+      // Not levelAt, which reads the lower of two bands split at the treeline: they have no height here, and hold every one.
+      val level = held.maxOf { it.level }
+      val last = out.lastOrNull()
+      if (last != null && last.level == level && last.upperM == lo) out[out.size - 1] = last.copy(upperM = hi)
+      else out += DangerBand(level, lo, hi, null)
     }
-    return kept.values.toList()
+    return out
   }
 
   /** The altitude wording of a rating band, or null when it spans every altitude. */

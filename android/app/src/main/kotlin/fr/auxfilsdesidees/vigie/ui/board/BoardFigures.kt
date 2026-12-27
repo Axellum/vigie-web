@@ -45,32 +45,22 @@ internal fun placeTurnsOf(f: CurveFrame, width: Float, peak: Float, bottom: Floa
 }
 
 /**
- * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the high and the low of each day at their hour (the
- * first of the hours that reach it), each inside the column of its day, for the same two figures every day; one not kept when it
- * would overlap one already placed. [measure] as [placeTurnsOf].
+ * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the same figures as [placeTurnsOf], each inside the
+ * column of the day its hour is in; one not kept when it would overlap one already placed. [measure] as [placeTurnsOf].
  */
 internal fun placeDailyOf(f: CurveFrame, peak: Float, bottom: Float, above: Float, measure: (String, Boolean) -> Float): List<PlacedTurn> {
-  val laid = ArrayList<DayCurve.Box>()
   val out = ArrayList<PlacedTurn>()
-  for (j in 0 until f.cols) {
-    val from = f.s.starts[f.first + j]
-    val to = f.s.starts[f.first + j + 1]
-    val day = f.hours.indices.filter { f.hours[it].t >= from && f.hours[it].t < to }
-    if (day.isEmpty()) continue
-    val top = day.maxBy { f.hours[it].c }
-    val dip = day.minBy { f.hours[it].c }
-    for ((i, isPeak) in if (dip == top) listOf(top to true) else listOf(top to true, dip to false)) {
-      val v = f.hours[i].c
-      val text = Units.deg(v)
-      val size = if (isPeak) peak else bottom
-      val w = measure(text, isPeak)
-      val at = f.points[i]
-      val x = (at.x - w / 2).coerceIn(f.cw * j + 2, maxOf(f.cw * j + 2, f.cw * (j + 1) - 2 - w))
-      val box = DayCurve.Box(x, if (isPeak) at.y - above else at.y + 7, w, size * 1.2f)
-      if (laid.any { box.overlaps(it) }) continue
-      laid += box
-      out += PlacedTurn(isPeak, at, box, text, v)
-    }
+  val byTime = f.hours.withIndex().associate { (i, h) -> h.t to i }
+  for (t in f.s.turns) {
+    val i = f.s.hours.getOrNull(t.index)?.let { byTime[it.t] } ?: continue
+    val h = f.hours[i]
+    val j = (0 until f.cols).first { h.t < f.s.starts[f.first + it + 1] }
+    val text = Units.deg(h.c)
+    val w = measure(text, t.peak)
+    val at = f.points[i]
+    val x = (at.x - w / 2).coerceIn(f.cw * j + 2, maxOf(f.cw * j + 2, f.cw * (j + 1) - 2 - w))
+    val box = DayCurve.Box(x, if (t.peak) at.y - above else at.y + 7, w, (if (t.peak) peak else bottom) * 1.2f)
+    if (out.none { it.box.overlaps(box) }) out += PlacedTurn(t.peak, at, box, text, h.c)
   }
   return out
 }
