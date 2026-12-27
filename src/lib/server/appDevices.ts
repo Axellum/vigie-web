@@ -174,11 +174,12 @@ const kindsOf = (p: AppPlace): string[] => (p.minLevel === 'NONE' ? [] : PLACE_K
 async function carryHistory(tx: Query, deviceId: string, zoneId: string, silent: string[]): Promise<void> {
 	await tx`
 		insert into zone_alerts (
-			user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at
+			user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at,
+			ends_at
 		)
 		select distinct on (a.alert_key, a.level)
 			null::uuid, a.device_id, ${zoneId}::uuid, a.alert_key, a.kind, a.level, a.title, a.url, a.matched_at, a.outcome,
-			a.thread, a.seen_at
+			a.thread, a.seen_at, a.ends_at
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.device_id = ${deviceId} and a.zone_id <> ${zoneId} and a.outcome <> 'failed'
 			and (z.checked_at is null or a.seen_at >= z.checked_at)
