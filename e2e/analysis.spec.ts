@@ -57,12 +57,12 @@ test('Gourette: cooler than yesterday, and a station lower than the place says s
 });
 
 test('an answer kept overnight does not speak of the day before', async ({ page }) => {
-	await at(page, '23:50');
+	await page.clock.install({ time: new Date('2026-12-27T23:50:00+01:00') });
 	await page.goto(`/near?lang=fr${HOSSEGOR}`);
 	const row = page.locator('details[data-row="climate"] summary');
 	await expect(row).toContainText('2° de plus qu’hier', { timeout: 15_000 });
-	await page.clock.setFixedTime(new Date('2026-12-28T00:10:00+01:00'));
-	await page.evaluate(() => dispatchEvent(new Event('pageshow')));
+	// The page looks at the clock each minute.
+	await page.clock.fastForward('20:00');
 	await expect(row).not.toContainText('hier');
 });
 
