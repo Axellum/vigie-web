@@ -19,10 +19,12 @@ import {
 	getSeaPlace,
 	getSeaPlaces,
 	getSearchPlaceIds,
+	getSeaShores,
 	getSiteSea,
 	getTides
 } from '#lib/server/vigie.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
+import { tideHoldsAtSite } from '#lib/sea/shores.js';
 import { within } from '#lib/server/within.js';
 import type { GivenTide } from '#lib/tideAt.svelte.js';
 import type { PageServerLoad } from './$types';
@@ -61,7 +63,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const answer: SeaPlaceAnswer = found.value;
 	const at = { lat: answer.place.lat, lon: answer.place.lon };
 
-	const [overview, rare, common, search, communes, tides, sea] = await Promise.all([
+	const [overview, rare, common, search, communes, tides, sea, shores] = await Promise.all([
 		settled(getActivitiesOverview(null)),
 		settled(
 			getSeaPlaces({
@@ -85,6 +87,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		// An API that does not say it of the site itself says it of the beaches around.
 		answer.place.type === 'bathing' && answer.place.exposure === undefined
 			? within(settled(getSiteSea(answer.place)), WAIT_MS)
+			: null,
+		// Where the API does not know whether the site faces the open sea, its tide may hold all the same.
+		answer.place.type === 'bathing' && answer.place.exposure === null
+			? within(settled(getSeaShores()), WAIT_MS)
 			: null
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
@@ -95,18 +101,21 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		search === undefined ||
 		communes === undefined ||
 		tides === undefined ||
-		sea === undefined;
+		sea === undefined ||
+		shores === undefined;
 	let tide: GivenTide | undefined;
 	if (tides === null) tide = { curve: null, at: Math.floor(Date.now() / 1000) };
 	else if (tides) tide = { curve: tides.value, at: Math.floor(tides.fetchedAt / 1000) };
-	const copy = pageCopy(found, overview, rare, common, search, communes, tides, sea);
+	const copy = pageCopy(found, overview, rare, common, search, communes, tides, sea, shores);
 	// Why the page has neither the tide nor the verdicts of the spots around, which are those of the open sea: the site is sheltered, is
 	// not known to face it, or this was not read (the page is then kept a minute). Null when they hold, or when the API does not judge.
-	let calm: 'sheltered' | 'unknown' | 'failed' | null = null;
+	// `tideOnly`: it is not known to face the open sea, and the tide holds there (ADR 0139 of vigie-api): the page has the tide.
+	let calm: 'sheltered' | 'unknown' | 'tideOnly' | 'failed' | null = null;
 	if (answer.place.exposure !== undefined)
 		calm = answer.place.exposure === 'open' ? null : (answer.place.exposure ?? 'unknown');
 	else if (sea === undefined) calm = 'failed';
 	else if (sea?.value.judged && sea.value.exposure !== 'open') calm = sea.value.exposure ?? 'unknown';
+	if (calm === 'unknown' && shores && tideHoldsAtSite(shores.value, answer.place)) calm = 'tideOnly';
 	const commune = communes?.value.find((c) => c.code === answer.place.communeCode) ?? null;
 	setHeaders({
 		'cache-control': pageCacheControl(

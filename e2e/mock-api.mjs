@@ -1031,6 +1031,15 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// A bathing site below the walls of Saint-Malo that the API does not know to face the open sea, and where its tide holds
+	// (`tide_without_waves` above names the beach at its point).
+	if (url.pathname === '/v1/sea/places/bathing-bon-secours-0000') {
+		const answer = read('sea-place-bathing.json');
+		const own = { id: 'bathing-bon-secours-0000', lat: 48.6483, lon: -2.0291, exposure: null }; // vie-privee-ok
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)

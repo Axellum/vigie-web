@@ -44,7 +44,9 @@
 
 	const weather = $derived(freshWeather(beach, now));
 	const open = $derived(beach.exposure === 'open');
-	const tide = $derived(open ? beachTide(lang, beach.turns ?? undefined, coefficients, beach, now) : null);
+	const tide = $derived(
+		open || beach.tideOnly ? beachTide(lang, beach.turns ?? undefined, coefficients, beach, now) : null
+	);
 	const seaRead = $derived(sea && sea !== 'loading' ? sea : null);
 	const water = $derived(
 		open && seaRead ? beachWater(lang, seaRead, now, true).filter((w) => w.key !== 'uv') : []
@@ -83,7 +85,9 @@
 					tide ? null : t('noTide'),
 					sea !== 'loading' && !water.some((w) => w.key === 'waves') ? t('noWaves') : null
 				]
-			: [t(beach.exposure === 'sheltered' ? 'noSea.sheltered' : 'noSea.unknown')]
+			: beach.tideOnly
+				? [t('noSea.tideOnly'), tide ? null : t('noTide')]
+				: [t(beach.exposure === 'sheltered' ? 'noSea.sheltered' : 'noSea.unknown')]
 		).filter((n): n is string => n !== null),
 		t('flag')
 	]);

@@ -174,7 +174,7 @@
 		{/if}
 	</section>
 
-	{#if !data.calm}
+	{#if !data.calm || data.calm === 'tideOnly'}
 		<TideSection
 			{lang}
 			at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }}

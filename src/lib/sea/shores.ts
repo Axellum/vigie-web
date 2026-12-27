@@ -107,6 +107,10 @@ export function tideHoldsAt(shores: SeaShores, place: { lat: number; lon: number
 	return own.length > 0 && own.every((at) => holds.has(String(at)));
 }
 
+/** Whether the list names this very site among those where the tide holds without the waves: by its own point, as the API gives it. */
+export const tideHoldsAtSite = (shores: SeaShores, { lat, lon }: { lat: number; lon: number }): boolean =>
+	shores.tide?.some(([la, lo]) => la === lat && lo === lon) ?? false;
+
 let asked: Promise<SeaShores> | null = null;
 
 /** The list, asked once for a visit; again after a failure. */
