@@ -70,3 +70,7 @@ export const colonOf = (lang: Lang): string => (lang === 'fr' ? '\u00a0:' : ':')
 
 /** The same where the text gets its no-break spaces later, or is compared with an ordinary space. */
 export const plainColonOf = (lang: Lang): string => (lang === 'fr' ? ' :' : ':');
+
+/** A name inside a sentence, in small letters: a German noun keeps its capital. (A verdict is an adjective, small in every language.) */
+export const inSentence = (lang: Lang, words: string): string =>
+	lang === 'de' ? words : words.toLocaleLowerCase(LOCALE[lang]);

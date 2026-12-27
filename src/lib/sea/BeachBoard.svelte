@@ -25,7 +25,7 @@
 	} from '#lib/surf.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import type { Lang } from '#lib/i18n.js';
-	import { CARDINALS, LOCALE } from '#lib/langRules.js';
+	import { CARDINALS, inSentence, LOCALE } from '#lib/langRules.js';
 
 	let {
 		lang,
@@ -77,10 +77,10 @@
 	const seaLine = $derived(
 		hour
 			? dot([
-					surfText(lang, hour.waves.height != null ? 'seaWaves' : 'swell').toLowerCase(),
+					inSentence(lang, surfText(lang, hour.waves.height != null ? 'seaWaves' : 'swell')),
 					hour.waves.height != null &&
 						hour.swell.height != null &&
-						`${surfText(lang, 'swell').toLowerCase()} ${m(hour.swell.height)}`,
+						`${inSentence(lang, surfText(lang, 'swell'))} ${m(hour.swell.height)}`,
 					hour.swell.period != null && `${fmt(hour.swell.period, 0)} s`,
 					hour.swell.from != null && compass(lang, hour.swell.from)
 				])
