@@ -102,8 +102,17 @@ describe('i18n', () => {
 	});
 
 	it('fills parameters', () => {
-		expect(t('fr', 'detail.zoneWarnings', { n: 3 })).toBe('3 vigilance(s) sur cette zone');
+		expect(t('fr', 'detail.zoneWarnings', { n: 3 })).toBe('3 vigilances sur cette zone');
 		expect(t('en', 'time.ago', { d: '3 h' })).toBe('3 h ago');
+	});
+
+	it('agrees a word with its count, written as a number or already in words', () => {
+		expect(t('fr', 'detail.zoneWarnings', { n: 1 })).toBe('1 vigilance sur cette zone');
+		expect(t('fr', 'detail.zoneWarnings', { n: 0 })).toBe('0 vigilance sur cette zone');
+		expect(t('en', 'detail.zoneWarnings', { n: 0 })).toBe('0 warnings on this area');
+		expect(t('en', 'ski.lifts', { count: 1 })).toBe('1 lift');
+		expect(t('fr', 'country.inFeed', { n: '1\u202f234' })).toBe('1\u202f234 vigilances en cours');
+		expect(t('fr', 'country.inFeed', { n: '1' })).toBe('1 vigilance en cours');
 	});
 
 	it('provides non-empty FR and EN translations for all App-First shell keys', () => {
@@ -111,7 +120,7 @@ describe('i18n', () => {
 			expect(t('fr', key, { count: 2 }).trim().length).toBeGreaterThan(0);
 			expect(t('en', key, { count: 2 }).trim().length).toBeGreaterThan(0);
 		}
-		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actif(s)');
+		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actifs');
 		expect(t('en', 'shell.layersCount', { count: 3 })).toBe('3 active');
 	});
 

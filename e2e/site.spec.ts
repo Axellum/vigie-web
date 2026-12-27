@@ -211,7 +211,7 @@ test('the country page tells its sources in its own words, and keeps the credit 
 	const sources = page.locator('ul.coverage');
 	await expect(sources.getByText('Vigicrues')).toBeVisible();
 	const vigicrues = fr.metadata.coverage.find((c: Json) => c.source === 'vigicrues');
-	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
+	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilances en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
 	// Their credits are on /sources, one link away; MeteoAlarm asks for its own beside its warnings.

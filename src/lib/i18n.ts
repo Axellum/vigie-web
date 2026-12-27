@@ -90,6 +90,22 @@ export function frenchSpaces(text: string): string {
 	return done;
 }
 
+/** A count as a text gives it (`n` or `count`, a number or one already written, « 1 234 »); null when it has none. */
+function countOf(params: Record<string, string | number>): number | null {
+	const count = params.n ?? params.count;
+	const n =
+		typeof count === 'string' && /^\d[\d\s,.]*$/.test(count) ? Number(count.replace(/\D/g, '')) : count;
+	return typeof n === 'number' ? n : null;
+}
+
+/** « {n} vigilance(s) » agreed with its count: « 1 vigilance », « 3 vigilances » (none is singular in French, plural in English). */
+function agreed(lang: Lang, text: string, params: Record<string, string | number>): string {
+	if (!text.includes('(s)')) return text;
+	const n = countOf(params);
+	if (n == null) return text;
+	return text.replaceAll('(s)', (lang === 'fr' ? n < 2 : n === 1) ? '' : 's');
+}
+
 export function t(lang: Lang, key: Key, params: Record<string, string | number> = {}): string {
 	// The French text where a language has none; the key itself only if no dictionary is ready, which loadLang prevents.
 	const own = DICTS[lang]?.[key];
@@ -97,7 +113,8 @@ export function t(lang: Lang, key: Key, params: Record<string, string | number> 
 	// French text gets its no-break spaces before its parameters go in: a parameter (a place's name, an issuer's words) is
 	// never changed.
 	const typeset = lang === 'fr' || own === undefined ? frenchSpaces(text) : text;
-	return typeset.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
+	const said = agreed(own === undefined ? 'fr' : lang, typeset, params);
+	return said.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
 }
 
 /** « : » after a label written in the markup (`{label}{colon(lang)} {value}`), as its language writes it (`sep.colon`). */

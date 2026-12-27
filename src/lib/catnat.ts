@@ -88,7 +88,7 @@ const TEXT = {
 		summaryNone: 'Catastrophes naturelles : aucune reconnue depuis 1982',
 		commune: 'Commune de {name} ({department})',
 		communeNear: 'Commune la plus proche du point arrondi : {name} ({department}), à {km} km',
-		intro: 'Arrêtés de l’État reconnaissant l’état de catastrophe naturelle, de {from} à {to}.',
+		intro: 'Arrêtés de l’État reconnaissant l’état de catastrophe naturelle, du {from} au {to}.',
 		none: 'Aucun arrêté de catastrophe naturelle pour cette commune sur la période.',
 		event: 'Du {start} au {end}',
 		eventDay: 'Le {start}',

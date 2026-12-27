@@ -194,11 +194,11 @@ describe('coverage', () => {
 	it('says how many warnings a source lists, and how many cannot be drawn, never the API’s note', () => {
 		const fr = warningsFromApi('FR', fixture('warnings-FR')).data.coverage;
 		const vigicrues = fr.find((c) => c.source === 'vigicrues')!;
-		expect(coverageCount('fr', vigicrues)).toBe(`${vigicrues.warningsInFeed} vigilance(s) en cours`);
+		expect(coverageCount('fr', vigicrues)).toBe(`${vigicrues.warningsInFeed} vigilances en cours`);
 		const us = warningsFromApi('US', fixture('warnings-US')).data.coverage[0];
 		expect(us.warningsNotMatchable).toBeGreaterThan(0);
 		expect(coverageCount('en', us)).toBe(
-			`${us.warningsInFeed} warning(s) in force, of which ${us.warningsNotMatchable} with no known outline: in the list, not on the map`
+			`${us.warningsInFeed} warnings in force, of which ${us.warningsNotMatchable} with no known outline: in the list, not on the map`
 		);
 		// A source that did not answer has no count to give.
 		const ca = warningsFromApi('CA', fixture('warnings-CA')).data.coverage[0];

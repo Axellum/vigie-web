@@ -111,6 +111,9 @@ describe('one way to write on the whole site', () => {
 		expect(shortDay('en', days[2], 'UTC')).toBe('Wed 23');
 		expect(calendarDay('fr', '2026-12-23', true)).toBe('Mer 23');
 		expect(calendarDay('fr', '2026-12-23')).toBe('23 déc. 2026');
+		expect(calendarDay('fr', '2023-12-01')).toBe('1er déc. 2023');
+		expect(calendarDay('fr', '2023-12-11')).toBe('11 déc. 2023');
+		expect(calendarDay('en', '2023-12-01')).toBe('1 Dec 2023');
 		// The full stop of the month is its own.
 		expect(shortDate('fr', days[2], 'UTC')).toBe('Mer 23 déc.');
 	});

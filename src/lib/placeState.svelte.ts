@@ -28,6 +28,7 @@ import {
 	droughtOfPlace,
 	isCoveredDroughtCountry,
 	nearDroughtTerritory,
+	nodeAtSea,
 	type DroughtResponse
 } from './drought';
 import { avalancheOfPlace, isCoveredAvalancheCountry, type AvalanchesResponse } from './avalanches';
@@ -311,6 +312,10 @@ export class PlaceState {
 	readonly hasDrought = $derived(this.drought != null || (this.droughtCovered && this.pointDrought != null));
 	/** The drought shown was read on the French part of the cell, not at its node: the card says so. */
 	readonly droughtCellPart = $derived(this.drought?.cellPart ?? this.pointDrought?.cellPart ?? null);
+	/** That node is at sea: the card says « la partie terrestre », not « la partie française » of a coast that is all French. */
+	readonly droughtAtSea = $derived(
+		this.droughtCellPart != null && this.cell != null && !!this.borders && nodeAtSea(this.borders, this.cell)
+	);
 	// The decrees and usages of the zones, and the bulletin in full, are asked where a card draws them (`placeDetails.ts`).
 	readonly droughtWanted = $derived(droughtDetailWanted(this.#details()));
 

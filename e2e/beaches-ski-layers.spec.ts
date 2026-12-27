@@ -292,7 +292,7 @@ test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCa
 	await expect(skiCard).toBeVisible({ timeout: 10_000 });
 	await expect(skiCard).toContainText("Tignes - Val d'Isère");
 	await expect(skiCard).toContainText('1550 m – 3456 m');
-	await expect(skiCard).toContainText('82 remontée(s)');
+	await expect(skiCard).toContainText('82 remontées');
 	await expect(skiCard).toContainText('1550 m');
 	await expect(skiCard).toContainText('Neige fraîche 24 h');
 	await expect(skiCard).toContainText('Ne pas utiliser pour la sécurité');

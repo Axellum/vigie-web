@@ -95,6 +95,7 @@ export type RowsInput = Pick<
 	| 'droughtWanted'
 	| 'droughtState'
 	| 'droughtCellPart'
+	| 'droughtAtSea'
 	| 'avalanchesCovered'
 	| 'regionsNeeded'
 	| 'placeRegion'
@@ -224,7 +225,7 @@ function drought(s: RowsInput): RowAnswer | null {
 		// So are an old copy, and an answer read on the French part of the cell: its zone may not be the place's.
 		const note = notes([
 			partial && t(lang, 'row.droughtPartial'),
-			s.droughtCellPart && t(lang, 'row.droughtCellPart'),
+			s.droughtCellPart && t(lang, s.droughtAtSea ? 'row.droughtCellLand' : 'row.droughtCellPart'),
 			s.drought?.stale && t(lang, 'row.stale')
 		]);
 		if (level) {

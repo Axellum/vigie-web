@@ -10,7 +10,7 @@ const TEXT = {
 		page: 'Lieux du littoral',
 		title: 'Les lieux du littoral',
 		intro:
-			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de la France métropolitaine, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
+			'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade de France, d’après OpenStreetMap, le Sandre et le ministère de la Santé. Un catalogue : il dit où sont les lieux, pas s’ils sont ouverts ni s’il faut y aller aujourd’hui.',
 		meta: 'Ports, cales de mise à l’eau, mouillages, sites de plongée et de baignade du littoral français, avec leur position. Un catalogue, pas une prévision.',
 		'metaPlace.port': '{title} : port du littoral français.',
 		'metaPlace.slipway': '{title} : cale de mise à l’eau.',
@@ -123,7 +123,7 @@ const TEXT = {
 		page: 'Places of the coast',
 		title: 'The places of the coast',
 		intro:
-			'Ports, slipways, anchorages, dive sites and bathing sites of mainland France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
+			'Ports, slipways, anchorages, dive sites and bathing sites of France, from OpenStreetMap, the Sandre and the Ministry of Health. A catalogue: it says where the places are, not whether they are open nor whether to go today.',
 		meta: 'Ports, slipways, anchorages, dive sites and bathing sites of the French coast, with their position. A catalogue, not a forecast.',
 		'metaPlace.port': '{title}: a port of the French coast.',
 		'metaPlace.slipway': '{title}: a slipway.',

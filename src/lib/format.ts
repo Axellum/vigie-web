@@ -143,10 +143,11 @@ export function calendarDay(lang: Lang, iso: string | null, brief = false): stri
 	if (!m) return '';
 	const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 	if (brief) return shortDay(lang, at, 'UTC');
-	return new Intl.DateTimeFormat(LOCALE[lang], {
+	const text = new Intl.DateTimeFormat(LOCALE[lang], {
 		day: 'numeric',
 		month: 'short',
 		year: 'numeric',
 		timeZone: 'UTC'
 	}).format(at);
+	return lang === 'fr' ? text.replace(/^1 /, '1er ') : text;
 }
