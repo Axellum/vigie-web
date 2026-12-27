@@ -65,6 +65,8 @@
     <string name="readout_no_warning">no warning at this hour</string>
     <string name="readout_no_hour">No forecast at this hour</string>
     <string name="readout_chance">chance %1$d%%</string>
+    <string name="readout_chance_word">chance of rain</string>
+    <string name="readout_radar">seen by the radar</string>
     <string name="day_sea_far">Tide and activities: not worked out this far yet.</string>
     <string name="day_rise">Sunrise</string>
     <string name="day_set">Sunset</string>
@@ -122,6 +124,7 @@
     <string name="search_hint">Town, village or ski area</string>
     <string name="search_short">At least two letters.</string>
     <string name="search_none">No place found.</string>
+    <string name="search_hamlets">Also show %1$d hamlets named %2$s</string>
     <string name="search_busy">Searching…</string>
     <string name="locate">Use my position (within 1 km)</string>
     <string name="locating">Locating…</string>

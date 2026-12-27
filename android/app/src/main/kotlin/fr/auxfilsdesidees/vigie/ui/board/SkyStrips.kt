@@ -395,8 +395,8 @@ internal class SkyDaysPlan private constructor(val p: PointNow, val now: Long, v
   /** The wettest hour of each day ([HomeBoard.dayRainPeaks]): the class of the radar its rain is written in. */
   val rainPeaks: List<Double?> = HomeBoard.dayRainPeaks(p, now, list)
 
-  /** The rain of day [i] as written under its sky (« sec » under 0.5 mm, in grey); null unknown. */
-  fun rainText(pal: BoardPalette, i: Int): Ink? = list[i].rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) }
+  /** The rain of day [i] as written under its sky (« sec » or its chance under 0.5 mm, in grey); null unknown. */
+  fun rainText(pal: BoardPalette, i: Int): Ink? = list[i].rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm, list[i].chance)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) }
 
   /**
    * The line of 0 °C of the days ([daysFreeze]), giving way to the highs and lows [placed] on the curve and to those of the days

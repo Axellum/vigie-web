@@ -9,12 +9,12 @@
 	import Credits from '#lib/components/Credits.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import { daySky } from '#lib/dayPage.js';
-	import { number, calendarDay } from '#lib/format.js';
+	import { number, calendarDay, percent } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
-	import { dayRainColour, wetDay } from '#lib/widget/stripTones.js';
+	import { dayRainColour, saidDry, wetDay } from '#lib/widget/stripTones.js';
 	import type { SeaPin } from './map.js';
 	import { seaText } from './text.js';
 	import { NEAREST_MAX_KM, nearestPins, type Town } from './town.js';
@@ -120,8 +120,13 @@
 									<span class="rain" style:color={dayRainColour(tone, d)}
 										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
 									>
-								{:else if d.rainMm != null}
+								{:else if d.snowfallCm}
+									<span class="muted">❄ {number(lang, d.snowfallCm, 1)} cm</span>
+								{:else if saidDry(d.rainMm, d.rainProbabilityPct)}
 									<span class="muted">{t('town.dry')}</span>
+								{:else if d.rainMm != null}
+									<!-- No amount, yet a high chance: the chance speaks, never "dry". -->
+									<span class="muted">{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span>
 								{/if}
 							</li>
 						{/each}
