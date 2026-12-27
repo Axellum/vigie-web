@@ -289,6 +289,9 @@ async function main(args) {
 		);
 	}
 	const shown = option('--lang');
+	// The languages about to be opened: one of them that lacks a text is an error (docs/translations.md, "Opening a language").
+	const opening = option('--complete')?.split(',') ?? [];
+	for (const lang of opening) if (!LANGS.includes(lang)) throw new Error(`--complete: no language ${lang}`);
 	let wrong = 0;
 	for (const lang of LANGS) {
 		const path = join(root, `src/lib/i18n/${lang}.js`);
@@ -296,6 +299,8 @@ async function main(args) {
 		const translations = (await import(pathToFileURL(path).href)).default;
 		const { total, missing, unused } = coverage(translations, texts);
 		const bad = faults(translations, texts, lang);
+		if (opening.includes(lang))
+			for (const t of missing) bad.push(`${t.where}  no words for ${JSON.stringify(t.en)}`);
 		wrong += bad.length;
 		console.log(
 			`${lang}: ${total - missing.length} of ${total} texts, ${missing.length} said in English, ${unused.length} unused`

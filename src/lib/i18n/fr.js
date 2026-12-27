@@ -1731,7 +1731,7 @@ export default {
 	'clouds.highHeight': 'au-dessus de 6 km',
 	'clouds.tiers': 'Étages de nuages affichés',
 	'clouds.at': 'Prévision {model} pour {time}',
-	'clouds.none': 'Pas de nuages prévus pour cette heure.',
+	'clouds.none': 'Pas de prévision de nuages pour cette heure.',
 	'clouds.notSatellite':
 		'Prévision du modèle, pas une image satellite. La forme vient du modèle, les bords et le grain sont ajoutés au dessin.',
 	'clouds.run': 'Calcul du {run}',
@@ -2034,7 +2034,7 @@ export default {
 	'ruler.tick.now': 'Maint.',
 	'rainField.noFrame': 'Pas de carte de pluie prévue à ce moment.',
 	'rainField.ruled': 'Le moment se choisit sur la règle sous la carte.',
-	'flow.noFrame': 'Pas de vent prévu à ce moment.',
+	'flow.noFrame': 'Pas de prévision de vent pour ce moment.',
 	'route.title': 'Météo le long d’un trajet',
 	'route.disclaimer':
 		'Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.',
