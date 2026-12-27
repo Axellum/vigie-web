@@ -1,6 +1,7 @@
 <script module lang="ts">
 	// When each code was sent, by its id: the page is drawn anew after each answer (a wrong code), and the wait for
 	// another code goes on from the code sent, not from the answer. Written in the browser only (in an effect).
+	const EXAMPLE = { fr: 'vous@exemple.fr', en: 'you@example.org' }; // vie-privee-ok
 	const sentAt = new Map<string, number>();
 </script>
 
@@ -8,7 +9,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { translator, type Key } from '#lib/i18n.js';
+	import { translator, type Key, inLang } from '#lib/i18n.js';
 	import { passkeysBlocked, PasskeyProblem, signIn, type PasskeyFailure } from '#lib/passkey.js';
 
 	// One door to sign in or to open an account: Google first, then a code by e-mail, then a passkey. The code is a second
@@ -212,7 +213,7 @@
 							name="email"
 							value={answer?.email ?? ''}
 							autocomplete="email"
-							placeholder={lang === 'fr' ? 'vous@exemple.fr' : 'you@example.org'}
+							placeholder={inLang(lang, EXAMPLE)}
 							required
 						/>
 					</label>

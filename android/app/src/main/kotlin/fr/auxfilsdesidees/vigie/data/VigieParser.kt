@@ -18,6 +18,13 @@ import kotlinx.serialization.json.longOrNull
  * null one becomes null (the screen then shows a dash or hides the block), so a new API field never breaks the app.
  */
 object VigieParser {
+  /** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+  private fun timedTemperature(x: JsonObject?): TimedTemperature? {
+    val c = x?.get("temp_c").dbl() ?: return null
+    val t = x?.get("time_utc").long() ?: return null
+    return TimedTemperature(c, t, x?.get("whole").bool() == true)
+  }
+
   fun point(text: String): PointNow {
     val root = Json.parseToJsonElement(text).obj()
     val current = root["current"].objOrNull()
@@ -37,7 +44,14 @@ object VigieParser {
           windDeg = d["wind_deg"].dbl(),
           gustMax = d["gust_max"].dbl(),
           heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
+          nightLow = timedTemperature(d["night_low"].objOrNull()),
+          dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
+      }
+    val offsetS = root["utc_offset_s"].int() ?: 0
+    val tempHourly =
+      root["temp_hourly"].objOrNull()?.let { r ->
+        TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
     val hours =
@@ -121,7 +135,7 @@ object VigieParser {
       }
     return PointNow(
       serverUtc = root["server_utc"].long() ?: 0L,
-      utcOffsetS = root["utc_offset_s"].int() ?: 0,
+      utcOffsetS = offsetS,
       provider = root["weather_provider"].str(),
       alertLevel = root["local_alert_level"].str(),
       tempC = current?.get("temp_c").dbl(),
@@ -131,7 +145,7 @@ object VigieParser {
       windDeg = current?.get("wind_deg").dbl(),
       rain1hMm = current?.get("rain_1h_mm").dbl(),
       weatherCode = current?.get("weather_code").int(),
-      days = days,
+      days = DayExtremes.filled(days, tempHourly, offsetS),
       hours = hours.sortedBy { it.timeUtc },
       rainSoon = rainSoon,
       humidityPct = current?.get("humidity_pct").dbl(),
@@ -148,14 +162,24 @@ object VigieParser {
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
       elevationM = coordinates?.get("elevation_m").dbl(),
+      forecastElevationM = root["forecast_elevation_m"].dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
           RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })
         },
-      tempHourly =
-        root["temp_hourly"].objOrNull()?.let { r ->
-          TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
+      yesterday =
+        root["compared_with_yesterday"].objOrNull()?.let { c ->
+          TwoDays(
+            untilUtc = c["until_utc"].long() ?: return@let null,
+            todayMaxC = c["today_max_c"].dbl() ?: return@let null,
+            yesterdayMaxC = c["yesterday_max_c"].dbl() ?: return@let null,
+            differenceC = c["difference_c"].dbl() ?: return@let null,
+            notable = c["notable"].bool() == true,
+            todayC = c["today_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+            yesterdayC = c["yesterday_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+          )
         },
+      tempHourly = tempHourly,
       skyHourly =
         root["sky_hourly"].objOrNull()?.let { r ->
           SkyHourly(
@@ -199,7 +223,7 @@ object VigieParser {
    * The places of an answer of `/v1/points` asked at altitudes (`at=lat,lon,m`, one per height of [asked], in its order; vigie-api
    * #460), each as the text of `/v1/point?elevation=m` that the app keeps for it: the fields of the place (`current`, `hourly`,
    * `daily`, `utc_offset_s`, `weather_provider`…), its position and its `elevation_m` in `coordinates` as `/v1/point` gives them, and
-   * the answer's `server_utc`. A place whose weather the server could not read (`current` null) is null: that end is not read.
+   * the answer's `server_utc` and credit (`attribution`, one for all its places). A place whose weather the server could not read (`current` null) is null: that end is not read.
    *
    * Null when the server did not take the altitudes: not one place per height asked, or a place without an `elevation_m` within
    * [HEIGHT_SLACK_M] of its height. Its places would be the weather of the forecast cell, not of the heights: the caller reads each
@@ -222,6 +246,7 @@ object VigieParser {
           p.filterKeys { it != "lat" && it != "lon" && it != "elevation_m" } +
             mapOf(
               "server_utc" to (root["server_utc"] ?: JsonNull),
+              "weather_attribution" to (root["attribution"] ?: JsonNull),
               "coordinates" to JsonObject(mapOf("lat" to (p["lat"] ?: JsonNull), "lon" to (p["lon"] ?: JsonNull), "elevation_m" to JsonPrimitive(used))),
             )
         )
@@ -525,6 +550,8 @@ object VigieParser {
           english = english?.takeIf { it !== chosen }?.let(::words),
         )
       }
+    // The country the place is in comes first; one across a border within 2 km after it, as on the site it says nothing here.
+    val country = root["countries"].arr().firstOrNull()?.str()
     return Vigilances(
       covered = root["countries"].arr().isNotEmpty(),
       unavailable = !WarningsRead.read(sources),
@@ -533,6 +560,10 @@ object VigieParser {
       serverUtc = root["server_utc"].long() ?: 0L,
       riversRead = WarningsRead.riversRead(sources),
       copyAgeS = WarningsRead.copyAgeS(sources),
+      unplaced =
+        root["coverage"].arr().mapNotNull { it.objOrNull() }
+          .filter { it["status"].str() != "unavailable" && (country == null || it["country"].str() == country) }
+          .sumOf { (it["warnings_not_matchable"].long() ?: 0L).coerceAtLeast(0L).toInt() },
     )
   }
 
@@ -548,7 +579,7 @@ object VigieParser {
         val name = p["nameFr"].str() ?: p["name"].str() ?: return@mapNotNull null
         val lat = p["lat"].dbl() ?: return@mapNotNull null
         val lon = p["lon"].dbl() ?: return@mapNotNull null
-        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
+        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long(), commune = p["commune"].str())
       }
     return hits to root["attribution"].str()
   }

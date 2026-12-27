@@ -212,7 +212,7 @@ test('the trails follow the ruler of time: the hour of AROME over France, none w
 	await page.keyboard.press('End');
 	await expect(page.getByTestId('ruler-out-of-range')).toBeVisible();
 	await expect(canvas(page)).toHaveCount(0);
-	await expect(page.getByTestId('flow-no-frame')).toHaveText('Pas de vent prévu à ce moment.');
+	await expect(page.getByTestId('flow-no-frame')).toHaveText('Pas de prévision de vent pour ce moment.');
 	await expect(page.getByTestId('flow-legend')).toHaveCount(0);
 	expect(errors).toEqual([]);
 });

@@ -342,6 +342,33 @@ describe('a device and its places', () => {
 		expect(z).toBe(0);
 	});
 
+	it('asks for a new device only whether its address may have one more, and keeps nothing when it may not', async () => {
+		const held = async () => (await sql<{ n: number }[]>`select count(*)::int as n from app_devices`)[0].n;
+		const before = await held();
+		const asked: number[] = [];
+		const answer = (yes: boolean) => (n: number) => {
+			asked.push(n);
+			return yes;
+		};
+		const input = device([lorient]);
+		await expect(registerAppDevice(sql, input, 100, answer(false))).rejects.toMatchObject({
+			code: 'address'
+		});
+		expect(await held()).toBe(before);
+		await registerAppDevice(sql, input, 100, answer(true));
+		expect(asked).toEqual([before, before]);
+		// The same phone registered again takes no place: nothing is asked.
+		const again = await registerAppDevice(sql, input, 100, answer(false));
+		expect(asked).toHaveLength(2);
+		expect(await held()).toBe(before + 1);
+		// A full server says that it is full, and nothing is counted for the address.
+		await expect(registerAppDevice(sql, device([]), before + 1, answer(true))).rejects.toMatchObject({
+			code: 'full'
+		});
+		expect(asked).toHaveLength(2);
+		await removeAppDevice(sql, again);
+	});
+
 	it('is forgotten with its places and history when removed, or silent for 60 days', async () => {
 		const removed = await registerAppDevice(sql, device([lorient]), 100);
 		const removedId = await idOf(removed);

@@ -292,6 +292,7 @@ fun AroundBoardView(
         }
         around?.let { HoursColumns(NearbyBoard.windShowersTitle(), "", it, now, w, pal) }
         Credit(NearbyBoard.aroundCredit(seaCredit(around), around?.provider), pal)
+        DetailsBoard.cloudCredit(around?.weatherAttribution)?.let { Credit(it, pal) }
       }
     }
   }
@@ -336,6 +337,7 @@ fun BeachBoardView(
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
           Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide, quality != null), pal)
+          DetailsBoard.cloudCredit(point.weatherAttribution)?.let { Credit(it, pal) }
         }
       }
     }
@@ -560,6 +562,7 @@ private fun SkiBody(
           DaysColumns(NearbyBoard.daysTopTitle(), NearbyBoard.daysTopNote(), t, now, w, pal, { d -> snowOf[d]?.let(NearbyBoard::freshSnowUnder) ?: "" }, pal.text)
         }
         Credit(NearbyBoard.skiCredit(bulletin?.attribution, PlaceBoard.snowCredit(snow), any.provider), pal)
+        DetailsBoard.cloudCredit(any.weatherAttribution)?.let { Credit(it, pal) }
         AlertSources(pal)
   }
 }

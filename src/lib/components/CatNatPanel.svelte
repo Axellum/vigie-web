@@ -1,10 +1,10 @@
 <script lang="ts">
 	// The natural disasters the French State recognised in the commune of a place (`GET /v1/history/catnat`, GASPAR):
-	// the count by kind, then the decrees, most recent first. History, not a warning; the commune is named, because the API
-	// matches the nearest commune centre to the rounded position.
+	// the count by kind, then the decrees, most recent first. History, not a warning; the commune is named, because it is
+	// the one whose centre is nearest to the place (`catnatOf`), not always the one it stands in.
 	import { catnatText, catnatTypeLabel, type CatNatResponse } from '#lib/catnat.js';
 	import { calendarDay, number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 
 	let { lang, value }: { lang: Lang; value: CatNatResponse } = $props();
 	const SHOWN = 8;
@@ -18,7 +18,7 @@
 	{#if c}
 		<p class="small">
 			{c.distanceKm != null && c.distanceKm >= 1
-				? catnatText(lang, 'communeNear', {
+				? catnatText(lang, value.ofPlace ? 'communeOfPlace' : 'communeNear', {
 						name: c.name,
 						department: c.department ?? '',
 						km: number(lang, c.distanceKm, 0)
@@ -37,7 +37,9 @@
 		{/if}
 		<p class="kinds">
 			{#each value.byType as t (t.category)}
-				<span class="kind"><strong>{t.count}</strong> {catnatTypeLabel(lang, t.category, t.typeLabel)}</span>
+				<span class="kind"
+					>{catnatTypeLabel(lang, t.category, t.typeLabel)}{colon(lang)} <strong>{t.count}</strong></span
+				>
 			{/each}
 		</p>
 		<ul>

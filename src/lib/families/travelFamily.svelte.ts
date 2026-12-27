@@ -13,7 +13,7 @@ export class TravelFamily {
 	ministries = $state<Ministry[]>([]);
 	rows = $state<TravelRow[]>([]);
 	attribution = $state<string | null>(null);
-	borders = $state<Borders | null>(null);
+	borders = $state.raw<Borders | null>(null);
 	/** The ministry whose map is shown (the first one read until another is chosen). */
 	chosen = $state<string | null>(null);
 	/** The country whose card is open over the map. */

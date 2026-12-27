@@ -213,6 +213,11 @@ describe('readAt', () => {
 			readAt(town({ hourly: [], medium_hourly: [], daily: [] }), { kind: 'hour', t: HOUR0 + 60 * 3600 }, NOW)
 		).toBeNull();
 		expect(readAt(town({ daily: [] }), { kind: 'day', days: 2 }, NOW)).toBeNull();
+		// The low of the night and the high of the daylight when they are given, as the days of the home page.
+		const t = town();
+		const told = { c: 5, t: HOUR0, whole: true };
+		const daily = t.daily.map((d) => ({ ...d, nightLow: told, dayHigh: { ...told, c: 11 } }));
+		expect(readAt({ ...t, daily }, { kind: 'day', days: 2 }, NOW)).toMatchObject({ temp: 11, tempMin: 5 });
 	});
 
 	it('uses rate5mMmH in the first hour without double-counting hourly[0]', () => {

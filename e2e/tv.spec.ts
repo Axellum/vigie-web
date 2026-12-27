@@ -43,6 +43,17 @@ async function layoutProblems(page: Page): Promise<string[]> {
 		if (panels.bottom > foot.top + 1)
 			problems.push(`the panels (${panels.bottom}) run into the foot (${foot.top})`);
 		if (foot.bottom > frame.bottom + 1) problems.push('the foot leaves the frame');
+		// Every page of the credits holds in the band, not only the one on show: what is over it is not on the screen at all.
+		const credits = [...document.querySelectorAll('.tv-credit')];
+		if (!credits.length) problems.push('no credits');
+		const shown = credits.findIndex((el) => el.classList.contains('tv-on'));
+		credits.forEach((el, i) => {
+			credits.forEach((other, k) => other.classList.toggle('tv-on', k === i));
+			const bottom = el.getBoundingClientRect().bottom;
+			if (bottom > foot.bottom + 1)
+				problems.push(`the credits ${i + 1} (${bottom}) leave the foot (${foot.bottom})`);
+		});
+		credits.forEach((el, k) => el.classList.toggle('tv-on', k === shown));
 		if (
 			corner &&
 			corner.left < text.right &&
@@ -178,6 +189,29 @@ test('the panels take turns by themselves, and the first stays when there is onl
 	await expect(page.locator('#tv-dots')).toHaveCount(0);
 	await page.clock.runFor(30_000);
 	await expect(page.locator('.tv-panel.tv-on')).toHaveAttribute('data-panel', 'verdicts');
+});
+
+test('the credits take turns in a band that keeps its height, and all of them are shown', async ({
+	page
+}) => {
+	await page.clock.install({ time: new Date() });
+	await page.goto(SPOT);
+	const pages = page.locator('.tv-credit');
+	const on = page.locator('.tv-credit.tv-on');
+	const count = await pages.count();
+	expect(count).toBeGreaterThan(3);
+	const height = (await page.locator('.tv-foot').boundingBox())?.height;
+	const read = new Set<string>();
+	for (let i = 0; i < count; i++) {
+		await expect(on).toHaveCount(1);
+		await expect(on).toContainText(`Sources ${i + 1}/${count}`);
+		await expect(page.locator('.tv-foot-warning')).toBeVisible();
+		expect((await page.locator('.tv-foot').boundingBox())?.height).toBe(height);
+		read.add(await on.innerText());
+		await page.clock.runFor(12_000);
+	}
+	expect(read.size).toBe(count);
+	await expect(on).toContainText(`Sources 1/${count}`);
 });
 
 test('the clock runs, the theme follows the address and the screen is moved a little now and then', async ({

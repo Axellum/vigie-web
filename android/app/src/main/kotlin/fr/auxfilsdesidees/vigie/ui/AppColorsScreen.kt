@@ -55,7 +55,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.previewPalette
  * Material You light or dark. Applied at once, kept on the phone ([AppColorsStore]).
  */
 @Composable
-internal fun AppColorsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
+internal fun AppColorsScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, onBack: () -> Unit) {
   val context = LocalContext.current
   val store = AppColorsStore.of(context)
   val chosen by store.colors.collectAsStateWithLifecycle()
@@ -64,7 +64,7 @@ internal fun AppColorsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
   val app by appStore.settings.collectAsStateWithLifecycle()
   SkyPage {
     SettingsHead(R.string.appearance_title, onBack)
-    Pinned({ LookPreview(viewModel, it) }) {
+    Pinned({ LookPreview(viewModel, sea, nearby, it) }) {
     BlockTitle(stringResource(R.string.colors_open))
     Glass {
       Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

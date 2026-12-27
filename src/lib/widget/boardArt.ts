@@ -3,6 +3,7 @@
 // its own (`static/ha-card/vigie-card.js`: hoursBlock, daysBlock).
 import { clockAt, minus } from '../format';
 import type { Lang } from '../i18n';
+import { decimal } from '../langRules';
 import { rounded } from '../rounded';
 import {
 	BOLT_PATH,
@@ -31,7 +32,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export const fmt = (lang: Lang, v: number | null, digits = 0) => {
 	if (v == null || !Number.isFinite(v)) return '';
 	const s = minus(rounded(v, digits).toFixed(digits).replace(/\.0+$/, ''));
-	return lang === 'fr' ? s.replace('.', ',') : s;
+	return decimal(lang, s);
 };
 
 /** The hour of an instant at the place: `15 h` (`15:00`), or `15` alone for a narrow column. */

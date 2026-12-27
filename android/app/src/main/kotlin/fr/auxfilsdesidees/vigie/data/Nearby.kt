@@ -96,6 +96,9 @@ data class AvalancheBulletin(
   val url: String?,
   val attribution: String?,
 ) {
+  /** Whether it still holds at [now]; one that does not say until when is taken as it is. */
+  fun inForce(now: Long): Boolean = validUntilUtc == null || now < validUntilUtc
+
   /**
    * The level at a height: the band that holds it, the highest level of the bulletin when none does. When the level changes
    * during the day, the band of each part of the day and the highest of them, so the level is never under what the day reaches.

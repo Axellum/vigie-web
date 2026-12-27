@@ -102,3 +102,88 @@ test('a day too far for the wind of its hours says that of the day', async ({ pa
 	await page.goto(`/home/day?d=2020-01-01&lang=fr${PLACE}`);
 	await expect(band.first()).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('"now" is one figure on the home page and on the page of the day', async ({ page }) => {
+	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const current = {
+				...json.current,
+				tempC: 31.2,
+				feelsLikeC: 33.4,
+				windKmh: 23.8,
+				gustKmh: 58.7,
+				code: 61
+			};
+			const now = Date.now() / 1000;
+			for (const h of json.hourly)
+				if (h.t <= now && now < h.t + 3600) Object.assign(h, { precipMm: 0, precipProbPct: 18 });
+			await route.fulfill({
+				response,
+				json: { ...json, generated: Math.floor(Date.now() / 1000), current }
+			});
+		}
+	);
+	await page.goto(`/home?lang=fr${PLACE}`);
+	await expect(page.getByRole('region', { name: /^Maintenant/ })).toContainText(
+		/31°.*ressenti 33°.*rafales 59/s
+	);
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const read = page.getByTestId('day-hour');
+	await expect(read).toContainText('maintenant');
+	await expect(read).toContainText(/Pluie faible.*31°.*ressenti 33°.*24\skm\/h.*59/s);
+	// Rain now in an hour forecast dry: its « sec » is not written under it.
+	await expect(read).not.toContainText('chance');
+	// The next hour is the forecast's.
+	await page.getByRole('slider', { name: 'Heure choisie' }).press('ArrowRight');
+	await expect(read).not.toContainText('31°');
+});
+
+test('the rain of an hour is dry, its chance alone, or the rain the radar sees now', async ({
+	page
+}, info) => {
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const now = Math.floor(Date.now() / 1000);
+			const hours = json.hourly as {
+				t: number;
+				precipMm: number;
+				precipProbPct: number;
+				weatherCode: number;
+			}[];
+			const i = hours.findIndex((h) => h.t <= now && now < h.t + 3600);
+			// The forecast: dry now and in one hour; in two, likelier wet than dry under a sky of drizzle, without an amount.
+			[18, 8, 60].forEach((chance, k) =>
+				Object.assign(hours[i + k], { precipMm: 0, precipProbPct: chance, weatherCode: k === 2 ? 51 : 3 })
+			);
+			// Drops too small for a tenth of a millimetre, three hours from now.
+			Object.assign(hours[i + 3], { precipMm: 0.07, precipProbPct: 20, weatherCode: 3 });
+			json.generated = now;
+			json.current = { ...json.current, code: 61 };
+			json.rain = { ...json.rain, wetNow: true, wetNowSource: 'radar', radarUtc: now - 300 };
+			await route.fulfill({ response, json });
+		}
+	);
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const read = page.getByTestId('day-hour');
+	await expect(read).toContainText(/Pluie faible.*il pleut.*vu par le radar/s);
+	await expect(read).not.toContainText('sec');
+	await info.attach('now', { body: await read.screenshot(), contentType: 'image/png' });
+	const strip = page.getByRole('slider', { name: 'Heure choisie' });
+	await strip.press('ArrowRight');
+	await expect(read).toContainText(/dans 1\sh.*sec.*chance 8\s%/s);
+	await info.attach('dry', { body: await read.screenshot(), contentType: 'image/png' });
+	await strip.press('ArrowRight');
+	await expect(read).toContainText(/60\s%\s*chance de pluie/);
+	await expect(read).not.toContainText(/sec|mm/);
+	await info.attach('chance', { body: await read.screenshot(), contentType: 'image/png' });
+	await strip.press('ArrowRight');
+	await expect(read).toContainText(/sec.*chance 20\s%/s);
+	await expect(read.getByText('sec', { exact: true })).not.toHaveAttribute('style', /color/);
+});

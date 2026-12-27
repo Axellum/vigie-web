@@ -25,6 +25,7 @@
 	} from '#lib/surf.js';
 	import type { TideCurve } from '#lib/tides.js';
 	import type { Lang } from '#lib/i18n.js';
+	import { CARDINALS, inSentence, LOCALE } from '#lib/langRules.js';
 
 	let {
 		lang,
@@ -57,7 +58,7 @@
 	// A height of the tide with its sign, none for one written 0 (-0.004 m is « 0,00 m », never « −0,00 m »).
 	const signed = (v: number) => {
 		const r = rounded(v, 2);
-		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
+		return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
 	};
 	const dot = (parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ');
 	const swellOf = (sw: SurfHour['swell'], digits = 1) =>
@@ -76,10 +77,10 @@
 	const seaLine = $derived(
 		hour
 			? dot([
-					surfText(lang, hour.waves.height != null ? 'seaWaves' : 'swell').toLowerCase(),
+					inSentence(lang, surfText(lang, hour.waves.height != null ? 'seaWaves' : 'swell')),
 					hour.waves.height != null &&
 						hour.swell.height != null &&
-						`${surfText(lang, 'swell').toLowerCase()} ${m(hour.swell.height)}`,
+						`${inSentence(lang, surfText(lang, 'swell'))} ${m(hour.swell.height)}`,
 					hour.swell.period != null && `${fmt(hour.swell.period, 0)} s`,
 					hour.swell.from != null && compass(lang, hour.swell.from)
 				])
@@ -196,7 +197,7 @@
 				{#each f.spot.openWaterSectors ?? [] as [a, b] (`${a}-${b}`)}
 					<path d={sector(a, b)} class="open" />
 				{/each}
-				{#each lang === 'fr' ? ['N', 'E', 'S', 'O'] : ['N', 'E', 'S', 'W'] as l, i (l)}
+				{#each CARDINALS[lang] as l, i (l)}
 					{@const [lx, ly] = tip(i * 90, R + 0.5)}
 					<text x={lx} y={ly + 3.5} class="card">{l}</text>
 				{/each}
@@ -740,6 +741,20 @@
 		.rose dd {
 			white-space: nowrap;
 			margin-left: auto;
+		}
+	}
+	/* A phone whose text is twice as large: the figures under the rose, not past the edge. */
+	@media (max-width: 280px) {
+		.rose {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.rose dd,
+		.day .swell,
+		.pill {
+			white-space: normal;
+		}
+		.pill {
+			border-radius: 14px;
 		}
 	}
 </style>

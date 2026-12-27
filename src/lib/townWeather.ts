@@ -6,6 +6,7 @@
 import { number } from './format';
 import { translator, type Lang } from './i18n';
 import { snapToGrid } from './near';
+import { highOf, lowOf } from './timeLoupe';
 import { pointFromApi } from './transform';
 import { sunIsUp } from './tv/sun';
 import type { HourlyWeatherPoint, PointWeather } from './types';
@@ -319,11 +320,12 @@ function nowcastRainMm(t: TownWeather, fromUtc: number, hours: TownHour[]): numb
 
 function readDailySummary(t: TownWeather, date: string): TownReading | null {
 	const d = t.daily.find((x) => x.date === date);
-	if (!d || !finite(d.tmaxC)) return null;
+	const high = d ? highOf(d) : null;
+	if (!d || !finite(high)) return null;
 	return {
 		kind: wmoKind(d.code),
-		temp: d.tmaxC,
-		tempMin: d.tminC,
+		temp: high,
+		tempMin: lowOf(d),
 		rainMm: finite(d.rainMm) ? d.rainMm : null,
 		wind: finite(d.windMaxKmh) && d.windMaxKmh >= WIND_SHOWN_KMH ? d.windMaxKmh : null,
 		windDeg: null,

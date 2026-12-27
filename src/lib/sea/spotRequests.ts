@@ -25,10 +25,10 @@ export function spotSitesUrl(spot: Omit<Spot, 'id'>): string {
 	return `/data/sea-places.json?lat=${lat}&lon=${lon}&type=bathing&radius_km=${BATHING_ASK_KM}&limit=10`;
 }
 
-/** Where the tide of the spot is read: the tide model's grid of 0.05 degree. */
-export const spotTideAt = (spot: Omit<Spot, 'id'>) => ({
-	lat: Math.round(spot.lat * 20) / 20,
-	lon: Math.round(spot.lon * 20) / 20
+/** Where the tide of a town by the sea is read, for its coefficient: the nodes of 0.05 degree. */
+export const nodeTideAt = (at: Omit<Spot, 'id'>) => ({
+	lat: Math.round(at.lat * 20) / 20,
+	lon: Math.round(at.lon * 20) / 20
 });
 
 /** Asks for everything the card of `spot` shows, for the card to take once its code is here. */
@@ -36,5 +36,5 @@ export function warmSpot(spot: Spot): void {
 	askEarly(spotDetailUrl(spot));
 	askEarly(spotWeatherUrl(spot));
 	askEarly(spotSitesUrl(spot));
-	askEarly(tideUrl(spotTideAt(spot)));
+	askEarly(tideUrl({ spot: spot.id }));
 }

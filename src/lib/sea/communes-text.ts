@@ -1,6 +1,6 @@
 // The words of the page of a commune (`/sea/communes/<id>`), in French and English. What a class of water, a port or a slot is called
 // comes from `places-text.ts` and `activities.ts`.
-import type { Lang } from '../i18n';
+import { type Lang, inLang, type BaseLang, phrase } from '../i18n';
 import { hourLabel, slotWords } from '../surf';
 import { qualities, type BeachSurf, type CommuneBeach } from './communes';
 
@@ -56,6 +56,8 @@ const TEXT = {
 			'Pas de vagues ni de marée ici : celles du large ne valent pas pour ces eaux abritées.',
 		'noSea.unknown':
 			'Pas de vagues ni de marée ici : Vigie ne sait pas si cette plage donne sur la mer ouverte.',
+		'noSea.tideOnly':
+			'Pas de vagues ici : Vigie ne sait pas si cette plage donne sur la mer ouverte. La marée, elle, y entre.',
 		'noSea.failed':
 			'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si cette plage donne sur la mer ouverte.',
 		noTide: 'Pas d’horaires de marée ici : la fiche complète peut les avoir.',
@@ -118,6 +120,8 @@ const TEXT = {
 		'noSea.sheltered':
 			'No waves nor tide here: those of the open sea do not hold for these sheltered waters.',
 		'noSea.unknown': 'No waves nor tide here: Vigie does not know whether this beach faces the open sea.',
+		'noSea.tideOnly':
+			'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.',
 		'noSea.failed': 'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.',
 		noTide: 'No hours of the tide here: the full page may have them.',
 		noWaves: 'The waves at this beach are not available for now.',
@@ -129,13 +133,13 @@ const TEXT = {
 		places: 'The places of the coast',
 		ofCommune: 'All the beaches {of}'
 	}
-} as const satisfies Record<Lang, Record<string, string>>;
+} as const satisfies Record<BaseLang, Record<string, string>>;
 
 export type CommuneKey = keyof (typeof TEXT)['fr'];
 
 /** The word for a key, `{placeholders}` replaced. */
 export function communeText(lang: Lang, key: CommuneKey, vars: Record<string, string | number> = {}): string {
-	return TEXT[lang][key].replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? all));
+	return inLang(lang, TEXT)[key].replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? all));
 }
 
 /** For the tests: both languages say the same things. */
@@ -181,7 +185,7 @@ export function namesText(beaches: readonly Pick<CommuneBeach, 'name'>[], room =
  * communes of the coast is silent (Hyères, Honfleur) but in Haut and Haute.
  */
 export function ofCommune(lang: Lang, name: string): string {
-	if (lang === 'en') return `of ${name}`;
+	if (lang !== 'fr') return phrase(lang, 'of {name}').replace('{name}', name);
 	if (name.startsWith('Le ')) return `du ${name.slice(3)}`;
 	if (name.startsWith('Les ')) return `des ${name.slice(4)}`;
 	if (name.startsWith('Île-')) return `de l’${name}`;

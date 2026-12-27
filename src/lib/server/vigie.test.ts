@@ -994,3 +994,38 @@ describe('an API slow or garbled', () => {
 		expect(vigie.eventsNow()).toBeNull();
 	});
 });
+
+describe('the position a tide is asked at', () => {
+	let asked: URL[];
+
+	beforeEach(() => {
+		vi.resetModules();
+		asked = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				asked.push(new URL(String(input)));
+				return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+			})
+		);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const at = () => asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon')]);
+
+	it('is the place itself for a spot or a beach of a list', async () => {
+		const { getPlaceTides } = await import('./vigie');
+		await getPlaceTides({ lat: 48.62, lon: -2.03 }, { from: 1798326000, days: 3.5 });
+		expect(at()).toEqual([['48.62', '-2.03']]);
+		expect(asked[0].searchParams.get('days')).toBe('3.5');
+	});
+
+	it('is the node of 0.05 degree around for the place of a visitor', async () => {
+		const { getTides } = await import('./vigie');
+		await getTides(48.62, -2.03);
+		expect(at()).toEqual([['48.6', '-2.05']]);
+	});
+});

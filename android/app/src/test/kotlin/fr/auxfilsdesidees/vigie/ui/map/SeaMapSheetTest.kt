@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.BeachReader
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
@@ -96,13 +97,18 @@ class SeaMapSheetTest {
         clock = { 0L },
         work = UnconfinedTestDispatcher(testScheduler),
       )
+    fun followed(place: Place) = FollowedPlace(place, emptyList())
     val beach = Place("Ma plage", 43.664, -1.444)
-    assertEquals("the list is not read yet", TownKind.Town, vm.followedSheet(beach).kind)
+    assertEquals("the list is not read yet", TownKind.Town, vm.followedSheet(followed(beach)).kind)
     vm.townWeather.loadExtraPlaces()
     advanceUntilIdle()
-    assertEquals(SeaMapViewModel.Sheet.Town(beach, kind = TownKind.Beach), vm.followedSheet(beach))
+    val known = vm.townWeather.extraPlaces.value.single()
+    assertEquals(SeaMapViewModel.Sheet.Town(beach, kind = TownKind.Beach, stands = known), vm.followedSheet(followed(beach)))
+    // A finger is not on the metre: 200 m away it is still that beach, whose tide the sheet has; the place is the one followed.
+    val beside = Place("Chez nous", 43.6655, -1.443)
+    assertEquals(SeaMapViewModel.Sheet.Town(beside, kind = TownKind.Beach, stands = known), vm.followedSheet(followed(beside)))
     val town = Place("Capbreton", 43.642, -1.428)
-    assertEquals(SeaMapViewModel.Sheet.Town(town), vm.followedSheet(town))
+    assertEquals(SeaMapViewModel.Sheet.Town(town), vm.followedSheet(followed(town)))
   }
 
   @Test

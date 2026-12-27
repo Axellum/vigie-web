@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -419,16 +420,18 @@ internal fun RouteTopPanel(
           Text(stringResource(R.string.route_pick_hint), color = VigieColors.Accent, fontSize = 12.sp)
         }
 
-        // Add stop / Swap / Departure offset / Calculate
+        // Add stop / Swap / Departure offset / Calculate. In large type the two pills go one above the other: « Calculer » keeps its
+        // whole width, it was written one letter a line.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          if (route.waypoints.size < 7) {
-            SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+          FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (route.waypoints.size < 7) {
+              SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+            }
+            SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
+              editingWaypointIdx = null
+              viewModel.swapWaypoints()
+            }
           }
-          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
-            editingWaypointIdx = null
-            viewModel.swapWaypoints()
-          }
-          Spacer(Modifier.weight(1f))
           Box(
             Modifier.clip(RoundedCornerShape(12.dp))
               .background(VigieColors.Accent)

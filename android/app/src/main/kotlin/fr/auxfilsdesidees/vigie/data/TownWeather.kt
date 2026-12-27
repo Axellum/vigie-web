@@ -76,7 +76,10 @@ data class TownPlace(
   val dropM: Double? = null,
 )
 
-/** What a town's pill reads of a day: its date at the town, its sky, its lowest and highest, its rain and its strongest wind. */
+/**
+ * What a town's pill reads of a day: its date at the town, its sky, the low of its night and the high of its daylight when they are
+ * given, as [Day.lowC] and [Day.highC] (else those of its 24 hours), its rain and its strongest wind.
+ */
 data class TownDay(val date: String, val code: Int?, val tminC: Double?, val tmaxC: Double?, val rainMm: Double?, val windMaxKmh: Double?)
 
 /** The weather now at a town. */
@@ -239,7 +242,8 @@ object TownWeather {
     val days =
       w["daily"].arr().mapNotNull { raw ->
         val d = raw as? JsonObject ?: return@mapNotNull null
-        TownDay(d["date"].str() ?: return@mapNotNull null, d["code"].num()?.toInt(), d["tminC"].num(), d["tmaxC"].num(), d["rainMm"].num(), d["windMaxKmh"].num())
+        fun told(key: String): Double? = (d[key] as? JsonObject)?.takeIf { it["whole"].bool() == true }?.get("c").num()
+        TownDay(d["date"].str() ?: return@mapNotNull null, d["code"].num()?.toInt(), told("nightLow") ?: d["tminC"].num(), told("dayHigh") ?: d["tmaxC"].num(), d["rainMm"].num(), d["windMaxKmh"].num())
       }
     if (now == null) return null
     return Town(lat, lon, w["utcOffsetS"].long(), now, hours, days)
@@ -361,10 +365,13 @@ object TownWeather {
   /** Whether a pill shows its drop. */
   fun rainShown(r: TownReading): Boolean = r.rainMm >= if (r.wholeDay) HomeBoard.WET_DAY_MM else RAIN_SHOWN_MM
 
-  /** The picture of a pill: the same for the same reading, name, kind and [mark] of the place, drawn once; that of a name alone ([r] null) is the same for all. */
-  fun pillKey(r: TownReading?, name: String, kind: TownKind = TownKind.Town, mark: PlaceMark? = null): String {
+  /**
+   * The picture of a pill: the same for the same reading, name, kind and [mark] of the place, drawn once, with a star for a followed
+   * one ([kept]); that of a name alone ([r] null) is the same for all.
+   */
+  fun pillKey(r: TownReading?, name: String, kind: TownKind = TownKind.Town, mark: PlaceMark? = null, kept: Boolean = false): String {
     if (r == null) return "vigie-town-name:$name"
-    val prefix = if (kind == TownKind.Town) "vigie-town:" else "vigie-town:${kind.wire}:${mark?.key ?: "?"}:"
+    val prefix = (if (kept) "vigie-kept:" else "vigie-town:") + if (kind == TownKind.Town) "" else "${kind.wire}:${mark?.key ?: "?"}:"
     return "$prefix${Units.mark()}${r.kind}:${HomeBoard.fmt(r.temp)}:${r.tempMin?.let { HomeBoard.fmt(it) } ?: "-"}:" +
       "${if (rainShown(r)) rainFigure(r.rainMm) else "-"}:${r.wind?.let { HomeBoard.fmt(it) } ?: "-"}:${r.windDeg?.let { windStep(it) } ?: "-"}:$name"
   }

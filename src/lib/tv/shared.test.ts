@@ -9,7 +9,7 @@ import { surfOverviewFromApi } from '../surf';
 import { tidesFromApi } from '../tides';
 import { hazardsFromApi, pointFromApi, warningsFromApi } from '../transform';
 import { DEFAULT_UNITS } from '../units';
-import type { Fresh } from './model';
+import { creditOf, type Fresh } from './model';
 import { parseTvParams } from './params';
 import {
 	buildShared,
@@ -193,6 +193,34 @@ describe('the panels', () => {
 		).panels[0];
 		if (t.card !== 'tide') throw new Error('not a tide panel');
 		expect(t.tide).toBeNull();
+	});
+
+	it('a sheltered beach: neither the waves, the water nor the tide of the sea near, said, not credited, nothing missing', () => {
+		const p = page(block('aaaa0002', 'sea'), block('aaaa0003', 'tide'));
+		const readings = (noSea?: 'calm' | 'failed') => ({
+			aaaa0002: { ...all, tide: null, noSea },
+			aaaa0003: { ...all, noSea }
+		});
+		const [open, calm, failed] = [undefined, 'calm' as const, 'failed' as const].map((n) =>
+			buildShared(input(p, readings(n)))
+		);
+		expect(open.panels).toMatchObject([{ calm: false }, { calm: false }]);
+		expect(open.credit).toContain(creditOf([tide.attribution]));
+		expect(calm.panels).toMatchObject([
+			{ swell: null, waterC: null, calm: true },
+			{ tide: null, calm: true }
+		]);
+		expect(calm.panels[0]).toHaveProperty('wind.kn');
+		expect(calm.credit).not.toContain(creditOf([tide.attribution]));
+		// Its first pieces are those of the weather, which stays.
+		const ofTheSea = creditOf([point.marine!.attribution]).split(' · ').at(-1)!;
+		expect(open.credit).toContain(ofTheSea);
+		expect(calm.credit).not.toContain(ofTheSea);
+		expect([open.partial, calm.partial, failed.partial]).toEqual([false, false, true]);
+		expect(failed.panels).toMatchObject([
+			{ swell: null, calm: false },
+			{ tide: null, calm: false }
+		]);
 	});
 
 	it('air: the index and the particles as the API gave them, no word added', () => {

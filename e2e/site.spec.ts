@@ -211,7 +211,7 @@ test('the country page tells its sources in its own words, and keeps the credit 
 	const sources = page.locator('ul.coverage');
 	await expect(sources.getByText('Vigicrues')).toBeVisible();
 	const vigicrues = fr.metadata.coverage.find((c: Json) => c.source === 'vigicrues');
-	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilance(s) en cours`);
+	await expect(sources).toContainText(`${vigicrues.warnings_in_feed} vigilances en cours`);
 	// The API's note is for developers, in English: not on the page.
 	await expect(page.getByText(/river_radius_km|river sections/)).toHaveCount(0);
 	// Their credits are on /sources, one link away; MeteoAlarm asks for its own beside its warnings.
@@ -647,7 +647,7 @@ test('near me shows the warnings and the weather of a place given in the address
 	await expect(
 		weather.getByRole('heading', { name: 'Prévision du modèle, prochaines heures' })
 	).toBeVisible();
-	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74 km\/h/)).toBeVisible();
+	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74\skm\/h/)).toBeVisible();
 	await expect(weather.getByText('pas une alerte', { exact: false })).toBeVisible();
 	// The sources are one link away, the same on every page; Open-Meteo, which asks for a link beside its data, by name.
 	await expect(page.locator('footer a[href="/sources"]')).toHaveText('nos autres sources ›');
@@ -706,13 +706,13 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	).toBeVisible();
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
-	await page.getByRole('cell', { name: 'Ouganda' }).click();
+	await page.getByRole('rowheader', { name: 'Ouganda' }).getByRole('link').click();
 
 	await expect(page).toHaveURL(/\/travel\/ug$/);
 	await expect(
 		page.getByRole('heading', { level: 1, name: 'Ouganda : conseils aux voyageurs' })
 	).toBeVisible();
-	await expect(page.getByText('Désaccord : 2 niveau(x) d’écart')).toBeVisible();
+	await expect(page.getByText('Désaccord : 2 niveaux d’écart')).toBeVisible();
 	// Canada gives its words in French; the FCDO's statuses get a label said to be Vigie's.
 	await expect(
 		page.getByText('Éviter tout voyage non-essentiel (avec avertissements régionaux)', { exact: true })
@@ -1495,8 +1495,9 @@ test('the map page has a heading, its own description and a WebSite for search e
 	await expect(page.locator('h1')).toHaveText('Weather and warnings by place');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^World map of official warnings/
+		/^The weather of a place hour by hour, the official warnings/
 	);
+	await expect(page).toHaveTitle('Vigie · Weather, tides, snow and official warnings');
 	const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
 	expect(ld).toMatchObject({
 		'@type': 'WebSite',
@@ -1510,12 +1511,12 @@ test('a country and an area with warnings say how many are in force', async ({ p
 	await page.goto('/country/fr?lang=en');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^France: \d+ official warning\(s\) in force/
+		/^France: \d+ official warnings? in force/
 	);
 	await page.goto('/country/fr/haute-corse?lang=en');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^Haute-Corse \(France\): \d+ official warning\(s\) in force/
+		/^Haute-Corse \(France\): \d+ official warnings? in force/
 	);
 });
 
@@ -1614,7 +1615,7 @@ test('where VigiEau answers for some water types only, the place tells them one 
 	await expect(card.getByTestId('drought-unavailable-for')).toHaveText(
 		'Indisponible pour : eaux souterraines (nappes). Pour ce type d’eau, l’absence affichée ne garantit pas l’absence de restriction.'
 	);
-	await expect(card.getByText(/La disponibilité VigiEau est incomplète/)).toHaveCount(0);
+	await expect(card.getByText(/VigiEau n’a pas répondu/)).toHaveCount(0);
 	await expect(
 		card.getByText('Aucune zone de restriction sécheresse active signalée par VigiEau ici.')
 	).toHaveCount(0);
@@ -1633,6 +1634,28 @@ test('where VigiEau answers for some water types only, the place tells them one 
 		'Unavailable for: groundwater (aquifers). For this water type, no restriction shown does not guarantee none applies.'
 	);
 	expect(errors).toEqual([]);
+});
+
+test('a drought VigiEau could not be read for is said not known, in one line and in the panel', async ({
+	page
+}) => {
+	// Limoges (e2e/mock-api.mjs): /v1/point says `unavailable` without naming a water type, /v1/drought answers 503.
+	await page.goto('/?lang=fr#45.83,1.26,50');
+	await expect(page.getByTestId('drought-summary')).toHaveText('Sécheresse (VigiEau) : inconnue', {
+		timeout: 15_000
+	});
+	await page.goto('/near?lang=fr#45.83,1.26,50');
+	await expect(row(page, 'drought')).toContainText('inconnue', { timeout: 15_000 });
+	const card = await openRow(page, 'drought');
+	await expect(
+		card.getByText(
+			'VigiEau n’a pas répondu, ou n’a pas tout publié pour ce lieu. Des restrictions d’eau sont possibles.'
+		)
+	).toBeVisible();
+	await expect(card.locator('a[href="https://vigieau.gouv.fr/"]')).toBeVisible();
+	await expect(card.getByText(/[Aa]ucune (zone de )?restriction/)).toHaveCount(0);
+	await page.goto('/near?lang=en#45.83,1.26,50');
+	await expect(row(page, 'drought')).toContainText('not known', { timeout: 15_000 });
 });
 
 test('an active wildfire alert renders near_places fire items and the FIRMS disclaimer', async ({ page }) => {
@@ -1675,6 +1698,27 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	// No avalanche bulletin is asked in France.
 	await expect(row(page, 'avalanche')).toHaveCount(0);
 
+	// When the API gives the communes of the cell, the card is that of the commune nearest to the place, not to the rounded point.
+	await page.context().route(
+		(url) => url.pathname === '/data/catnat.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const own = { inseeCode: '2B096', name: 'Corte', department: '2B', distanceKm: null };
+			const { status, lastDecreeDate, byType, decrees } = json;
+			const of = { status, lastDecreeDate, byType, decrees };
+			const communes = [
+				{ ...of, lat: 42.25, lon: 9.18, commune: json.commune, total: 3 },
+				{ ...of, lat: 42.29, lon: 9.15, commune: own, total: 5 }
+			];
+			await route.fulfill({ response, json: { ...json, communes } });
+		}
+	);
+	await page.reload();
+	const its = await openRow(page, 'catnat');
+	await expect(its.getByText(/Commune la plus proche\s: Corte \(2B\), son centre à 2 km/)).toBeVisible();
+	await expect(page.getByText(/5 reconnues depuis 1982/)).toBeVisible();
+
 	// Davos: the SLF bulletin, in English.
 	await page.goto('/near?lang=en#46.8,9.85,50');
 	const bulletin = await openRow(page, 'avalanche');
@@ -1707,7 +1751,7 @@ test('pollen, recognised natural disasters and avalanche bulletins show where th
 	);
 });
 
-test('"Is it normal?" sets the day against the normals and records of the nearest Météo-France station', async ({
+test('"Analysis" sets the day against the normals and records of the nearest Météo-France station', async ({
 	page,
 	request
 }) => {
@@ -1718,18 +1762,22 @@ test('"Is it normal?" sets the day against the normals and records of the neares
 	expect(await outside.json()).toMatchObject({ status: 'outside_coverage' });
 	expect((await request.get('/data/climate.json?lat=42.3&lon=9.15&month=13')).status()).toBe(400);
 
-	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C.
+	// Corte, in October (the month of the recorded weather): a high of 19.3 °C against a normal of 21.6 °C. The night is
+	// milder still, so that the day as a whole is above the normals.
 	// On the day of the recording: the high of the day is that of today's date, not of the first day of the answer.
 	await page.clock.setFixedTime(new Date(point.server_utc * 1000));
 	await page.goto('/near#42.306,9.15,300');
-	await expect(row(page, 'climate')).toContainText('2° de moins', { timeout: 15_000 });
+	await expect(row(page, 'climate')).toContainText('Plus doux que la normale', { timeout: 15_000 });
 	const card = await openRow(page, 'climate');
+	await expect(card.getByTestId('analysis-season')).toContainText('Surtout la nuit');
+	await card.getByText('Les chiffres du mois').click();
 	await expect(card.getByText('Max du jour 19 °C : 2° au-dessous de la normale d’octobre')).toBeVisible({
 		timeout: 15_000
 	});
-	await expect(card.getByRole('img', { name: /^Jauge du mois/ })).toBeVisible();
-	await expect(card.getByText('record 31° (2022)')).toBeVisible();
-	await expect(card.getByRole('heading', { name: 'Octobre à Corte (20)' })).toBeVisible();
+	await expect(card.getByRole('img', { name: /^Du record de froid au record de chaleur/ })).toBeVisible();
+	// No station with recent days there: said, not left empty.
+	await expect(card.getByTestId('analysis-rain')).toContainText('Pas de réponse ici');
+	await expect(card.getByRole('heading', { name: 'Octobre · Corte (20)' })).toBeVisible();
 	await expect(card.getByText(/Station Météo-France Corte \(20\), à 3,8 km, altitude 350 m/)).toBeVisible();
 	await expect(card.getByRole('rowheader', { name: 'Max moyen' })).toBeVisible();
 	await expect(card.getByText(/record 31 °C le 22 oct\. 2022/)).toBeVisible();
@@ -1759,6 +1807,28 @@ test('a search in French puts the places of France first, one in English does no
 	await page.goto('/near');
 	await page.locator('#place-search').fill('Valence');
 	await expect(page.locator('.search .results li').first()).toContainText('France');
+});
+
+test('the page About says where the source code is, in French and in English', async ({ page }) => {
+	// The licence of the code (AGPL, section 13): whoever uses the site is offered its source.
+	for (const [path, site, api, weather] of [
+		['/about', "le site et l'appli", "l'API", 'la météo et le radar'],
+		['/about?lang=en', 'the site and the app', 'the API', 'the weather and the radar']
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('link', { name: site, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-web'
+		);
+		await expect(page.getByRole('link', { name: api, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-api'
+		);
+		await expect(page.getByRole('link', { name: weather, exact: true })).toHaveAttribute(
+			'href',
+			'https://github.com/Axellum/vigie-meteo'
+		);
+	}
 });
 
 test('every page has one same small link to the sources, says once that Vigie is not official, and /sources holds the credits', async ({

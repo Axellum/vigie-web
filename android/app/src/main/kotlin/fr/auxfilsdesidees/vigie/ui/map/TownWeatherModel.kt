@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.data.Moment
 import fr.auxfilsdesidees.vigie.data.PlaceMark
@@ -24,7 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A town, beach or ski area in view, the most important first. [id] is its stable identifier across map moves. */
+/**
+ * A town, beach or ski area in view, the most important first. [id] is its stable identifier across map moves. A followed place among
+ * them ([KeptPills]) has its key ([kept]), the beach or the ski area it stands for ([of], whose tide or snow it has) and the point of
+ * the town of its name, which the base map stops writing ([hides]).
+ */
 data class TownInView(
   val id: String,
   val name: String,
@@ -33,6 +38,9 @@ data class TownInView(
   val order: Double,
   val kind: TownKind = TownKind.Town,
   val placeId: String? = null,
+  val kept: String? = null,
+  val of: String? = null,
+  val hides: Pair<Double, Double>? = null,
 ) {
   val cell: TownCell = TownWeather.cellOf(lat, lon)
 }
@@ -119,10 +127,10 @@ class TownWeatherModel(
     private fun markOf(t: TownInView, m: Moment, offsetS: Long?): PlaceMark? =
       when (t.kind) {
         TownKind.Town -> null
-        TownKind.SkiArea -> PlaceMark(snow = snowOf(t.id))
+        TownKind.SkiArea -> PlaceMark(snow = snowOf(t.of ?: t.id))
         TownKind.Beach -> {
           val at = if (m == Moment.Now) nowS else TownWeather.momentTime(m, nowS, offsetS)
-          PlaceMark(tide = at?.let { PlaceMarks.tideMark(tides[t.id], it) })
+          PlaceMark(tide = at?.let { PlaceMarks.tideMark(tides[t.of ?: t.id], it) })
         }
       }
   }
@@ -133,6 +141,8 @@ class TownWeatherModel(
   private val _extraPlaces = MutableStateFlow<List<TownPlace>>(emptyList())
   /** Beaches and ski areas (ADR 0095 of the API), each read once from the site's short list ([SeaMapReader.townPlaces]). */
   val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
+  /** The followed places the map marks, each a pill of its own ([KeptPills]); none while the tides are drawn alone. */
+  val followed = MutableStateFlow<List<FollowedPlace>>(emptyList())
   private val extraRead = HashSet<TownKind>()
   private var extraReading = false
 

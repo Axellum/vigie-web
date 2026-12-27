@@ -1,7 +1,7 @@
 // The ports of the map of the tides: a dozen of France, each read from the API's own tide of that point (`/v1/tides`, the harmonics
 // of its REFMAR gauge where there is one), so that the hours on the map are those of the curve a touch opens. The grid that
 // colours the sea is coarser. One answer for every visitor (`/data/tide-ports.json`), assembled by the server.
-import type { Lang } from './i18n';
+import { type Lang, phrase } from './i18n';
 import type { Box } from './geo';
 import type { TideExtreme } from './tides';
 
@@ -53,7 +53,7 @@ export const HARDLY_ANY_M = 0.5;
 
 /** "à Brest", "au Havre"; "at Brest", "at Le Havre". */
 export function atPort(lang: Lang, name: string): string {
-	if (lang === 'en') return `at ${name}`;
+	if (lang !== 'fr') return phrase(lang, 'at {name}').replace('{name}', name);
 	return name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name}`;
 }
 

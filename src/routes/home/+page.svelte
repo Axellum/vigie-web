@@ -14,6 +14,7 @@
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -25,7 +26,8 @@
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -145,7 +147,9 @@
 				? null
 				: s.unreadHere
 					? 'start.alert.failed'
-					: 'start.alert.none';
+					: s.unplaced.length
+						? 'start.alert.unplaced'
+						: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',
@@ -196,13 +200,14 @@
 	// --- the answer first, then the hours: the same as the page of the day they open
 	const offsetS = $derived(w?.utcOffsetS ?? 0);
 	const today = $derived(dateAt(now, offsetS));
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const hours0 = $derived(stripStart(today, now, offsetS));
 	const hours = $derived(served ? stripHours(served, hours0) : []);
 	const dayUrl = $derived(dayHref(hash, w ? today : null));
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -300,7 +305,7 @@
 										<span class="more">+{a.more}</span>{/if}</a
 								>
 							{:else if a.kind === 'avalanche'}
-								<span class="lvl" aria-hidden="true">{a.level}</span>
+								<span class="lvl sev-{avalancheTone(a.level) ?? 'NONE'}" aria-hidden="true">{a.level}</span>
 								<span
 									>{tr('start.alert.avalanche', { n: a.level })}{#if a.region}{' · '}{a.region}{/if}</span
 								>
@@ -347,6 +352,7 @@
 						<div class="d">
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
+							<YesterdayLine {lang} weather={w} {f} {hash} />
 							{#if c.rainMm != null && c.rainMm > 0}
 								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
@@ -371,9 +377,9 @@
 										><b class="data">{f.wind(c.windKmh)}</b>{#if c.windDeg != null}{' '}{compass(
 												lang,
 												c.windDeg
-											)}{/if}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
-												v: f.wind(c.gustKmh)
-											})}{/if}</span
+											)}{/if}{#if c.gustKmh != null}{' · '}<span class="whole"
+												>{tr('board.gusts', { v: f.wind(c.gustKmh) })}</span
+											>{/if}</span
 									>
 								</span>
 							{/if}
@@ -450,7 +456,8 @@
 							{/each}
 						</svg>
 					</div>
-					{#if quarters.length}
+					<!-- Under a dry hour, four times « 0 mm » would say again what the title says. -->
+					{#if quarters.some((q) => q.mm !== 0)}
 						<ol class="quarters">
 							{#each quarters as q, i (q.from)}
 								<li>
@@ -545,7 +552,7 @@
 												class="gust"
 												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
 												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
-												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(/\s/)[0] })}</span
 											>{/if}
 									</span>
 								{/if}
@@ -596,7 +603,9 @@
 				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
 				{#if avalanche}
 					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
-						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
+						<span class="lvl sev-{avalancheTone(avalanche.maxLevel) ?? 'NONE'}" aria-hidden="true"
+							>{avalanche.maxLevel}</span
+						>
 						<span>
 							<b
 								>{avalancheText(lang, 'summary', {
@@ -756,9 +765,9 @@
 	.waiting .now {
 		min-height: 154px;
 	}
-	/* The bars of the hour with their quarters under them. */
+	/* The bars of a dry hour, the most common: the quarters of a wet one come under them. */
 	.waiting .rain {
-		min-height: 168px;
+		min-height: 112px;
 	}
 	.waiting .days {
 		min-height: 262px;
@@ -841,6 +850,13 @@
 		color: var(--on-sev);
 		font: 700 14px/1 var(--font-data);
 	}
+	.lvl.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.lvl.sev-GREEN,
+	.lvl.sev-ORANGE {
+		color: var(--on-orange);
+	}
 	.bolt {
 		color: var(--tone);
 		font-weight: 700;
@@ -896,6 +912,10 @@
 	}
 	.d .wind-now b {
 		font-size: 14px;
+	}
+	/* On the next line as a whole, and cut only where a line is too short for it. */
+	.whole {
+		display: inline-block;
 	}
 	.rain {
 		grid-area: rain;
@@ -1207,20 +1227,33 @@
 		.links header {
 			grid-column: 1 / -1;
 		}
-		/* Every figure of a day stays, under each other in a narrow column. */
+		/* Every figure of a day stays, under each other in a narrow column, never wider than its cell: a column takes the room of its
+		   words, and the strip scrolls where six do not fit (snow, large text). */
 		.days ol {
 			gap: 4px;
+			grid-template-columns: none;
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(max-content, 1fr);
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			padding: 2px 0;
 		}
 		.days {
 			padding-inline: 8px;
 		}
 		.days li {
-			padding: 8px 0;
+			padding: 8px 2px;
 			gap: 4px;
 			font-size: 11px;
 		}
 		.days .wind {
 			font-size: 11px;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.days .facts,
+		.days .wind {
+			font-family: var(--font-body);
 		}
 		.temps {
 			display: flex;

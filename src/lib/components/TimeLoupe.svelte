@@ -12,17 +12,21 @@
 	import { calendarDay, percent, number, dayWords } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import {
 		dayCurve,
 		dayStart,
 		loupeHourlySeries,
 		loupeSegments,
 		loupeT,
+		lowTop,
 		loupeX,
 		nearestChoice,
 		nightsOf,
 		fitText,
-		turningPoints,
+		curveFigures,
+		highOf,
+		lowOf,
 		rainHeight,
 		type LoupeSegment
 	} from '#lib/timeLoupe.js';
@@ -231,7 +235,7 @@
 	const narrowDays = $derived(days.length > 0 && days[0].x1 - days[0].x0 < 46);
 	const dayAxis = (date: string) => {
 		if (!narrowDays) return calendarDay(lang, date, true);
-		const wd = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+		const wd = new Intl.DateTimeFormat(LOCALE[lang], {
 			weekday: 'narrow',
 			timeZone: 'UTC'
 		}).format(new Date(`${date}T12:00:00Z`));
@@ -298,8 +302,8 @@
 		const temps: number[] = [];
 		hs.forEach((h) => h.tempC != null && h.t <= hourEnd && temps.push(h.tempC));
 		days.forEach((e, i) => {
-			const lo = onCurve(i) ? curve!.ext[i]!.lo : e.d.tminC,
-				hi = onCurve(i) ? curve!.ext[i]!.hi : e.d.tmaxC;
+			const lo = onCurve(i) ? curve!.ext[i]!.lo : lowOf(e.d),
+				hi = onCurve(i) ? curve!.ext[i]!.hi : highOf(e.d);
 			if (lo != null) temps.push(lo);
 			if (hi != null) temps.push(hi);
 		});
@@ -370,7 +374,12 @@
 				s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${r1(x(p.t))} ${r1(ty(p.v))}`).join('')}" fill="none" stroke="url(#${gradId})" stroke-width="2.4" stroke-linejoin="round" data-curve="days"/>`;
 				// Its peaks above, its dips below, in the order of the hours, inside the strip; one over another is left out.
 				const laid: { x: number; y: number; w: number; h: number }[] = [];
-				for (const tp of turningPoints(pts.map((p) => p.v))) {
+				for (const tp of curveFigures(
+					pts,
+					days.slice(0, curve.days).map((e) => e.d),
+					days.map((e) => e.t),
+					pts.length > curve.pts.length ? hourEnd : now
+				)) {
 					const p = pts[tp.i],
 						px = x(p.t),
 						py = ty(p.v),
@@ -379,7 +388,7 @@
 						bw = words.length * size * 0.6 + 2;
 					const box = {
 						x: Math.min(Math.max(px - bw / 2, days[0].x0), W - bw),
-						y: tp.top ? py - 6 - size : py + 13 - size,
+						y: tp.top ? py - 6 - size : lowTop(temps, ty(0), p.v, py + 13 - size, size + 2),
 						w: bw,
 						h: size + 2
 					};
@@ -391,18 +400,20 @@
 						continue;
 					laid.push(box);
 					s += `<circle cx="${r1(px)}" cy="${r1(py)}" r="2.6" fill="${P.card}" stroke="${tempColour(P, p.v)}" stroke-width="1.6"/>`;
-					s += fig(box.x + bw / 2, tp.top ? py - 6 : py + 13, size, p.v, {
+					s += fig(box.x + bw / 2, box.y + size, size, p.v, {
 						anchor: 'middle',
 						weight: tp.top ? 700 : 500
 					});
 				}
 			}
 			days.forEach((e, i) => {
-				if (onCurve(i) || e.d.tminC == null || e.d.tmaxC == null) return;
+				const lo = lowOf(e.d),
+					hi = highOf(e.d);
+				if (onCurve(i) || lo == null || hi == null) return;
 				const cx = (e.x0 + e.x1) / 2;
-				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(e.d.tmaxC))}" y2="${r1(ty(e.d.tminC))}" stroke="${tempColour(P, (e.d.tminC + e.d.tmaxC) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
-				s += fig(cx, ty(e.d.tmaxC) - 6, 10, e.d.tmaxC, { anchor: 'middle', weight: 700 });
-				s += fig(cx, ty(e.d.tminC) + 13, 9.5, e.d.tminC, { anchor: 'middle' });
+				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(hi))}" y2="${r1(ty(lo))}" stroke="${tempColour(P, (lo + hi) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
+				s += fig(cx, ty(hi) - 6, 10, hi, { anchor: 'middle', weight: 700 });
+				s += fig(cx, lowTop(temps, ty(0), lo, ty(lo) + 3.5, 11.5) + 9.5, 9.5, lo, { anchor: 'middle' });
 			});
 			stops.sort((a, b) => a.x - b.x);
 			const grad = stops.length

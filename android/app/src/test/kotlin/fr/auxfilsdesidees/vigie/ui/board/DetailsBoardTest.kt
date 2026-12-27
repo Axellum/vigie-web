@@ -273,6 +273,8 @@ class DetailsBoardTest {
     val c = DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows, null)), now, w)!!
     assertEquals("Chances par 3${nb}h", c.title)
     assertEquals("35 scénarios PE-AROME · fin du créneau", c.source)
+    // Météo-France spreads them over some 25 km: at Gourette, 80 % of gusts of 56 from the ridges, over a curve at 38.
+    assertEquals("Chances à 25${nb}km à la ronde, pas pour ce lieu seul.", c.area)
     assertEquals(7, c.hours.size) // (355 − 84) / 34
     assertEquals("15${nb}h", c.hours[0])
     assertEquals(listOf("Pluie ≥${nb}1${nb}mm", "Rafales ≥${nb}56", "Orage", "Neige ≥${nb}1${nb}mm"), c.rows.map { it.label })
@@ -285,6 +287,21 @@ class DetailsBoardTest {
   }
 
   // -------------------------------------------------------------------------------------------------------- credits
+
+  @Test
+  fun `the clouds seen by Meteosat are credited in the words of EUMETSAT, where the image counted`() {
+    // From the answer of the API at Nantes on 2026-12-27, the credit of Météo-France cut short.
+    val image =
+      "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr) | Contains modified EUMETSAT Meteosat Cloud " +
+        "Mask 2026 (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from " +
+        "this image and the forecast"
+    assertEquals(
+      "Nuages$nb: «${nb}Contains modified EUMETSAT Meteosat Cloud Mask 2026$nb» (view.eumetsat.int, CC BY 4.0)",
+      DetailsBoard.cloudCredit(image),
+    )
+    assertNull(DetailsBoard.cloudCredit("Source: Météo-France, modèles AROME et ARPEGE"))
+    assertNull(DetailsBoard.cloudCredit(null))
+  }
 
   @Test
   fun `the credits name the providers and the models`() {
@@ -411,8 +428,11 @@ class DetailsBoardTest {
   fun the_sentence_starts_with_the_first_step_of_arome_pi_without_a_nowcast() {
     val p = brest.copy(rainSoon = null)
     val first = p.shortTerm!!.steps.first { it.precipitation != null }.timeUtc
-    assertNotNull(DetailsBoard.sentence(p, first - 831))
+    // The API gives the quarter hour under way: it starts before the answer.
+    assertTrue(first <= p.serverUtc)
+    assertNotNull(DetailsBoard.sentence(p, p.serverUtc))
+    assertNotNull(DetailsBoard.sentence(p, first - 59)) // the clock of the screen moves by the minute
     // Known only from later on: nothing is said of the time before it.
-    assertNull(DetailsBoard.sentence(p, first - 901))
+    assertNull(DetailsBoard.sentence(p, first - 61))
   }
 }

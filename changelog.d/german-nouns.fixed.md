@@ -1,0 +1,1 @@
+- In German (hidden for now), a noun inside a sentence keeps its capital: “Dünung 2 m”, not “dünung 2 m”.

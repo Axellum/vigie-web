@@ -11,7 +11,29 @@ import { offlineBasemap } from './basemap-tiles';
 // spec still reaches no server but OpenFreeMap (playwright.config.ts).
 export * from '@playwright/test';
 
-export const test = base.extend<{ basemapRoutes: boolean; routedBasemap: void }>({
+// The greeting of the home map (e2e/home-greeting.spec.ts) is closed for the other specs, as for who has seen it: they test the map
+// behind it, which then opens on the world.
+export const test = base.extend<{
+	basemapRoutes: boolean;
+	routedBasemap: void;
+	greeting: boolean;
+	greeted: void;
+}>({
+	greeting: [false, { option: true }],
+	greeted: [
+		async ({ context, greeting }, use) => {
+			if (!greeting)
+				await context.addInitScript(() => {
+					try {
+						sessionStorage.setItem('vigie-welcome-closed', '1');
+					} catch {
+						// A page without storage (about:blank).
+					}
+				});
+			await use();
+		},
+		{ auto: true }
+	],
 	basemapRoutes: [true, { option: true }],
 	routedBasemap: [
 		async ({ context, basemapRoutes }, use) => {

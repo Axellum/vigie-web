@@ -7,11 +7,15 @@
 	import { sourceName } from '#lib/sourceNames.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
+	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
@@ -54,6 +58,8 @@
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), hour0?.isDay !== false));
 	const today = $derived(todayOf(w, now));
+	const todayLow = $derived(today ? lowOf(today) : null);
+	const todayHigh = $derived(today ? highOf(today) : null);
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -94,7 +100,7 @@
 	const needle = $derived(eaqi == null ? null : gaugePoint(eaqi, GC, GC, GR - 11));
 
 	// --- the tide: the next 24 hours of its curve, now at the left
-	const tide = $derived(s.order.includes('tide') ? s.tide.value : null);
+	const tide = $derived(s.order.includes('tide') ? s.tideShown : null);
 	const SPARK_W = 150,
 		SPARK_H = 38;
 	function spark(points: [number, number][]): { d: string; area: string; first: [number, number] } | null {
@@ -156,13 +162,14 @@
 							)}{/if}</span
 					>
 				{/if}
+				<YesterdayLine {lang} weather={w} {f} hash={s.place ? placeHash(s.place, s.radiusKm, null) : ''} />
 				<!-- The line of today with something of it known only: never its word alone. -->
-				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
+				{#if today && (todayLow != null || todayHigh != null || wetDay(today.rainMm))}
 					<span
-						>{today.tminC != null && today.tmaxC != null
-							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
-							: today.tminC != null || today.tmaxC != null
-								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
+						>{todayLow != null && todayHigh != null
+							? tr('board.today', { lo: f.deg(todayLow), hi: f.deg(todayHigh) })
+							: todayLow != null || todayHigh != null
+								? tr('board.todayOne', { t: f.deg(todayHigh ?? todayLow) })
 								: tr('board.todayWord')}{#if wetDay(today.rainMm)}
 							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span
@@ -248,11 +255,9 @@
 					<div class="row">
 						<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
 							<circle cx="32" cy="32" r="27" class="ring" />
-							{#each ['N', 'E', 'S', 'O'] as l, i (l)}
+							{#each CARDINALS[lang] as l, i (i)}
 								{@const a = (i * Math.PI) / 2}
-								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal"
-									>{lang === 'en' && l === 'O' ? 'W' : l}</text
-								>
+								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal">{l}</text>
 							{/each}
 							{#if windTo != null}
 								<g transform="rotate({windTo} 32 32)">
@@ -331,6 +336,24 @@
 						</p>
 					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
+				</section>
+			{:else if s.seaHeldBack}
+				<section class="tile">
+					<h4>{tr('card.sea')}</h4>
+					<p class="s">
+						{tr(
+							s.seaHeldBack === 'failed'
+								? 'card.shoreFailed'
+								: s.tideHolds
+									? 'card.wavesUnknown'
+									: 'card.seaCalm'
+						)}
+					</p>
+					{#if s.seaHeldBack === 'failed'}
+						<button type="button" class="btn quiet" onclick={() => void s.askShores()}
+							>{tr('near.seaRetry')}</button
+						>
+					{/if}
 				</section>
 			{/if}
 

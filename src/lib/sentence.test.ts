@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { holdDictionaries, type OtherLang } from './i18n';
+import en from './i18n/en.js';
 import { fromDirection, placeSentence, untilPhrase, warningLabel, type SentenceInput } from './sentence';
 import type { Hazard, Level, PointWeather, WarningSummary } from './types';
 
@@ -136,32 +138,54 @@ describe('the place in one sentence', () => {
 	it('adds what the profile looks at, after the weather', () => {
 		expect(placeSentence(input({ weather }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 2,6 m, 13 s, de nord-ouest.',
-			'Couvert, 13 °C.'
+			'Vagues de 2,6\u00a0m, 13 s, de nord-ouest.',
+			'Couvert, 13\u00a0°C.'
 		]);
 		expect(placeSentence(input({ profile: 'surf', weather }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 2,6 m, 13 s, de nord-ouest.',
-			'Couvert, 13 °C.',
-			"Vent 10 km/h d'est."
+			'Vagues de 2,6\u00a0m, 13 s, de nord-ouest.',
+			'Couvert, 13\u00a0°C.',
+			"Vent 10\u00a0km/h d'est."
 		]);
 		expect(placeSentence(input({ profile: 'sky', weather: { ...weather, marine: null } }))).toEqual([
 			"Rien d'officiel ici.",
 			'Activité géomagnétique\u00a0: indice Kp 1,3 (G0).',
-			'Couvert, 13 °C.'
+			'Couvert, 13\u00a0°C.'
 		]);
 		expect(
 			placeSentence(input({ lang: 'en', profile: 'allergy', weather: { ...weather, marine: null } }))
-		).toEqual(['No official warning here.', 'Air quality: European index 22.', 'Overcast, 13 °C.']);
+		).toEqual(['No official warning here.', 'Air quality: European index 22.', 'Overcast, 13\u00a0°C.']);
 	});
 
 	it('writes the figures in the units chosen, the same sentence otherwise', () => {
 		const units = { temperature: 'f', wind: 'kn', height: 'ft' } as const;
 		expect(placeSentence(input({ profile: 'surf', weather, units }))).toEqual([
 			"Rien d'officiel ici.",
-			'Vagues de 8,6 ft, 13 s, de nord-ouest.',
-			'Couvert, 55 °F.',
-			"Vent 5 nœuds d'est."
+			'Vagues de 8,6\u00a0ft, 13 s, de nord-ouest.',
+			'Couvert, 55\u00a0°F.',
+			"Vent 5\u00a0nœuds d'est."
 		]);
+	});
+});
+
+describe('the warning in a language translated from the English texts', () => {
+	afterEach(() => holdDictionaries({}, { de: {}, es: {} }));
+
+	it('writes the level as the language does, and says an unknown level first', () => {
+		const warn = en['sentence.warning'];
+		const none = en['level.none'];
+		holdDictionaries(
+			{},
+			{
+				de: { Red: 'Rot', [none]: 'Stufe unbekannt', [warn]: 'Warnstufe {level}: {what}.' },
+				es: { Red: 'Rojo', [none]: 'Nivel desconocido', [warn]: 'Aviso {level}: {what}.' }
+			}
+		);
+		const said = (lang: OtherLang, level: Level | null) =>
+			placeSentence(input({ lang, official: 'warnings', warnings: [warning(level, 'wind')] }));
+		expect(said('de', 'RED')).toContain('Warnstufe Rot: Wind.');
+		expect(said('es', 'RED')).toContain('Aviso rojo: wind.');
+		expect(said('de', null)).toContain('Stufe unbekannt: Wind.');
+		expect(said('es', null)).toContain('Nivel desconocido: wind.');
 	});
 });

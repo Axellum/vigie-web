@@ -191,12 +191,14 @@ export async function updatePlace(
  * Makes the zone that sends a place's alerts say what the place now says (its name, point, radius, profile), when
  * the place has one and it is a circle: the two are one thing for the person. A zone that moved or changed size is
  * compared again without notifying (`baseline_done`), as a new zone is: what is in force at its new place is not news.
+ * No run has compared it there yet (`checked_at`).
  */
 async function followPlace(q: Query, userId: string, placeId: string): Promise<void> {
 	await q.unsafe(
 		`update zones z set name = p.name, lat = p.lat, lon = p.lon, radius_km = p.radius_km, profile = p.profile,
 			geom = ST_Buffer(ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, p.radius_km * 1000.0)::geography(Polygon, 4326),
-			baseline_done = z.baseline_done and z.lat = p.lat and z.lon = p.lon and z.radius_km = p.radius_km
+			baseline_done = z.baseline_done and z.lat = p.lat and z.lon = p.lon and z.radius_km = p.radius_km,
+			checked_at = case when z.lat = p.lat and z.lon = p.lon and z.radius_km = p.radius_km then z.checked_at end
 		from places p
 		where p.id = $1 and p.user_id = $2 and z.id = p.zone_id and z.user_id = $2 and z.kind = 'circle'`,
 		[placeId, userId]
