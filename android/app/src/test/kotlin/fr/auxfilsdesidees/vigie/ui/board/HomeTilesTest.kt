@@ -45,6 +45,9 @@ class HomeTilesTest {
     val best = HomeTiles.surf(b, now, offset, at = t0 + 5 * 3600)!!
     assertEquals("7" to listOf("au mieux à cette heure"), best.value to best.lines)
     assertEquals("3", HomeTiles.surf(b, now, offset, at = t0 + 6 * 3600)!!.value)
+    // By night: no rating, and never the figure of the best one, which is another hour's.
+    val night = HomeTiles.surf(b, now, offset, at = t0 + 10 * 3600)!!
+    assertEquals("—" to listOf("de nuit", "mieux à 15${nb}h"), night.value to night.lines)
     val top = VigieParser.point(fixture("mountain_chamonix_top_72h.json"))
     val foot = VigieParser.point(fixture("mountain_chamonix_foot_72h.json"))
     val h = top.hours[30]

@@ -115,7 +115,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
         when {
           spot == null -> null
           beach == null -> HomeTiles.waiting(block, b?.failed == true)
-          block == HomeBlock.Tide -> HomeTiles.tide(beach, at, off)
+          block == HomeBlock.Tide -> HomeTiles.tide(beach, if (at == now) now else Frise.tideInstant(at, now), off)
           block == HomeBlock.Water -> HomeTiles.water(beach, now)
           else -> HomeTiles.surf(beach, now, off, at)
         }

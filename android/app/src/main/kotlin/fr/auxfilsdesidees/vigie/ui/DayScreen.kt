@@ -237,9 +237,9 @@ internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List
   val spot = state.snapshot.favourite
   val p = state.snapshot.point
   val sea =
-    remember(r.hours, beach, spot, top, foot) {
+    remember(r.hours, beach, spot, r.now, top, foot) {
       // The place itself is the foot where no ski area is read: its own temperature judges the 0 °C too.
-      lineReading(r.hours, beach, spot) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
+      lineReading(r.hours, beach, spot, r.now) { NearbyBoard.isoAt(top, foot ?: p.takeIf { top == null }, it) }
     }
   val now = r.isToday && r.c == 0
   Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,9 +281,9 @@ internal fun homeThen(state: HomeState.Ready, chosen: HomeHour): HomeThen? {
 }
 
 /** The hours of a day with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */
-private fun lineReading(hours: List<FriseHour>, beach: Beach?, spot: SpotHours?, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
+private fun lineReading(hours: List<FriseHour>, beach: Beach?, spot: SpotHours?, now: Long, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
   val swell = beach?.hours.orEmpty().associate { it.timeUtc to it.swellM }
-  return LineReading(hours, hours.map { swell[it.timeUtc] }, beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty(), hours.map { freezing(it.timeUtc) })
+  return LineReading(hours, hours.map { swell[it.timeUtc] }, beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty(), hours.map { freezing(it.timeUtc) }, now)
 }
 
 /**

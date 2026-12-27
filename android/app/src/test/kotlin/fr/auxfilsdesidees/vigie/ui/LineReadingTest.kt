@@ -23,7 +23,7 @@ class LineReadingTest {
       hour(i, HourWeather(t0 + i * 3600L, 12.4, if (i == 3) 1.2 else 0.0, 25.0, 40.0, 270.0, if (i == 8) 0 else 3, i !in 6..18))
     }
   private val tide = listOf(TideExtreme(t0 - 7200, high = false, heightM = 1.0), TideExtreme(t0 + 4 * 3600 + 600, high = true, heightM = 3.8), TideExtreme(t0 + 10 * 3600, high = false, heightM = 0.9))
-  private val r = LineReading(hours, List(Frise.HOURS) { if (it < 20) 2.1 else null }, tide, List(Frise.HOURS) { if (it == 5) Iso(IsoKind.ABOVE, 1050.0) else Iso(IsoKind.MODEL, 1349.0 + it) })
+  private val r = LineReading(hours, List(Frise.HOURS) { if (it < 20) 2.1 else null }, tide, List(Frise.HOURS) { if (it == 5) Iso(IsoKind.ABOVE, 1050.0) else Iso(IsoKind.MODEL, 1349.0 + it) }, now = t0)
 
   private fun said(l: HourLine, i: Int) = r.said(l, i, "sec")
 
@@ -42,15 +42,18 @@ class LineReadingTest {
     assertEquals("monte", said(HourLine.Tide, 0))
     // High water falls ten minutes into that hour: it goes down for the rest of it.
     assertEquals("descend", said(HourLine.Tide, 4))
+    // In the hour under way it is what the sea does now, as the tile of the tide says it.
+    val five = t0 + 4 * 3600 + 300
+    assertEquals("monte", LineReading(hours, r.swell, tide, r.freezing, now = five).said(HourLine.Tide, 4, "sec"))
   }
 
   @Test
   fun `an hour without a forecast says nothing, a line without one is empty`() {
     assertNull(said(HourLine.Swell, 21))
     assertTrue(r.has(HourLine.Swell))
-    val far = LineReading(List(Frise.HOURS) { hour(it, HourWeather(t0 + it * 3600L, 9.0, 0.0, null, null, null, 3, true)) }, List(Frise.HOURS) { null }, emptyList(), List(Frise.HOURS) { null })
+    val far = LineReading(List(Frise.HOURS) { hour(it, HourWeather(t0 + it * 3600L, 9.0, 0.0, null, null, null, 3, true)) }, List(Frise.HOURS) { null }, emptyList(), List(Frise.HOURS) { null }, t0)
     assertEquals(listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain), HourLine.entries.filter(far::has))
-    assertFalse(LineReading(List(Frise.HOURS) { hour(it, null) }, List(Frise.HOURS) { null }, emptyList(), List(Frise.HOURS) { null }).let { x -> HourLine.entries.any(x::has) })
+    assertFalse(LineReading(List(Frise.HOURS) { hour(it, null) }, List(Frise.HOURS) { null }, emptyList(), List(Frise.HOURS) { null }, t0).let { x -> HourLine.entries.any(x::has) })
     assertNull(far.said(HourLine.Tide, 3, "sec"))
   }
 }

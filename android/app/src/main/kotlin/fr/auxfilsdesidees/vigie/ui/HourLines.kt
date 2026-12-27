@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
  */
 
 /** What the lines read: the 24 [hours], the swell of each in m (null: not known) and the tide of the beach. */
-internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>, val tide: List<TideExtreme>, val freezing: List<Iso?>) {
+internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>, val tide: List<TideExtreme>, val freezing: List<Iso?>, val now: Long) {
   /** Whether [l] has something to draw in these hours. */
   fun has(l: HourLine): Boolean =
     when (l) {
@@ -81,8 +81,7 @@ internal class LineReading(val hours: List<FriseHour>, val swell: List<Double?>,
       HourLine.Rain -> w?.rainMm?.let { if (it < 0.05) dry else Words.mm(it) }
       HourLine.Wind -> w?.windKmh?.let(Words::kmh)
       HourLine.Swell -> swell[i]?.let { Units.sea(it) }
-      // The middle of the hour: the one a high water falls in rises or falls by its larger part.
-      HourLine.Tide -> Frise.nextExtreme(tide, h.timeUtc + 1800)?.takeIf { Frise.tideHeight(tide, h.timeUtc) != null }?.let { Words.tideTrend(it, 0).first }
+      HourLine.Tide -> Frise.nextExtreme(tide, Frise.tideInstant(h.timeUtc, now))?.takeIf { Frise.tideHeight(tide, h.timeUtc) != null }?.let { Words.tideTrend(it, 0).first }
       HourLine.Freezing -> freezing[i]?.let { NearbyBoard.freezingSaid(it).first }
     }
   }
