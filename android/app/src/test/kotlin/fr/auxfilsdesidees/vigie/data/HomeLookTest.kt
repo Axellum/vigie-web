@@ -83,8 +83,10 @@ class HomeLookTest {
     val kv = Memory()
     val store = HomeLookStore(kv)
     val arranged = HomeLook().with(HomeTemplate.Beach.layout).move(3, 1)
-    store.setLayout("a", arranged.layout)
-    store.setLayout("b", HomeTemplate.Mountain.layout)
+    store.keepOnlyAt("a")
+    store.arrange("a", arranged.layout)
+    store.keepOnlyAt("b")
+    store.arrange("b", HomeTemplate.Mountain.layout)
     val back = HomeLookStore(kv)
     assertEquals(HomeLook.DEFAULT, back.look.value)
     assertEquals(arranged.drawn, back.look.value.with(back.layouts.value["a"]).drawn)
@@ -93,21 +95,85 @@ class HomeLookTest {
     // The drawing of the hours is every place's.
     back.set(HomeLook(hours = StripStyle.Classic))
     assertEquals(StripStyle.Classic, back.look.value.with(back.layouts.value["a"]).hours)
-    back.setLayout("a", null)
+    back.share("a")
     assertEquals(setOf("b"), HomeLookStore(kv).layouts.value.keys)
   }
 
+  private var clock = 1_000_000L
+
+  private fun store(kv: KeyValue) = HomeLookStore(kv) { clock }
+
+  private fun HomeLookStore.at(place: String) = look.value.with(layouts.value[place])
+
   @Test
-  fun `blocks kept for one place alone give the others back theirs`() {
+  fun `blocks kept for one place alone give the others back theirs, whatever closed the page meanwhile`() {
     val kv = Memory()
-    val store = HomeLookStore(kv)
-    val others = store.look.value.layout
-    // « Surf » chosen first, for every place, then kept for this one alone.
-    store.set(store.look.value.with(HomeTemplate.Surf.layout))
-    store.keepOnlyAt("a", others)
-    val back = HomeLookStore(kv)
-    assertEquals(HomeTemplate.Weather, HomeTemplate.of(back.look.value))
-    assertEquals(HomeTemplate.Surf, HomeTemplate.of(back.look.value.with(back.layouts.value["a"])))
+    val mine = HomeLook().move(0, 2)
+    store(kv).arrange("a", mine.layout)
+    clock += HomeLookStore.SPELL_MS
+    // « Surf » chosen first, for every place; a beach is followed on another page, the phone is turned; then for this place alone.
+    store(kv).start("a", HomeTemplate.Surf)
+    assertEquals(HomeTemplate.Surf, HomeTemplate.of(store(kv).at("b")))
+    clock += 5 * 60_000L
+    store(kv).keepOnlyAt("a")
+    assertEquals(HomeTemplate.Surf, HomeTemplate.of(store(kv).at("a")))
+    assertEquals(mine.drawn, store(kv).at("b").drawn)
+  }
+
+  @Test
+  fun `a change of before, or made from another place, was meant for every place`() {
+    val kv = Memory()
+    store(kv).start("a", HomeTemplate.Surf)
+    store(kv).keepOnlyAt("b")
+    assertEquals(HomeTemplate.Surf, HomeTemplate.of(store(kv).at("c")))
+    clock += HomeLookStore.SPELL_MS
+    store(kv).keepOnlyAt("a")
+    assertEquals(HomeTemplate.Surf, HomeTemplate.of(store(kv).at("c")))
+    assertEquals(setOf("a", "b"), store(kv).layouts.value.keys)
+  }
+
+  @Test
+  fun `the switch turned off then on gives a place its blocks back, and the others theirs`() {
+    val kv = Memory()
+    store(kv).keepOnlyAt("a")
+    store(kv).start("a", HomeTemplate.Beach)
+    store(kv).share("a")
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(store(kv).at("a")))
+    store(kv).keepOnlyAt("a")
+    assertEquals(HomeTemplate.Beach, HomeTemplate.of(store(kv).at("a")))
+    // Something else chosen while it is off: that is what it shows, and keeps.
+    store(kv).share("a")
+    store(kv).start("a", HomeTemplate.Mountain)
+    store(kv).keepOnlyAt("a")
+    assertEquals(HomeTemplate.Mountain, HomeTemplate.of(store(kv).at("a")))
+    assertEquals(HomeTemplate.Weather, HomeTemplate.of(store(kv).at("b")))
+  }
+
+  @Test
+  fun `the blocks one had arranged come back after a ready made Accueil, even another day`() {
+    val kv = Memory()
+    val mine = HomeLook().show(HomeBlock.Tide, true)
+    store(kv).arrange("a", mine.layout)
+    store(kv).start("a", HomeTemplate.Surf)
+    store(kv).start("a", HomeTemplate.Weather)
+    clock += 24 * 3_600_000L
+    assertEquals(mine.layout, store(kv).arranged.value[store(kv).scope("a")])
+    store(kv).takeBack("a")
+    assertEquals(mine.drawn, store(kv).at("b").drawn)
+    assertTrue(store(kv).arranged.value.isEmpty())
+  }
+
+  @Test
+  fun `the blocks of a place no longer followed are forgotten, not those of « Ici »`() {
+    val kv = Memory()
+    listOf("44.0,1.0", "45.0,6.0", FollowedPlace.HERE_KEY).forEach {
+      store(kv).keepOnlyAt(it)
+      store(kv).arrange(it, HomeLook().move(0, 1).layout)
+      store(kv).start(it, HomeTemplate.Mountain)
+    }
+    store(kv).keepOnly(listOf("45.0,6.0"))
+    assertEquals(setOf("45.0,6.0", FollowedPlace.HERE_KEY), store(kv).layouts.value.keys)
+    assertEquals(setOf("45.0,6.0", FollowedPlace.HERE_KEY), store(kv).arranged.value.keys)
   }
 
   @Test

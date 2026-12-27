@@ -111,7 +111,7 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
 /**
  * The blocks of the Accueil of [place]: four ready made to start from, the blocks shown in their order (a handle to move one, a cross to
  * take it off), the drawer of all of them ([BlocksSheet]), whether all this is for that place alone, and the way back to the first Accueil. A start
- * chosen over blocks one had arranged can be taken back while the page is open.
+ * chosen over blocks one had arranged can be taken back.
  */
 @Composable
 private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlaces: () -> Unit) {
@@ -119,25 +119,15 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   val layouts by store.layouts.collectAsStateWithLifecycle()
   val look = lookAt(place)
   val own = place != null && place.key in layouts
-  val set = { l: HomeLayout -> if (own && place != null) store.setLayout(place.key, l) else store.set(store.look.value.with(l)) }
-  var before by remember(place?.key, own) { mutableStateOf<HomeLayout?>(null) }
-  // What the other places had when the page was opened, and what this one had for itself: the switch gives both back.
-  val others = remember(place?.key) { store.look.value.layout }
-  var mine by remember(place?.key) { mutableStateOf<HomeLayout?>(null) }
-  val start = { t: HomeTemplate ->
-    if (HomeTemplate.of(look) == null) before = look.layout
-    set(t.layout)
-  }
+  val set = { l: HomeLayout -> store.arrange(place?.key, l) }
+  // Blocks one had arranged, while a ready made Accueil stands in their place.
+  val aside by store.arranged.collectAsStateWithLifecycle()
+  val before = aside[store.scope(place?.key)]?.takeIf { HomeTemplate.of(look) != null }
   var adding by rememberSaveable { mutableStateOf(false) }
 
   BlockTitle(stringResource(R.string.home_start))
-  Pills<HomeTemplate?>(HomeTemplate.entries, HomeTemplate.of(look), { stringResource(templateLabel(it ?: HomeTemplate.Weather)) }) { start(it ?: HomeTemplate.Weather) }
-  before?.let {
-    AccentAction(R.drawable.ic_back, stringResource(R.string.home_take_back)) {
-      set(it)
-      before = null
-    }
-  }
+  Pills<HomeTemplate?>(HomeTemplate.entries, HomeTemplate.of(look), { stringResource(templateLabel(it ?: HomeTemplate.Weather)) }) { store.start(place?.key, it ?: HomeTemplate.Weather) }
+  if (before != null) AccentAction(R.drawable.ic_back, stringResource(R.string.home_take_back)) { store.takeBack(place?.key) }
 
   Row(verticalAlignment = Alignment.CenterVertically) {
     BlockTitle(stringResource(R.string.look_blocks))
@@ -157,18 +147,11 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
 
   if (place != null) {
     Glass(padding = 8.dp) {
-      SwitchRow(stringResource(R.string.home_only_here, place.place.label), own, enabled = true) { on ->
-        val kept = mine
-        if (!on) {
-          mine = look.layout
-          store.setLayout(place.key, null)
-        } else if (kept != null) store.setLayout(place.key, kept)
-        else store.keepOnlyAt(place.key, others)
-      }
+      SwitchRow(stringResource(R.string.home_only_here, place.place.label), own, enabled = true) { on -> if (on) store.keepOnlyAt(place.key) else store.share(place.key) }
     }
     Text(stringResource(if (own) R.string.home_only_here_on else R.string.home_only_here_off), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
   }
-  if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { start(HomeTemplate.Weather) }
+  if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { store.start(place?.key, HomeTemplate.Weather) }
 }
 
 /** The tabs of the drawer and the families each holds. */

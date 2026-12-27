@@ -114,6 +114,10 @@ class HomeTilesTest {
     assertEquals(NearbyBoard.areaLevel(area, bulletin), av.level)
     assertEquals(HomeBoard.avalancheWord(av.level!!), av.value)
     assertNull(HomeTiles.avalanches(area, null))
+    // A bulletin of yesterday is not the danger of now.
+    val until = bulletin.copy(validUntilUtc = at)
+    assertEquals(listOf(true, false), listOf(until.inForce(at - 1), until.inForce(at)))
+    assertTrue(bulletin.copy(validUntilUtc = null).inForce(at))
   }
 
   @Test
