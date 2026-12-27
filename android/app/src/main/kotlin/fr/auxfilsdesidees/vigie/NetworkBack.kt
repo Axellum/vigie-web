@@ -9,8 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 /**
- * Each time the phone gets a network that reaches the Internet, as the system found it (validated): once for a network, the one it
- * has when the flow starts included. A phone that refuses to say leaves the reads to their own pace.
+ * Each time the phone reaches the Internet again, as the system found it (a validated network): by another network, or by the same
+ * once its line is back; the one it has when the flow starts included. A phone that does not say it (Android 7 may not, for a
+ * network already validated) leaves the reads to their own pace.
  */
 internal fun networkBack(context: Context): Flow<Unit> = callbackFlow {
   val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -19,9 +20,13 @@ internal fun networkBack(context: Context): Flow<Unit> = callbackFlow {
       private var told: Network? = null
 
       override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-        if (network == told || !networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
-        told = network
-        trySend(Unit)
+        if (!networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+          // The Wi-Fi stays, its line is cut: the same network is told again once it reaches the Internet.
+          if (network == told) told = null
+        } else if (network != told) {
+          told = network
+          trySend(Unit)
+        }
       }
 
       override fun onLost(network: Network) {
