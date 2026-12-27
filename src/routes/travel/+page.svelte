@@ -160,14 +160,22 @@
 				</div>
 				{#each shown as r (r.cc)}
 					<div class="row" role="row">
-						<a role="cell" href="/travel/{r.cc.toLowerCase()}"
-							>{r.name}{#if r.disagree}<span class="flag" title={disagreement(lang, r.gap)}>≠</span>{/if}</a
+						<span role="rowheader"
+							><a href="/travel/{r.cc.toLowerCase()}"
+								>{r.name}{#if r.disagree}<span
+										class="flag"
+										role="img"
+										title={disagreement(lang, r.gap)}
+										aria-label={disagreement(lang, r.gap)}>≠</span
+									>{/if}</a
+							></span
 						>
 						{#each read as m (m.id)}
 							{@const level = r.marks[m.id] ?? null}
 							<span role="cell" class="mark"
 								><span
 									class="dot sev-{level ?? 'NONE'}"
+									role="img"
 									title={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
 									aria-label={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
 								></span></span
@@ -335,6 +343,15 @@
 		gap: 4px;
 		padding: 6px 0;
 		border-bottom: 1px solid var(--line);
+	}
+	/* A phone whose text is twice as large: the name on a line of its own, its marks under it. */
+	@media (max-width: 280px) {
+		.row {
+			grid-template-columns: repeat(var(--n, 5), minmax(0, 36px));
+		}
+		.row > :first-child {
+			grid-column: 1 / -1;
+		}
 	}
 	.row.head {
 		font-size: 12px;

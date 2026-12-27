@@ -706,7 +706,7 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	).toBeVisible();
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
-	await page.getByRole('cell', { name: 'Ouganda' }).click();
+	await page.getByRole('rowheader', { name: 'Ouganda' }).getByRole('link').click();
 
 	await expect(page).toHaveURL(/\/travel\/ug$/);
 	await expect(

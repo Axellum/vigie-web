@@ -336,6 +336,18 @@
 			display: none;
 		}
 	}
+	/* A phone whose text is twice as large (206 px of page on a screen of 412): the tools on a line of their own, or the page would
+	   be wider than the screen; the three lines go up with the page, or they would hold a quarter of the screen. */
+	@media (max-width: 280px) {
+		.top {
+			position: relative;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			grid-template-areas:
+				'brand here find'
+				'tools tools tools'
+				'places places places';
+		}
+	}
 	/* The tools sit over the brand's line: below 360 px, the logo leaves them its room. */
 	@media (max-width: 359px) {
 		.brand img {

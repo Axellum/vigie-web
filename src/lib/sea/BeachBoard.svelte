@@ -743,4 +743,18 @@
 			margin-left: auto;
 		}
 	}
+	/* A phone whose text is twice as large: the figures under the rose, not past the edge. */
+	@media (max-width: 280px) {
+		.rose {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.rose dd,
+		.day .swell,
+		.pill {
+			white-space: normal;
+		}
+		.pill {
+			border-radius: 14px;
+		}
+	}
 </style>
