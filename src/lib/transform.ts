@@ -20,6 +20,7 @@ import type {
 	HazardsData,
 	NearPlace,
 	PointWeather,
+	TimedTemperature,
 	PressureHistoryPoint,
 	ServedCountry,
 	SkiAreaSummary,
@@ -547,6 +548,14 @@ function hasFlow(river: Record<string, unknown>): boolean {
 	return flows.length === 0 || flows.some((v) => v > 0);
 }
 
+/** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+function timedTemperature(raw: unknown): TimedTemperature | null {
+	const x = obj(raw),
+		c = num(x.temp_c),
+		t = num(x.time_utc);
+	return c == null || t == null ? null : { c, t, whole: x.whole === true };
+}
+
 /**
  * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
  * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
@@ -604,7 +613,9 @@ export function pointFromApi(body: unknown): PointWeather {
 					windDeg: num(d.wind_deg),
 					rainPeakMmH: peaks.get(date) ?? null,
 					sunshineH: num(d.sunshine_h),
-					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null
+					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null,
+					nightLow: timedTemperature(d.night_low),
+					dayHigh: timedTemperature(d.day_high)
 				}
 			];
 		}),

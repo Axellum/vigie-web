@@ -688,7 +688,7 @@ class SeaMapViewModel(
         val towns =
           try {
             searchPlaces(query).take(TOWNS_SHOWN).map { hit ->
-              val where = Words.placeWhere(hit.region, hit.country).ifEmpty { null }
+              val where = Words.hitWhere(hit).ifEmpty { null }
               val detail =
                 if (hit.skiAreaId != null) listOfNotNull(where, Words.skiRange(hit.footM, hit.topM)).joinToString(" · ").ifEmpty { null }
                 else where
@@ -803,7 +803,7 @@ class SeaMapViewModel(
     val placesDeferred = if (!hasAddressHint) orNull { searchPlaces(q) }.orEmpty() else emptyList()
     val geocodeHits = orNull { routeRepository.geocode(q) }.orEmpty()
     val fromPlaces = placesDeferred.take(4).map { h ->
-      val where = Words.placeWhere(h.region, h.country).ifEmpty { null }
+      val where = Words.hitWhere(h).ifEmpty { null }
       RouteGeocodeHit(label = if (where != null) "${h.name} ($where)" else h.name, lat = h.lat, lon = h.lon, kind = "place")
     }
     return (geocodeHits + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)

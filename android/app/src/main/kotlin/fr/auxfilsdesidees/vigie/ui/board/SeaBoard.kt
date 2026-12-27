@@ -201,13 +201,15 @@ internal object SeaBoard {
         listOf(Part(if (tight) Lang.pick("sur 4 ans", "4-year") else Lang.pick("classe sur 4 ans", "4-year rating"))),
       )
     }
+    // The source says that the beach has lifeguards in season, neither from when nor whether they are there today: said of the
+    // beach, not of the day (« En saison » read as "it is the season" in December).
     if (b.spot.lifeguarded == true) {
       tiles += Tile(
-        listOf(Part(if (tight) Lang.pick("Surveillance", "Lifeguards") else Lang.pick("Plage surveillée", "Lifeguarded beach"))),
-        Lang.pick("En saison", "Seasonal"),
+        listOf(Part(Lang.pick("Surveillance", "Lifeguards"))),
+        Lang.pick("Saisonnière", "Seasonal"),
         "text",
         null,
-        listOf(Part(if (tight) Lang.pick("selon les jours", "some days") else Lang.pick("pas tous les jours", "not every day"))),
+        listOf(Part(if (tight) Lang.pick("pas toujours", "not always") else Lang.pick("pas forcément aujourd’hui", "maybe not today"))),
       )
     }
     if (tiles.size < 6) {

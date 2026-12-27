@@ -186,6 +186,17 @@ export function fallbackOnStatus(status: number): boolean {
  */
 export const GATEWAY_COPY_MAX_AGE = 5 * 60;
 
+/**
+ * The request the worker sends for a page the browser would take from its own cache however old it is (`force-cache`): the site
+ * reached with the back button, or a tab the browser opens again. The network is asked, as for any page: an old page would bring the
+ * code of the site of then, and its alerts. Null for any other request, sent as it is.
+ */
+export function freshPageRequest(request: Request): Request | null {
+	return request.mode === 'navigate' && request.cache === 'force-cache'
+		? new Request(request, { cache: 'no-cache' })
+		: null;
+}
+
 /** What `answerNetworkFirst` needs of the worker: what is asked, its clock, the network, the kept copy, language noting, and keeping a copy. */
 export interface NetworkFirstWorker {
 	/** A page (or the data of a page the site's router asks for), or `/data/*`. */
