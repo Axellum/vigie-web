@@ -12,6 +12,7 @@
 	import { onMount } from 'svelte';
 	import HomeCard from '#lib/widget/components/HomeCard.svelte';
 	import BeachFacts from '#lib/components/BeachFacts.svelte';
+	import { droughtInBubble } from '#lib/drought.js';
 	import PointWeather from '#lib/components/PointWeather.svelte';
 	import type { BeachTurns } from '#lib/placeMarks.js';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
@@ -98,7 +99,7 @@
 		return null;
 	});
 	const hasMore = $derived(
-		!!weather && (!!weather.air || !!weather.fires || !!weather.drought || spots.length > 0)
+		!!weather && (!!weather.air || !!weather.fires || droughtInBubble(weather.drought) || spots.length > 0)
 	);
 
 	$effect(() => {
