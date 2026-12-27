@@ -1496,8 +1496,12 @@ const answer = (req, res) => {
 		return;
 	}
 	if (today.has(file)) {
-		const days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
-		res.end(JSON.stringify(moved(read(file), days * 86400)));
+		let days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
+		const body = read(file);
+		// The night of a place is always the coming one, as the API's: past the end of the one recorded, that of the next day.
+		const nightEnd = url.searchParams.has('lat') ? body.place?.estimate?.night_end_utc : null;
+		if (nightEnd && nightEnd + days * 86400 <= Date.now() / 1000) days += 1;
+		res.end(JSON.stringify(moved(body, days * 86400)));
 		return;
 	}
 	if (!added[key]) {
