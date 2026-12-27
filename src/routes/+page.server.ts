@@ -1,4 +1,5 @@
 import { hikingEnabled } from '#lib/server/hiking.js';
+import { lightningEnabled } from '#lib/server/lightning.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, eventsNow, getHazards, getUncovered, servedCodes } from '#lib/server/vigie.js';
 import type { HazardsData, UncoveredCountry } from '#lib/types.js';
@@ -43,6 +44,8 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		events: events?.value ?? null,
 		/** The hiking mode of a route on foot, off unless this server shows it. */
 		hiking: hikingEnabled(),
+		/** The lightning layer of the map, off unless this server shows it. */
+		lightning: lightningEnabled(),
 		now: Math.floor(Date.now() / 1000)
 	};
 };

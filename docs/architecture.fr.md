@@ -91,7 +91,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (8 images, espacées de 5 minutes), Lecture, un curseur, la légende. La liste des images est `/data/radar.json`
   (gardée 5 minutes, demandée au plus une fois toutes les 5) ; les tuiles sont relayées par
   `/data/radar/<epoch>/<z>/<x>/<y>.png` (seulement les images que l'API liste ; gardées un jour par les navigateurs, la
-  limite de débit du site ne compte pas les `.png`), de sorte que les requêtes d'un visiteur vont au site, jamais à la
+  limite de débit du site compte les images à part), de sorte que les requêtes d'un visiteur vont au site, jamais à la
   façade de l'API qui a une limite de débit. La carte ne dessine que l'image affichée jusqu'à la première lecture ou au
   premier mouvement du curseur, puis charge les 8 images (environ 20 tuiles chacune sur un écran) pour que l'animation
   n'attende pas. De la pluie mesurée, pas une prévision.

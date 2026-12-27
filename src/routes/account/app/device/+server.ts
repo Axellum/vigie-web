@@ -4,6 +4,7 @@ import {
 	AppDeviceError,
 	bearer,
 	DEFAULT_MAX_APP_DEVICES,
+	newDevices,
 	parseAppDevice,
 	registerAppDevice,
 	registrations,
@@ -45,13 +46,24 @@ function secretOf(request: Request): string {
 export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	open();
 	const device = await input(request);
-	if (!registrations.take(getClientAddress())) error(429, 'Too many new devices from this address');
+	const address = getClientAddress();
+	if (!registrations.take(address)) error(429, 'Too many new devices from this address');
+	const max = maxDevices();
+	let counted = false;
 	try {
-		const secret = await registerAppDevice(await db(), device, maxDevices());
+		const secret = await registerAppDevice(
+			await db(),
+			device,
+			max,
+			(held) => (counted = newDevices.take(address, held, max))
+		);
 		return json({ secret }, { status: 201, headers: NO_STORE });
 	} catch (err) {
+		if (counted) newDevices.undo(address);
 		if (err instanceof AppDeviceError && err.code === 'full')
 			error(503, 'The server holds all the devices it can');
+		if (err instanceof AppDeviceError && err.code === 'address')
+			error(429, 'Too many new devices from this address');
 		throw err;
 	}
 };
@@ -64,8 +76,9 @@ export const PUT: RequestHandler = async ({ request }) => {
 	return json({ ok: true }, { headers: NO_STORE });
 };
 
-export const DELETE: RequestHandler = async ({ request }) => {
+export const DELETE: RequestHandler = async ({ request, getClientAddress }) => {
 	open();
 	if (!(await removeAppDevice(await db(), secretOf(request)))) error(401, 'Unknown device');
+	newDevices.undo(getClientAddress());
 	return json({ ok: true }, { headers: NO_STORE });
 };

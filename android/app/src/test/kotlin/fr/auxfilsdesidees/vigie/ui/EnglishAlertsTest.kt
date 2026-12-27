@@ -90,7 +90,7 @@ class EnglishAlertsTest {
   fun `phone bell error messages speak English and keep the exact French`() {
     assertEquals("This build of the app does not receive notifications.", PhoneBells.noFirebase())
     assertEquals("The Vigie server cannot take any more phones for now.", PhoneBells.describe(ApiException(503)))
-    assertEquals("Too many attempts at once: try again in an hour.", PhoneBells.describe(ApiException(429)))
+    assertEquals("Too many attempts at once: try again later.", PhoneBells.describe(ApiException(429)))
     assertEquals("The Vigie server does not send notifications yet.", PhoneBells.describe(ApiException(404)))
     assertEquals("The Vigie server answered with an error (500).", PhoneBells.describe(ApiException(500)))
     assertEquals("No answer from the Vigie server. Will try again later.", PhoneBells.describe(IOException("down")))
@@ -98,7 +98,7 @@ class EnglishAlertsTest {
     LangRes.french()
     assertEquals("Cette version de l'appli ne reçoit pas de notification.", PhoneBells.noFirebase())
     assertEquals("Le serveur de Vigie ne peut plus prendre de téléphone pour l'instant.", PhoneBells.describe(ApiException(503)))
-    assertEquals("Trop d'essais d'un coup : réessayez dans une heure.", PhoneBells.describe(ApiException(429)))
+    assertEquals("Trop d'essais d'un coup : réessayez plus tard.", PhoneBells.describe(ApiException(429)))
     assertEquals("Le serveur de Vigie n'envoie pas encore de notification.", PhoneBells.describe(ApiException(404)))
     assertEquals("Le serveur de Vigie a répondu une erreur (500).", PhoneBells.describe(ApiException(500)))
     assertEquals("Pas de réponse du serveur de Vigie. Nouvel essai plus tard.", PhoneBells.describe(IOException("down")))

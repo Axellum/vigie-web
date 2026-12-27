@@ -1,6 +1,6 @@
 // The words of the page of a commune (`/sea/communes/<id>`), in French and English. What a class of water, a port or a slot is called
 // comes from `places-text.ts` and `activities.ts`.
-import type { Lang } from '../i18n';
+import { type Lang, inLang, type BaseLang, phrase } from '../i18n';
 import { hourLabel, slotWords } from '../surf';
 import { qualities, type BeachSurf, type CommuneBeach } from './communes';
 
@@ -129,13 +129,13 @@ const TEXT = {
 		places: 'The places of the coast',
 		ofCommune: 'All the beaches {of}'
 	}
-} as const satisfies Record<Lang, Record<string, string>>;
+} as const satisfies Record<BaseLang, Record<string, string>>;
 
 export type CommuneKey = keyof (typeof TEXT)['fr'];
 
 /** The word for a key, `{placeholders}` replaced. */
 export function communeText(lang: Lang, key: CommuneKey, vars: Record<string, string | number> = {}): string {
-	return TEXT[lang][key].replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? all));
+	return inLang(lang, TEXT)[key].replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? all));
 }
 
 /** For the tests: both languages say the same things. */
@@ -181,7 +181,7 @@ export function namesText(beaches: readonly Pick<CommuneBeach, 'name'>[], room =
  * communes of the coast is silent (Hyères, Honfleur) but in Haut and Haute.
  */
 export function ofCommune(lang: Lang, name: string): string {
-	if (lang === 'en') return `of ${name}`;
+	if (lang !== 'fr') return phrase(lang, 'of {name}').replace('{name}', name);
 	if (name.startsWith('Le ')) return `du ${name.slice(3)}`;
 	if (name.startsWith('Les ')) return `des ${name.slice(4)}`;
 	if (name.startsWith('Île-')) return `de l’${name}`;

@@ -3,6 +3,7 @@
 import { calendarDay, clock, clockAt, number } from './format';
 import { rounded } from './rounded';
 import type { Lang } from './i18n';
+import { CARDINALS } from './langRules';
 import {
 	DEFAULT_UNITS,
 	height,
@@ -22,7 +23,7 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 		coord,
 		/** "43,660° N, 1,440° O": the position of a place that has no name. */
 		where: (p: { lat: number; lon: number }) =>
-			`${coord(p.lat, 'N', 'S')}, ${coord(p.lon, 'E', lang === 'fr' ? 'O' : 'W')}`,
+			`${coord(p.lat, CARDINALS[lang][0], CARDINALS[lang][2])}, ${coord(p.lon, CARDINALS[lang][1], CARDINALS[lang][3])}`,
 		km: (value: number) => number(lang, value, value < 10 ? 1 : 0),
 		unit: (value: number | null | undefined, u: string, digits = 1) =>
 			value == null ? '' : `${number(lang, value, digits)} ${u}`,

@@ -4,7 +4,8 @@
 // the nearest wave buoy of every spot (`GET /v1/surf/buoys`, CANDHIS / NOAA NDBC). Every figure is the API's; what it did not
 // give is left out, never guessed.
 import { number } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang, phrase } from './i18n';
+import { plainColonOf } from './langRules';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
@@ -521,13 +522,13 @@ const STATE = {
 
 /** A criterion in the reader's words; the API's own name for one this site does not know yet. */
 export function criterionName(lang: Lang, name: string): string {
-	return (CRITERION[lang] as Record<string, string>)[name] ?? name;
+	return (inLang(lang, CRITERION) as Record<string, string>)[name] ?? name;
 }
 
 /** What the rule made of a criterion; null for a code this site does not know (it is never shown raw nor guessed at). */
 export function stateText(lang: Lang, name: string, state: string | null): string | null {
 	if (!state) return null;
-	return (STATE[lang] as Record<string, string>)[`${name}.${state}`] ?? null;
+	return (inLang(lang, STATE) as Record<string, string>)[`${name}.${state}`] ?? null;
 }
 
 /** Why an hour is not good, `Hauteur de la houle : trop petite`; null for a reason this site does not know. */
@@ -535,7 +536,7 @@ export function reasonText(lang: Lang, reason: string | null): string | null {
 	if (!reason) return null;
 	const [name, ...rest] = reason.split('.');
 	const state = stateText(lang, name, rest.join('.'));
-	return state ? `${criterionName(lang, name)} : ${state}` : null;
+	return state ? `${criterionName(lang, name)}${plainColonOf(lang)} ${state}` : null;
 }
 
 /** The value of a criterion with its unit, the way the page says it; a wind in knots goes into the unit the visitor chose. */
@@ -549,7 +550,7 @@ export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindU
 		case 'kn':
 			return windText(lang, c.value, wind);
 		case 'min':
-			return lang === 'fr' ? `dans ${number(lang, c.value, 0)} min` : `in ${number(lang, c.value, 0)} min`;
+			return inLang(lang, { fr: 'dans {n} min', en: 'in {n} min' }).replace('{n}', number(lang, c.value, 0));
 		case 'm':
 		case 's':
 		case 'km/h':
@@ -698,7 +699,7 @@ export function activityText(
 	key: ActivityKey | string,
 	vars: Record<string, string | number> = {}
 ): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
@@ -742,6 +743,6 @@ export function ruleLines(lang: Lang, rules: ActivitiesForecast['rules']): { key
 		const api = rules[key];
 		if (!api) return [];
 		const fr = RULES_FR[key];
-		return [{ key, text: lang === 'fr' && fr && api === fr[0] ? fr[1] : api }];
+		return [{ key, text: lang === 'fr' && fr && api === fr[0] ? fr[1] : phrase(lang, api) }];
 	});
 }
