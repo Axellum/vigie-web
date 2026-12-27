@@ -11,7 +11,7 @@ import type { PageServerLoad } from './$types';
 // Beside them, the surf overview gives the figures of the current hour that the pins of the map show (swell, wind, tide), read
 // from the same cache as the surf page; without it the map keeps its verdicts. An old copy of either is said by the layout, with
 // when it was read (`copy`), and the page is then kept 30 s; the verdicts' own note says what the API says of its providers.
-export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, url, setHeaders, getClientAddress }) => {
 	const reads: Reading[] = [];
 	const surfRead = getSurfOverview().then(
 		(read): SurfSpotNow[] => {
@@ -31,13 +31,15 @@ export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
 
 	let overview: SeaOverview | null = null;
 	let rangeDenied = false;
+	let refused = false;
 	try {
-		const read = await getActivitiesOverview(wanted);
+		const read = await getActivitiesOverview(wanted, getClientAddress());
 		reads.push(read);
 		overview = read.value;
+		refused = read.refused ?? false;
 	} catch (e) {
 		if (!(e instanceof ApiError || e instanceof BudgetError)) throw e;
-		if (e instanceof BudgetError) rangeDenied = true;
+		if (e instanceof BudgetError) rangeDenied = refused = true;
 	}
 	// The range could not be asked for (the day's share is used up): the default one, said on the page.
 	if (!overview && rangeDenied) {
@@ -51,11 +53,14 @@ export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
 	}
 	const surf = await surfRead;
 	const copy = pageCopy(...reads);
+	// A range refused may be refused to this visitor only: that page is not kept for the next one.
 	setHeaders({
-		'cache-control': pageCacheControl(
-			copy,
-			overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
-		)
+		'cache-control': refused
+			? 'no-store'
+			: pageCacheControl(
+					copy,
+					overview ? 'public, max-age=300, s-maxage=600' : 'public, max-age=60, s-maxage=60'
+				)
 	});
 	return { activity, overview, surf, asked: wanted, rangeDenied, copy };
 };

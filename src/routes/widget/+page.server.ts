@@ -16,14 +16,19 @@ export interface WidgetPageData {
 // the query and is drawn here, from the site's cache, as on the TV screen. The answer is never kept by a cache: the verdicts move
 // with the hour. The Windows widgets board shows nothing but a spinner until the page has come: the page does not wait for a spot
 // whose cache ran out (`SPOT_WAIT_MS`).
-export const load: PageServerLoad = async ({ url, locals, setHeaders }): Promise<WidgetPageData> => {
+export const load: PageServerLoad = async ({
+	url,
+	locals,
+	setHeaders,
+	getClientAddress
+}): Promise<WidgetPageData> => {
 	const params = parseWidgetParams(url.searchParams);
 	setHeaders({ 'cache-control': 'no-cache', 'x-robots-tag': 'noindex, nofollow' });
 	// The list of countries and the spot's data do not wait for each other.
 	const [served, spot] = await Promise.all([
 		settled(servedCodes()).then((codes) => codes ?? []),
 		params.spot
-			? within(widgetSpot(params.spot, locals.lang), SPOT_WAIT_MS, {
+			? within(widgetSpot(params.spot, locals.lang, getClientAddress()), SPOT_WAIT_MS, {
 					status: 'pending' as const,
 					screen: null
 				})

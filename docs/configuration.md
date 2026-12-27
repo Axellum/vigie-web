@@ -75,6 +75,13 @@ lookups use a separate pool `VIGIE_ME_POINT_LOOKUPS_PER_DAY` (1,000 by default, 
 and TV cache entries are reused across pools without spending another lookup. Beyond its share, the page says that the weather
 by place is paused; the warnings and hazards are not affected. The count is in memory: a restart starts it again.
 
+Each share of the visitors without an account (the places, the kept places, the towns of the map, the weather of the routes and
+the wind ranges of the kite) keeps its last quarter for the network addresses that took little of it: a twentieth of the share
+at most, or 10 requests when that is more (an IPv6 address counts by its /56, and a whole /48 as three of them). Only that
+quarter is shared out by address, so that a page left open on a place all day goes on being read. In it, an address that took
+more keeps the last copy the site has of what it asks, for 3 hours at most, and else reads the same words as when the share is
+used up.
+
 A place the visitor keeps (followed, or a place or the home of an account) is read at the node of the API's grid of the rain of
 the hour (0.01°, about 1 km, `fine=1`), kept 4 minutes, and read again every 5 minutes while its page is open and seen: one tab
 asks it at most 12 times an hour, and a node reaches the API at most 15 times an hour whatever the number of visitors. Without

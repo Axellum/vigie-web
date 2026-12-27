@@ -767,9 +767,9 @@ export default {
 	'near.weatherFineAllQuarter':
 		"Lus au point {lat}, {lon} (environ 1 km) à {time} : heure par heure la pluie, la température, le vent et les rafales (finesse d'environ 1,5 km sur 2 jours, plus large ensuite). Seuls la probabilité de pluie, l'UV et les jours après le quatrième restent sur une maille d'environ 5 km.",
 	'near.weatherBudget':
-		"La météo par point est en pause : la part du site dans le quota partagé de la journée est utilisée. Elle revient d'elle-même.",
+		"La météo par point est en pause : la part de demandes de la journée est utilisée. Elle revient d'elle-même.",
 	'near.weatherFailed': "La météo de ce lieu n'a pas pu être chargée.",
-	'near.weatherStale': "Données plus anciennes que d'habitude : la source n'a pas répondu.",
+	'near.weatherStale': "Données plus anciennes que d'habitude.",
 	'near.sentenceNote': 'Phrase calculée par Vigie à partir des lignes ci-dessous.',
 	'near.hazardsFailed': 'Les dangers autour de ce lieu n’ont pas pu être lus.',
 	'near.seaFailed': 'Les conditions en mer n’ont pas pu être lues.',
