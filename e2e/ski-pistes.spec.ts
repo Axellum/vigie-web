@@ -262,7 +262,8 @@ const onTheMap = (page: Page) =>
 test('the Mountain page of a resort opens its runs on the relief, at an address that can be kept', async ({
 	page
 }) => {
-	test.slow();
+	// Without a graphics card, the runs come on the relief up to half a minute after it.
+	test.setTimeout(300_000);
 	await syntheticRelief(page);
 	// An area whose runs are not drawn has no button.
 	await page.goto('/mountain/ski-cauterets-e610?lang=fr');
@@ -277,24 +278,24 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 	const panel = page.getByTestId('ski-pistes-panel');
 	await expect(panel).toContainText("Tignes - Val d'Isère", { timeout: 20_000 });
 	await expect
-		.poll(() => onTheMap(page), { timeout: 30_000 })
+		.poll(() => onTheMap(page), { timeout: 75_000 })
 		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
 
 	// Read again from its address, as a link received: the same runs, without the greeting of a first visit.
 	await page.reload();
 	await expect(panel).toBeVisible({ timeout: 20_000 });
 	await expect
-		.poll(() => onTheMap(page), { timeout: 30_000 })
+		.poll(() => onTheMap(page), { timeout: 75_000 })
 		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
 
 	// Laid flat, then lifted again, twice: the page is still there, before the same runs.
 	const lift = page.getByTestId('ski-3d-toggle');
 	for (let i = 0; i < 2; i++) {
 		await lift.click();
-		await expect.poll(async () => (await onTheMap(page))?.terrain, { timeout: 15_000 }).toBeNull();
+		await expect.poll(async () => (await onTheMap(page))?.terrain, { timeout: 30_000 }).toBeNull();
 		await lift.click();
 		await expect
-			.poll(() => onTheMap(page), { timeout: 30_000 })
+			.poll(() => onTheMap(page), { timeout: 75_000 })
 			.toMatchObject({
 				terrain: 'ign-rge-alti-dem',
 				near: true
