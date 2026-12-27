@@ -3,6 +3,7 @@
 // the issuer wrote one in the reader's language, else the site's label of its phenomenon. Pure functions.
 import { clock, dayWords, number } from './format';
 import { t, tOr, type Key, type Lang, inLang, type BaseLang } from './i18n';
+import { inSentence } from './langRules';
 import { rank } from './levels';
 import type { Profile } from './profiles';
 import type { Hazard, PointWeather, WarningSummary } from './types';
@@ -57,7 +58,7 @@ export function warningLabel(warning: WarningSummary, lang: Lang): string | null
 	const own = warning.texts.find((x) => x.language.toLowerCase().startsWith(lang))?.event;
 	if (own) return own;
 	if (!warning.phenomenon) return null;
-	return tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon).toLowerCase();
+	return inSentence(lang, tOr(lang, `phen.${warning.phenomenon}`, warning.phenomenon));
 }
 
 function dayKey(unix: number, timeZone?: string): string {

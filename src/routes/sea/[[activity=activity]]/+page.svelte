@@ -893,6 +893,12 @@
 	.links p {
 		margin: 4px 0;
 	}
+	/* 24 px high for a finger, without the lines moving away from each other. */
+	.links a {
+		display: inline-block;
+		padding-block: 4px;
+		margin-block: -4px;
+	}
 	.where .btn {
 		min-height: 44px;
 	}

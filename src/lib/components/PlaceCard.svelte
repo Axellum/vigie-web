@@ -21,7 +21,7 @@
 	import SurfSpotRow from '#lib/components/SurfSpotRow.svelte';
 	import TideCurve from '#lib/components/TideCurve.svelte';
 	import { number } from '#lib/format.js';
-	import { countryName, tOr, translator, type Key } from '#lib/i18n.js';
+	import { colon, countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
@@ -257,7 +257,7 @@
 		<p class="small muted">
 			{s.w.fires.count === 0
 				? tr('w.firesNone', { km: fkm })
-				: `${tr('w.firesCount', { km: fkm })} : ${s.w.fires.count}`}
+				: `${tr('w.firesCount', { km: fkm })}${colon(lang)} ${s.w.fires.count}`}
 		</p>
 	{/if}
 {/snippet}

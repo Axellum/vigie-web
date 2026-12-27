@@ -706,7 +706,7 @@ test('the travel pages show each ministry in its words, the disagreements, the E
 	).toBeVisible();
 	await expect(page.getByText(/niveau [1-4] du CDC/).first()).toBeVisible();
 	await page.getByLabel('Chercher un pays').fill('Ouganda');
-	await page.getByRole('cell', { name: 'Ouganda' }).click();
+	await page.getByRole('rowheader', { name: 'Ouganda' }).getByRole('link').click();
 
 	await expect(page).toHaveURL(/\/travel\/ug$/);
 	await expect(
@@ -1495,8 +1495,9 @@ test('the map page has a heading, its own description and a WebSite for search e
 	await expect(page.locator('h1')).toHaveText('Weather and warnings by place');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^World map of official warnings/
+		/^The weather of a place hour by hour, the official warnings/
 	);
+	await expect(page).toHaveTitle('Vigie · Weather, tides, snow and official warnings');
 	const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
 	expect(ld).toMatchObject({
 		'@type': 'WebSite',

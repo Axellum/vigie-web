@@ -3,15 +3,14 @@
 // give is left out.
 import { dayKey, type SurfHour } from '../surf';
 import type { TideCurve, TideExtreme } from '../tides';
+import { dateFormat } from '../intl';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** The local hour (0 to 23) of an instant in the spots' time zone. */
 export function localHour(t: number): number {
 	return Number(
-		new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(
-			t * 1000
-		)
+		dateFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(t * 1000)
 	);
 }
 

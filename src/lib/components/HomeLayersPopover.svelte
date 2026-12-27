@@ -4,6 +4,7 @@
 	import CloudLegend from '#lib/components/CloudLegend.svelte';
 	import FlowScale from '#lib/components/FlowScale.svelte';
 	import LayerRow from '#lib/components/LayerRow.svelte';
+	import type { LightningLayer } from '#lib/lightningLayer.svelte.js';
 	import RainScale from '#lib/components/RainScale.svelte';
 	import type { Box } from '#lib/geo.js';
 	import { colon, tOr, translator, type Key, type Lang } from '#lib/i18n.js';
@@ -38,6 +39,7 @@
 		onpickmode,
 		towns,
 		radar,
+		lightning = null,
 		observedRain,
 		rainField,
 		clouds,
@@ -83,6 +85,8 @@
 		onpickmode: (mode: HomeModeKey) => void;
 		towns: TownLayer;
 		radar: RadarLayer;
+		/** Null: this server does not show the lightning, its row is not there. */
+		lightning?: LightningLayer | null;
 		observedRain: ObservedRainLayer;
 		rainField: RainFieldLayer;
 		clouds: CloudFieldLayer;
@@ -213,6 +217,20 @@
 				<p class="muted small" data-testid="radar-coverage">
 					{tr(radar.reaches ? 'frame.radarHint' : 'frame.radarNone')}
 				</p>
+			{/if}
+
+			{#if lightning}
+				<LayerRow
+					name={tr('lightning.layer')}
+					source={tr('lightning.layerSub')}
+					testid="lightning-toggle"
+					bind:checked={lightning.on}
+				/>
+				{#if lightning.on}
+					{#if lightning.state === null}<p class="muted small">{tr('lightning.loading')}</p>{/if}
+					{#if lightning.state === 'unknown'}<p class="muted small">{tr('lightning.unknown')}</p>{/if}
+					<p class="muted small" data-testid="lightning-hint">{tr('lightning.hint')}</p>
+				{/if}
 			{/if}
 
 			<LayerRow

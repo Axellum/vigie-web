@@ -50,7 +50,9 @@
 	{/if}
 
 	{#if positions.length}
-		<div class="scroll">
+		<!-- Wider than a phone: a table that scrolls takes the focus, so that the keys reach its last columns. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="scroll" role="region" aria-label={tr('fc.title')} tabindex="0">
 			<table>
 				<thead>
 					<tr>
@@ -108,7 +110,8 @@
 
 	{#if arrivals.length}
 		<svelte:element this={`h${level + 1}`} class="sub">{tr('fc.arrivals')}</svelte:element>
-		<div class="scroll">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="scroll" role="region" aria-label={tr('fc.arrivals')} tabindex="0">
 			<table>
 				<thead>
 					<tr>

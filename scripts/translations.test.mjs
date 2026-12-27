@@ -59,6 +59,7 @@ test('a lost or invented variable, a bad plural and an empty text are faults', (
 	assert.match(faults({ '{n} day(s)': '{n} [Tage]' }, texts)[0], /plural/);
 	assert.match(faults({ Rain: '[Regen|Regen]' }, texts)[0], /without a count/);
 	assert.match(faults({ Rain: ' ' }, texts)[0], /empty/);
+	assert.match(faults({ ' and ': ' und' }, texts)[0], /spaces/);
 });
 
 test('a held text is refused, but not the same word at another place', () => {

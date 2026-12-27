@@ -223,6 +223,11 @@
 		flex-wrap: wrap;
 		gap: 4px 14px;
 	}
+	/* 24 px high for a finger. */
+	.links a {
+		padding-block: 4px;
+		margin-block: -4px;
+	}
 	.hint {
 		display: inline-block;
 		min-width: 1.4em;
