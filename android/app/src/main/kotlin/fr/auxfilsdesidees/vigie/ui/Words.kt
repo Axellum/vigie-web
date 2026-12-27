@@ -588,12 +588,12 @@ object Words {
   fun hourCell(h: fr.auxfilsdesidees.vigie.data.HourWeather?, t: Long, offsetS: Int): String =
     listOfNotNull(readoutTitle(t, offsetS), h?.weatherCode?.let { weatherAt(it, h.isDay).lowercaseFirst() }, h?.tempC?.let(::degrees)).joinToString(", ")
 
-  /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° ». */
-  fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?): String =
+  /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° », [low] and [high] being the two figures its cell shows. */
+  fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?, low: Double? = d?.tminC, high: Double? = d?.tmaxC): String =
     listOfNotNull(
       dayTitle(day),
       d?.code?.let { weather(it).lowercaseFirst() },
-      if (d?.tminC != null && d.tmaxC != null) Lang.pick("de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}", "from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}") else null,
+      if (low != null && high != null) Lang.pick("de ${degrees(low)} à ${degrees(high)}", "from ${degrees(low)} to ${degrees(high)}") else null,
     ).joinToString(", ")
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }

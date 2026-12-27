@@ -367,16 +367,13 @@ internal fun PlacesScreen(
       Credits(stringResource(R.string.credits_ski_areas))
     }
 
-    val nearestSpotKm =
-      (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.nearest(it, f.place.lat, f.place.lon).firstOrNull()?.second }
-    var showFarSpots by rememberSaveable(f.key) { mutableStateOf(false) }
     // Far from the sea, no spot is « near » the place (457 km for Bron): nothing followed, their distance on a button first.
-    val farFromSea = nearestSpotKm != null && nearestSpotKm > Geo.SUGGEST_KM
-    val near = if (farFromSea) "" else Words.near(f.place.nearName)
-    val hideFarSpots = f.spots.isEmpty() && farFromSea && !showFarSpots
-    if (hideFarSpots) {
+    val farKm = (catalogue as? CatalogueState.Ready)?.spots?.let { Geo.farKm(it, f.place.lat, f.place.lon) }
+    var showFarSpots by rememberSaveable(f.key) { mutableStateOf(false) }
+    val near = if (farKm != null) "" else Words.near(f.place.nearName)
+    if (farKm != null && f.spots.isEmpty() && !showFarSpots) {
       TextButton(onClick = { showFarSpots = true }) {
-        Text(stringResource(R.string.spots_show_far, Words.km(nearestSpotKm)), color = VigieColors.Text2)
+        Text(stringResource(R.string.spots_show_far, Words.km(farKm)), color = VigieColors.Text2)
       }
     } else {
       val bySpot = (catalogue as? CatalogueState.Ready)?.spots?.associateBy { it.id }.orEmpty()

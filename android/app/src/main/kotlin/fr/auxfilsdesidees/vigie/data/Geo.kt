@@ -29,6 +29,10 @@ object Geo {
   fun suggested(spots: List<CatalogueSpot>, lat: Double, lon: Double): List<String> =
     nearest(spots, lat, lon).takeWhile { it.second <= SUGGEST_KM }.take(SUGGEST_COUNT).map { it.first.id }
 
+  /** The distance of the nearest spot when it is over [SUGGEST_KM]: no spot is then « near » the point. Null otherwise. */
+  fun farKm(spots: List<CatalogueSpot>, lat: Double, lon: Double): Double? =
+    nearest(spots, lat, lon).firstOrNull()?.second?.takeIf { it > SUGGEST_KM }
+
   /**
    * How many of the spots to add, [kms] away and nearest first, are listed: those within [SUGGEST_KM], [step] at first and [step]
    * more at each touch of « Plus loin » ([steps]); farther ones only once it was touched. None: there is no spot « near » the place.
