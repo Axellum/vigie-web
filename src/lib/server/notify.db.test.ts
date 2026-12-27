@@ -1513,6 +1513,34 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		});
 	});
 
+	it('13 ter. does not tell a warning again when MeteoAlarm stands in for Météo-France, nor when Météo-France is back', async () => {
+		await accountZoneAtLabenne();
+		const shown = phone();
+		const first = at('2026-12-20T09:27:00Z');
+		await run(first, bulletin(RECORDED_STAMP, first));
+		expect(shown).toHaveLength(9);
+		// MeteoAlarm's copy of the same warnings: its own identifiers, and its own word for "pluie-inondation".
+		shown.length = 0;
+		const during = at('2026-12-20T11:00:00Z');
+		await run(
+			during,
+			bulletin(RECORDED_STAMP, during, {
+				change: (id, p) => {
+					p.source = 'meteoalarm';
+					p.identifier = `2.49.0.0.250.0.FR.${id}`;
+					if (p.phenomenon === 'rain') {
+						p.phenomenon = 'flood';
+						p.texts = [{ language: 'en', event: 'Moderate rain-flood warning' }];
+					}
+				}
+			})
+		);
+		expect(shown.map((m) => m.title)).toEqual([]);
+		const back = at('2026-12-20T15:05:00Z');
+		await run(back, bulletin('2026-12-20T15:00:00Z', back));
+		expect(shown.map((m) => m.title)).toEqual([]);
+	});
+
 	it('14. says when a warning falls beside the place of the zone, in its circle but not where the zone is', async () => {
 		await accountZoneAtLabenne();
 		// A place of the app, with a bell, at Tarnos: a circle of 10 km.
@@ -1917,12 +1945,12 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		);
 		return userId;
 	}
-	const run = (at: Date, alerts: Alert[], complete = true) =>
+	const run = (at: Date, alerts: Alert[], complete = true, unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => at,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete })
+			readAlerts: async () => ({ alerts, complete, unread })
 		});
 	const outcomes = async () =>
 		(
@@ -1960,6 +1988,32 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await seed();
 		await run(paris(12), [orange({ old })]);
 		expect(bodies).toEqual([body]);
+	});
+
+	it('is not told again after a time when the warnings of its country could not be read, nor lost for good', async () => {
+		await seed();
+		await run(paris(12), [orange()]);
+		await run(paris(13), [], true, ['FR']);
+		await run(paris(14), [orange({ key: 'w:FR:night-2' })]);
+		expect(titles).toHaveLength(1);
+		// Unread for more than a day: what comes then may be another warning, and is told.
+		const later = (h: number) => new Date(paris(14).getTime() + h * 3_600_000);
+		await run(later(23), [], true, ['FR']);
+		await run(later(25), [], true, ['FR']);
+		await run(later(26), [orange({ key: 'w:FR:night-3', expiresAt: later(30) })]);
+		expect(titles).toHaveLength(2);
+		// Read, and no longer listed: over. The next one is told.
+		await run(later(27), []);
+		await run(later(28), [orange({ key: 'w:FR:night-4', expiresAt: later(30) })]);
+		expect(titles).toHaveLength(3);
+	});
+
+	it('kept at night, still leaves in the morning when its country could not be read meanwhile', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(3), [], true, ['FR']);
+		await run(paris(7), [orange()]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
 	});
 
 	it('is never sent when it ended in the night', async () => {

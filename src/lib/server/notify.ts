@@ -9,7 +9,8 @@
 // - An alert is told once per zone and level; it is told again only when its level rises.
 // - A warning re-issued by the next bulletin of its service (a new identifier: Météo-France puts the time of its
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
-//   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning.
+//   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning. Not while the warnings of
+//   its country could not be read: for a day at most, silence there ends nothing.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
 //   An orange official warning they kept is told once they are over, if it is still in force and its source was read again.
 // - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
@@ -152,6 +153,18 @@ export function resolveAlertExpiry(
 const ageS = (generatedS: number | null, now: Date, allowStaleSnapshot: boolean): number =>
 	generatedS == null || allowStaleSnapshot ? 0 : Math.max(0, now.getTime() / 1000 - generatedS);
 
+/**
+ * The thread of a warning: what its bulletins have in common, the source, the area and the phenomenon. In France MeteoAlarm
+ * stands in for Météo-France when it gives no answer, with a copy of the same warnings: one thread for both, or each would be
+ * told again when the source changes, both ways.
+ */
+function warningThread(w: WarningsData['warnings'][number], areaSlug: string): string {
+	if (w.cc !== 'FR' || w.source !== 'meteoalarm') return `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}`;
+	// Météo-France's "pluie-inondation", a rain warning there, is a "rain-flood" of MeteoAlarm, which the API counts as a flood.
+	const rain = w.phenomenon === 'flood' && w.texts.some((x) => /rain[- ]flood/i.test(x.event ?? ''));
+	return `w:FR:meteofrance:${areaSlug}:${rain ? 'rain' : w.phenomenon}`;
+}
+
 /** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
 export function warningAlerts(
 	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'> & Partial<Pick<WarningsData, 'coverage'>>,
@@ -193,7 +206,7 @@ export function warningAlerts(
 			title: (lang) => warningTitle(w, lang),
 			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
 			// phenomenon do not. Without both, the warning is its own thread.
-			thread: areaSlug && w.phenomenon ? `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}` : key,
+			thread: areaSlug && w.phenomenon ? warningThread(w, areaSlug) : key,
 			area: w.area,
 			reread: !stale && answered(w.source),
 			old: old(w.source)
@@ -352,7 +365,7 @@ export interface DispatchOptions {
 
 export interface MatchOptions extends DispatchOptions {
 	readServed?: () => Promise<string[]>;
-	readAlerts?: (countries: string[]) => Promise<{ alerts: Alert[]; complete: boolean }>;
+	readAlerts?: (countries: string[]) => Promise<{ alerts: Alert[]; complete: boolean; unread?: string[] }>;
 	dispatch?: boolean;
 	allowStaleSnapshot?: boolean;
 	/** The hazards and the warnings are read again from the API when the site's copy is older than that (`collectAlerts`). */
@@ -864,7 +877,11 @@ export async function matchAndNotify(
 	}
 	const fetchedCountries = [...countries];
 	const fetchedSet = new Set(fetchedCountries);
-	const { alerts, complete: alertsComplete } = await (
+	const {
+		alerts,
+		complete: alertsComplete,
+		unread = []
+	} = await (
 		opts?.readAlerts ??
 		((ccs) =>
 			collectAlerts(ccs, now, { allowStaleSnapshot: opts?.allowStaleSnapshot, maxAgeMs: opts?.maxAgeMs }))
@@ -1145,8 +1162,17 @@ export async function matchAndNotify(
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
 		// be told again).
 		if (complete) {
-			// What a complete run did not see again has ended: the threads are compared to this run from now on.
-			await tx`update zones set checked_at = ${now} where id = any(${zoneIds}::uuid[])`;
+			// What a complete run did not see again has ended: the threads are compared to this run from now on. A zone in a
+			// country whose warnings were not read keeps its last run, for a day at most (past it a warning would be a new one).
+			const silent = (z: ZoneRow) =>
+				unread.length > 0 &&
+				z.checked_at != null &&
+				z.checked_at.getTime() > dayAgo.getTime() &&
+				[z.country, ...(z.box ? coveredInView(z.box, unread) : [])].some(
+					(cc) => cc != null && unread.includes(cc)
+				);
+			const compared = zones.filter((z) => !silent(z)).map((z) => z.id);
+			await tx`update zones set checked_at = ${now} where id = any(${compared}::uuid[])`;
 
 			const activeKeys = [
 				...new Set(
@@ -1164,6 +1190,7 @@ export async function matchAndNotify(
 					and route_occurrence_id is null
 					and not from_rule
 					and not (recipient_key || '|' || alert_key || '|' || level = any(${activeKeys}::text[]))
+					and not (alert_key like 'w:%' and split_part(alert_key, ':', 2) = any(${unread}::text[]))
 				returning user_id, device_id, alert_key, level`;
 			for (const exp of ended) {
 				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
