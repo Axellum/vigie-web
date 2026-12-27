@@ -185,11 +185,15 @@
 		flex-direction: column;
 		gap: 5px;
 	}
-	/* On a phone the card keeps the time, the player and the colours: the numbers of the scale and the note give way, so that the
+	/* On a phone, upright or sideways, the card keeps the time, the player and the colours: the numbers of the scale and the note give way, so that the
 	   rain stays in sight (the scale is still said by the colours' label). */
 	@media (max-width: 520px) {
 		.card {
 			bottom: var(--radar-bottom, calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px)));
+		}
+	}
+	@media (max-width: 520px), (max-height: 480px) and (orientation: landscape) {
+		.card {
 			gap: 4px;
 		}
 		.card .marks,

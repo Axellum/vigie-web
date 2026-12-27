@@ -140,6 +140,28 @@
 			max-width: min(860px, calc(100vw - 340px));
 		}
 	}
+	/* A phone held sideways: folded, it leaves the left of its line to the drawer's chip. */
+	@media (min-width: 520px) and (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.timeline-island {
+			left: max(8px, env(safe-area-inset-left, 0px));
+			right: max(8px, env(safe-area-inset-right, 0px));
+		}
+		.timeline-island:not(.expanded) {
+			left: calc(45% + 16px);
+			justify-content: flex-end;
+		}
+	}
+	/* The largest phones held sideways are as wide as a small computer, with a notch. */
+	@media (min-width: 900px) and (max-height: 480px) and (orientation: landscape) {
+		.timeline-island {
+			left: max(12px, env(safe-area-inset-left, 0px));
+			right: max(12px, env(safe-area-inset-right, 0px));
+		}
+		.timeline-island.drawer-open {
+			left: calc(312px + max(12px, env(safe-area-inset-left, 0px)));
+			right: max(12px, env(safe-area-inset-right, 0px));
+		}
+	}
 	.island-card {
 		position: relative;
 		width: 100%;
@@ -152,6 +174,21 @@
 		box-shadow: var(--island-shadow);
 		color: var(--island-ink);
 		overflow: hidden;
+	}
+	/* The strip of the hours opened there scrolls in the room there is under the search: the button that folds the bar stays in sight. */
+	@media (min-width: 520px) and (max-height: 480px) and (orientation: landscape) {
+		.island-card {
+			display: flex;
+			flex-direction: column;
+			max-height: calc(100dvh - 156px - env(safe-area-inset-bottom, 0px));
+		}
+		.loupe-slot {
+			min-height: 0;
+			overflow-y: auto;
+		}
+		.ruler-slot {
+			flex: none;
+		}
 	}
 	.collapse-btn {
 		position: absolute;
