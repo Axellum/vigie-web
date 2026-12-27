@@ -11,7 +11,8 @@
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
 //   A thread that a run which read its country whole no longer finds has ended; when it comes back, it is a new warning.
 //   When the warnings of its country could not be read, whole or at all, one that is not listed goes on until its own end
-//   (`ends_at`), and three hours more for the bulletin that may follow it. A day after its end, it has ended in any case.
+//   (`ends_at`), and three hours more, for the bulletin that may follow it, while the runs are not complete. A day after
+//   its end, it has ended in any case.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
 //   An orange official warning they kept is told once they are over, if it is still in force and its source was read again.
 // - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
@@ -1217,14 +1218,15 @@ export async function matchAndNotify(
 		// The warnings of a country that was read whole are known, whatever else could not be read: one that is no longer listed
 		// at its level has ended. `checked_at`, which says it for a complete run, does not move while a source keeps failing (the
 		// hazards, the country of someone else), and the next warning of the thread would pass for this one. So would it after
-		// its own country could not be read for three hours past its end: what is found then is news.
+		// its own country could not be read for three hours past its end: what is found then is news. A thread that is listed
+		// lower was read, whatever else of its country was not.
 		const readWhole = (cc: string) => fetchedSet.has(cc) && !unread.includes(cc);
 		const over = complete
 			? []
 			: previous.filter((p) => {
 					const cc = /^w:([^:]+):/.exec(p.thread ?? '')?.[1];
 					if (!cc || inForce.get(p.thread!)?.some((a) => rank(a.level) >= rank(p.level))) return false;
-					return readWhole(cc) || endedSince(p, 3);
+					return readWhole(cc) || inForce.has(p.thread!) || endedSince(p, 3);
 				});
 		const toEnd = over.filter((p) => p.seen_at != null);
 		if (toEnd.length)
@@ -1246,8 +1248,16 @@ export async function matchAndNotify(
 			await tx`update zones set baseline_done = true where id = any(${readyFirsts}::uuid[])`;
 		}
 
-		// What waits to leave for an alert that has ended does not leave.
-		const unsent = over.filter((p) => p.outcome === 'pending');
+		// What waits to leave for an alert that has ended does not leave: to a second device either, nor when the message was
+		// on its way as the alert ended (`seen_at` is null since), though the next bulletin is there now.
+		const listed = new Set(alerts.map((a) => `${a.key}|${a.level}`));
+		const overNow = new Set(over);
+		const unsent = previous.filter(
+			(p) =>
+				(p.outcome === 'pending' || p.outcome === 'sent') &&
+				(overNow.has(p) ||
+					(p.thread != null && p.seen_at == null && !listed.has(`${p.alert_key}|${p.level}`)))
+		);
 		if (complete || unsent.length) {
 			const overKeys = [...new Set(unsent.map((p) => `${p.alert_key}|${p.level}`))];
 			const activeKeys = [

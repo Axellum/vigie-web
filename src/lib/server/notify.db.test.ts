@@ -2216,10 +2216,10 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 					await run(H(7), []);
 					await move(48.5);
 					await run(H(9), []);
-					const yellow = { ...until(80, 'b', 'YELLOW'), ...around };
-					await run(H(40), [yellow]);
+					const yellow = { ...until(40, 'b', 'YELLOW'), ...around };
+					await run(H(10), [yellow]);
 					await move(spot.lat);
-					for (const x of [49, 49.1, 49.2]) await run(H(x), [yellow], all);
+					for (const x of [11, 11.1, 11.2]) await run(H(x), [yellow], all);
 					expect(titles).toEqual(['Orange · Alert ORANGE']);
 				}
 			);
@@ -2262,16 +2262,87 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			expect(titles).toEqual([]);
 		});
 
-		it.each([true, false])(
-			'is told once its own country is read again, long after the first ended (all read: %s)',
-			async (all) => {
+		it.each([
+			[true, 13],
+			[false, 13],
+			[true, 34],
+			[false, 34]
+		])(
+			'is told once its own country is read again, long after the first ended (all read: %s, hour %i)',
+			async (all, back) => {
 				await seedAwake();
 				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
 				await run(h(0), [until(5, 'a')]);
-				for (const x of [1, 4, 6, 20, 33]) await run(h(x), [], false, ['FR']);
-				await run(h(34), [until(46, 'b')], all);
-				await run(h(35), [until(46, 'b')], all);
+				for (const x of [1, 4, 6, 8.5, 12, 20, 33]) if (x < back) await run(h(x), [], false, ['FR']);
+				await run(h(back), [until(back + 12, 'b')], all);
+				await run(h(back + 1), [until(back + 12, 'b')], all);
 				expect(titles).toHaveLength(2);
+			}
+		);
+
+		it.each([
+			[true, []],
+			[true, ['FR']],
+			[false, []],
+			[false, ['FR']]
+		] as [boolean, string[]][])(
+			'is told when it rises again after a time in yellow (all read: %s, not read whole: %s)',
+			async (all, unread) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(9, 'a', 'RED')]);
+				for (const x of [2, 4, 5.9]) await run(h(x), [until(9, 'b', 'YELLOW')], all, unread);
+				await run(h(6), [until(20, 'c', 'RED')], all, unread);
+				expect(titles.filter((t) => t.startsWith('Red'))).toHaveLength(2);
+			}
+		);
+
+		it.each([true, false])(
+			'does not leave for a second device once it has ended (all read: %s)',
+			async (all) => {
+				await seedAwake();
+				const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
+				await saveNativeDevice(sql, user, makeToken('second'));
+				const accepts = globalThis.fetch;
+				let pushes = 0;
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				vi.stubGlobal(
+					'fetch',
+					vi.fn(async (url: string | URL, init?: RequestInit) =>
+						String(url) !== SA_URI && ++pushes === 2
+							? new Response('{}', { status: 503 })
+							: accepts(url, init)
+					)
+				);
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(9, 'a')], all);
+				expect(titles).toHaveLength(1);
+				await run(h(0.05), [], all);
+				expect(titles).toHaveLength(1);
+			}
+		);
+
+		it.each([true, false])(
+			'is sent once when the next bulletin comes before Firebase is asked again for the one that ended (all read: %s)',
+			async (all) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				const match = (at: Date, alerts: Alert[]) =>
+					matchAndNotify(sql, {
+						now: () => at,
+						readServed: async () => ['FR'],
+						readAlerts: async () => ({ alerts, complete: all, unread: [] }),
+						dispatch: false
+					});
+				await match(h(0), [until(9, 'a')]);
+				await sql`update notification_deliveries set status = 'sending', claimed_at = ${h(0.033)}`;
+				await match(h(0.0335), []);
+				await sql`
+				update notification_deliveries set status = 'pending', claimed_at = null, next_retry_at = ${h(0.1)}
+				where status = 'sending'`;
+				await match(h(0.067), [until(9, 'b')]);
+				await dispatchDeliveries(sql, { now: () => h(0.11) });
+				expect(titles).toHaveLength(1);
 			}
 		);
 
