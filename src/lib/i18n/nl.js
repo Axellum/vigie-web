@@ -1432,6 +1432,8 @@ export default {
 	'No warning in force': 'Geen actieve waarschuwing',
 	'No warning in force here': 'Geen actieve waarschuwing hier',
 	'No warning in force.': 'Geen actieve waarschuwing.',
+	'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.':
+		'Hier geen gegevens over golven: Vigie weet niet of dit strand aan open zee ligt. Het getij komt er wel.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
 		'Voorlopig geen gegevens over golven en getij: Vigie kon niet nagaan of het strand hier aan open zee ligt.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
@@ -3121,6 +3123,7 @@ export default {
 	'cannot be judged here': 'kan hier niet worden beoordeeld',
 	cape: 'kaap',
 	'chance of at least 1 mm (ensemble forecast)': 'kans op minstens 1 mm (ensembleverwachting)',
+	'chance of rain': 'neerslagkans',
 	'chance {pct}%': 'kans {pct}%',
 	'chance {v}': 'kans {v}',
 	'class of the water, 2021 to 2024': 'waterklasse, 2021 tot 2024',
@@ -3440,6 +3443,7 @@ export default {
 	'rain up to {mm} mm/h': 'regen tot {mm} mm/h',
 	'rain {mm} mm within 3 h': 'regen {mm} mm binnen 3 u',
 	'rain {v}': 'regen {v}',
+	raining: 'het regent',
 	'range {m} m': 'verval {m} m',
 	'range {r}': 'verval {r}',
 	'range {v}': 'verval {v}',
@@ -3462,6 +3466,7 @@ export default {
 	'river section {km} km away': 'riviervak op {km} km',
 	'rock bottom': 'rotsbodem',
 	'sand bottom': 'zandbodem',
+	'seen by the radar': 'gezien door de radar',
 	'send another code': 'stuur een nieuwe code',
 	'sending failed': 'versturen mislukt',
 	sent: 'verstuurd',
@@ -3478,6 +3483,7 @@ export default {
 	'small tides': 'kleine getijden',
 	'snow at the top {depth}': 'sneeuw op de top {depth}',
 	'snow {depth}': 'sneeuw {depth}',
+	snowing: 'het sneeuwt',
 	'some of the warnings could not be read': 'een deel van de waarschuwingen kon niet worden gelezen',
 	'some of the water types could not be read': 'een deel van de watertypes kon niet worden gelezen',
 	southern: 'zuidelijke',

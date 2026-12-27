@@ -1438,6 +1438,8 @@ export default {
 	'No warning in force': 'Keine Warnung in Kraft',
 	'No warning in force here': 'Hier keine Warnung in Kraft',
 	'No warning in force.': 'Keine Warnung in Kraft.',
+	'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.':
+		'Hier keine Angaben zu den Wellen: Vigie weiß nicht, ob dieser Strand zum offenen Meer liegt. Die Gezeiten wirken hier aber.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
 		'Vorerst keine Angaben zu Wellen und Gezeiten: Vigie konnte nicht ermitteln, ob der Strand hier zum offenen Meer liegt.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
@@ -3140,6 +3142,7 @@ export default {
 	cape: 'Kap',
 	'chance of at least 1 mm (ensemble forecast)':
 		'Wahrscheinlichkeit für mindestens 1 mm (Ensemblevorhersage)',
+	'chance of rain': 'Regenwahrscheinlichkeit',
 	'chance {pct}%': 'Wahrsch. {pct} %',
 	'chance {v}': 'Wahrsch. {v}',
 	'class of the water, 2021 to 2024': 'Wasserklasse, 2021 bis 2024',
@@ -3464,6 +3467,7 @@ export default {
 	'rain up to {mm} mm/h': 'Regen bis {mm} mm/h',
 	'rain {mm} mm within 3 h': 'Regen {mm} mm in 3 h',
 	'rain {v}': 'Regen {v}',
+	raining: 'es regnet',
 	'range {m} m': 'Hub {m} m',
 	'range {r}': 'Tidenhub {r}',
 	'range {v}': 'Hub {v}',
@@ -3488,6 +3492,7 @@ export default {
 	'river section {km} km away': 'Flussabschnitt {km} km entfernt',
 	'rock bottom': 'Felsgrund',
 	'sand bottom': 'Sandgrund',
+	'seen by the radar': 'vom Radar erfasst',
 	'send another code': 'lassen Sie sich einen neuen Code senden',
 	'sending failed': 'Senden fehlgeschlagen',
 	sent: 'gesendet',
@@ -3504,6 +3509,7 @@ export default {
 	'small tides': 'kleine Gezeiten',
 	'snow at the top {depth}': 'Schnee am Gipfel {depth}',
 	'snow {depth}': 'Schnee {depth}',
+	snowing: 'es schneit',
 	'some of the warnings could not be read': 'ein Teil der Warnungen konnte nicht gelesen werden',
 	'some of the water types could not be read': 'ein Teil der Wasserarten konnte nicht gelesen werden',
 	southern: 'südlichen',

@@ -1442,6 +1442,8 @@ export default {
 	'No warning in force': 'Ningún aviso en vigor',
 	'No warning in force here': 'Aquí no hay ningún aviso en vigor',
 	'No warning in force.': 'No hay ningún aviso en vigor.',
+	'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.':
+		'Sin datos de olas aquí: Vigie no sabe si esta playa da a mar abierto. La marea sí llega.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
 		'Sin datos de olas ni marea por ahora: Vigie no ha podido averiguar si la playa de aquí da a mar abierto.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
@@ -3135,6 +3137,7 @@ export default {
 	'cannot be judged here': 'aquí no se puede valorar',
 	cape: 'cabo',
 	'chance of at least 1 mm (ensemble forecast)': 'probabilidad de al menos 1 mm (predicción por conjuntos)',
+	'chance of rain': 'probabilidad de lluvia',
 	'chance {pct}%': 'prob. {pct} %',
 	'chance {v}': 'prob. {v}',
 	'class of the water, 2021 to 2024': 'calidad del agua, 2021 a 2024',
@@ -3456,6 +3459,7 @@ export default {
 	'rain up to {mm} mm/h': 'lluvia de hasta {mm} mm/h',
 	'rain {mm} mm within 3 h': 'lluvia {mm} mm en 3 h',
 	'rain {v}': 'lluvia {v}',
+	raining: 'llueve',
 	'range {m} m': 'carrera {m} m',
 	'range {r}': 'carrera {r}',
 	'range {v}': 'carrera {v}',
@@ -3479,6 +3483,7 @@ export default {
 	'river section {km} km away': 'tramo de río a {km} km',
 	'rock bottom': 'fondo de roca',
 	'sand bottom': 'fondo de arena',
+	'seen by the radar': 'visto por el radar',
 	'send another code': 'envíe otro código',
 	'sending failed': 'envío fallido',
 	sent: 'enviado',
@@ -3496,6 +3501,7 @@ export default {
 	'small tides': 'mareas muertas',
 	'snow at the top {depth}': 'nieve en la cima {depth}',
 	'snow {depth}': 'nieve {depth}',
+	snowing: 'nieva',
 	'some of the warnings could not be read': 'no se ha podido leer una parte de los avisos',
 	'some of the water types could not be read': 'no se ha podido leer una parte de los tipos de agua',
 	southern: 'sur',

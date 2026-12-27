@@ -1439,6 +1439,8 @@ export default {
 	'No warning in force': 'Nessun avviso in vigore',
 	'No warning in force here': 'Nessun avviso in vigore qui',
 	'No warning in force.': 'Nessun avviso in vigore.',
+	'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.':
+		'Nessun dato sulle onde qui: Vigie non sa se questa spiaggia dà sul mare aperto. La marea, invece, arriva.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
 		'Per ora nessun dato su onde e maree: Vigie non ha potuto stabilire se la spiaggia qui dà sul mare aperto.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
@@ -3125,6 +3127,7 @@ export default {
 	'cannot be judged here': 'qui non si può giudicare',
 	cape: 'capo',
 	'chance of at least 1 mm (ensemble forecast)': 'probabilità di almeno 1 mm (previsione d’insieme)',
+	'chance of rain': 'probabilità di pioggia',
 	'chance {pct}%': 'probab. {pct}%',
 	'chance {v}': 'probab. {v}',
 	'class of the water, 2021 to 2024': 'classe dell’acqua, dal 2021 al 2024',
@@ -3446,6 +3449,7 @@ export default {
 	'rain up to {mm} mm/h': 'pioggia fino a {mm} mm/h',
 	'rain {mm} mm within 3 h': 'pioggia {mm} mm entro 3 h',
 	'rain {v}': 'pioggia {v}',
+	raining: 'piove',
 	'range {m} m': 'escursione {m} m',
 	'range {r}': 'escursione {r}',
 	'range {v}': 'escursione {v}',
@@ -3470,6 +3474,7 @@ export default {
 	'river section {km} km away': 'tratto di corso d’acqua a {km} km',
 	'rock bottom': 'fondale roccioso',
 	'sand bottom': 'fondale di sabbia',
+	'seen by the radar': 'visto dal radar',
 	'send another code': 'invia un altro codice',
 	'sending failed': 'invio non riuscito',
 	sent: 'inviato',
@@ -3487,6 +3492,7 @@ export default {
 	'small tides': 'piccole maree',
 	'snow at the top {depth}': 'neve in vetta {depth}',
 	'snow {depth}': 'neve {depth}',
+	snowing: 'nevica',
 	'some of the warnings could not be read': 'non è stato possibile leggere alcuni avvisi',
 	'some of the water types could not be read': 'non è stato possibile leggere alcuni tipi di acqua',
 	southern: 'sud',
