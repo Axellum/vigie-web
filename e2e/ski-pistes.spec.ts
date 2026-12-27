@@ -16,6 +16,12 @@ type VigieMapLike = {
 	): { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }[];
 };
 
+// The relief is drawn without a graphics card here, up to a second an image: a smaller window, still wide enough for the layout of
+// a computer, halves it.
+test.beforeEach(async ({ page }) => {
+	if ((page.viewportSize()?.width ?? 0) > 960) await page.setViewportSize({ width: 960, height: 640 });
+});
+
 function makeSyntheticBil(): Buffer {
 	const buf = Buffer.alloc(256 * 256 * 4);
 	for (let y = 0; y < 256; y++) {
@@ -145,7 +151,7 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await areaRes;
 
 	const panel = page.getByTestId('ski-pistes-panel');
-	await expect(panel).toBeVisible({ timeout: 10_000 });
+	await expect(panel).toBeVisible({ timeout: 30_000 });
 	await expect(panel).toContainText("Tignes - Val d'Isère");
 	await expect(panel).toContainText('11 pistes');
 	await expect(page.getByTestId('ski-pistes-disclaimer')).toContainText('BRA');
