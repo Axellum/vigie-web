@@ -18,6 +18,7 @@
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { auroraTonight, type Aurora } from '#lib/sky.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
@@ -60,6 +61,8 @@
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), hour0?.isDay !== false));
 	const today = $derived(todayOf(w, now));
+	const todayLow = $derived(today ? lowOf(today) : null);
+	const todayHigh = $derived(today ? highOf(today) : null);
 
 	// --- the aurora of the cell, whose tile is drawn only when one may be seen tonight
 	let read = $state.raw<Aurora | null>(null);
@@ -186,12 +189,12 @@
 				{/if}
 				<YesterdayLine {lang} weather={w} {f} hash={s.place ? placeHash(s.place, s.radiusKm, null) : ''} />
 				<!-- The line of today with something of it known only: never its word alone. -->
-				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
+				{#if today && (todayLow != null || todayHigh != null || wetDay(today.rainMm))}
 					<span
-						>{today.tminC != null && today.tmaxC != null
-							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
-							: today.tminC != null || today.tmaxC != null
-								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
+						>{todayLow != null && todayHigh != null
+							? tr('board.today', { lo: f.deg(todayLow), hi: f.deg(todayHigh) })
+							: todayLow != null || todayHigh != null
+								? tr('board.todayOne', { t: f.deg(todayHigh ?? todayLow) })
 								: tr('board.todayWord')}{#if wetDay(today.rainMm)}
 							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span

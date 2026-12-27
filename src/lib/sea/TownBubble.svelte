@@ -14,6 +14,7 @@
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { dayRainColour, saidDry, wetDay } from '#lib/widget/stripTones.js';
 	import type { SeaPin } from './map.js';
 	import { seaText } from './text.js';
@@ -101,6 +102,7 @@
 					<h3 id="town-days-title">{tr('w.days')}</h3>
 					<ol style:grid-template-columns="repeat({days.length}, minmax(0, 1fr))">
 						{#each days as d (d.date)}
+							{@const [lo, hi] = [lowOf(d), highOf(d)]}
 							<li>
 								<b>{dayName(d.date)}</b>
 								<span
@@ -110,10 +112,9 @@
 									>{#if d.code != null}{sky(d)}{/if}</span
 								>
 								<!-- An unknown temperature is left out, never a dash. -->
-								{#if d.tmaxC != null || d.tminC != null}<span class="temps"
-										>{#if d.tmaxC != null}<strong>{deg(d.tmaxC)}</strong
-											>{/if}{#if d.tmaxC != null && d.tminC != null}{' '}{/if}{#if d.tminC != null}<span
-												>{deg(d.tminC)}</span
+								{#if hi != null || lo != null}<span class="temps"
+										>{#if hi != null}<strong>{deg(hi)}</strong
+											>{/if}{#if hi != null && lo != null}{' '}{/if}{#if lo != null}<span>{deg(lo)}</span
 											>{/if}</span
 									>{/if}
 								{#if wetDay(d.rainMm)}
