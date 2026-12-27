@@ -281,6 +281,18 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 		.poll(() => onTheMap(page), { timeout: 30_000 })
 		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
 
+	// Laid flat, then lifted again, twice: the page is still there, before the same runs.
+	const lift = page.getByTestId('ski-3d-toggle');
+	for (let i = 0; i < 2; i++) {
+		await lift.click();
+		await expect.poll(async () => (await onTheMap(page))?.terrain, { timeout: 15_000 }).toBeNull();
+		await lift.click();
+		await expect.poll(() => onTheMap(page), { timeout: 30_000 }).toMatchObject({
+			terrain: 'ign-rge-alti-dem',
+			near: true
+		});
+	}
+
 	// Closed, the address is the map's again, and the relief lies flat.
 	await page.getByTestId('ski-pistes-close').click();
 	await expect(panel).toHaveCount(0);

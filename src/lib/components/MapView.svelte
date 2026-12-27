@@ -2857,7 +2857,9 @@
 	});
 	$effect(() => {
 		void skiTerrain3d;
-		if (ready) syncSkiTerrain3d();
+		// Untracked: a map moved at once tells the page where it is before this ends, and what the page then reads and writes would
+		// run this again, without end.
+		if (ready) untrack(syncSkiTerrain3d);
 	});
 	$effect(() => {
 		const picking = Boolean(onpick);
