@@ -3464,12 +3464,19 @@
 	/* A phone held sideways: the drawer is a chip beside the folded bar of time, on one line at the foot of the map. */
 	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
 		.app-viewport:not(.pure) {
+			--tints-left: max(12px, env(safe-area-inset-left, 0px));
 			--tints-bottom: calc(8px + var(--map-foot, 0px));
+			--radar-left: max(12px, env(safe-area-inset-left, 0px));
 			--radar-bottom: calc(8px + var(--map-foot, 0px));
 		}
-		/* The bar of time opened takes the whole line. */
-		.app-viewport.timeline-open :global(.context-drawer) {
-			bottom: var(--map-foot);
+	}
+	/* There the bar of time, once opened, has the room under the search to itself: the drawer's chip, the card of the radar, which the bar
+	   plays too, and the keys are back once it is folded. */
+	@media (max-height: 480px) and (orientation: landscape) {
+		.app-viewport.timeline-open :global(.context-drawer),
+		.app-viewport.timeline-open :global([data-testid='radar-card']),
+		.app-viewport.timeline-open :is(.tints-key, .map-badges) {
+			display: none;
 		}
 	}
 	@media (min-width: 900px) {
@@ -3763,6 +3770,14 @@
 		}
 		.map-badges.above-radar {
 			bottom: calc(194px + var(--map-foot, 0px));
+		}
+	}
+	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.map-badges.above-tints {
+			bottom: calc(66px + var(--map-foot, 0px));
+		}
+		.map-badges.above-radar {
+			bottom: calc(108px + var(--map-foot, 0px));
 		}
 	}
 	.rf-badge {

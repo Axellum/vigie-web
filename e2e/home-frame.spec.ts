@@ -880,7 +880,7 @@ test('on a phone held sideways the islands are folded and leave the map in sight
 		});
 		expect(covered, name).toBe(false);
 	}
-	// More than half of the screen is the map: under a quarter of it was.
+	// Most of the map is in sight: under a quarter of the screen was.
 	const free = await page.evaluate(() => {
 		let [n, map] = [0, 0];
 		for (let y = 4; y < innerHeight; y += 8)
@@ -893,14 +893,39 @@ test('on a phone held sideways the islands are folded and leave the map in sight
 	});
 	expect(free).toBeGreaterThan(0.45);
 
-	// Opened, the bar of time takes the line, and the drawer's chip stands over it.
+	// Opened, the bar of time has the room under the search to itself.
 	await timeline.click();
 	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
-	const [chip, bar] = await Promise.all(islands.map(async (i) => (await i.boundingBox())!));
-	expect(boxesOverlap(chip, bar)).toBe(false);
+	await expect(drawer).toBeHidden();
 	await timeline.click();
+	// The drawer opens under the search too, and the bar stays folded.
+	await drawer.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(async () => (await islands[0].boundingBox())!.y).toBeGreaterThan(54);
+	await drawer.click();
+
+	// With the forecast of a place, whose strip of hours is higher than the map: the bar stays in the screen, its button in sight.
+	await page.goto('/#46.16,-1.15,50');
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await timeline.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	const unfold = page.getByTestId('time-loupe').getByRole('button', { name: 'Déplier les prévisions' });
+	await expect(unfold).toBeVisible({ timeout: 15_000 });
+	const top = async () => (await islands[1].boundingBox())!.y;
+	expect(await top()).toBeGreaterThan(54);
+	await unfold.click();
+	await expect(
+		page.getByTestId('time-loupe').getByRole('img', { name: /^Les prévisions du lieu/ })
+	).toBeVisible();
+	expect(await top()).toBeGreaterThan(54);
+	await timeline.click();
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+
 	// Upright again, what was kept is back.
 	await page.setViewportSize({ width: 375, height: 740 });
 	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 	expect(await page.evaluate(() => localStorage.getItem('vigie.home.timeline.open'))).toBe('1');
 });

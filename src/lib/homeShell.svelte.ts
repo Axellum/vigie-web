@@ -70,8 +70,14 @@ export class HomeShellState {
 	pureMap = $state(false);
 
 	#beforePure: PureSnapshot | null = null;
-	/** Whether the screen is that of a phone held sideways: what is folded or opened there is not kept for the other screens. */
+	/**
+	 * Whether the screen is that of a phone held sideways: the drawer and the bar of time are folded there, one opens at a time, and
+	 * neither is kept for the other screens.
+	 */
 	#low = false;
+	/** How both were before the phone was turned. */
+	#upright: Pick<PureSnapshot, 'drawerOpen' | 'timelineOpen'> | null = null;
+	#forced = false;
 	#storage: HomeShellStorage | null;
 
 	constructor(options: HomeShellOptions = {}) {
@@ -87,29 +93,38 @@ export class HomeShellState {
 		const storage = this.#storage;
 		const width = options.innerWidth ?? defaultWidth();
 		this.#low = isLowScreen(width, options.innerHeight ?? defaultHeight());
-
-		const storedDrawer = this.#low ? false : readStoredFlag(storage, HOME_DRAWER_STORAGE_KEY);
-		this.drawerOpen = options.forceDrawerOpen
-			? true
-			: (storedDrawer ?? width >= HOME_DRAWER_DESKTOP_MIN_WIDTH);
-		this.timelineOpen = this.#timelineAt(width);
+		this.#upright = null;
+		this.#forced = options.forceDrawerOpen ?? false;
+		this.drawerOpen = this.#forced || (!this.#low && this.#drawerKept(width));
+		this.timelineOpen = !this.#low && this.#timelineKept(width);
 	}
 
-	#timelineAt(width: number): boolean {
-		if (this.#low) return false;
+	#drawerKept(width: number): boolean {
+		return readStoredFlag(this.#storage, HOME_DRAWER_STORAGE_KEY) ?? width >= HOME_DRAWER_DESKTOP_MIN_WIDTH;
+	}
+
+	#timelineKept(width: number): boolean {
 		return (
 			readStoredFlag(this.#storage, HOME_TIMELINE_STORAGE_KEY) ?? width >= HOME_TIMELINE_DESKTOP_MIN_WIDTH
 		);
 	}
 
-	/** The phone turned: the bar of time folds on a low screen, and is again as it was kept on the other. */
+	/** The phone turned: the drawer and the bar of time fold on a low screen, and are again as they were on the other. */
 	resize(width: number, height: number): void {
 		const low = isLowScreen(width, height);
 		if (low === this.#low) return;
 		this.#low = low;
-		const open = this.#timelineAt(width);
-		if (this.#beforePure) this.#beforePure.timelineOpen = open;
-		else this.timelineOpen = open;
+		// Under the pure map, what it gives back once left.
+		const at = this.#beforePure ?? this;
+		if (low) {
+			this.#upright = { drawerOpen: at.drawerOpen, timelineOpen: at.timelineOpen };
+			at.drawerOpen = false;
+			at.timelineOpen = false;
+			return;
+		}
+		at.drawerOpen = this.#upright?.drawerOpen ?? (this.#forced || this.#drawerKept(width));
+		at.timelineOpen = this.#upright?.timelineOpen ?? this.#timelineKept(width);
+		this.#upright = null;
 	}
 
 	#writeFlag(key: string, value: boolean): void {
@@ -155,6 +170,7 @@ export class HomeShellState {
 	openDrawer(persist = true): void {
 		if (this.pureMap) this.exitPureMap();
 		this.drawerOpen = true;
+		if (this.#low) this.timelineOpen = false;
 		if (persist) this.#writeFlag(HOME_DRAWER_STORAGE_KEY, true);
 	}
 
@@ -194,6 +210,7 @@ export class HomeShellState {
 	openTimeline(persist = true): void {
 		if (this.pureMap) this.exitPureMap();
 		this.timelineOpen = true;
+		if (this.#low) this.drawerOpen = false;
 		if (persist) this.#writeFlag(HOME_TIMELINE_STORAGE_KEY, true);
 	}
 

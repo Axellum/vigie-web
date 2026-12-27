@@ -352,10 +352,11 @@
 	/* A phone held sideways: a chip at the left of the folded bar of time, and, open, a column at the left of the map as on a wide screen. */
 	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
 		.context-drawer {
+			left: max(8px, env(safe-area-inset-left, 0px));
 			right: auto;
 			bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 			max-width: 45%;
-			max-height: calc(100dvh - 166px);
+			max-height: calc(100dvh - 166px - env(safe-area-inset-bottom, 0px));
 		}
 		.context-drawer.open {
 			width: 312px;
