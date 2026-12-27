@@ -266,6 +266,7 @@ class VigieRepository private constructor(
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L
     private val MARKS = Regex("""\p{Mn}+""")
+    private val SKI_AREA_OF = Regex("""^(domaine|station)( skiable| nordique| de ski)?( de la | de l['’]| du | des | de | d['’]| )""")
     private val WORD_2 = Regex("""\b2\b""")
     private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
     private val WORD_3 = Regex("""\b3\b""")
@@ -296,10 +297,16 @@ class VigieRepository private constructor(
       val leadTown =
         towns.firstOrNull()?.takeIf { town ->
           (town.population ?: 0L) >= MAJOR_TOWN_POP &&
-            (town.country == "FR" || topSki.none { it.country == "FR" && bare(it.name).startsWith(bare(town.name)) })
+            (town.country == "FR" || topSki.none { it.country == "FR" && named(it.name, town.name) })
         }
       if (leadTown == null) return topSki + towns
       return listOf(leadTown) + topSki + towns.drop(1)
+    }
+
+    /** Whether the ski area [area] has the name of the town [town]: « Domaine skiable Valberg », « Isola 2000 ». */
+    private fun named(area: String, town: String): Boolean {
+      val rest = SKI_AREA_OF.replaceFirst(bare(area), "")
+      return rest.startsWith(bare(town)) && rest.getOrNull(bare(town).length)?.isLetterOrDigit() != true
     }
 
     /** A name without its accents nor its capitals. */
