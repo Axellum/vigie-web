@@ -2297,9 +2297,9 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			}
 		);
 
-		it.each([true, false])(
-			'does not leave for a second device once it has ended (all read: %s)',
-			async (all) => {
+		describe('with a second device, refused by Firebase at first', () => {
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const seedTwo = async () => {
 				await seedAwake();
 				const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
 				await saveNativeDevice(sql, user, makeToken('second'));
@@ -2314,13 +2314,84 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 							: accepts(url, init)
 					)
 				);
-				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			};
+
+			it.each([true, false])('does not leave for it once it has ended (all read: %s)', async (all) => {
+				await seedTwo();
 				await run(h(0), [until(9, 'a')], all);
 				expect(titles).toHaveLength(1);
 				await run(h(0.05), [], all);
 				expect(titles).toHaveLength(1);
-			}
-		);
+			});
+
+			it.each([true, false])(
+				'still leaves for it once the next bulletin took over (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(0.02, 'a')], all);
+					expect(titles).toHaveLength(1);
+					// Read before the end of the first, which is past when Firebase is asked again.
+					await matchAndNotify(sql, {
+						now: () => h(0.005),
+						readServed: async () => ['FR'],
+						readAlerts: async () => ({
+							alerts: [{ ...until(9, 'b'), url: '/b' }],
+							complete: all,
+							unread: []
+						}),
+						dispatch: false
+					});
+					for (const x of [0.05, 0.1]) await run(h(x), [{ ...until(9, 'b'), url: '/b' }], all);
+					const [left] = await sql<{ url: string }[]>`select url from notification_deliveries`;
+					expect(left.url).toBe('/b'); // the page of the bulletin in force: that of the first answers 410
+					expect(titles).toHaveLength(2);
+				}
+			);
+
+			it('gets only the red one when the next bulletin is worse', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				for (const x of [0.05, 0.1, 0.2]) await run(h(x), [until(9, 'b', 'RED')]);
+				expect(titles).toHaveLength(3);
+			});
+
+			it('is told whatever happens elsewhere to a warning of the same kind', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				const elsewhere = { ...until(9, 'c', 'RED'), cc: 'IT' };
+				for (const x of [0.05, 0.1, 0.2]) await run(h(x), [until(9, 'b'), elsewhere]);
+				expect(titles).toHaveLength(2);
+			});
+
+			it('is not told once the bell was put on red', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				await sql`update zones set min_level = 'RED'`;
+				for (const x of [0.05, 0.1]) await run(h(x), [until(9, 'b')]);
+				expect(titles).toHaveLength(1);
+			});
+
+			it.each([true, false])(
+				'gets one message, not two, after a day without a run (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(5, 'a')], all);
+					for (const x of [34, 34.1]) await run(h(x), [until(46, 'b')], all);
+					expect(titles).toHaveLength(3);
+				}
+			);
+
+			it.each([true, false])(
+				'gets the next one once, as the first device does (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(5, 'a')], all);
+					await run(h(0.05), [], all);
+					for (const x of [0.1, 0.2, 0.3]) await run(h(x), [until(9, 'b')], all);
+					expect(titles).toHaveLength(3);
+				}
+			);
+		});
 
 		it.each([true, false])(
 			'is sent once when the next bulletin comes before Firebase is asked again for the one that ended (all read: %s)',
