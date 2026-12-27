@@ -104,7 +104,7 @@ internal object HomeTiles {
     return Tile(title(HomeBlock.Freezing), value, listOf(why?.substringBefore(", ")?.substringBefore(" entre ") ?: Lang.pick("au-dessus, il gèle", "freezing above"), NearbyBoard.shortName(a.name)))
   }
 
-  /** The danger of avalanches on the area, and the massif or how much higher it goes above; null without a bulletin in force. */
+  /** The danger of avalanches on the area, and the massif or how much higher it goes above; null without a danger given there. A bulletin past its validity is not for here ([AvalancheBulletin.inForce]). */
   fun avalanches(a: SkiArea, b: AvalancheBulletin?): Tile? {
     val level = b?.let { NearbyBoard.areaLevel(a, it) }?.takeIf { it in 1..5 } ?: return null
     return Tile(

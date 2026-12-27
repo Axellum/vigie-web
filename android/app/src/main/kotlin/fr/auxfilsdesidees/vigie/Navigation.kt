@@ -22,6 +22,7 @@ import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
+import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.PointGate
@@ -88,9 +89,11 @@ fun MainNavigation(
   val mapsResolver = remember { GoogleMapsResolver(siteUrl) }
 
   val viewModel: HomeViewModel = viewModel {
+    val places = AppData.places(context)
+    places.load().places.takeIf { it.isNotEmpty() }?.let { followed -> HomeLookStore.of(context).keepOnly(followed.map { it.key }) }
     HomeViewModel(
       AppData.repository(context, baseUrl, siteUrl),
-      AppData.places(context),
+      places,
       // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
       onChange = { WidgetRefresh.afterChange(context) },
       bellLink =
