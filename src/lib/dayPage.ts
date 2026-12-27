@@ -127,6 +127,39 @@ export function servedHours(w: PointWeather): Map<number, DayHour> {
 	return out;
 }
 
+/**
+ * The hours served with the one under way told as « Maintenant » on the home page: its temperature, wind and sky are those of
+ * `current`, read less than an hour ago, and not the forecast of that hour, so that « maintenant » is one figure everywhere. The rain
+ * and its chance stay those of the hour.
+ */
+export function withCurrent(
+	served: Map<number, DayHour>,
+	w: PointWeather,
+	now: number
+): Map<number, DayHour> {
+	const c = w.current;
+	const t = hourFloor(now, w.utcOffsetS ?? 0);
+	const hour = served.get(t);
+	if (!c || !hour || w.generated == null || Math.abs(now - w.generated) >= 3600) return served;
+	const wind = known(c.windKmh);
+	return new Map(served).set(t, {
+		...hour,
+		tempC: c.tempC ?? hour.tempC,
+		// A feeling, a gust and a direction go with their own temperature and wind.
+		feelsC: known(c.tempC) ? c.feelsLikeC : hour.feelsC,
+		windKmh: c.windKmh ?? hour.windKmh,
+		gustKmh: wind ? c.gustKmh : hour.gustKmh,
+		windDeg: wind ? c.windDeg : hour.windDeg,
+		code: c.code ?? hour.code
+	});
+}
+
+/**
+ * Whether the rain of an hour can be written beside its sky: no « sec » under « Pluie faible », when it rains now in an hour forecast
+ * dry. From 51 on, every WMO code is drizzle, rain, snow or a storm.
+ */
+export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < 0.05 && (h.code ?? 0) >= 51);
+
 /** The 24 hours from `start`: null for an hour the answer does not serve. */
 export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
