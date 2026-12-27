@@ -309,10 +309,13 @@
 			illisible par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème
 			clair ou sombre est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur
 			la page « Autour de moi »&nbsp;: ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux
-			», à les ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pendant
-			une connexion avec Google, un troisième cookie, <code>vigie-google</code>, garde 10 minutes de quoi
-			vérifier le retour de Google&nbsp;; il est effacé au retour. Sur un écran que vous reliez à votre page,
-			un quatrième, <code>vigie-tv-pair</code>, garde 15 minutes au plus de quoi reconnaître le code affiché.
+			», à les ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pour un
+			lieu que vous suivez, le navigateur, ou l'appli, garde aussi, une dizaine de jours, la température
+			annoncée pour le lendemain (à environ 5 km près), pour la comparer à la mesure&nbsp;: elle n'est pas
+			envoyée au site non plus. Pendant une connexion avec Google, un troisième cookie,
+			<code>vigie-google</code>, garde 10 minutes de quoi vérifier le retour de Google&nbsp;; il est effacé au
+			retour. Sur un écran que vous reliez à votre page, un quatrième, <code>vigie-tv-pair</code>, garde 15
+			minutes au plus de quoi reconnaître le code affiché.
 		</p>
 		<h2>Vos droits</h2>
 		<p>
@@ -614,7 +617,9 @@
 			scripts) and <code>vigie-lang</code> (the language you chose, one year). The light or dark theme is kept
 			in your browser, not on the site, and so are the places you follow without an account on the "Near me"
 			page: they are not sent to the site (unless you ask, on "My places", to add them to your account), and
-			clearing the site's data in the browser clears them. During a sign-in with Google, a third cookie,
+			clearing the site's data in the browser clears them. For a place you follow, the browser, or the app,
+			also keeps, for some ten days, the temperature announced for the next day (to about 5 km), to set it
+			against the measure: it is not sent to the site either. During a sign-in with Google, a third cookie,
 			<code>vigie-google</code>, keeps for 10 minutes what checks Google's answer; it is erased on the way
 			back. On a screen you pair with your page, a fourth, <code>vigie-tv-pair</code>, keeps for 15 minutes at
 			most what recognises the code shown.

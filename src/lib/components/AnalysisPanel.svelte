@@ -2,9 +2,21 @@
 	// « Analyse »: one drawing by question, and few figures. Today against yesterday (two calculations of the same models), the day
 	// against the normals and records of the month, the rain a station near the place measured on the last ten days. What is not
 	// known is not drawn; where no station can answer for the place, that is said. The rules are in $lib/analysis.
-	import { recentRain, season, shareKey, twoDays, twoDaysKey, type ClimateRecent } from '#lib/analysis.js';
+	import {
+		NOT_YET,
+		recentRain,
+		RIGHT_C,
+		season,
+		shareKey,
+		twoDays,
+		twoDaysKey,
+		wasRight,
+		WEEK_DAYS,
+		type ClimateRecent
+	} from '#lib/analysis.js';
+	import { announcedAt } from '#lib/forecastKept.js';
 	import { gaugeAt, monthOf, stationName } from '#lib/climate.js';
-	import { calendarDay, number } from '#lib/format.js';
+	import { calendarDay, number, shortWeekday } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
@@ -128,6 +140,37 @@
 			: null
 	);
 	const rain = $derived(typeof answer === 'string' ? null : answer);
+	// --- what was announced the day before, against the measure of that same station
+	const judged = $derived(
+		read?.status === 'ok' && read.value && s.w && s.cell
+			? wasRight(
+					read.value,
+					s.fine,
+					s.w.elevationM == null ? null : announcedAt(s.cell, s.w.elevationM),
+					s.w,
+					s.now
+				)
+			: null
+	);
+	const week = $derived.by(() => {
+		if (!judged || typeof judged === 'string') return null;
+		const known = judged.days.flatMap((d) => (d.right == null ? [] : [d.announcedC!, d.measuredC!]));
+		const middle = (Math.min(...known) + Math.max(...known)) / 2;
+		// Six degrees high at least: two degrees never look like a gulf.
+		const half = Math.max(3, Math.max(...known) - middle);
+		const y = (c: number) => r1(33 + ((middle - c) / half) * 23);
+		return {
+			...judged,
+			days: judged.days.map((d, i) => ({
+				...d,
+				x: r1(((i + 0.5) * W) / WEEK_DAYS),
+				name: shortWeekday(lang, new Date(`${d.date}T12:00:00Z`), 'UTC'),
+				announced: d.right == null ? null : y(d.announcedC!),
+				measured: d.right == null ? null : y(d.measuredC!)
+			}))
+		};
+	});
+	const near = $derived(f.degApart(RIGHT_C));
 	const place = (name: string) => stationName(name).replace(/ \(\w+\)$/, '');
 	const most = $derived(rain ? Math.max(...rain.days.map((d) => d.rainMm ?? 0), 5) : 0);
 	const mm = $derived(rain ? f.unit(rain.totalMm, 'mm', rain.totalMm < 10 ? 1 : 0) : '');
@@ -164,6 +207,73 @@
 				><input type="checkbox" bind:checked={yesterdayLine.on} />
 				<span>{tr('an.onHome')} <small>{tr('an.onHomeWhen')}</small></span></label
 			>
+		</section>
+	{/if}
+
+	{#if s.climateCovered && read}
+		<section class="tile" aria-labelledby="{id}-right" data-testid="analysis-right">
+			<h4 id="{id}-right">{tr('an.wasRight')}</h4>
+			{#if week}
+				<p class="said">
+					{week.known === WEEK_DAYS && week.right > 1
+						? tr('an.rightWeek', { n: week.right })
+						: tr('an.rightSoFar', { n: week.right, known: week.known })}
+				</p>
+				<svg
+					viewBox="0 0 {W} 118"
+					role="img"
+					aria-label={tr('an.rightDrawn', {
+						from: calendarDay(lang, week.days[0].date, true),
+						to: calendarDay(lang, week.days[WEEK_DAYS - 1].date, true),
+						right: week.right,
+						wrong: week.known - week.right,
+						missing: WEEK_DAYS - week.known,
+						n: near
+					})}
+				>
+					{#each week.days as d (d.date)}
+						{#if d.announced != null && d.measured != null}
+							<path class="day" d="M{d.x} 2V64" />
+							<path class="gap" d="M{d.x} {d.announced}V{d.measured}" />
+							<circle cx={d.x} cy={d.measured} r="5.5" fill={P.orange} />
+							<circle
+								class="hoop"
+								cx={d.x}
+								cy={d.announced}
+								r={Math.abs(d.announced - d.measured) < 2 ? 9 : 5.5}
+							/>
+							<g class={d.right ? 'mark' : 'mark off'} transform="translate({d.x} 84)">
+								<circle r="9" />
+								<path d={d.right ? 'M-4 0.5l2.8 3L4.2-3' : 'M-3.2-3.2l6.4 6.4M3.2-3.2l-6.4 6.4'} />
+							</g>
+						{:else}
+							<text class="tick" x={d.x} y="88">?</text>
+						{/if}
+						<text class="tick" x={d.x} y="112">{d.name}</text>
+					{/each}
+				</svg>
+				<p class="legend">
+					<span><i class="hoop"></i>{tr('an.announced')}</span>
+					<span><i style:background={P.orange}></i>{tr('an.measured')}</span>
+				</p>
+				<p class="foot">
+					{tr('an.rightNote', { n: near, name: place(week.station.name), km: f.km(week.station.distanceKm) })}
+					{#if week.known < WEEK_DAYS}{tr('an.rightMissing')}{/if}
+				</p>
+			{:else if typeof judged === 'string'}
+				<div class="none">
+					<span class="ring" aria-hidden="true">?</span>
+					<p>
+						<b>{tr(NOT_YET.includes(judged) ? 'an.notYet' : 'an.noAnswer')}</b><span class="foot"
+							>{tr(judged)}</span
+						>
+					</p>
+				</div>
+			{:else if read.status === 'loading' || (read.status === 'ok' && s.weather?.status === 'loading')}
+				<p class="foot">{tr('an.loading')}</p>
+			{:else}
+				<p class="foot">{tr('an.rightFailed')}</p>
+			{/if}
 		</section>
 	{/if}
 
@@ -383,6 +493,46 @@
 	.frame {
 		fill: none;
 		stroke-width: 3.5;
+	}
+	.day {
+		stroke: var(--line);
+		stroke-width: 1.5;
+	}
+	.gap {
+		stroke: var(--muted);
+		stroke-width: 2.5;
+	}
+	circle.hoop {
+		fill: none;
+		stroke: var(--ink);
+		stroke-width: 2.5;
+	}
+	.mark {
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.mark.off {
+		stroke: var(--muted);
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 18px;
+		font-size: 13.5px;
+		color: var(--muted);
+	}
+	.legend i {
+		display: inline-block;
+		width: 11px;
+		height: 11px;
+		margin-right: 7px;
+		border-radius: 50%;
+	}
+	i.hoop {
+		border: 2.5px solid var(--ink);
 	}
 	.glass {
 		fill: none;
