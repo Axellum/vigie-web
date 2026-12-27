@@ -1,8 +1,27 @@
 // A page left open keeps the code it was loaded with: a tab, or the installed app, brought back hours after a new version went online
 // still showed the old site. SvelteKit sees that version (it asks `/_app/version.json` when the page comes back on screen, and every
-// hour), and does nothing with it on a page nobody leaves. The page then renews itself, at a moment nobody is using it, and the next
-// page asked is the new version's (src/routes/+layout.svelte). What is written or drawn is never lost (`inUse`).
+// hour), and does nothing with it on a page nobody leaves. The page then renews itself, at a moment nobody is using it, and a link
+// followed brings the new version (src/routes/+layout.svelte). What is written or drawn is never lost (`inUse`).
 // Pure functions apart from `inUse` and the view kept for the reload, for the tests.
+
+/** What the site's router says of a move, as far as it matters here. */
+export interface Move {
+	type: string;
+	willUnload: boolean;
+	from: { url: URL } | null;
+	to: { url: URL | null } | null;
+}
+
+/**
+ * The address to load whole, with the code of the new version, instead of having it drawn by the old one: that of a link to another
+ * page. Null for all the rest, left to the router: the answer of a form (loaded again, it would be lost: the code of a sign-in, the
+ * recovery codes just made), a move the page makes itself (its settings, its bubbles) and the back button (its scroll). Those keep
+ * the old code until a link is followed or the page renews itself.
+ */
+export function nextPage({ type, willUnload, from, to }: Move): string | null {
+	if (type !== 'link' || willUnload || !to?.url || from?.url.pathname === to.url.pathname) return null;
+	return to.url.href;
+}
 
 /** Away this long, the page can be another when it comes back. */
 export const AWAY_MS = 15 * 60_000;
@@ -20,7 +39,7 @@ export interface Presence {
 	hiddenAt: number | null;
 	/** How long it was away before it came back; Infinity for a page just opened. */
 	awayMs: number;
-	/** The last touch, key or scroll; null: none since it is on screen. */
+	/** The last touch, key or scroll, and the last move of the mouse once settled in (`moved`); null: none since it is on screen. */
 	touchedAt: number | null;
 	/** When this tab last renewed itself; null: never. */
 	renewedAt: number | null;
@@ -32,6 +51,14 @@ export function mayRenew(p: Presence, now: number): boolean {
 	if (p.shownAt === null) return p.hiddenAt !== null && now - p.hiddenAt >= AWAY_MS;
 	if (p.touchedAt === null && p.awayMs >= AWAY_MS && now - p.shownAt <= ARRIVED_MS) return true;
 	return now - Math.max(p.shownAt, p.touchedAt ?? 0) >= IDLE_MS;
+}
+
+/**
+ * The mouse moved over the page: someone is there. Not in the first seconds, when it is only on its way from the tab to the page: that
+ * would keep the old version at the very moment it can be renewed.
+ */
+export function moved(p: Presence, now: number): number | null {
+	return p.touchedAt === null && p.shownAt !== null && now - p.shownAt <= ARRIVED_MS ? null : now;
 }
 
 /** The pages of an account and of its forms: never renewed by themselves. */
@@ -49,11 +76,18 @@ const WRITTEN = new Set([
 	'file'
 ]);
 
-/** Something here would be lost by a reload: a form, a field with something in it, a dialog, or what a page marks (`data-in-use`). */
-export function inUse(doc: Document, path: string): boolean {
-	if (KEPT_PAGES.test(path) || doc.querySelector('dialog[open], [data-in-use]')) return true;
-	return [...doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].some(
-		(field) => (field.tagName === 'TEXTAREA' || WRITTEN.has(field.type)) && field.value !== ''
+/** A field, as far as it matters here. */
+export type Field = Pick<HTMLInputElement, 'tagName' | 'type' | 'value' | 'isConnected'>;
+
+/**
+ * Something here would be lost by a reload: a form of the account, a dialog, what a page marks (`data-in-use`), or a field the visitor
+ * wrote in (`written`: a field the page filled by itself, the range of wind of a kite, is no one's work).
+ */
+export function inUse(doc: Document, path: string, written: Iterable<Field>): boolean {
+	if (KEPT_PAGES.test(path) || doc.querySelector('dialog[open], [role="dialog"], [data-in-use]')) return true;
+	return [...written].some(
+		(field) =>
+			field.isConnected && (field.tagName === 'TEXTAREA' || WRITTEN.has(field.type)) && field.value !== ''
 	);
 }
 

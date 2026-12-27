@@ -195,6 +195,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
   before, so that a page left open (the widget of the Windows app) neither keeps the old worker nor breaks.
+  Such a page keeps the code it was loaded with, though: once a new version is known (`/_app/version.json`), the page of a
+  link followed is loaded whole, and a page nobody is using renews itself, hidden for a quarter of an hour, just back
+  after that, or untouched on screen for half an hour (`src/lib/freshVersion.ts`, `+layout.svelte`). Never on the pages
+  of an account, nor with a dialog open, something written, a route drawn or a point held; the home map looks where it
+  looked. A new thing a reload would lose has `data-in-use` while it is there.
 - **Identifiers.** A hazard keeps the API's feature id. A warning's id is the identifier of the official
   message plus its area's first code: one CAP message often covers several areas, which the API returns as
   one warning each.

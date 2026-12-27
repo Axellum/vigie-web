@@ -15,8 +15,11 @@
 	import { translator } from '#lib/i18n.js';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import {
+		type Field,
 		inUse,
 		mayRenew,
+		moved,
+		nextPage,
 		noteRenewal,
 		RENEW_EVENT,
 		renewedAt,
@@ -53,15 +56,13 @@
 	};
 	$effect(readOnline);
 
-	// A new version of the site is online: the next page is asked of the server, which gives it with its own code, and not drawn by the
-	// code this one was loaded with. A move inside a page (its fragment, a shallow address) leaves it as it is.
-	beforeNavigate(({ from, to, type, shallow, willUnload, cancel }) => {
-		if (!updated.current || willUnload || shallow || !to?.url) return;
-		if (from?.url.pathname === to.url.pathname && from.url.search === to.url.search) return;
-		// The back and forward buttons: the address is already that of the page wanted.
-		if (type === 'popstate') return location.reload();
-		cancel();
-		location.href = to.url.href;
+	// A new version of the site is online: the page of a link is asked of the server, which gives it with its own code, and not drawn by
+	// the code this one was loaded with.
+	beforeNavigate((move) => {
+		const href = updated.current ? nextPage(move) : null;
+		if (href === null) return;
+		move.cancel();
+		location.href = href;
 	});
 
 	// A page nobody leaves renews itself, when nobody is using it (src/lib/freshVersion.ts).
@@ -74,13 +75,14 @@
 			renewedAt: null
 		};
 		let renewing = false;
+		const written = new Set<Field>();
 		const renew = async () => {
 			const store = tabStore();
 			// Without a storage nothing would stop a second reload: the next page has the new version.
 			if (renewing || !updated.current || !store) return;
 			try {
 				presence.renewedAt = renewedAt(store);
-				const may = () => mayRenew(presence, Date.now()) && !inUse(document, location.pathname);
+				const may = () => mayRenew(presence, Date.now()) && !inUse(document, location.pathname, written);
 				if (!may()) return;
 				renewing = true;
 				// The site answers: a reload during a cut would leave the visitor with nothing.
@@ -110,15 +112,29 @@
 			void updated.check().then(renew, () => {});
 		};
 		const onTouch = () => (presence.touchedAt = Date.now());
+		const onMove = () => (presence.touchedAt = moved(presence, Date.now()));
+		const onInput = (event: Event) => {
+			for (const field of written) if (!field.isConnected) written.delete(field);
+			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+				written.add(event.target);
+		};
 		const touches = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
 		for (const name of touches) addEventListener(name, onTouch, { capture: true, passive: true });
+		addEventListener('pointermove', onMove, { capture: true, passive: true });
+		addEventListener('input', onInput, { capture: true });
 		document.addEventListener('visibilitychange', onVisibility);
 		// A page just opened can be an old one too, kept by the browser: asked once it is quiet, then every minute if it was so.
 		const first = setTimeout(() => void updated.check().then(renew, () => {}), 1500);
-		const timer = setInterval(renew, 60_000);
+		const timer = setInterval(() => {
+			// The radar or the wind playing on screen is being watched, without a touch.
+			if (!document.hidden && document.querySelector('[data-playing]')) onTouch();
+			void renew();
+		}, 60_000);
 		return () => {
 			clearTimeout(first);
 			clearInterval(timer);
+			removeEventListener('pointermove', onMove, { capture: true });
+			removeEventListener('input', onInput, { capture: true });
 			document.removeEventListener('visibilitychange', onVisibility);
 			for (const name of touches) removeEventListener(name, onTouch, { capture: true });
 		};

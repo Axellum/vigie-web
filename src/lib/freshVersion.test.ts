@@ -7,6 +7,8 @@ import {
 	inUse,
 	keepView,
 	mayRenew,
+	moved,
+	nextPage,
 	noteRenewal,
 	renewedAt,
 	takeView,
@@ -29,6 +31,13 @@ describe('a page of an old version renews itself when nobody is using it', () =>
 		expect(mayRenew(back, T + 500)).toBe(true);
 		expect(mayRenew({ ...back, touchedAt: T + 300 }, T + 500)).toBe(false);
 		expect(mayRenew(back, T + ARRIVED_MS + 1)).toBe(false);
+	});
+
+	it('the mouse on its way from the tab to the page does not count, over the page it does', () => {
+		const back = shown({ awayMs: AWAY_MS });
+		expect(moved(back, T + 400)).toBeNull();
+		expect(moved(back, T + ARRIVED_MS + 1)).toBe(T + ARRIVED_MS + 1);
+		expect(moved({ ...back, touchedAt: T + 300 }, T + 400)).toBe(T + 400);
 	});
 
 	it('not after a look at another tab', () => {
@@ -60,26 +69,51 @@ describe('a page of an old version renews itself when nobody is using it', () =>
 });
 
 describe('what a reload would lose', () => {
-	const page = (fields: { tagName: string; type: string; value: string }[], marked = false) =>
-		({
-			querySelector: () => (marked ? {} : null),
-			querySelectorAll: () => fields
-		}) as unknown as Document;
-	const field = (value: string, type = 'text') => ({ tagName: 'INPUT', type, value });
+	const page = (marked = false) => ({ querySelector: () => (marked ? {} : null) }) as unknown as Document;
+	const field = (value: string, type = 'text', isConnected = true) => ({
+		tagName: 'INPUT',
+		type,
+		value,
+		isConnected
+	});
 
 	it('the pages of the account, a dialog or what a page marks, a field with something in it', () => {
 		for (const path of ['/account', '/account/zones', '/me', '/login', '/join/abc', '/recover'])
-			expect(inUse(page([]), path)).toBe(true);
-		expect(inUse(page([], true), '/')).toBe(true);
-		expect(inUse(page([field('Biar')]), '/')).toBe(true);
-		expect(inUse(page([{ tagName: 'TEXTAREA', type: 'textarea', value: 'a' }]), '/')).toBe(true);
+			expect(inUse(page(), path, [])).toBe(true);
+		expect(inUse(page(true), '/', [])).toBe(true);
+		expect(inUse(page(), '/', [field('Biar')])).toBe(true);
+		expect(inUse(page(), '/', [{ ...field('a', 'textarea'), tagName: 'TEXTAREA' }])).toBe(true);
 	});
 
 	it('not an empty field, a box ticked or the ruler of time, nor a page whose name only starts alike', () => {
 		const fields = [field(''), field('on', 'checkbox'), field('12', 'range')];
-		expect(inUse(page(fields), '/')).toBe(false);
-		expect(inUse(page([]), '/mer')).toBe(false);
-		expect(inUse(page([]), '/mentions')).toBe(false);
+		expect(inUse(page(), '/', fields)).toBe(false);
+		expect(inUse(page(), '/mer', [])).toBe(false);
+		expect(inUse(page(), '/mentions', [])).toBe(false);
+	});
+
+	it('not a field that is gone with its page', () => {
+		expect(inUse(page(), '/', [field('Biar', 'text', false)])).toBe(false);
+	});
+});
+
+describe('the page asked once a new version is known', () => {
+	const url = (path: string) => ({ url: new URL(path, 'https://vigie.example') });
+	const move = (type: string, from: string, to: string, willUnload = false) =>
+		nextPage({ type, willUnload, from: url(from), to: url(to) });
+
+	it('is loaded whole when a link leads to another page', () => {
+		expect(move('link', '/sea', '/about?lang=fr#who')).toBe('https://vigie.example/about?lang=fr#who');
+	});
+
+	it('is left to the router: the answer of a form, a move of the page itself, the back button, a link in the page', () => {
+		// The form of the code sent by e-mail answers at /login, which is not the address with its language.
+		expect(move('form', '/login?lang=fr', '/login')).toBeNull();
+		expect(move('goto', '/sea', '/sea/surf')).toBeNull();
+		expect(move('popstate', '/about', '/sea')).toBeNull();
+		expect(move('link', '/sea', '/sea?min=12')).toBeNull();
+		expect(move('link', '/sea', '/about', true)).toBeNull();
+		expect(nextPage({ type: 'link', willUnload: false, from: url('/sea'), to: null })).toBeNull();
 	});
 });
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 
 // A tab left open when a new version of the site goes online (src/lib/freshVersion.ts, +layout.svelte): it takes the new version at
-// the next page, or renews itself when nobody is using it, never under the visitor's hands. The new version is a test one: only the
+// the next link, or renews itself when nobody is using it, never under the visitor's hands. The new version is a test one: only the
 // address SvelteKit asks (`/_app/version.json`) says another, so a page that renewed itself finds the same "old" code again.
 
 test.use({ serviceWorkers: 'block' });
@@ -19,6 +19,17 @@ async function openThenDeploy(page: Page, path: string) {
 	await mark(page);
 	await page.route('**/_app/version.json', (route) => route.fulfill({ json: { version: 'next' } }));
 }
+
+/** The page is told of the version online, as when its window has the focus again. */
+async function learn(page: Page) {
+	const known = page.waitForResponse((r) => r.url().endsWith('/_app/version.json'));
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await known;
+	// Read by the page after it came.
+	await page.waitForTimeout(300);
+}
+const follow = (page: Page, start: string) =>
+	page.evaluate((s) => document.querySelector<HTMLAnchorElement>(`a[href^="${s}"]`)!.click(), start);
 
 /** The page hidden, `minutes` going by, then on screen again. */
 async function awayFor(page: Page, minutes: number) {
@@ -40,18 +51,41 @@ async function awayFor(page: Page, minutes: number) {
 	}, minutes * 60_000);
 }
 
-test('the next page has the new version, and the back button works as before', async ({ page }) => {
+test('a link brings the new version, the back button works as before', async ({ page }) => {
 	await openThenDeploy(page, '/sources?lang=fr');
-	const known = page.waitForResponse((r) => r.url().endsWith('/_app/version.json'));
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await known;
-	expect(await same(page)).toBe(true); // knowing it changes nothing on screen
-	await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="/about"]')!.click());
+	// Before the page knows, a link is drawn by the page itself.
+	await follow(page, '/about');
 	await expect(page).toHaveURL(/\/about/);
-	await expect.poll(() => same(page)).toBe(false);
+	expect(await same(page)).toBe(true);
+	await learn(page);
+	expect(await same(page)).toBe(true); // knowing it changes nothing on screen
 	await page.goBack();
 	await expect(page).toHaveURL(/\/sources/);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	expect(await same(page)).toBe(true);
+
+	await follow(page, '/about');
+	await expect(page).toHaveURL(/\/about/);
+	await expect.poll(() => same(page).catch(() => true)).toBe(false);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/sources/);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('the answer of a form is shown, not lost by the new version', async ({ page }, info) => {
+	// With the language in the address, the form answers at another address than the one shown.
+	await openThenDeploy(page, '/login?lang=fr');
+	await learn(page);
+	await page.getByLabel('Adresse e-mail').fill(`version-${info.project.name}-${info.retry}@exemple.fr`);
+	await page.getByRole('button', { name: 'Recevoir un code' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Votre code' })).toBeVisible();
+	expect(await same(page)).toBe(true);
+});
+
+test('a page whose fields are filled by the site renews itself too', async ({ page }) => {
+	await openThenDeploy(page, '/sea/kite?lang=fr');
+	await awayFor(page, 20);
+	await expect.poll(() => same(page).catch(() => true), { timeout: 15_000 }).toBe(false);
 });
 
 test('back after a long absence, the map renews itself once and looks where it looked', async ({ page }) => {

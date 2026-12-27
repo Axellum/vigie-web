@@ -2461,7 +2461,12 @@
 >
 	<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>
 	<!-- A route being drawn is kept nowhere: the page does not renew itself meanwhile. -->
-	<div class="mapwrap" data-in-use={routeOn || held ? '' : undefined} bind:this={mapwrap}>
+	<div
+		class="mapwrap"
+		data-in-use={routeOn || held ? '' : undefined}
+		data-playing={moment.playing ? '' : undefined}
+		bind:this={mapwrap}
+	>
 		<MapView
 			bind:this={mapView}
 			{lang}
