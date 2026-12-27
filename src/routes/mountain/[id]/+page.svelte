@@ -727,7 +727,7 @@
 	}
 	.band-lab.above {
 		transform: translateY(calc(-100% - 4px));
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.band-lab.above.sev-GREEN {
 		color: color-mix(in srgb, var(--sev-green) 70%, var(--text));
@@ -781,7 +781,7 @@
 		width: 40px;
 		height: 40px;
 		border-radius: 8px;
-		color: #fff;
+		color: var(--on-orange);
 		background: var(--sev-orange);
 	}
 	.level.sev-GREEN b {
@@ -793,16 +793,17 @@
 		color: #222;
 	}
 	.level.sev-RED b {
+		color: #fff;
 		background: var(--sev-red);
 	}
 	.warn {
 		margin: 8px 0 0;
 		font-size: 14px;
 		font-weight: 600;
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.tag.expired {
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 		border-color: currentColor;
 	}
 	.band,
