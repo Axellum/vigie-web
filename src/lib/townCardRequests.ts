@@ -4,7 +4,7 @@
 // ($lib/earlyFetch), and the card takes the answers.
 import { askEarly } from './earlyFetch';
 import { snapToGrid } from './near';
-import { spotSitesUrl, spotTideAt } from './sea/spotRequests';
+import { nodeTideAt, spotSitesUrl } from './sea/spotRequests';
 import { nearSurfSpots } from './surf';
 import { tideUrl } from './tideAt.svelte';
 import { showsFrenchCoefficient } from './tides';
@@ -26,7 +26,7 @@ export function warmTownCard(
 	askEarly(townCardUrl(at));
 	if (nearSurfSpots(at)) askEarly(SURF_URL);
 	if (at.kind === 'beach') {
-		if (bySea && showsFrenchCoefficient(at.lat, at.lon)) askEarly(tideUrl(spotTideAt(at)));
+		if (bySea && showsFrenchCoefficient(at.lat, at.lon)) askEarly(tideUrl(nodeTideAt(at)));
 		askEarly(spotSitesUrl(at));
 	}
 }
