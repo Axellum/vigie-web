@@ -1,0 +1,83 @@
+{
+ "places": [
+  {
+   "name": "London",
+   "nameFr": "Londres",
+   "region": "England",
+   "regionFr": "Angleterre",
+   "cc": "GB",
+   "lat": 51.5085,
+   "lon": -0.1257,
+   "population": 8961989
+  },
+  {
+   "name": "Londres",
+   "region": "Catamarca",
+   "cc": "AR",
+   "lat": -27.7126,
+   "lon": -67.1355,
+   "population": 3004
+  },
+  {
+   "name": "Saint-Martin-de-Londres",
+   "region": "Occitanie",
+   "cc": "FR",
+   "lat": 43.7913,
+   "lon": 3.7312,
+   "population": 2121
+  },
+  {
+   "name": "Nueva Londres",
+   "region": "Caaguazú Department",
+   "cc": "PY",
+   "lat": -25.404,
+   "lon": -56.5494,
+   "population": 812
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Londres",
+   "commune": "Puymiclan",
+   "region": "Lot-et-Garonne",
+   "cc": "FR",
+   "lat": 44.5081,
+   "lon": 0.2837,
+   "population": null
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Londres",
+   "commune": "Péguilhan",
+   "region": "Haute-Garonne",
+   "cc": "FR",
+   "lat": 43.3411,
+   "lon": 0.7059,
+   "population": null
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Londres",
+   "commune": "Colognac",
+   "region": "Gard",
+   "cc": "FR",
+   "lat": 44.0292,
+   "lon": 3.8474,
+   "population": null
+  },
+  {
+   "source": "ign",
+   "kind": "locality",
+   "name": "Londres Vihan",
+   "commune": "Saint-Thois",
+   "region": "Finistère",
+   "cc": "FR",
+   "lat": 48.1465,
+   "lon": -3.8945,
+   "population": null
+  }
+ ],
+ "attribution": "Places: GeoNames (https://www.geonames.org/), CC BY 4.0; Localities: IGN, Géoplateforme (data.geopf.fr), Licence Ouverte 2.0"
+}

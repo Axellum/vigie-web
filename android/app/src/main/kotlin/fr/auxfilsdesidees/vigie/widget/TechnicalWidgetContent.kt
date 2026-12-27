@@ -63,7 +63,8 @@ internal fun TechnicalAdaptiveBody(
     paddingH = padH,
     // On one row the content goes up by 3 dp: under it, when the data was read.
     paddingV = if (tier == WidgetLayout.HeightTier.OneRow) padV - 3.dp else padV,
-    paddingBottom = if (tier == WidgetLayout.HeightTier.OneRow) padV + 3.dp else padV,
+    // Taller, it is the margin that grows: the words stood on the edge.
+    paddingBottom = padV + 3.dp,
     wholeClick = fallbackClick,
     view = (content as? Content.Ready)?.view,
   ) {
@@ -79,7 +80,7 @@ internal fun TechnicalAdaptiveBody(
           forecast = forecast,
           preferFullCard = preferFullCard,
           roomW = (size.width.value - padH.value * 2).coerceAtLeast(140f),
-          roomH = (size.height.value - padV.value * 2).coerceAtLeast(48f),
+          roomH = (size.height.value - padV.value * 2 - (if (tier == WidgetLayout.HeightTier.OneRow) 0f else 3f)).coerceAtLeast(48f),
           pictures = pictures,
         )
     }
@@ -163,6 +164,19 @@ private fun TechnicalAdaptiveReady(
       }
     }
 
+  // The first title of the strips, not alone at the foot: the frise fills the height by itself.
+  val lead =
+    remember(view, roomW, roomH, fold, useFriseHero, showFacts, seasonFirst, rainBlock, seasonBlock, rowBlock) {
+      if (useFriseHero) 0f
+      else {
+        val (now, facts) = BoardArt.nowHeights(view, roomW)
+        val rain = rainBlock?.let { it.heightDp + BLOCK_GAP } ?: 0f
+        val season = seasonBlock?.takeIf { seasonFirst }?.let { it.heightDp + SEASON_GAP } ?: 0f
+        val row = rowBlock?.let { it.heightDp + WidgetLayout.ROW_GAP } ?: 0f
+        WidgetLayout.underFold(roomH - now - (if (showFacts) facts else 0f) - rain - season - row)
+      }
+    }
+
   LazyColumn(GlanceModifier.fillMaxSize()) {
     if (useFriseHero) {
       // 1-row (both widgets), or a Frise too low for a card with its forecast: crisp full-bleed frise filling 100% of the initial viewport.
@@ -231,7 +245,7 @@ private fun TechnicalAdaptiveReady(
     if (daysFirst) {
       if (dayBlocks.isNotEmpty()) {
         item(itemId = 30L) {
-          TechnicalSectionHeader(context.getString(R.string.widget_page_days), colors)
+          TechnicalSectionHeader(context.getString(R.string.widget_page_days), colors, lead)
         }
         itemsIndexed(dayBlocks, itemId = { i, _ -> 200L + i }) { _, block ->
           TechnicalStripBlock(block, colors, WidgetIntents.placeIntent(context, ready.key))
@@ -248,7 +262,7 @@ private fun TechnicalAdaptiveReady(
     } else {
       if (hourBlocks.isNotEmpty()) {
         item(itemId = 40L) {
-          TechnicalSectionHeader(context.getString(R.string.widget_page_hours), colors)
+          TechnicalSectionHeader(context.getString(R.string.widget_page_hours), colors, lead)
         }
         itemsIndexed(hourBlocks, itemId = { i, _ -> 100L + i }) { _, block ->
           TechnicalStripBlock(block, colors, WidgetIntents.hoursIntent(context, ready.key))
@@ -306,11 +320,11 @@ private const val SEASON_GAP = 7f
 private const val STRIP_WORDS = 42f
 
 @Composable
-private fun TechnicalSectionHeader(title: String, colors: WidgetColors) {
+private fun TechnicalSectionHeader(title: String, colors: WidgetColors, lead: Float = 0f) {
   Text(
     title,
     style = TextStyle(color = ColorProvider(colors.textMuted), fontSize = 10.sp, fontWeight = FontWeight.Bold),
-    modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp, bottom = 3.dp),
+    modifier = GlanceModifier.fillMaxWidth().padding(top = (8f + lead).dp, bottom = 3.dp),
     maxLines = 1,
   )
 }
