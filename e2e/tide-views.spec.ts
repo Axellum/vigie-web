@@ -148,7 +148,7 @@ test('the other layers but the towns leave the sea to the tides, and come back w
 	await openTides(page);
 	await expect.poll(() => drawn(page, 'tide-field'), { timeout: 15_000 }).toBe(true);
 	const towns = page.locator('.vigie-town');
-	const spots = page.locator('.vigie-pin');
+	const spots = page.locator('.vigie-spot');
 	await expect(spots).toHaveCount(0);
 	// The towns stay, and none is over the label of a port.
 	await expect(towns.first()).toBeAttached({ timeout: 15_000 });

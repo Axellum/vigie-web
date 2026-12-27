@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from './test';
 import { closeLayers, expandTimeline, jumpView, openLayers } from './layers';
 
-// The beaches as a layer of the home map's weather family: the pins of the spots of the sea among the pills of the towns, the dots
-// of the spots one per zone (never two that touch), and the sea family that no longer takes the weather away. The verdicts come from
+// The beaches as a layer of the home map's weather family: the pills of the beaches of the sea among those of the towns, a few of
+// them from afar, each with its name (never two that touch), and the sea family that no longer takes the weather away. The verdicts come from
 // the recordings of e2e/fixtures; only Hossegor has a forecast in the stand-in of the API.
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const surf = JSON.parse(
@@ -29,18 +29,6 @@ const jump = (page: Page, lon: number, lat: number, zoom: number) =>
 		[lon, lat, zoom]
 	);
 
-/** The dots drawn by the map, in pixels, and the radius they have at this zoom. */
-const drawnDots = (page: Page) =>
-	page.evaluate(() => {
-		const m = (window as unknown as { vigieMap: VigieMap }).vigieMap;
-		const seen = new Map<string, [number, number]>();
-		for (const f of m.queryRenderedFeatures({ layers: ['spot-dot'] })) {
-			const p = m.project(f.geometry.coordinates);
-			seen.set(`${f.geometry.coordinates}`, [p.x, p.y]);
-		}
-		return { dots: [...seen.values()], zoom: m.getZoom() };
-	});
-
 const pills = (page: Page) => page.getByTestId('town-pill');
 const pins = (page: Page) => page.getByTestId('sea-pin');
 
@@ -62,7 +50,7 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	await closeLayers(page);
 
 	// Close to Hossegor: its pin, and the towns of the weather layer still there with the ruler of time under the map.
-	await jump(page, hossegor.lon, hossegor.lat, 11);
+	await jump(page, hossegor.lon, hossegor.lat, 12.5);
 	const pin = page.locator(`[data-testid="sea-pin"][data-spot="${HOSSEGOR}"]`);
 	await expect(pin).toBeVisible({ timeout: 20_000 });
 	await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
@@ -93,7 +81,7 @@ test('ticking the beaches in the weather family puts the pins of the spots among
 	// Still ticked on the next visit; unticked: no pin.
 	await page.reload();
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
-	await jump(page, hossegor.lon, hossegor.lat, 11);
+	await jump(page, hossegor.lon, hossegor.lat, 12.5);
 	await expect(pin).toBeVisible({ timeout: 20_000 });
 	await openLayers(page, 'Météo');
 	await expect(page.getByTestId('beaches-toggle')).toBeChecked();
@@ -116,46 +104,95 @@ test('the sea family keeps the weather of the towns and the ruler of time under 
 	await expect(page.getByTestId('map-ruler')).toBeVisible();
 });
 
-test('the dots of the spots are one per zone: none touches another, and zooming in brings the others back', async ({
+/** The room of each pill of the map on screen, its name with it, and what it is. */
+const drawn = (page: Page) =>
+	page.locator('.vigie-town').evaluateAll((all) =>
+		all.map((el) => ({
+			sea: (el as HTMLElement).dataset.testid === 'sea-pin',
+			name: el.querySelector('.nm')?.textContent ?? '',
+			parts: [...el.querySelectorAll('.pl, .nm, .ct')].map((x) => {
+				const b = x.getBoundingClientRect();
+				return [b.left, b.top, b.right, b.bottom];
+			})
+		}))
+	);
+
+test('the beaches are a few pills with their names, none over another, and more of them as the map comes closer', async ({
 	page
 }) => {
-	await page.goto('/sea/surf');
-	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
-	const spots = surf.spots.map((s: Json) => [s.lon, s.lat]);
-	/** The spots on screen and the dots the map draws of them. */
-	const view = async () => {
-		const read = () =>
-			page.evaluate((all) => {
-				const m = (window as unknown as { vigieMap: VigieMap & { getContainer(): HTMLElement } }).vigieMap;
-				const { clientWidth: w, clientHeight: h } = m.getContainer();
-				const inView = all.filter((c) => {
-					const p = m.project(c as [number, number]);
-					return p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
-				}).length;
-				const dots = new Map<string, [number, number]>();
-				for (const f of m.queryRenderedFeatures({ layers: ['spot-dot'] })) {
-					const p = m.project(f.geometry.coordinates);
-					dots.set(`${f.geometry.coordinates}`, [p.x, p.y]);
-				}
-				return { inView, dots: [...dots.values()] };
-			}, spots);
-		// The dots are drawn once the map has settled after the move.
-		await page.waitForTimeout(1500);
-		return read();
-	};
-	// The coast of the Landes and the Basque Country at a regional zoom: several of the recorded spots within a few pixels.
-	await jump(page, -1.55, 43.55, 7);
-	const far = await view();
-	expect(far.inView).toBeGreaterThan(8);
-	expect(far.dots.length).toBeGreaterThan(0);
-	expect(far.dots.length).toBeLessThan(far.inView);
-	// Two dots of 5 to 10 px of radius never touch.
-	for (const [i, a] of far.dots.entries())
-		for (const b of far.dots.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(10);
+	test.slow();
+	await page.addInitScript(() => localStorage.setItem('vigie-beaches-map', '{"on":true}'));
+	await home(page);
+	const seen: string[][] = [];
+	// The coast of the Landes and the Basque Country, seventeen of the recorded beaches, from afar and closer.
+	for (const zoom of [6, 7.5, 9, 10.5]) {
+		await jump(page, -1.5, 43.65, zoom);
+		await expect(pins(page).first()).toBeVisible({ timeout: 20_000 });
+		await expect.poll(async () => pills(page).count(), { timeout: 20_000 }).toBeGreaterThan(0);
+		await expect(async () => {
+			const all = await drawn(page);
+			for (const [i, a] of all.entries()) {
+				if (a.sea) expect(a.name).not.toBe('');
+				for (const b of all.slice(i + 1).filter((x) => a.sea || x.sea))
+					for (const p of a.parts)
+						for (const q of b.parts)
+							expect(
+								Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1 &&
+									Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1,
+								`${a.name} over ${b.name} at ${zoom}`
+							).toBe(false);
+			}
+		}).toPass({ timeout: 10_000 });
+		seen.push(
+			await pins(page).evaluateAll((all) =>
+				all.map((e) => (e as HTMLElement).dataset.spots ?? (e as HTMLElement).dataset.spot ?? '')
+			)
+		);
+	}
+	expect(seen[0].length).toBeLessThanOrEqual(5);
+	// No dot without a name either.
+	const dots = await page.evaluate(
+		() =>
+			(window as unknown as { vigieMap: VigieMap }).vigieMap.queryRenderedFeatures({ layers: ['spot-dot'] })
+				.length
+	);
+	expect(dots).toBe(0);
+	// The last view is a part of the coast of the first, and beaches have come in there.
+	expect(seen.at(-1)!.filter((id) => !seen[0].includes(id)).length).toBeGreaterThan(0);
+});
 
-	// Zoomed in until they are apart, every spot on screen has its dot.
-	await jump(page, -1.56, 43.47, 12);
-	const near = await view();
-	expect(near.inView).toBeGreaterThanOrEqual(2);
-	expect(near.dots.length).toBe(near.inView);
+test('from afar a place is one pill with the number of its beaches, which opens their list, and each its card', async ({
+	page
+}) => {
+	test.slow();
+	await page.addInitScript(() => localStorage.setItem('vigie-beaches-map', '{"on":true}'));
+	await home(page);
+	await jump(page, -1.56, 43.47, 9.5);
+	const biarritz = page.locator('[data-testid="sea-pin"][data-spots]', { hasText: 'Biarritz' });
+	await expect(biarritz).toContainText('3 plages', { timeout: 20_000 });
+	await biarritz.click();
+	const list = page.getByTestId('group-card');
+	await expect(list.getByRole('heading', { name: 'Biarritz' })).toBeVisible({ timeout: 15_000 });
+	const rows = list.getByRole('listitem');
+	await expect(rows).toHaveCount(3);
+	await expect(rows.filter({ hasText: 'Plage du Port Vieux' })).toContainText(/\d m · \d+ s/);
+
+	// A beach of the list, then back to it, then to the map.
+	await rows.filter({ hasText: 'Plage du Port Vieux' }).getByRole('button').click();
+	const card = page.getByTestId('spot-bubble');
+	await expect(card.getByRole('heading', { name: 'Plage du Port Vieux' })).toBeVisible({ timeout: 15_000 });
+	await expect(list).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(card).toHaveCount(0);
+	await expect(rows.filter({ hasText: 'Plage du Port Vieux' }).getByRole('button')).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(list).toHaveCount(0);
+	await expect(biarritz).toBeFocused();
+
+	// Closer, the place has parted into its beaches.
+	await jump(page, -1.56, 43.482, 13.2);
+	await expect(page.locator('[data-spot="biarritz-plage-du-port-vieux"]')).toContainText(
+		'Plage du Port Vieux'
+	);
+	await expect(biarritz).toHaveCount(0);
 });

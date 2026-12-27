@@ -10,6 +10,7 @@
 		townTip: new LazyComponent(() => import('#lib/components/TownTip.svelte')),
 		townCard: new LazyComponent(() => import('#lib/components/TownCard.svelte')),
 		spotBubble: new LazyComponent(() => import('#lib/sea/SpotBubble.svelte')),
+		groupCard: new LazyComponent(() => import('#lib/components/GroupCard.svelte')),
 		beachCard: new LazyComponent(() => import('#lib/components/BeachCard.svelte')),
 		skiAreaCard: new LazyComponent(() => import('#lib/components/SkiAreaCard.svelte')),
 		skiPistesPanel: new LazyComponent(() => import('#lib/components/SkiPistesPanel.svelte')),
@@ -58,6 +59,9 @@
 	import { askEarly } from '#lib/earlyFetch.js';
 	import { tideUrl } from '#lib/tideAt.svelte.js';
 	import { warmTownCard } from '#lib/townCardRequests.js';
+	import { communePath } from '#lib/sea/communes.js';
+	import { communeText, ofCommune } from '#lib/sea/communes-text.js';
+	import { focusFirst } from '#lib/focusFirst.js';
 	import { warmSpot } from '#lib/sea/spotRequests.js';
 	import HomeTopSearchPill from '#lib/components/HomeTopSearchPill.svelte';
 	import HomeQuickDock, { type QuickLayerItem } from '#lib/components/HomeQuickDock.svelte';
@@ -83,7 +87,7 @@
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
 	import { keepView, RENEW_EVENT, tabStore, takeView } from '#lib/freshVersion.js';
-	import { pillLabel } from '#lib/townWeather.js';
+	import { pillLabel, rainShown, type TownReading } from '#lib/townWeather.js';
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
 	import { sourceName } from '#lib/sourceNames.js';
 	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
@@ -811,7 +815,7 @@
 	}
 	function onTownPick(id: string) {
 		townHover = null;
-		sea.chosen = null;
+		sea.leave();
 		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = towns.towns.find((t) => t.id === id) ?? null;
 	}
@@ -822,7 +826,7 @@
 	}
 	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
 		townHover = null;
-		sea.chosen = null;
+		sea.leave();
 		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = {
 			id: `${town.name}@${town.lat.toFixed(3)},${town.lon.toFixed(3)}`,
@@ -837,6 +841,7 @@
 	const TownTip = $derived(lazy.townTip.current);
 	const TownCard = $derived(lazy.townCard.current);
 	const SpotBubble = $derived(lazy.spotBubble.current);
+	const GroupCard = $derived(lazy.groupCard.current);
 	const BeachCard = $derived(lazy.beachCard.current);
 	const SkiAreaCard = $derived(lazy.skiAreaCard.current);
 	const SkiPistesPanel = $derived(lazy.skiPistesPanel.current);
@@ -1147,7 +1152,7 @@
 	const spotsOn = $derived(seaOn || beachesOn);
 	function setBeaches(on: boolean) {
 		beachesOn = on;
-		if (!on && !seaOn) sea.chosen = null;
+		if (!on && !seaOn) sea.leave();
 		try {
 			localStorage.setItem(BEACHES_KEY, JSON.stringify({ on }));
 		} catch {
@@ -1454,7 +1459,7 @@
 		// The tides box is in the sea panel only: leaving the mode puts the tides out, and the rain comes back with them.
 		if (seaOn) tides.on = false;
 		seaOn = false;
-		if (!beachesOn) sea.chosen = null;
+		if (!beachesOn) sea.leave();
 	}
 	// The sargassum of the island, in the sea's panel: its code comes with the layer, as its data does.
 	$effect(() => {
@@ -1512,12 +1517,15 @@
 		townPicked = null;
 		await tick();
 		const spot = sea.overview?.spots.find((x) => x.id === id);
-		if (!spot || !mapwrap || !bubbleBox) return;
-		// The card covers the right of the map on a computer, the bottom of the screen on a phone: the spot comes out from under it.
+		if (spot) bringOut([spot.lon, spot.lat]);
+	}
+	/** The card covers the right of the map on a computer, the bottom of the screen on a phone: the place comes out from under it. */
+	function bringOut(at: [number, number]) {
+		if (!mapwrap || !bubbleBox) return;
 		const sheet = matchMedia('(max-width: 899px)').matches;
 		const m = mapwrap.getBoundingClientRect();
 		const b = bubbleBox.getBoundingClientRect();
-		mapView?.reveal([spot.lon, spot.lat], {
+		mapView?.reveal(at, {
 			right: sheet ? 0 : Math.max(0, m.right - b.left),
 			bottom: sheet ? Math.max(0, m.bottom - b.top) : 0
 		});
@@ -1525,7 +1533,67 @@
 	function closeSpot() {
 		const id = sea.chosen;
 		sea.chosen = null;
-		if (id) void tick().then(() => document.querySelector<HTMLElement>(`[data-spot="${id}"]`)?.focus());
+		// Back to the list it was opened from, or to its pill.
+		if (id)
+			void tick().then(() =>
+				focusFirst([`[data-row="${id}"]`, `[data-spot="${id}"]`, `[data-spots="${id}"]`])
+			);
+	}
+	/** The beaches of a place, from its pill. */
+	async function openGroup(group: { name: string; ids: string[]; kept?: string }) {
+		sea.chosen = null;
+		sea.group = { name: group.name, ids: group.ids, kept: group.kept };
+		townPicked = null;
+		shell.closeLayers();
+		await lazy.groupCard.load();
+		await tick();
+		const at = sea.groupPins[0];
+		if (at) bringOut([at.lon, at.lat]);
+	}
+	/** The weather of a kept place in a few figures, as on its pill. */
+	const keptText = (r: TownReading | null): string | null =>
+		r?.temp == null
+			? null
+			: [`${number(lang, r.temp, 0)}°`, rainShown(r) ? `${number(lang, r.rainMm, 1)} mm` : null]
+					.filter(Boolean)
+					.join(' · ');
+	/** The rows of the list: the kept place its pill is too, with its weather, then the beaches. */
+	const groupRows = $derived.by(() => {
+		const kept = sea.group?.kept ? townPills?.find((p) => p.id === sea.group!.kept) : null;
+		return [
+			...(kept
+				? [
+						{
+							id: kept.id,
+							name: kept.name,
+							text: keptText(kept.reading),
+							kept: tr('hold.pin', { name: kept.name })
+						}
+					]
+				: []),
+			...sea.groupPins.map((p) => ({
+				id: p.id,
+				name: p.name,
+				text: [p.text, p.wind].filter(Boolean).join(' · '),
+				verdict: p.verdict
+			}))
+		];
+	});
+	/** A row of the list: its card, over the list, which is there again once it closes. */
+	function openRow(id: string) {
+		if (sea.group?.kept === id) townPicked = towns.towns.find((t) => t.id === id) ?? null;
+		else void openSpot(id);
+	}
+	/** The card of a town closed; back to the list, when it was opened from there. */
+	function closeTown() {
+		const row = sea.group?.kept === townPicked?.id ? townPicked?.id : null;
+		townPicked = null;
+		if (row) void tick().then(() => focusFirst([`[data-row="${CSS.escape(row)}"]`]));
+	}
+	function closeGroup() {
+		const id = sea.group?.ids[0];
+		sea.group = null;
+		if (id) void tick().then(() => document.querySelector<HTMLElement>(`[data-spots="${id}"]`)?.focus());
 	}
 	function pickHere() {
 		if (hereOn) leaveHere();
@@ -1941,12 +2009,18 @@
 			return;
 		}
 		if (s.kind === 'spot') {
+			// A beach of the list open stays of that list; another one is on its own.
+			if (sea.group && !sea.group.ids.includes(s.id)) sea.group = null;
 			void openSpot(s.id);
+			return;
+		}
+		if (s.kind === 'spots') {
+			void openGroup(s);
 			return;
 		}
 		if (s.kind === 'beach') {
 			townPicked = null;
-			sea.chosen = null;
+			sea.leave();
 			trips.picked = null;
 			selection = { kind: 'beach', id: s.id };
 			shell.closeLayers();
@@ -1954,7 +2028,7 @@
 		}
 		if (s.kind === 'skiArea') {
 			townPicked = null;
-			sea.chosen = null;
+			sea.leave();
 			trips.picked = null;
 			selection = { kind: 'skiArea', id: s.id };
 			shell.closeLayers();
@@ -2320,7 +2394,7 @@
 	const hasRightDetail = $derived(
 		Boolean(
 			townPicked ||
-			(spotsOn && sea.chosenSpot) ||
+			(spotsOn && (sea.chosenSpot || sea.group)) ||
 			(travelOn && trips.picked) ||
 			skiPistesSession ||
 			(selection?.kind === 'beach' && selectedBeach) ||
@@ -2336,13 +2410,18 @@
 	const hasDetailCard = $derived(
 		!shell.pureMap &&
 			Boolean(
-				townPicked || (spotsOn && sea.chosen) || (travelOn && trips.picked) || skiPistesSession || selection
+				townPicked ||
+				(spotsOn && (sea.chosen || sea.group)) ||
+				(travelOn && trips.picked) ||
+				skiPistesSession ||
+				selection
 			)
 	);
 	function closeDetailCard() {
 		if (skiPistesSession) closeSkiPistes();
-		else if (townPicked) townPicked = null;
+		else if (townPicked) closeTown();
 		else if (spotsOn && sea.chosen) closeSpot();
+		else if (spotsOn && sea.group) closeGroup();
 		else if (travelOn && trips.picked) trips.picked = null;
 		else if (selection) selection = null;
 	}
@@ -2565,7 +2644,6 @@
 						? { kind: 'zone', key: trips.picked }
 						: null
 					: mapSelected}
-			spots={spotsOn && !othersBack ? sea.dots : null}
 			pins={spotsOn ? spotPins : null}
 			beachPins={othersBack ? null : beachPins}
 			skiPins={othersBack ? null : skiPins}
@@ -2750,6 +2828,28 @@
 						</div>
 					{/if}
 				</div>
+			{:else if spotsOn && sea.group && sea.groupPins.length && !townPicked}
+				<div class="bubble-slot" bind:this={bubbleBox}>
+					{#if GroupCard}
+						<GroupCard
+							{lang}
+							kind={seaText(lang, 'pin.beaches', { count: sea.groupPins.length })}
+							title={sea.group.name}
+							rows={groupRows}
+							more={sea.groupCommune
+								? {
+										href: communePath(sea.groupCommune.id),
+										text: communeText(lang, 'ofCommune', { of: ofCommune(lang, sea.groupCommune.name) })
+									}
+								: null}
+							closeLabel={seaText(lang, 'group.close')}
+							onpick={openRow}
+							onclose={closeGroup}
+						/>
+					{:else}
+						<div class="card-wait"><LazyNote code={lazy.groupCard} {lang} /></div>
+					{/if}
+				</div>
 			{/if}
 
 			{#if townPicked}
@@ -2769,7 +2869,7 @@
 							? staleWarnings(townCountries, (cc) => countries.get(cc))
 							: []}
 						onopen={townPicked.own ? () => townPicked && openKept(townPicked) : undefined}
-						onclose={() => (townPicked = null)}
+						onclose={closeTown}
 					/>
 				{:else}
 					<div class="card-wait town-wait">
