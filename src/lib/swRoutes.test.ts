@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OTHER_LANGS, setOpenLangs } from './i18n';
 import {
 	ageOf,
 	answerImage,
@@ -18,6 +19,7 @@ import {
 	lifetimeOf,
 	mayKeep,
 	type NetworkFirstWorker,
+	pageLangsOf,
 	routeOf
 } from './swRoutes';
 
@@ -534,6 +536,18 @@ describe('the language of a copy', () => {
 		expect(langOf(new URL('/sea', ORIGIN), 'fr')).toBe('fr');
 		expect(langOf(new URL('/sea?lang=de', ORIGIN), null)).toBe(null);
 		expect(langOf(new URL('/sea', ORIGIN), null)).toBe(null);
+	});
+
+	it('is the one of the visit for a page asked for in a language the site does not offer', () => {
+		setOpenLangs(OTHER_LANGS); // as the worker does
+		try {
+			expect(pageLangsOf(new URL('/sea?lang=de', ORIGIN), 'fr')).toEqual(['de', 'fr']);
+			expect(pageLangsOf(new URL('/sea?lang=de', ORIGIN), 'de')).toEqual(['de']);
+			expect(pageLangsOf(new URL('/sea?lang=en', ORIGIN), 'fr')).toEqual(['en']);
+			expect(pageLangsOf(new URL('/sea', ORIGIN), null)).toEqual([]);
+		} finally {
+			setOpenLangs([]);
+		}
 	});
 
 	it('keeps the pages and the data of each language apart', () => {

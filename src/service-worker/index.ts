@@ -26,6 +26,7 @@ import {
 	dataStrategy,
 	KEPT_AT,
 	langOf,
+	pageLangsOf,
 	MAX_BASEMAP,
 	MAX_DATA,
 	MAX_PAGES,
@@ -123,11 +124,17 @@ async function network(event: FetchEvent): Promise<Response> {
 
 /** The copy of a page or of data in the language the visit is in; none if that language is not known yet. */
 async function copyOf(request: Request, url: URL, kind: 'pages' | 'data'): Promise<Response | undefined> {
-	const lang = langOf(url, await readLang());
-	if (!lang) return undefined;
-	const cache = await caches.open(NAMES[kind](lang));
+	const seen = await readLang();
 	// The copies are kept by language already: the Vary of the site (Accept-Language, Cookie) has nothing left to tell.
-	return cache.match(kind === 'pages' ? copyKey(url) : request, { ignoreVary: true });
+	if (kind === 'pages') {
+		for (const lang of pageLangsOf(url, seen)) {
+			const hit = await (await caches.open(NAMES.pages(lang))).match(copyKey(url), { ignoreVary: true });
+			if (hit) return hit;
+		}
+		return undefined;
+	}
+	const lang = langOf(url, seen);
+	return lang ? (await caches.open(NAMES.data(lang))).match(request, { ignoreVary: true }) : undefined;
 }
 
 /**
