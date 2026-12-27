@@ -164,7 +164,7 @@ describe('a page left open on screen', () => {
 		expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1);
 	});
 
-	it('opened while the site did not answer, asks again five minutes later', async () => {
+	it('opened while the site did not answer, asks again a minute later, its words kept meanwhile', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		at(0);
 		const { asked, feed } = site();
@@ -173,15 +173,16 @@ describe('a page left open on screen', () => {
 		await page.loadCountry('FR', feed);
 		expect(page.countries.get('FR')?.status).toBe('error');
 		asked.down = false;
-		at(4);
+		at(0.9);
+		page.rereadCountries(feed);
+		expect(asked.times).toBe(1);
+		at(1);
 		page.rereadCountries(feed);
 		expect(page.countries.get('FR')?.status).toBe('error');
-		at(5);
-		page.rereadCountries(feed);
 		await vi.waitFor(() => expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1));
 	});
 
-	it('keeps what it had when that reading fails, says so, and asks again five minutes later', async () => {
+	it('keeps what it had when that reading fails, says so, and asks again a minute later', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		at(0);
 		const { asked, feed } = site();
@@ -193,10 +194,10 @@ describe('a page left open on screen', () => {
 		expect(page.countries.get('FR')).toMatchObject({ status: 'ok', stale: true, old: false });
 		expect(page.staleCountries.map((c) => c.cc)).toEqual(['FR']);
 		asked.down = false;
-		at(9);
+		at(5.9);
 		await page.loadCountry('FR', feed);
 		expect(asked.times).toBe(2);
-		at(10);
+		at(6);
 		await page.loadCountry('FR', feed);
 		expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1);
 		expect(page.staleCountries).toEqual([]);

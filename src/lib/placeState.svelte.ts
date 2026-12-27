@@ -72,10 +72,10 @@ import {
 	asOfClock,
 	keptWarnings,
 	staleWarnings,
-	warningsAsOf,
 	warningsFeed,
 	WARNINGS_REFRESH_MS,
-	type WarningsFeed
+	type WarningsFeed,
+	type WarningsReading
 } from './warningsFeed';
 import { wallNow } from './wallClock.svelte';
 import { unread } from './warningsRead';
@@ -121,12 +121,17 @@ type CountryState = {
 	stale?: boolean;
 	freshAt?: number;
 	old?: boolean;
-	/** When they were last asked for (ms). */
-	triedAt?: number;
+	/** When a page left open reads them again (ms). */
+	againAt?: number;
 };
 /** How long a page left open on screen waits before it reads the warnings again, as the home map does for the hazards: one that
  *  comes out must not wait there for the next visit, nor for the day the reading is too old to tell an absence. */
 const REREAD_MS = 5 * 60_000;
+/** The same after a request that got no answer, such as that of a phone awake before its network: at the next minute of the page. */
+const RETRY_MS = 50_000;
+/** Whether the time to read them again has come; a clock that went back is no reason to wait longer. */
+const due = (state: CountryState, now: number) =>
+	state.againAt == null || state.againAt <= now || state.againAt > now + REREAD_MS;
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -145,7 +150,14 @@ export class PlaceState {
 	readonly stored = new SvelteMap<string, CountryState>();
 	readonly #asOf = asOfClock<CountryState>();
 	readonly countries = $derived(this.#asOf(this.stored, wallNow()));
-	readonly nearCountries = $derived(this.place ? countriesNear(this.place, this.served) : []);
+	#countriesLast: string[] = [];
+	/** The same list as long as the same countries are around: the clock of the page, in its input, reads nothing again. */
+	readonly nearCountries = $derived.by(() => {
+		const next = this.place ? countriesNear(this.place, this.served) : [];
+		const last = this.#countriesLast;
+		if (next.length !== last.length || next.some((cc, i) => cc !== last[i])) this.#countriesLast = next;
+		return this.#countriesLast;
+	});
 	readonly results = $derived.by(() => {
 		const out = new Map<string, ReturnType<typeof warningsAt>>();
 		const place = this.place;
@@ -819,38 +831,32 @@ export class PlaceState {
 		return this.#input().uncovered;
 	}
 
-	/** Reads again the warnings of the countries around whose last reading, or its failure, is `REREAD_MS` old. */
+	/** Reads again the warnings of the countries around whose time has come (`REREAD_MS`, `RETRY_MS`). */
 	rereadCountries(feed: WarningsFeed = warningsFeed) {
 		for (const cc of this.nearCountries) {
 			const known = this.stored.get(cc);
-			if (
-				known?.status === 'ok' ||
-				(known?.status === 'error' && Date.now() - (known.triedAt ?? 0) >= REREAD_MS)
-			)
-				void this.loadCountry(cc, feed);
+			if (known && known.status !== 'loading' && due(known, Date.now())) void this.loadCountry(cc, feed);
 		}
 	}
 
-	/** Reads a country's warnings, again after a failure or `REREAD_MS`; `feed`: the page's, or a test's. */
+	/** Reads a country's warnings, unless it was a moment ago; `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
 		const now = Date.now();
-		if (previous && previous.status !== 'error') {
-			// A clock that went back is no proof of freshness.
-			const since = now - (previous.triedAt ?? 0);
-			if (previous.status === 'loading' || (since >= 0 && since < REREAD_MS)) return;
-		}
-		// What is on show stays until the answer comes.
-		this.stored.set(cc, previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now });
+		if (previous?.status === 'loading' || (previous?.status === 'ok' && !due(previous, now))) return;
+		// What is on show, a failure too, stays until the answer comes.
+		this.stored.set(cc, { ...(previous ?? { status: 'loading' }), againAt: now + REREAD_MS });
+		let reading: WarningsReading | null = null;
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
-			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
-			const kept = keptWarnings(previous, reading, Date.now());
-			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error', triedAt: now });
+			reading = await feed.read(cc, WARNINGS_REFRESH_MS);
 		} catch {
-			this.stored.set(cc, { status: 'error', triedAt: now });
+			// As without an answer.
 		}
+		const kept = keptWarnings(previous, reading, Date.now());
+		const againAt = Date.now() + (reading ? REREAD_MS : RETRY_MS);
+		this.stored.set(cc, kept ? { status: 'ok', ...kept, againAt } : { status: 'error', againAt });
 	}
 
 	#placeId(): string | null {
