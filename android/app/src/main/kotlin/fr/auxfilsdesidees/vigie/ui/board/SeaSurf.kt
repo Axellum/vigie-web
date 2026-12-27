@@ -105,19 +105,19 @@ internal object SeaSurf {
   }
 
   /**
-   * Where the water stands on the profile at [level] (m IGN69): the first point seaward of [from] under it. Null on a gap, when
-   * the water stands past the survey, and when its first point is already under water (the edge is then landward of it).
+   * The edge of the water at [level] (m IGN69), looked for from the spot, which stands on the beach: seaward, the first point under
+   * water, when the spot is dry; landward, the last one, when it is not. So a hollow behind the dune is not taken for the sea, nor
+   * a rock or a breakwater out at sea for the beach: the surveyed beaches have both. Null when it comes on a stretch not
+   * measured, or on neither side.
    */
-  fun waterlineAt(f: Floor, level: Double, from: Int = 0, to: Int = 500): Int? {
-    for (d in from..to) {
-      val z = f.z(d) ?: return null
-      if (z <= level) return d.takeIf { it > f.firstM }
+  fun waterlineAt(f: Floor, level: Double): Int? {
+    fun wet(d: Int): Boolean? = f.z(d)?.let { it <= level }
+    return when (wet(0)) {
+      false -> (1..f.lastM).firstOrNull { wet(it) != false }?.takeIf { wet(it) == true }
+      true -> (-1 downTo f.firstM).firstOrNull { wet(it) != true }?.takeIf { wet(it) == false }?.plus(1)
+      null -> null
     }
-    return null
   }
-
-  /** The foot of the dune: the first point from [from] at +4 m IGN69 or under. */
-  fun duneFoot(f: Floor, from: Int = -100): Int? = (from..300).firstOrNull { d -> f.z(d)?.let { it <= DUNE_FOOT_M } == true }
 
   /** Where the waves break on a profile: at a point of it, farther out than its last one, or where nothing was measured. */
   sealed interface Breaking {
@@ -179,8 +179,8 @@ internal object SeaSurf {
   /** A depth or a distance written on the section: its place on the drawing (dp) and its words. */
   data class Mark(val x: Float, val y: Float, val text: String)
 
-  /** A depth: the line from the surface to the floor at [x], from [top] to [y], its figure centred at [textY], [inSand] or in the water. */
-  data class Depth(val x: Float, val top: Float, val y: Float, val textY: Float, val inSand: Boolean, val text: String)
+  /** A depth: the line from the surface to the floor at [x], from [top] to [y], its figure centred at [textY], [inSand] or in the water; [fromEdge] m from the edge. */
+  data class Depth(val fromEdge: Int, val x: Float, val top: Float, val y: Float, val textY: Float, val inSand: Boolean, val text: String)
 
   /** A stretch not measured, on the drawing: hatched from [top] down when [joined] is false; [word] when « non mesuré » fits on it. */
   data class Blank(val x0: Float, val x1: Float, val top: Float, val joined: Boolean, val word: Boolean)
@@ -188,8 +188,9 @@ internal object SeaSurf {
   /**
    * The drawing of a [Cut] on [w] dp: the distances from [d0] to [d1] m, and the heights at [HEIGHTS_TIMES] times their scale
    * under a head of [head] dp for the two words, whatever the beach. The simple one ([detail] false) shows 490 m, from 90 m
-   * landward of the spot, moved seaward (100 m at most) when the water's edge or the breaking point would leave it, or
-   * the whole profile when it cannot hold both; the detailed one the 590 m of the profile, with a deeper bottom, the distances under it and « non mesuré » at a touch.
+   * landward of the spot (100 when the water's edge is there), moved seaward when the edge or the breaking point would leave it,
+   * or the whole profile when it cannot hold both; the detailed one the whole profile to 500 m, with a deeper bottom, the
+   * distances under it and « non mesuré » at a touch.
    */
   class Section(val cut: Cut, val w: Float, val detail: Boolean) {
     private val whole: Boolean
@@ -197,11 +198,12 @@ internal object SeaSurf {
     val d0: Int
 
     init {
-      val far = max(400, max((cut.breakM ?: 0) + 25, (cut.shoreM ?: 0) + 100)).coerceAtMost(500)
+      val near = if (cut.shoreM != null && cut.shoreM < -85) -100 else -90
+      val far = max(near + 490, max((cut.breakM ?: 0) + 25, (cut.shoreM ?: 0) + 100)).coerceAtMost(500)
       // The edge and the breaking point too far apart for 490 m (a very flat beach): the whole profile, as the detailed one.
-      whole = detail || (far > 400 && cut.shoreM != null && far - 490 > cut.shoreM - 10)
+      whole = detail || (far > near + 490 && cut.shoreM != null && far - 490 > cut.shoreM - 10)
       d1 = if (whole) 500 else far
-      d0 = if (whole) -90 else far - 490
+      d0 = if (whole) near else far - 490
     }
 
     val head: Float = if (detail) 30f else 34f
@@ -228,8 +230,12 @@ internal object SeaSurf {
     val shoreX: Float? = mark(cut.shoreM)
     val breakX: Float? = mark(cut.breakM)
 
-    /** Where the water starts: its edge, else the first point measured under it, else the first of the drawing. */
-    val waterFrom: Int = cut.shoreM ?: (max(d0, cut.floor.firstM)..d1).firstOrNull { d -> cut.floor.z(d)?.let { it <= cut.tide } == true } ?: d1
+    /** Where the water starts: its edge, else the first point under it from the spot, landward or seaward, else the end of the survey. */
+    val waterFrom: Int =
+      cut.shoreM ?: run {
+        fun wet(d: Int) = cut.floor.z(d)?.let { it <= cut.tide } == true
+        if (wet(0)) (0 downTo max(d0, cut.floor.firstM)).takeWhile { wet(it) }.lastOrNull() ?: d0 else (1..d1).firstOrNull { wet(it) } ?: min(cut.floor.lastM, d1)
+      }
 
     /** The surface from [waterFrom] to the end: a swell that grows steeper as the water gets shallow, breaks, and runs up the sand. */
     val surface: List<Pair<Double, Double>> =
@@ -269,8 +275,8 @@ internal object SeaSurf {
         val deep = cut.tide - z
         if (deep < 0.5) return@mapNotNull null
         val floorY = y(z)
-        val inSand = floorY + 15 <= h
-        Depth(px, y(cut.tide) + 5, floorY - 1, if (inSand) floorY + 13 else min(floorY, h) - 6, inSand, metres(deep))
+        val inSand = floorY + 13 <= h
+        Depth(q, px, y(cut.tide) + 5, floorY - 1, if (inSand) min(floorY + 13, h - 6) else min(floorY, h) - 6, inSand, metres(deep))
       }
 
     /** The distances from the water's edge, under the detailed drawing. */
@@ -280,6 +286,19 @@ internal object SeaSurf {
 
     /** « haut de plage » on the sand at the left, where the survey stands high enough all along the word. */
     val upper: Mark? = Mark(8f, h - 9, upperBeach()).takeIf { listOf(8f, 90f).all { p -> cut.floor.z(distance(p))?.let { y(it) < h - 24 } == true } && (cut.floor.z(distance(8f)) ?: 0.0) >= DUNE_FOOT_M }
+
+    /**
+     * What the drawing adds for a screen reader to the sentence written under it: its title and, on the detailed one, its depths
+     * and what is not measured on it.
+     */
+    fun spoken(): String =
+      if (!detail) cutTitle()
+      else
+        listOf(
+          detailTitle(),
+          depths.joinToString(", ") { d -> Lang.pick("${d.text} de fond à ${d.fromEdge}${NBSP}m du bord", "${d.text} deep ${d.fromEdge}${NBSP}m from the edge") },
+          if (blanks.isEmpty()) "" else Lang.pick("Une partie du fond n’est pas mesurée", "Part of the floor is not measured"),
+        ).filter { it.isNotEmpty() }.joinToString(". ")
 
     /** The stretch not measured under a touch at [px] dp, a finger's width around; null where the floor is known. */
     fun blankAt(px: Float): Blank? = blanks.filter { px >= it.x0 - 12 && px <= it.x1 + 12 }.minByOrNull { abs((it.x0 + it.x1) / 2 - px) }
@@ -423,12 +442,13 @@ internal object SeaSurf {
       }
     }
     // the floor in section, and what the profile says
-    val hsBreak = h?.swellM ?: h?.waveM
+    // The swell; the waves as a whole when there is next to none of it (those of the wind break too).
+    val hsBreak = h?.swellM?.takeIf { it >= CALM_M } ?: h?.waveM ?: h?.swellM
     var cut: Cut? = null
     var cutWords: String? = null
     var indicators = emptyList<Pair<String, String>>()
     if (floor != null && tide != null) {
-      cut = Cut(floor, tide, hsBreak, hsBreak?.let { breakAt(floor, tide, it) }, waterlineAt(floor, tide, duneFoot(floor) ?: floor.firstM, floor.toM))
+      cut = Cut(floor, tide, hsBreak, hsBreak?.takeIf { it >= CALM_M }?.let { breakAt(floor, tide, it) }, waterlineAt(floor, tide))
       cutWords = breakWords(cut)
       val dv = floor.derived
       val bar = barOf(dv)
@@ -437,12 +457,13 @@ internal object SeaSurf {
       indicators =
         listOfNotNull(
           dv.upperSlopePct?.let { Lang.pick("Pente du haut de plage", "Slope of the upper beach") to "${HomeBoard.fmt(it, 1)}${NBSP}%" },
-          dv.shorelineM?.let { m -> shore?.let { Lang.pick("Trait de côte (0 m IGN69)", "Shoreline (0 m IGN69)") to edgeWords(m - it) } },
+          // On the profile drawn: Vigie's `shoreline_m` is the middle one of the five, and could fall on the wrong side of the edge.
+          waterlineAt(floor, 0.0)?.let { m -> shore?.let { Lang.pick("Trait de côte (0 m IGN69)", "Shoreline (0 m IGN69)") to edgeWords(m - it) } },
           // Without Vigie's working out of the profiles (`derived`), nothing is said of a bar, found or not.
           if (!dv.given) null
           else
             Lang.pick("Barre de sable", "Sand bar") to
-              (bar?.let { b -> "${HomeBoard.fmt(b.ampM, 1)}${NBSP}m" + shore?.let { Lang.pick(", crête ", ", crest ") + edgeWords(b.crestM - it) }.orEmpty() }
+              (bar?.let { b -> "${HomeBoard.fmt(b.ampM, 1)}${NBSP}m" + crestWords(b.crestM, dv.shorelineM) }
                 ?: Lang.pick("non repérée", "none found")),
           d300?.let { Lang.pick("Profondeur à 300${NBSP}m du bord", "Depth 300${NBSP}m from the edge") to "${HomeBoard.fmt(max(0.0, tide - it), 1)}${NBSP}m" },
         )
@@ -511,6 +532,12 @@ internal object SeaSurf {
     }
   }
 
+  /** « , crête à 95 m du trait de côte »: both are the middle ones of the five profiles, and so told by each other; empty otherwise. */
+  private fun crestWords(crestM: Int, shorelineM: Int?): String {
+    val m = (((crestM - (shorelineM ?: return "")) / 5.0).roundToInt() * 5).takeIf { it > 0 } ?: return ""
+    return Lang.pick(", crête à $m${NBSP}m du trait de côte", ", crest $m${NBSP}m from the shoreline")
+  }
+
   /** « 165 m du bord », the words of [breakWords] written in bold; null when the distance is not known. */
   fun fromEdge(c: Cut?): String? = c?.breakFromEdgeM?.takeIf { it > 0 && (c.hs ?: 0.0) >= CALM_M }?.let { Lang.pick("$it${NBSP}m du bord", "$it${NBSP}m from the edge") }
 
@@ -528,7 +555,7 @@ internal object SeaSurf {
         when {
           far != null -> Lang.pick("Les vagues cassent à environ $far, dans $water d’eau.", "The waves break about $far, in $water of water.")
           c.shoreM != null -> Lang.pick("Les vagues cassent tout au bord de l’eau.", "The waves break right at the water’s edge.")
-          else -> Lang.pick("Les vagues cassent dans environ $water d’eau. Le bord de l’eau est hors du levé.", "The waves break in about $water of water. The water’s edge is off the survey.")
+          else -> Lang.pick("Les vagues cassent dans environ $water d’eau. Le bord de l’eau n’est pas mesuré.", "The waves break in about $water of water. The water’s edge is not measured.")
         }
       }
       Breaking.Farther -> {

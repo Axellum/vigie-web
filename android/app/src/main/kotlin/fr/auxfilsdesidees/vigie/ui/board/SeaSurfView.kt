@@ -145,7 +145,7 @@ private fun DrawScope.roseGround(facing: Double?, k: Float, c: Offset, dirs: Lis
 }
 
 /** A dashed line, as a path: drawn as a line, it comes out whole under Android 9 (seen on the emulator, Android 8). */
-private fun DrawScope.dashes(ink: Color, a: Offset, b: Offset, width: Float, on: Float, off: Float, cap: StrokeCap = StrokeCap.Butt) =
+private fun DrawScope.dashedLine(ink: Color, a: Offset, b: Offset, width: Float, on: Float, off: Float, cap: StrokeCap = StrokeCap.Butt) =
   drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }, ink, style = Stroke(width, cap = cap, pathEffect = PathEffect.dashPathEffect(floatArrayOf(on, off))))
 
 /** The colour of a part of the sea: its arrow and its key; the violet of the secondary swell made to stand out on the card. */
@@ -189,7 +189,7 @@ internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f
             val end = c.y + (a.end - 60) * k
             val ink = partInk(pal, part.tone)
             val from = Offset(x, c.y + (a.start - 60) * k)
-            if (a.dashed) dashes(ink, from, Offset(x, end - 2 * k), a.width * k, 4 * k, 4 * k, StrokeCap.Round) else drawLine(ink, from, Offset(x, end - 2 * k), a.width * k, StrokeCap.Round)
+            if (a.dashed) dashedLine(ink, from, Offset(x, end - 2 * k), a.width * k, 4 * k, 4 * k, StrokeCap.Round) else drawLine(ink, from, Offset(x, end - 2 * k), a.width * k, StrokeCap.Round)
             drawPath(Path().apply { moveTo(x - head, end - head); lineTo(x, end); lineTo(x + head, end - head) }, ink, style = Stroke(a.width * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
           }
         }
@@ -429,7 +429,7 @@ private fun SectionBox(c: SeaSurf.Cut, p: SeaSurf.Page, w: Float, detail: Boolea
       val right = if (!detail) SeaSurf.cutRight() else if (c.shoreM != null) SeaSurf.detailRight() else ""
       Text(right, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
     }
-    SectionView(s, p.cutWords.orEmpty(), pal) { onDetail(true) }
+    SectionView(s, pal) { onDetail(true) }
     p.cutWords?.let { words ->
       val bold = SeaSurf.fromEdge(c)
       val at = bold?.let { words.indexOf(it) } ?: -1
@@ -471,7 +471,7 @@ private fun SectionBox(c: SeaSurf.Cut, p: SeaSurf.Page, w: Float, detail: Boolea
  * break; the depths every 100 m. A touch opens the detail ([onOpen]); on the detail, it says « non mesuré » where it is.
  */
 @Composable
-private fun SectionView(s: SeaSurf.Section, words: String, pal: BoardPalette, onOpen: () -> Unit) {
+private fun SectionView(s: SeaSurf.Section, pal: BoardPalette, onOpen: () -> Unit) {
   val measurer = rememberTextMeasurer()
   val halo = pal.grounds.first()
   val dens = LocalDensity.current.density
@@ -479,7 +479,7 @@ private fun SectionView(s: SeaSurf.Section, words: String, pal: BoardPalette, on
   val touch =
     if (s.detail) Modifier.pointerInput(s) { detectTapGestures { at -> touched = s.blankAt(at.x / dens)?.takeIf { it != touched } } }
     else Modifier.clickable(interactionSource = null, indication = null, onClickLabel = SeaSurf.detailOpen(), onClick = onOpen)
-  Canvas(Modifier.fillMaxWidth().height((s.h + if (s.axis.isEmpty()) 0f else 18f).dp).then(touch).semantics { contentDescription = "${if (s.detail) SeaSurf.detailTitle() else SeaSurf.cutTitle()}. $words" }) {
+  Canvas(Modifier.fillMaxWidth().height((s.h + if (s.axis.isEmpty()) 0f else 18f).dp).then(touch).semantics { contentDescription = s.spoken() }) {
     val k = density
     val w = size.width
     val h = s.h * k
@@ -523,7 +523,7 @@ private fun SectionView(s: SeaSurf.Section, words: String, pal: BoardPalette, on
         val a = px(g.fromM.toDouble(), c.floor.z(g.fromM) ?: return@forEach)
         val b = px(g.toM.toDouble(), c.floor.z(g.toM) ?: return@forEach)
         drawPath(Path().apply { moveTo(a.x - 0.4f * k, h); lineTo(a.x - 0.4f * k, a.y); lineTo(b.x + 0.4f * k, b.y); lineTo(b.x + 0.4f * k, h); close() }, SAND_JOINED)
-        dashes(SAND_DASHES, a, b, 2 * k, 4 * k, 4 * k)
+        dashedLine(SAND_DASHES, a, b, 2 * k, 4 * k, 4 * k)
       }
       s.blanks.filter { !it.joined }.forEach { b ->
         clipRect(b.x0 * k, b.top * k, b.x1 * k, h) {
@@ -553,7 +553,7 @@ private fun SectionView(s: SeaSurf.Section, words: String, pal: BoardPalette, on
       val breakX = s.breakX
       if (breakX != null && breaks != null) {
         val floorY = c.breakM?.let { c.floor.z(it) }?.let { s.y(it) } ?: s.h
-        dashes(pal.orange, Offset(breakX * k, 21 * k), Offset(breakX * k, floorY * k), 2 * k, 4 * k, 3 * k)
+        dashedLine(pal.orange, Offset(breakX * k, 21 * k), Offset(breakX * k, floorY * k), 2 * k, 4 * k, 3 * k)
         haloText(breaks to Offset(xw * k, 16 * k - breaks.firstBaseline), pal.orange, halo)
       }
       shoreX?.let {
