@@ -267,6 +267,21 @@ describe('exact step interval lookups and Lagrangian risk coloring', () => {
 		).toBe('high');
 	});
 
+	it('counts hail only from the "small hail" threshold, a trace of it in a plain shower is not a danger', () => {
+		const risk = (hailKgM2: number, small?: number) =>
+			classifySampleRisk(
+				{ rainMmH: 0, precipProbPct: null, gustKmh: 20, hailKgM2, warnings: [] },
+				'car',
+				small
+			);
+		expect(risk(0.3)).toBe('calm');
+		expect(risk(7.9)).toBe('calm');
+		expect(risk(8)).toBe('high');
+		// The threshold the API gives comes first.
+		expect(risk(8, 10)).toBe('calm');
+		expect(risk(10, 10)).toBe('high');
+	});
+
 	it('colors segments with worst endpoint and marks partial when an endpoint is unknown', () => {
 		const samples: Pick<RouteWeatherSample, 'index' | 'risk'>[] = [
 			{ index: 0, risk: 'calm' },

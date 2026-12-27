@@ -191,6 +191,8 @@ data class RouteWeatherResponse(
   val rainSoonByCell: Map<String, RouteRainSeries> = emptyMap(),
   val gustHailSoonByCell: Map<String, RouteGustHailSeries> = emptyMap(),
   val hourlyByCell: Map<String, List<RouteHourlyPoint>> = emptyMap(),
+  /** From how much the hail diagnostic counts as hail, as the site gives it. */
+  val hailSmallKgM2: Double = RouteMath.HAIL_SMALL_KG_M2,
 )
 
 /** Pre-departure alert schedule attached to a saved regular route. */
@@ -508,6 +510,15 @@ object RouteMath {
       RouteProfile.FOOT -> 65.0
     }
 
+  /** Météo-France's "small hail" threshold of its diagnostic (`HAIL_SMALL_KG_M2` of the site's `gustHail.ts`), when the site does not say it. */
+  const val HAIL_SMALL_KG_M2 = 8.0
+
+  /**
+   * Whether a hail diagnostic counts as hail on a route (`isHail` of the site's `route.ts`): from "small hail", as the alerts
+   * of a place. The model gives a trace of it (over 0) in many a plain shower.
+   */
+  fun isHail(hailKgM2: Double?, hailSmallKgM2: Double = HAIL_SMALL_KG_M2): Boolean = hailKgM2 != null && hailKgM2 >= hailSmallKgM2
+
   /** Classifies risk for a single sample; missing rain or gust stays UNKNOWN (never CALM). */
   fun classifySampleRisk(
     profile: RouteProfile,
@@ -516,12 +527,13 @@ object RouteMath {
     gustKmh: Double?,
     hailKgM2: Double?,
     warnings: List<RouteWarning>,
+    hailSmallKgM2: Double = HAIL_SMALL_KG_M2,
   ): RouteRiskLevel {
     val hasRedOrOrange = warnings.any { it.level == "ORANGE" || it.level == "RED" }
     val hasYellow = warnings.any { it.level == "YELLOW" }
     if (hasRedOrOrange ||
       (rainMmH != null && rainMmH >= 4.0) ||
-      (hailKgM2 != null && hailKgM2 > 0.0) ||
+      isHail(hailKgM2, hailSmallKgM2) ||
       (gustKmh != null && gustKmh >= gustHighKmh(profile))
     ) {
       return RouteRiskLevel.HIGH

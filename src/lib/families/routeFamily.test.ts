@@ -266,6 +266,17 @@ describe('RouteFamily GeoJSON and window projection helpers', () => {
 		expect(shifted.segments[0].risk).toBe('calm');
 		expect(shifted.segments[1].risk).toBe('unknown');
 	});
+
+	it('counts the hail of a shifted departure from the threshold given with the weather', () => {
+		const plan = makePlan();
+		const weather = makeWeather();
+		weather.cellSeries.gustHailSoon['48.85,2.35'].hailKgM2 = [0, 8, 8, 8];
+		const riskWith = (hailSmallKgM2?: number) =>
+			projectRouteWeatherAt(plan.samples, { ...weather, hailSmallKgM2 }, T0 + 16 * 60, 'car').samples[0].risk;
+		expect(riskWith()).toBe('high');
+		expect(riskWith(8)).toBe('high');
+		expect(riskWith(8.1)).toBe('calm');
+	});
 });
 
 describe('RouteFamily actions and safety invariants', () => {

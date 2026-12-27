@@ -11,6 +11,7 @@
 	import {
 		ROUTE_MAX_WAYPOINTS,
 		ROUTE_MIN_WAYPOINTS,
+		isHail,
 		type RoutePace,
 		type RouteProfile,
 		type RouteRiskLevel
@@ -1169,7 +1170,7 @@
 								{#if ws.gustKmh !== null}
 									<span>{tr('route.stopGusts', { v: Math.round(ws.gustKmh) })}</span>
 								{/if}
-								{#if ws.hailKgM2 !== null && ws.hailKgM2 > 0}
+								{#if isHail(ws.hailKgM2, route.weather?.hailSmallKgM2)}
 									<span>{tr('route.stopHail', { v: number(lang, ws.hailKgM2, 1) })}</span>
 								{/if}
 							</div>

@@ -241,12 +241,12 @@ describe('POST /api/route/weather endpoint', () => {
 						run_utc: T0 - 1800,
 						step_end_utc: [T0 + 900, T0 + 1800, T0 + 2700],
 						gust_kmh: [30, 45, 30],
-						hail_kg_m2: [0, 0, 0],
+						hail_kg_m2: [0, 8.5, 0],
 						rain_mm: [0.1, 0.2, 0]
 					}));
 					return Response.json({
 						generated_utc: T0,
-						hail_small_kg_m2: 8,
+						hail_small_kg_m2: 9,
 						places,
 						attribution: 'Météo-France AROME-PI'
 					});
@@ -346,6 +346,10 @@ describe('POST /api/route/weather endpoint', () => {
 		expect(body.samples[0].rainSource).toBe('piaf');
 		expect(body.samples[0].rainMmH).toBe(5.0);
 		expect(body.samples[0].risk).toBe('high');
+		// The hail is under the threshold the API gives: the yellow warning alone sets the risk.
+		expect(body.hailSmallKgM2).toBe(9);
+		expect(body.samples[1].hailKgM2).toBe(8.5);
+		expect(body.samples[1].risk).toBe('moderate');
 		expect(body.samples[1].elevationCorrectedM).toBe(1850);
 		expect(body.samples[1].tempC).toBe(1.5);
 		expect(body.warnings).toHaveLength(1);

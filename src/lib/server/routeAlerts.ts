@@ -4,13 +4,14 @@
 // sequential concurrency=1 /v1/points fallback (<= 20 cells, 150 ms pause), quiet hours, 30-min window
 // suggestion, and the notification_deliveries outbox.
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
-import type { GustHailPlace } from '#lib/gustHail.js';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
 import { t as text, type Lang, inLang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
 import { rainStrength } from '#lib/rainBounds.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
+	isHail,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -476,11 +477,13 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 	}
 
 	let gustPlaces = new Map<string, GustHailPlace>();
+	let hailSmallKgM2 = HAIL_SMALL_KG_M2;
 	if (gustCells.size > 0) {
 		try {
 			stats.requests += Math.ceil(gustCells.size / 100);
 			const res = await (deps.readGustHailSoon ?? getRouteGustHailSoon)([...gustCells.values()]);
 			gustPlaces = res.places;
+			hailSmallKgM2 = res.hailSmallKgM2 ?? HAIL_SMALL_KG_M2;
 		} catch {
 			gustPlaces = new Map();
 		}
@@ -690,7 +693,7 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 						gustHit = true;
 					}
 				}
-				if (hailKgM2 !== null && hailKgM2 > 0) {
+				if (isHail(hailKgM2, hailSmallKgM2)) {
 					hasHail = true;
 					if (row.hail_enabled) hailHit = true;
 				}
@@ -785,7 +788,8 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 					baseDepartureUtc: departureUtc,
 					profile: row.profile,
 					series,
-					nowUtc: nowS
+					nowUtc: nowS,
+					hailSmallKgM2
 				});
 				recommendedOffsetMin = win.bestDeltaMin;
 			}

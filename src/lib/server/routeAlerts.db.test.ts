@@ -991,4 +991,86 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		// With complete hourly data from fallback, evaluateRouteWindow returns a non-null delta (0 here since uniform).
 		expect(occ.recommended_offset_min).toBe(0);
 	});
+
+	it.each([
+		{ hail: 7.9, small: 8, alerted: 0, clear: 1 },
+		{ hail: 8, small: 8, alerted: 1, clear: 0 },
+		{ hail: 8, small: null, alerted: 1, clear: 0 },
+		{ hail: 8, small: 10, alerted: 0, clear: 1 }
+	])('tells hail of $hail kg/m² with a threshold of $small: $alerted alert', async (c) => {
+		const uid = await makeUser('hail-user');
+		await saveNativeDevice(sql, uid, makeToken('hail'));
+		await createRoute(
+			sql,
+			{ userId: uid },
+			{
+				name: 'Hail Route',
+				profile: 'car',
+				waypoints: [
+					{ lat: 48.85, lon: 2.35 },
+					{ lat: 48.9, lon: 2.4 }
+				],
+				geomCoords: [
+					[2.35, 48.85],
+					[2.4, 48.9]
+				],
+				distanceM: 10_000,
+				nominalDurationS: 600,
+				samples: [makeSample(0, 48.85, 2.35, 0), makeSample(1, 48.9, 2.4, 600)],
+				schedule: {
+					direction: 'outbound',
+					enabled: true,
+					weekdays: [1, 2, 3, 4, 5, 6, 7],
+					skipFrHolidays: false,
+					departureLocalTime: '14:00',
+					timeZone: 'Europe/Paris',
+					leadMinutes: 45,
+					rainEnabled: true,
+					gustThresholdKmh: 60,
+					hailEnabled: true,
+					vigilanceMinLevel: 'YELLOW',
+					suggestWindow30m: false,
+					allowDuringQuietHours: true
+				}
+			}
+		);
+		const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
+		const nowS = tDep - 600;
+		const run = await runRouteAlerts(sql, {
+			now: () => new Date(nowS * 1000),
+			pauseMs: 0,
+			readRainSoon: async () => ({ places: new Map(), attribution: null, generatedUtc: nowS }),
+			readGustHailSoon: async (cells) => ({
+				places: new Map(
+					cells.map((cell) => [
+						cellKey005(cell.lat, cell.lon),
+						{
+							status: 'ok',
+							source: 'meteofrance_shortterm',
+							runUtc: nowS - 600,
+							stepEndUtc: [tDep, tDep + 900, tDep + 1800],
+							gustKmh: [20, 20, 20],
+							hailKgM2: [c.hail, c.hail, c.hail],
+							rainMm: [0, 0, 0]
+						}
+					])
+				),
+				attribution: 'Météo-France',
+				generatedUtc: nowS,
+				hailSmallKgM2: c.small
+			}),
+			readAlertPoints: async (cells) => ({
+				places: new Map(
+					cells.map((cell) => [
+						cellKey005(cell.lat, cell.lon),
+						makeHourlyTown(cell.lat, cell.lon, tDep - 3600, 0, 20)
+					])
+				),
+				attribution: 'Open-Meteo'
+			}),
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [], complete: true })
+		});
+		expect(run).toMatchObject({ due: 1, alerted: c.alerted, clear: c.clear });
+	});
 });
