@@ -15,6 +15,8 @@
 	import { page, updated } from '$app/state';
 	import { translator } from '#lib/i18n.js';
 	import { COPY_MARK, type CopyMessage } from '#lib/swRoutes.js';
+	import LangOffer from '#lib/components/LangOffer.svelte';
+	import TranslationNote from '#lib/components/TranslationNote.svelte';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import {
 		type Field,
@@ -243,11 +245,13 @@
 				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
 			</p>
+			<TranslationNote lang={data.lang} />
 		</footer>
 	{/if}
 	{#if withDock}
 		<div class="dock-band" bind:offsetHeight={dockHeight}>
-			<SiteDock lang={data.lang} accounts={Boolean(data.accounts)} />
+			{#if data.langs.length > 2}<LangOffer lang={data.lang} />{/if}
+			<SiteDock lang={data.lang} langs={data.langs} accounts={Boolean(data.accounts)} />
 		</div>
 	{/if}
 </div>

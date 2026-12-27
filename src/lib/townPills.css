@@ -199,3 +199,77 @@
 .vigie-town .om svg {
 	fill: var(--surface);
 }
+/* The pill of a beach of the sea map (`spotPillHtml`): that of a beach, with the figures of the hour and the sign of the verdict. */
+.vigie-spot {
+	--vc: var(--sev-none);
+	z-index: 2;
+}
+.vigie-spot[data-verdict='good'] {
+	--vc: var(--sev-green);
+}
+.vigie-spot[data-verdict='possible'] {
+	--vc: var(--sev-yellow);
+}
+.vigie-spot[data-verdict='poor'] {
+	--vc: var(--sev-red);
+}
+.vigie-town.vigie-spot .pl {
+	padding-right: 4px;
+	border-color: var(--vc);
+}
+.vigie-town.vigie-spot[data-verdict='none'] .pl {
+	padding-right: 8px;
+	border-style: dashed;
+}
+/* The star of a place the visitor keeps leaves the sign of the verdict its own corner. */
+.vigie-town.vigie-spot[data-own] .pl {
+	padding-right: 11px;
+}
+.vigie-town.vigie-spot .pl b {
+	font: 700 13px/1 var(--font-body);
+}
+.vigie-spot .wn {
+	font-size: 12px;
+}
+.vigie-spot .wn::before {
+	content: '· ';
+	color: var(--muted);
+}
+.vigie-spot .sw,
+.vigie-spot .wi {
+	flex: none;
+	width: 11px;
+	height: 11px;
+}
+.vigie-spot .sw {
+	fill: var(--figure);
+}
+.vigie-spot .wi {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.vigie-spot .vs {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	margin-left: 2px;
+	border-radius: 50%;
+	background: var(--vc);
+	fill: none;
+	stroke: #10202c;
+	stroke-width: 2.2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.vigie-spot .ct {
+	margin-top: -1px;
+	color: color-mix(in srgb, var(--ink) 86%, transparent);
+	font: 500 10.5px/12px var(--font-body);
+	text-shadow:
+		0 0 2px var(--surface),
+		0 0 3px var(--surface),
+		0 0 4px var(--surface);
+}

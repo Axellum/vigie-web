@@ -438,6 +438,12 @@
 				</div>
 			{/each}
 		</dl>
+		<!-- The page « Analyse » is a row of the place's page: from here, the day read is one touch away from its comparison. -->
+		{#if date === today && s.climateCovered}
+			<p class="analysis">
+				<a href="/near?open=climate{at.hash}" data-testid="day-analysis">{tr('day.analysis')}&nbsp;›</a>
+			</p>
+		{/if}
 		<Credits {lang} credits={s.credits} />
 	{/if}
 </div>
@@ -642,6 +648,13 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--muted);
+	}
+	.analysis {
+		margin: 0;
+	}
+	.analysis a {
+		display: inline-block;
+		padding-block: 10px;
 	}
 	dl {
 		margin: 0;

@@ -588,12 +588,13 @@ data class TideExtreme(val timeUtc: Long, val high: Boolean, val heightM: Double
 /** The verdict of one activity for the hour starting at [timeUtc]; [daylight] false = a night hour (no verdict shown). */
 data class HourVerdict(val timeUtc: Long, val daylight: Boolean?, val verdict: String?)
 
-/** An official coastal warning over the spot: its level (`YELLOW`, `ORANGE`, `RED`…) and when it applies, when known. */
-data class CoastAlert(val level: String?, val startUtc: Long?, val endUtc: Long?)
+/** An official coastal warning over the spot: its level (`YELLOW`, `ORANGE`, `RED`…) and when it applies, when known; the [source] to credit. */
+data class CoastAlert(val level: String?, val startUtc: Long?, val endUtc: Long?, val source: String? = null)
 
 /**
  * The hours of one spot from `/v1/activities/{spot}`: the verdict of each activity hour by hour, the tide, the coastal
- * warnings. [vigilanceKnown] false = the warnings could not be read (an empty list then means nothing).
+ * warnings. [vigilanceKnown] false = the warnings could not be read (an empty list then means nothing). [generatedUtc]: when the
+ * server worked them out, 0 when it does not say.
  */
 data class SpotHours(
   val id: String,
@@ -602,6 +603,7 @@ data class SpotHours(
   val tide: List<TideExtreme>,
   val vigilanceKnown: Boolean,
   val alerts: List<CoastAlert>,
+  val generatedUtc: Long = 0L,
 )
 
 /** An issuer's own words for one warning, in one of its languages (one of `texts` of `/v1/vigilances`). */

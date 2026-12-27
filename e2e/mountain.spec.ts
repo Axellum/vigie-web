@@ -74,6 +74,28 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	);
 });
 
+test('the words of the danger never cover the label of the foot or of the top', async ({ page }) => {
+	await at(page);
+	// Tignes, where the danger changes 250 m over the foot; Les Grands Montets, where it changes 65 m under the top.
+	for (const id of ['ski-tignes-val-d-isere-7747', 'ski-les-grands-montets-2b69'])
+		for (const width of [360, 390, 1280]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto(`/mountain/${id}?lang=fr`);
+			await expect(page.locator('figure .band-lab.above')).toBeVisible();
+			const covered = await page.locator('figure').evaluate((figure) => {
+				const boxes = [...figure.querySelectorAll<HTMLElement>('.lab, .band-lab')]
+					.map((el) => ({ text: el.innerText, box: el.getBoundingClientRect() }))
+					.filter(({ box }) => box.width > 0);
+				const hit = (a: DOMRect, b: DOMRect) =>
+					a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+				return boxes.flatMap((a, i) =>
+					boxes.slice(i + 1).flatMap((b) => (hit(a.box, b.box) ? [`${a.text} / ${b.text}`] : []))
+				);
+			});
+			expect(covered, `${id}, ${width} px`).toEqual([]);
+		}
+});
+
 test('a ski area in English, and an address the API does not know', async ({ page }) => {
 	await at(page);
 	await page.goto(`${AREA}?lang=en`);

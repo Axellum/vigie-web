@@ -207,6 +207,18 @@ class WordsTest {
   }
 
   @Test
+  fun `a day drawn with snow, what freezes or a storm is not said dry, however little falls`() {
+    fun said(code: Int, chance: Double = 30.0) = Words.wholeDay(day(), off, fr.auxfilsdesidees.vigie.data.Day("2026-11-23", code, 7.0, 12.0, 0.2, rainProbabilityPct = chance))
+    for (code in listOf(71, 85, 66, 95)) assertEquals("${Words.weather(code)}, de 7° à 12°.", said(code))
+    // Nor is its frise, under the sentence.
+    fun frise(code: Int) = DayRain.dry(emptyList(), fr.auxfilsdesidees.vigie.data.Day("2026-11-23", code, 7.0, 12.0, 0.2, rainProbabilityPct = 30.0), seen = false)
+    assertEquals(listOf(false, false, false, false, true), listOf(71, 85, 66, 95, 51).map(::frise))
+    // A drizzle is no longer drawn on a dry day.
+    assertEquals("Sec toute la journée, de 7° à 12°.", said(51))
+    assertEquals("Chance de pluie 60${nb}%, de 7° à 12°.", said(71, 60.0))
+  }
+
+  @Test
   fun `the strongest gust is said only when every hour has its own`() {
     val h = day(gust = 2 to 62.0).mapIndexed { i, x -> if (i > 14) x.copy(gustKmh = null) else x }
     assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(h, off))

@@ -5,6 +5,8 @@
 		| { kind: 'fire'; lon: number; lat: number; props: Record<string, unknown> }
 		| { kind: 'tide'; lon: number; lat: number; name?: string }
 		| { kind: 'spot'; id: string }
+		/** The beaches of a place under one pill of the sea map; `kept`: the pill of the kept place it is too. */
+		| { kind: 'spots'; id: string; name: string; ids: string[]; kept?: string }
 		| { kind: 'beach'; id: string }
 		| { kind: 'skiArea'; id: string }
 		| { kind: 'route-stop'; index: number };
@@ -34,7 +36,7 @@
 	import {
 		IGN_DEM_PROTOCOL,
 		IGN_DEM_SOURCE_ID,
-		IGN_RGE_ALTI_ATTRIBUTION,
+		IGN_RELIEF_ATTRIBUTION,
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
@@ -59,7 +61,8 @@
 	import { HIKING_SLOPES_PREFIX, hikingSlopesPieces, type HikingSlopesOnMap } from '#lib/hikingLayers.js';
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
-	import { dotRadius, layoutSpots, LABEL_OFFSET, verdictClass, type SeaPin } from '#lib/sea/map.js';
+	import type { SeaPin } from '#lib/sea/map.js';
+	import { SpotMarkers } from '#lib/sea/spotMarkers.js';
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
@@ -69,6 +72,8 @@
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
 	import { compass } from '#lib/surf.js';
+	import { skiCamera } from '#lib/skiCamera.js';
+	import type { SkiPiste } from '#lib/skiPistes.js';
 	import {
 		badgeRadius,
 		declutter,
@@ -179,6 +184,10 @@
 		skiLifts?: FeatureCollection | null;
 		/** When true, enables IGN RGE ALTI HIGHRES 3D terrain on MapLibre. */
 		skiTerrain3d?: boolean;
+		/** The runs the map stands in front of when the 3D is turned on (`skiCamera.ts`). */
+		skiRuns?: readonly SkiPiste[] | null;
+		/** What covers the map while the runs are open, in pixels: they are framed in what is left. */
+		skiCover?: () => { left: number; top: number; right: number; bottom: number };
 		onselect?: (selection: Selection) => void;
 		onbeachpick?: (id: string) => void;
 		onskiarea?: (id: string) => void;
@@ -257,6 +266,8 @@
 		skiPistes = null,
 		skiLifts = null,
 		skiTerrain3d = false,
+		skiRuns = null,
+		skiCover,
 		onselect,
 		onbeachpick,
 		onskiarea,
@@ -473,17 +484,7 @@
 	const skiPinsData = () => skiPins ?? EMPTY;
 	const skiPistesData = () => skiPistes ?? EMPTY;
 	const skiLiftsData = () => skiLifts ?? EMPTY;
-	// The dots of the sea map's spots are thinned as its labels are (`layoutSpots`): `dotsKept` holds the ids drawn, null while
-	// the spots have no pins (the surf map draws every one of its spots).
-	let dotsKept: Set<string> | null = null;
-	/** What the spots take on screen (their dots and the labels drawn), for the pills of the towns to keep clear of. */
-	let spotBoxes: [number, number, number, number][] = [];
-	const spotData = (): FeatureCollection =>
-		!spots
-			? EMPTY
-			: dotsKept
-				? { ...spots, features: spots.features.filter((f) => dotsKept!.has(String(f.properties?.id))) }
-				: spots;
+	const spotData = (): FeatureCollection => spots ?? EMPTY;
 	const kindIs = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 
 	function addForecastLayers() {
@@ -659,34 +660,18 @@
 			source: 'spots',
 			paint: {
 				'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 5, 8, 7, 12, 10],
-				// The sea map's dots carry the verdict (`v`, the colours of its pins); the surf map's the rating's band (`q`).
 				'circle-color': [
-					'case',
-					['has', 'v'],
-					[
-						'match',
-						['get', 'v'],
-						'good',
-						css('--sev-green'),
-						'possible',
-						css('--sev-yellow'),
-						'poor',
-						css('--sev-red'),
-						css('--surface')
-					],
-					[
-						'match',
-						['get', 'q'],
-						0,
-						css('--surf-q0'),
-						1,
-						css('--surf-q1'),
-						2,
-						css('--surf-q2'),
-						3,
-						css('--surf-q3'),
-						css('--surface')
-					]
+					'match',
+					['get', 'q'],
+					0,
+					css('--surf-q0'),
+					1,
+					css('--surf-q1'),
+					2,
+					css('--surf-q2'),
+					3,
+					css('--surf-q3'),
+					css('--surface')
 				],
 				'circle-stroke-color': css('--ink'),
 				'circle-stroke-width': 1,
@@ -879,7 +864,7 @@
 	function attachTideField() {
 		if (!map || !tideField) return;
 		tideField.setTheme(currentTheme);
-		tideField.onplaced = syncTowns;
+		tideField.onplaced = syncPins;
 		if (ml) tideField.attach(map, ml, underRain);
 	}
 
@@ -1643,9 +1628,26 @@
 		syncSkiTerrain3d();
 	}
 
+	const SKI_EXAGGERATION = 1.15;
+	/** One move to the place, the tilt and the turn that show the runs: two moves, the second would cut the first short. */
+	function standBeforeRuns() {
+		if (!map) return;
+		const { clientWidth: width, clientHeight: height } = container;
+		const none = { left: 0, top: 0, right: 0, bottom: 0 };
+		const free = { width, height, ...(skiCover?.() ?? none) };
+		const to = skiRuns && skiCamera(skiRuns, free, { exaggeration: SKI_EXAGGERATION });
+		if (!to) return void map.jumpTo({ pitch: 55 });
+		// From afar the map goes there at once: on the way it would ask for the relief of everything in between.
+		const near = map.getBounds().contains(to.center) && to.zoom - map.getZoom() < 3;
+		if (near && !matchMedia('(prefers-reduced-motion: reduce)').matches) map.easeTo({ ...to, duration: 900 });
+		else map.jumpTo(to);
+	}
+
 	let terrainActive = false;
 	function syncSkiTerrain3d() {
-		if (!map || !map.isStyleLoaded()) return;
+		// Not `isStyleLoaded()`, false while any source is being read: the relief asked with the runs was then never drawn. A style
+		// being changed calls this again at the end of `addOverlay`.
+		if (!map || !overlayAdded) return;
 		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const duration = reduceMotion ? 0 : 650;
 		if (skiTerrain3d) {
@@ -1654,19 +1656,20 @@
 				map.addSource(IGN_DEM_SOURCE_ID, {
 					type: 'raster-dem',
 					tiles: [`${IGN_DEM_PROTOCOL}://{z}/{x}/{y}`],
-					tileSize: 256,
+					tileSize: 512,
 					encoding: 'terrarium',
+					// Under this level a tile holds half a country, at the horizon.
+					minzoom: 8,
 					maxzoom: 14,
-					attribution: IGN_RGE_ALTI_ATTRIBUTION
+					attribution: IGN_RELIEF_ATTRIBUTION
 				});
 			}
-			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: 1.2 });
+			// There first: the relief is then asked for that place alone, not for the country in view until now.
 			map.setMaxPitch(72);
+			if (!terrainActive) standBeforeRuns();
+			map.setTerrain({ source: IGN_DEM_SOURCE_ID, exaggeration: SKI_EXAGGERATION });
 			map.dragRotate.enable();
 			map.touchPitch.enable();
-			if (!terrainActive && map.getPitch() < 30) {
-				map.easeTo({ pitch: 55, bearing: -15, duration });
-			}
 			terrainActive = true;
 		} else {
 			if (map.getTerrain()) map.setTerrain(null);
@@ -1839,116 +1842,32 @@
 		}
 	}
 
-	// The labels of the sea map's spots: HTML, laid out again after each move (`keepLabels`), on the left of their dot.
-	const pinMarkers = new Map<
-		string,
-		{ marker: Marker; el: HTMLButtonElement; key: string; side: 'left' | 'right' }
-	>();
-	const BEACH_FLAG_HEX: Record<string, string> = {
-		green: '#16a34a',
-		yellow: '#f59e0b',
-		red: '#dc2626',
-		purple: '#7e22ce',
-		none: '#94a3b8'
-	};
-	const flagSvg = (flag?: string | null) => {
-		const fill = (flag && BEACH_FLAG_HEX[flag]) || BEACH_FLAG_HEX.none;
-		return `<svg class="bf" viewBox="0 0 14 15" aria-hidden="true"><path d="M2.5 13.5V1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 2.2L12.5 5L3 8.2Z" fill="${fill}" stroke="currentColor" stroke-width="0.7" stroke-linejoin="round"/></svg>`;
-	};
-	const ARROW = '<path d="M8 13V3M4 7l4-4 4 4"/>';
-	// The swell: a filled arrow, so that it is not taken for the wind's, drawn with a stroke.
-	const SWELL = '<path d="M8 2l4.5 11L8 10.5 3.5 13z"/>';
-	// The tide: a wave under an arrow that goes up or down, so that it is not taken for the wind's arrow beside it.
-	const TIDE = {
-		rising:
-			'<path d="M1.5 14c1.6-1.2 3-1.2 4.4 0s2.8 1.2 4.2 0 2.8-1.2 4.4 0"/><path d="M8 10.5V2.5M5 5.5l3-3 3 3"/>',
-		falling:
-			'<path d="M1.5 14c1.6-1.2 3-1.2 4.4 0s2.8 1.2 4.2 0 2.8-1.2 4.4 0"/><path d="M8 2.5v8M5 7.5l3 3 3-3"/>'
-	};
-
-	function syncPins() {
-		if (!map || !ml) return;
-		const chosen = selected?.kind === 'spot' ? selected.id : null;
-		const { clientWidth: w, clientHeight: h } = map.getContainer();
-		const placed = layoutSpots(
-			pins ?? [],
-			(p) => {
-				const xy = map!.project([p.lon, p.lat]);
-				return xy.x < 0 || xy.y < 0 || xy.x > w || xy.y > h ? null : [xy.x, xy.y];
-			},
-			chosen,
-			{ dotRadius: dotRadius(map.getZoom()) }
+	// The pills of the beaches of the sea map, laid out by the zoom ($lib/sea/spotLayout). The places the visitor keeps and the labels of
+	// the ports of the tides come first, the pills of the towns make room for them.
+	let spotMarkers: SpotMarkers | null = null;
+	type PixelBox = [number, number, number, number];
+	/** The labels of the ports of the tides on screen, a little more than their width, which is reckoned. */
+	const portBoxes = (): PixelBox[] =>
+		(tideField?.portPlaces ?? []).map(({ port, box }): PixelBox => {
+			const { x, y } = map!.project([port.lon, port.lat]);
+			return [box[0] + x - 8, box[1] + y, box[2] + x + 8, box[3] + y];
+		});
+	function drawSpots() {
+		if (!map || !spotMarkers) return;
+		spotMarkers.draw(
+			pins,
+			lang,
+			selected?.kind === 'spot' ? selected.id : null,
+			(towns ?? []).filter((t) => t.own),
+			(p) => townMarkers!.ownBox(p),
+			portBoxes(),
+			kept ?? [],
+			towns ? (townMarkers?.cityBoxes(towns) ?? []) : null
 		);
-		// The pills of the towns are laid out around them (a pill that would cover a spot gives way, its name stays on the map).
-		spotBoxes = placed.flatMap((k) => k.boxes);
-		const kept = placed.filter((k) => k.label);
-		// The dots: one per zone. Turned back to every spot when there are no pins (the surf map).
-		const ids = pins ? new Set(placed.map((k) => k.pin.id)) : null;
-		const same =
-			ids === dotsKept ||
-			(ids && dotsKept && ids.size === dotsKept.size && [...ids].every((id) => dotsKept!.has(id)));
-		if (!same) {
-			dotsKept = ids;
-			(map.getSource('spots') as GeoJSONSource | undefined)?.setData(spotData());
-		}
-		const wanted = new Map(kept.map((k) => [k.pin.id, k]));
-		for (const [id, m] of pinMarkers) {
-			// A label that changes side is made again: the anchor of a marker is set when it is made.
-			if (wanted.get(id)?.side !== m.side) {
-				m.marker.remove();
-				pinMarkers.delete(id);
-			}
-		}
-		for (const [id, { pin: p, side }] of wanted) {
-			const key = [p.text, p.wind, p.windFrom, p.swellFrom, p.tide, p.verdict, p.label, id === chosen].join(
-				'|'
-			);
-			const known = pinMarkers.get(id);
-			if (known?.key === key) continue;
-			// As for the wind badges: an element drawn again keeps the classes MapLibre gave it.
-			const el = known?.el ?? document.createElement('button');
-			if (!known) {
-				el.type = 'button';
-				el.classList.add('vigie-pin');
-				el.dataset.testid = 'sea-pin';
-				el.dataset.spot = id;
-			}
-			el.classList.toggle('selected', id === chosen);
-			el.setAttribute('aria-label', p.label);
-			el.setAttribute('aria-pressed', String(id === chosen));
-			for (const c of ['v-good', 'v-possible', 'v-poor', 'v-none']) el.classList.remove(c);
-			el.classList.add(verdictClass(p.verdict));
-			el.innerHTML =
-				flagSvg(p.flag) +
-				(p.swellFrom != null
-					? `<svg class="sw" viewBox="0 0 16 16" style="transform:rotate(${Math.round(p.swellFrom + 180)}deg)">${SWELL}</svg>`
-					: '') +
-				`<span class="tx">${escapeHtml(p.text ?? p.name)}</span>` +
-				(p.wind ? `<span class="wn">${escapeHtml(p.wind)}</span>` : '') +
-				(p.windFrom != null
-					? `<svg class="wd" viewBox="0 0 16 16" style="transform:rotate(${Math.round(p.windFrom + 180)}deg)">${ARROW}</svg>`
-					: '') +
-				(p.tide ? `<svg class="td" viewBox="0 0 16 16">${TIDE[p.tide]}</svg>` : '');
-			el.onclick = (event) => {
-				event.stopPropagation();
-				onselect?.({ kind: 'spot', id });
-			};
-			if (known) known.key = key;
-			else
-				pinMarkers.set(id, {
-					el,
-					key,
-					side,
-					marker: new ml.Marker({
-						element: el,
-						anchor: side === 'left' ? 'right' : 'left',
-						offset: [side === 'left' ? -LABEL_OFFSET : LABEL_OFFSET, 0]
-					})
-						.setLngLat([p.lon, p.lat])
-						.addTo(map)
-				});
-		}
-		// The pills of the towns are laid out again around the spots just placed.
+	}
+	function syncPins() {
+		drawSpots();
+		// The pills of the towns are laid out again around them.
 		syncTowns();
 	}
 
@@ -1997,7 +1916,9 @@
 	let pinned = '';
 	function syncKept(anew = false) {
 		const drawn = new Set(
-			(towns ?? []).flatMap((t) => (t.own && townMarkers?.kept.has(t.id) ? [`${t.lat},${t.lon}`] : []))
+			(towns ?? []).flatMap((t) =>
+				t.own && (townMarkers?.kept.has(t.id) || spotMarkers?.standsFor(t.id)) ? [`${t.lat},${t.lon}`] : []
+			)
 		);
 		const pins = (kept ?? []).filter((p) => !drawn.has(`${p.lat},${p.lon}`));
 		const now = JSON.stringify(pins);
@@ -2036,13 +1957,14 @@
 	let townMarkers: TownMarkers | null = null;
 	function syncTowns() {
 		if (!map || !ready) return;
-		// The labels of the ports of the tides come first too: a pill makes room for them, a little more than its width, which is
-		// reckoned (`pillWidth`) and falls up to 8 px short on each side of one with the rain and the wind.
-		const ports = (tideField?.portPlaces ?? []).map(({ port, box }): (typeof spotBoxes)[number] => {
-			const { x, y } = map!.project([port.lon, port.lat]);
-			return [box[0] + x - 8, box[1] + y, box[2] + x + 8, box[3] + y];
+		// The labels of the ports of the tides come first too, and the beaches of the sea: a pill makes room for them (`pillWidth` falls up
+		// to 8 px short on each side of one with the rain and the wind).
+		const pills = towns && pins ? towns.filter((t) => !spotMarkers?.hides(t)) : towns;
+		const first = [...portBoxes(), ...(spotMarkers?.chosenBoxes ?? [])];
+		townMarkers?.draw(pills, lang, currentTheme, first, {
+			boxes: spotMarkers?.boxes ?? [],
+			names: pills && towns ? towns.filter((t) => t.raw && !pills.includes(t)).map((t) => t.raw) : []
 		});
-		townMarkers?.draw(towns, lang, currentTheme, [...spotBoxes, ...ports]);
 		syncKept();
 	}
 	function reportTowns() {
@@ -2292,6 +2214,7 @@
 					hover: (id, at) => ontownhover?.(id, at),
 					pick: (id) => ontownpick?.(id)
 				});
+				spotMarkers = new SpotMarkers(map, ml, (what) => onselect?.(what));
 				map.on('style.load', () => {
 					localizeLabels();
 					addOverlay();
@@ -2831,7 +2754,9 @@
 	});
 	$effect(() => {
 		void skiTerrain3d;
-		if (ready) syncSkiTerrain3d();
+		// Untracked: a map moved at once tells the page where it is before this ends, and what the page then reads and writes would
+		// run this again, without end.
+		if (ready) untrack(syncSkiTerrain3d);
 	});
 	$effect(() => {
 		const picking = Boolean(onpick);
@@ -2849,6 +2774,8 @@
 		const key = f.join(',');
 		if (key === lastFrame) return;
 		lastFrame = key;
+		// The runs of a resort are open: the frame of the visitor does not take the map away from them.
+		if (untrack(() => skiTerrain3d)) return;
 		show(f);
 	});
 
@@ -3243,89 +3170,6 @@
 		inset: auto 0 0;
 		border-top: 2px solid #fff;
 		background: #2f86c8;
-	}
-	:global(.vigie-pin) {
-		--vc: var(--sev-none);
-		z-index: 2;
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		height: 26px;
-		max-width: 220px;
-		padding: 0 9px 0 6px;
-		border: 1.5px solid var(--vc);
-		border-left-width: 5px;
-		border-radius: 13px;
-		background: var(--island-bg-strong, color-mix(in srgb, var(--surface) 92%, transparent));
-		color: var(--ink);
-		font: 600 13px/1 var(--font-body);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		cursor: pointer;
-		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
-	}
-	:global(.vigie-pin.v-good) {
-		--vc: var(--sev-green);
-	}
-	:global(.vigie-pin.v-possible) {
-		--vc: var(--sev-yellow);
-	}
-	:global(.vigie-pin.v-poor) {
-		--vc: var(--sev-red);
-	}
-	:global(.vigie-pin.v-none) {
-		border-style: dashed;
-		border-left-width: 1.5px;
-	}
-	:global(.vigie-pin:hover) {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc) 45%, transparent);
-	}
-	:global(.vigie-pin.selected) {
-		box-shadow:
-			0 0 0 2px var(--surface),
-			0 0 0 4px var(--accent);
-		z-index: 3;
-	}
-	:global(.vigie-pin:focus-visible) {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-	:global(.vigie-pin .tx) {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	/* The wind of the hour after the figures of the surf or of shore fishing, parted from them by a dot. */
-	:global(.vigie-pin .wn) {
-		flex: none;
-	}
-	:global(.vigie-pin .wn)::before {
-		content: '· ';
-		color: var(--muted);
-	}
-	:global(.vigie-pin svg) {
-		flex: none;
-		width: 13px;
-		height: 13px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	:global(.vigie-pin .bf) {
-		flex: none;
-		width: 13px;
-		height: 14px;
-		fill: none;
-		stroke: none;
-	}
-	:global(.vigie-pin .td) {
-		color: var(--figure);
-	}
-	:global(.vigie-pin .sw) {
-		color: var(--figure);
-		fill: currentColor;
-		stroke: none;
 	}
 	:global(.vigie-marker) {
 		width: 28px;
