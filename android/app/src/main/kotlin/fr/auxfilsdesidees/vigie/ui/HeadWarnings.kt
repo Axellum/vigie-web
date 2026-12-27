@@ -12,9 +12,9 @@ internal data class HeadWarnings(val official: Vigil.Report, val beach: Vigil.Re
   val place: Vigil.Report?
     get() = official.takeIf { Vigil.inWords(it.status) }
 
-  /** Whether the mark of the head is that of the beach: no green check beside its warning. */
+  /** Whether the mark of the head is that of the beach, whose warning is the strongest one found: no green check beside it, nor a lower colour. */
   val beachMark: Boolean
-    get() = place == null && beach != null
+    get() = beach != null && (official.view.live.isEmpty() || Vigil.rank(beach.view.level) > Vigil.rank(official.view.level))
 
   companion object {
     /** The warnings of [snap] at [nowUtc]; [stale]: what was read is too old, or the last read failed. */

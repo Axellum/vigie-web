@@ -75,11 +75,6 @@ class HeadWarningsTest {
     assertEquals(listOf("Vagues, submersion$nb: Plage des Corsaires"), b.view.labels)
     assertEquals("jusqu'à demain 0${nb}h${nb}45", Vigil.moment(b.view, now, 3600))
     assertEquals("Météo-France", Vigil.issuers(Vigil.credited(b)))
-    // No green check beside it; the mark of the place stays when the place has a warning of its own, or one not read.
-    assertTrue(said.beachMark)
-    val coast = beach(CoastAlert("ORANGE", now - hour, now + 5 * hour))
-    assertFalse(head(place(warning("YELLOW", "wind", now - hour, now + hour)), coast).beachMark)
-    assertFalse(head(null, coast).beachMark)
     LangRes.english()
     val en = requireNotNull(head(place(), beach(CoastAlert("ORANGE", now - hour, now + 5 * hour))).beach)
     assertEquals(listOf("Waves and flooding: Plage des Corsaires"), en.view.labels)
@@ -99,10 +94,43 @@ class HeadWarningsTest {
   }
 
   @Test
-  fun `a coastal warning past its end, green or not read is no banner`() {
+  fun `the place and its beach under several warnings, each of the beach is said by one banner or the other`() {
+    val inForce = CoastAlert("YELLOW", now - hour, now + 5 * hour)
+    val tomorrow = CoastAlert("ORANGE", now + 10 * hour, now + 20 * hour)
+    val orange = warning("ORANGE", "coastal", now + 10 * hour, now + 20 * hour)
+    // The banner of the place says the orange of tomorrow alone: the yellow in force over the beach is not lost.
+    val b = requireNotNull(head(place(orange), beach(inForce, tomorrow)).beach)
+    assertEquals(listOf("ORANGE", "YELLOW"), b.view.live.map { it.level })
+    assertEquals(1, b.view.more)
+    assertNull(head(place(warning("ORANGE", "coastal", now - hour, now + 20 * hour)), beach(inForce, tomorrow)).beach)
+    // Without an end over the beach, one that ends over the place does not say it; without an end there either, it does.
+    assertNotNull(head(place(warning("ORANGE", "coastal", null, now + hour)), beach(CoastAlert("ORANGE", null, null))).beach)
+    assertNull(head(place(warning("ORANGE", "coastal", null, null)), beach(CoastAlert("ORANGE", null, null))).beach)
+  }
+
+  @Test
+  fun `the mark of the head is that of the strongest warning found, never a green check beside the one of the beach`() {
+    val orange = beach(CoastAlert("ORANGE", now - hour, now + 5 * hour))
+    assertTrue(head(place(), orange).beachMark)
+    assertTrue(head(null, orange).beachMark)
+    assertTrue(head(place(warning("YELLOW", "wind", now - hour, now + hour)), orange).beachMark)
+    assertFalse(head(place(warning("ORANGE", "wind", now - hour, now + hour)), orange).beachMark)
+    assertFalse(head(place(warning("RED", "wind", now - hour, now + hour)), orange).beachMark)
+    assertFalse(head(place(), beach()).beachMark)
+  }
+
+  @Test
+  fun `a warning found over the beach is said even when a source was not read`() {
+    val b = requireNotNull(head(null, beach(CoastAlert("ORANGE", now - hour, now + hour), known = false)).beach)
+    assertEquals("ORANGE", b.view.level)
+    assertEquals(Vigil.Status.Warnings, b.status)
+    assertNull(head(null, beach(known = false)).beach)
+  }
+
+  @Test
+  fun `a coastal warning past its end or green is no banner`() {
     assertNull(head(place(), beach(CoastAlert("ORANGE", now - 5 * hour, now))).beach)
     assertNull(head(place(), beach(CoastAlert("GREEN", null, null))).beach)
-    assertNull(head(place(), beach(CoastAlert("ORANGE", now - hour, now + hour), known = false)).beach)
     assertNull(head(place()).beach)
   }
 

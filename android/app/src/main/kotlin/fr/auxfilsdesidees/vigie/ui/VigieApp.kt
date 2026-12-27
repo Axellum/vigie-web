@@ -525,7 +525,7 @@ private class Dots(val page: Int, val count: Int)
  * warnings, the gear; under them, the banner of the warnings in force (Accueil and Détails) and the bar of tabs. The [board]
  * of the Accueil, the Détails and the Mer goes on in the same card; Heures has its own cards under it. [then]: the hour chosen on the
  * Accueil in place of now, which its clock says, or the line under the name where there is no clock; [onNow] goes back to now.
- * [onBeachWarning]: a touch on the coastal warning of the beach followed, which the hours of the page Heures tell.
+ * [onBeachWarning]: a touch on the coastal warning of the beach followed, which the hours of the page Heures tell; nothing on that page.
  */
 @Composable
 private fun CardHead(
@@ -538,7 +538,7 @@ private fun CardHead(
   clock: Boolean = false,
   then: Long? = null,
   onNow: () -> Unit = {},
-  onBeachWarning: () -> Unit = { onTab(Tab.Hours) },
+  onBeachWarning: (() -> Unit)? = if (tab == Tab.Hours) null else ({ onTab(Tab.Hours) }),
   board: (@Composable () -> Unit)? = null,
 ) {
   val snap = state.snapshot
@@ -666,12 +666,13 @@ private fun CardHead(
 }
 
 /**
- * The warnings of the head, one mark, that of the place, else that of the beach followed: the green check when none is in
+ * The warnings of the head, one mark, that of the place or of the beach followed, the strongest: the green check when none is in
  * force and data is fresh, grey when no official source is read here, unreadable, expired/unknown or stale, the colour of
- * the highest level when warnings are active or last known; warnings, expired, and unknown states open [WarningsScreen].
+ * the highest level when warnings are active or last known; warnings, expired, and unknown states open [WarningsScreen], a warning
+ * of the beach the page Heures. [onWarnings] null: there is nothing more to see.
  */
 @Composable
-private fun VigilMark(report: Vigil.Report, onWarnings: () -> Unit) {
+private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?) {
   val (icon, color, words) =
     when (report.status) {
       Vigil.Status.None -> Triple(R.drawable.ic_check, VigieColors.Good, R.string.vigil_none)
@@ -688,10 +689,10 @@ private fun VigilMark(report: Vigil.Report, onWarnings: () -> Unit) {
       report.status == Vigil.Status.ExpiredUnknown ||
       report.status == Vigil.Status.StatusUnknown
   Box(
-    Modifier.size(26.dp).clip(CircleShape).then(if (open) Modifier.clickable(role = Role.Button, onClick = onWarnings) else Modifier),
+    Modifier.size(26.dp).clip(CircleShape).then(if (open && onWarnings != null) Modifier.clickable(role = Role.Button, onClick = onWarnings) else Modifier),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(painterResource(icon), stringResource(words), tint = color, modifier = Modifier.size(18.dp))
+    Icon(painterResource(icon), if (open && onWarnings == null) Vigil.levelTitle(report.view.level) else stringResource(words), tint = color, modifier = Modifier.size(18.dp))
   }
 }
 
