@@ -156,8 +156,8 @@ internal object TideWords {
     if (low.isNotEmpty()) return Lang.pick("La mer est *basse* ${names(low)}.", "The sea is *low* ${names(low)}.")
     val first = real.firstOrNull()
       ?: return Lang.pick(
-        "La mer est *haute* dans le bleu et, au même moment, *basse* dans le sable.",
-        "The sea is *high* in the blue and, at the same moment, *low* in the sand.",
+        "La mer est *haute* dans le bleu, *basse* dans le sable.",
+        "The sea is *high* in the blue, *low* in the sand.",
       )
     fun way(p: PortNow) = if (p.rising) Lang.pick("monte", "rising") else Lang.pick("descend", "falling")
     val last = real.last()

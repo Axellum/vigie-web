@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -150,6 +151,19 @@ class TideFieldTest {
     assertTrue(TideField.seaIn(grid, null))
     assertTrue(TideField.seaIn(grid, GeoBox(170.0, 45.0, -170.0, 46.0)))
     assertTrue(TideField.seaIn(grid, GeoBox(100.0, 45.0, 101.0, 46.0)))
+
+    // The way to the coast: due west of a place inland, its nearest sea.
+    val (lat, lon) = TideField.nearestSea(grid, 45.0, 3.0)!!
+    assertEquals(45.0, lat, 0.26)
+    assertEquals(-1.75, lon, 1e-9)
+    val none = TideFieldGrid("v", 0, w, h, -10.0, 40.0, 10.0, 50.0, 0.005, ByteArray(w * h), ShortArray(0))
+    assertNull(TideField.nearestSea(none, 45.0, 3.0))
+    // A sea with hardly any tide, nearer in the east, is passed over; alone, it is still the coast.
+    val mask = ByteArray(w * h) { val x = -10 + (it % w) * 0.25; if (x < -1.5 || x > 5) 1 else 0 }
+    fun tides(west: Int, east: Int) = ShortArray(2 * w * h) { if (it >= w * h) 0 else if (-10 + (it % w) * 0.25 < 0) west.toShort() else east.toShort() }
+    fun sea(constants: ShortArray) = TideFieldGrid("v", 1, w, h, -10.0, 40.0, 10.0, 50.0, 0.005, mask, constants)
+    assertEquals(-1.75, TideField.nearestSea(sea(tides(200, 10)), 45.0, 3.0)!!.second, 1e-9)
+    assertEquals(5.25, TideField.nearestSea(sea(tides(10, 10)), 45.0, 3.0)!!.second, 1e-9)
   }
 
   private fun assertThrowsMsg(substring: String, block: () -> Unit) {

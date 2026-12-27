@@ -219,11 +219,23 @@ object TidePorts {
       else -> TideForce.Small
     }
 
-  /** The ports a view has in it: the ports, the coefficients and the gauges are read and said only there. */
+  /** A view without a port says the tide of the nearest, this near its middle. */
+  private const val NEAR_KM = 150.0
+
+  /** The port nearest to a point. */
+  fun nearest(lat: Double, lon: Double): TidePort = ALL.minBy { Geo.km(lat, lon, it.lat, it.lon) }
+
+  /**
+   * The ports a view speaks of: those it has in it, or the nearest one along that coast, whose name is said with its tide. The ports,
+   * the coefficients and the gauges are read and said only there.
+   */
   fun inView(view: GeoBox?): List<TidePort> {
     if (view == null) return emptyList()
     // The phone gives a view across the antimeridian as a west above its east: none of these ports is there.
-    return ALL.filter { it.lat in view.south..view.north && it.lon in view.west..view.east }
+    ALL.filter { it.lat in view.south..view.north && it.lon in view.west..view.east }.takeIf { it.isNotEmpty() }?.let { return it }
+    if (view.east <= view.west) return emptyList()
+    val (lat, lon) = (view.south + view.north) / 2 to (view.west + view.east) / 2
+    return listOf(nearest(lat, lon)).filter { Geo.km(lat, lon, it.lat, it.lon) <= NEAR_KM }
   }
 
   /** The start of the day [days] days after that of [t], at midnight in [zone] (a day of a change of hour has 23 or 25 hours). */

@@ -66,6 +66,8 @@ class TideFieldModel(
     val near: List<TidePort> = emptyList(),
     /** What of the world the map shows. */
     val seen: GeoBox? = null,
+    /** Whether that had no sea, when its grid was last read: said until the grid of the next place is, so that nothing blinks on the way. */
+    val land: Boolean = false,
     val ports: TidePortsData? = null,
     val portsFailed: Boolean = false,
   ) {
@@ -82,11 +84,14 @@ class TideFieldModel(
 
     /** Whether there is no sea to colour on the part of the map shown: in the mountains, the tides have nothing to say. */
     val inland: Boolean
-      get() = on && ready && grid?.let { !TideField.seaIn(it, seen) } == true
+      get() = on && land
 
-    /** Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. */
+    /**
+     * Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. Not before the
+     * first of them are read, or known not to come: in the mountains the others would leave, and come back at once.
+     */
     val alone: Boolean
-      get() = on && !restored && !inland
+      get() = on && !restored && !inland && (grid != null || failed || unavailable)
 
     /** The tides of the ports, near them only. */
     val portsNear: TidePortsData?
@@ -182,6 +187,9 @@ class TideFieldModel(
     kept?.write(TideField.OTHERS_KEY, if (restored) ON else OFF)
     _state.update { it.copy(restored = restored) }
   }
+
+  /** A layer of the map was turned on: all of them are back over the tides, for good, or for these only where none was held back. */
+  fun layerTurnedOn(trip: Boolean) = if (trip || _state.value.inland) showOthersForNow() else restoreOthers(true)
 
   /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged. */
   fun showOthersForNow() {
@@ -313,11 +321,15 @@ class TideFieldModel(
   private fun snap(view: GeoBox?, meta: TideFieldMeta?): String =
     if (meta != null) TideField.snapBox(view, meta.latBounds) else TideField.snapBox(view)
 
+  /** The grid of the view is there: what it shows has sea, or not. */
+  private fun State.read(grid: TideFieldGrid) =
+    copy(grid = grid, ready = true, loading = false, failed = false, land = !TideField.seaIn(grid, seen))
+
   private fun ensureGrid(version: String, bbox: String) {
     val key = "$version:$bbox"
     val known = grids[key]
     if (known != null) {
-      _state.update { it.copy(grid = known, ready = true, loading = false, failed = false) }
+      _state.update { it.read(known) }
       return
     }
     _state.update { it.copy(ready = false) }
@@ -333,12 +345,13 @@ class TideFieldModel(
         failedBoxes.remove(key)
         // The map may have moved meanwhile, or another version come.
         val wanted = box == bbox && _state.value.meta?.version == version
-        _state.update { if (wanted) it.copy(grid = parsed, ready = true, loading = false, failed = false) else it }
+        _state.update { if (wanted) it.read(parsed) else it }
       } catch (err: CancellationException) {
         throw err
       } catch (_: Exception) {
         failedBoxes[key] = clock()
-        if (box == bbox) _state.update { it.copy(loading = false, failed = true) }
+        // Nothing is known of the place then: not even that it has no sea.
+        if (box == bbox) _state.update { it.copy(loading = false, failed = true, land = false) }
       } finally {
         inFlight -= key
       }

@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.serialization.json.Json
@@ -195,8 +196,9 @@ object TideField {
   }
 
   /**
-   * Whether the [grid] has sea in [view], or within a cell of it: a bay or a beach narrower than a cell is on its edge. True when that
-   * cannot be said (no view, one across the antimeridian, a grid of elsewhere).
+   * Whether the [grid] has sea in [view], or within two cells of it (half a degree at most): a bay, an estuary or a beach is narrower
+   * than a cell, and a town a little inland is taken for the coast rather than a harbour for the land. True when that cannot be said (no
+   * view, one across the antimeridian, a grid of elsewhere).
    */
   fun seaIn(grid: TideFieldGrid, view: GeoBox?): Boolean {
     if (view == null || view.east <= view.west) return true
@@ -206,6 +208,22 @@ object TideField {
     val rows = max(0, floor((grid.north - view.north) / dy).toInt() - 1)..min(grid.height - 1, ceil((grid.north - view.south) / dy).toInt() + 1)
     if (cols.isEmpty() || rows.isEmpty()) return true
     return rows.any { r -> cols.any { c -> grid.mask[r * grid.width + c].toInt() != 0 } }
+  }
+
+  /**
+   * The sea of the [grid] nearest to a point, latitude and longitude, of those that have a tide to show (the Moon's alone, the first of
+   * its waves, is asked for it) before those that have hardly any, as the Mediterranean; null: it has no sea.
+   */
+  fun nearestSea(grid: TideFieldGrid, lat: Double, lon: Double): Pair<Double, Double>? {
+    val dx = (grid.east - grid.west) / (grid.width - 1)
+    val dy = (grid.north - grid.south) / (grid.height - 1)
+    val cells = grid.width * grid.height
+    fun rangeM(i: Int): Double =
+      if (grid.constants.size < 2 * cells) 0.0 else 2 * grid.unitM * hypot(grid.constants[i].toDouble(), grid.constants[cells + i].toDouble())
+    val sea = grid.mask.indices.filter { grid.mask[it].toInt() != 0 }
+    return sea.filter { rangeM(it) >= TidePorts.HARDLY_ANY_M }.ifEmpty { sea }
+      .map { grid.north - (it / grid.width) * dy to grid.west + (it % grid.width) * dx }
+      .minByOrNull { (y, x) -> Geo.km(lat, lon, y, x) }
   }
 
   private fun fmtCoord(v: Double): String {

@@ -379,11 +379,26 @@ class TideFieldModelTest {
     val m = model(backgroundScope)
     m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
     m.show(true)
-    // Not said before the sea of the place is known.
+    // Not said before the sea of the place is known, and the others wait for it too.
     assertFalse(m.state.value.inland)
+    assertFalse(m.state.value.alone)
     runCurrent()
     assertTrue(m.state.value.inland)
     assertFalse(m.state.value.alone)
+    // On the way to another place, whose grid is not read yet: nothing blinks.
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    assertFalse(m.state.value.ready)
+    assertTrue(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    // A grid that cannot be read says nothing of the place, not even that it has no sea.
+    gridStatus = 503
+    m.move(GeoBox(1.0, 51.0, 1.4, 51.4))
+    runCurrent()
+    assertTrue(m.state.value.failed)
+    assertFalse(m.state.value.inland)
+    gridStatus = 200
     m.show(false)
     assertFalse(m.state.value.inland)
 
@@ -397,6 +412,26 @@ class TideFieldModelTest {
   }
 
   @Test
+  fun `a layer turned on where nothing is held back changes nothing for the coast`() = runTest {
+    land = true
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    runCurrent()
+    m.layerTurnedOn(trip = false)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+
+    land = false
+    val coast = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    coast.layerTurnedOn(trip = true)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+    coast.layerTurnedOn(trip = false)
+    assertEquals("on", kept.map[TideField.OTHERS_KEY])
+  }
+
+  @Test
   fun `the other layers asked back stay with the next tides and the next visits, until they are held back`() = runTest {
     val kept = Memory()
     val m = model(backgroundScope, kept)
@@ -405,15 +440,19 @@ class TideFieldModelTest {
     assertEquals("on", kept.map[TideField.OTHERS_KEY])
     m.show(false)
     m.show(true)
+    runCurrent()
     assertFalse(m.state.value.alone)
 
     // The app opened again, the tides still on.
-    val again = model(backgroundScope, kept)
+    val again = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
     assertTrue(again.state.value.on)
     assertFalse(again.state.value.alone)
     again.restoreOthers(false)
     assertTrue(again.state.value.alone)
-    assertTrue(model(backgroundScope, kept).state.value.alone)
+    val third = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    assertTrue(third.state.value.alone)
   }
 
   @Test
@@ -421,10 +460,13 @@ class TideFieldModelTest {
     val kept = Memory()
     val m = model(backgroundScope, kept)
     m.show(true)
+    runCurrent()
     m.showOthersForNow()
     assertFalse(m.state.value.alone)
     assertNull(kept.map[TideField.OTHERS_KEY])
-    assertTrue(model(backgroundScope, kept).state.value.alone)
+    val again = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    assertTrue(again.state.value.alone)
     m.show(false)
     m.show(true)
     assertTrue(m.state.value.alone)

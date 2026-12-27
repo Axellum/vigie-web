@@ -158,6 +158,7 @@ import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
+import fr.auxfilsdesidees.vigie.data.TideField
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
@@ -308,17 +309,18 @@ fun SeaMapScreen(
     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).padding(0.0, if (open) topPx else 0.0, 0.0, bottom).build()))
   }
 
-  /** For the tides, asked for where there is no sea: the coasts around the middle of the map, which goes up to where their bar does not hide it. */
-  fun standBack() {
+  /** For the tides, asked for where there is no sea: the nearest that has a tide, up to where their bar does not hide it. */
+  fun toTheCoast() {
     val m = map ?: return
     val at = m.cameraPosition.target ?: return
-    if (m.cameraPosition.zoom <= TIDES_ZOOM) return
+    val grid = viewModel.tideField.state.value.grid
+    val (seaLat, seaLon) = grid?.let { TideField.nearestSea(it, at.latitude, at.longitude) } ?: TidePorts.nearest(at.latitude, at.longitude).let { it.lat to it.lon }
     val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
     val down = mapView.height / density.density * (0.5 - TIDES_AT)
-    val lat = TideFrame.unmercator(TideFrame.mercator(at.latitude) - down / dpPerDegree)
+    val lat = TideFrame.unmercator(TideFrame.mercator(seaLat) - down / dpPerDegree)
     // Without the room a sheet closed since had been given.
-    val back = CameraPosition.Builder().target(LatLng(lat, at.longitude)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
-    m.animateCamera(CameraUpdateFactory.newCameraPosition(back), TIDES_BACK_MS)
+    val coast = CameraPosition.Builder().target(LatLng(lat, seaLon)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
+    m.animateCamera(CameraUpdateFactory.newCameraPosition(coast), TIDES_BACK_MS)
   }
 
   /** The point touched, brought above the sheet when the sheet would hide it; the map stays where it is otherwise. */
@@ -527,15 +529,14 @@ fun SeaMapScreen(
   val labelled = remember(marked, towns) { KeptPills.labelled(marked, towns) }
   LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
-  // layer turned on over a trip, where nothing is held back: for these tides only.
+  // layer turned on over a trip or inland, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
   var layersBefore by remember { mutableStateOf(chosenLayers to ui.activity) }
   LaunchedEffect(chosenLayers, ui.activity) {
     val (before, activity) = layersBefore
     layersBefore = chosenLayers to ui.activity
     val turnedOn = chosenLayers.zip(before).any { (now, was) -> now && !was }
-    if (turnedOn && !routeState.active) viewModel.tideField.restoreOthers(true)
-    else if (turnedOn || activity != ui.activity) viewModel.tideField.showOthersForNow()
+    if (turnedOn) viewModel.tideField.layerTurnedOn(trip = routeState.active) else if (activity != ui.activity) viewModel.tideField.showOthersForNow()
   }
   LaunchedEffect(style, pickedPlace) { style?.let { MapLayers.showPicked(it, pickedPlace?.let { p -> p.lat to p.lon }) } }
   // The rain radar: the image shown, all of them once played or slid.
@@ -656,9 +657,11 @@ fun SeaMapScreen(
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
   LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
-  // The hint of the long press is said once: read, it does not come back behind the menu or a sheet that is closed.
-  val hinted = pickHint && ui.style != null
-  LaunchedEffect(menuOpen, sheet) { if (hinted && (menuOpen || sheet != null)) viewModel.pickHintDone() }
+  // The hint of the long press is said once: read, it does not come back behind the menu, a sheet or a trip that is closed, nor on the
+  // next visit.
+  val hinted by rememberUpdatedState(pickHint && ui.style != null)
+  LaunchedEffect(menuOpen, sheet, routeState.active) { if (hinted && (menuOpen || sheet != null || routeState.active)) viewModel.pickHintDone() }
+  DisposableEffect(Unit) { onDispose { if (hinted) viewModel.pickHintDone() } }
 
   fun locate() {
     scope.launch {
@@ -1003,7 +1006,7 @@ fun SeaMapScreen(
                     menuOpen = true
                     page = MenuPage.Tides
                   },
-                  onCoast = ::standBack,
+                  onCoast = ::toTheCoast,
                   modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 )
               }
@@ -2444,11 +2447,11 @@ private const val SPOT_ZOOM = 12.5
 private const val TOWN_ZOOM = 11.0
 private const val LOCATE_ZOOM = 11.0
 
-/** From inland, the coasts are shown from here. */
-private const val TIDES_ZOOM = 5.0
+/** From inland, the nearest coast is shown from here. */
+private const val TIDES_ZOOM = 7.0
 private const val TIDES_BACK_MS = 900
 
-/** How far down the map the place looked at is then: between the search and the bar of the tides. */
+/** How far down the map its sea is then: between the search and the bar of the tides. */
 private const val TIDES_AT = 0.36
 /** France as a whole, when no place is shown. */
 private val FRANCE = listOf(46.6, 2.4, 4.8)
