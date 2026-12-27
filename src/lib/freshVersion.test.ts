@@ -106,6 +106,14 @@ describe('the page asked once a new version is known', () => {
 		expect(move('link', '/sea', '/about?lang=fr#who')).toBe('https://vigie.example/about?lang=fr#who');
 	});
 
+	it('is left to the router between the activities of the sea map, whose view and bubble stay', () => {
+		expect(move('link', '/sea/surf', '/sea/kite')).toBeNull();
+		expect(move('link', '/sea', '/sea/surf?spot=x')).toBeNull();
+		expect(move('link', '/sea/surf', '/sea/places')).toBe('https://vigie.example/sea/places');
+		expect(move('link', '/sea/buoys', '/sea')).toBe('https://vigie.example/sea');
+		expect(move('link', '/', '/sea')).toBe('https://vigie.example/sea');
+	});
+
 	it('is left to the router: the answer of a form, a move of the page itself, the back button, a link in the page', () => {
 		// The form of the code sent by e-mail answers at /login, which is not the address with its language.
 		expect(move('form', '/login?lang=fr', '/login')).toBeNull();

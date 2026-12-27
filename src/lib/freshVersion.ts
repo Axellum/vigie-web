@@ -4,6 +4,8 @@
 // followed brings the new version (src/routes/+layout.svelte). What is written or drawn is never lost (`inUse`).
 // Pure functions apart from `inUse` and the view kept for the reload, for the tests.
 
+import { activityOfSlug } from './sea/slugs';
+
 /** What the site's router says of a move, as far as it matters here. */
 export interface Move {
 	type: string;
@@ -15,12 +17,20 @@ export interface Move {
 /**
  * The address to load whole, with the code of the new version, instead of having it drawn by the old one: that of a link to another
  * page. Null for all the rest, left to the router: the answer of a form (loaded again, it would be lost: the code of a sign-in, the
- * recovery codes just made), a move the page makes itself (its settings, its bubbles) and the back button (its scroll). Those keep
- * the old code until a link is followed or the page renews itself.
+ * recovery codes just made), a move the page makes itself (its settings, its bubbles), the back button (its scroll) and the chips of
+ * the sea map, links that keep its place and its open bubble. Those keep the old code until another link is followed or the page
+ * renews itself.
  */
 export function nextPage({ type, willUnload, from, to }: Move): string | null {
 	if (type !== 'link' || willUnload || !to?.url || from?.url.pathname === to.url.pathname) return null;
+	if (onSeaMap(from?.url) && onSeaMap(to.url)) return null;
 	return to.url.href;
+}
+
+/** The map of the sea (`/sea`, `/sea/surf`): not the pages beside it (`/sea/buoys`). */
+function onSeaMap(url?: URL): boolean {
+	const [, slug, rest] = /^\/sea(?:\/([^/]+))?\/?(.*)$/.exec(url?.pathname ?? '') ?? [null, undefined, '-'];
+	return !rest && (!slug || !!activityOfSlug(slug));
 }
 
 /** Away this long, the page can be another when it comes back. */

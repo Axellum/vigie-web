@@ -196,7 +196,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
   before, so that a page left open (the widget of the Windows app) neither keeps the old worker nor breaks.
   Such a page keeps the code it was loaded with, though: once a new version is known (`/_app/version.json`), the page of a
-  link followed is loaded whole, and a page nobody is using renews itself, hidden for a quarter of an hour, just back
+  link followed is loaded whole (but between the activities of the sea map, which stays as it is), and a page nobody is using renews itself, hidden for a quarter of an hour, just back
   after that, or untouched on screen for half an hour (`src/lib/freshVersion.ts`, `+layout.svelte`). Never on the pages
   of an account, nor with a dialog open, something written, a route drawn or a point held; the home map looks where it
   looked. A new thing a reload would lose has `data-in-use` while it is there.
