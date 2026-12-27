@@ -286,16 +286,24 @@ export function daySky(lang: Lang, w: PointWeather, d: PointWeather['daily'][num
 	const code = w.current?.code;
 	const soon = rainFirst(rainBars(w, now), now, measuredNow(w.rain, now)) ?? -1;
 	if (code == null || code >= FALLS || soon >= 0) return label;
-	const parts = [...servedHours(w).values()]
-		.filter((h) => h.t + 3600 > now && dateAt(h.t, offset) === d.date)
-		.filter((h) => h.code === d.code)
+	const falls = [...servedHours(w).values()]
+		.filter((h) => h.t + 3600 > now && dateAt(h.t, offset) === d.date && kindOf(h.code) === kindOf(d.code))
 		.sort((a, b) => a.t - b.t)
-		.map((h) => partOfDay(hourAt(h.t, offset)));
+		.map((h) => ({ t: h.t, own: h.code === d.code, part: partOfDay(hourAt(h.t, offset)) }));
+	const parts = falls.filter((h) => h.own).map((h) => h.part);
 	const part = parts.find((p, i) => parts.indexOf(p) < i) ?? parts[0];
-	return part ? `${label} ${t(lang, part)}` : label;
+	// It falls before that part of the day, by more than the hour that leads into it: « ce soir » would send someone out in the rain of
+	// 14 h, under another code.
+	const first = falls.findIndex((h) => h.part === part);
+	const early = first > 1 || (first === 1 && falls[1].t - falls[0].t > 3600);
+	return part && !early ? `${label} ${t(lang, part)}` : label;
 }
 
-const partOfDay = (hour: number) =>
+/** What falls under a code: a storm, snow, or rain (drizzle and showers too); null when nothing does. */
+const kindOf = (code: number | null) =>
+	code == null || code < FALLS ? null : code >= 95 ? 'storm' : SNOW.has(code) ? 'snow' : 'rain';
+
+const partOfDay = (hour: number): Parameters<typeof t>[1] =>
 	hour < 5
 		? 'auroraAlert.tonight'
 		: hour < 12

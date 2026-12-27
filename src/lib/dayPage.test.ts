@@ -253,6 +253,15 @@ describe("the word of today's line says when its rain comes", () => {
 		// Its heavy rain is over, a drizzle is left.
 		expect(line({ 8: 65, 9: 65, 20: 53, 21: 53 }, {}, 65)).toBe('Pluie forte');
 	});
+	it('gives no hour later than that of a rain before it', () => {
+		// The word of the day is its highest code: weak showers (80) come before a heavy rain (65).
+		expect(line({ ...span(13, 16, 65), ...span(18, 20, 80) }, {}, 80)).toBe('Averses faibles');
+		expect(line({ ...span(13, 19, 61), 19: 63 }, {}, 63)).toBe('Pluie');
+		expect(line({ 13: 61, 20: 63, 21: 63 }, {}, 63)).toBe('Pluie');
+		// In the same part of the day, or of another kind, it takes nothing away.
+		expect(line({ 13: 61, 14: 61, 15: 63, 16: 63 }, {}, 63)).toBe('Pluie cet après-midi');
+		expect(line({ 13: 61, 14: 61, 20: 95 }, {}, 95)).toBe('Orage ce soir');
+	});
 	it('says the day alone where the tile announces rain within the hour', () => {
 		const soon = { rate5mMmH: [0, 0, 0, 0, 2, 2], startUtc: now, horizonMinutes: 60 } as never;
 		expect(line(span(17, 20, 53), { rain: soon })).toBe('Bruine');
