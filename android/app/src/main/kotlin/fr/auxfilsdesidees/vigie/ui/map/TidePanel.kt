@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -157,7 +158,8 @@ internal fun tideViewName(view: TideView): Int =
  * The bar of the tides at the foot of the map: the three questions, the answer in one sentence ([brief]: without it, on a map
  * sideways), the colours, the hour with Play and a slider over two days, and what the tides hold back. [onMore] opens the page that
  * explains them. [folded], only the hour, Play and the slider are left, so that the foot of the map is seen: its handle is touched or
- * pulled, as the one of the sheets ([onFold]).
+ * pulled, as the one of the sheets ([onFold]). With no sea on the map ([TideFieldModel.State.inland]), one line says it, with the way to
+ * the coast ([onCoast]) when there is one to go to.
  */
 @Composable
 internal fun TideBar(
@@ -168,9 +170,35 @@ internal fun TideBar(
   folded: Boolean,
   onFold: (Boolean) -> Unit,
   onMore: () -> Unit,
+  onCoast: (Pair<Double, Double>) -> Unit,
   modifier: Modifier,
 ) {
   val shape = RoundedCornerShape(22.dp)
+  if (tide.inland) {
+    val coast = tide.coast
+    Text(
+      buildAnnotatedString {
+        append(stringResource(R.string.map_tides_inland))
+        if (coast != null) {
+          append(" ")
+          withStyle(SpanStyle(color = VigieColors.Accent, fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.map_tides_coast)) }
+        }
+      },
+      color = VigieColors.Text2,
+      fontSize = 13.sp,
+      lineHeight = 17.sp,
+      modifier =
+        modifier
+          .clip(shape)
+          .background(VigieColors.Bar.copy(alpha = 0.97f))
+          .border(1.dp, VigieColors.GlassBorder, shape)
+          .then(if (coast != null) Modifier.clickable(role = Role.Button) { onCoast(coast) } else Modifier)
+          .heightIn(min = 48.dp)
+          .wrapContentHeight()
+          .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+    return
+  }
   Column(
     // Less glass than the other bars: the lines and the labels of the tides would show through the sentence.
     modifier
@@ -216,7 +244,8 @@ private fun WholeBar(tide: TideFieldModel.State, model: TideFieldModel, lightMap
       TideKey(tide, lightMap)
       TideTime(tide, model, said = brief)
     }
-    Others(tide.restored, model::restoreOthers)
+    // Without tides to see, no layer was held back.
+    if (tide.alone || tide.restored) Others(tide.restored, model::restoreOthers)
   }
 }
 
