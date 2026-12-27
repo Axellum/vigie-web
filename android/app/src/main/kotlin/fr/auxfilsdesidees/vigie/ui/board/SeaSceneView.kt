@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -183,6 +184,7 @@ private class ScenePaths {
   val grassLight = Path()
   var moon = Path()
   val skyNight = Brush.verticalGradient(listOf(Color(0xFF122D54), Color(0xFF90769A)), 0f, HOR + 4)
+  val skyDeep = Brush.verticalGradient(listOf(Color(0xFF040B1C), Color(0xFF17294A)), 0f, HOR + 4)
   val skyClear = Brush.verticalGradient(listOf(Color(0xFF267FC2), Color(0xFFFFDDA3)), 0f, HOR + 4)
   val skyCloudy = Brush.verticalGradient(listOf(Color(0xFF50738E), Color(0xFFBED3D9)), 0f, HOR + 4)
   val sea = Brush.verticalGradient(listOf(Color(0xFF155581), Color(0xFF40B7B2)), HOR, SH)
@@ -256,6 +258,7 @@ private fun DrawScope.drawScene(m: SeaScene.Drawn, phase: Float, run: SeaScene.R
   if (m.clear < 1f) drawRect(p.skyCloudy, Offset.Zero, sky)
   if (m.clear > 0f) drawRect(p.skyClear, Offset.Zero, sky, alpha = m.clear)
   if (m.dark > 0f) drawRect(p.skyNight, Offset.Zero, sky, alpha = m.dark)
+  if (m.deep > 0f) drawRect(p.skyDeep, Offset.Zero, sky, alpha = m.deep)
   val dry = m.clear * (1 - m.rain) * (1 - m.snow)
   val day = dry * if (m.sun == null) 1 - m.dark else 1f
   if (day > 0f) {
@@ -263,7 +266,6 @@ private fun DrawScope.drawScene(m: SeaScene.Drawn, phase: Float, run: SeaScene.R
     drawCircle(Color(0xFFFFECAD).copy(alpha = 0.3f * day), 44f, at)
     drawCircle(Color(0xFFFFF6CE).copy(alpha = day), 26f, at)
   }
-  m.moon?.let { if (dry * m.dark > 0f) aloft(it).let { at -> translate(at.x - 20, at.y - 20) { drawPath(p.moon, Color(0xFFFFF3D0), alpha = dry * m.dark) } } }
   // the clouds, pushed by the wind its way; standing where the way is along the coast or not given
   val cloud = Color(0xFFE1EDF8).copy(alpha = lerp(0.45f, 0.14f, m.clear))
   for (i in 0 until 6) {
@@ -345,7 +347,14 @@ private fun DrawScope.drawScene(m: SeaScene.Drawn, phase: Float, run: SeaScene.R
       drawCircle(flake, 2.4f + i % 3 * 0.6f, Offset(x, y))
     }
   }
+  // The night over the whole, deeper once the dusk is gone: the waves and the shore are still told, as under a night sky.
   if (m.dark > 0f) drawRect(Color(0xFF051D44).copy(alpha = 0.45f * m.dark), Offset.Zero, Size(SW, SH))
+  if (m.deep > 0f) drawRect(Color(0xFF030A1A).copy(alpha = 0.5f * m.deep), Offset.Zero, Size(SW, SH))
+  // The moon lights the night: over its veil, and down behind the hills.
+  m.moon?.let {
+    if (dry * m.dark > 0f)
+      clipRect(0f, 0f, SW, HOR - 12) { aloft(it).let { at -> translate(at.x - 20, at.y - 20) { drawPath(p.moon, Color(0xFFFFF3D0), alpha = 0.9f * dry * m.dark) } } }
+  }
 }
 
 /** Where a sun or a moon is in the sky of the drawing: from the left to the right, from the horizon to the top. */

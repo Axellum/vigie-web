@@ -377,7 +377,11 @@ class SeaSceneTest {
     assertEquals(0f, noon.dark, 1e-6f)
     assertTrue("${set.dark}", set.dark in 0.15f..0.35f)
     val night = SeaScene.light(point, day.start + 1800)!!
-    assertEquals(1f, night.dark, 1e-6f)
+    assertEquals(1f to 1f, night.dark to night.deep)
+    // The dusk keeps its colours: the deep of the night comes after it.
+    val dusk = SeaScene.light(point, day.set!! + 1800)!!
+    assertTrue("${dusk.dark} ${dusk.deep}", dusk.dark > 0.6f && dusk.deep < 0.2f)
+    assertEquals(0f, set.deep, 0f)
     assertTrue(night.sun.high < 0f)
   }
 

@@ -200,8 +200,11 @@ object SeaScene {
   /** Where a light of the sky stands: [across] from its rise (0) to its set (1), [high] from the horizon (0) to the top (1), below 0 when it is down. */
   data class Aloft(val across: Float, val high: Float)
 
-  /** The light of the place at an hour: how [dark] it is (0 by day, 1 once the twilight is over), its [sun] and its [moon]. */
-  data class Light(val dark: Float, val sun: Aloft, val moon: Aloft?)
+  /**
+   * The light of the place at an hour: how [dark] it is (0 by day, 1 at the end of the dusk, the sun 7° down), how [deep] the night is
+   * after it (0 while the dusk colours the sky, 1 once the sun is 12° down), its [sun] and its [moon].
+   */
+  data class Light(val dark: Float, val deep: Float, val sun: Aloft, val moon: Aloft?)
 
   /** The height of a sun or of a moon at the top of the scene, in degrees: the band of the sky's in winter. */
   private const val TOP_DEG = 50.0
@@ -219,7 +222,7 @@ object SeaScene {
     val sun = Aloft(if (day.rise != null && day.set != null && day.set > day.rise) along(day.rise, day.set) else 0.5f, (e / TOP_DEG).toFloat().coerceIn(DOWN, 1f))
     val pass = moonArcs(p.moonPasses).minByOrNull { max(0L, max(it.rise - at, at - it.set)) }
     val moon = pass?.let { Aloft(along(it.rise, it.set), if (at > it.rise && at < it.set) moonHeight(TOP_DEG, it, at.toDouble()).toFloat().coerceAtMost(1f) else DOWN) }
-    return Light(((1 - e) / 8).coerceIn(0.0, 1.0).toFloat(), sun, moon)
+    return Light(((1 - e) / 8).coerceIn(0.0, 1.0).toFloat(), ((-6 - e) / 6).coerceIn(0.0, 1.0).toFloat(), sun, moon)
   }
 
   /**
@@ -237,6 +240,7 @@ object SeaScene {
     val rain: Float,
     val snow: Float,
     val dark: Float,
+    val deep: Float,
     val clear: Float,
     val sun: Aloft?,
     val moon: Aloft?,
@@ -255,6 +259,7 @@ object SeaScene {
       rain = if (falls && !m.snow) 1f else 0f,
       snow = if (falls && m.snow) 1f else 0f,
       dark = light?.dark ?: if (m.night) 1f else 0f,
+      deep = light?.deep ?: if (m.night) 1f else 0f,
       clear = if (m.clear) 1f else 0f,
       sun = light?.sun,
       moon = light?.moon,
@@ -278,6 +283,7 @@ object SeaScene {
       rain = mix(a.rain, b.rain),
       snow = mix(a.snow, b.snow),
       dark = mix(a.dark, b.dark),
+      deep = mix(a.deep, b.deep),
       clear = mix(a.clear, b.clear),
       sun = mix(a.sun, b.sun),
       moon = mix(a.moon, b.moon),
