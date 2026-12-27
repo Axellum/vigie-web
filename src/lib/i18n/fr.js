@@ -746,6 +746,23 @@ export default {
 	'mountain.neighbours': 'Domaines voisins',
 	'mountain.daysAt': 'Prochains jours · à {alt}',
 	'mountain.neighboursNote': 'neige du modèle, pied → sommet',
+	'mountain.scene.title': '{subject}, heure par heure',
+	'mountain.scene.alt': '{subject}, dessin. {hour}',
+	'mountain.scene.pick': 'Choisir l’heure du dessin',
+	'mountain.scene.snowFrom': 'Neige à partir de {m}',
+	'mountain.scene.snowNone': 'Pas de neige au sol',
+	'mountain.scene.snowUnknown':
+		'L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.',
+	'mountain.scene.noWeather': 'Météo indisponible : le ciel du dessin ne dit rien du temps qu’il fait.',
+	'mountain.scene.valley': 'vallée',
+	'mountain.scene.at': 'à {alt}',
+	'mountain.scene.about':
+		'C’est un dessin : le relief, la forêt, le soleil et la lune sont à leur vraie place, le village est composé.',
+	'mountain.scene.runs':
+		'Les traces claires sont des pistes, en clin d’œil : rien ne dit ici qu’elles sont ouvertes.',
+	'mountain.scene.relief': 'Relief et forêt : IGN',
+	'mountain.scene.runsBy': 'Pistes :',
+	'mountain.scene.osm': '© les contributeurs d’OpenStreetMap',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
 	'near.title': 'Autour de moi',

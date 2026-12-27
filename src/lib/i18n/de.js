@@ -2217,7 +2217,7 @@ export default {
 	'The areas the snow model of Météo-France covers: the model’s snow at the foot and the top, the avalanche bulletin of the massif and the weather of the valley.':
 		'Die vom Schneemodell von Météo-France abgedeckten Gebiete: Modellschnee unten und oben, Lawinenbericht des Massivs und Wetter im Tal.',
 	'The aurora': 'Das Polarlicht',
-	'The base map, the spots, some beaches': 'Grundkarte, Spots, einige Strände',
+	'The base map, the spots, some beaches, the ski runs': 'Grundkarte, Spots, einige Strände, Skipisten',
 	'The beaches do not follow the ruler of time: their verdict is the best of the daylight hours of the next 24 hours, and their figures are only for the current hour (they are hidden at another moment).':
 		'Die Strände folgen nicht der Zeitleiste: Ihre Bewertung ist die beste der Tagesstunden der nächsten 24 Stunden, und ihre Werte gelten nur für die aktuelle Stunde (zu einer anderen Zeit sind sie ausgeblendet).',
 	'The best now': 'Jetzt am besten',
