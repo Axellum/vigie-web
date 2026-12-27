@@ -50,10 +50,11 @@ const bare = (n) => {
 		n = n.expression;
 	return n;
 };
-/** A placeholder, a unit, a time zone, a language and an address are no words. */
+/** A placeholder, a unit, a time zone, a language and an address are no words; the letter of a day is one ("3 d", "D+3"). */
 const hasWords = (s) =>
-	!/^(https?:|\/|[a-z]{2}(-[A-Z]{2})?$|\w+\/\w+$)/.test(s) &&
-	/\p{L}{2}/u.test(s.replace(/\{\w+\}/g, '').replace(/\b(UTC|min|km|mm|cm|km\/h)\b/g, ''));
+	/^\{\w+\} d$|^D\+\d+$/.test(s) ||
+	(!/^(https?:|\/|[a-z]{2}(-[A-Z]{2})?$|\w+\/\w+$)/.test(s) &&
+		/\p{L}{2}/u.test(s.replace(/\{\w+\}/g, '').replace(/\b(UTC|min|km|mm|cm|km\/h)\b/g, '')));
 
 /** The text a piece of code is, `'…'` or `'…' + '…'`; undefined when it is computed. */
 function literal(node) {
@@ -211,6 +212,8 @@ export async function siteTexts(dir = root) {
 	return { texts, untranslatable };
 }
 
+/** The spaces a text starts and ends with: it is joined to others by them (" and "). */
+const edges = (s) => `${/^\s*/.exec(s)[0]}|${/\s*$/.exec(s)[0]}`;
 const variables = (text) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort().join(' ');
 
 /** What is wrong in the translations of a language: one sentence a fault. */
@@ -228,6 +231,7 @@ export function faults(translations, texts) {
 		}
 		if (variables(english) !== variables(said))
 			fault(`its variables are "${variables(said)}", the English text has "${variables(english)}"`);
+		if (edges(english) !== edges(said)) fault('the spaces at its ends are not those of the English text');
 		if (/[[\]]/.test(said.replace(/\[[^[\]|]*\|[^[\]|]*\]/g, '')) && !/[[\]]/.test(english))
 			fault('a plural is written [one|many]');
 		if (/\[[^\]]*\|/.test(said) && !/\{(n|count)\}/.test(english) && !/\([sx]\)/.test(english))

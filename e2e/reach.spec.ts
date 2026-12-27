@@ -58,7 +58,7 @@ test('the countries of the travel page are read as a table: a link in the headin
 	const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Ouganda' }) });
 	await expect(row.getByRole('rowheader')).toHaveCount(1);
 	const marks = row.getByRole('cell').getByRole('img');
-	await expect(marks.first()).toHaveAccessibleName(/ : ./);
+	await expect(marks.first()).toHaveAccessibleName(/\s: ./);
 	expect(await marks.count()).toBe(await row.getByRole('cell').count());
 });
 

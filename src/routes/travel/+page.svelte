@@ -176,8 +176,8 @@
 								><span
 									class="dot sev-{level ?? 'NONE'}"
 									role="img"
-									title={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
-									aria-label={`${shortName(m.id)} : ${levelWord(m.id, level)}`}
+									title={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
+									aria-label={`${shortName(m.id)}${colon(lang)} ${levelWord(m.id, level)}`}
 								></span></span
 							>
 						{/each}
