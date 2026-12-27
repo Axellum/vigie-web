@@ -11,7 +11,7 @@
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
 //   A thread that a run which read its country whole no longer finds has ended; when it comes back, it is a new warning.
 //   When the warnings of its country could not be read, whole or at all, one that is not listed goes on until its own end
-//   (`ends_at`).
+//   (`ends_at`), and three hours more for the bulletin that may follow it. A day after its end, it has ended in any case.
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
 //   An orange official warning they kept is told once they are over, if it is still in force and its source was read again.
 // - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
@@ -964,6 +964,9 @@ export async function matchAndNotify(
 			const g = `${p.zone_id}|${p.thread ?? p.alert_key}`;
 			keptAt.set(g, Math.max(keptAt.get(g) ?? 0, p.matched_at.getTime()));
 		}
+		const comparedOnce = new Set(zones.filter((z) => z.baseline_done).map((z) => z.id));
+		const endedSince = (p: { ends_at: Date | null }, hours: number) =>
+			p.ends_at != null && p.ends_at.getTime() < now.getTime() - hours * 3600_000;
 		const raise = (m: Map<string, number>, k: string, level: Level) =>
 			m.set(k, Math.max(m.get(k) ?? -1, rank(level)));
 		for (const p of previous) {
@@ -975,6 +978,8 @@ export async function matchAndNotify(
 			raise(told, k, p.level);
 			if (!kept) raise(toldAloud, k, p.level);
 			const since = checkedAt.get(p.zone_id);
+			// A zone not compared yet (a place moved on the account) starts from nothing: what is in force there is kept in silence.
+			if (!comparedOnce.has(p.zone_id) || endedSince(p, 24)) continue;
 			if (p.thread && p.seen_at && (!since || p.seen_at.getTime() >= since.getTime())) {
 				const g = `${p.zone_id}|${p.thread}`;
 				raise(going, g, p.level);
@@ -1211,19 +1216,19 @@ export async function matchAndNotify(
 
 		// The warnings of a country that was read whole are known, whatever else could not be read: one that is no longer listed
 		// at its level has ended. `checked_at`, which says it for a complete run, does not move while a source keeps failing (the
-		// hazards, the country of someone else), and the next warning of the thread would pass for this one.
+		// hazards, the country of someone else), and the next warning of the thread would pass for this one. So would it after
+		// its own country could not be read for three hours past its end: what is found then is news.
 		const readWhole = (cc: string) => fetchedSet.has(cc) && !unread.includes(cc);
 		const over = complete
 			? []
-			: previous.filter(
-					(p) =>
-						p.thread != null &&
-						p.seen_at != null &&
-						readWhole(/^w:([^:]+):/.exec(p.thread)?.[1] ?? '') &&
-						!inForce.get(p.thread)?.some((a) => rank(a.level) >= rank(p.level))
-				);
-		if (over.length)
-			await tx`update zone_alerts set seen_at = null where id = any(${over.map((p) => p.id)}::bigint[])`;
+			: previous.filter((p) => {
+					const cc = /^w:([^:]+):/.exec(p.thread ?? '')?.[1];
+					if (!cc || inForce.get(p.thread!)?.some((a) => rank(a.level) >= rank(p.level))) return false;
+					return readWhole(cc) || endedSince(p, 3);
+				});
+		const toEnd = over.filter((p) => p.seen_at != null);
+		if (toEnd.length)
+			await tx`update zone_alerts set seen_at = null where id = any(${toEnd.map((p) => p.id)}::bigint[])`;
 
 		// A zone's first comparison is its baseline, if every source could be read; else, once the countries it may need were
 		// read whole, it is that of their warnings (see `compared`). A source that has nothing to do with the zone does not hold
@@ -1242,8 +1247,9 @@ export async function matchAndNotify(
 		}
 
 		// What waits to leave for an alert that has ended does not leave.
-		if (complete || over.length) {
-			const overKeys = [...new Set(over.map((p) => `${p.alert_key}|${p.level}`))];
+		const unsent = over.filter((p) => p.outcome === 'pending');
+		if (complete || unsent.length) {
+			const overKeys = [...new Set(unsent.map((p) => `${p.alert_key}|${p.level}`))];
 			const activeKeys = [
 				...new Set(
 					pairs

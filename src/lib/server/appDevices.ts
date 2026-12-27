@@ -187,7 +187,8 @@ async function carryHistory(tx: Query, deviceId: string, zoneId: string, silent:
 		order by a.alert_key, a.level, a.seen_at desc nulls last, a.id`;
 	await tx`
 		update zones set checked_at = (
-			select max(o.checked_at) from zones o where o.device_id = ${deviceId} and o.id <> ${zoneId}
+			select max(o.checked_at) from zones o
+			where o.device_id = ${deviceId} and o.id <> ${zoneId} and o.id <> all(${silent}::uuid[])
 		) where id = ${zoneId}`;
 }
 

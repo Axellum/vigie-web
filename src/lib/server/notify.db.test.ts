@@ -2159,31 +2159,166 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			expect(titles).toHaveLength(1);
 		});
 
-		it('compares again in silence a place moved on the account', async () => {
+		describe('a place moved on the account', () => {
+			const H = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const spot = { name: 'Corte', lat: 42.3, lon: 9.15, radiusKm: 25, profile: null };
+			const around: Partial<Alert> = {
+				box: [9, 42.1, 9.3, 42.5],
+				geometry: {
+					type: 'Polygon',
+					coordinates: [
+						[
+							[9, 42.1],
+							[9.3, 42.1],
+							[9.3, 42.5],
+							[9, 42.5],
+							[9, 42.1]
+						]
+					]
+				}
+			};
+			const movable = async () => {
+				await seedAwake();
+				const { addPlace, setAlerts, updatePlace } = await import('./savedPlaces');
+				const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
+				await sql`delete from zones`;
+				const place = await addPlace(sql, user, spot as Parameters<typeof addPlace>[2]);
+				await setAlerts(sql, user, place, true);
+				await sql`update zones set min_level = 'YELLOW', kinds = '{VIGILANCE,EARTHQUAKE}'`;
+				return (lat: number) =>
+					updatePlace(sql, user, place, { ...spot, lat } as Parameters<typeof updatePlace>[3]);
+			};
+
+			it('keeps in silence the hazards that were in force there, read after the warnings', async () => {
+				const move = await movable();
+				await run(H(0), []);
+				await move(41.9);
+				await run(H(0.1), [], false);
+				await run(H(0.2), [
+					makeAlert({
+						key: 'h:q',
+						kind: 'EARTHQUAKE',
+						level: 'ORANGE',
+						expiresAt: H(20),
+						geometry: { type: 'Point', coordinates: [9.15, 41.9] },
+						box: [9.15, 41.9, 9.15, 41.9]
+					})
+				]);
+				expect(titles).toEqual([]);
+			});
+
+			it.each([true, false])(
+				'keeps in silence the warning in force where it comes back (all read: %s)',
+				async (all) => {
+					const move = await movable();
+					await run(H(0), []);
+					await run(H(1), [{ ...until(6, 'a'), ...around }]);
+					await run(H(7), []);
+					await move(48.5);
+					await run(H(9), []);
+					const yellow = { ...until(80, 'b', 'YELLOW'), ...around };
+					await run(H(40), [yellow]);
+					await move(spot.lat);
+					for (const x of [49, 49.1, 49.2]) await run(H(x), [yellow], all);
+					expect(titles).toEqual(['Orange · Alert ORANGE']);
+				}
+			);
+		});
+
+		it('leaves in silence the hazards in force for « Ici », added while they could not be read, then moved', async () => {
 			await seedAwake();
-			const { addPlace, setAlerts, updatePlace } = await import('./savedPlaces');
-			const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
-			await sql`delete from zones`;
-			const spot = { name: 'Corte', lat: 42.3, lon: 9.15, radiusKm: 25, profile: null } as Parameters<
-				typeof addPlace
-			>[2];
-			const place = await addPlace(sql, user, spot);
-			await setAlerts(sql, user, place, true);
-			await sql`update zones set min_level = 'YELLOW', kinds = '{VIGILANCE,EARTHQUAKE}'`;
-			await run(paris(12), []);
-			await updatePlace(sql, user, place, { ...spot, lat: 41.9 });
-			await run(paris(12, 5), [], false);
-			await run(paris(12, 10), [
+			await sql`delete from users`;
+			const token = makeToken('silent');
+			const places = (lat?: number, moved?: true) => {
+				const parsed = parseAppDevice({
+					token,
+					places: [
+						{ name: 'Maison', lat: 46, lon: 0, radiusKm: 10 },
+						...(lat == null ? [] : [{ name: 'Ici', lat, lon: 0, radiusKm: 25, moved }])
+					]
+				});
+				if (parsed instanceof AppDeviceError) throw parsed;
+				return parsed;
+			};
+			const from = Date.now();
+			const h = (x: number) => new Date(from + x * HOUR);
+			const quakes = [1, 2, 3].map((n) =>
 				makeAlert({
-					key: 'h:q',
+					key: `h:q${n}`,
 					kind: 'EARTHQUAKE',
-					level: 'ORANGE',
-					expiresAt: paris(11),
-					geometry: { type: 'Point', coordinates: [9.15, 41.9] },
-					box: [9.15, 41.9, 9.15, 41.9]
+					level: 'YELLOW',
+					expiresAt: h(90),
+					box: [0, 44.1, 0, 44.1],
+					geometry: { type: 'Point', coordinates: [0, 44.1] }
 				})
-			]);
+			);
+			const secret = await registerAppDevice(sql, places(), 100);
+			await run(h(0.01), []);
+			await updateAppDevice(sql, secret, places(44));
+			await run(h(0.02), [], false);
+			await updateAppDevice(sql, secret, places(44.05, true));
+			await run(h(0.03), [], false);
+			for (const x of [0.04, 0.05]) await run(h(x), quakes);
 			expect(titles).toEqual([]);
+		});
+
+		it.each([true, false])(
+			'is told once its own country is read again, long after the first ended (all read: %s)',
+			async (all) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(5, 'a')]);
+				for (const x of [1, 4, 6, 20, 33]) await run(h(x), [], false, ['FR']);
+				await run(h(34), [until(46, 'b')], all);
+				await run(h(35), [until(46, 'b')], all);
+				expect(titles).toHaveLength(2);
+			}
+		);
+
+		it('is not told again when its own country is read again soon after its end: the bulletin that follows', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await run(h(0), [until(5, 'a')]);
+			for (const x of [4, 5.5, 7]) await run(h(x), [], false, ['FR']);
+			await run(h(7.5), [until(20, 'b')]);
+			expect(titles).toHaveLength(1);
+		});
+
+		it('is told after more than a day without any run', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await run(h(0), [until(5, 'a')]);
+			await run(h(34), [until(46, 'b')]);
+			expect(titles).toHaveLength(2);
+		});
+
+		it('is sent once when it ended as it was leaving, and Firebase refused it', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await matchAndNotify(sql, {
+				now: () => h(0),
+				readServed: async () => ['FR'],
+				readAlerts: async () => ({ alerts: [until(9, 'a')], complete: false, unread: [] }),
+				dispatch: false
+			});
+			await sql`update notification_deliveries set status = 'sending', claimed_at = ${h(0.01)}`;
+			await run(h(0.011), [], false);
+			await sql`update notification_deliveries set status = 'pending', claimed_at = null where status = 'sending'`;
+			await run(h(0.1), [], false);
+			await run(h(1), [until(9, 'b')], false);
+			expect(titles).toHaveLength(1);
+		});
+
+		it('is forgotten thirty days after its end, not after it matched', async () => {
+			await seedAwake();
+			const day = (x: number) => new Date(paris(12).getTime() + x * 24 * HOUR);
+			await run(day(0), [until(20 * 24, 'a')]);
+			await run(day(1), [], false);
+			const rows = async () => (await sql`select 1 from zone_alerts`).length;
+			await run(day(40), []);
+			expect(await rows()).toBe(1);
+			await run(day(51), []);
+			expect(await rows()).toBe(0);
 		});
 
 		it('is sent once when it ended while Firebase refused it, then is issued again', async () => {
