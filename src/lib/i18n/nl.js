@@ -45,7 +45,7 @@ export default {
 	'3 · Considerable': '3 · Aanzienlijk',
 	'3. Size': '3. Grootte',
 	'360° horizon & sun (midpoint)': '360°-horizon en zon (halverwege)',
-	'3D IGN': '3D IGN',
+	'3D view': '3D-weergave',
 	'4 · High': '4 · Groot',
 	'5 min (PIAF / radar)': '5 min (PIAF / radar)',
 	'5 · Very high': '5 · Zeer groot',
@@ -118,6 +118,7 @@ export default {
 	'A weather and sea screen for a television': 'Een weer- en zeescherm voor een televisie',
 	'A zone says which alerts concern you: a place and a radius, a drawn zone, a country or an official warning area, with the level and the kinds of alert you want.':
 		'Een zone zegt welke waarschuwingen jou aangaan: een plaats met een straal, een getekende zone, een land of een officieel waarschuwingsgebied, met het niveau en de soorten waarschuwing die je wilt.',
+	'All the pistes': 'Alle pistes',
 	'AROME or ARPEGE forecast': 'verwachting AROME of ARPEGE',
 	'AROME, ARPEGE · 1 h': 'AROME, ARPEGE · 1 u',
 	'AROME, then ARPEGE · hourly steps': 'AROME, dan ARPEGE · stappen van 1 uur',
@@ -237,7 +238,6 @@ export default {
 	Area: 'Gebied',
 	'Area & selection': 'Gebied en selectie',
 	'Area not given by the source': 'Gebied niet door de bron opgegeven',
-	'Area summary': 'Overzicht van het gebied',
 	'Area: {name}': 'Gebied: {name}',
 	Areas: 'Gebieden',
 	Around: 'Rondom',
@@ -861,6 +861,8 @@ export default {
 	'Grace period until': 'Respijtperiode tot',
 	Grass: 'Grassen',
 	Green: 'Groen',
+	'Profile of the piste': 'Profiel van de piste',
+	'ski.pistes.bottom ¦ Bottom': 'Onder',
 	'ski.pistes.difficulty.novice ¦ Green': 'Groen',
 	'Green ✓ good · yellow ~ possible · red ✕ poor · dashed ? no verdict':
 		'Groen ✓ goed · geel ~ mogelijk · rood ✕ afgeraden · gestreept ? geen oordeel',
@@ -939,6 +941,8 @@ export default {
 	'Hold them back': 'Naar de achtergrond',
 	Home: 'Thuis',
 	'nav.home ¦ Home': 'Start',
+	'ski.pistes.top ¦ Top': 'Boven',
+	'Snow, sun and best hours': 'Sneeuw, zon en beste uren',
 	'start.title ¦ Home': 'Start',
 	'Home automation': 'Domotica',
 	Hour: 'Uur',
@@ -957,7 +961,6 @@ export default {
 	'Hybrid eclipse': 'Hybride verduistering',
 	'I have a code': 'Ik heb een code',
 	'I want to delete my account': 'Ik wil mijn account verwijderen',
-	'IGN elevation profile': 'Hoogteprofiel IGN',
 	'IGN, OpenStreetMap engines': 'IGN, OpenStreetMap-engines',
 	'Id of the place': 'Id van de plek',
 	'If the place is not at the altitude of the station, the temperature there can differ by several degrees.':
@@ -1582,8 +1585,6 @@ export default {
 	'Only you see it, and your passkey manager. Optional.':
 		'Alleen jij ziet het, en je passkeybeheerder. Optioneel.',
 	Open: 'Openen',
-	'Open / groomed status: unknown (no open live source)':
-		'Open / geprepareerd: onbekend (geen open live bron)',
 	'Open in Near me': 'Openen in Bij mij',
 	'Open in Vigie': 'Openen in Vigie',
 	'Open its curve': 'Curve openen',
@@ -1709,6 +1710,8 @@ export default {
 	'Pollutants (µg/m³)': 'Vervuilende stoffen (µg/m³)',
 	'Polygon of the official message': 'Veelhoek van het officiële bericht',
 	Poor: 'Slecht',
+	'Touch a piste to see its altitudes, its drop and its slope.':
+		'Tik op een piste om de hoogtes, het hoogteverschil en de helling te zien.',
 	'verdict.poor ¦ Poor': 'Afgeraden',
 	Port: 'Haven',
 	'Port by port, on this tide': 'Haven na haven, bij dit getij',
@@ -2148,8 +2151,6 @@ export default {
 	Switzerland: 'Zwitserland',
 	System: 'Systeem',
 	'TV screens': 'Tv-schermen',
-	'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.':
-		'Tik op een piste op de kaart of in de lijst voor het hoogteprofiel, de 360°-horizon en de cyclustijd.',
 	'Tap the map to place: {label} (or cancel).': 'Tik op de kaart om te plaatsen: {label} (of annuleer).',
 	Temperature: 'Temperatuur',
 	'Temperature ({u})': 'Temperatuur ({u})',
@@ -2811,6 +2812,8 @@ export default {
 		'Zeer zware windstoten verwacht door het model, tot {v}',
 	View: 'Bekijken',
 	Views: 'Weergaven',
+	'Vigie does not know whether a piste is open: ask the resort.':
+		'Vigie weet niet of een piste open is: vraag het na bij het skigebied.',
 	'VigiEau did not answer, or has not published everything for this place. Water restrictions are possible.':
 		'VigiEau heeft niet geantwoord, of heeft niet alles voor deze plaats gepubliceerd. Waterbeperkingen zijn mogelijk.',
 	Vigicrues: 'Vigicrues',
@@ -3640,6 +3643,7 @@ export default {
 	'{count} sufficient': '{count} aanvaardbaar',
 	'{day}, {hour} Paris time': '{day}, {hour} Parijse tijd',
 	'{day}: coefficient {value}, {phase}': '{day}: coëfficiënt {value}, {phase}',
+	'{deg}° at most': 'hoogstens {deg}°',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} min (indicatief)',
 	'{d} ago': '{d} geleden',
 	'{from} to {to}': '{from} op {to}',

@@ -45,7 +45,7 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -962,6 +962,7 @@
 		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p), rounded: p.rounded }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
+		leaveSkiPistes();
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
 		hereName = name;
 		hereOn = true;
@@ -1028,6 +1029,7 @@
 			leaveSky();
 			return;
 		}
+		leaveSkiPistes();
 		skyOn = true;
 		hereOn = false;
 		leaveSea();
@@ -1060,6 +1062,7 @@
 			leaveTravel();
 			return;
 		}
+		leaveSkiPistes();
 		travelOn = true;
 		hereOn = false;
 		leaveSea();
@@ -1099,6 +1102,7 @@
 			leaveRoute();
 			return;
 		}
+		leaveSkiPistes();
 		routeOn = true;
 		void lazy.routePanel.load();
 		hereOn = false;
@@ -1200,7 +1204,7 @@
 	} | null>(null);
 	let skiSelectedDayIdx = $state(0);
 	let skiSelectedHour = $state(Math.min(17, Math.max(9, parisDateHour(Date.now() / 1000).hour)));
-	let skiColorMode = $state<SkiColorMode>('score');
+	let skiColorMode = $state<SkiColorMode>('difficulty');
 	let skiLevel = $state<SkierLevel>('intermediate');
 	let skiWaitMin = $state(5);
 	let skiSelectedPisteId = $state<string | null>(null);
@@ -1249,6 +1253,13 @@
 		skiPistesSession = null;
 		skiSelectedPisteId = null;
 		skiTerrain3d = false;
+	}
+	/** Something else is asked of the map or of its side panel, which the runs hide. The map lies flat again at once, before it is
+	 * sent elsewhere: the one move would cut the other short. */
+	function leaveSkiPistes() {
+		if (!skiPistesSession) return;
+		closeSkiPistes();
+		flushSync();
 	}
 	function setSkiAreas(on: boolean) {
 		skiOn = on;
@@ -1309,6 +1320,9 @@
 			skiPistesIndexStatus = 'failed';
 		}
 	}
+	/** The runs are drawn on the relief: the rest of the map steps back until they are closed, or the map laid flat. */
+	const skiView = $derived(skiPistesSession?.status === 'ok' && skiTerrain3d);
+	const mapBack = $derived(othersBack || skiView);
 	/** What the card of the runs and the bars cover: the card stands on the right, or at the foot of a phone. */
 	function skiCover() {
 		const wide = window.innerWidth >= 900;
@@ -1332,6 +1346,7 @@
 		area: Pick<SkiSnowSummaryData['areas'][number], 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
 	) {
 		townPicked = null;
+		sea.leave();
 		// The snow of the last day, which the marks of the runs count, whichever way they were opened.
 		void loadSkiSummary();
 		// The tides hold the other layers back, the runs among them: these come back, as for an alert opened.
@@ -1497,6 +1512,7 @@
 			leaveSea();
 			return;
 		}
+		leaveSkiPistes();
 		seaOn = true;
 		hereOn = false;
 		leaveSky();
@@ -1684,12 +1700,14 @@
 	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
 	function openTides(on: boolean) {
 		if (on) {
+			leaveSkiPistes();
 			tides.on = true;
 			if (!seaOn) pickSea();
 			shell.closeLayers();
 		} else tides.on = false;
 	}
 	function resetToWorld() {
+		leaveSkiPistes();
 		if (hereOn) leaveHere();
 		leaveSea();
 		leaveSky();
@@ -2058,10 +2076,12 @@
 
 	// --- selection and detail ---------------------------------------------------------------------------
 	function showDrawerTop() {
+		leaveSkiPistes();
 		shell.showInDrawer();
 		void tick().then(() => document.getElementById('home-context-body')?.scrollTo({ top: 0 }));
 	}
 	async function openAlertsInDrawer() {
+		leaveSkiPistes();
 		shell.showInDrawer();
 		await tick();
 		const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -2124,6 +2144,7 @@
 	}
 
 	function pick(row: Row) {
+		leaveSkiPistes();
 		townPicked = null;
 		if (row.kind === 'hazard') {
 			selection = { kind: 'hazard', id: row.hazard.id };
@@ -2377,7 +2398,7 @@
 	});
 	// The clouds draw themselves: held back, they keep their switch and stop drawing.
 	$effect(() => {
-		clouds.retired = othersBack;
+		clouds.retired = mapBack;
 	});
 	/**
 	 * A button of the dock while its layer is held back for the tides: on but not drawn, the button is not lit, and a touch brings
@@ -2691,6 +2712,7 @@
 	class:drawer-open={shell.drawerOpen}
 	class:timeline-open={timelineVisible && shell.timelineOpen}
 	class:greeting
+	class:ski-view={skiView}
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
 	style:--map-foot={mapFootCss}
 	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
@@ -2709,10 +2731,10 @@
 			frame={start ? null : (visitor?.box ?? null)}
 			cover={welcomeCover}
 			{start}
-			hazards={othersBack ? [] : mapHazards}
-			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
+			hazards={mapBack ? [] : mapHazards}
+			zones={mapBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
-			countries={othersBack ? null : tints}
+			countries={mapBack ? null : tints}
 			aurora={skyOn ? (sky.oval?.features ?? null) : null}
 			selected={spotsOn && sea.chosen
 				? { kind: 'spot', id: sea.chosen }
@@ -2721,9 +2743,9 @@
 						? { kind: 'zone', key: trips.picked }
 						: null
 					: mapSelected}
-			pins={spotsOn ? spotPins : null}
-			beachPins={othersBack ? null : beachPins}
-			skiPins={othersBack ? null : skiPins}
+			pins={spotsOn && !skiView ? spotPins : null}
+			beachPins={mapBack ? null : beachPins}
+			skiPins={mapBack ? null : skiPins}
 			skiPistes={othersBack ? null : skiPistesGeoJson}
 			skiLifts={othersBack ? null : skiLiftsGeoJson}
 			{skiTerrain3d}
@@ -2731,28 +2753,30 @@
 			{skiCover}
 			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
-			fires={othersBack ? null : fires}
+			fires={mapBack ? null : fires}
 			tides={tides.features}
 			{tideField}
 			sargassum={sargassum.pins(lang)}
-			radar={othersBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
-			lightning={othersBack || lightningPast ? null : lightning.features}
+			radar={mapBack ? null : radar.onMap(tr(radar.creditKey), (area) => tr(radarCreditKey(area)))}
+			lightning={mapBack || lightningPast ? null : lightning.features}
 			lightningCredit={tr('lightning.credit')}
-			rainField={othersBack ? null : rainField.onMap(tr('rainField.credit'))}
+			rainField={mapBack ? null : rainField.onMap(tr('rainField.credit'))}
 			rainWarm={rainField.warm}
 			onrainmissing={() => rainField.missing()}
 			{clouds}
-			observedRain={othersBack ? null : observedRain.onMap(tr('observedRain.credit'))}
-			relief={ign.reliefOnMap(tr('relief.credit'))}
-			photo={ign.photoOnMap(tr('photo.credit'))}
-			details={ign.detailsOnMap(tr('details.credit'), {
-				chairlift: tr('details.chairlift'),
-				gondola: tr('details.gondola'),
-				other: tr('details.lift')
-			})}
-			wind={wind.data && !othersBack ? { points: wind.data.points, unit: wind.unit } : null}
-			flow={othersBack ? null : flow.grids}
-			towns={quietTowns ? null : townPills}
+			observedRain={mapBack ? null : observedRain.onMap(tr('observedRain.credit'))}
+			relief={skiView ? null : ign.reliefOnMap(tr('relief.credit'))}
+			photo={skiView ? null : ign.photoOnMap(tr('photo.credit'))}
+			details={skiView
+				? null
+				: ign.detailsOnMap(tr('details.credit'), {
+						chairlift: tr('details.chairlift'),
+						gondola: tr('details.gondola'),
+						other: tr('details.lift')
+					})}
+			wind={wind.data && !mapBack ? { points: wind.data.points, unit: wind.unit } : null}
+			flow={mapBack ? null : flow.grids}
+			towns={quietTowns || skiView ? null : townPills}
 			ontown={quietTowns ? undefined : onBaseMapTownPick}
 			ontowns={(list) => (towns.towns = list)}
 			townPlaces={towns.places}
@@ -3133,7 +3157,10 @@
 					fireCellDeg={fireLevelNow.cellDeg}
 					{ign}
 					views={VIEWS}
-					onview={(box) => mapView?.show(box, 6)}
+					onview={(box) => {
+						leaveSkiPistes();
+						mapView?.show(box, 6);
+					}}
 					onclose={() => shell.closeLayers()}
 				/>
 			{:else}
@@ -3614,6 +3641,32 @@
 		.app-viewport:not(.pure) {
 			--map-top: 106px;
 			--wind-top: 108px;
+		}
+	}
+	/* The runs on the snow: only the search, the card of the runs and the map. */
+	.ski-view
+		:global(
+			:is(
+				.context-drawer,
+				.timeline-island,
+				.tints-key,
+				.map-badges,
+				.radar-wait,
+				.quick-dock,
+				button.globe,
+				[data-testid='radar-card'],
+				[data-testid='lightning-card']
+			)
+		) {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.ski-view .poi-card-slot {
+			max-height: 52dvh;
+		}
+		/* Two fingers do it, and the buttons stood over the runs. */
+		.ski-view :global(.maplibregl-ctrl-top-right) {
+			display: none;
 		}
 	}
 	.app-viewport.top-wrapped {

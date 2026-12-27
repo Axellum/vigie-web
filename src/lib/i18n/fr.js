@@ -2398,7 +2398,7 @@ export default {
 	'ski.pistes.failed': 'Impossible de charger les pistes de ce domaine.',
 	'ski.pistes.outside': 'Ce domaine ne fait pas encore partie du pilote pistes.',
 	'ski.pistes.counts': '{pistes} pistes · {lifts} remontées',
-	'ski.pistes.toggle3d': '3D IGN',
+	'ski.pistes.toggle3d': 'Vue 3D',
 	'ski.pistes.toggle2d': '2D',
 	'ski.pistes.hourLabel': 'Heure locale',
 	'ski.pistes.dayLabel': 'Jour',
@@ -2420,9 +2420,12 @@ export default {
 	'ski.pistes.noWeather':
 		'Prévisions horaires indisponibles : géométrie et relief IGN affichés sans score météo.',
 	'ski.pistes.unnamed': 'Piste sans nom',
-	'ski.pistes.backToList': 'Résumé du domaine',
-	'ski.pistes.selectHint':
-		'Touchez une piste sur la carte ou dans la liste pour afficher son profil, son horizon et son temps de cycle.',
+	'ski.pistes.backToList': 'Toutes les pistes',
+	'ski.pistes.selectHint': 'Touchez une piste pour voir ses altitudes, son dénivelé et sa pente.',
+	'ski.pistes.top': 'Haut',
+	'ski.pistes.bottom': 'Bas',
+	'ski.pistes.more': 'Neige, soleil et meilleures heures',
+	'ski.pistes.slopeMax': 'maxi {deg}°',
 	'ski.pistes.drop': 'Dénivelé',
 	'ski.pistes.length': 'Longueur',
 	'ski.pistes.slope': 'Pente',
@@ -2466,9 +2469,10 @@ export default {
 	'ski.pistes.totalCycle': 'Cycle total',
 	'ski.pistes.runsPerHour': '{n} rotations/h',
 	'ski.pistes.noLiftMatch': 'Aucune remontée associée automatiquement : seule la descente est estimée.',
-	'ski.pistes.profileTitle': 'Profil altimétrique IGN',
+	'ski.pistes.profileTitle': 'Profil de la piste',
 	'ski.pistes.horizonTitle': 'Horizon 360° et soleil (mi-piste)',
-	'ski.pistes.statusUnknown': 'Ouverture / damage : non connu (aucune source ouverte en direct)',
+	'ski.pistes.statusUnknown':
+		'Vigie ne sait pas si une piste est ouverte : renseignez-vous auprès de la station.',
 	'ski.pistes.disclaimer':
 		'Scores et états de neige modélisés à partir de la météo horaire et du relief IGN RGE ALTI. Vigie ne connaît pas l’ouverture, la fermeture ni le damage des pistes et ne remplace jamais le bulletin d’estimation du risque d’avalanche (BRA) de Météo-France.',
 
