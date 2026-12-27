@@ -1183,7 +1183,9 @@ export async function matchAndNotify(
 		// once the stronger one has left: if its message fails, the lower one is still to be told.
 		const threadLevel = (z: ZoneRow, a: Alert, level: Level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
 		const written = new Set([
-			...previous.map((p) => `${p.zone_id}|${p.thread ?? p.alert_key}|${p.level}`),
+			...previous
+				.filter((p) => !ended.has(p))
+				.map((p) => `${p.zone_id}|${p.thread ?? p.alert_key}|${p.level}`),
 			...fresh.map(([z, a]) => threadLevel(z, a))
 		]);
 		const inForceHere = new Set(pairs.filter(([, a]) => live(a)).map(([z, a]) => threadLevel(z, a)));
@@ -1215,7 +1217,7 @@ export async function matchAndNotify(
 						thread = excluded.thread,
 						seen_at = excluded.seen_at,
 						ends_at = excluded.ends_at
-					where zone_alerts.outcome = 'failed'`;
+					where zone_alerts.outcome = 'failed' or zone_alerts.ends_at < ${dayAgo}`;
 		}
 
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads

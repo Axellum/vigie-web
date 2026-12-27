@@ -2218,6 +2218,58 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			expect(got[0]).toContain(level);
 		});
 
+		const both = (n: string) => [until(20, n), until(60, `${n}:yellow`, 'YELLOW')];
+		const left = (n: string) => [until(60, `${n}:yellow`, 'YELLOW')];
+		it.each([
+			[
+				'a yellow flood, days before an orange one',
+				[
+					...every3h(0, 12, (x) => [flood(x, 'YELLOW')]),
+					...every3h(15, 189, () => []),
+					...every3h(192, 216, (x) => [flood(x, 'ORANGE')]),
+					...every3h(219, 340, (x) => [flood(x, 'YELLOW')])
+				],
+				['0 Yellow', '192 Orange']
+			],
+			[
+				'an orange flood, days before a red one',
+				[
+					...every3h(0, 12, (x) => [flood(x, 'ORANGE')]),
+					...every3h(15, 189, () => []),
+					...every3h(192, 216, (x) => [flood(x, 'RED')]),
+					...every3h(219, 340, (x) => [flood(x, 'ORANGE')])
+				],
+				['0 Orange', '192 Red']
+			],
+			[
+				'a yellow over in the morning, before an orange and a yellow',
+				[
+					[0, [until(6, 'z:yellow', 'YELLOW')]],
+					[7, []],
+					[9, []],
+					...every3h(12, 18, () => both('b')),
+					...every3h(21, 57, () => left('b'))
+				],
+				['0 Yellow', '12 Orange']
+			],
+			[
+				'both, missing from one answer and back under new identifiers',
+				[
+					[0, both('a')],
+					[1, both('a')],
+					[2, []],
+					...every3h(3, 18, () => both('b')),
+					...every3h(21, 57, () => left('b'))
+				],
+				['0 Orange', '3 Orange']
+			]
+		] as [string, Step[], string[]][])(
+			'does not tell what is left after the stronger one: %s',
+			async (_, steps, told) => {
+				expect(await reached(steps)).toEqual(told);
+			}
+		);
+
 		it('does not tell again a yellow that did not leave, once an orange was told', async () => {
 			const got = await reached([
 				[0, [flood(0, 'YELLOW')], 503],
