@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.PageSentence
@@ -479,6 +480,7 @@ private fun ChancesBlock(c: DetailsBoard.Chances, pal: BoardPalette) {
           }
         }
       }
+      Text(c.area, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, lineHeight = 1.3.em, modifier = Modifier.padding(top = 3.dp))
     }
   }
 }

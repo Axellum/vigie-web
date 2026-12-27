@@ -223,6 +223,8 @@ class DetailsBoardTest {
     val c = DetailsBoard.chances(point(probabilities = Probabilities(35, 3, windows, null)), now, w)!!
     assertEquals("Chances par 3${nb}h", c.title)
     assertEquals("35 scénarios PE-AROME · fin du créneau", c.source)
+    // Météo-France spreads them over some 25 km: at Gourette, 80 % of gusts of 56 from the ridges, over a curve at 38.
+    assertEquals("Chances à 25${nb}km à la ronde, pas pour ce lieu seul.", c.area)
     assertEquals(7, c.hours.size) // (355 − 84) / 34
     assertEquals("15${nb}h", c.hours[0])
     assertEquals(listOf("Pluie ≥${nb}1${nb}mm", "Rafales ≥${nb}56", "Orage", "Neige ≥${nb}1${nb}mm"), c.rows.map { it.label })

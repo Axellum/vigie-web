@@ -558,7 +558,7 @@ object VigieParser {
         val name = p["nameFr"].str() ?: p["name"].str() ?: return@mapNotNull null
         val lat = p["lat"].dbl() ?: return@mapNotNull null
         val lon = p["lon"].dbl() ?: return@mapNotNull null
-        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
+        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long(), commune = p["commune"].str())
       }
     return hits to root["attribution"].str()
   }

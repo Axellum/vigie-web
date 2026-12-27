@@ -302,7 +302,7 @@ class VigieParserTest {
     assertEquals(2, repo.searchPlaces("Saint Pierre").first.size)
     assertEquals(
       setOf(
-        "https://site.test/data/places.json?q=Saint+Pierre",
+        "https://site.test/data/places.json?q=Saint+Pierre&first=fr",
         "http://127.0.0.1:8080/v1/ski/areas?q=Saint+Pierre&limit=20",
       ),
       asked.toSet(),
@@ -310,12 +310,22 @@ class VigieParserTest {
   }
 
   @Test
-  fun `the place search puts France first and keeps the site's order otherwise`() = runTest {
-    // The site's answer for « Brest » on 22/11/2026: Belarus first (larger population), then Brittany, then six others.
-    val repo = VigieRepository(baseUrl = "https://example.test") { fixture("places_brest.json") }
-    val hits = repo.searchPlaces("Brest").first
-    assertEquals(listOf("FR", "BY", "CZ", "DE", "SI", "SI", "SK", "HR"), hits.map { it.country })
-    assertEquals("Brittany", hits[0].region)
+  fun `the place search asks the site for France first and keeps its order, a capital before the hamlets of its name`() = runTest {
+    // The site's answers on 27/12/2026. « Londres »: the capital, a town of Argentina, Saint-Martin-de-Londres, then the hamlets.
+    val asked = mutableListOf<String>()
+    val repo =
+      VigieRepository(baseUrl = "https://example.test") { url ->
+        asked += url
+        if ("Londres" in url) fixture("places_londres_first_fr.json") else fixture("places_brest_first_fr.json")
+      }
+    val london = repo.searchPlaces("Londres").first
+    assertEquals(listOf("GB", "AR", "FR", "PY", "FR", "FR", "FR", "FR"), london.map { it.country })
+    assertEquals("Londres", london[0].name)
+    assertEquals(listOf(null, null, null, null, "Puymiclan", "Péguilhan", "Colognac", "Saint-Thois"), london.map { it.commune })
+    // « Brest »: Brittany before Belarus, more populated.
+    val brest = repo.searchPlaces("Brest").first
+    assertEquals(listOf("FR", "BY"), brest.take(2).map { it.country })
+    assertTrue(asked.filter { "/data/places.json" in it }.let { l -> l.size == 2 && l.all { it.endsWith("&first=fr") } })
   }
 
   @Test
