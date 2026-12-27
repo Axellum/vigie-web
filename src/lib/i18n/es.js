@@ -242,6 +242,7 @@ export default {
 	Areas: 'Estaciones',
 	Around: 'Alrededor',
 	'Around my position': 'Alrededor de mi posición',
+	'Around the Alps and the Pyrenees': 'Alrededor de los Alpes y los Pirineos',
 	'Around this place': 'Alrededor de este lugar',
 	'Around your home': 'Alrededor de su casa',
 	'Around {place}': 'Alrededor de {place}',

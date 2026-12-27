@@ -306,6 +306,16 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 	await expect(panel).toHaveCount(0);
 	await expect(page).not.toHaveURL(/pistes=/);
 	await expect.poll(async () => (await onTheMap(page))?.terrain).toBeNull();
+
+	// Closed, they stay closed for who comes back to the map from another page.
+	await page.locator('a[href="/mountain"]').first().click();
+	await expect(page).toHaveURL(/\/mountain$/);
+	await page.goBack();
+	await expect(page).not.toHaveURL(/pistes=/);
+	await expect
+		.poll(() => page.evaluate(() => Boolean((window as unknown as { vigieMap?: unknown }).vigieMap)))
+		.toBe(true);
+	await expect(panel).toHaveCount(0);
 });
 
 test('an address with an area whose runs are not drawn says so', async ({ page }) => {

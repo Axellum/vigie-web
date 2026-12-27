@@ -9,9 +9,12 @@ import {
 	readSkiPistesIndex,
 	readSkiSnowSummary
 } from '#lib/server/vigie.js';
-import { settled } from '#lib/server/widgetSpot.js';
+import { settled, within } from '#lib/server/widgetSpot.js';
 import { modelStopped } from '#lib/snowMeasures.js';
 import type { PageServerLoad } from './$types';
+
+/** How long the page waits for the list of the areas with runs, read once for every area and then kept. */
+const PISTES_WAIT_MS = 3_000;
 
 // The page of one ski area: the snow the model gives at its foot and top and at its neighbours' (the summary of every area the
 // site already keeps 15 minutes) and the avalanche bulletin of its massif. The weather of the valley is asked by the browser, as
@@ -33,10 +36,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	if (!area) error(404, 'No such ski area');
 
 	// Only for an area that exists: a made-up address costs the API nothing. The list of the areas with runs is kept 6 hours; one
-	// that cannot be read takes the button away, nothing else.
+	// that cannot be read, or not soon enough, takes the button away, nothing else: neither the date of the page nor its wait.
 	const [read, runs] = await Promise.all([
 		settled(getAvalanches(area.lat, area.lon)),
-		settled(readSkiPistesIndex())
+		within(settled(readSkiPistesIndex()), PISTES_WAIT_MS, undefined)
 	]);
 	// The bulletin of the area's own massif (`FR-BRA-<code>` of Météo-France) where the cell touches several; the cell's own
 	// answer for the services without massifs (SLF, NVE); none when the area is in no massif of a cell that holds several. A
@@ -62,7 +65,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 			? await settled(getSnowMeasures(area.lat, area.lon, area.footM, area.topM))
 			: null;
 	const failed = read === undefined || otherMassif || snow === undefined;
-	const copy = pageCopy(summaryRead, read, snow ?? undefined, runs);
+	const copy = pageCopy(summaryRead, read, snow ?? undefined);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,

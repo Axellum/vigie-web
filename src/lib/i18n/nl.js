@@ -242,6 +242,7 @@ export default {
 	Areas: 'Gebieden',
 	Around: 'Rondom',
 	'Around my position': 'Rond mijn positie',
+	'Around the Alps and the Pyrenees': 'Rond de Alpen en de Pyreneeën',
 	'Around this place': 'Rond deze plek',
 	'Around your home': 'Rond je huis',
 	'Around {place}': 'Rond {place}',

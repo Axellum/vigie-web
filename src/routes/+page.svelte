@@ -267,11 +267,17 @@
 		)
 	);
 
+	/** The query of the map: its filters, and the ski area whose runs are open. */
+	function mapQuery(f: EventFilter): string {
+		const query = filterQuery(f);
+		if (!skiPistesSession) return query;
+		return `${query ? `${query}&` : '?'}${PISTES_PARAM}=${encodeURIComponent(skiPistesSession.areaId)}`;
+	}
 	function setFilter(next: EventFilter) {
 		allEvents = false;
 		unfold = false;
 		filter = next;
-		goto(`/${filterQuery(next)}${location.hash}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(next)}${location.hash}`, { shallow: true, replace: true });
 	}
 	const toggleFamily = (f: Family) =>
 		setFilter({
@@ -958,7 +964,7 @@
 		leaveRoute();
 		locate = 'idle';
 		selection = null;
-		goto(`/${filterQuery(filter)}${placeHash(herePlace, HERE_KM)}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(filter)}${placeHash(herePlace, HERE_KM)}`, { shallow: true, replace: true });
 		// The map may not be drawn yet (a place in the address): it goes to the place on its first move.
 		hereToShow = true;
 		showHere();
@@ -976,7 +982,7 @@
 	function leaveHere() {
 		hereOn = false;
 		locate = 'idle';
-		goto(`/${filterQuery(filter)}`, { shallow: true, replace: true });
+		goto(`/${mapQuery(filter)}`, { shallow: true, replace: true });
 	}
 	function locateMe() {
 		hereOn = true;
@@ -1308,8 +1314,6 @@
 	async function openSkiPistesOf(id: string) {
 		const none = { areaId: id, data: null, topWeather: null, footWeather: null };
 		const opening = (skiPistesSession = { status: 'loading', ...none });
-		// The snow of the last day, which the marks of the runs count.
-		void loadSkiSummary();
 		await loadSkiPistesIndex();
 		if (skiPistesSession?.areaId !== opening.areaId || skiPistesSession.status !== 'loading') return;
 		const area = skiPistesIndex?.areas.find((a) => a.id === id);
@@ -1321,6 +1325,10 @@
 		area: Pick<SkiSnowSummaryData['areas'][number], 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
 	) {
 		townPicked = null;
+		// The snow of the last day, which the marks of the runs count, whichever way they were opened.
+		void loadSkiSummary();
+		// The tides hold the other layers back, the runs among them: these come back, as for an alert opened.
+		if (tides.on) othersForNow = true;
 		skiPistesAbort?.abort();
 		const controller = new AbortController();
 		skiPistesAbort = controller;
@@ -1614,6 +1622,9 @@
 		mapView?.show(VIEWS[0].box, 2);
 	}
 	onMount(() => {
+		// Read from the browser and first: `page.url` does not follow what the map writes in its address, and going back to the map
+		// would open again runs that were closed; a place in the address then writes it anew.
+		const pistes = new URL(location.href).searchParams.get(PISTES_PARAM);
 		const at = parsePlace(location.hash);
 		if (at) {
 			setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
@@ -1634,7 +1645,6 @@
 			});
 		}
 		// A link to the runs of a ski area: they open on the relief, whatever else the address holds.
-		const pistes = page.url.searchParams.get(PISTES_PARAM);
 		if (pistes) void openSkiPistesOf(pistes);
 		shell.hydrate({
 			innerWidth: window.innerWidth,

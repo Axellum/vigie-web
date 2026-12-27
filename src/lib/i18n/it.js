@@ -242,6 +242,7 @@ export default {
 	Areas: 'Comprensori',
 	Around: 'Intorno',
 	'Around my position': 'Intorno alla mia posizione',
+	'Around the Alps and the Pyrenees': 'Intorno alle Alpi e ai Pirenei',
 	'Around this place': 'Intorno a questo luogo',
 	'Around your home': 'Intorno a casa tua',
 	'Around {place}': 'Intorno a {place}',

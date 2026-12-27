@@ -179,9 +179,20 @@ test('the card of a resort offers its runs in 3D, and opens them on this map', a
 	await expect(button).toHaveText('Pistes en 3D');
 	await expect(button).toHaveAttribute('href', `/?pistes=${id}`);
 	await expect(button).toHaveAccessibleName('Pistes en 3D : Les Grands Montets');
+	// The snow of the last day, which the marks of the runs count, is read from here too.
+	const snow = page.waitForRequest((r) => r.url().endsWith('/data/ski.json'));
 	await button.click();
 	await runs;
+	await snow;
 	await expect(card).toHaveCount(0);
+	await expect(page).toHaveURL(new RegExp(`\\?pistes=${id}`));
+
+	// Still open for who comes back to the map from another page.
+	await page.locator('a[href="/mountain"]').first().click();
+	await expect(page).toHaveURL(/\/mountain$/);
+	const again = page.waitForRequest((r) => r.url().endsWith(`/data/ski/pistes/${id}.json`));
+	await page.goBack();
+	await again;
 	await expect(page).toHaveURL(new RegExp(`\\?pistes=${id}`));
 });
 

@@ -241,6 +241,7 @@ export default {
 	Areas: 'Gebiete',
 	Around: 'Umgebung',
 	'Around my position': 'Rund um meinen Standort',
+	'Around the Alps and the Pyrenees': 'Rund um die Alpen und die Pyrenäen',
 	'Around this place': 'Rund um diesen Ort',
 	'Around your home': 'Rund um Ihr Zuhause',
 	'Around {place}': 'Umkreis: {place}',
