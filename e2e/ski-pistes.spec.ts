@@ -272,6 +272,21 @@ test('a run touched on the snow says its heights, its drop, its length and its s
 	expect(onSnow.filter((id) => !id.startsWith('ski-'))).toEqual([]);
 	expect(onSnow).toContain('ski-snow-shade');
 
+	// The relief all there: while it comes, the runs rise with it, and the map finds none for a moment where one was just drawn.
+	let still = 0;
+	await expect
+		.poll(
+			async () => {
+				const loaded = await page.evaluate(() =>
+					(window as unknown as { vigieMap: { areTilesLoaded(): boolean } }).vigieMap.areTilesLoaded()
+				);
+				still = loaded ? still + 1 : 0;
+				return still;
+			},
+			{ timeout: 75_000, intervals: [300] }
+		)
+		.toBeGreaterThan(3);
+
 	// Beside the line of a run, not on it, as a finger falls.
 	const at = await page.evaluate(() => {
 		const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
@@ -405,6 +420,32 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 		.poll(() => page.evaluate(() => Boolean((window as unknown as { vigieMap?: unknown }).vigieMap)))
 		.toBe(true);
 	await expect(panel).toHaveCount(0);
+});
+
+test('a view of the world asked for during the runs closes them, and the map goes there', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await syntheticRelief(page);
+	const zoom = () =>
+		page.evaluate(() => (window as unknown as { vigieMap: { getZoom(): number } }).vigieMap.getZoom());
+	const panel = page.getByTestId('ski-pistes-panel');
+
+	for (const leave of [
+		() => page.getByTestId('top-search-pill').locator('.brand-btn').click(),
+		() => openLayers(page, 'Voyager')
+	]) {
+		await page.goto(`/?pistes=${TIGNES}`);
+		await expect
+			.poll(async () => (await onTheMap(page))?.terrain ?? null, { timeout: 30_000 })
+			.not.toBeNull();
+		await expect(panel).toBeVisible();
+		await leave();
+		await expect(panel).toHaveCount(0);
+		// The flight must not be cut short by the return of the map to flat.
+		await expect.poll(zoom, { timeout: 10_000 }).toBeLessThan(4);
+		expect((await onTheMap(page))?.terrain).toBeNull();
+	}
 });
 
 test('an address with an area whose runs are not drawn says so', async ({ page }) => {

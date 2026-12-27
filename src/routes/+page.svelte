@@ -1029,6 +1029,7 @@
 			leaveSky();
 			return;
 		}
+		leaveSkiPistes();
 		skyOn = true;
 		hereOn = false;
 		leaveSea();
@@ -1061,6 +1062,7 @@
 			leaveTravel();
 			return;
 		}
+		leaveSkiPistes();
 		travelOn = true;
 		hereOn = false;
 		leaveSea();
@@ -1100,6 +1102,7 @@
 			leaveRoute();
 			return;
 		}
+		leaveSkiPistes();
 		routeOn = true;
 		void lazy.routePanel.load();
 		hereOn = false;
@@ -1343,6 +1346,7 @@
 		area: Pick<SkiSnowSummaryData['areas'][number], 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
 	) {
 		townPicked = null;
+		sea.leave();
 		// The snow of the last day, which the marks of the runs count, whichever way they were opened.
 		void loadSkiSummary();
 		// The tides hold the other layers back, the runs among them: these come back, as for an alert opened.
@@ -1508,6 +1512,7 @@
 			leaveSea();
 			return;
 		}
+		leaveSkiPistes();
 		seaOn = true;
 		hereOn = false;
 		leaveSky();
@@ -1695,12 +1700,14 @@
 	// "Marées" in the layers' panel: ticked, the tides are on and the sea mode opens with their box; unticked, they go out.
 	function openTides(on: boolean) {
 		if (on) {
+			leaveSkiPistes();
 			tides.on = true;
 			if (!seaOn) pickSea();
 			shell.closeLayers();
 		} else tides.on = false;
 	}
 	function resetToWorld() {
+		leaveSkiPistes();
 		if (hereOn) leaveHere();
 		leaveSea();
 		leaveSky();
