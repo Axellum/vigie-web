@@ -651,10 +651,7 @@ private fun CardHead(
       // The Accueil in France has the clock of the place and its date over the tabs, as the card's home page (clockTop).
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
       val showBanner =
-        vigilReport.status == Vigil.Status.Warnings ||
-          vigilReport.status == Vigil.Status.LastKnownWarnings ||
-          vigilReport.status == Vigil.Status.ExpiredUnknown ||
-          vigilReport.status == Vigil.Status.StatusUnknown
+        Vigil.inWords(vigilReport.status)
       if (showBanner && (tab == Tab.Home || tab == Tab.Details)) {
         val ref = Vigil.readUtc(snap, vigilNow)
         val readTime = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null

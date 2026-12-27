@@ -13,6 +13,7 @@ import {
 	getActivitiesOverview,
 	getBeachTides,
 	getSeaCommune,
+	getSeaShores,
 	getTides,
 	getTownsNow
 } from '#lib/server/vigie.js';
@@ -52,28 +53,35 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 	if (params.id !== commune.id) redirect(308, communePath(commune.id) + url.search);
 
 	const open = sites.some((s) => siteExposure(s) === 'open');
-	const [now, tides, overview, brest] = await Promise.all([
+	// Where a beach is not known to face the open sea, its tide may hold all the same.
+	const unknown = sites.some((s) => siteExposure(s) === null);
+	const [now, tides, overview, brest, shores] = await Promise.all([
 		within(settled(getTownsNow()), WAIT_MS),
-		open ? within(settled(getBeachTides()), WAIT_MS) : null,
+		open || unknown ? within(settled(getBeachTides()), WAIT_MS) : null,
 		open ? within(settled(getActivitiesOverview(null)), WAIT_MS) : null,
-		open && showsFrenchCoefficient(commune.lat, commune.lon)
+		(open || unknown) && showsFrenchCoefficient(commune.lat, commune.lon)
 			? // The coefficient is worked out at one port for the whole coast: one reading for every commune.
 				within(settled(getTides(COEFFICIENT_PORT.lat, COEFFICIENT_PORT.lon)), WAIT_MS)
-			: null
+			: null,
+		unknown ? within(settled(getSeaShores()), WAIT_MS) : null
 	]);
 	const beaches = communeBeaches(
 		found.value,
 		now?.answer ?? { usable: false, reason: 'unreadable' },
 		tides?.answer ?? { usable: false },
-		overview?.value ?? null
+		overview?.value ?? null,
+		shores?.value ?? null
 	);
 	const at = Math.floor(Date.now() / 1000);
 	// The turns around now, for the hours the page may stay open: the list holds two days.
 	for (const b of beaches) b.turns = b.turns && turnsAround(b.turns, at);
 
 	const whole =
-		now?.answer.usable && (!open || (tides?.answer.usable && overview && !overview.value.stale)) === true;
-	const copy = pageCopy(found, overview, brest);
+		now?.answer.usable === true &&
+		(!open || (overview !== undefined && !overview?.value.stale)) &&
+		(!(open || unknown) || tides?.answer.usable === true) &&
+		shores !== undefined;
+	const copy = pageCopy(found, overview, brest, shores);
 	setHeaders({
 		'cache-control': pageCacheControl(
 			copy,

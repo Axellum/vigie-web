@@ -61,7 +61,7 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
-import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
+import { hasShores, readShores, shoreAt, tideHoldsAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
 import { keepForecast } from './forecastKept';
@@ -72,10 +72,10 @@ import {
 	asOfClock,
 	keptWarnings,
 	staleWarnings,
-	warningsAsOf,
 	warningsFeed,
 	WARNINGS_REFRESH_MS,
-	type WarningsFeed
+	type WarningsFeed,
+	type WarningsReading
 } from './warningsFeed';
 import { wallNow } from './wallClock.svelte';
 import { unread } from './warningsRead';
@@ -121,11 +121,17 @@ type CountryState = {
 	stale?: boolean;
 	freshAt?: number;
 	old?: boolean;
-	/** When they were last asked for (ms). */
-	triedAt?: number;
+	/** When a page left open reads them again (ms). */
+	againAt?: number;
 };
-/** How long a page left open waits before it asks again for warnings too old to tell an absence. */
-const OLD_RETRY_MS = 10 * 60_000;
+/** How long a page left open on screen waits before it reads the warnings again, as the home map does for the hazards: one that
+ *  comes out must not wait there for the next visit, nor for the day the reading is too old to tell an absence. */
+const REREAD_MS = 5 * 60_000;
+/** The same after a request that got no answer, such as that of a phone awake before its network: at the next minute of the page. */
+const RETRY_MS = 50_000;
+/** Whether the time to read them again has come; a clock that went back is no reason to wait longer. */
+const due = (state: CountryState, now: number) =>
+	state.againAt == null || state.againAt <= now || state.againAt > now + REREAD_MS;
 
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
@@ -144,7 +150,14 @@ export class PlaceState {
 	readonly stored = new SvelteMap<string, CountryState>();
 	readonly #asOf = asOfClock<CountryState>();
 	readonly countries = $derived(this.#asOf(this.stored, wallNow()));
-	readonly nearCountries = $derived(this.place ? countriesNear(this.place, this.served) : []);
+	#countriesLast: string[] = [];
+	/** The same list as long as the same countries are around: the clock of the page, in its input, reads nothing again. */
+	readonly nearCountries = $derived.by(() => {
+		const next = this.place ? countriesNear(this.place, this.served) : [];
+		const last = this.#countriesLast;
+		if (next.length !== last.length || next.some((cc, i) => cc !== last[i])) this.#countriesLast = next;
+		return this.#countriesLast;
+	});
 	readonly results = $derived.by(() => {
 		const out = new Map<string, ReturnType<typeof warningsAt>>();
 		const place = this.place;
@@ -503,8 +516,16 @@ export class PlaceState {
 			? this.shore
 			: null
 	);
+	/** Whether the tide of the open sea is that of the place: also at a beach whose waves are not known, when the sea joins it widely. */
+	readonly tideHolds = $derived(
+		this.shore === 'open' ||
+			(this.shore === 'calm' &&
+				this.#shores?.status === 'ok' &&
+				this.place != null &&
+				tideHoldsAt(this.#shores.value, this.place))
+	);
 	/** The tide on show: none at a sheltered beach. */
-	readonly tideShown = $derived(this.shore === 'open' ? this.tide.value : null);
+	readonly tideShown = $derived(this.tideHolds ? this.tide.value : null);
 
 	// --- surf spots around, for the sea profiles --------------------------------------------------------
 	surfAll = $state<{ status: 'loading' | 'ok' | 'error'; value?: SurfOverview } | null>(null);
@@ -533,7 +554,7 @@ export class PlaceState {
 	readonly order = $derived(
 		cardOrder(this.profile, this.here.length > 0).filter(
 			(c) =>
-				(c !== 'tide' || (!this.tide.none && this.shore !== 'calm')) &&
+				(c !== 'tide' || (!this.tide.none && (this.shore !== 'calm' || this.tideHolds))) &&
 				(c !== 'surf' || this.withSurf) &&
 				(c !== 'climate' || this.climate != null)
 		)
@@ -615,12 +636,11 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			// Each minute, for the readings grown old while the page stayed open (`loadCountry` decides).
+			// Each minute and on the return to the page, for the readings to make again while it stays open. A page in the
+			// background asks nothing.
 			wallNow();
-			untrack(() => {
-				for (const cc of this.nearCountries)
-					if (this.countries.get(cc)?.status === 'ok') void this.loadCountry(cc);
-			});
+			if (document.hidden) return;
+			untrack(() => this.rereadCountries());
 		});
 
 		$effect(() => {
@@ -819,25 +839,33 @@ export class PlaceState {
 		return this.#input().uncovered;
 	}
 
-	/** Reads a country's warnings, once (again after a failure); `feed`: the page's, or a test's. */
+	/** Reads again the warnings of the countries around whose time has come (`REREAD_MS`, `RETRY_MS`). */
+	rereadCountries(feed: WarningsFeed = warningsFeed) {
+		for (const cc of this.nearCountries) {
+			const known = this.stored.get(cc);
+			if (known && known.status !== 'loading' && due(known, Date.now())) void this.loadCountry(cc, feed);
+		}
+	}
+
+	/** Reads a country's warnings, unless it was a moment ago; `feed`: the page's, or a test's. */
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
 		const now = Date.now();
-		// A page left open: past the bound the reading no longer tells an absence, so it is made again.
-		const past = previous?.status === 'ok' && warningsAsOf(previous, now).old === true;
-		if (previous && previous.status !== 'error' && !(past && now - (previous.triedAt ?? 0) >= OLD_RETRY_MS))
-			return;
-		// What is on show stays until the answer comes.
-		this.stored.set(cc, previous?.data ? { ...previous, triedAt: now } : { status: 'loading', triedAt: now });
+		if (previous?.status === 'loading' || (previous?.status === 'ok' && !due(previous, now))) return;
+		// What is on show, a failure too, stays until the answer comes.
+		this.stored.set(cc, { ...(previous ?? { status: 'loading' }), againAt: now + REREAD_MS });
+		let reading: WarningsReading | null = null;
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
-			const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
-			const kept = keptWarnings(previous, reading, Date.now());
-			this.stored.set(cc, kept ? { status: 'ok', ...kept, triedAt: now } : { status: 'error' });
+			reading = await feed.read(cc, WARNINGS_REFRESH_MS);
 		} catch {
-			this.stored.set(cc, { status: 'error' });
+			// As without an answer.
 		}
+		const kept = keptWarnings(previous, reading, Date.now());
+		// Counted from the request, a little short: the fifth minute of the page after it must not come just too early.
+		const againAt = reading ? now + REREAD_MS - 10_000 : Date.now() + RETRY_MS;
+		this.stored.set(cc, kept ? { status: 'ok', ...kept, againAt } : { status: 'error', againAt });
 	}
 
 	#placeId(): string | null {
