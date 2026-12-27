@@ -186,8 +186,8 @@
         <item quantity="other">Vigie prévient ce téléphone pour %1$d lieux.</item>
     </plurals>
     <string name="notify_blocked">Android bloque les notifications de Vigie : touchez « Son et vibreur » pour les autoriser.</string>
-    <string name="notify_red_off">Android bloque les alertes rouges de Vigie : touchez « Son et vibreur » pour les autoriser.</string>
-    <string name="notify_others_off">Android ne montre que les alertes rouges de Vigie : touchez « Son et vibreur » pour autoriser les autres.</string>
+    <string name="notify_red_off">Android bloque les alertes rouges de Vigie : touchez «\u00A0Son et vibreur\u00A0» pour les autoriser.</string>
+    <string name="notify_others_off">Android ne montre que les alertes rouges de Vigie : touchez «\u00A0Son et vibreur\u00A0» pour autoriser les autres.</string>
     <string name="notify_denied">Notifications refusées : la cloche reste sur « jamais ». Touchez « Son et vibreur » pour les autoriser.</string>
     <string name="notify_test">Envoyer un essai</string>
     <string name="notify_settings">Son et vibreur</string>
