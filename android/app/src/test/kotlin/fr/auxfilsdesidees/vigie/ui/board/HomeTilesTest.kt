@@ -94,10 +94,9 @@ class HomeTilesTest {
     assertEquals(listOf("mieux à 15${nb}h", "7 sur 8"), t.lines)
     // The best hour is this one.
     assertEquals(listOf("au mieux maintenant"), HomeTiles.surf(b, t0 + 5 * 3600 + 600, offset)!!.lines)
-    // By night, the best to come; without one, nothing.
+    // By night, no figure and when it is better; without a rating to come, nothing.
     val night = b.copy(hours = day.mapIndexed { i, h -> h.copy(daylight = i > 3) })
-    assertEquals("7", HomeTiles.surf(night, now, offset)!!.value)
-    assertEquals(listOf("au mieux à 15${nb}h"), HomeTiles.surf(night, now, offset)!!.lines)
+    assertEquals("—" to listOf("de nuit", "mieux à 15${nb}h"), HomeTiles.surf(night, now, offset)!!.let { it.value to it.lines })
     assertNull(HomeTiles.surf(b.copy(hours = day.map { it.copy(points = null) }), now, offset))
   }
 
