@@ -102,3 +102,37 @@ test('a day too far for the wind of its hours says that of the day', async ({ pa
 	await page.goto(`/home/day?d=2020-01-01&lang=fr${PLACE}`);
 	await expect(band.first()).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('"now" is one figure on the home page and on the page of the day', async ({ page }) => {
+	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			const current = {
+				...json.current,
+				tempC: 31.2,
+				feelsLikeC: 33.4,
+				windKmh: 23.8,
+				gustKmh: 58.7,
+				code: 3
+			};
+			await route.fulfill({
+				response,
+				json: { ...json, generated: Math.floor(Date.now() / 1000), current }
+			});
+		}
+	);
+	await page.goto(`/home?lang=fr${PLACE}`);
+	await expect(page.getByRole('region', { name: /^Maintenant/ })).toContainText(
+		/31°.*ressenti 33°.*rafales 59/s
+	);
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const read = page.getByTestId('day-hour');
+	await expect(read).toContainText('maintenant');
+	await expect(read).toContainText(/Couvert.*31°.*ressenti 33°.*24\skm\/h.*59/s);
+	// The next hour is the forecast's.
+	await page.getByRole('slider', { name: 'Heure choisie' }).press('ArrowRight');
+	await expect(read).not.toContainText('31°');
+});

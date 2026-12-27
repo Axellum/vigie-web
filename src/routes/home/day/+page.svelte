@@ -28,7 +28,8 @@
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { number, percent } from '#lib/format.js';
 	import { HomePlace } from '#lib/homePlace.svelte.js';
@@ -105,7 +106,7 @@
 		const asked = choice.date ?? today;
 		return asked < today ? today : asked > last ? last : asked;
 	});
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const start = $derived(stripStart(date, now, offsetS));
 	const hours = $derived(served ? stripHours(served, start) : []);
 	const cursor = $derived(columnOf(date, hourFrom(choice.hour, choice.date, date), now, offsetS));

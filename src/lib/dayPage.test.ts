@@ -17,6 +17,7 @@ import {
 	stripHours,
 	stripStart,
 	wholeDay,
+	withCurrent,
 	type DayHour,
 	type Say
 } from './dayPage';
@@ -212,4 +213,43 @@ it('says a clear night, not a clear sky, as the app', () => {
 	expect(hourSky('fr', { ...h, isDay: false })).toBe('Nuit claire');
 	expect(hourSky('fr', { ...h, isDay: true })).toBe('Ciel clair');
 	expect(hourSky('fr', { ...h, code: null })).toBeNull();
+});
+
+describe('the hour under way', () => {
+	const served = new Map(day().map((h) => [h.t, h]));
+	const now = midnight + 5 * 3600 + 1500;
+	const t = midnight + 5 * 3600;
+	const current = {
+		tempC: 11.1,
+		feelsLikeC: 7.3,
+		humidityPct: 85,
+		pressureHpa: 1027,
+		windKmh: 23.8,
+		gustKmh: 41.8,
+		windDeg: 272,
+		rainMm: 0.2,
+		code: 51,
+		uv: 0
+	};
+	it('tells the figures of now, and the rain of its hour', () => {
+		const out = withCurrent(served, point({ current, generated: now - 600 }), now);
+		expect(out.get(t)).toMatchObject({
+			tempC: 11.1,
+			feelsC: 7.3,
+			windKmh: 23.8,
+			gustKmh: 41.8,
+			windDeg: 272,
+			code: 51,
+			mm: 0
+		});
+		expect(out.get(t + 3600)).toBe(served.get(t + 3600));
+		expect(served.get(t)?.tempC).toBe(12);
+	});
+	it('keeps the forecast of what now does not say, and of a reading of an hour ago or more', () => {
+		const some = { ...current, tempC: null, windKmh: null, code: null };
+		expect(withCurrent(served, point({ current: some, generated: now }), now).get(t)).toEqual(served.get(t));
+		expect(withCurrent(served, point({ current, generated: now - 3600 }), now)).toBe(served);
+		expect(withCurrent(served, point({ current, generated: null }), now)).toBe(served);
+		expect(withCurrent(served, point({ current: null, generated: now }), now)).toBe(served);
+	});
 });

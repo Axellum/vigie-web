@@ -25,7 +25,8 @@
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -196,7 +197,7 @@
 	// --- the answer first, then the hours: the same as the page of the day they open
 	const offsetS = $derived(w?.utcOffsetS ?? 0);
 	const today = $derived(dateAt(now, offsetS));
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const hours0 = $derived(stripStart(today, now, offsetS));
 	const hours = $derived(served ? stripHours(served, hours0) : []);
 	const dayUrl = $derived(dayHref(hash, w ? today : null));
