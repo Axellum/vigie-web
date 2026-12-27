@@ -1,0 +1,1 @@
+- The home face of the widget page draws the Home Assistant card of today: a low near 0° is written under the dashed line of 0, the rain sentence is the one of the site, and a yellow warning that turns orange tomorrow stays yellow today.
