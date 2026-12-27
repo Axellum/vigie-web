@@ -59,6 +59,15 @@ export function midnightOf(t: number): number {
 	return m;
 }
 
+/** The three days of the page and the half day after them, for the next high or low water of the last evening. */
+const TIDE_DAYS = 3.5;
+
+/** What to ask the tide service for, so that its curve covers whole days: from the local midnight of the first hour of the
+ *  forecast, not from now. Undefined without hours. */
+export function tideWindow(hours: SurfHour[]): { from: number; days: number } | undefined {
+	return hours.length ? { from: midnightOf(hours[0].t), days: TIDE_DAYS } : undefined;
+}
+
 /** The instant of the local hour `hh` of the day that starts at `from`, on the hour (a day of 23 or 25 hours too). */
 export function atLocalHour(from: number, hh: number): number {
 	const t = from + hh * 3600;
