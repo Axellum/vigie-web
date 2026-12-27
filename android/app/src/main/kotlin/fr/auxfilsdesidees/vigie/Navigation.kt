@@ -22,6 +22,7 @@ import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
+import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.KeptNearby
 import fr.auxfilsdesidees.vigie.data.MapActivity
 import fr.auxfilsdesidees.vigie.data.PointGate
@@ -88,9 +89,11 @@ fun MainNavigation(
   val mapsResolver = remember { GoogleMapsResolver(siteUrl) }
 
   val viewModel: HomeViewModel = viewModel {
+    val places = AppData.places(context)
+    places.load().places.takeIf { it.isNotEmpty() }?.let { followed -> HomeLookStore.of(context).keepOnly(followed.map { it.key }) }
     HomeViewModel(
       AppData.repository(context, baseUrl, siteUrl),
-      AppData.places(context),
+      places,
       // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
       onChange = { WidgetRefresh.afterChange(context) },
       bellLink =
@@ -100,6 +103,8 @@ fun MainNavigation(
       phone = { if (Locator.granted(context)) Locator.fix(context) else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },
+      // The blocks a place has for itself are kept by its point.
+      onPlacesMoved = { keys -> HomeLookStore.of(context).moved(keys) },
       describeError = { err ->
         when (err) {
           is ApiException -> context.getString(R.string.error_server_status, err.status)
@@ -286,6 +291,7 @@ fun MainNavigation(
             nearby,
             onSettings = { backStack.add(Settings) },
             onPlaces = { backStack.add(PlacesPage) },
+            onHomeLook = { if (backStack.lastOrNull() == Main) backStack.add(HomeLookPage) },
             onWarnings = { backStack.add(WarningsPage) },
             onMap = { backStack.add(MapPage) },
             onAlerts = { backStack.add(AlertsPage) },
@@ -322,8 +328,8 @@ fun MainNavigation(
           ) { backStack.removeLastOrNull() }
         }
         entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
-        entry<HomeLookPage> { HomeLookScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<AppColorsPage> { AppColorsScreen(viewModel) { backStack.removeLastOrNull() } }
+        entry<HomeLookPage> { HomeLookScreen(viewModel, sea, nearby, onPlaces = { backStack.add(PlacesPage) }) { backStack.removeLastOrNull() } }
+        entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby) { backStack.removeLastOrNull() } }
         entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
         entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
         entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }

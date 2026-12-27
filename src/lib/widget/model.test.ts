@@ -146,6 +146,12 @@ describe('the rest of the place', () => {
 		);
 	});
 
+	it('says the low of the night and the high of the daylight of a day, when given', () => {
+		const told = { c: 5, t: NOW, whole: true };
+		const daily = point.daily.map((d) => ({ ...d, nightLow: told, dayHigh: { ...told, c: 11 } }));
+		expect(daysView({ ...point, daily }, NOW, 1)).toMatchObject([{ maxC: 11, minC: 5 }]);
+	});
+
 	it('names a day in a few letters', () => {
 		expect(dayLabel('fr', '2026-11-22')).toBe('Dim');
 		expect(dayLabel('en', '2026-11-22')).toBe('Sun');

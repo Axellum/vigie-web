@@ -50,8 +50,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
   the card, no bar at the bottom. The head of the glass card holds the place (and a dot per followed place on the
-  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings and the
-  gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
+  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
@@ -91,6 +91,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
   line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
   nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
+- The blocks of the Accueil (`data/HomeLook.kt`): those above, in that order, are the first Accueil and stay as they are
+  until one asks otherwise. « Personnaliser cet accueil », under it (and Réglages, `ui/HomeLookScreen.kt`), adds, removes
+  and moves blocks, starts from four ready-made pages (Météo, Surf, Plage, Montagne) and can keep them for one place.
+  The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
+  tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
+  area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
+  place leaves its room, and the settings say why.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and

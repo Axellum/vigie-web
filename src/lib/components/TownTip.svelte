@@ -3,6 +3,7 @@
 	// the rain of the hour by 5 or 15 minutes, the next six hours, the day. The drawings, colours and rules of the Home Assistant
 	// card (`widget/board`); the whole card opens on a click.
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { asPoint, type TownWeather } from '#lib/townWeather.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import {
@@ -70,6 +71,8 @@
 	const today = $derived(
 		weather.daily.find((d) => d.date === new Date((now + off) * 1000).toISOString().slice(0, 10))
 	);
+	const todayLow = $derived(today ? lowOf(today) : null);
+	const todayHigh = $derived(today ? highOf(today) : null);
 	const peak = $derived(ratedPeak(bars));
 	// The figures of the hours and of the day in the colours of their steps, as the card's (`stripTones`); an unknown one is left
 	// out, never a dash.
@@ -192,12 +195,11 @@
 		</div>
 	{/if}
 	<!-- The line of today, with something of it known only: never its label alone. -->
-	{#if today && (today.tmaxC != null || today.tminC != null || today.rainMm != null)}
+	{#if today && (todayHigh != null || todayLow != null || today.rainMm != null)}
 		<div class="day">
 			<span>{tr('towns.today')}</span>
-			{#if today.tmaxC != null}<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>{/if}
-			{#if today.tminC != null}<span style:color={tempColour(P, today.tminC)}>{fmt(lang, today.tminC)}°</span
-				>{/if}
+			{#if todayHigh != null}<b style:color={tempColour(P, todayHigh)}>{fmt(lang, todayHigh)}°</b>{/if}
+			{#if todayLow != null}<span style:color={tempColour(P, todayLow)}>{fmt(lang, todayLow)}°</span>{/if}
 			{#if today.rainMm != null}<span
 					class="mmd"
 					style:color={wetDay(today.rainMm) ? dayRainTone(tone, today.rainPeakMmH) : undefined}

@@ -181,7 +181,7 @@ fun SeaBoardView(
                 // What the sea is made of stands in for the activities, at the height of their rows at least, when a tile asks for it.
                 val parts = SeaBoard.parts(beach, at, offsetS)
                 var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
-                TilesView(beach, at, offsetS, w, pal, parts != null, open && parts != null) { open = !open }
+                TilesView(w, pal, open && parts != null, { open = !open }) { level -> SeaBoard.tiles(beach, at, offsetS, level, parts != null) }
                 if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false } else activities()
               }
             }
@@ -309,11 +309,11 @@ private fun HeadView(h: SeaBoard.Head, pal: BoardPalette, named: Boolean = true)
 
 /**
  * The tiles, three a row. As the card does when a word of a tile is cut, the words get shorter (level 1, then 2) until they
- * all fit the width of a tile. [toParts]: the waves and the swell open what the sea is made of ([onParts]), their border in the
- * green of the hour while it is [open].
+ * all fit the width of a tile. The waves and the swell may open what the sea is made of ([onParts]), their border in the green of
+ * the hour while it is [open]. [at]: the tiles at a level.
  */
 @Composable
-private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPalette, toParts: Boolean = false, open: Boolean = false, onParts: () -> Unit = {}) {
+internal fun TilesView(w: Float, pal: BoardPalette, open: Boolean = false, onParts: () -> Unit = {}, at: (Int) -> List<SeaBoard.Tile>) {
   val measurer = rememberTextMeasurer()
   val density = LocalDensity.current
   val k11 = TextStyle(fontSize = fs(11f), fontWeight = FontWeight.Medium)
@@ -325,7 +325,7 @@ private fun TilesView(b: Beach, now: Long, offsetS: Int, w: Float, pal: BoardPal
     val arrow = if (t.deg != null) with(density) { 17.dp.toPx() } else 0f
     return width(parts(t.key, pal), k11) <= inner && width(AnnotatedString(t.value), v15) + arrow <= inner && width(parts(t.detail, pal), k11) <= inner
   }
-  val tiles = (0..2).map { SeaBoard.tiles(b, now, offsetS, it, toParts) }.firstOrNull { level -> level.all(::fits) } ?: SeaBoard.tiles(b, now, offsetS, 2, toParts)
+  val tiles = (0..2).map(at).firstOrNull { level -> level.all(::fits) } ?: at(2)
   if (tiles.isEmpty()) return
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     tiles.chunked(3).forEach { row ->
