@@ -1648,7 +1648,7 @@ export default {
 	'an.dayApart': 'la journée mesurée n’est peut-être pas la même qu’ici',
 	'an.noRain': 'la station la plus proche ne donne pas sa pluie',
 	'an.followFirst': 'suivez ce lieu : Vigie comparera, jour après jour, sa prévision et la mesure',
-	'an.firstSoon': 'première réponse dans deux jours, puis une par jour où vous ouvrez Vigie',
+	'an.firstSoon': 'première réponse sous deux jours, puis une par jour où vous ouvrez Vigie',
 	'an.keepsNothing': 'ce navigateur refuse de garder les prévisions',
 	'an.rightFailed': 'Les mesures des derniers jours n’ont pas pu être lues.',
 	'an.rainFailed': 'La pluie des derniers jours n’a pas pu être lue.',

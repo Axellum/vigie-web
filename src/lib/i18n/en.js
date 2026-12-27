@@ -1621,7 +1621,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'an.dayApart': 'the day measured may not be the same as here',
 	'an.noRain': 'the nearest station does not give its rain',
 	'an.followFirst': 'follow this place: day after day, Vigie will set its forecast against the measure',
-	'an.firstSoon': 'the first answer comes in two days, then one for each day you open Vigie',
+	'an.firstSoon': 'the first answer comes within two days, then one for each day you open Vigie',
 	'an.keepsNothing': 'this browser refuses to keep the forecasts',
 	'an.rightFailed': 'The measures of the last days could not be read.',
 	'an.rainFailed': 'The rain of the last days could not be read.',

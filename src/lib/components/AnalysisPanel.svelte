@@ -210,7 +210,7 @@
 			<h4 id="{id}-right">{tr('an.wasRight')}</h4>
 			{#if week}
 				<p class="said">
-					{week.known === WEEK_DAYS
+					{week.known === WEEK_DAYS && week.right > 1
 						? tr('an.rightWeek', { n: week.right })
 						: tr('an.rightSoFar', { n: week.right, known: week.known })}
 				</p>
