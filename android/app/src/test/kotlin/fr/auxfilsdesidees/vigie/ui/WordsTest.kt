@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -26,6 +27,17 @@ class WordsTest {
     assertEquals("−3°", Words.degrees(-3.2)) // typographic minus
     assertEquals("0°", Words.degrees(-0.4)) // never « −0° »
     assertEquals("—", Words.degrees(null))
+  }
+
+  @Test
+  fun `two hamlets of the same name are told by their commune`() {
+    // The two « Hossegor » of the site's search on 27/12/2026: both read « Landes ».
+    val hossegor = listOf("Soorts-Hossegor", "Geloux").map { PlaceHit("Hossegor", "Landes", "FR", 43.7, -1.4, null, commune = it) }
+    assertEquals(listOf("Soorts-Hossegor, Landes", "Geloux, Landes"), hossegor.map(Words::hitWhere))
+    // A town, or a hamlet with the name of its commune: as before.
+    assertEquals("Bretagne", Words.hitWhere(PlaceHit("Brest", "Brittany", "FR", 48.4, -4.5, 144_899)))
+    assertEquals("Charente", Words.hitWhere(PlaceHit("Valence", "Charente", "FR", 45.9, 0.3, null, commune = "Valence")))
+    assertEquals("", Words.hitWhere(PlaceHit("Ici", null, null, 43.7, -1.4, null)))
   }
 
   @Test

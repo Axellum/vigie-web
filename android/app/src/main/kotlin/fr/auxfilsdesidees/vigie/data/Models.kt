@@ -207,7 +207,7 @@ enum class Bell {
 
 /**
  * One answer of the place search (`/data/places.json` of the site, from GeoNames/IGN, or `/v1/ski/areas?q=` of the API
- * when [skiAreaId] is non-null).
+ * when [skiAreaId] is non-null). [commune]: the one a hamlet or a place name of the IGN is in, null for a town.
  */
 data class PlaceHit(
   val name: String,
@@ -220,6 +220,7 @@ data class PlaceHit(
   val footM: Int? = null,
   val topM: Int? = null,
   val lifts: Int? = null,
+  val commune: String? = null,
 )
 
 /** One spot of the catalogue (`/v1/activities/overview`): its name and where it is. */
