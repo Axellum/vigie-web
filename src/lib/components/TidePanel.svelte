@@ -3,7 +3,7 @@
 	// high or low now, when high water comes, how far the water rises), one sentence, the colours, then the figures of the ports in
 	// view, the reason (the Moon and the Sun) and two weeks of coefficients. The ports, the gauges and the coefficients are those of
 	// France: away from its coasts, the panel keeps the key and the Moon, and says nothing it does not know.
-	import { shortWeekday } from '#lib/format.js';
+	import { firstOfMonth, shortWeekday } from '#lib/format.js';
 	import { onMount } from 'svelte';
 	import TideDial from '#lib/components/TideDial.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -55,7 +55,7 @@
 	const data = $derived(near ? field.ports : null);
 	const inView = $derived((data?.ports ?? []).filter((p) => field.near.some((port) => port.id === p.id)));
 	const day = (at: number, options: Intl.DateTimeFormatOptions) =>
-		new Intl.DateTimeFormat(LOCALE[lang], options).format(new Date(at * 1000));
+		firstOfMonth(lang, new Intl.DateTimeFormat(LOCALE[lang], options).format(new Date(at * 1000)));
 	/** The words of a sentence, one in two to stress. */
 	const parts = $derived(tideSentence(lang, field.view, t, inView).split('*'));
 
