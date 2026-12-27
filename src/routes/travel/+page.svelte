@@ -71,9 +71,9 @@
 			.sort((a, b) => (b.gap ?? 0) - (a.gap ?? 0) || a.name.localeCompare(b.name, lang))
 	);
 	const linked = $derived(data.health ? data.health.agencies.filter((a) => !a.read) : []);
-	/** The rank of a level, written in its mark: four discs told apart by their colour alone say nothing to a reader who is colour-blind. The dash of a level not known is the owner's choice here (2026-12-27): its words are in the legend and in the name of the mark. */
+	/** The rank of a level, written in its mark: four discs told apart by their colour alone say nothing to a reader who is colour-blind. A level not known has no rank: its disc stays grey and empty. */
 	const RANKS: Record<string, string> = { GREEN: '1', YELLOW: '2', ORANGE: '3', RED: '4' };
-	const rank = (level: string | null) => (level && RANKS[level]) || '–';
+	const rank = (level: string | null) => (level && RANKS[level]) || '';
 	const levelWord = (id: string, level: string | null) => {
 		const m = read.find((x) => x.id === id);
 		const item = m && level ? legend(lang, m).find((l) => l.level === level) : null;
@@ -329,10 +329,6 @@
 	.sev-ORANGE {
 		color: var(--on-orange);
 	}
-	.sev-NONE {
-		--c: transparent;
-		color: var(--muted);
-	}
 	.swatch {
 		border-radius: 3px;
 		background: var(--c);
@@ -391,6 +387,7 @@
 		text-align: center;
 	}
 	.dot {
+		vertical-align: middle;
 		border-radius: 50%;
 		background: var(--c);
 	}
