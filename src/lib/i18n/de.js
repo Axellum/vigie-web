@@ -469,6 +469,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Dem gerundeten Punkt nächste Gemeinde: {name} ({department}), {km} km entfernt',
 	'Commune of {name} ({department})': 'Gemeinde {name} ({department})',
+	'Compared with yesterday and the season': 'Im Vergleich zu gestern und zur Jahreszeit',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Vergleich der Vorhersagezelle (~5 km) mit der nächsten Messung: Gelände, Küste oder Höhe können Unterschiede erklären.',
 	'Comparison with NASA’s tables': 'Vergleich mit den Tabellen der NASA',

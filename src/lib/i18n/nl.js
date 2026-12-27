@@ -469,6 +469,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Gemeente het dichtst bij het afgeronde punt: {name} ({department}), op {km} km',
 	'Commune of {name} ({department})': 'Gemeente {name} ({department})',
+	'Compared with yesterday and the season': 'Vergeleken met gisteren en de tijd van het jaar',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Vergelijking tussen het vak van de verwachting (~5 km) en de dichtstbijzijnde meting: terrein, kust of hoogte kunnen verschillen verklaren.',
 	'Comparison with NASA’s tables': 'Vergelijking met de tabellen van NASA',
