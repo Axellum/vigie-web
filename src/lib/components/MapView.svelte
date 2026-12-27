@@ -1471,9 +1471,8 @@
 			source: 'ski-lifts',
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			paint: {
-				'line-color': '#475569',
-				'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 1.2],
-				'line-opacity': 0.55
+				...LIFTS_ON_MAP(),
+				'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 1.2]
 			}
 		});
 		// Thin, on a white edge: the runs of a large resort lie close together. The one chosen is wider, over the others, which fade.
@@ -1692,6 +1691,19 @@
 	const isPlaceName = (l: { id: string; type: string }) =>
 		l.type === 'symbol' && /village|town|city|place|peak/.test(l.id);
 
+	/** The lifts: discreet on the snow, readable on the map of either theme. */
+	const LIFTS_ON_SNOW = { 'line-color': '#475569', 'line-opacity': 0.55 } as const;
+	const LIFTS_ON_MAP = () => ({
+		'line-color': currentTheme === 'dark' ? '#cbd5e1' : '#334155',
+		'line-opacity': 0.85
+	});
+	function drawLifts(paint: { 'line-color': string; 'line-opacity': number }) {
+		map?.setPaintProperty('ski-lifts-line', 'line-color', paint['line-color']);
+		map?.setPaintProperty('ski-lifts-line', 'line-opacity', paint['line-opacity']);
+	}
+	/** The sky of the map before the snow. */
+	let skyAside: SkySpecification | undefined;
+
 	/** The relief alone, white and shaded, under the runs: of the map, only the water and the names of the places stay. */
 	function layTheSnow() {
 		if (!map || map.getLayer(SNOW[0])) return;
@@ -1770,6 +1782,8 @@
 				},
 				under
 			);
+		drawLifts(LIFTS_ON_SNOW);
+		skyAside = map.getSky();
 		map.setSky({
 			'sky-color': '#7fb2e5',
 			'horizon-color': '#e8f1fa',
@@ -1792,7 +1806,14 @@
 			}
 		putAside = [];
 		nameInks = [];
-		map.setSky(map.getStyle().sky ?? ({} as SkySpecification));
+		drawLifts(LIFTS_ON_MAP());
+		// None at all, most often: an empty one would change nothing.
+		map.setSky(skyAside as SkySpecification);
+		// The photo came back before the buildings of the map did, and could not hide them.
+		if (photo) {
+			photoKey = null;
+			syncPhoto();
+		}
 	}
 
 	const demSource = (): RasterDEMSourceSpecification => ({
@@ -1839,8 +1860,6 @@
 		// Not `isStyleLoaded()`, false while any source is being read: the relief asked with the runs was then never drawn. A style
 		// being changed calls this again at the end of `addOverlay`.
 		if (!map || !overlayAdded) return;
-		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const duration = reduceMotion ? 0 : 650;
 		if (skiTerrain3d) {
 			if (globeOn) map.setProjection({ type: 'mercator' });
 			if (!map.getSource(IGN_DEM_SOURCE_ID)) {
@@ -1861,9 +1880,9 @@
 			map.dragRotate.disable();
 			map.touchPitch.disable();
 			map.setMaxPitch(0);
-			if (terrainActive || map.getPitch() !== 0 || map.getBearing() !== 0) {
-				map.easeTo({ pitch: 0, bearing: 0, duration });
-			}
+			// At once, as the tilt does above: a move to another place that follows would leave the map half turned.
+			if (terrainActive || map.getPitch() !== 0 || map.getBearing() !== 0)
+				map.jumpTo({ pitch: 0, bearing: 0 });
 			if (globeOn) map.setProjection({ type: 'globe' });
 			terrainActive = false;
 		}
@@ -2551,6 +2570,12 @@
 					'click',
 					single((e) => {
 						if (onpick || e.originalEvent.target !== map!.getCanvas()) return;
+						// The pin of a resort is above its runs: the click is its own.
+						if (
+							map!.getLayer('ski-pin') &&
+							map!.queryRenderedFeatures(e.point, { layers: ['ski-pin'] }).length
+						)
+							return;
 						const id = runAt(e.point);
 						if (id) onskipiste?.(id);
 					})
@@ -2666,9 +2691,9 @@
 						single((e) => {
 							if (onpick || skiTerrain3d) return;
 							if (e.originalEvent.target !== map!.getCanvas()) return;
-							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin', 'ski-pistes-line'].filter((id) =>
-								map!.getLayer(id)
-							);
+							// A run takes the click for a finger's width around it.
+							if (runAt(e.point)) return;
+							const pinLayers = ['spot-dot', 'beach-pin', 'ski-pin'].filter((id) => map!.getLayer(id));
 							if (pinLayers.length && map!.queryRenderedFeatures(e.point, { layers: pinLayers }).length)
 								return;
 							const town = townAt(e.point);

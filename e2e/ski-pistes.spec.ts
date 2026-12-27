@@ -298,8 +298,20 @@ test('a run touched on the snow says its heights, its drop, its length and its s
 	if (mapBox!.width < 900) expect(cardBox!.height).toBeLessThan(mapBox!.height * 0.56);
 	else expect(cardBox!.width).toBeLessThan(mapBox!.width / 2);
 
-	// Closed, the map is itself again.
-	await page.getByTestId('ski-pistes-close').click();
+	// Another colouring of the runs: the key of the difficulties goes, it would say something else than the map.
+	await card.getByRole('button').click();
+	await expect(panel.locator('.legend')).toBeVisible();
+	await page.getByTestId('ski-pistes-more').locator('summary').click();
+	await page.getByTestId('ski-color-mode').selectOption('snow');
+	await expect(panel.locator('.legend')).toHaveCount(0);
+
+	// The alerts asked for: the runs, which hide the side panel, make way for it.
+	await page.getByRole('button', { name: 'Alertes dans la zone visible' }).click();
+	await expect(panel).toHaveCount(0);
+	await expect(page.locator('.context-drawer')).toBeVisible();
+	await expect(page).not.toHaveURL(/pistes=/);
+
+	// The map is itself again.
 	await expect.poll(async () => (await shown()).some((id) => id.startsWith('ski-snow'))).toBe(false);
 	expect((await shown()).filter((id) => !id.startsWith('ski-')).length).toBeGreaterThan(5);
 	expect(errors).toEqual([]);

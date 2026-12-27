@@ -852,7 +852,7 @@ export default {
 	'ski.pistes.top ¦ Top': 'In alto',
 	'Snow, sun and best hours': 'Neve, sole e ore migliori',
 	'Touch a piste to see its altitudes, its drop and its slope.':
-		'Tocchi una pista per vederne le altitudini, il dislivello e la pendenza.',
+		'Tocca una pista per vederne le altitudini, il dislivello e la pendenza.',
 	'verdict.good ¦ Good': 'Buono',
 	'Good at {count} spots, including {name}{slot}.': 'Buono in {count} spot, tra cui {name}{slot}.',
 	'Good at {name}{km}{slot}, and {others} other spots within {radius} km.':
@@ -931,7 +931,7 @@ export default {
 	High: 'Alte',
 	'route.risk.high ¦ High': 'Alto',
 	'Vigie does not know whether a piste is open: ask the resort.':
-		'Vigie non sa se una pista è aperta: chieda alla stazione.',
+		'Vigie non sa se una pista è aperta: chiedi alla stazione.',
 	'wc.uv.band.high ¦ High': 'Alto',
 	'High tide {time}': 'Alta marea {time}',
 	'High water': 'Alta marea',

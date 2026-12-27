@@ -5,6 +5,7 @@
 	import { CARDINALS } from '#lib/langRules.js';
 	import {
 		decodeHorizonB64,
+		difficultyBadge,
 		difficultyColor,
 		scoreColor,
 		SKI_HOURS,
@@ -235,7 +236,11 @@
 		<section class="inspector" data-testid="ski-piste-inspector">
 			<div class="inspector-head">
 				<h3>{pisteTitle(selectedEval)}</h3>
-				<span class="diff-badge" style:background={difficultyColor(piste.difficulty)}>
+				<span
+					class="diff-badge"
+					style:background={difficultyBadge(piste.difficulty).back}
+					style:color={difficultyBadge(piste.difficulty).ink}
+				>
 					{diffLabel(piste.difficulty)}
 				</span>
 			</div>
@@ -295,11 +300,16 @@
 			</button>
 		</section>
 	{:else}
-		<ul class="legend small" aria-label={tr('ski.pistes.mode.difficulty')}>
-			{#each legend as { label, color, n } (label)}
-				<li><span class="dot" style:background={color}></span>{label} <span class="muted data">{n}</span></li>
-			{/each}
-		</ul>
+		<!-- The runs drawn in another colour than that of their signs: this key would lie. -->
+		{#if colorMode === 'difficulty'}
+			<ul class="legend small" aria-label={tr('ski.pistes.mode.difficulty')}>
+				{#each legend as { label, color, n } (label)}
+					<li>
+						<span class="dot" style:background={color}></span>{label} <span class="muted data">{n}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<p class="small hint">{tr('ski.pistes.selectHint')}</p>
 	{/if}
 	<!-- Never in the folded part: nothing here says that a run is open. -->
@@ -806,7 +816,7 @@
 		font-weight: 700;
 		border-radius: 999px;
 		padding: 2px 8px;
-		box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 	}
 	.stats-grid {
 		display: grid;

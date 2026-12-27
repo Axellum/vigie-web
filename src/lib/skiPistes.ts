@@ -1064,6 +1064,14 @@ export function difficultyColor(difficulty: SkiDifficulty | null): string {
 	}
 }
 
+/** The colours of the small label that names a difficulty: those of the runs, readable under 11 px letters (4.5 to 1 at least). */
+export function difficultyBadge(difficulty: SkiDifficulty | null): { back: string; ink: string } {
+	const back = difficultyColor(difficulty);
+	if (difficulty === 'novice') return { back: '#15803d', ink: '#ffffff' };
+	if (difficulty === 'freeride' || difficulty === 'extreme') return { back, ink: '#1f2937' };
+	return { back, ink: '#ffffff' };
+}
+
 export function sunColor(effectiveSun: number | null): string {
 	if (effectiveSun === null) return '#94a3b8';
 	if (effectiveSun >= 0.6) return '#f59e0b';

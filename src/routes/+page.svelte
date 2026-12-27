@@ -44,7 +44,7 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import Time from '#lib/components/Time.svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -955,6 +955,7 @@
 		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p), rounded: p.rounded }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
+		leaveSkiPistes();
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
 		hereName = name;
 		hereOn = true;
@@ -1242,6 +1243,13 @@
 		skiPistesSession = null;
 		skiSelectedPisteId = null;
 		skiTerrain3d = false;
+	}
+	/** Something else is asked of the map or of its side panel, which the runs hide. The map lies flat again at once, before it is
+	 * sent elsewhere: the one move would cut the other short. */
+	function leaveSkiPistes() {
+		if (!skiPistesSession) return;
+		closeSkiPistes();
+		flushSync();
 	}
 	function setSkiAreas(on: boolean) {
 		skiOn = on;
@@ -1984,10 +1992,12 @@
 
 	// --- selection and detail ---------------------------------------------------------------------------
 	function showDrawerTop() {
+		leaveSkiPistes();
 		shell.openDrawer();
 		void tick().then(() => document.getElementById('home-context-body')?.scrollTo({ top: 0 }));
 	}
 	async function openAlertsInDrawer() {
+		leaveSkiPistes();
 		shell.openDrawer();
 		await tick();
 		const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -2044,6 +2054,7 @@
 	}
 
 	function pick(row: Row) {
+		leaveSkiPistes();
 		townPicked = null;
 		if (row.kind === 'hazard') {
 			selection = { kind: 'hazard', id: row.hazard.id };
@@ -2298,7 +2309,7 @@
 	});
 	// The clouds draw themselves: held back, they keep their switch and stop drawing.
 	$effect(() => {
-		clouds.retired = othersBack;
+		clouds.retired = mapBack;
 	});
 	/**
 	 * A button of the dock while its layer is held back for the tides: on but not drawn, the button is not lit, and a touch brings
