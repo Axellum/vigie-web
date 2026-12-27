@@ -35,6 +35,14 @@ export function warningsRead(coverage: readonly Coverage[] | undefined, sinceS =
 	return telling(coverage).some((c) => answered(c, sinceS));
 }
 
+/** The sources of a single hazard that did not answer, or not lately, whatever the others of the country said. */
+export function unreadSingles(coverage: readonly Coverage[] | undefined, sinceS = 0): string[] {
+	const singles = (coverage ?? []).filter((c) => SINGLE_HAZARD.has(c.source));
+	return [...new Set(singles.map((c) => c.source))].filter(
+		(source) => !singles.some((c) => c.source === source && answered(c, sinceS))
+	);
+}
+
 /**
  * The warnings a source lists are an old copy: none of its services gave a recent one. An answer that lacks a part (`stale`, without
  * its age) tells no absence, but what it lists is as fresh as `copyAgeS` says.
