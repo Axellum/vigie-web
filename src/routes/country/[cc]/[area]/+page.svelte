@@ -3,27 +3,30 @@
 	import AlertRow from '#lib/components/AlertRow.svelte';
 	import CountryWarnings from '#lib/components/CountryWarnings.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import { dateTimeWords } from '#lib/format.js';
+	import { CountryReading } from '#lib/countryReading.svelte.js';
 	import { countryName, translator } from '#lib/i18n.js';
 	import { byLevelThenTime } from '#lib/levels.js';
 	import { warningRow } from '#lib/rows.js';
-	import { wallNow } from '#lib/wallClock.svelte.js';
-	import { WARNINGS_SOURCE_MAX_AGE_S } from '#lib/warningsRead.js';
+	import { slug } from '#lib/transform.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
-	/** Not read by the API, or the page was left open too long: an empty list then says nothing. */
-	const nowS = $derived(Math.floor(wallNow() / 1000));
-	const old = $derived(nowS - data.now > WARNINGS_SOURCE_MAX_AGE_S);
-	const notRead = $derived(data.notRead || old);
-	const now = $derived(old ? nowS : data.now);
-	/** Past that bound, those still in force stay, with when they were read. */
+	const country = new CountryReading(() => data);
+	/** Not read by the API, or not read again by the page for too long: an empty list then says nothing. Past that bound, the
+	 *  warnings still in force stay, with when they were read. */
+	const notRead = $derived(country.notRead);
+	const now = $derived(country.now);
 	const warnings = $derived(
-		old ? data.warnings.filter((w) => (w.ends ?? w.expires ?? Infinity) > nowS) : data.warnings
+		(country.data?.warnings ?? []).filter((w) => w.area && slug(w.area) === data.slug)
 	);
 	const rows = $derived(warnings.map(warningRow).sort(byLevelThenTime));
+	const lastRead = $derived(
+		country.old && rows.length && country.readAt ? dateTimeWords(lang, country.readAt) : null
+	);
 </script>
 
 <Seo
@@ -51,19 +54,23 @@
 	{#if notRead}
 		<p class="note">
 			{tr('list.failedWarnings', { countries: name })}
-			{#if old && rows.length}{tr('point.lastRead', { time: dateTimeWords(lang, data.now) })}{/if}
+			{#if lastRead}{tr('point.lastRead', { time: lastRead })}{/if}
 		</p>
+	{:else}
+		<StaleWarnings {lang} countries={country.stale} />
 	{/if}
 	{#if rows.length === 0}
 		{#if !notRead}<p>{tr('country.none')}</p>{/if}
 	{:else}
-		<CountryWarnings {lang} cc={data.cc} {warnings} frame={data.box} {now} />
+		{#key `${data.cc}/${data.slug}`}
+			<CountryWarnings {lang} cc={data.cc} {warnings} frame={data.box} {now} since={country.data?.shapes} />
+		{/key}
 		<div class="list">
 			{#each rows as row (row.key)}
 				<AlertRow {lang} {row} {now} />
 			{/each}
 		</div>
-		<Credits {lang} credits={data.credits} />
+		<Credits {lang} credits={[...(country.data?.attributions ?? []), country.data?.disclaimer]} />
 	{/if}
 </div>
 
