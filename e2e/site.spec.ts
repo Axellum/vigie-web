@@ -1495,8 +1495,9 @@ test('the map page has a heading, its own description and a WebSite for search e
 	await expect(page.locator('h1')).toHaveText('Weather and warnings by place');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
-		/^World map of official warnings/
+		/^The weather of a place hour by hour, the official warnings/
 	);
+	await expect(page).toHaveTitle('Vigie · Weather, tides, snow and official warnings');
 	const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
 	expect(ld).toMatchObject({
 		'@type': 'WebSite',

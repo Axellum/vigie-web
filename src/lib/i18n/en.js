@@ -617,8 +617,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'{country}: {n} official warning(s) in force, area by area, with the level and source of each.',
 	'country.descriptionNone':
 		'{country}: no official warning in force. The warnings of the country’s official source show here, area by area.',
+	'home.title': 'Weather, tides, snow and official warnings',
 	'home.description':
-		'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.',
+		'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.',
 	'hazard.title': '{category}: {title}',
 	'sources.title': 'Our sources',
 	'sources.home': 'Sources and credits',

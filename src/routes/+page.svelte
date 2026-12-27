@@ -2327,7 +2327,7 @@
 	});
 </script>
 
-<Seo title={tr('nav.map')} description={tr('home.description')} />
+<Seo title={tr('home.title')} description={tr('home.description')} />
 {#snippet rainBadges()}
 	{#if observedRain.on && observedRain.activeFrame}
 		<div class="rf-badge" role="status" data-testid="observed-rain-badge">
