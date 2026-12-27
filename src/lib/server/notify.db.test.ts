@@ -1133,12 +1133,12 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		return shown;
 	}
 
-	const run = (now: Date, alerts: Alert[]) =>
+	const run = (now: Date, alerts: Alert[], unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => now,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete: true })
+			readAlerts: async () => ({ alerts, complete: true, unread })
 		});
 	const at = (iso: string) => new Date(iso);
 	const avis = (tag: string) => /MF-VIGILANCE-(\d+-\d+)-/.exec(tag)?.[1];
@@ -1246,6 +1246,21 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
 			await go(pau, true);
 			await next('2026-12-20T21:10:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is not told again, back after bulletins that put the end off and a run that could not read them', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			await go(sabres, true);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			shown.length = 0;
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			await next('2026-12-21T05:05:00Z', '2026-12-21T05:00:00Z');
+			await run(at('2026-12-21T06:00:00Z'), [], ['FR']);
+			await go(pau, true);
+			await next('2026-12-21T07:00:00Z', '2026-12-21T05:00:00Z');
 			expect(told(shown)).toEqual([]);
 		});
 
@@ -2033,6 +2048,16 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			[6, [until(9, 'c', 'RED')], ['FR']]
 		];
 		expect(await play(steps)).toBe(2);
+	});
+
+	it('ends at its own level: a yellow that lasts longer does not hold the red back', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(3, 'a', 'RED'), until(30, 'b', 'YELLOW')], []],
+			[5, [], ['FR']],
+			[20, [until(30, 'c', 'RED')], ['FR']]
+		];
+		await play(steps);
+		expect(titles).toEqual(['Red · Alert RED', 'Yellow · Alert YELLOW', 'Red · Alert RED']);
 	});
 
 	it('ends as usual when another country is the one that could not be read', async () => {

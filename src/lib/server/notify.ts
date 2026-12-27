@@ -1132,44 +1132,59 @@ export async function matchAndNotify(
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
 		// takes its alert's). Only the levels up to the one in force: a warning back to yellow from orange that rises
 		// again is told again.
-		const threadEnd = new Map<string, number>();
+		// Each told level keeps its own end: the latest of the warnings of the thread at that level or above.
+		const LEVELS = ['YELLOW', 'ORANGE', 'RED'] as const;
+		const endOf = (same: Alert[], level: Level) =>
+			new Date(
+				Math.max(...same.filter((a) => rank(a.level) >= rank(level)).map((a) => a.expiresAt.getTime()))
+			);
+		const byThread = new Map<string, Alert[]>();
 		for (const [z, a] of pairs) {
 			const g = `${z.id}|${threadOf(a)}`;
-			threadEnd.set(g, Math.max(threadEnd.get(g) ?? 0, a.expiresAt.getTime()));
+			byThread.set(g, [...(byThread.get(g) ?? []), a]);
 		}
 		const seen = [
 			...new Map(
-				pairs.map(([z, a]) => [
-					`${z.id}|${a.key}|${a.level}`,
-					{
-						z: z.id,
-						t: threadOf(a),
-						k: a.key,
-						r: rank(a.level),
-						e: new Date(threadEnd.get(`${z.id}|${threadOf(a)}`)!)
-					}
-				])
+				pairs.flatMap(([z, a]) =>
+					LEVELS.filter((l) => rank(l) <= rank(a.level)).map(
+						(l) =>
+							[
+								`${z.id}|${a.key}|${l}`,
+								{
+									z: z.id,
+									t: threadOf(a),
+									k: a.key,
+									l: l as string,
+									e: endOf(byThread.get(`${z.id}|${threadOf(a)}`)!, l).toISOString()
+								}
+							] as const
+					)
+				)
 			).values()
 		];
 		if (seen.length) {
 			await tx`
 				update zone_alerts za set seen_at = ${now}, thread = s.t, ends_at = s.e
-				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, r int, e timestamptz)
-				where za.zone_id = s.z
-					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))
-					and (case za.level when 'YELLOW' then ${rank('YELLOW')}::int when 'ORANGE' then ${rank('ORANGE')}::int
-						else ${rank('RED')}::int end) <= s.r`;
+				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, l text, e timestamptz)
+				where za.zone_id = s.z and za.level = s.l
+					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))`;
 		}
 
 		// What the place that follows the phone was told at its points before (`carried`) is seen as long as it is in force
 		// somewhere: back in the département it left, the next bulletin is not a new warning.
-		const inForce = new Map<string, number>();
-		for (const a of alerts) inForce.set(threadOf(a), Math.max(inForce.get(threadOf(a)) ?? -1, rank(a.level)));
-		const stillTold = previous
-			.filter((p) => p.carried && p.thread && (inForce.get(p.thread) ?? -1) >= rank(p.level))
-			.map((p) => p.id);
+		const inForce = new Map<string, Alert[]>();
+		for (const a of alerts) inForce.set(threadOf(a), [...(inForce.get(threadOf(a)) ?? []), a]);
+		const stillTold = previous.flatMap((p) => {
+			const same = (p.carried && p.thread && inForce.get(p.thread)) || [];
+			return same.some((a) => rank(a.level) >= rank(p.level))
+				? [{ id: String(p.id), e: endOf(same, p.level).toISOString() }]
+				: [];
+		});
 		if (stillTold.length)
-			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
+			await tx`
+				update zone_alerts za set seen_at = ${now}, ends_at = s.e
+				from jsonb_to_recordset(${tx.json(stillTold)}) as s(id bigint, e timestamptz)
+				where za.id = s.id`;
 
 		// A warning of a country whose list was not read, or not whole: missing from it, it is not over before its own end. One that is
 		// listed, even at a lower level, was read.
