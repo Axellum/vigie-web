@@ -54,6 +54,17 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads the low of the night and the high of the day, null without one or the other of their parts`() {
+    fun day(more: String) = VigieParser.point("""{"server_utc":1,"utc_offset_s":3600,"daily":[{"date":"2026-12-08","tmin":1,"tmax":9$more}]}""").days.single()
+    val whole = day(""","night_low":{"temp_c":0.4,"time_utc":1796695200,"whole":true},"day_high":{"temp_c":8.5,"time_utc":1796734800}""")
+    assertEquals(TimedTemperature(0.4, 1_796_695_200, true), whole.nightLow)
+    assertEquals(TimedTemperature(8.5, 1_796_734_800, false), whole.dayHigh)
+    assertEquals(0.4 to 9.0, whole.lowC to whole.highC) // the high is not that of a whole day
+    val partial = day(""","night_low":{"temp_c":0.4},"day_high":null""")
+    assertEquals(null to null, partial.nightLow to partial.dayHigh)
+  }
+
+  @Test
   fun `overview keeps only the followed spots, in the followed order`() {
     val ids = listOf("plouharnel-la-grande-plage", "missing-spot", "le-pouldu-plage-du-kerou")
     val (spots, stale) = VigieParser.overview(fixture("overview_three_spots.json"), ids)

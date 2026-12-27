@@ -225,14 +225,60 @@ class DayCurveTest {
     assertEquals(21.0 to -3.0, columns[1].tmax to columns[1].tmin)
   }
 
+  private fun day(low: Long? = null, high: Long? = null) =
+    Day(
+      date = "2026-12-08",
+      code = null,
+      tminC = 1.0,
+      tmaxC = 9.0,
+      rainMm = null,
+      nightLow = low?.let { TimedTemperature(0.0, it * 3600, true) },
+      dayHigh = high?.let { TimedTemperature(0.0, it * 3600, true) },
+    )
+
+  /** The tops and bottoms told on a curve of a single day that starts at 0, by the hour. */
+  private fun told(day: Day, now: Long, from: Int = 0, dix: (Int) -> Int): List<Pair<Int, Boolean>>? {
+    val h = (from until 24).map { Hour(it * 3600L, dix(it)) }
+    return DayCurve.told(h, listOf(day), longArrayOf(0, 86_400), now)?.map { (h[it.index].t / 3600).toInt() to it.peak }
+  }
+
   @Test
-  fun `the first point of the curve is never written, nor an hour it has not`() {
-    val h = listOf(DayCurve.Hour(0, 50), DayCurve.Hour(3600, 20), DayCurve.Hour(7200, 90))
-    fun day(low: Long) = Day(date = "2026-12-08", code = null, tminC = 1.0, tmaxC = 9.0, rainMm = null, nightLow = TimedTemperature(2.0, low, true))
-    assertEquals(emptyList<Turn>(), DayCurve.told(h, listOf(day(0))))
-    assertEquals(emptyList<Turn>(), DayCurve.told(h, listOf(day(90_000))))
-    assertEquals(listOf(Turn(1, false)), DayCurve.told(h, listOf(day(3600))))
-    assertEquals(null, DayCurve.told(h, listOf(day(0).copy(nightLow = null))))
+  fun `the temperature of now is never written, nor what is left of a day under way`() {
+    val dix = { h: Int -> if (h == 5) 10 else if (h == 14) 90 else 50 }
+    assertEquals(listOf(5 to false, 14 to true), told(day(5, 14), -1, dix = dix))
+    assertEquals(listOf(14 to true), told(day(5, 14), 5 * 3600L, 5, dix))
+    assertEquals(listOf(14 to true), told(day(null, 14), 5 * 3600L, 5, dix))
+    assertEquals(null, told(day(), -1, dix = dix))
+  }
+
+  @Test
+  fun `a day to come left without a figure takes that of its own hours`() {
+    val dix = { h: Int -> if (h == 5) 10 else if (h == 14) 90 else 50 }
+    assertEquals(listOf(5 to false, 14 to true), told(day(null, 14), -1, dix = dix))
+    assertEquals(listOf(5 to false, 14 to true), told(day(5, null), -1, dix = dix))
+    // The low of 23:00 the evening before, on a curve that starts at midnight.
+    assertEquals(listOf(5 to false, 14 to true), told(day(-1, 14), -7200, dix = dix))
+  }
+
+  @Test
+  fun `an hour that is both the low of the night and the high of the day is written once`() {
+    assertEquals(listOf(9 to true), told(day(9, 9), -1) { 200 - 10 * it })
+  }
+
+  @Test
+  fun `the drawn sky writes a low of 23h in the column of the evening`() {
+    val starts = longArrayOf(0, 86_400, 172_800)
+    val hours = (0 until 48).map { Hour(it * 3600L, if (it == 23) 10 else if (it == 14 || it == 38) 90 else 50) }
+    val turns = listOf(Turn(14, true), Turn(23, false), Turn(38, true))
+    val extremes = listOf(DayCurve.Extremes(1.0, 9.0), DayCurve.Extremes(5.0, 9.0))
+    val s = DayCurve.Series(hours, starts, 2, extremes, listOf(emptyList(), emptyList()), turns, byNight = true)
+    fun placed(first: Int, n: Int) =
+      placeDailyOf(CurveFrame(s, first, n, 100f, { 100f - it.toFloat() * 5 }, 0f, 120f), 16f, 14f, 20f) { _, _ -> 20f }
+    assertEquals(listOf(9.0 to true, 1.0 to false, 9.0 to true), placed(0, 2).map { it.value to it.peak })
+    val low = placed(0, 2)[1].box
+    assertTrue("inside its column", low.x >= 0f && low.x + low.w <= 100f)
+    // A window that starts at the second day has no low: that night's was written the evening before.
+    assertEquals(listOf(9.0 to true), placed(1, 1).map { it.value to it.peak })
   }
 
   @Test
