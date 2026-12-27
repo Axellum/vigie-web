@@ -117,7 +117,6 @@ export class SeaFamily {
 	readonly chosenSpot = $derived<SeaSpot | null>(
 		this.chosen ? (this.overview?.spots.find((s) => s.id === this.chosen) ?? null) : null
 	);
-	/** The beaches listed, as their pills say them, the best first. */
 	/** The beaches of the list open, the best first: the one its pill gives the figures of. */
 	readonly groupPins = $derived<SeaPin[]>(
 		this.group ? bestFirst(this.pins.filter((p) => this.group!.ids.includes(p.id))) : []

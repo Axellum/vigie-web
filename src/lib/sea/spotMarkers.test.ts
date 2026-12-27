@@ -186,6 +186,9 @@ describe('the pills of the beaches on a map', () => {
 		for (const name of ['Capbreton', 'Capbreton, Landes, France', 'Capbreton, France', 'Capbreton, maison'])
 			expect(isKept(item, [{ ...place, name }]), name).toBe(true);
 		expect(isKept(item, [{ ...place, name: 'Labenne, Landes, France' }])).toBe(false);
+		// Under a name of the visitor's own, it is in the place it is near.
+		expect(isKept(item, [{ ...place, name: 'Maison', lat: 43.665 }])).toBe(true);
+		expect(isKept(item, [{ ...place, name: 'Maison', lat: 43.68 }])).toBe(false);
 
 		const cities: SpotBox[] = [[400, 400, 600, 600]];
 		for (const zoom of [5, 9.5]) {
@@ -194,6 +197,16 @@ describe('the pills of the beaches on a map', () => {
 			expect(names(), `zoom ${zoom}`).toContain('Capbreton');
 			expect([...drawn].some((e) => e.attributes.has('data-own'))).toBe(true);
 		}
+	});
+
+	it('knows a beach kept at its point, or at the node of 0.01° of the account', () => {
+		const beach = { name: 'Plage nord', lat: 43.654, lon: -1.436, place: false };
+		const kept = (over: Partial<KeptPlace>) =>
+			isKept(beach, [{ name: 'x', lat: 43.65, lon: -1.44, ...over }]);
+		expect(kept({ lat: 43.655, lon: -1.435 })).toBe(true);
+		expect(kept({})).toBe(false);
+		expect(kept({ rounded: true })).toBe(true);
+		expect(kept({ rounded: true, lat: 43.66 })).toBe(false);
 	});
 
 	it('takes the place of the weather of its beaches, and of no other', () => {

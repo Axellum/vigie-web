@@ -4,7 +4,8 @@
 // gives it its name and its star.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from '../i18n';
-import { pillName, SAME_NAME_KM, SAME_SPOT_KM, type KeptPlace } from '../keptPlaces';
+import { sameKeptSpot } from '../followed';
+import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { sameName } from '../places';
 import { STAR_MARK, type TownPill } from '../townMarkers';
@@ -43,18 +44,20 @@ export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | nul
 
 /**
  * Whether a place the visitor keeps is that of a pill, by its name or at the beach itself, whether it has a pill of its own or not. Its
- * name is the one it was kept under: with its region and its country from the search, or with a word of the visitor after a comma.
+ * name is the one it was kept under: with its region and its country from the search, with a word of the visitor after a comma, or one
+ * of theirs alone ("Maison"), which is in the place it is this near.
  */
 export const isKept = (
 	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>,
-	places: readonly Pick<KeptPlace, 'name' | 'lat' | 'lon'>[]
+	places: readonly KeptPlace[]
 ): boolean =>
 	places.some((k) => {
 		const km = distanceKm(k, item);
-		if (!item.place) return km <= SAME_SPOT_KM;
+		if (!item.place) return k.rounded ? sameKeptSpot(k, item) : km <= SAME_SPOT_KM;
+		const name = pillName(k.name);
 		return (
-			km <= SAME_NAME_KM &&
-			[pillName(k.name), k.name.split(/,\s/)[0]].some((name) => sameName(name, item.name))
+			(km <= SAME_TOWN_KM && name === k.name) ||
+			(km <= SAME_NAME_KM && [name, name.split(/,\s/)[0]].some((n) => sameName(n, item.name)))
 		);
 	});
 
@@ -112,7 +115,7 @@ export class SpotMarkers {
 		places: readonly KeptPlace[] = [],
 		cities: readonly SpotBox[] | null = null
 	) {
-		const of = JSON.stringify(places.map((k) => [k.name, k.lat, k.lon]));
+		const of = JSON.stringify(places.map((k) => [k.name, k.lat, k.lon, k.rounded]));
 		if (pins !== this.#pins || of !== this.#places || !!cities !== this.#cities) {
 			this.#pins = pins;
 			this.#places = of;
