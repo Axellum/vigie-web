@@ -1582,22 +1582,27 @@ export function getEclipsePlace(
 }
 
 /**
- * The tide at a coastal point: two days from the current hour, every 15 minutes. Asked with `prediction=official` (vigie-api
+ * The tide at a coastal point, every 15 minutes: two days from the current hour, or the `window` asked for (`from` in epoch seconds). Asked with `prediction=official` (vigie-api
  * ADR 0073): the official prediction of a national service where the API has one (Kartverket in Norway, north of 66 N too,
  * where the model has no cell; NOAA CO-OPS within 10 km of a harmonic station), the API's tide model elsewhere; the curve says
  * which. The position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where neither has a tide (inland).
  */
-export async function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
+export async function getTides(
+	lat: number,
+	lon: number,
+	window?: { from: number; days: number }
+): Promise<Cached<TideCurve> | null> {
 	const rlat = Math.round(lat * 20) / 20;
 	const rlon = Math.round(lon * 20) / 20;
+	const start = window ? `&start=${new Date(window.from * 1000).toISOString()}` : '';
 	try {
 		return await tideCache.get(
-			`tides:${rlat},${rlon}`,
+			`tides:${rlat},${rlon}${window ? `,${window.from},${window.days}` : ''}`,
 			TTL_S.tides * 1000,
 			async () =>
 				tidesFromApi(
 					await getJson(
-						`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15&prediction=official`,
+						`/v1/tides?lat=${rlat}&lon=${rlon}&days=${window?.days ?? 2}&interval_minutes=15&prediction=official${start}`,
 						15_000
 					)
 				),

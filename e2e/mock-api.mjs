@@ -134,6 +134,13 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+function tideKey(q) {
+	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
+	return index[`/v1/tides${from}`] ? from : at;
+}
+
 // Moves every `*_utc` time of an answer by `shift` seconds, the lists of times (`step_end_utc`) too.
 function moved(value, shift) {
 	if (Array.isArray(value)) return value.map((v) => moved(v, shift));
@@ -1069,9 +1076,7 @@ const answer = (req, res) => {
 				url.searchParams.get('lon') === '-1.45'
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
-				(url.pathname === '/v1/tides'
-					? `?lat=${url.searchParams.get('lat')}&lon=${url.searchParams.get('lon')}`
-					: '');
+				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
 	// Pollen in Europe, the natural disasters and the climate normals of France and the avalanche bulletin around Davos: one recorded answer each,
 	// whatever the position inside; outside, the empty answer the API gives (index.json says where they come from).
 	const extra = {
