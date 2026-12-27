@@ -24,6 +24,7 @@ import {
 	copyKey,
 	cachesToDelete,
 	dataStrategy,
+	freshPageRequest,
 	KEPT_AT,
 	langOf,
 	pageLangsOf,
@@ -117,6 +118,9 @@ function noteLang(event: FetchEvent, response: Response): Lang | null {
 async function network(event: FetchEvent): Promise<Response> {
 	if (event.request.mode === 'navigate') {
 		const preloaded = (await event.preloadResponse) as Response | undefined;
+		// The answer the browser started comes from its own cache then.
+		const fresh = freshPageRequest(event.request);
+		if (fresh) return fetch(fresh);
 		if (preloaded) return preloaded;
 	}
 	return fetch(event.request);

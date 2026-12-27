@@ -78,6 +78,7 @@
 	import { pillLine, placeSaid } from '#lib/placeMarks.js';
 	import { TownLayer } from '#lib/townLayer.svelte.js';
 	import type { TownInView } from '#lib/townMarkers.js';
+	import { keepView, RENEW_EVENT, tabStore, takeView } from '#lib/freshVersion.js';
 	import { pillLabel } from '#lib/townWeather.js';
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
 	import { sourceName } from '#lib/sourceNames.js';
@@ -378,6 +379,17 @@
 		null
 	);
 	let mapView: MapView | undefined = $state();
+	// Where the map looked just before the page renewed itself for a new version of the site (freshVersion.ts, +layout.svelte).
+	const store = tabStore();
+	const start = store && takeView(store, Date.now());
+	onMount(() => {
+		const keep = () => {
+			const camera = mapView?.camera();
+			if (store && camera) keepView(store, camera, Date.now());
+		};
+		addEventListener(RENEW_EVENT, keep);
+		return () => removeEventListener(RENEW_EVENT, keep);
+	});
 
 	const shell = new HomeShellState();
 	let timelineHeight = $state(0);
@@ -1487,7 +1499,10 @@
 	}
 	onMount(() => {
 		const at = parsePlace(location.hash);
-		if (at) setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+		if (at) {
+			setHere(at, readFollowed().find((f) => sameSpot(f, at))?.name ?? null, false);
+			if (start) hereToShow = false;
+		}
 		// From the sea page ("Tides map"): the sea mode with the tides on, for this visit only (nothing is stored).
 		else if (page.url.searchParams.get('marees') === '1') {
 			tides.on = true;
@@ -2445,10 +2460,12 @@
 	style:--top-bar-h={topBarHeight > 0 ? `${topBarHeight}px` : undefined}
 >
 	<h1 id="home-title" class="visually-hidden">{tr('home.localTitle')}</h1>
-	<div class="mapwrap" bind:this={mapwrap}>
+	<!-- A route being drawn is kept nowhere: the page does not renew itself meanwhile. -->
+	<div class="mapwrap" data-in-use={routeOn || held ? '' : undefined} bind:this={mapwrap}>
 		<MapView
 			bind:this={mapView}
 			{lang}
+			{start}
 			hazards={othersBack ? [] : mapHazards}
 			zones={othersBack ? NO_ZONES : travelOn ? trips.zones : zones}
 			zonesFrom={travelOn ? 0 : WARNINGS_MIN_ZOOM}
