@@ -285,6 +285,12 @@ export interface PointWeather {
 		 * ADR 0128): the icon of a day is that of its daytime and does not show it. Null for any other night, and an unknown one.
 		 */
 		heavyNightMm?: number | null;
+		/**
+		 * The bounds the lowest and the highest temperature of the day (°C) are expected between (`temperature_range`, ADR 0135 of the
+		 * API): tomorrow to the third day, in France, from October to March. Absent for any other day and from an API that does not
+		 * work them out.
+		 */
+		tempRange?: { lowest: [low: number, high: number]; highest: [low: number, high: number] };
 	}[];
 	/**
 	 * Rain over the next hour, in steps, and whether it rains now as Météo-France's radar measured it (ADR 0082, 0100 and 0101 of

@@ -1947,6 +1947,8 @@ export default {
 	'day.fromTo': 'de {from} à {to}',
 	'day.between': 'entre {from} et {to}',
 	'day.range': 'de {lo}° à {hi}°',
+	'day.lessSure.highest': 'Moins sûr : entre {lo}° et {hi}° au plus chaud.',
+	'day.lessSure.lowest': 'Moins sûr : entre {lo}° et {hi}° au plus froid.',
 	'start.links': 'Accès directs',
 	'start.placeLink': 'Le Lieu',
 	'start.placeLinkHint': 'Vigilances, risques, mer, ciel, climat',

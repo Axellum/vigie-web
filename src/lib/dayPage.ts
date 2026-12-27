@@ -179,6 +179,35 @@ export function dayExtremes(
 	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
 }
 
+/** From this width on (°C), the bounds of the highest or of the lowest of a day are said: it is less sure than most. */
+const LESS_SURE = { highest: 4.5, lowest: 6 } as const;
+
+/**
+ * What of a day to come is less sure than usual, its highest first, and the bounds to say (`tempRange`), wide enough to hold the
+ * figure the page shows; null for a day like most, for today and where the API gives no bounds. On the autumn of 2026 that was one
+ * day in 17 for tomorrow and one in 4 for the third day, wrong by about twice as much as the others. The measure fell outside
+ * the bounds more often on those days, so the page never says how often it falls inside.
+ */
+export function lessSure(
+	day: PointWeather['daily'][number] | undefined,
+	shown: { lo: number | null; hi: number | null } | undefined,
+	today: string
+): { what: keyof typeof LESS_SURE; lo: number; hi: number } | null {
+	if (!day?.tempRange || day.date <= today) return null;
+	for (const [what, told] of [
+		['highest', shown?.hi],
+		['lowest', shown?.lo]
+	] as const) {
+		if (!known(told)) continue;
+		const [low, high] = day.tempRange[what];
+		const lo = Math.min(low, told),
+			hi = Math.max(high, told);
+		// To the tenth, as the API gives them: 14.1 - 9.6 is a hair under 4.5.
+		if (Math.round((hi - lo) * 10) / 10 >= LESS_SURE[what]) return { what, lo, hi };
+	}
+	return null;
+}
+
 /** The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. */
 export function dayWind(
 	day: PointWeather['daily'][number] | undefined,

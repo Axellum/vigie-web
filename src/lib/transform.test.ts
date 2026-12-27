@@ -362,6 +362,23 @@ describe('pointFromApi', () => {
 	});
 });
 
+describe('pointFromApi, the bounds of the temperature of a day', () => {
+	const days = [{ date: '2026-12-28' }, { date: '2026-12-29' }];
+	const range = { date: '2026-12-29', tmin_low: -1.2, tmin_high: 4, tmax_low: 9, tmax_high: 14.1 };
+
+	it('gives them to their own day, and leaves the key out elsewhere', () => {
+		const [first, second] = pointFromApi({ daily: days, temperature_range: { days: [range] } }).daily;
+		expect(first).not.toHaveProperty('tempRange');
+		expect(second.tempRange).toEqual({ lowest: [-1.2, 4], highest: [9, 14.1] });
+	});
+
+	it('gives none for a day with a bound missing, and from an API without them', () => {
+		const cut = pointFromApi({ daily: days, temperature_range: { days: [{ ...range, tmax_low: null }] } });
+		expect(cut).toEqual(pointFromApi({ daily: days }));
+		expect(cut.daily[1]).not.toHaveProperty('tempRange');
+	});
+});
+
 describe('pointFromApi, the storms of the day and the snow of the days', () => {
 	const base = { coordinates: { lat: 45.9, lon: 6.85 } };
 	it('keeps the peak of the next 24 hours at "possible" and above, and its credit', () => {

@@ -144,6 +144,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   reste dans le fragment. Après les 72 heures de `hourly`, elle continue avec `temp_hourly`, `rain_hourly` et `code_hourly` ; le
   vent est alors celui du jour, l'UV l'est toujours. Le décalage horaire du lieu est celui de la réponse, même après un changement
   d'heure.
+- **Une température moins sûre que d'habitude** (`temperature_range`, de demain au troisième jour ; aucune API publiée ne la donne
+  encore, et sans elle la page est la même). Sous la phrase du jour, la page dit les bornes du plus chaud quand elles sont à 4,5 °C
+  ou plus l'une de l'autre, sinon celles du plus froid à partir de 6 °C (`lessSure` de `src/lib/dayPage.ts`), et rien les autres
+  jours. Elle ne dit pas combien de fois la mesure tombe entre les deux : à l'automne 2026, c'était moins souvent ces jours-là
+  justement. L'Accueil, la carte, le widget, la carte Home Assistant et l'appli ne le disent pas.
 - **Ma page** (données du compte, pas encore de page). Un compte garde des lieux (un point, un rayon, un profil ; la
   maison en est un, stockée à environ 1 km près et jamais publique), des pages (un titre et des blocs, chaque bloc une
   carte d'un lieu) et des liens privés vers une page (seul le hachage du secret est gardé). `src/lib/pageConfig.ts` et

@@ -8,6 +8,7 @@ import {
 	dayWind,
 	hourFrom,
 	hourSky,
+	lessSure,
 	mmWords,
 	next12Hours,
 	openDays,
@@ -256,5 +257,37 @@ describe('the hour under way', () => {
 		expect(withCurrent(served, point({ current, generated: now - 3600 }), now)).toBe(served);
 		expect(withCurrent(served, point({ current, generated: null }), now)).toBe(served);
 		expect(withCurrent(served, point({ current: null, generated: now }), now)).toBe(served);
+	});
+});
+
+describe('lessSure', () => {
+	const today = '2026-12-27';
+	const shown = { lo: 2, hi: 13.6 };
+	const given = (highest: [number, number], lowest: [number, number] = [0, 4], date = '2026-12-30') =>
+		({ date, tempRange: { highest, lowest } }) as PointWeather['daily'][number];
+
+	it('says nothing of a day like most, of today, and without bounds', () => {
+		expect(lessSure(given([11, 15.4], [-1, 4.9]), shown, today)).toBeNull();
+		expect(lessSure(given([5, 15], [0, 4], today), shown, today)).toBeNull();
+		expect(lessSure({ date: '2026-12-30' } as PointWeather['daily'][number], shown, today)).toBeNull();
+		expect(lessSure(undefined, shown, today)).toBeNull();
+		expect(lessSure(given([5, 15]), { lo: null, hi: null }, today)).toBeNull();
+	});
+
+	it('says the highest from 4.5 degrees on, before the lowest from 6 on', () => {
+		// 14.1 - 9.6 is 4.499999999999999 in floating point.
+		expect(lessSure(given([9.6, 14.1]), shown, today)).toEqual({ what: 'highest', lo: 9.6, hi: 14.1 });
+		expect(lessSure(given([9, 14], [-4, 4]), shown, today)?.what).toBe('highest');
+		expect(lessSure(given([12, 15], [-2, 4]), shown, today)).toEqual({ what: 'lowest', lo: -2, hi: 4 });
+	});
+
+	it('never leaves out the figure the page shows', () => {
+		expect(lessSure(given([8, 13]), shown, today)).toEqual({ what: 'highest', lo: 8, hi: 13.6 });
+	});
+
+	it('is one short sentence', () => {
+		expect(flat(translator('fr')('day.lessSure.highest', { lo: f.deg(9.2), hi: f.deg(13.6) }))).toBe(
+			'Moins sûr : entre 9° et 14° au plus chaud.'
+		);
 	});
 });

@@ -173,6 +173,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   tests mirror the app's), `HourStrip.svelte` draws the hours. The day and the hour are in the query, the place stays in the
   fragment. After the 72 hours of `hourly` it goes on with `temp_hourly`, `rain_hourly` and `code_hourly`; the wind is
   then that of the day; the UV always is. The offset of the place is the one of the answer, also after a change of time.
+- **A temperature less sure than usual** (`temperature_range`, tomorrow to the third day; no published API gives it yet, and without
+  it the page is the same). Under the sentence of the day, the page says the bounds of its highest temperature when they are 4.5 °C
+  apart or more, else those of its lowest from 6 °C on (`lessSure` of `src/lib/dayPage.ts`), and nothing on the other days. It does
+  not say how often the measure falls between them: on the autumn of 2026 that was less often on those very days. The home page, the
+  map, the widget, the Home Assistant card and the app do not say it.
 - **My page** (account data, no page yet). An account keeps places (a point, a radius, a profile; the home is one of
   them, stored to about 1 km and never public), pages (a title and blocks, each block a card of a place) and private
   links to a page (only the hash of the secret is kept). `src/lib/pageConfig.ts` and `src/lib/myPlaces.ts` validate what

@@ -522,6 +522,20 @@ function hasFlow(river: Record<string, unknown>): boolean {
 	return flows.length === 0 || flows.some((v) => v > 0);
 }
 
+/** The bounds of the lowest and highest temperature of each day that has all four (`temperature_range`), by its date. */
+function dayTempRangesOf(p: Json): Map<string, PointWeather['daily'][number]['tempRange']> {
+	const out = new Map<string, PointWeather['daily'][number]['tempRange']>();
+	const days = obj(p.temperature_range).days;
+	for (const raw of Array.isArray(days) ? days : []) {
+		const d = obj(raw);
+		const date = str(d.date);
+		const [a, b, c, e] = [num(d.tmin_low), num(d.tmin_high), num(d.tmax_low), num(d.tmax_high)];
+		if (date && a != null && b != null && c != null && e != null)
+			out.set(date, { lowest: [a, b], highest: [c, e] });
+	}
+	return out;
+}
+
 /**
  * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
  * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
@@ -539,6 +553,7 @@ export function pointFromApi(body: unknown): PointWeather {
 	const space = p.space_weather == null ? null : obj(p.space_weather);
 	const fires = p.fires_nearby == null ? null : obj(p.fires_nearby);
 	const peaks = dayRainPeaksOf(p);
+	const ranges = dayTempRangesOf(p);
 	return {
 		lat: num(coords.lat) ?? NaN,
 		lon: num(coords.lon) ?? NaN,
@@ -564,6 +579,7 @@ export function pointFromApi(body: unknown): PointWeather {
 			const d = obj(raw);
 			const date = str(d.date);
 			if (!date) return [];
+			const tempRange = ranges.get(date);
 			return [
 				{
 					date,
@@ -579,7 +595,9 @@ export function pointFromApi(body: unknown): PointWeather {
 					windDeg: num(d.wind_deg),
 					rainPeakMmH: peaks.get(date) ?? null,
 					sunshineH: num(d.sunshine_h),
-					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null
+					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null,
+					// Left out, not null, when nothing is said: the answer of an API without it stays the same.
+					...(tempRange && { tempRange })
 				}
 			];
 		}),

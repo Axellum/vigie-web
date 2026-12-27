@@ -1915,6 +1915,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'day.fromTo': 'from {from} to {to}',
 	'day.between': 'between {from} and {to}',
 	'day.range': 'from {lo}° to {hi}°',
+	'day.lessSure.highest': 'Less sure: between {lo}° and {hi}° at the warmest.',
+	'day.lessSure.lowest': 'Less sure: between {lo}° and {hi}° at the coldest.',
 	'start.links': 'Shortcuts',
 	'start.placeLink': 'The place',
 	'start.placeLinkHint': 'Warnings, hazards, sea, sky, climate',

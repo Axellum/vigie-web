@@ -22,6 +22,7 @@
 		hourAt,
 		hourFrom,
 		hourSky,
+		lessSure,
 		mmWords,
 		openDays,
 		rainAgrees,
@@ -165,6 +166,14 @@
 				sky: (code) => skyLabel(lang, code)
 			})
 	);
+	/** The bounds of a day whose temperature is less sure than usual. */
+	const unsure = $derived(
+		lessSure(
+			day,
+			band.find((b) => b.date === date),
+			today
+		)
+	);
 	const windOfDay = $derived(date === today ? null : dayWind(day, hours));
 	/** The official warnings in force during the hours drawn. */
 	const warnings = $derived(
@@ -304,6 +313,9 @@
 			{/each}
 		</div>
 		{#if sentence}<p class="sentence">{sentence}</p>{/if}
+		{#if unsure}<p class="muted" data-testid="less-sure">
+				{tr(`day.lessSure.${unsure.what}`, { lo: f.deg(unsure.lo), hi: f.deg(unsure.hi) })}
+			</p>{/if}
 		{#if windOfDay}
 			<p class="muted">
 				{windOfDay.gust == null
