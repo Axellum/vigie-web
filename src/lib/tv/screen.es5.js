@@ -84,15 +84,15 @@
 		var d = placeTime();
 		setText('tv-clock', pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()));
 		try {
-			setText(
-				'tv-date',
-				d.toLocaleDateString(attr('data-lang', 'fr') === 'en' ? 'en-GB' : 'fr-FR', {
-					weekday: 'long',
-					day: 'numeric',
-					month: 'long',
-					timeZone: 'UTC'
-				})
-			);
+			var english = attr('data-lang', 'fr') === 'en';
+			var date = d.toLocaleDateString(english ? 'en-GB' : 'fr-FR', {
+				weekday: 'long',
+				day: 'numeric',
+				month: 'long',
+				timeZone: 'UTC'
+			});
+			/* the first of a month as the server writes it, « mardi 1er décembre » */
+			setText('tv-date', english ? date : date.replace(/ 1 /, ' 1er '));
 		} catch (e) {
 			/* the date the server wrote stays */
 		}

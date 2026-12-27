@@ -172,7 +172,7 @@
 				s.drought?.status ?? s.pointDrought?.status,
 				s.drought?.maxLevel ?? s.pointDrought?.maxLevel,
 				droughtAvailabilityOf(s.drought, s.pointDrought),
-				{ cellPart: s.droughtCellPart != null }
+				{ cellPart: s.droughtCellPart != null, atSea: s.droughtAtSea }
 			)}
 			{#if dSummary}
 				<p class="small" data-testid="drought-summary">
@@ -217,7 +217,9 @@
 	{/if}
 	{#if s.hasDrought && has('drought')}
 		{#if s.droughtCellPart}
-			<p class="muted small" data-testid="drought-cell-part">{droughtText(lang, 'cellPartNote')}</p>
+			<p class="muted small" data-testid="drought-cell-part">
+				{droughtText(lang, s.droughtAtSea ? 'cellLandNote' : 'cellPartNote')}
+			</p>
 		{/if}
 		<DroughtPanel {lang} status={s.pointDrought} detail={s.drought} />
 	{/if}
@@ -425,7 +427,12 @@
 
 <!-- Sea --------------------------------------------------------------------------------------------------- -->
 {#snippet seaSummary()}
-	{#if !s.withSea}
+	{#if s.shore === 'calm'}
+		<p class="muted">{tr('card.seaCalm')}</p>
+	{:else if s.shore === 'failed'}
+		<p class="note">{tr('card.shoreFailed')}</p>
+		<button type="button" class="btn quiet" onclick={() => void s.askShores()}>{tr('near.seaRetry')}</button>
+	{:else if !s.withSea}
 		<button type="button" class="btn quiet" onclick={() => (s.marine = true)}>{tr('near.marine')}</button>
 	{:else if s.w?.marine}
 		{@const m = s.w.marine}
@@ -453,7 +460,7 @@
 	{:else if s.seaFailed}
 		<p class="note">{tr(s.seaFailed === 'budget' ? 'near.weatherBudget' : 'near.seaFailed')}</p>
 		<button type="button" class="btn quiet" onclick={() => void s.askSea()}>{tr('near.seaRetry')}</button>
-	{:else if s.w && !s.seaPending}
+	{:else if s.w && !s.seaPending && s.shore === 'open'}
 		<p class="muted small">{tr('card.seaNone')}</p>
 	{:else}
 		{@render weatherState()}
@@ -465,8 +472,8 @@
 
 <!-- Tide -------------------------------------------------------------------------------------------------- -->
 {#snippet tideSummary()}
-	{#if s.tide.value && tideReading(s.tide.value, s.tide.now)}
-		{@const n = tideReading(s.tide.value, s.tide.now)!}
+	{#if s.tideShown && tideReading(s.tideShown, s.tide.now)}
+		{@const n = tideReading(s.tideShown, s.tide.now)!}
 		<div class="figs">
 			<div>
 				<p class="fig">{signed(n.h)}</p>
@@ -481,9 +488,11 @@
 			{/each}
 		</div>
 		<!-- Who computed or predicted it: the model's tide or a national service's prediction ($lib/tideSource). -->
-		<p class="muted small">{tideSourceText(lang, s.tide.value).note}</p>
-	{:else if s.tide.value}
+		<p class="muted small">{tideSourceText(lang, s.tideShown).note}</p>
+	{:else if s.tideShown}
 		<p class="muted">{tr('tide.noNow')}</p>
+	{:else if s.shore === 'failed'}
+		<p class="note">{tr('card.shoreFailed')}</p>
 	{:else if s.tide.state?.status === 'error'}
 		<p class="note">{tr('tide.failed')}</p>
 	{:else}
@@ -491,7 +500,7 @@
 	{/if}
 {/snippet}
 {#snippet tideDetails()}
-	{#if s.tide.value}<TideCurve {lang} {units} curve={s.tide.value} now={s.tide.now} />{/if}
+	{#if s.tideShown}<TideCurve {lang} {units} curve={s.tideShown} now={s.tide.now} />{/if}
 	{#if nearSurfSpots(s.cell)}<p class="small"><a href="/surf">{surfText(lang, 'tideLink')}</a></p>{/if}
 {/snippet}
 
@@ -580,7 +589,7 @@
 		weather: topic === 'river' ? riverDetails : s.w ? weatherDetails : undefined,
 		climate: s.climate ? climateDetails : undefined,
 		sea: s.w?.marine ? seaDetails : undefined,
-		tide: s.tide.value ? tideDetails : undefined,
+		tide: s.tideShown ? tideDetails : undefined,
 		surf: undefined,
 		sky: undefined,
 		air: s.w?.air || s.pollens ? airDetails : undefined

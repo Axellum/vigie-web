@@ -4,7 +4,7 @@
 	// matches the nearest commune centre to the rounded position.
 	import { catnatText, catnatTypeLabel, type CatNatResponse } from '#lib/catnat.js';
 	import { calendarDay, number } from '#lib/format.js';
-	import type { Lang } from '#lib/i18n.js';
+	import { colon, type Lang } from '#lib/i18n.js';
 
 	let { lang, value }: { lang: Lang; value: CatNatResponse } = $props();
 	const SHOWN = 8;
@@ -37,7 +37,9 @@
 		{/if}
 		<p class="kinds">
 			{#each value.byType as t (t.category)}
-				<span class="kind"><strong>{t.count}</strong> {catnatTypeLabel(lang, t.category, t.typeLabel)}</span>
+				<span class="kind"
+					>{catnatTypeLabel(lang, t.category, t.typeLabel)}{colon(lang)} <strong>{t.count}</strong></span
+				>
 			{/each}
 		</p>
 		<ul>

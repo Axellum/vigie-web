@@ -82,7 +82,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		answer.place.type === 'bathing' ? within(settled(getSearchPlaceIds()), WAIT_MS) : null,
 		answer.place.communeCode ? within(settled(getSeaCommunes()), WAIT_MS) : null,
 		within(settled(getTides(at.lat, at.lon)), WAIT_MS),
-		answer.place.type === 'bathing' ? within(settled(getSiteSea(answer.place)), WAIT_MS) : null
+		// An API that does not say it of the site itself says it of the beaches around.
+		answer.place.type === 'bathing' && answer.place.exposure === undefined
+			? within(settled(getSiteSea(answer.place)), WAIT_MS)
+			: null
 	]);
 	const lists: SeaPlaceList[] = [rare?.value, common?.value].filter((l): l is SeaPlaceList => l != null);
 	const seaOverview: SeaOverview | null = overview?.value ?? null;
@@ -100,7 +103,9 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	// Why the page has neither the tide nor the verdicts of the spots around, which are those of the open sea: the site is sheltered, is
 	// not known to face it, or this was not read (the page is then kept a minute). Null when they hold, or when the API does not judge.
 	let calm: 'sheltered' | 'unknown' | 'failed' | null = null;
-	if (sea === undefined) calm = 'failed';
+	if (answer.place.exposure !== undefined)
+		calm = answer.place.exposure === 'open' ? null : (answer.place.exposure ?? 'unknown');
+	else if (sea === undefined) calm = 'failed';
 	else if (sea?.value.judged && sea.value.exposure !== 'open') calm = sea.value.exposure ?? 'unknown';
 	const commune = communes?.value.find((c) => c.code === answer.place.communeCode) ?? null;
 	setHeaders({

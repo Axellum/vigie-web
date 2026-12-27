@@ -11,7 +11,7 @@ import {
 	type ActivityId,
 	type Verdict
 } from '../activities';
-import { number } from '../format';
+import { firstOfMonth, number } from '../format';
 import type { Lang } from '../i18n';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, type SurfSpot } from '../surf';
@@ -118,12 +118,15 @@ const dayOf = (t: number): string =>
 
 /** The date as words, in the spots' time zone: `dimanche 8 novembre`. */
 export function dateLabel(lang: Lang, t: number): string {
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		timeZone: SURF_TIME_ZONE,
-		weekday: 'long',
-		day: 'numeric',
-		month: 'long'
-	}).format(t * 1000);
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+			timeZone: SURF_TIME_ZONE,
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long'
+		}).format(t * 1000)
+	);
 }
 
 /** The index of the hour that holds `now` (hours are whole hours, as the API says); -1 when the answer does not reach it. */

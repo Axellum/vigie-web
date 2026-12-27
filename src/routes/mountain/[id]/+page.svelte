@@ -22,7 +22,15 @@
 	import { percent, dateTimeWords, dayWords } from '#lib/format.js';
 	import { homeDays, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
 	import { translator } from '#lib/i18n.js';
-	import { ASPECTS, bulletinState, dangerSplit, heightOf, namedAspects, section } from '#lib/mountain.js';
+	import {
+		ASPECTS,
+		aboveValley,
+		bulletinState,
+		dangerSplit,
+		heightOf,
+		namedAspects,
+		section
+	} from '#lib/mountain.js';
 	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import {
@@ -184,6 +192,8 @@
 
 	// --- the valley: the next days and the rain of the hour
 	const days = $derived(homeDays(w, at, lang));
+	/** The altitude of that weather when its grid point stands far above the foot: it is then not called « vallée ». */
+	const readAt = $derived(aboveValley(area?.footM ?? null, w?.elevationM));
 	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (dark until
 	// the site's is known). The rain takes the site's theme itself (`siteTheme.tone`): null on the server, so no colour of rain is
 	// drawn before the theme is known, whether or not the weather is already there when the page is drawn.
@@ -408,7 +418,9 @@
 
 			<section class="card valley" aria-labelledby="m-days">
 				<header>
-					<h2 id="m-days" class="kicker">{tr('mountain.days')}</h2>
+					<h2 id="m-days" class="kicker">
+						{readAt == null ? tr('mountain.days') : tr('mountain.daysAt', { alt: `${nf(readAt)}\u00a0m` })}
+					</h2>
 					{#if rainHead}
 						{@const [before, after] = tr('board.peak', { v: '\u0000' }).split('\u0000')}
 						<span class="tag data"

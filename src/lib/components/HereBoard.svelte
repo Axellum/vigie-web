@@ -94,7 +94,7 @@
 	const needle = $derived(eaqi == null ? null : gaugePoint(eaqi, GC, GC, GR - 11));
 
 	// --- the tide: the next 24 hours of its curve, now at the left
-	const tide = $derived(s.order.includes('tide') ? s.tide.value : null);
+	const tide = $derived(s.order.includes('tide') ? s.tideShown : null);
 	const SPARK_W = 150,
 		SPARK_H = 38;
 	function spark(points: [number, number][]): { d: string; area: string; first: [number, number] } | null {
@@ -331,6 +331,16 @@
 						</p>
 					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
+				</section>
+			{:else if s.seaHeldBack}
+				<section class="tile">
+					<h4>{tr('card.sea')}</h4>
+					<p class="s">{tr(s.seaHeldBack === 'calm' ? 'card.seaCalm' : 'card.shoreFailed')}</p>
+					{#if s.seaHeldBack === 'failed'}
+						<button type="button" class="btn quiet" onclick={() => void s.askShores()}
+							>{tr('near.seaRetry')}</button
+						>
+					{/if}
 				</section>
 			{/if}
 

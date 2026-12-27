@@ -59,9 +59,13 @@ export const shortWeekday = (lang: Lang, at: Date, timeZone?: string): string =>
 export const shortDay = (lang: Lang, at: Date, timeZone?: string): string =>
 	short(lang, at, { day: 'numeric', timeZone });
 
+/** The first of a month as French writes it, « 1er décembre », in a date that ends with its month or its year. */
+export const firstOfMonth = (lang: Lang, date: string): string =>
+	lang === 'fr' ? date.replace(/(^|\s)1(?=\s\p{L})/u, '$11er') : date;
+
 /** A day in short with its month: « Mer 23 déc. », "Wed 23 Dec" (with a comma where `Intl` puts one). */
 export const shortDate = (lang: Lang, at: Date, timeZone?: string): string =>
-	short(lang, at, { day: 'numeric', month: 'short', timeZone });
+	firstOfMonth(lang, short(lang, at, { day: 'numeric', month: 'short', timeZone }));
 
 /** Date and time, « Mer 23 déc., 9 h 05 », in the reader's time zone (the browser's) or in `timeZone`. */
 export function dateTime(lang: Lang, unix: number | null, timeZone?: string): string {
@@ -143,10 +147,11 @@ export function calendarDay(lang: Lang, iso: string | null, brief = false): stri
 	if (!m) return '';
 	const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 	if (brief) return shortDay(lang, at, 'UTC');
-	return new Intl.DateTimeFormat(LOCALE[lang], {
+	const text = new Intl.DateTimeFormat(LOCALE[lang], {
 		day: 'numeric',
 		month: 'short',
 		year: 'numeric',
 		timeZone: 'UTC'
 	}).format(at);
+	return firstOfMonth(lang, text);
 }

@@ -103,6 +103,11 @@ describe('the title of a place', () => {
 		);
 		expect(placeWhere({ name: 'Port', near: 'Bas-Sablons', commune: null })).toBe('Bas-Sablons');
 		expect(placeWhere({ name: null, near: 'Saint-Malo', commune: null })).toBeNull();
+		// Two communes of one name, told apart by their territory; the mainland is not named.
+		const caritan = { name: 'Caritan', near: 'Sainte-Anne', commune: 'Sainte-Anne' };
+		expect(placeWhere({ ...caritan, lat: 14.43, lon: -60.89 })).toBe('Sainte-Anne · Martinique');
+		expect(placeWhere({ ...caritan, lat: 16.24, lon: -61.35 })).toBe('Sainte-Anne · Guadeloupe');
+		expect(placeWhere({ ...caritan, lat: 48.65, lon: -2.02 })).toBe('Sainte-Anne');
 	});
 });
 

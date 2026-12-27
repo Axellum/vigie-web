@@ -31,6 +31,7 @@ function readers(over: Partial<Readers> = {}): Readers & {
 		point: vi.fn(async () => cached({ marker: 'point' })),
 		tide: vi.fn(async () => cached({ marker: 'tide' })),
 		aurora: vi.fn(async () => cached({ marker: 'aurora' })),
+		shores: vi.fn(async () => cached({ open: [[43.66, -1.44]], calm: [[43.67, -1.4312]] })),
 		...over
 	} as never;
 }
@@ -112,6 +113,34 @@ describe('what a screen of a page reads', () => {
 		});
 		const read = await readBlocks(page(block('aaaa0001', 'tide', beach)), r);
 		expect(read.get('aaaa0001')).toEqual({ point: null, tide: null });
+	});
+
+	it('says that a sheltered beach has not the sea near it, and that it is not known when the list fails', async () => {
+		const lake = place('Lac', 43.67, -1.43);
+		const blocks = page(
+			block('aaaa0001', 'sea', lake),
+			block('aaaa0002', 'tide', lake),
+			block('aaaa0003', 'weather', lake),
+			block('aaaa0004', 'tide', beach),
+			block('aaaa0005', 'sea', harbour)
+		);
+		const r = readers();
+		const noSea = (read: Awaited<ReturnType<typeof readBlocks>>) => [...read.values()].map((v) => v.noSea);
+		expect(noSea(await readBlocks(blocks, r))).toEqual(['calm', 'calm', undefined, undefined, undefined]);
+		expect(r.shores).toHaveBeenCalledTimes(1);
+		const down = vi.fn(async () => {
+			throw new ApiError('down', 502);
+		}) as never;
+		expect(noSea(await readBlocks(blocks, readers({ shores: down })))).toEqual([
+			'failed',
+			'failed',
+			undefined,
+			'failed',
+			'failed'
+		]);
+		const inland = readers();
+		await readBlocks(page(block('aaaa0001', 'weather', beach)), inland);
+		expect(inland.shores).not.toHaveBeenCalled();
 	});
 
 	it('lets a failure that is not the API’s go up: a bug must not look like a missing reading', async () => {

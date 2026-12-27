@@ -157,6 +157,19 @@ describe('pointFromApi', () => {
 		expect(point.rain?.mmPerStep).toEqual(raw.rain_nowcast.mm_per_step);
 		expect(point.air?.eaqi).toBe(raw.air_quality.european_aqi);
 		expect(point.river?.maxM3s).toBe(raw.flood_risk.river_discharge_max_m3s);
+		// All zeros: no river in the cell. A dry day of a river that may flow in the week is told.
+		const flood = (today: number, max: number) =>
+			pointFromApi({
+				...raw,
+				flood_risk: {
+					...raw.flood_risk,
+					river_discharge_m3s: today,
+					river_discharge_mean_m3s: 0,
+					river_discharge_max_m3s: max
+				}
+			}).river;
+		expect(flood(0, 0)).toBeNull();
+		expect(flood(0, 0.4)?.todayM3s).toBe(0);
 		expect(point.attribution).toBe(raw.weather_attribution);
 	});
 

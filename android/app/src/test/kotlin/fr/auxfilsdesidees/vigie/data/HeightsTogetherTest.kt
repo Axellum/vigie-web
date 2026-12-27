@@ -67,6 +67,9 @@ class HeightsTogetherTest {
     assertEquals(1_792_000_000L, top.serverUtc)
     assertEquals(3600, foot.utcOffsetS)
     assertEquals("Météo-France (AROME, ARPEGE)", top.provider)
+    // The credit is the answer's, one for its two places.
+    assertEquals("Météo-France, Open-Meteo", top.weatherAttribution)
+    assertEquals("Météo-France, Open-Meteo", foot.weatherAttribution)
     assertEquals(45.25, top.lat!!, 0.0)
     // The hour by hour temperature the curve of the days at the top draws (vigie-api #466), as /v1/point gives it.
     assertEquals(listOf(-6.1, -6.6), top.tempHourly!!.tempC)

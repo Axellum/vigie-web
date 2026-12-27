@@ -150,7 +150,7 @@ describe('the normals of the month, their summary and gauge', () => {
 		expect(notes(withNormals(8.8, 21.6))).toEqual([
 			'record 31 °C le 22 oct. 2022',
 			'record 0,2 °C le 15 oct. 2021',
-			'record 104,8 mm en un jour, le 1 oct. 2015'
+			'record 104,8 mm en un jour, le 1er oct. 2015'
 		]);
 		expect(notes(withNormals(8.8, 21.6, false))).toEqual([
 			'record 31 °C',

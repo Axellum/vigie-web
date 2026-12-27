@@ -1031,7 +1031,7 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 		const canvas = page.locator('.maplibregl-canvas');
 		const box = (await canvas.boundingBox())!;
 		for (const [x, y] of points) await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText(`${points.length} coin(s)`)).toBeVisible();
+		await expect(page.getByText(`${points.length} coins`)).toBeVisible();
 	}
 	await draw([
 		[0.3, 0.3],
@@ -1126,7 +1126,7 @@ test.describe(() => {
 			[0.5, 0.7]
 		])
 			await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText('3 coin(s)')).toBeVisible();
+		await expect(page.getByText('3 coins')).toBeVisible();
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(

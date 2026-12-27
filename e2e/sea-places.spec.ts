@@ -357,6 +357,8 @@ test('a bathing site of a marine lake has neither the tide nor the surf of the o
 	for (const [id, why] of [
 		['blanche-lac-marin-b60e', 'eaux abritées'],
 		['naturistes-9fe1', 'ne sait pas'],
+		// What the API says of the site itself holds over the beach beside, which is on the ocean.
+		['plage-centrale-sud-27f1', 'ne sait pas'],
 		['plage-du-rey-lac-marin-b0a4', 'n’a pas pu lire']
 	]) {
 		await page.goto(`/sea/places/bathing-${id}`);
@@ -366,7 +368,11 @@ test('a bathing site of a marine lake has neither the tide nor the surf of the o
 		await expect(page.getByRole('heading', { name: 'Ce que c’est' })).toBeVisible();
 	}
 	// The ocean, a kilometre away, keeps both; so does a site an older API says nothing of.
-	for (const open of ['/sea/places/bathing-la-graviere-0480', BATHING]) {
+	for (const open of [
+		'/sea/places/bathing-la-graviere-0480',
+		'/sea/places/bathing-parc-lac-marin-6648',
+		BATHING
+	]) {
 		await page.goto(open);
 		await expect(page.locator('section.answer')).toBeVisible();
 		await expect(tide).toHaveCount(1);

@@ -514,6 +514,14 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
+/** Whether the river model gives a flow, or gives none of its three figures; false when all it gives is 0. */
+function hasFlow(river: Record<string, unknown>): boolean {
+	const flows = [river.river_discharge_m3s, river.river_discharge_mean_m3s, river.river_discharge_max_m3s]
+		.map(num)
+		.filter((v) => v != null);
+	return flows.length === 0 || flows.some((v) => v > 0);
+}
+
 /**
  * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
  * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
@@ -537,6 +545,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		generated: num(p.server_utc),
 		utcOffsetS: num(p.utc_offset_s),
 		provider: str(p.weather_provider),
+		elevationM: p.forecast_elevation_m === undefined ? undefined : num(p.forecast_elevation_m),
 		fallback: bool(p.fallback_used) ?? false,
 		attribution: str(p.weather_attribution),
 		current: c && {
@@ -630,13 +639,17 @@ export function pointFromApi(body: unknown): PointWeather {
 			stale: bool(air.stale) ?? false,
 			attribution: str(air.attribution)
 		},
-		river: river && {
-			todayM3s: num(river.river_discharge_m3s),
-			meanM3s: num(river.river_discharge_mean_m3s),
-			maxM3s: num(river.river_discharge_max_m3s),
-			stale: bool(river.stale) ?? false,
-			attribution: str(river.attribution)
-		},
+		// Nothing flows and nothing may, today nor in the week: the cell of the model has no river (a coast of an island), not a dry one.
+		river:
+			river && !hasFlow(river)
+				? null
+				: river && {
+						todayM3s: num(river.river_discharge_m3s),
+						meanM3s: num(river.river_discharge_mean_m3s),
+						maxM3s: num(river.river_discharge_max_m3s),
+						stale: bool(river.stale) ?? false,
+						attribution: str(river.attribution)
+					},
 		marine: marine && {
 			waveM: num(marine.wave_height_m),
 			waveDeg: num(marine.wave_direction_deg),

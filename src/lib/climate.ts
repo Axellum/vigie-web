@@ -41,6 +41,8 @@ export interface ClimateResponse {
 		altitudeM: number;
 		distanceKm: number;
 		active: boolean;
+		/** Whether it stands near the altitude of the place (200 m, ADR 0027 of the API); null when the API was given none. */
+		altitudeNear: boolean | null;
 		recordsUntil: string | null;
 	} | null;
 	normals: {
@@ -95,6 +97,7 @@ export function climateFromApi(raw: unknown): ClimateResponse | null {
 						altitudeM,
 						distanceKm,
 						active: s.active === true,
+						altitudeNear: typeof s.altitude_near === 'boolean' ? s.altitude_near : null,
 						recordsUntil: str(s.records_until)
 					}
 				: null,
@@ -158,14 +161,37 @@ export interface ClimateDay {
 	record: 'heat' | 'cold' | null;
 }
 
-/** The day (its forecast maximum and minimum) set against the month; the same rule as the API's `comparison` (ADR 0027). */
+/** The altitude to ask the climate with, from that of the forecast: to 50 m, the station is chosen within 200. */
+export function climateElevation(metres: number | null | undefined): number | null {
+	return metres == null ? null : Math.round(metres / 50) * 50 || 0; // never -0
+}
+
+/**
+ * The end of the request of the climate that says the altitude of the forecast: `unknown` when the API does not know it, for the
+ * day is then compared with nothing; nothing with an API that does not say it yet.
+ */
+export function climateAltitude(w: { elevationM?: number | null } | null | undefined): string {
+	if (w?.elevationM === undefined) return '';
+	return `&elevation=${climateElevation(w.elevationM) ?? 'unknown'}`;
+}
+
+/** An answer read without the altitude of the place: its station may be far above or below, so no day is set against it. */
+export const notCompared = (value: ClimateResponse): ClimateResponse => ({
+	...value,
+	station: value.station && { ...value.station, altitudeNear: false }
+});
+
+/**
+ * The day (its forecast maximum and minimum) set against the month; the same rule as the API's `comparison` (ADR 0027). Never
+ * against a station far above or below the place: by the sea of La Réunion, every warm day beat the record of a station at 1,069 m.
+ */
 export function climateDay(
 	value: ClimateResponse & { normals: NonNullable<ClimateResponse['normals']> },
 	tmax: number | null,
 	tmin: number | null
 ): ClimateDay | null {
 	const normalMax = value.normals.tmax.value;
-	if (tmax == null || normalMax == null) return null;
+	if (tmax == null || normalMax == null || value.station?.altitudeNear === false) return null;
 	const active = value.station?.active === true;
 	const heat = value.records?.tmax.value;
 	const cold = value.records?.tmin.value;
@@ -206,9 +232,16 @@ const SMALL = new Set([
 	'aux'
 ]);
 
-/** "CORTE (20)" → "Corte (20)", "ST-GIRONS" → "St-Girons": the sheets write station names in capitals. */
+/**
+ * "CORTE (20)" → "Corte (20)", "ST-GIRONS" → "St-Girons": the sheets write station names in capitals. An article put after the name
+ * comes back before it ("HOUCHES (LES) (74)"), and the mark of the kind of station goes ("LE BRULE - VAL FLEURI_SAPC").
+ */
 export function stationName(raw: string): string {
-	const parts = raw.toLowerCase().split(/([\s\-'’()]+)/);
+	const name = raw
+		.replace(/^(.+?) ?\((LA|LE|LES)\)/i, '$2 $1')
+		.replace(/[ -]+SA(?:_RCE)?(?= ?\(|$)|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b/i, '')
+		.replaceAll('_', ' ');
+	const parts = name.toLowerCase().split(/([\s\-'’()]+)/);
 	return parts
 		.map((part, i) => {
 			if (!/\p{L}/u.test(part)) return part;
@@ -279,7 +312,8 @@ const TEXT = {
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
 			'Jauge du mois : du record de froid au record de chaleur, la plage des normales et le maximum du jour',
-		heading: '{month} à {station}',
+		gaugeLabelNoDay: 'Jauge du mois : du record de froid au record de chaleur, et la plage des normales',
+		heading: '{month} · {station}',
 		station: 'Station Météo-France {name}, à {km} km, altitude {alt} m',
 		stopped: 'Cette station ne mesure plus depuis le {date} : ses records ne bougent plus.',
 		altitude:
@@ -316,6 +350,8 @@ const TEXT = {
 		gaugeHeat: 'record {value} ({year})',
 		gaugeLabel:
 			'Gauge of the month: from the cold record to the heat record, the range of the normals and today’s high',
+		gaugeLabelNoDay:
+			'Gauge of the month: from the cold record to the heat record, and the range of the normals',
 		heading: '{month} at {station}',
 		station: 'Météo-France station {name}, {km} km away, altitude {alt} m',
 		stopped: 'This station stopped measuring on {date}: its records no longer move.',

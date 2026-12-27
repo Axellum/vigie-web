@@ -31,6 +31,8 @@ export interface SeaPlace {
 	distanceKm: number | null;
 	uses: Use[] | null;
 	quality: Quality | null;
+	/** Whether a bathing site faces the open sea (null: not known); absent for the other kinds and when the API does not judge. */
+	exposure?: 'open' | 'sheltered' | null;
 }
 
 export interface SeaPlaceList {
@@ -92,7 +94,10 @@ export function placeFromApi(raw: unknown): SeaPlace | null {
 		lon,
 		distanceKm: num(p.distance_km),
 		uses: Array.isArray(p.uses) ? uses : null,
-		quality: QUALITIES.includes(p.quality as Quality) ? (p.quality as Quality) : null
+		quality: QUALITIES.includes(p.quality as Quality) ? (p.quality as Quality) : null,
+		...(p.type === 'bathing' && 'exposure' in p
+			? { exposure: p.exposure === 'open' || p.exposure === 'sheltered' ? p.exposure : null }
+			: {})
 	};
 }
 

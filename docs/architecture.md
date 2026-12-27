@@ -72,7 +72,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the place is in comes from simplified borders (`src/lib/data/borders.json`, every country of the API's
   world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli, loaded with the first place). Only the weather and the name of a position need the server: the page sends the position rounded to the API's
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
-  the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
+  the API (`docs/configuration.md`, "Weather by place"). Whether the place is at a beach that
+  does not face the open sea, where the waves and the tide of the cell do not hold, is looked for in the browser too, in one list of the
+  beaches of France (`/data/sea-shores.json`, `src/lib/sea/shores.ts`). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
   is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them. What
   the weather already summarises (the drought, the avalanche bulletin) is asked in full only where a card draws it

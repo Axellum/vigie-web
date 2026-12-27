@@ -653,7 +653,7 @@ export default {
 	'mountain.title': 'Domaines skiables',
 	'mountain.pageTitle': '{name} · domaine skiable',
 	'mountain.description':
-		'La neige du modèle au pied et au sommet de {name}, le bulletin d’avalanches de son massif, les 5 jours et la pluie de l’heure dans la vallée.',
+		'La neige du modèle au pied et au sommet de {name}, le bulletin d’avalanches de son massif, les prochains jours et la pluie de l’heure dans la vallée.',
 	'mountain.lead':
 		'Les domaines que couvre le modèle d’enneigement de Météo-France : la neige du modèle au pied et au sommet, le bulletin d’avalanches du massif et la météo de la vallée.',
 	'mountain.list': 'Domaines',
@@ -700,7 +700,7 @@ export default {
 	'mountain.slopes': 'Pentes nommées : {list}',
 	'mountain.slopesNone': 'Le bulletin ne nomme pas de pente.',
 	'mountain.tendency': 'Tendance : {text}',
-	'mountain.days': '5 prochains jours · vallée',
+	'mountain.days': 'Prochains jours · vallée',
 	'mountain.wind': 'vent {v}',
 	'mountain.rain': 'Pluie ou neige dans l’heure',
 	'mountain.rainHalf': 'Pluie ou neige dans la demi-heure',
@@ -708,6 +708,7 @@ export default {
 	'mountain.feels': 'ressenti {v}',
 	'mountain.weatherNone': 'Météo de la vallée indisponible pour le moment.',
 	'mountain.neighbours': 'Domaines voisins',
+	'mountain.daysAt': 'Prochains jours · à {alt}',
 	'mountain.neighboursNote': 'neige du modèle, pied → sommet',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
@@ -751,8 +752,7 @@ export default {
 		"Aucune source de vigilances officielles n'est branchée pour ce pays ({country}). Les catastrophes et la météo restent affichées.",
 	'near.areaMargin': 'à {km} km de la zone (côte ou frontière simplifiée)',
 	'near.riverDistance': "tronçon de cours d'eau à {km} km",
-	'near.unplaced':
-		'{n} vigilance(s) en {country} sans zone précise : elles ne peuvent pas être rattachées à un point.',
+	'near.unplaced': '{n} vigilance(s) en {country} sans zone précise, impossible(s) à rattacher à un point.',
 	'near.hazards': 'Catastrophes à moins de {km} km',
 	'near.hazardsNone': 'Aucune catastrophe en cours dans ce rayon.',
 	'near.distance': 'à {km} km',
@@ -1535,6 +1535,7 @@ export default {
 	'row.droughtNoneRead': 'aucune restriction lue',
 	'row.droughtPartial': 'une partie des types d’eau n’a pas pu être lue',
 	'row.droughtCellPart': 'lue sur la partie française de la maille',
+	'row.droughtCellLand': 'lue sur la partie terrestre de la maille',
 	'row.sargassumTitle': 'Sargasses',
 	'row.sargassum': 'gaz {level}',
 	'row.sargassumNone': 'aucun capteur proche',
@@ -1559,6 +1560,7 @@ export default {
 	'row.spotsNone': 'aucun spot',
 	'row.seaAsk': 'vagues, houle, courant',
 	'row.seaNone': 'pas de données ici',
+	'row.seaCalm': 'pas de vagues ni de marée du large',
 	'row.riverTitle': 'Rivière',
 	'card.official': 'Vigilances officielles',
 	'card.hazards': 'Dangers à moins de {km} km',
@@ -1580,6 +1582,10 @@ export default {
 	'card.hazardsNone': 'Rien dans ce rayon',
 	'card.hazardsSome': '{n} dans ce rayon',
 	'card.seaNone': 'Pas de données de mer pour ce point (loin des côtes ?).',
+	'card.seaCalm':
+		'Pas de vagues ni de marée ici : cette plage est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.',
+	'card.shoreFailed':
+		'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si la plage d’ici donne sur la mer ouverte.',
 	'card.airNone': 'Pas de données de qualité de l’air pour ce point.',
 	'fig.feels': 'ressenti',
 	'fig.tideRising': 'marée montante',
@@ -1628,7 +1634,7 @@ export default {
 	'point.areas': '{n} zones',
 	'point.quakes': '{n} séismes',
 	'point.impact': 'rang {n}/100',
-	'point.unknown': '{n} vigilance(s) sans niveau connu ne sont pas listées.',
+	'point.unknown': 'Sans niveau connu, donc hors de la liste : {n} vigilance(s).',
 	'point.zoneRed': 'Dans la zone affichée : {n} en rouge, {names}.',
 	'point.zoneNoRed': 'Dans la zone affichée : rien en rouge.',
 	'point.folded': 'Replié : {what}',
@@ -1816,7 +1822,7 @@ export default {
 	'air.whoNote':
 		'Le trait = la valeur guide de l’OMS (moyenne sur 24 h ; ozone : 8 h), comparée à l’heure en cours : un repère, pas un dépassement.',
 	'air.dust': 'Poussières ou cendres : {v} µg/m³',
-	'air.ahead': 'Les 3 prochains jours',
+	'air.ahead': 'Les prochains jours',
 	'air.bestWorst':
 		'Air le plus pur : {best} ({bv}) · le moins bon : {worst} ({wv}). Prévision CAMS, heure par heure.',
 	'fireRadar.count': 'détections en 24 h à moins de {km} km',

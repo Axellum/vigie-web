@@ -298,6 +298,13 @@ export function nearDroughtTerritory(borders: Borders, place: Place, km = CELL_P
 	});
 }
 
+/** Whether the node of a cell is in no country, on the site's simplified borders: at sea, off a coast rather than past a border. */
+export function nodeAtSea(borders: Borders, node: Place): boolean {
+	return !Object.values(borders).some((coordinates) =>
+		geometryHolds({ type: 'MultiPolygon', coordinates }, node)
+	);
+}
+
 /**
  * What of an answer the place shows: an answer read at the node itself is the place's; one read on the French part of the cell
  * only for a place near France (`near`: `nearDroughtTerritory`, undefined while the borders load).
@@ -369,14 +376,19 @@ export function droughtSummary(
 	status: string | null | undefined,
 	maxLevel: DroughtLevel | null | undefined,
 	availability: Record<string, DroughtAvailability> | null | undefined,
-	{ cellPart = false }: { cellPart?: boolean } = {}
+	{ cellPart = false, atSea = false }: { cellPart?: boolean; atSea?: boolean } = {}
 ): { text: string; muted: boolean } | null {
 	const line = summaryLine(lang, status, maxLevel, availability);
 	if (!line || !cellPart) return line;
-	// Read on the French part of the cell: the line says so where it names its source.
+	// Read on the French part of the cell, or on its land when its node is at sea: the line says so where it names its source.
 	const title = droughtText(lang, 'summaryTitle');
 	return line.text.startsWith(title)
-		? { ...line, text: droughtText(lang, 'summaryTitleCellPart') + line.text.slice(title.length) }
+		? {
+				...line,
+				text:
+					droughtText(lang, atSea ? 'summaryTitleCellLand' : 'summaryTitleCellPart') +
+					line.text.slice(title.length)
+			}
 		: line;
 }
 
@@ -431,6 +443,9 @@ const TEXT = {
 		'waterShort.SOU': 'Eaux souterraines (SOU)',
 		summaryTitle: 'Sécheresse (VigiEau)',
 		summaryTitleCellPart: 'Sécheresse (VigiEau), lue sur la partie française de la maille',
+		summaryTitleCellLand: 'Sécheresse (VigiEau), lue sur la partie terrestre de la maille',
+		cellLandNote:
+			'Lue sur la partie terrestre de la maille de 5 km de ce lieu : la zone de restriction peut ne pas être celle du lieu.',
 		cellPartNote:
 			'Lue sur la partie française de la maille de 5 km de ce lieu : la zone de restriction peut ne pas être celle du lieu.',
 		summaryActive: 'Sécheresse (VigiEau) : {level}',
@@ -490,6 +505,9 @@ const TEXT = {
 		'waterShort.SOU': 'Groundwater (SOU)',
 		summaryTitle: 'Drought (VigiEau)',
 		summaryTitleCellPart: 'Drought (VigiEau), read on the French part of the 5 km cell',
+		summaryTitleCellLand: 'Drought (VigiEau), read on the land part of the 5 km cell',
+		cellLandNote:
+			'Read on the land part of the 5 km cell of this place: the restriction area may not be the one of the place.',
 		cellPartNote:
 			'Read on the French part of the 5 km cell of this place: the restriction zone may not be the place’s own.',
 		summaryActive: 'Drought (VigiEau): {level}',

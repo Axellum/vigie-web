@@ -385,6 +385,14 @@ export const CREDITS_FR: Record<string, string> = {
 		'Vigilances d’un service météorologique national, d’après le registre du Severe Weather Information Centre de l’OMM (https://severeweather.wmo.int). Les conditions de l’émetteur s’appliquent à chaque vigilance',
 	'Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product [Year] (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie':
 		'Source : Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). « Contains modified EUMETSAT Meteosat product [Year] » (Lightning Imager, CC BY 4.0). L’heure et le lieu de chaque éclair sont calculés par Vigie',
+	'Chance of rain of each hour in France: ECMWF IFS ensemble forecast (CC BY 4.0), corrected by Vigie from the hourly rain measured by Météo-France (Licence Ouverte 2.0)':
+		'Chance de pluie de chaque heure en France : prévision d’ensemble IFS d’ECMWF (CC BY 4.0), corrigée par Vigie d’après la pluie horaire mesurée par Météo-France (Licence Ouverte 2.0)',
+	'Rain of the next days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)':
+		'Pluie des prochains jours en France : calculée par Vigie à partir des prévisions de Météo-France (Licence Ouverte 2.0), d’ECMWF (CC BY 4.0), de la NOAA et du Deutscher Wetterdienst (CC BY 4.0)',
+	'Temperature in two and three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)':
+		'Température dans deux et trois jours en France : calculée par Vigie à partir des prévisions de Météo-France (Licence Ouverte 2.0), d’ECMWF (CC BY 4.0), de la NOAA et du Deutscher Wetterdienst (CC BY 4.0)',
+	'Contains modified EUMETSAT Meteosat Cloud Mask [Year] (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from this image and the forecast':
+		'« Contains modified EUMETSAT Meteosat Cloud Mask [Year] » (https://view.eumetsat.int, CC BY 4.0). La couverture nuageuse de maintenant et des heures suivantes est calculée par Vigie à partir de cette image et de la prévision',
 	'Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation by Vigie':
 		'Source : Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), ramené à une grille sur la France et utilisé dans un calcul de Vigie',
 	'Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and straight-line distances worked out by Vigie':

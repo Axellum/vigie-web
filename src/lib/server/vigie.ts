@@ -47,7 +47,7 @@ import { auroraFromApi, ovalFromApi, type Aurora } from '#lib/sky.js';
 import { droughtFromApi, type DroughtResponse } from '#lib/drought.js';
 import { avalanchesFromApi, type AvalanchesResponse } from '#lib/avalanches.js';
 import { catnatFromApi, type CatNatResponse } from '#lib/catnat.js';
-import { climateFromApi, type ClimateResponse } from '#lib/climate.js';
+import { climateElevation, climateFromApi, type ClimateResponse } from '#lib/climate.js';
 import {
 	radarFromApi,
 	radarNowcastFromApi,
@@ -96,6 +96,7 @@ import {
 	type CommuneAnswer,
 	type SiteSea
 } from '#lib/sea/communes.js';
+import { shoresFromApi, type SeaShores } from '#lib/sea/shores.js';
 import {
 	collectBathing,
 	isPlaceId,
@@ -2260,6 +2261,24 @@ function getBathingSites(): Promise<Cached<SeaPlace[]>> {
 	);
 }
 
+/**
+ * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): asked of the API once
+ * whatever the number of visitors (the sites in several pages).
+ */
+export function getSeaShores(): Promise<Cached<SeaShores>> {
+	return cache.get(
+		'sea-shores',
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const [tides, sites] = await Promise.all([getJson('/v1/beaches/tides', 30_000), getBathingSites()]);
+			const shores = shoresFromApi(tides, sites.value);
+			if (!shores) throw new ApiError('Vigie API gave no list of the beaches', null);
+			return shores;
+		},
+		PAGE
+	);
+}
+
 let searchPages: { sites: SeaPlace[]; communes: Commune[]; ids: string[] } | null = null;
 
 /**
@@ -2385,11 +2404,20 @@ export function getCatNat(lat: number, lon: number): Promise<Cached<CatNatRespon
 	);
 }
 
-/** The normals and records of the month at the Météo-France station nearest one snapped position (France and overseas). */
-export function getClimate(lat: number, lon: number, month: number): Promise<Cached<ClimateResponse | null>> {
+/**
+ * The normals and records of the month at the Météo-France station nearest one snapped position (France and overseas), near
+ * `elevation` first when it is given.
+ */
+export function getClimate(
+	lat: number,
+	lon: number,
+	month: number,
+	elevation: number | null = null
+): Promise<Cached<ClimateResponse | null>> {
+	const metres = climateElevation(elevation);
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
-		`climate:${cell.lat},${cell.lon}:${month}`,
+		`climate:${cell.lat},${cell.lon}:${month}:${metres ?? ''}`,
 		TTL_S.climate * 1000,
 		async () => {
 			const query = new URLSearchParams({
@@ -2397,6 +2425,7 @@ export function getClimate(lat: number, lon: number, month: number): Promise<Cac
 				lon: String(cell.lon),
 				month: String(month)
 			});
+			if (metres != null) query.set('elevation', String(metres));
 			return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
 		},
 		PAGE
