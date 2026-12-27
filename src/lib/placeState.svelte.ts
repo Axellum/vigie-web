@@ -174,7 +174,7 @@ export class PlaceState {
 	readonly unplaced = $derived(
 		[...this.results.entries()]
 			.filter(([cc, r]) => cc === this.country && r.unplaced.length > 0)
-			.map(([cc, r]) => ({ cc, n: r.unplaced.length }))
+			.map(([cc, r]) => ({ cc, n: r.unplaced.length, level: maxLevel(r.unplaced.map((w) => w.level)) }))
 	);
 	readonly loading = $derived(
 		this.nearCountries.filter((cc) => this.countries.get(cc)?.status === 'loading')

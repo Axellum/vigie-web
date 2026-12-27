@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.GoogleMapsImportResult
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
@@ -15,7 +16,6 @@ import fr.auxfilsdesidees.vigie.data.MapBackground
 import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.ParsedRouteTrace
 import fr.auxfilsdesidees.vigie.data.Place
-import fr.auxfilsdesidees.vigie.data.PlaceMarks
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Radar
@@ -43,6 +43,7 @@ import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.BeachState
@@ -120,6 +121,8 @@ class SeaMapViewModel(
       val skiAreaId: String? = null,
       val kind: TownKind = TownKind.Town,
       val beachSpotId: String? = null,
+      /** The beach or the ski area a followed place stands for ([KeptPills]): its tide, its snow, its page. The star is that of the place. */
+      val stands: TownPlace? = null,
     ) : Sheet
 
     /** A point picked by a long press on the map: waits for Keep or Open ([opened] stays false until Open fetches weather). */
@@ -329,11 +332,12 @@ class SeaMapViewModel(
       beachSpotId = if (kind == TownKind.Beach) SeaMap.nearestSpotId(catalogue, place.lat, place.lon, 5.0) else null,
     )
 
-  /** The sheet of a followed place touched on the map: that of the beach when it is one of the list, so that its star takes nothing away. */
-  fun followedSheet(place: Place): Sheet.Town {
-    val beach = PlaceMarks.beachId(place.lat, place.lon)
-    val known = townWeather.extraPlaces.value.any { it.kind == TownKind.Beach && PlaceMarks.beachId(it.lat, it.lon) == beach }
-    return townSheet(place, if (known) TownKind.Beach else TownKind.Town)
+  /** The sheet of a followed place touched on the map: with what the beach or the ski area it stands for has to say, as its pill. */
+  fun followedSheet(followed: FollowedPlace): Sheet.Town {
+    val stands = KeptPills.standsFor(followed, townWeather.state.value, townWeather.extraPlaces.value)
+    if (stands?.kind != TownKind.Beach) return townSheet(followed.place).copy(stands = stands)
+    // Its Mer page is that of the beach, as its tide.
+    return townSheet(Place(stands.name, stands.lat, stands.lon), TownKind.Beach).copy(place = followed.place, stands = stands)
   }
 
   /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */
