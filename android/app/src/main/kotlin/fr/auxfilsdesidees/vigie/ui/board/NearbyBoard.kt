@@ -577,8 +577,7 @@ object NearbyBoard {
 
   /**
    * The bands to draw over the altitude: the bulletin's own when its danger does not change during the day. When it does, the
-   * highest level each height reaches in the day ([AvalancheBulletin.levelAt], so the drawing never says less than the words
-   * beside it), neighbours of one level joined: the bulletin gives no hour for "earlier" and "later", so no hour can choose.
+   * highest level each height reaches in the day (so the drawing never says less than the words beside it), neighbours of one level joined: the bulletin gives no hour for "earlier" and "later", so no hour can choose.
    */
   fun chartBands(b: AvalancheBulletin): List<DangerBand> {
     if (b.bands.none { it.period != null }) return b.bands
@@ -587,7 +586,8 @@ object NearbyBoard {
     for ((lo, hi) in edges.zipWithNext()) {
       val held = b.bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= (lo ?: Int.MIN_VALUE) && (hi ?: Int.MAX_VALUE) <= (it.upperM ?: Int.MAX_VALUE) }
       if (held.isEmpty()) continue
-      val level = b.levelAt(lo ?: Int.MIN_VALUE) ?: continue
+      // Not levelAt, which reads the lower of two bands split at the treeline: they have no height here, and hold every one.
+      val level = held.maxOf { it.level }
       val last = out.lastOrNull()
       if (last != null && last.level == level && last.upperM == lo) out[out.size - 1] = last.copy(upperM = hi)
       else out += DangerBand(level, lo, hi, null)

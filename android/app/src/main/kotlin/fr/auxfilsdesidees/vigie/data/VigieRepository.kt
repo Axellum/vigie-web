@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import java.net.URLEncoder
+import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -264,6 +265,7 @@ class VigieRepository private constructor(
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L
+    private val MARKS = Regex("""\p{Mn}+""")
     private val WORD_2 = Regex("""\b2\b""")
     private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
     private val WORD_3 = Regex("""\b3\b""")
@@ -285,15 +287,23 @@ class VigieRepository private constructor(
     /**
      * Merges town hits with ski-area hits so resorts are immediately visible without burying populated towns:
      * when no ski area matched, [towns] is kept untouched; otherwise up to [MAX_SKI_HITS] ski areas follow the
-     * first populated town (if any) and precede minor localities/hamlets.
+     * first populated town (if any) and precede minor localities/hamlets. A town abroad gives way to the ski area of France
+     * of its name: « Valberg » is the one of the Alpes-Maritimes before Vålberg, in Sweden.
      */
     internal fun mergePlaceAndSkiHits(towns: List<PlaceHit>, skiAreas: List<PlaceHit>): List<PlaceHit> {
       if (skiAreas.isEmpty()) return towns
       val topSki = skiAreas.take(MAX_SKI_HITS)
-      val leadTown = towns.firstOrNull()?.takeIf { (it.population ?: 0L) >= MAJOR_TOWN_POP }
+      val leadTown =
+        towns.firstOrNull()?.takeIf { town ->
+          (town.population ?: 0L) >= MAJOR_TOWN_POP &&
+            (town.country == "FR" || topSki.none { it.country == "FR" && bare(it.name).startsWith(bare(town.name)) })
+        }
       if (leadTown == null) return topSki + towns
       return listOf(leadTown) + topSki + towns.drop(1)
     }
+
+    /** A name without its accents nor its capitals. */
+    private fun bare(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
 
     internal fun withAvalancheRegions(
       baseUrl: String = BASE_URL,

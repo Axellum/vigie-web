@@ -271,6 +271,9 @@ class AvalanchePeriodTest {
     assertEquals(listOf(DangerBand(3, 2000, null, null)), NearbyBoard.chartBands(withBands(DangerBand(3, 2000, null, "earlier"), DangerBand(2, 2000, null, "later"))))
     // Never less than the words at any height.
     for (m in 1000..3000 step 50) assertEquals(b.levelAt(m), NearbyBoard.chartBands(b).single { (it.lowerM ?: 0) <= m && m < (it.upperM ?: 9999) }.level)
+    // Split at the treeline, which has no height here: both bands hold every height, and the drawing says the higher one.
+    val trees = listOf(DangerBand(1, null, null, "earlier"), DangerBand(2, null, null, "earlier"), DangerBand(2, null, null, "later"), DangerBand(3, null, null, "later"))
+    assertEquals(listOf(DangerBand(3, null, null, null)), NearbyBoard.chartBands(b.copy(bands = trees)))
   }
 
   @Test

@@ -497,7 +497,7 @@ internal fun PlaceSearch(viewModel: HomeViewModel, picked: Place?, onPick: (Plac
   }
   if (current) search.hits.forEach { hit ->
     HitLine(hit, picked != null && samePoint(picked, hit)) {
-      pick(Place(hit.name, hit.lat, hit.lon, Words.placeWhere(hit.region, hit.country).ifEmpty { null }), hit.skiAreaId)
+      pick(Place(hit.name, hit.lat, hit.lon, Words.hitWhere(hit).ifEmpty { null }), hit.skiAreaId)
     }
   }
   if (picked != null && picked.here) HitLine(PlaceHit(myPosition, null, null, picked.lat, picked.lon, null), true) {}
