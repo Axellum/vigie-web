@@ -2837,6 +2837,7 @@
 					{lang}
 					{hereOn}
 					locating={locate === 'busy'}
+					greetingSearchId={greeting ? 'welcome-search' : null}
 					onreset={resetToWorld}
 					onpick={(p, label) => setHere(p, knownAt(p)?.name ?? label)}
 					onhere={handleTopHere}

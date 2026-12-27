@@ -45,6 +45,7 @@ test('greets a first visit on France, whose towns stay clear of the card', async
 	await card.getByRole('button', { name: 'Voir la carte' }).click();
 	await expect(card).toHaveCount(0);
 	await expect(page.getByTestId('context-drawer')).toBeVisible();
+	await expect(page.locator('#place-search')).toBeVisible();
 	await page.reload();
 	await expect(page.getByTestId('welcome')).toHaveCount(0);
 });
@@ -65,6 +66,10 @@ test('its search opens a place, and its buttons take the clicks', async ({ page 
 	await page.goto('/?lang=fr');
 	const card = page.getByTestId('welcome');
 	const field = card.getByRole('searchbox');
+	// The only search in view, reached by the shortcut too; that of the top bar comes back with the map (above).
+	await expect(page.locator('#place-search')).toBeHidden();
+	await page.keyboard.press('Control+k');
+	await expect(field).toBeFocused();
 	await field.click();
 	await expect(field).toBeFocused();
 	await field.fill('Bastia');
@@ -110,6 +115,7 @@ test('who follows a place never sees it, not even before the page is read', asyn
 	await page.goto('/?lang=fr');
 	const { zoom } = await centre(page);
 	expect(zoom).toBeLessThan(2);
+	await expect(page.locator('#place-search')).toBeVisible();
 	await expect(page.getByTestId('welcome')).toHaveCount(0);
 	expect(await page.evaluate(() => (window as unknown as { seen: boolean[] }).seen.includes(true))).toBe(
 		false
