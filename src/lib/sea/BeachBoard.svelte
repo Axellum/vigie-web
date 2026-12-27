@@ -749,8 +749,12 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.rose dd,
-		.day .swell {
+		.day .swell,
+		.pill {
 			white-space: normal;
+		}
+		.pill {
+			border-radius: 14px;
 		}
 	}
 </style>

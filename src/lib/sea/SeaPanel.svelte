@@ -226,7 +226,7 @@
 	/* 24 px high for a finger. */
 	.links a {
 		padding-block: 4px;
-		margin-block: -2px;
+		margin-block: -4px;
 	}
 	.hint {
 		display: inline-block;
