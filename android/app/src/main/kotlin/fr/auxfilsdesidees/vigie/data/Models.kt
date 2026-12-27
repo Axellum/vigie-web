@@ -465,7 +465,7 @@ data class Day(
   val heavyNightMm: Double? = null,
   /**
    * The lowest of the night that ends in its morning and the highest of its daylight, with their hour (`night_low`, `day_high`, ADR
-   * 0142 of the API): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
+   * 0142 of the API, else [DayExtremes]): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
    */
   val nightLow: TimedTemperature? = null,
   val dayHigh: TimedTemperature? = null,
@@ -671,4 +671,6 @@ data class Snapshot(
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
   val spotsLoaded: Boolean = true,
+  /** The warmest announced the day before for each of the last days, by date, as kept on this phone ([Announced]). */
+  val announced: Map<String, Double> = emptyMap(),
 )

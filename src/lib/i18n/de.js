@@ -2,6 +2,8 @@
 // The site's own texts in German, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	'{n}° cooler than yesterday': '{n}° kühler als gestern',
+	'{n}° warmer than yesterday': '{n}° wärmer als gestern',
 	' and ': ' und ',
 	' at its station {station}': ' an der Station {station}',
 	' if the sky is clear': ' bei klarem Himmel',
@@ -3399,6 +3401,7 @@ export default {
 	'rain in the next hour': 'Regen nächste Stunde',
 	'rain up to {mm} mm/h': 'Regen bis {mm} mm/h',
 	'rain {mm} mm within 3 h': 'Regen {mm} mm in 3 h',
+	'rain {v}': 'Regen {v}',
 	'range {m} m': 'Hub {m} m',
 	'range {r}': 'Tidenhub {r}',
 	'range {v}': 'Hub {v}',

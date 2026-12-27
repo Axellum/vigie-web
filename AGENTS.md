@@ -76,8 +76,11 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
     `<slug>.<added|changed|fixed|...>.md`, holding the bullet. CI runs `npm run changelog:check` and fails a pull request
     that edits `CHANGELOG.md`; a `release/` or `assemble/` branch puts the fragments in with
     `node scripts/changelog.mjs --write [--release X.Y.Z]`.
-12. **CI: `main` runs everything, a pull request skips only what it cannot touch.** Each commit of `main` gets its own
-    complete run, never cancelled by the next merge (a new push to a pull request does cancel that pull request's run). The
+12. **CI: `main` runs everything, a pull request skips only what it cannot touch.** On `main` one complete run goes at a time
+    and a single one waits: a newer merge replaces the one that waits, never the one in progress, so a commit of `main` may have
+    no run of its own but the latest always gets one (a new push to a pull request cancels that pull request's run). A **draft**
+    runs the types, the format, the unit tests and the build only; the end-to-end tests, the images and Android start when it is
+    marked ready, and until then their required checks are missing, never green (`scripts/ci-workflows.test.mjs`). The
     end-to-end tests run in four parts side by side (Playwright's `--shard`, the jobs `End-to-end tests, part i of 4`); the
     required check `Types, format, unit and end-to-end tests` is the job that waits for them and for the unit job, so its
     name does not change. A pull request whose every change is under `android/`, `docs/` or `changelog.d/`, or a Markdown

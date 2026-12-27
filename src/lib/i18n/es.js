@@ -2,6 +2,8 @@
 // The site's own texts in Spanish, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	'{n}° cooler than yesterday': '{n}° menos que ayer',
+	'{n}° warmer than yesterday': '{n}° más que ayer',
 	' and ': ' y ',
 	' at its station {station}': ' en su estación {station}',
 	' if the sky is clear': ' si el cielo está despejado',
@@ -3392,6 +3394,7 @@ export default {
 	'rain in the next hour': 'lluvia en la próxima hora',
 	'rain up to {mm} mm/h': 'lluvia de hasta {mm} mm/h',
 	'rain {mm} mm within 3 h': 'lluvia {mm} mm en 3 h',
+	'rain {v}': 'lluvia {v}',
 	'range {m} m': 'carrera {m} m',
 	'range {r}': 'carrera {r}',
 	'range {v}': 'carrera {v}',

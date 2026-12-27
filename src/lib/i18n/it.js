@@ -2,6 +2,8 @@
 // The site's own texts in Italian, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	'{n}° cooler than yesterday': '{n}° in meno di ieri',
+	'{n}° warmer than yesterday': '{n}° in più di ieri',
 	' and ': ' e ',
 	' at its station {station}': ' alla sua stazione {station}',
 	' if the sky is clear': ' se il cielo è sereno',
@@ -3381,6 +3383,7 @@ export default {
 	'rain in the next hour': 'pioggia nell’ora',
 	'rain up to {mm} mm/h': 'pioggia fino a {mm} mm/h',
 	'rain {mm} mm within 3 h': 'pioggia {mm} mm entro 3 h',
+	'rain {v}': 'pioggia {v}',
 	'range {m} m': 'escursione {m} m',
 	'range {r}': 'escursione {r}',
 	'range {v}': 'escursione {v}',

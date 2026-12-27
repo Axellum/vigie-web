@@ -7,6 +7,9 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve.Hour
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve.Span
 import fr.auxfilsdesidees.vigie.ui.board.DayCurve.Turn
+import fr.auxfilsdesidees.vigie.data.PointNow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -16,13 +19,12 @@ import org.junit.Test
 /**
  * The one curve of the days: the rules of the Meridien screen (its ADR-0036), run without Android. The synthetic series are made
  * for the case they name; `point_paris_temp_hourly.json` is a trimmed real answer of the public API (Paris centre, 2026-12-11),
- * whose tops and bottoms were also worked out by an independent script (the zigzag written again in Python) from the same file.
+ * whose lows and highs were also worked out by an independent script (the rule written again in Python) from the same file.
+ * `point_four_places_days.json` holds four of 2026-12-27, where the days had lost some of their figures.
  */
 class DayCurveTest {
   private val h = 3600L
   private val t0 = 1_796_940_000L // an arbitrary hour start
-
-  private fun hours(vararg dix: Int) = dix.mapIndexed { i, v -> Hour(t0 + i * h, v) }
 
   private fun series(vararg c: Double?) = TempHourly(t0, 60, c.toList())
 
@@ -72,32 +74,6 @@ class DayCurveTest {
     assertEquals(2, DayCurve.crossedColumns(last(t0 + 3 * day - 5 * h), 2, starts)) // 4 missing: the third is not crossed
     assertEquals(0, DayCurve.crossedColumns(last(t0 + h), 2, starts))
     assertEquals(0, DayCurve.crossedColumns(last(t0 + 3 * day), 1, starts)) // fewer than two linked hours
-  }
-
-  // ------------------------------------------------------------------------------------------------------------ turns
-
-  @Test
-  fun `tops and bottoms keep only what the curve then leaves by 1,5 degrees`() {
-    // Up to 12.0 (index 3), down to 8.0 (index 5), up again to 11.0 at the end, which nothing confirms.
-    val v = hours(100, 105, 110, 120, 100, 80, 90, 110)
-    assertEquals(listOf(Turn(3, true), Turn(5, false)), DayCurve.turns(v))
-  }
-
-  @Test
-  fun `a swing under the threshold is not a turn, and the threshold itself is`() {
-    assertEquals(emptyList<Turn>(), DayCurve.turns(hours(100, 114, 100, 114, 100)))
-    // 14 then back 15 is a turn at exactly 1.5 (tenths: 102 - 87 = 15, no floating point to lose).
-    assertEquals(listOf(Turn(1, true)), DayCurve.turns(hours(80, 102, 87)))
-  }
-
-  @Test
-  fun `the first point and the last extreme are never turns, the first reached wins a tie`() {
-    // Falling from the first point: the first is not a top. Then a bottom at 5.0 reached twice: the first one.
-    assertEquals(listOf(Turn(2, false)), DayCurve.turns(hours(100, 80, 50, 60, 50, 70)))
-    // A top of two equal hours: the first.
-    assertEquals(listOf(Turn(2, true)), DayCurve.turns(hours(50, 80, 120, 120, 90)))
-    assertEquals(emptyList<Turn>(), DayCurve.turns(hours(50, 60, 70, 80)))
-    assertEquals(emptyList<Turn>(), DayCurve.turns(hours(50)))
   }
 
   // ----------------------------------------------------------------------------------------------------------- nights
@@ -159,7 +135,7 @@ class DayCurveTest {
   private fun paris() = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_paris_temp_hourly.json")) { "missing fixture" }.readText())
 
   @Test
-  fun `the real answer of Paris gives one curve over the 14 days, with the tops and bottoms of the independent script`() {
+  fun `the real answer of Paris gives one curve over the 14 days, with the lows and highs of the independent script`() {
     val p = paris()
     val now = p.serverUtc
     val days = HomeBoard.days(p, now, 14)
@@ -172,8 +148,10 @@ class DayCurveTest {
     assertEquals(1_796_972_400L, s.hours.first().t)
     assertEquals(
       listOf(
-        Turn(23, false), Turn(44, true), Turn(68, false), Turn(80, true), Turn(97, false), Turn(103, true), Turn(131, false), Turn(132, true), Turn(155, false),
-        Turn(173, true), Turn(191, false), Turn(197, true), Turn(213, false), Turn(221, true), Turn(233, false), Turn(250, true), Turn(286, false), Turn(300, true),
+        Turn(1, false), Turn(23, false), Turn(31, true), Turn(48, false), Turn(52, true), Turn(68, false), Turn(80, true), Turn(97, false), Turn(103, true),
+        Turn(119, false), Turn(132, true), Turn(143, false), Turn(148, true), Turn(160, false), Turn(173, true), Turn(191, false), Turn(197, true),
+        Turn(213, false), Turn(221, true), Turn(233, false), Turn(250, true), Turn(262, false), Turn(268, true), Turn(286, false), Turn(300, true),
+        Turn(306, false), Turn(315, true),
       ),
       s.turns,
     )
@@ -198,24 +176,22 @@ class DayCurveTest {
   }
 
   @Test
-  fun `the low of each night and the high of each day the API tells take the place of the tops and bottoms`() {
+  fun `the low of each night and the high of each day the API tells are written at the hour it tells`() {
     val p = paris()
     val now = p.serverUtc
-    val zigzag = DayCurve.prepare(p, HomeBoard.days(p, now, 14), now)!!
-    assertEquals(false, zigzag.byNight)
+    val starts = DayCurve.prepare(p, HomeBoard.days(p, now, 14), now)!!.starts
     // Made up on the real hours: the low at 6:00 and the high at 14:00 of each day but the first, whose night is over.
     val told =
       p.copy(
         days =
           p.days.mapIndexed { j, d ->
-            val low = zigzag.starts[j] + 6 * 3600
-            val high = zigzag.starts[j] + 14 * 3600
+            val low = starts[j] + 6 * 3600
+            val high = starts[j] + 14 * 3600
             d.copy(nightLow = if (j == 0) null else TimedTemperature(-3.0, low, true), dayHigh = TimedTemperature(21.0, high, j > 0))
           }
       )
     val columns = HomeBoard.days(told, now, 14)
     val s = DayCurve.prepare(told, columns, now)!!
-    assertTrue(s.byNight)
     assertEquals(27, s.turns.size) // 14 days, 13 nights
     assertEquals(s.turns, s.turns.sortedBy { it.index })
     assertTrue(s.turns.zipWithNext().all { (a, b) -> a.peak != b.peak })
@@ -223,6 +199,47 @@ class DayCurveTest {
     // A day on its own: today's daylight has begun, it keeps the high of its 24 hours.
     assertEquals(p.days[0].tmaxC!!, columns[0].tmax, 0.0)
     assertEquals(21.0 to -3.0, columns[1].tmax to columns[1].tmin)
+  }
+
+  /** The four places of `point_four_places_days.json`, as the API of 2026-12-27 answers ([told] false) and as that of its ADR 0142. */
+  private fun fourPlaces(told: Boolean): Map<String, PointNow> {
+    val all = Json.parseToJsonElement(requireNotNull(javaClass.classLoader?.getResource("point_four_places_days.json")) { "missing fixture" }.readText()).jsonObject
+    return listOf("capbreton", "lesquin", "bron", "chamonix").associateWith { name ->
+      val answer = all.getValue(name).toString()
+      VigieParser.point(if (told) answer else answer.replace("night_low", "-").replace("day_high", "-"))
+    }
+  }
+
+  @Test
+  fun `no day to come is left without its low nor its high`() {
+    for (told in listOf(false, true)) for ((name, p) in fourPlaces(told)) {
+      val now = p.serverUtc
+      val s = DayCurve.prepare(p, HomeBoard.days(p, now, 14), now)!!
+      assertEquals(14, s.curveColumns)
+      val turns = s.turns.map { s.hours[it.index].t to it.peak }
+      for (j in 1 until 14) {
+        val start = s.starts[j]
+        assertEquals("$name, the high of day $j, told $told", 1, turns.count { (t, peak) -> peak && t >= start && t < s.starts[j + 1] })
+        // The low of a night may come in the evening before.
+        val night = if (told) start - 8 * h else start
+        assertEquals("$name, the low of day $j, told $told", 1, turns.count { (t, peak) -> !peak && t >= night && t < start + 12 * h })
+        // The list of the days writes the same two.
+        val day = p.days[j]
+        val written = s.turns.filter { s.hours[it.index].t in listOf(day.nightLow!!.t, day.dayHigh!!.t) }.associate { it.peak to s.hours[it.index].c }
+        assertEquals("$name, day $j", mapOf(false to day.lowC, true to day.highC), written)
+      }
+    }
+  }
+
+  @Test
+  fun `every low and high has its room on the strips of the Accueil`() {
+    val width = { t: String, peak: Boolean -> figureWidth(t, if (peak) 16f else 14f) }
+    for (told in listOf(false, true)) for ((name, p) in fourPlaces(told)) for (cw in listOf(72f, 90f)) {
+      val now = p.serverUtc
+      val f = DayPlan(p, now, HomeBoard.days(p, now, 14), cw).frame!!
+      assertEquals("$name, $cw wide, told $told", f.s.turns.size, placeTurnsOf(f, cw * 14, 16f, 14f, 27f, width).size)
+      assertEquals("$name, drawn sky, $cw wide, told $told", f.s.turns.size, placeDailyOf(f, 16f, 14f, 27f, width).size)
+    }
   }
 
   private fun day(low: Long? = null, high: Long? = null) =
@@ -237,9 +254,9 @@ class DayCurveTest {
     )
 
   /** The tops and bottoms told on a curve of a single day that starts at 0, by the hour. */
-  private fun told(day: Day, now: Long, from: Int = 0, dix: (Int) -> Int): List<Pair<Int, Boolean>>? {
+  private fun told(day: Day, now: Long, from: Int = 0, dix: (Int) -> Int): List<Pair<Int, Boolean>> {
     val h = (from until 24).map { Hour(it * 3600L, dix(it)) }
-    return DayCurve.told(h, listOf(day), longArrayOf(0, 86_400), now)?.map { (h[it.index].t / 3600).toInt() to it.peak }
+    return DayCurve.told(h, listOf(day), longArrayOf(0, 86_400), now).map { (h[it.index].t / 3600).toInt() to it.peak }
   }
 
   @Test
@@ -248,7 +265,6 @@ class DayCurveTest {
     assertEquals(listOf(5 to false, 14 to true), told(day(5, 14), -1, dix = dix))
     assertEquals(listOf(14 to true), told(day(5, 14), 5 * 3600L, 5, dix))
     assertEquals(listOf(14 to true), told(day(null, 14), 5 * 3600L, 5, dix))
-    assertEquals(null, told(day(), -1, dix = dix))
   }
 
   @Test
@@ -264,7 +280,7 @@ class DayCurveTest {
   fun `the coldest hour of the night under way leaves its night without a low`() {
     // 23:10, warmer from then on: the first hour of the next day is not a low.
     val h = (0..30).map { Hour((it - 1) * 3600L, if (it == 0) 20 else 20 + 5 * it) }
-    val turns = DayCurve.told(h, listOf(day(-1, 14)), longArrayOf(0, 86_400), -3000)!!
+    val turns = DayCurve.told(h, listOf(day(-1, 14)), longArrayOf(0, 86_400), -3000)
     assertEquals(listOf(true), turns.map { it.peak })
   }
 
@@ -279,7 +295,7 @@ class DayCurveTest {
     val hours = (0 until 48).map { Hour(it * 3600L, if (it == 23) 10 else if (it == 14 || it == 38) 90 else 50) }
     val turns = listOf(Turn(14, true), Turn(23, false), Turn(38, true))
     val extremes = listOf(DayCurve.Extremes(1.0, 9.0), DayCurve.Extremes(5.0, 9.0))
-    val s = DayCurve.Series(hours, starts, 2, extremes, listOf(emptyList(), emptyList()), turns, byNight = true)
+    val s = DayCurve.Series(hours, starts, 2, extremes, listOf(emptyList(), emptyList()), turns)
     fun placed(first: Int, n: Int) =
       placeDailyOf(CurveFrame(s, first, n, 100f, { 100f - it.toFloat() * 5 }, 0f, 120f), 16f, 14f, 20f) { _, _ -> 20f }
     assertEquals(listOf(9.0 to true, 1.0 to false, 9.0 to true), placed(0, 2).map { it.value to it.peak })

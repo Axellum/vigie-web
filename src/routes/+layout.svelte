@@ -76,6 +76,16 @@
 	});
 	const fromCopy = $derived(offline || copies.has(path));
 
+	// What was announced at the places once followed goes after some ten days, on any page; its code is read only where there is some.
+	$effect(() => {
+		try {
+			if (localStorage.getItem('vigie-forecasts') == null) return;
+		} catch {
+			return;
+		}
+		void import('#lib/forecastKept.js').then((m) => m.dropOldForecasts()).catch(() => {});
+	});
+
 	// A new version of the site is online: the page of a link is asked of the server, which gives it with its own code, and not drawn by
 	// the code this one was loaded with.
 	beforeNavigate((move) => {

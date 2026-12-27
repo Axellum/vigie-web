@@ -1,0 +1,1 @@
+- **« And yesterday, was Vigie right? », on the « Analyse » page of a place you follow**: what was announced the day before against what a comparable station measured, over seven days. The forecasts are kept in your browser only, so the drawing fills day after day; a day without an answer is a « ? », never a success.

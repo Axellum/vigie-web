@@ -38,6 +38,7 @@ const off = 3600;
 const midnight = 1795388400; // 2026-11-23 at 0 h at the place
 const f = placeFormat('fr');
 const say: Say = {
+	lang: 'fr',
 	tr: translator('fr'),
 	hour: (t) => f.hour(t, off),
 	deg: (c) => f.deg(c),
@@ -86,6 +87,51 @@ describe('a whole day in one sentence', () => {
 		['Neige de 6 h à 9 h, de 7° à 12°.', day(span(6, 9), 73)],
 		['Sec toute la journée, de 7° à 12°, rafales à 62 km/h vers 21 h.', day({}, 3, [21, 62])]
 	])('%s', (words, hours) => expect(flat(wholeDay(hours, say))).toBe(words));
+
+	it('is not said dry when its chance of rain is one in two or more', () => {
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 98 })))).toBe(
+			'Chance de pluie 98 %, de 7° à 12°.'
+		);
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0.4, rainProbabilityPct: 49 })))).toBe(
+			'Sec toute la journée, de 7° à 12°.'
+		);
+		const w = point({
+			daily: [daily('2026-11-22'), daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 90 })]
+		});
+		expect(flat(sentenceOf(w, '2026-11-23', day(), midnight - 7200, say))).toBe(
+			'Chance de pluie 90 %, de 7° à 12°.'
+		);
+	});
+
+	it('is not said dry when the day has rain or snow of which no hour has its 0.1 mm', () => {
+		const said = (over: object) =>
+			flat(
+				sentenceOf(
+					point({ daily: [daily('2026-11-22'), daily('2026-11-23', over)] }),
+					'2026-11-23',
+					day({}, 3, [15, 95]),
+					midnight - 7200,
+					{ ...say, sky: (c) => skyLabel('fr', c) }
+				)
+			);
+		expect(said({ rainMm: 1.2, rainProbabilityPct: 40 })).toBe(
+			'Couvert, 1 mm, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 71, rainProbabilityPct: 98 })).toBe(
+			'Neige faible, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		// Snow of the night: the code of a day is read in its daylight.
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 3 })).toBe(
+			'Neige, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		// A trace of snow hides neither freezing rain nor rain.
+		const end = 'de 7° à 12°, rafales à 95 km/h vers 15 h.';
+		expect(said({ rainMm: 0.4, snowfallCm: 0.1, code: 66 })).toBe(`${skyLabel('fr', 66)}, ${end}`);
+		expect(said({ rainMm: 1.2, snowfallCm: 0.1, code: 61 })).toBe(`${skyLabel('fr', 61)}, 1 mm, ${end}`);
+		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
+			'Sec toute la journée, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+	});
 
 	it('claims nothing of a day read in part', () => {
 		expect(wholeDay([...day().slice(1), null], say)).toBeNull();
@@ -405,6 +451,7 @@ describe('the hour under way', () => {
 		expect(rainAgrees(out.get(t)!)).toBe(false);
 		expect(rainAgrees(served.get(t)!)).toBe(true);
 		expect(rainAgrees({ ...out.get(t)!, mm: 0.4 })).toBe(true);
+		expect(rainAgrees({ ...out.get(t)!, mm: 0.07 })).toBe(false);
 		expect(served.get(t)?.tempC).toBe(12);
 	});
 	it('keeps the forecast of what now does not say, and of a reading of an hour ago or more', () => {

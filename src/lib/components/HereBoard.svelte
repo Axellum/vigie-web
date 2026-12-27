@@ -7,9 +7,11 @@
 	import { sourceName } from '#lib/sourceNames.js';
 	import FogLine from '#lib/components/FogLine.svelte';
 	import NearSky from '#lib/components/NearSky.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
+	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -157,6 +159,7 @@
 							)}{/if}</span
 					>
 				{/if}
+				<YesterdayLine {lang} weather={w} {f} hash={s.place ? placeHash(s.place, s.radiusKm, null) : ''} />
 				<!-- The line of today with something of it known only: never its word alone. -->
 				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
 					<span
