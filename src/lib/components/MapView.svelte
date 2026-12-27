@@ -1835,7 +1835,8 @@
 			(towns ?? []).filter((t) => t.own),
 			(p) => townMarkers!.ownBox(p),
 			[...portBoxes(), ...(townMarkers?.cityBoxes(towns ?? []) ?? [])],
-			kept ?? []
+			kept ?? [],
+			!!towns
 		);
 	}
 	function syncPins() {

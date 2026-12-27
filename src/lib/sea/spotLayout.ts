@@ -47,6 +47,25 @@ const FAR_ZOOM = 8;
 const NEAR_ZOOM = 12;
 /** The beach's point is this far under the top of its pill's box: under the pill, above its name (as the towns'). */
 export const HEAD = 33;
+/**
+ * The great cities beside that coast, whose weather comes before the beaches, latitude and longitude. Where the map draws it, their room
+ * is kept from the first zoom, before the tiles that name them are read: no beach comes in there, to leave again when the city arrives.
+ * In the app too (`SpotLayout.kt`).
+ */
+export const CITIES: readonly (readonly [number, number])[] = [
+	[43.26, -2.94], // Bilbao
+	[43.32, -1.98], // San Sebastián
+	[42.82, -1.64], // Pamplona
+	[44.84, -0.58], // Bordeaux
+	[45.84, 1.26], // Limoges
+	[46.16, -1.15], // La Rochelle
+	[47.22, -1.55], // Nantes
+	[48.11, -1.68], // Rennes
+	[48.39, -4.49], // Brest
+	[49.49, 0.11] // Le Havre
+];
+/** The room of such a city, px: its pill with the rain and the wind, and its name. */
+const CITY = { w: 140, h: 48 };
 
 export const gapAt = (zoom: number): [number, number] => {
 	const t = Math.min(1, Math.max(0, (zoom - FAR_ZOOM) / (NEAR_ZOOM - FAR_ZOOM)));
@@ -58,6 +77,7 @@ const world = ({ lat, lon }: { lat: number; lon: number }): [number, number] => 
 	const s = Math.sin((lat * Math.PI) / 180);
 	return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)];
 };
+const CITY_AT = CITIES.map(([lat, lon]) => world({ lat, lon }));
 /** The side of the world at a zoom, px (MapLibre's tiles of 512). */
 const side = (zoom: number) => 512 * 2 ** zoom;
 
@@ -72,6 +92,18 @@ function touch(a: Placed, b: Placed, zoom: number): boolean {
 		(dy >= 0 ? dy < a.item.h + gy : -dy < b.item.h + gy)
 	);
 }
+
+/** Whether a pill would be over a great city, which only leaves a place the visitor keeps its room. */
+const underCity = ({ item, at }: Placed, zoom: number): boolean => {
+	const s = side(zoom);
+	return (
+		!item.star &&
+		CITY_AT.some(([x, y]) => {
+			const dy = (y - at[1]) * s;
+			return Math.abs(x - at[0]) * s < (item.w + CITY.w) / 2 && (dy >= 0 ? dy < item.h : -dy < CITY.h);
+		})
+	);
+};
 
 interface Placed {
 	item: SpotItem;
@@ -96,7 +128,7 @@ export function byPlace(pins: readonly SeaPin[]): SeaPin[][] {
 /**
  * The pills of the coast, each with the zooms it is drawn at. `sizeOf` gives the room of a pill with its name, px. Those of the places
  * the visitor keeps (`kept`) come first, then the best verdict, then the place with the most beaches; one that would touch another
- * already there waits for a closer zoom.
+ * already there, or a great city where the map draws the weather of the towns (`cities`), waits for a closer zoom.
  */
 export function layoutCoast(
 	pins: readonly SeaPin[],
@@ -104,7 +136,8 @@ export function layoutCoast(
 		w: number;
 		h: number;
 	},
-	kept: (item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>) => boolean = () => false
+	kept: (item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>) => boolean = () => false,
+	cities = false
 ): SpotItem[] {
 	const make = (list: SeaPin[], place: boolean): Placed => {
 		const pin = list[0];
@@ -158,10 +191,11 @@ export function layoutCoast(
 		// A pill never leaves once there: a small place that has room now does not take that of a greater one, still too near another,
 		// that would come in a little closer.
 		const soon: { p: Placed; zoom: number }[] = [];
+		const taken = (p: Placed, z: number) => (cities && underCity(p, z)) || there.some((q) => touch(p, q, z));
 		waiting = waiting.filter((p) => {
-			if (!last && there.some((q) => touch(p, q, zoom))) {
+			if (!last && taken(p, zoom)) {
 				let free = zoom + STEP;
-				while (free <= zoom + SOON && there.some((q) => touch(p, q, free))) free += STEP;
+				while (free <= zoom + SOON && taken(p, free)) free += STEP;
 				if (free <= zoom + SOON && free < p.item.until) soon.push({ p, zoom: free });
 				return true;
 			}

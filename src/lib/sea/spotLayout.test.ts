@@ -6,6 +6,7 @@ import {
 	boxesTouch,
 	boxOf,
 	byPlace,
+	CITIES,
 	gapAt,
 	HEAD,
 	layoutCoast,
@@ -110,6 +111,27 @@ describe('the pills of the coast', () => {
 		expect(spotsAt(layoutCoast(coast, sizeOf), 6).map((p) => p.name)).toEqual(['Bonne']);
 		const kept = layoutCoast(coast, sizeOf, (p) => p.name === 'Gardée');
 		expect(spotsAt(kept, 6).map((p) => p.name)).toEqual(['Gardée']);
+	});
+
+	it('keeps the room of the great cities from the first zoom where their weather is drawn, but from a kept place', () => {
+		// Beside San Sebastián, that the tiles name from zoom 6 only: it came in before, and left when the city arrived.
+		const near = [pin('a', 'Biarritz', 43.48, -1.56)];
+		const [place] = layoutCoast(near, sizeOf, () => false, true);
+		expect(place.from).toBeGreaterThan(7);
+		expect(place.from).toBeLessThan(9);
+		expect(layoutCoast(near, sizeOf, () => true, true)[0].from).toBeLessThan(4);
+		// Without their weather (the sea map), no city is drawn there: nothing keeps a room for them.
+		expect(layoutCoast(near, sizeOf)[0].from).toBeLessThan(4);
+		const beside = layoutCoast(COAST, sizeOf, () => false, true);
+		for (let zoom = 3; zoom <= 14; zoom += 0.1) {
+			const at = screen(zoom);
+			for (const p of spotsAt(beside, zoom))
+				for (const [lat, lon] of CITIES) {
+					const [a, b] = [at(p), at({ lat, lon })];
+					const apart = Math.abs(a[0] - b[0]) >= 134 || Math.abs(a[1] - b[1]) >= 47;
+					expect(apart, `${p.id} at ${zoom}`).toBe(true);
+				}
+		}
 	});
 
 	it('does not give the room of a place that parts to a neighbour with a better verdict that waited', () => {

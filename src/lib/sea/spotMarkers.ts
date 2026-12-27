@@ -55,6 +55,7 @@ export class SpotMarkers {
 	#markers = new Map<string, { marker: Marker; el: HTMLButtonElement; key: string }>();
 	#pins: readonly SeaPin[] | null = null;
 	#places = '';
+	#cities = false;
 	#items: SpotItem[] = [];
 	#shown: SpotItem[] = [];
 	#kept = new Set<string>();
@@ -91,6 +92,7 @@ export class SpotMarkers {
 	/**
 	 * Draw the pills of the zoom (null: none). `own` are the kept places in view, whose boxes (`ownBox`) keep their room, and `avoid` the
 	 * boxes of what comes before them all. `places` are all the kept places, in view or not: their beaches come first.
+	 * `cities`: the weather of the towns is drawn too, and the great cities keep their room.
 	 */
 	draw(
 		pins: readonly SeaPin[] | null,
@@ -99,13 +101,15 @@ export class SpotMarkers {
 		own: readonly TownPill[],
 		ownBox: (p: TownPill) => SpotBox,
 		avoid: readonly SpotBox[],
-		places: readonly KeptPlace[] = []
+		places: readonly KeptPlace[] = [],
+		cities = false
 	) {
 		const of = JSON.stringify(places.map((k) => [k.name, k.lat, k.lon]));
-		if (pins !== this.#pins || of !== this.#places) {
+		if (pins !== this.#pins || of !== this.#places || cities !== this.#cities) {
 			this.#pins = pins;
 			this.#places = of;
-			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places)) : [];
+			this.#cities = cities;
+			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places), cities) : [];
 		}
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
 		const zoom = this.map.getZoom();
