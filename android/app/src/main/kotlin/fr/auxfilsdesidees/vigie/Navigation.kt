@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** How long a change of the places waits before it goes to the account. */
@@ -113,6 +114,7 @@ fun MainNavigation(
   val lifecycleOwner = LocalLifecycleOwner.current
   LaunchedEffect(lifecycleOwner, viewModel) {
     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      launch { networkBack(context).collect { viewModel.networkBack() } }
       while (true) {
         delay(HomeViewModel.TICK_MS)
         viewModel.tick()
