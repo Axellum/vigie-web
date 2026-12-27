@@ -1,1 +1,1 @@
-- Site: the band of the day page, the card of a place, « Ici », the towns of the map and of the sea, and the small widget say the low of the night and the high of the daylight (`night_low`, `day_high`), as the days of the home page do: one day no longer has two lows.
+- Site and app: the band of the day page, the card of a place, « Ici », the towns of the map and of the sea, and the small widgets say the low of the night and the high of the daylight (`night_low`, `day_high`), as the days of the home page do: one day no longer has two lows.

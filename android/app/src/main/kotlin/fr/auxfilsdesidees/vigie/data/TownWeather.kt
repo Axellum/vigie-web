@@ -76,7 +76,10 @@ data class TownPlace(
   val dropM: Double? = null,
 )
 
-/** What a town's pill reads of a day: its date at the town, its sky, its lowest and highest, its rain and its strongest wind. */
+/**
+ * What a town's pill reads of a day: its date at the town, its sky, the low of its night and the high of its daylight when they are
+ * given, as [Day.lowC] and [Day.highC] (else those of its 24 hours), its rain and its strongest wind.
+ */
 data class TownDay(val date: String, val code: Int?, val tminC: Double?, val tmaxC: Double?, val rainMm: Double?, val windMaxKmh: Double?)
 
 /** The weather now at a town. */
@@ -239,7 +242,8 @@ object TownWeather {
     val days =
       w["daily"].arr().mapNotNull { raw ->
         val d = raw as? JsonObject ?: return@mapNotNull null
-        TownDay(d["date"].str() ?: return@mapNotNull null, d["code"].num()?.toInt(), d["tminC"].num(), d["tmaxC"].num(), d["rainMm"].num(), d["windMaxKmh"].num())
+        fun told(key: String): Double? = (d[key] as? JsonObject)?.takeIf { it["whole"].bool() == true }?.get("c").num()
+        TownDay(d["date"].str() ?: return@mapNotNull null, d["code"].num()?.toInt(), told("nightLow") ?: d["tminC"].num(), told("dayHigh") ?: d["tmaxC"].num(), d["rainMm"].num(), d["windMaxKmh"].num())
       }
     if (now == null) return null
     return Town(lat, lon, w["utcOffsetS"].long(), now, hours, days)
