@@ -24,6 +24,7 @@
 		hourSky,
 		mmWords,
 		openDays,
+		rainAgrees,
 		readChoice,
 		sentenceOf,
 		servedHours,
@@ -347,7 +348,7 @@
 									</p>{/if}
 							</div>
 						{/if}
-						{#if hour.mm != null}
+						{#if hour.mm != null && rainAgrees(hour)}
 							<div>
 								<p class="big mid">
 									<b style:color={rainTone(siteTheme.tone, hour.mm)}

@@ -116,8 +116,10 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 				feelsLikeC: 33.4,
 				windKmh: 23.8,
 				gustKmh: 58.7,
-				code: 3
+				code: 61
 			};
+			const now = Date.now() / 1000;
+			for (const h of json.hourly) if (h.t <= now && now < h.t + 3600) h.precipMm = 0;
 			await route.fulfill({
 				response,
 				json: { ...json, generated: Math.floor(Date.now() / 1000), current }
@@ -131,7 +133,9 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 	await page.goto(`/home/day?lang=fr${PLACE}`);
 	const read = page.getByTestId('day-hour');
 	await expect(read).toContainText('maintenant');
-	await expect(read).toContainText(/Couvert.*31°.*ressenti 33°.*24\skm\/h.*59/s);
+	await expect(read).toContainText(/Pluie faible.*31°.*ressenti 33°.*24\skm\/h.*59/s);
+	// Rain now in an hour forecast dry: its « sec » is not written under it.
+	await expect(read).not.toContainText('chance');
 	// The next hour is the forecast's.
 	await page.getByRole('slider', { name: 'Heure choisie' }).press('ArrowRight');
 	await expect(read).not.toContainText('31°');

@@ -154,6 +154,12 @@ export function withCurrent(
 	});
 }
 
+/**
+ * Whether the rain of an hour can be written beside its sky: no « sec » under « Pluie faible », when it rains now in an hour forecast
+ * dry. From 51 on, every WMO code is drizzle, rain, snow or a storm.
+ */
+export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < 0.05 && (h.code ?? 0) >= 51);
+
 /** The 24 hours from `start`: null for an hour the answer does not serve. */
 export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);

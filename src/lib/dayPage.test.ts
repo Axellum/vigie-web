@@ -13,6 +13,7 @@ import {
 	openDays,
 	readChoice,
 	sentenceOf,
+	rainAgrees,
 	servedHours,
 	stripHours,
 	stripStart,
@@ -243,6 +244,10 @@ describe('the hour under way', () => {
 			mm: 0
 		});
 		expect(out.get(t + 3600)).toBe(served.get(t + 3600));
+		// It drizzles now in an hour forecast dry: the page does not write « sec » under « Bruine ».
+		expect(rainAgrees(out.get(t)!)).toBe(false);
+		expect(rainAgrees(served.get(t)!)).toBe(true);
+		expect(rainAgrees({ ...out.get(t)!, mm: 0.4 })).toBe(true);
 		expect(served.get(t)?.tempC).toBe(12);
 	});
 	it('keeps the forecast of what now does not say, and of a reading of an hour ago or more', () => {
