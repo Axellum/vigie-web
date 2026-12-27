@@ -94,6 +94,28 @@ describe('the places of the IGN under those of GeoNames', () => {
 		expect(inOrder('Conques', [orbiel], found.slice(1))[0]).toBe(orbiel);
 	});
 
+	it('keeps a hamlet after the city that begins with its name (Rueil)', () => {
+		const malmaison: PlaceMatch = {
+			name: 'Rueil-Malmaison',
+			region: 'Île-de-France',
+			cc: 'FR',
+			lat: 48.88,
+			lon: 2.18,
+			population: 76616
+		};
+		const hamlet: IgnCompletion = {
+			names: ['Rueil'],
+			city: 'Rueil-la-Gadelière',
+			zipcode: '28270',
+			poiType: ["zone d'habitation", 'lieu-dit habité'],
+			x: 0.97,
+			y: 48.72
+		};
+		const found = ignPlaces([hamlet], 'Rueil', [malmaison]);
+		expect(found[0]).toMatchObject({ name: 'Rueil', commune: 'Rueil-la-Gadelière' });
+		expect(inOrder('Rueil', [malmaison], found)[0]).toBe(malmaison);
+	});
+
 	it('names the department, Corsica and the overseas territories as GeoNames does', () => {
 		expect(departmentOf('73320')).toEqual({ name: 'Savoie', cc: 'FR' });
 		expect(departmentOf('20000')).toEqual({ name: 'Corse-du-Sud', cc: 'FR' });

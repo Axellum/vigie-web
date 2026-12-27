@@ -23,6 +23,8 @@ export interface IgnPlace extends PlaceMatch {
 	kind: IgnKind;
 	/** The town it is part of, when the IGN gives one. */
 	commune: string | null;
+	/** The IGN gave neither its town nor its postcode, found beside it: the village of a town merged into another. */
+	merged?: true;
 }
 
 /** One result of the completion service (`/geocodage/completion`, `type=PositionOfInterest`). */
@@ -158,7 +160,10 @@ export function ignPlaces(
 		)
 			continue;
 		if (found.some((f) => fold(f.name) === key && km(f, at) <= TWIN_KM)) continue;
-		const town = r.city?.trim() || r.zipcode ? null : towns.find((t) => km(t, at) <= TOWN_KM);
+		const town =
+			r.city?.trim() || r.zipcode
+				? null
+				: towns.filter((t) => km(t, at) <= TOWN_KM).sort((a, b) => km(a, at) - km(b, at))[0];
 		const department = departmentOf(r.zipcode ?? town?.zipcode) ?? territoryAt(lat, lon);
 		found.push({
 			source: 'ign',
@@ -169,7 +174,8 @@ export function ignPlaces(
 			cc: department?.cc ?? 'FR',
 			lat: Math.round(lat * 1e4) / 1e4,
 			lon: Math.round(lon * 1e4) / 1e4,
-			population: null
+			population: null,
+			...(town && { merged: true as const })
 		});
 	}
 	const rank = (p: IgnPlace) => [
@@ -187,12 +193,16 @@ export function ignPlaces(
 /**
  * The places of a search in their order: those of GeoNames, then those of the IGN; but a village that has the very name asked, in a town
  * named after it, comes first when GeoNames has no place of that name (« Conques », of Conques-en-Rouergue, before Conques-sur-Orbiel).
+ * Only a village of a merged town (`merged`), once a town itself: the hamlet of Rueil, of Rueil-la-Gadelière, stays after Rueil-Malmaison.
  */
 export function inOrder(query: string, geonames: PlaceMatch[], ign: IgnPlace[]): PlaceMatch[] {
 	const q = fold(query.split(',', 1)[0]);
 	const first = ign[0];
 	const village =
-		first?.kind === 'locality' && fold(first.name) === q && fold(first.commune ?? '').includes(q);
+		first?.merged === true &&
+		first.kind === 'locality' &&
+		fold(first.name) === q &&
+		fold(first.commune ?? '').includes(q);
 	if (!village || geonames.some((g) => [g.name, g.nameFr].some((n) => n && fold(n) === q)))
 		return [...geonames, ...ign];
 	return [first, ...geonames, ...ign.slice(1)];
