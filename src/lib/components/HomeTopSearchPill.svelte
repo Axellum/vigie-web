@@ -8,6 +8,7 @@
 		hereOn = false,
 		locating = false,
 		searchId = 'place-search',
+		greetingSearchId = null,
 		onreset,
 		onpick,
 		onhere
@@ -16,6 +17,8 @@
 		hereOn?: boolean;
 		locating?: boolean;
 		searchId?: string;
+		/** The search of the greeting of a first visit, while it is open: the bar then keeps its room without a second one. */
+		greetingSearchId?: string | null;
 		onreset: () => void;
 		onpick: (place: Place, label: string) => void;
 		onhere: () => void;
@@ -24,7 +27,7 @@
 	const tr = $derived(translator(lang));
 
 	function focusSearch() {
-		const el = document.getElementById(searchId) as HTMLInputElement | null;
+		const el = document.getElementById(greetingSearchId ?? searchId) as HTMLInputElement | null;
 		el?.focus();
 		el?.select();
 	}
@@ -47,7 +50,7 @@
 
 <svelte:window onkeydown={onWindowKeyDown} />
 
-<div class="search-pill" data-testid="top-search-pill">
+<div class="search-pill" class:greeting={greetingSearchId} data-testid="top-search-pill">
 	<button
 		type="button"
 		class="brand-btn"
@@ -164,6 +167,13 @@
 		min-width: 0;
 		display: flex;
 		align-items: center;
+	}
+	/* Not for who follows a place, whom src/app.html marks until the page has read it. */
+	:global(html:not([data-home-known])) .greeting :is(.lookup, .sep) {
+		visibility: hidden;
+	}
+	:global(html:not([data-home-known])) .greeting .brand-name {
+		display: inline;
 	}
 	.here-btn {
 		flex: none;

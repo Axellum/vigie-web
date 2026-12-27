@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -100,6 +101,13 @@ object Words {
    */
   fun placeWhere(region: String?, country: String?): String =
     listOfNotNull(region?.let { REGIONS[it] ?: it }, country?.takeIf { it !in FRANCE }?.let(::country)).joinToString(", ")
+
+  /**
+   * Where an answer of the search is, to tell it from its namesakes: the commune it is in before its region (« Soorts-Hossegor,
+   * Landes » and « Geloux, Landes », both named Hossegor), [placeWhere] alone for a town.
+   */
+  fun hitWhere(hit: PlaceHit): String =
+    listOfNotNull(hit.commune?.takeIf { it != hit.name }, placeWhere(hit.region, hit.country).ifEmpty { null }).joinToString(", ")
 
   /**
    * A place's « where » kept on the phone before it was written in French (« Brittany », « Catalonia, ES »), in French
@@ -572,6 +580,8 @@ object Words {
   fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
     val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
     val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.let { Units.windFigure(it) }
+      // The same figure twice says nothing: compared as written, in the unit of the reader.
+      ?.takeIf { it != Units.windFigure(wind) }
     return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
     else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
   }

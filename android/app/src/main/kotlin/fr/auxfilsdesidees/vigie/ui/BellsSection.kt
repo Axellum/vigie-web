@@ -12,9 +12,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -184,9 +188,10 @@ internal fun NotificationsSection(bells: BellsUi, belled: Int, denied: Boolean, 
       is TestNote.Failed -> Line(note.message, VigieColors.Warning)
       null -> {}
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      GhostButton(stringResource(R.string.notify_test), enabled = belled > 0 && !bells.busy && !bells.testing, Modifier.weight(1f), onTest)
-      GhostButton(stringResource(R.string.notify_settings), enabled = true, Modifier.weight(1f)) { openNotificationSettings(context) }
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      val half = Modifier.weight(1f).fillMaxHeight()
+      GhostButton(stringResource(R.string.notify_test), enabled = belled > 0 && !bells.busy && !bells.testing, half, onTest)
+      GhostButton(stringResource(R.string.notify_settings), enabled = true, half) { openNotificationSettings(context) }
     }
   }
   Credits(stringResource(R.string.notify_privacy))
@@ -207,10 +212,17 @@ internal fun GhostButton(label: String, enabled: Boolean, modifier: Modifier = M
       .clip(shape)
       .border(1.5.dp, VigieColors.Ink.copy(alpha = if (enabled) 0.22f else 0.10f), shape)
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-      .padding(horizontal = 12.dp),
+      .padding(horizontal = 12.dp, vertical = 4.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, color = if (enabled) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    // Two lines hold in the 48 dp with letters of the usual size: on one, "Sound and vibration" lost its last word on a phone 360 dp wide.
+    Text(
+      label,
+      color = if (enabled) VigieColors.Text else VigieColors.Text3,
+      style = MaterialTheme.typography.titleSmall,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+    )
   }
 }
 

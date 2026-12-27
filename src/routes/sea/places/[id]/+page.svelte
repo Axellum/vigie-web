@@ -176,11 +176,7 @@
 	</section>
 
 	{#if !data.calm}
-		<TideSection
-			{lang}
-			at={{ lat: Math.round(place.lat * 20) / 20, lon: Math.round(place.lon * 20) / 20 }}
-			given={data.tide}
-		/>
+		<TideSection {lang} at={{ place: place.id }} given={data.tide} />
 	{/if}
 
 	<section class="block" aria-labelledby="nearby-title">

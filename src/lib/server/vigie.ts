@@ -47,6 +47,7 @@ import { auroraFromApi, ovalFromApi, type Aurora } from '#lib/sky.js';
 import { droughtFromApi, type DroughtResponse } from '#lib/drought.js';
 import { avalanchesFromApi, type AvalanchesResponse } from '#lib/avalanches.js';
 import { catnatFromApi, type CatNatResponse } from '#lib/catnat.js';
+import { climateRecentFromApi, RAIN_DAYS, RAIN_MAX_KM, type ClimateRecent } from '#lib/analysis.js';
 import { climateElevation, climateFromApi, type ClimateResponse } from '#lib/climate.js';
 import {
 	radarFromApi,
@@ -242,6 +243,8 @@ export const TTL_S = {
 	catnat: 86_400,
 	// The climate sheets are bundled in the API (rebuilt about once a month): the same answer all day.
 	climate: 86_400,
+	// The days a station measured: a new one once a day, at midday; the API keeps them an hour.
+	climateRecent: 3600,
 	// The avalanche services publish once or twice a day (SLF at 08:00 and 17:00 local time).
 	avalanches: 1800,
 	// The places of the coast are a file bundled in the API (built once, ADR 0021 of the API): no provider is asked, and the
@@ -455,6 +458,7 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/lightning/recent') return 'lightning';
 	if (pathname === '/v1/history/catnat') return 'catnat';
 	if (pathname === '/v1/climate/normals') return 'climate';
+	if (pathname === '/v1/climate/recent') return 'climate_recent';
 	if (pathname === '/v1/avalanches') return 'avalanches';
 	return 'other';
 }
@@ -1585,15 +1589,30 @@ export function getEclipsePlace(
  * The tide at a coastal point, every 15 minutes: two days from the current hour, or the `window` asked for (`from` in epoch seconds). Asked with `prediction=official` (vigie-api
  * ADR 0073): the official prediction of a national service where the API has one (Kartverket in Norway, north of 66 N too,
  * where the model has no cell; NOAA CO-OPS within 10 km of a harmonic station), the API's tide model elsewhere; the curve says
- * which. The position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where neither has a tide (inland).
+ * which. The position is rounded to 0.05 degree, which is as much of a visitor's place as the tide needs; null where neither has a
+ * tide (inland). A place of a public list is read by `getPlaceTides`.
  */
-export async function getTides(
-	lat: number,
-	lon: number,
+export function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
+	return tidesAt(Math.round(lat * 20) / 20, Math.round(lon * 20) / 20);
+}
+
+/**
+ * The tide of a place of a public list (a surf spot, a beach), asked at the place itself, as the API works out the tide of its
+ * activities. Rounded to 0.05 degree, the beach of La Gravière had the tide of the harbour of Bayonne, whose gauge the API takes up
+ * to 15 km away: the node asked was 14.6 km from it, the beach is 17 (2026-12-27, two low waters on one page).
+ */
+export function getPlaceTides(
+	place: { lat: number; lon: number },
 	window?: { from: number; days: number }
 ): Promise<Cached<TideCurve> | null> {
-	const rlat = Math.round(lat * 20) / 20;
-	const rlon = Math.round(lon * 20) / 20;
+	return tidesAt(Math.round(place.lat * 1e4) / 1e4, Math.round(place.lon * 1e4) / 1e4, window);
+}
+
+async function tidesAt(
+	rlat: number,
+	rlon: number,
+	window?: { from: number; days: number }
+): Promise<Cached<TideCurve> | null> {
 	const start = window ? `&start=${new Date(window.from * 1000).toISOString()}` : '';
 	try {
 		return await tideCache.get(
@@ -2531,6 +2550,28 @@ export function getClimate(
 			});
 			if (metres != null) query.set('elevation', String(metres));
 			return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
+		},
+		PAGE
+	);
+}
+
+/** The last days a Météo-France station near one snapped position measured (France and overseas). */
+export function getClimateRecent(lat: number, lon: number): Promise<Cached<ClimateRecent>> {
+	const cell = snapToGrid({ lat, lon });
+	return pointCache.get(
+		`climate-recent:${cell.lat},${cell.lon}`,
+		TTL_S.climateRecent * 1000,
+		async () => {
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				days: String(RAIN_DAYS),
+				max_distance_km: String(RAIN_MAX_KM)
+			});
+			// A source the API could not read is an error, asked again soon: not an answer to keep an hour.
+			const value = climateRecentFromApi(await getJson(`/v1/climate/recent?${query}`, 15_000));
+			if (!value) throw new ApiError('the recent days could not be read', null);
+			return value;
 		},
 		PAGE
 	);

@@ -2917,6 +2917,16 @@ export default {
 	'World alerts, in one place': 'Avisos del mundo, en un solo sitio',
 	'World map': 'Mapa mundial',
 	'Weather, tides, snow and official warnings': 'Tiempo, mareas, nieve y avisos oficiales',
+	'The weather at home, at the beach and on the slopes': 'El tiempo en casa, en la playa y en las pistas',
+	'With the official warnings. Free, no ads, no account.':
+		'Con los avisos oficiales. Gratis, sin publicidad, sin cuenta.',
+	'Vigie reads no official warnings for {country}: ask the local weather service.':
+		'Vigie no lee avisos oficiales para {country}: consulte el servicio meteorológico local.',
+	'Use my position': 'Usar mi posición',
+	'See the map': 'Ver el mapa',
+	'A few pages': 'Algunas páginas',
+	'Surf spots': 'Spots de surf',
+	'Warnings by country': 'Avisos por país',
 	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
 		'El tiempo de un lugar hora a hora, los avisos oficiales, la marea y el agua de las playas de Francia, la nieve de sus estaciones de esquí, en un mapa. Cada cifra con su fuente. Un proyecto personal, no un servicio oficial.',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':

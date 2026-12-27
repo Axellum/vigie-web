@@ -18,6 +18,13 @@ import kotlinx.serialization.json.longOrNull
  * null one becomes null (the screen then shows a dash or hides the block), so a new API field never breaks the app.
  */
 object VigieParser {
+  /** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+  private fun timedTemperature(x: JsonObject?): TimedTemperature? {
+    val c = x?.get("temp_c").dbl() ?: return null
+    val t = x?.get("time_utc").long() ?: return null
+    return TimedTemperature(c, t, x?.get("whole").bool() == true)
+  }
+
   fun point(text: String): PointNow {
     val root = Json.parseToJsonElement(text).obj()
     val current = root["current"].objOrNull()
@@ -37,6 +44,8 @@ object VigieParser {
           windDeg = d["wind_deg"].dbl(),
           gustMax = d["gust_max"].dbl(),
           heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
+          nightLow = timedTemperature(d["night_low"].objOrNull()),
+          dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
@@ -148,9 +157,22 @@ object VigieParser {
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
       elevationM = coordinates?.get("elevation_m").dbl(),
+      forecastElevationM = root["forecast_elevation_m"].dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
           RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })
+        },
+      yesterday =
+        root["compared_with_yesterday"].objOrNull()?.let { c ->
+          TwoDays(
+            untilUtc = c["until_utc"].long() ?: return@let null,
+            todayMaxC = c["today_max_c"].dbl() ?: return@let null,
+            yesterdayMaxC = c["yesterday_max_c"].dbl() ?: return@let null,
+            differenceC = c["difference_c"].dbl() ?: return@let null,
+            notable = c["notable"].bool() == true,
+            todayC = c["today_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+            yesterdayC = c["yesterday_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+          )
         },
       tempHourly =
         root["temp_hourly"].objOrNull()?.let { r ->
@@ -549,7 +571,7 @@ object VigieParser {
         val name = p["nameFr"].str() ?: p["name"].str() ?: return@mapNotNull null
         val lat = p["lat"].dbl() ?: return@mapNotNull null
         val lon = p["lon"].dbl() ?: return@mapNotNull null
-        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
+        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long(), commune = p["commune"].str())
       }
     return hits to root["attribution"].str()
   }
