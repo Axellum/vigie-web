@@ -617,8 +617,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		'{country}: {n} official warning(s) in force, area by area, with the level and source of each.',
 	'country.descriptionNone':
 		'{country}: no official warning in force. The warnings of the country’s official source show here, area by area.',
+	'home.title': 'Weather, tides, snow and official warnings',
 	'home.description':
-		'World map of official warnings (weather, floods) and disasters (earthquakes, cyclones, volcanoes, fires), with the source of each alert. A personal project, not an official service.',
+		'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.',
 	'hazard.title': '{category}: {title}',
 	'sources.title': 'Our sources',
 	'sources.home': 'Sources and credits',
@@ -725,7 +726,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'near.title': 'Near me',
 	'near.description': 'Official warnings, hazards and weather around a place.',
 	'near.search': 'Find a place',
-	'near.searchPlaceholder': 'Town or village, e.g. Bastia, Geneva',
+	'near.searchPlaceholder': 'Town or village',
 	'near.searchNone': 'No place of that name.',
 	'near.searchFailed': 'Place search does not answer for now.',
 	'near.searching': 'Searching…',
@@ -1524,6 +1525,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'row.droughtTitle': 'Drought',
 	'row.droughtNone': 'no restriction',
 	'row.droughtNoneRead': 'no restriction read',
+	'row.droughtUnknown': 'not known',
 	'row.droughtPartial': 'some of the water types could not be read',
 	'row.droughtCellPart': 'read on the French part of the 5 km cell',
 	'row.droughtCellLand': 'read on the land part of the 5 km cell',

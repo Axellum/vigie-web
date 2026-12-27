@@ -702,11 +702,12 @@
 	const townPills = $derived(
 		towns.pills?.map((p) => {
 			const r = p.reading;
-			if (!r) return p;
-			// A beach or a ski area says what it is after its name.
-			const name = p.kind
+			// A beach or a ski area says what it is after its name; a place kept, that it is one.
+			const what = p.kind
 				? tr('towns.placeName', { name: p.name, kind: tr(`towns.kind.${p.kind}`) })
 				: p.name;
+			const name = p.own ? tr('hold.pin', { name: what }) : what;
+			if (!r) return { ...p, label: name };
 			if (!p.kind) return { ...p, label: pillLabel(lang, name, r) };
 			const said = [pillLabel(lang, name, r), placeSaid(lang, p)].filter(Boolean).join(', ');
 			return { ...p, label: said, line: pillLine(lang, p) };
@@ -748,6 +749,11 @@
 		sea.chosen = null;
 		if (selection?.kind === 'beach' || selection?.kind === 'skiArea') selection = null;
 		townPicked = towns.towns.find((t) => t.id === id) ?? null;
+	}
+	/** A place kept, opened from its card as from its pin. */
+	function openKept(town: TownInView) {
+		townPicked = null;
+		setHere(town, town.name);
 	}
 	function onBaseMapTownPick(town: { name: string; lat: number; lon: number }) {
 		townHover = null;
@@ -832,8 +838,10 @@
 		if (!at || hereName) return null;
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			// A place kept under a name of the visitor's: the name of the town it stands for, if any.
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	});
@@ -844,13 +852,14 @@
 	);
 	const herePlaceName = $derived(hereName ?? hereNamer.name ?? (hereNamer.read ? null : hereTown));
 	// A point held on the map (double click, right click, long press): a sheet to keep it with a name or open it. The places
-	// kept are drawn as pins, without figures.
+	// kept have a pill with a star among the towns' (keptPlaces.ts), a pin without figures where the map has none.
 	let held = $state<{ at: Place; name: string } | null>(null);
 	function townNear(at: Place): string | null {
 		let best: { name: string; km: number } | null = null;
 		for (const t of towns.towns) {
-			const km = distanceKm(at, t);
-			if (km <= HERE_NAME_KM && (!best || km < best.km)) best = { name: t.name, km };
+			const name = t.own ? t.own.of : t.name;
+			const km = distanceKm(at, t.own ?? t);
+			if (name && km <= HERE_NAME_KM && (!best || km < best.km)) best = { name, km };
 		}
 		return best?.name ?? null;
 	}
@@ -862,12 +871,16 @@
 	const placeFmt = $derived(placeFormat(lang));
 	const keptPins = $derived(
 		[
-			...accountPoints.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i),
-			...browserPoints.filter(
-				(p, i, all) =>
-					all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
-			)
-		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p) }))
+			...accountPoints
+				.filter((p, i, all) => all.findIndex((q) => sameKeptSpot(q, p)) === i)
+				.map((p) => ({ ...p, rounded: true })),
+			...browserPoints
+				.filter(
+					(p, i, all) =>
+						all.findIndex((q) => sameSpot(q, p)) === i && !accountPoints.some((a) => sameKeptSpot(a, p))
+				)
+				.map((p) => ({ ...p, rounded: false }))
+		].map((p) => ({ lat: p.lat, lon: p.lon, name: p.name || placeFmt.where(p), rounded: p.rounded }))
 	);
 	function setHere(at: Place, name: string | null, openDrawer = true) {
 		herePlace = { lat: round3(at.lat), lon: round3(at.lon) };
@@ -2327,7 +2340,7 @@
 	});
 </script>
 
-<Seo title={tr('nav.map')} description={tr('home.description')} />
+<Seo title={tr('home.title')} description={tr('home.description')} />
 {#snippet rainBadges()}
 	{#if observedRain.on && observedRain.activeFrame}
 		<div class="rf-badge" role="status" data-testid="observed-rain-badge">
@@ -2664,6 +2677,7 @@
 						staleWarnings={townWarnings?.vigilances.length
 							? staleWarnings(townCountries, (cc) => countries.get(cc))
 							: []}
+						onopen={townPicked.own ? () => townPicked && openKept(townPicked) : undefined}
 						onclose={() => (townPicked = null)}
 					/>
 				{:else}

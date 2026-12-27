@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { LANGS, ambiguous, coverage, faults, isHeld, siteTexts, textsOf } from './translations.mjs';
+import { APPROVED, LANGS, ambiguous, coverage, faults, isHeld, siteTexts, textsOf } from './translations.mjs';
 
 const i18n = join(import.meta.dirname, '../src/lib/i18n');
 const site = await siteTexts();
@@ -11,7 +11,7 @@ const site = await siteTexts();
 for (const lang of LANGS)
 	test(`the ${lang} translations hold nothing broken (a missing one is no fault)`, async () => {
 		const { default: translations } = await import(`../src/lib/i18n/${lang}.js`);
-		assert.deepEqual(faults(translations, site.texts), []);
+		assert.deepEqual(faults(translations, site.texts, lang), []);
 	});
 
 test('every translated language is checked', () => {
@@ -64,21 +64,31 @@ test('a lost or invented variable, a bad plural and an empty text are faults', (
 
 test('a held text is refused, but not the same word at another place', () => {
 	const texts = [
-		{ en: 'Red', key: 'level.RED' },
-		{ en: 'Red', key: 'ski.pistes.difficulty.intermediate' }
+		{ en: 'Violet', key: 'level.RED' },
+		{ en: 'Violet', key: 'ski.pistes.difficulty.intermediate' }
 	];
 	assert.ok(isHeld(texts[0]));
 	assert.ok(!isHeld(texts[1]));
-	assert.match(faults({ Red: 'Rot' }, texts)[0], /held/);
-	assert.match(faults({ 'level.RED ¦ Red': 'Rot' }, texts)[0], /held/);
-	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Red': 'Rot' }, texts), []);
+	assert.match(faults({ Violet: 'Violett' }, texts)[0], /held/);
+	assert.match(faults({ 'level.RED ¦ Violet': 'Violett' }, texts)[0], /held/);
+	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Violet': 'Violett' }, texts), []);
+});
+
+test('an approved text is held again when its English changes, and its words cannot change without a word', () => {
+	const [en, words] = Object.entries(APPROVED).find(([text]) => /\{level\} warning: /.test(text));
+	assert.ok(!isHeld({ en }));
+	assert.ok(isHeld({ en: `${en} Now.` }));
+	assert.match(words.de, /^[0-9a-f]{8}$/);
+	assert.match(faults({ [en]: en }, [{ en }], 'de')[0], /not the words approved/);
+	assert.match(faults({ Red: 'Grün' }, [{ en: 'Red', key: 'level.RED' }], 'de')[0], /not the words approved/);
+	assert.deepEqual(faults({ 'ski.pistes.difficulty.intermediate ¦ Red': 'Rote' }, [{ en: 'Red' }], 'de'), []);
 });
 
 test('what a language lacks is listed, without the held texts, with what it no longer needs', () => {
 	const texts = [
 		{ en: 'Rain', fr: 'Pluie' },
 		{ en: 'Wind', fr: 'Vent', key: 'w.wind' },
-		{ en: 'Privacy', key: 'nav.privacy' },
+		{ en: 'Privacy, in new words', key: 'nav.privacy' },
 		{ en: 'Rain', fr: 'Averse' }
 	];
 	const { total, missing, unused } = coverage({ 'w.wind ¦ Wind': 'Wind', Sun: 'Sonne' }, texts);

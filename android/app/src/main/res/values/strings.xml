@@ -696,6 +696,8 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_what">unités, repos</string>
+    <string name="settings_source">Code source</string>
+    <string name="settings_source_licence">libre, AGPL</string>
     <string name="look_preview">Aperçu · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d j</string>

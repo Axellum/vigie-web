@@ -627,8 +627,9 @@ export default {
 		'{country} : {n} vigilance(s) officielle(s) en cours, zone par zone, avec le niveau et la source de chacune.',
 	'country.descriptionNone':
 		'{country} : aucune vigilance officielle en cours. Les vigilances de la source officielle du pays s’affichent ici, zone par zone.',
+	'home.title': 'Météo, marées, neige et vigilances officielles',
 	'home.description':
-		'Carte mondiale des vigilances officielles (météo, crues) et des catastrophes (séismes, cyclones, volcans, feux), avec la source de chaque alerte. Projet personnel, sans valeur officielle.',
+		'La météo d’un lieu heure par heure, les vigilances officielles, la marée et l’eau des plages de France, la neige de ses stations, sur une carte. Chaque chiffre avec sa source. Projet personnel, sans valeur officielle.',
 	'hazard.title': '{category} : {title}',
 	'sources.title': 'Nos sources',
 	'sources.home': 'Sources et crédits',
@@ -735,7 +736,7 @@ export default {
 	'near.title': 'Autour de moi',
 	'near.description': "Les vigilances officielles, les catastrophes et la météo autour d'un lieu.",
 	'near.search': 'Chercher un lieu',
-	'near.searchPlaceholder': 'Ville ou village, par ex. Bastia, Genève',
+	'near.searchPlaceholder': 'Ville ou village',
 	'near.searchNone': 'Aucun lieu de ce nom.',
 	'near.searchFailed': 'La recherche de lieu ne répond pas pour le moment.',
 	'near.searching': 'Recherche…',
@@ -1553,6 +1554,7 @@ export default {
 	'row.droughtTitle': 'Sécheresse',
 	'row.droughtNone': 'aucune restriction',
 	'row.droughtNoneRead': 'aucune restriction lue',
+	'row.droughtUnknown': 'inconnue',
 	'row.droughtPartial': 'une partie des types d’eau n’a pas pu être lue',
 	'row.droughtCellPart': 'lue sur la partie française de la maille',
 	'row.droughtCellLand': 'lue sur la partie terrestre de la maille',

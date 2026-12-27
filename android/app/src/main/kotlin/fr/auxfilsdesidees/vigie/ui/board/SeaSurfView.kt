@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +16,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -35,12 +41,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -52,12 +64,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
-import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sin
 
 // ------------------------------------------------------------------------------------------------------------- the tabs
@@ -102,17 +112,7 @@ internal fun RoseView(facing: Double, swell: Double?, wind: Double?, size: Float
   Canvas(Modifier.size(size.dp).semantics { contentDescription = aria }) {
     val k = this.size.width / 120f
     val c = Offset(60 * k, 60 * k)
-    drawCircle(pal.rule, 46 * k, c, style = Stroke(1.5f * k))
-    listOf(0.0, 90.0, 180.0, 270.0).forEachIndexed { i, deg ->
-      val a = deg * PI / 180
-      val layout = measurer.measure(dirs[i], TextStyle(fontSize = (10 * k).toSp(), fontWeight = FontWeight.Bold))
-      drawText(layout, tileInk(pal, "t3"), Offset((60 + 55 * sin(a)).toFloat() * k - layout.size.width / 2f, (60 - 55 * cos(a)).toFloat() * k - layout.size.height / 2f))
-    }
-    rotate(facing.toFloat(), c) {
-      val half = Path().apply { arcTo(androidx.compose.ui.geometry.Rect(14 * k, 14 * k, 106 * k, 106 * k), 180f, 180f, true); close() }
-      drawPath(half, pal.rain.copy(alpha = 0.22f))
-      drawLine(pal.text, Offset(14 * k, 60 * k), Offset(106 * k, 60 * k), 3 * k, StrokeCap.Round)
-    }
+    roseGround(facing, k, c, dirs, measurer, pal)
     wind?.let { w ->
       rotate(w.toFloat(), c) {
         val p = Path().apply { moveTo(60 * k, 12 * k); lineTo(60 * k, 40 * k); moveTo(54 * k, 34 * k); lineTo(60 * k, 41 * k); lineTo(66 * k, 34 * k) }
@@ -125,6 +125,91 @@ internal fun RoseView(facing: Double, swell: Double?, wind: Double?, size: Float
         drawPath(p, pal.rain, style = Stroke(3.5f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
       }
     }
+  }
+}
+
+/** The ground of a round 120 [k] wide centred on [c]: its circle, its four letters, the line of the beach with the sea on its side. */
+private fun DrawScope.roseGround(facing: Double?, k: Float, c: Offset, dirs: List<String>, measurer: TextMeasurer, pal: BoardPalette) {
+  drawCircle(pal.rule, 46 * k, c, style = Stroke(1.5f * k))
+  listOf(0.0, 90.0, 180.0, 270.0).forEachIndexed { i, deg ->
+    val a = deg * PI / 180
+    val layout = measurer.measure(dirs[i], TextStyle(fontSize = (10 * k).toSp(), fontWeight = FontWeight.Bold))
+    drawText(layout, tileInk(pal, "t3"), Offset(c.x + (55 * sin(a)).toFloat() * k - layout.size.width / 2f, c.y - (55 * cos(a)).toFloat() * k - layout.size.height / 2f))
+  }
+  if (facing == null) return
+  rotate(facing.toFloat(), c) {
+    val half = Path().apply { arcTo(androidx.compose.ui.geometry.Rect(c.x - 46 * k, c.y - 46 * k, c.x + 46 * k, c.y + 46 * k), 180f, 180f, true); close() }
+    drawPath(half, pal.rain.copy(alpha = 0.22f))
+    drawLine(pal.text, Offset(c.x - 46 * k, c.y), Offset(c.x + 46 * k, c.y), 3 * k, StrokeCap.Round)
+  }
+}
+
+/** A dashed line, as a path: drawn as a line, it comes out whole under Android 9 (seen on the emulator, Android 8). */
+private fun DrawScope.dashedLine(ink: Color, a: Offset, b: Offset, width: Float, on: Float, off: Float, cap: StrokeCap = StrokeCap.Butt) =
+  drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y) }, ink, style = Stroke(width, cap = cap, pathEffect = PathEffect.dashPathEffect(floatArrayOf(on, off))))
+
+/** The colour of a part of the sea: its arrow and its key; the violet of the secondary swell made to stand out on the card. */
+internal fun partInk(pal: BoardPalette, tone: String): Color = if (tone == "night") TempScale.readableOn(pal.glowNight, pal.grounds) else pal.of(tone)
+
+/**
+ * What the sea is made of (« D’où viennent les vagues »): the round of the Surf tab, an arrow a part from where it comes, side
+ * by side and as thick as it is high, that of the wind's waves dashed; beside it, the parts in words. [onBack] on the Plage tab,
+ * where it stands in for the activities, at their height at least ([minH] dp).
+ */
+@Composable
+internal fun PartsView(p: SeaBoard.SeaParts, pal: BoardPalette, minH: Float = 0f, onBack: (() -> Unit)? = null) {
+  val measurer = rememberTextMeasurer()
+  val dirs = remember(p) { listOf(0.0, 90.0, 180.0, 270.0).map { HomeBoard.sector(it) } }
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionHeader(p.title, pal) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(p.at, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        if (onBack != null) Text(
+          SeaBoard.activitiesBack(),
+          color = pal.accent,
+          fontSize = fs(11f),
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          softWrap = false,
+          modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onBack).padding(start = 10.dp),
+        )
+      }
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = minH.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Canvas(Modifier.size(150.dp).semantics { contentDescription = p.title }) {
+        // 4 around the 120 of the round: a thick arrow reaches past its circle.
+        val k = size.width / 128f
+        val c = Offset(64 * k, 64 * k)
+        roseGround(p.facingDeg, k, c, dirs, measurer, pal)
+        p.parts.forEach { part ->
+          val a = part.arrow ?: return@forEach
+          rotate(a.fromDeg.toFloat(), c) {
+            val x = c.x + a.aside * k
+            val head = a.head * k
+            val end = c.y + (a.end - 60) * k
+            val ink = partInk(pal, part.tone)
+            val from = Offset(x, c.y + (a.start - 60) * k)
+            if (a.dashed) dashedLine(ink, from, Offset(x, end - 2 * k), a.width * k, 4 * k, 4 * k, StrokeCap.Round) else drawLine(ink, from, Offset(x, end - 2 * k), a.width * k, StrokeCap.Round)
+            drawPath(Path().apply { moveTo(x - head, end - head); lineTo(x, end); lineTo(x + head, end - head) }, ink, style = Stroke(a.width * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
+          }
+        }
+      }
+      Column(Modifier.weight(1f)) {
+        p.parts.forEachIndexed { i, part ->
+          if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.rule))
+          Column(Modifier.fillMaxWidth().padding(vertical = 7.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Box(Modifier.size(width = 16.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(if (part.arrow == null) pal.rule else partInk(pal, part.tone)))
+              Text(part.name, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+              if (part.value.isNotEmpty()) Text(part.value, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            if (part.words.isNotEmpty()) Text(part.words, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+          }
+        }
+      }
+    }
+    val note = p.note(pal.text.luminance() > 0.5f)
+    if (note.isNotEmpty()) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
   }
 }
 
@@ -197,12 +282,13 @@ private fun TileGrid(tiles: List<SeaBoard.Tile>, cols: Int, pal: BoardPalette) {
 // ------------------------------------------------------------------------------------------------------- the Surf page
 
 /**
- * The Surf tab at the hour chosen: [onProfile] chooses a profile of the floor, [parts] is what the sea is made of. On a wide
- * page ([wide]) the card's two columns: the round, the chips, the tiles, the sea and the days on the left, the profiles, the
- * section, what the profile says and the 72 hours on the right.
+ * The Surf tab at the hour chosen: [parts] is what the sea is made of; the section is the simple one, or its [detail] once
+ * asked for ([onDetail]), where [onProfile] chooses a profile of the floor. On a wide page ([wide]) the card's two columns: the
+ * round, the chips, the tiles, the sea and the days on the left, the section, what the profile says and the 72 hours on the
+ * right.
  */
 @Composable
-internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean, pal: BoardPalette, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
+internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean, pal: BoardPalette, detail: Boolean, onDetail: (Boolean) -> Unit, parts: @Composable () -> Unit, onProfile: (Int) -> Unit) {
   val half = (w - 28) / 2
   val cw = if (wide) half else w
   val round: @Composable () -> Unit = {
@@ -212,25 +298,10 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       if (p.points != null && p.outOf != null && p.outOf > 0) ScoreView(p.points, p.outOf, pal)
     }
   }
-  val profiles: @Composable () -> Unit = {
-    if (p.profiles.isNotEmpty()) {
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(p.surveyYears), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { p.profiles.forEach { ProfileButton(it, pal, Modifier.weight(1f)) { onProfile(it.index) } } }
-      }
-    }
-  }
   val cut: @Composable () -> Unit = {
-    p.cut?.let { c ->
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionHeader(SeaSurf.cutTitle(), pal) { Text(SeaSurf.worked(), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-        CutView(c, cw, if (wide) 250f else 200f, pal)
-        p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
-        // The survey's credit, whole, and that it is not for navigation (the API's `not_for_navigation`), under the section.
-        p.floorCredit?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
-      }
-    }
-    if (p.cut == null) p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
+    val c = p.cut
+    if (c != null) SectionBox(c, p, cw, detail, pal, onDetail, onProfile)
+    else p.cutWords?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
   val indicators: @Composable () -> Unit = {
     if (p.indicators.isNotEmpty()) {
@@ -287,7 +358,6 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
           days()
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          profiles()
           cut()
           indicators()
           frieze()
@@ -297,7 +367,6 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       round()
       chips()
       tiles()
-      profiles()
       cut()
       // What the sea is made of at the hour chosen (the card's `beachParts`), between the section and what the profile says.
       parts()
@@ -341,110 +410,171 @@ private fun ProfileButton(p: SeaSurf.Profile, pal: BoardPalette, modifier: Modif
   }
 }
 
-/** The sand of the section, a fixed colour in both themes (the card's `SAND`). */
-private val SAND_DRY = Color(0xFFE6CF9C)
+/** The sand of the section and what is written on it, fixed colours in every theme (the card's `SAND`), the paler one not measured. */
+internal val SAND = Color(0xFFDCC794)
 private val SAND_TOP = Color(0xFFF4E2B4)
+internal val SAND_JOINED = Color(0xFFF1EAD6)
+private val SAND_DASHES = Color(0xFF8A744A)
+internal val SAND_INK = Color(0xFF3A2E10)
 
 /**
- * The beach in section (the card's `beachCut`, surf mode): the sea floor in sand where the survey has a value (a gap left
- * open), the water at the tide of the hour with a swell that grows steeper as the water gets shallow and breaks, the foam, the
- * dashed line where the waves break and its words.
+ * The beach in section with its words: the simple drawing, where the waves break in one sentence and « Voir le détail »; or the
+ * detailed one, with what its figures are, the survey's credit, whole, and the profiles to choose from.
  */
 @Composable
-internal fun CutView(o: SeaSurf.Cut, w: Float, h: Float, pal: BoardPalette) {
+private fun SectionBox(c: SeaSurf.Cut, p: SeaSurf.Page, w: Float, detail: Boolean, pal: BoardPalette, onDetail: (Boolean) -> Unit, onProfile: (Int) -> Unit) {
+  val s = remember(c, w, detail) { SeaSurf.Section(c, w, detail) }
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionHeader(if (detail) SeaSurf.detailTitle() else SeaSurf.cutTitle(), pal) {
+      val right = if (!detail) SeaSurf.cutRight() else if (c.shoreM != null) SeaSurf.detailRight() else ""
+      Text(right, color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+    SectionView(s, pal) { onDetail(true) }
+    p.cutWords?.let { words ->
+      val bold = SeaSurf.fromEdge(c)
+      val at = bold?.let { words.indexOf(it) } ?: -1
+      Text(
+        buildAnnotatedString {
+          append(words)
+          if (bold != null && at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + bold.length)
+        },
+        color = pal.text,
+        fontSize = fs(15f),
+        fontWeight = FontWeight.Medium,
+      )
+    }
+    // The whole line opens or closes the detail: its words alone are a small target.
+    Text(
+      buildAnnotatedString {
+        append(if (detail) SeaSurf.detailWords(s) else SeaSurf.simpleWords(s))
+        append(" ")
+        withStyle(SpanStyle(color = tileInk(pal, "accent"), fontWeight = FontWeight.Bold)) { append(if (detail) SeaSurf.detailClose() else SeaSurf.detailOpen()) }
+      },
+      color = pal.t2,
+      fontSize = fs(13f),
+      fontWeight = FontWeight.Medium,
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { onDetail(!detail) }.padding(vertical = 4.dp),
+    )
+    if (!detail) return@Column
+    // The survey's credit, whole, and that it is not for navigation (the API's `not_for_navigation`).
+    p.floorCredit?.let { Text(it, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
+    if (p.profiles.isNotEmpty()) {
+      SectionHeader(SeaSurf.profilesTitle(), pal) { Text(SeaSurf.surveyed(p.surveyYears), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium) }
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { p.profiles.forEach { ProfileButton(it, pal, Modifier.weight(1f)) { onProfile(it.index) } } }
+    }
+  }
+}
+
+/**
+ * The beach in section, as [s] says it: the sand where the survey has a value, paler and dashed over a short gap, hatched and
+ * « non mesuré » over a wide one; the water at the tide of the hour with its swell, its edge, the foam and where the waves
+ * break; the depths every 100 m. A touch opens the detail ([onOpen]); on the detail, it says « non mesuré » where it is.
+ */
+@Composable
+private fun SectionView(s: SeaSurf.Section, pal: BoardPalette, onOpen: () -> Unit) {
   val measurer = rememberTextMeasurer()
   val halo = pal.grounds.first()
-  Canvas(Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = SeaSurf.cutTitle() }) {
-    val W = size.width
-    val H = size.height
-    val X = { d: Double -> ((d - o.d0) / (o.d1 - o.d0) * W).toFloat() }
-    val Y = { m: Double -> ((o.top - m) / (o.top - o.bottom) * H).toFloat() }
-    val step = max(1, Math.round((o.d1 - o.d0) / 160.0).toInt())
-    val xb = o.breakM
-    val xs = o.shoreM
-    // the surface
-    val pts = ArrayList<Pair<Double, Double>>()
-    var d = o.d0
-    while (d <= o.d1) {
-      var y = o.tide
-      if (xb != null) {
-        val z = o.floor.z(d)
-        val dep = max(o.tide - (z ?: (o.tide - 6)), 0.3)
-        val a = o.hs / 2
-        if (d >= xb) {
-          val sh = min(1.5, max(o.hs * 1.6 / dep, 1.0).pow(0.25))
-          val ph = (d - xb) / 72.0 * 2 * PI
-          y += a * sh * (cos(ph) + 0.3 * cos(2 * ph)) * (1 - (d - xb) / 380.0 + 0.35).coerceIn(0.5, 1.0)
-        } else if (xs != null) {
-          y += o.hs * 0.2 * ((d - xs).toDouble() / max(xb - xs, 1)).coerceIn(0.0, 1.0) * (0.6 + 0.4 * sin(d * 0.4))
+  val dens = LocalDensity.current.density
+  var touched by remember(s) { mutableStateOf<SeaSurf.Blank?>(null) }
+  val touch =
+    if (s.detail) Modifier.pointerInput(s) { detectTapGestures { at -> touched = s.blankAt(at.x / dens)?.takeIf { it != touched } } }
+    else Modifier.clickable(interactionSource = null, indication = null, onClickLabel = SeaSurf.detailOpen(), onClick = onOpen)
+  Canvas(Modifier.fillMaxWidth().height((s.h + if (s.axis.isEmpty()) 0f else 18f).dp).then(touch).semantics { contentDescription = s.spoken() }) {
+    val k = density
+    val w = size.width
+    val h = s.h * k
+    val c = s.cut
+    fun px(d: Double, m: Double) = Offset(s.x(d) * k, s.y(m) * k)
+    fun word(text: String, sizeDp: Float = 11.5f, weight: FontWeight = FontWeight.Bold) = measurer.measure(text, TextStyle(fontSize = sizeDp.dp.toSp(), fontWeight = weight), softWrap = false, maxLines = 1)
+    /** The words with their baseline at [y] dp, centred on [x] dp. */
+    fun at(t: TextLayoutResult, x: Float, y: Float) = Offset(x * k - t.size.width / 2f, y * k - t.firstBaseline)
+    val frame = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(12 * k))) }
+    clipPath(frame) {
+      drawRect(pal.rain.copy(alpha = 0.10f), size = Size(w, h))
+      val water = s.surface.map { (d, m) -> px(d, m) }
+      if (water.size > 1) {
+        drawPath(Path().apply { moveTo(water.first().x, h); water.forEach { lineTo(it.x, it.y) }; lineTo(w, h); close() }, pal.rain.copy(alpha = 0.45f))
+        val xb = c.breakM
+        val foam = if (xb == null) emptyList() else s.surface.filter { it.first >= s.waterFrom && it.first <= xb }
+        if (foam.size > 2) {
+          val p = Path()
+          foam.forEachIndexed { i, (d, m) -> px(d, m).let { if (i == 0) p.moveTo(it.x, it.y - 3 * k) else p.lineTo(it.x, it.y - 3 * k) } }
+          foam.asReversed().forEach { (d, _) -> px(d, c.tide).let { p.lineTo(it.x, it.y + k) } }
+          p.close()
+          drawPath(p, Color.White.copy(alpha = 0.85f))
         }
-      } else {
-        y += 0.05 * sin(d * 0.25)
+        drawPath(Path().apply { water.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }, pal.rain, style = Stroke(2 * k))
       }
-      pts += d.toDouble() to y
-      d += step
-    }
-    drawRect(pal.rain.copy(alpha = 0.07f))
-    val water = Path().apply {
-      moveTo(0f, H)
-      pts.forEach { (x, y) -> lineTo(X(x), Y(y)) }
-      lineTo(W, H)
-      close()
-    }
-    drawPath(water, pal.rain.copy(alpha = 0.45f))
-    if (xb != null && xs != null) {
-      val foam = pts.filter { it.first >= xs && it.first <= xb }
-      if (foam.size > 2) {
-        val p = Path()
-        foam.forEachIndexed { i, (x, y) ->
-          val top = Y(y) - H * 0.02f * ((x - xs) / max(xb - xs, 1)).coerceIn(0.0, 1.0).toFloat() - 3 * density
-          if (i == 0) p.moveTo(X(x), top) else p.lineTo(X(x), top)
+      // The sand: a run between two stretches not measured.
+      val run = ArrayList<Offset>()
+      fun flush() {
+        if (run.size > 1) {
+          drawPath(Path().apply { moveTo(run.first().x, h); run.forEach { lineTo(it.x, it.y) }; lineTo(run.last().x, h); close() }, SAND)
+          drawPath(Path().apply { run.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }, SAND_TOP, style = Stroke(2 * k))
         }
-        foam.asReversed().forEach { (x, y) -> p.lineTo(X(x), Y(y)) }
-        p.close()
-        drawPath(p, Color.White.copy(alpha = 0.7f))
+        run.clear()
       }
-    }
-    val line = Path().apply { pts.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(X(x), Y(y)) else lineTo(X(x), Y(y)) } }
-    drawPath(line, pal.rain, style = Stroke(2 * density))
-    // the sand: a run a value, a gap left open
-    val run = ArrayList<Pair<Double, Double>>()
-    fun flush() {
-      if (run.size > 1) {
-        val fill = Path().apply {
-          moveTo(X(run.first().first), H)
-          run.forEach { (x, z) -> lineTo(X(x), Y(z)) }
-          lineTo(X(run.last().first), H)
-          close()
+      for (d in s.d0..s.d1) {
+        val z = c.floor.z(d)
+        if (z == null || c.floor.gapAt(d.toDouble()) != null) flush() else run += px(d.toDouble(), z)
+      }
+      flush()
+      c.floor.gaps.filter { it.joined }.forEach { g ->
+        val a = px(g.fromM.toDouble(), c.floor.z(g.fromM) ?: return@forEach)
+        val b = px(g.toM.toDouble(), c.floor.z(g.toM) ?: return@forEach)
+        drawPath(Path().apply { moveTo(a.x - 0.4f * k, h); lineTo(a.x - 0.4f * k, a.y); lineTo(b.x + 0.4f * k, b.y); lineTo(b.x + 0.4f * k, h); close() }, SAND_JOINED)
+        dashedLine(SAND_DASHES, a, b, 2 * k, 4 * k, 4 * k)
+      }
+      s.blanks.filter { !it.joined }.forEach { b ->
+        clipRect(b.x0 * k, b.top * k, b.x1 * k, h) {
+          var x = b.x0 * k
+          while (x < b.x1 * k + h) {
+            drawLine(pal.text.copy(alpha = 0.3f), Offset(x, b.top * k), Offset(x - (h - b.top * k), h), 1.5f * k)
+            x += 11 * k
+          }
         }
-        drawPath(fill, SAND_DRY.copy(alpha = 0.92f))
-        val top = Path().apply { run.forEachIndexed { i, (x, z) -> if (i == 0) moveTo(X(x), Y(z)) else lineTo(X(x), Y(z)) } }
-        drawPath(top, SAND_TOP, style = Stroke(2 * density))
+        if (b.word) haloText(word(SeaSurf.notMeasured()).let { it to at(it, (b.x0 + b.x1) / 2, s.h - 9) }, pal.text, halo)
       }
-      run.clear()
+      s.depths.forEach { m ->
+        drawLine(pal.text.copy(alpha = 0.65f), Offset(m.x * k, m.top * k), Offset(m.x * k, m.y * k), 1.1f * k)
+        val t = word(m.text)
+        if (m.inSand) drawText(t, SAND_INK, at(t, m.x, m.textY)) else haloText(t to at(t, m.x, m.textY), pal.text, halo)
+      }
+      s.upper?.let { m -> word(m.text).let { drawText(it, SAND_INK, Offset(m.x * k, m.y * k - it.firstBaseline)) } }
+      // The two marks and their words, on one line at the top.
+      val edge = s.shoreX?.let { word(SeaSurf.edgeWord()) }
+      val breaks = s.breakX?.let { word(SeaSurf.breaksWord()) }
+      val (xe, xw) = SeaSurf.headWords(s.shoreX, s.breakX, (edge?.size?.width ?: 0) / k, (breaks?.size?.width ?: 0) / k, w / k)
+      val shoreX = s.shoreX
+      if (shoreX != null && edge != null) {
+        drawLine(pal.text, Offset(shoreX * k, 21 * k), Offset(shoreX * k, (s.y(c.tide) - 6) * k), 1.2f * k)
+        haloText(edge to Offset(xe * k, 16 * k - edge.firstBaseline), pal.text, halo)
+      }
+      val breakX = s.breakX
+      if (breakX != null && breaks != null) {
+        val floorY = c.breakM?.let { c.floor.z(it) }?.let { s.y(it) } ?: s.h
+        dashedLine(pal.orange, Offset(breakX * k, 21 * k), Offset(breakX * k, floorY * k), 2 * k, 4 * k, 3 * k)
+        haloText(breaks to Offset(xw * k, 16 * k - breaks.firstBaseline), pal.orange, halo)
+      }
+      shoreX?.let {
+        val o = Offset(it * k, s.y(c.tide) * k)
+        drawCircle(Color.White, 4.5f * k, o)
+        drawCircle(Color(0xFF112233), 4.5f * k, o, style = Stroke(1.5f * k))
+      }
+      touched?.let { b ->
+        val cx = (b.x0 + b.x1) / 2
+        val d = s.distance(cx)
+        val cy = (c.floor.z(d)?.let { s.y(it) } ?: (b.top + 12)).coerceAtMost(s.h - 12)
+        val t = word(SeaSurf.notMeasured())
+        val bw = t.size.width / k + 18
+        val left = (cx - bw / 2).coerceIn(4f, max(4f, w / k - 4 - bw))
+        val top = cy - 36
+        drawCircle(pal.text, 9 * k, Offset(cx * k, cy * k), style = Stroke(2 * k))
+        drawRoundRect(Color.White, Offset(left * k, top * k), Size(bw * k, 19 * k), CornerRadius(9.5f * k))
+        drawText(t, Color(0xFF10202E), Offset((left + 9) * k, top * k + (19 * k - t.size.height) / 2))
+      }
     }
-    d = o.d0
-    while (d <= o.d1) {
-      val z = o.floor.z(d)
-      if (z == null) flush() else run += d.toDouble() to z
-      d += step
-    }
-    flush()
-    val fsPx = if (w > 400) 12.5f else 11.5f
-    if (xb != null) {
-      val bx = X(xb.toDouble())
-      val zb = o.floor.z(xb)
-      drawLine(pal.orange, Offset(bx, H * 0.1f), Offset(bx, zb?.let { Y(it) } ?: H), 2 * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * density, 5 * density)))
-      val layout = measurer.measure(SeaSurf.breaksAt(xb), TextStyle(fontSize = (fsPx + 1).dp.toSp(), fontWeight = FontWeight.Bold))
-      val end = bx > W * 0.62f
-      val tx = if (end) bx - 8 * density - layout.size.width else bx + 8 * density
-      haloText(layout, Offset(tx, H * 0.1f + 2 * density), pal.text, halo)
-    } else {
-      val layout = measurer.measure(SeaSurf.breaksNone(), TextStyle(fontSize = fsPx.dp.toSp(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center), constraints = androidx.compose.ui.unit.Constraints.fixedWidth((W - 16 * density).toInt().coerceAtLeast(1)))
-      haloText(layout, Offset(8 * density, H * 0.06f), pal.text, halo)
-    }
-    val label = measurer.measure(SeaSurf.cutLabel(SeaSurf.surveyYears(o.floor.survey)), TextStyle(fontSize = (fsPx - 1).dp.toSp(), fontWeight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.05f, androidx.compose.ui.unit.TextUnitType.Em)))
-    haloText(label, Offset(10 * density, H - 9 * density - label.size.height * 0.8f), pal.t2, halo)
+    s.axis.forEach { m -> word(m.text, 11f, FontWeight.Medium).let { drawText(it, pal.t2, at(it, m.x, m.y)) } }
   }
 }
 
@@ -453,7 +583,8 @@ internal fun CutView(o: SeaSurf.Cut, w: Float, h: Float, pal: BoardPalette) {
  * The fill is asked for by name: a layout drawn once as a stroke keeps the stroke in its paint otherwise, and the text came out
  * as a smear of thick strokes (seen on the emulator).
  */
-private fun DrawScope.haloText(layout: androidx.compose.ui.text.TextLayoutResult, at: Offset, ink: Color, halo: Color) {
+private fun DrawScope.haloText(text: Pair<TextLayoutResult, Offset>, ink: Color, halo: Color) {
+  val (layout, at) = text
   drawText(layout, halo, at, drawStyle = Stroke(3 * density, join = StrokeJoin.Round))
   drawText(layout, TempScale.readableOn(ink, listOf(halo)), at, drawStyle = Fill)
 }
