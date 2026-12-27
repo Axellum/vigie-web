@@ -70,6 +70,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.fs
@@ -210,6 +211,8 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
     else -> Mention(stringResource(R.string.hours_no_spot))
   }
   if (hasWeather && p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
+  // The image counts for the next 4 hours at most: a later day owes it nothing.
+  if (hasWeather && start < now + 4 * 3600) DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
   if (seaRows && spot != null) Credits(stringResource(R.string.credits_sea))
   if (live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(live)))
 }

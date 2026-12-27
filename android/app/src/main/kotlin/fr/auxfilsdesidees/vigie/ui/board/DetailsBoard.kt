@@ -550,6 +550,19 @@ object DetailsBoard {
       "OpenStreetMap", "USGS", "EMSC", "NOAA", "ECMWF", "DWD",
     )
 
+  /** The notice of the clouds seen by Meteosat, as the API gives it with its year, and what its brackets hold (address, licence). */
+  private val CLOUD_IMAGE = Regex("""(Contains modified EUMETSAT Meteosat Cloud Mask \d{4}) \((?:https://)?([^)]+)\)""")
+
+  /**
+   * « Nuages : « Contains modified EUMETSAT Meteosat Cloud Mask 2026 » (view.eumetsat.int, CC BY 4.0) »: the words EUMETSAT asks for,
+   * under the pages that show the sky of a place, from the [attribution] of its weather. Null where the API used no image: it gives
+   * the credit only where the image counted.
+   */
+  fun cloudCredit(attribution: String?): String? {
+    val (notice, terms) = CLOUD_IMAGE.find(attribution.orEmpty())?.destructured ?: return null
+    return Lang.pick("Nuages$NBSP: «$NBSP$notice$NBSP» ($terms)", "Clouds: $notice ($terms)")
+  }
+
   /** The foot of the page: who the values are from, and the models (« Données : Météo-France, … (PIAF, AROME-PI de 13 h) · … »). */
   fun credits(p: PointNow): String? {
     val text = listOfNotNull(p.rainSoon?.attribution, p.shortTerm?.attribution, p.probabilities?.attribution, p.weatherAttribution).joinToString(" ")

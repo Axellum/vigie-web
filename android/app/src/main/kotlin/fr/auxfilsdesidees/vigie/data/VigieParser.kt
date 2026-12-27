@@ -199,7 +199,7 @@ object VigieParser {
    * The places of an answer of `/v1/points` asked at altitudes (`at=lat,lon,m`, one per height of [asked], in its order; vigie-api
    * #460), each as the text of `/v1/point?elevation=m` that the app keeps for it: the fields of the place (`current`, `hourly`,
    * `daily`, `utc_offset_s`, `weather_provider`…), its position and its `elevation_m` in `coordinates` as `/v1/point` gives them, and
-   * the answer's `server_utc`. A place whose weather the server could not read (`current` null) is null: that end is not read.
+   * the answer's `server_utc` and credit (`attribution`, one for all its places). A place whose weather the server could not read (`current` null) is null: that end is not read.
    *
    * Null when the server did not take the altitudes: not one place per height asked, or a place without an `elevation_m` within
    * [HEIGHT_SLACK_M] of its height. Its places would be the weather of the forecast cell, not of the heights: the caller reads each
@@ -222,6 +222,7 @@ object VigieParser {
           p.filterKeys { it != "lat" && it != "lon" && it != "elevation_m" } +
             mapOf(
               "server_utc" to (root["server_utc"] ?: JsonNull),
+              "weather_attribution" to (root["attribution"] ?: JsonNull),
               "coordinates" to JsonObject(mapOf("lat" to (p["lat"] ?: JsonNull), "lon" to (p["lon"] ?: JsonNull), "elevation_m" to JsonPrimitive(used))),
             )
         )

@@ -237,6 +237,21 @@ class DetailsBoardTest {
   // -------------------------------------------------------------------------------------------------------- credits
 
   @Test
+  fun `the clouds seen by Meteosat are credited in the words of EUMETSAT, where the image counted`() {
+    // From the answer of the API at Nantes on 2026-12-27, the credit of Météo-France cut short.
+    val image =
+      "Source: Météo-France, modèles AROME et ARPEGE (https://portail-api.meteofrance.fr) | Contains modified EUMETSAT Meteosat Cloud " +
+        "Mask 2026 (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from " +
+        "this image and the forecast"
+    assertEquals(
+      "Nuages$nb: «${nb}Contains modified EUMETSAT Meteosat Cloud Mask 2026$nb» (view.eumetsat.int, CC BY 4.0)",
+      DetailsBoard.cloudCredit(image),
+    )
+    assertNull(DetailsBoard.cloudCredit("Source: Météo-France, modèles AROME et ARPEGE"))
+    assertNull(DetailsBoard.cloudCredit(null))
+  }
+
+  @Test
   fun `the credits name the providers and the models`() {
     val p =
       point(
