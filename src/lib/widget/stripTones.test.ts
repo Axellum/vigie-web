@@ -183,7 +183,7 @@ describe('the steps of the figures of the strips, the card’s', () => {
 		expect(tones('tv')).toEqual(['#356d8b', '#356d8b']);
 		expect(tones('column')).toEqual(['#326884', '#326884']);
 		expect(tones('loupe')).toEqual(['#30627d', '#30627d']);
-		for (const where of ['page', 'column', 'loupe', 'tv'] as ToneGround[]) {
+		for (const where of ['page', 'column', 'strip', 'loupe', 'tv'] as ToneGround[]) {
 			expect(stripTone('dark', 'rain', 0.1, where), where).toBe(
 				readableOn('#CFE6FF', TONE_GROUNDS[where].dark)
 			);
@@ -255,7 +255,7 @@ describe('the steps of the figures of the strips, the card’s', () => {
 });
 
 describe('a figure in the colour of its step', () => {
-	const wheres: ToneGround[] = ['page', 'column', 'loupe'];
+	const wheres: ToneGround[] = ['page', 'column', 'strip', 'loupe'];
 	it('reads at 4.5:1 at least on every ground of its theme where it is written, at every step of every kind', () => {
 		for (const where of wheres)
 			for (const theme of themes)
@@ -397,7 +397,7 @@ describe('the table of the temperature', () => {
 
 	it('writes every degree from -60 to 60 °C at 4.5:1 or more on every ground of its theme, page, column and loupe', () => {
 		for (const theme of ['dark', 'light'] as const)
-			for (const where of ['page', 'column', 'loupe'] as const)
+			for (const where of ['page', 'column', 'strip', 'loupe'] as const)
 				for (let d = -60; d <= 60; d++) {
 					const ink = tempTone(theme, d, where)!;
 					for (const g of TONE_GROUNDS[where][theme])
@@ -421,6 +421,18 @@ describe('the table of the temperature', () => {
 			if (contrast(tempTone('light', d, 'page')!, '#e0ded7') < 4.5) under++;
 		}
 		expect(under).toBeGreaterThan(0);
+	});
+
+	it('keeps the blue, the green and the red of the hours of the home page, read on its own day and night', () => {
+		// Read on the sunny columns of the widget, 32 °C was a pale pink there and 4 °C a pale lavender (2026-12-27).
+		const spread = (hex: string) => {
+			const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+			return Math.max(...v) - Math.min(...v);
+		};
+		for (const d of [4, 19, 32])
+			expect(spread(tempTone('dark', d, 'strip')!), `${d} °C`).toBeGreaterThan(
+				spread(tempTone('dark', d, 'column')!) + 40
+			);
 	});
 
 	it('takes the colour of the figure as written, halves up as the card writes them: « 0° » for -0.5 °C', () => {
