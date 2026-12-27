@@ -1,5 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.DayExtremes
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TempHourly
 import kotlin.math.roundToInt
@@ -7,7 +9,7 @@ import kotlin.math.roundToInt
 /**
  * The ONE curve of the days (the days strip of the Accueil, the 7 days of a place, the widgets): instead of two curves of one
  * point per day (the highest and the lowest), one curve through the temperature of EACH hour (`temp_hourly` of the answer), on
- * which one reads when a day is coldest and warmest. Labels sit only on its tops and bottoms, at their hour; each night (from
+ * which one reads when a day is coldest and warmest. It writes one low a night and one high a day, at their hour; each night (from
  * sunset to sunrise at the place) is a dark band behind it. The rules are the ones of the Meridien screen (its ADR-0036, chosen
  * by the author on 2026-12-10), here with no Android in it so that unit tests cover them: what is decided here, the drawing
  * ([CurveFrame], [drawTemps]) only follows.
@@ -22,15 +24,12 @@ internal object DayCurve {
   /** More unknown hours in a row than this: no curve over the gap. */
   const val GAP_H = 3
 
-  /** A top or a bottom is kept when the curve moves away from it by this much after it (1.5 °C, in tenths). */
-  const val TURN_DIX = 15
-
-  /** One hour of the series: its start (UTC seconds) and its temperature in tenths of °C (whole tenths: no rounding trouble at the threshold). */
+  /** One hour of the series: its start (UTC seconds) and its temperature in tenths of °C. */
   data class Hour(val t: Long, val dix: Int) {
     val c: Double get() = dix / 10.0
   }
 
-  /** A top ([peak], label above) or a bottom (label below) of the curve: the rank of its hour. */
+  /** The high of a day ([peak], label above) or the low of a night (label below) on the curve: the rank of its hour. */
   data class Turn(val index: Int, val peak: Boolean)
 
   /** A stretch of time, UTC seconds. */
@@ -102,32 +101,28 @@ internal object DayCurve {
   }
 
   /**
-   * The tops and the bottoms (a zigzag): an extreme is kept only when the curve then moves away from it by [thresholdDix] at
-   * least. Never the first point (the temperature of now, said elsewhere), nor the last extreme, which nothing confirms yet; of
-   * equal values the first reached.
+   * One low a night and one high a day, at their hour, as the API tells them (`night_low`, `day_high`; the owner, 2026-12-27: a
+   * night cold at 23:00 and colder at 3:00 was written twice) or as the hours give them ([DayExtremes]), for the [days] that start at
+   * [starts]. Only the hours after [now]. A day to come left without one (an unknown hour), or whose low comes before the curve, takes
+   * that of its own hours: a day never goes without a figure the hours give. Both at the same hour (a day that only gets colder): the
+   * high alone. As the card's `dayCurve` and the site's `curveFigures`, which write the tops and bottoms only until the API tells them.
    */
-  fun turns(h: List<Hour>, thresholdDix: Int = TURN_DIX): List<Turn> {
+  fun told(h: List<Hour>, days: List<Day?>, starts: LongArray, now: Long): List<Turn> {
     val out = ArrayList<Turn>()
-    if (h.size < 2) return out
-    var hi = 0
-    var lo = 0
-    var way = 0 // 1: looking for a top, -1: for a bottom, 0: not decided yet
-    for (i in 1 until h.size) {
-      if (h[i].dix > h[hi].dix) hi = i
-      if (h[i].dix < h[lo].dix) lo = i
-      if (way >= 0 && h[hi].dix - h[i].dix >= thresholdDix) {
-        if (hi != 0) out += Turn(hi, true)
-        way = -1
-        hi = i
-        lo = i
-      } else if (way <= 0 && h[i].dix - h[lo].dix >= thresholdDix) {
-        if (lo != 0) out += Turn(lo, false)
-        way = 1
-        hi = i
-        lo = i
+    days.forEachIndexed { j, d ->
+      for (peak in listOf(true, false)) {
+        val t = (if (peak) d?.dayHigh else d?.nightLow)?.t
+        // Told for the hour under way: neither that hour nor another in its place.
+        var i = if (t != null) h.indexOfFirst { it.t == t } else -1
+        if (i < 0 && starts[j] > now) {
+          val window = if (peak) DayExtremes.highHours(starts[j]) else DayExtremes.lowHours(starts[j])
+          val own = h.indices.filter { h[it].t > now && h[it].t in window }
+          i = (if (peak) own.maxByOrNull { h[it].dix } else own.minByOrNull { h[it].dix }) ?: -1
+        }
+        if (i >= 0 && h[i].t > now && out.none { it.index == i }) out += Turn(i, peak)
       }
     }
-    return out
+    return out.sortedBy { it.index }
   }
 
   /**
@@ -232,6 +227,7 @@ internal object DayCurve {
         val sun = HomeBoard.sunDay(p, now, (today - nums[j]).toInt())
         if (sun == null) emptyList() else nightsOf(starts[j], starts[j + 1], sun.rise, sun.set, sun.top)
       }
-    return Series(hours, starts, columns, extremes, nights, turns(hours))
+    val told = told(hours, (0 until columns).map { j -> p.days.firstOrNull { HomeBoard.dayOf(it.date) == nums[j] } }, starts, now)
+    return Series(hours, starts, columns, extremes, nights, told)
   }
 }

@@ -150,4 +150,51 @@ class AnalysisBoardTest {
       LangRes.french()
     }
   }
+
+  // What Météo-France's model announced each evening for the next day at Hossegor, read again in an archive.
+  private val announced = mapOf("2026-12-19" to 14.2, "2026-12-20" to 14.5, "2026-12-21" to 14.0, "2026-12-22" to 12.5, "2026-12-23" to 13.1, "2026-12-24" to 12.4, "2026-12-25" to 11.5)
+
+  private fun judged(of: At, told: Map<String, Double>, at: Long = now) = AnalysisBoard.wasRight(of.recent, told, of.point, at)
+
+  @Test
+  fun `seven answers are needed to say seven days out of seven`() {
+    val full = judged(hossegor, announced) as AnalysisBoard.Week
+    assertEquals("7 jours sur 7", full.said)
+    val far = judged(hossegor, announced.mapValues { it.value + 10 }) as AnalysisBoard.Week
+    assertEquals("Raison 0 fois sur 7", far.said)
+    assertEquals("Raison, c’est à 2° près, au plus chaud du jour. Mesuré à Soorts-Hossegor, à 1,5${nb}km.", full.note)
+    assertEquals(listOf("Sam", "Dim", "Lun", "Mar", "Mer", "Jeu", "Ven"), full.days.map { it.name })
+    val some = judged(hossegor, announced - "2026-12-22" - "2026-12-20" + ("2026-12-24" to 17.0)) as AnalysisBoard.Week
+    assertEquals("Raison 4 fois sur 5", some.said)
+    assertEquals(listOf(true, null, true, null, true, false, true), some.days.map { it.right })
+    assertTrue(some.note.endsWith("« ? » : prévision pas gardée, ou pas de mesure."))
+    assertEquals("Du 19 au 25 : 4 jours à 2° près, 1 plus loin, 2 sans réponse", some.drawn)
+  }
+
+  @Test
+  fun `a measure that is missing is not an answer, and two degrees are right`() {
+    val holes = hossegor.recent.copy(days = hossegor.recent.days.map { if (it.date == "2026-12-25") it.copy(tmaxC = null) else it })
+    val week = AnalysisBoard.wasRight(holes, announced + ("2026-12-24" to 15.5) + ("2026-12-23" to 14.4), hossegor.point, now) as AnalysisBoard.Week
+    assertEquals(listOf(true, false, null), week.days.takeLast(3).map { it.right }.let { listOf(it[1], it[0], it[2]) })
+    assertEquals("Raison 5 fois sur 6", week.said)
+  }
+
+  @Test
+  fun `no answer yet is not no answer here`() {
+    val soon = judged(hossegor, emptyMap()) as AnalysisBoard.NoWeek
+    assertTrue(soon.yet)
+    assertEquals("première réponse sous deux jours, puis une par jour où Vigie est lue", soon.why)
+    // « Here » moves with the phone, and its announcements stay with the place left: no date is promised.
+    val here = AnalysisBoard.wasRight(hossegor.recent, emptyMap(), hossegor.point, now, here = true) as AnalysisBoard.NoWeek
+    assertTrue(here.yet)
+    assertTrue(here.why.startsWith("première réponse après deux jours au même endroit"))
+    val never = judged(gourette, announced) as AnalysisBoard.NoWeek
+    assertTrue(!never.yet)
+    assertEquals("aucune station comparable assez près", never.why)
+    assertTrue(!(judged(hossegor, announced, now + 5 * 86_400) as AnalysisBoard.NoWeek).yet)
+    // Nouméa: the station's day begins there at 17:00.
+    assertTrue(!(AnalysisBoard.wasRight(hossegor.recent, announced, hossegor.point.copy(utcOffsetS = 39_600), now) as AnalysisBoard.NoWeek).yet)
+    val unknown = AnalysisBoard.wasRight(hossegor.recent, announced, hossegor.point.copy(forecastElevationM = null), now) as AnalysisBoard.NoWeek
+    assertEquals("l’altitude du lieu n’est pas connue", unknown.why)
+  }
 }

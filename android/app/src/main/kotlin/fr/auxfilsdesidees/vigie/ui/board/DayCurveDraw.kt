@@ -71,9 +71,8 @@ internal fun DrawScope.placeTurns(m: TextMeasurer, f: CurveFrame, width: Float, 
   placeTurnsOf(f, width, peak, bottom, above) { text, isPeak -> textWidth(m, AnnotatedString(text), if (isPeak) peak else bottom, if (isPeak) FontWeight.Bold else FontWeight.Medium) }
 
 /**
- * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the high and the low of each day at their hour (the
- * first of the hours that reach it), each inside the column of its day, for the same two figures every day; one not kept when it
- * would overlap one already placed.
+ * The drawn sky's labels of the curve (the card's `daily`, vigie-api #285): the highs and the lows of the curve ([DayCurve.told])
+ * at their hour, each inside the column of the day of that hour; one not kept when it would overlap one already placed.
  */
 internal fun DrawScope.placeDaily(m: TextMeasurer, f: CurveFrame, peak: Float, bottom: Float, above: Float): List<PlacedTurn> =
   placeDailyOf(f, peak, bottom, above) { text, isPeak -> textWidth(m, AnnotatedString(text), if (isPeak) peak else bottom, if (isPeak) FontWeight.Bold else FontWeight.Medium) }

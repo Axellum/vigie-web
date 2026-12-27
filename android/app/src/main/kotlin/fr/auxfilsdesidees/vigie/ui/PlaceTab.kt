@@ -76,6 +76,8 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
     sargassum = sargassum?.let { reads[it.first].of<SargassumGases>() },
     eclipse = eclipse?.let { reads[it.first].of<Eclipse>() },
     point = snap.point,
+    announced = snap.announced,
+    here = snap.place.here,
     vigilances = snap.vigilances,
     now = now,
     status = if (allRead) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),

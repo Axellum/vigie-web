@@ -31,6 +31,8 @@ export interface CardWarnings {
 	note: string | null;
 	attribution: string | null;
 	vigilances: CardVigilance[];
+	/** Nothing can be told once these have ended (sources not read, or warnings of the country without an area): `max_level` is then null. */
+	unknown_after?: true;
 }
 
 /** What `vigie/card/data` answers. */
@@ -128,7 +130,8 @@ export function cardWarnings(
 		server_utc: now,
 		note: state === 'nosource' ? 'No official source of warnings covers this place.' : null,
 		attribution,
-		vigilances
+		vigilances,
+		...(state === 'warnings' && after !== 'none' ? { unknown_after: true as const } : {})
 	};
 }
 

@@ -280,7 +280,7 @@ private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Comp
   val label = Words.hourCell(at.weather, at.timeUtc, r.off)
   // A day with no hour at all has nothing to read by the hour.
   if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
-    held({ if (r.hasWeather || r.warningRows > 0) Readout(at, Vigil.at(r.live, at.timeUtc), r.warningRows, r.now, r.off, r.far, r.hasWeather, it) }) {
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(at, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it) }) {
       FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label) {
         onChoose(r.shown, r.start + it * 3600L)
       }

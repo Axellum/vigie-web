@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraAt, cameraForBox, previewFor } from './basemapPreview';
+import { cameraAt, cameraBeside, cameraForBox, previewFor } from './basemapPreview';
 
 const FRANCE: [number, number, number, number] = [-5.6, 41.2, 9.9, 51.3];
 const WORLD: [number, number, number, number] = [-180, -60, 180, 75];
@@ -51,5 +51,17 @@ describe('previewFor', () => {
 		const placed = previewFor(cameraAt([0, 0], 1.5, 600), 1000, 600)!;
 		expect(placed.width).toBeCloseTo(512 * 2 ** 1.5, 5);
 		expect(placed.left + placed.width / 2).toBeCloseTo(500, 5);
+	});
+});
+
+describe('a box beside what covers the map', () => {
+	it('is centred in the part left free, as MapLibre does with a padding', () => {
+		const box = [-5, 41, 9, 51];
+		const alone = cameraForBox(box, 390, 300, 12, 7)!;
+		const beside = cameraBeside(box, 390, 750, { top: 100, left: 0, bottom: 350 }, 12, 7)!;
+		expect(beside.zoom).toBeCloseTo(alone.zoom);
+		// 125 px further down the map: the box is that much higher on the screen.
+		expect((beside.y - alone.y) * 512 * 2 ** alone.zoom).toBeCloseTo(125);
+		expect(cameraBeside(box, 390, 400, { top: 100, left: 0, bottom: 300 }, 12, 7)).toBeNull();
 	});
 });

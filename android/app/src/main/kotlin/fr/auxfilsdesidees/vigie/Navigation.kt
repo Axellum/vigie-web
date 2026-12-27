@@ -93,7 +93,10 @@ fun MainNavigation(
       AppData.places(context),
       // The widgets show what the app reads: a new read or a place removed redraws them, once the app goes.
       onChange = { WidgetRefresh.afterChange(context) },
-      bellLink = BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }),
+      bellLink =
+        BellLink({ PhoneBells.run(context) }, { PhoneBells.test(context) }, { PhoneBells.alerts(context) }) {
+          PhoneBells.run(context, retry = false)
+        },
       phone = { if (Locator.granted(context)) Locator.fix(context) else null },
       initialForceRefresh = placeAsked.value?.fromNotification == true,
       onPlaceRemoved = { key -> PhoneAccount.session(context).noteRemoved(key) },

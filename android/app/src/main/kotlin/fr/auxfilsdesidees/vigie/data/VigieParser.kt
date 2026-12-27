@@ -18,6 +18,13 @@ import kotlinx.serialization.json.longOrNull
  * null one becomes null (the screen then shows a dash or hides the block), so a new API field never breaks the app.
  */
 object VigieParser {
+  /** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+  private fun timedTemperature(x: JsonObject?): TimedTemperature? {
+    val c = x?.get("temp_c").dbl() ?: return null
+    val t = x?.get("time_utc").long() ?: return null
+    return TimedTemperature(c, t, x?.get("whole").bool() == true)
+  }
+
   fun point(text: String): PointNow {
     val root = Json.parseToJsonElement(text).obj()
     val current = root["current"].objOrNull()
@@ -37,7 +44,14 @@ object VigieParser {
           windDeg = d["wind_deg"].dbl(),
           gustMax = d["gust_max"].dbl(),
           heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
+          nightLow = timedTemperature(d["night_low"].objOrNull()),
+          dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
+      }
+    val offsetS = root["utc_offset_s"].int() ?: 0
+    val tempHourly =
+      root["temp_hourly"].objOrNull()?.let { r ->
+        TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
     val hours =
@@ -121,7 +135,7 @@ object VigieParser {
       }
     return PointNow(
       serverUtc = root["server_utc"].long() ?: 0L,
-      utcOffsetS = root["utc_offset_s"].int() ?: 0,
+      utcOffsetS = offsetS,
       provider = root["weather_provider"].str(),
       alertLevel = root["local_alert_level"].str(),
       tempC = current?.get("temp_c").dbl(),
@@ -131,7 +145,7 @@ object VigieParser {
       windDeg = current?.get("wind_deg").dbl(),
       rain1hMm = current?.get("rain_1h_mm").dbl(),
       weatherCode = current?.get("weather_code").int(),
-      days = days,
+      days = DayExtremes.filled(days, tempHourly, offsetS),
       hours = hours.sortedBy { it.timeUtc },
       rainSoon = rainSoon,
       humidityPct = current?.get("humidity_pct").dbl(),
@@ -165,10 +179,7 @@ object VigieParser {
             yesterdayC = c["yesterday_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
           )
         },
-      tempHourly =
-        root["temp_hourly"].objOrNull()?.let { r ->
-          TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
-        },
+      tempHourly = tempHourly,
       skyHourly =
         root["sky_hourly"].objOrNull()?.let { r ->
           SkyHourly(
@@ -539,6 +550,8 @@ object VigieParser {
           english = english?.takeIf { it !== chosen }?.let(::words),
         )
       }
+    // The country the place is in comes first; one across a border within 2 km after it, as on the site it says nothing here.
+    val country = root["countries"].arr().firstOrNull()?.str()
     return Vigilances(
       covered = root["countries"].arr().isNotEmpty(),
       unavailable = !WarningsRead.read(sources),
@@ -547,6 +560,10 @@ object VigieParser {
       serverUtc = root["server_utc"].long() ?: 0L,
       riversRead = WarningsRead.riversRead(sources),
       copyAgeS = WarningsRead.copyAgeS(sources),
+      unplaced =
+        root["coverage"].arr().mapNotNull { it.objOrNull() }
+          .filter { it["status"].str() != "unavailable" && (country == null || it["country"].str() == country) }
+          .sumOf { (it["warnings_not_matchable"].long() ?: 0L).coerceAtLeast(0L).toInt() },
     )
   }
 

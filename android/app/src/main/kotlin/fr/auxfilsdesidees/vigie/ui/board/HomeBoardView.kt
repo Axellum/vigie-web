@@ -187,7 +187,7 @@ internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, wi
 /** The days of a strip ([dates], as `2026-11-28`) as things to touch: each opens on its own hour (now for today, noon for the others). */
 internal fun dayCells(p: PointNow, dates: List<String>, cw: Float, onDay: OpenDay): StripCells {
   val keys = dates.map { HomeBoard.dayOf(it) ?: 0L }
-  return StripCells.even(dates.size, cw, { i -> Words.dayCell(keys[i], p.days.firstOrNull { it.date == dates[i] }) }) { onDay(keys[it], null) }
+  return StripCells.even(dates.size, cw, { i -> p.days.firstOrNull { it.date == dates[i] }.let { Words.dayCell(keys[i], it, it?.lowC, it?.highC) } }) { onDay(keys[it], null) }
 }
 
 /** A size in the card's px, as text that ignores the phone's font scale. */

@@ -195,7 +195,11 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   answered from its copy only as long as the answer's own `Cache-Control` allows a cache (`max-age`, then
   `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache could serve it,
   and a 502 or 504 of `/data/*` goes through as is (the site answers 502 itself while the API does not answer): the page
-  keeps what it shows. Pages and data are kept by the language they were made in (`Content-Language`, set by
+  keeps what it shows. A page asked for without a network nor a copy is answered with a page of the worker's own
+  (`src/lib/offlinePage.ts`, status 503, never kept, with no data on it): it says there is no network and leads to the views
+  that have a copy. A copy shown for want of a network is marked (`markCopy`, or a message for the data the router asks for),
+  so that the page says it is one even where the device believes it has a network. The television screens, the widgets and what is in a frame get the failure itself, on which the script or
+  the app that shows them counts to try again. Pages and data are kept by the language they were made in (`Content-Language`, set by
   `src/hooks.server.ts`) and looked for in the language of the visit (`?lang`, else the site's last answer): a copy in
   one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
