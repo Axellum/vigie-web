@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -133,7 +135,7 @@ private enum class Tab(@StringRes val label: Int, val page: AppPage) {
  * No place followed yet: the first-launch steps instead. Accueil and
  * Détails swipe between the followed places; Heures and Mer show the place shown last (their frise and cards keep the finger).
  * The gear opens [onSettings], « Choisir des spots » and the menu of the places [onPlaces]; the warning banner and the warning mark of the head open [onWarnings];
- * the map button of the head, beside the gear, opens the sea map ([onMap]). The bell of the head opens « Mes alertes »
+ * the map button of the head, beside the gear, opens the sea map ([onMap]); « Personnaliser cet accueil », under the Accueil, its settings ([onHomeLook]). The bell of the head opens « Mes alertes »
  * ([onAlerts]); the rain of a place has its button on the rain tile and in the Détails, which opens the sheet of its rain
  * alert. A touch on the strips of the Accueil opens the page of that day ([onDay]). A rain notification touched shows the Détails of its place ([HomeViewModel.detailsAsked]). A build without a
  * Firebase config (the CI's) has neither bell nor rain alert.
@@ -145,6 +147,7 @@ fun VigieApp(
   nearby: NearbyViewModel,
   onSettings: () -> Unit,
   onPlaces: () -> Unit,
+  onHomeLook: () -> Unit,
   onWarnings: () -> Unit,
   onMap: () -> Unit,
   onAlerts: () -> Unit = {},
@@ -226,6 +229,7 @@ fun VigieApp(
     LocalOpenRain provides openRain,
     LocalOpenDay provides onDay,
     LocalOpenPlaces provides onPlaces,
+    LocalOpenHomeLook provides onHomeLook,
     LocalSettings provides settings,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
@@ -319,6 +323,9 @@ private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
 /** Opens « Mes lieux », where the spots of a place are chosen. */
 private val LocalOpenPlaces = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Opens the settings of the Accueil. */
+private val LocalOpenHomeLook = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The settings of the app: the pages of the bar, what a touch opens. */
 private val LocalSettings = compositionLocalOf { AppSettings.DEFAULT }
 
@@ -342,7 +349,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
-        Tab.Details -> HomePager(app, viewModel, nearby, tab, onTab, onSettings, onWarnings)
+        Tab.Details -> HomePager(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
         Tab.Hours ->
           PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
             CardHead(it, tab, onTab, null, onSettings, onWarnings)
@@ -391,7 +398,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
  * notification or a widget asked for another one at the same moment (a touched rain alert opened the Détails of « Ici »).
  */
 @Composable
-private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
+private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
   val places = app.choices.places
   val count by rememberUpdatedState(places.size)
   val pager = remember { PagerState(currentPage = app.choices.current) { count } }
@@ -406,7 +413,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
         val journey: (@Composable () -> Unit)? =
           if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
-        HomeTab(it, f, Dots(page, places.size), tab, onTab, onSettings, journey) {
+        HomeTab(it, f, sea, nearby, Dots(page, places.size), tab, onTab, onSettings, journey, onSelect = { viewModel.select(page) }) {
           viewModel.select(page)
           onWarnings()
         }
@@ -740,17 +747,21 @@ internal fun Credits(text: String) {
  * the place). The clock is the phone's: a copy read without network shows its hours from now on. [journey] is the card of a
  * journey of « Ici » ([TravelCardView]), above the board. The rain of [place] has the button of its rain alert, on the rain
  * tile (D1) and under the rain of the Détails (D2); its gusts and its hail have their bells in the block by quarter hour
- * of the Détails (G2).
+ * of the Détails (G2). The blocks are those chosen for the place, or for every place ([lookAt]); [onSelect] makes it the place shown before
+ * a page that follows it opens.
  */
 @Composable
 private fun HomeTab(
   state: HomeState.Ready,
   place: FollowedPlace,
+  sea: SeaViewModel,
+  nearby: NearbyViewModel,
   dots: Dots,
   tab: Tab,
   onTab: (Tab) -> Unit,
   onSettings: () -> Unit,
   journey: (@Composable () -> Unit)?,
+  onSelect: () -> Unit,
   onWarnings: () -> Unit,
 ) {
   val snap = state.snapshot
@@ -789,7 +800,24 @@ private fun HomeTab(
       hasDetails -> ({ onTab(Tab.Details) })
       else -> null
     }
-  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = !(hasDetails && tab == Tab.Details) && DetailsBoard.inFrance(p)) {
+  val board = !(hasDetails && tab == Tab.Details)
+  val look = lookAt(place)
+  // The other pages show the place shown last: this one, even touched while it slides in.
+  val openPlaces = LocalOpenPlaces.current
+  val opens =
+    HomeOpens(
+      hours = {
+        onSelect()
+        onTab(Tab.Hours)
+      },
+      fourth = {
+        onSelect()
+        onTab(Tab.Sea)
+      },
+      places = openPlaces,
+    )
+  val more = if (board) homeExtras(state, place, look, now, sea, nearby, opens) else null
+  CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p)) {
     journey?.invoke()
     activeRoute?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
@@ -815,14 +843,35 @@ private fun HomeTab(
         Text(stringResource(R.string.routes_home_card_open), color = VigieColors.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
       }
     }
-    if (hasDetails && tab == Tab.Details) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
+    if (!board) DetailsBoardView(p, now, rainAlert = button, gustBells = gusts)
     else
       CompositionLocalProvider(LocalOpenWords provides if (settings.tapStrip == Tap.Details && hasDetails) R.string.details_open else R.string.day_open) {
-        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, onDay = onDay, place = place.place)
+        HomeBoardView(p, now, onRain = onRain, rainAlert = pill, look = look, onDay = onDay, place = place.place, extras = more?.first)
       }
+  }
+  if (board) {
+    val open = LocalOpenHomeLook.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+      Text(
+        stringResource(R.string.home_customise),
+        color = VigieColors.Text2,
+        style = MaterialTheme.typography.labelLarge,
+        modifier =
+          Modifier.clip(RoundedCornerShape(50))
+            .border(1.5.dp, VigieColors.GlassBorder, RoundedCornerShape(50))
+            .clickable(role = Role.Button) {
+              onSelect()
+              open()
+            }
+            .heightIn(min = 48.dp)
+            .wrapContentHeight()
+            .padding(horizontal = 18.dp),
+      )
+    }
   }
   if (p.provider != null) Credits(stringResource(R.string.credits_weather, p.provider))
   DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
+  more?.second?.forEach { Credits(it) }
   val shownVigils = Vigil.credited(vigilReport)
   if (shownVigils.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(shownVigils)))
 }
