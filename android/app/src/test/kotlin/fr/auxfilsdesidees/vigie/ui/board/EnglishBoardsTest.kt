@@ -285,7 +285,7 @@ class EnglishBoardsTest {
 
   @Test
   fun `place board views format normal, water, risks, sargassum, eclipse and snow in English then French`() {
-    assertEquals("Normal?", PlaceBoard.View.Normal.label)
+    assertEquals("Analysis", PlaceBoard.View.Analysis.label)
     assertEquals("Water", PlaceBoard.View.Water.label)
     assertEquals("Risks", PlaceBoard.View.Risks.label)
     assertEquals("Sargassum", PlaceBoard.View.Sargassum.label)
@@ -316,11 +316,12 @@ class EnglishBoardsTest {
         weatherCode = 2,
         days = listOf(Day("2026-11-28", 2, 10.0, 18.0, 2.0, 40.0)),
         hours = emptyList(),
+        forecastElevationM = 20.0,
       )
     val normals =
       ClimateNormals(
         month = 11,
-        station = ClimateStation("LORIENT (56)", 4.2, true),
+        station = ClimateStation("LORIENT (56)", 4.2, true, altitudeM = 40.0),
         tmaxC = 12.0,
         tminC = 7.0,
         rainMm = 100.0,
@@ -340,7 +341,7 @@ class EnglishBoardsTest {
         attribution = "Météo-France",
       )
     val normal = PlaceBoard.normal(normals, recent, point, now, 360f)
-    assertEquals("Milder than normal", normal.answers.first().text)
+    assertEquals("Milder than normal", AnalysisBoard.season(normals, point, now)!!.said)
     assertTrue(normal.credit.startsWith("Data: Météo-France"))
     assertEquals("Yesterday at Lorient", normal.measured!!.title)
 
@@ -420,14 +421,14 @@ class EnglishBoardsTest {
     assertTrue(snow.notes.startsWith("Bars: Météo-France"))
 
     LangRes.french()
-    assertEquals("Normal ?", PlaceBoard.View.Normal.label)
+    assertEquals("Analyse", PlaceBoard.View.Analysis.label)
     assertEquals("Eau", PlaceBoard.View.Water.label)
     assertEquals("Risques", PlaceBoard.View.Risks.label)
     assertEquals("Sargasses", PlaceBoard.View.Sargassum.label)
     assertEquals("Éclipse", PlaceBoard.View.Eclipse.label)
     assertEquals("1,25", PlaceBoard.fixed(1.25, 2))
     assertEquals("1er nov. 2020", PlaceBoard.recordDay("2020-11-01"))
-    assertEquals("Plus doux que la normale", PlaceBoard.normal(normals, recent, point, now, 360f).answers.first().text)
+    assertEquals("Plus doux que la normale", AnalysisBoard.season(normals, point, now)!!.said)
     assertEquals("moyen", PlaceBoard.SARG_WORDS[3])
     assertEquals("Ne jamais regarder le Soleil sans lunettes d’éclipse.", PlaceBoard.eclipseWarning())
     val waterLevels =

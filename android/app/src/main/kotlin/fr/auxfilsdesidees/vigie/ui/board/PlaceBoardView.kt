@@ -78,7 +78,7 @@ import kotlin.math.min
 
 /*
  * The « Lieu » tab in the card of the head (sketch A chosen by the author on 01/12/2026): a chip per view that has something to
- * show (Normal ?, Eau, Risques, then Sargasses in Martinique and Éclipse while one is due), a swipe to the next or the previous
+ * show (Analyse, Eau, Risques, then Sargasses in Martinique and Éclipse while one is due), a swipe to the next or the previous
  * one, then the view. The words are [PlaceBoard]'s; the sizes are the card's px in dp, the texts keep their size whatever the
  * phone's font scale (as the other boards).
  */
@@ -92,8 +92,6 @@ private val PLACE_GLYPHS =
     "onde" to """<path d="M2 12 L6 12 L8 6 L11 19 L14 4 L16 15 L18 12 L22 12"/>""",
     "info" to """<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="0.6"/>""",
     "lien" to """<path d="M14 4 h6 v6"/><line x1="20" y1="4" x2="11" y2="13"/><path d="M18 14 v5 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 V7 a1 1 0 0 1 1 -1 h5"/>""",
-    "thermo" to """<path d="M10 14 V5 a2 2 0 0 1 4 0 v9 a4 4 0 1 1 -4 0 Z"/>""",
-    "jauge" to """<path d="M4 17 a8 8 0 1 1 16 0"/><line x1="12" y1="17" x2="16" y2="10"/>""",
     "flocon" to """<line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="4.2" y1="16.5" x2="19.8" y2="7.5"/>""",
     "vent" to """<path d="M3 9 h11 a3 3 0 1 0 -3 -3"/><path d="M3 15 h15 a3 3 0 1 1 -3 3"/>""",
   )
@@ -141,6 +139,7 @@ private fun BoardPalette.sargColour(level: Int): Color = if (level == 1) green.c
 fun PlaceBoardView(
   normals: ClimateNormals?,
   recent: ClimateRecent?,
+  recentFailed: Boolean,
   water: WaterLevels?,
   risks: PlaceRisks?,
   sargassum: SargassumGases?,
@@ -155,7 +154,7 @@ fun PlaceBoardView(
   onLink: (String) -> Unit,
 ) {
   val pal = BoardPalette.current
-  val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now, point.season.drought)
+  val views = PlaceBoard.views(normals, water, risks, sargassum, eclipse, now, point.season.drought, days = AnalysisBoard.twoDays(point, now) != null)
   if (views.isEmpty()) {
     if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
     return
@@ -179,7 +178,8 @@ fun PlaceBoardView(
     BoxWithConstraints(swipe.fillMaxWidth()) {
       val w = maxWidth.value
       when (shown) {
-        PlaceBoard.View.Normal -> NormalView(PlaceBoard.normal(normals!!, recent, point, now, w), w, pal)
+        PlaceBoard.View.Analysis ->
+          AnalysisView(normals, recent, recentFailed, point, now, pal, normals?.let { n -> { NormalView(PlaceBoard.normal(n, recent, point, now, w), w, pal) } })
         PlaceBoard.View.Water -> WaterView(PlaceBoard.water(water, vigilances, now, point.utcOffsetS, point.season.drought), w, pal, onLink)
         PlaceBoard.View.Risks -> RisksView(PlaceBoard.risks(risks!!), pal, onLink)
         PlaceBoard.View.Sargassum -> SargassumView(PlaceBoard.sargassum(sargassum!!), w, pal)
@@ -221,24 +221,17 @@ private fun parts(list: List<PlaceBoard.Part>, pal: BoardPalette, base: Color): 
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------- Normal ?
+// ---------------------------------------------------------------------------------------------------------------- The figures of the month
 
 @Composable
 private fun NormalView(n: PlaceBoard.NormalPage, w: Float, pal: BoardPalette) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (n.answers.isNotEmpty()) {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        n.answers.forEach { a ->
-          val colour = if (a.wind) pal.wind else pal.temperature(a.tempC)
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(a.glyph, 26, colour, 2.3f)
-            Spacer(Modifier.width(10.dp))
-            Text(a.text, color = pal.text, fontSize = fs(24f), fontWeight = FontWeight.Bold)
-          }
-        }
-        n.mostly?.let { Text(it, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium) }
+    n.gusts?.let {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Glyph("vent", 22, pal.wind, 2.3f)
+        Spacer(Modifier.width(10.dp))
+        Text(it, color = pal.text, fontSize = fs(16f), fontWeight = FontWeight.Bold)
       }
-      Rule(pal)
     }
     n.thermo?.let { t ->
       Title(t.title, t.note, pal)

@@ -148,9 +148,22 @@ object VigieParser {
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
       elevationM = coordinates?.get("elevation_m").dbl(),
+      forecastElevationM = root["forecast_elevation_m"].dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
           RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })
+        },
+      yesterday =
+        root["compared_with_yesterday"].objOrNull()?.let { c ->
+          TwoDays(
+            untilUtc = c["until_utc"].long() ?: return@let null,
+            todayMaxC = c["today_max_c"].dbl() ?: return@let null,
+            yesterdayMaxC = c["yesterday_max_c"].dbl() ?: return@let null,
+            differenceC = c["difference_c"].dbl() ?: return@let null,
+            notable = c["notable"].bool() == true,
+            todayC = c["today_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+            yesterdayC = c["yesterday_hours_c"].arr().map { it.dbl() }.takeIf { it.size == 24 } ?: return@let null,
+          )
         },
       tempHourly =
         root["temp_hourly"].objOrNull()?.let { r ->
@@ -549,7 +562,7 @@ object VigieParser {
         val name = p["nameFr"].str() ?: p["name"].str() ?: return@mapNotNull null
         val lat = p["lat"].dbl() ?: return@mapNotNull null
         val lon = p["lon"].dbl() ?: return@mapNotNull null
-        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long())
+        PlaceHit(name = name, region = p["regionFr"].str() ?: p["region"].str(), country = p["cc"].str(), lat = lat, lon = lon, population = p["population"].long(), commune = p["commune"].str())
       }
     return hits to root["attribution"].str()
   }
