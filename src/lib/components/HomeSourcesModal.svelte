@@ -28,9 +28,9 @@
 </script>
 
 <div class="bottom-credits-bar" data-testid="bottom-credits-bar">
-	<span class="disclaimer-short">{tr('shell.disclaimerShort')}</span>
-	<span class="sep" aria-hidden="true">·</span>
 	<SourcesAccess {lang} open={sourcesOpen} onopen={ontogglesources} />
+	<span class="sep" aria-hidden="true">·</span>
+	<a class="terms" href="/about#conditions">{tr('nav.terms')}</a>
 </div>
 
 {#if sourcesOpen}
@@ -53,12 +53,9 @@
 				</button>
 			</header>
 
-			<div class="disclaimer-box" role="note">
-				<p>{tr('site.disclaimer')}</p>
-			</div>
-
 			<p class="small muted">
-				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> · {tr('site.app')}
+				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
+				<a href="/about#conditions">{tr('nav.terms')}</a> · {tr('site.app')}
 				<a href="/testers">{tr('site.appLink')}</a>
 			</p>
 
@@ -100,15 +97,8 @@
 		line-height: 1;
 		pointer-events: auto;
 	}
-	.disclaimer-short {
-		min-width: 0;
-		/* The feet of its letters were cut. */
-		line-height: 1.4;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.sep {
+	.sep,
+	.terms {
 		flex: none;
 		white-space: nowrap;
 	}
@@ -124,9 +114,6 @@
 			gap: 6px;
 			padding: 0 6px;
 			font-size: 11px;
-		}
-		.sep {
-			display: none;
 		}
 	}
 	.modal-backdrop {
@@ -182,14 +169,6 @@
 		stroke: currentColor;
 		stroke-width: 2;
 		stroke-linecap: round;
-	}
-	.disclaimer-box {
-		padding: 9px 11px;
-		border-radius: 10px;
-		background: var(--island-bg-subtle);
-		border: 1px solid var(--island-border);
-		font-size: 13.5px;
-		font-weight: 500;
 	}
 	.credits {
 		display: flex;

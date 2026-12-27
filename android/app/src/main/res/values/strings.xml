@@ -477,7 +477,6 @@
     <string name="route_err_france_only">Pour l\'instant, Vigie calcule les trajets en France seulement (sans la Nouvelle-Calédonie ni la Polynésie).</string>
     <string name="route_err_upstream">Impossible de calculer cet itinéraire. Vérifiez que tous les points sont en France, puis réessayez.</string>
     <string name="route_err_weather">Météo du trajet indisponible pour l\'instant.</string>
-    <string name="route_disclaimer">Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.</string>
     <string name="route_credits_toggle">Sources et mentions</string>
     <string name="route_credits_combined">Routage : IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Météo : %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
@@ -700,9 +699,8 @@
     <string name="map_tides_port_curve">Courbe de la marée %1$s</string>
     <string name="map_tides_port_weather">Météo de ce port</string>
     <string name="map_tides_port_none">La marée de ce port n’a pas pu être lue.</string>
-    <string name="map_tides_port_limits">Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. Pas pour la navigation : la météo (vent, pression, surcote) n’y est pas comprise.</string>
-    <string name="map_tides_tail_model">Modèle %1$s, pas pour la navigation.</string>
-    <string name="map_tides_tail">Pas pour la navigation.</string>
+    <string name="map_tides_port_limits">Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. La météo (vent, pression, surcote) n’y est pas comprise.</string>
+    <string name="map_tides_tail_model">Modèle %1$s.</string>
     <string name="map_tides_loading">Chargement des marées…</string>
     <string name="map_tides_unavailable">La carte des marées n’est pas disponible sur ce serveur.</string>
     <string name="map_tides_failed">La carte des marées n’a pas pu être chargée.</string>
@@ -724,6 +722,8 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_what">unités, repos</string>
+    <string name="settings_terms">Conditions d\'utilisation</string>
+    <string name="settings_terms_site">sur le site</string>
     <string name="settings_source">Code source</string>
     <string name="settings_source_licence">libre, AGPL</string>
     <string name="look_preview">Aperçu · %1$s</string>

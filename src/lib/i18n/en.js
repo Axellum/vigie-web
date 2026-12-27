@@ -13,7 +13,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'offline.unreachable': 'Vigie is not answering',
 	'offline.detail': 'This page is not kept on this device.',
 	'offline.back': 'Previous page',
-	'site.disclaimer': 'Vigie does not replace official warnings: follow the instructions of your authorities.',
 	'site.personal': 'A personal, non-commercial project, made with the help of AI.',
 	'site.app': 'Android app in testing:',
 	'site.appLink': 'become a tester',
@@ -21,6 +20,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'nav.countries': 'Countries',
 	'nav.sources': 'Sources',
 	'nav.about': 'About',
+	'nav.terms': 'Terms',
 	'nav.mapShort': 'Map',
 	'nav.place': 'The place',
 	'nav.placeShort': 'Place',
@@ -76,7 +76,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'here.all': 'Everything about this place',
 	'here.back': 'Back to the world at a glance',
 	'here.near': 'The cards of this place, in short',
-	'sea.intro': 'A verdict per spot, by rules of Vigie: look at the sea and the flags before you go.',
+	'sea.intro': 'A verdict per spot, by rules of Vigie.',
 	'sea.best': 'The best now',
 	'sea.loading': 'Reading the verdicts of the spots…',
 	'skyFamily.pick': 'Choose a place (Here) or touch the map to know whether an aurora can be seen tonight.',
@@ -194,7 +194,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'towns.beach.tide': 'Tide',
 	'towns.beach.hardly': 'Weak',
 	'towns.beach.stale': 'Waves and water: values from an earlier answer.',
-	'towns.beach.tideNote': 'Tide computed by Vigie, not for navigation.',
+	'towns.beach.tideNote': 'Tide computed by Vigie.',
 	'towns.goBeach': 'Beach',
 	'towns.goBeachAbout': 'Sea page of the spot {name}, {km} km away',
 	'towns.goMountain': 'Mountain',
@@ -257,9 +257,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.utc': 'Times in UTC.',
 	'sea.tidesMap': 'Tides map',
 	'tide.limits':
-		'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
+		'This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.',
 	'tide.limitsRefmar':
-		'Not for navigation. Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.',
+		'Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.',
 	'tide.officialKartverket':
 		'Official prediction of Kartverket (the Norwegian Hydrographic Service) for this point{fromGauge}. Heights relative to mean sea level, not to the chart datum.',
 	'tide.officialCoops':
@@ -276,7 +276,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'tide.part.byModel': ' ({model})',
 	'tide.part.station': ', station {station}',
 	'tide.limitsOfficial':
-		'Not for navigation. This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.',
+		'This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.',
 	'tide.ofKartverket': 'of Kartverket',
 	'tide.ofCoops': 'of NOAA',
 	'tide.ofOther': 'of a national service',
@@ -651,7 +651,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 		"Up to zoom 5 for the world and 8 for France and its overseas departments, the site serves its own copy of these tiles, reduced to what the map draws: data © OpenStreetMap contributors (ODbL), OpenMapTiles schema (CC BY 4.0), Natural Earth (public domain), OpenFreeMap's tiles, icons and Noto fonts (OFL).",
 	'sources.alerts': 'Alerts computed by Vigie',
 	'sources.alertsCredit':
-		"Rain: Météo-France's PIAF nowcast, and its radar extended by Vigie in the French West Indies. Gusts and hail: Météo-France's AROME-PI model. Routes: Météo-France's PIAF, AROME-PI and AROME, or Open-Meteo. Slots of the spots: Open-Meteo and Copernicus Marine. Snow: Météo-France's AROME and ARPEGE, or Open-Meteo. Aurora: the Kp forecast by NOAA (SWPC), clouds from Open-Meteo or MET Norway. These are forecasts, not official warnings nor safety advice.",
+		"Rain: Météo-France's PIAF nowcast, and its radar extended by Vigie in the French West Indies. Gusts and hail: Météo-France's AROME-PI model. Routes: Météo-France's PIAF, AROME-PI and AROME, or Open-Meteo. Slots of the spots: Open-Meteo and Copernicus Marine. Snow: Météo-France's AROME and ARPEGE, or Open-Meteo. Aurora: the Kp forecast by NOAA (SWPC), clouds from Open-Meteo or MET Norway.",
 	'sources.places': 'Places (search by name, borders)',
 	'sources.placesCredit':
 		"Names and positions of places: GeoNames (geonames.org), CC BY 4.0 licence. Localities, resorts and natural places of France: IGN, completion service of the Géoplateforme (data.geopf.fr), Licence Ouverte 2.0; the site's server sends it the text searched, nothing else. Borders: Natural Earth, public domain.",
@@ -839,8 +839,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'w.rainQuarterOnly': 'Here the rain of the hour comes in steps of 15 minutes only.',
 	'w.st.title': 'Model forecast, next hours',
 	'w.st.from': 'from',
-	'w.st.note':
-		"Forecast of Météo-France's AROME-PI model, not a warning: official warnings are shown separately.",
+	'w.st.note': "Forecast of Météo-France's AROME-PI model.",
 	'w.st.run': 'Run of {run} UTC.',
 	'w.st.gust.strong': 'Strong gusts forecast by the model, up to {v}',
 	'w.st.gust.very_strong': 'Very strong gusts forecast by the model, up to {v}',
@@ -866,10 +865,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'w.ens.snow': 'Snow: {p}',
 	'w.ens.legend':
 		'Each bar is the chance of 1 mm of rain or more during 3 hours, named by the hour it ends; the chips appear from 10%. "Storm" also counts heavy showers. This is a chance for the area of about 5 km around the place, not for one exact spot: at one exact spot, the forecast rain comes less often than the percentage says.',
-	'w.ens.credit':
-		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC. A model forecast: the official warnings are shown separately.',
-	'w.ens.creditNoRun':
-		'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0). A model forecast: the official warnings are shown separately.',
+	'w.ens.credit': 'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC.',
+	'w.ens.creditNoRun': 'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0).',
 	'w.days': 'Next days',
 	'w.day': 'Day',
 	'w.sky': 'Sky',
@@ -1644,8 +1641,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'card.sea': 'Sea',
 	'card.tide': 'Tide',
 	'card.surf': 'Surf · spots within {km} km',
-	'card.tideNote': 'Computed by Vigie, not for navigation.',
-	'card.tideNoteOfficial': 'Official prediction {of}, not for navigation.',
+	'card.tideNote': 'Computed by Vigie.',
+	'card.tideNoteOfficial': 'Official prediction {of}.',
 	'card.sky': 'Sky',
 	'card.air': 'Air',
 	'card.details': 'Details',
@@ -1771,7 +1768,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'rainField.legendQuarter': '{model} forecast for {time}, rain of the quarter of an hour in mm/h.',
 	'rainField.badgeNow': 'Forecast rain {model} · {time}',
 	'rainField.legendNow': '{model} forecast for {time}, 1-hour accumulation.',
-	'rainField.notRadar': 'Forecast, not a radar. Does not replace official warnings.',
 	'rainField.notRadarShort': 'Forecast, not a radar.',
 	'rainField.credit': 'Forecast rain: Météo-France (Licence Ouverte 2.0)',
 	'rainField.loading': 'Loading forecast rain…',
@@ -1809,9 +1805,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'observedRain.rainScale': 'Rain',
 	'observedRain.snowScale': 'Snow',
 	'observedRain.badge': 'Observed rain (satellite) · {time}',
-	'observedRain.notRadar':
-		'Satellite estimate (~{km} km, typical delay ~{delay}), not a ground radar. Does not replace official warnings.',
-	'observedRain.notRadarPlain': 'Satellite estimate, not a ground radar. Does not replace official warnings.',
+	'observedRain.notRadar': 'Satellite estimate (~{km} km, typical delay ~{delay}), not a ground radar.',
+	'observedRain.notRadarPlain': 'Satellite estimate, not a ground radar.',
 	'observedRain.notRadarShort': 'Satellite estimate (~{km} km, ~{delay} delay), not a radar.',
 	'observedRain.notRadarShortPlain': 'Satellite estimate, not a radar.',
 	'observedRain.credit': 'Observed rain: NASA GIBS / GPM IMERG (Public Domain)',
@@ -2102,7 +2097,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'rainField.ruled': 'The moment is chosen on the ruler under the map.',
 	'flow.noFrame': 'No wind forecast for this moment.',
 	'route.title': 'Weather along a route',
-	'route.disclaimer': 'Calculated by Vigie from model forecasts — does not replace official warnings.',
 	'route.profile.label': 'Travel mode',
 	'route.profile.car': 'Car',
 	'route.profile.bike': 'Bike',
@@ -2307,7 +2301,6 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'shell.theme': 'Theme',
 	'shell.close': 'Close',
 	'shell.allSources': 'All sources & licences',
-	'shell.disclaimerShort': 'Vigie does not replace official warnings',
 	'shell.installApp': 'Install app',
 	'shell.installTitle': 'Install Vigie',
 	'shell.installDesc': 'Add Vigie as a standalone app without the browser address bar.',
@@ -2353,8 +2346,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'ski.summitLoading': 'Loading summit weather…',
 	'ski.summitFailed': 'Could not load summit weather.',
 	'ski.openNear': 'Open in Near me',
-	'ski.disclaimer':
-		'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.',
+	'ski.disclaimer': 'Massif flat-ground snow model depth, not piste snowpack and not resort opening status.',
 	'ski.pistes.open': 'Pistes in 3D',
 	'ski.pistes.openAbout': 'Pistes in 3D: {name}',
 	'ski.pistes.loading': 'Loading pistes…',

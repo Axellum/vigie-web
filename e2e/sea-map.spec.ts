@@ -100,7 +100,6 @@ test('a pin opens the card of its spot as one board: the activities, the same fi
 	).toBeVisible();
 	await expect(card.getByTestId('tile-swell')).toContainText(said);
 	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();
-	await expect(card.getByText('Pas pour la sécurité ni pour la navigation', { exact: false })).toBeVisible();
 
 	// The details are folded under it: the criteria of the verdicts, the tide of the day, the weather of the grid point.
 	await card.getByText('Pourquoi ces verdicts, critère par critère').click();
@@ -135,7 +134,6 @@ test('the card says the water, the swell, the wind and the class of the water of
 	await expect(quality).toHaveText(/^Excellente · Notre Dame, Capbreton, à 0,4 km$/);
 	await expect(quality.getByRole('link')).toHaveAttribute('href', /^\/sea\/places\/bathing-/);
 	await expect(card.getByText('pas l’eau d’aujourd’hui', { exact: false })).toBeVisible();
-	await expect(card.getByText('Pas pour la sécurité ni pour la navigation', { exact: false })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 

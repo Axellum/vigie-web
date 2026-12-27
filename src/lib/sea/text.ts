@@ -7,16 +7,16 @@ const TEXT = {
 		page: 'Mer',
 		title: 'Aller à l’eau ?',
 		intro:
-			'Un verdict par activité et par spot, d’après des règles écrites par Vigie : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va. Pas pour la sécurité : regardez la mer, les drapeaux et les sauveteurs avant d’y aller.',
+			'Un verdict par activité et par spot, d’après des règles écrites par Vigie : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va.',
 		myActivity: 'Mon activité',
 		'meta.surf':
-			'Surf : les spots de la côte atlantique et de la Manche où aller aujourd’hui, avec la raison de chaque verdict. Règles de Vigie, pas pour la sécurité.',
+			'Surf : les spots de la côte atlantique et de la Manche où aller aujourd’hui, avec la raison de chaque verdict. Règles de Vigie.',
 		'meta.kite':
-			'Kite, wing, windsurf : les spots où le vent est dans votre plage aujourd’hui, avec la raison de chaque verdict. Règles de Vigie, pas pour la sécurité.',
+			'Kite, wing, windsurf : les spots où le vent est dans votre plage aujourd’hui, avec la raison de chaque verdict. Règles de Vigie.',
 		'meta.boat':
-			'Bateau : où le vent et la mer permettent de sortir aujourd’hui, avec la raison de chaque verdict. Règles de Vigie, pas pour la sécurité ni la navigation.',
+			'Bateau : où le vent et la mer permettent de sortir aujourd’hui, avec la raison de chaque verdict. Règles de Vigie.',
 		'meta.shore_fishing':
-			'Pêche à pied : les spots où la basse mer et le coefficient estimé le permettent aujourd’hui, avec la raison de chaque verdict. Règles de Vigie, pas pour la sécurité.',
+			'Pêche à pied : les spots où la basse mer et le coefficient estimé le permettent aujourd’hui, avec la raison de chaque verdict. Règles de Vigie.',
 		'answer.none': 'Aucun spot ne peut être jugé pour cette activité pour le moment.',
 		'answer.good.one': 'Bon à {name}{km}{slot}.',
 		'answer.good.many': 'Bon à {name}{km}{slot}, et {others} autres spots à moins de {radius} km.',
@@ -168,16 +168,16 @@ const TEXT = {
 		page: 'Sea',
 		title: 'Should you go?',
 		intro:
-			'One verdict per activity and per spot, from rules written by Vigie: they know neither the beach, the bottom nor the person who goes. Not for safety: look at the sea, the flags and the lifeguards before going in.',
+			'One verdict per activity and per spot, from rules written by Vigie: they know neither the beach, the bottom nor the person who goes.',
 		myActivity: 'My activity',
 		'meta.surf':
-			'Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie, not for safety.',
+			'Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie.',
 		'meta.kite':
-			'Kite, wing, windsurf: the spots where the wind is in your range today, with the reason for each verdict. Rules of Vigie, not for safety.',
+			'Kite, wing, windsurf: the spots where the wind is in your range today, with the reason for each verdict. Rules of Vigie.',
 		'meta.boat':
-			'Boat: where the wind and the sea let you go out today, with the reason for each verdict. Rules of Vigie, not for safety nor navigation.',
+			'Boat: where the wind and the sea let you go out today, with the reason for each verdict. Rules of Vigie.',
 		'meta.shore_fishing':
-			'Shore fishing: the spots where the low water and the estimated coefficient allow it today, with the reason for each verdict. Rules of Vigie, not for safety.',
+			'Shore fishing: the spots where the low water and the estimated coefficient allow it today, with the reason for each verdict. Rules of Vigie.',
 		'answer.none': 'No spot can be judged for this activity at the moment.',
 		'answer.good.one': 'Good at {name}{km}{slot}.',
 		'answer.good.many': 'Good at {name}{km}{slot}, and {others} other spots within {radius} km.',

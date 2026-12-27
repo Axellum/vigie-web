@@ -97,8 +97,7 @@ test('a screen shows the place, the clock, the figures, the credits and the warn
 	await expect(page.locator('.tv-water-on b')).toHaveText('17°');
 	await expect(page.locator('.tv-water-on')).toContainText('valeur du modèle');
 	await expect(page.locator('.tv-water.tv-hatch')).toHaveCount(0);
-	// The credits and the warning are always there: a television cannot follow a link to them.
-	await expect(page.locator('.tv-foot-text')).toContainText('Ne remplace pas les avis officiels');
+	// The credits are always there: a television cannot follow a link to them.
 	await expect(page.locator('.tv-foot-text')).toContainText('Open-Meteo');
 	await expect(page.locator('.tv-panel.tv-on .tv-qr')).toHaveCount(1);
 	// Nothing to click: no navigation, no button, no link of the site around it.
@@ -267,7 +266,6 @@ test('with no place, or an unknown one, the screen says it and lists the places;
 	await page.goto('/tv?spot=no-such-place');
 	await expect(page.locator('#tv-root')).toHaveAttribute('data-state', 'unknown');
 	await expect(page.getByText('Ce lieu n’existe pas dans Vigie')).toBeVisible();
-	await expect(page.locator('.tv-foot-text')).toContainText('Ne remplace pas les avis officiels');
 	// A value that makes no sense is a default, not an error.
 	await page.goto(`${SPOT}&preset=nonsense&d=0&r=1&theme=x&panels=nope`);
 	await expect(page.locator('#tv-root')).toHaveAttribute('data-state', 'screen');
@@ -281,7 +279,7 @@ test('the screen speaks English when asked', async ({ page }) => {
 	await expect(page.getByText('knots', { exact: true }).first()).toBeVisible();
 	await expect(page.locator('#tv-rain')).toContainText('Rain in the hour');
 	await expect(page.locator('#tv-rain .tv-rain-word')).toHaveText('none');
-	await expect(page.locator('.tv-foot-text')).toContainText('Does not replace official warnings');
+	await expect(page.locator('.tv-foot-text')).toContainText('free, open code and data');
 });
 
 test('the stylesheet that is served to the television has nothing a browser of 2018 does not know', async ({

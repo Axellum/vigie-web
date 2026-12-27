@@ -374,7 +374,7 @@ internal fun SurfView(p: SeaSurf.Page, credit: String?, w: Float, wide: Boolean,
       frieze()
       days()
     }
-    Text(p.note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
+    if (p.note.isNotEmpty()) Text(p.note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
     credit?.let { Text(it, color = pal.t4, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
   }
 }

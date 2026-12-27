@@ -40,11 +40,15 @@ import fr.auxfilsdesidees.vigie.data.HeightUnit
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.TempUnit
+import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
+
+/** The one place that says what Vigie's forecasts are not for: the box at the head of the site's About page. */
+internal const val TERMS_URL = VigieRepository.BASE_URL + "/about#conditions"
 
 /** Where the source of the app is: its licence (AGPL) asks that whoever has the app can find it. */
 internal const val SOURCE_CODE_URL = "https://github.com/Axellum/vigie-web"
@@ -123,6 +127,8 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
     }
     Glass(padding = 12.dp) {
       val uri = LocalUriHandler.current
+      LinkRow(stringResource(R.string.settings_terms), stringResource(R.string.settings_terms_site)) { openHttpsUri(uri, TERMS_URL) }
+      RowRule()
       LinkRow(stringResource(R.string.settings_source), stringResource(R.string.settings_source_licence)) { openHttpsUri(uri, SOURCE_CODE_URL) }
     }
   }

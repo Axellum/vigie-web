@@ -580,9 +580,6 @@
 			]}
 		/>
 	</div>
-
-	<!-- The warning stays in sight whatever the tab and however far it is read. -->
-	<p class="foot note">{surfText(lang, 'safety')}</p>
 </section>
 
 <style>
@@ -910,15 +907,6 @@
 		margin: 4px 0 0;
 		font-size: 14px;
 		font-weight: 600;
-	}
-	.foot.note {
-		flex: none;
-		margin: 0;
-		border-radius: 0;
-		border-top: 1px solid var(--line);
-		padding: 8px 16px 10px;
-		font-size: 12.5px;
-		line-height: 1.35;
 	}
 	.note {
 		background: var(--figure-soft);

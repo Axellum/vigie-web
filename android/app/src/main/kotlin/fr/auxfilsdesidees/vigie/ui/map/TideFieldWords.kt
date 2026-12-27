@@ -13,9 +13,9 @@ import fr.auxfilsdesidees.vigie.data.TideSources
  * with a name in it.
  */
 internal object TideFieldWords {
-  /** The last line of the page: « Modèle FES2022 (AVISO), pas pour la navigation. », or no model named. */
-  fun tail(model: String?, text: (Int) -> String, textWith: (Int, String) -> String): String =
-    TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) } ?: text(R.string.map_tides_tail)
+  /** The last line of the page: « Modèle FES2022 (AVISO). », or null when no model is named. */
+  fun tail(model: String?, textWith: (Int, String) -> String): String? =
+    TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) }
 
   /**
    * The credit in the menu, with the link it opens: « Marées · calcul Vigie avec FES2022 (AVISO) : le produit FES2022 Tide a été

@@ -49,7 +49,7 @@ name over the top 48 pixels, which the page leaves empty.
   forecast), the medium and large widgets show the frise, larger, rather than a card with fewer tiles; the large
   one adds the days, from today, under the sentence of the rain.
 - **A surf spot** (a `spot` without a place): the verdicts of its four activities for the next twelve hours, from the
-  same model as the television screens (`/tv`), its swell and its next tide. "Vigie's rules, not for safety" is written
+  same model as the television screens (`/tv`), its swell and its next tide. "Vigie's rules" is written
   under them. With a place, the spot is no longer drawn; the app still gets it in the summary. A host that gives the
   spot less height than its size says gets whole parts hidden, never one cut in the middle.
 - **Outside France** the page shows less, never a guess: four steps of 15 minutes for the rain of the hour, "no

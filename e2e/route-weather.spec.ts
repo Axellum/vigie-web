@@ -22,7 +22,7 @@ function collectErrors(page: Page, allowUrl: (url: string) => boolean = () => fa
 	return errors;
 }
 
-test('route weather: map picking, address geocode, disclaimer, 30-min window, TimeRuler sync, and honest bike error', async ({
+test('route weather: map picking, address geocode, 30-min window, TimeRuler sync, and honest bike error', async ({
 	page
 }, info) => {
 	test.slow();
@@ -99,8 +99,6 @@ test('route weather: map picking, address geocode, disclaimer, 30-min window, Ti
 	// Compute route weather through real SvelteKit /api/route/plan -> /api/route/weather -> mock-api.mjs.
 	await page.getByTestId('route-compute').click();
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
-	await expect(page.getByTestId('route-disclaimer')).toContainText('Calculé par Vigie');
-	await expect(page.getByTestId('route-disclaimer')).toContainText('vigilances officielles');
 
 	await openSources(page);
 	await expect(page.getByTestId('sources-popover')).toContainText('IGN Géoplateforme (BD TOPO®)');
@@ -173,9 +171,6 @@ test('route weather: local GPX trace import and Google Maps link confirmation fl
 
 	await expect(page.getByTestId('route-summary-bar')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('route-window')).toBeVisible({ timeout: 15_000 });
-	await expect(page.getByTestId('route-disclaimer')).toContainText(
-		'Calculated by Vigie from model forecasts — does not replace official warnings.'
-	);
 
 	// 2. Google Maps link needing "My location" (`herePlace` starts null) resolves geolocation in-place without leaving Route mode.
 	const toggleInputs = page.getByTestId('route-toggle-inputs');

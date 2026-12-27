@@ -225,7 +225,6 @@
 				<ThemeToggle lang={data.lang} />
 			</div>
 		</header>
-		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
 		{#if fromCopy && !isHome && !isBare}
@@ -242,7 +241,8 @@
 		<footer class="foot">
 			<p><SourcesAccess lang={data.lang} /></p>
 			<p>
-				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a>
+				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
+				<a href="/about#conditions">{tr('nav.terms')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
 			</p>
 			<TranslationNote lang={data.lang} />
@@ -314,7 +314,6 @@
 		margin: 0;
 	}
 	.bare .top,
-	.bare .notice,
 	.bare .foot {
 		display: none;
 	}
@@ -370,14 +369,6 @@
 	}
 	.account[aria-current='page'] {
 		font-weight: 600;
-	}
-	.notice {
-		padding-block: 6px;
-		padding-left: var(--gutter);
-		padding-right: var(--gutter-r);
-		font-size: 12.5px;
-		color: var(--muted);
-		border-bottom: 1px solid var(--line);
 	}
 	main:focus {
 		outline: none;

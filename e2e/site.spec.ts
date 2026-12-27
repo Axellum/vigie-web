@@ -648,7 +648,7 @@ test('near me shows the warnings and the weather of a place given in the address
 		weather.getByRole('heading', { name: 'Prévision du modèle, prochaines heures' })
 	).toBeVisible();
 	await expect(weather.getByText(/Rafales fortes prévues par le modèle, jusqu.à 74\skm\/h/)).toBeVisible();
-	await expect(weather.getByText('pas une alerte', { exact: false })).toBeVisible();
+	await expect(weather.getByText('Prévision du modèle AROME-PI de Météo-France.')).toBeVisible();
 	// The sources are one link away, the same on every page; Open-Meteo, which asks for a link beside its data, by name.
 	await expect(page.locator('footer a[href="/sources"]')).toHaveText('nos autres sources ›');
 	await expect(page.locator('footer a[href="https://open-meteo.com/"]')).toBeVisible();
@@ -919,8 +919,8 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 	// Saint-Malo: the site asks the API for the position rounded to 0.05° (the only one the mock answers).
 	await page.goto('/near#48.649,-2.026,50');
 	const section = await openRow(page, 'tide');
-	// The tide now and the next waters, said to be computed and not for navigation.
-	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
+	// The tide now and the next waters, said to be computed.
+	await expect(section.getByText('Calculée par Vigie.')).toBeVisible();
 	await expect(
 		section.getByText(tide.now.trend === 'rising' ? 'marée montante' : 'marée descendante', {
 			exact: true
@@ -937,7 +937,7 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 		tide.coefficients_estimated.map((c: Json) => String(c.value))
 	);
 	await expect(section.getByText(/n.est pas le coefficient officiel/)).toBeVisible();
-	await expect(section.getByText(/Pas pour la navigation/)).toBeVisible();
+	await expect(section.getByText(/C’est la marée de la côte ouverte/)).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
@@ -969,9 +969,7 @@ test('near me shows the official tide prediction where the API has one, named wi
 		await page.goto(`/near#${place.hash},50`);
 		expect((await answer).status(), place.hash).toBe(200);
 		const section = await openRow(page, 'tide');
-		await expect(
-			section.getByText(`Prédiction officielle de ${place.note}, pas pour la navigation.`)
-		).toBeVisible();
+		await expect(section.getByText(`Prédiction officielle de ${place.note}.`)).toBeVisible();
 		await expect(section.getByTestId('tide-origin')).toHaveText(place.origin);
 		await expect(section.getByText(/marée astronomique que prédit le service/)).toBeVisible();
 		// Nothing says the tide is Vigie's model.
@@ -986,7 +984,7 @@ test('near me keeps the words of the model where the API answers with its model'
 	await page.clock.install({ time: new Date(fixture('tides-brest').now.time_utc * 1000) });
 	await page.goto('/near#48.38,-4.49,50');
 	const section = await openRow(page, 'tide');
-	await expect(section.getByText('Calculée par Vigie, pas pour la navigation.')).toBeVisible();
+	await expect(section.getByText('Calculée par Vigie.')).toBeVisible();
 	await expect(section.getByTestId('tide-origin')).toHaveText(
 		/^Calculée par Vigie avec le modèle mondial EOT20, en un point à 3 km\./
 	);
@@ -1015,7 +1013,6 @@ test('the surf page lists the spots, and a spot shows its best slot with its rat
 	await page.goto('/surf');
 	await expect(page.getByRole('heading', { level: 1, name: 'Surf' })).toBeVisible();
 	await expect(page.locator('.spots a')).toHaveCount(overview.spots.length);
-	await expect(page.getByText(/Pas pour la sécurité ni pour la navigation/)).toBeVisible();
 	// The buttons answer once the page's scripts run.
 	const whole = page.getByRole('button', { name: 'Toute la côte' });
 	await expect(async () => {
@@ -1228,7 +1225,7 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 	await page.goto('/');
 	await expandDrawer(page);
 	await expect(page.getByRole('heading', { level: 2, name: 'Le point' })).toBeVisible();
-	await expect(page.getByText(/Pas pour la navigation/)).toHaveCount(0);
+	await expect(page.getByText(/C’est la marée de la côte ouverte/)).toHaveCount(0);
 	// The tide is in the side panel of the sea family, which puts the map on the coast: back to the world before asking.
 	await openLayers(page, 'Marée');
 	await expect(page.getByTestId('tide-toggle')).not.toBeChecked();
@@ -1254,7 +1251,7 @@ test('the tide layer is off until asked, and asks to come closer on the world ma
 	await expect(
 		page.getByText('Rapprochez la carte pour voir la marée point par point le long des côtes.')
 	).toBeVisible();
-	await expect(page.getByText(/^Pas pour la navigation/)).toBeVisible();
+	await expect(page.getByText(/^C’est la marée de la côte ouverte/)).toBeVisible();
 	expect(tideRequests).toEqual([]);
 	await openSources(page);
 	await expect(
@@ -1831,7 +1828,7 @@ test('the page About says where the source code is, in French and in English', a
 	}
 });
 
-test('every page has one same small link to the sources, says once that Vigie is not official, and /sources holds the credits', async ({
+test('every page has one same small link to the sources, links to the terms, the one place that says what Vigie is not for, and /sources holds the credits', async ({
 	page
 }) => {
 	for (const path of [
@@ -1847,8 +1844,26 @@ test('every page has one same small link to the sources, says once that Vigie is
 	]) {
 		await page.goto(path);
 		await expect(page.getByRole('link', { name: 'nos autres sources ›' }), path).toHaveCount(1);
-		await expect(page.getByText(/Vigie ne remplace pas les alertes officielles/), path).toHaveCount(1);
+		await expect(page.getByRole('link', { name: 'Conditions', exact: true }), path).toHaveAttribute(
+			'href',
+			'/about#conditions'
+		);
+		if (path !== '/about')
+			await expect(
+				page.getByText(
+					/ne remplace(nt)? (pas|ni) les (alertes|vigilances|avis) offici|pas pour la (sécurité|navigation)/i
+				),
+				path
+			).toHaveCount(0);
 	}
+	// The link leads to the box, at the head of the page and clear of the sticky top.
+	await page.goto('/sea');
+	await page.getByRole('link', { name: 'Conditions', exact: true }).click();
+	await expect(page).toHaveURL(/\/about#conditions$/);
+	const terms = page.getByTestId('conditions');
+	await expect(terms.getByRole('heading', { name: "Conditions d'utilisation" })).toBeInViewport();
+	await expect(terms).toContainText('Elles ne remplacent ni les vigilances officielles');
+	await expect(terms).toContainText('En cas de danger, appelez le 112.');
 	await page.goto('/sources');
 	await page.getByTestId('sources-all').locator('summary').first().click();
 	for (const words of [

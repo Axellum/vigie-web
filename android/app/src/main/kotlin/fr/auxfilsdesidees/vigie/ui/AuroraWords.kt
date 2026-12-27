@@ -73,11 +73,11 @@ object AuroraWords {
     )
 
   /** The source under the title of the sheet, as the sketch. */
-  val OFFICIAL: String
+  val SOURCE: String
     get() = Lang.pick(
-      "Une estimation de Vigie (Kp prévu par la NOAA, nuit, Lune, nuages), pas une prévision officielle. En France, les aurores " +
+      "Une estimation de Vigie (Kp prévu par la NOAA, nuit, Lune, nuages). En France, les aurores " +
         "visibles sont rares.",
-      "A Vigie estimate (NOAA forecast Kp, darkness, Moon, clouds), not an official forecast. In France, visible aurora is rare.",
+      "A Vigie estimate (NOAA forecast Kp, darkness, Moon, clouds). In France, visible aurora is rare.",
     )
 
   /**

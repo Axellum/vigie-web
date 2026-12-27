@@ -159,17 +159,6 @@ internal object SpotSheetWords {
       "Star a ski area in the Slopes tab, or tap \"Alert me\" on a ski area, to be alerted for fresh snow.",
     )
 
-  fun ruleNote(): String =
-    Lang.pick(
-      "Une alerte calculée par Vigie : une règle, pas un conseil de sécurité.",
-      "An alert computed by Vigie: a rule, not safety advice.",
-    )
-
-  fun snowNote(): String =
-    Lang.pick(
-      "Une alerte calculée par Vigie d'après la prévision, pas un bulletin officiel.",
-      "An alert computed by Vigie from the forecast, not an official bulletin.",
-    )
 }
 
 /** The two rounds of a slot, each unticked at will; the last one ticked cannot be unticked (an alert needs one). */
@@ -246,7 +235,6 @@ internal fun SpotAlertSheet(viewModel: HomeViewModel, ask: SpotAsk, onClose: () 
             var evening by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.evening ?: true) }
             var morning by rememberSaveable(ask.target.id, activity) { mutableStateOf(set?.morning ?: true) }
             Text(SpotSheetWords.slotTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(RULE_NOTE)
             Question(SpotSheetWords.qActivity())
             SlotActivities(activity, ask.offered) { activity = it }
             Question(SpotSheetWords.qWhen())
@@ -268,7 +256,6 @@ internal fun SpotAlertSheet(viewModel: HomeViewModel, ask: SpotAsk, onClose: () 
             var cm by rememberSaveable(ask.target.id) { mutableStateOf(set?.thresholdCm ?: SnowAlert.DEFAULT_CM) }
             val top = ask.topM ?: set?.topM
             Text(SpotSheetWords.snowTitle(ask.target.name), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(SNOW_NOTE)
             Question(SpotSheetWords.qSnowAmount())
             SnowThresholds(cm) { cm = it }
             SummaryBox(SpotWords.snowSummary(cm, ask.target.name, top))
@@ -496,9 +483,5 @@ internal fun AlertRow(icon: Int, tint: Color, title: String, rule: String, state
   }
 }
 
-internal val RULE_NOTE: String
-  get() = SpotSheetWords.ruleNote()
-internal val SNOW_NOTE: String
-  get() = SpotSheetWords.snowNote()
 internal val DENIED_NOTE: String
   get() = AlertSheetWords.deniedNote()

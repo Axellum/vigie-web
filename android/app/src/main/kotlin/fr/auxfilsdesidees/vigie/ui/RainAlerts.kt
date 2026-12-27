@@ -226,26 +226,17 @@ internal object AlertSheetWords {
       "Alertes calculées par Vigie d'après la prévision immédiate de Météo-France (PIAF, France métropolitaine et Corse) et son " +
         "radar prolongé par Vigie (Martinique, Guadeloupe) pour la pluie, le modèle AROME-PI de Météo-France pour les rafales et " +
         "la grêle, les prévisions d'Open-Meteo et de Copernicus Marine pour les créneaux, les modèles de Météo-France (AROME, " +
-        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo ou de MET Norway pour les aurores. " +
-        "Une prévision, pas une " +
-        "vigilance officielle ni un conseil de sécurité : elles ne remplacent pas les vigilances.",
+        "ARPEGE) ou d'Open-Meteo pour la neige, l'estimation de Vigie d'après le Kp prévu par la NOAA (SWPC) et les nuages d'Open-Meteo ou de MET Norway pour les aurores.",
       "Alerts computed by Vigie from Météo-France's immediate forecast (PIAF, mainland France and Corsica) and its radar extended " +
         "by Vigie (Martinique, Guadeloupe) for rain, Météo-France's AROME-PI model for gusts and hail, Open-Meteo and Copernicus " +
         "Marine forecasts for activity slots, Météo-France (AROME, ARPEGE) or Open-Meteo models for snow, and Vigie's estimate " +
-        "from NOAA (SWPC) forecast Kp and the clouds of Open-Meteo or MET Norway for aurora. A forecast, not an official warning or safety advice: they do not replace " +
-        "official warnings.",
+        "from NOAA (SWPC) forecast Kp and the clouds of Open-Meteo or MET Norway for aurora.",
     )
 
   fun hereRainNote(): String =
     Lang.pick(
       "« Ici » suit le téléphone : Vigie ne le suit pas pour la pluie. Enregistrez le lieu pour être prévenu.",
       "\"Here\" follows the phone: Vigie does not track it for rain. Save the place to be alerted.",
-    )
-
-  fun rainOfficialNote(): String =
-    Lang.pick(
-      "Une alerte calculée par Vigie, pas une vigilance officielle.",
-      "An alert computed by Vigie, not an official warning.",
     )
 
   fun deniedNote(): String =
@@ -441,7 +432,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                 if (here != null) SheetHint(HERE_GUST_NOTE)
                 if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
                 if (place != null && !place.place.here) {
-                  SheetHint(GustWords.OFFICIAL)
+                  SheetHint(GustWords.SOURCE)
                   GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
                 }
               }
@@ -454,7 +445,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                 if (here != null) SheetHint(HERE_AURORA_NOTE)
                 if (saved.isEmpty()) SaveHere(viewModel, here, AURORA_SAVE) { k -> key = k }
                 if (place != null && !place.place.here) {
-                  SheetHint(AuroraWords.OFFICIAL)
+                  SheetHint(AuroraWords.SOURCE)
                   AuroraQuestions(viewModel, place, numbered = true, onClose = onClose)
                 }
               }
@@ -480,7 +471,6 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
           }
           place.place.here -> {
             Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(OFFICIAL)
             Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
             SaveHere(viewModel, place) { k ->
               key = k
@@ -489,7 +479,6 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
           }
           else -> {
             Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(OFFICIAL)
             Question(AlertSheetWords.qRainLead(numbered = false))
             Leads(lead) { lead = it }
             SummaryBox(RainWords.RULES)
@@ -549,8 +538,6 @@ private const val HAIL = "hail"
 private const val AURORA = "aurora"
 private val HERE_NOTE: String
   get() = AlertSheetWords.hereRainNote()
-private val OFFICIAL: String
-  get() = AlertSheetWords.rainOfficialNote()
 private val DENIED: String
   get() = AlertSheetWords.deniedNote()
 
