@@ -127,6 +127,14 @@ describe('a whole day in one sentence', () => {
 		);
 		// A trace of snow hides neither freezing rain nor rain.
 		const end = 'de 7° à 12°, rafales à 95 km/h vers 15 h.';
+		// Snow, freezing rain or a storm is drawn whatever the amount: it is said, where a drizzle that is no longer drawn is not.
+		for (const code of [71, 85, 66, 95])
+			expect(said({ rainMm: 0.2, snowfallCm: null, code, rainProbabilityPct: 30 })).toBe(
+				`${skyLabel('fr', code)}, ${end}`
+			);
+		expect(said({ rainMm: 0.2, snowfallCm: null, code: 51, rainProbabilityPct: 30 })).toBe(
+			`Sec toute la journée, ${end}`
+		);
 		expect(said({ rainMm: 0.4, snowfallCm: 0.1, code: 66 })).toBe(`${skyLabel('fr', 66)}, ${end}`);
 		expect(said({ rainMm: 1.2, snowfallCm: 0.1, code: 61 })).toBe(`${skyLabel('fr', 61)}, 1 mm, ${end}`);
 		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
@@ -488,6 +496,7 @@ describe('the cases shared with the Android app and the Home Assistant card', ()
 			return {
 				t: shared.firstHour + i * 3600,
 				precipMm: c.unknownHours?.includes(i + 10) ? null : mm,
+				precipProbPct: c.chances?.[i + 10] ?? null,
 				weatherCode: code
 			};
 		});

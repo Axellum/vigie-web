@@ -11,6 +11,7 @@
 		buoySourceLabel,
 		criterionName,
 		criterionValueText,
+		levelSaid,
 		reasonText,
 		ruleLines,
 		stateText,
@@ -198,7 +199,9 @@
 			<p class="small">
 				<b>{t('vigilanceIn')}</b>
 				{#each v.vigilance.alerts as al (al.id)}
-					· {sourceName(lang, al.source)}{#if al.level}, {t('level', { level: al.level.toLowerCase() })}{/if}
+					· {sourceName(lang, al.source)}{#if al.level}, {t('level', {
+							level: levelSaid(lang, al.level)
+						})}{/if}
 				{/each}
 			</p>
 		{:else}

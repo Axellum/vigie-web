@@ -15,6 +15,8 @@
 	import { page, updated } from '$app/state';
 	import { translator } from '#lib/i18n.js';
 	import { COPY_MARK, type CopyMessage } from '#lib/swRoutes.js';
+	import LangOffer from '#lib/components/LangOffer.svelte';
+	import TranslationNote from '#lib/components/TranslationNote.svelte';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import {
 		type Field,
@@ -223,7 +225,6 @@
 				<ThemeToggle lang={data.lang} />
 			</div>
 		</header>
-		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
 		{#if fromCopy && !isHome && !isBare}
@@ -240,14 +241,17 @@
 		<footer class="foot">
 			<p><SourcesAccess lang={data.lang} /></p>
 			<p>
-				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a>
+				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
+				<a href="/about#conditions">{tr('nav.terms')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
 			</p>
+			<TranslationNote lang={data.lang} />
 		</footer>
 	{/if}
 	{#if withDock}
 		<div class="dock-band" bind:offsetHeight={dockHeight}>
-			<SiteDock lang={data.lang} accounts={Boolean(data.accounts)} />
+			{#if data.langs.length > 2}<LangOffer lang={data.lang} />{/if}
+			<SiteDock lang={data.lang} langs={data.langs} accounts={Boolean(data.accounts)} />
 		</div>
 	{/if}
 </div>
@@ -310,7 +314,6 @@
 		margin: 0;
 	}
 	.bare .top,
-	.bare .notice,
 	.bare .foot {
 		display: none;
 	}
@@ -366,14 +369,6 @@
 	}
 	.account[aria-current='page'] {
 		font-weight: 600;
-	}
-	.notice {
-		padding-block: 6px;
-		padding-left: var(--gutter);
-		padding-right: var(--gutter-r);
-		font-size: 12.5px;
-		color: var(--muted);
-		border-bottom: 1px solid var(--line);
 	}
 	main:focus {
 		outline: none;
@@ -431,6 +426,12 @@
 	}
 	.shell.home-shell {
 		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	/* A phone held sideways: the map has little height, the dock takes less of it. */
+	@media (min-width: 520px) and (max-height: 480px) and (orientation: landscape) {
+		.home-shell .dock-band {
+			padding: 4px 0 max(4px, env(safe-area-inset-bottom, 0px));
+		}
 	}
 	/* The map shown alone ("pure map") keeps the whole screen. */
 	.home-shell:has(:global(.app-viewport.pure)) .dock-band {

@@ -70,18 +70,28 @@
 	const off = $derived(w.utcOffsetS ?? 0);
 
 	const FOLD_KEY = 'vigie.loupe.folded';
+	/** A phone held sideways: the strip alone is higher than the map. Folded whatever was kept, and what is chosen there is not. */
+	const LOW = '(min-width: 520px) and (max-height: 480px) and (orientation: landscape)';
 	let folded = $state(false);
 	onMount(() => {
-		try {
-			const kept = localStorage.getItem(FOLD_KEY);
-			// Folded at first on a phone, where the strip would hide most of the map.
-			folded = kept == null ? matchMedia('(max-width: 520px)').matches : kept === '1';
-		} catch {
-			/* no storage: as it first is */
-		}
+		const low = matchMedia(LOW);
+		const read = () => {
+			try {
+				const kept = low.matches ? '1' : localStorage.getItem(FOLD_KEY);
+				// Folded at first on a phone, where the strip would hide most of the map.
+				folded = kept == null ? matchMedia('(max-width: 520px)').matches : kept === '1';
+			} catch {
+				/* no storage: as it first is */
+			}
+		};
+		read();
+		// The phone turned.
+		low.addEventListener('change', read);
+		return () => low.removeEventListener('change', read);
 	});
 	function toggle() {
 		folded = !folded;
+		if (matchMedia(LOW).matches) return;
 		try {
 			localStorage.setItem(FOLD_KEY, folded ? '1' : '0');
 		} catch {

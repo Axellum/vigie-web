@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The foot of a screen that shows data: the warning, always there, and under it the credits of the API. They are far longer than
+	// The foot of a screen that shows data: what Vigie is, always there, and under it the credits of the API. They are far longer than
 	// the band is high, so they take turns, a few whole credits at a time, moved on by screen.es5.js; without it the first ones stay.
 	import type { Lang } from '#lib/i18n.js';
 	import { creditPages } from '../model.js';
@@ -11,7 +11,7 @@
 
 <footer class="tv-foot">
 	<div class="tv-foot-text">
-		<div class="tv-foot-warning"><b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}</div>
+		<div class="tv-foot-warning"><b>Vigie</b> · {tvText(lang, 'free')}</div>
 		<div id="tv-credits">
 			{#each pages as page, i (i)}
 				<div class="tv-credit{i === 0 ? ' tv-on' : ''}">

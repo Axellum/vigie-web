@@ -275,7 +275,7 @@ internal fun PlacesScreen(
     }
 
     if (canNotify) {
-      NotificationsSection(bells, choices.belled.size, denied, viewModel::testBell)
+      NotificationsSection(bells, choices.belled.size, choices.belled.all { it.bell == Bell.RED }, denied, viewModel::testBell)
       bellFor?.let { i ->
         choices.places.getOrNull(i)?.let { f -> BellDialog(f.place.label, f.bell, onChoose = { chooseBell(i, it) }, onClose = { bellFor = null }) }
       }

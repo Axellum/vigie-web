@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -29,12 +31,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -59,22 +63,31 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.DayPage
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.Day
+import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SpotHours
+import fr.auxfilsdesidees.vigie.ui.board.BackToNow
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
 import fr.auxfilsdesidees.vigie.ui.board.FamilyIcon
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.HomeThen
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.StripEdge
 import fr.auxfilsdesidees.vigie.ui.board.fs
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -171,29 +184,113 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   if (r.live.isNotEmpty()) Credits(stringResource(R.string.credits_vigil, Vigil.issuers(r.live)))
 }
 
+/** The day and the hour chosen on an Accueil, which its blocks share: both null for now. */
+@Stable
+internal class HomeHour(day: Long? = null, hourUtc: Long? = null) {
+  var day by mutableStateOf(day)
+    private set
+
+  var hourUtc by mutableStateOf(hourUtc)
+    private set
+
+  /** The day (days since 1970 at the place) and its hour; a null hour: now for today, noon for another day. */
+  fun choose(day: Long?, hourUtc: Long?) {
+    this.day = day
+    this.hourUtc = hourUtc
+  }
+
+  companion object {
+    /** How long an hour chosen is kept while the page is away: after it the page opens on now, not on an hour chosen earlier. */
+    const val KEPT_MS = 10 * 60_000L
+
+    private const val NONE = Long.MIN_VALUE
+
+    /** The hour and when it was left, for a return from the page of a day or a turn of the phone. */
+    fun saver(clockMs: () -> Long = System::currentTimeMillis): Saver<HomeHour, LongArray> =
+      Saver(
+        { longArrayOf(it.day ?: NONE, it.hourUtc ?: NONE, clockMs()) },
+        { (d, h, left) -> if (clockMs() - left in 0 until KEPT_MS) HomeHour(d.takeIf { it != NONE }, h.takeIf { it != NONE }) else HomeHour() },
+      )
+  }
+}
+
+/** The hour chosen on the Accueil of the place [key]: now again once the app has been left for a while ([HomeHour.KEPT_MS]). */
+@Composable
+internal fun rememberHomeHour(key: String): HomeHour {
+  val chosen = rememberSaveable(key, saver = HomeHour.saver()) { HomeHour() }
+  val left = remember(chosen) { longArrayOf(0L) }
+  LifecycleStartEffect(chosen) {
+    if (left[0] > 0 && SystemClock.elapsedRealtime() - left[0] >= HomeHour.KEPT_MS) chosen.choose(null, null)
+    onStopOrDispose { left[0] = SystemClock.elapsedRealtime() }
+  }
+  return chosen
+}
+
 /**
- * The same day and its hours in a block of the Accueil: the band of the days, the hour chosen and the frise, without the date, the
- * sentence and the foot of the page of a day. It opens on now; [sea]: with the rows of the first beach followed, once its hours are read;
- * [short]: without the frise, for the small Accueil of the settings, which would shrink all the rest to hold it.
+ * The same day and its hours in a block of the Accueil: the band of the days, the hour [chosen], and the [lines] the reader picked
+ * ([HourLines]), without the date, the sentence, the warnings and the foot of the page of a day. [beach]: the first beach followed, for
+ * its swell and its tide, null while it is not read. [top] and [foot]: the two ends of the ski area the page
+ * tells of, whose 0 °C is then the one of the line. [short]: without the lines, for the small Accueil of the settings, which would
+ * shrink all the rest to hold them.
  */
 @Composable
-internal fun DayHoursBlock(state: HomeState.Ready, sea: Boolean, modifier: Modifier = Modifier, short: Boolean = false) {
-  var day by rememberSaveable { mutableStateOf<Long?>(null) }
-  var hour by rememberSaveable { mutableStateOf<Long?>(null) }
-  val onChoose = { d: Long, h: Long? ->
-    day = d
-    hour = h
-  }
-  val spot = state.snapshot.favourite.takeIf { sea }
-  val r = readDay(state, spot, spot != null, day, hour)
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    DayBand(r.days, r.shown, r.today, r.daily, goToDay(r, onChoose))
-    DayFrise(r, onChoose) { head, body ->
-      head(Modifier)
-      if (!short) body()
+internal fun DayHoursBlock(state: HomeState.Ready, chosen: HomeHour, lines: List<HourLine>, beach: Beach?, modifier: Modifier = Modifier, short: Boolean = false, top: PointNow? = null, foot: PointNow? = null) {
+  val r = readDay(state, null, false, chosen.day, chosen.hourUtc)
+  val spot = state.snapshot.favourite
+  val p = state.snapshot.point
+  val sea =
+    remember(r.hours, p, beach, spot, r.now, top, foot, r.seen, r.dry) {
+      // The place itself is the foot where no ski area is read: its own temperature judges the 0 °C too.
+      lineReading(r, beach, spot) { NearbyBoard.isoShown(top, foot ?: p.takeIf { top == null }, it, r.now) }
     }
-    if (r.seaRows && !short) SeaReadout(r.hours[r.c], r.spot, r.off)
+  val now = r.isToday && r.c == 0
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The 24 hours from now run into tomorrow: the day ringed is the one the mark is on, and today is then a way back to now.
+    val ringed = Words.dayKey(r.cursor, r.off)
+    val goTo = goToDay(r, chosen::choose)
+    val back by rememberUpdatedState(r.isToday && ringed != r.today)
+    DayBand(r.days, ringed, r.today, r.daily, remember(goTo, r.today) { { d: Long -> if (back && d == r.today) chosen.choose(null, null) else goTo(d) } })
+    // As tall with its button as without: the lines under it never move away from the finger.
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+      val pal = BoardPalette.current
+      Text(
+        buildAnnotatedString {
+          append("${Words.dayName(Words.dayKey(r.cursor, r.off)).replaceFirstChar { it.uppercase() }}, ")
+          withStyle(SpanStyle(color = pal.accent)) { append(if (now) stringResource(R.string.lines_at_now) else Words.hour(r.cursor, r.off)) }
+        },
+        color = VigieColors.Text,
+        fontSize = fs(19f),
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
+      if (!now) BackToNow { chosen.choose(null, null) }
+    }
+    if (!short) {
+      if (r.dayWind != null && !r.far && HourLine.Wind in lines) Text(r.dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      HourLines(lines, sea, r.c, now, r.off, r.dayWind.takeIf { r.far }, Words.readoutTitle(r.cursor, r.off)) { chosen.choose(r.shown, r.start + it * 3600L) }
+    }
   }
+}
+
+/** The Accueil at the hour of [chosen]; null while it is now, the hour under way of today. */
+@Composable
+internal fun homeThen(state: HomeState.Ready, chosen: HomeHour): HomeThen? {
+  if (chosen.day == null && chosen.hourUtc == null) return null
+  val p = state.snapshot.point
+  val now = Frise.now(rememberWallNowUtc(), p)
+  val m = remember(p, now.key, chosen.day, chosen.hourUtc) { DayMoment(p, now.utc, chosen.day, chosen.hourUtc) }
+  if (m.shown == m.today && m.cursor == m.start) return null
+  val hours = remember(p) { Frise.hourly(p) }
+  return remember(p, m.cursor) { HomeThen.of(p, hours, m.cursor) }
+}
+
+/** The hours of a day ([r]) with the swell off [beach] and the 0 °C ([freezing]) at each, and its tide: that of the verdicts of the spot while the beach is not read. */
+private fun lineReading(r: DayReading, beach: Beach?, spot: SpotHours?, freezing: (Long) -> NearbyBoard.Iso?): LineReading {
+  val swell = beach?.hours.orEmpty().associate { it.timeUtc to it.swellM }
+  val tide = beach?.extremes?.takeIf { it.size > 1 } ?: spot?.tide.orEmpty()
+  return LineReading(hoursOfThePage(r.hours, r.p, r.now), r.hours.map { swell[it.timeUtc] }, tide, r.hours.map { freezing(it.timeUtc) }, r.now, r.seen, r.dry)
 }
 
 /**
@@ -233,9 +330,21 @@ private class DayReading(
   val dayWind = if (isToday || Frise.windWhole(hours)) null else Words.dayWind(day, far = far || !hasWeather, hours = hours.map { it.weather })
 
   // The rain the radar sees now, for the hour under way; what the hour chosen says of its rain with it, and whether the whole day is dry.
+  val seen = DayRain.seen(p, now, now, wallNowUtc)
   val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
   val read = DayRain.read(hours[c], radar, p.weatherCode)
-  val dry = DayRain.dry(hours, day.takeIf { !isToday }, seen = isToday && DayRain.seen(p, now, now, wallNowUtc) != null)
+  val dry = DayRain.dry(hours, day.takeIf { !isToday }, seen = isToday && seen != null)
+}
+
+/** A [day] and an hour asked for, held in the days there are: the day [shown], the [start] of its 24 hours and the hour of the [cursor]. */
+private class DayMoment(p: PointNow, now: Long, day: Long?, hourUtc: Long?) {
+  val days = Frise.days(p, now)
+  val today = Words.dayKey(now, p.utcOffsetS)
+
+  // A day gone by, or further than what is served now: the nearest one there is.
+  val shown = (day ?: today).coerceIn(days.first(), days.last())
+  val start = Frise.start(shown, now, p.utcOffsetS)
+  val cursor = Frise.cursor(shown, hourUtc, now, p.utcOffsetS)
 }
 
 /** The [day] (null: today) of the place read hour by hour, with the hours of [spot]; [hourUtc] null: now for today, noon for another. */
@@ -249,11 +358,8 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   // stays in the head of the page). The frise is worked out again when the hour turns, not each minute.
   val friseNow = Frise.now(wallNowUtc, p)
   val now = friseNow.utc
-  val days = remember(p, friseNow.key) { Frise.days(p, now) }
-  val today = Words.dayKey(now, off)
-  // A day gone by, or further than what is served now: the nearest one there is.
-  val shown = (day ?: today).coerceIn(days.first(), days.last())
-  val start = Frise.start(shown, now, off)
+  val m = remember(p, friseNow.key, day, hourUtc) { DayMoment(p, now, day, hourUtc) }
+  val start = m.start
   val byHour = remember(p) { Frise.hourly(p) }
   val hours = remember(byHour, spot, start) { Frise.window(start, byHour, spot) }
   val daily =
@@ -269,7 +375,7 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, today, days, shown, start, Frise.cursor(shown, hourUtc, now, off), hours, daily, report, warningRows, wallNowUtc)
+  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, warningRows, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while

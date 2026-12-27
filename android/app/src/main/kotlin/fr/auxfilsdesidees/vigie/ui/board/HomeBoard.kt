@@ -213,12 +213,14 @@ object HomeBoard {
   /** The weather now: icon, temperature, its words, feeling, wind. */
   data class Now(val kind: String?, val temp: Double?, val label: String?, val feels: Double?, val humidity: Double?, val wind: Double?, val gust: Double?, val deg: Double?)
 
+  /** The words of a sky, by day or by night, over the page and in its line of the sky: one code never has two names on a page. */
+  fun sky(code: Int?, isDay: Boolean?): String? = if (isDay == false && code == 0) Lang.pick("Nuit claire", "Clear night") else code?.let { Lang.pick(WMO, WMO_EN)[it] }
+
   fun now(p: PointNow, now: Long): Now {
-    val first = currentHours(p, now).firstOrNull()
+    // The hour under way at the place, half an hour away from ours in India.
+    val first = p.hours.lastOrNull { it.timeUtc <= now && now < it.timeUtc + 3600 } ?: currentHours(p, now).firstOrNull()
     val isDay = first?.isDay ?: if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
-    var label = p.weatherCode?.let { Lang.pick(WMO, WMO_EN)[it] }
-    if (isDay == false && p.weatherCode == 0) label = Lang.pick("Nuit claire", "Clear night")
-    return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, label, p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
+    return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, sky(p.weatherCode, isDay), p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
   }
 
   /** A measure a little ahead of the phone's clock is kept; further ahead, the clock is wrong and its age is not known. */
@@ -498,15 +500,44 @@ object HomeBoard {
         }
   }
 
-  /** After a dry hour: when the next rain comes, or until when it stays dry; null when the forecast does not say. */
+  /** Hours where rain is likely though the forecast has no amount; [pct]: their highest chance. */
+  data class Likely(val from: Long, val to: Long, val pct: Double)
+
+  /**
+   * The first hours in a row, of a time said dry from [from] to [to], where rain is likelier than not ([LIKELY_PCT]). The amount and
+   * the chance come from different models (Chamonix on 2026-12-27: 0 mm and 77 % at 9 h). The time the radar tells is left to it.
+   * An hour that has an amount is no such hour: a finer source said it dry. Nor is a time shorter than a quarter of an hour.
+   */
+  fun likelyRain(p: PointNow, now: Long, from: Long, to: Long): Likely? {
+    val seen = nowcastBars(p, now).lastOrNull()?.let { it.at + it.minutes * 60L } ?: now
+    var run: Likely? = null
+    for (h in currentHours(p, now)) {
+      val a = maxOf(h.timeUtc, from, seen)
+      val b = minOf(h.timeUtc + 3600, to)
+      if (b <= a) continue
+      val pct = h.rainProbabilityPct?.takeIf { it >= LIKELY_PCT && (h.rainMm ?: 0.0) < WET_HOUR_MM }
+      var last = run
+      if (last != null && (pct == null || a > last.to)) {
+        if (last.to - last.from >= 900) break
+        last = null
+      }
+      run = pct?.let { Likely(last?.from ?: a, b, maxOf(last?.pct ?: 0.0, it)) }
+    }
+    return run?.takeIf { it.to - it.from >= 900 }
+  }
+
+  /**
+   * After a dry hour: when the next rain comes, or, when none has an amount, until when it stays dry, which is no later than the
+   * first hour where rain is likely ([likelyRain]); null when the forecast does not say.
+   */
   fun nextRainAt(p: PointNow, now: Long, after: Long): NextRain? {
     val slots = rainSlots(p, now)
     val wet = slots.firstOrNull { it.wet && it.to > after }
     fun at(isWet: Boolean, ts: Long) = NextRain(isWet, dayWord(ts, now, p.utcOffsetS, false).let { if (it.isEmpty()) "" else "$it " }, hm(ts, p.utcOffsetS))
     if (wet != null) return at(true, maxOf(wet.from, after))
-    val last = slots.lastOrNull()
-    if (last != null && last.to > after) return at(false, last.to)
-    return null
+    val last = slots.lastOrNull()?.takeIf { it.to > after } ?: return null
+    val dryTo = likelyRain(p, now, after, last.to)?.from ?: last.to
+    return if (dryTo > after) at(false, dryTo) else null
   }
 
   /** [nextRainAt] as the tile writes it; empty when the forecast does not say. */

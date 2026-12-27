@@ -74,9 +74,9 @@ export default defineConfig({
 			adapter: adapter({ out: 'build', precompress: true }),
 			// The site's stylesheets are small: inlined in the page, they do not delay the first paint (Lighthouse
 			// counted 1.3 s on a slow mobile connection for five separate files).
-			// Above this size a page waits for the file before it draws anything: the layout's (19 kB, 4 kB sent) and the home
-			// map's (30 kB, 6 kB sent) had grown past the 16 KiB of before (e2e/first-paint.spec.ts keeps watch).
-			inlineStyleThreshold: 32 * 1024,
+			// Above this size a page waits for the file before it draws anything: the layout's (20 kB, 4 kB sent) and the home
+			// map's (35 kB, 6 kB sent) had grown past the 16, then the 32 KiB of before (e2e/first-paint.spec.ts keeps watch).
+			inlineStyleThreshold: 40 * 1024,
 
 			// Addresses from the root in the page. A relative « ./service-worker.js » is resolved when the page has loaded: /sea opened
 			// on a remembered activity is already /sea/boat by then, and the service worker was asked under /sea/.
@@ -89,7 +89,7 @@ export default defineConfig({
 					// The script of src/app.html (the theme, and the mark of a place in the address of /near), by its hash
 					// (src/lib/tv/csp.test.ts keeps them together): a page without client code, like the television screens,
 					// has no nonce to go with it.
-					'script-src': ['self', 'sha256-szEY+K9MRYviHoB9j1I+4encgOkP1JNHxUSIcfl1TmY='],
+					'script-src': ['self', 'sha256-AbLV9Rs4JX1xpaXyvefsTt3EEd4hMCNtzD0C/sYIXEA='],
 					// MapLibre and Svelte set inline styles on elements.
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:', MAP_HOST, IGN_HOST],

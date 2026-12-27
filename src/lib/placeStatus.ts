@@ -4,7 +4,7 @@
 import { t, type Key, type Lang } from './i18n';
 import { maxLevel, rank } from './levels';
 import { warningsAt, type Place } from './near';
-import { untilPhrase, warningLabel, type OfficialState } from './sentence';
+import { whenPhrase, warningLabel, type OfficialState } from './sentence';
 import type { Level, WarningsData, WarningSummary } from './types';
 import { unread } from './warningsRead';
 
@@ -103,8 +103,7 @@ export function placeLine(lang: Lang, status: PlaceStatus, now: number): string 
 	const what =
 		labels.length > 2 ? `${labels.slice(0, 2).join(', ')} (+${labels.length - 2})` : labels.join(', ');
 	const word = levelWord(lang, status.level);
-	const ends = highest.map((w) => w.ends ?? w.expires).filter((v): v is number => v != null && v > now);
-	const until = ends.length ? untilPhrase(lang, Math.max(...ends), now) : null;
+	const until = whenPhrase(lang, highest, now);
 	if (status.level && labels.length && labels.every((l) => l.toLowerCase().includes(word.toLowerCase())))
 		return until ? `${what}, ${until}` : what;
 	const head = until ? `${word} ${until}` : word;

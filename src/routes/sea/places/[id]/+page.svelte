@@ -98,7 +98,6 @@
 					>{communeText(lang, 'ofCommune', { of: ofCommune(lang, data.commune.name) })}</a
 				>
 			</p>{/if}
-		<p class="note">{t('safety')}</p>
 	</header>
 
 	{#if data.calm}

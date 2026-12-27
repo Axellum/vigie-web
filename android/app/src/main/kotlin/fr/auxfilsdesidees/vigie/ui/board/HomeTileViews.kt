@@ -97,7 +97,7 @@ internal fun SwellBlock(b: Beach, name: String?, now: Long, modifier: Modifier =
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       TileTitle(HomeTiles.title(HomeBlock.Swell), pal, name)
-      BoxWithConstraints { TilesView(maxWidth.value, pal) { level -> SeaBoard.seaTiles(b, now, level) } }
+      BoxWithConstraints { TilesView(maxWidth.value, pal) { level -> SeaBoard.seaTiles(b, now, level, away = true) } }
     }
   }
 }

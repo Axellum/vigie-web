@@ -38,7 +38,6 @@
 		<p class="small"><a href="/sea">← {t('back')}</a></p>
 		<h1>{t('title')}</h1>
 		<p class="muted">{t('intro')}</p>
-		<p class="note">{t('safety')}</p>
 	</header>
 
 	{#if !answer || answer.status === 'unavailable'}

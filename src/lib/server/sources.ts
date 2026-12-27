@@ -244,6 +244,15 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 				what: ['Le relief, les refuges, les photos aériennes', 'The relief, the refuges, the aerial photos'],
 				where: FRANCE,
 				url: 'https://www.ign.fr/'
+			},
+			{
+				name: 'SRTM (NASA)',
+				what: [
+					'Le relief au-delà de la frontière, vu des pistes',
+					'The relief beyond the border, seen from the pistes'
+				],
+				where: ['Autour des Alpes et des Pyrénées', 'Around the Alps and the Pyrenees'],
+				url: 'https://www.earthdata.nasa.gov/data/instruments/srtm'
 			}
 		]
 	},
@@ -341,7 +350,10 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 		sources: [
 			{
 				name: 'OpenStreetMap',
-				what: ['Le fond de carte, les spots, des plages', 'The base map, the spots, some beaches'],
+				what: [
+					'Le fond de carte, les spots, des plages, les pistes de ski',
+					'The base map, the spots, some beaches, the ski runs'
+				],
 				where: WORLD,
 				url: 'https://www.openstreetmap.org/copyright'
 			},

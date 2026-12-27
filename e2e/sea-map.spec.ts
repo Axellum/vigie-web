@@ -23,15 +23,15 @@ function collectErrors(page: Page): string[] {
 }
 
 /** The map centred on Hossegor, close enough for its label to be drawn, then its pin. */
-async function hossegorPin(page: Page) {
+async function hossegorPin(page: Page, zoom = 12.5) {
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 	await page.evaluate(
-		([lon, lat]) =>
+		([lon, lat, zoom]) =>
 			(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 				center: [lon, lat],
-				zoom: 11
+				zoom
 			}),
-		[hossegor.lon, hossegor.lat]
+		[hossegor.lon, hossegor.lat, zoom]
 	);
 	const pin = page.locator(`[data-testid="sea-pin"][data-spot="${HOSSEGOR}"]`);
 	await expect(pin).toBeVisible();
@@ -51,13 +51,12 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 	expect(count).toBeGreaterThan(3);
 	expect(count).toBeLessThanOrEqual(surf.spots.length);
 	for (const pin of (await pins.all()).slice(0, 5)) {
-		const id = await pin.getAttribute('data-spot');
+		const id = (await pin.getAttribute('data-spots')) ?? (await pin.getAttribute('data-spot'));
 		const spot = surf.spots.find((s: Json) => s.id === id);
-		// The surf pins: the swell of the recording, then the way the tide goes, in words for a screen reader.
-		await expect(pin).toHaveAttribute(
-			'aria-label',
-			new RegExp(`^${spot.name.replace(/[()]/g, '\\$&')}\\s: `)
-		);
+		// The surf pins: the swell of the recording, then the way the tide goes, in words for a screen reader. From afar each stands
+		// for a place, with its name, and shows its best beach.
+		await expect(pin).toContainText(spot.place);
+		await expect(pin).toHaveAttribute('aria-label', new RegExp(`${spot.name.replace(/[()]/g, '\\$&')}\\s: `));
 		await expect(pin).toContainText(
 			`${spot.now.swell.height_m.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m`
 		);
@@ -66,14 +65,14 @@ test('every pin says its spot, its verdict and the figures of the hour, and the 
 			spot.now.tide.trend === 'rising' ? /marée montante$/ : /marée descendante$/
 		);
 		// Bordered with the colour of its verdict, the swell's arrow inside when the recording says where it comes from.
-		await expect(pin).toHaveClass(/\bv-(good|possible|poor|none)\b/);
+		await expect(pin).toHaveAttribute('data-verdict', /^(good|possible|poor|none)$/);
 		await expect(pin.locator('svg.sw')).toHaveCount(spot.now.swell.from_deg == null ? 0 : 1);
 	}
 	// The kite: the wind instead, in km/h until the visitor chooses knots, with its direction.
 	await page.getByRole('navigation', { name: 'Mon activité' }).getByRole('link', { name: /^Kite/ }).click();
 	await expect(page).toHaveURL(/\/sea\/kite$/);
 	await expect(pins.first()).toContainText(/\d+ km\/h/);
-	await expect(pins.first().locator('svg.wd')).toHaveCount(1);
+	await expect(pins.first().locator('svg.wi')).toHaveCount(1);
 	await expect(pins.first().locator('svg.sw')).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
@@ -84,7 +83,7 @@ test('a pin opens the card of its spot as one board: the activities, the same fi
 	const errors = collectErrors(page);
 	await page.goto('/sea/surf');
 	const pin = await hossegorPin(page);
-	const said = (await pin.textContent())!.trim();
+	const said = (await pin.locator('b').textContent())!.trim();
 	await pin.click();
 
 	const card = page.getByTestId('spot-bubble');
@@ -101,7 +100,6 @@ test('a pin opens the card of its spot as one board: the activities, the same fi
 	).toBeVisible();
 	await expect(card.getByTestId('tile-swell')).toContainText(said);
 	await expect(card.getByRole('img', { name: /^Les 72 prochaines heures/ })).toBeVisible();
-	await expect(card.getByText('Pas pour la sécurité ni pour la navigation', { exact: false })).toBeVisible();
 
 	// The details are folded under it: the criteria of the verdicts, the tide of the day, the weather of the grid point.
 	await card.getByText('Pourquoi ces verdicts, critère par critère').click();
@@ -136,7 +134,6 @@ test('the card says the water, the swell, the wind and the class of the water of
 	await expect(quality).toHaveText(/^Excellente · Notre Dame, Capbreton, à 0,4 km$/);
 	await expect(quality.getByRole('link')).toHaveAttribute('href', /^\/sea\/places\/bathing-/);
 	await expect(card.getByText('pas l’eau d’aujourd’hui', { exact: false })).toBeVisible();
-	await expect(card.getByText('Pas pour la sécurité ni pour la navigation', { exact: false })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 
@@ -178,7 +175,7 @@ test('the wind on the beaches puts the wind of the hour on the labels of the sur
 	// The swell stays first; the recorded wind follows (10.5 km/h), with the arrow of where it comes from.
 	const kmh = `${Math.round(hossegor.now.wind.speed_kmh)} km/h`;
 	await expect(pin.locator('.wn')).toHaveText(kmh);
-	await expect(pin.locator('svg.wd')).toHaveCount(1);
+	await expect(pin.locator('svg.wi')).toHaveCount(1);
 	await expect(pin).toHaveAttribute('aria-label', new RegExp(`, ${kmh}, vent de `));
 	// The rail says how many layers of the wind are shown.
 	await expect(windButton.locator('.count')).toHaveText('1');
@@ -265,6 +262,13 @@ test('the name of a town opens its card: its weather, five days, the nearest spo
 	const errors = collectErrors(page);
 	await page.goto('/sea/surf');
 	await hossegorPin(page);
+	// Farther and inland, for the names of several towns to be in view, on a phone too.
+	await page.evaluate(() =>
+		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
+			center: [-1.3, 43.7],
+			zoom: 10
+		})
+	);
 	// The names of the towns are the base map's: those drawn on the map, found where they are, then clicked there (a pin can lie
 	// over a name: the next one is tried).
 	const towns = async () =>

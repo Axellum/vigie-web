@@ -134,6 +134,11 @@ class TidePortsTest {
   fun `is asked for only where a port is in view`() {
     assertEquals(TidePorts.ALL.size, TidePorts.inView(GeoBox(-10.0, 42.0, 10.0, 52.0)).size)
     assertEquals(listOf("brest"), TidePorts.inView(GeoBox(-5.0, 48.0, -4.0, 49.0)).map { it.id })
+    // Between two ports, the nearest of that coast; none in the mountains, on the Riviera or on another shore.
+    assertEquals(listOf("la-rochelle"), TidePorts.inView(GeoBox(-1.4, 45.4, -0.8, 45.8)).map { it.id })
+    assertEquals(listOf("biarritz"), TidePorts.inView(GeoBox(-1.5, 44.4, -0.9, 44.8)).map { it.id })
+    assertEquals(emptyList<TidePort>(), TidePorts.inView(GeoBox(6.1, 45.0, 6.7, 45.4)))
+    assertEquals(emptyList<TidePort>(), TidePorts.inView(GeoBox(7.0, 43.6, 7.4, 43.8)))
     assertEquals(emptyList<TidePort>(), TidePorts.inView(GeoBox(-80.0, 30.0, -60.0, 45.0)))
     assertEquals(emptyList<TidePort>(), TidePorts.inView(null))
   }

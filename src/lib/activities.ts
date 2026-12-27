@@ -4,8 +4,8 @@
 // the nearest wave buoy of every spot (`GET /v1/surf/buoys`, CANDHIS / NOAA NDBC). Every figure is the API's; what it did not
 // give is left out, never guessed.
 import { number } from './format';
-import { type Lang, inLang, phrase } from './i18n';
-import { plainColonOf } from './langRules';
+import { type Lang, inLang, phrase, tOr } from './i18n';
+import { inSentence, plainColonOf } from './langRules';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
@@ -538,6 +538,10 @@ export function reasonText(lang: Lang, reason: string | null): string | null {
 	return state ? `${criterionName(lang, name)}${plainColonOf(lang)} ${state}` : null;
 }
 
+/** The level of a warning, in the reader's words: the code of the API (`red`) is English. */
+export const levelSaid = (lang: Lang, level: string): string =>
+	inSentence(lang, tOr(lang, `level.${level.toUpperCase()}`, level.toLowerCase()));
+
 /** The value of a criterion with its unit, the way the page says it; a wind in knots goes into the unit the visitor chose. */
 export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindUnit = 'kn'): string | null {
 	if (c.value == null) return null;
@@ -545,7 +549,7 @@ export function criterionValueText(lang: Lang, c: ActivityCriterion, wind: WindU
 		case 'deg':
 			return `${number(lang, c.value, 0)}°`;
 		case 'Beaufort':
-			return `force ${number(lang, c.value, 0)}`;
+			return inLang(lang, { fr: 'force {n}', en: 'force {n}' }).replace('{n}', number(lang, c.value, 0));
 		case 'kn':
 			return windText(lang, c.value, wind);
 		case 'min':
@@ -565,7 +569,7 @@ const TEXT = {
 	fr: {
 		title: 'Aller à l’eau ?',
 		intro:
-			'Un verdict par activité et par heure, d’après des règles écrites par Vigie (en bas de cette section) : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va. Pas pour la sécurité.',
+			'Un verdict par activité et par heure, d’après des règles écrites par Vigie (en bas de cette section) : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va.',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite, wing, windsurf',
 		'activity.boat': 'Bateau',
@@ -627,7 +631,7 @@ const TEXT = {
 	en: {
 		title: 'Should you go?',
 		intro:
-			'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes. Not for safety.',
+			'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes.',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite, wing, windsurf',
 		'activity.boat': 'Boat',

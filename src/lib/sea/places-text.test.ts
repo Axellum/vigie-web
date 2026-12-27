@@ -48,9 +48,7 @@ describe('the words of the pages of the places', () => {
 		}
 	});
 
-	it('says that a catalogue is not a forecast, in the safety line and in the descriptions', () => {
-		expect(PLACES_TEXT.fr.safety).toContain('pas une prévision');
-		expect(PLACES_TEXT.en.safety).toContain('not a forecast');
+	it('says that a catalogue is not a forecast, in the descriptions', () => {
 		for (const type of PLACE_TYPES) {
 			expect(placeDescription('fr', seaPlace({ type }), [])).toMatch(
 				/pas une prévision|pas l’eau d’aujourd’hui/

@@ -730,6 +730,21 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'ski-snow-summary.json')));
 		return;
 	}
+	// The levels of the snow model (`GET /v1/snow/depth`), as they were at Chamonix on 2026-12-27; no other place is recorded.
+	if (url.pathname === '/v1/snow/depth' && url.searchParams.get('base_m') === '1035') {
+		const levels = [
+			[2486, 130],
+			[2400, 117],
+			[2100, 95],
+			[1800, 65],
+			[1500, 44],
+			[1200, 2],
+			[1035, 1]
+		].map(([elevation_m, depth_cm]) => ({ elevation_m, depth_cm }));
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ status: 'available', model_date: '2026-12-16', levels, measures: [] }));
+		return;
+	}
 	// Pilot downhill ski pistes (`GET /v1/ski/pistes` and `/v1/ski/pistes/{id}`, vigie-api#441).
 	if (url.pathname === '/v1/ski/pistes') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
@@ -1151,6 +1166,18 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, index['/v1/avalanches?bra'])));
 		return;
 	}
+	// Tignes: the same bulletin put on its massif, with the danger that changes at 1,800 m, 250 m over the foot of the area, as the
+	// one in force there on 27 December 2026 (its words are those of the Mont-Blanc: only the drawing of the area reads this one).
+	if (
+		url.pathname === '/v1/avalanches' &&
+		Math.abs(Number(url.searchParams.get('lat')) - 45.458) < 0.03 &&
+		Math.abs(Number(url.searchParams.get('lon')) - 6.9188) < 0.03
+	) {
+		const text = readFileSync(join(dir, index['/v1/avalanches?bra']), 'utf-8');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(text.replaceAll('2700', '1800').replaceAll('Mont-Blanc', 'Haute-Tarentaise'));
+		return;
+	}
 	// Cauterets, in the Haute-Bigorre massif: its bulletin of 20 December 2026, whose level rises during the day (2, then 3), as
 	// vigie-api gives it since its pull request 380; without `cell_regions` for a query without `cell`, as the API does.
 	if (
@@ -1508,8 +1535,12 @@ const answer = (req, res) => {
 		return;
 	}
 	if (today.has(file)) {
-		const days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
-		res.end(JSON.stringify(moved(read(file), days * 86400)));
+		let days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
+		const body = read(file);
+		// The night of a place is always the coming one, as the API's: past the end of the one recorded, that of the next day.
+		const nightEnd = url.searchParams.has('lat') ? body.place?.estimate?.night_end_utc : null;
+		if (nightEnd && nightEnd + days * 86400 <= Date.now() / 1000) days += 1;
+		res.end(JSON.stringify(moved(body, days * 86400)));
 		return;
 	}
 	if (!added[key]) {

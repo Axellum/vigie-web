@@ -106,6 +106,8 @@
 			{#if data.basemap}<p class="credit">{tr('sources.basemapOwn')}</p>{/if}
 			<h2>{tr('sources.places')}</h2>
 			<p class="credit">{tr('sources.placesCredit')}</p>
+			<h2>{tr('sources.mountains')}</h2>
+			<p class="credit" data-testid="sources-mountains">{tr('sources.mountainsText')}</p>
 		</section>
 	</details>
 </div>

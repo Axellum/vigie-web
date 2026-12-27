@@ -3,7 +3,7 @@
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
 import { number, percent } from './format';
 import { type Lang, inLang, t, type translator } from './i18n';
-import { rainAhead, SNOW, WET } from './rainAhead';
+import { rainAhead, likelyRain, SNOW, WET } from './rainAhead';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
 import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
@@ -241,6 +241,8 @@ const STRONG_GUST = 50;
 const FALLS = 51;
 /** The last code of drizzle, freezing drizzle included. */
 const LAST_DRIZZLE = 57;
+/** Snow, what freezes and storms: drawn whatever the amount, where drizzle and rain are not. */
+const KEPT = (code: number): boolean => [56, 57, 66, 67].includes(code) || SNOW.has(code) || code >= 95;
 
 /** What the nowcast says of the hour to come: its rain in words, or until when it sees none. Both null without a nowcast. */
 export interface SoonSaid {
@@ -264,6 +266,7 @@ export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
  * data. `soon` (the radar and its forecast of the hour) speaks first, then the quarter hours of AROME-PI, then the hours
  * (`rainAhead`): an hour forecast wet is not rain now where a finer source sees none. Nor is anything said dry under a sky of drizzle,
  * rain or snow (`sky`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
+ * The dry spell ends where rain is likely all the same (`likelyRain`), and a rain that has an amount is said after it.
  */
 export function next12Hours(
 	hours: (DayHour | null)[],
@@ -283,13 +286,37 @@ export function next12Hours(
 			? say.tr(ahead!.snow ? 'towns.snowNow' : (ahead!.rate ?? Infinity) >= 1 ? 'day.raining' : 'day.drops')
 			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
 				? say.sky(sky.code!)
-				: ahead!.until == null
-					? say.tr('day.dry12')
-					: say.tr('day.dryUntil', { h: say.hour(ahead!.until) }));
+				: dryWords(hours, ahead!.until, ahead!.snow, Math.max(now, soon.dryTo ?? now), now, end, say));
 	const strong = h.findLast((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
 	if (!strong) return `${head}.`;
 	const blows = h[0].t <= now && (h[0].gustKmh ?? 0) >= STRONG_GUST;
 	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
+}
+
+/** « Sec jusqu'à 9 h, puis pluie possible (77 %) »: the dry spell from `now` to `until` (null: to `end`); a radar sees it dry to `seen`, `snow` ends it. */
+function dryWords(
+	hours: (DayHour | null)[],
+	until: number | null,
+	snow: boolean,
+	seen: number,
+	now: number,
+	end: number,
+	say: Say
+): string {
+	const likely = likelyRain(hours, seen, until ?? end);
+	if (!likely) return until == null ? say.tr('day.dry12') : say.tr('day.dryUntil', { h: say.hour(until) });
+	const pct = percent(say.lang, likely.pct);
+	const p = likely.to - likely.from > 3600 ? say.tr('day.atMost', { p: pct }) : pct;
+	const then = until == null ? '' : say.tr(snow ? 'day.thenSnow' : 'day.thenRain', { h: say.hour(until) });
+	const head =
+		likely.from > now
+			? say.tr('day.dryThenLikely', { h: say.hour(likely.from), p })
+			: likely.to === until
+				? say.tr('day.likelyNow', { p })
+				: likely.to >= end
+					? say.tr('day.likely12', { p })
+					: say.tr('day.likelyUntil', { p, h: say.hour(likely.to) });
+	return `${head}${then}`;
 }
 
 /** The weather code of now, and whether it was read now rather than forecast for the hour. */
@@ -351,6 +378,7 @@ const partOfDay = (hour: number): Parameters<typeof t>[1] =>
  * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
  * rain in a day (`given`) whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance. Nor
  * are they in a day given with rain or snow, which falls too little at a time to wet an hour: the sky of that day is said, or its snow.
+ * A day given with snow, freezing rain or a storm says so even without an amount: it is drawn with it (`KEPT`).
  */
 export function wholeDay(
 	hours: (DayHour | null)[],
@@ -363,7 +391,8 @@ export function wholeDay(
 	let head = saidDry(0, given?.rainProbabilityPct)
 		? say.tr('day.dryAll')
 		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
-	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm)) {
+	const kept = KEPT(given?.code ?? 0) && saidDry(0, given?.rainProbabilityPct);
+	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm || kept)) {
 		// Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
 		const snows = !!given.snowfallCm && (given.code ?? 0) < FALLS;
 		if (!snows && !known(given.code)) return null;

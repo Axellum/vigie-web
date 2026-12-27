@@ -70,14 +70,39 @@ function dayKey(unix: number, timeZone?: string): string {
 	}).format(new Date(unix * 1000));
 }
 
-/** "jusqu'à 23 h", "jusqu'à demain 8 h", "jusqu'au vendredi 30 octobre, 7 h". */
-export function untilPhrase(lang: Lang, unix: number, now: number, timeZone?: string): string {
+function edgePhrase(
+	edge: 'until' | 'from',
+	lang: Lang,
+	unix: number,
+	now: number,
+	timeZone?: string
+): string {
 	const time = clock(lang, unix, timeZone);
 	const day = dayKey(unix, timeZone);
-	if (day === dayKey(now, timeZone)) return t(lang, 'sentence.untilToday', { time });
-	if (day === dayKey(now + 86_400, timeZone)) return t(lang, 'sentence.untilTomorrow', { time });
+	if (day === dayKey(now, timeZone)) return t(lang, `sentence.${edge}Today`, { time });
+	if (day === dayKey(now + 86_400, timeZone)) return t(lang, `sentence.${edge}Tomorrow`, { time });
 	const date = dayWords(lang, new Date(unix * 1000), timeZone);
-	return t(lang, 'sentence.untilDate', { date, time });
+	return t(lang, `sentence.${edge}Date`, { date, time });
+}
+
+/** "jusqu'à 23 h", "jusqu'à demain 8 h", "jusqu'au vendredi 30 octobre, 7 h". */
+export const untilPhrase = (lang: Lang, unix: number, now: number, timeZone?: string): string =>
+	edgePhrase('until', lang, unix, now, timeZone);
+
+/**
+ * When these warnings, all of one level, apply: "jusqu'à 23 h"; "dès demain 10 h" while none is in force yet, for an end alone reads as
+ * a warning under way. Null when none says. The Android app has the same rule (`Vigil.when`).
+ */
+export function whenPhrase(
+	lang: Lang,
+	warnings: Pick<WarningSummary, 'onset' | 'ends' | 'expires'>[],
+	now: number,
+	timeZone?: string
+): string | null {
+	const from = Math.min(...warnings.map((w) => w.onset ?? now));
+	if (warnings.length && from > now) return edgePhrase('from', lang, from, now, timeZone);
+	const ends = warnings.map((w) => w.ends ?? w.expires).filter((v): v is number => v != null && v > now);
+	return ends.length ? untilPhrase(lang, Math.max(...ends), now, timeZone) : null;
 }
 
 function officialPart(input: SentenceInput): string | null {
@@ -92,8 +117,7 @@ function officialPart(input: SentenceInput): string | null {
 		labels.length > 3 ? `${labels.slice(0, 3).join(', ')} (+${labels.length - 3})` : labels.join(', ');
 	const level = highest[0].level;
 	const levelWord = level ? t(lang, `level.${level}` as Key) : t(lang, 'level.none');
-	const ends = highest.map((w) => w.ends ?? w.expires).filter((v): v is number => v != null && v > now);
-	const until = ends.length ? untilPhrase(lang, Math.max(...ends), now, timeZone) : null;
+	const until = whenPhrase(lang, highest, now, timeZone);
 	// When the issuer's own words already name the level ("Vigilance rouge pluie-inondation"), they are said
 	// alone, not after the site's "Vigilance rouge :".
 	if (level && labels.length && labels.every((l) => l.toLowerCase().includes(levelWord.toLowerCase())))

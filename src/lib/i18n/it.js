@@ -2,6 +2,7 @@
 // The site's own texts in Italian, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	Terms: 'Condizioni',
 	' and ': ' e ',
 	' at its station {station}': ' alla sua stazione {station}',
 	' if the sky is clear': ' se il cielo è sereno',
@@ -44,7 +45,7 @@ export default {
 	'3 · Considerable': '3 · Marcato',
 	'3. Size': '3. Dimensione',
 	'360° horizon & sun (midpoint)': 'Orizzonte 360° e sole (metà pista)',
-	'3D IGN': '3D IGN',
+	'3D view': 'Vista 3D',
 	'4 · High': '4 · Forte',
 	'5 min (PIAF / radar)': '5 min (PIAF / radar)',
 	'5 · Very high': '5 · Molto forte',
@@ -54,10 +55,8 @@ export default {
 		'Le osservazioni costiere ogni 6 minuti non sono attive su questo server Vigie.',
 	'A bathing site followed by the health authorities.':
 		'Un sito di balneazione seguito dalle autorità sanitarie.',
-	'A catalogue, not a forecast nor a permission.': 'Un catalogo, non una previsione né un permesso.',
 	'A catalogue, not a forecast.': 'Un catalogo, non una previsione.',
-	'A catalogue, not a forecast: nothing here says you can go today. Look at the sea, the flags and the lifeguards before going.':
-		'Un catalogo, non una previsione: niente qui dice che oggi ci si possa andare. Guarda il mare, le bandiere e i bagnini prima di andarci.',
+	'A catalogue, not a forecast nor a permission.': 'Un catalogo, non una previsione né un permesso.',
 	'A country': 'Un Paese',
 	'A day hour by hour for a place: sky, temperature, rain, wind, sun and UV.':
 		'Una giornata ora per ora in un luogo: cielo, temperatura, pioggia, vento, sole e UV.',
@@ -114,12 +113,12 @@ export default {
 	'A to Z': 'Dalla A alla Z',
 	'A trial page for the cloud layer, before it joins the map. Choose the hour and the tiers.':
 		'Pagina di prova del livello delle nubi, prima che entri nella mappa. Scegli l’ora e gli strati.',
-	'A verdict per spot, by rules of Vigie: look at the sea and the flags before you go.':
-		'Un giudizio per spot, secondo regole di Vigie: guarda il mare e le bandiere prima di andare.',
+	'A verdict per spot, by rules of Vigie.': 'Un giudizio per spot, secondo regole di Vigie.',
 	'A warning without an area in the country': 'Avviso senza area nel Paese',
 	'A weather and sea screen for a television': 'Uno schermo meteo e mare per la televisione',
 	'A zone says which alerts concern you: a place and a radius, a drawn zone, a country or an official warning area, with the level and the kinds of alert you want.':
 		'Una zona dice quali avvisi ti riguardano: un luogo e un raggio, un’area disegnata, un Paese o un’area ufficiale di avviso, con il livello e i tipi di avviso che vuoi.',
+	'All the pistes': 'Tutte le piste',
 	'AROME or ARPEGE forecast': 'previsione AROME o ARPEGE',
 	'AROME, ARPEGE · 1 h': 'AROME, ARPEGE · 1 h',
 	'AROME, then ARPEGE · hourly steps': 'AROME, poi ARPEGE · passi di un’ora',
@@ -229,7 +228,7 @@ export default {
 	'Android app, added on': 'App Android, aggiunta',
 	'Annular eclipse': 'Eclissi anulare',
 	'Annular eclipse here: only a ring of the Sun will be left for {d}, from {t}.':
-		'Eclissi anulare qui: resterà solo un anello di Sole per {d}, da {t}.',
+		'Eclissi anulare qui: resterà solo un anello di Sole per {d}, a partire dalle {t}.',
 	'Another reason': 'Un altro motivo',
 	Answering: 'Risponde',
 	'Applicable measures ({n})': 'Misure applicabili ({n})',
@@ -239,11 +238,11 @@ export default {
 	Area: 'Area',
 	'Area & selection': 'Area e selezione',
 	'Area not given by the source': 'Area non indicata dalla fonte',
-	'Area summary': 'Riepilogo del comprensorio',
 	'Area: {name}': 'Area: {name}',
 	Areas: 'Comprensori',
 	Around: 'Intorno',
 	'Around my position': 'Intorno alla mia posizione',
+	'Around the Alps and the Pyrenees': 'Intorno alle Alpi e ai Pirenei',
 	'Around this place': 'Intorno a questo luogo',
 	'Around your home': 'Intorno a casa tua',
 	'Around {place}': 'Intorno a {place}',
@@ -300,7 +299,7 @@ export default {
 		'Bandiera di balneazione: guarda sul posto, Vigie non la conosce.',
 	'Bathing site': 'Sito di balneazione',
 	'Baïnes: from 3 hours before to 3 hours after low water, by the {source}; the hours of the tide and the coast where the card speaks of them are Vigie’s. Swim on a lifeguarded beach.':
-		'Correnti di risacca (baïnes): da 3 ore prima a 3 ore dopo la bassa marea, secondo la {source}; gli orari di marea e la costa di cui parla la scheda sono di Vigie. Fai il bagno su una spiaggia sorvegliata.',
+		'Correnti di risacca (baïnes): da 3 ore prima a 3 ore dopo la bassa marea, secondo la {source}; gli orari di marea e i tratti di costa in cui la scheda ne parla sono definiti da Vigie. Fai il bagno su una spiaggia sorvegliata.',
 	Beach: 'Spiaggia',
 	'Beach facing {dir} ({deg}°)': 'Spiaggia rivolta a {dir} ({deg}°)',
 	'Beach facing {facing}; swell from {swell}; wind from {wind}':
@@ -334,8 +333,8 @@ export default {
 		'Blocchi di questa pagina disegnati su uno schermo: {shown} su {total}.',
 	Blue: 'Blu',
 	Boat: 'Barca',
-	'Boat: where the wind and the sea let you go out today, with the reason for each verdict. Rules of Vigie, not for safety nor navigation.':
-		'Barca: dove il vento e il mare permettono di uscire oggi, con il motivo di ogni giudizio. Regole di Vigie, da non usare per la sicurezza né per la navigazione.',
+	'Boat: where the wind and the sea let you go out today, with the reason for each verdict. Rules of Vigie.':
+		'Barca: dove il vento e il mare permettono di uscire oggi, con il motivo di ogni giudizio. Regole di Vigie.',
 	'Bring them back': 'Ripristina',
 	Brisk: 'Sostenuta',
 	"Brought to Vigie's scale": 'Riportata sulla scala di Vigie',
@@ -349,8 +348,6 @@ export default {
 	'By {when}': 'Entro {when}',
 	'CDC level {level}': 'livello {level} del CDC',
 	'CDC notices that name this country': 'Avvisi del CDC che citano questo Paese',
-	'Calculated by Vigie from model forecasts — does not replace official warnings.':
-		'Calcolato da Vigie a partire da previsioni di modelli — non sostituisce gli avvisi ufficiali.',
 	Calm: 'Calmo',
 	Cancel: 'Annulla',
 	'Cancellation requested': 'Disdetta richiesta',
@@ -421,7 +418,7 @@ export default {
 	'Clear sky': 'Cielo sereno',
 	'Clear the filters': 'Azzera i filtri',
 	'Click for everything: 24 h, days, details, air and risks':
-		'Clicca per tutto: 24 h, giorni, dettagli, aria e rischi',
+		'Clicca per vedere tutto: 24 h, giorni, dettagli, aria e rischi',
 	'Click on the map to place the corners of the zone (at least 3).':
 		'Clicca sulla mappa per posizionare i vertici della zona (almeno 3).',
 	'Click the map to choose a place.': 'Clicca sulla mappa per scegliere un luogo.',
@@ -443,7 +440,7 @@ export default {
 	'Clouds (%)': 'Nubi (%)',
 	'Clouds forecast at the hour of the peak: unknown.': 'Nubi previste all’ora del massimo: sconosciute.',
 	'Clouds forecast at the hour of the peak: {pct}.': 'Nubi previste all’ora del massimo: {pct}.',
-	'Coastal warning': 'Avviso costiero',
+	'Coastal warning': 'Allerta costiera',
 	'Coastal warning in force': 'Avviso costiero in vigore',
 	"Coastal watches and warnings (source's words)": 'Allerte e avvisi costieri (parole della fonte)',
 	'Coastal weather station (6 min)': 'Stazione meteo costiera (6 min)',
@@ -466,6 +463,7 @@ export default {
 	'Commune nearest the rounded point: {name} ({department}), {km} km away':
 		'Comune più vicino al punto arrotondato: {name} ({department}), a {km} km',
 	'Commune of {name} ({department})': 'Comune di {name} ({department})',
+	'Compared with yesterday and the season': 'Rispetto a ieri e alla stagione',
 	'Comparison between the forecast grid cell (~5 km) and the nearest measurement: terrain, coastline or altitude can explain differences.':
 		'Confronto tra la cella di previsione (~5 km) e la misura più vicina: rilievo, costa o altitudine possono spiegare le differenze.',
 	'Comparison with NASA’s tables': 'Confronto con le tabelle della NASA',
@@ -484,7 +482,7 @@ export default {
 		'Calcolato da Vigie dalla marea del modello a Brest, un valore per ogni alta marea a Brest: non è il coefficiente ufficiale, che è dello SHOM.',
 	'Computed by Vigie with {theModel}{atKm}. Heights relative to mean sea level, not to the chart datum.':
 		'Calcolata da Vigie con {theModel}{atKm}. Altezze riferite al livello medio del mare, non allo zero delle carte nautiche.',
-	'Computed by Vigie, not for navigation.': 'Calcolata da Vigie, non per la navigazione.',
+	'Computed by Vigie.': 'Calcolata da Vigie.',
 	'Computed by a model, not measured': 'Calcolate da un modello, non misurate',
 	'Computing 10 m terrain ({done}/{total})…': 'Calcolo del rilievo 10 m ({done}/{total})…',
 	'Computing the tide…': 'Calcolo della marea…',
@@ -588,8 +586,6 @@ export default {
 	Diving: 'Immersioni',
 	Documentation: 'Documentazione',
 	'Does not advise against travel': 'Non sconsiglia di viaggiare',
-	'Does not replace official warnings (Météo-France, CROSS, harbour office).':
-		'Non sostituisce gli avvisi ufficiali (Météo-France, CROSS, capitaneria di porto).',
 	Done: 'Fine',
 	'Download my data (JSON)': 'Scarica i miei dati (JSON)',
 	'Drawing: {ms} ms off the page and {page} ms on it for {width} × {height} px · image of {kb} kB · noise made once in {noise} ms':
@@ -622,6 +618,13 @@ export default {
 	'Dry for the next 12 hours': 'Asciutto nelle prossime 12 ore',
 	'Dry until {d}{t}': 'Asciutto fino alle {t} {d}',
 	'Dry until {h}': 'Asciutto fino alle {h}',
+	'Dry until {h}, then rain possible ({p})': 'Asciutto fino alle {h}, poi possibile pioggia ({p})',
+	'Rain possible ({p})': 'Possibile pioggia ({p})',
+	'Rain possible ({p}) until {h}': 'Possibile pioggia ({p}) fino alle {h}',
+	'Rain possible ({p}) for the next 12 hours': 'Possibile pioggia ({p}) nelle prossime 12 ore',
+	'up to {p}': 'fino al {p}',
+	', rain around {h}': ', pioggia verso le {h}',
+	', snow around {h}': ', neve verso le {h}',
 	'Dry until {time} at least': 'Asciutto almeno fino alle {time}',
 	'Due on': 'Scadenza:',
 	Dust: 'Polveri',
@@ -650,10 +653,10 @@ export default {
 	End: 'Fine',
 	'End not known.': 'Fine non nota.',
 	English: 'inglese',
-	'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC. A model forecast: the official warnings are shown separately.':
-		'Previsione d’insieme PE-AROME, Météo-France (Licence Ouverte 2.0), corsa delle {run} UTC. Previsione di un modello: gli avvisi ufficiali sono mostrati a parte.',
-	'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0). A model forecast: the official warnings are shown separately.':
-		'Previsione d’insieme PE-AROME, Météo-France (Licence Ouverte 2.0). Previsione di un modello: gli avvisi ufficiali sono mostrati a parte.',
+	'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0), run of {run} UTC.':
+		'Previsione d’insieme PE-AROME, Météo-France (Licence Ouverte 2.0), corsa delle {run} UTC.',
+	'Ensemble forecast PE-AROME, Météo-France (Licence Ouverte 2.0).':
+		'Previsione d’insieme PE-AROME, Météo-France (Licence Ouverte 2.0).',
 	'Enter the address above in the television’s browser, then keep it as a bookmark. It holds only what is not left at its default.':
 		'Inserisci l’indirizzo qui sopra nel browser della televisione, poi salvalo nei preferiti. Contiene solo ciò che non è lasciato al valore predefinito.',
 	'Environment Canada': 'Environment Canada',
@@ -685,6 +688,8 @@ export default {
 	Expert: 'Molto esperto',
 	'Exposed (Sx {deg}°)': 'Esposto (Sx {deg}°)',
 	Extreme: 'Estremo',
+	'Profile of the piste': 'Profilo della pista',
+	'ski.pistes.bottom ¦ Bottom': 'In basso',
 	'ski.pistes.difficulty.extreme ¦ Extreme': 'Estrema',
 	'Extreme rain': 'Piogge estreme',
 	'Extremely poor': 'Estremamente scarsa',
@@ -748,8 +753,7 @@ export default {
 	'Forecast kept in cache: the provider did not answer the last request.':
 		'Previsione tenuta in cache: il fornitore non ha risposto all’ultima richiesta.',
 	'Forecast mean over 7 days': 'Media prevista su 7 giorni',
-	"Forecast of Météo-France's AROME-PI model, not a warning: official warnings are shown separately.":
-		'Previsione del modello AROME-PI di Météo-France, non un avviso: gli avvisi ufficiali sono mostrati a parte.',
+	"Forecast of Météo-France's AROME-PI model.": 'Previsione del modello AROME-PI di Météo-France.',
 	'Forecast rain': 'Pioggia prevista',
 	'Forecast rain could not be loaded.': 'Non è stato possibile caricare la pioggia prevista.',
 	'Forecast rain is not available at the moment.': 'La pioggia prevista al momento non è disponibile.',
@@ -764,8 +768,6 @@ export default {
 	'Forecast {model} at {time}': 'Previsione {model} alle {time}',
 	'Forecast · {n} ECMWF scenarios': 'Previsione · {n} scenari ECMWF',
 	'Forecast, not a radar.': 'Previsione, non radar.',
-	'Forecast, not a radar. Does not replace official warnings.':
-		'Previsione, non un radar. Non sostituisce gli avvisi ufficiali.',
 	'Forest fires': 'Incendi boschivi',
 	'Four groups of five characters, with or without hyphens.':
 		'Quattro gruppi di cinque caratteri, con o senza trattini.',
@@ -779,7 +781,7 @@ export default {
 		'Periodo gratuito: nessun pagamento è ancora aperto, per ora tutto è disponibile senza limiti.',
 	Freeride: 'Freeride',
 	'Freezing drizzle': 'Pioviggine che gela',
-	'Freezing fog': 'Nebbia che gela',
+	'Freezing fog': 'Nebbia congelante',
 	'Freezing level': 'Zero termico',
 	'Freezing level: {m} m': 'Zero termico: {m} m',
 	'Freezing rain': 'Pioggia che gela',
@@ -811,9 +813,9 @@ export default {
 	'From {from} to {to}: {right} days within {n}°, {wrong} further off, {missing} without an answer':
 		'Da {from} a {to}: {right} giorni entro {n}°, {wrong} più lontani, {missing} senza risposta',
 	'From {from}.': 'Dalle {from}.',
-	'From {start} to {end}': 'Dal {start} al {end}',
+	'From {start} to {end}': '{start} – {end}',
 	'Full day 06:00–18:00': 'Giornata 06:00–18:00',
-	'GDACS alert level': 'Livello di avviso GDACS',
+	'GDACS alert level': 'Livello di allerta GDACS',
 	'GDACS alerts are automatic and do not replace official warnings.':
 		'Gli avvisi GDACS sono automatici e non sostituiscono gli avvisi ufficiali.',
 	GOOD: 'BUONO',
@@ -846,6 +848,10 @@ export default {
 	'Going abroad': 'Andare all’estero',
 	Gondola: 'Cabinovia',
 	Good: 'Buona',
+	'ski.pistes.top ¦ Top': 'In alto',
+	'Snow, sun and best hours': 'Neve, sole e ore migliori',
+	'Touch a piste to see its altitudes, its drop and its slope.':
+		'Tocca una pista per vederne le altitudini, il dislivello e la pendenza.',
 	'verdict.good ¦ Good': 'Buono',
 	'Good at {count} spots, including {name}{slot}.': 'Buono in {count} spot, tra cui {name}{slot}.',
 	'Good at {name}{km}{slot}, and {others} other spots within {radius} km.':
@@ -923,6 +929,8 @@ export default {
 	'Hide the wind': 'Nascondi il vento',
 	High: 'Alte',
 	'route.risk.high ¦ High': 'Alto',
+	'Vigie does not know whether a piste is open: ask the resort.':
+		'Vigie non sa se una pista è aperta: chiedi alla stazione.',
 	'wc.uv.band.high ¦ High': 'Alto',
 	'High tide {time}': 'Alta marea {time}',
 	'High water': 'Alta marea',
@@ -950,13 +958,12 @@ export default {
 		'Previsioni orarie non disponibili: geometria e rilievo IGN mostrati senza punteggi meteo.',
 	'Hourly score': 'Punteggio orario',
 	'Hover over a town for the gist, click for everything: 24 h, days, details, air and risks.':
-		'Passa su una città per l’essenziale, clicca per tutto: 24 h, giorni, dettagli, aria e rischi.',
+		'Passa il cursore su una città per l’essenziale, clicca per vedere tutto: 24 h, giorni, dettagli, aria e rischi.',
 	'How much?': 'Quanto?',
 	Humidity: 'Umidità',
 	'Hybrid eclipse': 'Eclissi ibrida',
 	'I have a code': 'Ho un codice',
 	'I want to delete my account': 'Voglio eliminare il mio account',
-	'IGN elevation profile': 'Profilo altimetrico IGN',
 	'IGN, OpenStreetMap engines': 'IGN, motori di OpenStreetMap',
 	'Id of the place': 'Identificativo del luogo',
 	'If the place is not at the altitude of the station, the temperature there can differ by several degrees.':
@@ -999,9 +1006,9 @@ export default {
 		'Serve per accedere con un codice e ritrovare il tuo account. Il sito non ti scrive per nient’altro.',
 	'It targets the browsers of televisions sold since about 2018. It has not been tried on a real television yet.':
 		'Punta ai browser delle televisioni vendute dal 2018 circa. Non è ancora stato provato su una vera televisione.',
-	'It works for 10 minutes.': 'Vale 10 minuti.',
+	'It works for 10 minutes.': 'È valido per 10 minuti.',
 	'It works for {minutes} minutes, once, and only on {host}. Never give it to anyone: Vigie never asks for it.':
-		'Vale {minutes} minuti, una sola volta, e solo su {host}. Non darlo a nessuno: Vigie non te lo chiede mai.',
+		'È valido per {minutes} minuti, una sola volta, e solo su {host}. Non darlo a nessuno: Vigie non te lo chiederà mai.',
 	Italian: 'italiano',
 	'Its data interface is given on request; the request has not been answered yet. Linked only.':
 		'La sua interfaccia dati è concessa su richiesta; la richiesta non ha ancora avuto risposta. Solo link.',
@@ -1032,8 +1039,8 @@ export default {
 	'Kite · wing · windsurf': 'Kite · wing · windsurf',
 	'Kite, wing': 'Kite, wing',
 	'Kite, wing, windsurf': 'Kite, wing, windsurf',
-	'Kite, wing, windsurf: the spots where the wind is in your range today, with the reason for each verdict. Rules of Vigie, not for safety.':
-		'Kite, wing, windsurf: gli spot dove oggi il vento è nel tuo intervallo di vento, con il motivo di ogni giudizio. Regole di Vigie, da non usare per la sicurezza.',
+	'Kite, wing, windsurf: the spots where the wind is in your range today, with the reason for each verdict. Rules of Vigie.':
+		'Kite, wing, windsurf: gli spot dove oggi il vento è nel tuo intervallo di vento, con il motivo di ogni giudizio. Regole di Vigie.',
 	'Kp index': 'Indice Kp',
 	'Kp index, observed then forecast (NOAA)': 'Indice Kp, osservato e poi previsto (NOAA)',
 	LW: 'Bassa',
@@ -1133,8 +1140,6 @@ export default {
 	'Map to choose the place': 'Mappa per scegliere il luogo',
 	March: 'marzo',
 	Martinique: 'Martinica',
-	'Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.':
-		'Modello di neve su terreno piano per massiccio, non l’innevamento delle piste né lo stato di apertura dei comprensori. Da non usare per la sicurezza.',
 	Max: 'Max',
 	'Max UV': 'UV max',
 	'Max gusts': 'Raffiche max',
@@ -1159,8 +1164,6 @@ export default {
 	'Measured {km} km away · {n} min ago': 'Misurato a {km} km · {n} min fa',
 	'Measured, not a forecast. The number is the 10-minute mean, the beak shows where the wind goes, strong gusts are added in small.':
 		'Misurato, non previsto. Il numero è la media su 10 minuti, il becco indica dove va il vento, le raffiche forti sono aggiunte in piccolo.',
-	'Measures, not a forecast: the sea can change fast. Before going to sea, read the official marine weather bulletin.':
-		'Misure, non una previsione: il mare può cambiare in fretta. Prima di uscire in mare, leggi il bollettino meteomarino ufficiale.',
 	Mediterranean: 'Mediterraneo',
 	Medium: 'Medio',
 	'clouds.medium ¦ Medium': 'Medie',
@@ -1175,12 +1178,11 @@ export default {
 	Mid: 'Medie',
 	'Mid-piste temp': 'Temp. a metà pista',
 	'Middle of the map': 'Centro della mappa',
-	'Milder than normal': 'Più caldo della media',
 	Min: 'Min',
-	'Min. warning': 'Avviso min.',
-	'Ministries not read': 'Ministeri non letti',
+	'Min. warning': 'Allerta min.',
+	'Ministries not read': 'Ministeri non consultati',
 	'Model forecast, next hours': 'Previsione del modello, prossime ore',
-	'Model snowline: {m} m': 'Limite delle nevicate (modello): {m} m',
+	'Model snowline: {m} m': 'Limite della neve al suolo (modello): {m} m',
 	'Model: {model}.': 'Modello: {model}.',
 	Moderate: 'Moderata',
 	'wc.air.band.moderate ¦ Moderate': 'Moderata',
@@ -1267,7 +1269,7 @@ export default {
 	'Natural disasters: {n} recognised since 1982, the latest in {year}':
 		'Catastrofi naturali: {n} riconosciute dal 1982, l’ultima nel {year}',
 	'Near me': 'Vicino a me',
-	'Near {of}': 'Vicino {of}',
+	'Near {of}': 'Vicino a {of}',
 	Nearby: 'Nelle vicinanze',
 	'Nearby: {list}.': 'Nelle vicinanze: {list}.',
 	Nearest: 'Il più vicino',
@@ -1338,7 +1340,7 @@ export default {
 	'No current hazard within this radius.': 'Nessuna catastrofe in corso in questo raggio.',
 	'No daylight hour of the next 3 days could be rated.':
 		'Nessuna ora di luce dei prossimi 3 giorni ha potuto ricevere un voto.',
-	'No daylight slot': 'Nessuna fascia di luce',
+	'No daylight slot': 'Nessuna fascia diurna',
 	'No detection in 24 h within {km} km.': 'Nessun rilevamento in 24 h entro {km} km.',
 	'No device yet.': 'Ancora nessun dispositivo.',
 	'No distinct avalanche problem': 'Nessun problema valanghivo marcato',
@@ -1365,7 +1367,7 @@ export default {
 	'No matching forecast hour to compare against.':
 		'Nessuna ora di previsione corrispondente per il confronto.',
 	'No ministry read gives an advice for the whole of this country.':
-		'Nessun ministero letto dà un consiglio per tutto questo Paese.',
+		'Nessuno dei ministeri consultati pubblica un consiglio per l’intero Paese.',
 	'No minute-by-minute rain forecast for this place.':
 		'Nessuna previsione di pioggia al minuto per questo luogo.',
 	'No name': 'Senza nome',
@@ -1440,6 +1442,8 @@ export default {
 	'No warning in force': 'Nessun avviso in vigore',
 	'No warning in force here': 'Nessun avviso in vigore qui',
 	'No warning in force.': 'Nessun avviso in vigore.',
+	'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.':
+		'Nessun dato sulle onde qui: Vigie non sa se questa spiaggia dà sul mare aperto. La marea, invece, arriva.',
 	'No waves nor tide for now: Vigie could not read whether the beach here faces the open sea.':
 		'Per ora nessun dato su onde e maree: Vigie non ha potuto stabilire se la spiaggia qui dà sul mare aperto.',
 	'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.':
@@ -1458,7 +1462,7 @@ export default {
 	None: 'Nessuno',
 	'ski.pistes.noneHours ¦ None': 'Nessuna',
 	'None of the ministries read publishes advice for this country.':
-		'Nessuno dei ministeri letti pubblica consigli per questo Paese.',
+		'Nessuno dei ministeri consultati pubblica consigli per questo Paese.',
 	Normal: 'Normale',
 	'Normals of {name}, {km} km away.': 'Medie di {name}, a {km} km.',
 	'Normals {period} (means of the month, not of one day), records since {since}.':
@@ -1473,14 +1477,12 @@ export default {
 	'Not answering: last answer received': 'Non risponde: ultima risposta ricevuta',
 	'Not classed': 'Non classificata',
 	'Not classified': 'Non classificata',
-	'Not for navigation. Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.':
-		'Non per la navigazione. Marea astronomica calibrata sulle osservazioni REFMAR dello SHOM (porto, baia o estuario vicino): il meteo (vento, pressione, sovralzo) non è compreso.',
-	'Not for navigation. This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.':
-		'Non per la navigazione. È la marea astronomica prevista dal servizio, riportata da Vigie così com’è: il meteo (sovralzo) non è compreso, e un porto o una baia vicini possono avere la marea prima o dopo.',
-	'Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.':
-		'Non per la navigazione. Questa è la marea della costa aperta: in fondo a una baia, un porto, un estuario o una laguna, la marea reale può arrivare con un’ora di ritardo o più, e il meteo (sovralzo) non è compreso.',
-	'Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards before going in.':
-		'Da non usare per la sicurezza né per la navigazione: guarda il mare sul posto, le bandiere e i bagnini prima di andarci.',
+	'Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.':
+		'Marea astronomica calibrata sulle osservazioni REFMAR dello SHOM (porto, baia o estuario vicino): il meteo (vento, pressione, sovralzo) non è compreso.',
+	'This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.':
+		'È la marea astronomica prevista dal servizio, riportata da Vigie così com’è: il meteo (sovralzo) non è compreso, e un porto o una baia vicini possono avere la marea prima o dopo.',
+	'This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.':
+		'Questa è la marea della costa aperta: in fondo a una baia, un porto, un estuario o una laguna, la marea reale può arrivare con un’ora di ritardo o più, e il meteo (sovralzo) non è compreso.',
 	'Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards, read the tide tables and the official warnings, and follow the instructions of the authorities.':
 		'Da non usare per la sicurezza né per la navigazione: guarda il mare sul posto, le bandiere e i bagnini, leggi le tavole di marea e gli avvisi ufficiali, e segui le istruzioni delle autorità.',
 	'Not placed on the map': 'Non collocati sulla mappa',
@@ -1498,14 +1500,12 @@ export default {
 	'Nothing good, but possible at {name}{km}{slot}, and {others} other spots within {radius} km.':
 		'Niente di buono, ma possibile a {name}{km}{slot}, e in altri {others} spot entro {radius} km.',
 	'Nothing good, but possible at {name}{km}{slot}.': 'Niente di buono, ma possibile a {name}{km}{slot}.',
-	'Nothing here says that you can bathe today: look at the sea, the flags and the notices of the commune.':
-		'Niente qui dice che oggi si possa fare il bagno: guarda il mare, le bandiere e gli avvisi esposti dal Comune.',
 	'Nothing matches these filters.': 'Niente corrisponde a questi filtri.',
 	'Nothing official in force': 'Nulla di ufficiale in vigore',
 	'Nothing orange or red.': 'Niente in arancione o rosso.',
 	'Nothing red.': 'Niente in rosso.',
 	'Nothing served here for the air, the water or the mountains':
-		'Qui non c’è nulla per l’aria, l’acqua o la montagna',
+		'Qui Vigie non ha dati su aria, acqua e montagna',
 	'Nothing that counts in this area for now.': 'Al momento nulla di rilevante in quest’area.',
 	'Nothing to show here for now': 'Per ora non c’è nulla da mostrare',
 	'Nothing within this radius': 'Nulla in questo raggio',
@@ -1544,7 +1544,7 @@ export default {
 		'Previsione ufficiale della NOAA (CO-OPS, Stati Uniti){atStation}{kmAway}. Altezze riferite al livello medio del mare, non allo zero delle carte nautiche.',
 	'Official prediction of a national service{byModel}{station}. Heights relative to mean sea level, not to the chart datum.':
 		'Previsione ufficiale di un servizio nazionale{byModel}{station}. Altezze riferite al livello medio del mare, non allo zero delle carte nautiche.',
-	'Official prediction {of}, not for navigation.': 'Previsione ufficiale {of}, non per la navigazione.',
+	'Official prediction {of}.': 'Previsione ufficiale {of}.',
 	'Official text, unchanged ({lang})': 'Testo ufficiale, invariato ({lang})',
 	'Official warning · {where}': 'Avviso ufficiale · {where}',
 	'Official warning, old copy to be checked: “{title}”.':
@@ -1553,6 +1553,8 @@ export default {
 	'Official warnings': 'Avvisi ufficiali',
 	'Official warnings along the route ({n})': 'Avvisi ufficiali lungo il percorso ({n})',
 	'Official warnings at this place': 'Avvisi ufficiali in questo luogo',
+	'Official warnings keep the text of their issuer.':
+		'Le allerte ufficiali conservano il testo di chi le emette.',
 	'Official warnings, hazards and weather around a place.':
 		'Avvisi ufficiali, catastrofi e meteo intorno a un luogo.',
 	'Official warnings: {country}': 'Avvisi ufficiali: {country}',
@@ -1577,7 +1579,7 @@ export default {
 	'On the spot: sargassum': 'Sul posto: i sargassi',
 	'On the television': 'Sulla televisione',
 	'On your phone': 'Sul tuo telefono',
-	'On {start}': 'Il {start}',
+	'On {start}': '{start}',
 	'One account for the site and the Android app. No password.':
 		'Un solo account per il sito e l’app Android. Nessuna password.',
 	'One hour': 'Un’ora',
@@ -1585,10 +1587,10 @@ export default {
 		'Un segnaposto per comune, al centro: Madininair non fornisce la posizione dei sensori.',
 	'One pin per area, coloured by the verdict of the day (swell, wind or tide for the activity chosen in Sea)':
 		'Un segnaposto per area, colorato secondo il giudizio del giorno (onda lunga, vento o marea in base all’attività scelta in Mare)',
-	'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes. Not for safety.':
-		'Un giudizio per attività e per ora, secondo regole scritte da Vigie (in fondo a questa sezione): non conoscono né la spiaggia, né il fondale, né la persona che ci va. Da non usare per la sicurezza.',
-	'One verdict per activity and per spot, from rules written by Vigie: they know neither the beach, the bottom nor the person who goes. Not for safety: look at the sea, the flags and the lifeguards before going in.':
-		'Un giudizio per attività e per spot, secondo regole scritte da Vigie: non conoscono né la spiaggia, né il fondale, né la persona che ci va. Da non usare per la sicurezza: guarda il mare, le bandiere e i bagnini prima di andarci.',
+	'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes.':
+		'Un giudizio per attività e per ora, secondo regole scritte da Vigie (in fondo a questa sezione): non conoscono né la spiaggia, né il fondale, né la persona che ci va.',
+	'One verdict per activity and per spot, from rules written by Vigie: they know neither the beach, the bottom nor the person who goes.':
+		'Un giudizio per attività e per spot, secondo regole scritte da Vigie: non conoscono né la spiaggia, né il fondale, né la persona che ci va.',
 	'Only a point to about 1 km is kept, never the address. The home is seen by you alone: it is on no shared page.':
 		'Si conserva solo un punto approssimato a circa 1 km, mai l’indirizzo. La casa è visibile solo a te: non compare in nessuna pagina condivisa.',
 	'Only what the map shows': 'Solo ciò che mostra la mappa',
@@ -1596,8 +1598,6 @@ export default {
 	'Only you see it, and your passkey manager. Optional.':
 		'Lo vedi solo tu e il tuo gestore di passkey. Facoltativo.',
 	Open: 'Apri',
-	'Open / groomed status: unknown (no open live source)':
-		'Apertura / battitura: sconosciuta (nessuna fonte aperta in diretta)',
 	'Open in Near me': 'Apri in Vicino a me',
 	'Open in Vigie': 'Apri in Vigie',
 	'Open its curve': 'Vedi la curva',
@@ -1668,9 +1668,9 @@ export default {
 		'Rilievo 10 m parziale (oltre confine o tessere mancanti): i valori mancanti non vengono inventati.',
 	'Partial eclipse': 'Eclissi parziale',
 	'Partial eclipse here: the Moon will hide up to {pct} of the Sun.':
-		'Eclissi parziale qui: la Luna nasconderà fino al {pct} del Sole.',
+		'Eclissi parziale qui: la Luna nasconderà parte del Sole, al massimo {pct}.',
 	'Partial eclipse here: the Moon will hide {pct} of the Sun, at its peak at {t}.':
-		'Eclissi parziale qui: la Luna nasconderà il {pct} del Sole, al massimo alle {t}.',
+		'Eclissi parziale qui: la Luna nasconderà parte del Sole, {pct} al massimo, alle {t}.',
 	'Partly cloudy': 'Parzialmente nuvoloso',
 	'Passkey added.': 'Passkey aggiunta.',
 	'Passkey removed.': 'Passkey rimossa.',
@@ -1699,7 +1699,8 @@ export default {
 	'Pick a place on the coast and a style: Vigie composes the address of a screen of wind, tide, swell and sky to open on the television of a harbour, a club or a shop. Free, no account.':
 		'Scegli un luogo sulla costa e uno stile: Vigie compone l’indirizzo di uno schermo di vento, marea, onda lunga e cielo da aprire sulla televisione di un porto, di un club o di un negozio. Gratis, senza account.',
 	'Pick on map': 'Sulla mappa',
-	'Pistes & best hours': 'Piste e ore migliori',
+	'Pistes in 3D': 'Piste in 3D',
+	'Pistes in 3D: {name}': 'Piste in 3D: {name}',
 	Place: 'Luogo',
 	'Place chosen: {lat}, {lon}': 'Luogo scelto: {lat}, {lon}',
 	'Place search does not answer for now.': 'La ricerca dei luoghi al momento non risponde.',
@@ -1777,12 +1778,12 @@ export default {
 	'Rain expected in the next hour, up to {v} mm/h.': 'Pioggia prevista entro un’ora, fino a {v} mm/h.',
 	'Rain expected in the next hour.': 'Pioggia prevista entro un’ora.',
 	'Rain in about {minutes} min': 'Pioggia tra circa {minutes} min',
-	'Rain in the half hour': 'Pioggia in mezz’ora',
-	'Rain in the half hour · extended radar': 'Pioggia in mezz’ora · radar prolungato',
-	'Rain in the hour': 'Pioggia nell’ora',
-	'Rain in the hour · forecast': 'Pioggia nell’ora · previsione',
-	'Rain in the next half hour': 'Pioggia in mezz’ora',
-	'Rain in the next hour': 'Pioggia nell’ora',
+	'Rain in the half hour': 'Pioggia nella prossima mezz’ora',
+	'Rain in the half hour · extended radar': 'Pioggia nella prossima mezz’ora · radar prolungato',
+	'Rain in the hour': 'Pioggia nella prossima ora',
+	'Rain in the hour · forecast': 'Pioggia nella prossima ora · previsione',
+	'Rain in the next half hour': 'Pioggia nella prossima mezz’ora',
+	'Rain in the next hour': 'Pioggia nella prossima ora',
 	'Rain in the next hour, in steps of 5 minutes': 'Pioggia nell’ora, a passi di 5 minuti',
 	'Rain in {minutes} min · {place}': 'Pioggia tra {minutes} min · {place}',
 	'Rain in ~{n} min': 'Pioggia tra ~{n} min',
@@ -1806,8 +1807,8 @@ export default {
 	'Rain {mm} mm/h': 'Pioggia {mm} mm/h',
 	'Rain ≥ 5 mm: {p} around {h}': 'Pioggia ≥ 5 mm: {p} verso le {h}',
 	'Rain, floods': 'Pioggia, piene',
-	"Rain: Météo-France's PIAF nowcast, and its radar extended by Vigie in the French West Indies. Gusts and hail: Météo-France's AROME-PI model. Routes: Météo-France's PIAF, AROME-PI and AROME, or Open-Meteo. Slots of the spots: Open-Meteo and Copernicus Marine. Snow: Météo-France's AROME and ARPEGE, or Open-Meteo. Aurora: the Kp forecast by NOAA (SWPC), clouds from Open-Meteo or MET Norway. These are forecasts, not official warnings nor safety advice.":
-		'Pioggia: nowcasting PIAF di Météo-France e il suo radar prolungato da Vigie alle Antille. Raffiche e grandine: modello AROME-PI di Météo-France. Percorsi: PIAF, AROME-PI e AROME di Météo-France, o Open-Meteo. Fasce orarie degli spot: Open-Meteo e Copernicus Marine. Neve: AROME e ARPEGE di Météo-France, o Open-Meteo. Aurore: previsione Kp della NOAA (SWPC), nuvole da Open-Meteo o MET Norway. Sono previsioni, non avvisi ufficiali né consigli di sicurezza.',
+	"Rain: Météo-France's PIAF nowcast, and its radar extended by Vigie in the French West Indies. Gusts and hail: Météo-France's AROME-PI model. Routes: Météo-France's PIAF, AROME-PI and AROME, or Open-Meteo. Slots of the spots: Open-Meteo and Copernicus Marine. Snow: Météo-France's AROME and ARPEGE, or Open-Meteo. Aurora: the Kp forecast by NOAA (SWPC), clouds from Open-Meteo or MET Norway.":
+		'Pioggia: nowcasting PIAF di Météo-France e il suo radar prolungato da Vigie alle Antille. Raffiche e grandine: modello AROME-PI di Météo-France. Percorsi: PIAF, AROME-PI e AROME di Météo-France, o Open-Meteo. Fasce orarie degli spot: Open-Meteo e Copernicus Marine. Neve: AROME e ARPEGE di Météo-France, o Open-Meteo. Aurore: previsione Kp della NOAA (SWPC), nuvole da Open-Meteo o MET Norway.',
 	'Rain: {rain} · Gusts/hail: {gust}': 'Pioggia: {rain} · Raffiche/grandine: {gust}',
 	Raining: 'Piove',
 	'Raining now': 'Sta piovendo',
@@ -1831,19 +1832,19 @@ export default {
 	"Read the advice on the ministry's site": 'Leggi il consiglio sul sito del ministero',
 	'Read the full bulletin of the service': 'Leggi il bollettino completo del servizio',
 	'Reading of the page (seconds)': 'Rilettura della pagina (secondi)',
-	'Reading the aurora oval…': 'Lettura dell’ovale aurorale…',
-	'Reading the detections…': 'Lettura dei rilevamenti…',
+	'Reading the aurora oval…': 'Caricamento dell’ovale aurorale…',
+	'Reading the detections…': 'Caricamento dei rilevamenti…',
 	'Reading the lightning…': 'Caricamento dei fulmini…',
-	'Reading the sargassum bulletin…': 'Lettura del bollettino sui sargassi…',
-	'Reading the travel advice…': 'Lettura dei consigli di viaggio…',
-	'Reading the verdicts of the spots…': 'Lettura dei giudizi degli spot…',
-	'Reading the warnings…': 'Lettura degli avvisi…',
-	'Reading the weather…': 'Lettura del meteo…',
+	'Reading the sargassum bulletin…': 'Caricamento del bollettino sui sargassi…',
+	'Reading the travel advice…': 'Caricamento dei consigli di viaggio…',
+	'Reading the verdicts of the spots…': 'Caricamento dei giudizi degli spot…',
+	'Reading the warnings…': 'Caricamento degli avvisi…',
+	'Reading the weather…': 'Caricamento del meteo…',
 	'Reading the world (the first time can take a minute)…':
-		'Lettura del mondo in corso (la prima volta può richiedere un minuto)…',
+		'Caricamento del quadro mondiale (la prima volta può richiedere un minuto)…',
 	'Readings of Météo-France’s posts nearby, each at its own altitude: neither the ski area nor a piste.':
 		'Misure delle stazioni di Météo-France vicine, ognuna alla propria altitudine: né il comprensorio né una pista.',
-	'Reading…': 'Lettura…',
+	'Reading…': 'Caricamento…',
 	'Receive the alerts on this device': 'Ricevi gli avvisi su questo dispositivo',
 	'Recent ECDC publications that name this country':
 		'Pubblicazioni recenti dell’ECDC che citano questo Paese',
@@ -1852,7 +1853,7 @@ export default {
 	'Recommended ridge cutoff before {time} (−45 min before storm)':
 		'Si consiglia di lasciare la cresta prima delle {time} (−45 min dal temporale)',
 	'Record gust: {value}': 'Raffica record: {value}',
-	'Record gust: {value}, on {date}': 'Raffica record: {value}, il {date}',
+	'Record gust: {value}, on {date}': 'Raffica record: {value} ({date})',
 	'Recovery code': 'Codice di recupero',
 	'Recovery codes': 'Codici di recupero',
 	'Recovery codes still valid: {n} of {total}.': 'Codici di recupero ancora validi: {n} su {total}.',
@@ -1885,6 +1886,7 @@ export default {
 	'Renewal resumed': 'Rinnovo ripreso',
 	Renewed: 'Rinnovato',
 	'Renews automatically on the due date.': 'Si rinnova automaticamente alla scadenza.',
+	'Report a translation error': 'Segnala un errore di traduzione',
 	'Reset to world view': 'Torna alla vista mondo',
 	Return: 'Ritorno',
 	'Reuse licence not confirmed': 'Licenza di riutilizzo non confermata',
@@ -1921,12 +1923,11 @@ export default {
 	'Sargassum in Martinique': 'Sargassi in Martinica',
 	Sat: 'Sab',
 	Satellite: 'Satellite',
-	'Satellite estimate (~{km} km, typical delay ~{delay}), not a ground radar. Does not replace official warnings.':
-		'Stima satellitare (~{km} km, ritardo tipico ~{delay}), non un radar a terra. Non sostituisce gli avvisi ufficiali.',
+	'Satellite estimate (~{km} km, typical delay ~{delay}), not a ground radar.':
+		'Stima satellitare (~{km} km, ritardo tipico ~{delay}), non un radar a terra.',
 	'Satellite estimate (~{km} km, ~{delay} delay), not a radar.':
 		'Stima satellitare (~{km} km, ritardo ~{delay}), non radar.',
-	'Satellite estimate, not a ground radar. Does not replace official warnings.':
-		'Stima satellitare, non un radar a terra. Non sostituisce gli avvisi ufficiali.',
+	'Satellite estimate, not a ground radar.': 'Stima satellitare, non un radar a terra.',
 	'Satellite estimate, not a radar.': 'Stima satellitare, non radar.',
 	'Satellite observation time': 'Ora dell’osservazione satellitare',
 	Save: 'Salva',
@@ -1993,8 +1994,8 @@ export default {
 	'Sheltered waters': 'Acque riparate',
 	Shop: 'Negozio',
 	'Shore fishing': 'Pesca a piedi',
-	'Shore fishing: the spots where the low water and the estimated coefficient allow it today, with the reason for each verdict. Rules of Vigie, not for safety.':
-		'Pesca a piedi: gli spot dove la bassa marea e il coefficiente stimato la permettono oggi, con il motivo di ogni giudizio. Regole di Vigie, da non usare per la sicurezza.',
+	'Shore fishing: the spots where the low water and the estimated coefficient allow it today, with the reason for each verdict. Rules of Vigie.':
+		'Pesca a piedi: gli spot dove la bassa marea e il coefficiente stimato la permettono oggi, con il motivo di ogni giudizio. Regole di Vigie.',
 	Shortcuts: 'Scorciatoie',
 	'Shortcuts by profile': 'Scorciatoie per profilo',
 	'Should you go?': 'Andare in acqua?',
@@ -2036,7 +2037,7 @@ export default {
 	'Skip to content': 'Vai al contenuto',
 	Sky: 'Cielo',
 	'Sky of the day: the most marked weather expected during the day, not the sky right now.':
-		'Cielo del giorno: il tempo più marcato previsto nella giornata, non quello di adesso.',
+		'Cielo del giorno: il fenomeno più significativo previsto nella giornata, non il cielo di adesso.',
 	'Sky: label of the World Meteorological Organization (WMO) weather code given by the source.':
 		'Cielo: etichetta del codice meteo dell’Organizzazione meteorologica mondiale (OMM) fornito dalla fonte.',
 	Slipway: 'Scivolo di alaggio',
@@ -2056,7 +2057,7 @@ export default {
 	'Snow in ~{n} min': 'Neve tra ~{n} min',
 	'Snow model unavailable for this ski area': 'Modello di neve non disponibile per questo comprensorio',
 	'Snow of Météo-France’s model of {date}, at the foot → the top.':
-		'Neve del modello di Météo-France del {date}, dalla base → alla cima.',
+		'Neve del modello di Météo-France ({date}), base → cima.',
 	'Snow proxy': 'Stato della neve',
 	'Snow showers': 'Rovesci di neve',
 	'Snow, ice': 'Neve, ghiaccio',
@@ -2083,7 +2084,7 @@ export default {
 	'Space weather': 'Meteo spaziale',
 	Species: 'Specie',
 	'Speed and direction of the hour on every label': 'Velocità e direzione dell’ora su ogni etichetta',
-	'Spot not read for now': 'Spot non letto per ora',
+	'Spot not read for now': 'Spot al momento non disponibile',
 	Spots: 'Spot',
 	'Spots nearby': 'Spot vicini',
 	'Spots, swell, tides': 'Spot, onda lunga, maree',
@@ -2136,8 +2137,8 @@ export default {
 	'Surf not advised': 'Surf sconsigliato',
 	'Surf spots': 'Spot di surf',
 	'Surf · spots within {km} km': 'Surf · spot entro {km} km',
-	'Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie, not for safety.':
-		'Surf: gli spot delle coste dell’Atlantico e della Manica dove andare oggi, con il motivo di ogni giudizio. Regole di Vigie, da non usare per la sicurezza.',
+	'Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie.':
+		'Surf: gli spot delle coste dell’Atlantico e della Manica dove andare oggi, con il motivo di ogni giudizio. Regole di Vigie.',
 	'Surface water (SUP)': 'Acque superficiali (SUP)',
 	'Surface water (rivers, lakes)': 'Acque superficiali (fiumi, laghi)',
 	'Sustained wind': 'Vento sostenuto',
@@ -2154,8 +2155,6 @@ export default {
 	Switzerland: 'Svizzera',
 	System: 'Sistema',
 	'TV screens': 'Schermi TV',
-	'Tap a piste on the map or in the list to inspect its elevation profile, 360° horizon and cycle time.':
-		'Tocca una pista sulla mappa o nell’elenco per vederne il profilo, l’orizzonte a 360° e il tempo di ciclo.',
 	'Tap the map to place: {label} (or cancel).': 'Tocca la mappa per posizionare: {label} (o annulla).',
 	Temperature: 'Temperatura',
 	'Temperature ({u})': 'Temperatura ({u})',
@@ -2200,7 +2199,7 @@ export default {
 		'Il server di Vigie ha rifiutato questo percorso: non può essere salvato così com’è.',
 	'The address of the screen': 'L’indirizzo dello schermo',
 	'The advice of five foreign ministries for {country}, side by side.':
-		'I consigli di cinque ministeri degli Esteri per {country}, affiancati.',
+		'{country}: i consigli di cinque ministeri degli Esteri, affiancati.',
 	'The air quality, and the pollen in Europe': 'La qualità dell’aria e i pollini in Europa',
 	'The alerts': 'Gli avvisi',
 	'The alerts of this place are off.': 'Gli avvisi di questo luogo sono disattivati.',
@@ -2212,7 +2211,8 @@ export default {
 	'The areas the snow model of Météo-France covers: the model’s snow at the foot and the top, the avalanche bulletin of the massif and the weather of the valley.':
 		'I comprensori coperti dal modello di innevamento di Météo-France: la neve del modello alla base e in cima, il bollettino valanghe del massiccio e il meteo della valle.',
 	'The aurora': 'Le aurore',
-	'The base map, the spots, some beaches': 'La mappa di base, gli spot, alcune spiagge',
+	'The base map, the spots, some beaches, the ski runs':
+		'La mappa di base, gli spot, alcune spiagge, le piste da sci',
 	'The beaches do not follow the ruler of time: their verdict is the best of the daylight hours of the next 24 hours, and their figures are only for the current hour (they are hidden at another moment).':
 		'Le spiagge non seguono la barra del tempo: il loro giudizio è il migliore delle ore di luce delle prossime 24 h e i valori valgono solo per l’ora attuale (negli altri momenti sono nascosti).',
 	'The best now': 'I migliori adesso',
@@ -2349,8 +2349,9 @@ export default {
 	'The moment is chosen on the ruler under the map.': 'Il momento si sceglie sulla barra sotto la mappa.',
 	'The mountains': 'La montagna',
 	'The names and the borders': 'I nomi e i confini',
-	'The nearest judged spot is {name}, {km} km away.': 'Lo spot giudicato più vicino è {name}, a {km} km.',
-	'The next 24 hours, in daylight': 'Le prossime 24 ore, con la luce',
+	'The nearest judged spot is {name}, {km} km away.':
+		'Lo spot più vicino con un giudizio è {name}, a {km} km.',
+	'The next 24 hours, in daylight': 'Le prossime 24 ore, di giorno',
 	'The next 24 hours; in colour, the best slot': 'Le prossime 24 ore; a colori, la fascia migliore',
 	'The next 3 days': 'I prossimi 3 giorni',
 	'The next 72 hours: the verdict of each activity hour by hour, the swell, the wind and the tide':
@@ -2420,6 +2421,7 @@ export default {
 	'The reading has stopped: the map does not say whether there is lightning.':
 		'I dati non arrivano più: la mappa non dice se ci sono fulmini.',
 	'The recognised natural disasters': 'Le catastrofi naturali riconosciute',
+	'The relief beyond the border, seen from the pistes': 'Il rilievo oltre il confine, visto dalle piste',
 	'The relief, the refuges, the aerial photos': 'Il rilievo, i rifugi, le foto aeree',
 	'The request expired. Try again.': 'La richiesta è scaduta. Riprova.',
 	'The routes (Géoplateforme, BRouter, Valhalla, openrouteservice)':
@@ -2488,8 +2490,8 @@ export default {
 	'The travel advice does not answer for now.': 'I consigli di viaggio al momento non rispondono.',
 	'The units of the weather, sea and tide figures, and the language of the site and of the alerts. The summary of each place follows them too.':
 		'Le unità dei dati di meteo, mare e marea e la lingua del sito e degli avvisi. Le segue anche il riassunto di ogni luogo.',
-	'The values come from forecast models for the chosen place, not from measures on the spot. The screen does not replace the official warnings and says so at the bottom.':
-		'I valori vengono da modelli di previsione per il luogo scelto, non da misure sul posto. Lo schermo non sostituisce gli avvisi ufficiali e lo dice in basso.',
+	'The values come from forecast models for the chosen place, not from measures on the spot.':
+		'I valori vengono da modelli di previsione per il luogo scelto, non da misure sul posto.',
 	'The verdict of the day and the slot': 'Il giudizio del giorno e la fascia',
 	'The verdicts are not answering at the moment.': 'I giudizi al momento non rispondono.',
 	"The verdicts are rules of Vigie, written in `rules`: a few thresholds on the swell, the wind, the tide and the official coastal warnings. They do not know the beach, the bottom, the shelter of a bay or the person who goes: a beginner and an expert do not have the same limits (the wind range of the kite is the one asked for). The swell is Météo-France's MFWAM model on a grid of about 8 km; the wind is a forecast at 10 m; the tide is computed from a global model and can be an hour late or more inside a bay. Hours are whole hours.":
@@ -2568,7 +2570,7 @@ export default {
 	'These records could not be read again: they are the last ones received.':
 		'Non è stato possibile rileggere queste misure: sono le ultime ricevute.',
 	'These warnings have changed since the world was read: the country page is up to date.':
-		'Questi avvisi sono cambiati da quando è stato letto il mondo: la pagina del Paese è aggiornata.',
+		'Questi avvisi sono cambiati dopo l’ultimo aggiornamento del quadro mondiale: la pagina del Paese è aggiornata.',
 	'This account already has another active plan.': 'Questo account ha già un altro piano attivo.',
 	'This account already used this code.': 'Questo account ha già usato questo codice.',
 	'This address is already another account’s.': 'Questo indirizzo è già di un altro account.',
@@ -2621,6 +2623,8 @@ export default {
 	'This page has no card to show yet. New automatic try in five minutes.':
 		'Questa pagina non ha ancora schede da mostrare. Nuovo tentativo automatico tra cinque minuti.',
 	'This page is not kept on this device.': 'Questa pagina non è salvata su questo dispositivo.',
+	'This page is not translated: here is the English text.':
+		'Questa pagina non è tradotta: ecco il testo in inglese.',
 	'This part of the page could not be loaded.': 'Non è stato possibile caricare questa parte della pagina.',
 	'This passkey is unknown to the site (deleted account?).':
 		'Questa passkey non è nota al sito (account eliminato?).',
@@ -2658,14 +2662,14 @@ export default {
 	'Tide at {lat}, {lon}': 'Marea a {lat}, {lon}',
 	'Tide computed by Vigie, not an official table; the coefficient is Vigie’s estimate, not the SHOM’s.':
 		'Marea calcolata da Vigie, non una tabella ufficiale; il coefficiente è una stima di Vigie, non quello dello SHOM.',
-	'Tide computed by Vigie, not for navigation.': 'Marea calcolata da Vigie, non per la navigazione.',
+	'Tide computed by Vigie.': 'Marea calcolata da Vigie.',
 	'Tide curve over two days': 'Curva di marea su due giorni',
 	'Tide drawn from the hours of the forecast: no high or low water worked out that day.':
 		'Marea ricavata dalle ore della previsione: nessuna alta o bassa marea calcolata quel giorno.',
 	'Tide gauge minus computed tide, a mean over 12 h: wind, pressure, level of the season. The computed tide knows none of them.':
 		'Mareografo meno marea calcolata, media su 12 h: vento, pressione, livello stagionale. La marea calcolata non ne tiene conto.',
-	'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones): not for navigation; in a bay, a harbour or an estuary it can be an hour or more off.':
-		'Marea di un modello mondiale al largo, coefficienti di Brest stimati da Vigie (non quelli dello SHOM): non per la navigazione; in una baia, un porto o un estuario può esserci uno scarto di un’ora o più.',
+	'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones); in a bay, a harbour or an estuary it can be an hour or more off.':
+		'Marea di un modello mondiale al largo, coefficienti di Brest stimati da Vigie (non quelli dello SHOM); in una baia, un porto o un estuario può esserci uno scarto di un’ora o più.',
 	Tides: 'Maree',
 	'Tides map': 'Mappa delle maree',
 	'Tides · computed by Vigie': 'Maree · calcolo Vigie',
@@ -2713,7 +2717,7 @@ export default {
 	'Total cycle': 'Ciclo totale',
 	'Total eclipse': 'Eclissi totale',
 	'Total eclipse here: the Sun will be fully hidden for {d}, from {t}.':
-		'Eclissi totale qui: il Sole sarà completamente nascosto per {d}, da {t}.',
+		'Eclissi totale qui: il Sole sarà completamente nascosto per {d}, a partire dalle {t}.',
 	'Total rain': 'Pioggia totale',
 	'Total sea': 'Mare totale',
 	'Totality begins': 'Inizio della totalità',
@@ -2725,6 +2729,7 @@ export default {
 	'Town or address…': 'Città o indirizzo…',
 	'Town or village': 'Città o paese',
 	'Trails that run with the wind (Météo-France)': 'Scie che seguono il vento (Météo-France)',
+	'Translated with an AI. Corrections are welcome.': 'Tradotto con un’IA. Le correzioni sono benvenute.',
 	Travel: 'Viaggi',
 	'Travel advice': 'Consigli di viaggio',
 	'Travel mode': 'Mezzo di spostamento',
@@ -2767,7 +2772,7 @@ export default {
 	'Under the same Moon, the water rises *a few centimetres* here and *more than ten metres* elsewhere.':
 		'Sotto la stessa Luna, l’acqua sale di *pochi centimetri* qui e di *oltre dieci metri* altrove.',
 	'Unfold the forecasts': 'Apri le previsioni',
-	Unfollow: 'Non seguire',
+	Unfollow: 'Non seguire più',
 	'Unit of the wind': 'Unità del vento',
 	'United Kingdom, United States, Canada, Australia, the Netherlands: travel advice':
 		'Regno Unito, Stati Uniti, Canada, Australia, Paesi Bassi: consigli di viaggio',
@@ -2827,15 +2832,12 @@ export default {
 		'Vigie non giudica questo luogo: i suoi giudizi riguardano gli spot di surf dell’Atlantico e della Manica. Ecco cosa dicono intorno.',
 	'Vigie does not read this buoy’s measurements yet: only its position is given, the swell above comes from the model.':
 		'Vigie non legge ancora le misure di questa boa: è indicata solo la posizione, l’onda lunga qui sopra viene dal modello.',
-	'Vigie does not replace official warnings': 'Vigie non sostituisce gli avvisi ufficiali',
-	'Vigie does not replace official warnings: follow the instructions of your authorities.':
-		'Vigie non sostituisce gli avvisi ufficiali: segui le istruzioni delle tue autorità.',
 	'Vigie estimate': 'Stima di Vigie',
 	'Vigie has no source of official warnings for this country.':
 		'Vigie non ha fonti di avvisi ufficiali per questo Paese.',
 	'Vigie is not answering': 'Vigie non risponde',
 	'Vigie reads no official warnings for {country}: ask the local weather service.':
-		'Vigie non legge avvisi ufficiali per {country}: consulta il servizio meteo locale.',
+		'{country}: qui Vigie non legge avvisi ufficiali, consulta il servizio meteo locale.',
 	'Vigie · test notification': 'Vigie · notifica di prova',
 	'Vigie · widget': 'Vigie · widget',
 	"Vigie's comparison on a common scale from 1 (normal precautions) to 4 (avoid all travel), not an official level. Only the advice for a whole country is compared.":
@@ -2843,7 +2845,7 @@ export default {
 	"Vigie's label": 'etichetta di Vigie',
 	'Vigie, a personal, non-commercial project: what it shows, its limits and where the data come from.':
 		'Vigie, progetto personale e non commerciale: cosa mostra, i suoi limiti e da dove vengono i dati.',
-	'Vigie’s rules, not for safety': 'Regole di Vigie, da non usare per la sicurezza',
+	'Vigie’s rules': 'Regole di Vigie',
 	'Violent showers': 'Rovesci violenti',
 	'Vivid colour: a great tide. Dull colour: a small one. Thick line: high water; the arrows show where it goes.':
 		'Colore vivo: grande marea. Colore spento: piccola marea. Linea spessa: l’alta marea; le frecce mostrano dove va.',
@@ -2852,9 +2854,10 @@ export default {
 	'WMO registry': 'Registro dell’OMM',
 	'Wait + boarding': 'Attesa e imbarco',
 	'Waiting for confirmation…': 'In attesa di conferma…',
+	'Warmer than normal': 'Più caldo della media',
 	Warning: 'Avviso',
 	Warnings: 'Avvisi',
-	'Warnings by country': 'Avvisi per paese',
+	'Warnings by country': 'Avvisi per Paese',
 	'Warnings from the last answer received, the source does not answer: {countries}.':
 		'Avvisi dall’ultima risposta ricevuta, la fonte non risponde: {countries}.',
 	'Warnings not read': 'Avvisi non disponibili',
@@ -2899,7 +2902,7 @@ export default {
 	"Weather by place is paused: the day's share of requests is used up. It comes back on its own.":
 		'Il meteo per luogo è in pausa: la quota giornaliera di richieste è esaurita. Tornerà da solo.',
 	'Weather charts': 'Grafici meteo',
-	'Weather not read': 'Meteo non letto',
+	'Weather not read': 'Meteo non disponibile',
 	'Weather now': 'Meteo di adesso',
 	'Weather of the towns': 'Meteo delle città',
 	'Weather of {name}': 'Meteo di {name}',
@@ -2915,7 +2918,7 @@ export default {
 	'Wet snow': 'Neve bagnata',
 	'What Vigie keeps about the people who have an account, why, and for how long.':
 		'Cosa conserva Vigie sulle persone che hanno un account, perché e per quanto tempo.',
-	'What can get in the way': 'Cosa può dare fastidio',
+	'What can get in the way': 'Cosa può creare problemi',
 	'What counts': 'Cosa conta',
 	"What five foreign ministries advise their citizens, country by country, in their own words. Read the ministry's page before you travel.":
 		'Cosa consigliano ai propri cittadini cinque ministeri degli Esteri, Paese per Paese, con le loro parole. Leggi la pagina del ministero prima di partire.',
@@ -3019,12 +3022,13 @@ export default {
 		'Il tuo account conserva già tutti i luoghi possibili: togline uno in La mia pagina.',
 	'Your account has been deleted, with everything attached to it.':
 		'Il tuo account è stato eliminato, con tutto ciò che vi era collegato.',
-	'Your account is made with your Google account.': 'Il tuo account è creato con il tuo account Google.',
-	'Your account is made.': 'Il tuo account è creato.',
+	'Your account is made with your Google account.':
+		'Il tuo account è stato creato con il tuo account Google.',
+	'Your account is made.': 'Il tuo account è stato creato.',
 	'Your code': 'Il tuo codice',
 	'Your code to sign in to Vigie: {code}': 'Il tuo codice per accedere a Vigie: {code}',
 	'Your data': 'I tuoi dati',
-	'Your home is saved.': 'La tua casa è salvata.',
+	'Your home is saved.': 'La posizione della tua casa è stata salvata.',
 	'Your name in Vigie': 'Il tuo nome in Vigie',
 	'Your page has no place yet. Add one, choose one in “Near me” or follow a zone from your account: it will appear here.':
 		'La tua pagina non ha ancora luoghi. Aggiungine uno, scegline uno in “Vicino a me” o segui una zona dal tuo account: comparirà qui.',
@@ -3101,9 +3105,9 @@ export default {
 	'below 2 km': 'sotto i 2 km',
 	'below {m}': 'sotto {m}',
 	best: 'migliore',
-	'best between {from} and {to}': 'soprattutto tra {from} e {to}',
+	'best between {from} and {to}': 'soprattutto tra le {from} e le {to}',
 	'best slot': 'fascia migliore',
-	'between {from} and {to}': 'tra {from} e {to}',
+	'between {from} and {to}': 'tra le {from} e le {to}',
 	big: 'grande',
 	boat: 'barca',
 	'bulletin maximum': 'massimo del bollettino',
@@ -3117,6 +3121,7 @@ export default {
 	'cannot be judged here': 'qui non si può giudicare',
 	cape: 'capo',
 	'chance of at least 1 mm (ensemble forecast)': 'probabilità di almeno 1 mm (previsione d’insieme)',
+	'chance of rain': 'probabilità di pioggia',
 	'chance {pct}%': 'probab. {pct}%',
 	'chance {v}': 'probab. {v}',
 	'class of the water, 2021 to 2024': 'classe dell’acqua, dal 2021 al 2024',
@@ -3140,7 +3145,7 @@ export default {
 	'data of {time}': 'dati delle {time}',
 	'data older than usual': 'dati più vecchi del solito',
 	day: 'giorno',
-	'decree of {date}': 'decreto del {date}',
+	'decree of {date}': 'decreto: {date}',
 	'delivery pending': 'invio in attesa',
 	'detections in 24 h within {km} km': 'rilevamenti in 24 h entro {km} km',
 	direction: 'direzione',
@@ -3179,6 +3184,7 @@ export default {
 	'follow this place: day after day, Vigie will set its forecast against the measure':
 		'segui questo luogo: Vigie confronterà, giorno dopo giorno, la sua previsione con la misura',
 	force: 'forza',
+	'force {n}': 'forza {n}',
 	forecast: 'previsto',
 	'forecast the day before': 'previsto il giorno prima',
 	'free, open code and data': 'gratis, codice e dati aperti',
@@ -3195,7 +3201,7 @@ export default {
 	'from the south-west': 'da sud-ovest',
 	'from the west': 'da ovest',
 	'from {dir}': 'da {dir}',
-	'from {from} to {to}': 'da {from} a {to}',
+	'from {from} to {to}': 'dalle {from} alle {to}',
 	'from {low} to {high}': 'tra {low} e {high}',
 	'from {lo}° to {hi}°': 'da {lo}° a {hi}°',
 	'from {point}': 'da {point}',
@@ -3250,8 +3256,8 @@ export default {
 	'iPhone / iPad (Safari): tap Share then “Add to Home Screen”.':
 		'iPhone / iPad (Safari): tocca Condividi e poi “Aggiungi alla schermata Home”.',
 	'if the sky is clear': 'se il cielo è sereno',
-	'in between': 'una via di mezzo',
-	'in season (GIP Littoral), not always today': 'in stagione (GIP Littoral), non sempre oggi',
+	'in between': 'intermedio',
+	'in season (GIP Littoral), not always today': 'in stagione (GIP Littoral), non necessariamente oggi',
 	'in the country, without a precise area': 'nel Paese, senza un’area precisa',
 	'in {d}': 'tra {d}',
 	'in {language}': 'in {language}',
@@ -3277,8 +3283,9 @@ export default {
 	'light air': 'bava di vento',
 	'light breeze': 'brezza leggera',
 	'light rain': 'pioggia debole',
-	'likely between now and {to}, for how long is uncertain': 'probabile tra adesso e {to}, durata incerta',
-	'likely between {from} and {to}, for how long is uncertain': 'probabile tra {from} e {to}, durata incerta',
+	'likely between now and {to}, for how long is uncertain': 'probabile tra adesso e le {to}, durata incerta',
+	'likely between {from} and {to}, for how long is uncertain':
+		'probabile tra le {from} e le {to}, durata incerta',
 	locality: 'località',
 	'locality of {commune}': 'località di {commune}',
 	long: 'lungo',
@@ -3301,12 +3308,12 @@ export default {
 	'swell_period.medium ¦ medium': 'medio',
 	'metres (m)': 'metri (m)',
 	'mid tide': 'mezza marea',
-	midnight: 'mezzanotte',
+	midnight: '24:00',
 	military: 'militare',
 	'mixed along route': 'misto lungo il percorso',
 	'mixed bottom': 'fondale misto',
 	'model forecast': 'previsione del modello',
-	'model of {date}': 'modello del {date}',
+	'model of {date}': 'modello: {date}',
 	'model snow, foot → top': 'neve del modello, base → cima',
 	'model stopped on {date}': 'modello fermo al {date}',
 	'model value': 'valore del modello',
@@ -3319,10 +3326,10 @@ export default {
 	morning: 'mattina',
 	'mostly cloudy sky': 'cielo molto nuvoloso',
 	'mud bottom': 'fondale fangoso',
-	'my position': 'alla mia posizione',
+	'my position': 'me',
 	'myPosition ¦ my position': 'la mia posizione',
 	'near gale': 'vento forte',
-	'near gale or more': 'quasi burrasca o più',
+	'near gale or more': 'forza 7 o più',
 	never: 'mai',
 	'new moon': 'luna nuova',
 	night: 'notte',
@@ -3339,7 +3346,7 @@ export default {
 	'no rating': 'nessun voto',
 	'no restriction': 'nessuna restrizione',
 	'no restriction for {types}': 'nessuna restrizione per {types}',
-	'no restriction read': 'nessuna restrizione letta',
+	'no restriction read': 'nessuna restrizione nei dati ricevuti',
 	'no sensor near': 'nessun sensore vicino',
 	'no sensor within {km} km': 'nessun sensore entro {km} km',
 	'no slot': 'nessuna fascia',
@@ -3352,6 +3359,7 @@ export default {
 	'no wave measure': 'nessuna misura delle onde',
 	nominal: 'normale',
 	none: 'nessuno',
+	'rainNone ¦ none': 'nessuna',
 	'row.hazardsNone ¦ none': 'nessuna',
 	'none since 1982': 'nessuna dal 1982',
 	normal: 'media',
@@ -3362,7 +3370,7 @@ export default {
 	'not counted': 'non contato',
 	'not known': 'sconosciuta',
 	'not known as open sea': 'mare aperto non confermato',
-	'not read': 'non letta',
+	'not read': 'non disponibile',
 	'not the open sea here, or not known': 'qui non è mare aperto, o non si sa',
 	'nothing in force': 'nulla in vigore',
 	now: 'adesso',
@@ -3430,11 +3438,12 @@ export default {
 	'quiet hours: kept, not sent': 'ore di silenzio: conservato, non inviato',
 	'radar forecast': 'previsione radar',
 	rain: 'pioggia',
-	'rain in the next half hour': 'pioggia in mezz’ora',
-	'rain in the next hour': 'pioggia nell’ora',
+	'rain in the next half hour': 'pioggia nella prossima mezz’ora',
+	'rain in the next hour': 'pioggia nella prossima ora',
 	'rain up to {mm} mm/h': 'pioggia fino a {mm} mm/h',
 	'rain {mm} mm within 3 h': 'pioggia {mm} mm entro 3 h',
 	'rain {v}': 'pioggia {v}',
+	raining: 'piove',
 	'range {m} m': 'escursione {m} m',
 	'range {r}': 'escursione {r}',
 	'range {v}': 'escursione {v}',
@@ -3447,8 +3456,8 @@ export default {
 	'record {value}': 'record {value}',
 	'record {value} ({year})': 'record {value} ({year})',
 	'record {value} in one day': 'record {value} in un giorno',
-	'record {value} in one day, on {date}': 'record {value} in un giorno, il {date}',
-	'record {value} on {date}': 'record {value} il {date}',
+	'record {value} in one day, on {date}': 'record {value} in un giorno ({date})',
+	'record {value} on {date}': 'record {value} ({date})',
 	red: 'rossa',
 	'red warning': 'allerta rossa',
 	right: 'giusta',
@@ -3459,6 +3468,7 @@ export default {
 	'river section {km} km away': 'tratto di corso d’acqua a {km} km',
 	'rock bottom': 'fondale roccioso',
 	'sand bottom': 'fondale di sabbia',
+	'seen by the radar': 'visto dal radar',
 	'send another code': 'invia un altro codice',
 	'sending failed': 'invio non riuscito',
 	sent: 'inviato',
@@ -3471,11 +3481,12 @@ export default {
 	'slide or tap': 'scorri o tocca',
 	slipway: 'scivolo di alaggio',
 	slot: 'fascia',
-	'coefficient.small ¦ small': 'piccolo',
+	'coefficient.small ¦ small': 'basso',
 	small: 'piccola',
 	'small tides': 'piccole maree',
 	'snow at the top {depth}': 'neve in vetta {depth}',
 	'snow {depth}': 'neve {depth}',
+	snowing: 'nevica',
 	'some of the warnings could not be read': 'non è stato possibile leggere alcuni avvisi',
 	'some of the water types could not be read': 'non è stato possibile leggere alcuni tipi di acqua',
 	southern: 'sud',
@@ -3485,9 +3496,10 @@ export default {
 	'storm (NOAA)': 'tempesta (NOAA)',
 	'gust_force.strong ¦ strong': 'forti',
 	strong: 'forte',
+	'wind_force.strong ¦ strong': 'forza 6',
 	'strong breeze': 'vento fresco',
 	'strong gale': 'burrasca forte',
-	'strong or more': 'forte o più',
+	'strong or more': 'forza 6 o più',
 	'strongest from {from} to {to} (low water at {low})':
 		'più forti dalle {from} alle {to} (bassa marea alle {low})',
 	'strongest now, until {to} (low water at {low})':
@@ -3564,7 +3576,6 @@ export default {
 	'too small': 'troppo piccola',
 	'too strong': 'troppo forte',
 	trade: 'commercio',
-	unavailable: 'non disponibile',
 	'unavailable for {types}': 'non disponibile per {types}',
 	'under 10 km/h: 2; offshore (from the land side, within 45 degrees) under 35 km/h: 2; cross-shore under 20 km/h: 1; anything else: 0':
 		'sotto 10 km/h: 2; da terra (entro 45°) sotto 35 km/h: 2; parallelo alla costa sotto 20 km/h: 1; altrimenti: 0',
@@ -3574,7 +3585,7 @@ export default {
 	'under a quarter of the points': 'meno di un quarto dei punti',
 	unknown: 'sconosciuto',
 	'until tomorrow {time}': 'fino a domani alle {time}',
-	'until {date}, {time}': 'fino al {date}, {time}',
+	'until {date}, {time}': 'fino a {date}, {time}',
 	'until {d}around {t}': 'fin verso le {t} {d}',
 	'until {d}{t}': 'fino alle {t} {d}',
 	'until {time}': 'fino alle {time}',
@@ -3617,7 +3628,7 @@ export default {
 	yesterday: 'ieri',
 	you: 'tu',
 	'you@example.org': 'tu@example.org',
-	'your place': 'al tuo luogo',
+	'your place': 'questo luogo',
 	'yourPlace ¦ your place': 'il tuo luogo',
 	'{activity}: good {day} from {from} to {to} · {place}':
 		'{activity}: buone condizioni {day} dalle {from} alle {to} · {place}',
@@ -3649,10 +3660,11 @@ export default {
 	'{count} sufficient': '{count} sufficienti',
 	'{day}, {hour} Paris time': '{day} alle {hour}, ora di Parigi',
 	'{day}: coefficient {value}, {phase}': '{day}: coefficiente {value}, {phase}',
+	'{deg}° at most': 'massimo {deg}°',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} min (indicativo)',
 	'{d} ago': '{d} fa',
 	'{from} to {to}': 'tra {from} e {to}',
-	'{hours} h in a row, in daylight.': '{hours} h di fila, con la luce.',
+	'{hours} h in a row, in daylight.': '{hours} h di fila, di giorno.',
 	'{hours} hours': '{hours} ore',
 	'{hours}, a {pct}% chance if the sky is clear (clouds not known).':
 		'{hours}, {pct}% di probabilità se il cielo è sereno (nuvole non note).',
@@ -3731,7 +3743,7 @@ export default {
 	'{n} spots': '{n} spot',
 	'{n} warning(s) in force': '{n} [avviso|avvisi] in vigore',
 	'{n} warning(s) in {country} without a precise area, impossible to match to a point.':
-		'{n} [avviso|avvisi] in {country} senza un’area precisa, impossibile collegarli a un punto.',
+		'{country}: {n} [avviso senza un’area precisa, non collegabile|avvisi senza un’area precisa, non collegabili] a un punto.',
 	'{n} warning(s) on this area': '{n} [avviso|avvisi] in quest’area',
 	'{n} warning(s) without area': '{n} [avviso|avvisi] senza area',
 	'{n} with no level': '{n} senza livello',

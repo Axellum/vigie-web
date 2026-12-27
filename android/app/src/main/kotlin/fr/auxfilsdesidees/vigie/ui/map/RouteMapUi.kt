@@ -667,8 +667,7 @@ internal fun RouteBottomSummary(
       }
     }
 
-    // Mandatory Vigie calculated-forecast disclaimer (always visible) + collapsible source credits
-    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp, lineHeight = 14.sp)
+    // Collapsible source credits
     val weatherCredit = route.weather?.attribution?.takeIf { it.isNotBlank() } ?: "Météo-France / Open-Meteo"
     Text(
       text = "${stringResource(R.string.route_credits_toggle)} ${if (showCredits) "▾" else "▸"}",
@@ -844,7 +843,6 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
     weather?.warnings?.map { it.inAppLanguage() }?.forEach { w ->
       WarningLine(warningWords(w), w.level, 12.5f)
     }
-    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp)
   }
 }
 

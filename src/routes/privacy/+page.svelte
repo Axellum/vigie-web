@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Seo from '#lib/components/Seo.svelte';
-	import { translator } from '#lib/i18n.js';
+	import { isTranslated, translator } from '#lib/i18n.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
@@ -11,8 +11,9 @@
 
 <Seo title={tr('privacy.title')} description={tr('privacy.description')} />
 
-<div class="page prose">
-	<h1>{tr('privacy.title')}</h1>
+<div class="page prose" lang={isTranslated(lang) ? 'en' : lang}>
+	<h1 {lang}>{tr('privacy.title')}</h1>
+	{#if isTranslated(lang)}<p class="note" {lang}>{tr('langs.englishPage')}</p>{/if}
 	{#if lang === 'fr'}
 		<p>
 			Sans compte, Vigie ne garde rien sur vous (voir <a href="/about">À propos</a>), sauf si vous demandez
@@ -307,12 +308,13 @@
 		<p>
 			Deux cookies, tous deux nécessaires&nbsp;: <code>vigie-session</code> (votre connexion, 30 jours,
 			illisible par les scripts de la page) et <code>vigie-lang</code> (la langue choisie, un an). Le thème
-			clair ou sombre est gardé dans votre navigateur, pas sur le site, comme les lieux suivis sans compte sur
-			la page « Autour de moi »&nbsp;: ils ne sont pas envoyés au site (sauf si vous demandez, sur « Mes lieux
-			», à les ajouter à votre compte), et effacer les données du site dans le navigateur les efface. Pour un
-			lieu que vous suivez, le navigateur, ou l'appli, garde aussi, une dizaine de jours, la température
-			annoncée pour le lendemain (à environ 5 km près), pour la comparer à la mesure&nbsp;: elle n'est pas
-			envoyée au site non plus. Pendant une connexion avec Google, un troisième cookie,
+			clair ou sombre et le style de l'accueil sont gardés dans votre navigateur, pas sur le site, comme les
+			lieux suivis sans compte sur la page « Autour de moi »&nbsp;: ils ne sont pas envoyés au site (sauf si
+			vous demandez, sur « Mes lieux », à les ajouter à votre compte), et effacer les données du site dans le
+			navigateur les efface. Pour un lieu que vous suivez, le navigateur, ou l'appli, garde aussi, une dizaine
+			de jours, la température annoncée pour le lendemain (à environ 5 km près), pour la comparer à la
+			mesure&nbsp;: elle n'est pas envoyée au site non plus. Pendant une connexion avec Google, un troisième
+			cookie,
 			<code>vigie-google</code>, garde 10 minutes de quoi vérifier le retour de Google&nbsp;; il est effacé au
 			retour. Sur un écran que vous reliez à votre page, un quatrième, <code>vigie-tv-pair</code>, garde 15
 			minutes au plus de quoi reconnaître le code affiché.
@@ -614,12 +616,13 @@
 		<h2>Cookies</h2>
 		<p>
 			Two cookies, both needed: <code>vigie-session</code> (your sign-in, 30 days, not readable by the page's
-			scripts) and <code>vigie-lang</code> (the language you chose, one year). The light or dark theme is kept
-			in your browser, not on the site, and so are the places you follow without an account on the "Near me"
-			page: they are not sent to the site (unless you ask, on "My places", to add them to your account), and
-			clearing the site's data in the browser clears them. For a place you follow, the browser, or the app,
-			also keeps, for some ten days, the temperature announced for the next day (to about 5 km), to set it
-			against the measure: it is not sent to the site either. During a sign-in with Google, a third cookie,
+			scripts) and <code>vigie-lang</code> (the language you chose, one year). The light or dark theme and the
+			style of the home page are kept in your browser, not on the site, and so are the places you follow
+			without an account on the "Near me" page: they are not sent to the site (unless you ask, on "My places",
+			to add them to your account), and clearing the site's data in the browser clears them. For a place you
+			follow, the browser, or the app, also keeps, for some ten days, the temperature announced for the next
+			day (to about 5 km), to set it against the measure: it is not sent to the site either. During a sign-in
+			with Google, a third cookie,
 			<code>vigie-google</code>, keeps for 10 minutes what checks Google's answer; it is erased on the way
 			back. On a screen you pair with your page, a fourth, <code>vigie-tv-pair</code>, keeps for 15 minutes at
 			most what recognises the code shown.

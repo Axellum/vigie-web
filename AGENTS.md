@@ -38,8 +38,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    the avalanche bulletins of the Alps, and the base map (shown 5 seconds, then folded behind its "i"). An official
    warning keeps its source with it; the map's window lists the credits of what it shows; a television screen and a
    widget, which cannot follow a link, keep theirs. A new source is added to `/sources` in the same pull request, after
-   reading where its licence wants the credit. The date of the data stays beside them. The warning that Vigie does
-   not replace official warnings stays visible on every page, once.
+   reading where its licence wants the credit. The date of the data stays beside them. What Vigie's
+   forecasts are not for (they replace no official warning, no navigation) is said once, in the box of
+   `/about#conditions`, linked from the foot of every page and the bar of the map: no reminder of it elsewhere. A
+   sentence a source asks for, and advice for a danger at hand (avalanche, eclipse, bathing), stay where they are.
 4. **Sober by design.** The site reads the API only from its server, through the cache of
    `src/lib/server/vigie.ts` (one request per key in flight, a TTL per kind of data). Public pages and
    `/data/*` answers carry `Cache-Control` so that a proxy can serve them. The number of requests to the

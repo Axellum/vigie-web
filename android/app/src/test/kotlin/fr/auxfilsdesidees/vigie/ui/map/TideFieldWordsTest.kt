@@ -45,11 +45,10 @@ class TideFieldWordsTest {
   fun back() = LangRes.french()
 
   @Test
-  fun `the page ends with what the grid is computed with, or none, and that it is not for navigation`() {
-    assertEquals("Modèle FES2022 (AVISO), pas pour la navigation.", TideFieldWords.tail("FES2022b", fr.text, fr.textWith))
-    assertEquals("FES2022 (AVISO) model, not for navigation.", TideFieldWords.tail("FES2022b", en.text, en.textWith))
-    assertEquals("Pas pour la navigation.", TideFieldWords.tail(null, fr.text, fr.textWith))
-    assertEquals("Not for navigation.", TideFieldWords.tail(null, en.text, en.textWith))
+  fun `the page ends with what the grid is computed with, or nothing`() {
+    assertEquals("Modèle FES2022 (AVISO).", TideFieldWords.tail("FES2022b", fr.textWith))
+    assertEquals("FES2022 (AVISO) model.", TideFieldWords.tail("FES2022b", en.textWith))
+    assertNull(TideFieldWords.tail(null, fr.textWith))
     // No model written in the words themselves.
     for (map in listOf(strings("values"), strings("values-en"))) for ((name, words) in map) {
       if (name.startsWith("map_tides") || name.startsWith("map_credits_tides")) assertFalse(name, "EOT20" in words || "FES2022" in words)

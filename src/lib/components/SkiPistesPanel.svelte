@@ -5,6 +5,7 @@
 	import { CARDINALS } from '#lib/langRules.js';
 	import {
 		decodeHorizonB64,
+		difficultyBadge,
 		difficultyColor,
 		scoreColor,
 		SKI_HOURS,
@@ -101,6 +102,31 @@
 		const key = `ski.pistes.difficulty.${d ?? 'unknown'}` as Key;
 		return tr(key);
 	}
+	/** How many runs of each colour of the signs of the slopes, from the easiest. */
+	const legend = $derived.by(() => {
+		const byColor = new Map<string, { label: string; color: string; n: number }>();
+		for (const d of [
+			'novice',
+			'easy',
+			'intermediate',
+			'advanced',
+			'expert',
+			'freeride',
+			'extreme',
+			null
+		] as const) {
+			const n = area.pistes.filter((p) => p.difficulty === d).length;
+			if (!n) continue;
+			const color = difficultyColor(d);
+			const known = byColor.get(color);
+			if (known) known.n += n;
+			else byColor.set(color, { label: diffLabel(d), color, n });
+		}
+		return [...byColor.values()];
+	});
+	/** The colour of a run drawn on the card: a black one takes that of the text, which shows on a dark card too. */
+	const inkOf = (d: SkiDifficulty | null) =>
+		d === 'advanced' || d === 'expert' ? 'currentColor' : difficultyColor(d);
 	function exposureLabel(exp: SkiExposureClass): string {
 		return tr(`ski.pistes.exposure.${exp}` as Key);
 	}
@@ -121,8 +147,8 @@
 		const pts = selectedEval?.piste.profile ?? [];
 		if (pts.length < 2) return null;
 		const w = 280;
-		const h = 76;
-		const pad = 6;
+		const h = 60;
+		const pad = 2;
 		const maxD = Math.max(1, pts[pts.length - 1][0]);
 		const eles = pts.map((p) => p[1]);
 		const minE = Math.min(...eles);
@@ -134,7 +160,7 @@
 			return `${x.toFixed(1)},${y.toFixed(1)}`;
 		});
 		const areaPath = `M${pad},${h - pad} L${coords.join(' L')} L${w - pad},${h - pad} Z`;
-		return { w, h, line: coords.join(' '), areaPath, minE: Math.round(minE), maxE: Math.round(maxE) };
+		return { w, h, line: coords.join(' '), areaPath };
 	});
 
 	const horizonSvg = $derived.by(() => {
@@ -205,345 +231,384 @@
 		</div>
 	</header>
 
-	{#if days.length > 1}
-		<div class="day-row" role="group" aria-label={tr('ski.pistes.dayLabel')}>
-			{#each days as d, i (d.date)}
-				<button
-					type="button"
-					class="pill-btn"
-					class:active={i === selectedDayIdx}
-					onclick={() => onselectday(i)}
-				>
-					{calendarDay(lang, d.date)}
-				</button>
-			{/each}
-		</div>
-	{/if}
-
-	<section class="controls-box">
-		<label class="slider-row">
-			<span class="small strong"
-				>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour}&nbsp;h</strong></span
-			>
-			<input
-				type="range"
-				min="9"
-				max="17"
-				step="1"
-				value={selectedHour}
-				data-testid="ski-hour-slider"
-				oninput={(e) => onselecthour(Number((e.currentTarget as HTMLInputElement).value))}
-			/>
-		</label>
-
-		<div class="control-grid">
-			<label class="field">
-				<span class="muted small">{tr('ski.pistes.colorMode')}</span>
-				<select
-					data-testid="ski-color-mode"
-					value={colorMode}
-					onchange={(e) => oncolormode((e.currentTarget as HTMLSelectElement).value as SkiColorMode)}
-				>
-					<option value="score">{tr('ski.pistes.mode.score')}</option>
-					<option value="snow">{tr('ski.pistes.mode.snow')}</option>
-					<option value="sun">{tr('ski.pistes.mode.sun')}</option>
-					<option value="aspect">{tr('ski.pistes.mode.aspect')}</option>
-					<option value="difficulty">{tr('ski.pistes.mode.difficulty')}</option>
-				</select>
-			</label>
-			<label class="field">
-				<span class="muted small">{tr('ski.pistes.level')}</span>
-				<select
-					data-testid="ski-level-select"
-					value={skierLevel}
-					onchange={(e) => onlevel((e.currentTarget as HTMLSelectElement).value as SkierLevel)}
-				>
-					<option value="beginner">{tr('ski.pistes.level.beginner')}</option>
-					<option value="intermediate">{tr('ski.pistes.level.intermediate')}</option>
-					<option value="advanced">{tr('ski.pistes.level.advanced')}</option>
-					<option value="expert">{tr('ski.pistes.level.expert')}</option>
-				</select>
-			</label>
-		</div>
-
-		<label class="slider-row compact">
-			<span class="muted small">{tr('ski.pistes.waitMin')} · <span class="data">{waitMin} min</span></span>
-			<input
-				type="range"
-				min="0"
-				max="20"
-				step="1"
-				value={waitMin}
-				data-testid="ski-wait-slider"
-				oninput={(e) => onwait(Number((e.currentTarget as HTMLInputElement).value))}
-			/>
-		</label>
-	</section>
-
-	{#if !hasWeather}
-		<p class="muted small note-banner">{tr('ski.pistes.noWeather')}</p>
-	{/if}
-
 	{#if selectedEval}
+		{@const piste = selectedEval.piste}
 		<section class="inspector" data-testid="ski-piste-inspector">
 			<div class="inspector-head">
-				<button type="button" class="link-btn" onclick={() => onselectpiste(null)}>
-					← {tr('ski.pistes.backToList')}
-				</button>
-				<span class="diff-badge" style:background={difficultyColor(selectedEval.piste.difficulty)}>
-					{diffLabel(selectedEval.piste.difficulty)}
+				<h3>{pisteTitle(selectedEval)}</h3>
+				<span
+					class="diff-badge"
+					style:background={difficultyBadge(piste.difficulty).back}
+					style:color={difficultyBadge(piste.difficulty).ink}
+				>
+					{diffLabel(piste.difficulty)}
 				</span>
 			</div>
 
-			<h3>{pisteTitle(selectedEval)}</h3>
-			<p class="muted small">{tr('ski.pistes.statusUnknown')}</p>
-
-			<div class="stats-grid data">
-				<div>
-					<span class="muted small">{tr('ski.pistes.drop')}</span>
-					<strong>{Math.round(selectedEval.piste.dropM)} m</strong>
-					<span class="muted tiny"
-						>{Math.round(selectedEval.piste.botM)}–{Math.round(selectedEval.piste.topM)} m</span
+			<figure class="profile" data-testid="ski-piste-profile">
+				<figcaption class="ends data">
+					<span
+						><span class="muted tiny">{tr('ski.pistes.top')}</span>
+						<strong>{number(lang, piste.topM, 0)}&nbsp;m</strong></span
 					>
-				</div>
-				<div>
-					<span class="muted small">{tr('ski.pistes.length')}</span>
-					<strong>{number(lang, selectedEval.piste.length3dM / 1000, 1)} km</strong>
-					<span class="muted tiny"
-						>{tr('ski.pistes.slope')}
-						{number(lang, selectedEval.piste.avgSlopeDeg, 0)}° / {number(
-							lang,
-							selectedEval.piste.maxSlopeDeg,
-							0
-						)}°</span
+					<span
+						><span class="muted tiny">{tr('ski.pistes.bottom')}</span>
+						<strong>{number(lang, piste.botM, 0)}&nbsp;m</strong></span
 					>
-				</div>
-				<div>
-					<span class="muted small">{tr('ski.pistes.exposure')}</span>
-					<strong>{exposureLabel(selectedEval.piste.exposureClass)}</strong>
-					<span class="muted tiny">{selectedEval.piste.exposureCardinal}</span>
-				</div>
-			</div>
-
-			<div class="ranges-row small">
-				<p>
-					<strong>{tr('ski.pistes.bestHours')}{tr('sep.colon')}</strong>
-					<span class="best-text">{formatRanges(selectedEval.bestHours)}</span>
-				</p>
-				<p>
-					<strong>{tr('ski.pistes.avoidHours')}{tr('sep.colon')}</strong>
-					<span class="avoid-text">{formatRanges(selectedEval.avoidHours)}</span>
-				</p>
-			</div>
-
-			<div class="hour-bars" role="group" aria-label={tr('ski.pistes.hourLabel')}>
-				{#each SKI_HOURS as h (h)}
-					{@const hs = selectedEval.hours.find((x) => x.hour === h)}
-					{@const sc = hs?.score ?? null}
-					<button
-						type="button"
-						class="hour-bar-btn"
-						class:active={h === selectedHour}
-						onclick={() => onselecthour(h)}
-						aria-label={sc !== null ? `${h}\u00a0h: ${sc}` : `${h}\u00a0h`}
-					>
-						<span class="bar-track">
-							<span
-								class="bar-fill"
-								style:height="{sc !== null ? Math.max(8, sc) : 10}%"
-								style:background={scoreColor(sc)}
-							></span>
-						</span>
-						<span class="bar-score data">{sc ?? ''}</span>
-						<span class="bar-hour data">{lang === 'fr' ? clockOf(lang, h) : `${h}h`}</span>
-					</button>
-				{/each}
-			</div>
-
-			{#if selectedHourScore && selectedHourScore.score !== null}
-				<div class="conditions-box small">
-					<p class="strong">{snowLabel(selectedHourScore.snowState)}</p>
-					<p class="muted">
-						{#if selectedHourScore.tempMidC !== null}
-							{tr('ski.pistes.tempMid')}{tr('sep.colon')}
-							<strong class="data">{number(lang, selectedHourScore.tempMidC, 0)} °C</strong> ·
-						{/if}
-						{#if selectedHourScore.iso0M !== null}
-							{tr('ski.pistes.iso0')}{tr('sep.colon')} <span class="data">{selectedHourScore.iso0M} m</span>
-							{#if selectedHourScore.isoSource === 'estimated'}({tr('ski.pistes.isoEstimated')}){/if}
-						{/if}
-					</p>
-					<p class="muted">
-						{#if selectedHourScore.sunFrac !== null}
-							{tr('ski.pistes.sun')}{tr('sep.colon')}
-							<span class="data">{Math.round(selectedHourScore.sunFrac * 100)} %</span> ·
-						{/if}
-						{#if selectedHourScore.effWindKmh !== null}
-							{tr('ski.pistes.wind')}{tr('sep.colon')}
-							<span class="data">{number(lang, selectedHourScore.effWindKmh, 0)} km/h</span>
-							{#if selectedHourScore.windSx !== null}
-								({selectedHourScore.windSx >= 3
-									? tr('ski.pistes.windSxSheltered')
-									: selectedHourScore.windSx <= -3
-										? tr('ski.pistes.windSxExposed')
-										: '±'})
-							{/if}
-						{/if}
-					</p>
-				</div>
-			{/if}
-
-			<div class="cycle-box small">
-				<p class="strong">{tr('ski.pistes.cycle')}</p>
-				<p class="data">
-					{tr('ski.pistes.descent')}{tr('sep.colon')}
-					{number(lang, selectedEval.cycle.descentMin, 1)} min ({number(lang, selectedEval.cycle.speedKmh, 0)} km/h)
-				</p>
-				{#if selectedEval.cycle.ascentMin !== null && selectedEval.cycle.totalMin !== null}
-					<p class="data">
-						{tr('ski.pistes.ascent')}{tr('sep.colon')}
-						{number(lang, selectedEval.cycle.ascentMin, 1)} min ({selectedEval.cycle.liftName
-							? `${selectedEval.cycle.liftName}, `
-							: ''}{selectedEval.cycle.ascentSource === 'osm_tag'
-							? tr('ski.pistes.ascentOsm')
-							: tr('ski.pistes.ascentEst')})
-					</p>
-					<p class="data">
-						{tr('ski.pistes.wait')}{tr('sep.colon')}
-						{number(lang, selectedEval.cycle.waitMin + selectedEval.cycle.boardMin, 1)} min
-					</p>
-					<p class="cycle-total data">
-						<strong
-							>{tr('ski.pistes.totalCycle')}{tr('sep.colon')}
-							{number(lang, selectedEval.cycle.totalMin, 1)} min</strong
-						>
-						{#if selectedEval.cycle.runsPerHour !== null}
-							· {tr('ski.pistes.runsPerHour', { n: number(lang, selectedEval.cycle.runsPerHour, 1) })}
-						{/if}
-					</p>
-				{:else}
-					<p class="muted">{tr('ski.pistes.noLiftMatch')}</p>
-				{/if}
-			</div>
-
-			{#if profileSvg}
-				<figure class="mini-chart">
-					<figcaption class="muted tiny">
-						{tr('ski.pistes.profileTitle')} ({profileSvg.minE}–{profileSvg.maxE} m)
-					</figcaption>
+				</figcaption>
+				{#if profileSvg}
 					<svg
 						viewBox="0 0 {profileSvg.w} {profileSvg.h}"
+						preserveAspectRatio="none"
 						role="img"
 						aria-label={tr('ski.pistes.profileTitle')}
 					>
-						<path d={profileSvg.areaPath} class="chart-fill" />
-						<polyline points={profileSvg.line} class="chart-line" />
+						<path d={profileSvg.areaPath} fill={inkOf(piste.difficulty)} opacity="0.14" />
+						<polyline
+							points={profileSvg.line}
+							class="chart-line"
+							vector-effect="non-scaling-stroke"
+							stroke={inkOf(piste.difficulty)}
+						/>
 					</svg>
-				</figure>
-			{/if}
+				{/if}
+			</figure>
 
-			{#if horizonSvg}
-				<figure class="mini-chart">
-					<figcaption class="muted tiny">{tr('ski.pistes.horizonTitle')}</figcaption>
-					<svg
-						viewBox="0 0 {horizonSvg.w} {horizonSvg.h}"
-						role="img"
-						aria-label={tr('ski.pistes.horizonTitle')}
+			<div class="stats-grid data">
+				<div>
+					<span class="muted tiny">{tr('ski.pistes.drop')}</span>
+					<strong>{number(lang, piste.dropM, 0)}&nbsp;m</strong>
+				</div>
+				<div>
+					<span class="muted tiny">{tr('ski.pistes.length')}</span>
+					<strong>
+						{piste.length3dM < 1000
+							? `${number(lang, piste.length3dM, 0)}\u00a0m`
+							: `${number(lang, piste.length3dM / 1000, 1)}\u00a0km`}
+					</strong>
+				</div>
+				<div>
+					<span class="muted tiny">{tr('ski.pistes.slope')}</span>
+					<strong>{number(lang, piste.avgSlopeDeg, 0)}°</strong>
+					<span class="muted tiny"
+						>{tr('ski.pistes.slopeMax', { deg: number(lang, piste.maxSlopeDeg, 0) })}</span
 					>
-						<path d={horizonSvg.areaPath} class="hz-fill" />
-						{#if horizonSvg.sunPt}
-							<circle
-								cx={horizonSvg.sunPt.x}
-								cy={horizonSvg.sunPt.y}
-								r="5"
-								class={horizonSvg.sunPt.lit ? 'sun-lit' : 'sun-shaded'}
-							/>
-						{/if}
-						<text x={horizonSvg.padL} y={horizonSvg.h - 3} class="axis-lbl">N</text>
-						<text
-							x={horizonSvg.padL + horizonSvg.plotW * 0.25}
-							y={horizonSvg.h - 3}
-							text-anchor="middle"
-							class="axis-lbl">E</text
-						>
-						<text
-							x={horizonSvg.padL + horizonSvg.plotW * 0.5}
-							y={horizonSvg.h - 3}
-							text-anchor="middle"
-							class="axis-lbl">S</text
-						>
-						<text
-							x={horizonSvg.padL + horizonSvg.plotW * 0.75}
-							y={horizonSvg.h - 3}
-							text-anchor="middle"
-							class="axis-lbl">{CARDINALS[lang][3]}</text
-						>
-						<text
-							x={horizonSvg.padL + horizonSvg.plotW}
-							y={horizonSvg.h - 3}
-							text-anchor="end"
-							class="axis-lbl">N</text
-						>
-					</svg>
-				</figure>
-			{/if}
+				</div>
+			</div>
+			<button type="button" class="link-btn" onclick={() => onselectpiste(null)}>
+				← {tr('ski.pistes.backToList')}
+			</button>
 		</section>
 	{:else}
-		<section class="summary-section">
-			{#if hasWeather}
-				<p class="muted small data">
-					{tr('ski.pistes.tierCount', {
-						best: summary.best,
-						caution: summary.caution,
-						avoid: summary.avoid
-					})}
-				</p>
+		<!-- The runs drawn in another colour than that of their signs: this key would lie. -->
+		{#if colorMode === 'difficulty'}
+			<ul class="legend small" aria-label={tr('ski.pistes.mode.difficulty')}>
+				{#each legend as { label, color, n } (label)}
+					<li>
+						<span class="dot" style:background={color}></span>{label} <span class="muted data">{n}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<p class="small hint">{tr('ski.pistes.selectHint')}</p>
+	{/if}
+	<!-- Never in the folded part: nothing here says that a run is open. -->
+	<p class="muted tiny unknown" data-testid="ski-pistes-open-unknown">{tr('ski.pistes.statusUnknown')}</p>
 
-				{#if summary.topBest.length > 0}
-					<div class="pick-group">
-						<p class="small strong best-text">{tr('ski.pistes.bestNow', { h: selectedHour })}</p>
-						{#each summary.topBest as item (item.ev.piste.id)}
-							<button
-								type="button"
-								class="pick-row"
-								data-testid="ski-piste-pick"
-								onclick={() => onselectpiste(item.ev.piste.id)}
-							>
-								<span class="dot" style:background={difficultyColor(item.ev.piste.difficulty)}></span>
-								<span class="pick-name">{pisteTitle(item.ev)}</span>
-								<span class="pick-meta muted tiny">{exposureLabel(item.ev.piste.exposureClass)}</span>
-								<span class="score-pill" style:background={scoreColor(item.score)}>{item.score}</span>
-							</button>
-						{/each}
-					</div>
-				{/if}
-
-				{#if summary.topAvoid.length > 0}
-					<div class="pick-group">
-						<p class="small strong avoid-text">{tr('ski.pistes.avoidNow', { h: selectedHour })}</p>
-						{#each summary.topAvoid as item (item.ev.piste.id)}
-							<button
-								type="button"
-								class="pick-row"
-								data-testid="ski-piste-pick"
-								onclick={() => onselectpiste(item.ev.piste.id)}
-							>
-								<span class="dot" style:background={difficultyColor(item.ev.piste.difficulty)}></span>
-								<span class="pick-name">{pisteTitle(item.ev)}</span>
-								<span class="pick-meta muted tiny">{exposureLabel(item.ev.piste.exposureClass)}</span>
-								<span class="score-pill" style:background={scoreColor(item.score)}>{item.score}</span>
-							</button>
-						{/each}
-					</div>
-				{/if}
+	<details class="more" data-testid="ski-pistes-more">
+		<summary class="small">{tr('ski.pistes.more')}</summary>
+		<div class="more-body">
+			{#if days.length > 1}
+				<div class="day-row" role="group" aria-label={tr('ski.pistes.dayLabel')}>
+					{#each days as d, i (d.date)}
+						<button
+							type="button"
+							class="pill-btn"
+							class:active={i === selectedDayIdx}
+							onclick={() => onselectday(i)}
+						>
+							{calendarDay(lang, d.date)}
+						</button>
+					{/each}
+				</div>
 			{/if}
 
-			<p class="muted small">{tr('ski.pistes.selectHint')}</p>
-		</section>
-	{/if}
+			<section class="controls-box">
+				<label class="slider-row">
+					<span class="small strong"
+						>{tr('ski.pistes.hourLabel')} · <strong class="data">{selectedHour}&nbsp;h</strong></span
+					>
+					<input
+						type="range"
+						min="9"
+						max="17"
+						step="1"
+						value={selectedHour}
+						data-testid="ski-hour-slider"
+						oninput={(e) => onselecthour(Number((e.currentTarget as HTMLInputElement).value))}
+					/>
+				</label>
+
+				<div class="control-grid">
+					<label class="field">
+						<span class="muted small">{tr('ski.pistes.colorMode')}</span>
+						<select
+							data-testid="ski-color-mode"
+							value={colorMode}
+							onchange={(e) => oncolormode((e.currentTarget as HTMLSelectElement).value as SkiColorMode)}
+						>
+							<option value="score">{tr('ski.pistes.mode.score')}</option>
+							<option value="snow">{tr('ski.pistes.mode.snow')}</option>
+							<option value="sun">{tr('ski.pistes.mode.sun')}</option>
+							<option value="aspect">{tr('ski.pistes.mode.aspect')}</option>
+							<option value="difficulty">{tr('ski.pistes.mode.difficulty')}</option>
+						</select>
+					</label>
+					<label class="field">
+						<span class="muted small">{tr('ski.pistes.level')}</span>
+						<select
+							data-testid="ski-level-select"
+							value={skierLevel}
+							onchange={(e) => onlevel((e.currentTarget as HTMLSelectElement).value as SkierLevel)}
+						>
+							<option value="beginner">{tr('ski.pistes.level.beginner')}</option>
+							<option value="intermediate">{tr('ski.pistes.level.intermediate')}</option>
+							<option value="advanced">{tr('ski.pistes.level.advanced')}</option>
+							<option value="expert">{tr('ski.pistes.level.expert')}</option>
+						</select>
+					</label>
+				</div>
+
+				<label class="slider-row compact">
+					<span class="muted small">{tr('ski.pistes.waitMin')} · <span class="data">{waitMin} min</span></span
+					>
+					<input
+						type="range"
+						min="0"
+						max="20"
+						step="1"
+						value={waitMin}
+						data-testid="ski-wait-slider"
+						oninput={(e) => onwait(Number((e.currentTarget as HTMLInputElement).value))}
+					/>
+				</label>
+			</section>
+
+			{#if !hasWeather}
+				<p class="muted small note-banner">{tr('ski.pistes.noWeather')}</p>
+			{/if}
+
+			{#if selectedEval}
+				<p class="small muted">
+					{tr('ski.pistes.exposure')}{tr('sep.colon')}
+					{exposureLabel(selectedEval.piste.exposureClass)}
+				</p>
+				<div class="ranges-row small">
+					<p>
+						<strong>{tr('ski.pistes.bestHours')}{tr('sep.colon')}</strong>
+						<span class="best-text">{formatRanges(selectedEval.bestHours)}</span>
+					</p>
+					<p>
+						<strong>{tr('ski.pistes.avoidHours')}{tr('sep.colon')}</strong>
+						<span class="avoid-text">{formatRanges(selectedEval.avoidHours)}</span>
+					</p>
+				</div>
+
+				<div class="hour-bars" role="group" aria-label={tr('ski.pistes.hourLabel')}>
+					{#each SKI_HOURS as h (h)}
+						{@const hs = selectedEval.hours.find((x) => x.hour === h)}
+						{@const sc = hs?.score ?? null}
+						<button
+							type="button"
+							class="hour-bar-btn"
+							class:active={h === selectedHour}
+							onclick={() => onselecthour(h)}
+							aria-label={sc !== null ? `${h}\u00a0h: ${sc}` : `${h}\u00a0h`}
+						>
+							<span class="bar-track">
+								<span
+									class="bar-fill"
+									style:height="{sc !== null ? Math.max(8, sc) : 10}%"
+									style:background={scoreColor(sc)}
+								></span>
+							</span>
+							<span class="bar-score data">{sc ?? ''}</span>
+							<span class="bar-hour data">{lang === 'fr' ? clockOf(lang, h) : `${h}h`}</span>
+						</button>
+					{/each}
+				</div>
+
+				{#if selectedHourScore && selectedHourScore.score !== null}
+					<div class="conditions-box small">
+						<p class="strong">{snowLabel(selectedHourScore.snowState)}</p>
+						<p class="muted">
+							{#if selectedHourScore.tempMidC !== null}
+								{tr('ski.pistes.tempMid')}{tr('sep.colon')}
+								<strong class="data">{number(lang, selectedHourScore.tempMidC, 0)} °C</strong> ·
+							{/if}
+							{#if selectedHourScore.iso0M !== null}
+								{tr('ski.pistes.iso0')}{tr('sep.colon')} <span class="data">{selectedHourScore.iso0M} m</span>
+								{#if selectedHourScore.isoSource === 'estimated'}({tr('ski.pistes.isoEstimated')}){/if}
+							{/if}
+						</p>
+						<p class="muted">
+							{#if selectedHourScore.sunFrac !== null}
+								{tr('ski.pistes.sun')}{tr('sep.colon')}
+								<span class="data">{Math.round(selectedHourScore.sunFrac * 100)} %</span> ·
+							{/if}
+							{#if selectedHourScore.effWindKmh !== null}
+								{tr('ski.pistes.wind')}{tr('sep.colon')}
+								<span class="data">{number(lang, selectedHourScore.effWindKmh, 0)} km/h</span>
+								{#if selectedHourScore.windSx !== null}
+									({selectedHourScore.windSx >= 3
+										? tr('ski.pistes.windSxSheltered')
+										: selectedHourScore.windSx <= -3
+											? tr('ski.pistes.windSxExposed')
+											: '±'})
+								{/if}
+							{/if}
+						</p>
+					</div>
+				{/if}
+
+				<div class="cycle-box small">
+					<p class="strong">{tr('ski.pistes.cycle')}</p>
+					<p class="data">
+						{tr('ski.pistes.descent')}{tr('sep.colon')}
+						{number(lang, selectedEval.cycle.descentMin, 1)} min ({number(
+							lang,
+							selectedEval.cycle.speedKmh,
+							0
+						)} km/h)
+					</p>
+					{#if selectedEval.cycle.ascentMin !== null && selectedEval.cycle.totalMin !== null}
+						<p class="data">
+							{tr('ski.pistes.ascent')}{tr('sep.colon')}
+							{number(lang, selectedEval.cycle.ascentMin, 1)} min ({selectedEval.cycle.liftName
+								? `${selectedEval.cycle.liftName}, `
+								: ''}{selectedEval.cycle.ascentSource === 'osm_tag'
+								? tr('ski.pistes.ascentOsm')
+								: tr('ski.pistes.ascentEst')})
+						</p>
+						<p class="data">
+							{tr('ski.pistes.wait')}{tr('sep.colon')}
+							{number(lang, selectedEval.cycle.waitMin + selectedEval.cycle.boardMin, 1)} min
+						</p>
+						<p class="cycle-total data">
+							<strong
+								>{tr('ski.pistes.totalCycle')}{tr('sep.colon')}
+								{number(lang, selectedEval.cycle.totalMin, 1)} min</strong
+							>
+							{#if selectedEval.cycle.runsPerHour !== null}
+								· {tr('ski.pistes.runsPerHour', { n: number(lang, selectedEval.cycle.runsPerHour, 1) })}
+							{/if}
+						</p>
+					{:else}
+						<p class="muted">{tr('ski.pistes.noLiftMatch')}</p>
+					{/if}
+				</div>
+
+				{#if horizonSvg}
+					<figure class="mini-chart">
+						<figcaption class="muted tiny">{tr('ski.pistes.horizonTitle')}</figcaption>
+						<svg
+							viewBox="0 0 {horizonSvg.w} {horizonSvg.h}"
+							role="img"
+							aria-label={tr('ski.pistes.horizonTitle')}
+						>
+							<path d={horizonSvg.areaPath} class="hz-fill" />
+							{#if horizonSvg.sunPt}
+								<circle
+									cx={horizonSvg.sunPt.x}
+									cy={horizonSvg.sunPt.y}
+									r="5"
+									class={horizonSvg.sunPt.lit ? 'sun-lit' : 'sun-shaded'}
+								/>
+							{/if}
+							<text x={horizonSvg.padL} y={horizonSvg.h - 3} class="axis-lbl">N</text>
+							<text
+								x={horizonSvg.padL + horizonSvg.plotW * 0.25}
+								y={horizonSvg.h - 3}
+								text-anchor="middle"
+								class="axis-lbl">E</text
+							>
+							<text
+								x={horizonSvg.padL + horizonSvg.plotW * 0.5}
+								y={horizonSvg.h - 3}
+								text-anchor="middle"
+								class="axis-lbl">S</text
+							>
+							<text
+								x={horizonSvg.padL + horizonSvg.plotW * 0.75}
+								y={horizonSvg.h - 3}
+								text-anchor="middle"
+								class="axis-lbl">{CARDINALS[lang][3]}</text
+							>
+							<text
+								x={horizonSvg.padL + horizonSvg.plotW}
+								y={horizonSvg.h - 3}
+								text-anchor="end"
+								class="axis-lbl">N</text
+							>
+						</svg>
+					</figure>
+				{/if}
+			{:else}
+				<div class="summary-section">
+					{#if hasWeather}
+						<p class="muted small data">
+							{tr('ski.pistes.tierCount', {
+								best: summary.best,
+								caution: summary.caution,
+								avoid: summary.avoid
+							})}
+						</p>
+
+						{#if summary.topBest.length > 0}
+							<div class="pick-group">
+								<p class="small strong best-text">{tr('ski.pistes.bestNow', { h: selectedHour })}</p>
+								{#each summary.topBest as item (item.ev.piste.id)}
+									<button
+										type="button"
+										class="pick-row"
+										data-testid="ski-piste-pick"
+										onclick={() => onselectpiste(item.ev.piste.id)}
+									>
+										<span class="dot" style:background={difficultyColor(item.ev.piste.difficulty)}></span>
+										<span class="pick-name">{pisteTitle(item.ev)}</span>
+										<span class="pick-meta muted tiny">{exposureLabel(item.ev.piste.exposureClass)}</span>
+										<span class="score-pill" style:background={scoreColor(item.score)}>{item.score}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
+
+						{#if summary.topAvoid.length > 0}
+							<div class="pick-group">
+								<p class="small strong avoid-text">{tr('ski.pistes.avoidNow', { h: selectedHour })}</p>
+								{#each summary.topAvoid as item (item.ev.piste.id)}
+									<button
+										type="button"
+										class="pick-row"
+										data-testid="ski-piste-pick"
+										onclick={() => onselectpiste(item.ev.piste.id)}
+									>
+										<span class="dot" style:background={difficultyColor(item.ev.piste.difficulty)}></span>
+										<span class="pick-name">{pisteTitle(item.ev)}</span>
+										<span class="pick-meta muted tiny">{exposureLabel(item.ev.piste.exposureClass)}</span>
+										<span class="score-pill" style:background={scoreColor(item.score)}>{item.score}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
+					{/if}
+				</div>
+			{/if}
+			<p class="muted tiny" data-testid="ski-pistes-disclaimer">{tr('ski.pistes.disclaimer')}</p>
+		</div>
+	</details>
 
 	<footer class="panel-foot">
-		<p class="muted tiny" data-testid="ski-pistes-disclaimer">{tr('ski.pistes.disclaimer')}</p>
 		<Credits {lang} {credits} />
 	</footer>
 </article>
@@ -695,6 +760,7 @@
 		width: 9px;
 		height: 9px;
 		border-radius: 50%;
+		box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
 	}
 	.pick-name {
 		flex: 1;
@@ -730,12 +796,9 @@
 		gap: 8px;
 	}
 	.inspector h3 {
-		font-size: 15px;
+		font-size: 17px;
 		margin: 0;
 		overflow-wrap: anywhere;
-	}
-	.inspector p {
-		margin: 0;
 	}
 	.link-btn {
 		border: 0;
@@ -743,7 +806,8 @@
 		color: var(--accent);
 		font-size: 12px;
 		font-weight: 600;
-		padding: 0;
+		padding: 2px 0;
+		align-self: flex-start;
 		cursor: pointer;
 	}
 	.diff-badge {
@@ -752,15 +816,12 @@
 		font-weight: 700;
 		border-radius: 999px;
 		padding: 2px 8px;
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 	}
 	.stats-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 6px;
-		padding: 8px;
-		border-radius: 8px;
-		border: 1px solid var(--island-border, var(--line));
-		background: var(--island-bg-subtle, var(--bg));
 	}
 	.stats-grid div {
 		display: flex;
@@ -769,7 +830,7 @@
 		min-width: 0;
 	}
 	.stats-grid strong {
-		font-size: 13px;
+		font-size: 15px;
 	}
 	.ranges-row {
 		display: flex;
@@ -850,13 +911,54 @@
 		border: 1px solid var(--island-border, var(--line));
 		background: var(--island-bg-subtle, var(--bg));
 	}
-	.chart-fill {
-		fill: color-mix(in srgb, var(--figure) 22%, transparent);
-	}
 	.chart-line {
 		fill: none;
-		stroke: var(--figure);
-		stroke-width: 2;
+		stroke-width: 2.5;
+		stroke-linejoin: round;
+	}
+	.profile {
+		margin: 0;
+	}
+	.profile svg {
+		display: block;
+		width: 100%;
+		height: 56px;
+	}
+	.ends {
+		display: flex;
+		justify-content: space-between;
+		font-size: 14px;
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.legend li {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.hint,
+	.unknown {
+		margin: 0;
+	}
+	.more summary {
+		cursor: pointer;
+		font-weight: 600;
+		padding: 4px 0;
+	}
+	.more-body {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 6px;
+	}
+	.more-body p {
+		margin: 0;
 	}
 	.hz-fill {
 		fill: rgba(71, 85, 105, 0.55);
@@ -877,14 +979,9 @@
 		font-size: 9px;
 	}
 	.panel-foot {
-		border-top: 1px solid var(--island-border, var(--line));
-		padding-top: 7px;
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-	}
-	.panel-foot p {
-		margin: 0;
 	}
 	.tiny {
 		font-size: 11px;

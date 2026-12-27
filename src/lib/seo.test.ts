@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { countryPaths, lowerCasePath, placePaths, sitemapXml, STATIC_PATHS } from './seo';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setOpenLangs } from './i18n';
+import { countryPaths, lowerCasePath, pageAddresses, placePaths, sitemapXml, STATIC_PATHS } from './seo';
 
 const ORIGIN = 'https://vigie.example.org';
 
@@ -82,5 +83,43 @@ describe('placePaths', () => {
 	it("keeps the pages of the map's families, out of the header but linked and indexed", () => {
 		for (const path of ['/near', '/sea', '/sky', '/sky/eclipses', '/travel'])
 			expect(STATIC_PATHS).toContain(path);
+	});
+});
+
+describe('pageAddresses', () => {
+	const open = ['fr', 'en', 'de', 'es', 'it', 'nl'] as const;
+	afterEach(() => setOpenLangs([]));
+
+	it('gives one address while only French and English are open', () => {
+		expect(pageAddresses(ORIGIN, '/sky', 'en', ['fr', 'en'])).toEqual({
+			canonical: `${ORIGIN}/sky`,
+			alternates: []
+		});
+		expect(sitemapXml(ORIGIN, ['/sky'], ['fr', 'en'])).toBe(sitemapXml(ORIGIN, ['/sky']));
+	});
+
+	it('gives each language its address, the bare one for French and for who reads none', () => {
+		setOpenLangs(['de', 'es', 'it', 'nl']);
+		const { canonical, alternates } = pageAddresses(ORIGIN, '/sky', 'de', open);
+		expect(canonical).toBe(`${ORIGIN}/sky?lang=de`);
+		expect(alternates.map((a) => a.hreflang)).toEqual([...open, 'x-default']);
+		expect(alternates.filter((a) => a.href === `${ORIGIN}/sky`).map((a) => a.hreflang)).toEqual([
+			'fr',
+			'x-default'
+		]);
+		expect(pageAddresses(ORIGIN, '/sky', null, open).canonical).toBe(`${ORIGIN}/sky`);
+	});
+
+	it('sends the languages a page is not written in to its English', () => {
+		setOpenLangs(['de', 'es', 'it', 'nl']);
+		const { canonical, alternates } = pageAddresses(ORIGIN, '/privacy', 'de', open);
+		expect(canonical).toBe(`${ORIGIN}/privacy?lang=en`);
+		expect(alternates.map((a) => a.hreflang)).toEqual(['fr', 'en', 'x-default']);
+	});
+
+	it('lists the fixed pages of the sitemap in each language, the others once', () => {
+		const xml = sitemapXml(ORIGIN, ['/sky', '/privacy', '/country/fr'], open);
+		expect([...xml.matchAll(/<url>/g)].length).toBe(6 + 2 + 1);
+		expect(xml).toContain('xmlns:xhtml=');
 	});
 });

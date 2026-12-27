@@ -1,3 +1,4 @@
+import { openLangs } from '#lib/i18n.js';
 import { publicOrigin } from '#lib/server/origin.js';
 import { countryPaths, placePaths, sitemapXml, STATIC_PATHS } from '#lib/seo.js';
 import { communePaths } from '#lib/sea/communes.js';
@@ -39,5 +40,7 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		'content-type': 'application/xml; charset=utf-8',
 		'cache-control': known ? 'public, max-age=3600, s-maxage=3600' : SHORT_CACHE_CONTROL
 	});
-	return new Response(sitemapXml(publicOrigin(), [...STATIC_PATHS, ...countryPaths(codes), ...places]));
+	return new Response(
+		sitemapXml(publicOrigin(), [...STATIC_PATHS, ...countryPaths(codes), ...places], openLangs())
+	);
 };

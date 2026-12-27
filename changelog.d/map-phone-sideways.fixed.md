@@ -1,0 +1,1 @@
+- The map on a phone held sideways is in sight again: the panel of the area and the bar of time are folded side by side at its foot and open one at a time, never higher than the screen, the key of the colours is on one line, and the buttons of the zoom are whole. What is opened there is not kept for the other screens.
