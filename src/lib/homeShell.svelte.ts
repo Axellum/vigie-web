@@ -2,6 +2,11 @@ export const HOME_DRAWER_STORAGE_KEY = 'vigie.home.drawer.open';
 export const HOME_TIMELINE_STORAGE_KEY = 'vigie.home.timeline.open';
 export const HOME_DRAWER_DESKTOP_MIN_WIDTH = 900;
 export const HOME_TIMELINE_DESKTOP_MIN_WIDTH = 640;
+/** A phone held sideways: the islands folded, or they would leave nothing of the map (as the low-screen media queries of the page). */
+export const HOME_LOW_MAX_HEIGHT = 480;
+
+export const isLowScreen = (width: number, height: number): boolean =>
+	height <= HOME_LOW_MAX_HEIGHT && width > height;
 
 export interface HomeShellStorage {
 	getItem(key: string): string | null;
@@ -10,6 +15,7 @@ export interface HomeShellStorage {
 
 export interface HomeShellOptions {
 	innerWidth?: number;
+	innerHeight?: number;
 	storage?: HomeShellStorage | null;
 	forceDrawerOpen?: boolean;
 }
@@ -31,6 +37,10 @@ function defaultStorage(): HomeShellStorage | null {
 
 function defaultWidth(): number {
 	return typeof window !== 'undefined' ? window.innerWidth : 1280;
+}
+
+function defaultHeight(): number {
+	return typeof window !== 'undefined' ? window.innerHeight : 800;
 }
 
 function readStoredFlag(storage: HomeShellStorage | null, key: string): boolean | null {
@@ -60,6 +70,8 @@ export class HomeShellState {
 	pureMap = $state(false);
 
 	#beforePure: PureSnapshot | null = null;
+	/** Whether the screen is that of a phone held sideways: what is folded or opened there is not kept for the other screens. */
+	#low = false;
 	#storage: HomeShellStorage | null;
 
 	constructor(options: HomeShellOptions = {}) {
@@ -74,18 +86,34 @@ export class HomeShellState {
 		}
 		const storage = this.#storage;
 		const width = options.innerWidth ?? defaultWidth();
+		this.#low = isLowScreen(width, options.innerHeight ?? defaultHeight());
 
-		const storedDrawer = readStoredFlag(storage, HOME_DRAWER_STORAGE_KEY);
+		const storedDrawer = this.#low ? false : readStoredFlag(storage, HOME_DRAWER_STORAGE_KEY);
 		this.drawerOpen = options.forceDrawerOpen
 			? true
 			: (storedDrawer ?? width >= HOME_DRAWER_DESKTOP_MIN_WIDTH);
+		this.timelineOpen = this.#timelineAt(width);
+	}
 
-		const storedTimeline = readStoredFlag(storage, HOME_TIMELINE_STORAGE_KEY);
-		this.timelineOpen = storedTimeline ?? width >= HOME_TIMELINE_DESKTOP_MIN_WIDTH;
+	#timelineAt(width: number): boolean {
+		if (this.#low) return false;
+		return (
+			readStoredFlag(this.#storage, HOME_TIMELINE_STORAGE_KEY) ?? width >= HOME_TIMELINE_DESKTOP_MIN_WIDTH
+		);
+	}
+
+	/** The phone turned: the bar of time folds on a low screen, and is again as it was kept on the other. */
+	resize(width: number, height: number): void {
+		const low = isLowScreen(width, height);
+		if (low === this.#low) return;
+		this.#low = low;
+		const open = this.#timelineAt(width);
+		if (this.#beforePure) this.#beforePure.timelineOpen = open;
+		else this.timelineOpen = open;
 	}
 
 	#writeFlag(key: string, value: boolean): void {
-		if (!this.#storage) return;
+		if (!this.#storage || this.#low) return;
 		try {
 			this.#storage.setItem(key, value ? '1' : '0');
 		} catch {

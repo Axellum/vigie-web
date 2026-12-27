@@ -218,6 +218,15 @@
 			width: 100%;
 		}
 	}
+	/* A phone held sideways: a lower dock. */
+	@media (min-width: 641px) and (max-height: 480px) and (orientation: landscape) {
+		.dock {
+			padding: 3px;
+		}
+		.view {
+			min-height: 40px;
+		}
+	}
 	/* Six items in 320 px: the longest name (Montagne, Mountain) keeps inside its own. */
 	@media (max-width: 360px) {
 		.view,

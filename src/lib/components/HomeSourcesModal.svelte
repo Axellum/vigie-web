@@ -102,6 +102,8 @@
 	}
 	.disclaimer-short {
 		min-width: 0;
+		/* The feet of its letters were cut. */
+		line-height: 1.4;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

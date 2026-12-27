@@ -432,6 +432,12 @@
 	.shell.home-shell {
 		grid-template-rows: minmax(0, 1fr) auto;
 	}
+	/* A phone held sideways: the map has little height, the dock takes less of it. */
+	@media (max-height: 480px) and (orientation: landscape) {
+		.home-shell .dock-band {
+			padding: 4px 0 max(4px, env(safe-area-inset-bottom, 0px));
+		}
+	}
 	/* The map shown alone ("pure map") keeps the whole screen. */
 	.home-shell:has(:global(.app-viewport.pure)) .dock-band {
 		display: none;

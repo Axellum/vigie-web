@@ -46,6 +46,47 @@ describe('HomeShellState', () => {
 		expect(shell.timelineOpen).toBe(false);
 	});
 
+	it('folds the islands on a phone held sideways, whatever was kept, and keeps nothing of what is opened there', () => {
+		const storage = createMemoryStorage({
+			[HOME_DRAWER_STORAGE_KEY]: '1',
+			[HOME_TIMELINE_STORAGE_KEY]: '1'
+		});
+		const shell = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage });
+		expect([shell.drawerOpen, shell.timelineOpen]).toEqual([false, false]);
+		shell.toggleTimeline();
+		shell.toggleTimeline();
+		shell.toggleDrawer();
+		shell.toggleDrawer();
+		expect(storage.data).toEqual({ [HOME_DRAWER_STORAGE_KEY]: '1', [HOME_TIMELINE_STORAGE_KEY]: '1' });
+		// What is chosen on the map is still shown.
+		const chosen = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage, forceDrawerOpen: true });
+		expect(chosen.drawerOpen).toBe(true);
+	});
+
+	it('folds the bar of time as the phone turns, and gives it back as it was kept', () => {
+		const storage = createMemoryStorage({ [HOME_TIMELINE_STORAGE_KEY]: '1' });
+		const shell = new HomeShellState({ innerWidth: 375, innerHeight: 740, storage });
+		expect(shell.timelineOpen).toBe(true);
+		// The keyboard takes half of an upright screen: that is not a phone turned.
+		shell.resize(375, 400);
+		expect(shell.timelineOpen).toBe(true);
+		shell.resize(740, 360);
+		expect(shell.timelineOpen).toBe(false);
+		shell.toggleTimeline();
+		// A bar of the browser that comes and goes does not fold it again.
+		shell.resize(740, 330);
+		expect(shell.timelineOpen).toBe(true);
+		shell.resize(375, 740);
+		expect(shell.timelineOpen).toBe(true);
+
+		// The map alone, and the phone turned meanwhile.
+		shell.togglePureMap();
+		shell.resize(740, 360);
+		expect(shell.timelineOpen).toBe(false);
+		shell.exitPureMap();
+		expect(shell.timelineOpen).toBe(false);
+	});
+
 	it('persists drawerOpen and timelineOpen toggles to storage and reads them back', () => {
 		const storage = createMemoryStorage();
 		const shell = new HomeShellState({ innerWidth: 1280, storage });

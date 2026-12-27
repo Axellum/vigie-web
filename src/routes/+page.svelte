@@ -1585,6 +1585,7 @@
 		}
 		shell.hydrate({
 			innerWidth: window.innerWidth,
+			innerHeight: window.innerHeight,
 			forceDrawerOpen: Boolean(at || isFiltered(filter) || selection || seaOn || skyOn || travelOn || routeOn)
 		});
 		const onBeforeInstall = (e: Event) => {
@@ -1597,7 +1598,10 @@
 		};
 		window.addEventListener('beforeinstallprompt', onBeforeInstall);
 		window.addEventListener('appinstalled', onAppInstalled);
+		const onTurned = () => shell.resize(window.innerWidth, window.innerHeight);
+		window.addEventListener('resize', onTurned);
 		return () => {
+			window.removeEventListener('resize', onTurned);
 			window.removeEventListener('beforeinstallprompt', onBeforeInstall);
 			window.removeEventListener('appinstalled', onAppInstalled);
 		};
@@ -2534,6 +2538,7 @@
 	class="app-viewport"
 	class:pure={shell.pureMap}
 	class:drawer-open={shell.drawerOpen}
+	class:timeline-open={timelineVisible && shell.timelineOpen}
 	class:greeting
 	class:top-wrapped={!shell.pureMap && topBarHeight > 56}
 	style:--map-foot={mapFootCss}
@@ -3456,6 +3461,17 @@
 			--radar-bottom: calc(52px + var(--map-foot, 0px));
 		}
 	}
+	/* A phone held sideways: the drawer is a chip beside the folded bar of time, on one line at the foot of the map. */
+	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.app-viewport:not(.pure) {
+			--tints-bottom: calc(8px + var(--map-foot, 0px));
+			--radar-bottom: calc(8px + var(--map-foot, 0px));
+		}
+		/* The bar of time opened takes the whole line. */
+		.app-viewport.timeline-open :global(.context-drawer) {
+			bottom: var(--map-foot);
+		}
+	}
 	@media (min-width: 900px) {
 		.app-viewport:not(.pure) {
 			--radar-left: auto;
@@ -3806,7 +3822,7 @@
 		background: repeating-linear-gradient(135deg, var(--nosource-line) 0 1.5px, var(--nosource-bg) 1.5px 5px);
 		opacity: 1;
 	}
-	@media (max-width: 520px) {
+	@media (max-width: 520px), (max-height: 480px) and (orientation: landscape) {
 		.tints-key {
 			max-width: calc(100% - 24px);
 			padding: 5px 8px 6px;

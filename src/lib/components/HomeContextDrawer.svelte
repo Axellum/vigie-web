@@ -349,6 +349,19 @@
 			display: none;
 		}
 	}
+	/* A phone held sideways: a chip at the left of the folded bar of time, and, open, a column at the left of the map as on a wide screen. */
+	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.context-drawer {
+			right: auto;
+			bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+			max-width: 45%;
+			max-height: calc(100dvh - 166px);
+		}
+		.context-drawer.open {
+			width: 312px;
+			z-index: 26;
+		}
+	}
 	.drawer-bar {
 		pointer-events: auto;
 		flex: none;

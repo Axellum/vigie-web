@@ -140,6 +140,13 @@
 			max-width: min(860px, calc(100vw - 340px));
 		}
 	}
+	/* A phone held sideways: folded, it leaves the left of its line to the drawer's chip. */
+	@media (max-width: 899px) and (max-height: 480px) and (orientation: landscape) {
+		.timeline-island:not(.expanded) {
+			left: calc(45% + 16px);
+			justify-content: flex-end;
+		}
+	}
 	.island-card {
 		position: relative;
 		width: 100%;
