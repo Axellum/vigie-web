@@ -149,6 +149,7 @@ class HomeViewModel(
   private val initialForceRefresh: Boolean = false,
   private val describeError: (Exception) -> String = Companion::describe,
   private val onPlaceRemoved: (String) -> Unit = {},
+  private val onPlacesMoved: (Map<String, String>) -> Unit = {},
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load(), hereReadUtc = store.hereReadUtc()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -511,6 +512,8 @@ class HomeViewModel(
         }
     }
     if (next == before) return
+    val moved = changes.move.filterKeys { key -> before.places.any { it.key == key && !it.place.here } }
+    if (moved.isNotEmpty()) onPlacesMoved(moved.mapValues { (_, to) -> Place(to.name, to.lat, to.lon).pointKey })
     // A place gone or moved is read afresh, whatever took its point.
     val stale = dropped.map { it.key }.toSet() + changes.move.keys + changes.move.values.map { Place(it.name, it.lat, it.lon).pointKey }
     stale.forEach { key ->

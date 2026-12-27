@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import { page } from '$app/state';
 	import { colon, openLangs, translator, type Lang } from '#lib/i18n.js';
+	import { currentAddress } from '#lib/address.js';
 	import LangSwitch from './LangSwitch.svelte';
 
 	export interface AlertBadgeCounts {
@@ -208,7 +208,7 @@
 			<div class="menu-controls">
 				<div class="control-row">
 					<span class="control-label">{tr('shell.language')}</span>
-					<LangSwitch {lang} langs={openLangs()} url={page.url} look="chip-link" />
+					<LangSwitch {lang} langs={openLangs()} url={currentAddress()} look="chip-link" />
 				</div>
 				<div class="control-row">
 					<span class="control-label">{tr('shell.theme')}</span>

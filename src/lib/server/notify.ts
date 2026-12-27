@@ -25,7 +25,7 @@ import { countryAt, type Borders } from '#lib/near.js';
 import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
-import { WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
+import { oldCopy, unreadSingles, WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
 import { deliverToAppDevice } from './appDevices';
 import { unreachable, type Query, type Sql } from './db';
 import { fcmEnabled } from './fcm';
@@ -183,8 +183,7 @@ export function warningAlerts(
 	const sinceS = ageS(data.generated, now, allowStaleSnapshot);
 	// The site's own copy ages too, the API being away: what it says of its sources is as old as it is.
 	const old = (source: string) =>
-		sinceS > WARNINGS_SOURCE_MAX_AGE_S ||
-		!warningsRead(
+		oldCopy(
 			data.coverage?.filter((c) => c.source === source),
 			sinceS
 		);
@@ -218,8 +217,8 @@ export function warningAlerts(
 
 /**
  * The alerts in force, as the site's cache has them; `complete` is false when a source could not be read, `unread` the
- * countries whose official warnings were not, or not lately. `maxAgeMs`: the
- * hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
+ * countries whose official warnings were not, or not lately, and `FR:vigicrues` when only a source of one hazard was not.
+ * `maxAgeMs`: the hazards and the warnings are read again from the API when the site's copy is older than that (`TtlCache.get`).
  */
 export async function collectAlerts(
 	countries: string[],
@@ -262,6 +261,7 @@ export async function collectAlerts(
 			found.push(...warningAlerts(data, now, allowStaleSnapshot, result.stale));
 			const sinceS = ageS(data.generated, now, allowStaleSnapshot);
 			if (sinceS > WARNINGS_SOURCE_MAX_AGE_S || !warningsRead(data.coverage, sinceS)) unread.push(cc);
+			else unread.push(...unreadSingles(data.coverage, sinceS).map((source) => `${cc}:${source}`));
 			return { found, ok: true };
 		} catch {
 			unread.push(cc);
@@ -976,8 +976,13 @@ export async function matchAndNotify(
 				p.outcome === 'quiet' &&
 				p.level === 'ORANGE' &&
 				(strongAt.get(`${p.zone_id}|${p.thread ?? p.alert_key}`) ?? 0) < p.matched_at.getTime();
-			raise(told, k, p.level);
-			if (!kept) raise(toldAloud, k, p.level);
+			// Over for a day, an official warning is no longer known by its identifier: Vigicrues names a stretch of river, whatever
+			// the flood, and the next one is news. It gives no end: that is two days after it was last seen. So a flood that goes on
+			// while Vigicrues does not answer for longer is told again.
+			if (!(p.alert_key.startsWith('w:') && endedSince(p, 24))) {
+				raise(told, k, p.level);
+				if (!kept) raise(toldAloud, k, p.level);
+			}
 			const since = checkedAt.get(p.zone_id);
 			// A zone not compared yet (a place moved on the account) starts from nothing: what is in force there is kept in silence.
 			if (!comparedOnce.has(p.zone_id) || endedSince(p, 24)) continue;
@@ -1002,13 +1007,32 @@ export async function matchAndNotify(
 			isNews(z, a, toldAloud, goingAloud);
 		// Two bulletins of one thread, both in force: one of them is told.
 		const morning = new Set<string>();
-		const fresh = pairs.filter(([z, a]) => {
+		const newly = pairs.filter(([z, a]) => {
 			if (isNews(z, a, told, going)) return true;
 			const g = `${z.id}|${threadOf(a)}`;
 			if (morning.has(g) || !ofTheNight(z, a)) return false;
 			morning.add(g);
 			return true;
 		});
+		// Météo-France gives a phenomenon one warning per stretch of hours in one colour: yellow today, orange tomorrow. The strongest
+		// one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of one thread can
+		// be two dangers ("other", in the United States): each is told.
+		const inStretches = (a: Alert) => threadOf(a).startsWith('w:FR:meteofrance:');
+		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);
+		const strongest = new Map<string, Match>();
+		for (const m of newly) {
+			if (!inStretches(m[1])) continue;
+			const g = `${m[0].id}|${threadOf(m[1])}`;
+			const best = strongest.get(g)?.[1];
+			const a = m[1];
+			const more = best
+				? live(a) - live(best) || rank(a.level) - rank(best.level) || +best.expiresAt - +a.expiresAt
+				: 1;
+			if (more > 0) strongest.set(g, m);
+		}
+		const fresh = newly.filter(
+			(m) => !inStretches(m[1]) || strongest.get(`${m[0].id}|${threadOf(m[1])}`) === m
+		);
 
 		// Whether an alert of that kind found now in the zone is news. A first comparison made while another source failed is
 		// that of the official warnings alone: the rest waits for a complete run (`checked_at`), and is not told all at once then.
@@ -1029,11 +1053,11 @@ export async function matchAndNotify(
 			const news = group.filter((g) => compared(g.zone, alert));
 			let outcome: Outcome = 'baseline';
 			if (news.length) {
-				if (alert.level !== 'RED' && quietNow(person)) {
-					outcome = 'quiet';
-				} else if (alert.expiresAt.getTime() <= now.getTime()) {
+				if (alert.expiresAt.getTime() <= now.getTime()) {
 					// Already expired before delivery: do not queue retries.
 					continue;
+				} else if (alert.level !== 'RED' && quietNow(person)) {
+					outcome = 'quiet';
 				} else if (!person.has_target) {
 					outcome = 'none';
 				} else {
@@ -1058,7 +1082,7 @@ export async function matchAndNotify(
 							thread = excluded.thread,
 							seen_at = excluded.seen_at,
 							ends_at = excluded.ends_at
-						where zone_alerts.outcome in ('failed', 'quiet')`;
+						where zone_alerts.outcome in ('failed', 'quiet') or zone_alerts.ends_at < ${dayAgo}`;
 			}
 
 			const recipientKey = owner(person);
@@ -1141,6 +1165,60 @@ export async function matchAndNotify(
 			}
 		}
 
+		// What was told of a thread and had ended by the last comparison: the warning of that thread in force now is another one. It is
+		// neither seen again nor above anything, or a new warning whose message fails would pass for told. One still known by its
+		// identifier (an answer that lacked it) is the same warning.
+		const keysHere = new Set(pairs.map(([z, a]) => `${z.id}|${a.key}`));
+		const ended = new Set(
+			previous.filter((p) => {
+				if (endedSince(p, 24)) return true;
+				if (p.thread == null || keysHere.has(`${p.zone_id}|${p.alert_key}`)) return false;
+				const since = checkedAt.get(p.zone_id);
+				return p.seen_at == null || (since != null && p.seen_at.getTime() < since.getTime());
+			})
+		);
+		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
+		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread. Only
+		// once the stronger one has left: if its message fails, the lower one is still to be told.
+		const threadLevel = (z: ZoneRow, a: Alert, level: Level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
+		const written = new Set([
+			...previous
+				.filter((p) => !ended.has(p))
+				.map((p) => `${p.zone_id}|${p.thread ?? p.alert_key}|${p.level}`),
+			...fresh.map(([z, a]) => threadLevel(z, a))
+		]);
+		const inForceHere = new Set(pairs.filter(([, a]) => live(a)).map(([z, a]) => threadLevel(z, a)));
+		for (const [z, a] of pairs) {
+			if (a.kind !== 'VIGILANCE' || !live(a) || written.has(threadLevel(z, a))) continue;
+			const under = previous.some(
+				(p) =>
+					p.zone_id === z.id &&
+					p.thread === threadOf(a) &&
+					rank(p.level) > rank(a.level) &&
+					p.outcome !== 'pending' &&
+					!ended.has(p) &&
+					(p.alert_key === a.key || (inStretches(a) && inForceHere.has(threadLevel(z, a, p.level))))
+			);
+			if (!under) continue;
+			written.add(threadLevel(z, a));
+			await tx`
+				insert into zone_alerts (
+					user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at,
+					ends_at
+				)
+				values (${z.user_id}, ${z.device_id}, ${z.id}, ${a.key}, ${a.kind}, ${a.level}, ${a.title(z.lang)},
+					${a.url}, ${now}, 'baseline', ${threadOf(a)}, ${now}, ${a.expiresAt})
+				on conflict (zone_id, alert_key, level) do update
+					set matched_at = excluded.matched_at,
+						title = excluded.title,
+						url = excluded.url,
+						outcome = excluded.outcome,
+						thread = excluded.thread,
+						seen_at = excluded.seen_at,
+						ends_at = excluded.ends_at
+					where zone_alerts.outcome = 'failed' or zone_alerts.ends_at < ${dayAgo}`;
+		}
+
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
 		// takes its alert's). Only the levels up to the one in force: a warning back to yellow from orange that rises
 		// again is told again.
@@ -1179,7 +1257,8 @@ export async function matchAndNotify(
 				update zone_alerts za set seen_at = ${now}, thread = s.t, ends_at = s.e
 				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, l text, e timestamptz)
 				where za.zone_id = s.z and za.level = s.l
-					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))`;
+					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))
+					and (za.matched_at = ${now} or za.id <> all(${[...ended].map((p) => p.id)}::bigint[]))`;
 		}
 
 		// What the place that follows the phone was told at its points before (`carried`) is seen as long as it is in force
@@ -1221,12 +1300,14 @@ export async function matchAndNotify(
 		// its own country could not be read for three hours past its end: what is found then is news. A thread that is listed
 		// lower was read, whatever else of its country was not.
 		const readWhole = (cc: string) => fetchedSet.has(cc) && !unread.includes(cc);
+		// The rivers' warnings of a country whose other warnings were read: their own source may not have been.
+		const sourceUnread = (thread: string) => unread.some((part) => thread.startsWith(`w:${part}:`));
 		const over = complete
 			? []
 			: previous.filter((p) => {
 					const cc = /^w:([^:]+):/.exec(p.thread ?? '')?.[1];
 					if (!cc || inForce.get(p.thread!)?.some((a) => rank(a.level) >= rank(p.level))) return false;
-					return readWhole(cc) || inForce.has(p.thread!) || endedSince(p, 3);
+					return (readWhole(cc) && !sourceUnread(p.thread!)) || inForce.has(p.thread!) || endedSince(p, 3);
 				});
 		const toEnd = over.filter((p) => p.seen_at != null);
 		if (toEnd.length)
@@ -1339,7 +1420,10 @@ export async function matchAndNotify(
 	return { ...matchResult, sent };
 }
 
-/** The account's history: what its zones matched in the last 30 days, the latest first. */
+/**
+ * The account's history: what its zones matched in the last 30 days, the latest first; not what is only written to stay known, under a
+ * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ».
+ */
 export async function listZoneAlerts(sql: Sql, userId: string) {
 	return sql<
 		{
@@ -1355,5 +1439,9 @@ export async function listZoneAlerts(sql: Sql, userId: string) {
 		select a.matched_at, a.level, a.title, a.url, a.outcome, a.kind, z.name as zone
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.user_id = ${userId} and a.matched_at > now() - interval '30 days'
+			and not (a.outcome = 'baseline' and exists (
+				select 1 from zone_alerts b
+				where b.zone_id = a.zone_id and b.thread = a.thread and b.outcome <> 'baseline'
+					and (b.level = 'RED' and a.level <> 'RED' or b.level = 'ORANGE' and a.level = 'YELLOW')))
 		order by a.matched_at desc limit 200`;
 }

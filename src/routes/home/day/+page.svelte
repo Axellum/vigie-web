@@ -12,6 +12,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import {
 		addDays,
+		bandFigures,
 		columnOf,
 		dateAt,
 		dayExtremes,
@@ -131,8 +132,7 @@
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
-				lo: own?.lo ?? given?.tminC ?? null,
-				hi: own?.hi ?? given?.tmaxC ?? null
+				...bandFigures(given, own)
 			};
 		})
 	);

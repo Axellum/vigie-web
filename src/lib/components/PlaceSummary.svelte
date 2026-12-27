@@ -12,6 +12,7 @@
 	import type { LazyComponent } from '#lib/lazy.svelte.js';
 	import { placeRows, type AuroraState, type PlaceRow, type RowId } from '#lib/placeRows.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import { auroraTonight } from '#lib/sky.js';
 
 	let {
 		lang,
@@ -40,13 +41,16 @@
 			if (auroraKey === key) return;
 			auroraKey = key;
 			aurora = { status: 'loading' };
-			s.skyCredit = null;
 			void auroraReads.read(at).then((read) => {
-				if (auroraKey !== key) return;
-				aurora = read;
-				if (read.status === 'ok') s.skyCredit = read.value.attribution ?? null;
+				if (auroraKey === key) aurora = read;
 			});
 		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		if (!s) return;
+		const read = aurora?.status === 'ok' ? aurora.value : null;
+		s.skyCredit = (auroraTonight(read, s.now) && read?.attribution) || null;
 	});
 
 	const groups = $derived(s ? placeRows(s, aurora) : []);

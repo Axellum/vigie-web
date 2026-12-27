@@ -21,8 +21,9 @@ import { speciesLabel } from './pollens';
 import { cardOrder, type Card } from './profiles';
 import { highestOf, levelLabel, sargassumColour } from './sargassum';
 import { warningLabel } from './sentence';
-import { sky, activityWords, type Aurora } from './sky';
+import { sky, auroraTonight, type Aurora } from './sky';
 import { tideReading } from './tides';
+import { highOf, lowOf } from './timeLoupe';
 import { pickText } from './transform';
 import type { Level } from './types';
 import { skyLabel } from './weather';
@@ -348,7 +349,9 @@ function weather(s: RowsInput): RowAnswer {
 	if (!w) return weatherFailed(s) ? failed(lang) : PENDING;
 	const note = w.stale ? t(lang, 'row.stale') : undefined;
 	const today = w.daily.find((d) => d.date === dateAt(s.now, w.utcOffsetS));
-	const temps = [today?.tminC, today?.tmaxC].filter((v) => v != null).map((v) => degrees(s, v));
+	const temps = (today ? [lowOf(today), highOf(today)] : [])
+		.filter((v) => v != null)
+		.map((v) => degrees(s, v));
 	const code = (temps.length ? today?.code : null) ?? w.current?.code ?? null;
 	const text = join([
 		code != null && skyLabel(lang, code),
@@ -436,15 +439,10 @@ function tide(s: RowsInput): RowAnswer | null {
 	return s.tide.state?.status === 'error' ? failed(lang) : WAITING;
 }
 
-function skyTonight(s: RowsInput, aurora: AuroraState): RowAnswer {
-	const { lang } = s;
-	if (!aurora || aurora.status === 'loading') return PENDING;
-	if (aurora.status !== 'ok' || !aurora.value) return failed(lang);
-	const { place, kpMax24h, unavailable } = aurora.value;
-	if (place?.estimate) return { text: sky(lang, `level.${place.estimate.level ?? 'very_unlikely'}`) };
-	const words = activityWords(lang, kpMax24h);
-	if (words) return { text: words };
-	return unavailable.length ? { text: t(lang, 'row.unavailable'), tone: 'failed' } : { text: '' };
+/** Only with an aurora to see tonight: no row while it is read, when it could not be, nor to say there is none. */
+function skyTonight(s: RowsInput, aurora: AuroraState): RowAnswer | null {
+	const level = aurora?.value?.place?.estimate?.level;
+	return level && auroraTonight(aurora?.value, s.now) ? { text: sky(s.lang, `level.${level}`) } : null;
 }
 
 function river(s: RowsInput): RowAnswer | null {

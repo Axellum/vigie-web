@@ -171,7 +171,7 @@ internal object AnalysisBoard {
       else null
     val said =
       record
-        ?: if (mean > 1) Lang.pick("Plus doux que la normale", "Milder than normal")
+        ?: if (mean > 1) Lang.pick("Plus chaud que la normale", "Warmer than normal")
         else if (mean < -1) Lang.pick("Plus frais que la normale", "Cooler than normal")
         else Lang.pick("Proche des normales", "Close to normal")
     val mostly =
