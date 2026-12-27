@@ -42,7 +42,7 @@ export function warningsRead(coverage: readonly Coverage[] | undefined, sinceS =
 export function oldCopy(coverage: readonly Coverage[] | undefined, sinceS = 0): boolean {
 	if (sinceS > WARNINGS_SOURCE_MAX_AGE_S) return true;
 	if (!coverage?.length) return false;
-	return !coverage.some(
+	return !telling(coverage).some(
 		(c) =>
 			answered(c, sinceS) ||
 			(c.status === 'stale' && c.copyAgeS != null && c.copyAgeS + sinceS <= WARNINGS_SOURCE_MAX_AGE_S)
