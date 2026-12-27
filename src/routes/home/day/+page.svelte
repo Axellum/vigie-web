@@ -367,7 +367,7 @@
 								</p>
 								<p class="muted">{tr('day.byRadar')}</p>
 							</div>
-						{:else if rainWord === 'chance' && rainAgrees(hour)}
+						{:else if rainWord === 'chance'}
 							<div>
 								<p class="big mid"><b>{percent(lang, hour.chance)}</b></p>
 								<p class="muted">{tr('day.rainChanceWord')}</p>
@@ -375,7 +375,7 @@
 						{:else if hour.mm != null && rainAgrees(hour)}
 							<div>
 								<p class="big mid">
-									<b style:color={rainTone(siteTheme.tone, hour.mm)}
+									<b style:color={rainWord === 'dry' ? null : rainTone(siteTheme.tone, hour.mm)}
 										>{rainWord === 'dry' ? tr('day.dry') : f.unit(hour.mm, 'mm')}</b
 									>
 								</p>
