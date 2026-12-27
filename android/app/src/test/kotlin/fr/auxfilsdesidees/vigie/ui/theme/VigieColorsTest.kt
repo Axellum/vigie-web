@@ -89,14 +89,14 @@ class VigieColorsTest {
 
   @Test
   fun `the temperatures take the scale of the theme, readable on its pages`() {
-    // « Ciel »: the dark scale; its 12 °C reads on the glass as it is, the card's green.
-    assertEquals(Color(0xFF7BE495), VigieColors.temperature(12.0))
+    // « Ciel »: the dark scale; its 14 °C reads on the glass as it is, the card's white.
+    assertEquals(Color(0xFFFFFFFF), VigieColors.temperature(14.0))
     // The frost from what is written 0° down: « 0° » for 0.4, not for 0.6.
     assertEquals(VigieColors.temperature(0.0), VigieColors.temperature(-0.4))
     assertEquals(VigieColors.temperature(0.0), VigieColors.temperature(0.4))
     assertTrue(VigieColors.temperature(0.6) != VigieColors.temperature(0.0))
     VigieColors.palette = AppPalette.Light
-    for (t in listOf(-20.0, 0.0, 12.0, 40.0)) for (g in AppPalette.Light.grounds) assertTrue(TempScale.contrast(VigieColors.temperature(t), g) >= 4.5)
+    for (t in listOf(-20.0, 0.0, 5.0, 12.0, 14.0, 19.0, 24.0, 40.0)) for (g in AppPalette.Light.grounds) assertTrue(TempScale.contrast(VigieColors.temperature(t), g) >= 4.5)
     assertEquals(VigieColors.Text, VigieColors.temperature(null))
   }
 }

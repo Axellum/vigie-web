@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.board
 
+import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TempHourly
 import kotlin.math.roundToInt
@@ -51,6 +52,8 @@ internal object DayCurve {
     private val extremes: List<Extremes>,
     val nights: List<List<Span>>,
     val turns: List<Turn>,
+    /** Whether [turns] are the low of each night and the high of each day, as the API tells them ([told]), not a zigzag's. */
+    val byNight: Boolean = false,
   ) {
     /** The extremes of the curve in the column [j]; null when the column keeps its highest and lowest. */
     fun extremes(j: Int): Extremes? = extremes.getOrNull(j)
@@ -128,6 +131,33 @@ internal object DayCurve {
       }
     }
     return out
+  }
+
+  /**
+   * One low a night and one high a day, at their hour, as the API tells them (`night_low`, `day_high`; the owner, 2026-12-27: a
+   * night cold at 23:00 and colder at 3:00 was written twice), for the [days] that start at [starts]. Only the hours after [now]. A
+   * day to come left without one (an unknown hour), or whose low comes before the curve, takes that of its own hours: the lowest
+   * before noon, the highest from 8:00 to 20:00. Both at the same hour (a day that only gets colder): the high alone. Null when the
+   * answer tells none of them (an API from before its ADR 0142): the tops and bottoms are then those of [turns]. As the card's
+   * `dayCurve` and the site's `curveFigures`.
+   */
+  fun told(h: List<Hour>, days: List<Day?>, starts: LongArray, now: Long): List<Turn>? {
+    if (days.none { it?.nightLow != null || it?.dayHigh != null }) return null
+    val out = ArrayList<Turn>()
+    days.forEachIndexed { j, d ->
+      for (peak in listOf(true, false)) {
+        val t = (if (peak) d?.dayHigh else d?.nightLow)?.t
+        // Told for the hour under way: neither that hour nor another in its place.
+        var i = if (t != null) h.indexOfFirst { it.t == t } else -1
+        if (i < 0 && starts[j] > now) {
+          val window = if (peak) starts[j] + 8 * 3600..starts[j] + 20 * 3600 else starts[j]..starts[j] + 11 * 3600
+          val own = h.indices.filter { h[it].t > now && h[it].t in window }
+          i = (if (peak) own.maxByOrNull { h[it].dix } else own.minByOrNull { h[it].dix }) ?: -1
+        }
+        if (i >= 0 && h[i].t > now && out.none { it.index == i }) out += Turn(i, peak)
+      }
+    }
+    return out.sortedBy { it.index }
   }
 
   /**
@@ -232,6 +262,7 @@ internal object DayCurve {
         val sun = HomeBoard.sunDay(p, now, (today - nums[j]).toInt())
         if (sun == null) emptyList() else nightsOf(starts[j], starts[j + 1], sun.rise, sun.set, sun.top)
       }
-    return Series(hours, starts, columns, extremes, nights, turns(hours))
+    val told = told(hours, (0 until columns).map { j -> p.days.firstOrNull { HomeBoard.dayOf(it.date) == nums[j] } }, starts, now)
+    return Series(hours, starts, columns, extremes, nights, told ?: turns(hours), byNight = told != null)
   }
 }

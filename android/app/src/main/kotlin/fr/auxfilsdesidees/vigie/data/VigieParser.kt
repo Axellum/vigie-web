@@ -18,6 +18,13 @@ import kotlinx.serialization.json.longOrNull
  * null one becomes null (the screen then shows a dash or hides the block), so a new API field never breaks the app.
  */
 object VigieParser {
+  /** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+  private fun timedTemperature(x: JsonObject?): TimedTemperature? {
+    val c = x?.get("temp_c").dbl() ?: return null
+    val t = x?.get("time_utc").long() ?: return null
+    return TimedTemperature(c, t, x?.get("whole").bool() == true)
+  }
+
   fun point(text: String): PointNow {
     val root = Json.parseToJsonElement(text).obj()
     val current = root["current"].objOrNull()
@@ -37,6 +44,8 @@ object VigieParser {
           windDeg = d["wind_deg"].dbl(),
           gustMax = d["gust_max"].dbl(),
           heavyNightMm = d["night_rain"].objOrNull()?.takeIf { it["heavy"].bool() == true }?.get("rain_mm").dbl(),
+          nightLow = timedTemperature(d["night_low"].objOrNull()),
+          dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
       }
     // `hourly` is absent from the compact payload and from an API older than ADR 0040: the list then stays empty.
