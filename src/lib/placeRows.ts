@@ -243,7 +243,7 @@ function drought(s: RowsInput): RowAnswer | null {
 		}
 		if (partial) return { text: t(lang, 'row.droughtNoneRead'), note };
 		if (status === 'confirmed_none') return { text: t(lang, 'row.droughtNone'), tone: 'calm', note };
-		return { text: t(lang, 'row.unavailable'), tone: 'failed', note };
+		return { text: t(lang, 'row.droughtUnknown'), tone: 'failed', note };
 	}
 	if (s.country === undefined && !s.bordersFailed) return WAITING;
 	if (!s.droughtCovered) return null;

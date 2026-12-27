@@ -156,3 +156,46 @@
 .vigie-town .pl.bare .pm:last-child {
 	border-radius: 12px;
 }
+/* A place the visitor keeps: over the others, a star in a small round mark at the corner of its pill (the Home Assistant card's), or
+   alone over its name until its weather is read. */
+.vigie-town[data-own] {
+	z-index: 2;
+}
+.vigie-town[data-own] .pl {
+	position: relative;
+	padding-right: 11px;
+}
+.vigie-town .po,
+.vigie-town .om {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	border-radius: 50%;
+	background: var(--accent);
+}
+.vigie-town .po {
+	position: absolute;
+	top: -8px;
+	right: -7px;
+	width: 19px;
+	height: 19px;
+	border: 1.5px solid var(--surface);
+}
+.vigie-town .om {
+	width: 26px;
+	height: 26px;
+	border: 2px solid var(--surface);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.vigie-town .po svg {
+	width: 11px;
+	height: 11px;
+}
+.vigie-town .om svg {
+	width: 14px;
+	height: 14px;
+}
+.vigie-town .po svg,
+.vigie-town .om svg {
+	fill: var(--surface);
+}
