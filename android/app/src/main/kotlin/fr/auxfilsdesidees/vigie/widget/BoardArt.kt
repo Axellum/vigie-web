@@ -64,8 +64,6 @@ import kotlin.math.roundToInt
 object BoardArt {
   private var pal: BoardPalette = BoardPalette.Dark
 
-  internal fun dryDayLabel(): String = Lang.pick("sec", "dry")
-
   internal fun feelsLine(feelsC: Double?, humidityPct: Double?, showHumidity: Boolean): String =
     listOfNotNull(
       feelsC?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels ${Units.deg(it)}") },

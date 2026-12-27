@@ -12,15 +12,18 @@ on:
         'android/**',
         'e2e/fixtures/grid-nodes.json',
         'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       [
         'android/**',
         'e2e/fixtures/grid-nodes.json',
         'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]
@@ -36,6 +39,8 @@ concurrency:
 jobs:
   app:
     name: Android app, unit tests and debug build
+    # Not on a draft: it starts when the pull request is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     defaults:
       run:

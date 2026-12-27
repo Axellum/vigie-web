@@ -7,6 +7,8 @@ import {
 	shareKey,
 	twoDays,
 	twoDaysKey,
+	wasRight,
+	type ClimateRecent,
 	type RecentRain
 } from './analysis';
 import { climateFromApi, climateShown } from './climate';
@@ -67,10 +69,10 @@ describe('the rain of the last days', () => {
 		if (typeof r === 'string') throw new Error(r);
 		return r;
 	};
-	const rain = (days: { date: string; rainMm: number | null }[], extra = {}) =>
+	const rain = (days: ClimateRecent['days'], extra = {}) =>
 		recentRain({ ...recent('hossegor'), days, ...extra }, at, 10, NOON);
 	const days = (mm: (i: number) => number | null) =>
-		Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${16 + i}`, rainMm: mm(i) }));
+		Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${16 + i}`, rainMm: mm(i), tmaxC: null }));
 
 	it('adds up ten days, against the month of the same station', () => {
 		const r = shown(recentRain(recent('hossegor'), at, 10, NOON));
@@ -118,7 +120,7 @@ describe('the rain of the last days', () => {
 		).toBe('an.otherHeight');
 		expect(recentRain(recent('hossegor'), at, 10, NOON + 3 * 86_400)).toBe('an.noRecentDay');
 		expect(rain([])).toBe('an.noRecentDay');
-		expect(rain(days(() => null))).toBe('an.noRecentDay');
+		expect(rain(days(() => null))).toBe('an.noRain');
 		// A place whose height is not known is not given the rain of a station that may stand far above it.
 		expect(recentRain(recent('hossegor'), at, null, NOON)).toBe('an.noHeight');
 	});
@@ -133,5 +135,55 @@ describe('the rain of the last days', () => {
 		expect(climateRecentFromApi({ status: 'not_configured' })).toBeNull();
 		expect(climateRecentFromApi({ status: 'unavailable' })).toBeNull();
 		expect(climateRecentFromApi('no')).toBeNull();
+	});
+});
+
+describe('and yesterday, was Vigie right?', () => {
+	const at = { elevationM: recorded.hossegor.forecast_elevation_m, utcOffsetS: 3600 };
+	const measures = recent('hossegor');
+	// The seven days of the drawing chosen, 19 to 25 December 2026.
+	const dates = measures.days.slice(-7).map((d) => d.date);
+	const announced = (off: number[]) =>
+		Object.fromEntries(dates.map((date, i) => [date, measures.days.at(i - 7)!.tmaxC! + off[i]]));
+	const judge = (off: number[], extra: Partial<ClimateRecent> = {}) =>
+		wasRight({ ...measures, ...extra }, true, announced(off), at, NOON);
+
+	it('counts the days within two degrees, two degrees being right', () => {
+		expect(judge([0, 2, -2, 1, 0, -1, 0])).toMatchObject({ known: 7, right: 7 });
+		expect(judge([0, 2.1, -2.1, 1, 0, -1, 0])).toMatchObject({ known: 7, right: 5 });
+	});
+
+	it('never counts a missing day, whether its announcement or its measure is missing', () => {
+		const some = announced([0, 0, 0, 0, 0, 0, 0]);
+		delete some[dates[2]];
+		const days = measures.days.map((d) => (d.date === dates[5] ? { ...d, tmaxC: null } : d));
+		const week = wasRight({ ...measures, days }, true, some, at, NOON);
+		expect(week).toMatchObject({ known: 5, right: 5 });
+		expect(typeof week === 'string' ? [] : week.days.map((d) => d.right)).toEqual([
+			true,
+			true,
+			null,
+			true,
+			true,
+			null,
+			true
+		]);
+	});
+
+	it('says why there is no answer, and does not invite where none can come', () => {
+		expect(wasRight(measures, true, {}, at, NOON)).toBe('an.firstSoon');
+		expect(wasRight(measures, true, null, at, NOON)).toBe('an.keepsNothing');
+		expect(wasRight(measures, false, null, at, NOON)).toBe('an.followFirst');
+		expect(wasRight(measures, true, {}, { ...at, elevationM: null }, NOON)).toBe('an.noHeight');
+		// Nouméa: the station's day begins there at 17:00.
+		expect(wasRight(measures, true, {}, { ...at, utcOffsetS: 11 * 3600 }, NOON)).toBe('an.dayApart');
+		// Gourette: the nearest station is 380 m lower, followed or not.
+		const high = { ...at, elevationM: recorded.gourette.forecast_elevation_m };
+		for (const followed of [true, false])
+			expect(wasRight(recent('gourette'), followed, {}, high, NOON)).toBe('an.notComparable');
+		expect(judge([0, 0, 0, 0, 0, 0, 0], { station: { ...measures.station!, distanceKm: 10.1 } })).toBe(
+			'an.notComparable'
+		);
+		expect(wasRight(measures, true, {}, at, NOON + 5 * 86_400)).toBe('an.noRecentDay');
 	});
 });

@@ -103,6 +103,7 @@ class VigieRepository private constructor(
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
+              c.announce(place, coreSnapshot.point)
               c.read(place).also { p ->
                 prior = p
                 priorLoaded = true
@@ -111,7 +112,7 @@ class VigieRepository private constructor(
             }
           }
         }
-        onCore(coreSnapshot)
+        onCore(withAnnounced(place, coreSnapshot))
       }
 
       val overviewText = overviewTask?.await()
@@ -139,10 +140,16 @@ class VigieRepository private constructor(
         } else {
           parsedSnapshot
         }
-      if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
-      snapshot
+      if (snapshot.point.serverUtc > 0) copies?.let { c ->
+        onDisk { c.save(place, raw) }
+        onDisk { c.announce(place, snapshot.point) }
+      }
+      withAnnounced(place, snapshot)
     }
   }
+
+  private suspend fun withAnnounced(place: Place, snapshot: Snapshot): Snapshot =
+    copies?.let { c -> onDisk { snapshot.copy(announced = c.announcedAt(place, snapshot.point)) } } ?: snapshot
 
   /** The last good read of [place] kept on the phone, with the spots followed now; null without one. */
   suspend fun saved(place: Place, spotIds: List<String>): Snapshot? {
@@ -150,7 +157,7 @@ class VigieRepository private constructor(
     return onDisk {
       val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
       val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) avalancheRegions() else null
-      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }
+      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }?.let { it.copy(announced = c.announcedAt(place, it.point)) }
     }
   }
 
@@ -202,7 +209,8 @@ class VigieRepository private constructor(
       }
       val skiJob = async { searchSkiAreas(q) }
       val (towns, placesCredit) = townsJob.await()
-      val (skiHits, skiCredit) = skiJob.await()
+      val (areas, skiCredit) = skiJob.await()
+      val skiHits = areas.filterNot { insideAWord(it.name, q) }
       val merged = mergePlaceAndSkiHits(towns, skiHits)
       val credit =
         when {
@@ -266,6 +274,7 @@ class VigieRepository private constructor(
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L
     private val MARKS = Regex("""\p{Mn}+""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val SKI_AREA_OF = Regex("""^(domaine|station)( skiable| nordique| de ski)?( de la | de l['’]| du | des | de | d['’]| )""")
     private val WORD_2 = Regex("""\b2\b""")
     private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
@@ -301,6 +310,13 @@ class VigieRepository private constructor(
         }
       if (leadTown == null) return topSki + towns
       return listOf(leadTown) + topSki + towns.drop(1)
+    }
+
+    /** Whether [query] is only found inside a word of [name], never at the start of one: « Kaltenbronn » for « Bron ». */
+    internal fun insideAWord(name: String, query: String): Boolean {
+      val words = " " + bare(name).replace(NOT_WORD, " ")
+      val asked = bare(query).replace(NOT_WORD, " ").trim()
+      return asked in words && " $asked" !in words
     }
 
     /** Whether the ski area [area] has the name of the town [town]: « Domaine skiable Valberg », « Isola 2000 ». */

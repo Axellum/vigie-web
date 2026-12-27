@@ -46,7 +46,8 @@ export function usableKept(raw: unknown, cell: string, lang: Lang, now: number):
 
 /**
  * The warnings of a kept copy as they stand now: a warning past its end is left out, and the highest level follows. When the
- * copy did not know them (`max_level` null), or was read too long ago to tell an absence (`readAt`), none is told.
+ * copy did not know them (`max_level` null), could not tell what follows (`unknown_after`), or was read too long ago to tell an
+ * absence (`readAt`), none is told.
  */
 export function keptWarnings(w: CardWarnings | null, now: number, readAt = now): CardWarnings | null {
 	if (!w) return null;
@@ -54,7 +55,7 @@ export function keptWarnings(w: CardWarnings | null, now: number, readAt = now):
 	if (w.max_level == null) return { ...w, server_utc: now, vigilances };
 	const order = ['none', 'yellow', 'orange', 'red'] as const;
 	const top = Math.max(0, ...vigilances.map((v) => order.indexOf(v.level as (typeof order)[number])));
-	const max = top === 0 && warningsTooOld(readAt, now) ? null : order[top];
+	const max = top === 0 && (w.unknown_after || warningsTooOld(readAt, now)) ? null : order[top];
 	return { ...w, server_utc: now, vigilances, max_level: max };
 }
 

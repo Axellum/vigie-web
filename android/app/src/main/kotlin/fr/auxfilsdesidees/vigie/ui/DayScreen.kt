@@ -194,20 +194,13 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
   // The wind of the day: in the frise when no hour has one, over it when some have none, or a stronger one would be kept silent.
   val dayWind = if (shown == today || Frise.windWhole(hours)) null else Words.dayWind(daily[shown], far = far || !hasWeather, hours = hours.map { it.weather })
   if (dayWind != null && !far) Text(dayWind, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-  val label = Words.hourCell(hours[c].weather, hours[c].timeUtc, off)
-  // The rain the radar sees goes before the forecast of the hour under way: its rate, and the sky of now where the forecast had a dry one.
-  val under = hours[c].timeUtc <= now && now < hours[c].timeUtc + 3600
-  val radar = p.rainSoon?.takeIf { it.measuredNow(wallNowUtc) == true }?.radarRate
-  val raining = radar.takeIf { under }
-  // The whole frise is said dry when each of its hours is, the day not being likelier wet than dry, and no rain seen now.
-  val dry =
-    (shown != today || radar == null) &&
-      HomeBoard.dayRain(0.0, daily[shown]?.rainProbabilityPct.takeIf { shown != today }) == HomeBoard.RainWord.Dry &&
-      hours.all { h -> HomeBoard.hourRain(h.weather?.rainMm, h.weather?.rainProbabilityPct) == HomeBoard.RainWord.Dry }
-  val read = hours[c].let { h -> if (raining != null && (h.weather?.weatherCode ?: 0) < 51 && (p.weatherCode ?: 0) >= 51) h.copy(weather = h.weather?.copy(weatherCode = p.weatherCode)) else h }
+  val radar = DayRain.seen(p, hours[c].timeUtc, now, wallNowUtc)
+  val read = DayRain.read(hours[c], radar, p.weatherCode)
+  val dry = DayRain.dry(hours, daily[shown]?.rainProbabilityPct.takeIf { shown != today }, seen = shown == today && DayRain.seen(p, now, now, wallNowUtc) != null)
+  val label = Words.hourCell(read.weather, read.timeUtc, off)
   // The hour chosen stays in sight while the page goes down along the frise. A day with no hour at all has nothing to read by the hour.
   if (hasWeather || seaRows || warningRows > 0 || shown == today)
-    Pinned({ if (hasWeather || warningRows > 0) Readout(read, Vigil.at(live, hours[c].timeUtc), warningRows, now, off, far, hasWeather, it, raining) }) {
+    Pinned({ if (hasWeather || warningRows > 0) Readout(read, Vigil.at(live, hours[c].timeUtc), Vigil.rest(report), warningRows, now, off, far, hasWeather, it, radar) }) {
       FriseCard(hours, c, today = shown == today, spot = spot, seaRows = seaRows, report = report, offsetS = off, dayWind = dayWind.takeIf { far }, label = label, dry = dry) {
         onChoose(shown, start + it * 3600L)
       }

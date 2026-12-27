@@ -548,7 +548,9 @@ private fun DrawScope.drawFriseReading(
         Vigil.Status.NoSource -> w.vigilNoSource to VigieColors.Text3
         Vigil.Status.None -> w.noAlert to VigieColors.Text3
         Vigil.Status.Warnings ->
-          (if (untimed.isNotEmpty()) String.format(Locale.ROOT, w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilNotHere) to VigieColors.Text3
+          (if (untimed.isNotEmpty()) String.format(Locale.ROOT, w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", "))
+          else if (report.view.partial) w.vigilUnread
+          else w.vigilNotHere) to VigieColors.Text3
         Vigil.Status.LastKnownWarnings ->
           (if (untimed.isNotEmpty()) String.format(Locale.ROOT, w.vigilUntimed, untimed.map(Vigil::label).distinct().joinToString(", ")) else w.vigilUnknown) to VigieColors.Warning
         Vigil.Status.ExpiredUnknown -> w.vigilExpiredUnknown to VigieColors.Text3
@@ -654,7 +656,7 @@ private fun DrawScope.drawSeaReading(g: FriseGeometry, spot: SpotHours?, offsetS
  * nor chance of rain hour by hour, nor a feeling: no line is kept for them. [raining]: the rate the radar sees now, in the hour under way.
  */
 @Composable
-internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier, raining: Double? = null) {
+internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier, raining: Double? = null) {
   val wx = h.weather
   val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc, offsetS)
   val said = HomeBoard.hourRain(wx?.rainMm, wx?.rainProbabilityPct, raining != null)
@@ -677,7 +679,16 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, warningRows: Int, 
       val v = warnings.getOrNull(i)
       Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
         if (v == null) {
-          if (i == 0) Small(stringResource(R.string.readout_no_warning), VigieColors.Text3)
+          if (i == 0) Small(
+            stringResource(
+              when (rest) {
+                Vigil.Status.None -> R.string.readout_no_warning
+                Vigil.Status.StatusUnknown -> R.string.vigil_unknown_short
+                else -> R.string.vigil_unread
+              }
+            ),
+            VigieColors.Text3,
+          )
         } else {
           Text(
             Vigil.levelShort(v.level),

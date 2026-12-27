@@ -465,7 +465,7 @@ data class Day(
   val heavyNightMm: Double? = null,
   /**
    * The lowest of the night that ends in its morning and the highest of its daylight, with their hour (`night_low`, `day_high`, ADR
-   * 0142 of the API): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
+   * 0142 of the API, else [DayExtremes]): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
    */
   val nightLow: TimedTemperature? = null,
   val dayHigh: TimedTemperature? = null,
@@ -651,6 +651,8 @@ data class Vigilances(
   val riversRead: Boolean = true,
   /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
   val copyAgeS: Long? = null,
+  /** Warnings of the country of the place whose area has no outline at the API: one may hold the place, so an empty list proves nothing either. */
+  val unplaced: Int = 0,
 )
 
 /**
@@ -669,4 +671,6 @@ data class Snapshot(
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
   val spotsLoaded: Boolean = true,
+  /** The warmest announced the day before for each of the last days, by date, as kept on this phone ([Announced]). */
+  val announced: Map<String, Double> = emptyMap(),
 )

@@ -14,6 +14,7 @@
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -146,7 +147,9 @@
 				? null
 				: s.unreadHere
 					? 'start.alert.failed'
-					: 'start.alert.none';
+					: s.unplaced.length
+						? 'start.alert.unplaced'
+						: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',
@@ -348,6 +351,7 @@
 						<div class="d">
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
+							<YesterdayLine {lang} weather={w} {f} {hash} />
 							{#if c.rainMm != null && c.rainMm > 0}
 								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
