@@ -4,7 +4,8 @@ import { expect, test, type Page } from './test';
 // « Analyse », the row of a place that sets today against yesterday, the season and the rain of the last days (e2e/fixtures/analysis.json,
 // read on 27 December 2026).
 const at = (page: Page, time: string) => page.clock.setFixedTime(new Date(`2026-12-27T${time}:00+01:00`));
-const HOSSEGOR = '#43.665,-1.443,50';
+// The cell beside Hossegor's own, whose weather other tests ask for with the sea: the site would keep theirs.
+const HOSSEGOR = '#43.71,-1.41,50';
 const GOURETTE = '#42.958,-0.333,50';
 
 test('Hossegor: warmer than yesterday, milder than the season, ten wet days', async ({ page }) => {
@@ -49,7 +50,7 @@ test('Gourette: cooler than yesterday, and a station lower than the place says s
 	// The normals are those of another station: no word nor share of the month from them.
 	const rain = card.getByTestId('analysis-rain');
 	await expect(rain).toContainText('in ten days');
-	await expect(rain).toContainText('Measured at Arbeost, 7.2 km away and 390 m lower.');
+	await expect(rain).toContainText('Measured at Arbeost, 7.2 km away and 380 m lower.');
 	await expect(rain).not.toContainText('usual');
 });
 

@@ -271,7 +271,7 @@
 				<p class="foot">{tr('an.rainFailed')}</p>
 			{:else}
 				<div class="none">
-					<span class="ring" aria-hidden="true">–</span>
+					<span class="ring" aria-hidden="true">?</span>
 					<p><b>{tr('an.noAnswer')}</b><span class="foot">{tr('an.noStation')}</span></p>
 				</div>
 			{/if}

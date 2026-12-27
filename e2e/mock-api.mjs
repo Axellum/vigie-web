@@ -1072,7 +1072,7 @@ const answer = (req, res) => {
 				(url.pathname === '/v1/tides'
 					? `?lat=${url.searchParams.get('lat')}&lon=${url.searchParams.get('lon')}`
 					: '');
-	// Hossegor and Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
+	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
 	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
 	const analysed = Object.values(read('analysis.json')).find(
 		({ at }) =>
