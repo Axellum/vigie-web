@@ -2030,29 +2030,27 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		).toBe(1);
 	});
 
-	// Vigicrues names a warning by its stretch of river, whatever the flood: the identifier says nothing of which one it is.
-	it.each([true, false])(
-		'of a river is told at the next flood, days later, under the same identifier (all read: %s)',
-		async (all) => {
-			await seed();
-			await sql`update users set quiet_hours = false`;
-			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
-			const flood = (x: number) => ({
-				...until(x + 24, 'vigicrues:AG12'),
-				thread: 'w:FR:vigicrues:adour:flood'
-			});
-			for (const x of [0, 6, 12]) await run(h(x), [flood(x)], all);
-			// One answer that lacks it is no end of it.
-			await run(h(13), [], all);
-			await run(h(14), [flood(14)], all);
-			expect(titles).toHaveLength(1);
-			for (const x of [30, 100, 239]) await run(h(x), [], all);
-			for (const x of [240, 241, 270, 300]) await run(h(x), [flood(x)], all);
-			expect(titles).toHaveLength(2);
-			const rows = await sql<{ outcome: string }[]>`select outcome from zone_alerts`;
-			expect(rows.map((r) => r.outcome)).toEqual(['sent']);
-		}
-	);
+	// The identifier of a Vigicrues warning has the reference of its bulletin, two a day or more, and its stretch of river.
+	const AG12 = (hour: number) => `${Math.floor(hour / 6)}:AG12~AG12`;
+	it.each([true, false])('of a river is told at the next flood, days later (all read: %s)', async (all) => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const flood = (x: number) => ({
+			...until(x + 24, AG12(x)),
+			thread: 'w:FR:vigicrues:AG12'
+		});
+		for (const x of [0, 6, 12]) await run(h(x), [flood(x)], all);
+		// One answer that lacks it is no end of it.
+		await run(h(13), [], all);
+		await run(h(14), [flood(14)], all);
+		expect(titles).toHaveLength(1);
+		for (const x of [30, 100, 239]) await run(h(x), [], all);
+		for (const x of [240, 241, 270, 300]) await run(h(x), [flood(x)], all);
+		expect(titles).toHaveLength(2);
+		const rows = await sql<{ outcome: string }[]>`select outcome from zone_alerts`;
+		expect(rows.map((r) => r.outcome)).toEqual(['sent', 'sent']);
+	});
 
 	it.each([true, false])(
 		'of a river is not told again when Vigicrues alone could not be read meanwhile (all read: %s)',
@@ -2062,7 +2060,7 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
 			const flood = (hour: number) => ({
 				...until(hour, `crue-${hour}`),
-				thread: 'w:FR:vigicrues:adour:flood'
+				thread: 'w:FR:vigicrues:AG12'
 			});
 			await run(h(0), [flood(24)], all);
 			for (const x of [1, 6, 12]) await run(h(x), [], all, ['FR:vigicrues']);
@@ -2087,8 +2085,8 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			await sql`update users set quiet_hours = false`;
 			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
 			const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
-				...until(x + 24, 'vigicrues:AG12', level),
-				thread: 'w:FR:vigicrues:adour:flood'
+				...until(x + 24, AG12(x), level),
+				thread: 'w:FR:vigicrues:AG12'
 			});
 			for (let x = 0; x <= 24; x += 3) await run(h(x), [flood(x, high)], all);
 			for (let x = 27; x <= 120; x += 3) await run(h(x), [flood(x, low)], all);
@@ -2101,8 +2099,8 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 	describe('with a lower one of its thread, when a message does not leave', () => {
 		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
 		const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
-			...until(x + 24, 'vigicrues:AG12', level),
-			thread: 'w:FR:vigicrues:adour:flood'
+			...until(x + 24, AG12(x), level),
+			thread: 'w:FR:vigicrues:AG12'
 		});
 		const yellow = (n: string) => until(40, `${n}:yellow`, 'YELLOW');
 		const every3h = (from: number, to: number, alerts: (x: number) => Alert[]) =>
@@ -2325,8 +2323,15 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 			expect(await told(123, 150, (x) => flood(x, 'ORANGE'))).toBe(2);
 			expect(await told(153, 240, () => [])).toBe(2);
 			expect(await told(243, 270, (x) => flood(x, 'YELLOW'))).toBe(3);
+			// It drops for less than a day, or is not listed any more, and rises again: that is told, a red all the more.
+			expect(await told(273, 285, () => [])).toBe(3);
+			expect(await told(288, 312, (x) => flood(x, 'RED'))).toBe(4);
+			expect(await told(315, 333, (x) => flood(x, 'ORANGE'))).toBe(4);
+			expect(await told(336, 360, (x) => flood(x, 'RED'))).toBe(5);
+			expect(await told(363, 381, () => [])).toBe(5);
+			expect(await told(384, 400, (x) => flood(x, 'RED'))).toBe(6);
 			// Another stretch, of the same name or without one, is another flood.
-			expect(await told(273, 290, (x) => flood(x, 'YELLOW', ['AG12', 'AG13']))).toBe(4);
+			expect(await told(402, 420, (x) => [...flood(x, 'RED'), ...flood(x, 'YELLOW', ['AG13'])])).toBe(7);
 		}
 	);
 
@@ -2335,7 +2340,9 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await sql`update users set quiet_hours = false`;
 		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
 		for (let x = 0; x <= 130; x += 3)
-			await run(h(x), [until(x + 24, 'vigicrues:AG12', x > 24 && x < 123 ? 'YELLOW' : 'ORANGE')]);
+			await run(h(x), [
+				{ ...until(x + 24, AG12(x), x > 24 && x < 123 ? 'YELLOW' : 'ORANGE'), thread: 'w:FR:vigicrues:AG12' }
+			]);
 		expect((await listZoneAlerts(sql, userId)).map((r) => `${r.level} ${r.outcome}`)).toEqual([
 			'ORANGE sent'
 		]);
