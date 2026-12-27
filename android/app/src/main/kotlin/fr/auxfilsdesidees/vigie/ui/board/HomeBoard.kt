@@ -504,6 +504,7 @@ object HomeBoard {
   /**
    * The first hours in a row, of a time said dry from [from] to [to], where rain is likelier than not ([LIKELY_PCT]). The amount and
    * the chance come from different models (Chamonix on 2026-12-27: 0 mm and 77 % at 9 h). The time the radar tells is left to it.
+   * An hour that has an amount is no such hour: a finer source said it dry. Nor is the end of an hour, under a quarter of one.
    */
   fun likelyRain(p: PointNow, now: Long, from: Long, to: Long): Likely? {
     val seen = nowcastBars(p, now).lastOrNull()?.let { it.at + it.minutes * 60L } ?: now
@@ -512,10 +513,10 @@ object HomeBoard {
       val a = maxOf(h.timeUtc, from, seen)
       val b = minOf(h.timeUtc + 3600, to)
       if (b <= a) continue
-      val pct = h.rainProbabilityPct?.takeIf { it >= LIKELY_PCT }
+      val pct = h.rainProbabilityPct?.takeIf { it >= LIKELY_PCT && (h.rainMm ?: 0.0) < WET_HOUR_MM }
       val last = run
       if (last != null && (pct == null || a > last.to)) break
-      if (pct != null) run = Likely(last?.from ?: a, b, maxOf(last?.pct ?: 0.0, pct))
+      if (pct != null && (last != null || b - a >= 900)) run = Likely(last?.from ?: a, b, maxOf(last?.pct ?: 0.0, pct))
     }
     return run
   }

@@ -286,17 +286,18 @@ export function next12Hours(
 			? say.tr(ahead!.snow ? 'towns.snowNow' : (ahead!.rate ?? Infinity) >= 1 ? 'day.raining' : 'day.drops')
 			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
 				? say.sky(sky.code!)
-				: dryWords(hours, ahead!.until, Math.max(now, soon.dryTo ?? now), now, end, say));
+				: dryWords(hours, ahead!.until, ahead!.snow, Math.max(now, soon.dryTo ?? now), now, end, say));
 	const strong = h.findLast((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
 	if (!strong) return `${head}.`;
 	const blows = h[0].t <= now && (h[0].gustKmh ?? 0) >= STRONG_GUST;
 	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
 }
 
-/** « Sec jusqu'à 9 h, puis pluie possible (77 %) »: the dry spell from `now` to `until` (null: to `end`); a radar sees it dry to `seen`. */
+/** « Sec jusqu'à 9 h, puis pluie possible (77 %) »: the dry spell from `now` to `until` (null: to `end`); a radar sees it dry to `seen`, `snow` ends it. */
 function dryWords(
 	hours: (DayHour | null)[],
 	until: number | null,
+	snow: boolean,
 	seen: number,
 	now: number,
 	end: number,
@@ -306,11 +307,7 @@ function dryWords(
 	if (!likely) return until == null ? say.tr('day.dry12') : say.tr('day.dryUntil', { h: say.hour(until) });
 	const pct = percent(say.lang, likely.pct);
 	const p = likely.to - likely.from > 3600 ? say.tr('day.atMost', { p: pct }) : pct;
-	const rain = hours.find((h) => h != null && until != null && h.t <= until && until < h.t + 3600);
-	const then =
-		until == null
-			? ''
-			: say.tr(SNOW.has(rain?.code ?? -1) ? 'day.thenSnow' : 'day.thenRain', { h: say.hour(until) });
+	const then = until == null ? '' : say.tr(snow ? 'day.thenSnow' : 'day.thenRain', { h: say.hour(until) });
 	const head =
 		likely.from > now
 			? say.tr('day.dryThenLikely', { h: say.hour(likely.from), p })

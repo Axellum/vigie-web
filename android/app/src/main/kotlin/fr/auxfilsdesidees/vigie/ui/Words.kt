@@ -522,14 +522,6 @@ object Words {
     )
   }
 
-  /** Whether [d], dry by its amount and its chance, is drawn all the same with snow, what freezes or a storm. */
-  private fun keptDry(d: fr.auxfilsdesidees.vigie.data.Day): Boolean {
-    val code = d.code ?: return false
-    return (code in FREEZING || code in SNOW_CODES || code >= 95) && (d.rainProbabilityPct ?: 0.0) < fr.auxfilsdesidees.vigie.ui.board.HomeBoard.LIKELY_PCT
-  }
-
-  private val FREEZING = setOf(56, 57, 66, 67)
-
   /**
    * A whole day in one sentence, from the hours its frise draws ([hours], midnight to midnight): « Sec toute la journée, de 7° à
    * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
@@ -543,7 +535,7 @@ object Words {
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
-    val fallen = day?.takeIf { wet.isEmpty() && (DayRain.falls(it) || keptDry(it)) }
+    val fallen = day?.takeIf { wet.isEmpty() && (DayRain.falls(it) || DayRain.kept(it)) }
     // Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
     val snows = fallen != null && (fallen.snowfallCm ?: 0.0) > 0 && (fallen.code ?: 0) < 51
     if (fallen != null && !snows && fallen.code == null) return null

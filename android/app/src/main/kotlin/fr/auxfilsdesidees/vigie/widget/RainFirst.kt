@@ -323,7 +323,10 @@ object RainFirst {
       short = Lang.pick("Pluie", "Rain")
       big = "${likely.pct.roundToInt()}$NBSP%"
       turns = likely.to
-      tail = Lang.pick("jusqu’à ${hm(likely.to, p)}", "until ${hm(likely.to, p)}")
+      val then = if (snowAt(p, now, likely.to)) Lang.pick("puis neige", "then snow") else Lang.pick("puis pluie", "then rain")
+      tail =
+        if (next?.from == likely.to) Lang.pick("$then vers ${hm(likely.to, p)}", "$then around ${hm(likely.to, p)}")
+        else Lang.pick("jusqu’à ${hm(likely.to, p)}", "until ${hm(likely.to, p)}")
     } else if (next != null && at <= now) {
       // Rain now by the forecast alone (no radar here): until when, never to the minute; still there where the forecast ends.
       val stop = slots.dropWhile { !it.wet }.takeWhile { it.wet }.last().to

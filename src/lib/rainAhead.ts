@@ -22,9 +22,9 @@ interface Slot {
 	rate: number | null;
 }
 
-/** What falls now, or until when it stays dry (`until` null: to the end of the time asked). */
+/** What falls now, or until when it stays dry (`until` null: to the end of the time asked) and whether snow ends it. */
 export type RainAhead =
-	{ dry: false; snow: boolean; rate: number | null } | { dry: true; until: number | null };
+	{ dry: false; snow: boolean; rate: number | null } | { dry: true; until: number | null; snow: boolean };
 
 /**
  * The rain from `now` to `end`; null where it is not known up to the first rain, or up to `end` when none comes: nothing is said dry
@@ -71,10 +71,12 @@ export function rainAhead(
 		if (s.from >= end) break;
 		if (s.from > reached) return null;
 		if (s.wet)
-			return s === slots[0] ? { dry: false, snow: s.snow, rate: s.rate } : { dry: true, until: s.from };
+			return s === slots[0]
+				? { dry: false, snow: s.snow, rate: s.rate }
+				: { dry: true, until: s.from, snow: s.snow };
 		reached = s.to;
 	}
-	return slots.length && reached >= end ? { dry: true, until: null } : null;
+	return slots.length && reached >= end ? { dry: true, until: null, snow: false } : null;
 }
 
 /** From this chance of rain (%), rain is the likelier of the two: an hour without an amount is not said dry. */
@@ -89,7 +91,8 @@ export interface LikelyRain {
 
 /**
  * The first hours in a row, of a time said dry from `from` to `to`, where rain is likelier than not. The amount and the chance come
- * from different models (Chamonix, 2026-12-27: 0 mm and 77 % at 9 h). Where a radar sees it dry, `from` is the end of what it sees.
+ * from different models (Chamonix, 2026-12-27: 0 mm and 77 % at 9 h). An hour that has an amount is no such hour: a finer source
+ * said it dry. Nor is the end of an hour, under a quarter of one. Where a radar sees it dry, `from` is the end of what it sees.
  */
 export function likelyRain(hours: (DayHour | null)[], from: number, to: number): LikelyRain | null {
 	let run = null as LikelyRain | null;
@@ -98,9 +101,9 @@ export function likelyRain(hours: (DayHour | null)[], from: number, to: number):
 		const a = Math.max(h.t, from);
 		const b = Math.min(h.t + HOUR, to);
 		if (b <= a) continue;
-		const pct = h.chance ?? 0;
+		const pct = (h.mm ?? 0) >= WET ? 0 : (h.chance ?? 0);
 		if (run && (pct < LIKELY_PCT || a > run.to)) break;
-		if (pct < LIKELY_PCT) continue;
+		if (pct < LIKELY_PCT || (!run && b - a < QUARTER)) continue;
 		run = { from: run?.from ?? a, to: b, pct: Math.max(run?.pct ?? 0, pct) };
 	}
 	return run;

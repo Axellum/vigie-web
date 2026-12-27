@@ -224,6 +224,7 @@ class RainFirstTest {
     val now = RainFirst.rain(view(null).likely(0 to 90.0))
     assertEquals(listOf("Pluie possible", "90 %", "jusqu’à 16 h"), now.words())
     assertEquals("Pluie", now.short)
+    assertEquals(listOf("Pluie possible", "90 %", "puis pluie vers 16 h"), RainFirst.rain(view(null, rainAt = 1..2).likely(0 to 90.0)).words())
   }
 
   @Test
