@@ -654,7 +654,7 @@ fun SeaMapScreen(
   BackHandler(enabled = sheet != null) { viewModel.close() }
   // Back from a page of the menu goes to its first page, from there it closes the menu.
   BackHandler(enabled = sheet == null && menuOpen) { if (page != null) page = null else menuOpen = false }
-  LaunchedEffect(sheet) { if (sheet != null) menuOpen = false }
+  LaunchedEffect(sheet, routeState.active) { if (menuCloses(sheet = sheet != null, trip = routeState.active)) menuOpen = false }
 
   fun locate() {
     scope.launch {
@@ -1111,6 +1111,9 @@ private fun NoteBar(note: Note, onDone: () -> Unit) {
     }
   }
 }
+
+/** The map's menu closes when a [sheet] opens or a [trip] is asked: the trip's panel comes over it, both were read one through the other. */
+internal fun menuCloses(sheet: Boolean, trip: Boolean): Boolean = sheet || trip
 
 /**
  * What the trip's panel leaves free at the foot of the map, in pixels: its [summary] when there is one, else, upright, the round
