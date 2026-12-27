@@ -3,6 +3,7 @@
 // rating, criterion by criterion. Every figure is the API's; a value it did not give is left out, never guessed.
 import { clock, firstOfMonth, number, shortWeekday } from './format';
 import { type Lang, inLang, phrase } from './i18n';
+import { dateFormat } from './intl';
 import { LOCALE, point16 } from './langRules';
 import { distanceKm } from './near';
 import { nearestFirst } from './nearestFirst';
@@ -401,7 +402,7 @@ export function compass(lang: Lang, deg: number): string {
 
 /** The day of an hour in the spots' time zone, as a key (`2026-10-29`) and as words. */
 export function dayKey(t: number): string {
-	return new Intl.DateTimeFormat('en-CA', { timeZone: SURF_TIME_ZONE, dateStyle: 'short' }).format(t * 1000);
+	return dateFormat('en-CA', { timeZone: SURF_TIME_ZONE, dateStyle: 'short' }).format(t * 1000);
 }
 
 export function dayLabel(lang: Lang, t: number): string {

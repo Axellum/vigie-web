@@ -1,4 +1,5 @@
 import { t, type Lang } from './i18n';
+import { dateFormat, numberFormat } from './intl';
 import { LOCALE, percentSign } from './langRules';
 import { rounded } from './rounded';
 
@@ -28,7 +29,7 @@ export function clockOf(lang: Lang, h: number, m = 0): string {
 export function clock(lang: Lang, unix: number, timeZone?: string): string {
 	const at = new Date(unix * 1000);
 	if (!timeZone) return clockOf(lang, at.getHours(), at.getMinutes());
-	const [h, m] = new Intl.DateTimeFormat('en-GB', {
+	const [h, m] = dateFormat('en-GB', {
 		hour: '2-digit',
 		minute: '2-digit',
 		hourCycle: 'h23',
@@ -47,7 +48,7 @@ export function clockAt(lang: Lang, unix: number, offsetS: number): string {
 
 /** A short date by `Intl`, its French day with a capital and no full stop: « Mer 23 déc. », never « mer. 23 déc. ». */
 function short(lang: Lang, at: Date, options: Intl.DateTimeFormatOptions): string {
-	const words = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'short', ...options }).format(at);
+	const words = dateFormat(LOCALE[lang], { weekday: 'short', ...options }).format(at);
 	return lang === 'fr'
 		? words.replace(/^(.)([^. ]*)\./, (_, a: string, b: string) => a.toUpperCase() + b)
 		: words;
@@ -129,7 +130,7 @@ export function relative(lang: Lang, unix: number | null, now: number): string {
  */
 export function number(lang: Lang, value: number | null | undefined, digits = 1): string {
 	if (value == null || !Number.isFinite(value)) return '';
-	return minus(rounded(value, digits).toLocaleString(LOCALE[lang], { maximumFractionDigits: digits }));
+	return minus(numberFormat(LOCALE[lang], { maximumFractionDigits: digits }).format(rounded(value, digits)));
 }
 
 /** A percentage, `value` in percent (0 to 100), rounded to `digits`: « 30 % » in French, "30%" in English; nothing when unknown. */
