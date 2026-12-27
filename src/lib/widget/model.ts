@@ -8,6 +8,7 @@ import { rank } from '../levels';
 import { distanceKm, type Place, type WarningHere } from '../near';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { OfficialState } from '../sentence';
+import { highOf, lowOf } from '../timeLoupe';
 import type { TvActivity } from '../tv/model';
 import type { Level, PointWeather } from '../types';
 import type { WidgetTheme } from './params';
@@ -208,5 +209,5 @@ export function daysView(w: PointWeather | null, now: number, count = 5): DayVie
 	return w.daily
 		.filter((d) => d.date >= today)
 		.slice(0, count)
-		.map((d) => ({ date: d.date, code: d.code, maxC: d.tmaxC, minC: d.tminC }));
+		.map((d) => ({ date: d.date, code: d.code, maxC: highOf(d), minC: lowOf(d) }));
 }

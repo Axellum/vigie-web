@@ -168,8 +168,9 @@ export const stripHours = (served: Map<number, DayHour>, start: number): (DayHou
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
 
 /**
- * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws, so that the
- * band of the days never says another figure; null else (today, the last days), where the figures of `daily` stand.
+ * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws. The
+ * band of the days says them when the low of the night and the high of the daylight are not given (`lowOf`, `highOf`); null else
+ * (today, the last days), where the figures of `daily` stand.
  */
 export function dayExtremes(
 	served: Map<number, DayHour>,
@@ -181,6 +182,18 @@ export function dayExtremes(
 	const temps = stripHours(served, dayStart(date, offsetS)).map((h) => h?.tempC ?? null);
 	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
 }
+
+/**
+ * The two figures of a day in the band: a list of days, it says the low of the night and the high of the daylight as the days of the
+ * home page do; not given, those of the 24 hours (`own`, `dayExtremes`), else those of `daily`.
+ */
+export const bandFigures = (
+	given: PointWeather['daily'][number] | undefined,
+	own: { lo: number; hi: number } | null
+): { lo: number | null; hi: number | null } => ({
+	lo: given?.nightLow?.whole ? given.nightLow.c : (own?.lo ?? given?.tminC ?? null),
+	hi: given?.dayHigh?.whole ? given.dayHigh.c : (own?.hi ?? given?.tmaxC ?? null)
+});
 
 /**
  * The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. The gust is said
