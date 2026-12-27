@@ -23,6 +23,8 @@ import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A failure of the bells' server already said in the app's words ([PhoneBells.describe]): « Mes alertes » shows its
@@ -40,6 +42,10 @@ object PhoneBells {
   private const val KEY_SITE = "debug_site_url"
   private const val NOW = "vigie-bells"
   private const val DAILY = "vigie-bells-daily"
+  private val FULL = setOf(429, 503)
+
+  /** One telling at a time: the page and the background, together, registered the phone twice, and one secret was lost. */
+  private val telling = Mutex()
 
   internal fun prefs(context: Context): KeyValue {
     val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -109,11 +115,11 @@ object PhoneBells {
     val state =
       try {
         if (noFirebase) BellState.Failed(noFirebase())
-        else sync(context).sync(choices, TimeZone.getDefault().id)
+        else telling.withLock { sync(context).sync(AppData.places(context).load(), TimeZone.getDefault().id) }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {
-        BellState.Failed(describe(err))
+        BellState.Failed(describe(err), full = err is ApiException && err.status in FULL)
       }
     val work = WorkManager.getInstance(context)
     when (state) {

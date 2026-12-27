@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.notify.BellState
+import fr.auxfilsdesidees.vigie.notify.RainSync
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,10 +40,13 @@ class BellToldAgainTest {
   private val on = BellState.On(1)
   private var server: BellState = failed
   private var told = 0
+  private var toldAgain = 0
+  private var sent = 1
+  private var nowMs = NOW_MS
 
   private fun page(): HomeViewModel {
     val repo =
-      VigieRepository.forTest(baseUrl = "https://api.test", clock = { NOW_MS }, io = UnconfinedTestDispatcher()) { _, _ ->
+      VigieRepository.forTest(baseUrl = "https://api.test", clock = { nowMs }, io = UnconfinedTestDispatcher()) { _, _ ->
         throw IOException("offline")
       }
     val brest = FollowedPlace(Place("Brest", 48.39, -4.49), emptyList(), bell = Bell.YELLOW)
@@ -53,9 +57,13 @@ class BellToldAgainTest {
           told++
           server
         },
-        test = { Result.success(1) },
+        test = { Result.success(sent) },
+        again = {
+          toldAgain++
+          server
+        },
       )
-    return HomeViewModel(repo, store, bellLink = link, clock = { NOW_MS }).also { it.openBells() }
+    return HomeViewModel(repo, store, bellLink = link, clock = { nowMs }).also { it.openBells() }
   }
 
   @Before
@@ -81,6 +89,7 @@ class BellToldAgainTest {
       val vm = page()
       assertEquals(what, failed, vm.bells.value.state)
       server = on
+      nowMs += 5 * MINUTE
       vm.act()
       assertEquals(what, on, vm.bells.value.state)
     }
@@ -88,25 +97,67 @@ class BellToldAgainTest {
 
   @Test
   fun `a test that was sent does not stand under a failure`() {
+    for ((count, note) in listOf(1 to TestNote.Sent, 0 to TestNote.NotSent)) {
+      server = failed
+      sent = count
+      val vm = page()
+      server = on
+      vm.testBell()
+      assertEquals(note, vm.bells.value.test)
+      assertEquals(on, vm.bells.value.state)
+    }
+  }
+
+  @Test
+  fun `the rain alerts that did not go are told again too`() {
+    server = BellState.On(1, RainSync.Failed("Nouvel essai plus tard.", later = true))
     val vm = page()
     server = on
-    vm.testBell()
-    assertEquals(TestNote.Sent, vm.bells.value.test)
+    nowMs += 5 * MINUTE
+    vm.refreshForRain()
     assertEquals(on, vm.bells.value.state)
+  }
+
+  /** An hour in front of a server that does not answer, the network coming and going every minute. */
+  private fun anHourAway(vm: HomeViewModel) {
+    repeat(60) {
+      nowMs += MINUTE
+      vm.networkBack()
+      vm.openBells()
+      if (it % 5 == 4) vm.refreshForRain()
+    }
+  }
+
+  @Test
+  fun `a server away is not asked at each event, and the tries of the background keep their pace`() {
+    anHourAway(page())
+    assertEquals(1, told) // the one call that starts the tries of the background
+    assertEquals(15, toldAgain) // every four minutes at most
+  }
+
+  @Test
+  fun `a server that takes no more is left alone for an hour`() {
+    server = BellState.Failed("Trop d'essais d'un coup : réessayez plus tard.", full = true)
+    anHourAway(page())
+    assertEquals(1, told)
+    assertEquals(1, toldAgain)
   }
 
   @Test
   fun `bells told well are not told again`() {
     server = on
     val vm = page()
+    nowMs += 5 * MINUTE
     vm.openBells()
     vm.networkBack()
     vm.refreshForRain()
     vm.testBell()
     assertEquals(1, told)
+    assertEquals(0, toldAgain)
   }
 
   private companion object {
     const val NOW_MS = 1_798_372_800_000L
+    const val MINUTE = 60_000L
   }
 }
