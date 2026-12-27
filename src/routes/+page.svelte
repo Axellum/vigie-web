@@ -1193,8 +1193,6 @@
 	let skiSelectedPisteId = $state<string | null>(null);
 	let skiTerrain3d = $state(false);
 	let skiPistesAbort: AbortController | null = null;
-	/** The frame of the runs just opened, until the map is made and goes there. */
-	let skiPistesToShow: Box | null = null;
 
 	function readBoolLayerChoice(key: string): boolean {
 		try {
@@ -1235,7 +1233,6 @@
 		if (skiPistesSession) notePistesInAddress(null);
 		skiPistesAbort?.abort();
 		skiPistesAbort = null;
-		skiPistesToShow = null;
 		skiPistesSession = null;
 		skiSelectedPisteId = null;
 		skiTerrain3d = false;
@@ -1299,10 +1296,13 @@
 			skiPistesIndexStatus = 'failed';
 		}
 	}
-	function showSkiPistes() {
-		if (!skiPistesToShow || !mapView?.made()) return;
-		mapView.show(skiPistesToShow, 13.5);
-		skiPistesToShow = null;
+	/** What the card of the runs and the bars cover: the card stands on the right, or at the foot of a phone. */
+	function skiCover() {
+		const wide = window.innerWidth >= 900;
+		const height = mapwrap?.clientHeight ?? window.innerHeight;
+		return wide
+			? { left: 50, top: 90, right: 440, bottom: 70 }
+			: { left: 18, top: 116, right: 18, bottom: Math.round(height * 0.42) };
 	}
 	/** The runs of the area an address names (`/?pistes=<id>`). */
 	async function openSkiPistesOf(id: string) {
@@ -1388,10 +1388,6 @@
 				footWeather: footRes.status === 'fulfilled' ? footRes.value : null
 			};
 			skiTerrain3d = true;
-			if (data.bbox.some((v) => v !== 0)) {
-				skiPistesToShow = data.bbox;
-				showSkiPistes();
-			}
 		} catch (e) {
 			if ((e as { name?: string })?.name === 'AbortError') return;
 			skiPistesSession = {
@@ -2629,6 +2625,8 @@
 			skiPistes={othersBack ? null : skiPistesGeoJson}
 			skiLifts={othersBack ? null : skiLiftsGeoJson}
 			{skiTerrain3d}
+			skiRuns={skiPistesSession?.data?.pistes ?? null}
+			{skiCover}
 			onskipiste={(id) => (skiSelectedPisteId = id)}
 			forecast={forecast?.status === 'ok' ? forecast.value?.features : null}
 			fires={othersBack ? null : fires}
@@ -2684,7 +2682,6 @@
 				zoom = z;
 				showHere();
 				showSea();
-				showSkiPistes();
 			}}
 		/>
 		{#if held}
