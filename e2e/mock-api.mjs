@@ -134,6 +134,13 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+function tideKey(q) {
+	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
+	return index[`/v1/tides${from}`] ? from : at;
+}
+
 // Moves every `*_utc` time of an answer by `shift` seconds, the lists of times (`step_end_utc`) too.
 function moved(value, shift) {
 	if (Array.isArray(value)) return value.map((v) => moved(v, shift));
@@ -1069,9 +1076,7 @@ const answer = (req, res) => {
 				url.searchParams.get('lon') === '-1.45'
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
-				(url.pathname === '/v1/tides'
-					? `?lat=${url.searchParams.get('lat')}&lon=${url.searchParams.get('lon')}`
-					: '');
+				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
 	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
 	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
 	const analysed = Object.values(read('analysis.json')).find(
