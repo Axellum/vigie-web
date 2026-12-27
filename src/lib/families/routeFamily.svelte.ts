@@ -82,6 +82,8 @@ export interface RouteWeatherResponse {
 	samples: RouteWeatherSample[];
 	segments: RouteSegment[];
 	warnings: WarningSummary[];
+	/** Every country of the route had its warnings read; absent from an older answer. */
+	warningsRead?: boolean;
 	cellSeries: {
 		points: Record<string, TownWeather>;
 		rainSoon: Record<string, RainSoonPlace>;

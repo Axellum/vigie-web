@@ -23,6 +23,7 @@ import {
 } from '#lib/route.js';
 import type { TownWeather } from '#lib/townWeather.js';
 import type { WarningsData, WarningSummary } from '#lib/types.js';
+import { warningsRead } from '#lib/warningsRead.js';
 import {
 	getRouteElevationPoint,
 	getRouteGustHailSoon,
@@ -129,6 +130,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		})
 		.map((s) => parseCellKey(s.cell005));
 
+	// False as soon as a country of the route could not be read: an empty list is then no all-clear.
+	let allWarningsRead = true;
 	const box = routeBoundingBox(samples);
 	const asker = getClientAddress();
 
@@ -163,8 +166,11 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				const served = (await getServed()).value.map((c) => c.country);
 				const ccs = coveredInView(box, served);
 				const loaded = await Promise.all(ccs.map((cc) => getWarnings(cc).catch(() => null)));
+				allWarningsRead =
+					ccs.length > 0 && loaded.every((res) => res != null && warningsRead(res.value.data.coverage));
 				return loaded.flatMap((res) => (res ? [res.value.data] : []));
 			} catch {
+				allWarningsRead = false;
 				return [];
 			}
 		})()
@@ -328,6 +334,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			samples: weatherSamples,
 			segments,
 			warnings: [...intersectedWarnings.values()],
+			warningsRead: allWarningsRead,
 			cellSeries: {
 				points: pointsByCell,
 				rainSoon: rainSoonByCell,
