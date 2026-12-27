@@ -63,8 +63,9 @@ import { spotsAround, type SurfOverview } from './surf';
 import { hasShores, readShores, shoreAt, type SeaShores, type Shore } from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
+import { keepForecast } from './forecastKept';
 import type { WindMap } from './wind';
-import { nearestMeasuredFromWindMap } from './weatherCharts';
+import { localDayKey, nearestMeasuredFromWindMap } from './weatherCharts';
 import type { Hazard, Level, PointWeather as Weather, UncoveredCountry, WarningsData } from './types';
 import {
 	asOfClock,
@@ -663,6 +664,15 @@ export class PlaceState {
 				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
 					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
 			});
+		});
+
+		// What is announced for tomorrow at a kept place, kept in this browser: « And yesterday, was Vigie right? » (`forecastKept`).
+		$effect(() => {
+			const { cell, w } = this;
+			// The answer of this very place, not that of the one just left.
+			if (this.weather?.key !== this.weatherKey) return;
+			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null) return;
+			keepForecast(cell, w.elevationM, localDayKey(this.now, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {

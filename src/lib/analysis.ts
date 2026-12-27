@@ -1,6 +1,7 @@
 // The « Analyse » page of a place: what today is worth against yesterday, the season and the rain of the last days. The words and the
 // thresholds are here, shared by the row and the card, and are those of the Android app (`PlaceBoard.kt`): the two say the same.
 import { climateDay, type ClimateResponse } from './climate';
+import type { Announced } from './forecastKept';
 import type { Key } from './i18n';
 import type { PointWeather } from './types';
 
@@ -50,7 +51,7 @@ export interface ClimateRecent {
 	status: 'available' | 'no_recent_data' | 'outside_coverage';
 	station: { id: string; name: string; altitudeM: number; distanceKm: number } | null;
 	/** From the oldest to the most recent; a day or a rain the station did not give is not there, or null. */
-	days: { date: string; rainMm: number | null }[];
+	days: { date: string; rainMm: number | null; tmaxC: number | null }[];
 	attribution: string | null;
 }
 
@@ -77,7 +78,7 @@ export function climateRecentFromApi(raw: unknown): ClimateRecent | null {
 			const date = str(day.date);
 			const rain = num(day.rain_mm);
 			return date && /^\d{4}-\d{2}-\d{2}$/.test(date)
-				? [{ date, rainMm: rain != null && rain >= 0 ? rain : null }]
+				? [{ date, rainMm: rain != null && rain >= 0 ? rain : null, tmaxC: num(day.tmax_c) }]
 				: [];
 		}),
 		attribution: str(r.attribution)
@@ -175,4 +176,66 @@ export function shareKey(share: number | null): Key {
 	if (share == null || share < 0.2) return 'an.rainTotal';
 	if (share > 1.15) return 'an.shareMore';
 	return SHARES.reduce((best, s) => (Math.abs(s[0] - share) < Math.abs(best[0] - share) ? s : best))[1];
+}
+
+export const WEEK_DAYS = 7;
+/** « Right »: the warmest of the day within 2 °C of what was announced the day before. */
+export const RIGHT_C = 2;
+/** The station a forecast may be judged on. Measured on the stations of France: two of them this near are within 2 °C of each other on
+ *  nine days out of ten at least; with 200 to 400 m between them, on less than half of the days. */
+const JUDGE_MAX_KM = 10;
+const JUDGE_MAX_M = 100;
+
+export interface Week {
+	/** The seven days, from the oldest; `right` is null when the announcement or the measure is missing. */
+	days: { date: string; announcedC: number | null; measuredC: number | null; right: boolean | null }[];
+	/** The days that have an answer, and those where Vigie was right: a missing day is never counted as right. */
+	known: number;
+	right: number;
+	station: NonNullable<ClimateRecent['station']>;
+}
+
+/** Why there is no answer: never one here (the first three), or not yet. */
+export type NoWeek =
+	| 'an.notComparable'
+	| 'an.noHeight'
+	| 'an.noRecentDay'
+	| 'an.followFirst'
+	| 'an.keepsNothing'
+	| 'an.firstSoon';
+export const NOT_YET: NoWeek[] = ['an.followFirst', 'an.firstSoon'];
+
+/**
+ * What was announced the day before against what the station measured, on the last seven days published; or why there is no answer.
+ * `announced`: what this browser kept (`forecastKept`), null when it keeps nothing.
+ */
+export function wasRight(
+	recent: ClimateRecent,
+	followed: boolean,
+	announced: Announced | null,
+	elevationM: number | null | undefined,
+	now: number
+): Week | NoWeek {
+	const { station } = recent;
+	const last = recent.days.at(-1);
+	if (recent.status === 'no_recent_data') return 'an.noRecentDay';
+	if (!station || station.distanceKm > JUDGE_MAX_KM) return 'an.notComparable';
+	if (elevationM == null) return 'an.noHeight';
+	if (Math.abs(station.altitudeM - elevationM) > JUDGE_MAX_M) return 'an.notComparable';
+	if (!last) return 'an.noRecentDay';
+	const end = dayNumber(last.date);
+	if (Math.floor(now / DAY_S) - end > RAIN_MAX_AGE_DAYS) return 'an.noRecentDay';
+	if (!followed) return 'an.followFirst';
+	if (!announced) return 'an.keepsNothing';
+	const measured = new Map(recent.days.map((d) => [d.date, d.tmaxC]));
+	const days = Array.from({ length: WEEK_DAYS }, (_, i) => {
+		const date = isoOf(end - WEEK_DAYS + 1 + i);
+		const [announcedC, measuredC] = [announced[date] ?? null, measured.get(date) ?? null];
+		const right =
+			announcedC == null || measuredC == null ? null : Math.abs(announcedC - measuredC) <= RIGHT_C + 1e-9;
+		return { date, announcedC, measuredC, right };
+	});
+	const known = days.filter((d) => d.right != null).length;
+	if (!known) return 'an.firstSoon';
+	return { days, known, right: days.filter((d) => d.right).length, station };
 }
