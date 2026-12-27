@@ -78,8 +78,6 @@ class SeaSurfTest {
     val s = beach.seabed!!
     val holes = s.copy(profiles = s.profiles.mapIndexed { i, p -> if (i == 2) p.mapIndexed { j, z -> if (j % 3 == 0) z else null } else p })
     assertEquals(1, SeaSurf.floorOf(holes)!!.index)
-    val gap = s.copy(profiles = s.profiles.map { p -> p.mapIndexed { j, z -> if (j == 20) null else z } })
-    assertNull(SeaSurf.floorOf(gap)!!.z(0))
     assertNull(SeaSurf.floorOf(null))
     assertNull(SeaSurf.floorOf(Seabed(-100, 5, listOf(0), listOf(listOf(1, 2, 3)), SeabedDerived(), null, null)))
   }
@@ -91,15 +89,179 @@ class SeaSurfTest {
     assertEquals(-1.1838, tide, 1e-4)
     assertEquals(39, SeaSurf.duneFoot(f))
     assertEquals(95, SeaSurf.waterlineAt(f, tide, 39))
-    assertEquals(220, SeaSurf.breakAt(f, tide, 1.0))
-    assertEquals(240, SeaSurf.breakAt(f, tide, 1.5))
-    assertEquals(255, SeaSurf.breakAt(f, tide, 2.0))
-    // A swell of 6.26 m finds too little depth on the 500 m of the profile: it breaks farther out.
-    assertNull(SeaSurf.breakAt(f, tide, 6.26))
+    assertEquals(SeaSurf.Breaking.At(220), SeaSurf.breakAt(f, tide, 1.0))
+    assertEquals(SeaSurf.Breaking.At(240), SeaSurf.breakAt(f, tide, 1.5))
+    assertEquals(SeaSurf.Breaking.At(255), SeaSurf.breakAt(f, tide, 2.0))
+    // The water is 4.8 m deep where the profile ends: a swell of 6.26 m breaks farther out.
+    assertEquals(SeaSurf.Breaking.Farther, SeaSurf.breakAt(f, tide, 6.26))
     // At the high water of 0 h 30 (1.18 m), a swell of 1.5 m breaks closer in.
-    assertEquals(90, SeaSurf.breakAt(f, 1.18, 1.5))
+    assertEquals(SeaSurf.Breaking.At(90), SeaSurf.breakAt(f, 1.18, 1.5))
+    // The whole profile under water: its edge is landward of it, not at its first point. Never under water: past its last one.
+    assertNull(SeaSurf.waterlineAt(f, 12.0, -100))
+    assertNull(SeaSurf.waterlineAt(f, -9.0, 39))
     assertEquals(SeaSurf.Bar(0.5, 180, 3), SeaSurf.barOf(f.derived))
     assertNull(SeaSurf.barOf(SeabedDerived(barAmplitudeM = 0.2, barCrestM = 100)))
+  }
+
+  /** The profile in front of the spot with nothing measured strictly between [from] and [to] m. */
+  private fun holed(vararg gaps: Pair<Int, Int>): Beach {
+    val s = beach.seabed!!
+    return beach.copy(seabed = s.copy(profiles = listOf(s.profiles[2].mapIndexed { j, z -> z.takeUnless { gaps.any { (a, b) -> -100 + 5 * j > a && -100 + 5 * j < b } } }), offsetsM = listOf(0)))
+  }
+
+  private fun swell(b: Beach, m: Double) = b.copy(hours = b.hours.map { it.copy(swellM = m) })
+
+  @Test
+  fun `a gap of 50 m is joined by a line, a wider one and the end of the survey never are`() {
+    val whole = SeaSurf.floorOf(beach.seabed)!!
+    assertTrue(whole.gaps.isEmpty())
+    val f = SeaSurf.floorOf(holed(150 to 200, 300 to 355).seabed)!!
+    assertEquals(listOf(SeaSurf.Gap(150, 200, true), SeaSurf.Gap(300, 355, false)), f.gaps)
+    // On the line from −2.5 m at 150 m to −2.2 m at 200 m, whatever the survey was there.
+    assertEquals(-2.5, f.z(150)!!, 1e-9)
+    assertEquals(-2.2, f.z(200)!!, 1e-9)
+    assertEquals(-2.35, f.z(175)!!, 1e-9)
+    assertNull(f.gapAt(150.0))
+    assertEquals(150, f.gapAt(175.0)!!.fromM)
+    // Nothing in the wider one, its two sides measured.
+    assertEquals(whole.z(300)!!, f.z(300)!!, 1e-9)
+    assertEquals(whole.z(355)!!, f.z(355)!!, 1e-9)
+    for (d in listOf(301, 325, 354)) assertNull("$d", f.z(d))
+    // A survey that stops at 460 m, or starts at −60 m, is not made longer.
+    val short = SeaSurf.floorOf(holed(460 to 505, -105 to -60).seabed)!!
+    assertEquals(-60 to 460, short.firstM to short.lastM)
+    assertEquals(listOf(SeaSurf.Gap(-100, -60, false), SeaSurf.Gap(460, 500, false)), short.gaps)
+    for (d in listOf(-100, -61, 461, 500)) assertNull("$d", short.z(d))
+    assertEquals(500, short.gapAt(500.0)!!.toM)
+  }
+
+  @Test
+  fun `where the waves break is told apart from what the survey does not say`() {
+    fun words(b: Beach) = SeaSurf.page(b, now, now, offset).cutWords
+    // On a stretch joined, an estimate as elsewhere: 1.92 m of water on the line from −2.4 to −4.1 m, at 235 m, the edge at 95 m.
+    assertEquals("Les vagues cassent à environ 140${nb}m du bord, dans 1,9${nb}m d’eau.", words(swell(holed(215 to 265), 1.5)))
+    // A wider one comes first from the sea: unknown, and never « not enough depth ».
+    val unknown = "Où les vagues cassent : inconnu, le fond n’est pas mesuré."
+    val wide = swell(holed(200 to 270), 1.5)
+    assertEquals(unknown, words(wide))
+    val cut = SeaSurf.page(wide, now, now, offset).cut!!
+    assertEquals(SeaSurf.Breaking.Unknown, cut.breaking)
+    assertNull(cut.breakM)
+    assertNull(cut.breakFromEdgeM)
+    // The note does not speak of an estimate that is not made.
+    assertFalse("estimation" in SeaSurf.page(wide, now, now, offset).note)
+    // The end of the survey is the last point measured: the same swell breaks where it did, a bigger one past it.
+    assertEquals("Les vagues cassent à environ 145${nb}m du bord, dans 1,9${nb}m d’eau.", words(swell(holed(460 to 505), 1.5)))
+    assertEquals("Les vagues cassent plus au large que le fond mesuré, à plus de 360${nb}m du bord.", words(swell(holed(460 to 505), 6.0)))
+    // The edge in a wide gap: the depth is said, the distance is not.
+    val noEdge = SeaSurf.page(swell(holed(60 to 130), 1.0), now, now, offset)
+    assertNull(noEdge.cut!!.shoreM)
+    assertEquals("Les vagues cassent dans environ 1,3${nb}m d’eau. Le bord de l’eau est hors du levé.", noEdge.cutWords)
+    assertEquals(listOf("Pente du haut de plage" to "2,2${nb}%", "Barre de sable" to "0,5${nb}m"), noEdge.indicators)
+    // Next to no waves, and small ones on the sand.
+    assertEquals("Presque pas de vagues à cette heure.", words(swell(beach, 0.05)))
+    val atEdge = SeaSurf.page(swell(beach, 0.3), now, now, offset).cut!!.copy(breaking = SeaSurf.Breaking.At(95))
+    assertEquals("Les vagues cassent tout au bord de l’eau.", SeaSurf.breakWords(atEdge))
+    assertNull(SeaSurf.fromEdge(atEdge))
+    // Nowhere, for any swell on any of these floors, the old sentence.
+    for (b in listOf(beach, holed(200 to 270), holed(460 to 505))) for (m in listOf(0.0, 0.3, 1.0, 2.0, 4.0, 8.0)) assertFalse("assez de fond" in words(swell(b, m)).orEmpty())
+    val tideless = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(tideM = null) }, extremes = emptyList()), now, now, offset)
+    assertNull(tideless.cut)
+    assertEquals("Marée inconnue à cette heure : pas de coupe.", tideless.cutWords)
+  }
+
+  private fun section(b: Beach, w: Float = 328f, detail: Boolean = false) = SeaSurf.Section(SeaSurf.page(b, now, now, offset).cut!!, w, detail)
+
+  @Test
+  fun `the heights are five times the distances on every width, simple or detailed`() {
+    for (w in listOf(296f, 328f, 355f, 412f, 500f)) for (detail in listOf(false, true)) {
+      val s = section(swell(beach, 1.0), w, detail)
+      assertEquals("$w $detail", 5f, (s.y(0.0) - s.y(1.0)) / (s.x(101) - s.x(100)), 0.01f)
+      assertEquals(w, s.x(s.d1), 0.01f)
+      assertEquals(0f, s.x(s.d0), 0.01f)
+      assertEquals(if (detail) -90 to 500 else -90 to 400, s.d0 to s.d1)
+      assertEquals(230.0, s.distance(s.x(230)), 0.01)
+    }
+    // The simple one moves seaward by 100 m at most, at the same scale, to keep the edge and the breaking point.
+    val cut = SeaSurf.page(swell(beach, 1.0), now, now, offset).cut!!
+    assertEquals(-60 to 430, SeaSurf.Section(cut.copy(breaking = SeaSurf.Breaking.At(405)), 328f, false).let { it.d0 to it.d1 })
+    assertEquals(-40 to 450, SeaSurf.Section(cut.copy(shoreM = 350), 328f, false).let { it.d0 to it.d1 })
+    assertEquals(10 to 500, SeaSurf.Section(cut.copy(shoreM = 480, breaking = SeaSurf.Breaking.Farther), 328f, false).let { it.d0 to it.d1 })
+    assertEquals(section(swell(beach, 1.0)).h, SeaSurf.Section(cut.copy(shoreM = 480), 328f, false).h, 0f)
+    // Both on it even on a very flat beach, 540 m apart: the whole profile then, still five times.
+    val flat = SeaSurf.Section(cut.copy(shoreM = -60, breaking = SeaSurf.Breaking.At(480)), 328f, false)
+    assertEquals(-90 to 500, flat.d0 to flat.d1)
+    assertEquals(5f, (flat.y(0.0) - flat.y(1.0)) / (flat.x(101) - flat.x(100)), 0.01f)
+  }
+
+  @Test
+  fun `the distances and the depths count from the edge of the water, now`() {
+    val s = section(swell(beach, 1.0), detail = true)
+    assertEquals(95, s.cut.shoreM)
+    assertEquals(125, s.cut.breakFromEdgeM)
+    assertEquals(listOf("0", "100${nb}m", "200${nb}m", "300${nb}m"), s.axis.take(4).map { it.text })
+    assertEquals(s.x(95), s.axis[0].x, 0.01f)
+    assertEquals(s.x(295), s.axis[2].x, 0.01f)
+    // At 195 m from the spot the floor stands at −2.05 m, at 295 m at −4.95 m, at 395 m at −5.2 m; the tide at −1.18 m.
+    assertEquals(listOf("1${nb}m", "4${nb}m", "4${nb}m"), s.depths.take(3).map { it.text })
+    // None close to the breaking point (220 m) or beside a stretch not measured.
+    assertTrue(section(swell(beach, 1.3), detail = true).let { d -> d.depths.none { kotlin.math.abs(it.x - d.breakX!!) < 13 } })
+    val gap = section(swell(holed(280 to 315), 1.0), detail = true)
+    assertEquals(listOf("1${nb}m", "4${nb}m"), gap.depths.take(2).map { it.text })
+    assertTrue(gap.depths.none { it.x > gap.x(270) && it.x < gap.x(325) })
+    // The distances stay under the drawing there.
+    assertEquals(s.axis, gap.axis)
+    // Neither without an edge.
+    val noEdge = section(swell(holed(60 to 130), 1.0), detail = true)
+    assertTrue(noEdge.axis.isEmpty() && noEdge.depths.isEmpty())
+    assertTrue(section(swell(beach, 1.0)).axis.isEmpty())
+  }
+
+  @Test
+  fun `what is not measured is dashed or hatched, said in words and at a touch`() {
+    val joined = section(swell(holed(150 to 200), 1.0), detail = true)
+    val b = joined.blanks.single()
+    assertTrue(b.joined)
+    assertFalse(b.word)
+    assertEquals("Les chiffres : la profondeur maintenant. Pointillé : fond non mesuré. Hauteurs grossies 5${nb}fois, la même échelle pour toutes les plages.", SeaSurf.detailWords(joined))
+    assertEquals(b, joined.blankAt(joined.x(175)))
+    assertEquals(b, joined.blankAt(b.x0 - 10))
+    assertNull(joined.blankAt(joined.x(300)))
+    // The simple drawing says nothing of the dashes, but explains the hatching.
+    assertEquals("Hauteurs grossies 5${nb}fois.", SeaSurf.simpleWords(section(swell(holed(150 to 200), 1.0))))
+    val hatched = section(swell(holed(250 to 390), 1.0))
+    assertEquals("Hachures : fond non mesuré. Hauteurs grossies 5${nb}fois.", SeaSurf.simpleWords(hatched))
+    assertTrue(hatched.blanks.single().word)
+    // Under water the hatching starts under the surface; on the sand, at the higher side.
+    assertEquals(hatched.y(hatched.cut.tide) + 6, hatched.blanks.single().top, 0.01f)
+    val sand = section(swell(holed(0 to 60), 1.0))
+    assertEquals(sand.y(sand.cut.floor.z(0)!!), sand.blanks.single().top, 0.01f)
+    // The end of the survey past the drawing is not told of; on the detailed one it is.
+    assertTrue(section(swell(holed(460 to 505), 1.0)).blanks.isEmpty())
+    assertEquals("Hachures et pointillé : fond non mesuré.", SeaSurf.blankWords(section(swell(holed(150 to 200, 460 to 505), 1.0), detail = true)))
+  }
+
+  @Test
+  fun `the two words over the drawing stay on it and apart, wherever the edge and the breaking point are`() {
+    val wa = 72f
+    val wb = 104f
+    for (w in listOf(296f, 328f, 412f)) for (xa in 0..w.toInt() step 4) for (xb in xa..w.toInt() step 4) {
+      val (a, b) = SeaSurf.headWords(xa.toFloat(), xb.toFloat(), wa, wb, w)
+      assertTrue("$w $xa $xb: $a $b", a >= 4f && b + wb <= w - 3.99f && a + wa + 3.99f <= b)
+    }
+    // Far apart, each centred on its line; close, one on each side; alone, centred.
+    assertEquals(64f to 198f, SeaSurf.headWords(100f, 250f, wa, wb, 355f))
+    assertEquals(28f to 122f, SeaSurf.headWords(100f, 120f, wa, wb, 355f))
+    assertEquals(64f, SeaSurf.headWords(100f, null, wa, wb, 355f).first, 0f)
+  }
+
+  @Test
+  fun `the upper beach is named on the sand only where the survey stands high`() {
+    assertEquals("haut de plage", section(swell(beach, 1.0)).upper!!.text)
+    val s = beach.seabed!!
+    val low = beach.copy(seabed = s.copy(profiles = s.profiles.map { p -> p.map { z -> z?.let { minOf(it, 35) } } }))
+    assertNull(section(swell(low, 1.0)).upper)
+    assertNull(section(swell(holed(-80 to 0), 1.0)).upper)
   }
 
   @Test
@@ -128,10 +290,12 @@ class SeaSurfTest {
     assertEquals("levé 2020-2022", p.tiles[3].detail.joinToString("") { it.text })
     // The survey: its years as the API gives them, its credit whole with its licence, not for navigation, under the section.
     assertEquals("2020-2022", p.surveyYears)
-    assertEquals("COUPE · LEVÉ 2020-2022", SeaSurf.cutLabel(p.surveyYears))
-    assertEquals("Levé du fond$nb: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · pas pour la navigation", p.floorCredit)
+    assertEquals("Levé de 2020-2022$nb: le sable bouge. Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · pas pour la navigation", p.floorCredit)
     assertTrue(p.note, p.note.startsWith("Le fond est celui d’un levé de 2020-2022 : une barre de sable bouge"))
-    assertTrue(p.note, p.note.endsWith("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité."))
+    val small = SeaSurf.page(swell(beach, 1.0), now, now, offset)
+    assertTrue(small.note, small.note.endsWith("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité."))
+    // The swell of the day breaks past the survey: no estimate is made, none is spoken of.
+    assertTrue(p.note, p.note.endsWith("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité."))
     // The credit at the foot of the Surf tab names the survey's providers, that of the other tabs does not.
     assertTrue(SeaBoard.credits(beach, floor = true)!!, "IGN" in SeaBoard.credits(beach, floor = true)!!)
     assertFalse(SeaBoard.credits(beach)!!, "IGN" in SeaBoard.credits(beach)!!)
@@ -141,10 +305,10 @@ class SeaSurfTest {
     val cut = p.cut!!
     assertNull(cut.breakM)
     assertEquals(95, cut.shoreM)
-    assertEquals(6.26, cut.hs, 0.0)
-    assertEquals(SeaSurf.breaksNone(), p.cutWords)
+    assertEquals(6.26, cut.hs!!, 0.0)
+    assertEquals("Les vagues cassent plus au large que le fond mesuré, à plus de 400${nb}m du bord.", p.cutWords)
     assertEquals(
-      listOf("Pente du haut de plage" to "2,2${nb}%", "Trait de côte (0 m IGN69)" to "à 85${nb}m", "Barre de sable" to "0,5${nb}m, crête à 180${nb}m", "Profondeur à 300${nb}m" to "5${nb}m"),
+      listOf("Pente du haut de plage" to "2,2${nb}%", "Trait de côte (0 m IGN69)" to "à 10${nb}m du bord, côté terre", "Barre de sable" to "0,5${nb}m, crête à 85${nb}m du bord", "Profondeur à 300${nb}m du bord" to "4${nb}m"),
       p.indicators,
     )
     // The frieze of the 72 hours and the three days.
@@ -162,8 +326,8 @@ class SeaSurfTest {
     val small = beach.copy(hours = beach.hours.map { it.copy(swellM = 1.0) })
     val p = SeaSurf.page(small, now, now, offset)
     assertEquals(220, p.cut!!.breakM)
-    assertEquals("La vague casse à environ 220${nb}m du spot, par 1,3${nb}m de fond (estimation).", p.cutWords)
-    assertEquals("Déferle à ≈${nb}220${nb}m", SeaSurf.breaksAt(220))
+    assertEquals("Les vagues cassent à environ 125${nb}m du bord, dans 1,3${nb}m d’eau.", p.cutWords)
+    assertEquals("125${nb}m du bord", SeaSurf.fromEdge(p.cut))
     val chosen = SeaSurf.page(beach, now, now, offset, profile = 4)
     assertEquals(listOf(false, false, false, false, true), chosen.profiles.map { it.on })
     val none = SeaSurf.page(beach.copy(seabed = null), now, now, offset)
@@ -189,17 +353,18 @@ class SeaSurfTest {
     val s = beach.seabed!!
     val y2016 = SeaSurf.page(beach.copy(seabed = s.copy(survey = "2016 (May)")), now, now, offset)
     assertEquals("levé 2016", y2016.tiles.last().detail.joinToString("") { it.text })
-    assertEquals("COUPE · LEVÉ 2016", SeaSurf.cutLabel(y2016.surveyYears))
     assertTrue(y2016.note, y2016.note.startsWith("Le fond est celui d’un levé de 2016 :"))
     // No year given: none written.
     val noYear = SeaSurf.page(beach.copy(seabed = s.copy(survey = null)), now, now, offset)
     assertNull(noYear.surveyYears)
     assertEquals("levé", noYear.tiles.last().detail.joinToString("") { it.text })
-    assertEquals("COUPE", SeaSurf.cutLabel(null))
     assertFalse(noYear.note, noYear.note.contains("20"))
     // The credit as the API gives it: without a licence, none; « pas pour la navigation » only when the survey says so.
-    assertEquals("Levé du fond$nb: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022", SeaSurf.floorCredit(s.copy(licence = null, notForNavigation = false)))
-    assertEquals("Levé du fond$nb: pas pour la navigation", SeaSurf.floorCredit(s.copy(credit = null, licence = null)))
+    assertEquals("Levé de 2020-2022$nb: le sable bouge. Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022", SeaSurf.floorCredit(s.copy(licence = null, notForNavigation = false)))
+    assertEquals("Levé de 2020-2022$nb: le sable bouge. pas pour la navigation", SeaSurf.floorCredit(s.copy(credit = null, licence = null)))
+    // On rock, no sand to move; without its years, a past survey.
+    assertTrue(SeaSurf.floorCredit(s, "rock")!!.startsWith("Levé de 2020-2022. Shom"))
+    assertTrue(SeaSurf.floorCredit(s.copy(survey = null))!!.startsWith("Levé passé$nb: le sable bouge. Shom"))
     assertNull(SeaSurf.floorCredit(s.copy(credit = " ", licence = null, notForNavigation = false)))
     assertNull(SeaSurf.floorCredit(null))
     // Without Vigie's working out (`derived`), no line on a bar; with it and no bar, « non repérée ».
@@ -212,10 +377,10 @@ class SeaSurfTest {
   @Test
   fun `the swell that breaks is the swell, else the waves, else none`() {
     val waves = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(swellM = null, waveM = 2.0) }), now, now, offset)
-    assertEquals(2.0, waves.cut!!.hs, 0.0)
+    assertEquals(2.0, waves.cut!!.hs!!, 0.0)
     val neither = SeaSurf.page(beach.copy(hours = beach.hours.map { it.copy(swellM = null, waveM = null) }), now, now, offset)
-    assertEquals(0.0, neither.cut!!.hs, 0.0)
-    assertNull(neither.cut!!.breakM)
+    assertNull(neither.cut!!.hs)
+    assertNull(neither.cut.breaking)
     assertEquals("Hauteur de la houle inconnue : pas de déferlement estimé.", neither.cutWords)
   }
 
@@ -272,8 +437,9 @@ class SeaSurfTest {
       assertEquals(listOf("Not advised", "Swell head-on · 4°", "Wind onshore"), p.chips.map { c -> c.parts.joinToString("") { it.text } })
       assertEquals(listOf("Beach", "Surf", "Wind"), SeaSurf.tabs().map { it.second })
       assertEquals("20${nb}kn", SeaWind.page(beach, now, hours, 0, w, offset, knots = true).tiles[0].value)
-      assertEquals("Sea floor survey: Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · not for navigation", p.floorCredit)
-      assertEquals("SECTION · SURVEY 2020-2022", SeaSurf.cutLabel(p.surveyYears))
+      assertEquals("Survey of 2020-2022: the sand moves. Shom - IGN, 2025. https://doi.org/10.17183/LITTO3D_NAQ_2020_2022 · Licence Ouverte 2.0 (Etalab, April 2017) · not for navigation", p.floorCredit)
+      assertEquals("The waves break farther out than the floor measured, more than 400${nb}m from the edge.", p.cutWords)
+      assertEquals("The waves break about 125${nb}m from the edge, in 1.3${nb}m of water.", SeaSurf.page(swell(beach, 1.0), now, now, offset).cutWords)
       assertTrue(p.note, p.note.startsWith("The sea floor is that of a survey of 2020-2022:"))
     } finally {
       LangRes.french()
@@ -284,7 +450,7 @@ class SeaSurfTest {
   fun `no dash stands for a value the API did not give, on either tab`() {
     val dashes = listOf("–", "—")
     val thin = beach.copy(hours = beach.hours.mapIndexed { i, h -> if (i % 2 == 0) h.copy(swellM = null, swellPeriodS = null, windKmh = null, gustKmh = null, tideM = null, points = null, swellFromDeg = null) else h })
-    for (b in listOf(beach, thin, beach.copy(seabed = null))) {
+    for (b in listOf(beach, thin, beach.copy(seabed = null), holed(200 to 270), swell(holed(60 to 130, 460 to 505), 1.0))) {
       for (i in hours.indices step 5) {
         val at = SeaBoard.ribbonTime(hours, i, now)
         val s = SeaSurf.page(b, at, now, offset)
@@ -293,6 +459,7 @@ class SeaSurfTest {
           s.keys.map { it.text } + s.chips.flatMap { c -> c.parts.map { it.text } } + s.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } +
             s.profiles.map { it.label } + listOfNotNull(s.cutWords, s.floorCredit, s.surveyYears, s.note) + s.indicators.flatMap { listOf(it.first, it.second) } + listOfNotNull(s.frieze?.bestWords) +
             s.days.flatMap { listOfNotNull(it.name, it.swell, it.best) } +
+            s.cut?.let { c -> listOf(false, true).map { SeaSurf.Section(c, w, it) }.flatMap { d -> listOf(SeaSurf.simpleWords(d), SeaSurf.detailWords(d)) + d.depths.map { it.text } + d.axis.map { it.text } } }.orEmpty() +
             wd.tiles.flatMap { t -> listOf(t.value) + (t.key + t.detail).map { it.text } } + wd.keys.map { it.text } +
             wd.table?.columns.orEmpty().flatMap { c -> c.cells.filterNotNull().map { it.text } }
         texts.forEach { x -> assertTrue("« $x »", dashes.none { x.contains(it) }) }
@@ -320,7 +487,10 @@ class SeaSurfTest {
       }
       // The words over the drawings of the section, on their halo.
       val halo = pal.grounds.first()
-      for (ink in listOf(pal.text, pal.t2)) assertTrue(name, TempScale.contrast(TempScale.readableOn(ink, listOf(halo)), halo) >= 4.5)
+      for (ink in listOf(pal.text, pal.orange)) assertTrue(name, TempScale.contrast(TempScale.readableOn(ink, listOf(halo)), halo) >= 4.5)
+      // The arrows of the round and their keys stand out on the card (3 to 1, as a drawing).
+      for (tone in listOf("rain", "night", "wind")) assertTrue("$name $tone", pal.grounds.minOf { TempScale.contrast(partInk(pal, tone), it) } >= 3)
+      for (sand in listOf(SAND, SAND_JOINED)) assertTrue(name, TempScale.contrast(SAND_INK, sand) >= 4.5)
       assertTrue(name, pal.grounds.minOf { TempScale.contrast(pal.t2, it) } >= 4.5)
       // The choice made in green on its veil, over the cards, the sheets and the bars of the map.
       val veil = pal.accent.copy(alpha = CHOSEN_VEIL)
