@@ -98,7 +98,7 @@ class SeaSurfTest {
     // The whole profile under water: its edge is landward of it, not at its first point. Never under water: past its last one.
     assertNull(SeaSurf.waterlineAt(f, 12.0))
     assertNull(SeaSurf.waterlineAt(f, -9.0))
-    assertEquals(SeaSurf.Bar(0.5, 180, 3), SeaSurf.barOf(f.derived))
+    assertEquals(SeaSurf.Bar(0.5, 3), SeaSurf.barOf(f.derived))
     assertNull(SeaSurf.barOf(SeabedDerived(barAmplitudeM = 0.2, barCrestM = 100)))
   }
 
@@ -137,14 +137,14 @@ class SeaSurfTest {
   }
 
   @Test
-  fun `the shoreline of the profile drawn is on the right side of the edge, and the bar is told from the shoreline`() {
+  fun `the shoreline of the profile drawn is on the right side of the edge, and the bar is told by its height`() {
     // As at Les Estagnots: the five profiles have their shoreline at 57 m in the middle, the one drawn has it at 120 m.
     val b = shaped(-100 to 16.0, 60 to 3.0, 140 to -1.0, 500 to -6.0, derived = SeabedDerived(shorelineM = 57, barAmplitudeM = 0.7, barCrestM = 145))
     fun lines(tide: Double) = SeaSurf.page(b.copy(hours = b.hours.map { it.copy(tideM = tide) }, extremes = emptyList()), now, now, offset).indicators.toMap()
     // The tide above 0 m: the shoreline is under water, seaward of the edge; under it, on the dry sand.
     assertEquals("à 25${nb}m du bord", lines(1.2)["Trait de côte (0 m IGN69)"])
     assertEquals("à 20${nb}m du bord, côté terre", lines(-1.0)["Trait de côte (0 m IGN69)"])
-    assertEquals("0,7${nb}m, crête à 90${nb}m du trait de côte", lines(1.2)["Barre de sable"])
+    assertEquals("0,7${nb}m", lines(1.2)["Barre de sable"])
     assertEquals(lines(1.2)["Barre de sable"], lines(-1.0)["Barre de sable"])
   }
 
@@ -225,7 +225,7 @@ class SeaSurfTest {
     val noEdge = SeaSurf.page(swell(holed(60 to 130), 1.0), now, now, offset)
     assertNull(noEdge.cut!!.shoreM)
     assertEquals("Les vagues cassent dans environ 1,3${nb}m d’eau. Le bord de l’eau n’est pas mesuré.", noEdge.cutWords)
-    assertEquals(listOf("Pente du haut de plage" to "2,2${nb}%", "Barre de sable" to "0,5${nb}m, crête à 95${nb}m du trait de côte"), noEdge.indicators)
+    assertEquals(listOf("Pente du haut de plage" to "2,2${nb}%", "Barre de sable" to "0,5${nb}m"), noEdge.indicators)
     // Small ones on the sand.
     val atEdge = SeaSurf.page(swell(beach, 0.3), now, now, offset).cut!!.copy(breaking = SeaSurf.Breaking.At(95))
     assertEquals("Les vagues cassent tout au bord de l’eau.", SeaSurf.breakWords(atEdge))
@@ -381,7 +381,7 @@ class SeaSurfTest {
     assertEquals(6.26, cut.hs!!, 0.0)
     assertEquals("Les vagues cassent plus au large que le fond mesuré, à plus de 400${nb}m du bord.", p.cutWords)
     assertEquals(
-      listOf("Pente du haut de plage" to "2,2${nb}%", "Trait de côte (0 m IGN69)" to "à 10${nb}m du bord, côté terre", "Barre de sable" to "0,5${nb}m, crête à 95${nb}m du trait de côte", "Profondeur à 300${nb}m du bord" to "4${nb}m"),
+      listOf("Pente du haut de plage" to "2,2${nb}%", "Trait de côte (0 m IGN69)" to "à 10${nb}m du bord, côté terre", "Barre de sable" to "0,5${nb}m", "Profondeur à 300${nb}m du bord" to "4${nb}m"),
       p.indicators,
     )
     // The frieze of the 72 hours and the three days.

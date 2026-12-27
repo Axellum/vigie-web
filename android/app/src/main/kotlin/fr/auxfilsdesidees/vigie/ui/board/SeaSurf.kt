@@ -144,10 +144,13 @@ internal object SeaSurf {
     return Breaking.Unknown
   }
 
-  /** The bar of sand Vigie found (`derived`), 0.25 m high at least; null otherwise. */
-  data class Bar(val ampM: Double, val crestM: Int, val of: Int?)
+  /**
+   * The bar of sand Vigie found (`derived`), 0.25 m high at least; null otherwise. Not where it is: `bar_crest_m` is the middle one of
+   * the profiles that have a bar, one or two of the five on many beaches, not the crest of the profile drawn.
+   */
+  data class Bar(val ampM: Double, val of: Int?)
 
-  fun barOf(d: SeabedDerived): Bar? = if (d.barAmplitudeM != null && d.barAmplitudeM >= 0.25 && d.barCrestM != null) Bar(d.barAmplitudeM, d.barCrestM, d.profilesWithBar) else null
+  fun barOf(d: SeabedDerived): Bar? = if (d.barAmplitudeM != null && d.barAmplitudeM >= 0.25 && d.barCrestM != null) Bar(d.barAmplitudeM, d.profilesWithBar) else null
 
   // ---------------------------------------------------------------------------------------------------------- the page
 
@@ -463,7 +466,7 @@ internal object SeaSurf {
           if (!dv.given) null
           else
             Lang.pick("Barre de sable", "Sand bar") to
-              (bar?.let { b -> "${HomeBoard.fmt(b.ampM, 1)}${NBSP}m" + crestWords(b.crestM, dv.shorelineM) }
+              (bar?.let { "${HomeBoard.fmt(it.ampM, 1)}${NBSP}m" }
                 ?: Lang.pick("non repérée", "none found")),
           d300?.let { Lang.pick("Profondeur à 300${NBSP}m du bord", "Depth 300${NBSP}m from the edge") to "${HomeBoard.fmt(max(0.0, tide - it), 1)}${NBSP}m" },
         )
@@ -530,12 +533,6 @@ internal object SeaSurf {
       m < 0 -> Lang.pick("à ${-m}${NBSP}m du bord, côté terre", "${-m}${NBSP}m from the edge, landward")
       else -> Lang.pick("au bord de l’eau", "at the water’s edge")
     }
-  }
-
-  /** « , crête à 95 m du trait de côte »: both are the middle ones of the five profiles, and so told by each other; empty otherwise. */
-  private fun crestWords(crestM: Int, shorelineM: Int?): String {
-    val m = (((crestM - (shorelineM ?: return "")) / 5.0).roundToInt() * 5).takeIf { it > 0 } ?: return ""
-    return Lang.pick(", crête à $m${NBSP}m du trait de côte", ", crest $m${NBSP}m from the shoreline")
   }
 
   /** « 165 m du bord », the words of [breakWords] written in bold; null when the distance is not known. */
