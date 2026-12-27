@@ -2,6 +2,8 @@
 // The site's own texts in German, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
+	'{n}° cooler than yesterday': '{n}° kühler als gestern',
+	'{n}° warmer than yesterday': '{n}° wärmer als gestern',
 	' and ': ' und ',
 	' at its station {station}': ' an der Station {station}',
 	' if the sky is clear': ' bei klarem Himmel',
