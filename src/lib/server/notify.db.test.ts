@@ -1530,7 +1530,8 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 					p.identifier = `2.49.0.0.250.0.FR.${id}`;
 					if (p.phenomenon === 'rain') {
 						p.phenomenon = 'flood';
-						p.texts = [{ language: 'en', event: 'Moderate rain-flood warning' }];
+						p.phenomenon_original = 'Rain-flood';
+						p.texts = []; // its CAP document was not read yet
 					}
 				}
 			})
@@ -1990,22 +1991,58 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		expect(bodies).toEqual([body]);
 	});
 
-	it('is not told again after a time when the warnings of its country could not be read, nor lost for good', async () => {
+	/** What the runs of `steps` tell: hours from noon, the alerts listed, the countries whose warnings were not read. */
+	async function play(steps: [hour: number, alerts: Alert[], unread?: string[]][]) {
 		await seed();
-		await run(paris(12), [orange()]);
-		await run(paris(13), [], true, ['FR']);
-		await run(paris(14), [orange({ key: 'w:FR:night-2' })]);
-		expect(titles).toHaveLength(1);
-		// Unread for more than a day: what comes then may be another warning, and is told.
-		const later = (h: number) => new Date(paris(14).getTime() + h * 3_600_000);
-		await run(later(23), [], true, ['FR']);
-		await run(later(25), [], true, ['FR']);
-		await run(later(26), [orange({ key: 'w:FR:night-3', expiresAt: later(30) })]);
-		expect(titles).toHaveLength(2);
-		// Read, and no longer listed: over. The next one is told.
-		await run(later(27), []);
-		await run(later(28), [orange({ key: 'w:FR:night-4', expiresAt: later(30) })]);
-		expect(titles).toHaveLength(3);
+		await sql`update users set quiet_hours = false`;
+		for (const [h, alerts, unread] of steps)
+			await run(new Date(paris(12).getTime() + h * HOUR), alerts, true, unread);
+		return titles.length;
+	}
+	const HOUR = 3_600_000;
+	const until = (hour: number, key: string, level: 'YELLOW' | 'ORANGE' | 'RED' = 'ORANGE') =>
+		orange({ key: `w:FR:${key}`, level, expiresAt: new Date(paris(12).getTime() + hour * HOUR) });
+
+	it('is not told again when its country could not be read meanwhile, before its own end', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[1, [], ['FR']],
+				[2, [], ['FR']],
+				[3, [until(6, 'b')]]
+			])
+		).toBe(1);
+	});
+
+	it('is told once its last bulletin is over, though its country is still not read whole', async () => {
+		const second = until(30, 'b');
+		expect(
+			await play([
+				[0, [until(3, 'a')]],
+				[4, [], ['FR']],
+				[20, [second], ['FR']],
+				[21, [second], ['FR']]
+			])
+		).toBe(2);
+	});
+
+	it('is told again when it rises again, listed lower by an incomplete list meanwhile', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(9, 'a', 'RED')], []],
+			[2, [until(9, 'b', 'YELLOW')], ['FR']],
+			[6, [until(9, 'c', 'RED')], ['FR']]
+		];
+		expect(await play(steps)).toBe(2);
+	});
+
+	it('ends as usual when another country is the one that could not be read', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[2, [], ['ES']],
+				[5, [until(9, 'b')], ['ES']]
+			])
+		).toBe(2);
 	});
 
 	it('kept at night, still leaves in the morning when its country could not be read meanwhile', async () => {

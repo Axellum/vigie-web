@@ -25,6 +25,7 @@ import routes from './migrations/020_routes.sql?raw';
 import zoneAlertThreads from './migrations/021_zone_alert_threads.sql?raw';
 import keptPointsRounded from './migrations/022_kept_points_rounded.sql?raw';
 import ruleAlertOutbox from './migrations/023_rule_alert_outbox.sql?raw';
+import zoneAlertEnds from './migrations/025_zone_alert_ends.sql?raw';
 
 const MIGRATIONS = [
 	{ id: '001_accounts', sql: accounts },
@@ -49,7 +50,8 @@ const MIGRATIONS = [
 	{ id: '020_routes', sql: routes },
 	{ id: '021_zone_alert_threads', sql: zoneAlertThreads },
 	{ id: '022_kept_points_rounded', sql: keptPointsRounded },
-	{ id: '023_rule_alert_outbox', sql: ruleAlertOutbox }
+	{ id: '023_rule_alert_outbox', sql: ruleAlertOutbox },
+	{ id: '025_zone_alert_ends', sql: zoneAlertEnds }
 ];
 
 export type Sql = postgres.Sql;

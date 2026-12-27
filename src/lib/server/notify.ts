@@ -9,8 +9,8 @@
 // - An alert is told once per zone and level; it is told again only when its level rises.
 // - A warning re-issued by the next bulletin of its service (a new identifier: Météo-France puts the time of its
 //   bulletin in it) is the same warning, its thread (`Alert.thread`): it is not told again at the same or a lower level.
-//   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning. Not while the warnings of
-//   its country could not be read: for a day at most, silence there ends nothing.
+//   A thread that a complete run no longer finds has ended; when it comes back, it is a new warning. When the warnings
+//   of its country could not be read, whole or at all, one that is not listed goes on until its own end (`ends_at`).
 // - Quiet hours (22:00 to 07:00 in the person's time zone): only red alerts are sent; the others are kept.
 //   An orange official warning they kept is told once they are over, if it is still in force and its source was read again.
 // - A warning whose area takes in the circle of a zone, but not its centre, says so: its area and the radius.
@@ -161,8 +161,7 @@ const ageS = (generatedS: number | null, now: Date, allowStaleSnapshot: boolean)
 function warningThread(w: WarningsData['warnings'][number], areaSlug: string): string {
 	if (w.cc !== 'FR' || w.source !== 'meteoalarm') return `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}`;
 	// Météo-France's "pluie-inondation", a rain warning there, is a "rain-flood" of MeteoAlarm, which the API counts as a flood.
-	const rain = w.phenomenon === 'flood' && w.texts.some((x) => /rain[- ]flood/i.test(x.event ?? ''));
-	return `w:FR:meteofrance:${areaSlug}:${rain ? 'rain' : w.phenomenon}`;
+	return `w:FR:meteofrance:${areaSlug}:${w.rainFlood ? 'rain' : w.phenomenon}`;
 }
 
 /** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
@@ -939,10 +938,11 @@ export async function matchAndNotify(
 				seen_at: Date | null;
 				matched_at: Date;
 				outcome: Outcome;
+				ends_at: Date | null;
 				carried: boolean;
 			}[]
 		>`
-			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at, a.matched_at, a.outcome,
+			select a.id, a.zone_id, a.alert_key, a.thread, a.level, a.seen_at, a.matched_at, a.outcome, a.ends_at,
 				a.device_id is not null and a.matched_at < z.created_at as carried
 			from zone_alerts a join zones z on z.id = a.zone_id
 			where a.zone_id = any(${zoneIds}::uuid[])
@@ -1032,18 +1032,20 @@ export async function matchAndNotify(
 			for (const { zone } of group) {
 				await tx`
 					insert into zone_alerts (
-						user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at
+						user_id, device_id, zone_id, alert_key, kind, level, title, url, matched_at, outcome, thread, seen_at,
+						ends_at
 					)
 					values (${zone.user_id}, ${zone.device_id}, ${zone.id}, ${alert.key}, ${alert.kind}, ${alert.level},
 						${alert.title(zone.lang)}, ${alert.url}, ${now}, ${zone.baseline_done ? outcome : 'baseline'},
-						${threadOf(alert)}, ${now})
+						${threadOf(alert)}, ${now}, ${alert.expiresAt})
 					on conflict (zone_id, alert_key, level) do update
 						set matched_at = excluded.matched_at,
 							title = excluded.title,
 							url = excluded.url,
 							outcome = excluded.outcome,
 							thread = excluded.thread,
-							seen_at = excluded.seen_at
+							seen_at = excluded.seen_at,
+							ends_at = excluded.ends_at
 						where zone_alerts.outcome in ('failed', 'quiet')`;
 			}
 
@@ -1130,18 +1132,29 @@ export async function matchAndNotify(
 		// The threads in force now, for each zone: what was told of them is seen again (and a row from before the threads
 		// takes its alert's). Only the levels up to the one in force: a warning back to yellow from orange that rises
 		// again is told again.
+		const threadEnd = new Map<string, number>();
+		for (const [z, a] of pairs) {
+			const g = `${z.id}|${threadOf(a)}`;
+			threadEnd.set(g, Math.max(threadEnd.get(g) ?? 0, a.expiresAt.getTime()));
+		}
 		const seen = [
 			...new Map(
 				pairs.map(([z, a]) => [
 					`${z.id}|${a.key}|${a.level}`,
-					{ z: z.id, t: threadOf(a), k: a.key, r: rank(a.level) }
+					{
+						z: z.id,
+						t: threadOf(a),
+						k: a.key,
+						r: rank(a.level),
+						e: new Date(threadEnd.get(`${z.id}|${threadOf(a)}`)!)
+					}
 				])
 			).values()
 		];
 		if (seen.length) {
 			await tx`
-				update zone_alerts za set seen_at = ${now}, thread = s.t
-				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, r int)
+				update zone_alerts za set seen_at = ${now}, thread = s.t, ends_at = s.e
+				from jsonb_to_recordset(${tx.json(seen)}) as s(z uuid, t text, k text, r int, e timestamptz)
 				where za.zone_id = s.z
 					and (za.thread = s.t or (za.thread is null and za.alert_key = s.k))
 					and (case za.level when 'YELLOW' then ${rank('YELLOW')}::int when 'ORANGE' then ${rank('ORANGE')}::int
@@ -1158,21 +1171,29 @@ export async function matchAndNotify(
 		if (stillTold.length)
 			await tx`update zone_alerts set seen_at = ${now} where id = any(${stillTold}::bigint[])`;
 
+		// A warning of a country whose list was not read, or not whole: missing from it, it is not over before its own end. One that is
+		// listed, even at a lower level, was read.
+		const unlisted = previous.filter((p) => {
+			const since = checkedAt.get(p.zone_id);
+			return (
+				p.thread != null &&
+				unread.some((cc) => p.thread!.startsWith(`w:${cc}:`)) &&
+				!inForce.has(p.thread) &&
+				p.seen_at != null &&
+				(!since || p.seen_at.getTime() >= since.getTime()) &&
+				p.ends_at != null &&
+				p.ends_at.getTime() > now.getTime()
+			);
+		});
+		if (unlisted.length)
+			await tx`update zone_alerts set seen_at = ${now} where id = any(${unlisted.map((p) => p.id)}::bigint[])`;
+
 		// A zone's first comparison is its baseline, if every source could be read. The history is what the
 		// zones were told: an alert is forgotten 30 days after it matched, unless it is still in force (it would
 		// be told again).
 		if (complete) {
-			// What a complete run did not see again has ended: the threads are compared to this run from now on. A zone in a
-			// country whose warnings were not read keeps its last run, for a day at most (past it a warning would be a new one).
-			const silent = (z: ZoneRow) =>
-				unread.length > 0 &&
-				z.checked_at != null &&
-				z.checked_at.getTime() > dayAgo.getTime() &&
-				[z.country, ...(z.box ? coveredInView(z.box, unread) : [])].some(
-					(cc) => cc != null && unread.includes(cc)
-				);
-			const compared = zones.filter((z) => !silent(z)).map((z) => z.id);
-			await tx`update zones set checked_at = ${now} where id = any(${compared}::uuid[])`;
+			// What a complete run did not see again has ended: the threads are compared to this run from now on.
+			await tx`update zones set checked_at = ${now} where id = any(${zoneIds}::uuid[])`;
 
 			const activeKeys = [
 				...new Set(
@@ -1190,7 +1211,7 @@ export async function matchAndNotify(
 					and route_occurrence_id is null
 					and not from_rule
 					and not (recipient_key || '|' || alert_key || '|' || level = any(${activeKeys}::text[]))
-					and not (alert_key like 'w:%' and split_part(alert_key, ':', 2) = any(${unread}::text[]))
+					and not (alert_key = any(${[...new Set(unlisted.map((p) => p.alert_key))]}::text[]))
 				returning user_id, device_id, alert_key, level`;
 			for (const exp of ended) {
 				await markPendingZoneAlertsOutcome(tx, exp, 'failed');
