@@ -2,11 +2,10 @@
 // The site's own texts in Dutch, by their English text (docs/translations.md). One without a line here is said in English.
 /** @type {Readonly<Record<string, string>>} */
 export default {
-	'{n}° cooler than yesterday': '{n}° koeler dan gisteren',
-	'{n}° warmer than yesterday': '{n}° warmer dan gisteren',
 	' and ': ' en ',
 	' at its station {station}': ' op het station {station}',
 	' if the sky is clear': ' als de lucht helder is',
+	'"?": forecast not kept, or no measure.': '‘?’: verwachting niet bewaard of geen meting.',
 	'(in {s} s)': '(over {s} s)',
 	'+ 1 more': '+ nog 1',
 	'+ Add stop': '+ Stop toevoegen',
@@ -72,6 +71,7 @@ export default {
 	'A few drops possible within the hour': 'Binnen het uur mogelijk enkele druppels',
 	'A few flakes possible': 'Mogelijk enkele vlokken',
 	'A few flakes possible within the hour': 'Binnen het uur mogelijk enkele vlokken',
+	'A few pages': 'Enkele pagina’s',
 	'A forecast of the European CAMS model, not a count: for an allergy, follow your doctor’s advice.':
 		'Een verwachting van het Europese CAMS-model, geen telling: volg bij een allergie het advies van je arts.',
 	'A forecast, not a measure nor a warning.': 'Een verwachting, geen meting en geen waarschuwing.',
@@ -217,8 +217,10 @@ export default {
 	'An anchorage from OpenStreetMap. It is an area drawn on a map, not a permission to anchor: the bottom, the shelter and the rules are not known.':
 		'Een ankerplaats uit OpenStreetMap. Het is een gebied op een kaart, geen toestemming om te ankeren: bodem, beschutting en regels zijn niet bekend.',
 	'An official area': 'Een officieel gebied',
+	Analysis: 'Analyse',
 	Anchorage: 'Ankerplaats',
 	Anchorages: 'Ankerplaatsen',
+	'And yesterday, was Vigie right?': 'En gisteren, had Vigie gelijk?',
 	'And {n} older ones': 'En {n} oudere',
 	'Android (Chrome): open the ⋮ menu then “Add to Home screen” or “Install app”.':
 		'Android (Chrome): open het menu ⋮ en kies ‘Toevoegen aan startscherm’ of ‘App installeren’.',
@@ -260,6 +262,8 @@ export default {
 		'Op het punt, ongeveer 1 km, in stappen van 5 minuten, gelezen om {time}. Regen per uur, temperatuur en wind: voorlopig een vak van ongeveer 5 km.',
 	'At the point, about 1 km, in steps of 5 minutes, read at {time}. Hourly rain, temperature, wind and gusts read at the same point (about 1.5 km fine over 2 days); of the rain, only the chance stays on a cell of about 5 km.':
 		'Op het punt, ongeveer 1 km, in stappen van 5 minuten, gelezen om {time}. Regen per uur, temperatuur, wind en windstoten gelezen op hetzelfde punt (ongeveer 1,5 km fijn over 2 dagen); van de regen blijft alleen de kans op een vak van ongeveer 5 km.',
+	'At the warmest, between 8:00 and 20:00. Two calculations for the same place, not two measurements.':
+		'Het warmste moment tussen 8.00 en 20.00 uur. Twee berekeningen voor dezelfde plaats, geen twee metingen.',
 	Atlantic: 'Atlantische Oceaan',
 	August: 'augustus',
 	Aurora: 'Poollicht',
@@ -434,6 +438,7 @@ export default {
 	'Close the country’s card': 'De kaart van het land sluiten',
 	'Close the layers': 'Lagen sluiten',
 	'Close the weather of the town': 'Weer van de plaats sluiten',
+	'Close to normal': 'Rond normaal',
 	'Cloud tiers shown': 'Getoonde wolkenlagen',
 	Clouds: 'Wolken',
 	'Clouds (%)': 'Wolken (%)',
@@ -495,6 +500,7 @@ export default {
 	'Connected devices': 'Verbonden apparaten',
 	'Continue with Google': 'Doorgaan met Google',
 	'Contour lines': 'Hoogtelijnen',
+	'Cooler than normal': 'Koeler dan normaal',
 	Copied: 'Gekopieerd',
 	'Copied.': 'Gekopieerd.',
 	Copy: 'Kopiëren',
@@ -730,6 +736,7 @@ export default {
 	'Followed places': 'Gevolgde plaatsen',
 	'Foot {cm} cm': 'Dal {cm} cm',
 	'Foot {m}': 'Dal {m}',
+	'For the season': 'Voor de tijd van het jaar',
 	'For these {n} countries, the site shows no official warning; the hazards and the weather are still shown. By reason:':
 		'Voor deze {n} [land|landen] toont de site geen officiële waarschuwing; de gevaren en het weer worden wel getoond. Per reden:',
 	'For whom': 'Voor wie',
@@ -798,9 +805,15 @@ export default {
 	'From the IGN, instead of the colours of the base map':
 		'Van het IGN, in plaats van de kleuren van de basiskaart',
 	'From the IGN, with the map zoomed in close': 'Van het IGN, bij sterk ingezoomde kaart',
+	'From the cold record to the heat record of the month, and the normal':
+		'Van het kouderecord tot het warmterecord van de maand, met de normale waarden',
+	'From the cold record to the heat record of the month: the normal, and today from {min}° to {max}°':
+		'Van het kouderecord tot het warmterecord van de maand: de normale waarden, en vandaag van {min}° tot {max}°',
 	'From the source ({n})': 'Van de bron ({n})',
 	'From {from} to about {to}.': 'Van {from} tot ongeveer {to}.',
 	'From {from} to {to}': 'Van {from} tot {to}',
+	'From {from} to {to}: {right} days within {n}°, {wrong} further off, {missing} without an answer':
+		'Van {from} tot en met {to}: {right} dagen hooguit {n}° ernaast, {wrong} verder ernaast, {missing} zonder antwoord',
 	'From {from}.': 'Vanaf {from}.',
 	'From {start} to {end}': 'Van {start} tot {end}',
 	'Full day 06:00–18:00': 'Hele dag 06:00–18:00',
@@ -1131,6 +1144,9 @@ export default {
 	'Mean wind speed': 'Gemiddelde windsnelheid',
 	Measured: 'Gemeten',
 	'Measured at {name} · {n} min ago': 'Gemeten in {name} · {n} min geleden',
+	'Measured at {name}, {km} km away and {m} m higher.': 'Gemeten in {name}, op {km} km en {m} m hoger.',
+	'Measured at {name}, {km} km away and {m} m lower.': 'Gemeten in {name}, op {km} km en {m} m lager.',
+	'Measured at {name}, {km} km away.': 'Gemeten in {name}, op {km} km.',
 	'Measured at {time} ({age} min ago)': 'Gemeten om {time} ({age} min geleden)',
 	'Measured by radar, not a forecast.': 'Gemeten door radar, geen verwachting.',
 	'Measured every {min} min; the images in between are computed.':
@@ -1156,6 +1172,7 @@ export default {
 	Mid: 'Middel',
 	'Mid-piste temp': 'Temp. halverwege',
 	'Middle of the map': 'Midden van de kaart',
+	'Milder than normal': 'Warmer dan normaal',
 	Min: 'Min',
 	'Min. warning': 'Min. waarschuwing',
 	'Ministries not read': 'Niet gelezen ministeries',
@@ -1175,6 +1192,8 @@ export default {
 	'Most of its pages are free to reuse, but not all, and a notice does not say which.':
 		'De meeste pagina’s zijn vrij te hergebruiken, maar niet alle, en een bericht zegt niet welke.',
 	'Most snow': 'Meeste sneeuw',
+	'Mostly at night': 'Vooral ’s nachts',
+	'Mostly in the daytime': 'Vooral overdag',
 	Mountain: 'Bergen',
 	'Mountain & Snow': 'Bergen en sneeuw',
 	'Mountain page of the ski area': 'Bergpagina van het skigebied',
@@ -1300,6 +1319,8 @@ export default {
 		'Geen waarschuwing met deze filters in dit deel van de kaart.',
 	'No answer from {sources}: their warnings are missing here.':
 		'Geen antwoord van {sources}: hun waarschuwingen ontbreken hier.',
+	'No answer here': 'Hier geen antwoord',
+	'No answer yet': 'Nog geen antwoord',
 	'No avalanche bulletin served for this area.': 'Vigie geeft voor dit gebied geen lawinebericht door.',
 	'No block of this page can be drawn for now: the screen will say there is nothing to show.':
 		'Van deze pagina kan nu geen blok worden getekend: het scherm zegt dat er niets te tonen is.',
@@ -1346,6 +1367,7 @@ export default {
 		'Geen actieve breuk met naam en geen gemelde vulkaan in de buurt',
 	'No natural disaster decree for this commune over the period.':
 		'Geen besluit over een natuurramp voor deze gemeente in deze periode.',
+	'No network': 'Geen netwerk',
 	'No night dark enough here in the next 36 hours: no visible aurora.':
 		'Geen nacht donker genoeg hier in de komende 36 uur: geen zichtbaar poollicht.',
 	'No notable pollen expected over the next 4 days (under one grain per m³ for the six species followed).':
@@ -1429,6 +1451,7 @@ export default {
 	'None of the ministries read publishes advice for this country.':
 		'Geen van de gelezen ministeries publiceert een advies voor dit land.',
 	Normal: 'Normaal',
+	'Normals of {name}, {km} km away.': 'Normalen van {name}, op {km} km.',
 	'Normals {period} (means of the month, not of one day), records since {since}.':
 		'Normalen {period} (maandgemiddelden, niet van één dag), records sinds {since}.',
 	'North (ubac)': 'Noord (schaduwzijde)',
@@ -1711,6 +1734,7 @@ export default {
 	'Pressure (hPa)': 'Luchtdruk (hPa)',
 	Previous: 'Vorige',
 	'Previous day': 'Vorige dag',
+	'Previous page': 'Vorige pagina',
 	Privacy: 'Privacy',
 	'Privacy: what stays in your browser': 'Privacy: wat in je browser blijft',
 	'Private: visible only in your account.': 'Privé: alleen zichtbaar in je account.',
@@ -1756,6 +1780,8 @@ export default {
 	'Rain in ~{n} min': 'Regen over ~{n} min',
 	'Rain intensity in millimetres per hour': 'Neerslagintensiteit in millimeter per uur',
 	'Rain now · {place}': 'Nu regen · {place}',
+	'Rain of each day, from {from} to {to}: {mm} in all':
+		'Regen per dag, van {from} tot en met {to}: {mm} in totaal',
 	'Rain of the hour at the point {lat}, {lon} (about 1 km), read at {time}; hourly rain, temperature, wind and days: cell of about 5 km for now.':
 		'Regen van het uur op het punt {lat}, {lon} (ongeveer 1 km), gelezen om {time}; regen per uur, temperatuur, wind en dagen: voorlopig een vak van ongeveer 5 km.',
 	'Rain of the hour not read': 'Regen van het uur niet beschikbaar',
@@ -1812,6 +1838,7 @@ export default {
 	'Reading…': 'Lezen…',
 	'Receive the alerts on this device': 'Waarschuwingen op dit apparaat ontvangen',
 	'Recent ECDC publications that name this country': 'Recente publicaties van het ECDC die dit land noemen',
+	'Recent rain': 'Recente regen',
 	'Recognised natural disasters': 'Erkende natuurrampen',
 	'Recommended ridge cutoff before {time} (−45 min before storm)':
 		'Aanbevolen om de kam te verlaten voor {time} (−45 min voor onweer)',
@@ -1856,6 +1883,9 @@ export default {
 	Revoke: 'Intrekken',
 	'Revoke “{name}”? The screen that uses it will stop showing the page within about 5 minutes.':
 		'‘{name}’ intrekken? Het scherm dat de link gebruikt, stopt binnen ongeveer 5 minuten met de pagina tonen.',
+	'Right means within {n}°, at the warmest of the day. Measured at {name}, {km} km away.':
+		'Juist betekent: hooguit {n}° ernaast, op het warmste moment van de dag. Gemeten in {name}, op {km} km.',
+	'Right {n} out of {known}': '{n} van de {known} keer juist',
 	'Ring begins': 'Begin van de ring',
 	'Ring ends': 'Einde van de ring',
 	'Rip currents (baïnes)': 'Muistromen (baïnes)',
@@ -1875,6 +1905,7 @@ export default {
 	'Run of {run}': 'Berekening van {run}',
 	'Run of {run} UTC.': 'Berekening van {run} UTC.',
 	'SMHI (Sweden)': 'SMHI (Zweden)',
+	'Same as yesterday': 'Net als gisteren',
 	'Same wind orientation relative to the beach': 'Zelfde windrichting ten opzichte van het strand',
 	Sargassum: 'Sargassum',
 	'Sargassum (Madininair)': 'Sargassum (Madininair)',
@@ -1924,6 +1955,7 @@ export default {
 	'See also (linked only):': 'Zie ook (alleen een link):',
 	'See at the source': 'Bij de bron bekijken',
 	'See it on OpenStreetMap': 'Bekijk op OpenStreetMap',
+	'See the map': 'Kaart bekijken',
 	'See the place': 'De plaats bekijken',
 	Seen: 'Gezien',
 	'Seen by satellite over France and around, a few minutes late':
@@ -2094,6 +2126,7 @@ export default {
 	Sunshine: 'Zonneschijn',
 	Surf: 'Surfen',
 	'Surf not advised': 'Surfen afgeraden',
+	'Surf spots': 'Surfspots',
 	'Surf · spots within {km} km': 'Surfen · spots binnen {km} km',
 	'Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie, not for safety.':
 		'Surfen: de spots aan de Atlantische kust en het Kanaal om vandaag heen te gaan, met de reden van elk oordeel. Regels van Vigie, niet bedoeld voor veiligheidsbeslissingen.',
@@ -2118,7 +2151,13 @@ export default {
 	'Tap the map to place: {label} (or cancel).': 'Tik op de kaart om te plaatsen: {label} (of annuleer).',
 	Temperature: 'Temperatuur',
 	'Temperature ({u})': 'Temperatuur ({u})',
+	'Temperature curves: today {today}° at the warmest between 8:00 and 20:00, yesterday {yesterday}°':
+		'Temperatuurlijnen: vandaag maximaal {today}° tussen 8.00 en 20.00 uur, gisteren {yesterday}°',
 	'Temperature, wind, sky': 'Temperatuur, wind, lucht',
+	'Ten days without rain': 'Tien dagen zonder regen',
+	'Ten ordinary days': 'Tien gewone dagen',
+	'Ten rather dry days': 'Tien vrij droge dagen',
+	'Ten wet days': 'Tien natte dagen',
 	'Test notification sent.': 'Testmelding verstuurd.',
 	'Test the Android app': 'De Android-app testen',
 	'Text of the bulletin': 'Tekst van het bericht',
@@ -2227,6 +2266,7 @@ export default {
 	'The ensemble forecast will be added 14 days before the eclipse.':
 		'De ensembleverwachting komt er 14 dagen voor de verduistering bij.',
 	'The fallback when a source is down': 'De reserve als een bron uitvalt',
+	'The figures of the month': 'De cijfers van de maand',
 	'The fires seen by satellite': 'De branden gezien door satelliet',
 	'The floods': 'De overstromingen',
 	'The forecast clouds will be shown in the 48 hours before the eclipse.':
@@ -2282,6 +2322,8 @@ export default {
 		'De kaart toont een ander moment dan nu: de bliksem is verborgen.',
 	'The mark = the WHO guideline (24-hour mean; ozone: 8 hours), compared with the current hour: a landmark, not an exceedance.':
 		'Het streepje = de WHO-richtwaarde (24-uursgemiddelde; ozon: 8 uur), vergeleken met het huidige uur: een houvast, geen overschrijding.',
+	'The measures of the last days could not be read.':
+		'De metingen van de laatste dagen konden niet worden opgehaald.',
 	"The ministries compared agree (Vigie's scale).":
 		'De vergeleken ministeries zijn het eens (schaal van Vigie).',
 	'The ministries disagree': 'De ministeries zijn het niet eens',
@@ -2353,6 +2395,7 @@ export default {
 	'The rain falling now': 'De regen die nu valt',
 	'The rain falling, the rain of the coming hour and that of the next hours.':
 		'De regen die valt, die van het komende uur en die van de komende uren.',
+	'The rain of the last days could not be read.': 'De regen van de laatste dagen kon niet worden opgehaald.',
 	'The rain of the next hour': 'De regen van het komende uur',
 	'The rain on the radar where there is one, the rain seen by satellite everywhere, and that of the next hours.':
 		'De regen op de radar waar die is, overal de regen gezien door satelliet, en die van de komende uren.',
@@ -2466,10 +2509,13 @@ export default {
 	'The waves at this beach are not available for now.': 'De golven bij dit strand zijn nu niet beschikbaar.',
 	'The waves measured by buoys': 'De golven gemeten door boeien',
 	'The weather': 'Het weer',
+	'The weather at home, at the beach and on the slopes': 'Het weer thuis, aan het strand en op de piste',
 	'The weather elsewhere, and the later days in France': 'Het weer elders, en de latere dagen in Frankrijk',
 	'The weather first, then the warnings and the air.': 'Eerst het weer, dan de waarschuwingen en de lucht.',
 	'The weather is no longer available today on this site: try again tomorrow.':
 		'Het weer is op deze site vandaag niet meer beschikbaar: probeer het morgen opnieuw.',
+	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
+		'Het weer van een plek uur voor uur, de officiële waarschuwingen, het getij en het water van de stranden van Frankrijk, de sneeuw van de skigebieden, op één kaart. Elk cijfer met zijn bron. Een persoonlijk project, geen officiële dienst.',
 	'The weather of new towns is paused for today: those already read stay shown.':
 		'Het weer van nieuwe plaatsen is vandaag gepauzeerd: wat al gelezen is, blijft zichtbaar.',
 	'The weather of the towns does not answer for now.': 'Het weer van de plaatsen reageert even niet.',
@@ -2563,6 +2609,7 @@ export default {
 		'Deze pagina kan nu niet worden gelezen. Probeer het over een paar minuten opnieuw.',
 	'This page has no card to show yet. New automatic try in five minutes.':
 		'Deze pagina heeft nog geen kaart om te tonen. Over vijf minuten volgt automatisch een nieuwe poging.',
+	'This page is not kept on this device.': 'Deze pagina is niet op dit apparaat bewaard.',
 	'This part of the page could not be loaded.': 'Dit deel van de pagina kon niet worden geladen.',
 	'This passkey is unknown to the site (deleted account?).':
 		'Deze passkey is niet bekend bij de site (account verwijderd?).',
@@ -2624,6 +2671,7 @@ export default {
 	'To save this route, choose its start and its destination.':
 		'Kies vertrek en bestemming om deze route op te slaan.',
 	Today: 'Vandaag',
+	'Today and yesterday': 'Vandaag en gisteren',
 	'Today’s conditions': 'Omstandigheden van vandaag',
 	'Today’s high {value}: within the {month} normal': 'Max. van vandaag {value}: normaal voor {month}',
 	'Today’s high {value}: {diff}° above the {month} normal':
@@ -2736,6 +2784,7 @@ export default {
 	'Updated {time}': 'Bijgewerkt {time}',
 	'Use a recovery code': 'Een herstelcode gebruiken',
 	'Use another address': 'Ander adres gebruiken',
+	'Use my position': 'Mijn positie gebruiken',
 	'Use this code': 'Deze code gebruiken',
 	'Uses: {list}.': 'Gebruik: {list}.',
 	'Valid until': 'Geldig tot',
@@ -2775,6 +2824,9 @@ export default {
 	'Vigie estimate': 'Schatting van Vigie',
 	'Vigie has no source of official warnings for this country.':
 		'Vigie heeft geen bron van officiële waarschuwingen voor dit land.',
+	'Vigie is not answering': 'Vigie reageert niet',
+	'Vigie reads no official warnings for {country}: ask the local weather service.':
+		'Vigie leest geen officiële waarschuwingen voor {country}: raadpleeg de plaatselijke weerdienst.',
 	'Vigie · test notification': 'Vigie · testmelding',
 	'Vigie · widget': 'Vigie · widget',
 	"Vigie's comparison on a common scale from 1 (normal precautions) to 4 (avoid all travel), not an official level. Only the advice for a whole country is compared.":
@@ -2793,6 +2845,7 @@ export default {
 	'Waiting for confirmation…': 'Wachten op bevestiging…',
 	Warning: 'Waarschuwing',
 	Warnings: 'Waarschuwingen',
+	'Warnings by country': 'Waarschuwingen per land',
 	'Warnings from the last answer received, the source does not answer: {countries}.':
 		'Waarschuwingen uit het laatst ontvangen antwoord, de bron reageert niet: {countries}.',
 	'Warnings not read': 'Waarschuwingen niet beschikbaar',
@@ -2844,6 +2897,7 @@ export default {
 	'Weather paused: too many requests today': 'Weer gepauzeerd: te veel verzoeken vandaag',
 	'Weather places: {n}': 'Weerplaatsen: {n}',
 	'Weather station': 'Weerstation',
+	'Weather, tides, snow and official warnings': 'Weer, getijden, sneeuw en officiële waarschuwingen',
 	Wed: 'Wo',
 	'Weekly threats report': 'Wekelijks dreigingsrapport',
 	'Welcome to Vigie': 'Welkom bij Vigie',
@@ -2911,6 +2965,8 @@ export default {
 	'Wind: Météo-France': 'Wind: Météo-France',
 	'With no known level, so not in the list: {n} warning(s).':
 		'Zonder bekend niveau, dus niet in de lijst: {n} [waarschuwing|waarschuwingen].',
+	'With the official warnings. Free, no ads, no account.':
+		'Met de officiële waarschuwingen. Gratis, zonder reclame, zonder account.',
 	'Within 24 h': 'Binnen 24 u',
 	'Within the hour': 'Binnen het uur',
 	'Without a position': 'Zonder positie',
@@ -2922,19 +2978,7 @@ export default {
 		'Wereldwijde waarschuwingen uit het laatst ontvangen antwoord, de bron reageert niet.',
 	'World alerts, in one place': 'Waarschuwingen wereldwijd, op één plek',
 	'World map': 'Wereldkaart',
-	'Weather, tides, snow and official warnings': 'Weer, getijden, sneeuw en officiële waarschuwingen',
-	'The weather at home, at the beach and on the slopes': 'Het weer thuis, aan het strand en op de piste',
-	'With the official warnings. Free, no ads, no account.':
-		'Met de officiële waarschuwingen. Gratis, zonder reclame, zonder account.',
-	'Vigie reads no official warnings for {country}: ask the local weather service.':
-		'Vigie leest geen officiële waarschuwingen voor {country}: raadpleeg de plaatselijke weerdienst.',
-	'Use my position': 'Mijn positie gebruiken',
-	'See the map': 'Kaart bekijken',
-	'A few pages': 'Enkele pagina’s',
-	'Surf spots': 'Surfspots',
-	'Warnings by country': 'Waarschuwingen per land',
-	'The weather of a place hour by hour, the official warnings, the tide and the water of the beaches of France, the snow of its ski areas, on one map. Each figure with its source. A personal project, not an official service.':
-		'Het weer van een plek uur voor uur, de officiële waarschuwingen, het getij en het water van de stranden van Frankrijk, de sneeuw van de skigebieden, op één kaart. Elk cijfer met zijn bron. Een persoonlijk project, geen officiële dienst.',
+	'Write it on the home page too': 'Ook op de startpagina tonen',
 	'Written in the address: a television’s browser does not necessarily speak the language of the shop.':
 		'In het adres geschreven: de browser van een televisie spreekt niet per se de taal van de winkel.',
 	Yellow: 'Geel',
@@ -3006,6 +3050,7 @@ export default {
 	'a bit strong': 'wat sterk',
 	'a global model': 'een wereldmodel',
 	'a half to three quarters': 'de helft tot drie kwart',
+	'a month': 'een maand',
 	'a quarter to a half': 'een kwart tot de helft',
 	'a ring for up to {d}': 'een ring tot {d}',
 	'about {n} min': 'ongeveer {n} min',
@@ -3026,7 +3071,6 @@ export default {
 		'hoek tussen de richting waar de deining vandaan komt en `best_swell_from_deg` als die gegeven is, anders de richting van de spot: tot 30 graden: 2; tot 60: 1; meer: 0',
 	'areas given as codes with no licensed shape': 'gebieden als codes zonder vorm onder licentie',
 	'as the crow flies; tap for the card': 'hemelsbreed; tik voor de kaart',
-	'as usual': 'normaal',
 	'aspects {list}': 'hellingen {list}',
 	'at every altitude': 'op alle hoogtes',
 	'at night': '’s nachts',
@@ -3077,7 +3121,7 @@ export default {
 	'coef.': 'coëf.',
 	'coef. {c} (estimated)': 'coëf. {c} (geschat)',
 	'coef. {n} (estimated)': 'coëf. {n} (geschat)',
-	'cold record of the month': 'kouderecord van de maand',
+	'cold record': 'kouderecord',
 	'cold record {value}': 'kouderecord {value}',
 	'cold record {value} ({year})': 'kouderecord {value} ({year})',
 	'could not be read': 'lezen mislukt',
@@ -3122,8 +3166,11 @@ export default {
 	'first quarter': 'eerste kwartier',
 	'first version read': 'eerste gelezen versie',
 	fishing: 'visserij',
+	'follow this place: day after day, Vigie will set its forecast against the measure':
+		'volg deze plaats: Vigie vergelijkt dan dag na dag de verwachting met de meting',
 	force: 'kracht',
 	forecast: 'verwacht',
+	'forecast the day before': 'de dag ervoor verwacht',
 	'free, open code and data': 'gratis, open code en data',
 	fresh: 'vrij krachtig',
 	'fresh breeze': 'vrij krachtig',
@@ -3168,7 +3215,7 @@ export default {
 	'hail possible': 'hagel mogelijk',
 	'half tide': 'halftij',
 	'hardly any tide': 'bijna geen getij',
-	'heat record of the month': 'warmterecord van de maand',
+	'heat record': 'warmterecord',
 	heavy: 'zwaar',
 	'heavy rain': 'zware regen',
 	hidden: 'bedekt',
@@ -3241,6 +3288,7 @@ export default {
 	'low, slack water': 'laag, stil water',
 	'mean wind in Beaufort force (knots rounded): 4 or less good, 5 possible, 6 and over poor. Gusts: force 5 or less good, 6 to 7 possible, 8 and over poor. Sea (significant wave height): under 1.25 m good, under 2.5 m possible, else poor. With `boat_category` (EU Directive 2013/53/EU design categories): D (sheltered waters, up to force 4 and 0.5 m): wind 3 or less good, 4 possible; gusts 4 or less good, 5 possible; sea under 0.3 m good, under 0.5 m possible. C (inshore, up to force 6 and 2.0 m): wind 4 or less good, 5 to 6 possible; gusts 5 or less good, 6 to 7 possible; sea under 1.0 m good, under 2.0 m possible. B (offshore, up to force 8 and 4.0 m): wind 5 or less good, 6 to 8 possible; gusts 6 or less good, 7 to 9 possible; sea under 2.0 m good, under 4.0 m possible. A (ocean, over force 8 and 4.0 m): wind 6 or less good, 7 to 9 possible; gusts 7 or less good, 8 to 10 possible; sea under 3.0 m good, under 6.0 m possible':
 		'gemiddelde wind in Beaufort (knopen afgerond): 4 of minder goed, 5 mogelijk, 6 en meer afgeraden. Windstoten: kracht 5 of minder goed, 6 tot 7 mogelijk, 8 en meer afgeraden. Zee (significante golfhoogte): onder 1,25 m goed, onder 2,5 m mogelijk, anders afgeraden. Met een bootcategorie (`boat_category`, ontwerpcategorieën van EU-richtlijn 2013/53/EU): D (beschut water, tot kracht 4 en 0,5 m): wind 3 of minder goed, 4 mogelijk; windstoten 4 of minder goed, 5 mogelijk; zee onder 0,3 m goed, onder 0,5 m mogelijk. C (kustwater, tot kracht 6 en 2,0 m): wind 4 of minder goed, 5 tot 6 mogelijk; windstoten 5 of minder goed, 6 tot 7 mogelijk; zee onder 1,0 m goed, onder 2,0 m mogelijk. B (op zee, tot kracht 8 en 4,0 m): wind 5 of minder goed, 6 tot 8 mogelijk; windstoten 6 of minder goed, 7 tot 9 mogelijk; zee onder 2,0 m goed, onder 4,0 m mogelijk. A (oceaan, boven kracht 8 en 4,0 m): wind 6 of minder goed, 7 tot 9 mogelijk; windstoten 7 of minder goed, 8 tot 10 mogelijk; zee onder 3,0 m goed, onder 6,0 m mogelijk',
+	measured: 'gemeten',
 	'measured at {time}': 'gemeten om {time}',
 	medium: 'gemiddeld',
 	'swell_period.medium ¦ medium': 'gemiddeld',
@@ -3271,11 +3319,13 @@ export default {
 	night: 'nacht',
 	'no aurora within 1,000 km': 'geen poollicht binnen 1.000 km',
 	'no coastal warning': 'geen kustwaarschuwing',
+	'no comparable station near enough': 'geen vergelijkbaar station dichtbij genoeg',
 	'no current bulletin': 'geen actueel bericht',
 	'no data': 'geen gegevens',
 	'no data here': 'hier geen gegevens',
 	'no device': 'geen apparaat',
 	'no longer valid since {date}': 'niet meer geldig sinds {date}',
+	'no measuring station within 25 km': 'geen meetstation binnen 25 km',
 	'no monitored bathing site within {km} km': 'geen gecontroleerde zwemplek binnen {km} km',
 	'no rating': 'geen score',
 	'no restriction': 'geen beperking',
@@ -3294,12 +3344,13 @@ export default {
 	nominal: 'normaal',
 	none: 'geen',
 	'none since 1982': 'geen sinds 1982',
+	normal: 'normaal',
 	'normals {min} to {max}': 'normaal {min} tot {max}',
 	'normals {min}° to {max}°': 'normaal {min}° tot {max}°',
 	northern: 'noordelijke',
-	'not known': 'onbekend',
 	'not available': 'niet beschikbaar',
 	'not counted': 'niet meegeteld',
+	'not known': 'onbekend',
 	'not known as open sea': 'niet bevestigd als open zee',
 	'not read': 'niet gelezen',
 	'not the open sea here, or not known': 'hier geen open zee, of onbekend',
@@ -3445,15 +3496,24 @@ export default {
 	'the best verdict among the daylight hours of the next 24 hours; best_slot: the longest run of consecutive daylight hours at that verdict, the first on a tie, and none when that verdict is poor':
 		'het beste oordeel van de daglichturen in de komende 24 uur; beste moment: de langste reeks opeenvolgende daglichturen met dat oordeel, bij gelijke lengte de eerste, en geen als dat oordeel ‘afgeraden’ is',
 	'the day after': 'overmorgen',
+	'the day measured may not be the same as here': 'de gemeten dag is misschien niet dezelfde als hier',
 	'the daylight hour of the next 72 with the most points for what could be scored, at least three criteria; the first on a tie':
 		'het uur bij daglicht van de komende 72 met de meeste punten voor wat beoordeeld kon worden, met minstens drie criteria; bij gelijke stand het eerste',
+	'the first answer comes within two days, then one for each day you open Vigie':
+		'het eerste antwoord komt binnen twee dagen, daarna één voor elke dag dat je Vigie opent',
 	'the global {model} model': 'het wereldmodel {model}',
+	'the height of the place is not known': 'de hoogte van de plaats is niet bekend',
 	'the list of bathing sites does not answer at the moment': 'de lijst met zwemplekken reageert nu niet',
 	'the magnetic activity is too weak for this latitude':
 		'de magnetische activiteit is te zwak voor deze breedte',
 	'the map: {moment}': 'de kaart: {moment}',
 	'the method': 'de methode',
 	'the most intense (fire power)': 'de hevigste (vermogen van de brand)',
+	'the nearest station does not give its rain': 'het dichtstbijzijnde station geeft geen regencijfers',
+	'the nearest station has not published the last days':
+		'het dichtstbijzijnde station heeft de laatste dagen niet gepubliceerd',
+	'the nearest station stands at quite another height':
+		'het dichtstbijzijnde station ligt op een heel andere hoogte',
 	'the nights are too bright at this latitude now': 'de nachten zijn nu te licht op deze breedte',
 	'the pollen could not be read': 'de pollen konden niet worden gelezen',
 	'the rating of GET /v1/surf/spots/{id} (its rules are there), by its share of points: 75 % and over good, 50 % and over possible, less poor; with fewer than three criteria known, null. A primary swell worth 0 points (under 0.5 m, or 4 m and over) makes it poor whatever the other criteria give':
@@ -3470,6 +3530,7 @@ export default {
 	'the wrong stage of the tide': 'verkeerde fase van het getij',
 	'then {b}': 'dan {b}',
 	'this afternoon': 'vanmiddag',
+	'this browser refuses to keep the forecasts': 'deze browser weigert de verwachtingen te bewaren',
 	'this device': 'dit apparaat',
 	'this evening': 'vanavond',
 	'this morning': 'vanochtend',
@@ -3527,6 +3588,7 @@ export default {
 	'waves, swell, current': 'golven, deining, stroming',
 	'waxing crescent': 'wassende sikkel',
 	'waxing gibbous': 'wassende maan',
+	'when the difference counts, until 20:00': 'bij een duidelijk verschil, tot 20.00 uur',
 	wind: 'wind',
 	'wind at {speed}': 'wind van {speed}',
 	'wind from {dir}': 'wind uit {dir}',
@@ -3536,6 +3598,7 @@ export default {
 	'within the 2 hours before the low water': 'binnen 2 uur voor laagwater',
 	'within the range wanted': 'binnen het gewenste bereik',
 	'yellow warning': 'code geel',
+	yesterday: 'gisteren',
 	you: 'jij',
 	'you@example.org': 'jij@example.org',
 	'your place': 'jouw plaats',
@@ -3570,8 +3633,6 @@ export default {
 	'{day}: coefficient {value}, {phase}': '{day}: coëfficiënt {value}, {phase}',
 	'{dist} · {cardinal} · ~{min} min (indicative)': '{dist} · {cardinal} · ~{min} min (indicatief)',
 	'{d} ago': '{d} geleden',
-	'{d}° colder': '{d}° kouder',
-	'{d}° warmer': '{d}° warmer',
 	'{from} to {to}': '{from} op {to}',
 	'{hours} h in a row, in daylight.': '{hours} u achter elkaar, bij daglicht.',
 	'{hours} hours': '{hours} uur',
@@ -3599,6 +3660,14 @@ export default {
 	'{min} min ago': '{min} min geleden',
 	'{min} to {max} {unit}': '{min} tot {max} {unit}',
 	'{mm} and gusts up to {v} today': '{mm} en windstoten tot {v} vandaag',
+	'{mm} in ten days': '{mm} in tien dagen',
+	'{mm}, a quarter of a usual {month}': '{mm}, een kwart van een normale maand {month}',
+	'{mm}, a third of a usual {month}': '{mm}, een derde van een normale maand {month}',
+	'{mm}, as much as a whole usual {month}': '{mm}, evenveel als in een hele normale maand {month}',
+	'{mm}, half of a usual {month}': '{mm}, de helft van een normale maand {month}',
+	'{mm}, more than a whole usual {month}': '{mm}, meer dan in een hele normale maand {month}',
+	'{mm}, three quarters of a usual {month}': '{mm}, driekwart van een normale maand {month}',
+	'{mm}, two thirds of a usual {month}': '{mm}, twee derde van een normale maand {month}',
 	'{model} forecast for {time}': 'Verwachting van {model} voor {time}',
 	'{model} forecast for {time} (+{lead}h), 1-hour accumulation.':
 		'Verwachting van {model} voor {time} (+{lead} u), totaal over 1 uur.',
@@ -3624,7 +3693,9 @@ export default {
 	'{n} corner(s)': '{n} [hoek|hoeken]',
 	'{n} countries.': '{n} [land|landen].',
 	'{n} d': '{n} d',
+	'{n} days known out of ten': '{n} van de tien dagen bekend',
 	'{n} days left': 'Nog {n} dagen',
+	'{n} days out of 7': '{n} van de 7 dagen',
 	'{n} days · high and low': '{n} [dag|dagen] · max en min',
 	'{n} earthquakes': '{n} [aardbeving|aardbevingen]',
 	'{n} fire detection(s)': '{n} [branddetectie|branddetecties]',
@@ -3650,6 +3721,8 @@ export default {
 	'{n} with no level': '{n} zonder niveau',
 	'{n} within this radius': '{n} binnen deze straal',
 	'{n} yellow': '{n} geel',
+	'{n}° cooler than yesterday': '{n}° koeler dan gisteren',
+	'{n}° warmer than yesterday': '{n}° warmer dan gisteren',
 	'{orange} orange, {yellow} yellow.': '{orange} oranje, {yellow} geel.',
 	'{pct} clear': '{pct} helder',
 	'{pistes} pistes · {lifts} lifts': '{pistes} pistes · {lifts} liften',
