@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,7 +108,7 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
 
 /**
  * The blocks of the Accueil of [place]: four ready made to start from, the blocks shown in their order (a handle to move one, a cross to
- * take it off), the drawer of all of them ([BlocksSheet]), whether all this is for that place alone, and the way back to the first Accueil. A start
+ * take it off), those to add by what they tell, whether all this is for that place alone, and the way back to the first Accueil. A start
  * chosen over blocks one had arranged can be taken back while the page is open.
  */
 @Composable
@@ -145,12 +145,38 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
     OrderedRows(look.drawn, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> set(look.move(from, to).layout) }) { _, b ->
       val name = stringResource(blockLabel(b))
       // One block stays, or there would be no Accueil.
-      BlockRow(name, stringResource(R.string.home_remove, name), if (look.blocks.size > 1) ({ set(look.show(b, false).layout) }) else null)
+      BlockRow(name, null, if (look.blocks.size > 1) R.drawable.ic_close else null, stringResource(R.string.home_remove, name), VigieColors.Text3) { set(look.show(b, false).layout) }
     }
   }
 
-  AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
-  if (adding) BlocksSheet(place, look, nearby, onPlaces, set) { adding = false }
+  val rest = HomeBlock.entries.filterNot(look::shows)
+  if (rest.isNotEmpty()) {
+    if (!adding) AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
+    else {
+      val area = place?.let { skiAreaOf(it, nearby) }
+      BlockFamily.entries.forEach { f ->
+        val blocks = rest.filter { it.family == f }
+        if (blocks.isEmpty()) return@forEach
+        BlockTitle(stringResource(familyLabel(f)))
+        // Said here, or a block added would seem not to work: it has nothing to draw at this place.
+        val missing =
+          when {
+            place == null -> null
+            (f == BlockFamily.Sea || f == BlockFamily.Surf) && place.spots.isEmpty() -> stringResource(R.string.home_no_beach)
+            f == BlockFamily.Mountain && area == null -> stringResource(R.string.home_no_area)
+            else -> null
+          }
+        Glass(padding = 8.dp) {
+          blocks.forEachIndexed { i, b ->
+            if (i > 0) RowRule()
+            val name = stringResource(blockLabel(b))
+            BlockRow(name, missing, R.drawable.ic_add, stringResource(R.string.home_add_one, name), VigieColors.Accent) { set(look.show(b, true).layout) }
+          }
+        }
+      }
+      if (place != null && place.spots.isEmpty()) AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach), onPlaces)
+    }
+  }
 
   if (place != null) {
     Glass(padding = 8.dp) {
@@ -168,35 +194,15 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { start(HomeTemplate.Weather) }
 }
 
-/** The tabs of the drawer and the families each holds. */
-private val SHELVES = listOf(listOf(BlockFamily.Weather), listOf(BlockFamily.Sea, BlockFamily.Surf), listOf(BlockFamily.Mountain))
-
-/** Every block by what it tells, to add or to take off: the drawer « Ajouter un bloc », opened on the weather. */
+/** A block in a list: its [name], a [note] under it, and the [icon] that takes it off or adds it ([said]: what a screen reader says). */
 @Composable
-private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyViewModel, onPlaces: () -> Unit, set: (HomeLayout) -> Unit, onClose: () -> Unit) {
-  var shelf by rememberSaveable { mutableIntStateOf(0) }
-  val families = SHELVES[shelf]
-  // Said here, or a block added would seem not to work: it has nothing to draw at this place.
-  val dry = place != null && place.spots.isEmpty() && BlockFamily.Sea in families
-  val flat = place != null && BlockFamily.Mountain in families && skiAreaOf(place, nearby) == null
-  AddSheet(stringResource(R.string.home_add), onClose) {
-    Pills(SHELVES, families, { stringResource(familyLabel(it.first())) }) { shelf = SHELVES.indexOf(it) }
-    if (dry || flat) Text(stringResource(if (dry) R.string.home_no_beach else R.string.home_no_area), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-    PieceGrid(HomeBlock.entries.filter { it.family in families }, look::shows, { look.blocks.singleOrNull() == it }, { stringResource(blockLabel(it)) }) { b, on -> set(look.show(b, on).layout) }
-    if (dry)
-      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
-        onClose()
-        onPlaces()
-      }
-  }
-}
-
-/** A block in the list: its [name], and the cross that takes it off ([said]: what a screen reader says); none on the last one ([onRemove] null). */
-@Composable
-private fun BlockRow(name: String, said: String, onRemove: (() -> Unit)?) {
+private fun BlockRow(name: String, note: String?, @DrawableRes icon: Int?, said: String, tint: Color, onClick: () -> Unit) {
   Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(name, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    if (onRemove != null) IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_close), said, tint = VigieColors.Text3, modifier = Modifier.size(20.dp)) }
+    Column(Modifier.weight(1f)) {
+      Text(name, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
+      if (note != null) Text(note, color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+    }
+    if (icon != null) IconButton(onClick = onClick) { Icon(painterResource(icon), said, tint = tint, modifier = Modifier.size(20.dp)) }
   }
 }
 

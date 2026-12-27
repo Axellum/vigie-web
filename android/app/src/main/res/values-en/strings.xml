@@ -544,9 +544,10 @@
     <string name="home_mountain">Mountain</string>
     <string name="home_take_back">Bring back my arrangement</string>
     <string name="home_add">Add a block</string>
+    <string name="home_add_one">Add: %1$s</string>
     <string name="home_remove">Remove: %1$s</string>
-    <string name="home_no_beach">No beach followed here: these blocks would stay empty.</string>
-    <string name="home_no_area">No ski area within 15 km: these blocks would stay empty.</string>
+    <string name="home_no_beach">no beach followed here</string>
+    <string name="home_no_area">no ski area within 15 km</string>
     <string name="home_choose_beach">Choose a beach</string>
     <string name="home_only_here">Only for %1$s</string>
     <string name="home_only_here_on">The other places keep their home page.</string>

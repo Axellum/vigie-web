@@ -562,9 +562,10 @@
     <string name="home_mountain">Montagne</string>
     <string name="home_take_back">Reprendre mon rangement d\'avant</string>
     <string name="home_add">Ajouter un bloc</string>
+    <string name="home_add_one">Ajouter : %1$s</string>
     <string name="home_remove">Enlever : %1$s</string>
-    <string name="home_no_beach">Aucune plage suivie ici : ces blocs resteraient vides.</string>
-    <string name="home_no_area">Pas de station de ski à moins de 15 km : ces blocs resteraient vides.</string>
+    <string name="home_no_beach">aucune plage suivie ici</string>
+    <string name="home_no_area">pas de station à moins de 15 km</string>
     <string name="home_choose_beach">Choisir une plage</string>
     <string name="home_only_here">Seulement pour %1$s</string>
     <string name="home_only_here_on">Les autres lieux gardent leur accueil.</string>
