@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { departmentOf, ignPlaces, isIgnPlace, ofTown, type IgnCompletion } from './ignPlaces.js';
+import { departmentOf, ignPlaces, inOrder, isIgnPlace, ofTown, type IgnCompletion } from './ignPlaces.js';
 import type { PlaceMatch } from './places.js';
 
 // The answers of the completion service of the Géoplateforme, recorded on 2026-11-29.
@@ -73,6 +73,25 @@ describe('the places of the IGN under those of GeoNames', () => {
 			region: null,
 			cc: 'FR'
 		});
+	});
+
+	it('names the town and the department of a village whose town was merged, and puts it first (Conques, Aveyron)', () => {
+		const orbiel: PlaceMatch = {
+			name: 'Conques-sur-Orbiel',
+			region: 'Occitanie',
+			cc: 'FR',
+			lat: 43.27,
+			lon: 2.42,
+			population: 2225
+		};
+		const found = ignPlaces(recorded('conques'), 'Conques', [orbiel]);
+		expect(found[0]).toMatchObject({ name: 'Conques', commune: 'Conques-en-Rouergue', region: 'Aveyron' });
+		expect(inOrder('conques', [orbiel], found).map((p) => p.region)[0]).toBe('Aveyron');
+		expect(inOrder('conques', [orbiel], found)).toHaveLength(found.length + 1);
+		// Not before a place of GeoNames of that very name, nor a hamlet of another town.
+		expect(inOrder('Conques', [{ ...orbiel, name: 'Conques' }], found)[0].name).toBe('Conques');
+		expect(inOrder('Conques', [{ ...orbiel, name: 'Conques' }], found)[0].population).toBe(2225);
+		expect(inOrder('Conques', [orbiel], found.slice(1))[0]).toBe(orbiel);
 	});
 
 	it('names the department, Corsica and the overseas territories as GeoNames does', () => {
