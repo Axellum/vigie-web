@@ -1,6 +1,5 @@
 import { readdirSync } from 'node:fs';
-import type { Page } from '@playwright/test';
-import { expect, test } from './test';
+import { expect, test, type Page } from './test';
 
 // Every page of the site is found by a reader who starts from the home page and only touches the links he sees: the test walks the
 // site that way and compares what it met with the folders of `src/routes`. A page made and linked from nowhere fails it. The menus
