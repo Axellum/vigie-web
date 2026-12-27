@@ -146,7 +146,9 @@
 				? null
 				: s.unreadHere
 					? 'start.alert.failed'
-					: 'start.alert.none';
+					: s.unplaced.length
+						? 'start.alert.unplaced'
+						: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',

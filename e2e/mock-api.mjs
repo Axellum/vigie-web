@@ -136,9 +136,11 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
-// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one. A
+// place of a public list is asked at its own position; its tide was recorded at the nearest node of 0.05 degree.
 function tideKey(q) {
-	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const node = (name) => Math.round(Number(q.get(name)) * 20) / 20;
+	const at = `?lat=${node('lat')}&lon=${node('lon')}`;
 	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
 	return index[`/v1/tides${from}`] ? from : at;
 }
@@ -1079,6 +1081,24 @@ const answer = (req, res) => {
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
 				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
+	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
+	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
+	const analysed = Object.values(read('analysis.json')).find(
+		({ at }) =>
+			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.01 &&
+			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.01
+	);
+	if (url.pathname === '/v1/climate/recent' || (analysed && url.pathname === '/v1/climate/normals')) {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(
+			JSON.stringify(
+				url.pathname === '/v1/climate/normals'
+					? analysed.normals
+					: (analysed?.recent ?? { status: 'no_recent_data', station: null, days: [], attribution: '' })
+			)
+		);
+		return;
+	}
 	// Pollen in Europe, the natural disasters and the climate normals of France and the avalanche bulletin around Davos: one recorded answer each,
 	// whatever the position inside; outside, the empty answer the API gives (index.json says where they come from).
 	const extra = {
@@ -1324,6 +1344,15 @@ const answer = (req, res) => {
 					attribution: 'Source: Météo-France, observations infrahoraires 6 min (Licence Ouverte 2.0)'
 				}
 			};
+		// Hossegor and Gourette: the point recorded at Chamonix, moved to 27 December 2026, with that day's temperatures there.
+		if (analysed) {
+			body = moved(read('point-chamonix.json'), 8 * 86400);
+			for (const d of body.daily)
+				d.date = new Date(Date.parse(`${d.date}T00:00:00Z`) + 8 * 86_400_000).toISOString().slice(0, 10);
+			body.daily[0] = { ...body.daily[0], tmax: analysed.tmax, tmin: analysed.tmin };
+			body.forecast_elevation_m = analysed.forecast_elevation_m;
+			body.compared_with_yesterday = analysed.compared_with_yesterday;
+		}
 		// Around La Rochelle (a place no other test asks for), the point moved by whole days to look read today, so that the bar of
 		// every forecast has hours and days to come (e2e/home-frame.spec.ts). Full web responses also receive 72h hourly, 3h medium
 		// range (+72h..+168h), and 14/15-day daily forecasts dynamically without altering `point.json`.

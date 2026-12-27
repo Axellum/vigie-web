@@ -43,6 +43,8 @@ export function placeFormat(lang: Lang, units: Units = DEFAULT_UNITS) {
 		// that rounds to zero is written 0, never "-0".
 		deg: (c: number | null | undefined, digits = 0) =>
 			c == null ? '' : number(lang, rounded(temperature(c, units.temperature), digits), digits),
+		/** The size of a difference of temperature given in °C, whole, without its sign nor its unit: 3 °C is « 5 » in °F. */
+		degApart: (c: number) => number(lang, Math.round(Math.abs(units.temperature === 'f' ? c * 1.8 : c)), 0),
 		/** A wind or a current given in km/h: "11 km/h", "6 nœuds". */
 		wind: (kmh: number | null | undefined, digits = 0) =>
 			kmh == null

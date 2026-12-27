@@ -1,17 +1,26 @@
-// The tide of one position, loaded in the browser from `/data/tides.json` and kept until the position changes. `none` where the
+// The tide of one place, loaded in the browser from `/data/tides.json` and kept until the place changes. `none` where the
 // tide model has no point near (inland, a 204): the tide is not a thing to report missing there.
 import { fetchEarly } from './earlyFetch';
 import { minuteClock } from './nowClock.svelte';
 import { tideReading, type TideCurve } from './tides';
 
-/** The address of the tide of a position, also asked early by a page that opens a card showing it ($lib/earlyFetch). */
-export const tideUrl = (at: { lat: number; lon: number }) => `/data/tides.json?lat=${at.lat}&lon=${at.lon}`;
+/** Whose tide: a surf spot or a place of the sea catalogue by its identifier (the site's server knows where it is), else a position,
+ *  which the server rounds to 0.05 degree. */
+export type TideOf = { spot: string } | { place: string } | { lat: number; lon: number };
+
+/** The address of a tide, also asked early by a page that opens a card showing it ($lib/earlyFetch). */
+export const tideUrl = (at: TideOf) =>
+	'spot' in at
+		? `/data/tides.json?spot=${encodeURIComponent(at.spot)}`
+		: 'place' in at
+			? `/data/tides.json?place=${encodeURIComponent(at.place)}`
+			: `/data/tides.json?lat=${at.lat}&lon=${at.lon}`;
 
 /** A curve is asked again once it is this old (seconds): its height of "now" has aged. */
 export const REFRESH_AFTER_S = 600;
 const RETRY_AFTER_S = 120;
 
-/** The tide of a position the page came with, read by the site's server: its curve, or null where the model has none, and when it was
+/** The tide the page came with, read by the site's server: its curve, or null where the model has none, and when it was
  *  read (epoch seconds). */
 export interface GivenTide {
 	curve: TideCurve | null;
@@ -28,21 +37,22 @@ export class TideAt {
 	get now(): number {
 		return minuteClock.now;
 	}
-	#at: { lat: number; lon: number } | null = null;
+	/** The address asked, which is also the key of the state. */
+	#url: string | null = null;
 	#tried = 0;
 	readonly value = $derived(this.state?.status === 'ok' ? (this.state.value ?? null) : null);
 	readonly none = $derived(this.state?.status === 'none');
 
 	/** Load the tide of `at` unless it is the one already asked; the one the page came with (`given`) is taken as it is, without a
 	 *  request. Call it untracked from an effect. */
-	follow(at: { lat: number; lon: number } | null, given?: GivenTide) {
+	follow(at: TideOf | null, given?: GivenTide) {
 		if (!at) return;
-		const key = `${at.lat},${at.lon}`;
-		this.#at = at;
-		// A tide that failed is taken from the page when the next one, of the same position, came with it.
+		const key = tideUrl(at);
+		this.#url = key;
+		// A tide that failed is taken from the page when the next one, of the same place, came with it.
 		if (this.state?.key === key && !(given && this.state.status === 'error')) return;
 		if (!given) {
-			void this.#load(key, at.lat, at.lon, false);
+			void this.#load(key, false);
 			return;
 		}
 		this.loadedAt = given.at;
@@ -57,18 +67,16 @@ export class TideAt {
 	 */
 	refreshIfOld(now: number = this.now) {
 		const value = this.value;
-		if (!value?.now || !this.#at) return;
+		if (!value?.now || !this.#url) return;
 		if (now - this.loadedAt < REFRESH_AFTER_S || now - this.#tried < RETRY_AFTER_S) return;
 		this.#tried = now;
-		void this.#load(`${this.#at.lat},${this.#at.lon}`, this.#at.lat, this.#at.lon, true);
+		void this.#load(this.#url, true);
 	}
 
-	async #load(key: string, lat: number, lon: number, quiet: boolean) {
+	async #load(key: string, quiet: boolean) {
 		if (!quiet) this.state = { key, status: 'loading' };
 		try {
-			const response = quiet
-				? await fetch(tideUrl({ lat, lon }), { cache: 'no-cache' })
-				: await fetchEarly(tideUrl({ lat, lon }));
+			const response = quiet ? await fetch(key, { cache: 'no-cache' }) : await fetchEarly(key);
 			if (this.state?.key !== key) return;
 			if (response.status === 204) {
 				if (!quiet) this.state = { key, status: 'none' };

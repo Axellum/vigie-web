@@ -1,11 +1,11 @@
 <script lang="ts">
-	// The tide of a position, with its credit ($lib/tideAt). Nothing is shown where the tide model has no point near (inland):
-	// the tide is not a thing to report missing there. The position given is already rounded by the page.
+	// The tide of a place, with its credit ($lib/tideAt). Nothing is shown where the tide model has no point near (inland):
+	// the tide is not a thing to report missing there. The position of a visitor is already rounded by the page.
 	import { untrack } from 'svelte';
 	import Credits from '#lib/components/Credits.svelte';
 	import TideCurve from '#lib/components/TideCurve.svelte';
 	import { translator, type Lang } from '#lib/i18n.js';
-	import { TideAt, type GivenTide } from '#lib/tideAt.svelte.js';
+	import { TideAt, type GivenTide, type TideOf } from '#lib/tideAt.svelte.js';
 	import type { TideCurve as Curve } from '#lib/tides.js';
 
 	let {
@@ -16,7 +16,7 @@
 		curve = $bindable(null)
 	}: {
 		lang: Lang;
-		at: { lat: number; lon: number } | null;
+		at: TideOf | null;
 		heading?: 'h2' | 'h3';
 		/** The tide of `at` when the page's server read it: it is then in the page itself, and the browser does not ask for it. */
 		given?: GivenTide;

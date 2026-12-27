@@ -207,7 +207,7 @@ enum class Bell {
 
 /**
  * One answer of the place search (`/data/places.json` of the site, from GeoNames/IGN, or `/v1/ski/areas?q=` of the API
- * when [skiAreaId] is non-null).
+ * when [skiAreaId] is non-null). [commune]: the one a hamlet or a place name of the IGN is in, null for a town.
  */
 data class PlaceHit(
   val name: String,
@@ -220,6 +220,7 @@ data class PlaceHit(
   val footM: Int? = null,
   val topM: Int? = null,
   val lifts: Int? = null,
+  val commune: String? = null,
 )
 
 /** One spot of the catalogue (`/v1/activities/overview`): its name and where it is. */
@@ -265,6 +266,8 @@ data class PointNow(
   val marine: Marine? = null,
   /** `coordinates.elevation_m`: the height the weather is read at, asked with `elevation=` (the Pistes tab) or the model's. */
   val elevationM: Double? = null,
+  /** `forecast_elevation_m`: the height of the place its forecast is made for; null when the API does not know it. */
+  val forecastElevationM: Double? = null,
   /** `rain_hourly`: the rain of each hour up to the 14 days of `daily`; null when the API does not serve it. */
   val rainHourly: RainHourly? = null,
   /** `temp_hourly`: the temperature at 2 m at the start of each hour up to the 14 days; null when the API does not serve it. */
@@ -285,6 +288,22 @@ data class PointNow(
   val hazardsSourcesTotal: Int? = null,
   /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
   val measuredFog: MeasuredFog? = null,
+  /** `compared_with_yesterday` (vigie-api ADR 0141): the two days of the place; null when an hour is not known. */
+  val yesterday: TwoDays? = null,
+)
+
+/**
+ * The warmest hour of today and of yesterday between 8:00 and 20:00 at the place, from the same models: yesterday is calculated,
+ * not measured. [notable] says whether it is worth a mention, until [untilUtc] (20:00); the 24 hours of each day are kept to draw them.
+ */
+data class TwoDays(
+  val untilUtc: Long,
+  val todayMaxC: Double,
+  val yesterdayMaxC: Double,
+  val differenceC: Double,
+  val notable: Boolean,
+  val todayC: List<Double?>,
+  val yesterdayC: List<Double?>,
 )
 
 /** A fog measured at a ground station near the place, not a forecast: where the station is, when it measured, how long that may be said. */
@@ -444,7 +463,23 @@ data class Day(
    * 0128): its icon is that of its daytime and does not show it. Null for any other night, and an unknown one.
    */
   val heavyNightMm: Double? = null,
-)
+  /**
+   * The lowest of the night that ends in its morning and the highest of its daylight, with their hour (`night_low`, `day_high`, ADR
+   * 0142 of the API): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
+   */
+  val nightLow: TimedTemperature? = null,
+  val dayHigh: TimedTemperature? = null,
+) {
+  /**
+   * The low and the high of the day written on its own: those of its night and its daylight, which the curve writes too; those of
+   * its 24 hours once the night (the day) has begun, or when they are not given.
+   */
+  val lowC: Double? get() = nightLow?.takeIf { it.whole }?.c ?: tminC
+  val highC: Double? get() = dayHigh?.takeIf { it.whole }?.c ?: tmaxC
+}
+
+/** A temperature (°C) at an instant (epoch seconds); [whole] when its night or its day has not begun. */
+data class TimedTemperature(val c: Double, val t: Long, val whole: Boolean)
 
 data class PressureReading(val timeUtc: Long, val hpa: Double)
 
@@ -616,6 +651,8 @@ data class Vigilances(
   val riversRead: Boolean = true,
   /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
   val copyAgeS: Long? = null,
+  /** Warnings of the country of the place whose area has no outline at the API: one may hold the place, so an empty list proves nothing either. */
+  val unplaced: Int = 0,
 )
 
 /**

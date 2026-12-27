@@ -50,10 +50,10 @@ class PlaceBoardTest {
   }
 
   @Test
-  fun `the Normal page at Nîmes - close to the normals, the thermometer of December and yesterday at the station`() {
+  fun `the figures of the month at Nîmes - close to the normals, the thermometer of December and yesterday at the station`() {
     val n = PlaceBoard.normal(normals, recent, point(), now, 330f)
-    assertEquals(listOf(PlaceBoard.Answer("jauge", 11.1, false, "Proche des normales")), n.answers)
-    assertNull(n.mostly)
+    assertEquals("Proche des normales", AnalysisBoard.season(normals, point().copy(forecastElevationM = 60.0), now)!!.said)
+    assertNull(n.gusts)
     val t = n.thermo!!
     assertEquals("Décembre, records et normales", t.title)
     assertEquals("station à 4,3${nb}km", t.note)
@@ -80,23 +80,11 @@ class PlaceBoardTest {
   }
 
   @Test
-  fun `a day past the heat record, milder mostly by night, and gusts near their record`() {
-    val warm = PlaceBoard.normal(normals, null, point(tmax = 21.5, tmin = 9.0), now, 330f)
-    assertEquals(listOf("Au-dessus du record de chaleur de décembre", "Plus doux que la normale"), warm.answers.map { it.text })
-    // +9,7° by day, +5,2° by night: mostly by day.
-    assertEquals("Surtout le jour${nb}: maximum 9,7° au-dessus de la normale", warm.mostly)
-    // A difference has no 32 in °F.
-    Units.follow(AppSettings(temp = TempUnit.F))
-    val fahrenheit = PlaceBoard.normal(normals, null, point(tmax = 21.5, tmin = 9.0), now, 330f).mostly
-    Units.follow(AppSettings.DEFAULT)
-    assertEquals("Surtout le jour${nb}: maximum 17,5° au-dessus de la normale", fahrenheit)
-    assertNull(warm.measured)
-    // The record of the gusts is 26,9 m/s, 96,8 km/h: from 85 % of it the answer says so.
-    val gusty = PlaceBoard.normal(normals, null, point(gusts = listOf(40.0, 84.0)), now, 330f)
-    assertEquals("Rafales proches du record de décembre", gusty.answers.last().text)
-    assertTrue(gusty.answers.last().wind)
-    val stopped = normals.copy(station = normals.station!!.copy(active = false))
-    assertEquals(listOf("Plus doux que la normale"), PlaceBoard.normal(stopped, null, point(tmax = 21.5, tmin = 9.0), now, 330f).answers.map { it.text })
+  fun `gusts near their record are said over the figures of the month`() {
+    // The record of the gusts is 26,9 m/s, 96,8 km/h: from 85 % of it the page says so.
+    assertEquals("Rafales proches du record de décembre", PlaceBoard.normal(normals, null, point(gusts = listOf(40.0, 84.0)), now, 330f).gusts)
+    assertEquals("Rafales au niveau du record de décembre", PlaceBoard.normal(normals, null, point(gusts = listOf(97.0)), now, 330f).gusts)
+    assertNull(PlaceBoard.normal(normals, null, point(gusts = listOf(40.0)), now, 330f).gusts)
   }
 
   @Test
@@ -104,7 +92,6 @@ class PlaceBoardTest {
     val bare = ClimateNormals(12, null, 11.8, 3.8, null, null, null, null, null, null)
     assertEquals("Aujourd’hui, comparé à décembre", PlaceBoard.normal(bare, null, point(), now, 330f).thermo!!.title)
     val noDay = PlaceBoard.normal(normals, null, point(tmax = null, tmin = null, rain = null), now, 330f)
-    assertTrue(noDay.answers.isEmpty())
     assertNull(noDay.rain)
     assertEquals(4, noDay.thermo!!.marks.size)
     assertEquals("Données : Météo-France (fiches climatologiques, observations) · comparaison calculée par Vigie", PlaceBoard.normal(bare, null, point(), now, 330f).credit)
@@ -127,7 +114,10 @@ class PlaceBoardTest {
   fun `a station is named as a place`() {
     assertEquals("Les Houches", PlaceBoard.stationPlace("HOUCHES (LES) (74)"))
     assertEquals("Nimes-Courbessac", PlaceBoard.stationPlace("NIMES-COURBESSAC (30)"))
-    assertEquals("L'Isle-D'Abeau", PlaceBoard.stationPlace("ISLE-D'ABEAU (L') (38)"))
+    assertEquals("L'Isle-d'Abeau", PlaceBoard.stationPlace("ISLE-D'ABEAU (L') (38)"))
+    assertEquals("Bourg-en-Bresse", PlaceBoard.stationPlace("BOURG-EN-BRESSE (01)"))
+    assertEquals("Ploumanac'h", PlaceBoard.stationPlace("PLOUMANAC'H"))
+    assertEquals("Arbeost", PlaceBoard.stationPlace("ARBEOST_SAPC (65)"))
     assertEquals("", PlaceBoard.stationPlace(null))
   }
 
@@ -265,8 +255,8 @@ class PlaceBoardTest {
     val e = PlaceParser.eclipse(fixture("place_eclipse_2027_nimes.json"))!!
     val w = PlaceParser.water(fixture("place_water_nimes.json"))
     val k = PlaceParser.risks(fixture("place_risks_nimes.json"))
-    assertEquals(listOf("Normal ?", "Eau", "Risques", "Éclipse"), PlaceBoard.views(normals, w, k, null, e, now).map { it.label })
-    assertEquals(listOf("Normal ?", "Eau", "Risques"), PlaceBoard.views(normals, w, k, null, e, e.endUtc).map { it.label })
+    assertEquals(listOf("Analyse", "Eau", "Risques", "Éclipse"), PlaceBoard.views(normals, w, k, null, e, now).map { it.label })
+    assertEquals(listOf("Analyse", "Eau", "Risques"), PlaceBoard.views(normals, w, k, null, e, e.endUtc).map { it.label })
     assertTrue(PlaceBoard.views(null, null, null, null, null, now).isEmpty())
   }
 
@@ -325,8 +315,7 @@ class PlaceBoardTest {
       for (tag in listOf("ar-EG-u-nu-arab", "fa-IR")) {
         Locale.setDefault(Locale.forLanguageTag(tag))
         assertEquals("2026-12-01", PlaceBoard.isoDay(now, 3600))
-        val page = PlaceBoard.normal(normals, recent, point(), now, 330f)
-        assertEquals(listOf(PlaceBoard.Answer("jauge", 11.1, false, "Proche des normales")), page.answers)
+        assertEquals("Proche des normales", AnalysisBoard.season(normals, point().copy(forecastElevationM = 60.0), now)!!.said)
       }
     } finally {
       Locale.setDefault(previous)

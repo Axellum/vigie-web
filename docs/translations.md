@@ -53,7 +53,8 @@ never translated: it is shown as its issuer wrote it.
 ## Opening a language
 
 `VIGIE_EXTRA_LANGS=de,es` in the server's environment (`docs/configuration.md`). Without it nothing of these languages can be
-seen, `?lang=de` included.
+seen, `?lang=de` included. Before that, `npm run translations -- --complete de,es` must pass: it fails when one of these languages
+lacks a text, where the ordinary check lets a missing one be said in English.
 
 ## Adding a language
 

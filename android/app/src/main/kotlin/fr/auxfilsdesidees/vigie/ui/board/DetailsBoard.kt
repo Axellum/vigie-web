@@ -126,21 +126,58 @@ object DetailsBoard {
   }
 
   /**
-   * The next 12 hours in one sentence, from the periods of [chips] (the radar, AROME-PI, then the hours): « Sec ces 12 prochaines
-   * heures. », « Pluie faible jusqu'à 16 h 15. », « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». Null when the rain is not known
-   * from now on; where it is known for less than 12 hours, it says until when.
+   * The next 12 hours in one sentence, counted from now: « Sec ces 12 prochaines heures. », « Pluie faible jusqu'à 16 h 15. »,
+   * « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
+   * rain announced within the hour is said in the words of the rain tile (« Pluie dans environ 20 min »), so that the two cannot
+   * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours: nothing is said dry without
+   * data. The site and the card say the same from the same cases (`e2e/fixtures/rain-sentence.json`).
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
-    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
-    val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
+    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now, but for
+    // the minute the clock of the screen can be behind the answer.
+    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 60
+    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + late } ?: return null
+    val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
     // The first hour with no rain given ends what is known: nothing is said past it.
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
-    val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
-    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
+    // What the slot after [to] says ends the period; the end of the data does not.
+    val ends = HomeBoard.rainSlots(p, now).any { it.from == to && it.wet != run.wet }
+    val sky = skyOverDry(p, now)
+    val rain =
+      when {
+        soon != null -> soon
+        run.wet ->
+          run.word().let {
+            if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours")
+            else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
+            else it
+          }
+        sky != null -> Words.weather(sky)
+        to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
+        !ends -> return null
+        else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
+      }
+    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
+  }
+
+  /**
+   * The weather code to say rather than « sec »: that of now where it is drizzle, rain or snow and the hour has none of it (its amount
+   * is written 0, or not given and no radar says dry), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the
+   * radar does not see stays unsaid; without a radar, the weather read now is said over a forecast dry. A copy read before the hour
+   * under way is read by that hour, never by the weather of its time.
+   */
+  private fun skyOverDry(p: PointNow, now: Long): Int? {
+    val hour = HomeBoard.currentHours(p, now).firstOrNull()?.takeIf { it.timeUtc <= now }
+    val old = HomeBoard.nowcastStale(p, now) || (hour != null && p.serverUtc < hour.timeUtc)
+    val code = (if (old) hour?.weatherCode else p.weatherCode) ?: return null
+    if (code < 51) return null
+    val mm = hour?.rainMm
+    val radar = HomeBoard.nowcastFirst(p, now) != null
+    val none = if (mm != null && mm < 0.1) true else !radar && (mm == null || !old)
+    return code.takeIf { none || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour
@@ -491,7 +528,7 @@ object DetailsBoard {
   /** A row of the chances: its label, its [tone] (`rain`, `orange`, `red`, `yellow`, `t2`) and a chance per window. */
   data class ChanceRow(val label: String, val tone: String, val values: List<Double?>)
 
-  data class Chances(val title: String, val source: String, val labelWidth: Float, val hours: List<String>, val rows: List<ChanceRow>)
+  data class Chances(val title: String, val source: String, val labelWidth: Float, val hours: List<String>, val rows: List<ChanceRow>, val area: String)
 
   private class RowSpec(val key: String, val label: String, val tone: String, val always: Boolean)
 
@@ -523,6 +560,10 @@ object DetailsBoard {
    * The chances per window of the ensembles (PE-AROME), as many windows as the width holds (4 to 16, 34 px each): rain of
    * 1 mm or more, gusts of 56 km/h (30 kt) or more and thunderstorms always; gusts of 93 km/h (50 kt), snow and hail when a
    * window has some. Each window is named by its end. The labels have 84 px, 104 on a [wide] page.
+   *
+   * [Chances.area]: these chances are not the place's own. Météo-France spreads them over the land around (measured on the maps of
+   * 25 to 27/12/2026: a bell of 13 km, 9 parts in 10 of it within 27 km): at Gourette, gusts of 56 km/h at 80 % from ridges
+   * 12 km away, where the forecast of the place stayed under 40.
    */
   fun chances(p: PointNow, now: Long, w: Float, wide: Boolean = false): Chances? {
     val pr = p.probabilities ?: return null
@@ -536,8 +577,15 @@ object DetailsBoard {
     val source =
       if (pr.members != null) Lang.pick("${pr.members} scénarios PE-AROME · fin du créneau", "${pr.members} PE-AROME scenarios · end of window")
       else Lang.pick("PE-AROME · fin du créneau", "PE-AROME · end of window")
-    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows)
+    return Chances(Lang.pick("Chances par ${pr.windowHours ?: 3}${NBSP}h", "Chances per ${pr.windowHours ?: 3}${NBSP}h"), source, lab, win.map { HomeBoard.hourOnly(it.toUtc, p.utcOffsetS) }, rows, chancesArea())
   }
+
+  /** What the chances are the chances of, under them. */
+  private fun chancesArea(): String =
+    Lang.pick(
+      "Chances à 25${NBSP}km à la ronde, pas pour ce lieu seul.",
+      "Chances for 25${NBSP}km around, not for this place alone.",
+    )
 
   /** The alpha of a cell of the chances: 0.08 at 0 %, 0.9 at 100 %. */
   fun chanceAlpha(v: Double): Float = (0.08 + v.coerceIn(0.0, 100.0) / 100 * 0.82).toFloat()

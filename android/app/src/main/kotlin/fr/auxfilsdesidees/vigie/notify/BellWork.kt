@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -23,6 +24,9 @@ import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A failure of the bells' server already said in the app's words ([PhoneBells.describe]): « Mes alertes » shows its
@@ -40,6 +44,17 @@ object PhoneBells {
   private const val KEY_SITE = "debug_site_url"
   private const val NOW = "vigie-bells"
   private const val DAILY = "vigie-bells-daily"
+  private const val FIRST_DAILY_H = 2L
+  private val FULL = setOf(429, 503)
+
+  /** Firebase puts no limit of its own to the wait of its token, and the others wait behind [telling]. */
+  private const val TOKEN_MS = 30_000L
+
+  /**
+   * One telling at a time: the page, the background and a route being saved, together, registered the phone twice, and one
+   * secret was lost.
+   */
+  private val telling = Mutex()
 
   internal fun prefs(context: Context): KeyValue {
     val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -64,7 +79,7 @@ object PhoneBells {
       prefs(context),
       BellServer(siteUrl(context)),
       hasSavedRoutes = { RouteStore(AppData.settings(context)).hasRoutes() },
-    ) { VigieNotifications.token(context) }
+    ) { withTimeoutOrNull(TOKEN_MS) { VigieNotifications.token(context) } ?: error("no token from Firebase") }
 
   /** The point of « Ici » the server keeps, noted once after the update ([BellSync.noteHere]), before « Ici » moves. */
   fun noteHere(context: Context) = sync(context).noteHere(AppData.places(context).load())
@@ -79,7 +94,7 @@ object PhoneBells {
   suspend fun ensureRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
     VigieNotifications.makeChannels(context)
-    return sync(context).ensureSecret(TimeZone.getDefault().id)
+    return telling.withLock { sync(context).ensureSecret(TimeZone.getDefault().id) }
   }
 
   /** A route saved while signed out is in the phone's store: the daily work tells the server the phone is alive (60 days). */
@@ -93,9 +108,8 @@ object PhoneBells {
    */
   suspend fun renewRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
-    val choices = AppData.places(context).load()
-    val s = sync(context).renewSecret(choices, TimeZone.getDefault().id)
-    if (choices.needsServer) later(context)
+    val s = telling.withLock { sync(context).renewSecret(AppData.places(context).load(), TimeZone.getDefault().id) }
+    if (AppData.places(context).load().needsServer) later(context)
     return s
   }
 
@@ -109,25 +123,22 @@ object PhoneBells {
     val state =
       try {
         if (noFirebase) BellState.Failed(noFirebase())
-        else sync(context).sync(choices, TimeZone.getDefault().id)
+        else telling.withLock { sync(context).sync(AppData.places(context).load(), TimeZone.getDefault().id) }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {
-        BellState.Failed(describe(err))
+        BellState.Failed(describe(err), full = err is ApiException && err.status in FULL)
       }
     val work = WorkManager.getInstance(context)
-    when (state) {
-      is BellState.Failed -> if (retry && !noFirebase) later(context)
-      is BellState.On -> {
-        work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
-        // Rain alerts that did not go for a passing reason go again soon; a server that does not take them, tomorrow.
-        if (retry && (state.rain as? RainSync.Failed)?.later == true) later(context)
-      }
-      BellState.Off -> {
-        if (hasRoutes) work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
-        else work.cancelUniqueWork(DAILY)
-      }
+    when (dailyFor(state, hasRoutes, noFirebase)) {
+      Daily.NOW -> work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily())
+      Daily.LATER -> work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, dailyAfterFailure())
+      Daily.STOP -> work.cancelUniqueWork(DAILY)
+      Daily.AS_IT_IS -> Unit
     }
+    // Rain alerts that did not go for a passing reason go again soon; a server that does not take them, tomorrow.
+    val again = state is BellState.Failed && !noFirebase || ((state as? BellState.On)?.rain as? RainSync.Failed)?.later == true
+    if (retry && again) later(context)
     return state
   }
 
@@ -175,6 +186,28 @@ object PhoneBells {
   }
 
   private fun daily() = PeriodicWorkRequestBuilder<BellWorker>(1, TimeUnit.DAYS).setConstraints(online()).build()
+
+  /** What a sync does of the daily work. */
+  internal enum class Daily { NOW, LATER, STOP, AS_IT_IS }
+
+  /**
+   * The daily work goes on while the server has something to know. After a failure too: the tries of [later] give up after
+   * about an hour, and a bell set while the server was away for longer stayed lit, with a server that did not know the phone.
+   */
+  internal fun dailyFor(state: BellState, hasRoutes: Boolean, noFirebase: Boolean): Daily =
+    when (state) {
+      is BellState.Failed -> if (noFirebase) Daily.AS_IT_IS else Daily.LATER
+      is BellState.On -> Daily.NOW
+      BellState.Off -> if (hasRoutes) Daily.NOW else Daily.STOP
+    }
+
+  /** The daily work after a sync that failed: its first run waits until the tries of [later] are over, not to run beside them. */
+  internal fun dailyAfterFailure(): PeriodicWorkRequest =
+    PeriodicWorkRequestBuilder<BellWorker>(1, TimeUnit.DAYS)
+      .setConstraints(online())
+      .setInitialDelay(FIRST_DAILY_H, TimeUnit.HOURS)
+      .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+      .build()
 
   private fun online() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 

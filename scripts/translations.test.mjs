@@ -1,5 +1,6 @@
 // Tests of scripts/translations.mjs, and of the translations themselves: node --test scripts/ (no network, no browser).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -99,4 +100,17 @@ test('what a language lacks is listed, without the held texts, with what it no l
 	);
 	assert.deepEqual(unused, ['Sun']);
 	assert.deepEqual(ambiguous(texts), [{ en: 'Rain', fr: ['Pluie', 'Averse'] }]);
+});
+
+test('a language about to be opened lacks nothing, or the check of --complete fails', () => {
+	const said = (...args) =>
+		spawnSync(process.execPath, [join(import.meta.dirname, 'translations.mjs'), ...args], {
+			encoding: 'utf-8'
+		});
+	const { stdout, stderr, status } = said('--complete', 'de');
+	const lacks = Number(/^de: .* texts, (\d+) said in English/m.exec(stdout)[1]);
+	assert.equal(stderr.split('\n').filter((line) => line.includes('no words for')).length, lacks);
+	assert.equal(status === 0, lacks === 0);
+	assert.notEqual(said('--complete', 'xx').status, 0);
+	assert.notEqual(said('--complete').status, 0);
 });
