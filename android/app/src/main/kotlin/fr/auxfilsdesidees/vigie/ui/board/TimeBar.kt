@@ -24,8 +24,18 @@ internal class HomeMoment(chosen: Long? = null) {
   var playing by mutableStateOf(false)
     private set
 
+  /**
+   * The last instant the page shown has values for, where it is before the end of the bar (the sea and a ski area: 72 hours); null
+   * elsewhere. The instant chosen on another page is not lost: this one shows its last hour, and the bar says so ([ended]).
+   */
+  var last by mutableStateOf<Long?>(null)
+
   /** The instant shown at the clock [now]; null for now, also once the instant chosen has come. */
-  fun at(now: Long): Long? = chosen?.takeIf { it > now }
+  fun at(now: Long): Long? = chosen?.let { t -> minOf(t, last ?: t) }?.takeIf { it > now }
+
+  /** Whether the instant chosen is past the end of the page shown. */
+  val ended: Boolean
+    get() = last?.let { end -> (chosen ?: 0L) > end } ?: false
 
   /** A hand chooses [t]: the bar stops running. */
   fun choose(t: Long?) {
@@ -47,7 +57,7 @@ internal class HomeMoment(chosen: Long? = null) {
   }
 
   companion object {
-    /** How long the instant chosen is kept while the page is away: then it comes back to now, not to an hour chosen earlier. */
+    /** How long the instant chosen is kept while the page is away or nobody moves it: then it comes back to now, not to an hour chosen earlier. */
     const val KEPT_MS = 10 * 60_000L
 
     /** The instant and when it was left, for a return from the page of a day or a turn of the phone. */
@@ -108,14 +118,16 @@ internal object TimeBar {
   /**
    * The notches from [now], the first of them now itself; none without at least 6 hours of forecast. The next hour goes by 5 minutes
    * where its rain does (the radar extended, PIAF), else by quarter hour. The steps of the days fall on the clock of the place.
+   * [hourly]: a page whose values go by the hour (the Heures, the sea, a ski area) has its next 6 hours by the hour, no step that
+   * would change nothing. [until]: where the page stops before the forecast ([HomeMoment.last]).
    */
-  fun notches(p: PointNow, now: Long): List<Notch> {
-    val last = end(p) ?: return emptyList()
+  fun notches(p: PointNow, now: Long, hourly: Boolean = false, until: Long? = null): List<Notch> {
+    val last = end(p)?.let { minOf(it, until ?: it) } ?: return emptyList()
     if (!available(p, now)) return emptyList()
     val anchor = now - Math.floorMod(now, 300L)
     val first = if (HomeBoard.nowcastBars(p, now).any { it.minutes == 5 }) 300L else 900L
     val zone = shift(p)
-    val out = arrayListOf(Notch(anchor, Range.Hour))
+    val out = arrayListOf(Notch(anchor, if (hourly) Range.Short else Range.Hour))
     fun run(step: Long, until: Long, range: Range) {
       var t = Math.floorDiv(out.last().t + zone, step) * step + step - zone
       while (t <= minOf(until, last)) {
@@ -123,8 +135,8 @@ internal object TimeBar {
         t += step
       }
     }
-    run(first, anchor + Range.Hour.endS, Range.Hour)
-    run(900L, anchor + Range.Short.endS, Range.Short)
+    if (!hourly) run(first, anchor + Range.Hour.endS, Range.Hour)
+    run(if (hourly) HOUR else 900L, anchor + Range.Short.endS, Range.Short)
     run(HOUR, anchor + Range.TwoDays.endS, Range.TwoDays)
     run(3 * HOUR, anchor + UNSURE_AFTER_S, Range.Days)
     run(6 * HOUR, anchor + Range.Days.endS, Range.Days)
@@ -133,6 +145,12 @@ internal object TimeBar {
 
   /** Whether the bar has something to show of [p]. */
   fun available(p: PointNow, now: Long): Boolean = (end(p) ?: 0L) >= now + 6 * HOUR
+
+  /** Whether a ribbon of [hours] is long enough to follow the bar; an old copy with a few hours left keeps its own cursor. */
+  fun follows(hours: List<Long>, now: Long): Boolean = (hours.lastOrNull() ?: 0L) >= now + 6 * HOUR
+
+  /** The rank among the starts [hours] of the one [t] is in (null: now, the first). */
+  fun hourOf(hours: List<Long>, t: Long?): Int = if (t == null) 0 else hours.indexOfLast { it <= t }.coerceAtLeast(0)
 
   /**
    * Whether the ruler marks a notch: each one of the first hour, the hours of the next 6, each 6 hours of the day up to 48, the
@@ -174,7 +192,7 @@ internal object TimeBar {
 
   /** The stretch [t] is in. */
   fun rangeOf(notches: List<Notch>, t: Long?): Range =
-    if (t == null) Range.Hour else (notches.firstOrNull { it.t >= t } ?: notches.last()).range
+    if (t == null) notches[0].range else (notches.firstOrNull { it.t >= t } ?: notches.last()).range
 
   // ------------------------------------------------------------------------------------------------------------ places
 
@@ -247,6 +265,9 @@ internal object TimeBar {
     if (t - now > UNSURE_AFTER_S) Lang.pick("prévision peu sûre", "uncertain forecast") + " · ${((t - now) / DAY.toDouble()).roundToInt()}$NBSP${Lang.pick("j", "d")}"
     else Lang.pick("prévision", "forecast") + " · ${wait(t, now)}"
 
+  /** In place of [under], on a page that stops before the instant chosen: « fin de la prévision ici ». */
+  fun ended(): String = Lang.pick("fin de la prévision ici", "the forecast ends here")
+
   /** Under « Maintenant »: when the values were read, « relevé à 10 h 02 », an old read with its day or its age. */
   fun read(p: PointNow, now: Long): String =
     when {
@@ -262,8 +283,11 @@ internal object TimeBar {
       Range.Short -> "6${NBSP}h"
       Range.TwoDays -> "48${NBSP}h"
       Range.Days -> {
-        val n = ((notches.last().t - notches[0].t) / DAY.toDouble()).roundToInt()
-        if (whole) "$n$NBSP${Lang.pick("jours", "days")}" else "$n$NBSP${Lang.pick("j", "d")}"
+        val s = notches.last().t - notches[0].t
+        val n = (s / DAY.toDouble()).roundToInt()
+        // A page that ends soon after the 48 hours (an old copy of the sea): « 53 h », not « 2 j » beside « 48 h ».
+        if (n < 3) "${s / HOUR}${NBSP}h"
+        else if (whole) "$n$NBSP${Lang.pick("jours", "days")}" else "$n$NBSP${Lang.pick("j", "d")}"
       }
     }
 }

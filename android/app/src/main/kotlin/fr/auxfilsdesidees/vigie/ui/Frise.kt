@@ -59,6 +59,17 @@ object Frise {
     return if (day <= dayKey(nowUtc, offsetS)) start else start + 12 * 3600L
   }
 
+  /**
+   * The day whose frise shows the instant [t] of the bar of time (null: now, today): [held], the one on screen, as long as its window
+   * has it, so that a finger that goes past midnight on the frise of today does not change it for another; else the day [t] is in.
+   */
+  fun dayOf(t: Long?, held: Long?, nowUtc: Long, offsetS: Int): Long {
+    val today = dayKey(nowUtc, offsetS)
+    if (t == null) return today
+    if (held != null && held >= today && t - start(held, nowUtc, offsetS) in 0 until HOURS * 3600L) return held
+    return dayKey(t, offsetS)
+  }
+
   /** The hour to open [day] on, from the hour [fromUtc] read on another day: the same hour of the day, else [cursor]'s. */
   fun sameHour(day: Long, fromUtc: Long, nowUtc: Long, offsetS: Int): Long =
     cursor(day, fromUtc + (day - dayKey(fromUtc, offsetS)) * 86_400L, nowUtc, offsetS)

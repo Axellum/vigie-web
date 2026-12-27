@@ -134,20 +134,20 @@ fun SeaBoardView(
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             if (status != null) Text(status, color = pal.t2, fontSize = fs(15f), fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
           } else {
-            // The one cursor of the ribbon: the hour chosen (null: now), kept as its time so that it stays on its hour.
-            var chosen by rememberSaveable(beach.spot.id) { mutableStateOf<Long?>(null) }
             val wide = w >= 600f
             val ribbon = remember(beach, now, offsetS, w, Lang.en) { SeaBoard.ribbon(beach, now, offsetS, w, wide) }
-            val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
+            // The one cursor of the ribbon: the hour of the bar of time of the page, else its own (a sheet of the sea map).
+            val cursor = ribbon?.let { rememberRibbonCursor(beach.spot.id, it.hours, now) }
+            val index = cursor?.index ?: 0
             val at = ribbon?.let { SeaBoard.ribbonTime(it.hours, index, now) } ?: now
             // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
             val sea = SeaScene.seaAt(beach, at)
             PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, knots.takeIf { tab == "wind" }))
             // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
             SeaTabsView(tab, pal) { tab = it }
-            HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
+            HeadView(SeaBoard.head(beach, name, if (cursor?.shared == true) at else now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
-            val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
+            val choose = cursor?.choose ?: {}
             if (tab == "plage") {
               // The living scene at the hour chosen, its words under it.
               val future = at != now
@@ -156,7 +156,7 @@ fun SeaBoardView(
               if (words.isNotEmpty()) SceneWordsView(words, pal)
             }
             if (ribbon != null) {
-              RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal, choose)
+              RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal, cursor?.shared != true, choose)
               // The hours around the hour chosen, the card's table; a touch on one chooses it.
               if (tab == "plage") SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
             }
@@ -489,10 +489,11 @@ internal fun ribbonGrounds(pal: BoardPalette, layers: List<SeaBoard.Layer>): Lis
 /**
  * The ribbon of the 72 hours (the card's `marineRibbonBox`): a title, the pill of the hour chosen with an arrow each side (an
  * hour each) and « Maintenant » on its right, then the ribbon, where a finger, a touch or the arrows move the one cursor
- * ([onIndex]). For a screen reader it is a slider of the hours, its value the words of the pill.
+ * ([onIndex]). For a screen reader it is a slider of the hours, its value the words of the pill. [pill] false: the bar of time of
+ * the page says the hour and comes back to now, the ribbon has neither.
  */
 @Composable
-private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, onIndex: (Int) -> Unit) {
+private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Boolean, pal: BoardPalette, pill: Boolean, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
   val dens = LocalDensity.current
   val inks = remember(r, pal) { r.words.map { ribbonInk(pal, it) } }
@@ -524,7 +525,7 @@ private fun RibbonView(r: SeaBoard.Ribbon, index: Int, label: String, wide: Bool
     }
     Spacer(Modifier.height(6.dp))
     // Above the title in the order of the touches (`zIndex`): the touch of an arrow reaches up over it, never onto the ribbon.
-    Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
+    if (pill) Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = SeaBoard.pillLeft(r, index, wide)
       Row(
         Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).chosenMark(true, RoundedCornerShape(50)),

@@ -29,7 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,14 +150,16 @@ internal fun MountainSectionView(
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
-  // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
-  var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
-  val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
-  // « ▶ 72 h » plays the hours one after the other, the section moving with them; a finger on the ribbon stops it.
-  var playing by remember(areaId) { mutableStateOf(false) }
+  // The one cursor: the hour of the bar of time of the page, else its own (a sheet of the sea map).
+  val cursor = rememberRibbonCursor(areaId, ribbon.hours, now)
+  val index = cursor.index
+  // « ▶ 72 h » plays the hours one after the other, the section moving with them; a finger on the ribbon stops it. The bar of time
+  // plays in its place where there is one.
+  var plays by remember(areaId) { mutableStateOf(false) }
+  val playing = plays || (cursor.shared && LocalMoment.current?.playing == true)
   val choose = { i: Int ->
-    playing = false
-    chosen = if (i <= 0) null else ribbon.hours[i]
+    plays = false
+    cursor.choose(i)
   }
   // Whether the section can move: on screen, the app in front, the animations on and no battery saver (the Mer's rule).
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -168,10 +170,11 @@ internal fun MountainSectionView(
   val started = lifecycle.isAtLeast(Lifecycle.State.STARTED)
   val runs = SeaScene.runs(seen, still, started, saving)
   // Out of sight, in the background, with the animations off or the battery saver on, the play stops (it does not wait).
-  LaunchedEffect(playing, runs) {
-    if (!playing) return@LaunchedEffect
-    MountainSection.play(runs, { SeaBoard.ribbonIndex(ribbon.hours, chosen) }, ribbon.hours.lastIndex) { chosen = ribbon.hours[it] }
-    playing = false
+  val shown by rememberUpdatedState(cursor)
+  LaunchedEffect(plays, runs) {
+    if (!plays) return@LaunchedEffect
+    MountainSection.play(runs, { shown.index }, ribbon.hours.lastIndex) { shown.choose(it) }
+    plays = false
   }
   val h = hours[index]
   // Both ends read: what is said of the two together (what falls, the notes) waits for both.
@@ -203,7 +206,7 @@ internal fun MountainSectionView(
         Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
         MountainSection.phase(h, whole)?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
       }
-      if (!still && !saving && ribbon.hours.size >= 2) {
+      if (!cursor.shared && !still && !saving && ribbon.hours.size >= 2) {
         // The hours the play reads from the one shown, not all of them when it starts further on.
         val left = MountainSection.playHours(index, ribbon.hours.size)
         Box(
@@ -212,11 +215,10 @@ internal fun MountainSectionView(
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, pal.rule, RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) {
-              if (playing) playing = false
+              if (plays) plays = false
               else {
-                val from = MountainSection.playFrom(index, ribbon.hours.lastIndex)
-                chosen = if (from <= 0) null else ribbon.hours[from]
-                playing = true
+                cursor.choose(MountainSection.playFrom(index, ribbon.hours.lastIndex))
+                plays = true
               }
             }
             .semantics { contentDescription = MountainSection.playWords(playing, left, ribbon.hours.size) }
@@ -229,7 +231,7 @@ internal fun MountainSectionView(
     }
     SectionPane(h, footM, topM, span, ground, dated, bands, now, off, w, pal, runs, whole, gate::refresh) { seen = it }
     Spacer(Modifier.height(2.dp))
-    SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose)
+    SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, !cursor.shared, choose)
     val tiles = MountainSection.tiles(h, footM, topM)
     if (tiles.isNotEmpty()) {
       Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -563,17 +565,18 @@ private fun DrawScope.textMid(m: TextMeasurer, text: String, x: Float, baseline:
 /**
  * The ribbon of the 72 hours: the pill of the hour chosen with an arrow each side and « Maintenant » on its right (the Mer's),
  * then the bars of the precipitation, the nights, the midnights and the days, and the one cursor. A finger, a touch or the
- * arrows move it ([onIndex]); for a screen reader it is a slider of the hours, its value the words of the pill.
+ * arrows move it ([onIndex]); for a screen reader it is a slider of the hours, its value the words of the pill. [pill] false: the
+ * bar of time of the page has its words and its buttons.
  */
 @Composable
-private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, pal: BoardPalette, onIndex: (Int) -> Unit) {
+private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, pal: BoardPalette, pill: Boolean, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
   val n = r.hours.size
   val pillW = SeaBoard.pillWidth(false)
   val snow = if (pal.theme == TempScale.Theme.Light) MountainInk.snowBarLight else pal.iconRoles["vg"] ?: pal.text
   Column {
     // Above the ribbon in the order of the touches (`zIndex`), as on the Mer.
-    Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
+    if (pill) Box(Modifier.width(r.w.dp).height(SeaBoard.PILL_ROW.dp).zIndex(1f)) {
       val left = (r.x(index) - pillW / 2).coerceIn(0f, max(0f, r.w - pillW - SeaBoard.NOW_BUTTON))
       Row(Modifier.offset(x = left.dp).width(pillW.dp).height(23.dp).chosenMark(true, RoundedCornerShape(50)), verticalAlignment = Alignment.CenterVertically) {
         PillArrow("◀", index > 0, pal)

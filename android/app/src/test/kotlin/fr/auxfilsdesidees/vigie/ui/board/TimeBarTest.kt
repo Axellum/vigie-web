@@ -82,6 +82,54 @@ class TimeBarTest {
   }
 
   @Test
+  fun `a page that goes by the hour has no step that changes nothing`() {
+    val n = TimeBar.notches(paris, now, hourly = true)
+    assertEquals(listOf(TimeBar.Range.Short, TimeBar.Range.TwoDays, TimeBar.Range.Days), n.map { it.range }.distinct())
+    // Now, then each whole hour of the next 6.
+    assertEquals(anchor, n[0].t)
+    val near = n.drop(1).filter { it.range == TimeBar.Range.Short }
+    assertEquals(6, near.size)
+    assertTrue(near.zipWithNext().all { (a, b) -> b.t - a.t == hour } && near.all { it.t % hour == 0L })
+    assertEquals(TimeBar.Range.Short, TimeBar.rangeOf(n, null))
+    assertEquals(near.last().t, TimeBar.runEnd(n, null))
+    // The days are those of the Accueil.
+    assertEquals(of(TimeBar.Range.Days), n.filter { it.range == TimeBar.Range.Days }.map { it.t })
+  }
+
+  @Test
+  fun `the bar stops where the page does, and says so of an instant further`() {
+    val end = anchor - anchor % hour + 71 * hour
+    val n = TimeBar.notches(paris, now, hourly = true, until = end)
+    assertTrue(n.last().t in end - 3 * hour..end)
+    assertEquals("3${nb}jours", TimeBar.name(TimeBar.Range.Days, n, true))
+    // Chosen on the Accueil, further than the sea goes: its last hour, then the instant again on the Accueil.
+    val m = HomeMoment(now + 9 * day)
+    m.last = end
+    assertEquals(end, m.at(now))
+    assertTrue(m.ended)
+    m.last = null
+    assertEquals(now + 9 * day, m.at(now))
+    assertFalse(m.ended)
+    // A copy whose last hour has gone: now.
+    m.last = now - hour
+    assertNull(m.at(now))
+  }
+
+  @Test
+  fun `a ribbon stands on the hour the instant is in`() {
+    val first = now - now % hour
+    val hours = List(72) { first + it * hour }
+    assertEquals(0, TimeBar.hourOf(hours, null))
+    assertEquals(0, TimeBar.hourOf(hours, now + 60))
+    assertEquals(1, TimeBar.hourOf(hours, first + hour))
+    assertEquals(1, TimeBar.hourOf(hours, first + hour + 2700))
+    assertEquals(71, TimeBar.hourOf(hours, first + 90 * hour))
+    assertTrue(TimeBar.follows(hours, now))
+    assertFalse(TimeBar.follows(hours.take(4), now))
+    assertFalse(TimeBar.follows(emptyList(), now))
+  }
+
+  @Test
   fun `a run stops at the end of its stretch, then goes on in the next`() {
     assertEquals(anchor + hour, TimeBar.runEnd(notches, null))
     assertEquals(of(TimeBar.Range.Short).last(), TimeBar.runEnd(notches, anchor + hour))

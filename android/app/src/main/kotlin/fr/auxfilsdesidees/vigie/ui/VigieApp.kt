@@ -91,6 +91,7 @@ import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Idle
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
@@ -106,6 +107,7 @@ import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.HomeClock
 import fr.auxfilsdesidees.vigie.ui.board.HomeMoment
+import fr.auxfilsdesidees.vigie.ui.board.LocalMoment
 import fr.auxfilsdesidees.vigie.ui.board.LocalOpenWords
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.OpenDay
@@ -240,7 +242,7 @@ fun VigieApp(
     LocalOpenSavedRoute provides onOpenRoute,
   ) {
     LeftAlone(settings, tab, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
-      Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings)
+      Frame(app, viewModel, sea, nearby, tab, onTab, onSettings, onWarnings, asked)
     }
   }
   rainSheet?.let { RainAlertSheet(viewModel, it) { rainSheet = null } }
@@ -339,10 +341,12 @@ private val LocalActiveRoute = staticCompositionLocalOf<Pair<SavedRoute, fr.auxf
 private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection) -> Unit> { { _, _ -> } }
 
 @Composable
-private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit) {
-  // The instant of the bar of time: kept from a tab and a place to another, and by the page of a day; it runs on the Accueil alone.
+private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, tab: Tab, onTab: (Tab) -> Unit, onSettings: () -> Unit, onWarnings: () -> Unit, asked: Int = 0) {
+  // The instant of the bar of time: kept from a tab and a place to another, and by the page of a day; it runs on one page at a time.
   val moment = rememberSaveable(saver = HomeMoment.saver()) { HomeMoment() }
-  LaunchedEffect(tab) { if (tab != Tab.Home) moment.pause() }
+  LaunchedEffect(tab) { moment.pause() }
+  // A page a notification opened speaks of now.
+  LaunchedEffect(asked) { if (asked > 0) moment.choose(null) }
   // Left for a while, the app comes back to now rather than to an hour chosen earlier.
   val left = remember { longArrayOf(0L) }
   LifecycleStartEffect(moment) {
@@ -358,14 +362,19 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
       // The fourth tab follows the place: « Plages » by the sea, « Pistes » near a ski area, « Mer » where spots are followed.
       AskCatalogues(place.place, place.spots.isNotEmpty(), nearby)
       val fourth = fourthOf(place.place, place.spots.isNotEmpty(), nearby)
+      val now = rememberWallNowUtc()
+      // The point the bar of time of Heures and of the fourth tab goes through; null while it is not read, or with too few hours.
+      val timed = (app.stateOf(place) as? HomeState.Ready)?.snapshot?.point?.takeIf { TimeBar.available(it, now) }
       CompositionLocalProvider(LocalFourth provides fourth) {
       when (tab) {
         Tab.Home,
         Tab.Details -> HomePager(app, viewModel, nearby, tab, moment, onTab, onSettings, onWarnings)
         Tab.Hours ->
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
-            CardHead(it, tab, onTab, null, onSettings, onWarnings)
-            HoursTab(it, followsSpots = place.spots.isNotEmpty())
+          WithTimeBar(timed, now, moment, hourly = true) {
+            PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+              CardHead(it, tab, onTab, null, onSettings, onWarnings)
+              HoursTab(it, followsSpots = place.spots.isNotEmpty(), moment.takeIf { timed != null })
+            }
           }
         Tab.Sea -> {
           // « Plus suivi » and its « Annuler » for a few seconds after the star of a beach's tab, as on the sea map. Kept here: when
@@ -377,18 +386,23 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
               unstarred = null
             }
           }
-          PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
-            unstarred?.let { n ->
-              UnstarBar(n.text) {
-                viewModel.undoUnstar(n.undo)
-                unstarred = null
+          // The bar is there once a ribbon of the page follows it (the 72 hours of a beach, of a ski area), and stops where it does.
+          CompositionLocalProvider(LocalMoment provides moment.takeIf { timed != null }) {
+            WithTimeBar(timed.takeIf { moment.last != null }, now, moment, hourly = true) {
+              PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
+                unstarred?.let { n ->
+                  UnstarBar(n.text) {
+                    viewModel.undoUnstar(n.undo)
+                    unstarred = null
+                  }
+                }
+                if (fourth == NearbyBoard.Fourth.Sea)
+                  SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, tab, onTab, onSettings, onWarnings) { text, spot ->
+                    viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) }
+                  }
+                else CardHead(it, tab, onTab, null, onSettings, onWarnings) { NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby) }
               }
             }
-            if (fourth == NearbyBoard.Fourth.Sea)
-              SeaTab(it, place, app.choices.places.flatMap { f -> f.spots }.toSet(), sea, tab, onTab, onSettings, onWarnings) { text, spot ->
-                viewModel.unstarSpot(spot)?.let { u -> unstarred = UnstarNote(text, u) }
-              }
-            else CardHead(it, tab, onTab, null, onSettings, onWarnings) { NearbyPage(fourth, it.snapshot.place, it.snapshot.point, nearby) }
           }
         }
         Tab.Place ->
@@ -420,10 +434,8 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
   val now = rememberWallNowUtc()
   val read = (places.getOrNull(pager.settledPage)?.let(app::stateOf) as? HomeState.Ready)?.snapshot?.point
   val timed = read?.takeIf { tab == Tab.Home && TimeBar.available(it, now) }
-  val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-  // The bar has its own room under the page, which ends where it starts: nothing passes under it.
-  Column(Modifier.fillMaxSize()) {
-    HorizontalPager(pager, Modifier.weight(1f).then(if (timed != null) Modifier.consumeWindowInsets(bottom) else Modifier), key = { places.getOrNull(it)?.key ?: it }) { page ->
+  WithTimeBar(timed, now, moment, hourly = false) {
+    HorizontalPager(pager, Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }) { page ->
       val f = places.getOrNull(page)
       if (f != null) {
         PlaceContent(app.stateOf(f), tab, viewModel::refresh) {
@@ -439,9 +451,21 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, nearby: NearbyVie
         }
       }
     }
-    if (timed != null) {
+  }
+}
+
+/**
+ * A [page] and, under it, the bar of time of [p] ([TimeBarView]); the page alone without [p]. The bar has its own room, the page ends
+ * where it starts: nothing passes under it. [hourly]: the page goes by the hour.
+ */
+@Composable
+private fun WithTimeBar(p: PointNow?, now: Long, moment: HomeMoment, hourly: Boolean, page: @Composable () -> Unit) {
+  val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+  Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f).then(if (p != null) Modifier.consumeWindowInsets(bottom) else Modifier)) { page() }
+    if (p != null) {
       Box(Modifier.fillMaxWidth().windowInsetsPadding(bottom).padding(horizontal = evenSide() + gapSide(), vertical = 6.dp), contentAlignment = Alignment.Center) {
-        TimeBarView(timed, now, moment, Modifier.widthIn(max = 900.dp))
+        TimeBarView(p, now, moment, Modifier.widthIn(max = 900.dp), hourly)
       }
     }
   }

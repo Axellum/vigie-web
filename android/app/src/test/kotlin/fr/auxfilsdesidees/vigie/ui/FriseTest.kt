@@ -170,6 +170,26 @@ class FriseTest {
   }
 
   @Test
+  fun `the day on screen stays while its frise has the instant of the bar`() {
+    val off = 3600
+    val now = 1_798_365_360L // 27/12/2026, 10 h 56 at the place
+    val today = Words.dayKey(now, off)
+    val h = 3600L
+    val tomorrow3 = (today + 1) * 86_400L - off + 3 * h
+    assertEquals(today, Frise.dayOf(null, null, now, off))
+    assertEquals(today, Frise.dayOf(null, today + 2, now, off)) // « Maintenant »
+    // A finger past midnight on the frise of today, which goes to 10 h tomorrow, then further than it.
+    assertEquals(today, Frise.dayOf(tomorrow3, today, now, off))
+    assertEquals(today + 1, Frise.dayOf(tomorrow3, today + 1, now, off))
+    assertEquals(today + 1, Frise.dayOf(tomorrow3, null, now, off))
+    assertEquals(today + 1, Frise.dayOf(tomorrow3 + 9 * h, today, now, off))
+    // Back before midnight, from the frise of tomorrow.
+    assertEquals(today, Frise.dayOf(tomorrow3 - 4 * h, today + 1, now, off))
+    // A day held since yesterday.
+    assertEquals(today + 1, Frise.dayOf(tomorrow3, today - 1, now, off))
+  }
+
+  @Test
   fun `the tide follows a half cosine between the API's extremes`() {
     val ex = listOf(TideExtreme(0, false, -1.0), TideExtreme(1000, true, 1.0))
     assertEquals(-1.0, Frise.tideHeight(ex, 0)!!, 1e-9)

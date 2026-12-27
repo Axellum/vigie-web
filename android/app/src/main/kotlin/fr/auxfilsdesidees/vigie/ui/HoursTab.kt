@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.HomeMoment
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
 import kotlin.math.abs
@@ -74,10 +76,25 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The « Heures » tab: the page of a day ([DayView]) in the tab, opened on today at the hour under way each time the tab is.
+ * The « Heures » tab: the page of a day ([DayView]) in the tab, on the instant of the bar of time ([moment]), which a finger on its
+ * frise or its band of days moves too. Without a bar, opened on today at the hour under way each time the tab is.
  */
 @Composable
-internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean) {
+internal fun HoursTab(state: HomeState.Ready, followsSpots: Boolean, moment: HomeMoment? = null) {
+  if (moment != null) {
+    val p = state.snapshot.point
+    val now = Frise.now(rememberWallNowUtc(), p).utc
+    val t = moment.at(now)
+    // The day on screen: written after each drawing, read by the next one only.
+    val held = rememberSaveable { longArrayOf(Long.MIN_VALUE) }
+    val day = Frise.dayOf(t, held[0].takeIf { it != Long.MIN_VALUE }, now, p.utcOffsetS)
+    SideEffect { held[0] = day }
+    DayView(state, followsSpots, day, t) { d, h ->
+      held[0] = d
+      moment.choose((h ?: Frise.cursor(d, null, now, p.utcOffsetS)).takeIf { it > now })
+    }
+    return
+  }
   // Null: today, now, whatever the hour is when it is looked at.
   var day by rememberSaveable { mutableStateOf<Long?>(null) }
   var hour by rememberSaveable { mutableStateOf<Long?>(null) }

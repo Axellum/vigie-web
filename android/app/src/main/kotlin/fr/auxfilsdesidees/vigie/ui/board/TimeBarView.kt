@@ -72,17 +72,24 @@ private const val GAP = 3f
 private const val WIDE = 4f
 
 /**
- * The bar of time at the bottom of the Accueil: one bar for the whole page. Its button runs through the hours of the stretch read,
+ * The bar of time at the bottom of the Accueil, the Heures, the sea and a ski area: one bar for the whole page, and the same instant
+ * from one page to another. Its button runs through the hours of the stretch read,
  * its ruler goes from now to 14 days in four stretches ([TimeBar.Range]), the one read wide, the others there to be touched; it says
  * the instant shown, how far it is and that it is a forecast, and « Maintenant » comes back. It only moves [moment]: the page
  * follows from what was read, nothing is asked of the server.
  */
 @Composable
-internal fun TimeBarView(p: PointNow, now: Long, moment: HomeMoment, modifier: Modifier = Modifier) {
+internal fun TimeBarView(p: PointNow, now: Long, moment: HomeMoment, modifier: Modifier = Modifier, hourly: Boolean = false) {
   val pal = BoardPalette.current
-  val notches = remember(p, Math.floorDiv(now, 300L)) { TimeBar.notches(p, now) }
+  val notches = remember(p, Math.floorDiv(now, 300L), hourly, moment.last) { TimeBar.notches(p, now, hourly, moment.last) }
   if (notches.size < 2) return
   RunTimeBar(notches, now, moment)
+  // Left on an hour to come (a tablet on a wall), it comes back to now.
+  LaunchedEffect(moment.chosen) {
+    if (moment.chosen == null) return@LaunchedEffect
+    delay(HomeMoment.KEPT_MS)
+    moment.choose(null)
+  }
   val shape = RoundedCornerShape(20.dp)
   BoxWithConstraints(
     modifier.fillMaxWidth().clip(shape).background(VigieColors.Bar.copy(alpha = 1f)).border(1.dp, VigieColors.GlassBorder, shape)
@@ -147,7 +154,7 @@ private fun Head(p: PointNow, now: Long, moment: HomeMoment, pal: BoardPalette, 
     }
     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
       Line(TimeBar.title(t, now, p.utcOffsetS), pal.text, 17f * k, FontWeight.Bold)
-      Line(if (t == null) TimeBar.read(p, now) else TimeBar.under(t, now), pal.t2, 12f * k, FontWeight.Normal)
+      Line(if (t == null) TimeBar.read(p, now) else if (moment.ended) TimeBar.ended() else TimeBar.under(t, now), pal.t2, 12f * k, FontWeight.Normal)
     }
     if (t != null) {
       Box(
