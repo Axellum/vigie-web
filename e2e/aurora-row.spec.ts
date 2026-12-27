@@ -41,3 +41,30 @@ for (const level of ['very_unlikely', 'possible'])
 		await expect(board.getByText(/^Aurore possible/)).toHaveCount(shown ? 1 : 0);
 		if (process.env.SHOTS) await board.screenshot({ path: `${process.env.SHOTS}-here-${level}.png` });
 	});
+
+test('the panel « Ici » says nothing of the aurora either when the weather cannot be read', async ({
+	page
+}) => {
+	await estimate(page, 'very_unlikely');
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		(route) => route.fulfill({ status: 503, json: {} })
+	);
+	const read = answered(page);
+	await page.goto(`/?lang=fr${PARIS}`);
+	await read;
+	const here = page.locator('section.here');
+	await expect(
+		here
+			.getByRole('heading', { name: 'Vent', exact: true })
+			.or(here.getByText(/échec|indisponible|pas pu/i))
+			.first()
+	).toBeVisible({
+		timeout: 15_000
+	});
+	await expect(here.getByText(/aurore/i)).toHaveCount(0);
+	// Nor does it credit NOAA, whose data it does not show.
+	await page.getByRole('button', { name: 'nos autres sources ›' }).click();
+	await expect(page.getByRole('heading', { name: 'Sources et crédits' })).toBeVisible();
+	await expect(page.getByText(/Space Weather Prediction Center/)).toHaveCount(0);
+});

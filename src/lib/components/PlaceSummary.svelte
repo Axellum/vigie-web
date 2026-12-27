@@ -41,15 +41,16 @@
 			if (auroraKey === key) return;
 			auroraKey = key;
 			aurora = { status: 'loading' };
-			s.skyCredit = null;
 			void auroraReads.read(at).then((read) => {
-				if (auroraKey !== key) return;
-				aurora = read;
-				// Credited where it is shown.
-				if (read.status === 'ok' && auroraTonight(read.value, s.now))
-					s.skyCredit = read.value.attribution ?? null;
+				if (auroraKey === key) aurora = read;
 			});
 		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		if (!s) return;
+		const read = aurora?.status === 'ok' ? aurora.value : null;
+		s.skyCredit = (auroraTonight(read, s.now) && read?.attribution) || null;
 	});
 
 	const groups = $derived(s ? placeRows(s, aurora) : []);

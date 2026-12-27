@@ -62,7 +62,8 @@
 	const today = $derived(todayOf(w, now));
 
 	// --- the aurora of the cell, whose tile is drawn only when one may be seen tonight
-	let aurora = $state.raw<Aurora | null>(null);
+	let read = $state.raw<Aurora | null>(null);
+	const aurora = $derived(c && auroraTonight(read, s.now) ? read : null);
 	let auroraKey: string | null = null;
 	$effect(() => {
 		const at = s.order.includes('sky') ? s.cell : null;
@@ -70,15 +71,16 @@
 		untrack(() => {
 			if (auroraKey === key) return;
 			auroraKey = key;
-			aurora = null;
-			s.skyCredit = null;
+			read = null;
 			if (!at) return;
-			void auroraReads.read(at).then((read) => {
-				if (auroraKey !== key || read.status !== 'ok' || !auroraTonight(read.value, s.now)) return;
-				aurora = read.value;
-				s.skyCredit = read.value.attribution ?? null;
+			void auroraReads.read(at).then((got) => {
+				if (auroraKey === key && got.status === 'ok') read = got.value;
 			});
 		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		s.skyCredit = aurora?.attribution ?? null;
 	});
 
 	// --- the rain of the hour
