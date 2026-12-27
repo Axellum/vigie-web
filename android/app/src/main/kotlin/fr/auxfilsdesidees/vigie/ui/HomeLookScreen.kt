@@ -1,6 +1,5 @@
 package fr.auxfilsdesidees.vigie.ui
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,12 +54,14 @@ import fr.auxfilsdesidees.vigie.data.HomeLayout
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.HomeTemplate
+import fr.auxfilsdesidees.vigie.data.HourLine
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.data.Tap
+import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -111,7 +113,7 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
 
 /**
  * The blocks of the Accueil of [place]: four ready made to start from, the blocks shown in their order (a handle to move one, a cross to
- * take it off), those to add by what they tell, whether all this is for that place alone, and the way back to the first Accueil. A start
+ * take it off), the drawer of all of them ([BlocksSheet]), whether all this is for that place alone, and the way back to the first Accueil. A start
  * chosen over blocks one had arranged can be taken back.
  */
 @Composable
@@ -138,42 +140,13 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
     OrderedRows(look.drawn, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> set(look.move(from, to).layout) }) { _, b ->
       val name = stringResource(blockLabel(b))
       // One block stays, or there would be no Accueil.
-      BlockRow(name, null, if (look.blocks.size > 1) R.drawable.ic_close else null, stringResource(R.string.home_remove, name), VigieColors.Text3) { set(look.show(b, false).layout) }
+      BlockRow(name, stringResource(R.string.home_remove, name), if (look.blocks.size > 1) ({ set(look.show(b, false).layout) }) else null)
     }
   }
 
-  val rest = HomeBlock.entries.filterNot(look::shows)
-  if (rest.isNotEmpty()) {
-    if (!adding) AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
-    else {
-      // Asked here too: a place with beaches followed asks for no catalogue of its own.
-      val areas = place?.let { NearbyReader.areas(nearby.baseUrl, it.place.lat, it.place.lon) }
-      LaunchedEffect(areas) { if (areas != null) nearby.ask(areas, 24 * 60 * 60L, NearbyParser::areas) }
-      val reads by nearby.reads.collectAsStateWithLifecycle()
-      val area = place?.let { skiAreaOf(it, nearby) }
-      BlockFamily.entries.forEach { f ->
-        val blocks = rest.filter { it.family == f }
-        if (blocks.isEmpty()) return@forEach
-        BlockTitle(stringResource(familyLabel(f)))
-        // Said here, or a block added would seem not to work: it has nothing to draw at this place.
-        val missing =
-          when {
-            place == null -> null
-            (f == BlockFamily.Sea || f == BlockFamily.Surf) && place.spots.isEmpty() -> stringResource(R.string.home_no_beach)
-            f == BlockFamily.Mountain && area == null && reads[areas?.first]?.known == true -> stringResource(R.string.home_no_area)
-            else -> null
-          }
-        Glass(padding = 8.dp) {
-          blocks.forEachIndexed { i, b ->
-            if (i > 0) RowRule()
-            val name = stringResource(blockLabel(b))
-            BlockRow(name, missing, R.drawable.ic_add, stringResource(R.string.home_add_one, name), VigieColors.Accent) { set(look.show(b, true).layout) }
-          }
-        }
-      }
-      if (place != null && place.spots.isEmpty()) AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach), onPlaces)
-    }
-  }
+  AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
+  if (adding) BlocksSheet(place, look, nearby, onPlaces, set) { adding = false }
+  if (look.shows(HomeBlock.DayHours)) LinesChoice(place, look, onPlaces, set)
 
   if (place != null) {
     Glass(padding = 8.dp) {
@@ -184,15 +157,71 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
   if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { store.start(place?.key, HomeTemplate.Weather) }
 }
 
-/** A block in a list: its [name], a [note] under it, and the [icon] that takes it off or adds it ([said]: what a screen reader says). */
+/** The tabs of the drawer and the families each holds. */
+private val SHELVES = listOf(listOf(BlockFamily.Weather), listOf(BlockFamily.Sea, BlockFamily.Surf), listOf(BlockFamily.Mountain))
+
+/** Every block by what it tells, to add or to take off: the drawer « Ajouter un bloc », opened on the weather. */
 @Composable
-private fun BlockRow(name: String, note: String?, @DrawableRes icon: Int?, said: String, tint: Color, onClick: () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-      Text(name, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge)
-      if (note != null) Text(note, color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyViewModel, onPlaces: () -> Unit, set: (HomeLayout) -> Unit, onClose: () -> Unit) {
+  var shelf by rememberSaveable { mutableIntStateOf(0) }
+  val families = SHELVES[shelf]
+  // Said here, or a block added would seem not to work: it has nothing to draw at this place.
+  val dry = place != null && place.spots.isEmpty() && BlockFamily.Sea in families
+  // Asked here too: a place with beaches followed asks for no catalogue of its own.
+  val areas = place?.let { NearbyReader.areas(nearby.baseUrl, it.place.lat, it.place.lon) }
+  LaunchedEffect(areas) { if (areas != null) nearby.ask(areas, 24 * 60 * 60L, NearbyParser::areas) }
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val flat = place != null && BlockFamily.Mountain in families && reads[areas?.first]?.known == true && skiAreaOf(place, nearby) == null
+  AddSheet(stringResource(R.string.home_add), onClose) {
+    Pills(SHELVES, families, { stringResource(familyLabel(it.first())) }) { shelf = SHELVES.indexOf(it) }
+    if (dry || flat) Text(stringResource(if (dry) R.string.home_no_beach else R.string.home_no_area), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    PieceGrid(HomeBlock.entries.filter { it.family in families }, look::shows, { look.blocks.singleOrNull() == it }, { stringResource(blockLabel(it)) }) { b, on -> set(look.show(b, on).layout) }
+    if (dry)
+      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
+        onClose()
+        onPlaces()
+      }
+  }
+}
+
+/**
+ * The lines of the block « Jour et heures », in their order: a handle to move one, a cross to take it off, and the drawer of all of
+ * them. The last one stays.
+ */
+@Composable
+private fun LinesChoice(place: FollowedPlace?, look: HomeLook, onPlaces: () -> Unit, set: (HomeLayout) -> Unit) {
+  var adding by rememberSaveable { mutableStateOf(false) }
+  BlockTitle(stringResource(R.string.lines_title))
+  Glass(padding = 8.dp) {
+    OrderedRows(look.lines, { it.key }, { stringResource(lineName(it)) }, { from, to -> set(look.copy(lines = moved(look.lines, from, to)).layout) }) { _, l ->
+      val name = stringResource(lineName(l))
+      BlockRow(name, stringResource(R.string.home_remove, name), if (look.lines.size > 1) ({ set(look.show(l, false).layout) }) else null)
     }
-    if (icon != null) IconButton(onClick = onClick) { Icon(painterResource(icon), said, tint = tint, modifier = Modifier.size(20.dp)) }
+  }
+  AccentAction(R.drawable.ic_add, stringResource(R.string.lines_add)) { adding = true }
+  if (!adding) return
+  val dry = place != null && place.spots.isEmpty()
+  AddSheet(stringResource(R.string.lines_title), onClose = { adding = false }) {
+    PieceGrid(HourLine.entries, { it in look.lines }, { look.lines.singleOrNull() == it }, { stringResource(lineName(it)) }) { l, on -> set(look.show(l, on).layout) }
+    if (dry) {
+      Text(stringResource(R.string.lines_no_beach), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
+        adding = false
+        onPlaces()
+      }
+    }
+  }
+}
+
+/** The name of a line in a list, where no height follows « Gel dès »: that of the block of the 0 °C. */
+private fun lineName(l: HourLine): Int = if (l == HourLine.Freezing) R.string.look_block_freezing else lineLabel(l)
+
+/** A block in the list: its [name], and the cross that takes it off ([said]: what a screen reader says); none on the last one ([onRemove] null). */
+@Composable
+private fun BlockRow(name: String, said: String, onRemove: (() -> Unit)?) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(name, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    if (onRemove != null) IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_close), said, tint = VigieColors.Text3, modifier = Modifier.size(20.dp)) }
   }
 }
 

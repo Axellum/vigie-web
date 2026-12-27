@@ -785,11 +785,21 @@ object NearbyBoard {
    * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
    * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
    */
-  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
+  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? = isoNow(top, foot, now)?.let(::freezingSaid)
+
+  /** The isotherm of [freezingNow]. */
+  private fun isoNow(top: PointNow?, foot: PointNow?, now: Long): Iso? {
     val p = foot ?: top ?: return null
     val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
     val f = foot?.takeIf { it !== top }
-    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    return isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM)
+  }
+
+  /** The isotherm of the hour [ts] on a page that shows now too: that of its tile for the hour under way ([freezingNow]), else [isoAt]. */
+  fun isoShown(top: PointNow?, foot: PointNow?, ts: Long, now: Long): Iso? = if (ts <= now && now < ts + 3600) isoNow(top, foot, now) else isoAt(top, foot, ts)
+
+  /** An isotherm as a tile writes it, and what it says when it is not the model's ([freezingNow]). */
+  fun freezingSaid(g: Iso): Pair<String, String?> {
     val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
     return when (g.kind) {
       IsoKind.MODEL -> hundreds(g.m) to null

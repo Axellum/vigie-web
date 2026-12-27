@@ -39,6 +39,9 @@ internal object HomeTiles {
   /** The tile of [b] before its figures: being read, or not read ([failed]). */
   fun waiting(b: HomeBlock, failed: Boolean): Tile = Tile(title(b), if (failed) "—" else "…", if (failed) listOf(Lang.pick("non lu pour le moment", "not read for now")) else emptyList())
 
+  /** The tile of [b] at an hour the forecast does not reach: it keeps its room, or the page would move under the finger. */
+  fun nothing(b: HomeBlock): Tile = Tile(title(b), "—", listOf(HomeThen.nothing()))
+
   /** [t], from what was read at [readUtc]: with the time of that read in the place of its second line when it is old and could not be read again ([failed]), as the Mer page says it. */
   fun aged(t: Tile, readUtc: Long, failed: Boolean, now: Long, offsetS: Int): Tile =
     if (!failed || now - readUtc < Words.OLD_READ_S) t else t.copy(lines = t.lines.take(1) + (Lang.pick("données ", "data ") + Words.readTime(readUtc, now, offsetS)))
@@ -71,10 +74,10 @@ internal object HomeTiles {
     return Tile(title, Units.deg(c), listOfNotNull(wave?.let { Lang.pick("vagues ", "waves ") + Units.sea(it) }, state), tempC = c)
   }
 
-  /** Vigie's rating of the surf in the hour under way, and when it is at its best by day in the 72 hours; null where it is not rated. */
-  fun surf(b: Beach, now: Long, offsetS: Int): Tile? {
+  /** Vigie's rating of the surf in the hour of [at], [now] or the one chosen, and when it is at its best by day in the 72 hours; null where it is not rated. */
+  fun surf(b: Beach, now: Long, offsetS: Int, at: Long = now): Tile? {
     fun share(points: Double?, outOf: Double?) = if (points != null && outOf != null && outOf > 0) points / outOf else null
-    val h = SeaBoard.hourAt(b, now)?.takeIf { it.daylight != false }
+    val h = SeaBoard.hourAt(b, at)?.takeIf { it.daylight != false }
     val mine = share(h?.points, h?.outOf)
     val best = SeaSurf.frieze(b, now, offsetS)?.let { f -> f.best?.let { f.hours[it].t } }?.let { t -> b.hours.firstOrNull { it.timeUtc == t } }
     val top = share(best?.points, best?.outOf)
@@ -87,16 +90,21 @@ internal object HomeTiles {
       if (day == today) Lang.pick("à $hour", "at $hour") else "${HomeBoard.dayName(day)} $hour"
     }
     val title = title(HomeBlock.Surf)
-    // By night, or without a rating of this hour: the best to come takes its place.
-    if (mine == null) return Tile(title, HomeBoard.fmt(best?.points), listOf(Lang.pick("au mieux $whenBest", "at best $whenBest")), SeaSurf.scoreOf(best?.outOf ?: 0.0), SeaBoard.pointsTone(best?.points, best?.outOf))
-    val lines = if (top != null && top > mine + 1e-6) listOf(Lang.pick("mieux $whenBest", "better $whenBest"), said(best?.points, best?.outOf)) else listOf(Lang.pick("au mieux maintenant", "at its best now"))
+    // By night, or without a rating: the figure of another hour is never shown in its place, now as at an hour chosen.
+    if (mine == null)
+      return Tile(
+        title,
+        "—",
+        listOfNotNull(if (SeaBoard.hourAt(b, at)?.daylight == false) Lang.pick("de nuit", "by night") else HomeThen.nothing(), Lang.pick("mieux $whenBest", "better $whenBest")),
+      )
+    val lines = if (top != null && top > mine + 1e-6) listOf(Lang.pick("mieux $whenBest", "better $whenBest"), said(best?.points, best?.outOf)) else listOf(if (at == now) Lang.pick("au mieux maintenant", "at its best now") else Lang.pick("au mieux à cette heure", "at its best at that hour"))
     return Tile(title, HomeBoard.fmt(h?.points), lines, SeaSurf.scoreOf(h?.outOf ?: 0.0), SeaBoard.pointsTone(h?.points, h?.outOf))
   }
 
-  /** The height of 0 °C over the area; null without it. How it was worked out is told on the Pistes page: a tile keeps the first words. */
-  fun freezing(a: SkiArea, top: PointNow?, foot: PointNow?, now: Long): Tile? {
-    val (value, why) = NearbyBoard.freezingNow(top, foot, now) ?: return null
-    return Tile(title(HomeBlock.Freezing), value, listOf(why?.substringBefore(", ") ?: Lang.pick("au-dessus, il gèle", "freezing above"), NearbyBoard.shortName(a.name)))
+  /** The height of 0 °C over the area, now or in the hour of [at]; null without it. How it was worked out is told on the Pistes page: a tile keeps the first words. */
+  fun freezing(a: SkiArea, top: PointNow?, foot: PointNow?, now: Long, at: Long = now): Tile? {
+    val (value, why) = (if (at == now) NearbyBoard.freezingNow(top, foot, now) else NearbyBoard.isoAt(top, foot, at)?.let(NearbyBoard::freezingSaid)) ?: return null
+    return Tile(title(HomeBlock.Freezing), value, listOf(why?.substringBefore(", ")?.substringBefore(" entre ") ?: Lang.pick("au-dessus, il gèle", "freezing above"), NearbyBoard.shortName(a.name)))
   }
 
   /** The danger of avalanches on the area, and the massif or how much higher it goes above; null without a danger given there. A bulletin past its validity is not for here ([AvalancheBulletin.inForce]). */

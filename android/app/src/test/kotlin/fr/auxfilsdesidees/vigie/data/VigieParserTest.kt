@@ -132,6 +132,7 @@ class VigieParserTest {
     assertEquals(-1.84, s.tide[1].heightM, 0.0)
     assertTrue(s.vigilanceKnown)
     assertTrue(s.alerts.isEmpty())
+    assertEquals(1795363659L, s.generatedUtc)
   }
 
   @Test
@@ -144,7 +145,7 @@ class VigieParserTest {
         """{"spot": {"id": "x"}, "vigilance": {"status": "ok", "alerts": [{"id": "a", "source": "s", "attribution": "c",
         "level": "ORANGE", "onset_utc": 10, "expires_utc": 20, "ends_utc": null}]}}"""
       )
-    assertEquals(CoastAlert("ORANGE", 10L, 20L), alert.alerts.single())
+    assertEquals(CoastAlert("ORANGE", 10L, 20L, "s"), alert.alerts.single())
   }
 
   @Test
