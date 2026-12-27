@@ -71,7 +71,7 @@ class RainSentenceTest {
             null -> said == null
             "rain" -> said?.startsWith("Pluie") == true && " jusqu'à " in said
             "snow" -> said?.startsWith("Neige") == true && " jusqu'à " in said
-            "sky" -> said == "${Words.weather(51)}."
+            "sky" -> said == "${Words.weather(c.getValue("currentCode").jsonPrimitive.intOrNull)}."
             else -> said == flat(c.getValue("fr").jsonPrimitive.content)
           }
         if (ok) null else "${c["name"]}: $said"
@@ -79,9 +79,42 @@ class RainSentenceTest {
     assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
   }
 
+  private fun case(name: String): JsonObject = doc.getValue("cases").jsonArray.map { it.jsonObject }.single { it["name"]?.jsonPrimitive?.content == name }
+
+  private val ten = doc.getValue("firstHour").jsonPrimitive.long
+
+  @Test
+  fun `an old copy says the hours to come, not the rain of the time it was read`() {
+    val wasRaining = point(case("a sky of drizzle whose amount is written 0: never dry")).let { p -> p.copy(serverUtc = ten - 4 * 3600, weatherCode = 61, hours = p.hours.map { it.copy(weatherCode = 3) }) }
+    assertEquals("Sec ces 12 prochaines heures.", flat(PageWords.nextHours(wasRaining, ten)))
+  }
+
+  @Test
+  fun `the rain of now is said until it ends, never until where the data ends`() {
+    assertEquals("Pluie faible jusqu'à 11 h.", flat(PageWords.nextHours(point(case("rain in the first hour")), ten)))
+    assertEquals("Pluie jusqu'à 10 h 15.", flat(PageWords.nextHours(point(case("the radar sees rain now")), ten)))
+    val p = point(case("rain in the first hour"))
+    assertEquals("Pluie faible.", flat(PageWords.nextHours(p.copy(hours = p.hours.take(1)), ten)))
+  }
+
+  @Test
+  fun `a heavy rain under a code of drizzle is not called drizzle`() {
+    val p = point(case("the radar sees rain now")).let { p -> p.copy(rainSoon = p.rainSoon?.copy(rate5mMmH = List(6) { 10.0 } + List(6) { 0.0 }), weatherCode = 51, hours = p.hours.map { it.copy(weatherCode = 51) }) }
+    assertEquals("Pluie jusqu'à 10 h 30.", flat(PageWords.nextHours(p, ten)))
+  }
+
+  @Test
+  fun `a few drops and a half hour of radar are said as the tile says them`() {
+    val soon = point(case("the radar announces rain within the hour"))
+    val drops = soon.copy(rainSoon = soon.rainSoon?.copy(rate5mMmH = listOf(0.0, 0.0, 0.3) + List(9) { 0.0 }))
+    assertEquals("Quelques gouttes possibles dans l'heure.", flat(PageWords.nextHours(drops, ten)))
+    val half = soon.copy(rainSoon = soon.rainSoon?.copy(rate5mMmH = listOf(0.0, 0.0, 0.0, 2.0, 2.0, 0.0), horizonMinutes = 30))
+    assertEquals("Pluie dans environ 15 min.", flat(PageWords.nextHours(half, ten)))
+  }
+
   @Test
   fun `the rain of the hour and the sentence say the same snow`() {
-    val c = doc.getValue("cases").jsonArray.map { it.jsonObject }.single { it["name"]?.jsonPrimitive?.content == "the radar sees rain now, and it snows" }
+    val c = case("the radar sees rain now, and it snows")
     assertEquals("Il neige", HomeBoard.rainTile(point(c), c.getValue("now").jsonPrimitive.long)?.head)
   }
 

@@ -141,18 +141,36 @@ object DetailsBoard {
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
+    // What the slot after [to] says ends the period; the end of the data does not.
+    val ends = HomeBoard.rainSlots(p, now).any { it.from == to && it.wet != run.wet }
+    val sky = skyOverDry(p, now)
     val rain =
       when {
         soon != null -> soon
-        run.wet -> run.word().let { if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours") else Lang.pick("$it jusqu'à $end", "$it until $end") }
-        // Never « sec » under a sky of drizzle or rain whose amount is written 0.
-        (p.weatherCode ?: 0) >= 51 -> Words.weather(p.weatherCode)
+        run.wet ->
+          run.word().let {
+            if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours")
+            else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
+            else it
+          }
+        sky != null -> Words.weather(sky)
         to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
-        // A dry period ends at a rain, never where the data does.
-        HomeBoard.rainSlots(p, now).none { it.wet && it.from == to } -> return null
+        !ends -> return null
         else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
       }
     return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
+  }
+
+  /**
+   * The weather code to say rather than « sec »: that of now where it is drizzle, rain or snow and the hour has none of it (its amount
+   * is written 0), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the radar does not see stays unsaid. An
+   * old copy is read by the hour under way, never by the weather of the time it was read.
+   */
+  private fun skyOverDry(p: PointNow, now: Long): Int? {
+    val hour = HomeBoard.currentHours(p, now).firstOrNull()
+    val code = (if (HomeBoard.nowcastStale(p, now)) hour?.weatherCode else p.weatherCode) ?: return null
+    if (code < 51) return null
+    return code.takeIf { (hour?.rainMm ?: 0.0) < 0.1 || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour
