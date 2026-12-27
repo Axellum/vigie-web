@@ -36,9 +36,9 @@ data class RawRead(
 /**
  * The last good read of every followed place, kept on the phone so that the place shows at once, and without network,
  * with the time of that read. Nothing leaves the phone; a place no longer followed loses its copy. An unreadable copy
- * reads as no copy: the place then waits for the network as before.
+ * reads as no copy: the place then waits for the network as before. [announced]: what each read says of the next day.
  */
-class OfflineCopies(private val shelf: Shelf) {
+class OfflineCopies(private val shelf: Shelf, private val announced: Announced? = null) {
   fun save(place: Place, raw: RawRead) {
     val text =
       buildJsonObject {
@@ -72,12 +72,21 @@ class OfflineCopies(private val shelf: Shelf) {
       null
     }
 
+  /** Keeps what [point] announces for the next day. */
+  fun announce(place: Place, point: PointNow) {
+    announced?.keep(place, point)
+  }
+
+  /** The warmest announced the day before, by date. */
+  fun announcedAt(place: Place, point: PointNow): Map<String, Double> = announced?.at(place, point).orEmpty()
+
   fun forget(place: Place) = shelf.delete(nameOf(place))
 
   /** Remove the copies of the places no longer followed (a removal cut short, a read that ended after it). */
   fun keepOnly(places: List<Place>) {
     val kept = places.map(::nameOf).toSet()
     shelf.names().filter { it !in kept }.forEach(shelf::delete)
+    announced?.keepOnly(places)
   }
 
   private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
