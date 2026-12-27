@@ -82,6 +82,7 @@ export const MENU: readonly MenuLink[] = [
 	{ href: '/sky', key: 'nav.sky' },
 	{ href: '/travel', key: 'nav.travel' },
 	{ href: '/screens', key: 'nav.screens' },
+	{ href: '/testers', key: 'nav.testers' },
 	{ href: '/me', key: 'nav.me', accounts: true, phone: true },
 	{ href: '/account', key: 'nav.account', accounts: true, phone: true },
 	{ href: '/sources', key: 'nav.sources' },
