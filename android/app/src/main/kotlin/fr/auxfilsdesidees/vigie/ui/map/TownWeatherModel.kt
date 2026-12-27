@@ -41,6 +41,7 @@ data class TownInView(
   val kept: String? = null,
   val of: String? = null,
   val hides: Pair<Double, Double>? = null,
+  val city: Boolean = false,
 ) {
   val cell: TownCell = TownWeather.cellOf(lat, lon)
 }

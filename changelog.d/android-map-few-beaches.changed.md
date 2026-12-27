@@ -1,0 +1,1 @@
+- The map of the app draws a few beaches, well apart, each with its name, instead of a dot for every one of them: from afar the beaches of a town are one pill with the name of the town and how many they are, and more come as the map comes closer. A town with several opens the list of its beaches, a followed place first. A followed beach is drawn before the others.

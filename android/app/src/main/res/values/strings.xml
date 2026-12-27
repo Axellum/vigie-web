@@ -298,7 +298,9 @@
     <string name="map_background_photo_ign">Photo IGN</string>
     <string name="map_background_photo_ign_detail">Les photographies aériennes de l\'IGN, en France et outre-mer. La mer reste sombre.</string>
     <string name="map_background_failed">Le fond de l\'IGN n\'a pas pu être lu : la carte reste sur le plan sombre.</string>
-    <string name="map_legend">Point : verdict de l\'activité. Chiffres : l\'heure en cours.</string>
+    <string name="map_legend">Une pastille par plage, ou par ville quand elles sont plusieurs : la mer de l\'heure en cours et le verdict de l\'activité. En zoomant, les autres plages arrivent.</string>
+    <string name="map_group_back">Retour à la liste : %1$s</string>
+    <string name="map_group_followed">Lieu suivi</string>
     <string name="map_star">Suivre %1$s</string>
     <string name="map_unstar">Ne plus suivre %1$s</string>
     <string name="map_starred_joined">Suivi : %1$s, dans l\'onglet Mer de %2$s.</string>
@@ -384,7 +386,7 @@
     <string name="map_time_observed">Pluie observée</string>
     <string name="map_time_nowcast">Prévision PIAF %1$s</string>
     <string name="map_info">Légende et sources</string>
-    <string name="map_info_spots">Points des plages</string>
+    <string name="map_info_spots">Plages</string>
     <string name="map_info_sources">Sources</string>
     <string name="map_credits_short">© OpenFreeMap © OpenMapTiles © OpenStreetMap</string>
     <string name="map_credits_short_plan_ign">© IGN</string>

@@ -39,8 +39,15 @@ internal object KeptPills {
   private val COMMA = Regex(",\\s")
 
   /** Lowercase, without accents, apostrophes and dashes made plain, as the site (`fold` of `places.ts`): « Le Grand Bornand » is « Le Grand-Bornand ». */
-  private fun fold(s: String) =
+  fun fold(s: String) =
     Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT).replace(APOSTROPHES, "'").replace(DASHES, " ").replace(SPACES, " ").trim()
+
+  /** Whether two names are of one place, as the site (`sameName` of `places.ts`): the same, or one that begins or ends the other (« Hossegor », « Soorts-Hossegor »). */
+  fun sameName(a: String, b: String): Boolean {
+    val (x, y) = fold(a) to fold(b)
+    if (x.isEmpty() || y.isEmpty()) return false
+    return x == y || x.startsWith("$y ") || x.endsWith(" $y") || y.startsWith("$x ") || y.endsWith(" $x")
+  }
 
   /**
    * The name of a followed place on the map, as the site's (`pillName`). One followed on the site and taken from the account has its

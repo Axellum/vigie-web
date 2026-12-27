@@ -75,7 +75,7 @@ internal class TownPool {
     val at = same.indexOfFirst { abs(it.town.lat - c.lat) < 0.03 && abs(it.town.lon - c.lon) < 0.04 }
     if (at < 0) {
       val id = String.format(Locale.ROOT, "%s@%.3f,%.3f", c.raw, c.lat, c.lon)
-      byName[c.raw] = same + Known(TownInView(id, c.name, c.lat, c.lon, c.order), from, tile)
+      byName[c.raw] = same + Known(TownInView(id, c.name, c.lat, c.lon, c.order, city = c.city), from, tile)
       return true
     }
     val had = same[at]
