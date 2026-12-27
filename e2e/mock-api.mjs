@@ -136,9 +136,11 @@ const today = new Set([
 	'tv-tides-hossegor.json'
 ]);
 
-// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one.
+// The recorded tide of a position: the one of the window asked for (`start`, `days`) where it was recorded, else the only one. A
+// place of a public list is asked at its own position; its tide was recorded at the nearest node of 0.05 degree.
 function tideKey(q) {
-	const at = `?lat=${q.get('lat')}&lon=${q.get('lon')}`;
+	const node = (name) => Math.round(Number(q.get(name)) * 20) / 20;
+	const at = `?lat=${node('lat')}&lon=${node('lon')}`;
 	const from = `${at}&start=${q.get('start')}&days=${q.get('days')}`;
 	return index[`/v1/tides${from}`] ? from : at;
 }

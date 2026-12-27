@@ -1585,15 +1585,30 @@ export function getEclipsePlace(
  * The tide at a coastal point, every 15 minutes: two days from the current hour, or the `window` asked for (`from` in epoch seconds). Asked with `prediction=official` (vigie-api
  * ADR 0073): the official prediction of a national service where the API has one (Kartverket in Norway, north of 66 N too,
  * where the model has no cell; NOAA CO-OPS within 10 km of a harmonic station), the API's tide model elsewhere; the curve says
- * which. The position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where neither has a tide (inland).
+ * which. The position is rounded to 0.05 degree, which is as much of a visitor's place as the tide needs; null where neither has a
+ * tide (inland). A place of a public list is read by `getPlaceTides`.
  */
-export async function getTides(
-	lat: number,
-	lon: number,
+export function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
+	return tidesAt(Math.round(lat * 20) / 20, Math.round(lon * 20) / 20);
+}
+
+/**
+ * The tide of a place of a public list (a surf spot, a beach), asked at the place itself, as the API works out the tide of its
+ * activities. Rounded to 0.05 degree, the beach of La Gravière had the tide of the harbour of Bayonne, whose gauge the API takes up
+ * to 15 km away: the node asked was 14.6 km from it, the beach is 17 (2026-12-27, two low waters on one page).
+ */
+export function getPlaceTides(
+	place: { lat: number; lon: number },
 	window?: { from: number; days: number }
 ): Promise<Cached<TideCurve> | null> {
-	const rlat = Math.round(lat * 20) / 20;
-	const rlon = Math.round(lon * 20) / 20;
+	return tidesAt(Math.round(place.lat * 1e4) / 1e4, Math.round(place.lon * 1e4) / 1e4, window);
+}
+
+async function tidesAt(
+	rlat: number,
+	rlon: number,
+	window?: { from: number; days: number }
+): Promise<Cached<TideCurve> | null> {
 	const start = window ? `&start=${new Date(window.from * 1000).toISOString()}` : '';
 	try {
 		return await tideCache.get(
