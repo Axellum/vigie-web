@@ -66,6 +66,7 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
   var chosen by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
   val names = listOfNotNull(normals.first, water.first, risks.first, sargassum?.first)
   val failed = names.all { reads[it]?.failed == true && reads[it]?.known != true }
+  val allRead = names.all { reads[it]?.known == true }
   PlaceBoardView(
     normals = reads[normals.first].of<ClimateNormals>(),
     recent = reads[recent.first].of<ClimateRecent>(),
@@ -78,7 +79,8 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
     announced = snap.announced,
     vigilances = snap.vigilances,
     now = now,
-    status = if (names.all { reads[it]?.known == true }) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    status = if (allRead) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
+    waiting = !allRead,
     chosen = chosen,
     onChoose = { chosen = it },
     onLink = { url -> openHttpsUri(uri, url) },

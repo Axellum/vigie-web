@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 
 // A point held on the map, as on the Vigie card of Home Assistant: a double click, a right click or a long press opens a sheet
-// to keep it with a name (then drawn as a pin, read at about 1 km) or to open it as a place.
+// to keep it with a name (then drawn with a star, read at about 1 km) or to open it as a place.
 type MapHandle = {
 	jumpTo(o: object): void;
 	getZoom(): number;
@@ -46,7 +46,7 @@ async function bare(page: Page, x: number, y: number) {
 const zoom = (page: Page) =>
 	page.evaluate(() => (window as unknown as { vigieMap: MapHandle }).vigieMap.getZoom());
 
-test('a double click holds a point: kept with a name, drawn as a pin, read at about 1 km when opened', async ({
+test('a double click holds a point: kept with a name, drawn with a star, read at about 1 km when opened', async ({
 	page
 }, info) => {
 	test.skip(info.project.name !== 'desktop', 'the mouse; the phone holds with a long press (below)');
@@ -75,13 +75,16 @@ test('a double click holds a point: kept with a name, drawn as a pin, read at ab
 	expect(kept[0].name).toBe('Refuge');
 	expect(Math.abs(kept[0].lat - 45.924)).toBeLessThan(0.06);
 	expect(Math.abs(kept[0].lon - 6.869)).toBeLessThan(0.08);
-	// A pin with its name, no figure.
-	const pin = page.getByTestId('kept-pin');
-	await expect(pin).toHaveText('Refuge');
+	// A pill with its star and its name, and no pin beside it.
+	const pill = page.locator('[data-testid="town-pill"][data-town="Refuge"]');
+	await expect(pill).toHaveAccessibleName(/^Lieu gardé\s: Refuge/);
+	await expect(pill).toHaveAttribute('data-own', /.+/);
+	await expect(page.getByTestId('kept-pin')).toHaveCount(0);
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
 	await expect(sheet).toHaveCount(0);
 	// Opened, the kept place is read at its node of about 1 km.
-	await pin.click();
+	await pill.click();
+	await page.getByTestId('town-card').getByRole('link', { name: 'Toute la page du lieu' }).click();
 	await expect(page).toHaveURL(/#4[56]\.\d+,6\.\d+,50$/);
 	await expect
 		.poll(() =>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type AvalancheRegionOutlines } from './avalancheRegions';
 import outlinesJson from './data/avalanche-regions.json';
 import bordersJson from './data/borders.json';
+import { borderArea } from './borderAreas';
 import { BOXES } from './geo';
 import { snapToGrid, type Borders, type Place } from './near';
 import { pollensWanted } from './placeDetails';
@@ -36,7 +37,7 @@ function asks(place: Place, compact: boolean, weather: Weather): string {
 		compact
 	}));
 	const node = snapToGrid(place);
-	ps.borders = borders;
+	ps.around.give(borders);
 	ps.regionOutlines = outlines;
 	const key = `${node.lat},${node.lon},false,false`;
 	ps.weather =
@@ -47,6 +48,7 @@ function asks(place: Place, compact: boolean, weather: Weather): string {
 	return [
 		`weather ${at.lat},${at.lon}`,
 		...ps.nearCountries.map((cc) => `warnings ${cc}`),
+		`borders ${borderArea(place)}`,
 		ps.regionsNeeded ? 'outlines of the massifs' : '',
 		ps.catnatAsked ? 'catnat' : '',
 		ps.climateAsked ? 'climate' : '',
@@ -105,7 +107,11 @@ const ZONES: [string, number, number][] = [
 	['the west edge of the boxes of the massifs of the Alps', 45.0, 5.2],
 	// The box of the sargassum of Martinique, at two opposite corners.
 	['the south-west corner of the box of Martinique', MARTINIQUE_BOX[1], MARTINIQUE_BOX[0]],
-	['the north-east corner of the box of Martinique', MARTINIQUE_BOX[3], MARTINIQUE_BOX[2]]
+	['the north-east corner of the box of Martinique', MARTINIQUE_BOX[3], MARTINIQUE_BOX[2]],
+	// Where the areas of the borders meet (borderAreas.ts): France's, in Germany and off Sardinia, and three others.
+	['the north-east corner of the area of France', 52, 10],
+	['the south-east corner of the area of France', 41, 10],
+	['the corner of four areas of the borders, in Africa', 7.5, 45]
 ];
 const NEAR_THE_CORNERS = [-0.0249, 0.0249];
 

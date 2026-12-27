@@ -30,7 +30,7 @@ const climateSlot = (ps: PlaceState) => ps.slots.find((slot) => slot.card === 'c
 describe('the room of the card of the climate', () => {
 	it('is kept in France until the answer for the place is in, then given back', () => {
 		const ps = state(PARIS);
-		ps.borders = borders;
+		ps.around.give(borders);
 		expect(ps.climatePending).toBe(true);
 		expect(climateSlot(ps)).toEqual({ card: 'climate', shown: false });
 		ps.climateState = { key: `${ps.cellKey}&x`, status: 'loading' };
@@ -44,7 +44,7 @@ describe('the room of the card of the climate', () => {
 	it('is kept for any place while the borders load, and given back once they say the country is not covered', () => {
 		const ps = state(BARCELONA);
 		expect(ps.climatePending).toBe(true);
-		ps.borders = borders;
+		ps.around.give(borders);
 		expect(ps.country).toBe('ES');
 		expect(ps.climatePending).toBe(false);
 		expect(climateSlot(ps)).toBeUndefined();
@@ -61,7 +61,7 @@ describe('the room of the card of the climate', () => {
 
 	it('takes the borders loaded', async () => {
 		const ps = state(PARIS);
-		await ps.loadBorders(async () => ({ default: borders }));
+		await ps.loadBorders(async () => borders);
 		expect(ps.country).toBe('FR');
 		expect(ps.bordersFailed).toBe(false);
 	});

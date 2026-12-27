@@ -1525,6 +1525,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'row.droughtTitle': 'Drought',
 	'row.droughtNone': 'no restriction',
 	'row.droughtNoneRead': 'no restriction read',
+	'row.droughtUnknown': 'not known',
 	'row.droughtPartial': 'some of the water types could not be read',
 	'row.droughtCellPart': 'read on the French part of the 5 km cell',
 	'row.droughtCellLand': 'read on the land part of the 5 km cell',
