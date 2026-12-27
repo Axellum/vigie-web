@@ -275,8 +275,8 @@ describe('lessSure', () => {
 	});
 
 	it('says the highest from 4.5 degrees on, before the lowest from 6 on', () => {
-		// 14.1 - 9.6 is 4.499999999999999 in floating point.
-		expect(lessSure(given([9.6, 14.1]), shown, today)).toEqual({ what: 'highest', lo: 9.6, hi: 14.1 });
+		// 16.4 - 11.9 is 4.499999999999998 in floating point.
+		expect(lessSure(given([11.9, 16.4]), shown, today)).toEqual({ what: 'highest', lo: 11.9, hi: 16.4 });
 		expect(lessSure(given([9, 14], [-4, 4]), shown, today)?.what).toBe('highest');
 		expect(lessSure(given([12, 15], [-2, 4]), shown, today)).toEqual({ what: 'lowest', lo: -2, hi: 4 });
 	});
