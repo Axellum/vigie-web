@@ -45,7 +45,7 @@ internal object AnalysisBoard {
     val (today, yesterday) = Units.deg(c.todayMaxC) to Units.deg(c.yesterdayMaxC)
     return Days(
       said,
-      Lang.pick("Température heure par heure, au plus chaud entre 8 h et 20 h : $today aujourd’hui, $yesterday hier", "Temperature hour by hour, at the warmest between 8:00 and 20:00: $today today, $yesterday yesterday"),
+      Lang.pick("Courbes de température : aujourd’hui $today au plus chaud entre 8 h et 20 h, hier $yesterday", "Temperature curves: today $today at the warmest between 8:00 and 20:00, yesterday $yesterday"),
       c.todayC,
       c.yesterdayC,
       warmest(c.todayC),
@@ -63,7 +63,7 @@ internal object AnalysisBoard {
   // ------------------------------------------------------------------------------------------------------------ the season
 
   /** The gauge of the month, from its cold record to its heat record: the shares (0 to 1) of the normals and of the day. */
-  data class Season(val said: String?, val mostly: String?, val drawn: String, val coldC: Double, val hotC: Double, val low: Float, val high: Float, val from: Float?, val to: Float?)
+  data class Season(val said: String?, val note: String?, val drawn: String, val coldC: Double, val hotC: Double, val low: Float, val high: Float, val from: Float?, val to: Float?)
 
   /** Null when the records or the normals of the month are not known. The day is not set against a station far above or under the place. */
   fun season(n: ClimateNormals, p: PointNow, now: Long): Season? {
@@ -75,12 +75,12 @@ internal object AnalysisBoard {
     fun share(c: Double) = ((c - cold) / (hot - cold)).coerceIn(0.0, 1.0).toFloat()
     val day = p.days.firstOrNull { it.date == PlaceBoard.isoDay(now, p.utcOffsetS) }
     val altitude = n.station?.altitudeM
-    val near = altitude == null || p.elevationM == null || abs(altitude - p.elevationM) <= NEAR_M
+    val near = altitude != null && p.forecastElevationM != null && abs(altitude - p.forecastElevationM) <= NEAR_M
     val dMax = day?.tmaxC.takeIf { near }
     val dMin = day?.tminC.takeIf { near }
     if (dMax == null) {
       val drawn = Lang.pick("Du record de froid au record de chaleur du mois, et la normale", "From the cold record to the heat record of the month, and the normal")
-      return Season(null, null, drawn, cold, hot, share(nMin), share(nMax), null, null)
+      return Season(null, normalsOf(n), drawn, cold, hot, share(nMin), share(nMax), null, null)
     }
     // A rule of Vigie, not of Météo-France: more than 1 °C on average from the normals is « milder » or « cooler ».
     val byDay = dMax - nMax
@@ -103,9 +103,18 @@ internal object AnalysisBoard {
       else Lang.pick("Surtout le jour", "Mostly in the daytime")
     val drawn =
       if (dMin == null) said
-      else Lang.pick("Aujourd’hui de ${Units.deg(dMin)} à ${Units.deg(dMax)}, entre le record de froid et le record de chaleur du mois", "Today from ${Units.deg(dMin)} to ${Units.deg(dMax)}, between the cold record and the heat record of the month")
-    return Season(said, mostly, drawn, cold, hot, share(nMin), share(nMax), share(dMin ?: dMax), share(dMax))
+      else Lang.pick("Du record de froid au record de chaleur du mois : la normale, et aujourd’hui de ${Units.deg(dMin)} à ${Units.deg(dMax)}", "From the cold record to the heat record of the month: the normal, and today from ${Units.deg(dMin)} to ${Units.deg(dMax)}")
+    return Season(said, listOfNotNull(mostly?.let { "$it." }, normalsOf(n)).joinToString(" ").ifEmpty { null }, drawn, cold, hot, share(nMin), share(nMax), share(dMin ?: dMax), share(dMax))
   }
+
+  /** The station of the normals, named with its distance: a record is that station's, not the place's. */
+  private fun normalsOf(n: ClimateNormals): String? {
+    val name = PlaceBoard.stationPlace(n.station?.name).ifEmpty { return null }
+    val km = far(n.station?.distanceKm ?: return null)
+    return Lang.pick("Normales de $name, à $km.", "Normals of $name, $km away.")
+  }
+
+  private fun far(km: Double) = "${HomeBoard.fmt(km, if (km < 10) 1 else 0)}${NBSP}km"
 
   // ------------------------------------------------------------------------------------------------------------ the rain
 
@@ -124,27 +133,42 @@ internal object AnalysisBoard {
   /** The rain of a day: its number in the month, and the rain, null when the station gave none. */
   data class RainDay(val number: Int, val mm: Double?)
 
+  sealed interface RainAnswer
+
+  /** Why no rain is shown. */
+  data class NoRain(val why: String) : RainAnswer
+
   /** The ten days from the oldest, the share of the month's normal they make (null when it is not known), and the words. */
-  data class Rain(val said: String?, val days: List<RainDay>, val share: Double?, val note: String, val drawn: String)
+  data class Rain(val said: String?, val days: List<RainDay>, val share: Double?, val note: String, val drawn: String) : RainAnswer
+
+  private fun noStation() = NoRain(Lang.pick("aucune station de mesure à moins de 25${NBSP}km", "no measuring station within 25${NBSP}km"))
+
+  private fun otherHeight() = NoRain(Lang.pick("la station la plus proche est à une tout autre altitude", "the nearest station stands at quite another height"))
+
+  private fun noRecentDay() = NoRain(Lang.pick("la station la plus proche n’a pas publié ces derniers jours", "the nearest station has not published the last days"))
+
+  private fun noHeight() = NoRain(Lang.pick("l’altitude du lieu n’est pas connue", "the height of the place is not known"))
 
   /**
-   * The rain of the last ten days at the nearest station; null without a station near enough, not far above or under the place,
-   * with a recent day. The word is a rule of Vigie: the ten days against a third of the month's normal, under a half « dry »,
+   * The rain of the last ten days at the nearest station, or why it is not shown: too far, far above or under the place, silent for days. The word is a rule of Vigie: the ten days against a third of the month's normal, under a half « dry »,
    * over one and a half « wet »; never on days that are missing, nor « wet » under 20 mm (a third of a Mediterranean July is 2 mm).
    */
-  fun rain(recent: ClimateRecent?, normals: ClimateNormals?, p: PointNow, now: Long): Rain? {
-    val station = recent?.station ?: return null
-    val km = station.distanceKm ?: return null
-    val name = PlaceBoard.stationPlace(station.name).ifEmpty { return null }
-    if (km > RAIN_MAX_KM) return null
-    val above = if (station.altitudeM == null || p.elevationM == null) 0 else ((station.altitudeM - p.elevationM) / 10).roundToInt() * 10
-    if (abs(above) > RAIN_MAX_M) return null
+  fun rain(recent: ClimateRecent, normals: ClimateNormals?, p: PointNow, now: Long): RainAnswer {
+    if (recent.status == "no_recent_data") return noRecentDay()
+    val station = recent.station ?: return noStation()
+    val km = station.distanceKm ?: return noStation()
+    val name = PlaceBoard.stationPlace(station.name).ifEmpty { return noStation() }
+    if (km > RAIN_MAX_KM) return noStation()
+    // Without both heights, the rain of a station that may stand far above the place is not given as near.
+    if (station.altitudeM == null || p.forecastElevationM == null) return noHeight()
+    val above = ((station.altitudeM - p.forecastElevationM) / 10).roundToInt() * 10
+    if (abs(above) > RAIN_MAX_M) return otherHeight()
     val byDate = recent.days.mapNotNull { d -> runCatching { LocalDate.parse(d.date).toEpochDay() }.getOrNull()?.let { it to d.rainMm } }.toMap()
-    val end = byDate.keys.maxOrNull() ?: return null
-    if (Math.floorDiv(now, DAY_S) - end > RAIN_MAX_AGE_DAYS) return null
+    val end = byDate.keys.maxOrNull() ?: return noRecentDay()
+    if (Math.floorDiv(now, DAY_S) - end > RAIN_MAX_AGE_DAYS) return noRecentDay()
     val days = (end - RAIN_DAYS + 1..end).map { RainDay(LocalDate.ofEpochDay(it).dayOfMonth, byDate[it]) }
     val rains = days.mapNotNull { it.mm }
-    if (rains.isEmpty()) return null
+    if (rains.isEmpty()) return noRecentDay()
     val total = rains.sum()
     val share = normals?.takeIf { it.station?.id != null && it.station.id == station.id }?.rainMm?.takeIf { it > 0 }?.let { total / it }
     val said =
@@ -190,7 +214,7 @@ internal object AnalysisBoard {
 
   /** The station is always named with its distance, and its height when it counts: its rain is not that of the place. */
   private fun measuredAt(name: String, km: Double, above: Int): String {
-    val far = "${HomeBoard.fmt(km, 1)}${NBSP}km"
+    val far = far(km)
     val high = "${abs(above)}${NBSP}m"
     return if (abs(above) <= RAIN_SAID_M) Lang.pick("Mesuré à $name, à $far.", "Measured at $name, $far away.")
     else if (above > 0) Lang.pick("Mesuré à $name, à $far et $high plus haut.", "Measured at $name, $far away and $high higher.")

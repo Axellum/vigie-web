@@ -34,7 +34,7 @@ class PlaceFactsTest {
   fun `an answer that is not available reads as nothing`() {
     val outside = """{"status":"outside_coverage","lat":41.39,"lon":2.17}"""
     assertNull(PlaceParser.normals(outside))
-    assertNull(PlaceParser.recent(outside))
+    assertNull(PlaceParser.recent(outside).station)
     assertNull(PlaceParser.water(outside))
     assertNull(PlaceParser.risks(outside))
     assertNull(PlaceParser.sargassum(outside))
@@ -144,7 +144,7 @@ class PlaceFactsTest {
     val base = "https://vigie.example"
     val asks =
       listOf(
-        PlaceAsks.normals(base, 43.83671, 4.36012),
+        PlaceAsks.normals(base, 43.83671, 4.36012, 63.0),
         PlaceAsks.recent(base, 43.83671, 4.36012),
         PlaceAsks.water(base, 43.83671, 4.36012),
         PlaceAsks.risks(base, 43.83671, 4.36012),
@@ -157,6 +157,8 @@ class PlaceFactsTest {
       assertTrue(url, "lat=" in url)
       assertFalse(name, name.contains('/'))
     }
+    assertEquals("normals_43.84_4.36_50" to "https://vigie.example/v1/climate/normals?lat=43.84&lon=4.36&elevation=50", asks[0])
+    assertEquals("https://vigie.example/v1/climate/normals?lat=43.84&lon=4.36", PlaceAsks.normals(base, 43.83671, 4.36012, null).second)
     assertEquals("https://vigie.example/v1/climate/recent?lat=43.84&lon=4.36&days=10", asks[1].second)
     assertEquals("https://vigie.example/v1/sky/eclipses/2027-08-02?lat=43.84&lon=4.36", asks[5].second)
     assertTrue(PlaceAsks.inMartinique(14.438, -60.88))

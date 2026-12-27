@@ -50,7 +50,7 @@ class PlaceBoardTest {
   @Test
   fun `the figures of the month at Nîmes - close to the normals, the thermometer of December and yesterday at the station`() {
     val n = PlaceBoard.normal(normals, recent, point(), now, 330f)
-    assertEquals("Proche des normales", AnalysisBoard.season(normals, point(), now)!!.said)
+    assertEquals("Proche des normales", AnalysisBoard.season(normals, point().copy(forecastElevationM = 60.0), now)!!.said)
     assertNull(n.gusts)
     val t = n.thermo!!
     assertEquals("Décembre, records et normales", t.title)
@@ -112,7 +112,10 @@ class PlaceBoardTest {
   fun `a station is named as a place`() {
     assertEquals("Les Houches", PlaceBoard.stationPlace("HOUCHES (LES) (74)"))
     assertEquals("Nimes-Courbessac", PlaceBoard.stationPlace("NIMES-COURBESSAC (30)"))
-    assertEquals("L'Isle-D'Abeau", PlaceBoard.stationPlace("ISLE-D'ABEAU (L') (38)"))
+    assertEquals("L'Isle-d'Abeau", PlaceBoard.stationPlace("ISLE-D'ABEAU (L') (38)"))
+    assertEquals("Bourg-en-Bresse", PlaceBoard.stationPlace("BOURG-EN-BRESSE (01)"))
+    assertEquals("Ploumanac'h", PlaceBoard.stationPlace("PLOUMANAC'H"))
+    assertEquals("Arbeost", PlaceBoard.stationPlace("ARBEOST_SAPC (65)"))
     assertEquals("", PlaceBoard.stationPlace(null))
   }
 
@@ -287,7 +290,7 @@ class PlaceBoardTest {
       for (tag in listOf("ar-EG-u-nu-arab", "fa-IR")) {
         Locale.setDefault(Locale.forLanguageTag(tag))
         assertEquals("2026-12-01", PlaceBoard.isoDay(now, 3600))
-        assertEquals("Proche des normales", AnalysisBoard.season(normals, point(), now)!!.said)
+        assertEquals("Proche des normales", AnalysisBoard.season(normals, point().copy(forecastElevationM = 60.0), now)!!.said)
       }
     } finally {
       Locale.setDefault(previous)

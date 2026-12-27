@@ -187,13 +187,22 @@ internal object PlaceBoard {
   /** The mark of the kind of station the files put after a name: « ARBEOST_SAPC » (the site's `stationName`). */
   private val KIND_OF_STATION = Regex("""[ -]+SA(?:_RCE)?$|_(?:SAPC|AERO|RA|MAN|CTM|CA\d+)\b""", RegexOption.IGNORE_CASE)
 
-  /** The station named as a place: « HOUCHES (LES) (74) » is « Les Houches », « NIMES-COURBESSAC (30) » « Nimes-Courbessac ». */
+  private val SMALL = setOf("de", "du", "des", "la", "le", "les", "l", "d", "sur", "sous", "en", "et", "au", "aux")
+
+  /** The station named as a place, as on the site (`stationName`): « HOUCHES (LES) (74) » is « Les Houches », « BOURG-EN-BRESSE » « Bourg-en-Bresse ». */
   fun stationPlace(s: String?): String {
     if (s.isNullOrBlank()) return ""
     val bare = s.trim().replace(Regex("""\s*\((\d{2,3}|2[AB])\)$""", RegexOption.IGNORE_CASE), "").replace(KIND_OF_STATION, "").replace('_', ' ')
     val m = Regex("""^(.*?)\s*\((LE|LA|LES|L')\)$""", RegexOption.IGNORE_CASE).find(bare)
     val named = if (m != null) "${m.groupValues[2]}${if (m.groupValues[2].endsWith("'")) "" else " "}${m.groupValues[1]}" else bare
-    return Regex("""(^|[\s\-'’(])(\p{L})""").replace(named.lowercase(java.util.Locale.FRENCH)) { it.groupValues[1] + it.groupValues[2].uppercase(java.util.Locale.FRENCH) }
+    val low = named.lowercase(java.util.Locale.FRENCH)
+    val words = Regex("""[^\s\-'’()]+""").findAll(low).toList()
+    return words.foldIndexed(StringBuilder(low)) { i, out, w ->
+      // « l'isle », « d'ouessant »: the word after an elided article is capitalised; « ploumanac'h » stays one word.
+      val glued = i > 0 && low[w.range.first - 1] in "'’" && words[i - 1].value.length > 1
+      if (!glued && (i == 0 || w.value !in SMALL)) out.setCharAt(w.range.first, w.value[0].uppercaseChar())
+      out
+    }.toString()
   }
 
   private fun titleCase(s: String) = Regex("""(^|[\s-])(\p{L})""").replace(s.lowercase(java.util.Locale.FRENCH)) { it.groupValues[1] + it.groupValues[2].uppercase(java.util.Locale.FRENCH) }

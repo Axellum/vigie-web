@@ -137,6 +137,7 @@ private fun BoardPalette.sargColour(level: Int): Color = if (level == 1) green.c
 fun PlaceBoardView(
   normals: ClimateNormals?,
   recent: ClimateRecent?,
+  recentFailed: Boolean,
   water: WaterLevels?,
   risks: PlaceRisks?,
   sargassum: SargassumGases?,
@@ -175,7 +176,7 @@ fun PlaceBoardView(
       val w = maxWidth.value
       when (shown) {
         PlaceBoard.View.Analysis ->
-          AnalysisView(normals, recent, point, now, pal, normals?.let { n -> { NormalView(PlaceBoard.normal(n, recent, point, now, w), w, pal) } })
+          AnalysisView(normals, recent, recentFailed, point, now, pal, normals?.let { n -> { NormalView(PlaceBoard.normal(n, recent, point, now, w), w, pal) } })
         PlaceBoard.View.Water -> WaterView(PlaceBoard.water(water!!, vigilances, now, point.utcOffsetS), w, pal)
         PlaceBoard.View.Risks -> RisksView(PlaceBoard.risks(risks!!), pal, onLink)
         PlaceBoard.View.Sargassum -> SargassumView(PlaceBoard.sargassum(sargassum!!), w, pal)

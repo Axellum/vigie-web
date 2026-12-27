@@ -316,11 +316,12 @@ class EnglishBoardsTest {
         weatherCode = 2,
         days = listOf(Day("2026-11-28", 2, 10.0, 18.0, 2.0, 40.0)),
         hours = emptyList(),
+        forecastElevationM = 20.0,
       )
     val normals =
       ClimateNormals(
         month = 11,
-        station = ClimateStation("LORIENT (56)", 4.2, true),
+        station = ClimateStation("LORIENT (56)", 4.2, true, altitudeM = 40.0),
         tmaxC = 12.0,
         tminC = 7.0,
         rainMm = 100.0,

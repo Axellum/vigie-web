@@ -265,6 +265,8 @@ data class PointNow(
   val marine: Marine? = null,
   /** `coordinates.elevation_m`: the height the weather is read at, asked with `elevation=` (the Pistes tab) or the model's. */
   val elevationM: Double? = null,
+  /** `forecast_elevation_m`: the height of the place its forecast is made for; null when the API does not know it. */
+  val forecastElevationM: Double? = null,
   /** `rain_hourly`: the rain of each hour up to the 14 days of `daily`; null when the API does not serve it. */
   val rainHourly: RainHourly? = null,
   /** `temp_hourly`: the temperature at 2 m at the start of each hour up to the 14 days; null when the API does not serve it. */

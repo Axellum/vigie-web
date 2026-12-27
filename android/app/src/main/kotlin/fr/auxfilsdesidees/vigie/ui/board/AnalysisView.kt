@@ -47,6 +47,7 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
 import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.PointNow
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -60,20 +61,20 @@ private const val W = 316f
 
 /** The view; [figures] draws what the station gives of the month, shown when the reader unfolds it. */
 @Composable
-internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
+internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, recentFailed: Boolean, point: PointNow, now: Long, pal: BoardPalette, figures: (@Composable () -> Unit)?) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     AnalysisBoard.twoDays(point, now)?.let { c ->
       val d = AnalysisBoard.days(c)
       Tile(Lang.pick("Aujourd’hui et hier", "Today and yesterday"), d.said, AnalysisBoard.daysNote(), pal) { DaysDrawing(d, pal) }
     }
     normals?.let { AnalysisBoard.season(it, point, now) }?.let { s ->
-      Tile(Lang.pick("Pour la saison", "For the season"), s.said, s.mostly, pal) { SeasonDrawing(s, pal) }
+      Tile(Lang.pick("Pour la saison", "For the season"), s.said, s.note, pal) { SeasonDrawing(s, pal) }
     }
-    if (recent != null) {
-      val rain = AnalysisBoard.rain(recent, normals, point, now)
-      val title = Lang.pick("Pluie récente", "Recent rain")
-      if (rain != null) Tile(title, rain.said, rain.note, pal) { RainDrawing(rain, pal) }
-      else Tile(title, Lang.pick("Pas de réponse ici", "No answer here"), Lang.pick("aucune station comparable assez près", "no comparable station near enough"), pal) {}
+    val rained = Lang.pick("Pluie récente", "Recent rain")
+    when (val rain = recent?.let { AnalysisBoard.rain(it, normals, point, now) }) {
+      is AnalysisBoard.Rain -> Tile(rained, rain.said, rain.note, pal) { RainDrawing(rain, pal) }
+      is AnalysisBoard.NoRain -> Tile(rained, Lang.pick("Pas de réponse ici", "No answer here"), rain.why, pal) {}
+      null -> if (recentFailed) Tile(rained, null, Lang.pick("La pluie des derniers jours n’a pas pu être lue.", "The rain of the last days could not be read."), pal) {}
     }
     if (figures != null) {
       var open by rememberSaveable { mutableStateOf(false) }
@@ -128,7 +129,7 @@ private fun DaysDrawing(d: AnalysisBoard.Days, pal: BoardPalette) {
   fun x(h: Int) = 12 + h / 23f * (W - 24)
   fun y(c: Double) = if (hi == lo) 66f else (26 + (hi - c) / (hi - lo) * 80).toFloat()
   val words = Lang.pick("aujourd’hui", "today") to Lang.pick("hier", "yesterday")
-  val hours = listOf(0, 6, 12, 18).map { it to Lang.pick("$it h", "%02d:00".format(it)) }
+  val hours = listOf(0, 6, 12, 18).map { it to Lang.pick("$it h", "%02d:00".format(Locale.ROOT, it)) }
   Drawing(150f, d.drawn) {
     val k = density
     drawRoundRect(pal.rain.copy(alpha = 0.14f), Offset(x(AnalysisBoard.FROM) * k, 4 * k), Size((x(AnalysisBoard.TO) - x(AnalysisBoard.FROM)) * k, 124 * k), CornerRadius(8 * k))

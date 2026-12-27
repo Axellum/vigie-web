@@ -46,13 +46,13 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
   // A pull to refresh reads the place again: the water and the gases are then read again after a minute.
   val firstRead = remember(place.pointKey) { snap.point.serverUtc }
   val again = snap.point.serverUtc != firstRead
-  val normals = PlaceAsks.normals(base, place.lat, place.lon)
+  val normals = PlaceAsks.normals(base, place.lat, place.lon, snap.point.forecastElevationM)
   val recent = PlaceAsks.recent(base, place.lat, place.lon)
   val water = PlaceAsks.water(base, place.lat, place.lon)
   val risks = PlaceAsks.risks(base, place.lat, place.lon)
   val eclipses = PlaceAsks.eclipses(base, place.lat, place.lon)
   val sargassum = PlaceAsks.sargassum(base, place.lat, place.lon).takeIf { PlaceAsks.inMartinique(place.lat, place.lon) }
-  LaunchedEffect(place.pointKey, again) {
+  LaunchedEffect(place.pointKey, again, normals.first) {
     nearby.ask(normals, DAY, PlaceParser::normals)
     nearby.ask(recent, sinceNoonUtc(System.currentTimeMillis() / 1000), PlaceParser::recent)
     nearby.ask(water, if (again) MIN else 15 * MIN, PlaceParser::water)
@@ -69,6 +69,7 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
   PlaceBoardView(
     normals = reads[normals.first].of<ClimateNormals>(),
     recent = reads[recent.first].of<ClimateRecent>(),
+    recentFailed = reads[recent.first]?.failed == true,
     water = reads[water.first].of<WaterLevels>(),
     risks = reads[risks.first].of<PlaceRisks>(),
     sargassum = sargassum?.let { reads[it.first].of<SargassumGases>() },

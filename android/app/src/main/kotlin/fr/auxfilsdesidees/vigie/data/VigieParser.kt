@@ -148,6 +148,7 @@ object VigieParser {
       marine = root["marine"].objOrNull()?.let(::marine),
       measuredFog = root["measured_fog"].objOrNull()?.let(::measuredFog),
       elevationM = coordinates?.get("elevation_m").dbl(),
+      forecastElevationM = root["forecast_elevation_m"].dbl(),
       rainHourly =
         root["rain_hourly"].objOrNull()?.let { r ->
           RainHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["mm_per_step"].arr().map { it.dbl() })

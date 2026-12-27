@@ -11,7 +11,6 @@ import fr.auxfilsdesidees.vigie.data.TempUnit
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -36,9 +35,13 @@ class AnalysisBoardTest {
     val text = requireNotNull(javaClass.classLoader?.getResource("analysis.json")).readText()
     val o = Json.parseToJsonElement(text).jsonObject.getValue(name).jsonObject
     fun num(key: String) = o.getValue(key).jsonPrimitive.double
-    val answer = JsonObject(mapOf("server_utc" to Json.parseToJsonElement("$now"), "utc_offset_s" to Json.parseToJsonElement("3600"), "compared_with_yesterday" to o.getValue("compared_with_yesterday")))
-    val point = VigieParser.point(answer.toString()).copy(serverUtc = now, utcOffsetS = 3600, elevationM = num("elevation_m"), days = listOf(Day("2026-12-27", 3, num("tmin"), num("tmax"), 0.0)))
-    return At(point, PlaceParser.normals(o.getValue("normals").toString())!!, PlaceParser.recent(o.getValue("recent").toString())!!)
+    // As `/v1/point` gives it: the height and the day are read, not set by the test.
+    val answer =
+      """{"server_utc":$now,"utc_offset_s":3600,"coordinates":{"elevation_m":null},"forecast_elevation_m":${num("elevation_m")},
+      "daily":[{"date":"2026-12-27","code":3,"tmin":${num("tmin")},"tmax":${num("tmax")},"rain_mm":0}],
+      "compared_with_yesterday":${o.getValue("compared_with_yesterday")}}"""
+    val point = VigieParser.point(answer)
+    return At(point, PlaceParser.normals(o.getValue("normals").toString())!!, PlaceParser.recent(o.getValue("recent").toString()))
   }
 
   private val hossegor = at("hossegor")
@@ -76,9 +79,9 @@ class AnalysisBoardTest {
   @Test
   fun `the season - its word, the half of the day that makes it, a record, and a station too far above`() {
     val mild = AnalysisBoard.season(hossegor.normals, hossegor.point, now)!!
-    assertEquals(listOf("Plus doux que la normale", "Surtout la nuit"), listOf(mild.said, mild.mostly))
+    assertEquals(listOf("Plus doux que la normale", "Surtout la nuit. Normales de Soorts-Hossegor, à 1,5${nb}km."), listOf(mild.said, mild.note))
     val cold = AnalysisBoard.season(gourette.normals, gourette.point, now)!!
-    assertEquals(listOf("Plus frais que la normale", "Surtout le jour"), listOf(cold.said, cold.mostly))
+    assertEquals(listOf("Plus frais que la normale", "Surtout le jour. Normales de Gavarnie, à 36${nb}km."), listOf(cold.said, cold.note))
     fun day(tmin: Double?, tmax: Double?) = hossegor.point.copy(days = listOf(Day("2026-12-27", 3, tmin, tmax, 0.0)))
     fun said(n: ClimateNormals, p: PointNow) = AnalysisBoard.season(n, p, now)!!.said
     assertEquals("Proche des normales", said(hossegor.normals, day(5.0, 13.0)))
@@ -87,19 +90,21 @@ class AnalysisBoardTest {
     val stopped = hossegor.normals.copy(station = hossegor.normals.station!!.copy(active = false))
     assertEquals("Plus doux que la normale", said(stopped, day(9.0, 25.0)))
     // 300 m above the station: the gauge of the month stays, the day is not set on it.
-    val high = AnalysisBoard.season(hossegor.normals, hossegor.point.copy(elevationM = 310.0), now)!!
+    val high = AnalysisBoard.season(hossegor.normals, hossegor.point.copy(forecastElevationM = 310.0), now)!!
     assertNull(high.said)
     assertNull(high.to)
+    // Nor on that of a place whose height is not known.
+    assertNull(AnalysisBoard.season(hossegor.normals, hossegor.point.copy(forecastElevationM = null), now)!!.said)
     assertNull(AnalysisBoard.season(hossegor.normals.copy(cold = null), hossegor.point, now))
   }
 
   @Test
   fun `the rain names its station, its distance and its height, and says a share of the month at the same station only`() {
-    val wet = AnalysisBoard.rain(hossegor.recent, hossegor.normals, hossegor.point, now)!!
+    val wet = AnalysisBoard.rain(hossegor.recent, hossegor.normals, hossegor.point, now) as AnalysisBoard.Rain
     assertEquals("Dix jours bien arrosés", wet.said)
     assertEquals("79${nb}mm, les deux tiers d’un mois de décembre. Mesuré à Soorts-Hossegor, à 1,5${nb}km.", wet.note)
     assertEquals((16..25).toList(), wet.days.map { it.number })
-    val far = AnalysisBoard.rain(gourette.recent, gourette.normals, gourette.point, now)!!
+    val far = AnalysisBoard.rain(gourette.recent, gourette.normals, gourette.point, now) as AnalysisBoard.Rain
     assertNull(far.said)
     assertNull(far.share)
     assertEquals("91${nb}mm en dix jours. Mesuré à Arbeost, à 7,2${nb}km et 380${nb}m plus bas.", far.note)
@@ -109,15 +114,21 @@ class AnalysisBoardTest {
   fun `the rain is not said by a station too far, too high, or silent for days, and a missing day takes the word away`() {
     val (r, n, p) = Triple(hossegor.recent, hossegor.normals, hossegor.point)
     fun rain(recent: ClimateRecent, point: PointNow = p, t: Long = now) = AnalysisBoard.rain(recent, n, point, t)
-    assertNull(rain(r.copy(station = r.station!!.copy(distanceKm = 25.1))))
-    assertNull(rain(r, p.copy(elevationM = 700.0)))
-    assertNull(rain(r, t = now + 5 * 86_400))
-    assertNull(rain(r.copy(days = emptyList())))
-    val hole = rain(r.copy(days = r.days.filterIndexed { i, _ -> i != 3 }))!!
+    fun why(a: AnalysisBoard.RainAnswer) = (a as AnalysisBoard.NoRain).why
+    val silent = "la station la plus proche n’a pas publié ces derniers jours"
+    assertEquals("aucune station de mesure à moins de 25${nb}km", why(rain(r.copy(station = r.station!!.copy(distanceKm = 25.1)))))
+    assertEquals("aucune station de mesure à moins de 25${nb}km", why(rain(PlaceParser.recent("""{"status":"outside_coverage"}"""))))
+    assertEquals("la station la plus proche est à une tout autre altitude", why(rain(r, p.copy(forecastElevationM = 700.0))))
+    assertEquals("l’altitude du lieu n’est pas connue", why(rain(r, p.copy(forecastElevationM = null))))
+    assertEquals(silent, why(rain(r, t = now + 5 * 86_400)))
+    assertEquals(silent, why(rain(PlaceParser.recent("""{"status":"no_recent_data"}"""))))
+    assertTrue(runCatching { PlaceParser.recent("""{"status":"unavailable"}""") }.isFailure)
+    assertEquals(silent, why(rain(r.copy(days = emptyList()))))
+    val hole = rain(r.copy(days = r.days.filterIndexed { i, _ -> i != 3 })) as AnalysisBoard.Rain
     assertNull(hole.said)
     assertTrue(hole.note, "(9 jours connus sur dix)." in hole.note)
     assertNull(hole.days[3].mm)
-    val dry = rain(r.copy(days = r.days.map { it.copy(rainMm = 0.0) }))!!
+    val dry = rain(r.copy(days = r.days.map { it.copy(rainMm = 0.0) })) as AnalysisBoard.Rain
     assertEquals("Dix jours sans pluie", dry.said)
     assertEquals("0${nb}mm en dix jours. Mesuré à Soorts-Hossegor, à 1,5${nb}km.", dry.note)
   }
@@ -133,8 +144,8 @@ class AnalysisBoardTest {
     LangRes.english()
     try {
       assertEquals("4° cooler than yesterday", AnalysisBoard.days(gourette.point.yesterday!!).said)
-      assertEquals("Mostly at night", AnalysisBoard.season(hossegor.normals, hossegor.point, now)!!.mostly)
-      assertEquals("79${nb}mm, two thirds of a usual December. Measured at Soorts-Hossegor, 1.5${nb}km away.", AnalysisBoard.rain(hossegor.recent, hossegor.normals, hossegor.point, now)!!.note)
+      assertEquals("Mostly at night. Normals of Soorts-Hossegor, 1.5${nb}km away.", AnalysisBoard.season(hossegor.normals, hossegor.point, now)!!.note)
+      assertEquals("79${nb}mm, two thirds of a usual December. Measured at Soorts-Hossegor, 1.5${nb}km away.", (AnalysisBoard.rain(hossegor.recent, hossegor.normals, hossegor.point, now) as AnalysisBoard.Rain).note)
     } finally {
       LangRes.french()
     }
