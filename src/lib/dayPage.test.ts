@@ -109,17 +109,23 @@ describe('a whole day in one sentence', () => {
 				sentenceOf(
 					point({ daily: [daily('2026-11-22'), daily('2026-11-23', over)] }),
 					'2026-11-23',
-					day(),
+					day({}, 3, [15, 95]),
 					midnight - 7200,
 					{ ...say, sky: (c) => skyLabel('fr', c) }
 				)
 			);
-		expect(said({ rainMm: 1.2, rainProbabilityPct: 40 })).toBe('Couvert, de 7° à 12°, 1 mm.');
+		expect(said({ rainMm: 1.2, rainProbabilityPct: 40 })).toBe(
+			'Couvert, 1 mm, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
 		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 71, rainProbabilityPct: 98 })).toBe(
-			'Neige faible, de 7° à 12°.'
+			'Neige faible, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		// Snow of the night: the code of a day is read in its daylight.
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 3 })).toBe(
+			'Neige, de 7° à 12°, rafales à 95 km/h vers 15 h.'
 		);
 		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
-			'Sec toute la journée, de 7° à 12°.'
+			'Sec toute la journée, de 7° à 12°, rafales à 95 km/h vers 15 h.'
 		);
 	});
 

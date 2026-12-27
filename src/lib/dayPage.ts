@@ -337,7 +337,7 @@ const partOfDay = (hour: number): Parameters<typeof t>[1] =>
 /**
  * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
  * rain in a day (`given`) whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance. Nor
- * are they in a day given with rain or snow, which falls too little at a time to wet an hour: null, for the words of the day itself.
+ * are they in a day given with rain or snow, which falls too little at a time to wet an hour: the sky of that day is said, or its snow.
  */
 export function wholeDay(
 	hours: (DayHour | null)[],
@@ -347,10 +347,15 @@ export function wholeDay(
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
-	if (!wet.length && (wetDay(given?.rainMm) || given?.snowfallCm)) return null;
 	let head = saidDry(0, given?.rainProbabilityPct)
 		? say.tr('day.dryAll')
 		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
+	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm)) {
+		const snows = !!given.snowfallCm && !SNOW.has(given.code ?? -1);
+		if (!snows && !known(given.code)) return null;
+		const mm = wetDay(given.rainMm) && !given.snowfallCm ? `, ${say.mm(Math.round(given.rainMm))}` : '';
+		head = `${snows ? say.tr('day.snow') : say.sky(given.code!)}${mm}`;
+	}
 	if (wet.length) {
 		const first = wet[0],
 			last = wet[wet.length - 1];
