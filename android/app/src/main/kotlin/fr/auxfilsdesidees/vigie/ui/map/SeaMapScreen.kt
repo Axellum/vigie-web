@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -906,7 +907,8 @@ fun SeaMapScreen(
         window.height,
         search = phoneBars.getTop(density) + with(density) { SEARCH_FOOT.roundToPx() },
         trip = routeTopOverlayPx.takeIf { routeState.active },
-        keyboard = WindowInsets.ime.getBottom(density),
+        // Where it will stop, not where it is: read once, not at each image of its way up.
+        keyboard = WindowInsets.imeAnimationTarget.getBottom(density),
         least = with(density) { SHEET_LEAST.roundToPx() },
       )
     Column(
