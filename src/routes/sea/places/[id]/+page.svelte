@@ -92,6 +92,11 @@
 	{/if}
 {/snippet}
 
+<!-- The advice of a beach, said once: a danger at hand, not a reminder of what a forecast is not for. -->
+{#snippet lookFirst()}
+	{#if place.type === 'bathing'}<p class="small">{t('safety')}</p>{/if}
+{/snippet}
+
 <div class="page">
 	<header class="intro">
 		<p class="small"><a href="/sea/places">← {t('back')}</a></p>
@@ -116,10 +121,14 @@
 	{/if}
 
 	{#if data.calm}
-		<p class="card calm">{communeText(lang, `noSea.${data.calm}`)}</p>
+		<div class="card calm">
+			<p>{communeText(lang, `noSea.${data.calm}`)}</p>
+			{@render lookFirst()}
+		</div>
 	{:else}
 		<section class="card answer" aria-labelledby="answer-title">
 			<h2 id="answer-title">{t('answerTitle')}</h2>
+			{@render lookFirst()}
 			{#if judged || !overview}<p class="muted small">{t('answerHonest')}</p>{/if}
 			{#if overview && !judged}
 				<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
@@ -309,7 +318,8 @@
 		font-weight: 600;
 		line-height: 1.35;
 	}
-	.answer p {
+	.answer p,
+	.calm p {
 		margin: 4px 0;
 	}
 	.places {
