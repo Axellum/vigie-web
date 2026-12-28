@@ -6,6 +6,8 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.SlotAlert
+import fr.auxfilsdesidees.vigie.data.TideCoefficient
+import fr.auxfilsdesidees.vigie.data.TideExtreme
 import fr.auxfilsdesidees.vigie.ui.SpotAlertLink
 import fr.auxfilsdesidees.vigie.ui.SpotAsk
 import fr.auxfilsdesidees.vigie.ui.slotBells
@@ -62,6 +64,24 @@ class SeaBoardTest {
     val low = beach.extremes.first { it.timeUtc > now }
     val turned = SeaBoard.head(beach, "Plage des Corsaires", low.timeUtc + 60, offset).line!!
     assertTrue(turned, turned.startsWith("La mer monte · pleine mer "))
+  }
+
+  @Test
+  fun `the coefficient is that of the water said, not of the nearest one`() {
+    // Hossegor on 28/12/2026 at 13 h 55: the high water of 8 h (94) is nearer than that of 20 h (84), which is the one said.
+    val at = 1798462500L
+    val turns = listOf(-21_300L to true, -1_200L to false, 21_900L to true, 42_960L to false).map { (d, high) -> TideExtreme(at + d, high, 0.0) }
+    val b = beach.copy(extremes = turns, coefficients = listOf(TideCoefficient(at - 19_900, 94.0), TideCoefficient(at + 23_280, 84.0), TideCoefficient(at + 67_680, 73.0)))
+    assertTrue(SeaBoard.head(b, "", at, offset).line!!.endsWith(" · coef. 84 (estimé)"))
+    assertEquals("coef. 84 (estimé)", HomeTiles.tide(b, at, offset)!!.lines[1])
+    // Before the low water: the tide that falls, from the high water of 8 h.
+    assertTrue(SeaBoard.head(b, "", at - 3_600, offset).line!!.endsWith(" · coef. 94 (estimé)"))
+    // The low water of the night falls from the high water of 20 h.
+    assertTrue(SeaBoard.head(b, "", at + 42_000, offset).line!!.endsWith(" · coef. 84 (estimé)"))
+    // The high water before a low one is no longer given (Saint-Malo): the next tide's, as before.
+    assertEquals("coef. 84 (estimé)", SeaBoard.coefficient(b.copy(coefficients = b.coefficients.drop(1)), turns[1]))
+    assertNull(SeaBoard.coefficient(b.copy(coefficients = emptyList()), turns[1]))
+    assertNull(SeaBoard.coefficient(b, null))
   }
 
   @Test

@@ -9,7 +9,6 @@ import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
-import kotlin.math.abs
 
 /**
  * What the small tiles of the sea, the surf and the mountain say on the Accueil ([fr.auxfilsdesidees.vigie.data.HomeBlock]): the
@@ -60,7 +59,7 @@ internal object HomeTiles {
       "${word(next.high).replaceFirstChar { it.uppercaseChar() }} ${at(next.timeUtc)}",
       listOfNotNull(
         after?.let { Lang.pick("puis ", "then ") + "${word(it.high)} ${at(it.timeUtc)}" },
-        b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { Lang.pick("coef. ${HomeBoard.fmt(it.value, 1)} (estimé)", "coeff. ${HomeBoard.fmt(it.value, 1)} (estimated)") },
+        SeaBoard.coefficient(b, next),
       ),
     )
   }
