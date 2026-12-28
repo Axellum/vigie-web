@@ -1,0 +1,1 @@
+- The link of a notification keeps working after the next bulletin: it opens the bulletin in force for the same place and danger, instead of saying that the warning is over.
