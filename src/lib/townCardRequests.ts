@@ -1,16 +1,17 @@
 // What the card of a town ($lib/components/TownCard.svelte) asks the site for: its weather card at the town's grid node, the
 // surf spots near it when the town is on a surfed coast, and for a beach the bathing sites beside it and, by the sea where the
-// French coefficient means something, its tide. The home page asks for them as it opens the card, with the card's code
+// French coefficient means something, the coefficients. The home page asks for them as it opens the card, with the card's code
 // ($lib/earlyFetch), and the card takes the answers.
 import { askEarly } from './earlyFetch';
 import { snapToGrid } from './near';
-import { nodeTideAt, spotSitesUrl } from './sea/spotRequests';
+import { spotSitesUrl } from './sea/spotRequests';
 import { nearSurfSpots } from './surf';
-import { tideUrl } from './tideAt.svelte';
 import { showsFrenchCoefficient } from './tides';
 import type { TownPlaceKind } from './townPlaces';
 
 export const SURF_URL = '/data/surf.json';
+/** The French coefficients, one list for the whole coast. */
+export const COEFFICIENTS_URL = '/data/tide-coefficients.json';
 
 export function townCardUrl(at: { lat: number; lon: number }): string {
 	const cell = snapToGrid(at);
@@ -26,7 +27,7 @@ export function warmTownCard(
 	askEarly(townCardUrl(at));
 	if (nearSurfSpots(at)) askEarly(SURF_URL);
 	if (at.kind === 'beach') {
-		if (bySea && showsFrenchCoefficient(at.lat, at.lon)) askEarly(tideUrl(nodeTideAt(at)));
+		if (bySea && showsFrenchCoefficient(at.lat, at.lon)) askEarly(COEFFICIENTS_URL);
 		askEarly(spotSitesUrl(at));
 	}
 }

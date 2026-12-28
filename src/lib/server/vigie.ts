@@ -1726,6 +1726,34 @@ async function tidesAt(
 	}
 }
 
+/** How long before now the coefficients are read: the tide that falls comes from a high water of Brest up to fifteen hours and a half
+ *  ago, before a low water at Dunkerque. */
+const COEFFICIENTS_BACK_S = 18 * 3600;
+const COEFFICIENTS_AHEAD_S = 2 * 86_400;
+
+/**
+ * The French coefficients the API estimates, from the tide that falls now to two days ahead: worked out at Brest, one reading for the
+ * whole coast. The API gives the coefficients of the window asked alone: a tide asked from now has not that of the water that falls.
+ */
+export function getTideCoefficients(): Promise<Cached<TideCurve['coefficients']>> {
+	return tideCache.get(
+		'tide-coefficients',
+		TTL_S.tides * 1000,
+		async () => {
+			const start = Math.floor(Date.now() / 3_600_000) * 3600 - COEFFICIENTS_BACK_S;
+			const query = new URLSearchParams({
+				lat: String(COEFFICIENT_PORT.lat),
+				lon: String(COEFFICIENT_PORT.lon),
+				start: new Date(start * 1000).toISOString().slice(0, 19) + 'Z',
+				days: String((COEFFICIENTS_BACK_S + COEFFICIENTS_AHEAD_S) / 86_400),
+				interval_minutes: '60'
+			});
+			return tidesFromApi(await getJson(`/v1/tides?${query}`, 15_000)).coefficients;
+		},
+		PAGE
+	);
+}
+
 /** Three points at a time: the API works each one out, and nobody waits for the last. */
 const TIDE_PORTS_AT_ONCE = 3;
 const TIDE_PORTS_DAYS = 7;

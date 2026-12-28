@@ -8,7 +8,7 @@ import { placeFormat } from './placeFormat';
 import type { NearBathing } from './sea/bathing';
 import { classOf } from './sea/places-text';
 import type { Quality } from './sea/places';
-import { HARDLY_ANY_M, portNow } from './tidePorts';
+import { coefficientOf, HARDLY_ANY_M, portNow } from './tidePorts';
 import { showsFrenchCoefficient, type TideCurve, type TideExtreme } from './tides';
 import type { PointWeather } from './types';
 import { compass } from './weather';
@@ -87,8 +87,9 @@ export function beachNotes(
 }
 
 /**
- * The next high and low waters of the beach at its own clock, and the coefficient nearest to now where it means something. Where the
- * sea hardly moves (its pill has the flag alone) it is said, without the hours.
+ * The next high and low waters of the beach at its own clock, and the coefficient of the first where it means something, when the
+ * list has it (`/data/tide-coefficients.json`: from the tide that falls now). Where the sea hardly moves (its pill has the flag
+ * alone) it is said, without the hours.
  */
 export function beachTide(
 	lang: Lang,
@@ -112,19 +113,14 @@ export function beachTide(
 	const zone = franceZone(at.lat, at.lon);
 	const word = (kind: 'high' | 'low') => tr(kind === 'high' ? 'towns.beach.high' : 'towns.beach.low');
 	const after = extremes.find((e) => e.t > next.t && e.kind !== next.kind);
-	const coefficient = showsFrenchCoefficient(at.lat, at.lon)
-		? coefficients.reduce<(typeof coefficients)[number] | null>(
-				(best, c) => (!best || Math.abs(c.t - now) < Math.abs(best.t - now) ? c : best),
-				null
-			)
-		: null;
+	const coefficient = showsFrenchCoefficient(at.lat, at.lon) ? coefficientOf(coefficients, next) : null;
 	return {
 		key: 'tide',
 		label: word(next.kind),
 		value: clock(lang, next.t, zone),
 		sub: [
 			tr(next.kind === 'high' ? 'towns.beach.rising' : 'towns.beach.falling'),
-			coefficient ? tr('towns.beach.coef', { c: coefficient.value }) : null
+			coefficient !== null ? tr('towns.beach.coef', { c: coefficient }) : null
 		]
 			.filter(Boolean)
 			.join(' · '),

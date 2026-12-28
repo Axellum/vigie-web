@@ -40,13 +40,16 @@ class PlaceMarksTest {
     val turns = PlaceMarks.tides(tides)!!.of[PlaceMarks.beachId(43.664, -1.444)]!!
     val credit =
       "The FES2022 Tide product, AVISO (https://doi.org/10.24400/527896/A01-2024.004) | Calibration: REFMAR, SHOM (https://refmar.shom.fr)"
-    fun at(hours: Double) = PlaceMarks.nextWaters(turns, start + (hours * 3600).toLong(), 85, credit)
+    // The high water of Brest an hour after that of the beach, and the next one.
+    val coefficients = listOf(TideCoefficient(start + 7 * 3600, 85.0), TideCoefficient(start + 19 * 3600 + 1800, 78.0))
+    fun at(hours: Double) = PlaceMarks.nextWaters(turns, start + (hours * 3600).toLong(), coefficients, credit)
     assertEquals(BeachTide(true, start + 6 * 3600, start + 730 * 60, 85, "FES2022 + REFMAR", credit), at(0.0))
     assertEquals("the high water of 6 h is past", BeachTide(false, null, start + 730 * 60, 85, "FES2022 + REFMAR", credit), at(6.5))
     assertNull("all past", at(13.0))
+    assertNull("not in the list: never that of the next tide", PlaceMarks.nextWaters(turns, start + 7 * 3600, coefficients.drop(1), credit)!!.coefficient)
     // Nice: its pill has the flag alone, its sheet no hour.
     val nice = PlaceMarks.tides(tides)!!.of[PlaceMarks.beachId(43.694, 7.26)]!!
-    assertEquals(BeachTide(null, null, null, null, "FES2022 + REFMAR", credit, hardly = true), PlaceMarks.nextWaters(nice, start + 3600, 85, credit))
+    assertEquals(BeachTide(null, null, null, null, "FES2022 + REFMAR", credit, hardly = true), PlaceMarks.nextWaters(nice, start + 3600, coefficients, credit))
     assertNull("a source the app does not know", TideSources.modelOf("$credit | GOT5.6"))
     assertNull(TideSources.modelOf(null))
   }

@@ -41,6 +41,38 @@ describe('/data/tides.json', () => {
 		expect(tides).toEqual(['/v1/tides 48.62 -2.03', '/v1/tides 48.64 -2.01']);
 	});
 
+	it('reads the coefficients at Brest from eighteen hours before the hour it is, for the tide that falls', async () => {
+		vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 17, 40) });
+		try {
+			let asked: URL | null = null;
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (input: string | URL) => {
+					asked = new URL(String(input));
+					return Response.json({
+						heights: [
+							{ time_utc: 1, height_m: 0 },
+							{ time_utc: 2, height_m: 1 }
+						],
+						coefficients_estimated: [{ brest_high_water_utc: 1798440900, value: 94 }]
+					});
+				})
+			);
+			const { GET } = await import('../../routes/data/tide-coefficients.json/+server');
+			const answer = await GET({} as Parameters<typeof GET>[0]);
+			expect(await answer.json()).toEqual({ coefficients: [{ t: 1798440900, value: 94 }], stale: false });
+			expect(Object.fromEntries(asked!.searchParams)).toEqual({
+				lat: '48.4',
+				lon: '-4.5',
+				start: '2026-12-27T23:00:00Z',
+				days: '2.75',
+				interval_minutes: '60'
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('rounds a position given, whoever gives it', async () => {
 		await get('?lat=48.62&lon=-2.03');
 		expect(tides).toEqual(['/v1/tides 48.6 -2.05']);
@@ -59,8 +91,6 @@ describe('/data/tides.json', () => {
 		const rounded = sources.filter(({ text }) => /\bgetTides\b/.test(text)).map(({ file }) => file);
 		expect(rounded.sort()).toEqual([
 			'routes/data/tides.json/+server.ts',
-			// The coefficient alone, worked out at one port for the whole coast.
-			'routes/sea/communes/[id]/+page.server.ts',
 			// The shared screen, at the place of a visitor.
 			'tvShared.ts',
 			// Where it is written.

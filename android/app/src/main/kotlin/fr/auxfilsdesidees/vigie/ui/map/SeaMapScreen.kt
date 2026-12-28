@@ -1411,7 +1411,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
   val beach = remember(place) { NearBeach(PlaceMarks.beachId(place.lat, place.lon), place.name, place.lat, place.lon, sea = true, distanceKm = 0.0) }
   val base = nearby.baseUrl
   val pointAsk = NearbyReader.beach(base, beach)
-  val tideAsk = NearbyReader.tide(base, beach).takeIf { turns != null && PlaceMarks.showsFrenchCoefficient(place.lat, place.lon) }
+  val tideAsk = NearbyReader.tide(base, beach, System.currentTimeMillis() / 1000).takeIf { turns != null && PlaceMarks.showsFrenchCoefficient(place.lat, place.lon) }
   val bathAsk = NearbyReader.bathing(base, beach).takeIf { NearbyParser.hasBathingSites(place.lat, place.lon) }
   LaunchedEffect(beach.id, tideAsk != null) {
     nearby.ask(pointAsk, 15 * 60L, VigieParser::point)
@@ -1421,11 +1421,10 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
   val read = reads[pointAsk.first]
   val now = rememberWallNowUtc()
   val point = read.of<PointNow>()?.let { NearbyBoard.beachNow(it, read?.readUtc ?: 0, now) } ?: return
-  // A coefficient is that of one tide: the copy of an earlier one is not told.
-  val coefficient = tideAsk?.let { reads[it.first] }?.takeIf { now - it.readUtc < NearbyBoard.BEACH_FRESH_S }.of<BeachTide>()?.coefficient
+  val coefficients = tideAsk?.let { reads[it.first] }?.takeIf { now - it.readUtc < NearbyBoard.BEACH_FRESH_S }.of<BeachTide>()?.coefficients.orEmpty()
   BeachPartView(
     point = point,
-    tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficient, marks.markCredits[TownKind.Beach]) },
+    tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
   )

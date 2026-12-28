@@ -23,28 +23,13 @@ function collectErrors(page: Page): string[] {
 	return errors;
 }
 
-/** The tide of a beach as `/data/tides.json` gives it: from the hour it is, so without the turn before now, unlike the turns of its
- *  pill (`/data/beach-tides.json`, e2e/mock-api.mjs). */
-function tideNow() {
+/** The coefficients as `/data/tide-coefficients.json` gives them, around the high water of the pill of the beach, four hours from now
+ *  (`/data/beach-tides.json`, e2e/mock-api.mjs): that of the last tide, of this one and of the next. */
+function coefficientsNow() {
 	const t = Math.floor(Date.now() / 1000);
 	return {
-		model: 'FES2022b',
-		prediction: { source: 'model', provider: null, stationId: null, stationName: null },
-		cell: null,
-		start: Math.floor(t / 3600) * 3600,
-		end: t + 24 * 3600,
-		heights: [],
-		extremes: [4, 10].map((h, i) => ({
-			t: t + h * 3600,
-			kind: i % 2 ? 'low' : 'high',
-			h: i % 2 ? -1.9 : 1.9,
-			range: 3.8
-		})),
-		now: null,
-		coefficients: [{ t: t + 4 * 3600, value: 78 }],
-		limits: null,
-		disclaimer: null,
-		attribution: null
+		coefficients: [-8.4, 4, 16.4].map((h, i) => ({ t: t + h * 3600, value: 71 + 7 * i })),
+		stale: false
 	};
 }
 
@@ -201,7 +186,7 @@ test('a beach has its pill from zoom 9, its card a button to the Sea page of the
 }, info) => {
 	const errors = collectErrors(page);
 	const asked = watchPlaces(page);
-	await page.route('**/data/tides.json*', (route) => route.fulfill({ json: tideNow() }));
+	await page.route('**/data/tide-coefficients.json', (route) => route.fulfill({ json: coefficientsNow() }));
 	await openHome(page);
 
 	// Close enough for the ski areas, not for the beaches: no pill of the beach.

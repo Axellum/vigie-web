@@ -19,6 +19,7 @@ import {
 	verdictDays,
 	verdictRuns
 } from './activities';
+import { BREST, PLACES } from './tideCoefficients.fixture';
 
 const fixture = (name: string) =>
 	JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'e2e', 'fixtures', name), 'utf-8'));
@@ -95,6 +96,28 @@ describe('the verdicts of a spot', () => {
 		expect(tide.extremes.length).toBeGreaterThan(0);
 		expect(tide.extremes.every((e) => first.hours.length > 0 && e.t > 0)).toBe(true);
 		expect(tideOfDay(null, first.key)).toEqual({ extremes: [], coefficients: [] });
+	});
+
+	it('gives the day the coefficients of the high waters it lists, whatever the older ones in the answer', () => {
+		const day = (name: string, first: number, back: number) => {
+			const tide = {
+				extremes: PLACES[name].turns
+					.filter((e) => e.t >= first - 6 * 3600)
+					.map((e) => ({ t: e.t, kind: e.kind, height: e.h })),
+				coefficients: BREST.filter((c) => c.t >= first - back * 3600)
+			} as NonNullable<typeof v.tide>;
+			const said = tideOfDay(tide, '2026-12-28');
+			return [said.extremes.filter((e) => e.kind === 'high').length, said.coefficients];
+		};
+		// At 15:00 in France: the high water of the morning is still listed, but not at 23:00.
+		const [afternoon, evening] = [1798466400, 1798495200];
+		for (const back of [6, 18]) {
+			expect(day('Hossegor', afternoon, back)).toEqual([1, [84]]);
+			expect(day('Saint-Malo', afternoon, back)).toEqual([2, back === 6 ? [84] : [94, 84]]);
+			expect(day('Hossegor', evening, back)).toEqual([1, [84]]);
+		}
+		expect(day('Dunkerque', afternoon, 18)).toEqual([1, [94]]);
+		expect(day('Dunkerque', evening, 18)).toEqual([0, []]);
 	});
 
 	it('joins consecutive hours of one verdict in a run, and cuts at a gap or a change', () => {

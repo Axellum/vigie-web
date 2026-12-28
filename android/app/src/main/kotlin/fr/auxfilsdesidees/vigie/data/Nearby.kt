@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sqrt
@@ -114,7 +115,7 @@ data class AvalancheBulletin(
 }
 
 /**
- * The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates, and
+ * The tide of a beach (`/v1/tides`): rising or not now, the next high and low waters, the coefficient Vigie estimates of the first, and
  * what the tide is computed from as the answer names it (`model`: « FES2022b », « FES2022b + REFMAR », « EOT20 »), null when
  * the answer does not say.
  */
@@ -128,6 +129,8 @@ data class BeachTide(
   val attribution: String? = null,
   /** Hardly any tide here ([TidePorts.HARDLY_ANY_M]): its hours mean little, and are not given. */
   val hardly: Boolean = false,
+  /** Those of the answer, from the tide that falls: [coefficient] is the one of the next water. */
+  val coefficients: List<TideCoefficient> = emptyList(),
 )
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
@@ -238,14 +241,21 @@ object NearbyParser {
     val root = Json.parseToJsonElement(text).obj()
     val now = root["now"].objOrNull() ?: return null
     val trend = now["trend"].str()
-    val coefficient = root["coefficients_estimated"].arr().firstOrNull()?.objOrNull()?.get("value").int()
+    val coefficients =
+      root["coefficients_estimated"].arr().mapNotNull { it.objOrNull() }.mapNotNull { k ->
+        TideCoefficient(k["brest_high_water_utc"].long() ?: return@mapNotNull null, k["value"].dbl() ?: return@mapNotNull null)
+      }
+    val nextHigh = now["next_high"].objOrNull()?.get("time_utc").long()
+    val nextLow = now["next_low"].objOrNull()?.get("time_utc").long()
+    val next = listOfNotNull(nextHigh?.let { TideExtreme(it, true, 0.0) }, nextLow?.let { TideExtreme(it, false, 0.0) }).minByOrNull { it.timeUtc }
     return BeachTide(
       rising = trend?.let { it == "rising" },
-      nextHigh = now["next_high"].objOrNull()?.get("time_utc").long(),
-      nextLow = now["next_low"].objOrNull()?.get("time_utc").long(),
-      coefficient = coefficient,
+      nextHigh = nextHigh,
+      nextLow = nextLow,
+      coefficient = next?.let { TidePorts.coefficientOf(coefficients, it) },
       model = root["model"].str()?.trim()?.takeIf { it.isNotEmpty() },
       attribution = root["attribution"].str()?.trim()?.takeIf { it.isNotEmpty() },
+      coefficients = coefficients,
     )
   }
 
@@ -448,7 +458,14 @@ class NearbyReader(
 
     fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${listed(b.lat, b.lon)}&compact=false&marine=true"
 
-    fun tide(baseUrl: String, b: NearBeach) = "tide_${id(b.id)}" to "$baseUrl/v1/tides?${listed(b.lat, b.lon)}&days=1&interval_minutes=60"
+    /**
+     * The tide of a beach over the day to come, asked from 18 hours before [nowS]: the answer has the coefficients of its window
+     * alone, and the water that falls may come from a high water of Brest fifteen hours and a half ago (Dunkerque).
+     */
+    fun tide(baseUrl: String, b: NearBeach, nowS: Long): Pair<String, String> {
+      val start = Instant.ofEpochSecond((nowS - Math.floorMod(nowS, 3600L)) - 18 * 3600)
+      return "tide_${id(b.id)}" to "$baseUrl/v1/tides?${listed(b.lat, b.lon)}&start=$start&days=1.75&interval_minutes=60"
+    }
 
     fun bathing(baseUrl: String, b: NearBeach) =
       "bathing_${id(b.id)}" to String.format(Locale.ROOT, "%s/v1/sea/places?type=bathing&near_lat=%.4f&near_lon=%.4f&radius_km=2&limit=20", baseUrl, b.lat, b.lon)

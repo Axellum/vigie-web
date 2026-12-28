@@ -210,6 +210,15 @@ object TidePorts {
   fun coefficientOf(list: List<TideCoefficient>, t: Long): Int? =
     list.filter { it.brestHighWaterUtc in t - HALF_DAY_S..t + BEFORE_BREST_S }.maxByOrNull { it.brestHighWaterUtc }?.value?.roundToInt()
 
+  /** How long the sea falls, on average, from a high water to the low water after it (seconds). */
+  private const val FALLS_S = 22_350L
+
+  /**
+   * The coefficient of the tide of a [turn], not of the high water nearest to now: a low water has that of the high water it falls
+   * from. Null when the list does not have it: never the one of another tide.
+   */
+  fun coefficientOf(list: List<TideCoefficient>, turn: TideExtreme): Int? = coefficientOf(list, if (turn.high) turn.timeUtc else turn.timeUtc - FALLS_S)
+
   /** 95 and over a great tide, 70 the mean of all tides, under 50 a small one. */
   fun force(coefficient: Int): TideForce =
     when {
