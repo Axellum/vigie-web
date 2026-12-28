@@ -1,5 +1,8 @@
 import { expect, test, type Page } from './test';
 
+// Weather still on its way when a test ends is not its business.
+test.afterEach(({ context }) => context.unrouteAll({ behavior: 'ignoreErrors' }));
+
 // "Shall I go or not?" on the home page: the beach of the place, and the first route saved in the account. The place is a beach of the
 // mock's list; the weather, the warnings and the route's weather are answered here, so that each answer is asked for by name.
 const DAY = Date.UTC(2027, 6, 14) / 1000;
