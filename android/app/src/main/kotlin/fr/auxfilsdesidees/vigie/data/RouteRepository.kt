@@ -295,6 +295,7 @@ class RouteRepository(
     internal fun parseWeatherResponse(body: String, profile: RouteProfile): RouteWeatherResponse {
       val root = parseObj(body) ?: throw RouteApiException(500, "invalid_json")
       val warnings = (root["warnings"] as? JsonArray).orEmpty().mapNotNull { parseWarning(it as? JsonObject) }
+      val hailSmallKgM2 = root.dbl("hailSmallKgM2") ?: RouteMath.HAIL_SMALL_KG_M2
       val samples =
         (root["samples"] as? JsonArray).orEmpty().mapIndexedNotNull { idx, e ->
           val o = e as? JsonObject ?: return@mapIndexedNotNull null
@@ -306,7 +307,7 @@ class RouteRepository(
           val wList = (o["warnings"] as? JsonArray).orEmpty().mapNotNull { parseWarning(it as? JsonObject) }
           val risk =
             o.str("risk")?.let(RouteRiskLevel::of)
-              ?: RouteMath.classifySampleRisk(profile, rainMmH, prob, gustKmh, hailKgM2, wList)
+              ?: RouteMath.classifySampleRisk(profile, rainMmH, prob, gustKmh, hailKgM2, wList, hailSmallKgM2)
           RouteWeatherSample(
             index = o.int("index") ?: idx,
             timeUtc = timeUtc,
@@ -391,6 +392,7 @@ class RouteRepository(
         rainSoonByCell = rainSeriesMap,
         gustHailSoonByCell = gustHailMap,
         hourlyByCell = hourlyMap,
+        hailSmallKgM2 = hailSmallKgM2,
       )
     }
 

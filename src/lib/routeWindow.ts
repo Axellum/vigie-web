@@ -1,10 +1,11 @@
 // Pure 30-minute departure window comparison engine (Lot C).
 // Zero extra API calls: evaluates exclusively from already-fetched in-memory series.
-import type { GustHailPlace } from './gustHail';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from './gustHail';
 import { maxLevel, rank } from './levels';
 import type { RainSoonPlace } from './rainSoon';
 import {
 	classifySampleRisk,
+	isHail,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -42,6 +43,8 @@ export interface RouteWindowInput {
 	profile: RouteProfile;
 	series: readonly RoutePointSeries[];
 	nowUtc?: number;
+	/** The "small hail" threshold the API gave with the series; Météo-France's when it is not known. */
+	hailSmallKgM2?: number;
 }
 
 export interface RouteWindowSlot {
@@ -112,8 +115,8 @@ function gustPenalty(gustKmh: number, profile: RouteProfile): number {
 	return 45.5 + (gustKmh - 65) * 3.5;
 }
 
-function hailPenalty(hailKgM2: number | null, profile: RouteProfile): number {
-	if (hailKgM2 === null || hailKgM2 <= 0) return 0;
+function hailPenalty(hailKgM2: number | null, profile: RouteProfile, hailSmallKgM2: number): number {
+	if (!isHail(hailKgM2, hailSmallKgM2)) return 0;
 	return profile === 'car' ? 100.0 + hailKgM2 * 5.0 : 200.0 + hailKgM2 * 10.0;
 }
 
@@ -144,7 +147,7 @@ function worstRisk(a: RouteRiskLevel, b: RouteRiskLevel): RouteRiskLevel {
  * - 15% anti-oscillation hysteresis relative to delta = 0.
  */
 export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult {
-	const { mode, baseDepartureUtc, profile, series, nowUtc } = input;
+	const { mode, baseDepartureUtc, profile, series, nowUtc, hailSmallKgM2 = HAIL_SMALL_KG_M2 } = input;
 	const rawDeltas = mode === 'soon' ? [...SOON_DELTAS] : [...AROUND_DELTAS];
 	const deltas =
 		mode === 'around' && nowUtc !== undefined
@@ -251,7 +254,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				totalPenalty += rainPenalty(rainMmH, precipProbPct, profile);
 				totalPenalty += gustPenalty(gustKmh, profile);
 			}
-			totalPenalty += hailPenalty(hailKgM2, profile);
+			totalPenalty += hailPenalty(hailKgM2, profile, hailSmallKgM2);
 			totalPenalty += warningPenalty(activeWarnings);
 
 			if (rainMmH !== null) {
@@ -260,7 +263,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			if (gustKmh !== null) {
 				peakGustKmh = peakGustKmh === null ? gustKmh : Math.max(peakGustKmh, gustKmh);
 			}
-			if (hailKgM2 !== null && hailKgM2 > 0) hasHail = true;
+			if (isHail(hailKgM2, hailSmallKgM2)) hasHail = true;
 
 			const sampleRisk = classifySampleRisk(
 				{
@@ -270,7 +273,8 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 					hailKgM2,
 					warnings: activeWarnings
 				},
-				profile
+				profile,
+				hailSmallKgM2
 			);
 			slotRisk = worstRisk(slotRisk, sampleRisk);
 		}

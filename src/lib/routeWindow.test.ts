@@ -84,6 +84,33 @@ describe('30-minute departure window engine', () => {
 		expect(result.avoidedHazard).toBe(false);
 	});
 
+	it('ignores a trace of hail and avoids hail from the "small hail" threshold', () => {
+		// The hail is in the first 15 minutes only: a departure from +5 min on is clear of it.
+		const evaluate = (hail: number, hailSmallKgM2?: number) =>
+			evaluateRouteWindow({
+				mode: 'soon',
+				baseDepartureUtc: T0,
+				profile: 'car',
+				hailSmallKgM2,
+				series: [
+					{
+						sampleIndex: 0,
+						offsetS: 0,
+						gustHailSoon: makeGustHail(T0 - 900, [20, 20, 20, 20], undefined, [hail, 0, 0, 0]),
+						hourly: makeHourly(T0, 3)
+					}
+				]
+			});
+		const trace = evaluate(7.9);
+		expect(trace.slots[0]).toMatchObject({ hasHail: false, risk: 'calm', score: 0 });
+		expect(trace.bestDeltaMin).toBe(0);
+		const small = evaluate(8);
+		expect(small.slots[0]).toMatchObject({ hasHail: true, risk: 'high', score: 140 });
+		expect(small.bestDeltaMin).toBe(5);
+		// The threshold the API gives comes first.
+		expect(evaluate(8, 10).slots[0]).toMatchObject({ hasHail: false, risk: 'calm', score: 0 });
+	});
+
 	it('allows rain to use 60m hourly while gusts/hail independently use 15m AROME-PI', () => {
 		// AROME-PI run lacks rain_mm (null), while gusts/hail are ok
 		const gustHailSoon = makeGustHail(T0 - 900, [25, 25, 25, 25, 25], [null, null, null, null, null]);

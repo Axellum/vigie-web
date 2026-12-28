@@ -1062,6 +1062,7 @@ class SeaMapViewModel(
             gustHailSoonByCell = weather.gustHailSoonByCell,
             hourlyByCell = weather.hourlyByCell,
             warnings = weather.warnings,
+            hailSmallKgM2 = weather.hailSmallKgM2,
           )
         } else {
           null

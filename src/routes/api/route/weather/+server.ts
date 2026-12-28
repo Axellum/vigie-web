@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { creditLines } from '#lib/credits.js';
 import { coveredInView, type Box } from '#lib/geo.js';
-import type { GustHailPlace } from '#lib/gustHail.js';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from '#lib/gustHail.js';
 import { warningsAt } from '#lib/near.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
@@ -211,6 +211,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		});
 	}
 
+	const hailSmallKgM2 = gustRes.hailSmallKgM2 ?? HAIL_SMALL_KG_M2;
 	const intersectedWarnings = new Map<string, WarningSummary>();
 	const weatherSamples: RouteWeatherSample[] = samples.map((s) => {
 		const t = departureUtc + s.offsetS;
@@ -284,7 +285,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				rainSource,
 				gustSource
 			},
-			profile
+			profile,
+			hailSmallKgM2
 		);
 
 		return {
@@ -333,6 +335,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				rainSoon: rainSoonByCell,
 				gustHailSoon: gustHailByCell
 			},
+			hailSmallKgM2,
 			attributions: creditLines(rawCredits),
 			disclaimer: ROUTE_DISCLAIMER,
 			paused: pointsRes.paused

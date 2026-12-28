@@ -266,6 +266,17 @@ describe('RouteFamily GeoJSON and window projection helpers', () => {
 		expect(shifted.segments[0].risk).toBe('calm');
 		expect(shifted.segments[1].risk).toBe('unknown');
 	});
+
+	it('counts the hail of a shifted departure from the threshold given with the weather', () => {
+		const plan = makePlan();
+		const weather = makeWeather();
+		weather.cellSeries.gustHailSoon['48.85,2.35'].hailKgM2 = [0, 8, 8, 8];
+		const riskWith = (hailSmallKgM2?: number) =>
+			projectRouteWeatherAt(plan.samples, { ...weather, hailSmallKgM2 }, T0 + 16 * 60, 'car').samples[0].risk;
+		expect(riskWith()).toBe('high');
+		expect(riskWith(8)).toBe('high');
+		expect(riskWith(8.1)).toBe('calm');
+	});
 });
 
 describe('RouteFamily actions and safety invariants', () => {
@@ -303,6 +314,28 @@ describe('RouteFamily actions and safety invariants', () => {
 		await vi.waitFor(() => expect(rf.planStatus).toBe('error'));
 		expect(rf.planError).toBe('bike_routing_unavailable');
 		expect(rf.plan).toBeNull();
+	});
+
+	it('counts the hail of the departure window from the threshold given with the weather', async () => {
+		const hailInWindow = async (hailSmallKgM2: number) => {
+			const weather = { ...makeWeather(0), hailSmallKgM2 };
+			// The steps cover every departure of the window, the first one included; without that, it falls back to the hours.
+			const steps = weather.cellSeries.gustHailSoon['48.85,2.35'];
+			steps.stepEndUtc = [T0, T0 + 900, T0 + 1800, T0 + 2700];
+			steps.hailKgM2 = [8, 8, 8, 8];
+			const rf = new RouteFamily((async (input: RequestInfo | URL) =>
+				Response.json(
+					String(input) === '/api/route/plan' ? makePlan() : weather
+				)) as unknown as typeof fetch);
+			rf.nowUtc = T0;
+			rf.setWaypoint(0, { lat: 48.85, lon: 2.35, label: 'Paris' });
+			rf.setWaypoint(1, { lat: 48.88, lon: 2.46, label: 'East' });
+			await rf.computeRoute();
+			expect(rf.windowResult?.slots.length).toBeGreaterThan(0);
+			return rf.windowResult?.slots.some((c) => c.hasHail);
+		};
+		expect(await hailInWindow(8)).toBe(true);
+		expect(await hailInWindow(9)).toBe(false);
 	});
 
 	it('says an area is not covered only when the server says so, never for a network that fails', async () => {
