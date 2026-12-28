@@ -691,8 +691,8 @@ object BoardArt {
       drawCircle(pal.green, 3f.px, Offset((x + 3).px, cy.px))
       tx += 11
     }
-    val left = x + room - tx + 0.5f // Half a dp: the room is often the width of these very words, through a few subtractions.
-    val said = v.warnings.shortIn { measure(it, size, Weight.Medium) <= left }
+    val left = x + room - tx
+    val said = v.warnings.shortIn { fit(it, left, size, Weight.Medium) == it }
     textMid(fit(said, left, size, Weight.Medium), tx, cy, pal.t3, size, Weight.Medium, Paint.Align.LEFT)
   }
 
@@ -976,7 +976,8 @@ object BoardArt {
 
   /** [s] cut to [max], an ellipsis at its end. */
   internal fun fit(s: String, max: Float, size: Float, weight: Weight): String {
-    if (measure(s, size, weight) <= max) return s
+    // A tenth of a dp more: the room is often the width of these very words, less a few additions and subtractions of floats.
+    if (measure(s, size, weight) <= max + 0.1f) return s
     var n = s.length - 1
     while (n > 1 && measure(s.take(n).trimEnd() + "…", size, weight) > max) n--
     return s.take(n).trimEnd() + "…"
