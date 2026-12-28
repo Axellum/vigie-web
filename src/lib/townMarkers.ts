@@ -64,6 +64,8 @@ export interface TownPill extends TownInView {
 /** The zoom from which the base map names each kind of place (its `label_city`, `label_town`, `label_village` layers). */
 const FROM_ZOOM: Record<string, number> = { city: 3, town: 5, village: 6.5 };
 const CLASS_ORDER: Record<string, number> = { city: 0, town: 1, village: 2 };
+/** The order the villages start at (`#read`). */
+const VILLAGES_FROM = 1e6 + CLASS_ORDER.village * 1e4;
 /**
  * The zoom from which a beach or a ski area gets a pill: a ski area from the zoom the base map names a town at, a beach from the one its
  * tiles bring the villages at, which come before it (the app's zoom too).
@@ -323,16 +325,17 @@ export class TownMarkers {
 	}
 
 	/**
-	 * What the flags of the view leave their room to: the towns that have a pill at this zoom, there or just beside it, and whether the
-	 * tiles have named them all (`sure`). A village without room for its pill yet does not keep a flag away: it waits for its own.
+	 * What the flags of the view leave their room to: the cities and the towns, and the villages that have a pill at this zoom, there or
+	 * just beside it, and whether the tiles have named them all (`sure`). A village without room for its pill yet does not keep a flag
+	 * away: it waits for its own. A town does, or a flag drawn from afar would keep its weather away until much closer.
 	 * `all`: the towns named so far, anywhere.
 	 */
 	towns(lang: Lang): { towns: Drawn[]; sure: boolean; all: { name: string; lat: number; lon: number }[] } {
 		const { towns } = this.#read(lang);
 		const drawn = new Set(this.#layout(towns.sort(byImportance), pillSize).map(({ town }) => town));
 		// Those already drawn, too: one may have the room of another that is left out.
-		if (this.map.getZoom() >= this.#told.zoom)
-			for (const t of towns) if (this.#told.ids.has(t.id)) drawn.add(t);
+		const closer = this.map.getZoom() >= this.#told.zoom;
+		for (const t of towns) if (t.order < VILLAGES_FROM || (closer && this.#told.ids.has(t.id))) drawn.add(t);
 		return {
 			towns: [...drawn].map(townRoom),
 			sure: this.#readView === this.#view(),

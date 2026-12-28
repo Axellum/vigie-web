@@ -87,7 +87,7 @@ describe('the beaches and ski areas given a pill', () => {
 });
 
 describe('the beaches among the towns, as the map comes closer', () => {
-	type Label = { name: string; lat: number; lon: number; from?: number };
+	type Label = { name: string; lat: number; lon: number; from?: number; kind?: string };
 	/** The beaches, thousandths of a degree north of the middle of the map: about as many pixels at zoom 9. */
 	const NORTH = [0, 4, 8, 60, 130];
 	/** A map over the coast of the Landes that is moved from one zoom to the next, with the towns its tiles name from their zoom. */
@@ -114,8 +114,8 @@ describe('the beaches among the towns, as the map comes closer', () => {
 			querySourceFeatures: () =>
 				labels
 					.filter((l) => (l.from ?? 0) <= Math.floor(state.zoom))
-					.map(({ name, lat, lon }) => ({
-						properties: { class: 'village', name },
+					.map(({ name, lat, lon, kind }) => ({
+						properties: { class: kind ?? 'village', name },
 						geometry: { type: 'Point', coordinates: [lon, lat] }
 					}))
 		};
@@ -195,6 +195,13 @@ describe('the beaches among the towns, as the map comes closer', () => {
 		expect(view.towns()).toMatchObject({ sure: true, towns: [{}], all: [{}, {}] });
 		view(15, true, []);
 		expect(view.towns().towns).toHaveLength(2);
+		// A town keeps its room from where it is named.
+		const town = mapOf([
+			{ name: 'Bourg', lat: 43.65, lon: -1.2, kind: 'town' },
+			{ name: 'Ville', lat: 43.652, lon: -1.2, kind: 'town' }
+		]);
+		town(9, true, []);
+		expect(town.towns().towns).toHaveLength(2);
 		// A new style has none of its tiles yet.
 		view.styleChanged();
 		expect(view.towns().sure).toBe(false);

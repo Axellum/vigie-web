@@ -67,8 +67,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **A beach has one look at every zoom, and stays once it is drawn.** It is drawn by one thing: its pill of the sea if it has one,
   else its flag while the catalogue of the beaches is on, else the pill of its weather. The map only adds beaches as it comes
   closer: one comes in where it has its room, beside the pills of the sea, the towns and the beaches already there, and it stays
-  whatever comes later (`src/lib/entryZoom.ts`). A town that comes with closer tiles waits for that room, and a beach that a town
-  keeps away does not hold the room of those beside it. The lists do not write a beach the same way: one is that of a pill of the sea
+  whatever comes later (`src/lib/entryZoom.ts`). A flag leaves their room to the cities and the towns the tiles name, and to the
+  villages that have a pill at this zoom. A village that comes with closer tiles waits for the room a flag has already, and a beach
+  that a town keeps away does not hold the room of those beside it. The lists do not write a beach the same way: one is that of a pill of the sea
   under the same name within 500 m, or at nearly the same point (`src/lib/sea/sameBeach.ts`). A beach the visitor keeps has its star
   and no flag.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
