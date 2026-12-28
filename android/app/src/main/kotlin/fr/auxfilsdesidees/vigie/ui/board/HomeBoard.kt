@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.DayRain as SeenRain
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -153,26 +154,6 @@ object HomeBoard {
   /** The night icon of a kind when [isDay] is false. */
   fun atNight(kind: String?, isDay: Boolean?): String? = if (isDay == false) NIGHT[kind] ?: kind else kind
 
-  private val WMO =
-    mapOf(
-      0 to "Ciel clair", 1 to "Peu nuageux", 2 to "Éclaircies", 3 to "Couvert", 45 to "Brouillard", 48 to "Brouillard givrant",
-      51 to "Bruine faible", 53 to "Bruine", 55 to "Bruine forte", 56 to "Bruine verglaçante", 57 to "Bruine verglaçante",
-      61 to "Pluie faible", 63 to "Pluie", 65 to "Forte pluie", 66 to "Pluie verglaçante", 67 to "Pluie verglaçante",
-      71 to "Neige faible", 73 to "Neige", 75 to "Forte neige", 77 to "Grains de neige", 80 to "Averses faibles", 81 to "Averses",
-      82 to "Fortes averses", 85 to "Averses de neige", 86 to "Fortes averses de neige", 95 to "Orage", 96 to "Orage avec grêle",
-      99 to "Orage avec grêle",
-    )
-
-  private val WMO_EN =
-    mapOf(
-      0 to "Clear sky", 1 to "Mainly clear", 2 to "Partly cloudy", 3 to "Overcast", 45 to "Fog", 48 to "Freezing fog",
-      51 to "Light drizzle", 53 to "Drizzle", 55 to "Dense drizzle", 56 to "Freezing drizzle", 57 to "Freezing drizzle",
-      61 to "Light rain", 63 to "Rain", 65 to "Heavy rain", 66 to "Freezing rain", 67 to "Freezing rain", 71 to "Light snow",
-      73 to "Snow", 75 to "Heavy snow", 77 to "Snow grains", 80 to "Light showers", 81 to "Showers", 82 to "Heavy showers",
-      85 to "Snow showers", 86 to "Heavy snow showers", 95 to "Thunderstorm", 96 to "Thunderstorm with hail",
-      99 to "Thunderstorm with hail",
-    )
-
   /** The share of sun of a weather code, when the hours give no cloud cover. */
   fun sunOfCode(code: Int?): Double =
     when {
@@ -214,14 +195,11 @@ object HomeBoard {
   /** The weather now: icon, temperature, its words, feeling, wind. */
   data class Now(val kind: String?, val temp: Double?, val label: String?, val feels: Double?, val humidity: Double?, val wind: Double?, val gust: Double?, val deg: Double?)
 
-  /** The words of a sky, by day or by night, over the page and in its line of the sky: one code never has two names on a page. */
-  fun sky(code: Int?, isDay: Boolean?): String? = if (isDay == false && code == 0) Lang.pick("Nuit claire", "Clear night") else code?.let { Lang.pick(WMO, WMO_EN)[it] }
-
   fun now(p: PointNow, now: Long): Now {
     // The hour under way at the place, half an hour away from ours in India.
     val first = p.hours.lastOrNull { it.timeUtc <= now && now < it.timeUtc + 3600 } ?: currentHours(p, now).firstOrNull()
     val isDay = first?.isDay ?: if (p.lat != null && p.lon != null) sunUp(p.lat, p.lon, now) else null
-    return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, sky(p.weatherCode, isDay), p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
+    return Now(atNight(wmoKind(p.weatherCode), isDay), p.tempC, Words.weatherAt(p.weatherCode, isDay), p.feelsLikeC, p.humidityPct, p.windKmh, p.gustKmh, p.windDeg)
   }
 
   /** A measure a little ahead of the phone's clock is kept; further ahead, the clock is wrong and its age is not known. */

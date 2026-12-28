@@ -211,7 +211,7 @@ object SeaScene {
     val code = (if (future) air?.weatherCode else w?.weatherCode ?: air?.weatherCode)
     val temp = if (future) air?.tempC else w?.tempC ?: air?.tempC
     val first = buildList {
-      code?.let { add(Span(Words.weather(it))) }
+      Words.weather(code)?.let { add(Span(it)) }
       temp?.let {
         if (isNotEmpty()) add(Span(" · "))
         add(Span(Units.deg(it), it))

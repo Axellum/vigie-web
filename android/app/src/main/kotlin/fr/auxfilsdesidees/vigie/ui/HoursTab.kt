@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -733,6 +734,27 @@ private fun DrawScope.drawSeaReading(g: FriseGeometry, spot: SpotHours?, offsetS
 // -------------------------------------------------------------------------------------------- the reading of an hour
 
 /**
+ * The first line of [Readout]: the hour, its weather, and at the end how far it is, left out where the weather needs its room: on a narrow
+ * screen or in a large text « Fortes averses d… » hid the snow to keep « dans 40 h ».
+ */
+@Composable
+private fun ReadoutLine(content: @Composable () -> Unit) =
+  Layout(content, Modifier.fillMaxWidth()) { m, c ->
+    val loose = c.copy(minWidth = 0, minHeight = 0)
+    val gap = 8.dp.roundToPx()
+    val title = m[0].measure(loose)
+    val room = c.maxWidth - title.width - gap
+    val far = m.getOrNull(2)?.takeIf { m[1].maxIntrinsicWidth(c.maxHeight) + gap + it.maxIntrinsicWidth(c.maxHeight) <= room }?.measure(loose)
+    val words = m[1].measure(loose.copy(maxWidth = (room - (far?.let { it.width + gap } ?: 0)).coerceAtLeast(0)))
+    val height = maxOf(title.height, words.height, far?.height ?: 0)
+    layout(c.maxWidth, height) {
+      title.placeRelative(0, (height - title.height) / 2)
+      words.placeRelative(title.width + gap, (height - words.height) / 2)
+      far?.placeRelative(c.maxWidth - far.width, (height - far.height) / 2)
+    }
+  }
+
+/**
  * The hour chosen, over the frise: its weather and its warnings ([SeaReadout] has its sea). Its height is the same at every hour of the day ([warningRows]:
  * the most warnings one of them has), or the frise under it would move away from the finger that slides on it. [far]: a day with no wind
  * nor chance of rain hour by hour, nor a feeling: no line is kept for them. [raining]: the rate the radar sees now, in the hour under way.
@@ -743,15 +765,14 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status
   val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc, offsetS)
   val said = HomeBoard.hourRain(wx?.rainMm, wx?.rainProbabilityPct, raining != null)
   Glass(modifier, padding = 14.dp) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    ReadoutLine {
       Text(Words.readoutTitle(h.timeUtc, offsetS), color = BoardPalette.current.accent, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
       Text(
-        if (wx == null) stringResource(R.string.readout_no_hour) else wx.weatherCode?.let { Words.weatherAt(it, !h.night) }.orEmpty(),
+        if (wx == null) stringResource(R.string.readout_no_hour) else Words.weatherAt(wx.weatherCode, !h.night).orEmpty(),
         color = VigieColors.Text2,
         style = MaterialTheme.typography.bodyMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = 8.dp).weight(1f),
       )
       if (fromNow < 48) Text(Words.fromNow(fromNow), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }

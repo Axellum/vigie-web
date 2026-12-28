@@ -184,7 +184,7 @@ object DetailsBoard {
             else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
             else it
           }
-        sky != null -> Words.weather(sky)
+        sky != null -> Words.weather(sky) ?: return null
         to < until && !ends -> return null
         likely != null -> likelyWords(p, now, until, likely, rainAfter)
         to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")

@@ -189,6 +189,8 @@ class WordsTest {
   fun `one sentence for the day`() {
     assertEquals("Éclaircies, de 8° à 12°, 4${nb}mm.", Words.daySentence(Day("2026-11-23", 2, 7.6, 12.4, 4.2)))
     assertEquals("Couvert, de 8° à 12°.", Words.daySentence(Day("2026-11-23", 3, 7.6, 12.4, 0.3)))
+    // A sky that is not known is left out, never a dash nor a guess.
+    for (code in listOf(null, 42)) assertEquals("De 8° à 12°, 4${nb}mm.", Words.daySentence(Day("2026-11-23", code, 7.6, 12.4, 4.2)))
   }
 
   @Test
@@ -239,6 +241,7 @@ class WordsTest {
     assertEquals("Neige, de 7° à 12°.", Words.wholeDay(day(), off, daily(30.0, mm = 0.3, snowCm = 2.0)))
     assertEquals("${Words.weather(66)}, de 7° à 12°.", Words.wholeDay(day(), off, daily(30.0, mm = 0.3, code = 66, snowCm = 0.1)))
     assertNull(Words.wholeDay(day(), off, daily(30.0, mm = 1.0, code = null)))
+    assertNull(Words.wholeDay(day(), off, daily(30.0, mm = 1.0, code = 60)))
     assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(98.0, mm = 0.4, code = 61)))
   }
 
@@ -287,7 +290,7 @@ class WordsTest {
     assertEquals("Vent du jour : 15${nb}km/h, rafales 62.", Words.dayWind(d, far = false, hours = day(gust = 2 to 62.0)))
     assertNull(Words.dayWind(d.copy(windMaxKmh = null), far = true))
     assertNull(Words.dayWind(null, far = true))
-    assertEquals("Lundi 23${nb}novembre, ${Words.weather(61).replaceFirstChar { it.lowercase() }}, de 7° à 12°", Words.dayCell(20_780L, d))
+    assertEquals("Lundi 23${nb}novembre, ${Words.weather(61)!!.replaceFirstChar { it.lowercase() }}, de 7° à 12°", Words.dayCell(20_780L, d))
     assertEquals("Lundi 23${nb}novembre", Words.dayCell(20_780L, null))
     assertEquals("Lundi · 14${nb}h, nuit claire, 9°", Words.hourCell(day()[14].copy(weatherCode = 0, isDay = false), midnight + 14 * 3600, off))
     assertEquals("Lundi · 14${nb}h", Words.hourCell(null, midnight + 14 * 3600, off))

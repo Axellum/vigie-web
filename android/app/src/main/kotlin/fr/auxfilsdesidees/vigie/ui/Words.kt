@@ -13,44 +13,29 @@ import kotlin.math.roundToInt
 object Words {
   private const val NBSP = ' '
 
-  fun weather(code: Int?): String =
-    if (Lang.en) when {
-      code == null -> "—"
-      code == 0 -> "Clear sky"
-      code == 1 -> "Mostly clear"
-      code == 2 -> "Partly cloudy"
-      code == 3 -> "Overcast"
-      code == 45 || code == 48 -> "Fog"
-      code in 51..55 -> "Drizzle"
-      code == 56 || code == 57 -> "Freezing drizzle"
-      code == 61 -> "Light rain"
-      code == 63 -> "Rain"
-      code == 65 -> "Heavy rain"
-      code == 66 || code == 67 -> "Freezing rain"
-      code in 71..77 || code == 85 || code == 86 -> "Snow"
-      code == 80 || code == 81 -> "Showers"
-      code == 82 -> "Heavy showers"
-      code >= 95 -> "Thunderstorm"
-      else -> "Cloudy"
-    } else when {
-      code == null -> "—"
-      code == 0 -> "Ciel clair"
-      code == 1 -> "Peu nuageux"
-      code == 2 -> "Éclaircies"
-      code == 3 -> "Couvert"
-      code == 45 || code == 48 -> "Brouillard"
-      code in 51..55 -> "Bruine"
-      code == 56 || code == 57 -> "Bruine verglaçante"
-      code == 61 -> "Pluie faible"
-      code == 63 -> "Pluie"
-      code == 65 -> "Forte pluie"
-      code == 66 || code == 67 -> "Pluie verglaçante"
-      code in 71..77 || code == 85 || code == 86 -> "Neige"
-      code == 80 || code == 81 -> "Averses"
-      code == 82 -> "Fortes averses"
-      code >= 95 -> "Orage"
-      else -> "Nuageux"
-    }
+  /** The words of the WMO weather codes, one table per language for the whole app: those of the Home Assistant card (`WMO`). */
+  private val WMO_FR =
+    mapOf(
+      0 to "Ciel clair", 1 to "Peu nuageux", 2 to "Éclaircies", 3 to "Couvert", 45 to "Brouillard", 48 to "Brouillard givrant",
+      51 to "Bruine faible", 53 to "Bruine", 55 to "Bruine forte", 56 to "Bruine verglaçante", 57 to "Bruine verglaçante",
+      61 to "Pluie faible", 63 to "Pluie", 65 to "Forte pluie", 66 to "Pluie verglaçante", 67 to "Pluie verglaçante",
+      71 to "Neige faible", 73 to "Neige", 75 to "Forte neige", 77 to "Grains de neige", 80 to "Averses faibles", 81 to "Averses",
+      82 to "Fortes averses", 85 to "Averses de neige", 86 to "Fortes averses de neige", 95 to "Orage", 96 to "Orage avec grêle",
+      99 to "Orage avec grêle",
+    )
+
+  private val WMO_EN =
+    mapOf(
+      0 to "Clear sky", 1 to "Mainly clear", 2 to "Partly cloudy", 3 to "Overcast", 45 to "Fog", 48 to "Freezing fog",
+      51 to "Light drizzle", 53 to "Drizzle", 55 to "Dense drizzle", 56 to "Freezing drizzle", 57 to "Freezing drizzle",
+      61 to "Light rain", 63 to "Rain", 65 to "Heavy rain", 66 to "Freezing rain", 67 to "Freezing rain", 71 to "Light snow",
+      73 to "Snow", 75 to "Heavy snow", 77 to "Snow grains", 80 to "Light showers", 81 to "Showers", 82 to "Heavy showers",
+      85 to "Snow showers", 86 to "Heavy snow showers", 95 to "Thunderstorm", 96 to "Thunderstorm with hail",
+      99 to "Thunderstorm with hail",
+    )
+
+  /** « Brouillard givrant »: the words of a weather code; null for a code that is not known or not in the table: nothing is guessed of it. */
+  fun weather(code: Int?): String? = Lang.pick(WMO_FR, WMO_EN)[code]
 
   private val DIRS = listOf("nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest")
   private val DIRS_EN = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
@@ -554,20 +539,18 @@ object Words {
 
   /**
    * « Nuit claire » for a clear night, as the Home Assistant card says it; otherwise the words of [weather]. [day] null
-   * (the API did not say) reads as day: « Ciel clair » is true at night too.
+   * (the API did not say) reads as day: « Ciel clair » is true at night too. Every page says a sky by this: one code never has two names.
    */
-  fun weatherAt(code: Int?, day: Boolean?): String = if (day == false && code == 0) Lang.pick("Nuit claire", "Clear night") else weather(code)
+  fun weatherAt(code: Int?, day: Boolean?): String? = if (day == false && code == 0) Lang.pick("Nuit claire", "Clear night") else weather(code)
 
   /** « il pleut », « il neige »: what the radar sees now, in an hour the forecast had dry. */
   fun rainsNow(code: Int?): String = if (code in SNOW_CODES) Lang.pick("il neige", "snowing") else Lang.pick("il pleut", "raining")
 
   /** « Éclaircies, de 8° à 13°, 4 mm. »: one day of `daily` (rain said from half a millimetre). */
   fun daySentence(d: fr.auxfilsdesidees.vigie.data.Day): String {
-    val rain = d.rainMm?.takeIf { it >= 0.5 }?.let { ", ${it.roundToInt()}${NBSP}mm" } ?: ""
-    return Lang.pick(
-      "${weather(d.code)}, de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}$rain.",
-      "${weather(d.code)}, from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}$rain.",
-    )
+    val rain = d.rainMm?.takeIf { it >= 0.5 }?.let { "${it.roundToInt()}${NBSP}mm" }
+    val range = Lang.pick("de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}", "from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}")
+    return listOfNotNull(weather(d.code), range, rain).joinToString(", ").replaceFirstChar { it.uppercase() } + "."
   }
 
   /**
@@ -586,12 +569,13 @@ object Words {
     val fallen = day?.takeIf { wet.isEmpty() && (DayRain.falls(it) || DayRain.kept(it)) }
     // Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
     val snows = fallen != null && (fallen.snowfallCm ?: 0.0) > 0 && (fallen.code ?: 0) < 51
-    if (fallen != null && !snows && fallen.code == null) return null
+    val named = weather(fallen?.code)
+    if (fallen != null && !snows && named == null) return null
     val sky =
       if (snows) Lang.pick("Neige", "Snow")
       else if (fallen != null) {
         val amount = fallen.rainMm?.takeIf { it >= 0.5 && fallen.code !in SNOW_CODES }
-        weather(fallen.code) + amount?.let { ", ${it.roundToInt()}${NBSP}mm" }.orEmpty()
+        named + amount?.let { ", ${it.roundToInt()}${NBSP}mm" }.orEmpty()
       } else if (wet.isEmpty() && chance != null && chance >= fr.auxfilsdesidees.vigie.ui.board.HomeBoard.LIKELY_PCT)
         Lang.pick("Chance de pluie ${chance.roundToInt()}$NBSP%", "Chance of rain ${chance.roundToInt()}%")
       else if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
@@ -653,13 +637,13 @@ object Words {
 
   /** What a screen reader says of an hour of a strip: « Mercredi · 14 h, pluie faible, 12° ». */
   fun hourCell(h: fr.auxfilsdesidees.vigie.data.HourWeather?, t: Long, offsetS: Int): String =
-    listOfNotNull(readoutTitle(t, offsetS), h?.weatherCode?.let { weatherAt(it, h.isDay).lowercaseFirst() }, h?.tempC?.let(::degrees)).joinToString(", ")
+    listOfNotNull(readoutTitle(t, offsetS), weatherAt(h?.weatherCode, h?.isDay)?.lowercaseFirst(), h?.tempC?.let(::degrees)).joinToString(", ")
 
   /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° », [low] and [high] being the two figures its cell shows. */
   fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?, low: Double? = d?.tminC, high: Double? = d?.tmaxC): String =
     listOfNotNull(
       dayTitle(day),
-      d?.code?.let { weather(it).lowercaseFirst() },
+      weather(d?.code)?.lowercaseFirst(),
       if (low != null && high != null) Lang.pick("de ${degrees(low)} à ${degrees(high)}", "from ${degrees(low)} to ${degrees(high)}") else null,
     ).joinToString(", ")
 
