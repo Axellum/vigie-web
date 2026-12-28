@@ -9,6 +9,7 @@ import { inSentence, plainColonOf } from './langRules';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
+import { coefficientOf } from './tidePorts';
 import { dateFormat } from './intl';
 
 export type Verdict = 'good' | 'possible' | 'poor';
@@ -368,15 +369,18 @@ export function verdictRuns(
 /** Height of the bar of a verdict in the strip, as a share of the cell: the shape says it without the colour. */
 export const BAR_HEIGHT: Record<Verdict, number> = { good: 100, possible: 66, poor: 33 };
 
-/** The high and low waters of a day (in the spots' time zone), and the estimated coefficient of its Brest high waters. */
+/** The high and low waters of a day (in the spots' time zone), and the estimated coefficient of each of its high waters. */
 export function tideOfDay(
 	tide: ActivitiesForecast['tide'],
 	key: string
 ): { extremes: TideExtreme[]; coefficients: number[] } {
 	if (!tide) return { extremes: [], coefficients: [] };
+	const extremes = tide.extremes.filter((e) => dayKey(e.t) === key);
 	return {
-		extremes: tide.extremes.filter((e) => dayKey(e.t) === key),
-		coefficients: tide.coefficients.filter((c) => dayKey(c.t) === key).map((c) => c.value)
+		extremes,
+		coefficients: extremes.flatMap((e) =>
+			e.kind === 'high' ? (coefficientOf(tide.coefficients, e) ?? []) : []
+		)
 	};
 }
 

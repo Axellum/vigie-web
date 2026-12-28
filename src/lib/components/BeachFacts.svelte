@@ -1,9 +1,8 @@
 <script lang="ts">
 	// What the card of a beach adds to the weather: its waves, its water, the UV index of the day, its next high and low waters over
 	// the drawing of its pill, and the class of the bathing site beside it (the Home Assistant card's sheet of a beach). The sea and
-	// the UV come with the weather of the card, the waters of the tide with the pill (`turns`); its coefficient and the bathing sites are
+	// the UV come with the weather of the card, the waters of the tide with the pill (`turns`); the coefficients and the bathing sites are
 	// asked here, each left out while it is not there.
-	import { untrack } from 'svelte';
 	import BeachTiles from '#lib/components/BeachTiles.svelte';
 	import { beachBathing, beachNotes, beachTide, beachWater } from '#lib/beachFacts.js';
 	import { fetchEarly } from '#lib/earlyFetch.js';
@@ -13,9 +12,9 @@
 	import { nearestBathing } from '#lib/sea/bathing.js';
 	import { placesText } from '#lib/sea/places-text.js';
 	import type { SeaPlaceList } from '#lib/sea/places.js';
-	import { nodeTideAt, spotSitesUrl } from '#lib/sea/spotRequests.js';
-	import { TideAt } from '#lib/tideAt.svelte.js';
-	import { showsFrenchCoefficient } from '#lib/tides.js';
+	import { spotSitesUrl } from '#lib/sea/spotRequests.js';
+	import { showsFrenchCoefficient, type TideCurve } from '#lib/tides.js';
+	import { COEFFICIENTS_URL } from '#lib/townCardRequests.js';
 	import type { PointWeather } from '#lib/types.js';
 
 	let {
@@ -34,12 +33,16 @@
 		turns?: BeachTurns | null;
 	} = $props();
 
-	const tide = new TideAt();
+	let coefficients = $state.raw<TideCurve['coefficients']>([]);
 	let sites = $state<SeaPlaceList | null>(null);
 	$effect(() => {
 		if (!turns || !showsFrenchCoefficient(lat, lon)) return;
-		const at = nodeTideAt({ lat, lon });
-		untrack(() => tide.follow(at));
+		let gone = false;
+		fetchEarly(COEFFICIENTS_URL)
+			.then((r) => (r.ok ? (r.json() as Promise<{ coefficients: TideCurve['coefficients'] }>) : null))
+			.then((read) => !gone && read && (coefficients = read.coefficients))
+			.catch(() => {});
+		return () => (gone = true);
 	});
 	$effect(() => {
 		const url = spotSitesUrl({ lat, lon });
@@ -54,7 +57,6 @@
 
 	const now = $derived(minuteClock.now);
 	const water = $derived(weather ? beachWater(lang, weather, now, turns !== null) : []);
-	const coefficients = $derived(turns ? (tide.value?.coefficients ?? []) : []);
 	const turn = $derived(beachTide(lang, turns?.extremes, coefficients, { lat, lon }, now));
 	const notes = $derived(beachNotes(lang, weather, water, turn));
 	const near = $derived(sites ? nearestBathing(sites.places, { lat, lon }) : null);

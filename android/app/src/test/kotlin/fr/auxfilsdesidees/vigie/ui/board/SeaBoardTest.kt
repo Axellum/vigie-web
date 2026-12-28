@@ -78,10 +78,64 @@ class SeaBoardTest {
     assertTrue(SeaBoard.head(b, "", at - 3_600, offset).line!!.endsWith(" · coef. 94 (estimé)"))
     // The low water of the night falls from the high water of 20 h.
     assertTrue(SeaBoard.head(b, "", at + 42_000, offset).line!!.endsWith(" · coef. 84 (estimé)"))
-    // The high water before a low one is no longer given (Saint-Malo): the next tide's, as before.
-    assertEquals("coef. 84 (estimé)", SeaBoard.coefficient(b.copy(coefficients = b.coefficients.drop(1)), turns[1]))
+    // The high water before a low one is no longer given: nothing, never the next tide's.
+    assertNull(SeaBoard.coefficient(b.copy(coefficients = b.coefficients.drop(1)), turns[1]))
     assertNull(SeaBoard.coefficient(b.copy(coefficients = emptyList()), turns[1]))
     assertNull(SeaBoard.coefficient(b, null))
+  }
+
+  /** The high waters of Brest on 28 and 29/12/2026 and their coefficients, as the API gave them. */
+  private val brest =
+    listOf(1_798_351_680L to 102.0, 1_798_396_620L to 93.0, 1_798_440_900L to 94.0, 1_798_485_780L to 84.0, 1_798_530_180L to 84.0).map { (t, c) -> TideCoefficient(t, c) }
+
+  /** The turns of the sea at four places then, each with the coefficient of its tide. */
+  private val places =
+    mapOf(
+      "Hossegor" to
+        listOf(Triple(1_798_394_940L, true, 93), Triple(1_798_416_060L, false, 93), Triple(1_798_439_220L, true, 94), Triple(1_798_461_420L, false, 94), Triple(1_798_484_400L, true, 84), Triple(1_798_505_460L, false, 84)),
+      "Saint-Malo" to
+        listOf(Triple(1_798_404_540L, true, 93), Triple(1_798_429_080L, false, 93), Triple(1_798_448_580L, true, 94), Triple(1_798_473_840L, false, 94), Triple(1_798_493_460L, true, 84), Triple(1_798_518_000L, false, 84)),
+      "Le Havre" to
+        listOf(Triple(1_798_398_720L, false, 102), Triple(1_798_420_740L, true, 93), Triple(1_798_443_180L, false, 93), Triple(1_798_459_560L, true, 94), Triple(1_798_487_940L, false, 94), Triple(1_798_509_960L, true, 84)),
+      "Dunkerque" to
+        listOf(Triple(1_798_405_680L, false, 102), Triple(1_798_425_180L, true, 93), Triple(1_798_450_320L, false, 93), Triple(1_798_470_060L, true, 94), Triple(1_798_494_720L, false, 94), Triple(1_798_514_400L, true, 84)),
+    )
+
+  @Test
+  fun `the head has the coefficient of its tide from Hossegor to Dunkerque, before and after each low water and over midnight`() {
+    val midnight = 1_798_498_800L // in France, between the two days
+    places.forEach { (name, turns) ->
+      val lows = turns.filter { !it.second }.map { it.first }
+      var left = 0
+      (lows.flatMap { listOf(it - 60, it + 60) } + listOf(midnight - 60, midnight + 60)).forEach { at ->
+        val next = turns.firstOrNull { it.first > at } ?: return@forEach
+        // The answer has the coefficients from 18 hours before its first hour; without vigie-api #631, from 6.
+        fun line(hoursBack: Int): String {
+          val from = at - at % 3600 - hoursBack * 3600L
+          return SeaBoard.head(beach.copy(extremes = turns.map { TideExtreme(it.first, it.second, 0.0) }, coefficients = brest.filter { it.brestHighWaterUtc >= from }), "", at, offset).line!!
+        }
+        assertTrue("$name $at ${line(18)}", line(18).endsWith(" · coef. ${next.third} (estimé)"))
+        assertTrue("$name $at ${line(6)}", line(6) == line(18) || "coef." !in line(6))
+        if ("coef." !in line(6)) left++
+      }
+      assertEquals(name, name != "Hossegor", left > 0)
+    }
+  }
+
+  @Test
+  fun `the ribbon writes each coefficient under the high water of its tide`() {
+    // At Dunkerque the high water comes eight hours after that of Brest, nearer the one before it.
+    val turns = places.getValue("Dunkerque")
+    val from = 1_798_416_000L
+    val b =
+      beach.copy(
+        hours = beach.hours.mapIndexed { i, h -> h.copy(timeUtc = from + i * 3600L) },
+        extremes = turns.map { TideExtreme(it.first, it.second, if (it.second) 2.5 else -2.5) },
+        coefficients = brest,
+      )
+    val words = SeaBoard.ribbon(b, from, offset, 380f)!!.words
+    val said = words.filter { it.text.startsWith("c.") }.sortedBy { it.x }.map { it.text }
+    assertEquals(listOf("c.93", "c.94", "c.84"), said)
   }
 
   @Test

@@ -508,6 +508,7 @@ const DATA: Record<string, Case> = {
 		params: async (v) => ({ id: await spotWithForecast(v) })
 	},
 	'surf.json': { url: () => '/data/surf.json' },
+	'tide-coefficients.json': { url: () => '/data/tide-coefficients.json' },
 	'tide-field.json': { url: () => '/data/tide-field.json' },
 	'tide-ports.json': { url: () => '/data/tide-ports.json' },
 	'tides.json': { url: () => '/data/tides.json?lat=48.649&lon=-2.026' },

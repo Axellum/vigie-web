@@ -83,12 +83,12 @@ internal object SeaBoard {
 
   /**
    * « coef. 84 (estimé) », of the tide of the [turn] said beside it, not of the high water nearest to now: just after a low water
-   * that is still the last one. The API drops a coefficient six hours after its high water: before a low water that comes later
-   * than that (the north of Brittany), the nearest one left is the next tide's.
+   * that is still the last one. Null when the answer does not have it: an API without vigie-api #631 drops a coefficient six
+   * hours after its high water, too early for a low water from Saint-Malo to Dunkerque.
    */
   fun coefficient(b: Beach, turn: TideExtreme?): String? =
     turn
-      ?.let { TidePorts.coefficientOf(b.coefficients, it.timeUtc) ?: TidePorts.coefficientAt(b.coefficients, it.timeUtc) }
+      ?.let { TidePorts.coefficientOf(b.coefficients, it) }
       ?.let { Lang.pick("coef. $it (estimé)", "coeff. $it (estimated)") }
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
@@ -729,11 +729,9 @@ internal object SeaBoard {
         }
         word(txt, ex0, ly, fs, "text", under)
       }
-      val highs = ex.filter { it.high }
-      b.coefficients.forEach { k ->
-        val near = highs.minByOrNull { abs(it.timeUtc - k.brestHighWaterUtc) } ?: return@forEach
-        if (abs(near.timeUtc - k.brestHighWaterUtc) > 5 * 3600) return@forEach
-        word("${Lang.pick("c.", "coef ")}${HomeBoard.fmt(k.value)}", x(near.timeUtc), y(near.heightM) + 16, fs, "rain", under)
+      ex.filter { it.high }.forEach { e ->
+        val k = TidePorts.coefficientOf(b.coefficients, e) ?: return@forEach
+        word("${Lang.pick("c.", "coef ")}$k", x(e.timeUtc), y(e.heightM) + 16, fs, "rain", under)
       }
       if (key.isNotEmpty()) words += RibbonWord(key, w - 3, keyY, "end", fs - 1, "orange", listOf(night, baine), true)
       rules += sTop

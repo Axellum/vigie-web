@@ -125,6 +125,11 @@ class NearbyTest {
     assertEquals(5000L, t.nextHigh)
     assertEquals(85, t.coefficient)
     assertNull(t.model) // an answer from before the field
+    // Dunkerque on 28/12/2026 at 17 h: the low water of 22 h 52 falls from a high water of Brest 14 h 57 before it (94), not 2 h 29 (84).
+    fun falling(coefficients: String) =
+      NearbyParser.tide("""{"now":{"trend":"falling","next_high":{"time_utc":1798514400},"next_low":{"time_utc":1798494720}},"coefficients_estimated":[$coefficients]}""")!!.coefficient
+    assertEquals(94, falling("""{"brest_high_water_utc":1798440900,"value":94},{"brest_high_water_utc":1798485780,"value":84}"""))
+    assertNull("not in the answer: nothing said", falling("""{"brest_high_water_utc":1798485780,"value":84}"""))
     assertEquals("FES2022b + REFMAR", NearbyParser.tide("""{"model":" FES2022b + REFMAR ","now":{"trend":"falling"}}""")!!.model)
     assertEquals("FES2022b", NearbyParser.tide("""{"model":"FES2022b","now":{"trend":"rising"}}""")!!.model)
     assertNull(NearbyParser.tide("""{"model":"","now":{"trend":"rising"}}""")!!.model)

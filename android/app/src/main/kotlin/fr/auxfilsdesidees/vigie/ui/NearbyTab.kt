@@ -117,7 +117,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         } else {
           val b = opened
           val ask = NearbyReader.beach(base, b)
-          val tideAsk = NearbyReader.tide(base, b)
+          val tideAsk = NearbyReader.tide(base, b, now)
           val bathAsk = NearbyReader.bathing(base, b)
           val hasTide = b.tellsSea && b.lat in 41.0..51.5 && b.lon in -5.5..9.8
           val bathing = NearbyParser.hasBathingSites(b.lat, b.lon)

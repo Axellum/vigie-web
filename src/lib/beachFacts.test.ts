@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { beachBathing, beachNotes, beachTide, beachWater } from './beachFacts';
 import { tideMark } from './placeMarks';
 import type { SeaPlace } from './sea/places';
+import { BREST, MIDNIGHT, PLACES } from './tideCoefficients.fixture';
 import type { TideExtreme } from './tides';
 import type { PointWeather } from './types';
 
@@ -70,7 +71,7 @@ describe('the sea of a beach in its card', () => {
 		expect(beachWater('fr', weather(sea, 1.2), NOW, false).map((f) => f.key)).toEqual(['uv']);
 	});
 
-	it('gives the next two waters at the clock of the beach, and the coefficient nearest to now', () => {
+	it('gives the next two waters at the clock of the beach, and the coefficient of the first', () => {
 		const tide = beachTide('fr', TURNS, COEFFICIENTS, CAPBRETON, NOW)!;
 		expect([tide.label, plain(tide.value), plain(tide.sub), plain(tide.after)]).toEqual([
 			'Pleine mer',
@@ -81,6 +82,10 @@ describe('the sea of a beach in its card', () => {
 		expect(tide.mark).toMatchObject({ rising: true, next: NOW + 3 * 3600 + 600 });
 		expect(plain(beachTide('en', TURNS, COEFFICIENTS, CAPBRETON, NOW + 4 * 3600)!.sub)).toBe(
 			'the tide is falling · coef. 78 (estimated)'
+		);
+		// Before the high water of the morning, the tide of the night was the nearest one.
+		expect(plain(beachTide('fr', TURNS, COEFFICIENTS, CAPBRETON, NOW - 2.9 * 3600)!.sub)).toBe(
+			'la mer monte · coef. 78 (estimé)'
 		);
 		// The Réunion, three hours later than mainland France in winter.
 		expect(plain(beachTide('fr', TURNS, [], { lat: -21.1, lon: 55.3 }, NOW)!.value)).toBe('16 h 10');
@@ -96,6 +101,31 @@ describe('the sea of a beach in its card', () => {
 		expect(beachTide('fr', undefined, COEFFICIENTS, CAPBRETON, NOW)).toBeNull();
 		expect(beachTide('fr', TURNS, [], CAPBRETON, NOW + 10 * 3600)).toBeNull();
 	});
+
+	it.each(Object.entries(PLACES))(
+		'has the coefficient of the tide it says at %s, before and after each low water and over midnight',
+		(_, place) => {
+			const sub = (now: number, list = BREST) => plain(beachTide('fr', place.turns, list, place, now)!.sub);
+			const lows = place.turns.filter((e) => e.kind === 'low');
+			expect(lows.length).toBeGreaterThan(1);
+			const moments = [...lows.flatMap((e) => [e.t - 60, e.t + 60]), MIDNIGHT - 60, MIDNIGHT + 60];
+			let left = 0;
+			for (const now of moments) {
+				const next = place.turns.find((e) => e.t > now);
+				if (!next) continue;
+				const way = next.kind === 'high' ? 'la mer monte' : 'la mer descend';
+				expect(sub(now)).toBe(`${way} · coef. ${next.coefficient} (estimé)`);
+				// A list that starts at the hour now, as the tide of a point asked without a start: the right one, or none.
+				const cut = sub(
+					now,
+					BREST.filter((c) => c.t >= now - (now % 3600))
+				);
+				expect([way, sub(now)]).toContain(cut);
+				if (cut === way) left++;
+			}
+			expect(left).toBeGreaterThan(0);
+		}
+	);
 
 	it('says that there is hardly any tide where its pill has the flag alone, never its hours', () => {
 		const flat = TURNS.map((e) => ({ ...e, h: e.h / 20 }));

@@ -1,0 +1,1 @@
+- Android: before a low water, the Sea page, its tile on the home page and the card of a beach have the coefficient of the tide that falls, and none when it is not known; on the ribbon of the tide, each coefficient is under the high water of its own tide, at Dunkerque too.

@@ -14,11 +14,10 @@ import {
 	getBeachTides,
 	getSeaCommune,
 	getSeaShores,
-	getTides,
+	getTideCoefficients,
 	getTownsNow
 } from '#lib/server/vigie.js';
 import { within } from '#lib/server/within.js';
-import { COEFFICIENT_PORT } from '#lib/tidePorts.js';
 import { showsFrenchCoefficient } from '#lib/tides.js';
 import type { PageServerLoad } from './$types';
 
@@ -60,8 +59,7 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 		open || unknown ? within(settled(getBeachTides()), WAIT_MS) : null,
 		open ? within(settled(getActivitiesOverview(null)), WAIT_MS) : null,
 		(open || unknown) && showsFrenchCoefficient(commune.lat, commune.lon)
-			? // The coefficient is worked out at one port for the whole coast: one reading for every commune.
-				within(settled(getTides(COEFFICIENT_PORT.lat, COEFFICIENT_PORT.lon)), WAIT_MS)
+			? within(settled(getTideCoefficients()), WAIT_MS)
 			: null,
 		unknown ? within(settled(getSeaShores()), WAIT_MS) : null
 	]);
@@ -96,7 +94,7 @@ export const load: PageServerLoad = async ({ params, setHeaders, url }) => {
 		/** The verdicts shown come from the last data of a provider that did not answer the API. */
 		surfStale: beaches.some((b) => b.surf) && !!overview?.value.stale,
 		sea: seaPoint(beaches)?.id ?? null,
-		coefficients: (brest?.value.coefficients ?? []).filter((c) => Math.abs(c.t - at) < 48 * HOUR_S),
+		coefficients: (brest?.value ?? []).filter((c) => Math.abs(c.t - at) < 48 * HOUR_S),
 		credits: {
 			places: attribution,
 			weather: now?.answer.usable ? now.answer.attribution : null,

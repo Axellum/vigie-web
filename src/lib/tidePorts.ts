@@ -194,6 +194,24 @@ export function coefficientAt(list: readonly { t: number; value: number }[], t: 
 	return best && Math.abs(best.t - t) < 86_400 ? best.value : null;
 }
 
+/** How long the sea falls, on average, from a high water to the low water after it (seconds). */
+const FALLS_S = 22_350;
+/**
+ * The coefficient of a high or low water: that of its own tide, not of the high water nearest to now, which just after a low water is
+ * still the last one. A low water has that of the high water it falls from, and a high water that of the high water of Brest it comes
+ * from, up to half a day before it in the east of the Channel (eight hours at Dunkerque), an hour and a half after it at most in the
+ * south. Null when the list does not have it: never the one of another tide.
+ */
+export function coefficientOf(
+	list: readonly { t: number; value: number }[],
+	turn: { t: number; kind: 'high' | 'low' }
+): number | null {
+	const high = turn.kind === 'low' ? turn.t - FALLS_S : turn.t;
+	let own: { t: number; value: number } | null = null;
+	for (const c of list) if (c.t >= high - 43_200 && c.t <= high + 5_400 && (!own || c.t > own.t)) own = c;
+	return own?.value ?? null;
+}
+
 export type TideForce = 'great' | 'strong' | 'modest' | 'small';
 /** The usual words for a coefficient: 95 and over a great tide, 70 the mean of all tides, under 50 a small one. */
 export function tideForce(coefficient: number): TideForce {
