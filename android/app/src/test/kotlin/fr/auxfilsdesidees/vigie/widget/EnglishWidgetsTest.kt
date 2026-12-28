@@ -86,6 +86,7 @@ class EnglishWidgetsTest {
     val noSourceEn = WidgetModel.warnings(sampleSnapshot(vigilances = Vigilances(false, false, emptyList(), null)), now)
     assertEquals("No official warnings here", noSourceEn.title)
     assertEquals("No warnings here", noSourceEn.short)
+    assertEquals("Not covered", noSourceEn.shortIn { false })
     val unreadEn = WidgetModel.warnings(sampleSnapshot(vigilances = null), now)
     assertEquals("Warnings unread", unreadEn.title)
     assertEquals("Warnings unread", unreadEn.short)
