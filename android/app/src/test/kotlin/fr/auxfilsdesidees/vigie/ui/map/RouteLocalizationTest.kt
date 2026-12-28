@@ -94,6 +94,10 @@ class RouteLocalizationTest {
     assertEquals("Data unavailable", RouteFormat.withSource("Data unavailable", "none"))
     assertEquals("1.2${nb}mm/h", RouteFormat.withSource(RouteFormat.rainRate(1.2), null))
     assertEquals("Data unavailable", RouteFormat.withSource("Data unavailable", " "))
+    LangRes.french()
+    assertEquals("−3 à 12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
+    assertEquals("1,2${nb}mm/h (prévision horaire)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "hourly"))
+    LangRes.english()
     // the strings of the stop take the value only: the parenthesis is the code's, there when the source is known
     assertEquals("Rain: %1\$s", readKey("values-en", "route_stop_rain"))
     assertEquals("Gusts: %1\$s", readKey("values-en", "route_stop_gust"))

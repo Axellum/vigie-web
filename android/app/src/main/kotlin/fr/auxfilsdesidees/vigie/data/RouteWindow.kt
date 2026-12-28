@@ -149,8 +149,10 @@ object RouteWindow {
           val (rainMmH, rainSource) =
             when (sampleRainRes[idx]) {
               CriterionResolution.MIN_5 -> {
-                val r = lookupRain5m(rainSoonByCell[sample.cell001], t)
-                r to if (r != null) "piaf" else "none"
+                val series = rainSoonByCell[sample.cell001]
+                val r = lookupRain5m(series, t)
+                // As the site (`lookupRainSoonMmH`).
+                r to if (r == null) "none" else if (series?.source == "meteofrance_radar_nowcast") "antilles_radar" else "piaf"
               }
               CriterionResolution.MIN_15 -> {
                 val r = lookupGustHail15m(gustHailSoonByCell[sample.cell005], t)?.rainMm?.let { it * 4.0 }

@@ -337,6 +337,7 @@ class RouteRepository(
             startUtc = o.long("startUtc") ?: o.long("start_utc"),
             intervalMinutes = o.int("intervalMinutes") ?: o.int("interval_minutes") ?: 5,
             rate5mMmH = rates.orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull },
+            source = o.str("source"),
           )
       }
 

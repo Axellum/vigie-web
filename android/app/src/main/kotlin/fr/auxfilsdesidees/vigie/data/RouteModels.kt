@@ -162,6 +162,8 @@ data class RouteRainSeries(
   val startUtc: Long?,
   val intervalMinutes: Int,
   val rate5mMmH: List<Double?>,
+  /** The API's name of the source (`meteofrance_piaf`, `meteofrance_radar_nowcast` in the French Antilles). */
+  val source: String? = null,
 )
 
 /** Cached 15-min AROME-PI gust/hail/rain series per `0.05°` cell. */

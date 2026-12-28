@@ -162,6 +162,27 @@ class RouteWindowTest {
       )
     assertEquals(30, bigGain.bestDeltaMin)
 
+    // The rain of the hour is Météo-France's PIAF, or the radar carried forward in the French Antilles.
+    fun rainSource(source: String?) =
+      RouteWindow.evaluate(
+          samples = listOf(s0),
+          profile = RouteProfile.BIKE,
+          baseDepartureUtc = baseDep,
+          nowUtc = baseDep,
+          mode = RouteWindowMode.SOON,
+          rainSoonByCell = mapOf(s0.cell001 to rain5m.copy(source = source)),
+          gustHailSoonByCell = mapOf(s0.cell005 to gh15m),
+          hourlyByCell = emptyMap(),
+        )
+        .slots
+        .first()
+        .sampleWeathers
+        .single()
+        .rainSource
+    assertEquals("antilles_radar", rainSource("meteofrance_radar_nowcast"))
+    assertEquals("piaf", rainSource("meteofrance_piaf"))
+    assertEquals("piaf", rainSource(null))
+
     // France precipProbPct == null vs outside FR < 30% low rain moderation
     val francePenalty = RouteWindow.samplePenalty(RouteProfile.BIKE, 0.25, null, 15.0, null, emptyList())
     val outsidePenalty = RouteWindow.samplePenalty(RouteProfile.BIKE, 0.25, 20.0, 15.0, null, emptyList())
