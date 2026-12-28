@@ -83,11 +83,21 @@ class RouteLocalizationTest {
   @Test
   fun `temperatures and the sources of a stop keep to the app's spacing and hide an unknown source`() {
     assertEquals("12${nb}°C", RouteFormat.temp(12.4))
-    assertEquals("−3..12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
-    assertEquals("1.2${nb}mm/h (arome)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "arome"))
+    assertEquals("−3 to 12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
+    assertEquals("12${nb}°C", RouteFormat.tempRange(11.6, 12.4))
+    // the name of the source, never its code
+    assertEquals("1.2${nb}mm/h (PIAF)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "piaf"))
+    assertEquals("1.2${nb}mm/h (radar)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "antilles_radar"))
+    assertEquals("1.2${nb}mm/h (AROME-PI)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "arome_pi"))
+    assertEquals("1.2${nb}mm/h (hourly forecast)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "hourly"))
     // no source given: the value alone, never « (none) »
+    assertEquals("Data unavailable", RouteFormat.withSource("Data unavailable", "none"))
     assertEquals("1.2${nb}mm/h", RouteFormat.withSource(RouteFormat.rainRate(1.2), null))
     assertEquals("Data unavailable", RouteFormat.withSource("Data unavailable", " "))
+    LangRes.french()
+    assertEquals("−3 à 12${nb}°C", RouteFormat.tempRange(-2.6, 11.5))
+    assertEquals("1,2${nb}mm/h (prévision horaire)", RouteFormat.withSource(RouteFormat.rainRate(1.2), "hourly"))
+    LangRes.english()
     // the strings of the stop take the value only: the parenthesis is the code's, there when the source is known
     assertEquals("Rain: %1\$s", readKey("values-en", "route_stop_rain"))
     assertEquals("Gusts: %1\$s", readKey("values-en", "route_stop_gust"))

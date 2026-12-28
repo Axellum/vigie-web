@@ -50,11 +50,24 @@ internal object RouteFormat {
   /** A temperature, « 12 °C », the space before the unit unbreakable. */
   fun temp(c: Double): String = "${HomeBoard.fmt(Units.temp.of(c))}$NBSP${Units.tempUnit()}"
 
-  /** The temperatures along a route, « 3..12 °C ». */
-  fun tempRange(min: Double, max: Double): String = "${HomeBoard.fmt(Units.temp.of(min))}..${HomeBoard.fmt(Units.temp.of(max))}$NBSP${Units.tempUnit()}"
+  /** The temperatures along a route, « 3 à 12 °C »; one number where they round to the same. */
+  fun tempRange(min: Double, max: Double): String {
+    val (low, high) = listOf(min, max).map { HomeBoard.fmt(Units.temp.of(it)) }
+    return if (low == high) temp(max) else "$low ${Lang.pick("à", "to")} $high$NBSP${Units.tempUnit()}"
+  }
 
-  /** A value of a stop and where it comes from, « 1,2 mm/h (arome) »; the value alone when its source is not given. */
-  fun withSource(value: String, source: String?): String = if (source.isNullOrBlank()) value else "$value ($source)"
+  /** A value of a stop and where it comes from, « 1,2 mm/h (AROME-PI) »; the value alone when its source is not given. */
+  fun withSource(value: String, source: String?): String = sourceName(source)?.let { "$value ($it)" } ?: value
+
+  /** The name of a source by the code of the server or of the app (`RouteRainSource` of the site); null for « none » and one not known. */
+  private fun sourceName(source: String?): String? =
+    when (source) {
+      "piaf" -> "PIAF"
+      "antilles_radar" -> "radar"
+      "arome_pi" -> "AROME-PI"
+      "hourly" -> Lang.pick("prévision horaire", "hourly forecast")
+      else -> null
+    }
 
   /** The word of a [RouteProfile], the one its chip in the route screen shows (« Rando », « Hike »); never its [RouteProfile.wire]. */
   fun profileRes(profile: RouteProfile): Int =

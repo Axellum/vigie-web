@@ -323,6 +323,7 @@ class RouteRepositoryTest {
 
       assertNotNull(weather.rainSoonByCell["48.8,2.3"])
       assertEquals(listOf(0.6, 1.2, 1.8), weather.rainSoonByCell["48.8,2.3"]!!.rate5mMmH)
+      assertEquals("meteofrance_piaf", weather.rainSoonByCell["48.8,2.3"]!!.source)
       assertNotNull(weather.gustHailSoonByCell["48.8,2.3"])
       assertEquals(listOf(32.0), weather.gustHailSoonByCell["48.8,2.3"]!!.gustKmh)
       assertEquals(1_800_021_600L, weather.gustHailSoonByCell["48.8,2.3"]!!.hailUnreadUntilUtc)
