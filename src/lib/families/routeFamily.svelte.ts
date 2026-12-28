@@ -89,6 +89,8 @@ export interface RouteWeatherResponse {
 		rainSoon: Record<string, RainSoonPlace>;
 		gustHailSoon: Record<string, GustHailPlace>;
 	};
+	/** From how much the hail diagnostic counts as hail, as the API gives it (Météo-France's "small hail"). */
+	hailSmallKgM2?: number;
 	attributions: string[];
 	disclaimer: string;
 	paused: boolean;
@@ -231,7 +233,8 @@ export function projectRouteWeatherAt(
 				rainSource,
 				gustSource
 			},
-			profile
+			profile,
+			weather.hailSmallKgM2
 		);
 
 		return {
@@ -514,6 +517,7 @@ export class RouteFamily {
 			baseDepartureUtc: this.departureUtc,
 			profile: this.profile,
 			nowUtc: this.nowUtc,
+			hailSmallKgM2: w.hailSmallKgM2,
 			series: p.samples.map((s) => ({
 				sampleIndex: s.index,
 				offsetS: s.offsetS,

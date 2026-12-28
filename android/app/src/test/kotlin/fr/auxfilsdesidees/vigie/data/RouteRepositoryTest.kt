@@ -298,6 +298,7 @@ class RouteRepositoryTest {
               }
             }
           },
+          "hailSmallKgM2": 9,
           "attributions": ["Météo-France", "Open-Meteo"],
           "disclaimer": "Calculated by Vigie — does not replace official warnings."
         }
@@ -311,6 +312,7 @@ class RouteRepositoryTest {
       assertEquals(1, weather.samples.size)
       assertEquals(1_800_000_000L, weather.samples[0].timeUtc)
       assertEquals("Météo-France · Open-Meteo", weather.attribution)
+      assertEquals(9.0, weather.hailSmallKgM2, 1e-6)
       assertEquals(1, weather.warnings.size)
       assertEquals("meteofrance", weather.warnings[0].issuer)
       assertEquals(1_799_999_000L, weather.warnings[0].onsetUtc)

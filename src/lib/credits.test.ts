@@ -204,6 +204,12 @@ describe('coverage', () => {
 		const ca = warningsFromApi('CA', fixture('warnings-CA')).data.coverage[0];
 		expect(ca.status).toBe('unavailable');
 		expect(coverageCount('fr', ca)).toBeNull();
+		// Nor has one whose last answer is too old, or that the page read hours ago: « 0 vigilance en cours » would be a guess.
+		const quiet = { ...vigicrues, warningsInFeed: 0 };
+		expect(coverageCount('fr', quiet)).toBe('0 vigilance en cours');
+		expect(coverageCount('fr', quiet, 4 * 3600)).toBeNull();
+		expect(coverageCount('fr', { ...quiet, status: 'stale', fetchedAgeS: 600 })).toBe('0 vigilance en cours');
+		expect(coverageCount('fr', { ...quiet, status: 'stale', fetchedAgeS: 4 * 3600 })).toBeNull();
 		for (const c of [vigicrues, us, ca])
 			expect(coverageCount('fr', c) ?? '').not.toMatch(/river_radius_km|[A-Z]{3,} codes/);
 	});

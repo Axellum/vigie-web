@@ -5,7 +5,6 @@
 //
 // The hour taken off beside a rain (`EDGE_H`) and the strict rule of the wait (`WAIT_*`) come from a replay of past days, on the rain
 // alone. The gusts and the warnings were replayed after, their thresholds unchanged; the storms could not be judged (no measurement).
-import { HAIL_SMALL_KG_M2 } from './gustHail';
 import { rank } from './levels';
 import { PROFILE_GUST_THRESHOLDS, type RouteProfile } from './route';
 import type { RouteWindowResult } from './routeWindow';
@@ -158,14 +157,11 @@ export function tripAnswer(
 	if (!warningsRead) return { kind: 'unknown', what: 'warnings' };
 	if (now.incomplete || now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
 	if (now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
-	// Météo-France's threshold of small hail, as the alerts: the model gives a trace of it in many a plain shower.
-	if ((now.peakHailKgM2 ?? 0) >= HAIL_SMALL_KG_M2) return { kind: 'no', why: 'hail' };
+	if (now.hasHail) return { kind: 'no', why: 'hail' };
 	if (now.peakGustKmh >= PROFILE_GUST_THRESHOLDS[profile].high) return { kind: 'no', why: 'gusts' };
 	if (now.peakRainMmH < ROAD_DRY_BELOW) return { kind: 'dry' };
 	// Only the steps of 5 minutes can tell a departure from the next one.
-	// A trace of hail weighs more than the rain in the score: the departures cannot be told apart by their rain.
-	const hailTrace = result.slots.some((s) => s.hasHail);
-	if (!hailTrace && now.peakRainMmH >= WAIT_FROM && result.rainResolution === '5m') {
+	if (now.peakRainMmH >= WAIT_FROM && result.rainResolution === '5m') {
 		const s = result.slots;
 		const left = (i: number) => (s[i] && !s[i].incomplete ? s[i].score / now.score : Infinity);
 		// As replayed: the best departure alone is looked at, with the ones beside it.

@@ -55,24 +55,9 @@ const renderedLayerFeatures = (page: Page, layer: string) =>
 		return [...seen.values()];
 	}, layer);
 
-async function clickRenderedFeature(
-	page: Page,
-	layer: string,
-	id: string,
-	lon: number,
-	lat: number
-): Promise<void> {
-	await expect
-		.poll(
-			async () => {
-				const list = await renderedLayerFeatures(page, layer);
-				return list.some((f) => f.props.id === id);
-			},
-			{ timeout: 15_000 }
-		)
-		.toBe(true);
-
-	const pt = await page.evaluate(
+/** A whole pixel of the map where a pin answers and that nothing covers, from the corner of the map; null while there is none. */
+const freePoint = (page: Page, layer: string, id: string, lon: number, lat: number) =>
+	page.evaluate(
 		({ layerName, targetId, lo, la }) => {
 			const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
 			const canvas = m.getCanvas();
@@ -94,30 +79,34 @@ async function clickRenderedFeature(
 				// it (the edge of a pin's box can fall between the two).
 				const cx = Math.round(rect.left + base.x + dx);
 				const cy = Math.round(rect.top + base.y + dy);
-				const lx = cx - rect.left;
-				const ly = cy - rect.top;
-				const hits = m.queryRenderedFeatures([lx, ly], { layers: [layerName] });
-				if (!hits.some((h) => h.properties?.id === targetId)) continue;
-				const topEl = document.elementFromPoint(cx, cy);
-				if (topEl === canvas) return { cx, cy };
-			}
-			// Fallback: query in a small box around the projected center.
-			const hits = m.queryRenderedFeatures(
-				[
-					[base.x - 24, base.y - 24],
-					[base.x + 24, base.y + 24]
-				],
-				{ layers: [layerName] }
-			);
-			if (hits.some((h) => h.properties?.id === targetId)) {
-				return { cx: rect.left + base.x, cy: rect.top + base.y };
+				const x = cx - rect.left;
+				const y = cy - rect.top;
+				const hits = m.queryRenderedFeatures([x, y], { layers: [layerName] });
+				if (hits.some((h) => h.properties?.id === targetId) && document.elementFromPoint(cx, cy) === canvas)
+					return { x, y };
 			}
 			return null;
 		},
 		{ layerName: layer, targetId: id, lo: lon, la: lat }
 	);
-	expect(pt, `clickable point for ${layer}:${id}`).not.toBeNull();
-	await page.mouse.click(pt!.cx, pt!.cy);
+
+/**
+ * Clicks a pin of the map. After a move the pills of the weather come answer by answer, and one may stand on the pin for a
+ * moment: the click is made on the map itself, which Playwright refuses to do while something covers the point, and the point is
+ * then looked for again. A click that reached the map is not made again: the card has to open.
+ */
+async function clickRenderedFeature(
+	page: Page,
+	layer: string,
+	id: string,
+	lon: number,
+	lat: number
+): Promise<void> {
+	await expect(async () => {
+		const position = await freePoint(page, layer, id, lon, lat);
+		expect(position, `clickable point for ${layer}:${id}`).not.toBeNull();
+		await page.locator('canvas.maplibregl-canvas').click({ position: position!, timeout: 3_000 });
+	}).toPass({ timeout: 15_000 });
 }
 
 test('beach flags catalog layer: zoom hint, proxy fetch, decluttering, BeachCard, and separation from surf spots', async ({

@@ -183,7 +183,7 @@ interface Batch {
 }
 
 export class WarningsFeed {
-	readonly #fetch: (input: string) => Promise<Response>;
+	readonly #fetch: (input: string, init?: RequestInit) => Promise<Response>;
 	readonly #now: () => number;
 	/** The last good reading of each country. */
 	readonly #kept = new Map<string, WarningsReading>();
@@ -192,9 +192,12 @@ export class WarningsFeed {
 	/** The countries waiting to leave in the next request, and who waits for them. */
 	#queue = new Map<string, (reading: WarningsReading | null) => void>();
 	#scheduled = false;
+	/** One of the countries waiting is read again. */
+	#again = false;
 
 	constructor(
-		fetcher: (input: string) => Promise<Response> = (input) => globalThis.fetch(input),
+		fetcher: (input: string, init?: RequestInit) => Promise<Response> = (input, init) =>
+			globalThis.fetch(input, init),
 		now: () => number = Date.now
 	) {
 		this.#fetch = fetcher;
@@ -204,9 +207,11 @@ export class WarningsFeed {
 	/**
 	 * The warnings of a country, read at most `maxAgeMs` ago by this browser: the reading kept when it is that recent, the one in
 	 * flight when there is one, else a request that leaves, as soon as this turn of the page is over, with the other countries
-	 * asked for in it. Null when the country could not be read or has no source: the caller keeps what it had.
+	 * asked for in it. Null when the country could not be read or has no source: the caller keeps what it had. `again`: for a page
+	 * that reads again what it shows, asked of the network: the service worker would give the copy of the reading before, still good
+	 * by its own rule for five minutes, and the page would always be one reading late, and say it old.
 	 */
-	read(cc: string, maxAgeMs: number): Promise<WarningsReading | null> {
+	read(cc: string, maxAgeMs: number, again = false): Promise<WarningsReading | null> {
 		const kept = this.#kept.get(cc);
 		if (kept && !kept.stale) {
 			const age = this.#now() - kept.fetchedAt;
@@ -214,9 +219,14 @@ export class WarningsFeed {
 			if (age >= 0 && age < maxAgeMs) return Promise.resolve(kept);
 		}
 		const pending = this.#pending.get(cc);
-		if (pending) return pending;
+		if (pending) {
+			// Still waiting to be asked: one who reads it again makes it a request to the network for both.
+			if (again && this.#queue.has(cc)) this.#again = true;
+			return pending;
+		}
 		const promise = new Promise<WarningsReading | null>((resolve) => this.#queue.set(cc, resolve));
 		this.#pending.set(cc, promise);
+		this.#again ||= again;
 		if (!this.#scheduled) {
 			this.#scheduled = true;
 			queueMicrotask(() => this.#flush());
@@ -228,11 +238,13 @@ export class WarningsFeed {
 		const queue = this.#queue;
 		this.#queue = new Map();
 		this.#scheduled = false;
+		const init: RequestInit | undefined = this.#again ? { cache: 'no-cache' } : undefined;
+		this.#again = false;
 		const codes = [...queue.keys()];
 		let batch: Batch | null = null;
 		let copyAge = 0;
 		try {
-			const response = await this.#fetch(warningsUrl(codes));
+			const response = await this.#fetch(warningsUrl(codes), init);
 			copyAge = copyAgeMs(response.headers, this.#now());
 			// Without a network the service worker gives its last copy, of any age: dated by when it was kept (`keptWarnings`).
 			if (response.ok) batch = (await response.json()) as Batch;

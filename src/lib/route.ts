@@ -2,7 +2,7 @@
 // No network calls, no wall clock, no fabricated values: missing weather remains null / 'unknown'.
 import { distanceKm, snapToGrid } from './near';
 import type { RainSoonPlace } from './rainSoon';
-import type { GustHailPlace } from './gustHail';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from './gustHail';
 import type { HourlyWeatherPoint, WarningSummary } from './types';
 
 export type RouteProfile = 'car' | 'bike' | 'foot';
@@ -647,6 +647,17 @@ export function lookupHourlyStep<
 }
 
 /**
+ * Whether a hail diagnostic counts as hail on a route: from Météo-France's "small hail" threshold, as the alerts of a place.
+ * The model gives a trace of it (over 0) in many a plain shower.
+ */
+export function isHail(
+	hailKgM2: number | null,
+	hailSmallKgM2: number = HAIL_SMALL_KG_M2
+): hailKgM2 is number {
+	return hailKgM2 !== null && hailKgM2 >= hailSmallKgM2;
+}
+
+/**
  * Classifies one sample's weather risk according to profile thresholds.
  * Missing rain or gust data never coerces to `'calm'` (returns `'unknown'` unless a known hazard triggers `moderate`/`high`).
  */
@@ -660,13 +671,14 @@ export function classifySampleRisk(
 		rainSource?: RouteRainSource;
 		gustSource?: RouteGustSource;
 	},
-	profile: RouteProfile
+	profile: RouteProfile,
+	hailSmallKgM2: number = HAIL_SMALL_KG_M2
 ): RouteRiskLevel {
 	const thresholds = PROFILE_GUST_THRESHOLDS[profile];
 	const hasRedOrOrange = sample.warnings.some((w) => w.level === 'RED' || w.level === 'ORANGE');
 	if (
 		(sample.rainMmH !== null && sample.rainMmH >= 4.0) ||
-		(sample.hailKgM2 !== null && sample.hailKgM2 > 0) ||
+		isHail(sample.hailKgM2, hailSmallKgM2) ||
 		(sample.gustKmh !== null && sample.gustKmh >= thresholds.high) ||
 		hasRedOrOrange
 	) {

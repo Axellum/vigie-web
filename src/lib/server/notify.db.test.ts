@@ -2361,6 +2361,19 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		]);
 	});
 
+	it('of the history leads to the next bulletin while it lasts, and to nothing else once over', async () => {
+		const userId = await seed();
+		await sql`update users set quiet_hours = false`;
+		await run(paris(12), [{ ...until(6, 'a'), url: '/warning/fr/a?thread=1' }]);
+		for (const [end, url] of [
+			['1 hour', '/warning/fr/a?thread=1'],
+			['-1 hour', '/warning/fr/a']
+		]) {
+			await sql`update zone_alerts set matched_at = now(), ends_at = now() + ${end}::interval`;
+			expect((await listZoneAlerts(sql, userId)).map((r) => r.url)).toEqual([url]);
+		}
+	});
+
 	it('of a source that names two dangers alike is told for each', async () => {
 		await seed();
 		await sql`update users set quiet_hours = false`;

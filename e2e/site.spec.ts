@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
@@ -1485,6 +1486,16 @@ test('a warning and an alert are not indexed, and an ended warning answers 410 a
 	expect((await page.goto('/warning/fr/ended-warning'))?.status()).toBe(410);
 	await expect(page.locator('h1')).toHaveText("Cette alerte n'est plus en cours");
 	await expect(page.locator('.page a[href="/country/fr"]')).toHaveText('France');
+});
+
+test('the address of a notification opens the bulletin that replaced the one it told', async ({ page }) => {
+	const mark = createHash('sha256').update('w:FR:vigicrues:GA32|GA32').digest('hex').slice(0, 16);
+	const gone = '/warning/fr/19102026_16%3AGA32~GA32';
+	expect((await page.goto(gone))?.status()).toBe(410);
+	expect((await page.goto(`${gone}?thread=${mark}`))?.status()).toBe(200);
+	const river = fr.features.find((f: Json) => f.id === 'vigicrues:GA32').properties;
+	await expect(page.locator('.intro')).toContainText(river.area.description);
+	await expect(page.locator('.layout article')).toBeVisible();
 });
 
 test('the map page has a heading, its own description and a WebSite for search engines', async ({ page }) => {

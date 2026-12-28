@@ -150,7 +150,6 @@ describe('tripAnswer', () => {
 			peakRainMmH: r,
 			peakGustKmh: 20,
 			hasHail: false,
-			peakHailKgM2: 0,
 			maxWarningLevel: null,
 			risk: 'calm' as const,
 			...more
@@ -174,10 +173,7 @@ describe('tripAnswer', () => {
 	});
 	it('puts a warning first, and says no for hail or violent gusts', () => {
 		expect(say(result([0, 0, 0, 0, 0, 0, 0]), [warning('ORANGE')], false).kind).toBe('warning');
-		const hail = (kg: number) => ({ hasHail: true, peakHailKgM2: kg });
-		expect(say(result([0, 0], hail(8)))).toEqual({ kind: 'no', why: 'hail' });
-		expect(say(result([0, 0], hail(0.1)))).toEqual({ kind: 'dry' });
-		expect(say(result([4, 4, 3, 1, 0, 0, 0], hail(0.1)))).toEqual({ kind: 'wet' });
+		expect(say(result([0, 0], { hasHail: true }))).toEqual({ kind: 'no', why: 'hail' });
 		expect(say(result([0, 0], { peakGustKmh: 130 }))).toEqual({ kind: 'no', why: 'gusts' });
 	});
 });
