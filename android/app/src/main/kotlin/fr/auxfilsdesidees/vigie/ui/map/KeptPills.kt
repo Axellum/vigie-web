@@ -39,8 +39,15 @@ internal object KeptPills {
   private val COMMA = Regex(",\\s")
 
   /** Lowercase, without accents, apostrophes and dashes made plain, as the site (`fold` of `places.ts`): « Le Grand Bornand » is « Le Grand-Bornand ». */
-  private fun fold(s: String) =
+  fun fold(s: String) =
     Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT).replace(APOSTROPHES, "'").replace(DASHES, " ").replace(SPACES, " ").trim()
+
+  /** Whether two names are of one place, as the site (`sameName` of `places.ts`): the same, or one that begins or ends the other (« Hossegor », « Soorts-Hossegor »). */
+  fun sameName(a: String, b: String): Boolean {
+    val (x, y) = fold(a) to fold(b)
+    if (x.isEmpty() || y.isEmpty()) return false
+    return x == y || x.startsWith("$y ") || x.endsWith(" $y") || y.startsWith("$x ") || y.endsWith(" $x")
+  }
 
   /**
    * The name of a followed place on the map, as the site's (`pillName`). One followed on the site and taken from the account has its
@@ -123,12 +130,12 @@ internal object KeptPills {
   /**
    * The followed places drawn by a label, their name and a star: all of them while the layer of the towns is off or the map is far out,
    * and one whose weather is not read. One without room beside the pill of another has neither, until the map comes closer: over that
-   * pill, it would hide its weather.
+   * pill, it would hide its weather. [freed]: those that have their room all the same, a beach of the sea having taken that pill's stead.
    */
-  fun labelled(followed: List<FollowedPlace>, s: TownWeatherModel.State): List<FollowedPlace> {
+  fun labelled(followed: List<FollowedPlace>, s: TownWeatherModel.State, freed: Set<String> = emptySet()): List<FollowedPlace> {
     val pills = if (s.on && s.near) s.towns.filter { it.kept != null }.associateBy { it.kept } else emptyMap()
     return followed
-      .filter { f -> pills.isEmpty() || pills[f.key]?.let { s.readingOf(it) == null } == true }
+      .filter { f -> pills.isEmpty() || f.key in freed || pills[f.key]?.let { s.readingOf(it) == null } == true }
       .map { f -> f.copy(place = f.place.copy(name = pillName(f.place.name))) }
   }
 }

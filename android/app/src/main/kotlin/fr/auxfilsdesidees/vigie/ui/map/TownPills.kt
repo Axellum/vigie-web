@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.PathParser
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.PlaceMark
 import fr.auxfilsdesidees.vigie.data.SnowMark
 import fr.auxfilsdesidees.vigie.data.TideMark
@@ -79,11 +80,16 @@ internal object TownPicker {
   /** The IGN's importance of a town (1 the largest), read from its `txt_typo`, and the zoom its plan names it from. */
   private val IGN_LEVEL = Regex("""(?:commune |TYPO_A_|BAT_COMMUNE[_-]?)(\d)""")
   private val IGN_FROM = mapOf(1 to 3.0, 2 to 4.0, 3 to 5.0, 4 to 7.0, 5 to 9.0, 6 to 7.0, 7 to 7.0)
+  /** The least of the IGN's levels that is a city's: its plan names them from the zooms of a country. */
+  private const val IGN_CITY = 2
   private val SPACES = Regex("\\s+")
   private val HYPHEN_BREAK = Regex("-\\s+")
 
-  /** A town of the tiles: the name the pill writes, the name of the tiles (its id), its point, its order and the zoom the base map names it from. */
-  data class Candidate(val name: String, val raw: String, val lat: Double, val lon: Double, val order: Double, val from: Double)
+  /**
+   * A town of the tiles: the name the pill writes, the name of the tiles (its id), its point, its order, the zoom the base map names it
+   * from, and whether it is a [city], whose weather comes before the beaches of the sea.
+   */
+  data class Candidate(val name: String, val raw: String, val lat: Double, val lon: Double, val order: Double, val from: Double, val city: Boolean = false)
 
   /**
    * The town of a place of the tiles ([prop] reads its properties); null for a country, a region, a hamlet, or a town the base map
@@ -102,14 +108,14 @@ internal object TownPicker {
         if (Lang.en) text("name:en") ?: text("name_en") ?: text("name:latin") ?: raw
         else text("name:fr") ?: text("name:latin") ?: raw
       val order = (if (num("capital") == 2.0) 0 else 1) * 1e6 + CLASS_ORDER.getValue(cls) * 1e4 + (num("rank") ?: 99.0) * 10
-      return Candidate(name, raw, lat, lon, order, from)
+      return Candidate(name, raw, lat, lon, order, from, city = cls == "city")
     }
     val typo = text("txt_typo") ?: return null
     val level = IGN_LEVEL.find(typo)?.groupValues?.get(1)?.toIntOrNull() ?: return null
     val from = IGN_FROM[level] ?: return null
     if (zoom < from) return null
     val name = text("texte") ?: return null
-    return Candidate(name, name, lat, lon, 1e6 + level * 1e4 + (if (typo.contains("capitale")) 0 else 5000), from)
+    return Candidate(name, name, lat, lon, 1e6 + level * 1e4 + (if (typo.contains("capitale")) 0 else 5000), from, city = level <= IGN_CITY)
   }
 
   /** The width of the band at the head of a pill, dp, as on the site: the flag and the way of the sea, the flag alone, the peaks. */
@@ -241,6 +247,8 @@ internal object TownPillArt {
   private const val NAME = 13f
   /** How far the star of a followed place stands out of its pill, dp. */
   private const val STAR_OUT = 6f
+  /** How much farther from the end of the pill the sign of a verdict is under a star, dp. */
+  private const val STAR_GAP = 5f
 
   /** How far under the point the picture's bottom is, dp: the site's offset, and the margin. */
   const val OFFSET = TownPicker.POINT_FROM_BOTTOM + MARGIN
@@ -336,12 +344,129 @@ internal object TownPillArt {
     return bitmap
   }
 
+  /** Where the water stands on the band for the third of the range the tide is in: the middle of that third. */
+  private val THIRD = mapOf("low" to 1.0 / 6, "mid" to 1.0 / 2, "high" to 5.0 / 6)
+  private val SIGNS by lazy {
+    mapOf(
+      "good" to PathParser.createPathFromPathData("M4.2 8.4l2.6 2.7 5-5.8"),
+      "possible" to PathParser.createPathFromPathData("M3.8 9.2c1.5-2.4 2.9-2.4 4.2-1.2s2.7 1.2 4.2-1.2"),
+      "poor" to PathParser.createPathFromPathData("M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6"),
+    )
+  }
+  /** The side of the sign of a verdict, and the height of the line that says how many beaches a pill stands for, dp. */
+  private const val SIGN = 17f
+  private const val COUNT = 12f
+
+  private fun toneOf(verdict: String?): Int? =
+    when (verdict) {
+      "good" -> P.green.toArgb()
+      "possible" -> P.yellow.toArgb()
+      "poor" -> P.red.toArgb()
+      else -> null
+    }
+
+  private fun tideOf(pin: MapPin): TideMark? = THIRD[pin.stage]?.let { full -> pin.tide?.let { TideMark(full, it == "rising", 0) } }
+
+  private fun figures(d: Float) = paint(13.5f * d, Typeface.DEFAULT_BOLD, INK)
+
+  private fun names(d: Float) = paint(11.5f * d, medium, INK)
+
+  private fun counts(d: Float) = paint(10.5f * d, medium, P.t2.toArgb())
+
+  private fun shortName(name: String, p: TextPaint, d: Float) = TextUtils.ellipsize(name, p, 140 * d, TextUtils.TruncateAt.END).toString()
+
+  /** The width of the pill of a beach of the sea, dp: its band, the way of the swell, the figures, the way of the wind, the sign. */
+  private fun spotWidth(pin: MapPin, d: Float): Float {
+    var w = 3f + TownPicker.bandWidth(TownKind.Beach, tideOf(pin) != null) + 5
+    if (pin.swellFrom != null) w += 11 + 2
+    pin.text?.let { w += figures(d).measureText(it) / d }
+    if (pin.windFrom != null) w += 3 + 11
+    return w + if (toneOf(pin.verdict) != null) (if (pin.text != null) 5 else 0) + SIGN + 5 else 6f
+  }
+
+  /** The room of the pill of a beach of the sea with its name, dp, or that of the followed place it is the pill of too, and its star. */
+  fun spotRoom(pill: SpotPill, density: Float): PillRoom {
+    val names = names(density)
+    val out = if (pill.mine) STAR_OUT else 0f
+    val name = listOfNotNull(pill.name, pill.followed?.let { KeptPills.pillName(it.place.label) }).maxOf { names.measureText(shortName(it, names, density)) }
+    val widest = max(spotWidth(pill.pin, density) + (if (pill.mine) STAR_GAP else 0f) + 2 * out, name / density)
+    return PillRoom(widest + 2 * MARGIN, MARGIN + PILL + 1 + NAME - TownPicker.POINT_FROM_BOTTOM + out, OFFSET + if (pill.count != null) COUNT else 0f)
+  }
+
+  /** The room of the pill of a town [width] dp wide, and that of a followed place. */
+  fun townRoom(width: Float, kept: Boolean) = PillRoom(width, MARGIN + PILL + 1 + NAME - TownPicker.POINT_FROM_BOTTOM + if (kept) STAR_OUT else 0f, OFFSET)
+
+  /** How far under the point the bottom of the picture of a pill that says how many beaches it stands for is, dp. */
+  const val COUNTED_OFFSET = OFFSET + COUNT
+
+  /**
+   * The pill of a beach of the sea, as the site's (`spotPillHtml`): the band of a beach, the sea as high on the sand as the tide is, the
+   * figures of the hour for the activity chosen, the sign of the verdict in its colour, the name under it, and under the name how many
+   * beaches it stands for ([count], in words).
+   */
+  fun spot(shown: SpotShown, count: String?, density: Float, densityDpi: Int): Bitmap {
+    val d = density
+    val pin = shown.pill.pin
+    val names = names(d)
+    val name = shortName(shown.name, names, d)
+    val nameW = names.measureText(name)
+    val m = MARGIN * d
+    val out = if (shown.star) STAR_OUT * d else 0f
+    // The star leaves the sign its own corner.
+    val gap = if (shown.star) STAR_GAP else 0f
+    val pillW = (spotWidth(pin, d) + gap) * d
+    val height = ceil((PILL + 1 + NAME + if (count != null) COUNT else 0f) * d + 2 * m + out).toInt()
+    val bitmap = blank(max(pillW + 2 * out, nameW) + 2 * m, height, densityDpi)
+    val canvas = Canvas(bitmap)
+    canvas.translate(0f, out)
+    val left = (bitmap.width - pillW) / 2
+    val pill = RectF(left + d / 2, m + d / 2, left + pillW - d / 2, m + PILL * d - d / 2)
+    val radius = PILL * d / 2
+    val cy = m + PILL * d / 2
+    val tide = tideOf(pin)
+    val tone = toneOf(pin.verdict)
+    canvas.drawRoundRect(pill, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FILL; setShadowLayer(1.5f * d, 0f, d, SHADOW) })
+    val bandW = TownPicker.bandWidth(TownKind.Beach, tide != null)
+    band(canvas, TownKind.Beach, PlaceMark(tide = tide), pill, radius, bandW, cy, d)
+    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone ?: P.t3.toArgb(); style = Paint.Style.STROKE; strokeWidth = (if (tone != null) 1.5f else 1f) * d }
+    if (tone == null) edge.pathEffect = DashPathEffect(floatArrayOf(3 * d, 2 * d), 0f)
+    canvas.drawRoundRect(pill, radius, radius, edge)
+    var x = left + (3f + bandW + 5) * d
+    pin.swellFrom?.let {
+      glyph(canvas, ARROW, 16f, 16f, x, cy, d, P.rain.toArgb(), it + 180f)
+      x += (11 + 2) * d
+    }
+    pin.text?.let { x = write(canvas, it, figures(d), x, cy) }
+    pin.windFrom?.let { glyph(canvas, ARROW, 16f, 16f, x + 3 * d, cy, d, INK, it + 180f) }
+    if (tone != null) sign(canvas, pin.verdict, left + pillW - (5 + gap + SIGN / 2) * d, cy, d)
+    name(canvas, name, nameW, names, bitmap.width, d)
+    if (count != null) {
+      val small = counts(d)
+      name(canvas, count, small.measureText(count), small, bitmap.width, d, down = NAME / 2 + COUNT / 2)
+    }
+    if (shown.star) Marks.badge(canvas, pill.right - 2.5f * d, pill.top + 1.5f * d, 9.5f * d, d)
+    return bitmap
+  }
+
+  /** The sign of a [verdict] in its colour, its middle at ([cx], [cy]): by its shape as well as by its colour; false when there is none. */
+  fun sign(canvas: Canvas, verdict: String?, cx: Float, cy: Float, d: Float): Boolean {
+    val tone = toneOf(verdict) ?: return false
+    val k = SIGN / 16f * d
+    canvas.drawCircle(cx, cy, SIGN / 2 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone })
+    canvas.save()
+    canvas.translate(cx - 8 * k, cy - 8 * k)
+    canvas.scale(k, k)
+    canvas.drawPath(SIGNS.getValue(verdict!!), line(SURFACE, 2.2f))
+    canvas.restore()
+    return true
+  }
+
   private fun blank(width: Float, height: Int, densityDpi: Int): Bitmap =
     Bitmap.createBitmap(ceil(width).toInt(), height, Bitmap.Config.ARGB_8888).apply { density = densityDpi }
 
-  /** The [name] under the pill, in the middle of the picture, haloed to read on any background. */
-  private fun name(canvas: Canvas, name: String, nameW: Float, paint: TextPaint, width: Int, d: Float) {
-    val y = (MARGIN + PILL + 1) * d + NAME * d / 2 - (paint.ascent() + paint.descent()) / 2
+  /** The [name] under the pill, in the middle of the picture, haloed to read on any background; [down]: how far under its place, dp. */
+  private fun name(canvas: Canvas, name: String, nameW: Float, paint: TextPaint, width: Int, d: Float, down: Float = 0f) {
+    val y = (MARGIN + PILL + 1 + down) * d + NAME * d / 2 - (paint.ascent() + paint.descent()) / 2
     val x = (width - nameW) / 2
     canvas.drawText(name, x, y, TextPaint(paint).apply { color = SURFACE; style = Paint.Style.STROKE; strokeWidth = 3f * d; strokeJoin = Paint.Join.ROUND })
     canvas.drawText(name, x, y, paint)

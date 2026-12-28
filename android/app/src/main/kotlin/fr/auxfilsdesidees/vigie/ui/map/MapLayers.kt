@@ -90,17 +90,16 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 
 /**
- * The layers the app puts over the base map, as the site's sea map: a dot per spot in the blue of its verdict, always
- * drawn, and to its left a label with the figures of the hour; where two labels would touch, MapLibre keeps the better
- * verdict (`symbol-sort-key` = the rank) and the dots stay. A followed spot has a star in the blue of its verdict in place
- * of its dot; a followed place, a pill with a star and its name, under the pins. Over them, the phone's position when
- * asked for.
+ * The layers the app puts over the base map, as the site's map: a pill per beach of the sea that has its room at the zoom
+ * ([SpotLayout]), with its name, and none for the others. The ski areas of the activity « Ski » have a dot each, always drawn,
+ * and to its left a label with their name; where two labels would touch, MapLibre keeps the one with the most lifts
+ * (`symbol-sort-key` = the rank) and the dots stay; a followed one has a star in place of its dot. A followed place has a pill with
+ * a star and its name. Over them, the phone's position when asked for.
  *
- * Under the followed marks and measured wind badges, the pills of the towns' weather ([TownWeatherModel]) sit above the
- * unfollowed spot dots and labels: MapLibre places them before the base map names and the spots' labels (the lowest of the
- * app's), so that a name or a label a pill would cover is not written (the pill writes its town's name), and unfollowed
- * coastal beach dots do not obscure a town pill. Followed stars, followed places, wind badges and the user's position stay
- * above the town pills. Lower still, under the base map names so that they stay readable, sit the rain radar images, and
+ * From the first to have its room to the last: the ports of the tides, the followed places and beaches, the pills of the beaches,
+ * which leave theirs to the cities ([SpotsOnMap]), those of the towns' weather ([TownWeatherModel]), the names of the base map and the
+ * labels of the ski areas: a name or a label a pill would cover is not written (the pill writes its own). Wind badges and the user's
+ * position stay above the pills. Lower still, under the base map names so that they stay readable, sit the rain radar images, and
  * under them the picture of the tides ([TidePicture]), whose ports have a label each ([TidePins]).
  */
 internal object MapLayers {
@@ -119,6 +118,8 @@ internal object MapLayers {
   private const val RADAR = "vigie-radar-"
   private const val TOWNS = "vigie-towns"
   private const val KEPT = "vigie-kept"
+  private const val SPOTS = "vigie-spots"
+  private const val SPOTS_OWN = "vigie-spots-own"
   private const val ROUTE_SEGMENTS = "vigie-route-segments"
   private const val ROUTE_SOLID = "vigie-route-solid"
   private const val ROUTE_DASHED = "vigie-route-dashed"
@@ -145,9 +146,12 @@ internal object MapLayers {
   /** The colour of a dot without a verdict: the charter's rule grey, never a verdict's blue. */
   private const val NO_VERDICT = "#5e738c"
 
-  /** What a touch on the map found: a spot's pin, a followed place's pill, a port of the tides, a route stop, or a town named by the base map. */
+  /** What a touch on the map found: the pill of a beach or of a place's, a ski area, a followed place's pill, a port of the tides, a route stop, or a town named by the base map. */
   sealed interface Pick {
+    /** By the id of its pill ([SpotPill.id]). */
     data class Spot(val id: String) : Pick
+
+    data class Ski(val id: String) : Pick
 
     data class Followed(val key: String) : Pick
 
@@ -169,9 +173,8 @@ internal object MapLayers {
   fun add(style: Style, context: Context) {
     val metrics = context.resources.displayMetrics
     style.addSource(GeoJsonSource(PINS, EMPTY))
-    // The spots' labels, at the bottom of the app's layers: MapLibre places the layers above first, so a label that would touch a
-    // town's pill is not written. Without that, a city of the coast (Brest, Lorient) had no pill at the scale of a region: the
-    // label of a spot beside it was placed first, and its neighbours had been left out for it.
+    // The labels of the ski areas, at the bottom of the app's layers: MapLibre places the layers above first, so a label that would
+    // touch a town's pill is not written.
     style.addLayer(
       SymbolLayer(LABELS, PINS)
         .withFilter(has("label"))
@@ -183,7 +186,7 @@ internal object MapLayers {
           symbolSortKey(get("rank")),
         )
     )
-    // Unfollowed spot dots sit above spot labels but below town pills so coastal beach dots do not obscure town temperatures.
+    // Their dots sit above their labels but below the town pills, so that they do not obscure the temperatures.
     style.addLayer(
       CircleLayer(DOTS, PINS)
         .withFilter(not(has("followed")))
@@ -217,6 +220,11 @@ internal object MapLayers {
           symbolSortKey(get("class")),
         )
     )
+    // The pills of the beaches of the sea: laid out by SpotLayout and SpotsOnMap; one over the label of a port or a followed place is
+    // not drawn, and the towns, placed after them, make room. Those with a star, and the one whose sheet is open, are always drawn, over
+    // the followed places' (below).
+    style.addSource(GeoJsonSource(SPOTS, EMPTY))
+    style.addLayer(spotLayer(SPOTS, own = false))
     // The wind's badges: the beak under its round, turned toward where the wind goes; badges placed by MapWeather.declutter.
     style.addSource(GeoJsonSource(WIND, EMPTY))
     style.addLayer(
@@ -240,6 +248,7 @@ internal object MapLayers {
           iconPadding(0f),
         )
     )
+    style.addLayer(spotLayer(SPOTS_OWN, own = true))
     style.addSource(GeoJsonSource(PLACES, EMPTY))
     style.addLayer(
       SymbolLayer(PLACES, PLACES).withProperties(iconImage(get("image")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true))
@@ -346,6 +355,20 @@ internal object MapLayers {
     )
   }
 
+  /** The pills of the beaches with a star or a sheet open ([own]), or the others, their point under the pill and above the name. */
+  private fun spotLayer(id: String, own: Boolean) =
+    SymbolLayer(id, SPOTS)
+      .withFilter(eq(get("own"), literal(own)))
+      .withProperties(
+        iconImage(get("image")),
+        iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+        // A pill that says how many beaches it stands for has a line more under its point.
+        iconOffset(match(get("counted"), literal(arrayOf<Any>(0f, TownPillArt.OFFSET)), stop(1, literal(arrayOf<Any>(0f, TownPillArt.COUNTED_OFFSET))))),
+        iconAllowOverlap(own),
+        iconIgnorePlacement(false),
+        iconPadding(0f),
+      )
+
   /** Renders Lagrangian route segments and stop markers, or clears both when [segments] and [samples] are empty. */
   fun showRoute(
     style: Style,
@@ -435,7 +458,33 @@ internal object MapLayers {
     style.getSourceAs<GeoJsonSource>(ROUTE_STOPS)?.setGeoJson(stopsGeoJson)
   }
 
-  /** The pins of the activity chosen, a star on the [followed] spots; the label pictures not drawn yet are drawn once. */
+  /** The pictures of the beaches' pills drawn on each style. */
+  private val spotImages = WeakHashMap<Style, MutableSet<String>>()
+
+  /** The pills of the beaches ([SpotsOnMap]), [countOf] writing how many beaches one stands for; each picture is drawn once, off the main thread. */
+  suspend fun showSpots(style: Style, shown: List<SpotShown>, context: Context, countOf: (Int) -> String) {
+    val metrics = context.resources.displayMetrics
+    val drawn = spotImages.getOrPut(style) { HashSet() }
+    fun count(s: SpotShown) = s.pill.count?.let(countOf)
+    val needed = shown.associateBy { SeaMap.spotKey(it.pill.pin, it.name, count(it), it.star) }
+    val missing = needed - drawn
+    val pictures =
+      if (missing.isEmpty()) emptyMap()
+      else withContext(Dispatchers.Default) { missing.mapValues { (_, s) -> TownPillArt.spot(s, count(s), metrics.density, metrics.densityDpi) } }
+    // A newer style may have replaced this one meanwhile: MapLibre throws when it is changed.
+    if (!style.isFullyLoaded) return
+    if (pictures.isNotEmpty()) style.addImages(HashMap(pictures))
+    drawn += pictures.keys
+    style.getSourceAs<GeoJsonSource>(SPOTS)?.setGeoJson(SeaMap.spotFeatures(shown.map { s ->
+      SeaMap.SpotFeature(s.pill.id, s.pill.lat, s.pill.lon, SeaMap.spotKey(s.pill.pin, s.name, count(s), s.star), counted = s.pill.count != null, own = s.own)
+    }))
+    if (drawn.size > KEPT_TOWN_IMAGES) {
+      (drawn - needed.keys).forEach(style::removeImage)
+      drawn.retainAll(needed.keys)
+    }
+  }
+
+  /** The ski areas of the activity « Ski », a star on the [followed] ones; the label pictures not drawn yet are drawn once. */
   fun show(style: Style, pins: List<MapPin>, followed: Set<String>, context: Context) {
     val metrics = context.resources.displayMetrics
     val missing = HashMap<String, Bitmap>()
@@ -725,7 +774,7 @@ internal object MapLayers {
   }
 
   /**
-   * What lies under a touch at [at] (screen pixels), within [slop] pixels: a spot's pin first, then a followed place, then
+   * What lies under a touch at [at] (screen pixels), within [slop] pixels: a beach's pill first, then a followed place, then
    * a town the base map names ([townLayers], [SeaMap.townLayers]); null on the sea or the land alone.
    */
   fun pick(map: MapLibreMap, townLayers: List<String>, at: PointF, slop: Float): Pick? {
@@ -735,10 +784,11 @@ internal object MapLayers {
     }?.let { return Pick.RouteStop(it) }
     map.queryRenderedFeatures(at, TIDE_LABELS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
     map.queryRenderedFeatures(box, TIDE_PORTS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
-    map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
+    map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Ski(it) }
+    map.queryRenderedFeatures(at, SPOTS_OWN, SPOTS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
     map.queryRenderedFeatures(box, PLACES, KEPT).firstNotNullOfOrNull { if (it.hasProperty("key")) it.getStringProperty("key") else null }?.let { return Pick.Followed(it) }
     map.queryRenderedFeatures(box, BADGES).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Wind(it) }
-    // A direct hit on a town pill wins over unfollowed spot dots hidden beneath it, while nearby dots keep their touch slop.
+    // A direct hit on a town pill wins over the dots hidden beneath it, while nearby dots keep their touch slop.
     fun pickTown(features: List<Feature>): Pick.Town? =
       features.firstNotNullOfOrNull { f ->
         val name = if (f.hasProperty("name")) f.getStringProperty("name") else null
@@ -750,7 +800,8 @@ internal object MapLayers {
         }
       }
     pickTown(map.queryRenderedFeatures(at, TOWNS))?.let { return it }
-    map.queryRenderedFeatures(box, DOTS, LABELS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
+    map.queryRenderedFeatures(box, SPOTS_OWN, SPOTS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
+    map.queryRenderedFeatures(box, DOTS, LABELS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Ski(it) }
     // A town's pill within touch slop: its sheet, as a touch on its name.
     pickTown(map.queryRenderedFeatures(box, TOWNS))?.let { return it }
     if (townLayers.isEmpty()) return null
@@ -818,6 +869,12 @@ internal object Marks {
     canvas.drawPath(body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT })
     canvas.drawCircle(cx, cy, 4.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK })
     return bitmap
+  }
+
+  /** The room of [place] for a [name], dp. */
+  fun placeRoom(name: String, density: Float): PillRoom {
+    val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f * density; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+    return PillRoom(33f + words.measureText(name) / density, up = 29f, down = 0f)
   }
 
   /** A followed place: a dark pill with a yellow star and its [name], its point at the middle of its bottom edge. */

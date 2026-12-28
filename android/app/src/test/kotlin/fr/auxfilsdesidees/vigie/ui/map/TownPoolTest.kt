@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
+import fr.auxfilsdesidees.vigie.data.MapPin
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.TownReading
@@ -54,6 +55,24 @@ class TownPoolTest {
       }
       assertEquals("zoom $zoom", first.seen, pool.rest(44.0, 1.0, zoom).seen)
     }
+  }
+
+  @Test
+  fun `a town leaves its room to the beaches of the sea, a city and a followed place do not`() {
+    val pin = MapPin("a", "Grande plage", "Biarritz", 43.48, -1.56, "good", 0, "1,2 m · 9 s", null)
+    val sea = SpotLayout.of(listOf(pin), beside = true) { PillRoom(130f, 38f, 22f) }
+    val beach = sea.first { it.place }
+    val towns = listOf(town("Bayonne", 43.49, -1.47, from = beach.from - 0.3), town("Dax", 43.71, -1.05, from = 5.0))
+    fun zooms(sea: List<SpotPill>, change: (TownPool.Known) -> TownPool.Known = { it }): Map<String, Double> {
+      val pool = TownPool().apply { towns.forEach { add(it, 0.0) } }
+      return TownPool.rank(pool.known(43.5, -1.5, 8.0, W, H).map(change), sea) { TownPicker.roomWidth(null, it.name, it.kind) }.associate { it.town.name to it.minz }
+    }
+    val (alone, beside) = zooms(emptyList()) to zooms(sea)
+    assertEquals(beach.from - 0.3, alone.getValue("Bayonne"), 0.03)
+    assertTrue(beside.getValue("Bayonne") > beach.from + 0.5)
+    assertEquals(alone.getValue("Dax"), beside.getValue("Dax"), 1e-6)
+    assertEquals(alone, zooms(sea) { it.copy(town = it.town.copy(city = true)) })
+    assertEquals(alone, zooms(sea) { it.copy(town = it.town.copy(kept = it.town.name)) })
   }
 
   private fun onScreen(t: TownInView, lat: Double, lon: Double, zoom: Double): Boolean {
