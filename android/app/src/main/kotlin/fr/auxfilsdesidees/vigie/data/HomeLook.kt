@@ -172,7 +172,8 @@ enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> =
 /**
  * The look of the Accueil: the style of its hours and of its days, how many of each it gives ([HOURS], [DAYS]), the blocks it shows
  * (at least one) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
- * fall and the bolt lights the cloud, never when the phone asks for less motion).
+ * fall and the bolt lights the cloud, never when the phone asks for less motion); [againstYesterday]: whether now is followed by
+ * « 6° de moins qu'hier », off until it is asked for (chosen by the author on 27/12/2026).
  */
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
@@ -184,6 +185,7 @@ data class HomeLook(
   val order: List<HomeBlock> = HomeBlock.entries,
   val hoursShown: Int = HOURS.last(),
   val daysShown: Int = DAYS.last(),
+  val againstYesterday: Boolean = false,
   val lines: List<HourLine> = HourLine.START,
 ) {
   /** The blocks drawn, from top to bottom. */
@@ -191,6 +193,9 @@ data class HomeLook(
     get() = order.filter { it in blocks }
 
   fun shows(block: HomeBlock): Boolean = block in blocks
+
+  /** Whether [block] is on the Accueil of every place or on that of one of [layouts]: a setting of that block then says something. */
+  fun showsSomewhere(block: HomeBlock, layouts: Map<String, HomeLayout>): Boolean = shows(block) || layouts.values.any { block in it.blocks }
 
   /** Whether a strip is in the drawn sky: its own settings apply. */
   val drawsSky: Boolean
@@ -256,6 +261,7 @@ data class HomeLook(
           if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
+          if (l.againstYesterday) put("against_yesterday", true)
           if (l.lines != DEFAULT.lines) put("hour_lines", linesOf(l.lines))
         }
         .toString()
@@ -279,6 +285,7 @@ data class HomeLook(
         order = wholeOrder(blocksOf(o, "order")),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
+        againstYesterday = (o["against_yesterday"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.againstYesterday,
         lines = linesOf(o),
       )
     }

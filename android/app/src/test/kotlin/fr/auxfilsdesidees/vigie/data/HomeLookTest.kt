@@ -35,6 +35,38 @@ class HomeLookTest {
   }
 
   @Test
+  fun `yesterday is compared only once asked for, and a look of before stays without it`() {
+    assertFalse(HomeLook.DEFAULT.againstYesterday)
+    assertFalse(HomeLook.decode("""{"hours":"classic","days":"clouds"}""").againstYesterday)
+    val kv = Memory()
+    HomeLookStore(kv).set(HomeLook(againstYesterday = true))
+    assertTrue(HomeLookStore(kv).look.value.againstYesterday)
+    // Off is the default: it is not written.
+    HomeLookStore(kv).set(HomeLook())
+    assertFalse("against_yesterday" in kv.map.values.single())
+  }
+
+  @Test
+  fun `yesterday stays compared whatever the blocks, and is offered as long as a place shows now`() {
+    val store = HomeLookStore(Memory())
+    store.set(HomeLook(againstYesterday = true))
+    store.start(null, HomeTemplate.Mountain)
+    store.takeBack(null)
+    val bare = HomeLayout(setOf(HomeBlock.Days), HomeBlock.entries)
+    store.keepOnlyAt("a")
+    store.arrange("a", bare)
+    assertTrue(store.look.value.againstYesterday)
+    assertTrue(store.look.value.with(store.layouts.value["a"]).weatherOnly.againstYesterday)
+    // The place shown has no « Maintenant », the others do; then the other way round; then none.
+    assertTrue(store.look.value.showsSomewhere(HomeBlock.Now, mapOf("a" to bare)))
+    val none = HomeLook.DEFAULT.with(bare)
+    assertTrue(none.showsSomewhere(HomeBlock.Now, mapOf("a" to HomeLook.DEFAULT.layout)))
+    assertFalse(none.showsSomewhere(HomeBlock.Now, mapOf("a" to bare)))
+    store.share("a")
+    assertTrue(store.look.value.againstYesterday)
+  }
+
+  @Test
   fun `a value this version does not know, or an unreadable text, falls back to the default`() {
     assertEquals(HomeLook.DEFAULT, HomeLook.decode("not json"))
     assertEquals(HomeLook.DEFAULT, HomeLook.decode(null))

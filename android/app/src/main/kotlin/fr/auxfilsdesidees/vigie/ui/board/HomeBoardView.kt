@@ -111,9 +111,10 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * when null. [extras]: the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
  * weather ([HomeLook.weatherOnly]). [then]: the hour chosen in the block of the hours, null for now: the weather, its gauges and the sun
  * are those of that hour, and what goes on saying now has the word on it ([StaysNow]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
+ * [onTemperature]: what a touch on the temperature of now opens (the « Analyse » view of the place), nothing when null.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null, then: HomeThen? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null, then: HomeThen? = null, onTemperature: (() -> Unit)? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = (look ?: kept).let { if (extras == null) it.weatherOnly else it }
@@ -127,8 +128,9 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
             HomeBlock.Now ->
               Column(Modifier.holdHeight(remember { intArrayOf(0) }, then != null), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val gauges = HomeBoard.gauges(p, now)
-                if (then == null) NowBlock(p, now, w, pal, gauges) else NowBlock(then.point, then.at, w, pal, then.gauges(gauges))
-                // A fog measured now says nothing of another hour.
+                if (then == null) NowBlock(p, now, w, pal, gauges, onTemperature) else NowBlock(then.point, then.at, w, pal, then.gauges(gauges), null)
+                // Nor today against yesterday nor a fog measured now says anything of another hour.
+                if (then == null && l.againstYesterday) HomeBoard.yesterdayLine(p, now)?.let { YesterdayPill(it, pal, onTemperature) }
                 place?.takeIf { then == null }?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
               }
             HomeBlock.SkyBand -> if (then == null) SkyBand(p, now, w, 60f, pal) else SkyBand(then.point, then.at, w, 60f, pal)
@@ -264,14 +266,14 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, at: Long? = 
  * the card's `homeNow`.
  */
 @Composable
-private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges: List<HomeBoard.Gauge>) {
+private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges: List<HomeBoard.Gauge>, onTemperature: (() -> Unit)?) {
   val m = HomeBoard.now(p, now)
   if (w < 448) {
     val tiny = w < 308
     val col = if (tiny) 90f else (w * 0.32f).roundToInt().coerceIn(100, 128).toFloat()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.width(col.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.opensAnalysis(onTemperature), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           FamilyIcon(m.kind, (if (tiny) 30 else 34).dp, pal)
           NowTemp(m.temp, if (tiny) 32f else 36f, pal)
         }
@@ -282,12 +284,34 @@ private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges
   } else {
     val k = (w / 448f).coerceIn(0.8f, 1f)
     Row(Modifier.fillMaxWidth().heightIn(min = (64 * k).roundToInt().dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
-      NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
+      Row(Modifier.opensAnalysis(onTemperature), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FamilyIcon(m.kind, (54 * k).roundToInt().dp, pal)
+        NowTemp(m.temp, (52 * k).roundToInt().toFloat(), pal)
+      }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { NowWords(m, k, pal) }
       if (gauges.isNotEmpty()) GaugeGrid(gauges, 1f, 212f, pal)
     }
   }
+}
+
+/** A touch opens the « Analyse » view of the place, said as such to a screen reader; nothing to touch when [open] is null. */
+@Composable
+private fun Modifier.opensAnalysis(open: (() -> Unit)?): Modifier =
+  if (open == null) this else clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.analysis_open), onClick = open)
+
+/** « 6° de moins qu’hier » under now ([HomeBoard.yesterdayLine]), as the pill of the site: a touch opens what the temperature opens. */
+@Composable
+private fun YesterdayPill(words: String, pal: BoardPalette, open: (() -> Unit)?) {
+  val shape = RoundedCornerShape(50)
+  Text(
+    words,
+    Modifier.clip(shape).background(pal.text.copy(alpha = 0.1f), shape).opensAnalysis(open).padding(horizontal = 10.dp, vertical = 3.dp),
+    color = pal.text,
+    fontSize = fs(12f),
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+  )
 }
 
 @Composable

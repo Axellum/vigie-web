@@ -241,6 +241,12 @@ object HomeBoard {
     else Lang.pick("Brouillard mesuré à moins de 1${NBSP}km, à $at", "Fog measured less than 1${NBSP}km away, at $at")
   }
 
+  /**
+   * « 6° de moins qu’hier », the words of the « Analyse » view: only a difference the API finds worth a mention, and until 20:00 at
+   * the place (an answer kept overnight included), as on the site. The view itself says the smaller ones too.
+   */
+  fun yesterdayLine(p: PointNow, now: Long): String? = p.yesterday?.takeIf { it.notable && now < it.untilUtc }?.let { AnalysisBoard.days(it).said }
+
   /** The highest gust of the next hours: AROME-PI's 15-minute steps where there are, else the next 12 hours. */
   fun gustPeak(p: PointNow, now: Long): Pair<Double, Long>? {
     val steps = p.shortTerm?.steps.orEmpty().filter { it.gustKmh != null && it.timeUtc + 900 > now }

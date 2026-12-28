@@ -75,6 +75,7 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
   val context = LocalContext.current
   val store = HomeLookStore.of(context)
   val look by store.look.collectAsStateWithLifecycle()
+  val layouts by store.layouts.collectAsStateWithLifecycle()
   val appStore = AppSettingsStore.of(context)
   val app by appStore.settings.collectAsStateWithLifecycle()
   val home by viewModel.app.collectAsStateWithLifecycle()
@@ -100,6 +101,12 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby:
           Text(stringResource(R.string.look_sky_animation_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
         }
       }
+
+      // The same for every place, said under the temperature of now: nothing to say it under where no Accueil has that block.
+      Glass(padding = 8.dp) {
+        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = look.showsSomewhere(HomeBlock.Now, layouts)) { store.set(look.copy(againstYesterday = it)) }
+      }
+      Text(stringResource(R.string.look_yesterday_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
       BlockTitle(stringResource(R.string.tap_title))
       Glass {
