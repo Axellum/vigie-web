@@ -50,6 +50,18 @@ object WidgetModel {
           Vigil.State.Unread -> Lang.pick("Vigilances non lues", "Warnings unread")
           Vigil.State.Warnings -> title
         }
+
+    /**
+     * [short], or fewer words where [fits] says the room is too narrow for it: « Aucune vig. », as the clock's, and « Vig. non lue »,
+     * for « Pas de vigilance lue ici » cut after its third word would say that all is quiet.
+     */
+    fun shortIn(fits: (String) -> Boolean): String =
+      when {
+        fits(short) -> short
+        state == Vigil.State.None -> Lang.pick("Aucune vig.", "No warning")
+        state == Vigil.State.NoSource -> Lang.pick("Vig. non lue", "Not covered")
+        else -> short
+      }
   }
 
   /** The wind of the forecast: « 37 km/h O · rafales 63 », « prévision du modèle ». */

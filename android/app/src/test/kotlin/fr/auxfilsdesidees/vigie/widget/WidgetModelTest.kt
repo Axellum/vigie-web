@@ -189,6 +189,18 @@ class WidgetModelTest {
   }
 
   @Test
+  fun `no warning and no source are said whole where the room is narrow, the other states keep their words`() {
+    val none = WidgetModel.Warnings(Vigil.State.None, null, "", null, "", 0)
+    assertEquals("Aucune vigilance", none.shortIn { true })
+    assertEquals("Aucune vig.", none.shortIn { it.length < 14 })
+    // « Pas de vigilance… » would say that all is quiet.
+    assertEquals("Pas de vigilance lue ici", none.copy(state = Vigil.State.NoSource).shortIn { true })
+    assertEquals("Vig. non lue", none.copy(state = Vigil.State.NoSource).shortIn { it.length < 14 })
+    assertEquals("Vigilances non lues", none.copy(state = Vigil.State.Unread).shortIn { false })
+    assertEquals("Vigilance jaune", none.copy(state = Vigil.State.Warnings, title = "Vigilance jaune").shortIn { false })
+  }
+
+  @Test
   fun `the widget list's example is made up, fresh, and starts at the phone's today`() {
     val v = WidgetModel.sample(server, 3600)
     assertEquals("Mon lieu", v.name)
