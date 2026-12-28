@@ -10,6 +10,8 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import FogLine from '#lib/components/FogLine.svelte';
+	import GoOrNot from '#lib/components/GoOrNot.svelte';
+	import GoScene from '#lib/components/GoScene.svelte';
 	import HomeStrips from '#lib/components/HomeStrips.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
@@ -30,6 +32,9 @@
 		stripStart,
 		withCurrent
 	} from '#lib/dayPage.js';
+	import { beachSeenAt } from '#lib/goScene.js';
+	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer } from '#lib/goOrNot.js';
+	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
 		heavyNightWords,
@@ -48,8 +53,9 @@
 	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
-	import { PlaceState } from '#lib/placeState.svelte.js';
+	import { FINE_REFRESH_S, PlaceState } from '#lib/placeState.svelte.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
+	import { wallNow } from '#lib/wallClock.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand } from '#lib/weatherCharts.js';
 	import {
@@ -91,11 +97,11 @@
 	onMount(() => {
 		homeStyle.start();
 		const stop = at.listen(data.accounts);
-		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
-		return () => {
-			stop();
-			clearInterval(clock);
-		};
+		return stop;
+	});
+	$effect(() => {
+		// Each minute, and at once on the return to the page.
+		now = Math.floor(wallNow() / 1000);
 	});
 	// A link of the site to this page (the dock, the ribbon) changes the address without a `hashchange`: read it again.
 	afterNavigate(({ to, type }) => {
@@ -266,6 +272,62 @@
 			.join(', ');
 	};
 
+	// --- "shall I go or not?": the beach when the place is at one, and the first route saved in the account
+	const trip = new RouteFamily();
+	$effect(() => {
+		// Asked for an account only: a visitor without one has no route to read.
+		if (!at.signedIn) return;
+		untrack(
+			() =>
+				void trip.loadSavedRoutes().then(() => {
+					const first = trip.savedRoutes.find((r) => r.profile === 'car') ?? trip.savedRoutes[0];
+					if (first) trip.loadSavedRoute(first);
+				})
+		);
+	});
+	const beach = $derived(
+		w && s.atBeach
+			? beachAnswer(
+					w,
+					s.official,
+					s.here.map((h) => h.warning),
+					!s.ownRead,
+					now,
+					s.readAt === null || now - s.readAt > BEACH_MAX_AGE_S
+				)
+			: null
+	);
+	/** The large landscape of the beach, for the few drawn ones. */
+	const drawnBeach = $derived(place && beach ? beachSeenAt(place) : null);
+	let sceneOpen = $state(false);
+	$effect(() => {
+		// Another place: its landscape waits for a touch.
+		void hash;
+		sceneOpen = false;
+	});
+	$effect(() => {
+		// The trip leaves now, whenever the page is looked at: its rain is read again at PIAF's pace while the page is seen.
+		trip.nowUtc = now;
+		if (document.hidden) return;
+		untrack(() => trip.rereadWeather(FINE_REFRESH_S));
+	});
+	const tripShown = $derived(
+		trip.plan && (trip.weather || trip.weatherFailed)
+			? tripAnswer(
+					trip.windowResult,
+					trip.weather?.warnings ?? [],
+					trip.weather?.warningsRead === true,
+					trip.profile,
+					trip.plan.nominalDurationS,
+					trip.weatherAt === null || now - trip.weatherAt > TRIP_MAX_AGE_S
+				)
+			: null
+	);
+	const tripName = $derived(
+		trip.savedRoutes.find((r) => r.id === trip.activeSavedRouteId)?.name ??
+			[trip.waypoints[0]?.label, trip.waypoints.at(-1)?.label].filter((x) => x).join(' → ')
+	);
+
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
 	const heavyNight = $derived(heavyNightWords(days, lang));
@@ -357,6 +419,41 @@
 				{#if sentence}<p class="say">{sentence}</p>{/if}
 				{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
 			</div>
+
+			{#if beach || tripShown}
+				<section class="gos" aria-label={tr('go.title')} data-testid="start-go">
+					{#if beach}<GoOrNot
+							{lang}
+							activity="beach"
+							name={title}
+							answer={beach.answer}
+							tomorrow={beach.tomorrow}
+							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
+							hour={(t) => f.hour(t, offsetS)}
+							onopen={drawnBeach ? () => (sceneOpen = true) : undefined}
+						/>{/if}
+					{#if beach && w && drawnBeach && sceneOpen}<GoScene
+							{lang}
+							beach={drawnBeach}
+							name={title}
+							said={beach}
+							{w}
+							{now}
+							{f}
+							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
+							onclose={() => (sceneOpen = false)}
+						/>{/if}
+					{#if tripShown}<GoOrNot
+							{lang}
+							activity="trip"
+							name={tripName}
+							answer={tripShown}
+							night={hour0?.isDay === false}
+							href="/{hash}"
+							hour={(t) => f.hour(t, offsetS)}
+						/>{/if}
+				</section>
+			{/if}
 
 			<section class="tile now" aria-labelledby="start-now">
 				<header>
@@ -785,6 +882,7 @@
 		grid-template-areas:
 			'alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts alerts'
 			'answer answer answer answer answer answer answer answer answer answer answer answer'
+			'go go go go go go go go go go go go'
 			'now now now now rain rain rain rain rain rain rain rain'
 			'days days days days days days days hours hours hours hours hours'
 			'massif massif massif massif massif massif massif links links links links links';
@@ -1064,6 +1162,12 @@
 		grid-area: answer;
 		min-height: 52px;
 	}
+	.gos {
+		grid-area: go;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
 	.answer p {
 		margin: 0;
 		font-size: 15px;
@@ -1222,6 +1326,7 @@
 			grid-template-areas:
 				'alerts alerts'
 				'answer answer'
+				'go go'
 				'now rain'
 				'days days'
 				'hours hours'
@@ -1232,7 +1337,7 @@
 	@media (max-width: 700px) {
 		.grid {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'alerts' 'answer' 'now' 'rain' 'days' 'hours' 'massif' 'links';
+			grid-template-areas: 'alerts' 'answer' 'go' 'now' 'rain' 'days' 'hours' 'massif' 'links';
 		}
 		.alerts {
 			flex-direction: column;

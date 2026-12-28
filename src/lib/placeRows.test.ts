@@ -30,6 +30,7 @@ function place(over: Record<string, unknown> = {}): RowsInput {
 		staleCountries: [],
 		near: [],
 		hazardsFailed: false,
+		hazardsOldSince: null,
 		weather: { key: 'k', status: 'ok', value: w },
 		weatherSettled: true,
 		country: 'FR',
@@ -285,6 +286,9 @@ describe('what is old, partial or not the place’s own is said by the closed ro
 		expect(fires(50, 4)?.note).toBeUndefined();
 		expect(fires(50, 4, true)?.note).toBe(OLD);
 		expect(fires(100, 0)?.text).toBe('aucun');
+		// Kept while they could not be read again: said old, beside « aucun » too.
+		expect(row(place(), 'hazards')?.note).toBeUndefined();
+		expect(row(place({ hazardsOldSince: NOW - 600 }), 'hazards')).toMatchObject({ text: 'aucun', note: OLD });
 	});
 });
 

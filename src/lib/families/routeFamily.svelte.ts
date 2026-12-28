@@ -6,12 +6,14 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { Box } from '../geo';
 import type { GustHailPlace } from '../gustHail';
 import type { RainSoonPlace } from '../rainSoon';
+import { RETRY_MS } from '../reread';
 import {
 	applyHikingTiming,
 	applyHikingTimingWithBreaks,
 	classifySampleRisk,
 	colorRouteSegments,
 	computeElevationStats,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -84,6 +86,8 @@ export interface RouteWeatherResponse {
 	samples: RouteWeatherSample[];
 	segments: RouteSegment[];
 	warnings: WarningSummary[];
+	/** Every country of the route had its warnings read; absent from an older answer. */
+	warningsRead?: boolean;
 	cellSeries: {
 		points: Record<string, TownWeather>;
 		rainSoon: Record<string, RainSoonPlace>;
@@ -229,6 +233,7 @@ export function projectRouteWeatherAt(
 				precipProbPct,
 				gustKmh,
 				hailKgM2,
+				hailUnread: isHailUnread(gustPlace, t),
 				warnings: activeWarnings,
 				rainSource,
 				gustSource
@@ -406,6 +411,11 @@ export class RouteFamily {
 	weatherStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	weatherError = $state<string | null>(null);
 	weather = $state<RouteWeatherResponse | null>(null);
+	/** When the weather on show was read, and when it was last asked for (epoch seconds). */
+	weatherAt = $state<number | null>(null);
+	#weatherAskedAt = 0;
+	/** The last reading that ended failed; kept while the next one is on its way. */
+	weatherFailed = $state(false);
 
 	windowMode = $state<WindowMode>('soon');
 	selectedDeltaMin = $state(0);
@@ -1097,9 +1107,21 @@ export class RouteFamily {
 		}
 	}
 
+	/**
+	 * Reads the weather of the route again once it is `everyS` old, for a page left open; what is on show stays until the answer.
+	 * After a failure, or a request that never answers, at the next minute.
+	 */
+	rereadWeather(everyS: number): void {
+		if (!this.plan) return;
+		const waits = this.weatherFailed || this.weatherStatus === 'loading' ? RETRY_MS / 1000 : everyS;
+		if (Math.floor(Date.now() / 1000) - this.#weatherAskedAt >= waits) void this.fetchWeather();
+	}
+
 	async fetchWeather(): Promise<void> {
 		if (!this.plan || this.plan.samples.length < 2) return;
 		const ticket = ++this.#weatherTicket;
+		const askedAt = Math.floor(Date.now() / 1000);
+		this.#weatherAskedAt = askedAt;
 		this.weatherStatus = 'loading';
 		this.weatherError = null;
 		this.selectedDeltaMin = 0;
@@ -1118,17 +1140,21 @@ export class RouteFamily {
 			if (!res.ok) {
 				const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
 				this.weatherStatus = 'error';
+				this.weatherFailed = true;
 				this.weatherError = errBody?.error ?? 'weather_unavailable';
 				return;
 			}
 			const body = (await res.json()) as RouteWeatherResponse;
 			if (ticket !== this.#weatherTicket) return;
 			this.weather = body;
+			this.weatherAt = askedAt;
+			this.weatherFailed = false;
 			this.weatherStatus = 'ok';
 			this.inputsExpanded = false;
 		} catch {
 			if (ticket !== this.#weatherTicket) return;
 			this.weatherStatus = 'error';
+			this.weatherFailed = true;
 			this.weatherError = 'weather_unavailable';
 		}
 	}

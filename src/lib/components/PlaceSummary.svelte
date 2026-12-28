@@ -213,10 +213,16 @@
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
+	/* The mark and its few words stay on one line: beside a long title, the title wraps. */
+	.row:has(.answer.failed) {
+		grid-template-columns: minmax(0, 1fr) auto 10px;
+	}
 	.answer.calm {
 		color: var(--muted);
 	}
 	.answer.failed {
+		flex-wrap: nowrap;
+		white-space: nowrap;
 		font-weight: 600;
 	}
 	.answer.failed::before {

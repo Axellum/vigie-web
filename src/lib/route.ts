@@ -637,6 +637,20 @@ export function lookupGustHailStep(
 }
 
 /**
+ * Whether the hail at `t` should be known and could not be read: the place is `unknown` or its run too old (`markHailUnread`,
+ * up to the 6 hours of the model), or a step is missing amid its steps.
+ * False where the model says nothing: a place `outside` it, a passage past its last step, a place never asked (no series).
+ * The one rule for the map, the departure window and the alerts: a route is never calm on a hail that failed to be read.
+ */
+export function isHailUnread(place: GustHailPlace | null | undefined, t: number): boolean {
+	if (!place || place.status === 'outside') return false;
+	if (place.hailUnreadUntilUtc !== undefined) return t <= place.hailUnreadUntilUtc;
+	if (place.status !== 'ok' || !place.stepEndUtc.length) return true;
+	const amid = place.stepEndUtc[0] - 900 < t && t <= place.stepEndUtc[place.stepEndUtc.length - 1];
+	return amid && lookupGustHailStep(place, t) === null;
+}
+
+/**
  * Exact hourly lookup `[time_utc, time_utc + 3600)` on `/v1/points` / `/v1/point`.
  */
 export function lookupHourlyStep<
@@ -659,7 +673,7 @@ export function isHail(
 
 /**
  * Classifies one sample's weather risk according to profile thresholds.
- * Missing rain or gust data never coerces to `'calm'` (returns `'unknown'` unless a known hazard triggers `moderate`/`high`).
+ * Missing rain or gust data, or a hail that could not be read, never coerces to `'calm'` (returns `'unknown'` unless a known hazard triggers `moderate`/`high`).
  */
 export function classifySampleRisk(
 	sample: {
@@ -667,6 +681,8 @@ export function classifySampleRisk(
 		precipProbPct: number | null;
 		gustKmh: number | null;
 		hailKgM2: number | null;
+		/** `isHailUnread`: the hail should be known there, and is not. */
+		hailUnread?: boolean;
 		warnings: readonly WarningSummary[];
 		rainSource?: RouteRainSource;
 		gustSource?: RouteGustSource;
@@ -697,6 +713,7 @@ export function classifySampleRisk(
 	if (
 		sample.rainMmH === null ||
 		sample.gustKmh === null ||
+		sample.hailUnread ||
 		sample.rainSource === 'none' ||
 		sample.gustSource === 'none'
 	) {

@@ -392,13 +392,17 @@ object HomeBoard {
       else -> "rain"
     }
 
-  /** The kind of precipitation at a time: AROME-PI's step there, else the hour, else the weather now. */
+  /**
+   * The kind of precipitation at a time: AROME-PI's step there, else the hour, else the weather now. An hour whose code says no
+   * precipitation leaves the kind to the weather now (the card's `kindAt`): the snow of now under an overcast hour is snow, not rain;
+   * within the hour to come alone, as it says nothing of a rain of tonight.
+   */
   fun kindAt(p: PointNow, now: Long, ts: Long): String {
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     st?.steps?.firstOrNull { it.timeUtc <= ts && ts < it.timeUtc + m && it.precipitation != null && it.precipitation != "none" }?.let { return it.precipitation!! }
     val h = currentHours(p, now).firstOrNull { it.timeUtc <= ts && ts < it.timeUtc + 3600 }
-    return wmoPrecip(h?.weatherCode ?: p.weatherCode)
+    return wmoPrecip(listOf(h?.weatherCode, p.weatherCode.takeIf { ts < now + 3600 }).firstOrNull { it != null && it >= 51 })
   }
 
   /** One slot of the rain to come: [wet], its kind in the words of AROME-PI when known, its rate in mm/h when known. */
@@ -456,7 +460,8 @@ object HomeBoard {
       out += Slice(maxOf(from, end), to, maxOf(0.0, r), kind, wet)
       end = to
     }
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0)
+    // The nowcast has no kind of its own: snow is said as the words say it ([kindAt]), else it was drawn in drops of rain.
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, kindAt(p, now, maxOf(b.at, now)).takeIf { it in SNOWY }, b.r > 0)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) {

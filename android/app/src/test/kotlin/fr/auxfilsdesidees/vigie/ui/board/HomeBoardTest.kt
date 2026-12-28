@@ -300,6 +300,19 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `the snow the radar sees under an overcast hour is said and drawn as snow`() {
+    fun seen(code: Int, forecast: Int = 3) =
+      point(hours(code = { if (it == 0) forecast else 3 }, rain = { if (it > 1) 0.5 else 0.0 }), code = code, rain = piaf(1.5, 1.5).radar(true, 1.5))
+    val snow = HomeBoard.rainSlices(seen(73), now)
+    assertEquals("Il neige", HomeBoard.rainTile(seen(73), now)!!.head)
+    assertTrue(snow.take(2).all { it.wet && it.kind == "snow" })
+    assertTrue(snow.any { it.wet && it.from >= hour + 7200 } && snow.filter { it.from >= hour + 7200 }.all { it.kind == null }) // the hours after: not said snow
+    assertEquals("Il pleut", HomeBoard.rainTile(seen(61), now)!!.head)
+    assertTrue(HomeBoard.rainSlices(seen(61), now).all { it.kind == null })
+    assertEquals("Il pleut", HomeBoard.rainTile(seen(73, forecast = 61), now)!!.head) // the hour has its own kind
+  }
+
+  @Test
   fun `the slices of the rain go by 5 minutes, then by AROME-PI's quarter hours, then by the hour`() {
     val st = ShortTerm(15, listOf(ShortStep(now + 3540, null, "drizzle", 0.1), ShortStep(now + 4440, null, "none", 0.0), ShortStep(now + 5340, null, "snow")))
     val s = HomeBoard.rainSlices(point(hours(), rain = piaf(0.0, 2.0), shortTerm = st), now)
