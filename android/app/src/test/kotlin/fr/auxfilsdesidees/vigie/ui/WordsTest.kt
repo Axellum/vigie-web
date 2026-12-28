@@ -103,6 +103,8 @@ class WordsTest {
         "Plages du Prado" to ("aux plages du Prado" to "des plages du Prado"),
         "Domaine Skiable Chamrousse" to ("au Domaine Skiable Chamrousse" to "du Domaine Skiable Chamrousse"),
         // Not an article, nor a beach: a town keeps its name whole.
+        "Anse" to ("à Anse" to "d'Anse"),
+        "École" to ("à École" to "d'École"),
         "Leucate" to ("à Leucate" to "de Leucate"),
         "Lesconil" to ("à Lesconil" to "de Lesconil"),
         "Pointe-à-Pitre" to ("à Pointe-à-Pitre" to "de Pointe-à-Pitre"),

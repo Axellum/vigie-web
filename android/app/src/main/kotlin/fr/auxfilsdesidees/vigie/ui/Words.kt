@@ -100,7 +100,8 @@ object Words {
     return when {
       (first == "le" || first == "les") && rest.isNotEmpty() -> "$first " to rest
       first in FEMININE -> "la " to name.replaceFirstChar { it.lowercase() }
-      first in ELIDED -> "l'" to name.replaceFirstChar { it.lowercase() }
+      // Alone, it is a town: Anse (Rhône), École (Savoie).
+      first in ELIDED && rest.isNotEmpty() -> "l'" to name.replaceFirstChar { it.lowercase() }
       first in SEVERAL -> "les " to name.replaceFirstChar { it.lowercase() }
       first == "domaine" -> "le " to name
       (first == "grande" || first == "petite") && (second in FEMININE || second == "anse") -> "la " to name
