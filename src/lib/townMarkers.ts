@@ -320,13 +320,14 @@ export class TownMarkers {
 	}
 
 	/**
-	 * What the beaches of the view leave their room to: the towns named so far, there or just beside it, and whether the tiles have named
-	 * them all (`sure`). `all`: those named so far, anywhere.
+	 * What the flags of the view leave their room to: the towns that have a pill at this zoom, there or just beside it, and whether the
+	 * tiles have named them all (`sure`). A village without room for its pill yet does not keep a flag away: it waits for its own.
+	 * `all`: the towns named so far, anywhere.
 	 */
 	towns(lang: Lang): { towns: Drawn[]; sure: boolean; all: { name: string; lat: number; lon: number }[] } {
-		this.#read(lang);
+		const { towns } = this.#read(lang);
 		return {
-			towns: this.#namedAround(),
+			towns: this.#layout(towns.sort(byImportance), pillSize).map(({ town }) => townRoom(town)),
 			sure: this.#readView === this.#view(),
 			all: [...this.#named.values()]
 		};

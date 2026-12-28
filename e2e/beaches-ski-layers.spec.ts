@@ -116,6 +116,8 @@ test('beach flags catalog layer: zoom hint, proxy fetch, decluttering, BeachCard
 	const errors = collectErrors(page);
 	const requests = trackNetworkRequests(page);
 
+	// The ten beaches of the mock API are all in a town, which comes before them: the weather of the towns is off.
+	await page.addInitScript(() => localStorage.setItem('vigie-towns-map', '{"on":false}'));
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 
@@ -330,6 +332,8 @@ test('beach flags and ski areas work in English and survive Light/Dark Atlas Tac
 	test.slow();
 	const errors = collectErrors(page);
 
+	// Without the weather of the towns, which come before the beaches of the mock API.
+	await page.addInitScript(() => localStorage.setItem('vigie-towns-map', '{"on":false}'));
 	await page.goto('/?lang=en');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 

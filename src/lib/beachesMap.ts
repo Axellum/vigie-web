@@ -22,7 +22,7 @@ const seaFirst = (b: BeachMapEntry) => (b.water === 'sea' ? 0 : 1);
 
 const inOrder = new WeakMap<readonly BeachMapEntry[], BeachMapEntry[]>();
 /** The order the flags take their room in: the beaches of the sea, then those of the lakes and the rivers, by id. One list for a catalog,
- *  whose zooms are then worked out once, however often the layer is ticked. */
+ *  however often the layer is ticked. */
 export function beachesInOrder(beaches: readonly BeachMapEntry[]): BeachMapEntry[] {
 	let list = inOrder.get(beaches);
 	if (!list) {

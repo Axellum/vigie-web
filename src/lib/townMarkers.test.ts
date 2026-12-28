@@ -126,7 +126,7 @@ describe('the beaches among the towns, as the map comes closer', () => {
 			lat: lat0 + d / 1000,
 			lon: lon0
 		}));
-		return (zoom: number, loaded = true, flags: [number, number, number, number][] | null = null) => {
+		const at = (zoom: number, loaded = true, flags: [number, number, number, number][] | null = null) => {
 			state.zoom = zoom;
 			if (loaded) markers.baseRead();
 			const list = markers.inView('fr', near, [], null, flags);
@@ -134,6 +134,7 @@ describe('the beaches among the towns, as the map comes closer', () => {
 				list.filter((t) => (t.kind === 'beach') === beaches).map((t) => t.name);
 			return { beaches: names(true), towns: names(false) };
 		};
+		return Object.assign(at, { towns: () => markers.towns('fr') });
 	}
 	const zooms = Array.from({ length: 71 }, (_, i) => 9 + i / 10);
 	/** Those that leave although they are in view, as the map comes closer. */
@@ -180,6 +181,17 @@ describe('the beaches among the towns, as the map comes closer', () => {
 		const there = view(9.5).beaches;
 		expect(there).toEqual(['Plage 0', 'Plage 3', 'Plage 4']);
 		expect(view(9.6, false).beaches).toEqual(there);
+	});
+
+	it('drawn by their flags, leave their room to the towns that have a pill, not to a village that waits for its own', () => {
+		const view = mapOf([
+			{ name: 'Bourg', lat: 43.65, lon: -1.2 },
+			{ name: 'Hameau', lat: 43.652, lon: -1.2 }
+		]);
+		view(9, true, []);
+		expect(view.towns()).toMatchObject({ sure: true, towns: [{}], all: [{}, {}] });
+		view(15, true, []);
+		expect(view.towns().towns).toHaveLength(2);
 	});
 
 	it('leave the towns out of the room of the beaches drawn by their flags', () => {

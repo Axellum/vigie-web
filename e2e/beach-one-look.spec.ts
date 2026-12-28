@@ -195,7 +195,7 @@ test('a beach the visitor keeps has the star, its tide and one name, and no flag
 
 test('on the globe, which no move of the map tells, the flags ticked are drawn at once', async ({ page }) => {
 	await open(page);
-	await settledAt(page, 10);
+	await settledAt(page, 11.5);
 	await page.getByRole('button', { name: 'Globe', exact: true }).click();
 	await openLayers(page, 'Plages');
 	await page.getByTestId('beach-flags-toggle').check();
