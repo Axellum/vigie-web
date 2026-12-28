@@ -259,6 +259,15 @@ async function sentInLast24h(
 }
 
 /**
+ * The most hail forecast around a passage: its 15-min step, the one before and the one after. A shower may come a
+ * little earlier or later than forecast, and a departure found clear is not looked at again.
+ */
+function hailAroundPassage(place: GustHailPlace | null, t: number): number | null {
+	const known = [t - 900, t, t + 900].flatMap((at) => lookupGustHailStep(place, at)?.hailKgM2 ?? []);
+	return known.length ? Math.max(...known) : null;
+}
+
+/**
  * The title, body and summary of a route's notification, in the language of its device (exported for its test). The title says
  * the departure and the two gravest dangers, the body the route, when to leave, the other dangers and the official warning in its
  * issuer's words. From which models it comes, and that it replaces no official warning, is on the page it opens.
@@ -693,9 +702,10 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 						gustHit = true;
 					}
 				}
-				if (isHail(hailKgM2, hailSmallKgM2)) {
+				if (isHail(hailKgM2, hailSmallKgM2)) hasHail = true;
+				if (row.hail_enabled && isHail(hailAroundPassage(gustPlace, t), hailSmallKgM2)) {
 					hasHail = true;
-					if (row.hail_enabled) hailHit = true;
+					hailHit = true;
 				}
 
 				if (row.suggest_window_30m) {
