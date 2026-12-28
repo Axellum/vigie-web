@@ -410,6 +410,9 @@ export class RouteFamily {
 	weatherStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	weatherError = $state<string | null>(null);
 	weather = $state<RouteWeatherResponse | null>(null);
+	/** When the weather on show was read, and when it was last asked for (epoch seconds). */
+	weatherAt = $state<number | null>(null);
+	#weatherAskedAt = 0;
 
 	windowMode = $state<WindowMode>('soon');
 	selectedDeltaMin = $state(0);
@@ -1101,9 +1104,17 @@ export class RouteFamily {
 		}
 	}
 
+	/** Reads the weather of the route again once it is `everyS` old, for a page left open; what is on show stays until the answer. */
+	rereadWeather(everyS: number): void {
+		if (!this.plan || this.weatherStatus === 'loading') return;
+		if (Math.floor(Date.now() / 1000) - this.#weatherAskedAt >= everyS) void this.fetchWeather();
+	}
+
 	async fetchWeather(): Promise<void> {
 		if (!this.plan || this.plan.samples.length < 2) return;
 		const ticket = ++this.#weatherTicket;
+		const askedAt = Math.floor(Date.now() / 1000);
+		this.#weatherAskedAt = askedAt;
 		this.weatherStatus = 'loading';
 		this.weatherError = null;
 		this.selectedDeltaMin = 0;
@@ -1128,6 +1139,7 @@ export class RouteFamily {
 			const body = (await res.json()) as RouteWeatherResponse;
 			if (ticket !== this.#weatherTicket) return;
 			this.weather = body;
+			this.weatherAt = askedAt;
 			this.weatherStatus = 'ok';
 			this.inputsExpanded = false;
 		} catch {

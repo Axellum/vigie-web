@@ -109,6 +109,19 @@ describe('beachAnswer', () => {
 		const windy = w(hours(() => ({ windGustKmh: 60 })));
 		expect(beachAnswer(windy, 'none', [], false, morning).answer).toEqual({ kind: 'no', why: 'gusts' });
 	});
+	it('names the gusts when they alone take the day, whatever little rain falls', () => {
+		const windy = w(hours((h) => ({ windGustKmh: 70, precipMm: h === 15 ? 0.1 : 0 })));
+		expect(beachAnswer(windy, 'none', [], false, morning).answer).toEqual({ kind: 'no', why: 'gusts' });
+		const wet = w(hours((h) => ({ windGustKmh: h === 15 ? 70 : 20, precipMm: 1 })));
+		expect(beachAnswer(wet, 'none', [], false, morning).answer).toEqual({ kind: 'no', why: 'rain' });
+	});
+	it('does not know from a forecast read too long ago, and still says the warning first', () => {
+		expect(beachAnswer(w(), 'none', [], false, morning, true).answer).toEqual({
+			kind: 'unknown',
+			what: 'rain'
+		});
+		expect(beachAnswer(w(), 'warnings', [warning('RED')], false, morning, true).answer.kind).toBe('warning');
+	});
 	it('ends the day with the light', () => {
 		const winter = w(hours((h) => ({ isDay: h % 24 >= 9 && h % 24 < 18 })));
 		expect(beachAnswer(winter, 'none', [], false, morning).answer).toMatchObject({
@@ -151,6 +164,7 @@ describe('tripAnswer', () => {
 			peakGustKmh: 20,
 			hasHail: false,
 			hailUnread: false,
+			gustUnread: false,
 			maxWarningLevel: null,
 			risk: 'calm' as const,
 			...more
@@ -165,6 +179,13 @@ describe('tripAnswer', () => {
 		expect(say(result([null, 0, 0, 0, 0, 0, 0]))).toEqual({ kind: 'unknown', what: 'rain' });
 		expect(say(null).kind).toBe('unknown');
 		expect(say(result([0, 0, 0, 0, 0, 0, 0]), [], false)).toEqual({ kind: 'unknown', what: 'warnings' });
+	});
+	it('does not know from a forecast read too long ago, and still says a danger it held', () => {
+		const old = (r: RouteWindowResult, list: WarningSummary[] = []) =>
+			tripAnswer(r, list, true, 'car', 2400, true);
+		expect(old(result([0, 0]))).toEqual({ kind: 'unknown', what: 'rain' });
+		expect(old(result([0, 0], { peakGustKmh: 130 }))).toEqual({ kind: 'no', why: 'gusts' });
+		expect(old(result([0, 0]), [warning('RED')]).kind).toBe('warning');
 	});
 	it('waits only for a clear gap, with its neighbours', () => {
 		expect(say(result([4, 4, 3, 1, 0, 0, 0]))).toEqual({ kind: 'wait', minutes: 20 });
@@ -181,6 +202,11 @@ describe('tripAnswer', () => {
 		const unread = { hailUnread: true, incomplete: true };
 		expect(say(result([0, 0], unread))).toEqual({ kind: 'unknown', what: 'hail' });
 		expect(say(result([0, 0], { peakGustKmh: null, incomplete: true }))).toEqual({
+			kind: 'unknown',
+			what: 'gusts'
+		});
+		// The gusts of one point are missing, those of the others were read: the gusts are named, not the rain.
+		expect(say(result([0, 0], { gustUnread: true, incomplete: true }))).toEqual({
 			kind: 'unknown',
 			what: 'gusts'
 		});

@@ -25,6 +25,8 @@ interface Say {
 	hour?: (h: number) => Hour;
 	warnings?: { level: string; phenomenon: string; from: number; to: number }[];
 	unread?: boolean;
+	/** The weather of the place and of the trip no longer answers. */
+	down?: boolean;
 	trip?: Trip;
 }
 
@@ -113,6 +115,7 @@ async function open(page: Page, say: Say = {}) {
 	await context.route(
 		(url) => url.pathname === '/data/point.json',
 		async (route) => {
+			if (say.down) return route.fulfill({ status: 503, json: {} });
 			const response = await route.fetch();
 			const json = await response.json();
 			await route.fulfill({
@@ -173,6 +176,7 @@ async function open(page: Page, say: Say = {}) {
 		await context.route(
 			(url) => url.pathname === '/api/route/weather',
 			(route) => {
+				if (say.down) return route.fulfill({ status: 503, json: {} });
 				const along = trip.level ? [warningOf(trip.level, 'wind', NOW - 3600, NOW + 7200)] : [];
 				const rates = Array.from({ length: 24 }, (_, i) => trip.rain?.(i * 5) ?? 0);
 				return route.fulfill({
@@ -379,6 +383,52 @@ for (const { name, trip, kind, words } of TRIPS)
 		for (const w of words) await expect(block).toContainText(w);
 		if (kind === 'warning' || kind === 'unknown') await expect(block).not.toContainText('oui');
 	});
+
+/** The page is taken out again `minutes` after it was opened. */
+async function comeBack(page: Page, minutes: number) {
+	await page.clock.setFixedTime(new Date((NOW + minutes * 60) * 1000));
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+test('a page left open reads the trip again, and answers for a departure now', async ({ page }) => {
+	const trip: Trip = {};
+	await open(page, { trip });
+	const block = page.getByTestId('go-trip');
+	await expect(block).toHaveAttribute('data-answer', 'dry', { timeout: 15_000 });
+	trip.gust = 95;
+	await comeBack(page, 6);
+	await expect(block).toHaveAttribute('data-answer', 'no');
+	await expect(block).toContainText('Fortes rafales');
+});
+
+test('a page left open reads the beach again', async ({ page }) => {
+	const say: Say = {};
+	await open(page, say);
+	const block = page.getByTestId('go-beach');
+	await expect(block).toHaveAttribute('data-answer', 'yes', { timeout: 15_000 });
+	say.hour = () => ({ precipMm: 2 });
+	await comeBack(page, 16);
+	await expect(block).toHaveAttribute('data-answer', 'no');
+});
+
+test('a page left open that can read nothing again no longer says yes', async ({ page }) => {
+	const say: Say = { trip: {} };
+	await open(page, say);
+	await expect(page.getByTestId('go-trip')).toHaveAttribute('data-answer', 'dry', { timeout: 15_000 });
+	await expect(page.getByTestId('go-beach')).toHaveAttribute('data-answer', 'yes', { timeout: 15_000 });
+	say.down = true;
+	await comeBack(page, 61);
+	for (const id of ['go-trip', 'go-beach']) {
+		await expect(page.getByTestId(id)).toHaveAttribute('data-answer', 'unknown');
+		await expect(page.getByTestId(id)).not.toContainText('oui');
+	}
+});
+
+test('a trip whose weather does not answer says so', async ({ page }) => {
+	await open(page, { trip: {}, down: true });
+	await expect(page.getByTestId('go-trip')).toHaveAttribute('data-answer', 'unknown', { timeout: 15_000 });
+	await expect(page.getByTestId('go-trip')).toContainText('On ne sait pas');
+});
 
 test('the beach opens in large where it is drawn, and follows the hour', async ({ page }) => {
 	await open(page, {

@@ -60,6 +60,8 @@ export interface RouteWindowSlot {
 	hasHail: boolean;
 	/** The hail of a passage could not be read: the slot is `incomplete`, for that at least. */
 	hailUnread: boolean;
+	/** The gusts of a passage could not be read: the slot is `incomplete`, for that at least. */
+	gustUnread: boolean;
 	maxWarningLevel: Level | null;
 	risk: RouteRiskLevel;
 }
@@ -180,6 +182,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				peakGustKmh: null,
 				hasHail: false,
 				hailUnread: false,
+				gustUnread: false,
 				maxWarningLevel: null,
 				risk: 'unknown'
 			})),
@@ -228,6 +231,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 		let peakGustKmh: number | null = null;
 		let hasHail = false;
 		let hailUnread = false;
+		let gustUnread = false;
 		let maxWarn: Level | null = null;
 		let slotRisk: RouteRiskLevel = 'calm';
 
@@ -268,6 +272,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				hailUnread = true;
 				incomplete = true;
 			}
+			if (gustKmh === null) gustUnread = true;
 			if (rainMmH === null || gustKmh === null) {
 				incomplete = true;
 			} else {
@@ -310,6 +315,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			peakGustKmh,
 			hasHail,
 			hailUnread,
+			gustUnread,
 			maxWarningLevel: maxWarn,
 			risk: slotRisk
 		};

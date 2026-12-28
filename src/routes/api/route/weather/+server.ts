@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import { creditLines } from '#lib/credits.js';
 import { coveredInView, type Box } from '#lib/geo.js';
 import { HAIL_SMALL_KG_M2, type GustHailPlace } from '#lib/gustHail.js';
-import { warningsAt } from '#lib/near.js';
+import { countryAt, warningsAt, type Borders } from '#lib/near.js';
+import { rank } from '#lib/levels.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
 	cellKey001,
@@ -24,7 +25,7 @@ import {
 } from '#lib/route.js';
 import type { TownWeather } from '#lib/townWeather.js';
 import type { WarningsData, WarningSummary } from '#lib/types.js';
-import { warningsRead } from '#lib/warningsRead.js';
+import { WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
 import {
 	getRouteElevationPoint,
 	getRouteGustHailSoon,
@@ -91,6 +92,12 @@ function routeBoundingBox(samples: readonly RouteSample[]): Box {
 		n = Math.max(n, p.lat);
 	}
 	return [w, s, e, n];
+}
+
+/** The countries the points of the route are in (the box of a route holds neighbours it does not cross). */
+async function countriesOf(samples: readonly RouteSample[]): Promise<Set<string>> {
+	const borders = (await import('#lib/data/borders.json')).default as unknown as Borders;
+	return new Set(samples.flatMap((s) => countryAt(borders, s) ?? []));
 }
 
 function warningActiveAt(w: WarningSummary, t: number): boolean {
@@ -163,8 +170,29 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				const ccs = coveredInView(box, served);
 				const loaded = await Promise.all(ccs.map((cc) => getWarnings(cc).catch(() => null)));
 				allWarningsRead =
-					ccs.length > 0 && loaded.every((res) => res != null && warningsRead(res.value.data.coverage));
-				return loaded.flatMap((res) => (res ? [res.value.data] : []));
+					ccs.length > 0 &&
+					loaded.every((res) => {
+						if (res == null) return false;
+						const { data } = res.value;
+						const sinceS = data.generated == null ? 0 : Math.max(0, nowS - data.generated);
+						return sinceS <= WARNINGS_SOURCE_MAX_AGE_S && warningsRead(data.coverage, sinceS);
+					});
+				const lists = loaded.flatMap((res) => (res ? [res.value.data] : []));
+				// An orange or red warning without an area may stand on the route: nobody can tell.
+				const unplaced = lists.filter((data) =>
+					data.warnings.some(
+						(w) =>
+							rank(w.level) >= rank('ORANGE') &&
+							(!w.shape || !data.shapes[w.shape]) &&
+							(w.onset ?? -Infinity) <= maxPassageUtc &&
+							(w.ends ?? w.expires ?? Infinity) >= departureUtc
+					)
+				);
+				if (allWarningsRead && unplaced.length) {
+					const crossed = await countriesOf(samples);
+					allWarningsRead = !unplaced.some((data) => crossed.has(data.cc));
+				}
+				return lists;
 			} catch {
 				allWarningsRead = false;
 				return [];

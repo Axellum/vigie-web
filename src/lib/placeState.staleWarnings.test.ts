@@ -95,6 +95,44 @@ describe('the warnings of a place whose sources the API could not read', () => {
 	});
 });
 
+describe('what the warnings of the own country of a place are worth beside a neighbour that warns', () => {
+	const area = {
+		type: 'Polygon',
+		coordinates: [
+			[
+				[7, 48],
+				[8, 48],
+				[8, 49],
+				[7, 49],
+				[7, 48]
+			]
+		]
+	};
+	const listed = (cc: string, ...warnings: [level: string, shape: string | null][]) =>
+		({
+			...data(cc),
+			shapes: { a: area },
+			warnings: warnings.map(([level, shape], i) => ({ id: `${cc}${i}`, cc, level, shape, texts: [] }))
+		}) as unknown as WarningsData;
+	const beside = (own: Parameters<ReturnType<typeof state>['stored']['set']>[1]) => {
+		const ps = state({ lat: 48.58, lon: 7.75 });
+		const neighbour = ps.nearCountries.find((cc) => cc !== 'FR')!;
+		ps.stored.set(neighbour, { status: 'ok', data: listed(neighbour, ['YELLOW', 'a']) });
+		ps.stored.set('FR', own);
+		expect(ps.official).toBe('warnings');
+		return ps.ownRead;
+	};
+	it('is known once its own are read, each with its area', () => {
+		expect(beside({ status: 'ok', data: listed('FR') })).toBe(true);
+		expect(beside({ status: 'ok', data: listed('FR', ['YELLOW', 'a']) })).toBe(true);
+	});
+	it('is not while they load, after a failure, or with one that has no area', () => {
+		expect(beside({ status: 'loading' })).toBe(false);
+		expect(beside({ status: 'error' })).toBe(false);
+		expect(beside({ status: 'ok', data: listed('FR', ['YELLOW', 'a'], ['RED', null]) })).toBe(false);
+	});
+});
+
 describe('a page left open, or opened without a network', () => {
 	const T0 = 1_797_800_000_000;
 	afterEach(() => vi.useRealTimers());

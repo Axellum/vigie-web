@@ -116,6 +116,8 @@ export interface PlaceInput {
 
 /** How often the weather of a kept place is read again: PIAF's own pace. */
 export const FINE_REFRESH_S = 300;
+/** The same for another place at a beach, on a page that answers for the beach (`compact`): an answer is not left to grow old. */
+export const BEACH_REFRESH_S = 900;
 
 /** `stale`: the site served the warnings from a copy it could not read again (`staleWarnings`). */
 type CountryState = {
@@ -197,6 +199,16 @@ export class PlaceState {
 	);
 	/** The API could not read the sources of the place's own country: no all-clear, whatever else is found. */
 	readonly unreadHere = $derived(this.country != null && unread(this.countries.get(this.country)));
+	/**
+	 * The warnings of the place's own country are known, each with its area: without it, a warning found here (a neighbour's, a yellow
+	 * one) does not tell that nothing stronger is in force.
+	 */
+	readonly ownRead = $derived(
+		this.country != null &&
+			this.countries.get(this.country)?.status === 'ok' &&
+			!this.unreadHere &&
+			this.unplaced.length === 0
+	);
 	/** The countries of the place whose warnings on show are an old copy: the card says so, with their time. */
 	readonly staleCountries = $derived(staleWarnings(this.nearCountries, (cc) => this.countries.get(cc)));
 	readonly official = $derived.by((): OfficialState => {
@@ -671,12 +683,13 @@ export class PlaceState {
 		// kept meanwhile.
 		$effect(() => {
 			const now = this.now;
-			if (!this.fine || !this.weatherNode || !this.weatherKey) return;
+			const every = this.fine ? FINE_REFRESH_S : this.compact && this.atBeach ? BEACH_REFRESH_S : null;
+			if (every === null || !this.weatherNode || !this.weatherKey) return;
 			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
 			untrack(() => {
 				const w = this.weather;
-				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= FINE_REFRESH_S)
-					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, true, true);
+				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= every)
+					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, this.fine, true);
 			});
 		});
 

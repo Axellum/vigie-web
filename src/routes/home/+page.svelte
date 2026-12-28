@@ -33,7 +33,7 @@
 		withCurrent
 	} from '#lib/dayPage.js';
 	import { beachSeenAt } from '#lib/goScene.js';
-	import { beachAnswer, tripAnswer } from '#lib/goOrNot.js';
+	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -53,8 +53,9 @@
 	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
-	import { PlaceState } from '#lib/placeState.svelte.js';
+	import { FINE_REFRESH_S, PlaceState } from '#lib/placeState.svelte.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
+	import { wallNow } from '#lib/wallClock.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand } from '#lib/weatherCharts.js';
 	import {
@@ -96,11 +97,11 @@
 	onMount(() => {
 		homeStyle.start();
 		const stop = at.listen(data.accounts);
-		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
-		return () => {
-			stop();
-			clearInterval(clock);
-		};
+		return stop;
+	});
+	$effect(() => {
+		// Each minute, and at once on the return to the page.
+		now = Math.floor(wallNow() / 1000);
 	});
 	// A link of the site to this page (the dock, the ribbon) changes the address without a `hashchange`: read it again.
 	afterNavigate(({ to, type }) => {
@@ -290,22 +291,35 @@
 					w,
 					s.official,
 					s.here.map((h) => h.warning),
-					s.unreadHere,
-					now
+					!s.ownRead,
+					now,
+					s.readAt === null || now - s.readAt > BEACH_MAX_AGE_S
 				)
 			: null
 	);
 	/** The large landscape of the beach, for the few drawn ones. */
 	const drawnBeach = $derived(place && beach ? beachSeenAt(place) : null);
 	let sceneOpen = $state(false);
+	$effect(() => {
+		// Another place: its landscape waits for a touch.
+		void hash;
+		sceneOpen = false;
+	});
+	$effect(() => {
+		// The trip leaves now, whenever the page is looked at: its rain is read again at PIAF's pace while the page is seen.
+		trip.nowUtc = now;
+		if (document.hidden) return;
+		untrack(() => trip.rereadWeather(FINE_REFRESH_S));
+	});
 	const tripShown = $derived(
-		trip.plan && trip.weather && trip.weatherStatus === 'ok'
+		trip.plan && (trip.weather || trip.weatherStatus === 'error')
 			? tripAnswer(
 					trip.windowResult,
-					trip.weather.warnings,
-					trip.weather.warningsRead !== false,
+					trip.weather?.warnings ?? [],
+					trip.weather?.warningsRead === true,
 					trip.profile,
-					trip.plan.nominalDurationS
+					trip.plan.nominalDurationS,
+					trip.weatherAt === null || now - trip.weatherAt > TRIP_MAX_AGE_S
 				)
 			: null
 	);

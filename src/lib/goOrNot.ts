@@ -30,6 +30,11 @@ const WAIT_LEFT = 0.05;
 const WAIT_BESIDE = 0.5;
 const WAIT_MIN = 10;
 
+/** An older reading of the forecast (s) is no longer taken for a reading: a page left open, or a phone taken out again. */
+export const BEACH_MAX_AGE_S = 3600;
+/** The rain of a trip is told by steps of 5 minutes: it grows old sooner. */
+export const TRIP_MAX_AGE_S = 900;
+
 export type GoUnknown = 'warnings' | 'rain' | 'gusts' | 'hail';
 export type GoAnswer =
 	| { kind: 'warning'; warning: WarningSummary }
@@ -68,7 +73,9 @@ export function beachAnswer(
 	warnings: readonly WarningSummary[],
 	/** The sources of the place's country could not be read, even when a warning is on show from another. */
 	unread: boolean,
-	now: number
+	now: number,
+	/** The forecast was read too long ago (`BEACH_MAX_AGE_S`). */
+	old = false
 ): BeachAnswer {
 	const offsetS = w.utcOffsetS ?? 0;
 	const today = localDay(now, offsetS);
@@ -92,6 +99,8 @@ export function beachAnswer(
 	if (unread || (official !== 'warnings' && official !== 'none'))
 		return said({ kind: 'unknown', what: 'warnings' });
 
+	if (old) return said({ kind: 'unknown', what: 'rain' });
+
 	const hours: HourlyWeatherPoint[] = [];
 	for (let t = start; t < end; t += HOUR) {
 		const h = byStart.get(t);
@@ -107,21 +116,26 @@ export function beachAnswer(
 	const stormy = (h: HourlyWeatherPoint) =>
 		thunder(h) || (stormToday && peak !== null && h.t < peak && peak <= h.t + HOUR);
 	const wet = (h: HourlyWeatherPoint) => (h.precipMm ?? 0) >= DRY_BELOW_MM;
-	const bad = (h: HourlyWeatherPoint) => wet(h) || stormy(h) || (h.windGustKmh ?? 0) >= BEACH_GUST_KMH;
-
-	let best = { from: 0, to: 0 };
-	for (let i = 0; i < hours.length; i++) {
-		if (bad(hours[i])) continue;
-		let j = i;
-		while (j < hours.length && !bad(hours[j])) j++;
-		if (j - i > best.to - best.from) best = { from: i, to: j };
-		i = j;
+	const windy = (h: HourlyWeatherPoint) => (h.windGustKmh ?? 0) >= BEACH_GUST_KMH;
+	/** The longest run of hours without what is looked for. */
+	const longest = (bad: (h: HourlyWeatherPoint) => boolean) => {
+		let best = { from: 0, to: 0 };
+		for (let i = 0; i < hours.length; i++) {
+			if (bad(hours[i])) continue;
+			let j = i;
+			while (j < hours.length && !bad(hours[j])) j++;
+			if (j - i > best.to - best.from) best = { from: i, to: j };
+			i = j;
+		}
+		return best;
+	};
+	const tooShort = (run: { from: number; to: number }) => run.to - run.from < BEACH_MIN_H;
+	const best = longest((h) => wet(h) || stormy(h) || windy(h));
+	if (tooShort(best)) {
+		// The gusts are the reason where they alone take the day and the rain alone would not.
+		const gusts = !hours.some(wet) || (tooShort(longest(windy)) && !tooShort(longest(wet)));
+		return said({ kind: 'no', why: hours.some(stormy) ? 'storm' : gusts ? 'gusts' : 'rain' });
 	}
-	if (best.to - best.from < BEACH_MIN_H)
-		return said({
-			kind: 'no',
-			why: hours.some(stormy) ? 'storm' : hours.some(wet) ? 'rain' : 'gusts'
-		});
 	const from = best.from + (best.from > 0 ? EDGE_H : 0);
 	const to = best.to - (best.to < hours.length ? EDGE_H : 0);
 	// It rains on the place now, whatever the forecast of the hour says.
@@ -147,7 +161,9 @@ export function tripAnswer(
 	/** Every source of warnings along the route was read. */
 	warningsRead: boolean,
 	profile: RouteProfile,
-	durationS: number
+	durationS: number,
+	/** The forecast was read too long ago (`TRIP_MAX_AGE_S`). */
+	old = false
 ): GoAnswer {
 	const now = result?.slots.find((s) => s.deltaMin === 0);
 	if (!result || !now) return { kind: 'unknown', what: 'rain' };
@@ -158,8 +174,8 @@ export function tripAnswer(
 	if (now.hasHail) return { kind: 'no', why: 'hail' };
 	if ((now.peakGustKmh ?? 0) >= PROFILE_GUST_THRESHOLDS[profile].high) return { kind: 'no', why: 'gusts' };
 	if (!warningsRead) return { kind: 'unknown', what: 'warnings' };
-	if (now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
-	if (now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
+	if (old || now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
+	if (now.gustUnread || now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
 	if (now.hailUnread) return { kind: 'unknown', what: 'hail' };
 	if (now.incomplete) return { kind: 'unknown', what: 'rain' };
 	if (now.peakRainMmH < ROAD_DRY_BELOW) return { kind: 'dry' };
