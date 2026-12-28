@@ -9,11 +9,14 @@ class HourTagsTest {
   private val off = 3600
   private val monday0 = 1795388400L // 23/11/2026 at 0 h in Paris
 
+  // The room of the names and the width: the block of the Accueil and the page Heures on a phone 360 dp wide, and a tablet.
+  private val frames = listOf(92f to 304f, 62f to 336f, 92f to 600f)
+
   /** The 24 hours from [start] o'clock on Sunday. */
   private fun hours(start: Int) = List(Frise.HOURS) { FriseHour(monday0 + (start - 24 + it) * 3600L, null, false, emptyMap()) }
 
-  // As wide as they are written on a phone, by letter: « Maint. » 36 dp, « 13 h » 23 dp, « Lun » 18 dp.
-  private fun wide(word: String, font: Float) = 6f * word.length * font
+  // At least as wide as they are written on a phone: « Maint. » 36 dp, « 13 h » 23 dp, « Lun » 20 dp but « Sam » 24.
+  private fun wide(word: String, font: Float) = (if (word.length == 3 && word[0].isUpperCase()) 25f else 6f * word.length) * font
 
   /** The words over the block of the Accueil on a phone 360 dp wide, the mark on the hour [cursor]. */
   private fun tags(start: Int, cursor: Int, font: Float = 1f, labels: Float = 92f, width: Float = 304f): Pair<ClosedFloatingPointRange<Float>, List<HourTag>> {
@@ -46,8 +49,19 @@ class HourTagsTest {
   }
 
   @Test
+  fun `from now on, the name of the next day is always there, and the first hours after it`() {
+    for (font in listOf(1f, 1.3f)) for ((labels, width) in frames) for (start in 1..23) {
+      assertEquals("font $font, width $width, from $start h", "Lun", tags(start, 0, font, labels, width).second.single { it.day }.word)
+    }
+    // Midnight in the last column: the name stands against the edge.
+    assertEquals(304f - 25f, tags(1, 0).second.single { it.day }.x, 0.01f)
+    // Moved after the pill, it takes the place of no hour it does not touch.
+    assertEquals(listOf("6\u00a0h", "10\u00a0h", "14\u00a0h", "18\u00a0h"), tags(22, 0).second.filterNot { it.day }.map { it.word })
+  }
+
+  @Test
   fun `no word is under the pill, over another one nor out of the frise`() {
-    for (font in listOf(1f, 1.3f)) for ((labels, width) in listOf(92f to 304f, 62f to 336f, 92f to 600f)) for (start in 0..23) for (cursor in 0 until Frise.HOURS) {
+    for (font in listOf(1f, 1.3f)) for ((labels, width) in frames) for (start in 0..23) for (cursor in 0 until Frise.HOURS) {
       val (pill, tags) = tags(start, cursor, font, labels, width)
       val at = "font $font, width $width, from $start h, mark on $cursor"
       val spans =

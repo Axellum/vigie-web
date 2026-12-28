@@ -504,30 +504,34 @@ internal fun FriseGeometry.pillAt(xc: Float, wide: Float): ClosedFloatingPointRa
 
 /**
  * The hours over the columns and the name of the day where one begins, each making way for the [pill] of the hour chosen at [xc]: the name of
- * a day still to come stands just after the pill that would cover it, that of the day of the hour chosen goes. [wide]: how wide a word is written.
+ * a day still to come stands just after the pill that would cover it, that of the day of the hour chosen goes. A name stays within the frame,
+ * and an hour is written only where it touches nothing. [wide]: how wide a word is written.
  */
 internal fun FriseGeometry.hourTags(hours: List<FriseHour>, offsetS: Int, xc: Float, pill: ClosedFloatingPointRange<Float>, wide: (String) -> Float): List<HourTag> {
-  val left = pill.start - 4 * k
-  val right = pill.endInclusive + 4 * k
+  val taken = mutableListOf(pill)
+  fun free(from: Float, w: Float) = taken.none { from < it.endInclusive + 2 * k && from + w > it.start - 2 * k }
   val tags = mutableListOf<HourTag>()
   hours.forEachIndexed { i, h ->
     if (!dayStarts(i, h, offsetS)) return@forEachIndexed
     val word = Words.dayShort(Words.dayKey(h.timeUtc, offsetS)).removeSuffix(".")
     val w = wide(word)
-    val at = gx + step * i + 2 * k
-    val covered = at < right && at + w > left
+    // Midnight in the last column: the name has less room than it needs.
+    val at = minOf(gx + step * i + 2 * k, width - w)
+    val covered = !free(at, w)
     if (covered && xC(i) <= xc) return@forEachIndexed
-    val x = if (covered) right else at
-    if (x + w <= width) tags += HourTag(x, word, true)
+    val x = if (covered) pill.endInclusive + 4 * k else at
+    if (x + w > width) return@forEachIndexed
+    taken += x..(x + w)
+    tags += HourTag(x, word, true)
   }
   for (i in 0 until Frise.HOURS step 4) {
-    val x = xC(i)
-    if (tags.any { it.day && abs(it.x + 14 * k - x) < 30 * k }) continue
     val word = Words.hour(hours[i].timeUtc, offsetS)
-    val half = wide(word) / 2
+    val w = wide(word)
+    val from = xC(i) - w / 2
     // the cursor's pill takes the place
-    if (abs(x - xc) < 40 * k || (x - half < right && x + half > left)) continue
-    tags += HourTag(x, word, false)
+    if (abs(xC(i) - xc) < 40 * k || !free(from, w)) continue
+    taken += from..(from + w)
+    tags += HourTag(xC(i), word, false)
   }
   return tags
 }
