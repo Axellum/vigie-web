@@ -796,13 +796,6 @@
 		<p class="note small" role="status" data-testid="route-beyond-forecast">{tr('route.beyondForecast')}</p>
 	{/if}
 
-	<!-- Mandatory Vigie disclaimer -->
-	{#if route.plan || route.weather}
-		<div class="note small disclaimer" role="note" data-testid="route-disclaimer">
-			{tr('route.disclaimer')}
-		</div>
-	{/if}
-
 	<!-- Elevation profile SVG (hiking / traces with elevation) -->
 	{#if route.hiking && route.plan && route.elevationStats && route.elevationStats.minEleM !== null}
 		<RouteElevationProfile
@@ -1611,9 +1604,6 @@
 	.confirm-card ul {
 		margin: 0;
 		padding-left: 18px;
-	}
-	.disclaimer {
-		font-weight: 500;
 	}
 	.sub-block {
 		display: flex;

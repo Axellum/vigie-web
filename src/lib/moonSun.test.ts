@@ -18,6 +18,8 @@ describe('the Moon and the Sun', () => {
 	it('gives the distance of the Moon', () => {
 		// The example of Meeus, chapter 47: 12 April 1992, 0 h in the time of the ephemerides, 368 409.7 km.
 		expect(Math.abs(moonSun(at('1992-04-11T23:59:01Z')).moonKm - 368_409.7)).toBeLessThan(40);
+		// The same example of the book: 3.2291° south of the ecliptic.
+		expect(moonSun(at('1992-04-11T23:59:01Z')).moonLatitude).toBeCloseTo(-3.229, 1);
 	});
 
 	it('names the phases', () => {

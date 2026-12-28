@@ -778,7 +778,7 @@ internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette,
   val title = HomeBoard.hoursTitle(strip.slots.size)
   // The title opens today on now, an hour its day on it.
   val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS), null) } }
-  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
+  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, now, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,

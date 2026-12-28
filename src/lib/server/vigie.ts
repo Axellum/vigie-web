@@ -1,6 +1,11 @@
 // The only place that talks to the Vigie API. Every call goes through the cache: the number of requests
 // to the API depends on the number of distinct keys and on the TTLs, not on the number of visitors.
-import { snowMeasuresFromApi, type SnowMeasures } from '#lib/snowMeasures.js';
+import {
+	snowLevelsFromApi,
+	snowMeasuresFromApi,
+	type SnowLevel,
+	type SnowMeasures
+} from '#lib/snowMeasures.js';
 import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
@@ -317,7 +322,7 @@ const pointCache = new TtlCache(Date.now, 15_000, 2000, 'point');
 // The kept places' nodes of about 1 km, apart: many more nodes than cells, they never push the shared 5 km cells out.
 const pointFineCache = new TtlCache(Date.now, 15_000, 1000, 'pointfine');
 // The whole answers of `/v1/point` that the Home Assistant card draws (`getPointAnswer`): much larger than the site's reading,
-// and asked only by the home face of the widget page, so fewer are kept.
+// and asked only where the card is drawn (the widget page, the card of a town, the home page in one of its styles), so fewer are kept.
 const pointAnswerCache = new TtlCache(Date.now, 15_000, 200, 'point_answer');
 const fireCache = new TtlCache(Date.now, 15_000, 400, 'fire');
 const tideCache = new TtlCache(Date.now, 15_000, 2000, 'tide');
@@ -895,6 +900,35 @@ interface FineRead {
 	forecast: boolean;
 }
 
+/** Asks the API for a kept place's node, against its share: the answer, and whether its forecast is the node's too. */
+async function readFineNode(
+	node: { lat: number; lon: number },
+	marine: boolean,
+	accountId?: string,
+	asker?: string
+): Promise<{ body: unknown; forecast: boolean }> {
+	if (accountId) takePointBudget(accountId, 'point_fine');
+	else takeVisitorShare(fineShare(), null, 'point_fine', asker);
+	const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+	const nodeKey = `${node.lat},${node.lon}`;
+	const refusedAt = fineForecastRefused.get(nodeKey);
+	if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+		fineForecastRefused.delete(nodeKey);
+	if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
+		try {
+			const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+			return { body, forecast: fineForecastServed(body) };
+		} catch (e) {
+			// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+			if (!(e instanceof ApiError)) throw e;
+			if (fineForecastRefused.size >= 1000)
+				fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+			fineForecastRefused.set(nodeKey, Date.now());
+		}
+	}
+	return { body: await getJson(`/v1/point?${query}`, 30_000), forecast: false };
+}
+
 /**
  * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
  * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
@@ -912,7 +946,21 @@ export async function getPointFine(
 	asker?: string
 ): Promise<Cached<PointWeather> & { fine: boolean; fineForecast: boolean }> {
 	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	// The whole answer of the same node is on its way (the home page asks for both when it draws the card's strips): as `getPoint`,
+	// wait for it, it holds this reading.
+	const answering = pointAnswerCache.pending(`answerfine:${node.lat},${node.lon}`);
+	if (answering) {
+		const again = () => getPointFine(lat, lon, marine, accountId, asker);
+		return answering.then(again, again);
+	}
 	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
+	// The page reads a kept place again every 5 minutes, its strips after it: where they are drawn, the whole answer is what is asked
+	// again, once for the two. Were it not to come, the reading below asks for itself.
+	if (
+		pointAnswerCache.peek(`answerfine:${node.lat},${node.lon}`)?.stale &&
+		(pointFineCache.peek(key)?.stale ?? true)
+	)
+		await getPointAnswerFine(lat, lon, accountId, asker).catch(() => {});
 	const atNode = (read: Cached<FineRead>) => ({
 		...read,
 		value: read.value.weather,
@@ -925,26 +973,8 @@ export async function getPointFine(
 			key,
 			TTL_S.pointFine * 1000,
 			async () => {
-				if (accountId) takePointBudget(accountId, 'point_fine');
-				else takeVisitorShare(fineShare(), null, 'point_fine', asker);
-				const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
-				const nodeKey = `${node.lat},${node.lon}`;
-				const refusedAt = fineForecastRefused.get(nodeKey);
-				if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
-					fineForecastRefused.delete(nodeKey);
-				if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
-					try {
-						const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
-						return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
-					} catch (e) {
-						// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
-						if (!(e instanceof ApiError)) throw e;
-						if (fineForecastRefused.size >= 1000)
-							fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
-						fineForecastRefused.set(nodeKey, Date.now());
-					}
-				}
-				return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
+				const { body, forecast } = await readFineNode(node, marine, accountId, asker);
+				return { weather: pointFromApi(body), forecast };
 			},
 			{ ...PAGE_WAIT, ...OWN_SHARE }
 		);
@@ -993,6 +1023,47 @@ export function getPointAnswer(
 		},
 		{ ...PAGE, ...OWN_SHARE }
 	);
+}
+
+/**
+ * The whole answer for a place the visitor keeps, at its node of about 1 km as `getPointFine` reads it: what the card's strips draw on
+ * the home page, so that they say the same figures as the blocks above them. Same share, lifetime and way back to the 5 km cell; the
+ * site's reading of the same answer is kept too, for `getPointFine`.
+ */
+export async function getPointAnswerFine(
+	lat: number,
+	lon: number,
+	accountId?: string,
+	asker?: string
+): Promise<Cached<unknown> & { fine: boolean }> {
+	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	let copy: Cached<unknown> | null = null;
+	try {
+		const read = await pointAnswerCache.getForCaller<unknown>(
+			`answerfine:${node.lat},${node.lon}`,
+			TTL_S.pointFine * 1000,
+			async () => {
+				const { body, forecast } = await readFineNode(node, true, accountId, asker);
+				const reading: FineRead = { weather: pointFromApi(body), forecast };
+				for (const kind of ['marine', 'land'])
+					pointFineCache.put(`pointfine:${node.lat},${node.lon}:${kind}`, reading, TTL_S.pointFine * 1000);
+				return body;
+			},
+			{ ...PAGE_WAIT, ...OWN_SHARE }
+		);
+		if (!read.refused) return { ...read, fine: true };
+		copy = read;
+	} catch (e) {
+		if (!(e instanceof BudgetError)) throw e;
+	}
+	try {
+		const cell = await getPointAnswer(lat, lon, accountId, asker);
+		if (copy && cell.stale && cell.fetchedAt < copy.fetchedAt) return { ...copy, fine: true };
+		return { ...cell, fine: false };
+	} catch (e) {
+		if (copy) return { ...copy, fine: true };
+		throw e;
+	}
 }
 
 // --- the weather of the towns of the home map (`/data/towns.json`) ----------------------------------------------------------------
@@ -1236,6 +1307,26 @@ export function getSnowMeasures(
 	return cache.get(`snow-measures:${query}`, 3_600_000, async () =>
 		snowMeasuresFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000))
 	);
+}
+
+/**
+ * The levels of the snow model from an altitude to another at a place (the same call), for a drawing that shows the mountain under
+ * its ski area; kept an hour. `modelDate`: the day of the model the page goes by, so that a new day is not told with the levels of
+ * the day before. An answer without any level is an error, asked again and not kept.
+ */
+export function getSnowLevels(
+	lat: number,
+	lon: number,
+	fromM: number,
+	toM: number,
+	modelDate: string | null
+): Promise<Cached<SnowLevel[]>> {
+	const query = `lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&base_m=${fromM}&top_m=${toM}`;
+	return cache.get(`snow-levels:${modelDate}:${query}`, 3_600_000, async () => {
+		const levels = snowLevelsFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000));
+		if (!levels.length) throw new ApiError('Vigie API gave no level of the snow model', null);
+		return levels;
+	});
 }
 
 const unavailableBeachesMap = (): BeachMapData => ({

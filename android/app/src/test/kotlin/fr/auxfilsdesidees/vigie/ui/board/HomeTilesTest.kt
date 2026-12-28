@@ -39,6 +39,25 @@ class HomeTilesTest {
   }
 
   @Test
+  fun `at another hour the surf and the 0 °C are those of that hour`() {
+    val day = beach.hours.filter { it.timeUtc >= t0 }.mapIndexed { i, h -> h.copy(points = if (i == 5) 7.0 else 3.0, outOf = 8.0, daylight = i < 8) }
+    val b = beach.copy(hours = day)
+    // The best one chosen: it is said so, without calling it now; another one keeps the best of the days to come.
+    val best = HomeTiles.surf(b, now, offset, at = t0 + 5 * 3600)!!
+    assertEquals("7" to listOf("au mieux à cette heure"), best.value to best.lines)
+    assertEquals("3", HomeTiles.surf(b, now, offset, at = t0 + 6 * 3600)!!.value)
+    // By night: no rating, and never the figure of the best one, which is another hour's.
+    val night = HomeTiles.surf(b, now, offset, at = t0 + 10 * 3600)!!
+    assertEquals("—" to listOf("de nuit", "mieux à 15${nb}h"), night.value to night.lines)
+    val top = VigieParser.point(fixture("mountain_chamonix_top_72h.json"))
+    val foot = VigieParser.point(fixture("mountain_chamonix_foot_72h.json"))
+    val h = top.hours[30]
+    assertEquals(NearbyBoard.freezingSaid(NearbyBoard.isoAt(top, foot, h.timeUtc)!!).first, HomeTiles.freezing(area, top, foot, top.hours[2].timeUtc, at = h.timeUtc)!!.value)
+    assertNull(HomeTiles.freezing(area, top, foot, top.hours[2].timeUtc, at = top.hours.last().timeUtc + 7200))
+    assertEquals(listOf("pas de prévision"), HomeTiles.nothing(HomeBlock.Freezing).lines)
+  }
+
+  @Test
   fun `hardly any tide is said so, no tide leaves its room`() {
     val flat = beach.copy(hours = beach.hours.map { it.copy(tideM = if (it.timeUtc / 3600 % 2 == 0L) 0.1 else 0.2) })
     assertEquals("Presque aucune", HomeTiles.tide(flat, now, offset)!!.value)
@@ -75,10 +94,9 @@ class HomeTilesTest {
     assertEquals(listOf("mieux à 15${nb}h", "7 sur 8"), t.lines)
     // The best hour is this one.
     assertEquals(listOf("au mieux maintenant"), HomeTiles.surf(b, t0 + 5 * 3600 + 600, offset)!!.lines)
-    // By night, the best to come; without one, nothing.
+    // By night, no figure and when it is better; without a rating to come, nothing.
     val night = b.copy(hours = day.mapIndexed { i, h -> h.copy(daylight = i > 3) })
-    assertEquals("7", HomeTiles.surf(night, now, offset)!!.value)
-    assertEquals(listOf("au mieux à 15${nb}h"), HomeTiles.surf(night, now, offset)!!.lines)
+    assertEquals("—" to listOf("de nuit", "mieux à 15${nb}h"), HomeTiles.surf(night, now, offset)!!.let { it.value to it.lines })
     assertNull(HomeTiles.surf(b.copy(hours = day.map { it.copy(points = null) }), now, offset))
   }
 
@@ -88,6 +106,19 @@ class HomeTilesTest {
     val first = SeaBoard.seaTiles(beach, now)
     assertEquals(3, first.size)
     assertEquals(first, all.take(3))
+  }
+
+  @Test
+  fun `beside the wind of the place, that of the beach says where it is`() {
+    fun text(parts: List<SeaBoard.Part>) = parts.joinToString("") { it.text }
+    val b = beach.copy(hours = beach.hours.map { it.copy(windKmh = 23.0, gustKmh = 44.0, windRelative = "offshore", windFromDeg = 90.0) })
+    fun wind(level: Int, away: Boolean = true, of: Beach = b) = SeaBoard.seaTiles(of, now, level, away = away).last().let { text(it.key) to text(it.detail) }
+    assertEquals("Vent à la plage" to "de terre · rafales 44 · d’est", wind(0))
+    assertEquals("Vent à la plage" to "de terre · raf. 44", wind(2))
+    val along = b.copy(hours = b.hours.map { it.copy(windRelative = "cross-shore") })
+    assertEquals("Vent à la plage" to "rafales 44", wind(1, of = along))
+    // On the page of the beach nothing changes.
+    assertEquals("Vent de terre" to "rafales 44 · d’est", wind(0, away = false))
   }
 
   private val area = SkiArea("a", "Le Brévent", 45.93, 6.84, 2.0, 1030, 2525, 10)
@@ -109,6 +140,19 @@ class HomeTilesTest {
     val until = bulletin.copy(validUntilUtc = at)
     assertEquals(listOf(true, false), listOf(until.inForce(at - 1), until.inForce(at)))
     assertTrue(bulletin.copy(validUntilUtc = null).inForce(at))
+  }
+
+  @Test
+  fun `the line of the 0 °C says for now what its tile says, whatever was forecast of the hour`() {
+    val hour = foot.hours[0].timeUtc
+    // Forecast above 0 °C at the foot, and under it now: the two would not judge the height of the model alike.
+    val low = foot.copy(tempC = -0.7, elevationM = 1050.0, hours = foot.hours.map { it.copy(tempC = 0.3, freezingLevelM = 1200.0) })
+    val high = top.copy(tempC = -9.0, hours = top.hours.map { it.copy(tempC = -9.0) })
+    fun line(h: Long) = NearbyBoard.freezingSaid(NearbyBoard.isoShown(high, low, h, hour + 600)!!).first
+    assertEquals("<${nb}1${nb}050${nb}m", line(hour))
+    assertEquals(HomeTiles.freezing(area, high, low, hour + 600)!!.value, line(hour))
+    assertEquals("1${nb}200${nb}m", line(hour + 3600))
+    assertEquals(HomeTiles.freezing(area, high, low, hour + 600, at = hour + 3600)!!.value, line(hour + 3600))
   }
 
   @Test

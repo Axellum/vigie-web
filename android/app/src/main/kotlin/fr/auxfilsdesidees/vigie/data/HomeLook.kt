@@ -122,25 +122,50 @@ enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weat
   }
 }
 
-/** The blocks shown and the order of all of them: what a place can have for itself. */
-data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>) {
-  /** Whether both show the same Accueil: the order of the blocks they do not show does not count. */
-  fun sameAs(other: HomeLayout): Boolean = order.filter { it in blocks } == other.order.filter { it in other.blocks }
-}
+/** A line of the block « Jour et heures », which the mark on the hours reads with the others. */
+enum class HourLine(val key: String, val family: BlockFamily = BlockFamily.Weather) {
+  Sky("sky"),
+  Temperature("temperature"),
+  Rain("rain"),
+  Wind("wind"),
 
-/** An Accueil ready made, for a start: the blocks it shows, from top to bottom. The weather's is the Accueil without a setting. */
-enum class HomeTemplate(val blocks: List<HomeBlock>) {
-  Weather(HomeBlock.START),
-  Surf(listOf(HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours)),
-  Beach(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours)),
-  Mountain(listOf(HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours));
+  /** The swell off the first beach followed. */
+  Swell("swell", BlockFamily.Surf),
 
-  val layout: HomeLayout
-    get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks))
+  /** Its tide. */
+  Tide("tide", BlockFamily.Sea),
+
+  /** The height of 0 °C over the place. */
+  Freezing("freezing", BlockFamily.Mountain);
 
   companion object {
-    /** The one [look] shows as it is; null once a block was added, removed or moved. */
-    fun of(look: HomeLook): HomeTemplate? = entries.firstOrNull { it.blocks == look.drawn }
+    fun of(key: String?): HourLine? = entries.firstOrNull { it.key == key }
+
+    /** Those of the « Heures » page that every place has. */
+    val START = listOf(Sky, Temperature, Rain, Wind)
+  }
+}
+
+/** The blocks shown, the order of all of them, and the [lines] of the hours from top to bottom: what a place can have for itself. */
+data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
+  /** Whether both show the same Accueil: the order of the blocks they do not show does not count, nor the lines without the block that has them. */
+  fun sameAs(other: HomeLayout): Boolean =
+    order.filter { it in blocks } == other.order.filter { it in other.blocks } && (HomeBlock.DayHours !in blocks || lines == other.lines)
+}
+
+/** An Accueil ready made, for a start: the blocks it shows and the lines of its hours, from top to bottom. The weather's is the Accueil without a setting. */
+enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
+  Weather(HomeBlock.START),
+  Surf(listOf(HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
+  Beach(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
+  Mountain(listOf(HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
+
+  val layout: HomeLayout
+    get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks), lines)
+
+  companion object {
+    /** The one [look] shows as it is; null once a block, or a line of the hours it shows, was added, removed or moved. */
+    fun of(look: HomeLook): HomeTemplate? = entries.firstOrNull { it.blocks == look.drawn && (HomeBlock.DayHours !in it.blocks || it.lines == look.lines) }
   }
 }
 
@@ -159,6 +184,7 @@ data class HomeLook(
   val order: List<HomeBlock> = HomeBlock.entries,
   val hoursShown: Int = HOURS.last(),
   val daysShown: Int = DAYS.last(),
+  val lines: List<HourLine> = HourLine.START,
 ) {
   /** The blocks drawn, from top to bottom. */
   val drawn: List<HomeBlock>
@@ -171,10 +197,10 @@ data class HomeLook(
     get() = hours == StripStyle.Sky || days == StripStyle.Sky
 
   val layout: HomeLayout
-    get() = HomeLayout(blocks, order)
+    get() = HomeLayout(blocks, order, lines)
 
   /** With the blocks of [layout], in its order; as it is without one. */
-  fun with(layout: HomeLayout?): HomeLook = if (layout == null) this else copy(blocks = layout.blocks, order = layout.order)
+  fun with(layout: HomeLayout?): HomeLook = if (layout == null) this else copy(blocks = layout.blocks, order = layout.order, lines = layout.lines)
 
   /** For a board that has the weather of a place alone (the sheet of a town on the map): the first Accueil in place of one with other blocks. */
   val weatherOnly: HomeLook
@@ -191,6 +217,16 @@ data class HomeLook(
     val next = if (on) blocks + block else blocks - block
     return if (next.isEmpty()) this else copy(blocks = next)
   }
+
+  /** With [line] under the other lines of the hours, or without it; the last line stays. */
+  fun show(line: HourLine, on: Boolean): HomeLook {
+    val next = if (on) lines - line + line else lines - line
+    return if (next.isEmpty()) this else copy(lines = next)
+  }
+
+  /** What the page reads for its blocks and for the lines of its hours. */
+  val families: Set<BlockFamily>
+    get() = (drawn.map { it.family } + if (shows(HomeBlock.DayHours)) lines.map { it.family } else emptyList()).toSet()
 
   companion object {
     /** How many hours and days the Accueil can give; the last of each, all that the answer has, is the default. */
@@ -220,6 +256,7 @@ data class HomeLook(
           if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
+          if (l.lines != DEFAULT.lines) put("hour_lines", linesOf(l.lines))
         }
         .toString()
 
@@ -242,12 +279,19 @@ data class HomeLook(
         order = wholeOrder(blocksOf(o, "order")),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
+        lines = linesOf(o),
       )
     }
 
     private fun objectOf(text: String?): JsonObject? = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
 
     private fun blocksOf(o: JsonObject, k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
+
+    private fun linesOf(lines: List<HourLine>) = buildJsonArray { lines.forEach { add(JsonPrimitive(it.key)) } }
+
+    /** The lines of the hours, once each; the first ones where none is written that this version knows. */
+    private fun linesOf(o: JsonObject): List<HourLine> =
+      (o["hour_lines"] as? JsonArray)?.mapNotNull { HourLine.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty().distinct().ifEmpty { HourLine.START }
 
     /** The lines of the page: a block each, but two small tiles that follow each other, side by side. */
     fun rows(blocks: List<HomeBlock>): List<List<HomeBlock>> {
@@ -268,6 +312,7 @@ data class HomeLook(
               buildJsonObject {
                 put("blocks", buildJsonArray { l.order.filter { it in l.blocks }.forEach { add(JsonPrimitive(it.key)) } })
                 put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+                if (l.lines != HourLine.START) put("hour_lines", linesOf(l.lines))
               },
             )
           }
@@ -279,7 +324,7 @@ data class HomeLook(
       objectOf(text).orEmpty().mapNotNull { (place, v) ->
         val o = v as? JsonObject ?: return@mapNotNull null
         val blocks = blocksOf(o, "blocks").toSet().ifEmpty { return@mapNotNull null }
-        place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")))
+        place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")), linesOf(o))
       }.toMap()
   }
 }

@@ -59,8 +59,7 @@ const TEXT = {
 		onTv3:
 			'Il vise les navigateurs de télévision vendues depuis 2018 environ. Il n’a pas encore été essayé sur une vraie télévision.',
 		aboutTitle: 'Ce que montre l’écran',
-		about1:
-			'Les valeurs viennent de modèles de prévision pour le lieu choisi, pas de mesures sur place. L’écran ne remplace pas les avis officiels et le dit en bas.',
+		about1: 'Les valeurs viennent de modèles de prévision pour le lieu choisi, pas de mesures sur place.',
 		about2:
 			'Les crédits des sources sont toujours à l’écran. Détail et réglages : la documentation du projet.',
 		docs: 'Documentation'
@@ -120,8 +119,7 @@ const TEXT = {
 		onTv3:
 			'It targets the browsers of televisions sold since about 2018. It has not been tried on a real television yet.',
 		aboutTitle: 'What the screen shows',
-		about1:
-			'The values come from forecast models for the chosen place, not from measures on the spot. The screen does not replace the official warnings and says so at the bottom.',
+		about1: 'The values come from forecast models for the chosen place, not from measures on the spot.',
 		about2:
 			'The credits of the sources are always on the screen. Details and settings: the project documentation.',
 		docs: 'Documentation'

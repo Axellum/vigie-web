@@ -730,6 +730,21 @@ const answer = (req, res) => {
 		res.end(readFileSync(join(dir, 'ski-snow-summary.json')));
 		return;
 	}
+	// The levels of the snow model (`GET /v1/snow/depth`), as they were at Chamonix on 2026-12-27; no other place is recorded.
+	if (url.pathname === '/v1/snow/depth' && url.searchParams.get('base_m') === '1035') {
+		const levels = [
+			[2486, 130],
+			[2400, 117],
+			[2100, 95],
+			[1800, 65],
+			[1500, 44],
+			[1200, 2],
+			[1035, 1]
+		].map(([elevation_m, depth_cm]) => ({ elevation_m, depth_cm }));
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ status: 'available', model_date: '2026-12-16', levels, measures: [] }));
+		return;
+	}
 	// Pilot downhill ski pistes (`GET /v1/ski/pistes` and `/v1/ski/pistes/{id}`, vigie-api#441).
 	if (url.pathname === '/v1/ski/pistes') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' });
@@ -1074,6 +1089,22 @@ const answer = (req, res) => {
 	if (url.pathname === '/v1/sea/places/bathing-bon-secours-0000') {
 		const answer = read('sea-place-bathing.json');
 		const own = { id: 'bathing-bon-secours-0000', lat: 48.6483, lon: -2.0291, exposure: null }; // vie-privee-ok
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
+		return;
+	}
+	// The Grande Plage of Biarritz, which has a drawing: it faces the open sea, and a surf spot is near.
+	if (url.pathname === '/v1/sea/places/bathing-grande-plage-nord-palais-cf73') {
+		const answer = read('sea-place-bathing.json');
+		const own = {
+			id: 'bathing-grande-plage-nord-palais-cf73',
+			name: 'Grande Plage Nord (Palais)',
+			lat: 43.4877, // vie-privee-ok
+			lon: -1.558, // vie-privee-ok
+			near: 'Biarritz',
+			commune: 'Biarritz',
+			exposure: 'open'
+		};
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
 		return;

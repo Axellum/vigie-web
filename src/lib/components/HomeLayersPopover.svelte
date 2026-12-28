@@ -385,7 +385,7 @@
 						})}
 					</p>
 					<RainScale {lang} legend={rainField.field.legend} testid="rain-field-scale" />
-					<p class="muted small" data-testid="rain-field-disclaimer">{tr('rainField.notRadar')}</p>
+					<p class="muted small" data-testid="rain-field-disclaimer">{tr('rainField.notRadarShort')}</p>
 				{:else}
 					<p class="muted small">{tr('rainField.loading')}</p>
 				{/if}

@@ -4,6 +4,7 @@
 // page. A value the sources did not give is left out, never guessed; nothing here is for safety.
 import type { Verdict } from '../activities';
 import { distanceKm } from '../near';
+import { fold, sameName } from '../places';
 import { beachKey, beachTides, type BeachTidesAnswer } from '../placeMarks';
 import type { TideExtreme } from '../tides';
 import { townNowReading, townsNowTooOld, type TownsNowAnswer } from '../townsNow';
@@ -367,4 +368,27 @@ export function seaPoint(beaches: readonly CommuneBeach[]): CommuneBeach | null 
 export function boxOf(points: readonly { lat: number; lon: number }[]): [number, number, number, number] {
 	const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
 	return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
+/** A town and a place of the spots whose names say the same are one within this distance, km. */
+const COMMUNE_KM = 8;
+
+/**
+ * The communes that have a page, by the name of the place the spots give ("Lacanau-Océan" is at Lacanau); a place without one is left
+ * out. The page of a commune says all its beaches, where the map only has those the waves are worked out for.
+ */
+export function communesOfSpots(
+	spots: readonly { place?: string | null; lat: number; lon: number }[],
+	communes: readonly Commune[]
+): Record<string, { id: string; name: string }> {
+	const out: Record<string, { id: string; name: string }> = {};
+	for (const s of spots) {
+		if (!s.place || out[s.place]) continue;
+		const near = communes.filter(
+			(c) => c.bathing >= MIN_BEACHES && sameName(c.name, s.place!) && distanceKm(c, s) <= COMMUNE_KM
+		);
+		const it = near.find((c) => fold(c.name) === fold(s.place!)) ?? near[0];
+		if (it) out[s.place] = { id: it.id, name: it.name };
+	}
+	return out;
 }

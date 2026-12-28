@@ -187,3 +187,17 @@ test('the rain of an hour is dry, its chance alone, or the rain the radar sees n
 	await expect(read).toContainText(/sec.*chance 20\s%/s);
 	await expect(read.getByText('sec', { exact: true })).not.toHaveAttribute('style', /color/);
 });
+
+test('today leads to its comparison with yesterday and the season, open on the page of the place; another day does not', async ({
+	page
+}) => {
+	await page.goto(`/home/day?lang=fr${PLACE}`);
+	const analysis = page.getByTestId('day-analysis');
+	await expect(analysis).toHaveText(/^Par rapport à hier et à la saison/);
+	await page.getByRole('button', { name: 'Jour suivant' }).click();
+	await expect(analysis).toHaveCount(0);
+	await page.getByRole('button', { name: 'Jour précédent' }).click();
+	await analysis.click();
+	await expect(page).toHaveURL(/\/near\?open=climate#46\.15,-1\.15,50$/);
+	await expect(page.locator('details[data-row="climate"]')).toHaveAttribute('open', '');
+});

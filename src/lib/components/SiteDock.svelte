@@ -1,6 +1,8 @@
 <script lang="ts">
-	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
+	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages
+	// and the style of the home page.
 	import { page } from '$app/state';
+	import HomeStyleChoice from './HomeStyleChoice.svelte';
 	import { currentAddress } from '#lib/address.js';
 	import { LANG_NAMES, translator, type Lang } from '#lib/i18n.js';
 	import TranslationNote from '#lib/components/TranslationNote.svelte';
@@ -68,35 +70,39 @@
 			</svg>
 			<span>{tr('nav.more')}</span>
 		</summary>
-		<ul>
-			{#each menu as link (link.href)}
-				<li class:phone={link.phone}>
-					<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
-						>{tr(link.key)}</a
-					>
-				</li>
-			{/each}
-			{#if langs.length > 2}
-				<li class="langs">
-					<span id="dock-langs">{tr('shell.language')}</span>
-					<ul aria-labelledby="dock-langs">
-						{#each langs as to (to)}
-							<li>
-								<a
-									href={langHref(currentAddress(), to)}
-									rel="nofollow"
-									hreflang={to}
-									lang={to}
-									aria-current={to === lang ? 'true' : undefined}
-									data-sveltekit-reload>{LANG_NAMES[to]}</a
-								>
-							</li>
-						{/each}
-					</ul>
-					<div class="by-ai"><TranslationNote {lang} /></div>
-				</li>
-			{/if}
-		</ul>
+		<!-- Focusable by a press on it, not by Tab: a press on a choice of it does not take the focus out of the menu, which closes it. -->
+		<div class="panel" tabindex="-1">
+			<ul>
+				{#each menu as link (link.href)}
+					<li class:phone={link.phone}>
+						<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
+							>{tr(link.key)}</a
+						>
+					</li>
+				{/each}
+				{#if langs.length > 2}
+					<li class="langs">
+						<span id="dock-langs">{tr('shell.language')}</span>
+						<ul aria-labelledby="dock-langs">
+							{#each langs as to (to)}
+								<li>
+									<a
+										href={langHref(currentAddress(), to)}
+										rel="nofollow"
+										hreflang={to}
+										lang={to}
+										aria-current={to === lang ? 'true' : undefined}
+										data-sveltekit-reload>{LANG_NAMES[to]}</a
+									>
+								</li>
+							{/each}
+						</ul>
+						<div class="by-ai"><TranslationNote {lang} /></div>
+					</li>
+				{/if}
+			</ul>
+			<HomeStyleChoice {lang} />
+		</div>
 	</details>
 </nav>
 
@@ -172,15 +178,23 @@
 		font-size: 14.5px;
 		color: var(--island-muted);
 	}
-	.more > ul {
+	.more ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.panel {
 		position: absolute;
 		right: 0;
 		bottom: calc(100% + 12px);
 		z-index: 40;
-		min-width: 200px;
-		margin: 0;
+		/* On a phone held sideways the list is taller than the screen: it scrolls, and its top stays in reach. */
+		max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		width: 268px;
+		outline: none;
 		padding: 6px;
-		list-style: none;
 		border-radius: var(--island-radius);
 		background: var(--island-bg-strong);
 		border: 1px solid var(--island-border-outer);
@@ -273,6 +287,15 @@
 		.more summary {
 			font-size: 12px;
 			width: 100%;
+		}
+	}
+	/* A phone held sideways: a lower dock. */
+	@media (min-width: 641px) and (max-height: 480px) and (orientation: landscape) {
+		.dock {
+			padding: 3px;
+		}
+		.view {
+			min-height: 40px;
 		}
 	}
 	/* Six items in 320 px: the longest name (Montagne, Mountain) keeps inside its own. */

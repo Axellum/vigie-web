@@ -109,7 +109,6 @@
 		{:else}
 			<h1>{surfText(lang, 'page')}</h1>
 		{/if}
-		<p class="note">{surfText(lang, 'safety')}</p>
 	</header>
 
 	{#if !f}

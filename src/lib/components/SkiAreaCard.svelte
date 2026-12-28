@@ -14,7 +14,6 @@
 		area,
 		modelDate = null,
 		attribution = null,
-		note = null,
 		hasPistes = false,
 		onopenpistes,
 		onsummitcredit,
@@ -24,7 +23,6 @@
 		area: SkiAreaSummary;
 		modelDate?: string | null;
 		attribution?: string | null;
-		note?: string | null;
 		hasPistes?: boolean;
 		onopenpistes?: () => void;
 		/** The credit of the weather of the summit once read, for the window of the sources. */
@@ -119,9 +117,6 @@
 	}
 
 	const nearHref = $derived(`/near${placeHash({ lat: area.lat, lon: area.lon }, 15)}`);
-	const uniqueNotes = $derived([
-		...new Set([tr('ski.disclaimer'), note?.trim() || null].filter((x): x is string => Boolean(x)))
-	]);
 </script>
 
 <article class="ski-card" data-testid="ski-card">
@@ -266,9 +261,7 @@
 	<a class="card-link" href={nearHref}>{tr('ski.openNear')}</a>
 
 	<footer class="card-foot">
-		{#each uniqueNotes as text (text)}
-			<p class="muted small">{text}</p>
-		{/each}
+		<p class="muted small">{tr('ski.disclaimer')}</p>
 		<Credits {lang} credits={[attribution]} />
 	</footer>
 </article>

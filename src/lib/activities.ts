@@ -569,7 +569,7 @@ const TEXT = {
 	fr: {
 		title: 'Aller à l’eau ?',
 		intro:
-			'Un verdict par activité et par heure, d’après des règles écrites par Vigie (en bas de cette section) : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va. Pas pour la sécurité.',
+			'Un verdict par activité et par heure, d’après des règles écrites par Vigie (en bas de cette section) : elles ne connaissent ni la plage, ni le fond, ni la personne qui y va.',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite, wing, windsurf',
 		'activity.boat': 'Bateau',
@@ -631,7 +631,7 @@ const TEXT = {
 	en: {
 		title: 'Should you go?',
 		intro:
-			'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes. Not for safety.',
+			'One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes.',
 		'activity.surf': 'Surf',
 		'activity.kite': 'Kite, wing, windsurf',
 		'activity.boat': 'Boat',

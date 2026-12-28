@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,6 +88,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.StripStyle
 import fr.auxfilsdesidees.vigie.ui.gapDp
+import fr.auxfilsdesidees.vigie.ui.holdHeight
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -107,10 +109,11 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
  * when null. [extras]: the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
- * weather ([HomeLook.weatherOnly]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
+ * weather ([HomeLook.weatherOnly]). [then]: the hour chosen in the block of the hours, null for now: the weather, its gauges and the sun
+ * are those of that hour, and what goes on saying now has the word on it ([StaysNow]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
  */
 @Composable
-internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null) {
+internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier, onRain: (() -> Unit)? = null, rainAlert: (@Composable () -> Unit)? = null, look: HomeLook? = null, onDay: OpenDay? = null, place: Place? = null, extras: HomeExtras? = null, then: HomeThen? = null) {
   val pal = BoardPalette.current
   val kept by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
   val l = (look ?: kept).let { if (extras == null) it.weatherOnly else it }
@@ -122,16 +125,19 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
         key(block) {
           when (block) {
             HomeBlock.Now ->
-              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NowBlock(p, now, w, pal)
-                place?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
+              Column(Modifier.holdHeight(remember { intArrayOf(0) }, then != null), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val gauges = HomeBoard.gauges(p, now)
+                if (then == null) NowBlock(p, now, w, pal, gauges) else NowBlock(then.point, then.at, w, pal, then.gauges(gauges))
+                // A fog measured now says nothing of another hour.
+                place?.takeIf { then == null }?.let { HomeBoard.fogLine(p, it, now) }?.let { Text(it, color = pal.text, fontSize = fs(12f), lineHeight = 1.25.em) }
               }
-            HomeBlock.SkyBand -> SkyBand(p, now, w, 60f, pal)
+            HomeBlock.SkyBand -> if (then == null) SkyBand(p, now, w, 60f, pal) else SkyBand(then.point, then.at, w, 60f, pal)
             HomeBlock.RainHour -> {
               val storm = HomeBoard.stormTile(p, now)
-              if (storm != null) StormTileView(storm, HomeBoard.stormRain(p, now), pal, onRain, rainAlert) else HomeBoard.rainTile(p, now)?.let { RainTileView(it, w, pal, onRain, rainAlert) }
+              if (storm != null) StaysNow(then != null) { StormTileView(storm, HomeBoard.stormRain(p, now), pal, onRain, rainAlert) }
+              else HomeBoard.rainTile(p, now)?.let { StaysNow(then != null) { RainTileView(it, w, pal, onRain, rainAlert) } }
             }
-            HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { SeasonPillView(it, pal) }
+            HomeBlock.Season -> HomeBoard.seasonPill(p, now)?.let { StaysNow(then != null) { SeasonPillView(it, pal) } }
             HomeBlock.Hours -> HoursBlock(p, now, w, pal, l.hours, l, onDay)
             HomeBlock.Days ->
               Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,8 +185,8 @@ internal typealias OpenDay = (day: Long, hourUtc: Long?) -> Unit
 internal val LocalOpenWords = staticCompositionLocalOf { R.string.day_open }
 
 /** The hours of a strip as things to touch: each opens its day on it. */
-internal fun hourCells(p: PointNow, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
-  val byHour = p.hours.associateBy { it.timeUtc }
+internal fun hourCells(p: PointNow, now: Long, starts: List<Long>, left: (Int) -> Float, width: (Int) -> Float, onDay: OpenDay): StripCells {
+  val byHour = p.hours.associate { it.timeUtc to it.copy(weatherCode = HomeBoard.codeSeen(p, now, it)) }
   return StripCells(starts.size, left, width, { Words.hourCell(byHour[starts[it]], starts[it], p.utcOffsetS) }) { onDay(HomeBoard.localDay(starts[it], p.utcOffsetS), starts[it]) }
 }
 
@@ -209,10 +215,11 @@ internal fun toneColour(pal: BoardPalette, key: String): Color =
 
 /**
  * The head of the home page (the card's `clockTop`): the time of the place, which ticks at each minute, and the day under it,
- * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC.
+ * « Mardi » over « 1er décembre ». [offsetS]: the place's offset from UTC. [at]: the hour the page shows in place of now, in green,
+ * with the button that goes back to now ([onNow]).
  */
 @Composable
-internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
+internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier, at: Long? = null, onNow: () -> Unit = {}) {
   val pal = BoardPalette.current
   val now by
     produceState(System.currentTimeMillis() / 1000) {
@@ -222,7 +229,7 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
         value = System.currentTimeMillis() / 1000
       }
     }
-  val c = HomeBoard.clock(now, offsetS)
+  val c = HomeBoard.clock(at ?: now, offsetS)
   val sup = fs(14f * 0.62f)
   // « 1er décembre », « December 1 » (the card's `clockTop`).
   val words = HomeBoard.clockDate(c)
@@ -234,13 +241,17 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
   Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
       c.time,
-      color = pal.text,
+      color = if (at != null) pal.accent else pal.text,
       style = TextStyle(fontSize = fs(40f), fontWeight = FontWeight.Bold, letterSpacing = fs(-1f), lineHeight = 1.em, fontFeatureSettings = "tnum"),
       maxLines = 1,
     )
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
       Text(c.weekday, color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 1.15.em)
       Text(date, color = pal.t2, fontSize = fs(13f), maxLines = 1, lineHeight = 1.15.em)
+    }
+    if (at != null) {
+      Spacer(Modifier.weight(1f))
+      BackToNow(onNow)
     }
   }
 }
@@ -253,9 +264,8 @@ internal fun HomeClock(offsetS: Int, modifier: Modifier = Modifier) {
  * the card's `homeNow`.
  */
 @Composable
-private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+private fun NowBlock(p: PointNow, now: Long, w: Float, pal: BoardPalette, gauges: List<HomeBoard.Gauge>) {
   val m = HomeBoard.now(p, now)
-  val gauges = HomeBoard.gauges(p, now)
   if (w < 448) {
     val tiny = w < 308
     val col = if (tiny) 90f else (w * 0.32f).roundToInt().coerceIn(100, 128).toFloat()
@@ -375,6 +385,11 @@ private fun GaugeView(g: HomeBoard.Gauge, z: Float, pal: BoardPalette, modifier:
 private fun GaugeArt(g: HomeBoard.Gauge, z: Float, col: Color, pal: BoardPalette) {
   fun sz(n: Int) = (n * z).roundToInt().toFloat()
   val measurer = rememberTextMeasurer()
+  // No value at the hour shown: the room of the drawing stays, empty.
+  if (g.level.isNaN()) {
+    Box(Modifier.width(sz(28).dp))
+    return
+  }
   when (g.kind) {
     HomeBoard.GaugeKind.Wind -> sz(28).let { s ->
       // Where the wind comes from, for a screen reader, when the words beside the dial leave it to the dial.

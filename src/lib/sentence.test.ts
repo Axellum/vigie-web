@@ -98,6 +98,22 @@ describe('the place in one sentence', () => {
 		expect(said).toEqual(["Vigilance rouge pluie-inondation, jusqu'à 23\u00a0h."]);
 	});
 
+	it('says from when, not until when, while the highest level is still to come', () => {
+		const yellow = { ...warning('YELLOW', 'rain', [], at(29, 9)), onset: at(28, 6) };
+		const orange = (onset: number) => ({ ...warning('ORANGE', 'rain', [], at(30, 22)), onset });
+		const said = (...warnings: WarningSummary[]) =>
+			placeSentence(input({ official: 'warnings', warnings }))[0];
+		expect(said(yellow, orange(at(29, 9)))).toBe('Vigilance orange\u00a0: pluie, dès demain 10\u00a0h.');
+		expect(said(orange(at(30, 6)))).toBe(
+			'Vigilance orange\u00a0: pluie, dès le vendredi 30 octobre, 7\u00a0h.'
+		);
+		// Once one of that level is in force, its end is what counts.
+		expect(said(orange(at(28, 6)), orange(at(29, 9)))).toContain("pluie, jusqu'au");
+		expect(placeSentence(input({ lang: 'en', official: 'warnings', warnings: [orange(at(29, 9))] }))[0]).toBe(
+			'Orange warning: rain, from tomorrow 10:00.'
+		);
+	});
+
 	it("puts the level before a word that does not name it, and the site's labels in lower case", () => {
 		const frost = warning('YELLOW', 'snow-ice', [fr('Gel au sol')], at(29, 7));
 		expect(placeSentence(input({ official: 'warnings', warnings: [frost] }))).toEqual([

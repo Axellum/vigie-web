@@ -13,6 +13,7 @@
 	import { colon, translator } from '#lib/i18n.js';
 	import { inSentence } from '#lib/langRules.js';
 	import { placeHash } from '#lib/near.js';
+	import { spotOfWaves } from '#lib/scene/waves.js';
 	import { answerText } from '#lib/sea/answer.js';
 	import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from '#lib/sea/choice.js';
 	import { answerOf, rankSpots, SLUGS } from '#lib/sea/overview.js';
@@ -68,6 +69,10 @@
 		v ? activityText(lang, `verdict.${v}`) : activityText(lang, 'unknown');
 	const activityName = $derived(activityText(lang, `activity.${active}`));
 
+	/** The drawing of the beach, for the few that have one: whose its weather and its waves are. */
+	const drawing = $derived(data.drawing);
+	let drawnFrom = $state.raw<(string | null)[]>([]);
+
 	const uses = $derived(place.uses?.length ? place.uses.map((u) => t(`use.${u}`)).join(', ') : null);
 	const description = $derived(placeDescription(lang, place, data.nearest));
 </script>
@@ -87,6 +92,11 @@
 	{/if}
 {/snippet}
 
+<!-- The advice of a beach, said once: a danger at hand, not a reminder of what a forecast is not for. -->
+{#snippet lookFirst()}
+	{#if place.type === 'bathing'}<p class="small">{t('safety')}</p>{/if}
+{/snippet}
+
 <div class="page">
 	<header class="intro">
 		<p class="small"><a href="/sea/places">← {t('back')}</a></p>
@@ -98,14 +108,27 @@
 					>{communeText(lang, 'ofCommune', { of: ofCommune(lang, data.commune.name) })}</a
 				>
 			</p>{/if}
-		<p class="note">{t('safety')}</p>
 	</header>
 
+	{#if drawing}
+		{#key place.id}<drawing.Scene
+				{lang}
+				beach={drawing.beach}
+				{at}
+				spot={data.calm ? null : spotOfWaves(rowsOf('surf'))}
+				bind:credits={drawnFrom}
+			/>{/key}
+	{/if}
+
 	{#if data.calm}
-		<p class="card calm">{communeText(lang, `noSea.${data.calm}`)}</p>
+		<div class="card calm">
+			<p>{communeText(lang, `noSea.${data.calm}`)}</p>
+			{@render lookFirst()}
+		</div>
 	{:else}
 		<section class="card answer" aria-labelledby="answer-title">
 			<h2 id="answer-title">{t('answerTitle')}</h2>
+			{@render lookFirst()}
 			{#if judged || !overview}<p class="muted small">{t('answerHonest')}</p>{/if}
 			{#if overview && !judged}
 				<p class="sentence">{t('answerNone', { radius: PLACE_KM })}</p>
@@ -212,7 +235,7 @@
 				{t('licenceTitle')}{colon(lang)}
 				{licenceText(lang, data.licence)}
 			</p>{/if}
-		<Credits {lang} credits={[data.attribution, ...data.nearbyAttribution]} />
+		<Credits {lang} credits={[data.attribution, ...data.nearbyAttribution, ...(drawing ? drawnFrom : [])]} />
 	</footer>
 </div>
 
@@ -295,7 +318,8 @@
 		font-weight: 600;
 		line-height: 1.35;
 	}
-	.answer p {
+	.answer p,
+	.calm p {
 		margin: 4px 0;
 	}
 	.places {

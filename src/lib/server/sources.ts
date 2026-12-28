@@ -350,7 +350,10 @@ const SUBJECTS: { key: SubjectKey; title: Text; sources: Source[] }[] = [
 		sources: [
 			{
 				name: 'OpenStreetMap',
-				what: ['Le fond de carte, les spots, des plages', 'The base map, the spots, some beaches'],
+				what: [
+					'Le fond de carte, les spots, des plages, les pistes de ski',
+					'The base map, the spots, some beaches, the ski runs'
+				],
 				where: WORLD,
 				url: 'https://www.openstreetmap.org/copyright'
 			},

@@ -10,6 +10,7 @@ import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.KeptRain
+import kotlin.math.roundToInt
 
 /**
  * What the rain-first widget (« Vigie · Ligne Express ») says, page by page, before any drawing: the hour of the next rain
@@ -285,13 +286,16 @@ object RainFirst {
     val known = slots.lastOrNull()?.to ?: now
     val next = slots.firstOrNull { it.wet }
     val radarEnd = hour.lastOrNull()?.let { it.at + it.minutes * 60L }
-    if (next == null && known <= maxOf(now + 3600, radarEnd ?: now)) {
+    // No amount, and yet rain likelier than not: the dry spell ends there.
+    val likely = HomeBoard.likelyRain(p, now, now, next?.let { maxOf(it.from, now) } ?: known)
+    if (next == null && likely == null && known <= maxOf(now + 3600, radarEnd ?: now)) {
       return if (hour.isEmpty()) Headline(Lang.pick("Pluie à venir", "Rain ahead"), Lang.pick("inconnue", "unknown"), tap = tap(false), short = Lang.pick("Pluie", "Rain"))
       else Headline(Lang.pick("Au sec pendant", "Dry for"), if (half) "30${NBSP}min" else "1${NBSP}h", Lang.pick("au moins", "at least"), bars = hour.map { it.r }, tap = tap(false), short = Lang.pick("Sec pendant", "Dry for"))
     }
-    val at = next?.let { maxOf(it.from, now) } ?: known
-    val snow = next != null && snowAt(p, now, at)
-    val step = 3600L * (AHEAD_STEPS.firstOrNull { next != null && at - now < (AHEAD - 2) * 3600L * it } ?: if (next == null) 3 else AHEAD_STEPS.last())
+    val at = likely?.from ?: next?.let { maxOf(it.from, now) } ?: known
+    val ends = next != null || likely != null
+    val snow = likely == null && next != null && snowAt(p, now, at)
+    val step = 3600L * (AHEAD_STEPS.firstOrNull { ends && at - now < (AHEAD - 2) * 3600L * it } ?: if (!ends) 3 else AHEAD_STEPS.last())
     val from = Math.floorDiv(now, 3600L) * 3600L
     val wet = (0 until AHEAD).map { i -> (from + i * step).let { a -> slots.filter { it.wet && it.from < a + step && it.to > a } } }
     // A wet slot without a rate rains at least at the first class.
@@ -313,7 +317,17 @@ object RainFirst {
     val big: String
     val tail: String
     var needsTail = false
-    if (next != null && at <= now) {
+    if (likely != null && at <= now) {
+      // Likely from now on, where no radar sees: how likely, and until when.
+      lead = Lang.pick("Pluie possible", "Rain possible")
+      short = Lang.pick("Pluie", "Rain")
+      big = "${likely.pct.roundToInt()}$NBSP%"
+      turns = likely.to
+      val then = if (snowAt(p, now, likely.to)) Lang.pick("puis neige", "then snow") else Lang.pick("puis pluie", "then rain")
+      tail =
+        if (next?.from == likely.to) Lang.pick("$then vers ${hm(likely.to, p)}", "$then around ${hm(likely.to, p)}")
+        else Lang.pick("jusqu’à ${hm(likely.to, p)}", "until ${hm(likely.to, p)}")
+    } else if (next != null && at <= now) {
       // Rain now by the forecast alone (no radar here): until when, never to the minute; still there where the forecast ends.
       val stop = slots.dropWhile { !it.wet }.takeWhile { it.wet }.last().to
       val open = stop >= known
@@ -325,7 +339,7 @@ object RainFirst {
       turns = stop.takeIf { !open }
       needsTail = later.isNotEmpty()
       tail = later.ifEmpty { Lang.pick("selon la prévision", "by the forecast") }
-    } else if (next == null) {
+    } else if (!ends) {
       // No rain as far as the forecast goes: how long that is, not a day one would take for the day of a rain.
       val hours = (known - now) / 3600
       val days = (hours + 2) / 24
@@ -340,10 +354,12 @@ object RainFirst {
       big = day.ifEmpty { hm(at, p) }
       turns = at
       needsTail = day.isNotEmpty()
-      val then = after(p, at, snow)
-      tail = if (day.isEmpty()) then else Lang.pick("vers ${hm(at, p)}, $then", "around ${hm(at, p)}, $then")
+      val then = if (likely != null) Lang.pick("puis pluie possible", "then rain possible") else after(p, at, snow)
+      // Beside its hour, no room for « puis ».
+      val beside = if (likely != null) Lang.pick("pluie possible", "rain possible") else then
+      tail = if (day.isEmpty()) then else Lang.pick("vers ${hm(at, p)}, $beside", "around ${hm(at, p)}, $beside")
     }
-    return Headline(lead, big, tail, bars = bars, parts = parts, marks = aheadMarks(p, now, from, step), wet = next != null && at <= now, tone = if (next != null && at <= now) "rain" else "neutral", tap = tap(false), needsTail = needsTail, short = short, turns = turns)
+    return Headline(lead, big, tail, bars = bars, parts = parts, marks = aheadMarks(p, now, from, step), wet = likely == null && next != null && at <= now, tone = if (ends && at <= now) "rain" else "neutral", tap = tap(false), needsTail = needsTail, short = short, turns = turns)
   }
 
   /** What comes at [ts] after a dry spell: « puis averses », « puis pluie », « puis neige », « puis orages ». */

@@ -505,6 +505,27 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `the hour under way is drawn with the rain the radar sees, the next ones and an hour with an amount are not`() {
+    fun kinds(rain: (Int) -> Double = { 0.0 }, wet: Boolean = true, code: Int? = 61, read: Long = now - 300, forecast: (Int) -> Int = { 3 }) =
+      HomeBoard.hours(
+        point(hours(rain = rain, code = forecast), code = code, rain = RainNowcast(15, listOf(0.0), wetNow = wet, radarMmH = 0.8, wetNowSource = "radar", radarUtc = read)),
+        now,
+        900f,
+      )!!.slots.take(2).map { it.kind }
+    assertEquals(listOf("pluie", "couvert"), kinds())
+    assertEquals(listOf("couvert", "couvert"), kinds(rain = { if (it == 0) 0.4 else 0.0 }))
+    assertEquals(listOf("couvert", "couvert"), kinds(wet = false))
+    assertEquals(listOf("couvert", "couvert"), kinds(code = 3))
+    assertEquals(listOf("couvert", "couvert"), kinds(read = now - 1201))
+    assertEquals(listOf("orage", "couvert"), kinds(forecast = { if (it == 0) 95 else 3 }))
+    assertEquals(listOf("neige", "couvert"), kinds(code = 73))
+    // A screen reader hears what is drawn.
+    val p = point(hours(isDay = { true }), code = 61, rain = RainNowcast(15, listOf(0.0), wetNow = true, radarMmH = 0.8, wetNowSource = "radar", radarUtc = now - 300))
+    val cells = hourCells(p, now, listOf(hour, hour + 3600), { 0f }, { 1f }) { _, _ -> }
+    assertEquals(listOf("pluie faible", "couvert"), (0..1).map { cells.label(it).split(", ")[1] })
+  }
+
+  @Test
   fun `a night slot has the night icon and no sun`() {
     val s = HomeBoard.hours(point(hours(isDay = { false }, code = { 0 })), now, 388f)!!.slots[0]
     assertEquals("lune", s.kind)

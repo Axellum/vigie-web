@@ -24,4 +24,13 @@ describe('the copy of the Home Assistant card', () => {
 		expect(text).toContain("const PAGE_IDS = ['home'");
 		expect(text).toContain('themes?.darkMode');
 	});
+
+	it('still has what the strips of the home page rely on (components/HomeStrips.svelte)', () => {
+		// The one method every way to open a day goes through, with what it is given; the strips by their columns; the two blocks alone.
+		expect(text).toMatch(/\n {2}_openDay\(key, focus = null\) \{/);
+		expect(text.match(/this\._openDay\(/g)).toHaveLength(2);
+		expect(text).toContain("ev.target.closest('.defil[data-cols]')");
+		expect(text).toMatch(/const HOME_BLOCKS = \[.*'hours', 'days'\]/);
+		expect(text).toContain("const FORECAST_STYLES = ['clouds', 'classic', 'sky']");
+	});
 });

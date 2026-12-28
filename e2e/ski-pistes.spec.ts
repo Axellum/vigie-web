@@ -175,6 +175,11 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	// Zero direct calls to backend API or Open-Meteo from the browser.
 	expect(requests.some((u) => u.includes(':18181') || u.includes('open-meteo.com'))).toBe(false);
 
+	// The runs in the colours of the signs of the slopes; the hours, the snow and the sun are folded.
+	await expect(panel).toContainText('Bleue');
+	await expect(page.getByTestId('ski-hour-slider')).toBeHidden();
+	await page.getByTestId('ski-pistes-more').locator('> summary').click();
+
 	// Hour slider & color mode update cleanly.
 	await page.getByTestId('ski-hour-slider').fill('14');
 	await page.getByTestId('ski-hour-slider').dispatchEvent('input');
@@ -184,9 +189,13 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await page.getByTestId('ski-piste-pick').first().click();
 	const inspector = page.getByTestId('ski-piste-inspector');
 	await expect(inspector).toBeVisible();
-	await expect(inspector).toContainText('Temps de cycle estimé');
-	await expect(inspector).toContainText('Horizon 360°');
-	await expect(inspector).toContainText('Profil altimétrique IGN');
+	await expect(inspector).toContainText('Dénivelé');
+	await expect(page.getByTestId('ski-piste-profile').getByRole('img')).toHaveAttribute(
+		'aria-label',
+		'Profil de la piste'
+	);
+	await expect(panel).toContainText('Temps de cycle estimé');
+	await expect(panel).toContainText('Horizon 360°');
 
 	// The runs open on the relief: the terrain is on and the BIL protocol decodes its tiles.
 	const toggle3d = page.getByTestId('ski-3d-toggle');
@@ -227,6 +236,99 @@ test('pilot ski pistes: lazy index, scoring slider, inspector, 3D IGN terrain to
 	await page.getByTestId('ski-pistes-close').click();
 	await expect(panel).toHaveCount(0);
 
+	expect(errors).toEqual([]);
+});
+
+test('a run touched on the snow says its heights, its drop, its length and its slope, and never that it is open', async ({
+	page
+}) => {
+	test.setTimeout(300_000);
+	const errors = collectErrors(page);
+	await syntheticRelief(page);
+	await page.goto(`/?pistes=${TIGNES}&lang=fr`);
+	const panel = page.getByTestId('ski-pistes-panel');
+	await expect(panel).toBeVisible({ timeout: 30_000 });
+	await expect
+		.poll(() => onTheMap(page), { timeout: 75_000 })
+		.toEqual({ terrain: 'ign-rge-alti-dem', runs: true, near: true });
+	await expect(page.getByTestId('ski-pistes-open-unknown')).toBeVisible();
+
+	// Only the snow, the water, the names and the runs: the rest of the map is put aside.
+	const shown = () =>
+		page.evaluate(() => {
+			const m = (
+				window as unknown as {
+					vigieMap: {
+						getStyle(): { layers: { id: string; type: string; layout?: { visibility?: string } }[] };
+					};
+				}
+			).vigieMap;
+			return m
+				.getStyle()
+				.layers.filter((l) => l.layout?.visibility !== 'none' && l.type !== 'symbol')
+				.map((l) => l.id);
+		});
+	const onSnow = await shown();
+	expect(onSnow.filter((id) => !id.startsWith('ski-'))).toEqual([]);
+	expect(onSnow).toContain('ski-snow-shade');
+
+	// The relief all there: while it comes, the runs rise with it, and the map finds none for a moment where one was just drawn.
+	let still = 0;
+	await expect
+		.poll(
+			async () => {
+				const loaded = await page.evaluate(() =>
+					(window as unknown as { vigieMap: { areTilesLoaded(): boolean } }).vigieMap.areTilesLoaded()
+				);
+				still = loaded ? still + 1 : 0;
+				return still;
+			},
+			{ timeout: 75_000, intervals: [300] }
+		)
+		.toBeGreaterThan(3);
+
+	// Beside the line of a run, not on it, as a finger falls.
+	const at = await page.evaluate(() => {
+		const m = (window as unknown as { vigieMap: VigieMapLike }).vigieMap;
+		const canvas = m.getCanvas();
+		const box = canvas.getBoundingClientRect();
+		for (const f of m.queryRenderedFeatures(undefined, { layers: ['ski-pistes-line'] })) {
+			const line = f.geometry.coordinates as [number, number][];
+			const p = m.project(line[Math.floor(line.length / 2)]);
+			const [x, y] = [box.left + p.x + 5, box.top + p.y + 4];
+			if (document.elementFromPoint(x, y) === canvas) return { x, y };
+		}
+		return null;
+	});
+	expect(at).not.toBeNull();
+	await page.mouse.click(at!.x, at!.y);
+	const card = page.getByTestId('ski-piste-inspector');
+	await expect(card).toBeVisible();
+	for (const word of ['Haut', 'Bas', 'Dénivelé', 'Longueur', 'Pente']) await expect(card).toContainText(word);
+	await expect(page.getByTestId('ski-pistes-open-unknown')).toContainText(
+		'ne sait pas si une piste est ouverte'
+	);
+	// At the foot of a phone, the card stays short: the runs are still in view above it. Wider, it stands beside them.
+	const [cardBox, mapBox] = [await panel.boundingBox(), await page.locator('.mapwrap').boundingBox()];
+	if (mapBox!.width < 900) expect(cardBox!.height).toBeLessThan(mapBox!.height * 0.56);
+	else expect(cardBox!.width).toBeLessThan(mapBox!.width / 2);
+
+	// Another colouring of the runs: the key of the difficulties goes, it would say something else than the map.
+	await card.getByRole('button').click();
+	await expect(panel.locator('.legend')).toBeVisible();
+	await page.getByTestId('ski-pistes-more').locator('summary').click();
+	await page.getByTestId('ski-color-mode').selectOption('snow');
+	await expect(panel.locator('.legend')).toHaveCount(0);
+
+	// The alerts asked for: the runs, which hide the side panel, make way for it.
+	await page.getByRole('button', { name: 'Alertes dans la zone visible' }).click();
+	await expect(panel).toHaveCount(0);
+	await expect(page.locator('.context-drawer')).toBeVisible();
+	await expect(page).not.toHaveURL(/pistes=/);
+
+	// The map is itself again.
+	await expect.poll(async () => (await shown()).some((id) => id.startsWith('ski-snow'))).toBe(false);
+	expect((await shown()).filter((id) => !id.startsWith('ski-')).length).toBeGreaterThan(5);
 	expect(errors).toEqual([]);
 });
 
@@ -318,6 +420,33 @@ test('the Mountain page of a resort opens its runs on the relief, at an address 
 		.poll(() => page.evaluate(() => Boolean((window as unknown as { vigieMap?: unknown }).vigieMap)))
 		.toBe(true);
 	await expect(panel).toHaveCount(0);
+});
+
+test('a view of the world asked for during the runs closes them, and the map goes there', async ({
+	page
+}) => {
+	test.setTimeout(300_000);
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await syntheticRelief(page);
+	const zoom = () =>
+		page.evaluate(() => (window as unknown as { vigieMap: { getZoom(): number } }).vigieMap.getZoom());
+	const panel = page.getByTestId('ski-pistes-panel');
+
+	for (const leave of [
+		() => page.getByTestId('top-search-pill').locator('.brand-btn').click(),
+		() => openLayers(page, 'Voyager')
+	]) {
+		await page.goto(`/?pistes=${TIGNES}`);
+		await expect
+			.poll(async () => (await onTheMap(page))?.terrain ?? null, { timeout: 75_000 })
+			.not.toBeNull();
+		await expect(panel).toBeVisible();
+		await leave();
+		await expect(panel).toHaveCount(0);
+		// The flight must not be cut short by the return of the map to flat.
+		await expect.poll(zoom, { timeout: 10_000 }).toBeLessThan(4);
+		expect((await onTheMap(page))?.terrain).toBeNull();
+	}
 });
 
 test('an address with an area whose runs are not drawn says so', async ({ page }) => {

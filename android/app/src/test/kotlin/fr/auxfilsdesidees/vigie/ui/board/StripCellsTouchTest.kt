@@ -34,7 +34,7 @@ class StripCellsTouchTest {
     val p = VigieParser.point(fixture("point_hourly.json")).copy(utcOffsetS = 32_400) // Tokyo
     val late = 1795356000L // 22/11/2026 at 23 h in Tokyo
     val opened = mutableListOf<Pair<Long, Long?>>()
-    val cells = hourCells(p, listOf(late, late + 3600), { 50f * it }, { 50f }) { d, h -> opened += d to h }
+    val cells = hourCells(p, late, listOf(late, late + 3600), { 50f * it }, { 50f }) { d, h -> opened += d to h }
     cells.open(0)
     cells.open(1)
     assertEquals(listOf<Pair<Long, Long?>>(20_779L to late, 20_780L to late + 3600), opened)

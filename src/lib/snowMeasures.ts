@@ -34,6 +34,24 @@ export function snowMeasuresFromApi(body: unknown): SnowMeasures {
 	return { measures, attribution: typeof root.attribution === 'string' ? root.attribution : null };
 }
 
+/** The depth the snow model gives at an altitude. */
+export interface SnowLevel {
+	elevationM: number;
+	depthCm: number;
+}
+/** The levels of the snow model between two altitudes (`levels` of `GET /v1/snow/depth`), the lowest first; none when it has none. */
+export function snowLevelsFromApi(body: unknown): SnowLevel[] {
+	const root = (body ?? {}) as Record<string, unknown>;
+	const rows = Array.isArray(root.levels) ? (root.levels as Record<string, unknown>[]) : [];
+	return rows
+		.flatMap((r) => {
+			const elevationM = num(r?.elevation_m),
+				depthCm = num(r?.depth_cm);
+			return elevationM === null || depthCm === null ? [] : [{ elevationM, depthCm }];
+		})
+		.sort((a, b) => a.elevationM - b.elevationM);
+}
+
 /**
  * Whether the API stopped giving its model: it still names the model's last day, and no area has a depth from it. The age past
  * which that happens is the API's rule, not repeated here.

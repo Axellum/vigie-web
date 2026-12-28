@@ -72,8 +72,7 @@ const TEXT = {
 		searching: 'Recherche des lieux proches…',
 		away: 'à {km} km',
 		back: 'Les lieux du littoral',
-		safety:
-			'Un catalogue, pas une prévision : rien ici ne dit qu’on peut y aller aujourd’hui. Regardez la mer, les drapeaux et les sauveteurs avant d’y aller.',
+		safety: 'Regardez la mer, les drapeaux et les sauveteurs avant d’y aller.',
 		whatIs: 'Ce que c’est',
 		'about.port':
 			'Port d’après le Sandre ou OpenStreetMap. Vigie ne connaît ni la profondeur, ni les places, ni les horaires.',
@@ -186,8 +185,7 @@ const TEXT = {
 		searching: 'Looking for the places nearby…',
 		away: '{km} km away',
 		back: 'The places of the coast',
-		safety:
-			'A catalogue, not a forecast: nothing here says you can go today. Look at the sea, the flags and the lifeguards before going.',
+		safety: 'Look at the sea, the flags and the lifeguards before going.',
 		whatIs: 'What it is',
 		'about.port':
 			'A port from the Sandre or OpenStreetMap. Vigie knows neither the depth, the berths nor the opening hours.',

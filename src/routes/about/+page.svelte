@@ -14,6 +14,36 @@
 <div class="page prose" lang={isTranslated(lang) ? 'en' : lang}>
 	<h1 {lang}>{tr('about.title')}</h1>
 	{#if isTranslated(lang)}<p class="note" {lang}>{tr('langs.englishPage')}</p>{/if}
+	<!-- The one place where the site says what its forecasts are not for (rule 3 of AGENTS.md); every page links to it. -->
+	<section id="conditions" class="conditions" aria-labelledby="conditions-title" data-testid="conditions">
+		{#if lang === 'fr'}
+			<h2 id="conditions-title">Conditions d'utilisation</h2>
+			<p>
+				Vigie est un projet personnel, pas un service officiel, et sans garantie. Ses prévisions, ses alertes
+				et ses notes sont calculées&nbsp;: elles peuvent se tromper, arriver en retard ou manquer.
+			</p>
+			<p>
+				Elles ne remplacent ni les <a href="https://vigilance.meteofrance.fr/" rel="noopener"
+					>vigilances officielles</a
+				>, ni les consignes des autorités et des sauveteurs, ni le bulletin d'avalanche. Ne vous en servez pas
+				pour naviguer.
+			</p>
+			<p><strong>En cas de danger, appelez le <a href="tel:112">112</a>.</strong></p>
+		{:else}
+			<h2 id="conditions-title">Terms of use</h2>
+			<p>
+				Vigie is a personal project, not an official service, and comes with no guarantee. Its forecasts,
+				alerts and ratings are computed: they can be wrong, late or missing.
+			</p>
+			<p>
+				They replace neither the <a href="https://vigilance.meteofrance.fr/en" rel="noopener"
+					>official warnings</a
+				>, nor the instructions of the authorities and the lifeguards, nor the avalanche bulletin. Do not use
+				them for navigation.
+			</p>
+			<p><strong>In danger, call <a href="tel:112">112</a>.</strong></p>
+		{/if}
+	</section>
 	{#if lang === 'fr'}
 		<p>
 			Vigie est un projet personnel, non commercial, fait avec l'aide de l'IA et partagé au cas où il
@@ -26,12 +56,6 @@
 			Vigie existe aussi en appli Android, en test fermé sur Google Play avant sa sortie. Pour
 			l'essayer&nbsp;: rejoignez le groupe des testeurs avec le compte Google de votre téléphone, acceptez le
 			test, puis installez l'appli et gardez-la 14 jours. <a href="/testers">Devenir testeur</a>
-		</p>
-		<h2>Ce que Vigie n'est pas</h2>
-		<p>
-			Vigie n'est pas un service d'alerte officiel. Les alertes sont relayées depuis des flux publics&nbsp;:
-			elles peuvent arriver en retard, être incomplètes ou fausses, et aucune disponibilité n'est promise.
-			Suivez les consignes de vos autorités et des services météorologiques nationaux.
 		</p>
 		<h2>Les textes officiels</h2>
 		<p>
@@ -94,12 +118,6 @@
 			join the testers' group with your phone's Google account, accept the test, then install the app and keep
 			it for 14 days. <a href="/testers">Become a tester</a>
 		</p>
-		<h2>What Vigie is not</h2>
-		<p>
-			Vigie is not an official warning service. The alerts are relayed from public feeds: they can be late,
-			incomplete or wrong, and no availability is promised. Follow the instructions of your authorities and of
-			the national weather services.
-		</p>
 		<h2>The official texts</h2>
 		<p>
 			The texts of the warnings are shown as the issuer wrote them, in the issuer's language, with no
@@ -155,6 +173,22 @@
 	}
 	.prose h2 {
 		margin-top: 10px;
+	}
+	.conditions {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 16px 18px;
+		border: 1px solid var(--line);
+		border-left: 4px solid var(--accent);
+		border-radius: var(--radius);
+		background: var(--surface);
+		max-width: 68ch;
+		/* Reached by its link: the page stays at its head, clear of the sticky top whatever its height. */
+		scroll-margin-top: 260px;
+	}
+	.conditions h2 {
+		margin-top: 0;
 	}
 	.prose p {
 		max-width: 68ch;

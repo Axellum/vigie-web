@@ -42,6 +42,7 @@ class TideFieldModelTest {
   private var metaStatus = 200
   private var metaJson = TideFieldTest.META_JSON
   private var gridStatus = 200
+  private var land = false
   private var portsStatus = 200
   private var portsJson = TidePortsTest.PORTS_JSON
 
@@ -52,7 +53,7 @@ class TideFieldModelTest {
       fetchBytes = { url ->
         asked += url
         if (gridStatus != 200) throw ApiException(gridStatus)
-        TideFieldTest.makeVtid(9, 5)
+        TideFieldTest.makeVtid(9, 5).also { if (land) it.fill(0, 32, 32 + 9 * 5) }
       },
       fetch = { url ->
         asked += url
@@ -373,6 +374,184 @@ class TideFieldModelTest {
   }
 
   @Test
+  fun `inland, the tides have nothing to say and the other layers stay`() = runTest {
+    land = true
+    val m = model(backgroundScope)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    // Not said before the sea of the place is known, and the others wait for it too.
+    assertFalse(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    // On the way to another place, whose grid is not read yet: nothing blinks.
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    assertFalse(m.state.value.ready)
+    assertTrue(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    // A grid that cannot be read says nothing of the place, not even that it has no sea.
+    gridStatus = 503
+    m.move(GeoBox(1.0, 51.0, 1.4, 51.4))
+    runCurrent()
+    assertTrue(m.state.value.failed)
+    assertFalse(m.state.value.inland)
+    // Back in the mountains, whose grid is kept, then there again before it is asked again.
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    assertTrue(m.state.value.inland)
+    m.move(GeoBox(1.0, 51.0, 1.4, 51.4))
+    assertTrue(m.state.value.failed)
+    assertFalse(m.state.value.inland)
+    gridStatus = 200
+    m.show(false)
+    assertFalse(m.state.value.inland)
+
+    land = false
+    val coast = model(backgroundScope)
+    coast.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    coast.show(true)
+    runCurrent()
+    assertFalse(coast.state.value.inland)
+    assertTrue(coast.state.value.alone)
+  }
+
+  @Test
+  fun `the tides turned on say nothing of the place they were last seen at`() = runTest {
+    land = true
+    val m = model(backgroundScope)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    assertNotNull(m.state.value.coast)
+    m.show(false)
+    land = false
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    m.show(true)
+    assertFalse(m.state.value.inland)
+    assertFalse(m.state.value.alone)
+    assertNull(m.state.value.coast)
+    runCurrent()
+    assertTrue(m.state.value.alone)
+    // Off and on again at the same place: at once.
+    m.show(false)
+    m.show(true)
+    assertTrue(m.state.value.alone)
+  }
+
+  @Test
+  fun `tides that cannot be read hold nothing back, asked again or not`() = runTest {
+    metaStatus = 404
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    repeat(3) {
+      runCurrent()
+      assertTrue(m.state.value.unavailable)
+      assertFalse(m.state.value.alone)
+      nowMs += TideField.RETRY_MS + 1
+      m.sync()
+      assertFalse(m.state.value.alone)
+    }
+  }
+
+  @Test
+  fun `the map of the tides kept is drawn when what describes it cannot be read again`() = runTest {
+    val m = model(backgroundScope)
+    m.move(channel)
+    m.show(true)
+    runCurrent()
+    m.show(false)
+    metaStatus = 503
+    nowMs += TideField.META_REFRESH_MS + 1
+    m.show(true)
+    assertTrue(m.state.value.ready)
+    runCurrent()
+    assertTrue(m.state.value.ready)
+    assertTrue(m.state.value.alone)
+
+    // Another place meanwhile: its own grid is read, not the last one's word kept.
+    land = true
+    nowMs += TideField.RETRY_MS + 1
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    runCurrent()
+    assertTrue(m.state.value.inland)
+    // No more map of the tides at all: that is said, not that there is no sea.
+    metaStatus = 404
+    nowMs += TideField.RETRY_MS + 1
+    m.sync()
+    runCurrent()
+    assertTrue(m.state.value.unavailable)
+    assertFalse(m.state.value.inland)
+  }
+
+  @Test
+  fun `the other layers stay where the tides could not be read, and one turned on then is for now`() = runTest {
+    land = true
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    // The activity changed inland: they still step back at the coast.
+    runCurrent()
+    m.showOthersForNow()
+    assertFalse(m.state.value.restored)
+    gridStatus = 503
+    m.move(GeoBox(1.0, 51.0, 1.4, 51.4))
+    runCurrent()
+    assertTrue(m.state.value.lost)
+    assertFalse(m.state.value.alone)
+    // Asked again a minute later, they do not leave meanwhile.
+    nowMs += TideField.RETRY_MS + 1
+    m.sync()
+    assertFalse(m.state.value.alone)
+    runCurrent()
+    assertFalse(m.state.value.alone)
+
+    m.layerTurnedOn(trip = false)
+    assertTrue(m.state.value.restored)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+
+    // Turned on again elsewhere, the failure is not that of this place; a layer turned on before its grid is there is for now too.
+    m.show(false)
+    gridStatus = 200
+    land = false
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    m.show(true)
+    m.move(GeoBox(11.0, 48.0, 11.4, 48.4))
+    assertFalse(m.state.value.failed)
+    m.layerTurnedOn(trip = false)
+    assertTrue(m.state.value.restored)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+  }
+
+  @Test
+  fun `a layer turned on inland changes nothing for the coast, one over a trip nothing for the next tides`() = runTest {
+    land = true
+    val kept = Memory()
+    val m = model(backgroundScope, kept)
+    m.move(GeoBox(1.0, 48.0, 1.4, 48.4))
+    m.show(true)
+    runCurrent()
+    m.layerTurnedOn(trip = false)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+    // The map taken to the coast: they step back there as before.
+    land = false
+    m.move(GeoBox(-3.4, 48.0, -3.0, 48.4))
+    runCurrent()
+    assertTrue(m.state.value.alone)
+
+    val coast = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    coast.layerTurnedOn(trip = true)
+    assertNull(kept.map[TideField.OTHERS_KEY])
+    coast.layerTurnedOn(trip = false)
+    assertEquals("on", kept.map[TideField.OTHERS_KEY])
+  }
+
+  @Test
   fun `the other layers asked back stay with the next tides and the next visits, until they are held back`() = runTest {
     val kept = Memory()
     val m = model(backgroundScope, kept)
@@ -381,15 +560,19 @@ class TideFieldModelTest {
     assertEquals("on", kept.map[TideField.OTHERS_KEY])
     m.show(false)
     m.show(true)
+    runCurrent()
     assertFalse(m.state.value.alone)
 
     // The app opened again, the tides still on.
-    val again = model(backgroundScope, kept)
+    val again = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
     assertTrue(again.state.value.on)
     assertFalse(again.state.value.alone)
     again.restoreOthers(false)
     assertTrue(again.state.value.alone)
-    assertTrue(model(backgroundScope, kept).state.value.alone)
+    val third = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    assertTrue(third.state.value.alone)
   }
 
   @Test
@@ -397,10 +580,13 @@ class TideFieldModelTest {
     val kept = Memory()
     val m = model(backgroundScope, kept)
     m.show(true)
+    runCurrent()
     m.showOthersForNow()
     assertFalse(m.state.value.alone)
     assertNull(kept.map[TideField.OTHERS_KEY])
-    assertTrue(model(backgroundScope, kept).state.value.alone)
+    val again = model(backgroundScope, kept).also { it.sync() }
+    runCurrent()
+    assertTrue(again.state.value.alone)
     m.show(false)
     m.show(true)
     assertTrue(m.state.value.alone)

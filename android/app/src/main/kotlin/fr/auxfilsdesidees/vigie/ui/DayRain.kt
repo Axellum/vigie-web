@@ -18,10 +18,18 @@ object DayRain {
   /** Whether [day] is given with rain or snow, whatever its hours say (the site's rule). */
   fun falls(day: Day): Boolean = HomeBoard.wetDay(day.rainMm) || (day.snowfallCm ?: 0.0) > 0
 
+  private val FREEZING = setOf(56, 57, 66, 67)
+
+  /** Whether [day], dry by its amount and its chance, is drawn all the same with snow, what freezes or a storm: it is not said dry. */
+  fun kept(day: Day): Boolean {
+    val code = day.code ?: return false
+    return (code in FREEZING || HomeBoard.wmoPrecip(code) == "snow" || code >= 95) && HomeBoard.dayRain(0.0, day.rainProbabilityPct) == HomeBoard.RainWord.Dry
+  }
+
   /** Whether the whole frise is said dry: each of its hours is, [day] has nothing that falls and is not likelier wet than dry, and no rain is seen. */
   fun dry(hours: List<FriseHour>, day: Day?, seen: Boolean): Boolean =
     !seen &&
       HomeBoard.dayRain(0.0, day?.rainProbabilityPct) == HomeBoard.RainWord.Dry &&
-      (day == null || !falls(day)) &&
+      (day == null || (!falls(day) && !kept(day))) &&
       hours.all { HomeBoard.hourRain(it.weather?.rainMm, it.weather?.rainProbabilityPct) == HomeBoard.RainWord.Dry }
 }

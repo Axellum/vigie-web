@@ -36,7 +36,7 @@ test('the catalogue says what it is before anything else, and counts each kind w
 	await page.goto('/sea/places');
 	await expect(page).toHaveTitle(/Lieux du littoral/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Les lieux du littoral' })).toBeVisible();
-	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
+	await expect(page.getByText('Un catalogue : il dit où sont les lieux', { exact: false })).toBeVisible();
 	// The English sentence of the API (its caveats) is not shown on the French page: the page says it in French.
 	await expect(page.getByText('not a forecast', { exact: false })).toHaveCount(0);
 
@@ -110,7 +110,6 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(page).toHaveTitle('Vigie · Port de Saint-Malo (Bas-Sablons) · port du littoral');
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
 	await expect(page.getByText('Port', { exact: true }).first()).toBeVisible();
-	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow'); // one page per commune is offered, a bathing site's
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		'href',
@@ -264,7 +263,6 @@ test('the English page says the same, and a place is added to the page of the ac
 }) => {
 	await page.goto(`${PORT}?lang=en`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
-	await expect(page.getByText('A catalogue, not a forecast', { exact: false }).first()).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2, name: 'Go there today?' })).toBeVisible();
 	await expect(page.getByText('Uses: fishing, pleasure boats, passengers, trade.')).toBeVisible();
 	await expect(page.getByText('Catalogue built on 8 November 2026.')).toBeVisible();
@@ -358,6 +356,30 @@ test('a bathing site whose waves alone are unknown has the tide, and says why it
 	await expect(page.getByRole('heading', { level: 2, name: /marée/i })).toHaveCount(1);
 	await expect(page.locator('section.answer')).toHaveCount(0);
 	expect(errors).toEqual([]);
+});
+
+test('the page of a beach says once to look at the sea, the flags and the lifeguards before going, and only a beach', async ({
+	page
+}) => {
+	// Found by its first words: the longer reminder it used to close would count too.
+	const advice = page.getByText('Regardez la mer', { exact: false });
+	const words = 'Regardez la mer, les drapeaux et les sauveteurs avant d’y aller.';
+	await page.goto(BATHING);
+	await expect(page.locator('section.answer').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// A beach out of reach of the waves has no answer from the surf spots: the advice is beside the reason.
+	await page.goto('/sea/places/bathing-blanche-lac-marin-b60e');
+	await expect(page.locator('.calm').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// Neither flags nor lifeguards in a port.
+	await page.goto(PORT);
+	await expect(page.locator('section.answer')).toBeVisible();
+	await expect(advice).toHaveCount(0);
+
+	await page.goto(`${BATHING}?lang=en`);
+	await expect(
+		page.getByText('Look at the sea, the flags and the lifeguards before going.', { exact: true })
+	).toHaveCount(1);
 });
 
 test('a bathing site of a marine lake has neither the tide nor the surf of the ocean beside it, and says why', async ({
