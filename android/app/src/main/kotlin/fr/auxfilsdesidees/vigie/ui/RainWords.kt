@@ -75,7 +75,7 @@ object RainWords {
   /** The summary of the sheet that makes an alert (C1): what will happen, in one sentence. */
   fun summary(minutes: Int, place: String): String =
     Lang.pick(
-      "Je vous préviens environ $minutes${NBSP}min avant la pluie à $place, une fois par averse. Pas pour une pluie " +
+      "Je vous préviens environ $minutes${NBSP}min avant la pluie ${Words.at(place)}, une fois par averse. Pas pour une pluie " +
         "faible (moins de 2${NBSP}mm/h). Rien de 22${NBSP}h à 7${NBSP}h, 6 au plus par jour.",
       "Alerts about $minutes${NBSP}min before rain in $place, once per shower. Not for light rain (under 2${NBSP}mm/h). " +
         "Quiet from 22:00 to 07:00, up to 6 alerts per day.",

@@ -7,6 +7,7 @@ import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -77,6 +78,49 @@ class WordsTest {
     assertEquals("près d'Yvetot", Words.near("Yvetot"))
     assertEquals("près de Brest", Words.near("Brest"))
     assertEquals("près de Hendaye", Words.near("Hendaye")) // « h » muet or aspiré: not guessed
+    assertEquals("près du Havre", Words.near("Le Havre"))
+    assertEquals("près des Sables-d'Olonne", Words.near("Les Sables-d'Olonne"))
+  }
+
+  @Test
+  fun `at a place and of a place, with the article French wants`() {
+    val said =
+      mapOf(
+        "Brest" to ("à Brest" to "de Brest"),
+        "Avoriaz" to ("à Avoriaz" to "d'Avoriaz"),
+        "Le Havre" to ("au Havre" to "du Havre"),
+        "Les 2 Alpes" to ("aux 2 Alpes" to "des 2 Alpes"),
+        "La Rochelle" to ("à La Rochelle" to "de La Rochelle"),
+        "L'Alpe d'Huez" to ("à L'Alpe d'Huez" to "de L'Alpe d'Huez"),
+        "Plage de la Gravière" to ("à la plage de la Gravière" to "de la plage de la Gravière"),
+        "Plage" to ("à la plage" to "de la plage"),
+        "plage du Lac" to ("à la plage du Lac" to "de la plage du Lac"),
+        "Grande Plage" to ("à la Grande Plage" to "de la Grande Plage"),
+        "Petite Anse" to ("à la Petite Anse" to "de la Petite Anse"),
+        "Anse de Paulilles" to ("à l'anse de Paulilles" to "de l'anse de Paulilles"),
+        "Calanque des Moines" to ("à la calanque des Moines" to "de la calanque des Moines"),
+        "École de voile" to ("à l'école de voile" to "de l'école de voile"),
+        "Plages du Prado" to ("aux plages du Prado" to "des plages du Prado"),
+        "Domaine Skiable Chamrousse" to ("au Domaine Skiable Chamrousse" to "du Domaine Skiable Chamrousse"),
+        // Not an article, nor a beach: a town keeps its name whole.
+        "Anse" to ("à Anse" to "d'Anse"),
+        "École" to ("à École" to "d'École"),
+        "Leucate" to ("à Leucate" to "de Leucate"),
+        "Lesconil" to ("à Lesconil" to "de Lesconil"),
+        "Pointe-à-Pitre" to ("à Pointe-à-Pitre" to "de Pointe-à-Pitre"),
+        "Grande-Synthe" to ("à Grande-Synthe" to "de Grande-Synthe"),
+      )
+    said.forEach { (name, words) -> assertEquals(name, words, Words.at(name) to Words.of(name)) }
+  }
+
+  @Test
+  fun `the sheets of the alerts say a place as French does`() {
+    assertEquals("Créneau à la plage de la Gravière", SpotSheetWords.slotTitle("Plage de la Gravière"))
+    assertEquals("Neige fraîche aux 2 Alpes", SpotSheetWords.snowTitle("Les 2 Alpes"))
+    assertEquals("Pluie au Havre", AlertSheetWords.rainSheetTitle("Le Havre"))
+    assertEquals("Rafales et grêle aux Sables-d'Olonne", GustWords.sheetTitle("Les Sables-d'Olonne"))
+    assertTrue(SpotWords.snowSummary(20, "Le Grand Bornand", null).contains("en haut du Grand Bornand."))
+    assertTrue(SpotWords.slotSummary("surf", "Plage de la Gravière", evening = true, morning = true).contains("pour le surf à la plage de la Gravière."))
   }
 
   @Test

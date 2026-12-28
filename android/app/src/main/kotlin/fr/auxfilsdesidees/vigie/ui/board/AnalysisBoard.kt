@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.data.ClimateRecent
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.TwoDays
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.max
@@ -123,7 +124,7 @@ internal object AnalysisBoard {
       return NoWeek(soon, yet = true)
     }
     val near = Units.gap(RIGHT_C)
-    val note = Lang.pick("Raison, c’est à $near près, au plus chaud du jour. Mesuré à $name, à ${far(km)}.", "Right means within $near, at the warmest of the day. Measured at $name, ${far(km)} away.")
+    val note = Lang.pick("Raison, c’est à $near près, au plus chaud du jour. Mesuré ${Words.at(name)}, à ${far(km)}.", "Right means within $near, at the warmest of the day. Measured at $name, ${far(km)} away.")
     val missing = if (known < WEEK_DAYS) Lang.pick(" « ? » : prévision pas gardée, ou pas de mesure.", " \"?\": forecast not kept, or no measure.") else ""
     val (from, to) = LocalDate.ofEpochDay(span.first).dayOfMonth to LocalDate.ofEpochDay(span.last).dayOfMonth
     return Week(
@@ -188,7 +189,7 @@ internal object AnalysisBoard {
   private fun normalsOf(n: ClimateNormals): String? {
     val name = PlaceBoard.stationPlace(n.station?.name).ifEmpty { return null }
     val km = far(n.station?.distanceKm ?: return null)
-    return Lang.pick("Normales de $name, à $km.", "Normals of $name, $km away.")
+    return Lang.pick("Normales ${Words.of(name)}, à $km.", "Normals of $name, $km away.")
   }
 
   private fun far(km: Double) = "${HomeBoard.fmt(km, if (km < 10) 1 else 0)}${NBSP}km"
@@ -293,8 +294,8 @@ internal object AnalysisBoard {
   private fun measuredAt(name: String, km: Double, above: Int): String {
     val far = far(km)
     val high = "${abs(above)}${NBSP}m"
-    return if (abs(above) <= RAIN_SAID_M) Lang.pick("Mesuré à $name, à $far.", "Measured at $name, $far away.")
-    else if (above > 0) Lang.pick("Mesuré à $name, à $far et $high plus haut.", "Measured at $name, $far away and $high higher.")
-    else Lang.pick("Mesuré à $name, à $far et $high plus bas.", "Measured at $name, $far away and $high lower.")
+    return if (abs(above) <= RAIN_SAID_M) Lang.pick("Mesuré ${Words.at(name)}, à $far.", "Measured at $name, $far away.")
+    else if (above > 0) Lang.pick("Mesuré ${Words.at(name)}, à $far et $high plus haut.", "Measured at $name, $far away and $high higher.")
+    else Lang.pick("Mesuré ${Words.at(name)}, à $far et $high plus bas.", "Measured at $name, $far away and $high lower.")
   }
 }

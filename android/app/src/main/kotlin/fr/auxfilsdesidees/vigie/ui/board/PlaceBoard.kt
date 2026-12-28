@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -328,7 +329,7 @@ internal object PlaceBoard {
         .joinToString(" ")
     // In a narrow column the distance of the station is left out, so that its name keeps to one line.
     val note = r.station?.distanceKm?.takeIf { w >= 330 }?.let { Lang.pick("station à ${fmt(it, 1)}${NBSP}km", "station ${fmt(it, 1)}${NBSP}km away") } ?: ""
-    return Measured(if (name.isNotEmpty()) Lang.pick("$word à $name", "$word at $name") else word, note, d.tminC, d.tmaxC, said, notes)
+    return Measured(if (name.isNotEmpty()) Lang.pick("$word ${Words.at(name)}", "$word at $name") else word, note, d.tminC, d.tmaxC, said, notes)
   }
 
   // ------------------------------------------------------------------------------------------------------------ Eau

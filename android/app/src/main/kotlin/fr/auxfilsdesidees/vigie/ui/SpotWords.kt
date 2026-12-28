@@ -72,7 +72,7 @@ object SpotWords {
   fun slotSummary(activity: String, place: String, evening: Boolean, morning: Boolean): String =
     Lang.pick(
       "Je vous préviens ${rounds(evening, morning)} si un créneau « bon » d'au moins 2${NBSP}h de jour s'ouvre pour " +
-        "${activityIn(activity)} à $place. Une fois par créneau ; 6 alertes au plus par jour. Si la prévision n'est pas lue, " +
+        "${activityIn(activity)} ${Words.at(place)}. Une fois par créneau ; 6 alertes au plus par jour. Si la prévision n'est pas lue, " +
         "l'alerte se met en pause et le dit.",
       "Alerts ${rounds(evening, morning)} if a \"good\" slot of at least 2${NBSP}h daylight opens for " +
         "${activityIn(activity)} at $place. Once per slot; up to 6 alerts per day. If the forecast cannot be read, " +
@@ -82,7 +82,7 @@ object SpotWords {
   /** The summary of the sheet of the fresh snow (F): [topM], the height of the top of the area, when known. */
   fun snowSummary(cm: Int, place: String, topM: Int?): String =
     Lang.pick(
-      "Je vous préviens quand $cm${NBSP}cm de neige ou plus sont prévus en 48${NBSP}h en haut de $place" +
+      "Je vous préviens quand $cm${NBSP}cm de neige ou plus sont prévus en 48${NBSP}h en haut ${Words.of(place)}" +
         (topM?.let { " (${thousands(it)}${NBSP}m)" } ?: "") +
         ". Une fois par épisode de neige ; rien de 22${NBSP}h à 7${NBSP}h (gardé pour le matin) ; 6 alertes au plus par jour.",
       "Alerts when $cm${NBSP}cm of snow or more are forecast in 48${NBSP}h at the top of $place" +

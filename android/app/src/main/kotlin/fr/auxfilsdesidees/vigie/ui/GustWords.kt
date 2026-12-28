@@ -30,7 +30,7 @@ object GustWords {
     get() = Lang.pick("Même petite · dans les 6${NBSP}h", "Even small · within 6${NBSP}h")
 
   /** « Rafales et grêle à Lorient »: the title of the sheet. */
-  fun sheetTitle(place: String): String = Lang.pick("Rafales et grêle à $place", "Gusts and hail in $place")
+  fun sheetTitle(place: String): String = Lang.pick("Rafales et grêle ${Words.at(place)}", "Gusts and hail in $place")
 
   /** « 70 km/h »: a threshold chip, its unit only on the one chosen (as the sketch). */
   fun chip(kmh: Int, chosen: Boolean): String = if (chosen) Units.speed(kmh.toDouble()) else Units.windFigure(kmh.toDouble())
@@ -71,7 +71,7 @@ object GustWords {
         kmh != null -> "sous ${Units.speed((kmh - GustAlert.RETURN_KMH).toDouble())}"
         else -> "sans grêle"
       }
-    return "Je vous préviens une fois par épisode si AROME-PI prévoit à $place, dans les 6${NBSP}h, $what. Pas de nouvelle " +
+    return "Je vous préviens une fois par épisode si AROME-PI prévoit ${Words.at(place)}, dans les 6${NBSP}h, $what. Pas de nouvelle " +
       "alerte avant que la prévision soit redevenue calme ($calm) pendant 1${NBSP}h. Rien de 22${NBSP}h à 7${NBSP}h : un " +
       "épisode encore à venir est dit le matin. 6 alertes au plus par jour. Si la prévision n'est pas lue, l'alerte se met en " +
       "pause et le dit."

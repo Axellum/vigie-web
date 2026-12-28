@@ -61,8 +61,8 @@ object Welcome {
       }
     val d = offsetS - ref
     if (Lang.en) return if (d == 0) "$here · same time as $name" else "$here · ${gap(abs(d))} ${if (d < 0) "behind" else "ahead of"} $name"
-    if (d == 0) return "$here · même heure qu'à $name"
-    return "$here · ${gap(abs(d))} de ${if (d < 0) "moins" else "plus"} qu'à $name"
+    if (d == 0) return "$here · même heure qu'${Words.at(name)}"
+    return "$here · ${gap(abs(d))} de ${if (d < 0) "moins" else "plus"} qu'${Words.at(name)}"
   }
 
   /** The offset of Paris from UTC at [nowUtc], in seconds. */

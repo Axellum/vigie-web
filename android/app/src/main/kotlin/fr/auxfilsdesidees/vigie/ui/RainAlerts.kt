@@ -169,7 +169,7 @@ internal object AlertSheetWords {
 
   fun rainButtonOff(): String = Lang.pick("Me prévenir avant la pluie", "Alert me before rain")
 
-  fun rainSheetTitle(place: String): String = Lang.pick("Pluie à $place", "Rain in $place")
+  fun rainSheetTitle(place: String): String = Lang.pick("Pluie ${Words.at(place)}", "Rain in $place")
 
   fun placeGone(): String = Lang.pick("Ce lieu n'est plus suivi.", "This place is no longer followed.")
 
