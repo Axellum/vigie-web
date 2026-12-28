@@ -195,7 +195,7 @@ class WidgetModelTest {
     assertEquals("Aucune vig.", none.shortIn { it.length < 14 })
     // « Pas de vigilance… » would say that all is quiet.
     assertEquals("Pas de vigilance lue ici", none.copy(state = Vigil.State.NoSource).shortIn { true })
-    assertEquals("Non couvert", none.copy(state = Vigil.State.NoSource).shortIn { it.length < 14 })
+    assertEquals("Vig. non lue", none.copy(state = Vigil.State.NoSource).shortIn { it.length < 14 })
     assertEquals("Vigilances non lues", none.copy(state = Vigil.State.Unread).shortIn { false })
     assertEquals("Vigilance jaune", none.copy(state = Vigil.State.Warnings, title = "Vigilance jaune").shortIn { false })
   }
