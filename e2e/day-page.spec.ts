@@ -1,9 +1,11 @@
 import { expect, test, type Page } from './test';
+import { stripTone } from '../src/lib/widget/stripTones';
 
 // The page of a day (/home/day), opened from the home page. La Rochelle is answered by the mock with 72 hours, the temperature of
 // ten days and fifteen days, all moved to today (e2e/mock-api.mjs).
 const PLACE = '#46.15,-1.15,50';
 const at = (page: Page) => page.getByTestId('day');
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 test('a day, an hour and a title of the home page open the day', async ({ page }) => {
 	await page.goto(`/home?lang=fr${PLACE}`);
@@ -103,7 +105,8 @@ test('a day too far for the wind of its hours says that of the day', async ({ pa
 	await expect(band.first()).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('"now" is one figure on the home page and on the page of the day', async ({ page }) => {
+/** The answers of `/data/point.json` with a rain now, under gusts of 58.7 km/h, in an hour forecast dry. */
+async function rainNow(page: Page) {
 	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
 	await page.context().route(
 		(url) => url.pathname === '/data/point.json',
@@ -127,6 +130,10 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 			});
 		}
 	);
+}
+
+test('"now" is one figure on the home page and on the page of the day', async ({ page }) => {
+	await rainNow(page);
 	await page.goto(`/home?lang=fr${PLACE}`);
 	await expect(page.getByRole('region', { name: /^Maintenant/ })).toContainText(
 		/31°.*ressenti 33°.*rafales 59/s
@@ -141,6 +148,16 @@ test('"now" is one figure on the home page and on the page of the day', async ({
 	await page.getByRole('slider', { name: 'Heure choisie' }).press('ArrowRight');
 	await expect(read).not.toContainText('31°');
 });
+
+for (const scheme of ['dark', 'light'] as const)
+	test(`the gust of the hour is seen in the colour of its step, in the ${scheme} theme`, async ({ page }) => {
+		await rainNow(page);
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.goto(`/home/day?lang=fr${PLACE}`);
+		const gust = page.getByTestId('day-hour').getByText('raf. 59', { exact: true });
+		await expect(gust).toBeVisible();
+		await expect(gust).toHaveCSS('color', rgb(stripTone(scheme, 'gust', 58.7)!));
+	});
 
 test('the rain of an hour is dry, its chance alone, or the rain the radar sees now', async ({
 	page

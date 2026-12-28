@@ -152,9 +152,6 @@ export function zoneRange(notches: readonly Notch[], zone: RulerZoneKey): [numbe
 	return [first, last];
 }
 
-/** The step of the ruler at a notch, in seconds. */
-export const stepOf = (zone: RulerZoneKey) => RULER_ZONES.find((z) => z.key === zone)!.stepS;
-
 // ——— The words of the ruler, at the clock of the place (`offsetS`: its offset from UTC, in seconds) ———
 
 const parts = (t: number, offsetS: number) => {

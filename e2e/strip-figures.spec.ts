@@ -42,7 +42,7 @@ type Day = { date: string; rainMm: number | null; rainPeakMmH?: number | null; w
 /**
  * The answers of `/data/point.json` of Chamonix with the rain of its first two days set, as an answer with `rain_hourly` gives it:
  * today 3.2 mm with a wettest hour of 5 mm/h (the class of 4 mm/h), tomorrow 1 mm with one of 2.5 mm/h (the class of 2 mm/h);
- * today's strongest wind at 45 km/h; and the feeling of now unknown.
+ * the fourth day 0.4 mm and no snow, under the wet day; today's strongest wind at 45 km/h; and the feeling of now unknown.
  */
 async function wetDays(page: Page) {
 	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
@@ -58,6 +58,7 @@ async function wetDays(page: Page) {
 			const i0 = days.findIndex((d) => d.date === today);
 			Object.assign(days[i0], { rainMm: 3.2, rainPeakMmH: 5, windMaxKmh: 45 });
 			Object.assign(days[i0 + 1], { rainMm: 1, rainPeakMmH: 2.5 });
+			Object.assign(days[i0 + 3], { rainMm: 0.4, rainPeakMmH: 0.4, snowfallCm: 0, rainProbabilityPct: 20 });
 			if (json.current) json.current.feelsLikeC = null;
 			await route.fulfill({ response, json });
 		}
@@ -79,6 +80,8 @@ for (const scheme of ['dark', 'light'] as const)
 		await expect(rainOf(0)).toHaveCSS('color', rgb(dayRainTone(scheme, 5)!));
 		await expect(rainOf(1)).toHaveText('1 mm');
 		await expect(rainOf(1)).toHaveCSS('color', rgb(dayRainTone(scheme, 2.5)!));
+		await expect(rainOf(3)).toHaveText('sec');
+		await expect(days.nth(3)).not.toContainText('mm');
 		// Now, its feeling unknown: left out, not a dash.
 		const now = page.locator('.tile.now');
 		await expect(now.locator('.hero .t')).toBeVisible();
@@ -95,6 +98,8 @@ for (const scheme of ['dark', 'light'] as const)
 		await expect(facts(0).nth(1)).toHaveCSS('color', rgb(stripTone(scheme, 'wind', 45)!));
 		await expect(facts(1).first()).toHaveText('1 mm');
 		await expect(facts(1).first()).toHaveCSS('color', rgb(dayRainTone(scheme, 2.5)!));
+		await expect(facts(3).first()).toHaveText('sec');
+		await expect(valley.nth(3)).not.toContainText('mm');
 	});
 
 for (const scheme of ['dark', 'light'] as const)

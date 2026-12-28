@@ -9,8 +9,6 @@ import { AddressLimits } from './signup';
 export const FREE_PLAN = 'free';
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
 export type SubscriptionSource = 'manual' | 'code' | 'stripe' | 'paddle' | 'google_play';
-/** The statuses of a subscription that is not over (one at most for an account). */
-export const LIVE_STATUSES: readonly SubscriptionStatus[] = ['trialing', 'active', 'past_due'];
 
 /** What a plan may limit; a name that a plan does not give is not limited. */
 export const LIMIT_NAMES = ['places', 'beaches', 'ski_areas', 'routes'] as const;

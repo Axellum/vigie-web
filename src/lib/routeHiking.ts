@@ -16,8 +16,6 @@ export const HIKING_HYSTERESIS_RATIO = 0.15;
 export const SHELTER_BAILOUT_DETOUR_FACTOR = 1.35;
 /** Mean apparent solar semi-diameter (16 arcmin); sunrise/sunset align with upper limb (ADR 0106). */
 export const SUN_SEMI_DIAMETER_DEG = 16 / 60;
-export const HIKING_SHELTER_DISCLAIMER =
-	'Straight-line estimate, not routed; refuge opening state and guardianship are not verified.';
 
 const FOOT_GUST_MOD_KMH = 40;
 const FOOT_GUST_HIGH_KMH = 65;

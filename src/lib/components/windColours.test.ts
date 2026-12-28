@@ -98,16 +98,3 @@ describe('the wind of the loupe', () => {
 		});
 	}
 });
-
-describe('the page of a day', () => {
-	it('writes the gust of the hour in the colour of its step', () => {
-		const src = readFileSync(join(process.cwd(), 'src/routes/home/day/+page.svelte'), 'utf-8').replace(
-			/\s+/g,
-			' '
-		);
-		const drawn = src.replace(/\s/g, '');
-		expect(drawn).toContain(
-			`<spanclass="gust"style:color={stripTone(tone,'gust',gust)}>{tr('board.gustsShort',{v:f.wind(gust)`
-		);
-	});
-});
