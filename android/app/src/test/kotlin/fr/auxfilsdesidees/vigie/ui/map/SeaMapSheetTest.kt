@@ -39,6 +39,18 @@ class SeaMapSheetTest {
   }
 
   @Test
+  fun `a sheet and its credits stop under the search, or under the panel of the trip`() {
+    assertEquals(250, aboveSheet(2400, search = 250, trip = null, cramped = false))
+    // The panel of a trip not measured yet, as it is, then grown by its suggestions.
+    assertEquals(250, aboveSheet(2400, search = 250, trip = 0, cramped = false))
+    assertEquals(560, aboveSheet(2400, search = 250, trip = 560, cramped = false))
+    assertEquals(800, aboveSheet(2400, search = 250, trip = 1900, cramped = false))
+    // A window so low that its third is above the foot of the search.
+    assertEquals(250, aboveSheet(600, search = 250, trip = 560, cramped = false))
+    assertEquals(0, aboveSheet(1080, search = 250, trip = null, cramped = true))
+  }
+
+  @Test
   fun `a town's sheet reads its weather once in ten minutes, and again when asked`() = runTest {
     val asked = mutableListOf<String>()
     var now = 0L

@@ -901,9 +901,17 @@ fun SeaMapScreen(
       }
     }
 
+    val keptAbove =
+      aboveSheet(
+        window.height,
+        search = phoneBars.getTop(density) + with(density) { SEARCH_FOOT.roundToPx() },
+        trip = routeTopOverlayPx.takeIf { routeState.active },
+        cramped = wide && typing,
+      )
     Column(
       Modifier.align(Alignment.BottomStart)
         .fillMaxWidth()
+        .then(if (sheet != null) Modifier.padding(top = with(density) { keptAbove.toDp() }) else Modifier)
         .onGloballyPositioned {
           // With a sheet or route summary, the whole width from its top; else the frise and buttons cover only their own parts.
           val routeSummaryVisible = routeState.active && routeState.plan != null && sheet == null
@@ -1063,12 +1071,16 @@ fun SeaMapScreen(
           }
         val sizeMode = sheetSize(shown, tall)
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        // Its share of the screen, or what the credits leave of the room under the search where that is less: on a recent Android the
+        // screen counts the phone's own bars, and the credits went up under the search.
         val sheetModifier =
-          when (sizeMode) {
-            SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL)
-            SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT)
-            SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL)
-          }
+          Modifier.weight(1f, fill = false).then(
+            when (sizeMode) {
+              SheetSize.Compact -> Modifier.heightIn(max = screenHeight * SHEET_TALL)
+              SheetSize.Short -> Modifier.height(screenHeight * SHEET_SHORT)
+              SheetSize.Tall -> Modifier.height(screenHeight * SHEET_TALL)
+            }
+          )
         SheetView(
           shown,
           viewModel,
@@ -1170,6 +1182,18 @@ internal fun tripFoot(summary: Int, buttons: Int, wide: Boolean, typing: Boolean
     summary > 0 -> summary
     wide -> 0
     else -> buttons
+  }
+
+/**
+ * What a sheet and the credits over it leave free at the top of a window [height] px high: the phone's bar and the search, down to
+ * [search] px, or the panel of the trip, down to [trip] px. That one grows while the trip is edited: it takes a third of the window at
+ * most from the sheet. Nothing when [cramped], sideways with the keyboard out: no line would be left to write in.
+ */
+internal fun aboveSheet(height: Int, search: Int, trip: Int?, cramped: Boolean): Int =
+  when {
+    cramped -> 0
+    trip != null -> trip.coerceIn(search, maxOf(search, height / 3))
+    else -> search
   }
 
 internal enum class SheetSize {
@@ -2511,6 +2535,9 @@ private val MENU_SIDE = 68.dp
 
 /** The height of the two round buttons at the foot of the map, with their gaps. */
 private val FOOT_BUTTONS = 132.dp
+
+/** The foot of the search under the phone's bar: its margin, its height and the space below. */
+private val SEARCH_FOOT = 58.dp
 
 /** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
 private val LocalMenuLine = compositionLocalOf { 48.dp }
