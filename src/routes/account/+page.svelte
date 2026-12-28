@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { goto, refreshAll } from '$app/navigation';
 	import LevelPill from '#lib/components/LevelPill.svelte';
+	import { forgetAllForecasts } from '#lib/forecastKept.js';
 	import Time from '#lib/components/Time.svelte';
 	import { colon, countryName, translator, type Key } from '#lib/i18n.js';
 	import { slug } from '#lib/transform.js';
@@ -73,7 +74,8 @@
 			return result === 'ok' ? null : result === 'denied' ? 'push.denied' : 'push.failed';
 		});
 	const turnOff = () => pushAction(async () => (await disablePush(), null));
-	const sendTest = () => pushAction(async () => ((await testPush()) ? 'push.testSent' : 'push.testFailed'));
+	const TEST_NOTES = { sent: 'push.testSent', failed: 'push.testFailed', slow: 'push.testSlow' } as const;
+	const sendTest = () => pushAction(async () => TEST_NOTES[await testPush()]);
 
 	// The address of the account: a code sent to the new one, then typed here.
 	type EmailAnswer = {
@@ -646,7 +648,7 @@
 				<a href="/account/export.json" download>{tr('account.export')}</a> ·
 				<a href="/privacy">{tr('nav.privacy')}</a>
 			</p>
-			<form method="POST" action="?/logout">
+			<form method="POST" action="?/logout" onsubmit={forgetAllForecasts}>
 				<button type="submit" class="btn quiet">{tr('account.logout')}</button>
 			</form>
 		</section>
@@ -654,7 +656,7 @@
 		<section class="card stack danger">
 			<h2>{tr('account.delete')}</h2>
 			<p>{tr('account.deleteHelp')}</p>
-			<form method="POST" action="?/delete" class="stack">
+			<form method="POST" action="?/delete" class="stack" onsubmit={forgetAllForecasts}>
 				<label class="check"
 					><input type="checkbox" name="confirm" value="yes" /> {tr('account.deleteConfirm')}</label
 				>

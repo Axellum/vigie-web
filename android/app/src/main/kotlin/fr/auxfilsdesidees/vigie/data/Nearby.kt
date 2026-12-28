@@ -26,8 +26,24 @@ import kotlinx.serialization.json.put
  * statement that it is monitored or safe, an area listed not one that it is open.
  */
 
-/** A beach of the catalogue: [sea] false = by a lake or a river; [distanceKm] from the point asked. */
-data class NearBeach(val id: String, val name: String, val lat: Double, val lon: Double, val sea: Boolean, val distanceKm: Double)
+/**
+ * A beach of the catalogue: [sea] false = by a lake or a river; [distanceKm] from the point asked. [openSea] is whether it faces the
+ * open sea (`exposure`, worked out by Vigie for France): false when it is sheltered or when that is not sure, null when the answer does
+ * not judge it (an API without the field, the other countries).
+ */
+data class NearBeach(
+  val id: String,
+  val name: String,
+  val lat: Double,
+  val lon: Double,
+  val sea: Boolean,
+  val distanceKm: Double,
+  val openSea: Boolean? = null,
+) {
+  /** The waves and the tide Vigie reads are those of the open sea: not told at a lake, a marine lake, a ria or a closed bay. */
+  val tellsSea: Boolean
+    get() = sea && openSea != false
+}
 
 /**
  * A ski area of the catalogue: its lifts in service (French ones only, from the IGN) and the lowest and highest point of
@@ -80,6 +96,9 @@ data class AvalancheBulletin(
   val url: String?,
   val attribution: String?,
 ) {
+  /** Whether it still holds at [now]; one that does not say until when is taken as it is. */
+  fun inForce(now: Long): Boolean = validUntilUtc == null || now < validUntilUtc
+
   /**
    * The level at a height: the band that holds it, the highest level of the bulletin when none does. When the level changes
    * during the day, the band of each part of the day and the highest of them, so the level is never under what the day reaches.
@@ -107,6 +126,8 @@ data class BeachTide(
   val model: String? = null,
   /** The API's credit of the tide (`attribution` of `/v1/tides`): who made its model, its licence and its links. */
   val attribution: String? = null,
+  /** Hardly any tide here ([TidePorts.HARDLY_ANY_M]): its hours mean little, and are not given. */
+  val hardly: Boolean = false,
 )
 
 /** Reads the answers of the fourth tab, as tolerant as [VigieParser]: a missing field becomes null, never a guess. */
@@ -122,6 +143,7 @@ object NearbyParser {
           lon = b["lon"].dbl() ?: return@mapNotNull null,
           sea = b["water"].str() == "sea",
           distanceKm = b["distance_km"].dbl() ?: return@mapNotNull null,
+          openSea = if ("exposure" in b && b["country"].str() == "FR") b["exposure"].str() == "open" else null,
         )
       }
     return Catalogue(items.sortedBy { it.distanceKm }, root["attribution"].str())

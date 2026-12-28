@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { holdDictionaries } from '../i18n';
 import { pointFromApi } from '../transform';
 import type { HourlyWeatherPoint, PointWeather } from '../types';
 import {
@@ -23,6 +24,9 @@ import {
 	rainFirst,
 	rainHalfHour,
 	rainHeadOf,
+	rainMargin,
+	windowSpan,
+	aboutMinutes,
 	rainNote,
 	rainStrength,
 	ratedPeak,
@@ -170,16 +174,16 @@ describe('the sky', () => {
 		const P = boardPalette('dark'),
 			L = boardPalette('light');
 		// Worked out apart (the card's marks, mixed, then made to read at 4.5:1 on the grounds of the theme).
-		expect(tempColour(P, 12)).toBe('#7be495');
-		expect(tempColour(P, 1)).toBe('#5fd7f6');
+		expect(tempColour(P, 12)).toBe('#dae2ff');
+		expect(tempColour(P, 1)).toBe('#6d97ff');
 		expect(tempColour(P, 0)).toBe('#d4c6ff');
 		expect(tempColour(P, -20)).toBe('#d86bf2');
-		expect(tempColour(P, 50)).toBe('#FF6B4A');
+		expect(tempColour(P, 50).toLowerCase()).toBe('#ff6666');
 		// On the columns, the widget's own grounds among them: the worst is a sunny column on the sky under its glass (#575d54).
 		expect(tempColour(P, -20, 'column')).toBe('#efc4fa');
 		expect(tempColour(L, 0)).toBe('#6d4fd1');
-		expect(tempColour(L, 12)).toBe('#206f3c');
-		expect(tempColour(L, 50)).toBe('#bb331b');
+		expect(tempColour(L, 12)).toBe('#5a656a');
+		expect(tempColour(L, 50).toLowerCase()).toBe('#be1e2d');
 		// Frost is what is written « 0° » or below: 0.4 °C written « 0° » is frost, written « 0,4° » it takes the colour of 1 °C;
 		// 0.6 °C is written « 1° »; « -0,4° » and « 0,0° » are frost.
 		expect(tempColour(P, 0.4)).toBe(tempColour(P, 0));
@@ -657,6 +661,15 @@ describe('the pill of the warning', () => {
 		expect(pillWords('en', view({ labels: ['Wind', 'Storms'] }), true)).toBe('Wind +1');
 		expect(pillWords('fr', view({ state: 'none', level: null, labels: [] }))).toBeNull();
 	});
+
+	it('names the level after the phenomenon in the languages translated from English', () => {
+		const words = { Yellow: 'Gelb', '{level} warning': 'Warnstufe {level}' };
+		holdDictionaries({}, { de: words, es: { Yellow: 'Amarillo', '{level} warning': 'Aviso {level}' } });
+		expect(pillWords('de', view({ labels: ['Wind'] }))).toBe('Wind · Gelb');
+		expect(pillWords('es', view({ labels: ['Tormentas'], more: 1 }))).toBe('Tormentas · amarillo +1');
+		expect(pillWords('es', view({ labels: [] }))).toBe('Aviso amarillo');
+		holdDictionaries({}, { de: {}, es: {} });
+	});
 });
 
 // The head of the rain of the hour on the pages of the site (home, « Ici », the tip of a town, a mountain), as the card's rain tile:
@@ -685,13 +698,13 @@ describe('the head of the rain of the hour', () => {
 	});
 
 	it('does not say it rains when the radar measured none now, though the step of now is wet', () => {
-		expect(head(radar(false, LATER))).toEqual({ key: 'towns.rainIn', minutes: 38 });
+		expect(head(radar(false, LATER))).toMatchObject({ key: 'towns.rainIn', minutes: 45 });
 	});
 
 	it('says it snows, now or in so many minutes, where the weather of that hour is snow (code 73)', () => {
 		const snowy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 73 })) };
 		expect(head(radar(true, DRY, snowy))).toEqual({ key: 'towns.snowNow' });
-		expect(head(radar(false, LATER, snowy))).toEqual({ key: 'towns.snowIn', minutes: 38 });
+		expect(head(radar(false, LATER, snowy))).toMatchObject({ key: 'towns.snowIn', minutes: 45 });
 		// The same rain under a rain code is rain.
 		const rainy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 63 })) };
 		expect(head(radar(true, DRY, rainy))).toEqual({ key: 'towns.rainNow' });
@@ -702,14 +715,78 @@ describe('the head of the rain of the hour', () => {
 		expect(head(now73)).toEqual({ key: 'towns.snowNow' });
 	});
 
+	it('says about when the first real rain starts and the window it is likely in, not the first drops', () => {
+		// 0.4 mm/h at 14:48, then 1.2 at 14:53, 43 minutes from 14:10: 30 minutes either way.
+		const start = NOW + 43 * 60;
+		expect(head(radar(false, LATER))).toEqual({
+			key: 'towns.rainIn',
+			minutes: 45,
+			window: { at: start, from: start - 1800, to: start + 1800, fromNow: false }
+		});
+		// 0.8 mm/h at 14:18, in 8 minutes: 15 minutes either way starts now.
+		const close = [0, 0, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+		expect(head(radar(false, close))).toEqual({
+			key: 'towns.rainIn',
+			minutes: 10,
+			window: { at: NOW + 8 * 60, from: NOW, to: NOW + 23 * 60, fromNow: true }
+		});
+	});
+
+	it('says only that a few drops are possible when no step is above 0.7 mm/h', () => {
+		const drops = [0, 0, 0.3, 0.7, 0, 0, 0, 0, 0, 0, 0, 0];
+		expect(head(radar(false, drops))).toEqual({ key: 'towns.rainLight' });
+		const snowy = { hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: 73 })) };
+		expect(head(radar(false, drops, snowy))).toEqual({ key: 'towns.snowLight' });
+	});
+
+	it('gives the strength of the rain announced, not of the drops before it, and none for a few drops', () => {
+		const note = (p: PointWeather) => rainNote(p, rainBars(p, NOW), NOW, head(p));
+		const heavy = radar(false, [0, 0, 0.2, 0, 0, 0, 0, 0, 10, 0, 0, 0]);
+		expect(note(heavy)).toEqual({ kind: 'strength', first: 'heavy', peak: 'heavy' });
+		expect(note(radar(false, [0, 0, 0.3, 0.7, 0, 0, 0, 0, 0, 0, 0, 0]))).toBeNull();
+	});
+
+	it('gives no window where the margins were not measured: quarter hours, the half hour of the Antilles', () => {
+		const quarters = radar(false, []);
+		quarters.rain = { ...quarters.rain!, rate5mMmH: null };
+		const q = head(quarters);
+		expect(q?.key).toBe('towns.rainIn');
+		expect(q?.minutes! % 5).toBe(0);
+		expect(q?.window).toBeUndefined();
+		const half = radar(false, [0, 0, 0.5, 0.5, 0, 0]);
+		half.rain = { ...half.rain!, horizonMinutes: 30 };
+		expect(head(half)).toEqual({ key: 'towns.rainIn', minutes: 10 });
+	});
+
+	it('widens the margin with the time ahead, rounds to 5 minutes and never says 0', () => {
+		expect([1, 16, 17, 36, 37, 56].map(rainMargin)).toEqual([15, 15, 20, 20, 30, 30]);
+		expect([1, 11, 13, 42].map(aboutMinutes)).toEqual([5, 10, 15, 40]);
+	});
+
+	it('draws the window on the bars, cut at their ends', () => {
+		const bars = rainBars(radar(false, LATER), NOW);
+		const [t0, t1] = [bars[0].at, bars.at(-1)!.at + 300];
+		expect(windowSpan(bars, { at: t1, from: t0 + (t1 - t0) / 2, to: t1 + 900, fromNow: false }, 100)).toEqual(
+			{
+				x: 50,
+				width: 50
+			}
+		);
+		expect(windowSpan(bars, { at: t0, from: t0 - 900, to: t0 + (t1 - t0) / 4, fromNow: false }, 100)).toEqual(
+			{ x: 0, width: 25 }
+		);
+		expect(windowSpan(bars, undefined, 100)).toBeNull();
+		expect(windowSpan([], { at: t0, from: t0, to: t1, fromNow: true }, 100)).toBeNull();
+	});
+
 	it('reads the snow at the hour the rain starts, not at the hour of now', () => {
 		// The step of 15:03 alone is wet: 53 minutes from 14:10. Rain at 14:00 and snow from 15:00, then the reverse.
 		const late = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.2];
 		const turning = (now: number, after: number) => ({
 			hourly: Array.from({ length: 30 }, (_, i) => hour(i, { weatherCode: i === 0 ? now : after }))
 		});
-		expect(head(radar(false, late, turning(61, 73)))).toEqual({ key: 'towns.snowIn', minutes: 53 });
-		expect(head(radar(false, late, turning(73, 61)))).toEqual({ key: 'towns.rainIn', minutes: 53 });
+		expect(head(radar(false, late, turning(61, 73)))).toMatchObject({ key: 'towns.snowIn', minutes: 55 });
+		expect(head(radar(false, late, turning(73, 61)))).toMatchObject({ key: 'towns.rainIn', minutes: 55 });
 	});
 
 	it('takes the codes 71 to 77, 85 and 86 as snow, as the card; the freezing rain (66, 67) and the showers of rain are rain', () => {

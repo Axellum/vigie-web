@@ -2,7 +2,9 @@
 // Two kinds of values, never mixed: what a ministry, the ECDC or the CDC publishes, shown in its own words and language, and what
 // Vigie works out (the common scale, the comparison, the colours of the map, the labels of the FCDO's statuses, the
 // countries an ECDC item names), always said to be Vigie's. A value the API did not give stays null.
-import type { Lang } from './i18n';
+import { firstOfMonth } from './format';
+import { agreed, type Lang, inLang } from './i18n';
+import { LOCALE } from './langRules';
 import type { Level } from './types';
 
 type Json = Record<string, unknown>;
@@ -592,12 +594,15 @@ export function legend(
 export function travelDate(lang: Lang, unix: number | null): string {
 	// Unknown: nothing, never a dash; its caller leaves its words out.
 	if (unix == null) return '';
-	return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-		timeZone: 'UTC'
-	}).format(new Date(unix * 1000));
+	return firstOfMonth(
+		lang,
+		new Intl.DateTimeFormat(LOCALE[lang], {
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric',
+			timeZone: 'UTC'
+		}).format(new Date(unix * 1000))
+	);
 }
 
 /** Why a ministry or an agency is not read, in the page's language when the site has the sentence, else the API's. */
@@ -814,7 +819,11 @@ export function disagreement(lang: Lang, gap: number | null): string {
 }
 
 export function travel(lang: Lang, key: TravelKey, params: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text = agreed(
+		lang,
+		inLang(lang, TEXT)[key] ?? TEXT.fr[key],
+		typeof params.gap === 'number' ? params.gap : null
+	);
 	for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
 	return text;
 }

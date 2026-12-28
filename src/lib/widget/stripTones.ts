@@ -6,6 +6,7 @@
 
 import { rounded } from '../rounded';
 import { WIND_STEPS } from '../wind';
+import temperatureScale from './temperature-scale.json' with { type: 'json' };
 
 /** `a` mixed toward `b` by `t` (0 to 1), as the card's `mix` (and `mix` of ./board, not imported: board reads this module). */
 export function mix(a: string, b: string, t: number): string {
@@ -157,10 +158,11 @@ const WIDGET: Record<ToneTheme, string[]> = {
  * - `column`, the « Lueur » columns of the tip of a town and of the widget: their card (`--surface`, the card of `boardPalette`
  *   and the sky's), the widget's own grounds (`WIDGET`, the sky's under its glass) and, on each, a sunny column (the gold of the
  *   sun at 25 %, 35 % in the light theme, as the card counts it) and a night's;
+ * - `strip`, the 24 hours of the home page and of a day (`HOUR_STRIP`, src/lib/components/HourStrip.svelte): its day and its night;
  * - `tv`, the screens of a television (src/lib/tv/tv.css): its background, its cards and its soft tint, by day (light) and by
  *   night (dark).
  */
-export type ToneGround = 'page' | 'column' | 'loupe' | 'tv';
+export type ToneGround = 'page' | 'column' | 'strip' | 'loupe' | 'tv';
 const PAGE: Record<ToneTheme, string[]> = {
 	dark: ['#121e26', '#14352b', '#17303f', '#0c151b', '#13202a', '#1b2c39'],
 	light: ['#f9fbfc', '#d9eee4', '#dce8f1', '#e9eef1', '#fcfaf5', '#f4f0e8']
@@ -194,6 +196,13 @@ const loupeOf = (theme: ToneTheme): string[] => {
 	const n = LOUPE_NIGHT[theme];
 	return [...PAGE[theme], ...PAGE[theme].map((g) => mix(g, n.ink, n.share))];
 };
+/** The day and the night behind the curve of the strip of hours, each a share of an ink over `--surface`, in both themes. */
+export const HOUR_STRIP = {
+	day: { ink: '#ffc94a', share: 0.14 },
+	night: { ink: '#4a68c4', share: 0.16 }
+} as const;
+const stripOf = (theme: ToneTheme): string[] =>
+	[HOUR_STRIP.day, HOUR_STRIP.night].map((g) => mix(PAGE[theme][0], g.ink, g.share));
 const TV: Record<ToneTheme, string[]> = {
 	dark: ['#060b0f', '#101a21', '#16293a'],
 	light: ['#eef3f6', '#ffffff', '#dbe8f1']
@@ -201,6 +210,7 @@ const TV: Record<ToneTheme, string[]> = {
 export const TONE_GROUNDS: Record<ToneGround, Record<ToneTheme, string[]>> = {
 	page: PAGE,
 	column: { dark: columnsOf('dark'), light: columnsOf('light') },
+	strip: { dark: stripOf('dark'), light: stripOf('light') },
 	loupe: { dark: loupeOf('dark'), light: loupeOf('light') },
 	tv: TV
 };
@@ -237,41 +247,14 @@ export const dayRainTone = (
  * and pill takes the colour of its degree from it, mixed between the two marks around it. The frost has its own colours, from 0 °C
  * down, deeper as it gets colder, and a break at the freezing point: a value written « 0° » or below is frost, one written « 1° »
  * is not (the owner's choice of 2026-12-20, « Gel B »: « a very distinct colour code below 0, the freezing point well marked, a
- * gradient to show how cold »). `frost` and `above` are [°C, colour] marks, from the coldest: change a colour here and every page
- * follows, in both themes.
+ * gradient to show how cold »). Above it, the owner's scale of 2026-12-27: blue, white at 14 °C, green from 18 to 20, yellow up to
+ * 24, then red at 35. The marks are in `temperature-scale.json`, a copy of `docs/temperature-scale.json` of vigie-api, which the
+ * Android app reads in its tests too: `frost` and `above` are [°C, colour] marks, from the coldest.
  */
-export const TEMP_SCALE: Record<ToneTheme, { frost: [number, string][]; above: [number, string][] }> = {
-	dark: {
-		frost: [
-			[-30, '#FF6FB8'],
-			[-20, '#D86BF2'],
-			[-10, '#A57CFF'],
-			[-5, '#B39BFF'],
-			[0, '#D4C6FF']
-		],
-		above: [
-			[0, '#5CD6FF'],
-			[12, '#7BE495'],
-			[24, '#FFC94A'],
-			[36, '#FF6B4A']
-		]
-	},
-	light: {
-		frost: [
-			[-30, '#B5176F'],
-			[-20, '#9D1AA6'],
-			[-10, '#7024B8'],
-			[-5, '#6232C8'],
-			[0, '#6D4FD1']
-		],
-		above: [
-			[0, '#0A88B8'],
-			[12, '#2E9E55'],
-			[24, '#C77A00'],
-			[36, '#D0391E']
-		]
-	}
-};
+export const TEMP_SCALE = temperatureScale as unknown as Record<
+	ToneTheme,
+	{ frost: [number, string][]; above: [number, string][] }
+>;
 const TEMP_FROM = -60,
 	TEMP_TO = 60;
 const tempTables = new Map<string, string[]>();
@@ -337,6 +320,14 @@ export function rainTone(
  */
 export const WET_DAY_MM = 0.5;
 export const wetDay = (mm: number | null | undefined): mm is number => num(mm) && mm >= WET_DAY_MM;
+
+/**
+ * Whether a forecast day can be said dry: under `WET_DAY_MM`, and its chance of rain, when known, under one in two. The amount and
+ * the chance come from different models, and the page said "dry" beside 98 % (Chamonix, 2026-12-26). In France the chance of a day
+ * holds (60 to 70 % told, rain on 64 to 69 % of those days: ADR 0120 of the API): from one in two, rain is the likelier.
+ */
+export const saidDry = (mm: number | null | undefined, chancePct?: number | null): boolean =>
+	num(mm) && !wetDay(mm) && !(num(chancePct) && chancePct >= 50);
 
 /**
  * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of its wettest hour

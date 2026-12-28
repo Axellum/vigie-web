@@ -104,10 +104,6 @@
 			<a href="/sea/places">{t('placesPage')}</a>
 			<a href="/sea/buoys">{buoysText(lang, 'seaPageLink')}</a>
 		</p>
-		{#if sea.overview.disclaimer}
-			{@const said = apiSentence(lang, sea.overview.disclaimer)}
-			<p class="note small" lang={said.lang}>{said.text}</p>
-		{/if}
 		<Credits {lang} credits={[sea.overview.attribution]} />
 	{:else if sea.status === 'failed'}
 		<p class="note">{t('unavailable')}</p>
@@ -223,6 +219,11 @@
 		flex-wrap: wrap;
 		gap: 4px 14px;
 	}
+	/* 24 px high for a finger. */
+	.links a {
+		padding-block: 4px;
+		margin-block: -4px;
+	}
 	.hint {
 		display: inline-block;
 		min-width: 1.4em;
@@ -233,7 +234,7 @@
 		font-weight: 700;
 	}
 	.v-good {
-		background: var(--sev-green);
+		background: var(--good);
 		color: var(--on-sev);
 	}
 	.v-possible {

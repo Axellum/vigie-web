@@ -1,0 +1,1 @@
+- On the map of the app, the credits are on a small plate of their own, whole even with the tides on, and the hint of the long press is said once instead of coming back each time the menu closes.

@@ -122,6 +122,8 @@ class BellLink(
   val sync: suspend () -> BellState,
   val test: suspend () -> Result<Int?>,
   val alerts: suspend () -> Result<AlertList?> = { Result.success(null) },
+  /** [sync] after a failure, leaving the tries of the background at their own pace. */
+  val again: suspend () -> BellState = sync,
 ) {
   companion object {
     val NONE = BellLink({ BellState.Off }, { Result.success(null) })
@@ -147,6 +149,7 @@ class HomeViewModel(
   private val initialForceRefresh: Boolean = false,
   private val describeError: (Exception) -> String = Companion::describe,
   private val onPlaceRemoved: (String) -> Unit = {},
+  private val onPlacesMoved: (Map<String, String>) -> Unit = {},
 ) : ViewModel() {
   private val _app = MutableStateFlow(AppState(store.load(), hereReadUtc = store.hereReadUtc()))
   val app: StateFlow<AppState> = _app.asStateFlow()
@@ -164,6 +167,9 @@ class HomeViewModel(
   private val readAtMs = mutableMapOf<String, Long>()
   private val startedAtMs = mutableMapOf<String, Long>()
   private val lastForcedAtMs = mutableMapOf<String, Long>()
+
+  /** The reads of a place that failed in a row. */
+  private val failures = mutableMapOf<String, Int>()
   private val activeForced = mutableSetOf<String>()
   private var searchJob: Job? = null
   private var hereJob: Job? = null
@@ -176,6 +182,9 @@ class HomeViewModel(
   private val bellTalk = Mutex()
   private var syncsWaiting = 0
 
+  /** When the server was last told the bells, or could not be. */
+  private var bellsToldMs = 0L
+
   init {
     _app.value.choices.currentPlace?.let { load(it, forceRefresh = initialForceRefresh) }
     viewModelScope.launch { repository.keepOnly(_app.value.choices.places.map { it.place }) }
@@ -186,21 +195,22 @@ class HomeViewModel(
   /** Current phone UTC seconds from [clock]. */
   fun nowUtc(): Long = clock() / 1000
 
-  /** Show the place at [index] (the Accueil's pages, the settings' list); read it if it was never read. */
+  /** Show the place at [index] (the Accueil's pages, the settings' list); read it if it was never read, or not for [RAIN_REFRESH_MS]. */
   fun select(index: Int) {
     val choices = _app.value.choices
     if (index != choices.current) save(choices.select(index))
-    _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) }
+    _app.value.choices.currentPlace?.let { if (it.key !in _app.value.states) load(it) else if (clock() - (startedAtMs[it.key] ?: 0L) >= RAIN_REFRESH_MS) load(it) }
   }
 
   /**
-   * Show the followed place of this [key] (a widget or notification touched); nothing when it is no longer followed.
+   * Show the followed place of this [key] (a widget or notification touched); when it is no longer followed, only
+   * read the place shown again if it is old.
    * When [refresh] is true, reload the place even if it is already in [AppState.states], skipping only an active
    * cold-start load started within [COLD_START_GRACE_MS].
    */
   fun show(key: String, refresh: Boolean = false) {
     val index = _app.value.choices.places.indexOfFirst { it.key == key }
-    if (index < 0) return
+    if (index < 0) return refreshIfStale()
     val choices = _app.value.choices
     if (index != choices.current) save(choices.select(index))
     val place = _app.value.choices.currentPlace ?: return
@@ -211,7 +221,34 @@ class HomeViewModel(
       val started = startedAtMs[place.key]
       if (active && started != null && clock() - started < COLD_START_GRACE_MS) return
       load(place, forceRefresh = true)
+    } else {
+      // A widget touched while the app is still in memory: the read of the return to the app ([refreshIfStale]) leaves it to
+      // this one, and without it the page stayed on the copy of the last visit.
+      refreshIfStale()
     }
+  }
+
+  /**
+   * Called every [TICK_MS] while the app is in front: the current place is read again every [RAIN_REFRESH_MS] ([refreshForRain]),
+   * counted from its last read and not from the return to the app, and sooner after a read that failed: one, two, then four
+   * minutes later, so that a server that refuses is not asked in a row.
+   */
+  fun tick() {
+    val key = _app.value.choices.currentPlace?.key ?: return
+    if (jobs[key]?.isActive == true) return
+    val askedAt = startedAtMs[key]
+    val wait = failures[key]?.let { minOf(RAIN_REFRESH_MS, TICK_MS shl minOf(it - 1, 3)) } ?: RAIN_REFRESH_MS
+    if (askedAt == null || clock() - askedAt >= wait - RAIN_REFRESH_SLACK_MS) refreshForRain(wait)
+  }
+
+  /**
+   * The phone has the Internet again, the app in front: a place whose last read failed is read now, « Pas de réponse du serveur »
+   * stayed up to five minutes more ([tick]). A place read well keeps its pace.
+   */
+  fun networkBack() {
+    retellBells()
+    val place = _app.value.choices.currentPlace ?: return
+    if (failures[place.key] != null && jobs[place.key]?.isActive != true) load(place, forceRefresh = true)
   }
 
   /**
@@ -229,6 +266,7 @@ class HomeViewModel(
    */
   fun refreshForRain(intervalMs: Long = RAIN_REFRESH_MS) {
     followPhone()
+    retellBells()
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
     if (jobs[key]?.isActive == true) return
@@ -242,7 +280,8 @@ class HomeViewModel(
   fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS) {
     val place = _app.value.choices.currentPlace ?: return
     val key = place.key
-    if (jobs[key]?.isActive == true) return
+    // A read cut by a long sleep may never answer, and its time limit does not count the sleep: past its limit it is asked again.
+    if (jobs[key]?.isActive == true && clock() - (startedAtMs[key] ?: 0L) < READ_LOST_MS) return
     val state = _app.value.states[key]
     val readAt = readAtMs[key]
     if (state !is HomeState.Ready || state.error != null || readAt == null || clock() - readAt >= maxAgeMs) {
@@ -305,6 +344,7 @@ class HomeViewModel(
               if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
             }
           setState(key, next.namedNow(key))
+          if (next.isFresh()) failures -= key else failures[key] = (failures[key] ?: 0) + 1
           if (next.isFresh()) {
             readAtMs[key] = clock()
             if (forceRefresh) lastForcedAtMs[key] = clock()
@@ -426,12 +466,14 @@ class HomeViewModel(
 
   /**
    * What a sync with the Vigie account changed: new names, moved and new places, then removals, without touching « Ici » or
-   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand.
+   * the local alerts of the places that stay. A new or moved place gets the spots near it, as one added by hand. Nothing
+   * changes when the person signed out ([stillSignedIn]) while the spots were read.
    */
-  suspend fun applyAccountPlaces(changes: PlaceChanges) {
+  suspend fun applyAccountPlaces(changes: PlaceChanges, stillSignedIn: () -> Boolean) {
     val catalogue =
       (_catalogue.value as? CatalogueState.Ready)?.spots
         ?: if (changes.add.isEmpty() && changes.move.isEmpty()) null else bonus { repository.catalogue() }
+    if (!stillSignedIn()) return
     fun spotsAt(rp: AccountPlace) = catalogue?.let { Geo.suggested(it, rp.lat, rp.lon) }.orEmpty()
     // Start from what is saved: this window may be behind another one.
     val stored = store.load()
@@ -470,6 +512,8 @@ class HomeViewModel(
         }
     }
     if (next == before) return
+    val moved = changes.move.filterKeys { key -> before.places.any { it.key == key && !it.place.here } }
+    if (moved.isNotEmpty()) onPlacesMoved(moved.mapValues { (_, to) -> Place(to.name, to.lat, to.lon).pointKey })
     // A place gone or moved is read afresh, whatever took its point.
     val stale = dropped.map { it.key }.toSet() + changes.move.keys + changes.move.values.map { Place(it.name, it.lat, it.lon).pointKey }
     stale.forEach { key ->
@@ -811,9 +855,22 @@ class HomeViewModel(
     syncBells()
   }
 
-  /** The page of the places opens: the server is asked once what it keeps, when a bell is on. */
+  /** The page of the places opens: the server is asked once what it keeps, when a bell is on, and again after a failure. */
   fun openBells() {
-    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells()
+    if (_bells.value.state == null && _app.value.choices.belled.isNotEmpty()) syncBells() else retellBells()
+  }
+
+  /**
+   * Tells the bells again when the last telling this page knows of failed: the one tried in the background may have succeeded
+   * since, and « Pas de réponse du serveur » stayed on the page until the app was closed. Not before [BELLS_AGAIN_MS], nor
+   * before [BELLS_FULL_MS] when the server asked to be left alone, unless it just [answered] a test.
+   */
+  private fun retellBells(answered: Boolean = false) {
+    val state = _bells.value.state
+    val rainFailed = ((state as? BellState.On)?.rain as? RainSync.Failed)?.later == true
+    if (_bells.value.busy || !(state is BellState.Failed || rainFailed)) return
+    val wait = if ((state as? BellState.Failed)?.full == true) BELLS_FULL_MS else BELLS_AGAIN_MS
+    if (answered || clock() - bellsToldMs !in 0 until wait) tellBells(bellLink.again)
   }
 
   // -------------------------------------------------------------------------------------------------- the rain alerts
@@ -956,19 +1013,22 @@ class HomeViewModel(
   }
 
   /** Tells the server the bells of now; a failure is tried again in the background by [BellLink.sync]. */
-  fun syncBells() {
+  fun syncBells() = tellBells(bellLink.sync)
+
+  private fun tellBells(tell: suspend () -> BellState) {
     syncsWaiting++
     _bells.update { it.copy(busy = true) }
     viewModelScope.launch {
       val state =
         try {
-          bellTalk.withLock { bellLink.sync() }
+          bellTalk.withLock { tell() }
         } catch (err: CancellationException) {
           throw err
         } catch (err: Exception) {
           BellState.Failed(errorMessage(err))
         } finally {
           syncsWaiting--
+          bellsToldMs = clock()
         }
       _bells.update {
         val rain = (state as? BellState.On)?.rain
@@ -1020,7 +1080,8 @@ class HomeViewModel(
           },
         )
       _bells.update { it.copy(testing = false, test = note) }
-      if (note == TestNote.Forgotten) syncBells()
+      // The server answers: a failure told above the result of the test is of the past.
+      if (note == TestNote.Forgotten) syncBells() else if (note == TestNote.Sent || note == TestNote.NotSent) retellBells(answered = true)
     }
   }
 
@@ -1074,7 +1135,19 @@ class HomeViewModel(
   companion object {
     const val STALE_AFTER_MS = 90_000L
     const val RAIN_REFRESH_MS = 5 * 60_000L
+
+    /** How often the app in front looks whether the place is due ([tick]); also the wait after a first failed read. */
+    const val TICK_MS = 60_000L
+
+    /** Past this a read is taken for lost: longer than its own time limit of 25 s ([fr.auxfilsdesidees.vigie.data.Http]). */
+    internal const val READ_LOST_MS = 30_000L
     internal const val RAIN_REFRESH_SLACK_MS = 5_000L
+
+    /** After a failure, the bells are told again with the next read of the rain ([RAIN_REFRESH_MS]), and no sooner. */
+    private const val BELLS_AGAIN_MS = 4 * 60_000L
+
+    /** The server counts the phones that register by the hour. */
+    private const val BELLS_FULL_MS = 60 * 60_000L
     internal const val FOLLOW_COOLDOWN_MS = 60_000L
     internal const val REFRESH_COOLDOWN_MS = 20_000L
     private const val COLD_START_GRACE_MS = 2_000L

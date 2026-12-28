@@ -1,6 +1,7 @@
 import type { MountainListArea } from '#lib/mountain.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, readSkiSnowSummary } from '#lib/server/vigie.js';
+import { modelStopped } from '#lib/snowMeasures.js';
 import type { PageServerLoad } from './$types';
 
 // The ski areas the snow model of Météo-France covers, by massif: the summary of every area the site already keeps 15 minutes,
@@ -14,7 +15,14 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	} catch (e) {
 		if (!(e instanceof ApiError)) throw e;
 		setHeaders({ 'cache-control': 'public, max-age=60, s-maxage=60' });
-		return { massifs: [], modelDate: null, attribution: null, failed: true, copy: pageCopy() };
+		return {
+			massifs: [],
+			modelDate: null,
+			modelStopped: false,
+			attribution: null,
+			failed: true,
+			copy: pageCopy()
+		};
 	}
 	const byMassif = new Map<string, MountainListArea[]>();
 	for (const a of summary.areas) {
@@ -44,6 +52,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		copy,
 		massifs,
 		modelDate: summary.modelDate,
+		modelStopped: modelStopped(summary),
 		attribution: summary.attribution,
 		failed: summary.status !== 'ok'
 	};

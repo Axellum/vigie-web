@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLang, dictionaryUrl, langFromHeader, loadLang, t, tOr, type Key } from './i18n';
+import { asLang, dictionaryUrls, langFromHeader, loadLang, t, tOr, type Key } from './i18n';
 import fr from './i18n/fr.js';
 import en from './i18n/en.js';
 import { relative } from './format';
@@ -30,7 +30,6 @@ const SHELL_KEYS: Key[] = [
 	'shell.theme',
 	'shell.close',
 	'shell.allSources',
-	'shell.disclaimerShort',
 	'shell.installApp',
 	'shell.installTitle',
 	'shell.installDesc',
@@ -102,8 +101,17 @@ describe('i18n', () => {
 	});
 
 	it('fills parameters', () => {
-		expect(t('fr', 'detail.zoneWarnings', { n: 3 })).toBe('3 vigilance(s) sur cette zone');
+		expect(t('fr', 'detail.zoneWarnings', { n: 3 })).toBe('3 vigilances sur cette zone');
 		expect(t('en', 'time.ago', { d: '3 h' })).toBe('3 h ago');
+	});
+
+	it('agrees a word with its count, written as a number or already in words', () => {
+		expect(t('fr', 'detail.zoneWarnings', { n: 1 })).toBe('1 vigilance sur cette zone');
+		expect(t('fr', 'detail.zoneWarnings', { n: 0 })).toBe('0 vigilance sur cette zone');
+		expect(t('en', 'detail.zoneWarnings', { n: 0 })).toBe('0 warnings on this area');
+		expect(t('en', 'ski.lifts', { count: 1 })).toBe('1 lift');
+		expect(t('fr', 'country.inFeed', { n: '1\u202f234' })).toBe('1\u202f234 vigilances en cours');
+		expect(t('fr', 'country.inFeed', { n: '1' })).toBe('1 vigilance en cours');
 	});
 
 	it('provides non-empty FR and EN translations for all App-First shell keys', () => {
@@ -111,7 +119,7 @@ describe('i18n', () => {
 			expect(t('fr', key, { count: 2 }).trim().length).toBeGreaterThan(0);
 			expect(t('en', key, { count: 2 }).trim().length).toBeGreaterThan(0);
 		}
-		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actif(s)');
+		expect(t('fr', 'shell.layersCount', { count: 3 })).toBe('3 actifs');
 		expect(t('en', 'shell.layersCount', { count: 3 })).toBe('3 active');
 	});
 
@@ -160,20 +168,22 @@ describe('one dictionary a language', () => {
 	it('translates from both dictionaries on the server, without loading anything', async () => {
 		await expect(loadLang('en')).resolves.toBeUndefined();
 		await expect(loadLang('fr')).resolves.toBeUndefined();
-		expect(t('fr', 'lang.switch')).toBe(fr['lang.switch']);
-		expect(t('en', 'lang.switch')).toBe(en['lang.switch']);
-		expect(t('fr', 'lang.switch')).not.toBe(t('en', 'lang.switch'));
+		expect(t('fr', 'nav.skip')).toBe(fr['nav.skip']);
+		expect(t('en', 'nav.skip')).toBe(en['nav.skip']);
+		expect(t('fr', 'nav.skip')).not.toBe(t('en', 'nav.skip'));
 	});
 
 	it('gives the raw value for a key the dictionaries do not have, in either language', () => {
-		expect(tOr('en', 'lang.switch', 'raw')).toBe(en['lang.switch']);
-		expect(tOr('fr', 'lang.switch', 'raw')).toBe(fr['lang.switch']);
+		expect(tOr('en', 'nav.skip', 'raw')).toBe(en['nav.skip']);
+		expect(tOr('fr', 'nav.skip', 'raw')).toBe(fr['nav.skip']);
 		expect(tOr('fr', 'warning.kind.new-from-the-api', 'new-from-the-api')).toBe('new-from-the-api');
 	});
 
 	it('serves each dictionary from a file of its own', () => {
-		expect(dictionaryUrl('fr')).toMatch(/\/fr\.([\w-]+\.)?js$/);
-		expect(dictionaryUrl('en')).toMatch(/\/en\.([\w-]+\.)?js$/);
+		expect(dictionaryUrls('fr')).toHaveLength(1);
+		expect(dictionaryUrls('fr')[0]).toMatch(/\/fr\.([\w-]+\.)?js$/);
+		expect(dictionaryUrls('en')).toHaveLength(1);
+		expect(dictionaryUrls('en')[0]).toMatch(/\/en\.([\w-]+\.)?js$/);
 	});
 });
 

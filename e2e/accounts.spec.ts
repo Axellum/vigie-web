@@ -89,9 +89,8 @@ async function createAccount(page: Page, name: string): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 
-// The forms and passkeys are checked against the site's origin, whose scheme SvelteKit 3 takes from
-// X-Forwarded-Proto (PROTOCOL_HEADER in playwright.config.ts), as Caddy sends it in production; without it the
-// server would believe it is on https. Added to the site's requests only: on the map's tiles it would turn them
+// The forms and passkeys are checked against the site's origin: ORIGIN (playwright.config.ts), as in production.
+// X-Forwarded-Proto is sent as Caddy sends it; it only counts for a server without ORIGIN. Added to the site's requests only: on the map's tiles it would turn them
 // into cross-origin requests that need a preflight.
 const PROXY = { 'x-forwarded-proto': 'http' };
 const forwardedProto = (context: BrowserContext) =>
@@ -581,16 +580,16 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// As the site always wrote it: °C and km/h.
 		await page.goto('/me');
-		await expect(page.getByText(/\d °C/).first()).toBeVisible({ timeout: 15_000 });
-		await expect(page.getByText(/\d km\/h/).first()).toBeVisible();
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\skm\/h/).first()).toBeVisible();
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 
 		// Settings: nothing changes until they are saved; then the cards, at once, and the site, in the language chosen.
 		await page.getByText('Réglages', { exact: true }).click();
 		await page.getByLabel('Température').selectOption('f');
 		await page.getByLabel('Vent').selectOption('kn');
 		await page.getByLabel('Langue').selectOption('en');
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 		// The page is not reloaded: the site's code changes its language (and fetches the English texts first).
 		await page.evaluate(() => ((window as unknown as { vigieStayed?: boolean }).vigieStayed = true));
 		await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
@@ -599,15 +598,15 @@ test('the units and the language are kept in the account, and the cards of the p
 		expect(await page.evaluate(() => (window as unknown as { vigieStayed?: boolean }).vigieStayed)).toBe(
 			true
 		);
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		// The first knots in the page may be a current in the sea details of a place, folded away: the one that is shown is meant.
 		await expect(
 			page
-				.getByText(/\d kn\b/)
+				.getByText(/\d\skn\b/)
 				.filter({ visible: true })
 				.first()
 		).toBeVisible();
-		await expect(page.getByText(/\d °C/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/)).toHaveCount(0);
 		expect((await cookieNames(context)).includes('vigie-lang')).toBe(true);
 
 		const [row] = await sql`select lang, prefs from users where id = ${user.id}`;
@@ -616,7 +615,7 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// Read again from the account: a new visit, with the cookie of the language gone, still in °F.
 		await page.reload();
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByLabel('Temperature')).toHaveValue('f');
 	} finally {
 		await sql.end();
@@ -956,12 +955,32 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 	await expect(page.getByRole('heading', { level: 1, name: 'Confidentialité' })).toBeVisible();
 	await expect(page.getByText(/Pas de mot de passe, pas d'adresse IP dans la base/)).toBeVisible();
 	await expect(page.getByText(/Le site ne demande rien d'autre à Google/)).toBeVisible();
+	// The accounts are copied outside the server, encrypted: the page names where, in its two places and languages. Its
+	// contact and the one of the about page are an address that somebody without any account can write to.
+	const contact = 'vigie@auxfilsdesidees.fr'; // vie-privee-ok
+	for (const [lang, copy] of [
+		['en', /encrypted copy.*Google Drive/],
+		['fr', /copie chiffrée.*Google Drive/]
+	] as const) {
+		await page.goto(`/privacy?lang=${lang}`);
+		await expect(page.getByText(copy)).toHaveCount(2);
+		for (const path of ['/privacy', '/about']) {
+			await page.goto(`${path}?lang=${lang}`);
+			await expect(page.getByRole('link', { name: contact })).toHaveAttribute('href', `mailto:${contact}`);
+		}
+	}
 
 	const crossSite = await request.post('/account/passkey/login-options', {
 		data: {},
 		headers: { origin: 'https://example.org' }
 	});
 	expect(crossSite.status()).toBe(403);
+	// ORIGIN is the site's address, whatever the proxy's headers say: a wrong scheme there does not lock visitors out.
+	const wrongScheme = await request.post('/account/passkey/login-options', {
+		data: {},
+		headers: { origin: SITE, 'x-forwarded-proto': 'https' }
+	});
+	expect(wrongScheme.status()).toBe(200);
 	expect((await request.get('/account/export.json')).status()).toBe(401);
 });
 
@@ -1012,7 +1031,7 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 		const canvas = page.locator('.maplibregl-canvas');
 		const box = (await canvas.boundingBox())!;
 		for (const [x, y] of points) await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText(`${points.length} coin(s)`)).toBeVisible();
+		await expect(page.getByText(`${points.length} coins`)).toBeVisible();
 	}
 	await draw([
 		[0.3, 0.3],
@@ -1107,7 +1126,7 @@ test.describe(() => {
 			[0.5, 0.7]
 		])
 			await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText('3 coin(s)')).toBeVisible();
+		await expect(page.getByText('3 coins')).toBeVisible();
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
@@ -1368,6 +1387,10 @@ test('the Android app: a device by its token, a test through FCM, forgotten when
 
 	const exported = await (await page.request.get('/account/export.json')).json();
 	expect(exported.notification_devices.map((d: { fcm_token: string }) => d.fcm_token)).toEqual([token]);
+
+	// An account has 10 tests an hour, whatever the device: two are used above.
+	for (let i = 0; i < 8; i++) expect((await push({ action: 'test', token })).status()).toBe(200);
+	expect((await push({ action: 'test', token })).status()).toBe(429);
 
 	expect((await push({ action: 'unsubscribe', token })).ok()).toBe(true);
 	await page.goto('/account');
@@ -1632,7 +1655,7 @@ test('transient FCM 503 recovers on retry without deleting the device or duplica
 });
 
 // The rain soon of the app (/account/app/alerts, rainAlerts.ts): a device puts the rule on its places, the loop reads
-// e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower in 5 to 10 minutes; Corte: unknown; Brest: dry) every 5 seconds here.
+// e2e/mock-api.mjs's `/v1/rain/soon` (Lorient: a shower of 2 mm/h or more in 10 to 15 minutes, light rain before it; Corte: unknown; Brest: dry) every 5 seconds here.
 // A new rule does not tell the rain already in sight; after 40 dry minutes (written in the rules, as if the places had been
 // read dry that long) Lorient's shower is told once through FCM (e2e/mock-push.mjs), never Corte's unknown, and not again for
 // the same shower. The device is given a time zone where it is day, so that the quiet hours of the night do not hold the
@@ -1704,7 +1727,7 @@ test('the app’s rain soon: told once through FCM, never on an unknown place, p
 		await dryForAWhile();
 		await expect.poll(async () => (await rain()).length, { timeout: 30_000 }).toBe(1);
 		const [told] = await rain();
-		expect(told.notification.title).toMatch(/^Pluie dans ([5-9]|10) min · Lorient$/);
+		expect(told.notification.title).toMatch(/^Pluie dans 1[0-5] min · Lorient$/);
 		expect(told.notification.body).toMatch(
 			/^Modérée, (de \d+\sh(\s\d\d)? à \d+\sh(\s\d\d)? environ|à partir de \d+\sh(\s\d\d)?)\.$/
 		);
@@ -2147,6 +2170,19 @@ test('the Android app signs in to an account, redeems a gift code, syncs FCM, an
 	const [testNotif] = await messages(request, fcmToken);
 	expect(testNotif.notification.body).toBe('Les alertes de vos zones arriveront comme celle-ci.');
 
+	// The account's 10 tests an hour are shared: one is used above, four more from the app, five from the account page.
+	const fromApp = () =>
+		request.post('/account/app/account/test', { data: { token: fcmToken }, headers: auth });
+	const fromPage = () =>
+		page.request.post('/account/push', {
+			data: { action: 'test', token: fcmToken },
+			headers: { origin: SITE, ...PROXY }
+		});
+	for (let i = 0; i < 4; i++) expect((await fromApp()).status()).toBe(200);
+	for (let i = 0; i < 5; i++) expect((await fromPage()).status()).toBe(200);
+	expect((await fromPage()).status()).toBe(429);
+	expect((await fromApp()).status()).toBe(429);
+
 	// Passkey options are served for Android Credential Manager.
 	const pkOpts = await request.post('/account/app/auth/passkey/options', { data: {}, headers: PROXY });
 	expect(pkOpts.status()).toBe(200);
@@ -2286,7 +2322,7 @@ test('my subscription: free plan, gift code redemption, history, and remote sess
 	}
 });
 
-test('a point held on the map is kept in the account, then drawn as a pin', async ({ page }) => {
+test('a point held on the map is kept in the account, then drawn with a star', async ({ page }) => {
 	await authenticator(page);
 	const name = unique('Pointe');
 	await createAccount(page, name);
@@ -2331,7 +2367,7 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	const kept = body.kept.find((k) => k.name === 'Bastille');
 	expect(kept).toBeTruthy();
 	expect(Math.abs(kept!.lat - 45.188)).toBeLessThan(0.06);
-	// Held again (beside its pin, which is its own, closely enough to be the same spot), it is not offered to the account twice.
+	// Held again (under its pill, which is its own, closely enough to be the same spot: 50 m), it is not offered to the account twice.
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
 	await page.evaluate(
 		([lon, lat]) =>
@@ -2343,14 +2379,105 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 		([lon, lat]) => (window as unknown as { vigieMap: Handle }).vigieMap.project([lon, lat]),
 		[kept!.lon, kept!.lat]
 	);
-	await page.mouse.click(box.x + dot.x - 12, box.y + dot.y, { button: 'right' });
+	await page.mouse.click(box.x + dot.x, box.y + dot.y + 60, { button: 'right' });
 	await expect(sheet.getByRole('status')).toHaveText('Ce point est déjà dans votre compte.');
 	await expect(sheet.getByRole('button', { name: 'Garder dans mon compte' })).toHaveCount(0);
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
-	// Opened from its pin, it is read at about 1 km.
+	// Opened from its pill, it is read at about 1 km.
 	const fine = page.waitForRequest((r) => r.url().includes('/data/point.json') && r.url().includes('fine=1'));
-	await page.getByTestId('kept-pin').filter({ hasText: 'Bastille' }).click();
+	await page.locator('[data-testid="town-pill"][data-town="Bastille"]').click();
+	await page.getByTestId('town-card').getByRole('link', { name: 'Toute la page du lieu' }).click();
 	await fine;
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();
+});
+
+/** Creates an account, then shows a route from an imported trace, in the panel that has the form to save it. */
+async function importRoute(page: Page) {
+	await authenticator(page);
+	await createAccount(page, unique('Trajet'));
+	// The form needs no map, only the page that runs and knows the account, which this answer tells it.
+	const known = page.waitForResponse((r) => r.url().endsWith('/account/places.json'));
+	await page.goto('/?lang=fr');
+	await known;
+	await page.getByTestId('quick-route').click();
+	const gpx = `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>
+		<trkpt lat="48.8566" lon="2.3522"><ele>35</ele></trkpt>
+		<trkpt lat="48.8750" lon="2.4100"><ele>65</ele></trkpt>
+	</trkseg></trk></gpx>`;
+	await page.getByTestId('route-import-file').setInputFiles({
+		name: 'loop.gpx',
+		mimeType: 'application/gpx+xml',
+		buffer: Buffer.from(gpx, 'utf-8')
+	});
+	// The weather of the route, once there, folds the stops and moves the form: after that the page stays still.
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+}
+
+test('a route saved under a name of spaces only takes its title, a typed name is kept', async ({ page }) => {
+	await importRoute(page);
+	const title = (await page.getByTestId('route-summary-bar').locator('.summary-name').textContent())?.trim();
+	expect(title).toBeTruthy();
+	const names = page.getByTestId('route-saved-list').locator('.saved-item strong');
+	await page.getByTestId('route-save-name').fill('   ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveText([title!]);
+	await page.getByTestId('route-save-name').fill(' Boucle ');
+	await page.getByTestId('route-save-btn').click();
+	await expect(names).toHaveCount(2);
+	await expect(names.filter({ hasText: /^Boucle$/ })).toHaveCount(1);
+});
+
+test('a route left with one stop says what is missing, its save button greyed', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const lacks = page.getByTestId('route-save-lacks');
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-add-stop').click();
+	await expect(save).toBeEnabled();
+	await expect(lacks).toHaveCount(0);
+
+	// The start goes, the empty stop takes its place: only the destination is left.
+	await page.getByRole('button', { name: 'Retirer l’étape' }).first().click();
+	await expect(page.getByTestId('route-wp-input-0')).toHaveValue('');
+	await expect(save).toBeDisabled();
+	await expect(lacks).toHaveText('Pour enregistrer ce trajet, choisissez son départ et son arrivée.');
+
+	await page.getByTestId('route-wp-input-0').fill('10 rue de Rivoli');
+	await page.getByTestId('route-geocode-0').click();
+	await page.getByTestId('route-wp-results-0').getByRole('button').first().click();
+	await expect(lacks).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+});
+
+test('a route whose stops changed is saved only once computed again, with its new path', async ({ page }) => {
+	await importRoute(page);
+	const save = page.getByTestId('route-save-btn');
+	const outdated = page.getByTestId('route-save-outdated');
+	await expect(save).toBeEnabled();
+	await page.getByTestId('route-toggle-inputs').click();
+	await page.getByTestId('route-swap').click();
+	await expect(save).toBeDisabled();
+	await expect(outdated).toHaveText(
+		'Les étapes ne sont plus celles de la trace importée. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.'
+	);
+
+	await page.getByTestId('route-compute').click();
+	await expect(page.getByTestId('route-toggle-inputs')).toHaveAttribute('aria-expanded', 'false');
+	await expect(outdated).toHaveCount(0);
+	await save.click();
+	await expect(page.getByTestId('route-saved-list').locator('.saved-item')).toHaveCount(1);
+	// The alerts read the path and its samples, not the stops: they start where the route now starts.
+	const { routes } = (await (await page.request.get('/me/routes')).json()) as {
+		routes: {
+			waypoints: { lat: number; lon: number }[];
+			samples: { lat: number; lon: number }[];
+			geomCoords: [number, number][];
+		}[];
+	};
+	const start = { lat: 48.875, lon: 2.41 };
+	expect(routes[0].waypoints[0]).toMatchObject(start);
+	expect(routes[0].samples[0]).toMatchObject(start);
+	expect(routes[0].geomCoords[0]).toEqual([start.lon, start.lat]);
 });

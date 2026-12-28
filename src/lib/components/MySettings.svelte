@@ -2,7 +2,7 @@
 	// The settings of the account that show on "My page": the units of the figures and the language of the site and of
 	// the alerts. Kept in the account, so that every device reads them the same.
 	import { enhance } from '$app/forms';
-	import { translator, type Key, type Lang } from '#lib/i18n.js';
+	import { LANG_NAMES, openLangs, translator, type Key, type Lang } from '#lib/i18n.js';
 	import { HEIGHT_UNITS, TEMPERATURE_UNITS, WIND_UNITS } from '#lib/prefs.js';
 	import { speedLabel, type Units } from '#lib/units.js';
 
@@ -32,8 +32,9 @@
 		<label class="form-field">
 			<span>{tr('me.lang')}</span>
 			<select class="input" name="lang">
-				<option value="fr" selected={lang === 'fr'}>Français</option>
-				<option value="en" selected={lang === 'en'}>English</option>
+				{#each openLangs() as l (l)}
+					<option value={l} lang={l} selected={l === lang}>{LANG_NAMES[l]}</option>
+				{/each}
 			</select>
 		</label>
 		<label class="form-field">

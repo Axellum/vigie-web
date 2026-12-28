@@ -35,7 +35,8 @@
 		};
 		tmax: number | null;
 		tmin: number | null;
-		part: 'summary' | 'details';
+		/** `all`: the table, with the line of the day over it, where no summary stands above. */
+		part: 'summary' | 'details' | 'all';
 	} = $props();
 
 	const n = $derived(value.normals);
@@ -74,7 +75,7 @@
 
 	const lo = $derived(gaugeAt(r, n.tmin.value));
 	const hi = $derived(gaugeAt(r, n.tmax.value));
-	const mark = $derived(gaugeAt(r, tmax));
+	const mark = $derived(day ? gaugeAt(r, tmax) : null);
 	const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 	const dayLine = $derived.by(() => {
@@ -147,7 +148,7 @@
 		<p class="record">{climateText(lang, day.record === 'heat' ? 'recordHeat' : 'recordCold')}</p>
 	{/if}
 	{#if lo != null && hi != null}
-		<div class="gauge" role="img" aria-label={climateText(lang, 'gaugeLabel')}>
+		<div class="gauge" role="img" aria-label={climateText(lang, day ? 'gaugeLabel' : 'gaugeLabelNoDay')}>
 			<span class="track"></span>
 			<span class="band" style:left={pct(lo)} style:width={pct(Math.max(0.01, hi - lo))}></span>
 			{#if mark != null}
@@ -165,6 +166,7 @@
 {:else}
 	{@const s = value.station}
 	{@const name = stationName(s.name)}
+	{#if part === 'all' && dayLine}<p class="small">{dayLine}</p>{/if}
 	<h4>{climateText(lang, 'heading', { month: monthName(lang, value.month), station: name })}</h4>
 	<p class="small muted">
 		{climateText(lang, 'station', {
@@ -210,7 +212,7 @@
 		margin: 0;
 	}
 	.line.above {
-		color: var(--sev-orange);
+		color: var(--orange-ink);
 	}
 	.record {
 		font-weight: 600;

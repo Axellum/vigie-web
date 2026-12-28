@@ -5,7 +5,8 @@
 
 services:
   brouter:
-    image: ghcr.io/nrenner/brouter-docker:latest
+    build: ./brouter
+    image: vigie-brouter
     container_name: vigie-brouter
     restart: unless-stopped
     env_file:

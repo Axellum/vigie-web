@@ -1048,7 +1048,7 @@ export function aspectColor(exposure: SkiExposureClass): string {
 export function difficultyColor(difficulty: SkiDifficulty | null): string {
 	switch (difficulty) {
 		case 'novice':
-			return '#22c55e';
+			return '#1f9d55';
 		case 'easy':
 			return '#2563eb';
 		case 'intermediate':
@@ -1058,10 +1058,18 @@ export function difficultyColor(difficulty: SkiDifficulty | null): string {
 			return '#111827';
 		case 'freeride':
 		case 'extreme':
-			return '#7c3aed';
+			return '#f59e0b';
 		default:
 			return '#64748b';
 	}
+}
+
+/** The colours of the small label that names a difficulty: those of the runs, readable under 11 px letters (4.5 to 1 at least). */
+export function difficultyBadge(difficulty: SkiDifficulty | null): { back: string; ink: string } {
+	const back = difficultyColor(difficulty);
+	if (difficulty === 'novice') return { back: '#15803d', ink: '#ffffff' };
+	if (difficulty === 'freeride' || difficulty === 'extreme') return { back, ink: '#1f2937' };
+	return { back, ink: '#ffffff' };
 }
 
 export function sunColor(effectiveSun: number | null): string {
@@ -1112,7 +1120,8 @@ export function buildSkiPistesGeoJson(
 				score: hs?.score ?? null,
 				tier: hs?.tier ?? 'unknown',
 				color: colorForPisteHour(colorMode, ev.piste, hs),
-				selected: ev.piste.id === selectedPisteId
+				selected: ev.piste.id === selectedPisteId,
+				faded: selectedPisteId !== null && ev.piste.id !== selectedPisteId
 			}
 		};
 	});

@@ -3,7 +3,7 @@
 // puts it in words; a value the API did not give is left out, never guessed. Nothing here is for safety.
 import { compass } from '../surf';
 import { number } from '../format';
-import type { Lang } from '../i18n';
+import { type Lang, inLang } from '../i18n';
 
 export interface SeaBuoy {
 	id: string;
@@ -95,8 +95,6 @@ const TEXT = {
 		intro:
 			'Ce que mesurent les bouées de Météo-France en pleine mer, d’heure en heure : la hauteur, la période et la direction des vagues, la température de l’eau, le vent et la pression. Elles flottent à 30 à 100 km des côtes : elles disent ce que fait le large, pas ce qui arrive sur une plage.',
 		meta: 'Les dernières mesures des bouées de Météo-France au large : vagues, température de la mer, vent et pression, en Méditerranée, dans le golfe de Gascogne et aux Antilles.',
-		safety:
-			'Des mesures, pas une prévision : la mer peut changer vite. Pour sortir en mer, lisez le bulletin météo marine officiel.',
 		'basin.mediterranean': 'Méditerranée',
 		'basin.atlantic': 'Atlantique',
 		'basin.overseas': 'Outre-mer',
@@ -128,8 +126,6 @@ const TEXT = {
 		intro:
 			'What the buoys of Météo-France measure out at sea, hour by hour: the height, period and direction of the waves, the water temperature, the wind and the pressure. They float 30 to 100 km off the coast: they tell what the open sea does, not what reaches a beach.',
 		meta: 'The latest records of Météo-France’s offshore buoys: waves, sea temperature, wind and pressure, in the Mediterranean, the Bay of Biscay and the Antilles.',
-		safety:
-			'Measures, not a forecast: the sea can change fast. Before going to sea, read the official marine weather bulletin.',
 		'basin.mediterranean': 'Mediterranean',
 		'basin.atlantic': 'Atlantic',
 		'basin.overseas': 'Overseas',
@@ -161,7 +157,7 @@ const TEXT = {
 export const BUOYS_TEXT = TEXT;
 
 export function buoysText(lang: Lang, key: string, vars: Record<string, string | number> = {}): string {
-	const table = TEXT[lang] as Record<string, string>;
+	const table = inLang(lang, TEXT) as Record<string, string>;
 	let text = table[key] ?? (TEXT.fr as Record<string, string>)[key] ?? key;
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;

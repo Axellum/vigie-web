@@ -3,6 +3,7 @@
 // A chance for the area around the point, never a warning: it never enters the level of a place.
 import { clockOf } from './format';
 import type { Lang } from './i18n';
+import { percentSign } from './langRules';
 import type { EnsembleWindow, PointWeather } from './types';
 
 /** The chips only show a chance of at least this much (%): below it the signal is not worth a line. */
@@ -51,7 +52,7 @@ export function hourLabel(lang: Lang, minutes: number): string {
 }
 
 /** "48 %" in French (non-breaking space), "48%" in English. */
-export const percent = (lang: Lang, value: number): string => (lang === 'fr' ? `${value} %` : `${value}%`);
+export const percent = (lang: Lang, value: number): string => `${value}${percentSign(lang)}`;
 
 type Field = 'rain5Pct' | 'gust30ktPct' | 'stormPct' | 'hailPct' | 'snowPct';
 const CHIPS: {

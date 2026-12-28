@@ -4,7 +4,7 @@
 #   restrict,command="/home/vigie/vigie/export-oracle.sh" ssh-ed25519 AAAA... oracle-sauvegardes
 # Writes to stdout a consistent copy of the SQLite database (Python's backup API, safe while the API writes in WAL
 # mode), compressed with zstd. Public data only: the accounts' database (vigie-db) is NOT exported, so that a
-# deleted account is gone from every copy within 7 days, as the privacy page says (see backup.sh).
+# deleted account is gone from every daily copy within 7 days, as the privacy page says (see backup.sh).
 # The Oracle side checks the copy (zstd -t, PRAGMA integrity_check) and tells Gatus; ssh's arguments are ignored.
 set -eu
 tmp=/tmp/vigie-export-oracle.db

@@ -1,6 +1,6 @@
 // Android app account API helpers: bearer session lookup, account & subscription snapshot, and rate limits.
 import { error } from '@sveltejs/kit';
-import type { Lang } from '#lib/i18n.js';
+import { asLang, type Lang } from '#lib/i18n.js';
 import { appSessionUser, type User } from './accounts';
 import { bearer } from './appDevices';
 import { accountsEnabled, db, type Sql } from './db';
@@ -17,11 +17,11 @@ export const APP_NO_STORE = {
 
 /** Sign-in attempts from the app (Google or passkey): 30 an hour per network address. */
 export const appAuthTries = new AddressLimits(30, 3_600_000);
-/** Test notifications sent from the app: 10 an hour per account. */
+/** Test notifications asked for by an account, from the app or its page: 10 an hour per account. */
 export const appTestTries = new AddressLimits(10, 3_600_000);
 
 export function appLang(raw: unknown, fallback: Lang = 'fr'): Lang {
-	return raw === 'en' ? 'en' : raw === 'fr' ? 'fr' : fallback;
+	return asLang(typeof raw === 'string' ? raw : null) ?? fallback;
 }
 
 export async function requireAppSession(request: Request): Promise<{ sql: Sql; user: User; token: string }> {

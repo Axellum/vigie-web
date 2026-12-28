@@ -51,6 +51,17 @@ describe('the "now" of a tide curve', () => {
 		expect(tideReading(c, tide.now)).toBeNull();
 	});
 
+	it('asks the tide of a listed place again under its identifier, not at a position', async () => {
+		fetchNet.mockResolvedValue(answer(T0 + 10 * 60));
+		const tide = new TideAt();
+		tide.follow({ place: 'bathing-a' }, { curve: curve(T0), at: T0 });
+		tide.refreshIfOld(T0 + 10 * 60);
+		await flush();
+		expect(fetchEarly).not.toHaveBeenCalled();
+		expect(fetchNet.mock.calls.map(([url]) => url)).toEqual(['/data/tides.json?place=bathing-a']);
+		expect(tide.value?.now?.t).toBe(T0 + 10 * 60);
+	});
+
 	it('asks the curve again at 10 minutes from the network, keeps the old one and its "Now" meanwhile, and not again within two minutes', async () => {
 		fetchEarly.mockResolvedValue(answer(T0));
 		const tide = new TideAt();

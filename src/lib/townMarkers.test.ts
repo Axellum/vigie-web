@@ -1,12 +1,16 @@
+import type { Map as MlMap } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
+	bandWidth,
 	byImportance,
 	PLACE_FROM_ZOOM,
-	PLACE_GLYPH,
 	PLACE_ORDER,
+	placeBand,
 	pillHtml,
 	pillWidth,
 	placesInView,
+	TownMarkers,
+	type OtherNames,
 	type Ranked,
 	type TownPill
 } from './townMarkers';
@@ -150,19 +154,55 @@ describe('the pill of a beach or a ski area', () => {
 	});
 	const P = boardPalette('light');
 
-	it('writes the icon of its kind before its name, as a town’s pill otherwise', () => {
-		const html = pillHtml(pill('beach'), P, 'fr');
-		expect(html).toContain(`<span class="nm">${PLACE_GLYPH.beach}Grande Plage</span>`);
-		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain(`${PLACE_GLYPH.ski_area}Grande Plage`);
-		expect(pillHtml(pill(), P, 'fr')).toContain('<span class="nm">Grande Plage</span>');
-		expect(PLACE_GLYPH.beach).not.toBe(PLACE_GLYPH.ski_area);
+	const sea = (full: number, rising = true) => ({ full, rising, next: 0 });
+
+	it('starts with the band of its kind, a town’s with its weather', () => {
+		expect(pillHtml(pill('beach'), P, 'fr')).toContain('<span class="pl"><span class="pm"><svg');
+		expect(pillHtml(pill('ski_area'), P, 'fr')).toContain('<span class="pl"><span class="pm"><svg');
+		expect(pillHtml(pill(), P, 'fr')).not.toContain('class="pm');
+		for (const kind of [undefined, 'beach', 'ski_area'] as const)
+			expect(pillHtml(pill(kind), P, 'fr')).toContain('<span class="nm">Grande Plage</span>');
 	});
 
-	it('is wider by its icon when its name is the widest part', () => {
+	it('shows the sea as high as the tide is full, and which way it goes', () => {
+		const height = (full: number) =>
+			Number(/height:(\d+)%/.exec(placeBand('beach', { tide: sea(full) }))![1]);
+		expect([0, 0.5, 1].map(height)).toEqual([12, 50, 88]);
+		expect(placeBand('beach', { tide: sea(0.5) })).toContain('data-way="up"');
+		expect(placeBand('beach', { tide: sea(0.5, false) })).toContain('data-way="down"');
+		// Without a tide to tell: the flag alone, no water and no way.
+		expect(placeBand('beach', { tide: null })).not.toMatch(/<i |data-way/);
+	});
+
+	it('never colours the flag as a bathing flag', () => {
+		for (const tide of [null, sea(0.3)])
+			expect(new Set(placeBand('beach', { tide }).match(/#[0-9a-f]{6}|#[0-9a-f]{3}\b/g))).toEqual(
+				new Set(['#0b2b45', '#fff'])
+			);
+	});
+
+	it('whitens the peaks from the top as far as the snow comes; dashed when it is not known', () => {
+		const snow = (fill: number | null) => placeBand('ski_area', { snow: { fill, topCm: null } });
+		const white = (fill: number) => Number(/height="([\d.]+)"><path/.exec(snow(fill))![1]);
+		expect([0, 0.05, 0.5, 1].map(white)).toEqual([1.4, 6.1, 10.5, 15.4]);
+		expect(snow(null)).toContain('stroke-dasharray');
+		expect(placeBand('ski_area', {})).toBe(snow(null));
+	});
+
+	it('has a second line when there is one, under its weather', () => {
+		const html = pillHtml({ ...pill('beach'), tide: sea(0.5), line: 'haute 5 h 56' }, P, 'fr');
+		expect(html).toContain('<span class="pl two">');
+		expect(html).toContain('<span class="l2">haute 5 h 56</span>');
+		expect(html.indexOf('11°')).toBeLessThan(html.indexOf('l2'));
+		expect(pillHtml({ ...pill('beach'), line: null }, P, 'fr')).not.toContain('two');
+	});
+
+	it('is wider by its band and by its second line, unless its name is wider still', () => {
 		const name = 'Plage de la Côte des Basques';
-		expect(pillWidth(reading, name, 'beach')).toBe(pillWidth(reading, name) + 13);
-		// A short name: the pill's figures set its width, the icon changes nothing.
-		expect(pillWidth(reading, 'Ux', 'beach')).toBe(pillWidth(reading, 'Ux'));
+		expect(pillWidth(reading, name, 37)).toBe(pillWidth(reading, name));
+		expect(pillWidth(reading, 'Ux', 37)).toBe(pillWidth(reading, 'Ux') + 37);
+		expect(pillWidth(reading, 'Ux', 37, 'haute 12 h 56')).toBeGreaterThan(pillWidth(reading, 'Ux', 37));
+		expect(bandWidth(undefined, false)).toBe(0);
 	});
 });
 
@@ -186,5 +226,86 @@ describe('the wind of a pill', () => {
 		// Under the first step, the colour of the text of the pill.
 		expect(inkOf(pillHtml(pill(19), P, 'fr'))).toBe(P.t2);
 		expect(pillHtml(pill(null), P, 'fr')).not.toContain('class="wd"');
+	});
+});
+
+describe('the names of the base map beside those the pills write', () => {
+	type Label = { name: string; lat: number; lon: number; class?: string; 'name:fr'?: string };
+	/** The labels of the base map left out once the pills of the sea are drawn, 1 px for 0.001°, among those of the tiles read. */
+	function hidden(sea: Partial<OtherNames>, tiles: Label[], lang: 'fr' | 'en' = 'fr'): string[] {
+		let filter: unknown = null;
+		const map = {
+			getStyle: () => ({
+				layers: [{ id: 'label_town', type: 'symbol', source: 'base', 'source-layer': 'place' }]
+			}),
+			getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }),
+			getZoom: () => 10,
+			getFilter: () => null,
+			setFilter: (_: string, f: unknown) => (filter = f),
+			project: ([lon, lat]: [number, number]) => ({
+				x: 500 + (lon + 1.4) * 1000,
+				y: 400 - (lat - 43.7) * 1000
+			}),
+			querySourceFeatures: () =>
+				tiles.map(({ lat, lon, ...p }) => ({
+					properties: { class: 'village', ...p },
+					geometry: { type: 'Point', coordinates: [lon, lat] }
+				}))
+		};
+		new TownMarkers(map as unknown as MlMap, {} as never, { hover() {}, pick() {} }).draw(
+			[],
+			lang,
+			'light',
+			[],
+			{ boxes: [], names: [], ...sea }
+		);
+		return filter ? (filter as [string, [string, unknown, [string, string[]]]])[1][2][1] : [];
+	}
+	const pill = { name: 'Soorts-Hossegor', lat: 43.66, lon: -1.44, town: true };
+
+	it('leaves out that of the same place, however far on screen from its pill', () => {
+		// 60 px beside, no box over it.
+		expect(hidden({ places: [pill] }, [{ name: 'Soorts-Hossegor', lat: 43.66, lon: -1.38 }])).toEqual([
+			'Soorts-Hossegor'
+		]);
+		expect(hidden({ places: [pill] }, [{ name: 'Hossegor', lat: 43.66, lon: -1.4 }])).toEqual(['Hossegor']);
+	});
+
+	it('keeps the other names, a place of the same name far away among them', () => {
+		expect(
+			hidden({ places: [pill] }, [
+				{ name: 'Angresse', lat: 43.66, lon: -1.38 },
+				{ name: 'Hossegor', lat: 43.8, lon: -1.3 }
+			])
+		).toEqual([]);
+	});
+
+	it('takes a town by its whole name only where its beaches are far from its label', () => {
+		// Lit-et-Mixe is 6.8 km from its one beach of the list.
+		const far = { name: 'Lit-et-Mixe', lat: 43.66, lon: -1.44, town: true };
+		const labels = [
+			{ name: 'Lit-et-Mixe', lat: 43.66, lon: -1.355 },
+			{ name: 'Mixe', lat: 43.66, lon: -1.356 }
+		];
+		expect(hidden({ places: [far] }, labels)).toEqual(['Lit-et-Mixe']);
+		expect(hidden({ places: [{ ...far, town: false }] }, labels)).toEqual([]);
+		expect(hidden({ places: [far] }, [{ ...labels[0], lon: -1.33 }])).toEqual([]);
+	});
+
+	it('takes a beach by its whole name only: it is not the town its name begins or ends with', () => {
+		const beach = { name: 'Plage de Penhors', lat: 43.66, lon: -1.44, town: false };
+		expect(
+			hidden({ places: [beach] }, [
+				{ name: 'Penhors', lat: 43.66, lon: -1.42 },
+				{ name: 'Plage de Penhors', lat: 43.66, lon: -1.41, class: 'hamlet' }
+			])
+		).toEqual(['Plage de Penhors']);
+	});
+
+	it('knows the name the map writes in the language of the page, and leaves out the one of its tiles', () => {
+		const bruges = { name: 'Brugge', 'name:fr': 'Bruges', lat: 43.66, lon: -1.4 };
+		const written = { name: 'Bruges', lat: 43.66, lon: -1.44, town: true };
+		expect(hidden({ places: [written] }, [bruges])).toEqual(['Brugge']);
+		expect(hidden({ places: [written] }, [bruges], 'en')).toEqual([]);
 	});
 });

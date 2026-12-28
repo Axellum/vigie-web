@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import { page } from '$app/state';
-	import { colon, translator, type Lang } from '#lib/i18n.js';
-	import { langHref } from '#lib/langHref.js';
+	import { colon, openLangs, translator, type Lang } from '#lib/i18n.js';
+	import { currentAddress } from '#lib/address.js';
+	import LangSwitch from './LangSwitch.svelte';
 
 	export interface AlertBadgeCounts {
 		RED: number;
@@ -45,7 +45,6 @@
 	} = $props();
 
 	const tr = $derived(translator(lang));
-	const other = $derived(lang === 'fr' ? 'en' : 'fr');
 	const hasAlerts = $derived(alertCounts.RED > 0 || alertCounts.ORANGE > 0 || alertCounts.YELLOW > 0);
 	let wrap: HTMLDivElement | undefined = $state();
 
@@ -209,16 +208,7 @@
 			<div class="menu-controls">
 				<div class="control-row">
 					<span class="control-label">{tr('shell.language')}</span>
-					<a
-						class="chip-link"
-						href={langHref(page.url, other)}
-						rel="nofollow"
-						hreflang={other}
-						lang={other}
-						data-sveltekit-reload
-					>
-						{tr('lang.switch')}
-					</a>
+					<LangSwitch {lang} langs={openLangs()} url={currentAddress()} look="chip-link" />
 				</div>
 				<div class="control-row">
 					<span class="control-label">{tr('shell.theme')}</span>
@@ -429,21 +419,6 @@
 	.control-label {
 		color: var(--island-muted);
 		font-weight: 500;
-	}
-	.chip-link {
-		display: inline-flex;
-		align-items: center;
-		padding: 5px 10px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
-		background: var(--surface);
-		color: var(--ink);
-		text-decoration: none;
-		font-size: 13px;
-		font-weight: 500;
-	}
-	.chip-link:hover {
-		border-color: var(--island-accent);
 	}
 	.install-btn {
 		display: flex;

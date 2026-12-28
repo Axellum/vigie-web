@@ -6,11 +6,12 @@
 	import type { DayHour } from '#lib/dayPage.js';
 	import { dateAt, hourAt } from '#lib/dayPage.js';
 	import type { placeFormat } from '#lib/placeFormat.js';
+	import { WET } from '#lib/rainAhead.js';
 	import { rainHeight } from '#lib/timeLoupe.js';
 	import { polylinePath } from '#lib/weatherCharts.js';
 	import { atNight, rainColour, wmoKind, type BoardPalette } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
-	import { stripTone, tempTone, toneTheme } from '#lib/widget/stripTones.js';
+	import { HOUR_STRIP, stripTone, tempTone, toneTheme } from '#lib/widget/stripTones.js';
 
 	let {
 		hours,
@@ -66,6 +67,12 @@
 			y
 		)
 	);
+	/** The colours of the curve from its top: those of its highest and lowest, and of each whole degree between them. */
+	const stops = $derived.by(() => {
+		if (!(hi > lo)) return [{ at: 0, c: hi }];
+		const between = Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, k) => Math.floor(hi) - k);
+		return [hi, ...between.filter((c) => c < hi && c > lo), lo].map((c) => ({ at: (hi - c) / (hi - lo), c }));
+	});
 	const iLo = $derived(hours.findIndex((h) => h?.tempC === lo));
 	const iHi = $derived(hours.findIndex((h) => h?.tempC === hi));
 	/** The nights, as runs of columns. */
@@ -115,7 +122,15 @@
 </script>
 
 {#snippet drawing()}
-	<svg viewBox="0 0 {W} {H}" height={H} aria-hidden="true">
+	<svg
+		viewBox="0 0 {W} {H}"
+		height={H}
+		aria-hidden="true"
+		style:--day="{HOUR_STRIP.day.ink}
+		{HOUR_STRIP.day.share * 100}%"
+		style:--night="{HOUR_STRIP.night.ink}
+		{HOUR_STRIP.night.share * 100}%"
+	>
 		<rect class="ground" width={W} height="194" rx="12" />
 		<clipPath id="strip-{start}"><rect width={W} height="194" rx="12" /></clipPath>
 		<g clip-path="url(#strip-{start})">
@@ -127,7 +142,7 @@
 				/>{/each}
 		</g>
 		{#each hours as h, i (i)}
-			{#if h?.mm != null && h.mm >= 0.05}
+			{#if h?.mm != null && h.mm >= WET}
 				{@const bar = rainHeight(h.mm, 40)}
 				<rect
 					x={i * cw + 1}
@@ -141,14 +156,13 @@
 		{/each}
 		{#if curve}
 			<linearGradient id="strip-t-{start}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={TOP} y2={LOW}>
-				<stop offset="0" stop-color={tempTone(theme, hi, 'column')} />
-				<stop offset="1" stop-color={tempTone(theme, lo, 'column')} />
+				{#each stops as s (s.at)}<stop offset={s.at} stop-color={tempTone(theme, s.c, 'strip')} />{/each}
 			</linearGradient>
 			<path class="curve" d={curve} stroke="url(#strip-t-{start})" />
 		{/if}
 		{#if temps.length > 1}
 			{#each hi > lo ? [{ i: iHi, c: hi, dy: -9 }, { i: iLo, c: lo, dy: 18 }] : [{ i: iHi, c: hi, dy: -9 }] as m (m.dy)}
-				<text class="temp" x={inside(x(m.i))} y={y(m.c) + m.dy} fill={tempTone(theme, m.c, 'column')}
+				<text class="temp" x={inside(x(m.i))} y={y(m.c) + m.dy} fill={tempTone(theme, m.c, 'strip')}
 					>{f.deg(m.c)}°</text
 				>
 			{/each}
@@ -239,10 +253,10 @@
 		width: 100%;
 	}
 	.ground {
-		fill: color-mix(in srgb, #ffc94a 14%, var(--surface));
+		fill: color-mix(in srgb, var(--day), var(--surface));
 	}
 	.night {
-		fill: color-mix(in srgb, #4a68c4 16%, var(--surface));
+		fill: color-mix(in srgb, var(--night), var(--surface));
 	}
 	.curve {
 		fill: none;

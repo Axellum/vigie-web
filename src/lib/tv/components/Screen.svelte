@@ -5,6 +5,7 @@
 	import type { Qr } from '../qr.js';
 	import { freshText, tvText } from '../text.js';
 	import Cadran from './Cadran.svelte';
+	import Foot from './Foot.svelte';
 	import Rain from './Rain.svelte';
 	import Verdicts from './Verdicts.svelte';
 
@@ -97,12 +98,7 @@
 						</section>
 					{/each}
 				</main>
-				<footer class="tv-foot">
-					<div class="tv-foot-text">
-						<b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}<br />
-						{screen.credit}
-					</div>
-				</footer>
+				<Foot credit={screen.credit} {lang} />
 			</div>
 		</div>
 		<div

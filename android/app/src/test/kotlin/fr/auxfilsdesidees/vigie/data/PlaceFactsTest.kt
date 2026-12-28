@@ -34,7 +34,7 @@ class PlaceFactsTest {
   fun `an answer that is not available reads as nothing`() {
     val outside = """{"status":"outside_coverage","lat":41.39,"lon":2.17}"""
     assertNull(PlaceParser.normals(outside))
-    assertNull(PlaceParser.recent(outside))
+    assertNull(PlaceParser.recent(outside).station)
     assertNull(PlaceParser.water(outside))
     assertNull(PlaceParser.risks(outside))
     assertNull(PlaceParser.sargassum(outside))
@@ -144,7 +144,7 @@ class PlaceFactsTest {
     val base = "https://vigie.example"
     val asks =
       listOf(
-        PlaceAsks.normals(base, 43.83671, 4.36012),
+        PlaceAsks.normals(base, 43.83671, 4.36012, 63.0),
         PlaceAsks.recent(base, 43.83671, 4.36012),
         PlaceAsks.water(base, 43.83671, 4.36012),
         PlaceAsks.risks(base, 43.83671, 4.36012),
@@ -157,11 +157,27 @@ class PlaceFactsTest {
       assertTrue(url, "lat=" in url)
       assertFalse(name, name.contains('/'))
     }
-    assertEquals("https://vigie.example/v1/climate/recent?lat=43.84&lon=4.36&days=1", asks[1].second)
+    assertEquals("normals_43.84_4.36_50" to "https://vigie.example/v1/climate/normals?lat=43.84&lon=4.36&elevation=50", asks[0])
+    assertEquals("https://vigie.example/v1/climate/normals?lat=43.84&lon=4.36", PlaceAsks.normals(base, 43.83671, 4.36012, null).second)
+    assertEquals("https://vigie.example/v1/climate/recent?lat=43.84&lon=4.36&days=10", asks[1].second)
     assertEquals("https://vigie.example/v1/sky/eclipses/2027-08-02?lat=43.84&lon=4.36", asks[5].second)
     assertTrue(PlaceAsks.inMartinique(14.438, -60.88))
     assertFalse(PlaceAsks.inMartinique(16.24, -61.53))
     val a = SkiArea("ski-1", "Brévent", 45.934, 6.837, 0.2, 1053, 2514, 16)
     assertNotNull(PlaceAsks.snow(base, a, 1053, 2514).second.takeIf { it.endsWith("base_m=1053&top_m=2514") })
+  }
+
+  @Test
+  fun `a model that stopped gives the readings of the posts, without levels`() {
+    val answer =
+      """{"status":"unavailable","model_date":"2026-12-16","levels":[],"station":null,
+      "measures":[{"name":"POSTE","elevation_m":1860,"depth_cm":90,"observed_utc":1798092000}],"attribution":"Source: Météo-France, x"}"""
+    val s = PlaceParser.snow(answer)!!
+    assertEquals(emptyList<SnowLevel>(), s.levels)
+    assertEquals(90.0, s.measures.single().depthCm, 0.0)
+    assertNull(PlaceParser.snow("""{"status":"unavailable","model_date":"2026-12-16","levels":[],"measures":[]}"""))
+    val page = fr.auxfilsdesidees.vigie.ui.board.PlaceBoard.snow(s, 1798300000, 3600)!!
+    assertEquals(1, page.rows.size)
+    assertEquals(true, page.rows.single().measured)
   }
 }

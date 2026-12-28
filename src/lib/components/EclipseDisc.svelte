@@ -110,7 +110,8 @@
 	}
 	.caption {
 		display: flex;
-		gap: 12px;
+		flex-wrap: wrap;
+		gap: 0 12px;
 		font-size: 14px;
 	}
 	.controls {

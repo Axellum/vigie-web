@@ -60,7 +60,7 @@
 					{/if}
 				</div>
 				<footer class="tv-foot">
-					<div class="tv-foot-text"><b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}</div>
+					<div class="tv-foot-text"><b>Vigie</b> · {tvText(lang, 'free')}</div>
 				</footer>
 			</div>
 		</div>

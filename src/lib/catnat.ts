@@ -1,8 +1,9 @@
 // The natural disasters the French State recognised in a commune since 1982 (`GET /v1/history/catnat`, GASPAR decrees).
-// History, not a warning: what happened here before, by kind and by year. The API finds the commune whose centre is
-// nearest to the position, and the site only sends the position rounded to the weather grid: the commune is named on
-// the card so that a neighbouring one is seen as such.
-import type { Lang } from './i18n';
+// History, not a warning: what happened here before, by kind and by year. The site only sends the position rounded to the weather
+// grid: the API answers with every commune a place of that cell can be in, and the browser picks the one whose centre is nearest to
+// the place (`catnatOf`). The commune is named on the card so that a neighbouring one is seen as such.
+import { type Lang, inLang, phrase } from './i18n';
+import { distanceKm, type Place } from './near';
 
 /** The territories GASPAR covers (France and its overseas departments). */
 export const CATNAT_COUNTRIES = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT']);
@@ -15,15 +16,38 @@ export interface CatNatDecree {
 	decreeDate: string | null;
 }
 
+interface CatNatCommune {
+	inseeCode: string;
+	name: string;
+	department: string | null;
+	distanceKm: number | null;
+}
+
+/** The decrees of one commune of the cell, with its centre. */
+interface CatNatOfCommune {
+	lat: number;
+	lon: number;
+	commune: CatNatCommune;
+	status: 'available' | 'confirmed_none';
+	total: number;
+	lastDecreeDate: string | null;
+	byType: CatNatResponse['byType'];
+	decrees: CatNatDecree[];
+}
+
 export interface CatNatResponse {
 	status: 'available' | 'confirmed_none' | 'outside_coverage';
-	commune: { inseeCode: string; name: string; department: string | null; distanceKm: number | null } | null;
+	commune: CatNatCommune | null;
+	/** The commune was picked for the place itself, not for the rounded point: its distance is from the place. */
+	ofPlace?: true;
 	periodStart: string | null;
 	periodEnd: string | null;
 	total: number;
 	lastDecreeDate: string | null;
 	byType: { category: string; typeLabel: string; count: number }[];
 	decrees: CatNatDecree[];
+	/** The communes of the cell asked, among which `catnatOf` picks; absent from an older API. */
+	communes?: CatNatOfCommune[];
 	attribution: string | null;
 }
 
@@ -39,17 +63,41 @@ export function catnatFromApi(raw: unknown): CatNatResponse | null {
 	const r = obj(raw);
 	const status = str(r.status);
 	if (!status || !STATUSES.has(status)) return null;
-	const c = obj(r.commune);
-	const inseeCode = str(c.insee_code);
-	const name = str(c.name);
+	const communes = list(r.cell_communes).flatMap((x): CatNatOfCommune[] => {
+		const o = obj(x);
+		const c = obj(o.commune);
+		const commune = communeOf(c);
+		const lat = num(c.centroid_lat);
+		const lon = num(c.centroid_lon);
+		const own = str(o.status);
+		if (!commune || lat == null || lon == null || (own !== 'available' && own !== 'confirmed_none'))
+			return [];
+		return [{ lat, lon, commune, status: own, ...decreesOf(o) }];
+	});
 	return {
 		status: status as CatNatResponse['status'],
-		commune:
-			inseeCode && name
-				? { inseeCode, name, department: str(c.department), distanceKm: num(c.centroid_distance_km) }
-				: null,
+		commune: communeOf(obj(r.commune)),
 		periodStart: str(r.period_start),
 		periodEnd: str(r.period_end),
+		...decreesOf(r),
+		...(communes.length ? { communes } : {}),
+		attribution: str(r.attribution)
+	};
+}
+
+function communeOf(c: Record<string, unknown>): CatNatCommune | null {
+	const inseeCode = str(c.insee_code);
+	const name = str(c.name);
+	return inseeCode && name
+		? { inseeCode, name, department: str(c.department), distanceKm: num(c.centroid_distance_km) }
+		: null;
+}
+
+/** The counts and the decrees, written alike for the answer and for each commune of the cell. */
+function decreesOf(
+	r: Record<string, unknown>
+): Pick<CatNatResponse, 'total' | 'lastDecreeDate' | 'byType' | 'decrees'> {
+	return {
 		total: num(r.total_decrees) ?? 0,
 		lastDecreeDate: str(r.last_decree_date),
 		byType: list(r.by_type).flatMap((t) => {
@@ -71,8 +119,29 @@ export function catnatFromApi(raw: unknown): CatNatResponse | null {
 					decreeDate: str(o.decree_date)
 				}
 			];
-		}),
-		attribution: str(r.attribution)
+		})
+	};
+}
+
+/**
+ * The decrees of the commune whose centre is nearest to a place, among those of its cell; the answer as it is (the commune nearest to
+ * the rounded point) when an older API does not give them. Worked out in the browser: the place is sent nowhere.
+ */
+export function catnatOf(value: CatNatResponse, at: Place | null): CatNatResponse {
+	if (!at || !value.communes?.length) return value;
+	const near = value.communes
+		.map((c) => ({ c, km: distanceKm(at, c) }))
+		.reduce((a, b) => (b.km < a.km ? b : a));
+	const { status, commune, total, lastDecreeDate, byType, decrees } = near.c;
+	return {
+		...value,
+		status,
+		commune: { ...commune, distanceKm: near.km },
+		ofPlace: true,
+		total,
+		lastDecreeDate,
+		byType,
+		decrees
 	};
 }
 
@@ -88,7 +157,8 @@ const TEXT = {
 		summaryNone: 'Catastrophes naturelles : aucune reconnue depuis 1982',
 		commune: 'Commune de {name} ({department})',
 		communeNear: 'Commune la plus proche du point arrondi : {name} ({department}), à {km} km',
-		intro: 'Arrêtés de l’État reconnaissant l’état de catastrophe naturelle, de {from} à {to}.',
+		communeOfPlace: 'Commune la plus proche : {name} ({department}), son centre à {km} km',
+		intro: 'Arrêtés de l’État reconnaissant l’état de catastrophe naturelle, du {from} au {to}.',
 		none: 'Aucun arrêté de catastrophe naturelle pour cette commune sur la période.',
 		event: 'Du {start} au {end}',
 		eventDay: 'Le {start}',
@@ -104,6 +174,7 @@ const TEXT = {
 		summaryNone: 'Natural disasters: none recognised since 1982',
 		commune: 'Commune of {name} ({department})',
 		communeNear: 'Commune nearest the rounded point: {name} ({department}), {km} km away',
+		communeOfPlace: 'Nearest commune: {name} ({department}), its centre {km} km away',
 		intro: 'French State decrees recognising a natural disaster, from {from} to {to}.',
 		none: 'No natural disaster decree for this commune over the period.',
 		event: 'From {start} to {end}',
@@ -122,7 +193,7 @@ export function catnatText(
 	key: CatNatTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }
@@ -140,7 +211,7 @@ const CATEGORY_EN: Record<string, string> = {
 };
 
 export function catnatTypeLabel(lang: Lang, category: string, frenchLabel: string): string {
-	return lang === 'fr' ? frenchLabel : (CATEGORY_EN[category] ?? frenchLabel);
+	return lang === 'fr' || !(category in CATEGORY_EN) ? frenchLabel : phrase(lang, CATEGORY_EN[category]);
 }
 
 /** One line of the card: a summary that says the count and the year of the latest decree. */

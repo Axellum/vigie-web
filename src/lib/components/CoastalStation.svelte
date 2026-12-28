@@ -174,7 +174,7 @@
 		{/if}
 		{#if station.note}
 			{@const said = apiSentence(lang, station.note)}
-			{#if lang === 'en'}<p class="muted small" lang={said.lang}>{said.text}</p>{/if}
+			{#if lang !== 'fr'}<p class="muted small" lang={said.lang}>{said.text}</p>{/if}
 		{/if}
 	{/if}
 </section>

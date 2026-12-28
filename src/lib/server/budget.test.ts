@@ -70,6 +70,26 @@ describe('BoundedBudgetMap', () => {
 		expect(budgets.get('acct', 2).used()).toBe(2);
 	});
 
+	it('reads what a key has used without counting it, and gives a key its budget back', () => {
+		let now = 0;
+		const budgets = new BoundedBudgetMap(2, 1_000, () => now, 10);
+		expect(budgets.used('a')).toBe(0);
+		expect(budgets.size).toBe(0);
+		budgets.take('a');
+		budgets.take('b');
+		budgets.take('b');
+		expect([budgets.used('a'), budgets.used('b')]).toEqual([1, 2]);
+		budgets.undo('b');
+		budgets.undo('unknown');
+		expect([budgets.used('a'), budgets.used('b')]).toEqual([1, 1]);
+		budgets.forget('b');
+		budgets.forget('unknown');
+		expect([budgets.used('a'), budgets.used('b')]).toEqual([1, 0]);
+		expect(budgets.take('b')).toBe(true);
+		now = 1_000;
+		expect(budgets.used('a')).toBe(0);
+	});
+
 	it('handles 50,000 distinct keys in O(1) amortized time', () => {
 		const budgets = new BoundedBudgetMap(5, 60_000, () => 1_000, 10_000);
 		const keys = Array.from({ length: 50_000 }, (_, i) => `k-${i}`);

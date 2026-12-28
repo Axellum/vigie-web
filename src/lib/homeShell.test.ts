@@ -46,6 +46,112 @@ describe('HomeShellState', () => {
 		expect(shell.timelineOpen).toBe(false);
 	});
 
+	it('folds the islands on a phone held sideways, whatever was kept, and keeps nothing of what is opened there', () => {
+		const storage = createMemoryStorage({
+			[HOME_DRAWER_STORAGE_KEY]: '1',
+			[HOME_TIMELINE_STORAGE_KEY]: '1'
+		});
+		const shell = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage });
+		expect([shell.drawerOpen, shell.timelineOpen]).toEqual([false, false]);
+		shell.toggleTimeline();
+		shell.toggleTimeline();
+		shell.toggleDrawer();
+		shell.toggleDrawer();
+		expect(storage.data).toEqual({ [HOME_DRAWER_STORAGE_KEY]: '1', [HOME_TIMELINE_STORAGE_KEY]: '1' });
+		// What is chosen on the map is still shown.
+		const chosen = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage, forceDrawerOpen: true });
+		expect(chosen.drawerOpen).toBe(true);
+	});
+
+	it('folds the bar of time as the phone turns, and gives it back as it was kept', () => {
+		const storage = createMemoryStorage({ [HOME_TIMELINE_STORAGE_KEY]: '1' });
+		const shell = new HomeShellState({ innerWidth: 375, innerHeight: 740, storage });
+		expect(shell.timelineOpen).toBe(true);
+		// The keyboard takes half of an upright screen: that is not a phone turned.
+		shell.resize(375, 400);
+		expect(shell.timelineOpen).toBe(true);
+		shell.resize(360, 330);
+		expect(shell.timelineOpen).toBe(true);
+		shell.resize(740, 360);
+		expect(shell.timelineOpen).toBe(false);
+		shell.toggleTimeline();
+		// A bar of the browser that comes and goes does not fold it again.
+		shell.resize(740, 330);
+		expect(shell.timelineOpen).toBe(true);
+		shell.resize(375, 740);
+		expect(shell.timelineOpen).toBe(true);
+
+		// The map alone, and the phone turned meanwhile.
+		shell.togglePureMap();
+		shell.resize(740, 360);
+		expect(shell.timelineOpen).toBe(false);
+		shell.exitPureMap();
+		expect(shell.timelineOpen).toBe(false);
+	});
+
+	it('folds the drawer as the phone turns, and gives it back as it was', () => {
+		const storage = createMemoryStorage();
+		const shell = new HomeShellState({ innerWidth: 375, innerHeight: 740, storage });
+		shell.openDrawer();
+		shell.resize(740, 360);
+		expect(shell.drawerOpen).toBe(false);
+		shell.resize(375, 740);
+		expect(shell.drawerOpen).toBe(true);
+		shell.closeDrawer();
+		shell.resize(740, 360);
+		shell.openDrawer();
+		shell.resize(375, 740);
+		expect(shell.drawerOpen).toBe(false);
+
+		// Loaded sideways: upright it is as it was kept, or open for what the address asks for.
+		storage.data[HOME_DRAWER_STORAGE_KEY] = '1';
+		const loaded = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage });
+		loaded.resize(375, 740);
+		expect(loaded.drawerOpen).toBe(true);
+		const asked = new HomeShellState({
+			innerWidth: 740,
+			innerHeight: 360,
+			storage: null,
+			forceDrawerOpen: true
+		});
+		asked.toggleTimeline();
+		asked.resize(375, 740);
+		expect(asked.drawerOpen).toBe(true);
+
+		// A place chosen sideways has its card upright too, unless it was closed.
+		const place = new HomeShellState({ innerWidth: 375, innerHeight: 740, storage: null });
+		expect(place.drawerOpen).toBe(false);
+		place.resize(740, 360);
+		place.showInDrawer();
+		place.resize(375, 740);
+		expect(place.drawerOpen).toBe(true);
+		place.closeDrawer();
+		place.resize(740, 360);
+		place.showInDrawer();
+		place.toggleDrawer();
+		place.resize(375, 740);
+		expect(place.drawerOpen).toBe(false);
+
+		// A low window on a computer, made higher.
+		const window = new HomeShellState({ innerWidth: 1200, innerHeight: 450, storage: null });
+		expect(window.drawerOpen).toBe(false);
+		window.resize(1200, 900);
+		expect([window.drawerOpen, window.timelineOpen]).toEqual([true, true]);
+	});
+
+	it('opens one island at a time on a phone held sideways, both on another screen', () => {
+		const shell = new HomeShellState({ innerWidth: 740, innerHeight: 360, storage: null });
+		shell.toggleTimeline();
+		shell.toggleDrawer();
+		expect([shell.drawerOpen, shell.timelineOpen]).toEqual([true, false]);
+		shell.toggleTimeline();
+		expect([shell.drawerOpen, shell.timelineOpen]).toEqual([false, true]);
+		const wide = new HomeShellState({ innerWidth: 1280, innerHeight: 800, storage: null });
+		wide.closeDrawer();
+		wide.openDrawer();
+		expect([wide.drawerOpen, wide.timelineOpen]).toEqual([true, true]);
+	});
+
 	it('persists drawerOpen and timelineOpen toggles to storage and reads them back', () => {
 		const storage = createMemoryStorage();
 		const shell = new HomeShellState({ innerWidth: 1280, storage });

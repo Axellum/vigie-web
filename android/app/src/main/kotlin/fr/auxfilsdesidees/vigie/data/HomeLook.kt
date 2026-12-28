@@ -17,8 +17,9 @@ import kotlinx.serialization.json.put
 
 /*
  * How the Accueil is drawn: the settings of the Home Assistant card of 2026-12-12 and 13 (vigie-api #270 to #275), kept on the
- * phone, the same for every place. Without a setting the Accueil is the card's: both strips in « Nuages », every block shown,
- * and the drawn sky still, its rain in a veil and its wind in a band.
+ * phone, the same for every place but for the blocks and their order, which a place can have for itself. Without a setting the
+ * Accueil is the card's: both strips in « Nuages », the card's six blocks, and the drawn sky still, its rain in a veil and its wind
+ * in a band. The blocks of the app alone (the day and its hours, the sea, the mountain) are there to be added.
  */
 
 /** The style of a strip of the Accueil: the card's `hours_style` and `days_style`. */
@@ -69,17 +70,102 @@ enum class SkyWind(val key: String) {
   }
 }
 
-/** A block of the Accueil, in the order of the page: the card's `home_blocks`. */
-enum class HomeBlock(val key: String) {
+/** What a block of the Accueil tells: the blocks to add are listed by it. */
+enum class BlockFamily {
+  Weather,
+  Sea,
+  Surf,
+  Mountain,
+}
+
+/**
+ * A block of the Accueil, in the order of the page: the card's `home_blocks`, then those of the app alone, which are not shown until
+ * they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
+ */
+enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weather, val added: Boolean = false, val half: Boolean = false) {
   Now("now"),
   SkyBand("sky_band"),
   RainHour("rain_hour"),
   Season("season"),
   Hours("hours"),
-  Days("days");
+  Days("days"),
+
+  /** A day to touch, then the mark on its hours: the « Heures » page in a block. */
+  DayHours("day_hours", added = true),
+
+  /** The tide of the first beach followed: the next low and high waters and the coefficient. */
+  Tide("tide", BlockFamily.Sea, added = true, half = true),
+
+  /** The temperature of its water and its waves. */
+  Water("water", BlockFamily.Sea, added = true, half = true),
+
+  /** The rating of its surf, now and at its best. */
+  Surf("surf", BlockFamily.Surf, added = true, half = true),
+
+  /** Its waves, its swell and the wind over it, each with its arrow. */
+  Swell("swell", BlockFamily.Surf, added = true),
+
+  /** The height of 0 °C over the ski area of the place. */
+  Freezing("freezing", BlockFamily.Mountain, added = true, half = true),
+
+  /** The danger of avalanches on it. */
+  Avalanches("avalanches", BlockFamily.Mountain, added = true, half = true),
+
+  /** The most fresh snow of the days to come at its top. */
+  FreshSnow("fresh_snow", BlockFamily.Mountain, added = true, half = true);
 
   companion object {
     fun of(key: String?): HomeBlock? = entries.firstOrNull { it.key == key }
+
+    /** The Accueil without a setting. */
+    val START = entries.filterNot { it.added }
+  }
+}
+
+/** A line of the block « Jour et heures », which the mark on the hours reads with the others. */
+enum class HourLine(val key: String, val family: BlockFamily = BlockFamily.Weather) {
+  Sky("sky"),
+  Temperature("temperature"),
+  Rain("rain"),
+  Wind("wind"),
+
+  /** The swell off the first beach followed. */
+  Swell("swell", BlockFamily.Surf),
+
+  /** Its tide. */
+  Tide("tide", BlockFamily.Sea),
+
+  /** The height of 0 °C over the place. */
+  Freezing("freezing", BlockFamily.Mountain);
+
+  companion object {
+    fun of(key: String?): HourLine? = entries.firstOrNull { it.key == key }
+
+    /** Those of the « Heures » page that every place has. */
+    val START = listOf(Sky, Temperature, Rain, Wind)
+  }
+}
+
+/** The blocks shown, the order of all of them, and the [lines] of the hours from top to bottom: what a place can have for itself. */
+data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
+  /** Whether both show the same Accueil: the order of the blocks they do not show does not count, nor the lines without the block that has them. */
+  fun sameAs(other: HomeLayout): Boolean =
+    order.filter { it in blocks } == other.order.filter { it in other.blocks } && (HomeBlock.DayHours !in blocks || lines == other.lines)
+}
+
+/** An Accueil ready made, for a start: the blocks it shows and the lines of its hours, from top to bottom. The weather's is the Accueil without a setting. */
+enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
+  Weather(HomeBlock.START),
+  Surf(listOf(HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
+  Beach(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
+  Mountain(listOf(HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
+
+  val layout: HomeLayout
+    get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks), lines)
+
+  companion object {
+    /** The one [look] shows as it is; null once a block, or a line of the hours it shows, was added, removed or moved. */
+    fun of(look: HomeLook): HomeTemplate? = entries.firstOrNull { it.blocks == look.drawn && (HomeBlock.DayHours !in it.blocks || it.lines == look.lines) }
   }
 }
 
@@ -91,13 +177,14 @@ enum class HomeBlock(val key: String) {
 data class HomeLook(
   val hours: StripStyle = StripStyle.Clouds,
   val days: StripStyle = StripStyle.Clouds,
-  val blocks: Set<HomeBlock> = HomeBlock.entries.toSet(),
+  val blocks: Set<HomeBlock> = HomeBlock.START.toSet(),
   val skyRain: SkyRain = SkyRain.Veil,
   val skyWind: SkyWind = SkyWind.Band,
   val skyAnimation: Boolean = false,
   val order: List<HomeBlock> = HomeBlock.entries,
   val hoursShown: Int = HOURS.last(),
   val daysShown: Int = DAYS.last(),
+  val lines: List<HourLine> = HourLine.START,
 ) {
   /** The blocks drawn, from top to bottom. */
   val drawn: List<HomeBlock>
@@ -109,11 +196,37 @@ data class HomeLook(
   val drawsSky: Boolean
     get() = hours == StripStyle.Sky || days == StripStyle.Sky
 
+  val layout: HomeLayout
+    get() = HomeLayout(blocks, order, lines)
+
+  /** With the blocks of [layout], in its order; as it is without one. */
+  fun with(layout: HomeLayout?): HomeLook = if (layout == null) this else copy(blocks = layout.blocks, order = layout.order, lines = layout.lines)
+
+  /** For a board that has the weather of a place alone (the sheet of a town on the map): the first Accueil in place of one with other blocks. */
+  val weatherOnly: HomeLook
+    get() = if (drawn.any { it.added }) with(HomeTemplate.Weather.layout) else this
+
+  /** With the block shown [from]th now [to]th among those shown; those not shown keep their place. */
+  fun move(from: Int, to: Int): HomeLook {
+    val next = moved(drawn, from, to).iterator()
+    return copy(order = order.map { if (it in blocks) next.next() else it })
+  }
+
   /** With [block] shown or not; the last block shown stays. */
   fun show(block: HomeBlock, on: Boolean): HomeLook {
     val next = if (on) blocks + block else blocks - block
     return if (next.isEmpty()) this else copy(blocks = next)
   }
+
+  /** With [line] under the other lines of the hours, or without it; the last line stays. */
+  fun show(line: HourLine, on: Boolean): HomeLook {
+    val next = if (on) lines - line + line else lines - line
+    return if (next.isEmpty()) this else copy(lines = next)
+  }
+
+  /** What the page reads for its blocks and for the lines of its hours. */
+  val families: Set<BlockFamily>
+    get() = (drawn.map { it.family } + if (shows(HomeBlock.DayHours)) lines.map { it.family } else emptyList()).toSet()
 
   companion object {
     /** How many hours and days the Accueil can give; the last of each, all that the answer has, is the default. */
@@ -143,6 +256,7 @@ data class HomeLook(
           if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
+          if (l.lines != DEFAULT.lines) put("hour_lines", linesOf(l.lines))
         }
         .toString()
 
@@ -151,11 +265,10 @@ data class HomeLook(
      * and so does an unreadable text.
      */
     fun decode(text: String?): HomeLook {
-      val o = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: return DEFAULT
+      val o = objectOf(text) ?: return DEFAULT
       fun key(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
-      fun blocksOf(k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
       fun number(k: String, among: List<Int>, other: Int) = (o[k] as? JsonPrimitive)?.intOrNull?.takeIf { it in among } ?: other
-      val blocks = blocksOf("blocks").toSet()
+      val blocks = blocksOf(o, "blocks").toSet()
       return HomeLook(
         hours = StripStyle.of(key("hours")) ?: DEFAULT.hours,
         days = StripStyle.of(key("days")) ?: DEFAULT.days,
@@ -163,26 +276,214 @@ data class HomeLook(
         skyRain = SkyRain.of(key("sky_rain")) ?: DEFAULT.skyRain,
         skyWind = SkyWind.of(key("sky_wind")) ?: DEFAULT.skyWind,
         skyAnimation = (o["sky_animation"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.skyAnimation,
-        order = wholeOrder(blocksOf("order")),
+        order = wholeOrder(blocksOf(o, "order")),
         hoursShown = number("hours_shown", HOURS, DEFAULT.hoursShown),
         daysShown = number("days_shown", DAYS, DEFAULT.daysShown),
+        lines = linesOf(o),
       )
     }
+
+    private fun objectOf(text: String?): JsonObject? = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+
+    private fun blocksOf(o: JsonObject, k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
+
+    private fun linesOf(lines: List<HourLine>) = buildJsonArray { lines.forEach { add(JsonPrimitive(it.key)) } }
+
+    /** The lines of the hours, once each; the first ones where none is written that this version knows. */
+    private fun linesOf(o: JsonObject): List<HourLine> =
+      (o["hour_lines"] as? JsonArray)?.mapNotNull { HourLine.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty().distinct().ifEmpty { HourLine.START }
+
+    /** The lines of the page: a block each, but two small tiles that follow each other, side by side. */
+    fun rows(blocks: List<HomeBlock>): List<List<HomeBlock>> {
+      val out = mutableListOf<List<HomeBlock>>()
+      blocks.forEach { b ->
+        val last = out.lastOrNull()
+        if (b.half && last != null && last.size == 1 && last[0].half) out[out.lastIndex] = last + b else out += listOf(b)
+      }
+      return out
+    }
+
+    /** The layouts of the places that have their own, by the key of the place. */
+    fun encodeLayouts(layouts: Map<String, HomeLayout>): String =
+      buildJsonObject {
+          layouts.forEach { (place, l) ->
+            put(
+              place,
+              buildJsonObject {
+                put("blocks", buildJsonArray { l.order.filter { it in l.blocks }.forEach { add(JsonPrimitive(it.key)) } })
+                put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+                if (l.lines != HourLine.START) put("hour_lines", linesOf(l.lines))
+              },
+            )
+          }
+        }
+        .toString()
+
+    /** The layouts written by [encodeLayouts]; one that shows nothing this version knows is left out: the place then has the Accueil of all. */
+    fun decodeLayouts(text: String?): Map<String, HomeLayout> =
+      objectOf(text).orEmpty().mapNotNull { (place, v) ->
+        val o = v as? JsonObject ?: return@mapNotNull null
+        val blocks = blocksOf(o, "blocks").toSet().ifEmpty { return@mapNotNull null }
+        place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")), linesOf(o))
+      }.toMap()
   }
 }
 
-/** Where the look is kept: the app's private preferences; [look] follows every change at once. */
-class HomeLookStore(private val kv: KeyValue) {
+/**
+ * Where the look is kept: the app's private preferences; [look], the Accueil of every place, and [layouts], the blocks of those that
+ * have their own, follow every change at once. What a change takes away is kept too, whatever closes the page: the blocks one had
+ * arranged before a ready made Accueil ([arranged]), and what the switch « only for this place » gives back ([Before]).
+ */
+class HomeLookStore(private val kv: KeyValue, private val clockMs: () -> Long = System::currentTimeMillis) {
   private val state = MutableStateFlow(HomeLook.decode(kv.read(KEY)))
   val look: StateFlow<HomeLook> = state.asStateFlow()
+
+  private val own = MutableStateFlow(HomeLook.decodeLayouts(kv.read(PLACES)))
+  val layouts: StateFlow<Map<String, HomeLayout>> = own.asStateFlow()
+
+  private val taken = MutableStateFlow(HomeLook.decodeLayouts(kv.read(ARRANGED)).entries.groupBy({ it.key.substringBefore(NTH) }, { it.value }))
+
+  /**
+   * The Accueils arranged by hand that another took the place of, the last one at the end ([ASIDE] at most): by the key of the place
+   * that had its own, [ALL] for those of every place.
+   */
+  val arranged: StateFlow<Map<String, List<HomeLayout>>> = taken.asStateFlow()
+
+  /** Before the changes made from [place]: the blocks of every place ([others]) and its own when it had some ([mine]); at [ms], the last change. */
+  private class Before(val place: String, val others: HomeLayout, val mine: HomeLayout?, val ms: Long)
+
+  private var before: Before? =
+    kv.read(BEFORE_PLACE)?.takeIf { it.isNotEmpty() }?.let { place ->
+      val l = HomeLook.decodeLayouts(kv.read(BEFORE))
+      l[OTHERS]?.let { Before(place, it, l[MINE], kv.read(BEFORE_MS)?.toLongOrNull() ?: 0L) }
+    }
 
   fun set(look: HomeLook) {
     state.value = look
     kv.write(KEY, HomeLook.encode(look))
   }
 
+  private fun shownAt(place: String?): HomeLook = state.value.with(own.value[place])
+
+  /** The key of the blocks a change made from [place] goes to: its own when it has some, else those of every place. */
+  fun scope(place: String?): String = place?.takeIf { it in own.value } ?: ALL
+
+  /** Gives [layout] to [place] when it has its own blocks, else to every place. */
+  fun arrange(place: String?, layout: HomeLayout) {
+    if (place != null && place in own.value) return write(own.value + (place to layout))
+    keep(place?.let { begun(it) ?: Before(it, state.value.layout, null, clockMs()) })
+    set(state.value.with(layout))
+  }
+
+  /** Shows a ready made Accueil from [place]; the blocks one had arranged are put aside ([arranged]). */
+  fun start(place: String?, template: HomeTemplate) {
+    aside(scope(place), shownAt(place))
+    arrange(place, template.layout)
+  }
+
+  /** The blocks [takeBack] gives [place]: the last put aside that it does not show; null without any. */
+  fun back(place: String?): HomeLayout? = shownAt(place).layout.let { shown -> taken.value[scope(place)]?.lastOrNull { !it.sameAs(shown) } }
+
+  /** Back to the blocks put aside; those shown go aside in their turn when they were arranged, behind the others: none is lost on the way. */
+  fun takeBack(place: String?) {
+    val layout = back(place) ?: return
+    aside(scope(place), shownAt(place), last = false, but = layout)
+    arrange(place, layout)
+  }
+
+  /** [place] goes back to the blocks of every place; its own are kept aside, and for a while should it take them again ([keepOnlyAt]). */
+  fun share(place: String) {
+    val mine = own.value[place] ?: return
+    aside(place, shownAt(place))
+    keep(Before(place, state.value.layout, mine, clockMs()))
+    write(own.value - place)
+  }
+
+  /**
+   * Keeps the blocks shown at [place] for it alone. What was changed from it just before was changed for every place: the others
+   * find back what they had, and those blocks go aside for them, should they be meant for every place after all. Nothing changed since
+   * it gave up its own ([share]): it finds them back.
+   */
+  fun keepOnlyAt(place: String) {
+    val b = begun(place)
+    val shown = shownAt(place).layout
+    write(own.value + (place to if (b?.mine != null && shown == b.others) b.mine else shown))
+    if (b == null) return
+    if (!state.value.layout.sameAs(b.others)) aside(ALL, state.value)
+    set(state.value.with(b.others))
+    keep(null)
+  }
+
+  /**
+   * Forgets the blocks of the places that are no longer [followed] (their key says where they are). Asked at the start of the app and not
+   * as a place goes: « Annuler » finds them back. The place « Ici » keeps its own while it is off.
+   */
+  fun keepOnly(followed: Collection<String>) {
+    val known = followed + FollowedPlace.HERE_KEY + ALL
+    if (!known.containsAll(own.value.keys)) write(own.value.filterKeys { it in known })
+    if (!known.containsAll(taken.value.keys)) aside(taken.value.filterKeys { it in known })
+    if (before?.let { it.place !in known } == true) keep(null)
+  }
+
+  /** What was there before the changes made from [place], while they are recent ([SPELL_MS]): older, they were meant for every place. */
+  private fun begun(place: String): Before? = before?.takeIf { it.place == place && clockMs() - it.ms in 0 until SPELL_MS }?.let { Before(it.place, it.others, it.mine, clockMs()) }
+
+  private fun keep(b: Before?) {
+    before = b
+    kv.write(BEFORE_PLACE, b?.place.orEmpty())
+    kv.write(BEFORE, HomeLook.encodeLayouts(listOfNotNull(b?.let { OTHERS to it.others }, b?.mine?.let { MINE to it }).toMap()))
+    kv.write(BEFORE_MS, "${b?.ms ?: 0L}")
+  }
+
+  /** Puts what [look] shows aside for [scope], once, unless it is a ready made Accueil: at the end ([last]) or behind the others, and without [but]. */
+  private fun aside(scope: String, look: HomeLook, last: Boolean = true, but: HomeLayout? = null) {
+    val mine = listOfNotNull(look.layout.takeIf { HomeTemplate.of(look) == null })
+    val rest = taken.value[scope].orEmpty().filterNot { l -> mine.any(l::sameAs) || but?.sameAs(l) == true }
+    aside(taken.value + (scope to (if (last) rest + mine else mine + rest).takeLast(ASIDE)))
+  }
+
+  private fun aside(layouts: Map<String, List<HomeLayout>>) {
+    taken.value = layouts.filterValues { it.isNotEmpty() }
+    kv.write(ARRANGED, HomeLook.encodeLayouts(taken.value.flatMap { (scope, l) -> l.mapIndexed { i, x -> "$scope$NTH$i" to x } }.toMap()))
+  }
+
+  /** Follows places whose point changed ([keys]: the key of before to the one of now), two of which may have swapped theirs. */
+  fun moved(keys: Map<String, String>) {
+    fun now(place: String) = keys[place] ?: place
+    // One that came to the point of a place gone brings its own.
+    fun <T> follow(m: Map<String, T>) = m.filterKeys { it !in keys && it !in keys.values } + m.filterKeys(keys::containsKey).mapKeys { now(it.key) }
+    val touched = keys.keys + keys.values
+    if (own.value.keys.any { it in touched }) write(follow(own.value))
+    if (taken.value.keys.any { it in touched }) aside(follow(taken.value))
+    before?.takeIf { it.place in keys }?.let { keep(Before(now(it.place), it.others, it.mine, it.ms)) }
+  }
+
+  private fun write(layouts: Map<String, HomeLayout>) {
+    own.value = layouts
+    kv.write(PLACES, HomeLook.encodeLayouts(layouts))
+  }
+
   companion object {
     private const val KEY = "home_look"
+    private const val PLACES = "home_look_places"
+    private const val ARRANGED = "home_look_arranged"
+    private const val BEFORE = "home_look_before"
+    private const val BEFORE_PLACE = "home_look_before_place"
+    private const val BEFORE_MS = "home_look_before_ms"
+    private const val OTHERS = "others"
+    private const val MINE = "mine"
+
+    /** Between the key of a place and the rank of a layout put aside there. */
+    private const val NTH = "#"
+
+    /** How many Accueils arranged by hand are kept aside at a place. */
+    const val ASIDE = 5
+
+    /** The [scope] of the blocks of every place. */
+    const val ALL = "all"
+
+    /** How long after the last change the switch « only for this place » still takes it back from the others. */
+    const val SPELL_MS = 30 * 60_000L
 
     @Volatile private var shared: HomeLookStore? = null
 

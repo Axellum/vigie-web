@@ -389,57 +389,66 @@ test('in Montreal the card shows the radar of North America, credited to ECCC wi
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
-test('Play goes through the images computed between the measured ones, skips one that is missing, says so, and a pause is back on a measure', async ({
-	page,
-	isMobile
-}) => {
-	// Three steps of computed images, each waiting for its tiles: 25 s on a green run of the CI, 30 s and more on a slower machine.
-	test.slow();
-	const errors = collectErrors(page);
-	const zooms = new Set<number>();
-	page.on('request', (r) => {
-		const asked = /\/computed\/\d+\/\d+\/\d+\/(\d+)\//.exec(r.url());
-		if (asked) zooms.add(Number(asked[1]));
+test.describe('the computed images, on a screen light to draw', () => {
+	// Without a graphics card, the screen of a phone (2.6 pixels a point) is drawn twice a second: too slow for the computed images to be
+	// there in time in the first loop, which rightly goes from measure to measure for 25 s, and this test then depended on the speed of
+	// the machine. At one pixel a point they are there in the first loop: the third gap is played after 5 to 10 s on the same machine.
+	test.use({ deviceScaleFactor: 1 });
+
+	test('Play goes through the images computed between the measured ones, skips one that is missing, says so, and a pause is back on a measure', async ({
+		page,
+		isMobile
+	}) => {
+		test.slow();
+		const errors = collectErrors(page);
+		const zooms = new Set<number>();
+		page.on('request', (r) => {
+			const asked = /\/computed\/\d+\/\d+\/\d+\/(\d+)\//.exec(r.url());
+			if (asked) zooms.add(Number(asked[1]));
+		});
+		await openPlace(page, 45.5, -73.57);
+		await expect(card(page)).toBeVisible({ timeout: 15_000 });
+		// On a phone the panel of the place opens over the card.
+		if (isMobile)
+			await page.getByRole('button', { name: 'Afficher ou masquer le panneau contextuel' }).click();
+		await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+		await expect(page.getByTestId('radar-computed')).toHaveCount(0);
+		// Every image shown is written down as it passes: a computed one stays a tenth of a second.
+		await page.evaluate(() => {
+			const el = document.querySelector('[data-testid="radar-card"]')!;
+			const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+			const times = ((window as unknown as { times: Set<string> }).times = new Set<string>());
+			new MutationObserver(() => {
+				const kind = el.getAttribute('data-kind')!;
+				if (seen.at(-1) !== kind) seen.push(kind);
+				const time = /\d+\sh(\s\d\d)?/.exec(el.querySelector('h2')!.textContent!);
+				if (time) times.add(time[0].replace(/\s/g, ' '));
+			}).observe(el, { attributes: true, subtree: true, childList: true, characterData: true });
+		});
+		await card(page).getByRole('button', { name: 'Lecture' }).click();
+		await expect(page.getByTestId('radar-computed')).toBeVisible();
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() => (window as unknown as { seen: string[] }).seen.filter((k) => k === 'computed').length
+					),
+				{ timeout: 30_000 }
+			)
+			.toBeGreaterThan(2);
+		await card(page).getByRole('button', { name: 'Pause' }).click();
+		await expect(card(page)).toHaveAttribute('data-kind', 'observed');
+		await expect(page.getByTestId('radar-computed')).toHaveCount(0);
+		// The third image after each measured one is missing (e2e/mock-api.mjs): never shown, as an empty sky would be taken for a dry one.
+		const times = await page.evaluate(() => [...(window as unknown as { times: Set<string> }).times]);
+		expect(times.filter((t) => kept.some((e) => paris(e + 60) === t || paris(e + 120) === t))).not.toEqual(
+			[]
+		);
+		expect(times.filter((t) => kept.some((e) => paris(e + 180) === t))).toEqual([]);
+		expect(errors.filter((e) => !/WebGL|webgl/.test(e) && !/ 410 .*\/computed\//.test(e))).toEqual([]);
+		// The map is closer than the finest computed tiles, which it enlarges (it tries the wider ones too where one is missing).
+		expect(Math.max(...zooms)).toBe(7);
 	});
-	await openPlace(page, 45.5, -73.57);
-	await expect(card(page)).toBeVisible({ timeout: 15_000 });
-	// On a phone the panel of the place opens over the card.
-	if (isMobile) await page.getByRole('button', { name: 'Afficher ou masquer le panneau contextuel' }).click();
-	await expect(card(page)).toHaveAttribute('data-kind', 'observed');
-	await expect(page.getByTestId('radar-computed')).toHaveCount(0);
-	// Every image shown is written down as it passes: a computed one stays a tenth of a second.
-	await page.evaluate(() => {
-		const el = document.querySelector('[data-testid="radar-card"]')!;
-		const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
-		const times = ((window as unknown as { times: Set<string> }).times = new Set<string>());
-		new MutationObserver(() => {
-			const kind = el.getAttribute('data-kind')!;
-			if (seen.at(-1) !== kind) seen.push(kind);
-			const time = /\d+\sh(\s\d\d)?/.exec(el.querySelector('h2')!.textContent!);
-			if (time) times.add(time[0].replace(/\s/g, ' '));
-		}).observe(el, { attributes: true, subtree: true, childList: true, characterData: true });
-	});
-	await card(page).getByRole('button', { name: 'Lecture' }).click();
-	await expect(page.getByTestId('radar-computed')).toBeVisible();
-	await expect
-		.poll(
-			() =>
-				page.evaluate(
-					() => (window as unknown as { seen: string[] }).seen.filter((k) => k === 'computed').length
-				),
-			{ timeout: 30_000 }
-		)
-		.toBeGreaterThan(2);
-	await card(page).getByRole('button', { name: 'Pause' }).click();
-	await expect(card(page)).toHaveAttribute('data-kind', 'observed');
-	await expect(page.getByTestId('radar-computed')).toHaveCount(0);
-	// The third image after each measured one is missing (e2e/mock-api.mjs): never shown, as an empty sky would be taken for a dry one.
-	const times = await page.evaluate(() => [...(window as unknown as { times: Set<string> }).times]);
-	expect(times.filter((t) => kept.some((e) => paris(e + 60) === t || paris(e + 120) === t))).not.toEqual([]);
-	expect(times.filter((t) => kept.some((e) => paris(e + 180) === t))).toEqual([]);
-	expect(errors.filter((e) => !/WebGL|webgl/.test(e) && !/ 410 .*\/computed\//.test(e))).toEqual([]);
-	// The map is closer than the finest computed tiles, which it enlarges (it tries the wider ones too where one is missing).
-	expect(Math.max(...zooms)).toBe(7);
 });
 
 test.describe('the server refuses the computed images', () => {

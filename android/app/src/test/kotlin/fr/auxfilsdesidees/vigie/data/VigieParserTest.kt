@@ -40,6 +40,52 @@ class VigieParserTest {
   }
 
   @Test
+  fun `point reads a measured fog, and nothing for any other status or without the place or the hour of the measure`() {
+    // Made up for the test: no station measured this fog.
+    fun fog(status: String = "fog", lat: String = "49.322", at: String = "1795353000", age: String = "30") =
+      VigieParser.point("""{"server_utc":1795353506,"measured_fog":{"status":"$status","station_lat":$lat,"station_lon":4.05,"distance_km":9.9,"visibility_m":300,"measured_utc":$at,"max_age_minutes":$age}}""").measuredFog
+    assertEquals(MeasuredFog(49.322, 4.05, 1_795_353_000L, 30), fog())
+    for (status in listOf("no_fog", "precipitation", "no_measure", "unavailable")) assertNull(status, fog(status = status))
+    assertNull(fog(lat = "null"))
+    assertNull(fog(at = "null"))
+    assertNull(fog(age = "null"))
+    assertNull(VigieParser.point("""{"server_utc":10,"measured_fog":null}""").measuredFog)
+    assertNull(VigieParser.point("""{"server_utc":10}""").measuredFog)
+  }
+
+  @Test
+  fun `point reads the low of the night and the high of the day, null without one or the other of their parts`() {
+    fun day(more: String) = VigieParser.point("""{"server_utc":1,"utc_offset_s":3600,"daily":[{"date":"2026-12-08","tmin":1,"tmax":9$more}]}""").days.single()
+    val whole = day(""","night_low":{"temp_c":0.4,"time_utc":1796695200,"whole":true},"day_high":{"temp_c":8.5,"time_utc":1796734800}""")
+    assertEquals(TimedTemperature(0.4, 1_796_695_200, true), whole.nightLow)
+    assertEquals(TimedTemperature(8.5, 1_796_734_800, false), whole.dayHigh)
+    assertEquals(0.4 to 9.0, whole.lowC to whole.highC) // the high is not that of a whole day
+    val partial = day(""","night_low":{"temp_c":0.4},"day_high":null""")
+    assertEquals(null to null, partial.nightLow to partial.dayHigh)
+  }
+
+  @Test
+  fun `an answer that tells no low nor high of a day has those of its own hours`() {
+    // Midnight at Paris on 2026-12-08, then 24 hours: the coldest at 23:00, 5:00 the coldest before noon, 14:00 the warmest.
+    val midnight = 1_796_684_400L
+    val hours = (0 until 24).map { if (it == 23) 0 else if (it == 5) 1 else if (it == 14) 9 else 5 }
+    fun day(from: Int = 0, unknown: Int? = null, more: String = "") =
+      VigieParser.point(
+        """{"server_utc":1,"utc_offset_s":3600,"daily":[{"date":"2026-12-08","tmin":0,"tmax":9.5$more}],
+          "temp_hourly":{"start_utc":${midnight + from * 3600},"interval_minutes":60,"temp_c":${hours.mapIndexed { h, c -> c.takeIf { h != unknown } }.drop(from)}}}"""
+      ).days.single()
+    val whole = day()
+    assertEquals(TimedTemperature(1.0, midnight + 5 * 3600, true) to TimedTemperature(9.0, midnight + 14 * 3600, true), whole.nightLow to whole.dayHigh)
+    assertEquals(1.0 to 9.0, whole.lowC to whole.highC)
+    // Begun, or with an unknown hour: what is known is told, the list keeps the figures of the 24 hours.
+    assertEquals(TimedTemperature(5.0, midnight + 9 * 3600, false), day(from = 9).nightLow)
+    assertEquals(null to 9.5, day(from = 12).let { it.nightLow to it.highC })
+    assertEquals(false to 0.0, day(unknown = 3).let { it.nightLow!!.whole to it.lowC })
+    // Told by the API: as it says.
+    assertNull(day(more = ""","day_high":{"temp_c":8,"time_utc":${midnight + 13 * 3600},"whole":true}""").nightLow)
+  }
+
+  @Test
   fun `overview keeps only the followed spots, in the followed order`() {
     val ids = listOf("plouharnel-la-grande-plage", "missing-spot", "le-pouldu-plage-du-kerou")
     val (spots, stale) = VigieParser.overview(fixture("overview_three_spots.json"), ids)
@@ -86,6 +132,7 @@ class VigieParserTest {
     assertEquals(-1.84, s.tide[1].heightM, 0.0)
     assertTrue(s.vigilanceKnown)
     assertTrue(s.alerts.isEmpty())
+    assertEquals(1795363659L, s.generatedUtc)
   }
 
   @Test
@@ -98,7 +145,7 @@ class VigieParserTest {
         """{"spot": {"id": "x"}, "vigilance": {"status": "ok", "alerts": [{"id": "a", "source": "s", "attribution": "c",
         "level": "ORANGE", "onset_utc": 10, "expires_utc": 20, "ends_utc": null}]}}"""
       )
-    assertEquals(CoastAlert("ORANGE", 10L, 20L), alert.alerts.single())
+    assertEquals(CoastAlert("ORANGE", 10L, 20L, "s"), alert.alerts.single())
   }
 
   @Test
@@ -277,7 +324,7 @@ class VigieParserTest {
     assertEquals(2, repo.searchPlaces("Saint Pierre").first.size)
     assertEquals(
       setOf(
-        "https://site.test/data/places.json?q=Saint+Pierre",
+        "https://site.test/data/places.json?q=Saint+Pierre&first=fr",
         "http://127.0.0.1:8080/v1/ski/areas?q=Saint+Pierre&limit=20",
       ),
       asked.toSet(),
@@ -285,12 +332,22 @@ class VigieParserTest {
   }
 
   @Test
-  fun `the place search puts France first and keeps the site's order otherwise`() = runTest {
-    // The site's answer for « Brest » on 22/11/2026: Belarus first (larger population), then Brittany, then six others.
-    val repo = VigieRepository(baseUrl = "https://example.test") { fixture("places_brest.json") }
-    val hits = repo.searchPlaces("Brest").first
-    assertEquals(listOf("FR", "BY", "CZ", "DE", "SI", "SI", "SK", "HR"), hits.map { it.country })
-    assertEquals("Brittany", hits[0].region)
+  fun `the place search asks the site for France first and keeps its order, a capital before the hamlets of its name`() = runTest {
+    // The site's answers on 27/12/2026. « Londres »: the capital, a town of Argentina, Saint-Martin-de-Londres, then the hamlets.
+    val asked = mutableListOf<String>()
+    val repo =
+      VigieRepository(baseUrl = "https://example.test") { url ->
+        asked += url
+        if ("Londres" in url) fixture("places_londres_first_fr.json") else fixture("places_brest_first_fr.json")
+      }
+    val london = repo.searchPlaces("Londres").first
+    assertEquals(listOf("GB", "AR", "FR", "PY", "FR", "FR", "FR", "FR"), london.map { it.country })
+    assertEquals("Londres", london[0].name)
+    assertEquals(listOf(null, null, null, null, "Puymiclan", "Péguilhan", "Colognac", "Saint-Thois"), london.map { it.commune })
+    // « Brest »: Brittany before Belarus, more populated.
+    val brest = repo.searchPlaces("Brest").first
+    assertEquals(listOf("FR", "BY"), brest.take(2).map { it.country })
+    assertTrue(asked.filter { "/data/places.json" in it }.let { l -> l.size == 2 && l.all { it.endsWith("&first=fr") } })
   }
 
   @Test
@@ -367,6 +424,20 @@ class VigieParserTest {
     assertEquals(61.2, p.days[0].gustMax!!, 0.0)
     assertNull(p.days[1].windDeg)
     assertNull(p.days[1].gustMax)
+  }
+
+  @Test
+  fun `point keeps the rain of a night only when the API calls it heavy`() {
+    val p =
+      VigieParser.point(
+        """
+        {"server_utc": 1795778400, "utc_offset_s": 3600,
+         "daily": [{"date": "2026-11-27", "night_rain": {"rain_mm": 11.2, "peak_mm_h": 3.1, "heavy": true}},
+                   {"date": "2026-11-28", "night_rain": {"rain_mm": 6.0, "peak_mm_h": 1.2, "heavy": false}},
+                   {"date": "2026-11-29"}, {"date": "2026-11-30", "night_rain": null}]}
+        """
+      )
+    assertEquals(listOf(11.2, null, null, null), p.days.map { it.heavyNightMm })
   }
 
   @Test

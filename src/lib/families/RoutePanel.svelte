@@ -364,6 +364,29 @@
 		return tr('route.err.generic');
 	});
 
+	/** What to do before the route shown can be saved. Nothing while it is being computed: its button says so. */
+	const saveHint = $derived.by(() => {
+		if (route.lacksStops) return { id: 'route-save-lacks', text: tr('route.savedLacksStops') };
+		if (route.pathOutdated && route.planStatus !== 'loading') {
+			// Computing would replace an imported trace by another path, or lose it when no route is found.
+			const traced = route.plan?.engine === 'trace';
+			return {
+				id: 'route-save-outdated',
+				text: tr(traced ? 'route.savedOutdatedTrace' : 'route.savedOutdated')
+			};
+		}
+		return null;
+	});
+
+	const saveErrorText = $derived.by(() => {
+		if (!route.saveError) return null;
+		if (route.saveError === 'full') return tr('route.saveErr.full');
+		if (route.saveError === 'invalid') return tr('route.saveErr.invalid');
+		if (route.saveError === 'slow') return tr('route.saveErr.slow');
+		if (route.saveError === 'unauthorized') return tr('route.saveErr.signedOut');
+		return tr('route.saveErr.failed');
+	});
+
 	const DEPARTURE_PRESETS: { minutes: number; label: string }[] = [
 		{ minutes: 15, label: '15 min' },
 		{ minutes: 30, label: '30 min' },
@@ -750,7 +773,7 @@
 			data-testid={route.planError === 'bike_routing_unavailable' ? 'route-bike-error' : 'route-plan-error'}
 		>
 			<p class="error small">{planErrorText}</p>
-			{#if route.planError === 'bike_routing_unavailable'}
+			{#if route.planError === 'bike_routing_unavailable' || (route.planError === 'routing_unavailable' && route.profile === 'bike')}
 				<button type="button" class="btn quiet small-btn" onclick={() => fileInput?.click()}>
 					{tr('route.importTrace')}
 				</button>
@@ -770,13 +793,6 @@
 
 	{#if beyondForecast}
 		<p class="note small" role="status" data-testid="route-beyond-forecast">{tr('route.beyondForecast')}</p>
-	{/if}
-
-	<!-- Mandatory Vigie disclaimer -->
-	{#if route.plan || route.weather}
-		<div class="note small disclaimer" role="note" data-testid="route-disclaimer">
-			{tr('route.disclaimer')}
-		</div>
 	{/if}
 
 	<!-- Elevation profile SVG (hiking / traces with elevation) -->
@@ -1205,7 +1221,7 @@
 							class="wp-input-row"
 							onsubmit={(e) => {
 								e.preventDefault();
-								void route.saveCurrentRoute(saveName || summaryTitle);
+								void route.saveCurrentRoute(saveName.trim() || summaryTitle);
 							}}
 						>
 							<input
@@ -1213,18 +1229,30 @@
 								class="input"
 								maxlength="60"
 								placeholder={tr('route.savedName')}
+								aria-describedby={saveHint?.id}
 								data-testid="route-save-name"
 								bind:value={saveName}
 							/>
 							<button
 								type="submit"
 								class="btn small-btn"
-								disabled={route.saveStatus === 'saving'}
+								disabled={route.saveStatus === 'saving' || route.lacksStops || route.pathOutdated}
 								data-testid="route-save-btn"
 							>
 								{route.saveStatus === 'saving' ? tr('route.savedSaving') : tr('route.savedSave')}
 							</button>
 						</form>
+						{#if saveHint}
+							<p id={saveHint.id} class="muted small" data-testid={saveHint.id}>{saveHint.text}</p>
+						{/if}
+						{#if saveErrorText}
+							<p class="error small" role="alert" data-testid="route-save-error">
+								{saveErrorText}
+								{#if route.saveError === 'unauthorized'}
+									<a href="/login">{tr('route.savedSignInLink')}</a>
+								{/if}
+							</p>
+						{/if}
 					{:else}
 						<p class="muted small">{tr('route.savedCannotSave')}</p>
 					{/if}
@@ -1575,9 +1603,6 @@
 	.confirm-card ul {
 		margin: 0;
 		padding-left: 18px;
-	}
-	.disclaimer {
-		font-weight: 500;
 	}
 	.sub-block {
 		display: flex;

@@ -71,11 +71,30 @@ d'environnement, listées dans [`docs/configuration.fr.md`](docs/configuration.f
 
 ## Licence, données et crédits
 
-Le code est sous [licence MIT](LICENSE). Les données, non : elles appartiennent à chaque fournisseur et restent sous les
+Le code écrit pour le site et l'appli Android est un logiciel libre sous
+[licence GNU Affero GPL, version 3 ou suivante](LICENSE) (texte en anglais), avec une
+[permission pour les bibliothèques de Google](android/ADDITIONAL-PERMISSION.md) dans l'appli. La copie de la
+carte Home Assistant dans `static/ha-card/` reste sous [licence MIT](LICENSES/MIT.txt), comme dans
+[vigie-api](https://github.com/Axellum/vigie-api). Ce que d'autres ont fait garde sa licence : les bibliothèques, les polices,
+les [fonds de carte embarqués dans l'appli](android/app/src/main/assets/map/README.md) et le lanceur Gradle. En bref
+(c'est le texte de la licence qui compte) :
+
+- utilisez-le, modifiez-le et faites-le tourner pour vous comme vous voulez ;
+- si vous le transmettez, ou si vous ouvrez à d'autres, par le réseau, une version que vous avez modifiée, proposez-leur son
+  code source sous la même licence ;
+- ce qui a été publié sous licence MIT avant ce changement le reste ;
+- la licence ne donne pas le droit de prendre le nom Vigie ou son logo comme marque : merci de donner un autre nom à une
+  version modifiée.
+
+Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
+
+Les données n'en font pas partie : elles appartiennent à chaque fournisseur et restent sous les
 conditions de celui-ci, que l'API Vigie liste dans son `SOURCES.md`. Chaque page montre le crédit des sources qu'elle
 affiche. Le fond de carte est © OpenMapTiles et © les contributeurs d'OpenStreetMap, servi par OpenFreeMap ; le relief,
 la photo aérienne et les détails de la BD TOPO de la France sont ceux de l'IGN (Géoplateforme, Licence Ouverte 2.0). Les
 lieux de la recherche par nom viennent de [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places.tsv.gz`) et, pour
 les localités et les stations de France, du service de complétion de l'IGN (Licence Ouverte 2.0, interrogé par le
 serveur) ; les frontières viennent de Natural Earth (domaine public), sauf les frontières terrestres de la France et de la
-Guyane : les départements ADMIN EXPRESS COG CARTO de l'IGN (Licence Ouverte 2.0, `scripts/build-countries.mjs`).
+Guyane : les départements ADMIN EXPRESS COG CARTO de l'IGN (Licence Ouverte 2.0, `scripts/build-countries.mjs`). Les
+montagnes dessinées sur les pages de quelques domaines skiables viennent de l'IGN et, pour leurs pistes, d'OpenStreetMap
+(ODbL) : `src/lib/scene/data/NOTICE.md` ; les plages dessinées, de l'IGN et de SRTM : `src/lib/scene/coasts/NOTICE.md`.

@@ -1,7 +1,7 @@
 // The words of the television screen, in French and English (its own table, as the surf page has: the screen is a page of its own
 // and its words are short, written to be read from a few metres). A value of the API is never turned into a word here: this is only
 // the labels.
-import type { Lang } from '../i18n';
+import { agreed, type Lang, inLang } from '../i18n';
 
 const TEXT = {
 	fr: {
@@ -48,6 +48,7 @@ const TEXT = {
 		cannotJudge: 'ne peut pas être jugé ici',
 		noVerdict: 'pas de verdict',
 		noData: 'pas de donnée',
+		calm: 'mer ouverte non confirmée ici',
 		'card.official': 'Vigilances',
 		'card.hazards': 'Dangers',
 		'card.weather': 'Météo',
@@ -117,7 +118,6 @@ const TEXT = {
 		vigilanceIn: 'vigilance côtière en cours',
 		vigilanceUnknown: 'vigilances côtières non lues',
 		free: 'gratuit, code et données ouverts',
-		disclaimer: 'Ne remplace pas les avis officiels (Météo-France, CROSS, capitainerie).',
 		credits: 'Sources',
 		offline: 'hors ligne, dernière mise à jour {time}',
 		staleData: 'données de {time}',
@@ -178,6 +178,7 @@ const TEXT = {
 		cannotJudge: 'cannot be judged here',
 		noVerdict: 'no verdict',
 		noData: 'no data',
+		calm: 'not known as open sea',
 		'card.official': 'Warnings',
 		'card.hazards': 'Hazards',
 		'card.weather': 'Weather',
@@ -247,7 +248,6 @@ const TEXT = {
 		vigilanceIn: 'coastal warning in force',
 		vigilanceUnknown: 'coastal warnings not read',
 		free: 'free, open code and data',
-		disclaimer: 'Does not replace official warnings (Météo-France, CROSS, harbour office).',
 		credits: 'Sources',
 		offline: 'offline, last update {time}',
 		staleData: 'data of {time}',
@@ -271,7 +271,11 @@ export type TvKey = keyof (typeof TEXT)['fr'];
 export const TV_TEXT = TEXT;
 
 export function tvText(lang: Lang, key: TvKey, vars: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text = agreed(
+		lang,
+		inLang(lang, TEXT)[key] ?? TEXT.fr[key],
+		typeof vars.n === 'number' ? vars.n : null
+	);
 	for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
 	return text;
 }

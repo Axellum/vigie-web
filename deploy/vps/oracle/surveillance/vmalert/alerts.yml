@@ -23,13 +23,14 @@ groups:
           description: 'Meteo-France API shared 60s request quota is at {{ $value | humanizePercentage }}.'
 
       - alert: VigieWebBudgetHigh
-        expr: vigie_web_budget_fill_percent > 75
+        # The last quarter of a share is given out by address (docs/configuration.md): a share can stay at 75 % exactly.
+        expr: vigie_web_budget_fill_percent >= 75
         for: 5m
         labels:
           severity: warning
           service: vigie-web
         annotations:
-          summary: 'vigie-web 24h budget > 75% ({{ $labels.budget }})'
+          summary: 'vigie-web 24h budget at 75% or more ({{ $labels.budget }})'
           description: 'Daily budget {{ $labels.budget }} is {{ printf "%.1f" $value }}% full.'
 
       - alert: BrevoMailBudgetHigh

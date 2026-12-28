@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { IGN_PLACES_ATTRIBUTION } from '#lib/ignPlaces.js';
+import { IGN_PLACES_ATTRIBUTION, inOrder } from '#lib/ignPlaces.js';
 import { snapToGrid } from '#lib/near.js';
 import { PLACES_ATTRIBUTION, type PlaceMatch } from '#lib/places.js';
 import { findIgnPlaces } from '#lib/server/ignPlaces.js';
@@ -42,7 +42,7 @@ export const GET: RequestHandler = async ({ url }) => {
 			const ign = await findIgnPlaces(query, places);
 			fromIgn = ign.places.length > 0;
 			ignFailed = ign.failed;
-			places = [...places, ...ign.places];
+			places = inOrder(query, places, ign.places);
 		}
 	}
 	if (!places) error(503, 'Place search is not available on this instance');

@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -419,16 +420,18 @@ internal fun RouteTopPanel(
           Text(stringResource(R.string.route_pick_hint), color = VigieColors.Accent, fontSize = 12.sp)
         }
 
-        // Add stop / Swap / Departure offset / Calculate
+        // Add stop / Swap / Departure offset / Calculate. In large type the two pills go one above the other: « Calculer » keeps its
+        // whole width, it was written one letter a line.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          if (route.waypoints.size < 7) {
-            SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+          FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (route.waypoints.size < 7) {
+              SmallPill("+ " + stringResource(R.string.route_add_stop), false) { viewModel.addWaypoint() }
+            }
+            SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
+              editingWaypointIdx = null
+              viewModel.swapWaypoints()
+            }
           }
-          SmallPill(stringResource(R.string.route_swap), false, iconRes = R.drawable.ic_swap) {
-            editingWaypointIdx = null
-            viewModel.swapWaypoints()
-          }
-          Spacer(Modifier.weight(1f))
           Box(
             Modifier.clip(RoundedCornerShape(12.dp))
               .background(VigieColors.Accent)
@@ -471,7 +474,8 @@ internal fun RouteTopPanel(
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CircularProgressIndicator(color = VigieColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
         Text(
-          stringResource(if (route.loadingWeather) R.string.route_weather_loading else R.string.route_calculating),
+          // The weather of the path still shown can be read again while another one is computed: the path is what is waited for.
+          stringResource(if (route.loadingWeather && !route.loadingPlan) R.string.route_weather_loading else R.string.route_calculating),
           color = VigieColors.Text2,
           fontSize = 12.sp,
         )
@@ -578,12 +582,22 @@ internal fun RouteBottomSummary(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
       if (plan.canSave) {
-        SmallPill(stringResource(R.string.route_save_action), false) {
+        SmallPill(stringResource(R.string.route_save_action), false, enabled = !route.pathOutdated) {
           // The answer of a try left meanwhile is not said of this one.
           saveError = null
           showSaveDialog = true
         }
       }
+    }
+    // Not while it is calculated again: the panel above says so.
+    if (plan.canSave && route.pathOutdated && !route.loadingPlan) {
+      Text(
+        stringResource(RouteFormat.outdatedRes(plan)),
+        color = VigieColors.Text2,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+      )
     }
 
     // Weather metrics for active slot
@@ -653,8 +667,7 @@ internal fun RouteBottomSummary(
       }
     }
 
-    // Mandatory Vigie calculated-forecast disclaimer (always visible) + collapsible source credits
-    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp, lineHeight = 14.sp)
+    // Collapsible source credits
     val weatherCredit = route.weather?.attribution?.takeIf { it.isNotBlank() } ?: "Météo-France / Open-Meteo"
     Text(
       text = "${stringResource(R.string.route_credits_toggle)} ${if (showCredits) "▾" else "▸"}",
@@ -830,7 +843,6 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
     weather?.warnings?.map { it.inAppLanguage() }?.forEach { w ->
       WarningLine(warningWords(w), w.level, 12.5f)
     }
-    Text(stringResource(R.string.route_disclaimer), color = VigieColors.Text3, fontSize = 11.sp)
   }
 }
 
@@ -1104,13 +1116,22 @@ private fun ProfileChip(
 }
 
 @Composable
-private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, iconOnly: Boolean = false, onClick: () -> Unit) {
+private fun SmallPill(
+  label: String,
+  selected: Boolean,
+  iconRes: Int? = null,
+  iconOnly: Boolean = false,
+  enabled: Boolean = true,
+  onClick: () -> Unit,
+) {
   val shape = RoundedCornerShape(12.dp)
+  // Greyed as the chips of the alerts' sheets.
+  val ink = if (selected) chosenWords else if (enabled) VigieColors.Text2 else VigieColors.Text3.copy(alpha = 0.7f)
   Row(
     Modifier.clip(shape)
       .background(if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.06f))
       .border(1.dp, if (selected) chosenEdge else VigieColors.GlassBorder, shape)
-      .clickable(onClick = onClick)
+      .clickable(enabled = enabled, onClick = onClick)
       .padding(horizontal = 9.dp, vertical = 5.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1119,11 +1140,11 @@ private fun SmallPill(label: String, selected: Boolean, iconRes: Int? = null, ic
       Icon(
         painterResource(iconRes),
         contentDescription = if (iconOnly) label else null,
-        tint = if (selected) chosenWords else VigieColors.Text2,
+        tint = ink,
         modifier = Modifier.size(if (iconOnly) 18.dp else 13.dp),
       )
     }
-    if (!iconOnly) Text(label, color = if (selected) chosenWords else VigieColors.Text2, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    if (!iconOnly) Text(label, color = ink, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
   }
 }
 

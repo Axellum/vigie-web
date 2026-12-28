@@ -11,6 +11,7 @@ import {
 	buoySourceLabel,
 	buoysFromApi,
 	criterionValueText,
+	levelSaid,
 	reasonText,
 	ruleLines,
 	stateText,
@@ -134,7 +135,7 @@ describe('the words of the verdicts', () => {
 
 	it('says a reason as a criterion and a state, and shows nothing for a code it does not know', () => {
 		expect(reasonText('fr', 'swell_height.too_small')).toBe('Hauteur de la houle : trop petite');
-		expect(reasonText('en', 'wind.too_strong')).toBe('Wind : too strong');
+		expect(reasonText('en', 'wind.too_strong')).toBe('Wind: too strong');
 		expect(reasonText('fr', 'vigilance.red')).toBe('Vigilance côtière : rouge');
 		expect(reasonText('fr', 'tsunami.red')).toBeNull();
 		expect(reasonText('fr', null)).toBeNull();
@@ -148,10 +149,18 @@ describe('the words of the verdicts', () => {
 		expect(criterionValueText('fr', c(9.3, 'kn'))).toBe('9 nœuds');
 		expect(criterionValueText('en', c(9.3, 'kn'))).toBe('9 kn');
 		expect(criterionValueText('fr', c(3, 'Beaufort'))).toBe('force 3');
+		expect(criterionValueText('de', c(3, 'Beaufort'))).toBe('Stärke 3');
 		expect(criterionValueText('fr', c(100, 'min'))).toBe('dans 100 min');
 		expect(criterionValueText('fr', c(18, 'deg'))).toBe('18°');
 		expect(criterionValueText('fr', c(84, ''))).toBe('84');
 		expect(criterionValueText('fr', c(null, 'm'))).toBeNull();
+	});
+
+	it('says the level of a warning in the words of the reader, not in the code of the API', () => {
+		expect(levelSaid('fr', 'red')).toBe('rouge');
+		expect(levelSaid('en', 'orange')).toBe('orange');
+		expect(levelSaid('it', 'red')).toBe('rossa');
+		expect(levelSaid('fr', 'something')).toBe('something');
 	});
 
 	it('writes a wind in knots in the unit the visitor chose, and leaves the other units alone', () => {

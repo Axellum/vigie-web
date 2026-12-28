@@ -45,11 +45,10 @@ class TideFieldWordsTest {
   fun back() = LangRes.french()
 
   @Test
-  fun `the page ends with what the grid is computed with, or none, and that it is not for navigation`() {
-    assertEquals("Modèle FES2022 (AVISO), pas pour la navigation.", TideFieldWords.tail("FES2022b", fr.text, fr.textWith))
-    assertEquals("FES2022 (AVISO) model, not for navigation.", TideFieldWords.tail("FES2022b", en.text, en.textWith))
-    assertEquals("Pas pour la navigation.", TideFieldWords.tail(null, fr.text, fr.textWith))
-    assertEquals("Not for navigation.", TideFieldWords.tail(null, en.text, en.textWith))
+  fun `the page ends with what the grid is computed with, or nothing`() {
+    assertEquals("Modèle FES2022 (AVISO).", TideFieldWords.tail("FES2022b", fr.textWith))
+    assertEquals("FES2022 (AVISO) model.", TideFieldWords.tail("FES2022b", en.textWith))
+    assertNull(TideFieldWords.tail(null, fr.textWith))
     // No model written in the words themselves.
     for (map in listOf(strings("values"), strings("values-en"))) for ((name, words) in map) {
       if (name.startsWith("map_tides") || name.startsWith("map_credits_tides")) assertFalse(name, "EOT20" in words || "FES2022" in words)
@@ -116,6 +115,18 @@ class TideFieldWordsTest {
     val other = TideFieldWords.portsCredit(ports.copy(attributions = listOf("NOAA CO-OPS (https://example.org/tides)")), fr.text)
     assertTrue(other.first, "NOAA CO-OPS" in other.first)
     assertEquals("https://example.org/tides", other.second)
+  }
+
+  @Test
+  fun `the credit of the beaches' tides names their sources, in the app's language`() {
+    val said = TidePorts.parse(TidePortsTest.PORTS_JSON).attributions.joinToString(" | ")
+    val (frWords, link) = TideFieldWords.beachesCredit(said, fr.text)
+    assertTrue(frWords, frWords.startsWith("Marée des plages, calculée par Vigie : ") && "FES2022" in frWords && "REFMAR" in frWords)
+    assertEquals("https://refmar.shom.fr", link)
+    LangRes.english()
+    val (enWords, _) = TideFieldWords.beachesCredit(said, en.text)
+    assertTrue(enWords, enWords.startsWith("Tide at the beaches, computed by Vigie: ") && "Licence Ouverte 2.0" in enWords)
+    LangRes.french()
   }
 
   @Test

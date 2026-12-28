@@ -7,7 +7,13 @@ import {
 	type PlannedRouteResponse,
 	type RouteWeatherResponse
 } from './routeFamily.svelte';
-import type { RoutePoint3D, RouteSample } from '../route';
+import {
+	applyHikingTiming,
+	sampleRoute,
+	type RoutePoint3D,
+	type RouteProfile,
+	type RouteSample
+} from '../route';
 import type { TownHour, TownWeather } from '../townWeather';
 
 const T0 = 1_796_032_800;
@@ -299,6 +305,27 @@ describe('RouteFamily actions and safety invariants', () => {
 		expect(rf.plan).toBeNull();
 	});
 
+	it('says an area is not covered only when the server says so, never for a network that fails', async () => {
+		let answer: () => Response = () => Response.json({ error: 'routing_unavailable' }, { status: 422 });
+		const rf = new RouteFamily((async () => answer()) as unknown as typeof fetch);
+		rf.nowUtc = T0;
+		rf.setWaypoint(0, { lat: 50.63, lon: 3.06, label: 'Lille' });
+		rf.setWaypoint(1, { lat: 50.85, lon: 4.35, label: 'Brussels' });
+		await rf.computeRoute();
+		expect(rf.planError).toBe('routing_unavailable');
+
+		answer = () => {
+			throw new TypeError('Failed to fetch');
+		};
+		await rf.computeRoute();
+		expect(rf.planStatus).toBe('error');
+		expect(rf.planError).toBe('upstream');
+
+		answer = () => new Response('<html>', { status: 502 });
+		await rf.computeRoute();
+		expect(rf.planError).toBe('upstream');
+	});
+
 	it('imports local GPX trace and computes weather without calling /api/route/plan', async () => {
 		const weather = makeWeather(0);
 		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
@@ -541,5 +568,368 @@ describe('RouteFamily actions and safety invariants', () => {
 		await rf.setTerrain10m(true);
 		expect(rf.terrain10mStatus).toBe('outside_coverage');
 		expect(wmtsCalls).toBe(beforeOutside);
+	});
+});
+
+describe('RouteFamily, a route that cannot be saved', () => {
+	const from = { lat: 48.85, lon: 2.35, label: 'Start' };
+	const to = { lat: 48.88, lon: 2.46, label: 'End' };
+
+	/** A planned route whose saves get the given answers in turn. */
+	async function planned(...answers: (Response | Error | Promise<Response>)[]): Promise<RouteFamily> {
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url === '/api/route/plan') return Response.json(makePlan());
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const answer = await answers.shift();
+			if (url !== '/me/routes' || !answer) throw new Error(`unexpected request to ${url}`);
+			if (answer instanceof Error) throw answer;
+			return answer;
+		}) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		rf.setWaypoint(0, from);
+		rf.setWaypoint(1, to);
+		await rf.computeRoute();
+		expect(rf.planStatus).toBe('ok');
+		return rf;
+	}
+
+	const full = () => Response.json({ error: 'full' }, { status: 400 });
+	const saved = () => Response.json({ routes: [] }, { status: 201 });
+
+	const cases: [string, () => Response | Error, string][] = [
+		['the number of saved routes is reached', full, 'full'],
+		['the server refuses the route', () => Response.json({ error: 'invalid' }, { status: 400 }), 'invalid'],
+		[
+			'too many requests, in the plain text of the site’s limit',
+			() => new Response('Too many requests', { status: 429 }),
+			'slow'
+		],
+		['too many requests, with its code', () => Response.json({ error: 'slow' }, { status: 429 }), 'slow'],
+		['signed out', () => Response.json({ error: 'unauthorized' }, { status: 401 }), 'unauthorized'],
+		['signed out, without a body', () => new Response(null, { status: 401 }), 'unauthorized'],
+		['a fault of the server', () => new Response('<h1>502</h1>', { status: 502 }), 'save_failed'],
+		['no answer at all', () => new TypeError('Failed to fetch'), 'save_failed']
+	];
+	it.each(cases)('says why: %s', async (_, answer, code) => {
+		const rf = await planned(answer());
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveStatus).toBe('error');
+		expect(rf.saveError).toBe(code);
+	});
+
+	it('forgets it at the next try, before the answer', async () => {
+		let answer!: (res: Response) => void;
+		const rf = await planned(full(), new Promise<Response>((resolve) => (answer = resolve)));
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveError).toBe('full');
+
+		const again = rf.saveCurrentRoute('Home');
+		expect(rf.saveStatus).toBe('saving');
+		expect(rf.saveError).toBeNull();
+		answer(saved());
+		await again;
+		expect(rf.saveStatus).toBe('saved');
+		expect(rf.saveError).toBeNull();
+	});
+
+	const changes: [string, (rf: RouteFamily) => unknown][] = [
+		['a stop is moved', (rf) => rf.setWaypoint(1, { lat: 48.9, lon: 2.5 })],
+		['a stop is added', (rf) => rf.addStop()],
+		['the ends are swapped', (rf) => rf.swapEndpoints()],
+		['the profile changes', (rf) => rf.setProfile('foot')],
+		['the route is planned again', (rf) => rf.computeRoute()]
+	];
+	it.each(changes)('forgets it when %s', async (_, change) => {
+		const rf = await planned(full());
+		await rf.saveCurrentRoute('Home');
+		expect(rf.saveError).toBe('full');
+		await change(rf);
+		expect(rf.saveError).toBeNull();
+	});
+
+	it('forgets that the number is reached once a saved route is deleted, not when the deletion fails', async () => {
+		const rf = await planned(full(), new Response(null, { status: 500 }), Response.json({ routes: [] }));
+		await rf.saveCurrentRoute('Home');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBe('full');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBeNull();
+	});
+
+	it('keeps another reason when a saved route is deleted', async () => {
+		const refused = Response.json({ error: 'invalid' }, { status: 400 });
+		const rf = await planned(refused, Response.json({ routes: [] }));
+		await rf.saveCurrentRoute('Home');
+		await rf.deleteSavedRoute('a');
+		expect(rf.saveError).toBe('invalid');
+	});
+
+	it('keeps it when only the departure or the weather changes', async () => {
+		const rf = await planned(full());
+		await rf.saveCurrentRoute('Home');
+		rf.setDepartureOffset(30);
+		await rf.fetchWeather();
+		expect(rf.saveError).toBe('full');
+	});
+
+	it('says nothing of the route shown when the one that failed was left meanwhile', async () => {
+		let answer!: (res: Response) => void;
+		const rf = await planned(new Promise<Response>((resolve) => (answer = resolve)));
+		const saving = rf.saveCurrentRoute('Home');
+		rf.setWaypoint(1, { lat: 48.9, lon: 2.5 });
+		answer(full());
+		await saving;
+		expect(rf.saveError).toBeNull();
+	});
+});
+
+describe('RouteFamily, a route saved with the path of its own stops', () => {
+	const from = { lat: 48.85, lon: 2.35, label: 'Start' };
+	const to = { lat: 48.88, lon: 2.46, label: 'End' };
+	const elsewhere = { lat: 48.9, lon: 2.5, label: 'Elsewhere' };
+	type Asked = { waypoints: { lat: number; lon: number }[]; profile: RouteProfile };
+
+	/** A planned route. Each plan asked is a straight line between its stops, given at once or when `hold` lets it go. */
+	async function planned() {
+		const saves: (Asked & { geomCoords: [number, number][] })[] = [];
+		const hold: { until: Promise<void> | null } = { until: null };
+		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const asked = JSON.parse(String(init?.body));
+			if (url === '/me/routes') {
+				saves.push(asked);
+				return Response.json({ routes: [] }, { status: 201 });
+			}
+			if (url !== '/api/route/plan') throw new Error(`unexpected request to ${url}`);
+			await hold.until;
+			const { waypoints, profile } = asked as Asked;
+			const points = waypoints.map((w, i) => ({
+				lat: w.lat,
+				lon: w.lon,
+				eleM: 35,
+				distM: i * 5000,
+				offsetS: i * 600
+			}));
+			return Response.json({ ...makePlan(), points, profile });
+		}) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		rf.setWaypoint(0, from);
+		rf.setWaypoint(1, to);
+		await rf.computeRoute();
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.pathOutdated).toBe(false);
+		return { rf, saves, hold };
+	}
+
+	const changes: [string, (rf: RouteFamily) => void][] = [
+		['a stop is moved', (rf) => rf.setWaypoint(1, elsewhere)],
+		[
+			'a stop is added',
+			(rf) => {
+				rf.addStop();
+				rf.setWaypoint(1, elsewhere);
+			}
+		],
+		[
+			'the profile changes while a stop is empty, which keeps it from being computed again',
+			(rf) => {
+				rf.addStop();
+				rf.setProfile('foot');
+				rf.removeStop(1);
+			}
+		]
+	];
+	it.each(changes)('is not saved once %s, then is with its new path', async (_, change) => {
+		const { rf, saves } = await planned();
+		change(rf);
+		expect(rf.pathOutdated).toBe(true);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toEqual([]);
+
+		await rf.computeRoute();
+		expect(rf.pathOutdated).toBe(false);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toHaveLength(1);
+		expect(saves[0].profile).toBe(rf.profile);
+		const stops = saves[0].waypoints.map((w) => [w.lon, w.lat]);
+		expect(stops).toEqual(rf.validWaypoints.map((w) => [w.lon, w.lat]));
+		expect(saves[0].geomCoords[0]).toEqual(stops[0]);
+		expect(saves[0].geomCoords.at(-1)).toEqual(stops.at(-1));
+	});
+
+	it('is still saved with an empty stop added, or a stop that only changes its name', async () => {
+		const { rf, saves } = await planned();
+		rf.setWaypoint(1, { ...to, label: 'Work' });
+		rf.addStop();
+		expect(rf.pathOutdated).toBe(false);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toHaveLength(1);
+	});
+
+	it('is not saved with the path that comes for stops changed meanwhile', async () => {
+		const { rf, saves, hold } = await planned();
+		let release!: () => void;
+		hold.until = new Promise((resolve) => (release = resolve));
+		const computing = rf.computeRoute();
+		rf.setWaypoint(1, elsewhere);
+		release();
+		await computing;
+		expect(rf.planStatus).toBe('ok');
+		expect(rf.pathOutdated).toBe(true);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toEqual([]);
+	});
+
+	it('keeps the times of its own profile when the pace of a walk not computed yet is chosen', async () => {
+		const { rf, saves } = await planned();
+		const { nominalDurationS, samples } = makePlan();
+		rf.addStop();
+		rf.setProfile('foot');
+		rf.setPace('slow');
+		rf.setIncludeBreaks(true);
+		rf.setProfile('car');
+		expect(rf.pathOutdated).toBe(false);
+		await rf.saveCurrentRoute('Home');
+		expect(saves).toMatchObject([{ profile: 'car', nominalDurationS, samples }]);
+	});
+
+	it('is up to date when a saved route is loaded, until a stop changes', async () => {
+		const { rf } = await planned();
+		const { points, samples } = makePlan();
+		rf.loadSavedRoute({
+			id: 'a',
+			name: 'Home',
+			profile: 'foot',
+			waypoints: [from, elsewhere],
+			distanceM: 7500,
+			nominalDurationS: 900,
+			samples,
+			geomCoords: points.map((p) => [p.lon, p.lat]),
+			isPrivate: true,
+			schedules: [],
+			createdAt: T0,
+			updatedAt: T0
+		});
+		expect(rf.pathOutdated).toBe(false);
+		rf.setWaypoint(1, to);
+		expect(rf.pathOutdated).toBe(true);
+	});
+});
+
+describe('RouteFamily, a walk timed as it is chosen', () => {
+	const trail = [
+		{ lat: 45.98, lon: 6.89, eleM: 1460 },
+		{ lat: 46.01, lon: 6.92, eleM: 2350 },
+		{ lat: 46.05, lon: 6.98, eleM: 1875 }
+	];
+	const gpx = `<?xml version="1.0"?><gpx><trk><trkseg>${trail
+		.map((p) => `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.eleM}</ele></trkpt>`)
+		.join('')}</trkseg></trk></gpx>`;
+	const file = { name: 'trail.gpx', size: gpx.length, text: async () => gpx };
+
+	/** A form ready to compute the trail, on a server that times a walk at the pace asked and knows nothing of breaks. */
+	function walk(chosen: Partial<Pick<RouteFamily, 'pace' | 'hiking' | 'includeBreaks' | 'profile'>> = {}) {
+		const saves: { nominalDurationS: number; samples: RouteSample[] }[] = [];
+		const hold: { until: Promise<void> | null } = { until: null };
+		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url === '/api/route/weather') return Response.json(makeWeather(0));
+			const asked = JSON.parse(String(init?.body));
+			if (url === '/me/routes') {
+				saves.push(asked);
+				return Response.json({ routes: [] }, { status: 201 });
+			}
+			if (url !== '/api/route/plan') throw new Error(`unexpected request to ${url}`);
+			await hold.until;
+			const { points, totalDurationS } = applyHikingTiming(trail, asked.pace);
+			const samples = sampleRoute(points, totalDurationS, 'foot');
+			return Response.json({
+				...makePlan(),
+				profile: asked.profile,
+				points,
+				samples,
+				nominalDurationS: totalDurationS
+			});
+		}) as unknown as typeof fetch;
+		const rf = new RouteFamily(fetcher);
+		Object.assign(rf, { profile: 'foot', ...chosen });
+		rf.setWaypoint(0, { ...trail[0], label: 'Start' });
+		rf.setWaypoint(1, { ...trail[2], label: 'End' });
+		return { rf, saves, hold };
+	}
+
+	/** The times of the plan shown: how long, and when each point and each sample is reached. */
+	const times = (rf: RouteFamily) => ({
+		total: rf.plan!.nominalDurationS,
+		points: rf.plan!.points.map((p) => p.offsetS),
+		samples: rf.plan!.samples.map((s) => s.offsetS)
+	});
+
+	/** The same walk computed first, its options then chosen one by one. */
+	async function chosenAfter(choose: (rf: RouteFamily) => void, hiking = false) {
+		const { rf } = walk({ hiking });
+		await rf.computeRoute();
+		const before = times(rf);
+		choose(rf);
+		expect(times(rf)).not.toEqual(before);
+		return times(rf);
+	}
+
+	it('takes the pace chosen while it is being computed, in what is shown and saved', async () => {
+		const { rf, saves, hold } = walk();
+		let release!: () => void;
+		hold.until = new Promise((resolve) => (release = resolve));
+		const computing = rf.computeRoute();
+		rf.setPace('slow');
+		release();
+		await computing;
+		const slow = await chosenAfter((other) => other.setPace('slow'));
+		expect(times(rf)).toEqual(slow);
+
+		await rf.saveCurrentRoute('Trail');
+		expect(saves).toHaveLength(1);
+		expect(saves[0].nominalDurationS).toBe(slow.total);
+		expect(saves[0].samples.map((s) => s.offsetS)).toEqual(slow.samples);
+	});
+
+	const options: [string, (rf: RouteFamily) => void][] = [
+		['its breaks', (rf) => rf.setIncludeBreaks(true)],
+		['the brisk pace of the hiking mode', (rf) => rf.setPace('fast')]
+	];
+	describe.each(options)('keeps %s', (_, choose) => {
+		it('when it is computed again', async () => {
+			const { rf } = walk({ hiking: true });
+			await rf.computeRoute();
+			choose(rf);
+			const chosen = times(rf);
+			await rf.computeRoute();
+			expect(times(rf)).toEqual(chosen);
+		});
+
+		it('in a trace imported on foot, or put on foot', async () => {
+			const chosen = await chosenAfter(choose, true);
+			for (const profile of ['foot', 'car'] as const) {
+				const { rf } = walk({ hiking: true, profile });
+				choose(rf);
+				await rf.importTraceFile(file);
+				rf.setProfile('foot');
+				expect(times(rf)).toEqual(chosen);
+			}
+		});
+	});
+
+	it('leaves the times of a car route as the server gives them, even put on foot before they come', async () => {
+		const { rf } = walk({ profile: 'car', pace: 'slow', hiking: true, includeBreaks: true });
+		const given = applyHikingTiming(trail, 'slow').totalDurationS;
+		await rf.computeRoute();
+		expect(times(rf).total).toBe(given);
+
+		const computing = rf.computeRoute();
+		rf.setProfile('foot');
+		await computing;
+		expect(rf.plan!.profile).toBe('car');
+		expect(times(rf).total).toBe(given);
 	});
 });

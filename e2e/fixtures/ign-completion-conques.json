@@ -1,0 +1,326 @@
+{
+	"status": "OK",
+	"results": [
+		{
+			"x": 2.397417,
+			"y": 44.598593,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques",
+			"classification": 7
+		},
+		{
+			"x": 2.385931,
+			"y": 43.281618,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques-sur-Orbiel"
+			],
+			"zipcode": "11600",
+			"zipcodes": [
+				"11600"
+			],
+			"metropole": true,
+			"poiType": [
+				"administratif",
+				"commune"
+			],
+			"kind": "administratif",
+			"fulltext": "Conques-sur-Orbiel, 11600",
+			"classification": 3
+		},
+		{
+			"x": 2.384452,
+			"y": 44.586489,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques-en-Rouergue"
+			],
+			"zipcode": "12320",
+			"zipcodes": [
+				"12320"
+			],
+			"metropole": true,
+			"poiType": [
+				"administratif",
+				"commune"
+			],
+			"kind": "administratif",
+			"fulltext": "Conques-en-Rouergue, 12320",
+			"classification": 3
+		},
+		{
+			"x": 2.168586,
+			"y": 43.242217,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Alzonne",
+			"zipcode": "11170",
+			"zipcodes": [
+				"11170"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 11170 Alzonne",
+			"classification": 7
+		},
+		{
+			"x": 1.626289,
+			"y": 43.790444,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Buzet-sur-Tarn",
+			"zipcode": "31660",
+			"zipcodes": [
+				"31660"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 31660 Buzet-sur-Tarn",
+			"classification": 7
+		},
+		{
+			"x": -0.287658,
+			"y": 43.888962,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Villeneuve-de-Marsan",
+			"zipcode": "40190",
+			"zipcodes": [
+				"40190"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 40190 Villeneuve-de-Marsan",
+			"classification": 7
+		},
+		{
+			"x": 2.629031,
+			"y": 47.236775,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques Bas"
+			],
+			"city": "Humbligny",
+			"zipcode": "18250",
+			"zipcodes": [
+				"18250"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques Bas",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques Bas, 18250 Humbligny",
+			"classification": 7
+		},
+		{
+			"x": 1.813827,
+			"y": 44.956812,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Astaillac",
+			"zipcode": "19120",
+			"zipcodes": [
+				"19120"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 19120 Astaillac",
+			"classification": 7
+		},
+		{
+			"x": -1.00554,
+			"y": 43.674981,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Saugnac-et-Cambran",
+			"zipcode": "40180",
+			"zipcodes": [
+				"40180"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 40180 Saugnac-et-Cambran",
+			"classification": 7
+		},
+		{
+			"x": 0.205484,
+			"y": 43.144812,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Poumarous",
+			"zipcode": "65190",
+			"zipcodes": [
+				"65190"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 65190 Poumarous",
+			"classification": 7
+		},
+		{
+			"x": 1.906729,
+			"y": 44.300108,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Vailhourles",
+			"zipcode": "12200",
+			"zipcodes": [
+				"12200"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 12200 Vailhourles",
+			"classification": 7
+		},
+		{
+			"x": -0.871434,
+			"y": 43.78166,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Saint-Jean-de-Lier",
+			"zipcode": "40380",
+			"zipcodes": [
+				"40380"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit habité",
+				"zone d'habitation"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit habité",
+			"fulltext": "Conques, 40380 Saint-Jean-de-Lier",
+			"classification": 7
+		},
+		{
+			"x": 4.359888,
+			"y": 43.708914,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Générac",
+			"zipcode": "30510",
+			"zipcodes": [
+				"30510"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit non habité",
+				"élément topographique ou forestier"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit non habité",
+			"fulltext": "Conques, 30510 Générac",
+			"classification": 7
+		},
+		{
+			"x": 2.115329,
+			"y": 45.041917,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Rouffiac",
+			"zipcode": "15150",
+			"zipcodes": [
+				"15150"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit non habité",
+				"élément topographique ou forestier"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit non habité",
+			"fulltext": "Conques, 15150 Rouffiac",
+			"classification": 7
+		},
+		{
+			"x": -0.83823,
+			"y": 43.394469,
+			"country": "PositionOfInterest",
+			"names": [
+				"Conques"
+			],
+			"city": "Laàs",
+			"zipcode": "64390",
+			"zipcodes": [
+				"64390"
+			],
+			"metropole": true,
+			"poiType": [
+				"lieu-dit non habité",
+				"élément topographique ou forestier"
+			],
+			"street": "Conques",
+			"kind": "lieu-dit non habité",
+			"fulltext": "Conques, 64390 Laàs",
+			"classification": 7
+		}
+	]
+}

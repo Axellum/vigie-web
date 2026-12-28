@@ -6,7 +6,7 @@
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
 import type { GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
-import { t as text, type Lang } from '#lib/i18n.js';
+import { t as text, type Lang, inLang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
 import { rainStrength } from '#lib/rainBounds.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
@@ -309,23 +309,25 @@ export function buildNotificationText(params: {
 		short.push(text(lang, `routeAlert.warning.${top.level}`));
 	}
 	if (hailHit) {
-		hazards.push(lang === 'fr' ? 'grêle possible' : 'possible hail');
+		hazards.push(inLang(lang, { fr: 'grêle possible', en: 'possible hail' }));
 		short.push(text(lang, 'routeAlert.hail'));
 	}
 	if (rainHit && maxRainMmH !== null) {
 		short.push(text(lang, `routeAlert.rain.${rainStrength(maxRainMmH)}`));
 		hazards.push(
-			lang === 'fr'
-				? `pluie jusqu'à ${number(lang, maxRainMmH, 1)} mm/h`
-				: `rain up to ${number(lang, maxRainMmH, 1)} mm/h`
+			inLang(lang, { fr: "pluie jusqu'à {mm} mm/h", en: 'rain up to {mm} mm/h' }).replace(
+				'{mm}',
+				number(lang, maxRainMmH, 1)
+			)
 		);
 	}
 	if (gustHit && maxGustKmh !== null) {
 		short.push(text(lang, 'routeAlert.gusts', { kmh: Math.round(maxGustKmh) }));
 		hazards.push(
-			lang === 'fr'
-				? `rafales jusqu'à ${Math.round(maxGustKmh)} km/h`
-				: `gusts up to ${Math.round(maxGustKmh)} km/h`
+			inLang(lang, { fr: "rafales jusqu'à {kmh} km/h", en: 'gusts up to {kmh} km/h' }).replace(
+				'{kmh}',
+				String(Math.round(maxGustKmh))
+			)
 		);
 	}
 

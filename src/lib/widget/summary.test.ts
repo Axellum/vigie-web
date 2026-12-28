@@ -54,6 +54,11 @@ describe('the summary for the desktop app', () => {
 			at: 1000
 		});
 		expect(widgetSummary({ ...base, vigilance, weatherLoading: true }).ready).toBe(false);
+		// Warnings of the country without an area: the app would show an empty line, or take them for an all-clear.
+		expect(
+			widgetSummary({ ...base, vigilance: { ...vigilance, state: 'unplaced' }, weatherLoading: false })
+				.vigilance?.state
+		).toBe('failed');
 		expect(
 			widgetSummary({ ...base, vigilance: { ...vigilance, state: 'loading' }, weatherLoading: false }).ready
 		).toBe(false);

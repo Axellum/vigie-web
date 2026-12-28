@@ -1,12 +1,17 @@
 <script lang="ts">
-	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages.
+	// The floating dock of the bottom of the pages: the views of the site (src/lib/siteNav.ts) and a menu with its other pages
+	// and the style of the home page.
 	import { page } from '$app/state';
+	import HomeStyleChoice from './HomeStyleChoice.svelte';
 	import { currentAddress } from '#lib/address.js';
-	import { translator, type Lang } from '#lib/i18n.js';
+	import { LANG_NAMES, translator, type Lang } from '#lib/i18n.js';
+	import TranslationNote from '#lib/components/TranslationNote.svelte';
+	import { langHref } from '#lib/langHref.js';
 	import { parsePlace } from '#lib/near.js';
 	import { KEEPS_PLACE, MENU, menuCurrent, viewOf, VIEWS, type View, type ViewId } from '#lib/siteNav.js';
+	import { VIEW_ICONS } from '#lib/viewIcons.js';
 
-	let { lang, accounts }: { lang: Lang; accounts: boolean } = $props();
+	let { lang, langs, accounts }: { lang: Lang; langs: readonly Lang[]; accounts: boolean } = $props();
 	const tr = $derived(translator(lang));
 	const path = $derived(page.url.pathname);
 	const current = $derived(viewOf(path));
@@ -65,15 +70,39 @@
 			</svg>
 			<span>{tr('nav.more')}</span>
 		</summary>
-		<ul>
-			{#each menu as link (link.href)}
-				<li class:phone={link.phone}>
-					<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
-						>{tr(link.key)}</a
-					>
-				</li>
-			{/each}
-		</ul>
+		<!-- Focusable by a press on it, not by Tab: a press on a choice of it does not take the focus out of the menu, which closes it. -->
+		<div class="panel" tabindex="-1">
+			<ul>
+				{#each menu as link (link.href)}
+					<li class:phone={link.phone}>
+						<a href={link.href} aria-current={menuCurrent(path, link.href) ? 'page' : undefined}
+							>{tr(link.key)}</a
+						>
+					</li>
+				{/each}
+				{#if langs.length > 2}
+					<li class="langs">
+						<span id="dock-langs">{tr('shell.language')}</span>
+						<ul aria-labelledby="dock-langs">
+							{#each langs as to (to)}
+								<li>
+									<a
+										href={langHref(currentAddress(), to)}
+										rel="nofollow"
+										hreflang={to}
+										lang={to}
+										aria-current={to === lang ? 'true' : undefined}
+										data-sveltekit-reload>{LANG_NAMES[to]}</a
+									>
+								</li>
+							{/each}
+						</ul>
+						<div class="by-ai"><TranslationNote {lang} /></div>
+					</li>
+				{/if}
+			</ul>
+			<HomeStyleChoice {lang} />
+		</div>
 	</details>
 </nav>
 
@@ -87,23 +116,7 @@
 		stroke="currentColor"
 		stroke-width="1.9"
 	>
-		{#if id === 'home'}
-			<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" stroke-linejoin="round" />
-		{:else if id === 'map'}
-			<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z" stroke-linejoin="round" />
-			<path d="M9 4v13.5M15 6.5V20" />
-		{:else if id === 'sea'}
-			<path
-				d="M3 9c3-2 6 2 9 0s6 2 9 0M3 14c3-2 6 2 9 0s6 2 9 0M3 19c3-2 6 2 9 0s6 2 9 0"
-				stroke-linecap="round"
-			/>
-		{:else if id === 'mountain'}
-			<path d="M2.5 19.5 9 8l3.6 6.2L15 10.5l6.5 9Z" stroke-linejoin="round" />
-			<path d="m7.2 11.2 1.8 1.3 1.6-1.4" stroke-linejoin="round" stroke-linecap="round" />
-		{:else}
-			<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11Z" stroke-linejoin="round" />
-			<circle cx="12" cy="10" r="2.4" />
-		{/if}
+		{@html VIEW_ICONS[id]}
 	</svg>
 {/snippet}
 
@@ -166,14 +179,22 @@
 		color: var(--island-muted);
 	}
 	.more ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.panel {
 		position: absolute;
 		right: 0;
 		bottom: calc(100% + 12px);
 		z-index: 40;
-		min-width: 200px;
-		margin: 0;
+		/* On a phone held sideways the list is taller than the screen: it scrolls, and its top stays in reach. */
+		max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		width: 268px;
+		outline: none;
 		padding: 6px;
-		list-style: none;
 		border-radius: var(--island-radius);
 		background: var(--island-bg-strong);
 		border: 1px solid var(--island-border-outer);
@@ -193,6 +214,41 @@
 	.more a[aria-current='page'] {
 		background: var(--accent-soft);
 		color: var(--accent);
+	}
+	.langs {
+		margin-top: 6px;
+		padding: 8px 6px 4px;
+		border-top: 1px solid var(--island-border-outer);
+	}
+	.langs > span {
+		padding-left: 6px;
+		font-size: 12.5px;
+		color: var(--island-muted);
+	}
+	.langs ul {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.by-ai :global(p) {
+		width: 240px;
+		margin: 8px 6px 4px;
+		font-size: 12.5px;
+		color: var(--island-muted);
+	}
+	.by-ai :global(a) {
+		display: inline;
+		padding: 0;
+		font-size: inherit;
+		color: var(--accent);
+		text-decoration: underline;
+	}
+	.langs a[aria-current] {
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-weight: 600;
 	}
 	.phone {
 		display: none;
@@ -231,6 +287,15 @@
 		.more summary {
 			font-size: 12px;
 			width: 100%;
+		}
+	}
+	/* A phone held sideways: a lower dock. */
+	@media (min-width: 641px) and (max-height: 480px) and (orientation: landscape) {
+		.dock {
+			padding: 3px;
+		}
+		.view {
+			min-height: 40px;
 		}
 	}
 	/* Six items in 320 px: the longest name (Montagne, Mountain) keeps inside its own. */

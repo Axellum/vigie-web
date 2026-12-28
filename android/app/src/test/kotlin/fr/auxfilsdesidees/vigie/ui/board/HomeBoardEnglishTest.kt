@@ -5,6 +5,8 @@ import fr.auxfilsdesidees.vigie.data.Avalanche
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.MeasuredFog
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Pollen
 import fr.auxfilsdesidees.vigie.data.PollenDay
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -92,13 +94,20 @@ class HomeBoardEnglishTest {
   }
 
   @Test
+  fun `a measured fog speaks English`() {
+    val p = point().copy(measuredFog = MeasuredFog(49.322, 4.05, now - 14 * 60, 30))
+    assertEquals("Fog measured 8\u00A0km away, at 12:06", HomeBoard.fogLine(p, Place("Reims", 49.25, 4.05), now))
+    assertEquals("Fog measured less than 1\u00A0km away, at 12:06", HomeBoard.fogLine(p, Place("Station", 49.32, 4.05), now))
+  }
+
+  @Test
   fun `the rain tile speaks English`() {
     val coming = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 8.0)), now)!!
-    assertEquals("Rain in 9${nb}min", coming.head)
-    assertEquals("light, then heavy", coming.sub)
+    assertEquals("Rain in about 15${nb}min", coming.head)
+    assertEquals("likely by 12:49 · moderate, then heavy", coming.sub)
     assertEquals(listOf("12:19", "12:44", "13:14"), coming.marks)
     val snow = ShortTerm(15, listOf(ShortStep(hour + 900, null, "snow")))
-    assertEquals("Snow in 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5), shortTerm = snow), now)!!.head)
+    assertEquals("Snow in about 10${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 1.5), shortTerm = snow), now)!!.head)
     val raining = HomeBoard.rainTile(point(hours(), rain = piaf(2.5, 2.5)), now)!!
     assertEquals("Raining", raining.head)
     assertEquals("moderate", raining.sub)
@@ -108,7 +117,7 @@ class HomeBoardEnglishTest {
     assertEquals("Next rain around 16:00", later.sub)
     assertEquals("Dry until tomorrow 12:00", HomeBoard.rainTile(point(hours().take(25), rain = piaf()), now)!!.sub)
     LangRes.french()
-    assertEquals("Pluie dans 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0)), now)!!.head)
+    assertEquals("Pluie dans environ 15${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 4.0)), now)!!.head)
   }
 
   @Test
@@ -167,5 +176,16 @@ class HomeBoardEnglishTest {
     assertEquals("6\u202Fh", HomeBoard.sunTick(6))
     assertEquals("de jour", HomeBoard.ofDaylight())
     assertEquals("nuit" to "soleil", HomeBoard.glowEnds())
+  }
+
+  @Test
+  fun `a heavy rain of a night is said in English`() {
+    fun line(vararg mm: Pair<String, Double>) =
+      HomeBoard.heavyNightLine(point().copy(days = mm.map { (date, v) -> Day(date, 3, 4.0, 13.0, 0.0, heavyNightMm = v) }), now)
+    assertEquals("Rainy night from Tuesday to Wednesday, about 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals(
+      "Rainy nights: Friday to Saturday (about 3${nb}mm) and Tuesday to Wednesday (about 11${nb}mm)",
+      line(today to 2.5, "2026-12-01" to 11.2),
+    )
   }
 }

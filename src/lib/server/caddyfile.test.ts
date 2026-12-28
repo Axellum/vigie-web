@@ -196,6 +196,7 @@ function routePathFromFile(filePath: string): string {
 describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 	const source = readFileSync(CADDYFILE_PATH, 'utf-8');
 	const parsed = parseCaddyfile(source);
+	const globalBlock = source.match(/^\{\r?\n([\s\S]*?)\r?\n\}/m)?.[1] ?? '';
 
 	it('keeps (site) directive ordering with api/basemap before respond 405 and reverse_proxy', () => {
 		const cleanLines = parsed.siteLines.map(stripComment).filter(Boolean);
@@ -217,12 +218,11 @@ describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 	});
 
 	it('enables localhost-only Caddy metrics with zero access logs and blocks /internal/metrics', () => {
-		const globalBlock = source.match(/^\{\r?\n([\s\S]*?)\r?\n\}/m)?.[1] ?? '';
 		expect(globalBlock).toMatch(/^\s*admin\s+127\.0\.0\.1:2019\s*$/m);
 		expect(globalBlock).toMatch(/^\s*metrics\s*$/m);
 		expect(globalBlock).not.toMatch(/^\s*admin\s+off\s*$/m);
 
-		const nonCommentLines = source.split(/\r?\n/).map(stripComment).filter(Boolean);
+		const nonCommentLines = source.replace(globalBlock, '').split(/\r?\n/).map(stripComment).filter(Boolean);
 		for (const line of nonCommentLines) {
 			expect(line, 'Caddyfile must not enable access logs').not.toMatch(/^log(?:\s|$|\{)/);
 		}
@@ -230,6 +230,39 @@ describe('deploy/vps/Caddyfile routing and method enforcement', () => {
 		expect(simulateSite(parsed, 'GET', '/internal/metrics')).toBe(403);
 		expect(simulateSite(parsed, 'HEAD', '/internal/metrics')).toBe(403);
 		expect(simulateSite(parsed, 'GET', '/internal/metrics/extra')).toBe(403);
+	});
+
+	it('leaves the visitor out of what Caddy says of itself', () => {
+		// What it does with the real image: deploy/vps/caddy/check-log.mjs, run by the CI.
+		const lines = (text: string) => text.split(/\r?\n/).map(stripComment).filter(Boolean);
+		const logs = lines(globalBlock).filter((line) => /^log(?:\s|$|\{)/.test(line));
+		expect(logs).toEqual(['log default {', 'log failures {']);
+		const [everything, failures] = logs.map((log) => lines(extractBlock(globalBlock, log.slice(0, -2))));
+		for (const log of [everything, failures]) expect(log).toContain('import no_visitor');
+		// The text of these errors may hold an address, and no filter reads it.
+		expect(everything).toContain('exclude http.log.error http.stdlib');
+		expect(failures).toContain('include http.log.error http.stdlib');
+		expect(failures).toContain('message_key ""');
+
+		const hidden = lines(extractBlock(source, '(no_visitor)'));
+		for (const field of [
+			'request',
+			'remote_ip',
+			'remote_port',
+			'remote_addr',
+			'remote',
+			'uri',
+			'user_agent',
+			'filename'
+		])
+			expect(hidden).toContain(`${field} delete`);
+		expect(hidden).toContain('error regexp "->\\S+" "->*:"');
+
+		// The metrics of the rate limit are by address.
+		const limits = lines(source);
+		const starts = limits.flatMap((line, i) => (/^rate_limit\b/.test(line) ? [i] : []));
+		expect(starts.length).toBeGreaterThan(0);
+		for (const i of starts) expect(limits[i + 1]).toBe('disable_metrics');
 	});
 
 	it('allows GET and HEAD across site, data, and API routes', () => {

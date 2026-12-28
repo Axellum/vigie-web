@@ -43,6 +43,17 @@ async function layoutProblems(page: Page): Promise<string[]> {
 		if (panels.bottom > foot.top + 1)
 			problems.push(`the panels (${panels.bottom}) run into the foot (${foot.top})`);
 		if (foot.bottom > frame.bottom + 1) problems.push('the foot leaves the frame');
+		// Every page of the credits holds in the band, not only the one on show: what is over it is not on the screen at all.
+		const credits = [...document.querySelectorAll('.tv-credit')];
+		if (!credits.length) problems.push('no credits');
+		const shown = credits.findIndex((el) => el.classList.contains('tv-on'));
+		credits.forEach((el, i) => {
+			credits.forEach((other, k) => other.classList.toggle('tv-on', k === i));
+			const bottom = el.getBoundingClientRect().bottom;
+			if (bottom > foot.bottom + 1)
+				problems.push(`the credits ${i + 1} (${bottom}) leave the foot (${foot.bottom})`);
+		});
+		credits.forEach((el, k) => el.classList.toggle('tv-on', k === shown));
 		if (
 			corner &&
 			corner.left < text.right &&
@@ -86,8 +97,7 @@ test('a screen shows the place, the clock, the figures, the credits and the warn
 	await expect(page.locator('.tv-water-on b')).toHaveText('17°');
 	await expect(page.locator('.tv-water-on')).toContainText('valeur du modèle');
 	await expect(page.locator('.tv-water.tv-hatch')).toHaveCount(0);
-	// The credits and the warning are always there: a television cannot follow a link to them.
-	await expect(page.locator('.tv-foot-text')).toContainText('Ne remplace pas les avis officiels');
+	// The credits are always there: a television cannot follow a link to them.
 	await expect(page.locator('.tv-foot-text')).toContainText('Open-Meteo');
 	await expect(page.locator('.tv-panel.tv-on .tv-qr')).toHaveCount(1);
 	// Nothing to click: no navigation, no button, no link of the site around it.
@@ -180,6 +190,29 @@ test('the panels take turns by themselves, and the first stays when there is onl
 	await expect(page.locator('.tv-panel.tv-on')).toHaveAttribute('data-panel', 'verdicts');
 });
 
+test('the credits take turns in a band that keeps its height, and all of them are shown', async ({
+	page
+}) => {
+	await page.clock.install({ time: new Date() });
+	await page.goto(SPOT);
+	const pages = page.locator('.tv-credit');
+	const on = page.locator('.tv-credit.tv-on');
+	const count = await pages.count();
+	expect(count).toBeGreaterThan(3);
+	const height = (await page.locator('.tv-foot').boundingBox())?.height;
+	const read = new Set<string>();
+	for (let i = 0; i < count; i++) {
+		await expect(on).toHaveCount(1);
+		await expect(on).toContainText(`Sources ${i + 1}/${count}`);
+		await expect(page.locator('.tv-foot-warning')).toBeVisible();
+		expect((await page.locator('.tv-foot').boundingBox())?.height).toBe(height);
+		read.add(await on.innerText());
+		await page.clock.runFor(12_000);
+	}
+	expect(read.size).toBe(count);
+	await expect(on).toContainText(`Sources 1/${count}`);
+});
+
 test('the clock runs, the theme follows the address and the screen is moved a little now and then', async ({
 	page
 }) => {
@@ -233,7 +266,6 @@ test('with no place, or an unknown one, the screen says it and lists the places;
 	await page.goto('/tv?spot=no-such-place');
 	await expect(page.locator('#tv-root')).toHaveAttribute('data-state', 'unknown');
 	await expect(page.getByText('Ce lieu n’existe pas dans Vigie')).toBeVisible();
-	await expect(page.locator('.tv-foot-text')).toContainText('Ne remplace pas les avis officiels');
 	// A value that makes no sense is a default, not an error.
 	await page.goto(`${SPOT}&preset=nonsense&d=0&r=1&theme=x&panels=nope`);
 	await expect(page.locator('#tv-root')).toHaveAttribute('data-state', 'screen');
@@ -247,7 +279,7 @@ test('the screen speaks English when asked', async ({ page }) => {
 	await expect(page.getByText('knots', { exact: true }).first()).toBeVisible();
 	await expect(page.locator('#tv-rain')).toContainText('Rain in the hour');
 	await expect(page.locator('#tv-rain .tv-rain-word')).toHaveText('none');
-	await expect(page.locator('.tv-foot-text')).toContainText('Does not replace official warnings');
+	await expect(page.locator('.tv-foot-text')).toContainText('free, open code and data');
 });
 
 test('the stylesheet that is served to the television has nothing a browser of 2018 does not know', async ({

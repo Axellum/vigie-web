@@ -150,7 +150,8 @@ internal fun DrawScope.drawDays(m: TextMeasurer, days: List<HomeBoard.DayColumn>
     val bw = minOf(26f, cw * 0.55f)
     drawRoundRect(dayBarColour(pal, mm, d.rainPeak), Offset((cx - bw / 2) * k, (200 + sh - bh) * k), Size(bw * k, bh * k), CornerRadius(4f * k))
     var y = 202f + sh
-    if (mm != null) {
+    // Not dry and no amount: its chance, right under, speaks alone.
+    if (mm != null && HomeBoard.dayRain(mm, d.chance) != HomeBoard.RainWord.Chance) {
       val txt = if (wet) "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm" else HomeBoard.dryWord()
       label(m, txt, cx * k, y, textSize, if (wet) pal.rainInk(d.rainPeak ?: 0.0) else pal.t3)
     }

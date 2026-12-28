@@ -1,9 +1,11 @@
 package fr.auxfilsdesidees.vigie.ui.map
 
 import fr.auxfilsdesidees.vigie.data.BeachReader
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +85,30 @@ class SeaMapSheetTest {
     assertEquals(3, weather.size)
     assertTrue(weather.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
     assertTrue(warnings.all { it.startsWith("https://api.test/v1/vigilances?lat=43.64&lon=-1.43&") })
+  }
+
+  @Test
+  fun `a beach that is followed keeps the sheet of a beach, a town that is not in the list has its own`() = runTest {
+    val list = """{"usable":true,"kind":"beach","fields":["lat","lon","name"],"places":[[43.664,-1.444,"Plage"]]}"""
+    val vm =
+      SeaMapViewModel(
+        SeaMapReader("https://api.test", "https://site.test") { url -> if ("kind=beach" in url) list else throw java.io.IOException("offline") },
+        { emptyList() },
+        clock = { 0L },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+    fun followed(place: Place) = FollowedPlace(place, emptyList())
+    val beach = Place("Ma plage", 43.664, -1.444)
+    assertEquals("the list is not read yet", TownKind.Town, vm.followedSheet(followed(beach)).kind)
+    vm.townWeather.loadExtraPlaces()
+    advanceUntilIdle()
+    val known = vm.townWeather.extraPlaces.value.single()
+    assertEquals(SeaMapViewModel.Sheet.Town(beach, kind = TownKind.Beach, stands = known), vm.followedSheet(followed(beach)))
+    // A finger is not on the metre: 200 m away it is still that beach, whose tide the sheet has; the place is the one followed.
+    val beside = Place("Chez nous", 43.6655, -1.443)
+    assertEquals(SeaMapViewModel.Sheet.Town(beside, kind = TownKind.Beach, stands = known), vm.followedSheet(followed(beside)))
+    val town = Place("Capbreton", 43.642, -1.428)
+    assertEquals(SeaMapViewModel.Sheet.Town(town), vm.followedSheet(followed(town)))
   }
 
   @Test

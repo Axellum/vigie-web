@@ -369,7 +369,7 @@ private fun Notes(ui: AccountUi) {
     AccountNote.REVOKED -> Line(stringResource(R.string.account_note_revoked), VigieColors.Warning)
     AccountNote.PASSKEY_ADDED -> Line(stringResource(R.string.account_note_passkey_added), VigieColors.Good)
     AccountNote.CODE_REDEEMED -> Line(stringResource(R.string.account_note_code_redeemed), VigieColors.Good)
-    AccountNote.TEST_SENT -> Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+    AccountNote.TEST_SENT -> TestSentLine(mutedNow())
     AccountNote.TEST_NONE -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
     AccountNote.CREDENTIAL_UNAVAILABLE -> Line(stringResource(R.string.account_note_credential_unavailable), VigieColors.Text2)
     AccountNote.PLACES_SYNCED -> Line(stringResource(R.string.account_note_places_synced), VigieColors.Good)

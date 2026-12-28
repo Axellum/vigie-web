@@ -2,6 +2,7 @@
 // `/data/tide-field.json` once an hour, `/data/tide-field/grid.bin?bbox=...&v=...` per box of 10 degrees, and
 // `/data/tide-ports.json` near the ports of France. Moving the time or changing the view asks nothing more. The code that draws
 // comes with the first tide shown, not with the page: most visits show none.
+import type { PinPlace } from './tidePins';
 import type { Map as MlMap } from 'maplibre-gl';
 import { untrack } from 'svelte';
 import type { Box } from './geo';
@@ -65,6 +66,12 @@ export class TideFieldLayer {
 	#attached: { map: MlMap; ml: typeof import('maplibre-gl'); before?: TideBefore } | null = null;
 	/** A port was touched on the map. */
 	onport: ((port: TidePort) => void) | null = null;
+	/** The labels of the ports have been laid out again, or are gone (`portPlaces` says where they are). */
+	onplaced: (() => void) | null = null;
+
+	get portPlaces(): readonly PinPlace[] {
+		return this.#painter?.portPlaces ?? [];
+	}
 
 	get on(): boolean {
 		return this.#on;
@@ -225,7 +232,10 @@ export class TideFieldLayer {
 		this.#painterLoading = true;
 		void import('./tideFieldPainter')
 			.then(({ TideFieldPainter }) => {
-				this.#painter = new TideFieldPainter((port) => this.onport?.(port));
+				this.#painter = new TideFieldPainter(
+					(port) => this.onport?.(port),
+					() => this.onplaced?.()
+				);
 				const a = this.#attached;
 				if (a) this.#painter.attach(a.map, a.ml, a.before);
 				this.#draw();

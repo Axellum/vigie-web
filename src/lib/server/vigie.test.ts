@@ -218,6 +218,58 @@ describe('what the API is asked about a place: the node of its cell, said to be 
 		}
 	});
 
+	it('reads the whole answer of a kept place at its node, one request for it and for the blocks of the page', async () => {
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '5';
+		try {
+			const { getPointAnswerFine, getPointFine } = await import('./vigie');
+			// Asked together, as the home page does: the reading waits for the whole answer.
+			const [answer, reading] = await Promise.all([
+				getPointAnswerFine(45.924, 6.869, 'acct-strips'),
+				getPointFine(45.924, 6.869, false, 'acct-strips')
+			]);
+			expect([answer.fine, reading.fine]).toEqual([true, true]);
+			expect(answer.value).toMatchObject({ status: 'outside_coverage' });
+			// And after it, with the sea or not.
+			await getPointFine(45.924, 6.869, true, 'acct-strips');
+			const asked = fetches.map((f) => new URL(f).searchParams);
+			expect(asked.map((q) => [q.get('lat'), q.get('lon'), q.get('cell'), q.get('marine')])).toEqual([
+				['45.92', '6.87', '0.01', 'true']
+			]);
+		} finally {
+			envState.mePointLookupsPerDay = before;
+		}
+	});
+
+	it('asks once for the two again when the page reads a kept place again, five minutes later', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const before = envState.mePointLookupsPerDay;
+		envState.mePointLookupsPerDay = '9';
+		try {
+			const { getPointAnswerFine, getPointFine } = await import('./vigie');
+			await getPointAnswerFine(45.924, 6.869, 'acct-again');
+			for (const asked of [2, 3]) {
+				vi.setSystemTime(Date.now() + 300_000);
+				// The blocks of the page first, then the strips, which follow them.
+				await getPointFine(45.924, 6.869, false, 'acct-again');
+				await getPointAnswerFine(45.924, 6.869, 'acct-again');
+				expect(fetches).toHaveLength(asked);
+			}
+		} finally {
+			envState.mePointLookupsPerDay = before;
+			vi.useRealTimers();
+		}
+	});
+
+	it('reads that answer at the 5 km cell once the share of the kept places is used up', async () => {
+		const { BudgetError, getPointAnswerFine } = await import('./vigie');
+		const first = await getPointAnswerFine(45.924, 6.869);
+		const second = await getPointAnswerFine(48.857, 2.352);
+		expect([first.fine, second.fine]).toEqual([true, false]);
+		expect(fetches.map((f) => new URL(f).searchParams.get('cell'))).toEqual(['0.01', '0.05']);
+		await expect(getPointAnswerFine(43.3, 5.4)).rejects.toBeInstanceOf(BudgetError);
+	});
+
 	it('asks the forecast at the node too, once set, in France only, and as before on a 422', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		const before = envState.mePointLookupsPerDay;
@@ -992,5 +1044,40 @@ describe('an API slow or garbled', () => {
 		await vi.advanceTimersByTimeAsync(1);
 		vi.setSystemTime(first.fetchedAt + 3 * 3600_000 + 1_000);
 		expect(vigie.eventsNow()).toBeNull();
+	});
+});
+
+describe('the position a tide is asked at', () => {
+	let asked: URL[];
+
+	beforeEach(() => {
+		vi.resetModules();
+		asked = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				asked.push(new URL(String(input)));
+				return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+			})
+		);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const at = () => asked.map((u) => [u.searchParams.get('lat'), u.searchParams.get('lon')]);
+
+	it('is the place itself for a spot or a beach of a list', async () => {
+		const { getPlaceTides } = await import('./vigie');
+		await getPlaceTides({ lat: 48.62, lon: -2.03 }, { from: 1798326000, days: 3.5 });
+		expect(at()).toEqual([['48.62', '-2.03']]);
+		expect(asked[0].searchParams.get('days')).toBe('3.5');
+	});
+
+	it('is the node of 0.05 degree around for the place of a visitor', async () => {
+		const { getTides } = await import('./vigie');
+		await getTides(48.62, -2.03);
+		expect(at()).toEqual([['48.6', '-2.05']]);
 	});
 });

@@ -35,6 +35,16 @@ describe('credits', () => {
 		expect(creditInLang('fr', 'Source: someone new')).toBe('Source: someone new');
 	});
 
+	it('says in French a credit whose year the answer gives, and keeps that year', () => {
+		const dated = API_CREDITS.filter((c) => c.wording.startsWith('ours') && c.text.includes('[Year]'));
+		expect(dated.map((c) => c.key)).toContain('eumetsat_cloud_mask');
+		for (const { text } of dated) {
+			const line = text.replace('[Year]', '2026');
+			expect(creditInLang('fr', line)).toBe(CREDITS_FR[text].replace('[Year]', '2026'));
+			expect(creditInLang('en', line)).toBe(line);
+		}
+	});
+
 	it('keeps beside the data only the credits asked for there, and the hour of the data', () => {
 		const alarm = 'Source: EUMETNET – MeteoAlarm (https://meteoalarm.org/en/live/), warnings';
 		const delays = 'Time delays between this website and the www.meteoalarm.org website are possible.';
@@ -184,11 +194,11 @@ describe('coverage', () => {
 	it('says how many warnings a source lists, and how many cannot be drawn, never the API’s note', () => {
 		const fr = warningsFromApi('FR', fixture('warnings-FR')).data.coverage;
 		const vigicrues = fr.find((c) => c.source === 'vigicrues')!;
-		expect(coverageCount('fr', vigicrues)).toBe(`${vigicrues.warningsInFeed} vigilance(s) en cours`);
+		expect(coverageCount('fr', vigicrues)).toBe(`${vigicrues.warningsInFeed} vigilances en cours`);
 		const us = warningsFromApi('US', fixture('warnings-US')).data.coverage[0];
 		expect(us.warningsNotMatchable).toBeGreaterThan(0);
 		expect(coverageCount('en', us)).toBe(
-			`${us.warningsInFeed} warning(s) in force, of which ${us.warningsNotMatchable} with no known outline: in the list, not on the map`
+			`${us.warningsInFeed} warnings in force, of which ${us.warningsNotMatchable} with no known outline: in the list, not on the map`
 		);
 		// A source that did not answer has no count to give.
 		const ca = warningsFromApi('CA', fixture('warnings-CA')).data.coverage[0];

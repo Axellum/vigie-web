@@ -331,17 +331,28 @@
 	background: var(--tv-accent);
 }
 
-/* The foot: the credits are the API's own words, and the warning that Vigie does not replace the official ones. */
+/* The foot: the warning that Vigie does not replace the official ones, always there, and three lines for the credits, the API's own
+   words. The band has one height whatever the credits are: when it grew with them, they covered half of the screen. */
 .tv-foot {
 	flex: none;
-	min-height: 11rem;
+	height: 11rem;
 	margin: 1.4rem 0 2.4rem;
-	font-size: 2.1rem;
-	line-height: 1.2;
+	overflow: hidden;
+	font-size: 2.3rem;
+	line-height: 1.18;
 	color: var(--tv-muted);
 }
 .tv-foot-text {
 	max-width: 146rem;
+}
+.tv-foot-warning {
+	color: var(--tv-ink);
+}
+.tv-credit {
+	display: none;
+}
+.tv-credit.tv-on {
+	display: block;
 }
 .tv-foot b {
 	color: var(--tv-ink);

@@ -3,7 +3,7 @@ import { ApiError, BudgetError, cacheHeaders, getAurora, getAuroraPlace, TTL_S }
 import type { RequestHandler } from './$types';
 
 /** NOAA's aurora data; with `lat` and `lon` (already rounded to the weather grid by the page), the estimate of the coming night. */
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const raw = (name: string) => url.searchParams.get(name);
 	const hasPlace = raw('lat') !== null || raw('lon') !== null;
 	const lat = Number(raw('lat')),
@@ -15,10 +15,12 @@ export const GET: RequestHandler = async ({ url }) => {
 		error(400, 'lat and lon go together');
 	}
 	try {
-		const { value, stale } = hasPlace ? await getAuroraPlace(lat, lon) : await getAurora();
+		const { value, stale, refused } = hasPlace
+			? await getAuroraPlace(lat, lon, getClientAddress())
+			: await getAurora();
 		return json(
 			{ ...value, stale },
-			{ headers: cacheHeaders(hasPlace ? TTL_S.auroraPlace : TTL_S.aurora, stale) }
+			{ headers: cacheHeaders(hasPlace ? TTL_S.auroraPlace : TTL_S.aurora, stale, refused) }
 		);
 	} catch (e) {
 		if (e instanceof BudgetError) {

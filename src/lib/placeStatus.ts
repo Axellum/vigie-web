@@ -4,7 +4,7 @@
 import { t, type Key, type Lang } from './i18n';
 import { maxLevel, rank } from './levels';
 import { warningsAt, type Place } from './near';
-import { untilPhrase, warningLabel } from './sentence';
+import { whenPhrase, warningLabel, type OfficialState } from './sentence';
 import type { Level, WarningsData, WarningSummary } from './types';
 import { unread } from './warningsRead';
 
@@ -20,6 +20,16 @@ export type PlaceStatus =
 	| { kind: 'here'; level: Level | null; warnings: WarningSummary[] }
 	/** Warnings of the place's country that the source gives without an area: they can only be said to concern it. */
 	| { kind: 'country'; level: Level | null; n: number };
+
+/**
+ * What can be said of the country a place is in when none of its warnings holds the place: `unplaced` when the source gives some
+ * without an area (one may hold it), `failed` when its sources were not read. Never "none" then.
+ */
+export function noneHere(country: CountryWarnings): 'none' | 'unplaced' | 'failed' {
+	const { warnings = [], shapes = {} } = country?.data ?? {};
+	if (warnings.some((w) => !w.shape || !shapes[w.shape])) return 'unplaced';
+	return unread(country) ? 'failed' : 'none';
+}
 
 /**
  * The status of a place from the covered countries near it (`countriesNear`) and their states, and from the
@@ -62,6 +72,21 @@ export function placeStatus(
 const levelWord = (lang: Lang, level: Level | null) =>
 	level ? t(lang, `level.${level}` as Key) : t(lang, 'level.none');
 
+/** The sentence over the warnings of the page of a place; "none here" only once they were read and all have an area. */
+export function warningsVerdict(
+	lang: Lang,
+	s: { here: unknown[]; official: OfficialState; unreadHere: boolean; unplaced: { level: Level | null }[] }
+): string {
+	if (s.here.length) return t(lang, 'card.inForce', { n: s.here.length });
+	if (s.official === 'none') return t(lang, 'card.noneHere');
+	if (s.official === 'loading') return t(lang, 'detail.loading');
+	if (s.official === 'unplaced' && !s.unreadHere)
+		return t(lang, 'point.placeCountry', {
+			level: levelWord(lang, maxLevel(s.unplaced.map((u) => u.level)))
+		});
+	return t(lang, 'point.placeFailed');
+}
+
 /**
  * The line of a card: the level and until when, then what ("Rouge jusqu'à 23 h · pluie-inondation"); the issuer's
  * words alone when they already name the level ("Vigilance rouge pluie-inondation, jusqu'à 23 h").
@@ -78,8 +103,7 @@ export function placeLine(lang: Lang, status: PlaceStatus, now: number): string 
 	const what =
 		labels.length > 2 ? `${labels.slice(0, 2).join(', ')} (+${labels.length - 2})` : labels.join(', ');
 	const word = levelWord(lang, status.level);
-	const ends = highest.map((w) => w.ends ?? w.expires).filter((v): v is number => v != null && v > now);
-	const until = ends.length ? untilPhrase(lang, Math.max(...ends), now) : null;
+	const until = whenPhrase(lang, highest, now);
 	if (status.level && labels.length && labels.every((l) => l.toLowerCase().includes(word.toLowerCase())))
 		return until ? `${what}, ${until}` : what;
 	const head = until ? `${word} ${until}` : word;

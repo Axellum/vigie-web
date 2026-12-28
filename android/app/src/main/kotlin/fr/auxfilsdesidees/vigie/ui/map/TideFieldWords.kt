@@ -13,9 +13,9 @@ import fr.auxfilsdesidees.vigie.data.TideSources
  * with a name in it.
  */
 internal object TideFieldWords {
-  /** The last line of the page: « Modèle FES2022 (AVISO), pas pour la navigation. », or no model named. */
-  fun tail(model: String?, text: (Int) -> String, textWith: (Int, String) -> String): String =
-    TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) } ?: text(R.string.map_tides_tail)
+  /** The last line of the page: « Modèle FES2022 (AVISO). », or null when no model is named. */
+  fun tail(model: String?, textWith: (Int, String) -> String): String? =
+    TideSources.names(model)?.let { textWith(R.string.map_tides_tail_model, it) }
 
   /**
    * The credit in the menu, with the link it opens: « Marées · calcul Vigie avec FES2022 (AVISO) : le produit FES2022 Tide a été
@@ -35,14 +35,18 @@ internal object TideFieldWords {
    */
   fun portsCredit(ports: TidePortsData, text: (Int) -> String): Pair<String, String?> {
     val said = ports.attributions.joinToString(" | ")
-    val parts = said.split(" | ").filter { it.isNotBlank() }
-    val model = if (parts.all { part -> PORT_SOURCES.any { it in part } }) PORT_SOURCES.filter { it in said }.joinToString(" + ") else null
-    val head = text(R.string.map_credits_tides_ports)
+    return listCredit(text(R.string.map_credits_tides_ports), said)
+  }
+
+  /** The credit of the tides of the beaches, on their pills and in their sheets, from the attribution of their list, as the ports'. */
+  fun beachesCredit(attribution: String, text: (Int) -> String): Pair<String, String?> =
+    listCredit(text(R.string.map_credits_beach_tides), attribution)
+
+  private fun listCredit(head: String, said: String): Pair<String, String?> {
+    val model = TideSources.modelOf(said)
     val words = TideSources.gridCredit(model, said)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
     return words to (TideSources.links(said).firstOrNull { "shom.fr" in it } ?: TideSources.link(model, said))
   }
-
-  private val PORT_SOURCES = listOf("FES2022", "EOT20", "REFMAR")
 
   /** The short credit, always on screen: what the grid is computed with (« FES2022 (AVISO) »), else « Marées ». */
   fun short(meta: TideFieldMeta, text: (Int) -> String): String = TideSources.names(meta.model) ?: text(R.string.map_credits_short_tides)

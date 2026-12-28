@@ -16,7 +16,7 @@ import type { RequestHandler } from './$types';
  * Weather at a point. The page sends the position already rounded to the weather grid (about 5 km); for a place the visitor
  * keeps (`fine=1`), to the grid of the rain of the hour (about 1 km), kept a shorter time (`getPointFine`).
  */
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies, getClientAddress }) => {
 	const read = (name: string) => {
 		const raw = url.searchParams.get(name);
 		return raw === null || raw.trim() === '' ? NaN : Number(raw);
@@ -47,9 +47,14 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	try {
 		if (fine) {
 			if (elevation !== undefined) error(400, 'fine and elevation do not go together');
-			// `x-vigie-fine: 0`: the kept places' share of the day is used up, this is the 5 km cell's answer.
+			// `x-vigie-fine: 0`: the kept places' share of the day is used up (or what is left of it is for others), this is the 5 km cell's answer.
 			// `x-vigie-fine-forecast: 1`: the API gave the forecast at the node too (`forecast_grid=0.01`), not only its rain.
-			const { value, stale, fine: read, fineForecast } = await getPointFine(lat, lon, marine, accountId);
+			const {
+				value,
+				stale,
+				fine: read,
+				fineForecast
+			} = await getPointFine(lat, lon, marine, accountId, getClientAddress());
 			return json(
 				{ ...value, stale },
 				{
@@ -61,8 +66,15 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 				}
 			);
 		}
-		const { value, stale } = await getPoint(lat, lon, marine, accountId, elevation);
-		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point, stale) });
+		const { value, stale, refused } = await getPoint(
+			lat,
+			lon,
+			marine,
+			accountId,
+			elevation,
+			getClientAddress()
+		);
+		return json({ ...value, stale }, { headers: cacheHeaders(TTL_S.point, stale, refused) });
 	} catch (e) {
 		if (e instanceof BudgetError) {
 			return json(

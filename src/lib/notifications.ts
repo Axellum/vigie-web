@@ -87,11 +87,13 @@ export async function thisDevice(): Promise<string | null> {
 	return ((await answer.json()) as { id: string | null }).id;
 }
 
-export async function testPush(): Promise<boolean> {
+/** Sends a test to this device: `slow` once the account has used its tests of the hour. */
+export async function testPush(): Promise<'sent' | 'failed' | 'slow'> {
 	const sub = await currentSubscription();
-	if (!sub) return false;
+	if (!sub) return 'failed';
 	const answer = await post({ action: 'test', endpoint: sub.endpoint }).catch(() => null);
-	if (!answer?.ok) return false;
+	if (answer?.status === 429) return 'slow';
+	if (!answer?.ok) return 'failed';
 	const { sent } = (await answer.json()) as { sent: number };
-	return sent > 0;
+	return sent > 0 ? 'sent' : 'failed';
 }

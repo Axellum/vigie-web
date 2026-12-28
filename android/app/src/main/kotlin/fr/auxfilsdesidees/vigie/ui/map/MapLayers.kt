@@ -26,6 +26,8 @@ import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.data.TownWeather
 import fr.auxfilsdesidees.vigie.data.WindPoint
 import fr.auxfilsdesidees.vigie.data.WindUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -102,6 +104,8 @@ import org.maplibre.geojson.Point
  * under them the picture of the tides ([TidePicture]), whose ports have a label each ([TidePins]).
  */
 internal object MapLayers {
+  /** The beginning of the names of the sources and the layers the app adds to a base map. */
+  const val OWN = "vigie-"
   private const val PINS = "vigie-pins"
   private const val DOTS = "vigie-dots"
   private const val STARS = "vigie-stars"
@@ -114,6 +118,7 @@ internal object MapLayers {
   private const val BADGES = "vigie-wind-badges"
   private const val RADAR = "vigie-radar-"
   private const val TOWNS = "vigie-towns"
+  private const val KEPT = "vigie-kept"
   private const val ROUTE_SEGMENTS = "vigie-route-segments"
   private const val ROUTE_SOLID = "vigie-route-solid"
   private const val ROUTE_DASHED = "vigie-route-dashed"
@@ -123,6 +128,12 @@ internal object MapLayers {
   private const val TIDE_SEA = "vigie-tide-sea"
   private const val TIDE_PORTS = "vigie-tide-ports"
   private const val TIDE_LABELS = "vigie-tide-labels"
+  private const val TIDE_POINTS = "vigie-tide-points"
+  /** The room of a name of the base map that a followed place takes the place of, dp. */
+  private const val NAME_W = 34f
+  private const val NAME_H = 14f
+  /** The side of a port's point and its rim, dp. */
+  private const val TIDE_POINT = 14f
   private const val STAR = "vigie-star:"
   private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
@@ -189,17 +200,21 @@ internal object MapLayers {
           circleStrokeColor("rgba(10, 18, 32, 0.85)"),
         )
     )
-    // The towns' pills: placed by MapLibre, the most important first (`order`), 2 dp apart; a name of the base map they cover is not written.
+    // The towns' pills: laid out by TownPool, with nothing more around their pictures; placed by MapLibre: one over the label of a
+    // port is not drawn, and a name of the base map they cover is not written. Two may touch while the map goes away: the town is kept
+    // before the village. The key is the class alone: MapLibre makes a draw call for each value of it in a tile, and a call for each
+    // pill took images from a map that moves.
     style.addSource(GeoJsonSource(TOWNS, EMPTY))
     style.addLayer(
       SymbolLayer(TOWNS, TOWNS)
+        .withFilter(not(has("own")))
         .withProperties(
           iconImage(get("image")),
           iconAnchor(Property.ICON_ANCHOR_BOTTOM),
           iconOffset(arrayOf(0f, TownPillArt.OFFSET)),
           iconAllowOverlap(false),
-          iconPadding(2f),
-          symbolSortKey(get("order")),
+          iconPadding(0f),
+          symbolSortKey(get("class")),
         )
     )
     // The wind's badges: the beak under its round, turned toward where the wind goes; badges placed by MapWeather.declutter.
@@ -211,6 +226,20 @@ internal object MapLayers {
     )
     style.addLayer(SymbolLayer(BADGES, WIND).withProperties(iconImage(get("badge")), iconAllowOverlap(true), iconIgnorePlacement(true)))
     style.addImages(HashMap((listOf(-1) + SeaMap.BAND_COLOURS.keys).associate { "$STAR$it" to Marks.star(SeaMap.BAND_COLOURS[it] ?: NO_VERDICT, metrics.density, metrics.densityDpi) }))
+    // The pills of the followed places ([KeptPills]): always drawn, and nothing of the towns nor of the base map's names under them.
+    style.addImage(TownPicker.NOTHING, Bitmap.createBitmap(ceil(NAME_W * metrics.density).toInt(), ceil(NAME_H * metrics.density).toInt(), Bitmap.Config.ARGB_8888).apply { density = metrics.densityDpi })
+    style.addLayer(
+      SymbolLayer(KEPT, TOWNS)
+        .withFilter(has("own"))
+        .withProperties(
+          iconImage(get("image")),
+          iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+          iconOffset(arrayOf(0f, TownPillArt.OFFSET)),
+          iconAllowOverlap(true),
+          iconIgnorePlacement(false),
+          iconPadding(0f),
+        )
+    )
     style.addSource(GeoJsonSource(PLACES, EMPTY))
     style.addLayer(
       SymbolLayer(PLACES, PLACES).withProperties(iconImage(get("image")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true))
@@ -225,6 +254,10 @@ internal object MapLayers {
     style.addLayer(
       CircleLayer(TIDE_PORTS, TIDE_PORTS).withProperties(circleRadius(4f), circleColor("#f2f6f9"), circleStrokeWidth(2f), circleStrokeColor("#121e26"))
     )
+    // The room of the points, which a circle does not take: no town's pill over one, whether its port has its label or not.
+    val point = ceil(TIDE_POINT * metrics.density).toInt()
+    style.addImage(TIDE_POINTS, Bitmap.createBitmap(point, point, Bitmap.Config.ARGB_8888).apply { density = metrics.densityDpi })
+    style.addLayer(SymbolLayer(TIDE_POINTS, TIDE_PORTS).withProperties(iconImage(TIDE_POINTS), iconAllowOverlap(true), iconIgnorePlacement(false)))
     style.addLayer(
       SymbolLayer(TIDE_LABELS, TIDE_PORTS)
         .withFilter(has("image"))
@@ -249,7 +282,8 @@ internal object MapLayers {
             )
           ),
           iconAllowOverlap(true),
-          iconIgnorePlacement(true),
+          // Always drawn, and counted: a town's pill, placed after them, makes room.
+          iconIgnorePlacement(false),
         )
     )
     // The point picked by a long press: a yellow pin, its tip on the point.
@@ -413,8 +447,9 @@ internal object MapLayers {
     style.getSourceAs<GeoJsonSource>(PINS)?.setGeoJson(SeaMap.features(pins, followed))
   }
 
-  /** The followed places ([fr.auxfilsdesidees.vigie.data.Favourites.places]): a pill each, with a star and the name. */
+  /** The followed places that have no pill among the towns' ([KeptPills.labelled]): a label each, with a star and the name. */
   fun showPlaces(style: Style, places: List<FollowedPlace>, context: Context) {
+    if (!style.isFullyLoaded) return
     val metrics = context.resources.displayMetrics
     val missing = HashMap<String, Bitmap>()
     for (f in places) {
@@ -506,24 +541,28 @@ internal object MapLayers {
   /** The pictures of the towns' pills drawn on each style. */
   private val townImages = WeakHashMap<Style, MutableSet<String>>()
 
-  /** The towns' pills ([TownWeatherModel.State.pills]); none when [pills] is null or empty. Each picture is drawn once. */
-  fun showTowns(style: Style, pills: List<TownPill>?, context: Context) {
+  /**
+   * The towns' pills ([TownWeatherModel.State.pills]); none when [pills] is null or empty. Each picture is drawn once, off the main
+   * thread: the map goes on moving.
+   */
+  suspend fun showTowns(style: Style, pills: List<TownPill>?, context: Context) {
     val metrics = context.resources.displayMetrics
-    val list = pills.orEmpty()
+    // A followed place has its label until its weather is read ([KeptPills.labelled]).
+    val list = pills.orEmpty().filter { it.reading != null || it.town.kept == null }
     val drawn = townImages.getOrPut(style) { HashSet() }
-    val used = HashSet<String>()
-    val missing = HashMap<String, Bitmap>()
-    for (p in list) {
-      val key = TownWeather.pillKey(p.reading, p.town.name, p.town.kind)
-      used += key
-      if (key !in drawn && key !in missing) missing[key] = TownPillArt.draw(p.town, p.reading, metrics.density, metrics.densityDpi)
-    }
-    if (missing.isNotEmpty()) style.addImages(missing)
-    drawn += missing.keys
+    val needed = list.associateBy { TownWeather.pillKey(it.reading, it.town.name, it.town.kind, it.mark, it.town.kept != null) }
+    val missing = needed - drawn
+    val pictures =
+      if (missing.isEmpty()) emptyMap()
+      else withContext(Dispatchers.Default) { missing.mapValues { (_, p) -> TownPillArt.draw(p.town, p.reading, p.mark, metrics.density, metrics.densityDpi) } }
+    // A newer style may have replaced this one meanwhile: MapLibre throws when it is changed.
+    if (!style.isFullyLoaded) return
+    if (pictures.isNotEmpty()) style.addImages(HashMap(pictures))
+    drawn += pictures.keys
     style.getSourceAs<GeoJsonSource>(TOWNS)?.setGeoJson(TownPicker.features(list))
     if (drawn.size > KEPT_TOWN_IMAGES) {
-      (drawn - used).forEach(style::removeImage)
-      drawn.retainAll(used)
+      (drawn - needed.keys).forEach(style::removeImage)
+      drawn.retainAll(needed.keys)
     }
   }
 
@@ -697,7 +736,7 @@ internal object MapLayers {
     map.queryRenderedFeatures(at, TIDE_LABELS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
     map.queryRenderedFeatures(box, TIDE_PORTS).firstNotNullOfOrNull { it.getStringProperty("port") }?.let { return Pick.Port(it) }
     map.queryRenderedFeatures(box, STARS).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Spot(it) }
-    map.queryRenderedFeatures(box, PLACES).firstNotNullOfOrNull { it.getStringProperty("key") }?.let { return Pick.Followed(it) }
+    map.queryRenderedFeatures(box, PLACES, KEPT).firstNotNullOfOrNull { if (it.hasProperty("key")) it.getStringProperty("key") else null }?.let { return Pick.Followed(it) }
     map.queryRenderedFeatures(box, BADGES).firstNotNullOfOrNull { it.getStringProperty("id") }?.let { return Pick.Wind(it) }
     // A direct hit on a town pill wins over unfollowed spot dots hidden beneath it, while nearby dots keep their touch slop.
     fun pickTown(features: List<Feature>): Pick.Town? =
@@ -747,6 +786,13 @@ internal object Marks {
     canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hex.toColorInt() })
     canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT; style = Paint.Style.STROKE; strokeWidth = 1.6f * density; strokeJoin = Paint.Join.ROUND })
     return bitmap
+  }
+
+  /** The mark of a followed place, a dark star in a yellow round of radius [r] at ([cx], [cy]): at the corner of its pill. */
+  fun badge(canvas: Canvas, cx: Float, cy: Float, r: Float, density: Float) {
+    canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK })
+    canvas.drawCircle(cx, cy, r - 1.5f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT })
+    canvas.drawPath(starPath(cx, cy + 0.3f * density, r * 0.62f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK })
   }
 
   /** The point picked by a long press: a yellow map pin with a dark ring and a dark eye, its tip at the bottom middle. */

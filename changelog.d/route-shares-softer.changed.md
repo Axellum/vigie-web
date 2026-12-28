@@ -1,0 +1,1 @@
+- **Routes and address search**: a route waits up to 26 seconds, instead of 15, for those asked before it from the same network address, and the share of the day of an address goes down little by little once half of the lookups are used, instead of all at once (`docs/configuration.md`).

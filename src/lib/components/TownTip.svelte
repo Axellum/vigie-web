@@ -3,6 +3,7 @@
 	// the rain of the hour by 5 or 15 minutes, the next six hours, the day. The drawings, colours and rules of the Home Assistant
 	// card (`widget/board`); the whole card opens on a click.
 	import { translator, type Lang } from '#lib/i18n.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { asPoint, type TownWeather } from '#lib/townWeather.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import {
@@ -25,13 +26,16 @@
 		wmoKind
 	} from '#lib/widget/board.js';
 	import { fmt, hourLabel, iconSvg } from '#lib/widget/boardArt.js';
-	import { dayRainTone, stripTone, wetDay } from '#lib/widget/stripTones.js';
+	import { dayRainTone, saidDry, stripTone, wetDay } from '#lib/widget/stripTones.js';
+	import { percent } from '#lib/format.js';
+	import { dayWord, widgetText } from '#lib/widget/text.js';
 	import type { TownPlaceKind } from '#lib/townPlaces.js';
 
 	let {
 		lang,
 		name,
 		placeKind = null,
+		said = null,
 		weather,
 		now,
 		dark,
@@ -43,6 +47,8 @@
 		name: string;
 		/** A beach or a ski area of the list of the towns: said before the time; null for a town. */
 		placeKind?: TownPlaceKind | null;
+		/** The tide of the beach or the snow of the ski area now, in words; null: nothing to say. */
+		said?: string | null;
 		weather: TownWeather;
 		now: number;
 		dark: boolean;
@@ -61,11 +67,12 @@
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), day));
 	const bars = $derived(rainBars(w, now));
 	const first = $derived(rainFirst(bars, now, measuredNow(w?.rain, now)));
-	const note = $derived(rainNote(w, bars, now));
 	const slots = $derived(hourSlots(w, now, 1, 6));
 	const today = $derived(
 		weather.daily.find((d) => d.date === new Date((now + off) * 1000).toISOString().slice(0, 10))
 	);
+	const todayLow = $derived(today ? lowOf(today) : null);
+	const todayHigh = $derived(today ? highOf(today) : null);
 	const peak = $derived(ratedPeak(bars));
 	// The figures of the hours and of the day in the colours of their steps, as the card's (`stripTones`); an unknown one is left
 	// out, never a dash.
@@ -79,8 +86,9 @@
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`). Under snow the
 	// strength beside it is the snow's (« Neige forte »), never « Pluie forte » after « Il neige ».
 	const head = $derived(rainHeadOf(w, first, now));
+	const note = $derived(rainNote(w, bars, now, head));
 	const rainHead = $derived(head && tr(head.key, { minutes: head.minutes ?? 0 }));
-	const snows = $derived(head?.key === 'towns.snowNow' || head?.key === 'towns.snowIn');
+	const snows = $derived(head?.key.startsWith('towns.snow') ?? false);
 	// The lines of now under the sky: each fact only when it is known (the owner, 2026-12-20: never a dash).
 	const feelsLine = $derived(
 		[
@@ -100,11 +108,21 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
+	/** The day before an hour that is not today, as the card of the same place says it. */
+	const later = $derived(
+		note?.kind === 'next' || note?.kind === 'dry'
+			? dayWord(lang, note.kind === 'next' ? note.at : note.until, now, off)
+			: ''
+	);
 	const rainSub = $derived(
 		note?.kind === 'next'
-			? tr('towns.nextRain', { time: hourLabel(lang, note.at, off) })
+			? later
+				? widgetText(lang, 'nextRain', { d: later, t: hourLabel(lang, note.at, off) })
+				: tr('towns.nextRain', { time: hourLabel(lang, note.at, off) })
 			: note?.kind === 'dry'
-				? tr('towns.dryUntil', { time: hourLabel(lang, note.until, off) })
+				? later
+					? widgetText(lang, 'dryUntil', { d: later, t: hourLabel(lang, note.until, off) })
+					: tr('towns.dryUntil', { time: hourLabel(lang, note.until, off) })
 				: note?.kind === 'strength'
 					? tr(`towns.${snows ? 'snow' : 'rain'}.${note.peak}`)
 					: ''
@@ -119,6 +137,7 @@
 			})}</span
 		>
 	</header>
+	{#if said}<p class="said" data-testid="tip-place">{said}</p>{/if}
 	<div class="now">
 		{@html iconSvg(P, kind, 46)}
 		{#if c?.tempC != null}<span class="t" style:color={tempColour(P, c.tempC)}>{fmt(lang, c.tempC)}°</span
@@ -176,16 +195,21 @@
 		</div>
 	{/if}
 	<!-- The line of today, with something of it known only: never its label alone. -->
-	{#if today && (today.tmaxC != null || today.tminC != null || today.rainMm != null)}
+	{#if today && (todayHigh != null || todayLow != null || today.rainMm != null)}
 		<div class="day">
 			<span>{tr('towns.today')}</span>
-			{#if today.tmaxC != null}<b style:color={tempColour(P, today.tmaxC)}>{fmt(lang, today.tmaxC)}°</b>{/if}
-			{#if today.tminC != null}<span style:color={tempColour(P, today.tminC)}>{fmt(lang, today.tminC)}°</span
-				>{/if}
+			{#if todayHigh != null}<b style:color={tempColour(P, todayHigh)}>{fmt(lang, todayHigh)}°</b>{/if}
+			{#if todayLow != null}<span style:color={tempColour(P, todayLow)}>{fmt(lang, todayLow)}°</span>{/if}
 			{#if today.rainMm != null}<span
 					class="mmd"
 					style:color={wetDay(today.rainMm) ? dayRainTone(tone, today.rainPeakMmH) : undefined}
-					>{wetDay(today.rainMm) ? `${fmt(lang, today.rainMm, 1)} mm` : tr('towns.dry')}</span
+					>{wetDay(today.rainMm)
+						? `${fmt(lang, today.rainMm, 1)} mm`
+						: today.snowfallCm
+							? `❄ ${fmt(lang, today.snowfallCm, 1)} cm`
+							: saidDry(today.rainMm, today.rainProbabilityPct)
+								? tr('towns.dry')
+								: tr('day.wetChance', { v: percent(lang, today.rainProbabilityPct) })}</span
 				>{/if}
 		</div>
 	{/if}
@@ -224,6 +248,13 @@
 	footer {
 		color: var(--muted);
 		font-size: 12px;
+	}
+	.said {
+		margin: 0 0 4px;
+		font-weight: 600;
+	}
+	.said::first-letter {
+		text-transform: uppercase;
 	}
 	.now {
 		display: flex;

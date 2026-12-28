@@ -2,8 +2,8 @@ name: Android
 
 # The native app of android/: its unit tests, a debug build, a release build (R8) and Android lint, on every change to it. Not a
 # required check: a pull request that does not touch android/ does not run it. The nodes of the API's grids
-# (e2e/fixtures/grid-nodes.json) and the avalanche region outlines (src/lib/data/avalanche-regions.json) are read by
-# the app's tests too: a change to either runs it.
+# (e2e/fixtures/grid-nodes.json), the cases of the sentence of the rain (e2e/fixtures/rain-sentence.json) and the avalanche region
+# outlines (src/lib/data/avalanche-regions.json) are read by the app's tests too: a change to one of them runs it.
 on:
   push:
     branches: [main]
@@ -11,14 +11,19 @@ on:
       [
         'android/**',
         'e2e/fixtures/grid-nodes.json',
+        'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       [
         'android/**',
         'e2e/fixtures/grid-nodes.json',
+        'e2e/fixtures/rain-sentence.json',
+        'e2e/fixtures/rain-word.json',
         'src/lib/data/avalanche-regions.json',
         '.github/workflows/android.yml'
       ]
@@ -34,6 +39,8 @@ concurrency:
 jobs:
   app:
     name: Android app, unit tests and debug build
+    # Not on a draft: it starts when the pull request is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     defaults:
       run:

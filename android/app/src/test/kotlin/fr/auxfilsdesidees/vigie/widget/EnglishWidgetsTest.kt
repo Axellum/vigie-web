@@ -117,7 +117,7 @@ class EnglishWidgetsTest {
   fun `board widget pill, describe and stale rain head follow the app language`() {
     // The short sentence of a dry hour: LanguageLeftoversTest, from the tile's structure in both languages.
     val stale = BoardWidget.view("Lorient", sampleSnapshot(now - 7200), now)
-    assertEquals("Rain of the hour not read", stale.rain!!.head)
+    assertEquals("No rain before 11:02", stale.rain!!.head)
     assertEquals("My place", BoardWidget.sample(now, off).name)
     assertEquals(
       "Yellow wind",
@@ -136,7 +136,7 @@ class EnglishWidgetsTest {
 
     LangRes.french()
     val staleFr = BoardWidget.view("Lorient", sampleSnapshot(now - 7200), now)
-    assertEquals("Pluie de l’heure non lue", staleFr.rain!!.head)
+    assertEquals("Pas de pluie avant 11\u00A0h\u00A002", staleFr.rain!!.head)
     assertEquals("Mon lieu", BoardWidget.sample(now, off).name)
     assertEquals(
       "Vent jaune",
@@ -236,14 +236,12 @@ class EnglishWidgetsTest {
 
   @Test
   fun `board art pure labels follow the app language`() {
-    assertEquals("dry", BoardArt.dryDayLabel())
     assertEquals("feels 11° · 70 %", BoardArt.feelsLine(11.0, 70.0, showHumidity = true))
     assertEquals("feels 11°", BoardArt.feelsLine(11.0, 70.0, showHumidity = false))
     assertEquals(" · gusts ", BoardArt.gustInlinePrefix())
     assertEquals(Triple("Gusts ", "75", " around 14:00"), BoardArt.gustPeakParts(75.0, "14:00"))
 
     LangRes.french()
-    assertEquals("sec", BoardArt.dryDayLabel())
     assertEquals("ressenti 11° · 70 %", BoardArt.feelsLine(11.0, 70.0, showHumidity = true))
     assertEquals("ressenti 11°", BoardArt.feelsLine(11.0, 70.0, showHumidity = false))
     assertEquals(" · raf. ", BoardArt.gustInlinePrefix())

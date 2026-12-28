@@ -680,3 +680,142 @@ describe('TtlCache.put and staleWhileRefresh', () => {
 		}
 	});
 });
+
+describe('TtlCache.get with keepError', () => {
+	const refused = async (): Promise<string> => {
+		throw new Error('refused');
+	};
+	const keepError = (error: unknown) => (error as Error).message !== 'refused';
+
+	it('does not remember an error about the caller: the next one asks', async () => {
+		const cache = new TtlCache(() => 0);
+		await expect(cache.get('k', 1000, refused, { keepError })).rejects.toThrow('refused');
+		expect((cache as unknown as { entries: Map<string, unknown> }).entries.size).toBe(0);
+		expect(await cache.get('k', 1000, async () => 'new')).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('leaves an old copy as it was: the refused caller may take it, and the next one asks for a new one', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		cache.put('k', 'old', 1000);
+		now = 1500;
+		await expect(cache.get('k', 1000, refused, { keepError })).rejects.toThrow('refused');
+		expect(cache.peek('k')).toEqual({ value: 'old', stale: true, fetchedAt: 0 });
+		expect(await cache.get('k', 1000, async () => 'new')).toMatchObject({ value: 'new', stale: false });
+	});
+
+	it('remembers the other errors as without the option', async () => {
+		const cache = new TtlCache(() => 0);
+		const down = async (): Promise<string> => {
+			throw new Error('down');
+		};
+		await expect(cache.get('k', 1000, down, { keepError })).rejects.toThrow('down');
+		await expect(cache.get('k', 1000, async () => 'new')).rejects.toThrow('down');
+	});
+});
+
+describe('TtlCache.getForCaller', () => {
+	const REFUSED = new Error('refused');
+	const keepError = (error: unknown) => error !== REFUSED;
+	const refused = async (): Promise<string> => {
+		throw REFUSED;
+	};
+
+	it('gives a refused caller the last copy, said stale, and leaves it to the next one', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		cache.put('k', 'old', 1000);
+		now = 1500;
+		expect(await cache.getForCaller('k', 1000, refused, { keepError })).toEqual({
+			value: 'old',
+			stale: true,
+			fetchedAt: 0,
+			refused: true
+		});
+		expect(await cache.getForCaller('k', 1000, async () => 'new', { keepError })).toEqual({
+			value: 'new',
+			stale: false,
+			fetchedAt: 1500
+		});
+	});
+
+	it('throws the refusal without a copy, or with one older than the caller takes', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		await expect(cache.getForCaller('k', 1000, refused, { keepError })).rejects.toBe(REFUSED);
+		cache.put('k', 'old', 1000);
+		now = 5000;
+		const opts = { keepError, maxStaleMs: 5000 };
+		expect((await cache.getForCaller('k', 1000, refused, opts)).value).toBe('old');
+		now = 5001;
+		await expect(cache.getForCaller('k', 1000, refused, opts)).rejects.toBe(REFUSED);
+	});
+
+	it('says old and refused a copy just past its TTL too, when the reading behind it is refused to the caller', async () => {
+		let now = 0;
+		const cache = new TtlCache(() => now);
+		cache.put('k', 'old', 1000);
+		now = 1500;
+		const opts = { keepError, staleWhileRefresh: true };
+		const mine = { value: 'old', stale: true, fetchedAt: 0, refused: true };
+		const thrown = (): Promise<string> => {
+			throw REFUSED;
+		};
+		for (const load of [refused, refused, thrown])
+			expect(await cache.getForCaller('k', 1000, load, opts)).toEqual(mine);
+		// The next caller, whose reading goes, takes the same copy as usual, and a refusal meanwhile is not theirs.
+		const got = await Promise.all([
+			cache.getForCaller('k', 1000, refused, opts),
+			cache.getForCaller('k', 1000, async () => 'new', opts)
+		]);
+		expect(got).toEqual([mine, { value: 'old', stale: false, fetchedAt: 0 }]);
+		await cache.getForCaller('k', 1000, async () => 'new', opts);
+		await Promise.resolve();
+		expect(cache.peek('k')?.value).toBe('new');
+	});
+
+	it('never gives a caller the refusal of another they waited for', async () => {
+		const cache = new TtlCache(() => 0);
+		const mine = vi.fn(async () => 'mine');
+		const [other, got] = await Promise.allSettled([
+			cache.getForCaller('k', 1000, refused, { keepError }),
+			cache.getForCaller('k', 1000, mine, { keepError })
+		]);
+		expect(other).toEqual({ status: 'rejected', reason: REFUSED });
+		expect(got).toEqual({ status: 'fulfilled', value: { value: 'mine', stale: false, fetchedAt: 0 } });
+		expect(mine).toHaveBeenCalledTimes(1);
+	});
+
+	it('asks once for the callers who waited for the refusals of others', async () => {
+		const cache = new TtlCache(() => 0);
+		const mine = vi.fn(async () => 'mine');
+		const all = await Promise.allSettled(
+			[refused, refused, refused, mine, mine, mine].map((load) =>
+				cache.getForCaller('k', 1000, load, { keepError, refusedWaits: 10 })
+			)
+		);
+		expect(all.map((r) => r.status)).toEqual([...Array(3).fill('rejected'), ...Array(3).fill('fulfilled')]);
+		expect(mine).toHaveBeenCalledTimes(1);
+	});
+
+	it('reads in the name of a caller who only meets refusals, and keeps what it read', async () => {
+		const cache = new TtlCache(() => 0);
+		// Whoever asks first after a refusal is refused too, again and again.
+		const get = vi.spyOn(cache, 'get').mockRejectedValue(REFUSED);
+		const mine = vi.fn(async () => 'mine');
+		expect((await cache.getForCaller('k', () => 1000, mine, { keepError })).value).toBe('mine');
+		expect(mine).toHaveBeenCalledTimes(1);
+		get.mockRestore();
+		expect(await cache.get('k', 1000, refused)).toEqual({ value: 'mine', stale: false, fetchedAt: 0 });
+	});
+
+	it('throws the other errors as `get` does', async () => {
+		const cache = new TtlCache(() => 0);
+		const down = vi.fn(async (): Promise<string> => {
+			throw new Error('down');
+		});
+		for (let i = 0; i < 2; i++)
+			await expect(cache.getForCaller('k', 1000, down, { keepError })).rejects.toThrow('down');
+		expect(down).toHaveBeenCalledTimes(1);
+	});
+});

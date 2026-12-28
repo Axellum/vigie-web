@@ -38,7 +38,6 @@
 		<p class="small"><a href="/sea">← {t('back')}</a></p>
 		<h1>{t('title')}</h1>
 		<p class="muted">{t('intro')}</p>
-		<p class="note">{t('safety')}</p>
 	</header>
 
 	{#if !answer || answer.status === 'unavailable'}
@@ -104,7 +103,7 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
 		gap: 8px;
 	}
 	.card {

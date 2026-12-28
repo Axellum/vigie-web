@@ -18,7 +18,7 @@ test('the buoys say they are measures out at sea, grouped by sea, waves first', 
 	await page.goto('/sea/buoys');
 	await expect(page).toHaveTitle(/Bouées au large/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Les bouées au large' })).toBeVisible();
-	await expect(page.getByText('Des mesures, pas une prévision', { exact: false })).toBeVisible();
+	await expect(page.getByText('Ce que mesurent les bouées de Météo-France', { exact: false })).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
 		'Méditerranée',
 		'Atlantique',

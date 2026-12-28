@@ -13,6 +13,7 @@ import java.io.File
 object AppData {
   private const val PREFS = "vigie"
   private const val COPIES = "places"
+  private const val ANNOUNCED = "announced"
   private const val BEACHES = "beaches"
   private const val NEARBY = "nearby"
   private const val MAP = "map"
@@ -23,7 +24,9 @@ object AppData {
   /** The app's private preferences, where the followed places are kept, and the app's few settings (the sea map's background). */
   fun settings(context: Context): KeyValue = PrefsKeyValue(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
-  fun copies(context: Context): OfflineCopies = OfflineCopies(FolderShelf(File(context.applicationContext.noBackupFilesDir, COPIES)))
+  fun copies(context: Context): OfflineCopies = OfflineCopies(kept(context, COPIES), Announced(kept(context, ANNOUNCED)))
+
+  private fun kept(context: Context, folder: String) = FolderShelf(File(context.applicationContext.noBackupFilesDir, folder))
 
   /**
    * The public API and site, or local ones in a debug build (the app's launch extras; the widgets always read the public

@@ -277,25 +277,147 @@ class AccountSessionTest {
 
     var local = listOf(followed("Ici", 48.39, -4.49, here = true), followed("Rennes", 48.1173, -1.6778))
     val applied = mutableListOf<PlaceChanges>()
-    session.syncPlaces({ local }) { applied += it }
+    session.syncPlaces({ local }) { changes, _ -> applied += changes }
     assertEquals(listOf("Nice"), applied.single().add.map { it.name })
 
     local = local + followed("Nice", 43.71, 7.262)
-    session.syncPlaces({ local }) { applied += it }
+    session.syncPlaces({ local }) { changes, _ -> applied += changes }
     // Nice removed on the phone while the server is down: asked again next time, and not brought back.
     local = local.dropLast(1)
     session.noteRemoved(Place("Nice", 43.71, 7.262).pointKey)
     offline = true
-    session.syncPlaces({ local }) { applied += it }
+    session.syncPlaces({ local }) { changes, _ -> applied += changes }
     offline = false
     requests.clear()
-    session.syncPlaces({ local }) { applied += it }
+    session.syncPlaces({ local }) { changes, _ -> applied += changes }
     assertTrue(requests.any { it.first == "DELETE" && it.third?.contains("\"p2\"") == true })
     assertEquals(1, applied.size)
 
     // The account is full: counted, and tried again later.
     places = """[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778}]"""
     local = local + followed("Bordeaux", 44.8378, -0.5792)
-    assertEquals(1, session.syncPlaces({ local }) { applied += it }?.skippedFull)
+    assertEquals(1, session.syncPlaces({ local }) { changes, _ -> applied += changes }?.skippedFull)
+  }
+
+  /** The site, where [during] happens on the phone while the request [on] is on its way. */
+  private fun interrupted(on: String, answer: Answer, account: Answer = answer, during: suspend () -> Unit) =
+    AccountServer("https://vigie.example.test") { method, url, _, body ->
+      val asked = "$method ${url.substringAfter("/account/app")}"
+      if (asked == on) during()
+      when {
+        asked == on -> answer
+        asked == "GET /account" -> account
+        asked == "POST /auth/google" -> signedInAs(body)
+        else -> Answer(200, """{"ok":true}""")
+      }
+    }
+
+  /** Signs in the account « second » when the identity token of the request says so, « first » otherwise. */
+  private fun signedInAs(body: String?): Answer {
+    val who = if (body.orEmpty().contains("second")) "second" else "first"
+    return Answer(200, """{"token":"tok-$who","created":false,"account":${sampleFreeAccount.replace("Axel", who)}}""")
+  }
+
+  @Test
+  fun `an answer that arrives after the sign-out is not kept`() = runTest {
+    val withPlaces =
+      Answer(200, sampleFreeAccount.dropLast(1) + ""","places":[{"id":"p1","name":"Rennes","kind":"place","lat":48.1173,"lon":-1.6778}]}""")
+    val applied = mutableListOf<PlaceChanges>()
+    lateinit var session: AccountSession
+
+    var prefs = MemoryPrefs()
+    session = AccountSession(prefs, interrupted("GET /account", withPlaces) { session.signOut() })
+    session.signInWithGoogle("first", "nonce")
+    assertEquals(AccountState.SignedOut, session.refresh())
+    assertEquals("", prefs.read(AccountSession.KEY_ACCOUNT))
+    session.signInWithGoogle("first", "nonce")
+    assertNull(session.syncPlaces({ emptyList() }) { changes, _ -> applied += changes })
+    assertEquals("", prefs.read(AccountSession.KEY_ACCOUNT))
+
+    // Later in the same sync: the account's places do not come to the phone.
+    prefs = MemoryPrefs()
+    session = AccountSession(prefs, interrupted("POST /places", Answer(401, "{}"), withPlaces) { session.signOut() })
+    session.signInWithGoogle("first", "nonce")
+    session.syncPlaces({ listOf(followed("Nice", 43.71, 7.262)) }) { changes, _ -> applied += changes }
+    assertTrue(applied.isEmpty())
+    assertEquals("", prefs.read(AccountSession.KEY_PLACES))
+
+    // And while the phone applies them: told so, it can stop, and no agreement is kept.
+    session = AccountSession(prefs, interrupted("GET /none", Answer(404, "{}"), withPlaces) {})
+    session.signInWithGoogle("first", "nonce")
+    val told = mutableListOf<Boolean>()
+    session.syncPlaces({ emptyList() }) { _, stillSignedIn ->
+      told += stillSignedIn()
+      session.signOut()
+      told += stillSignedIn()
+    }
+    assertEquals(listOf(true, false), told)
+    assertEquals("", prefs.read(AccountSession.KEY_PLACES))
+  }
+
+  @Test
+  fun `a late answer to the former session changes nothing in the new account`() = runTest {
+    lateinit var session: AccountSession
+    val next: suspend () -> Unit = {
+      session.signOut()
+      session.signInWithGoogle("second", "nonce")
+    }
+    session = AccountSession(MemoryPrefs(), interrupted("GET /account", Answer(401, "{}"), during = next))
+    session.signInWithGoogle("first", "nonce")
+    assertEquals("second", (session.refresh() as AccountState.SignedIn).account?.name)
+    assertEquals("tok-second", session.token)
+    session.signInWithGoogle("first", "nonce")
+    assertNull(session.syncPlaces({ emptyList() }) { _, _ -> })
+    assertEquals("tok-second", session.token)
+
+    // The routes of the former account are not handed over either, and its refusal closes nothing.
+    for (answer in listOf(Answer(200, """{"routes":[]}"""), Answer(401, "{}"))) {
+      session = AccountSession(MemoryPrefs(), interrupted("POST /routes", answer, during = next))
+      session.signInWithGoogle("first", "nonce")
+      assertNull(session.mergeDeviceRoutes("device-secret"))
+      assertEquals("tok-second", session.token)
+    }
+
+    val former = Answer(200, """{"account":$sampleMemberAccount}""")
+    session = AccountSession(MemoryPrefs(), interrupted("POST /account/code", former, during = next))
+    session.signInWithGoogle("first", "nonce")
+    assertEquals("second", (session.redeemCode("ABCD-EFGH-JKLM") as AccountState.SignedIn).account?.name)
+    assertEquals("second", (session.state() as AccountState.SignedIn).account?.name)
+  }
+
+  @Test
+  fun `a notification token taken by the former session is registered again for the new one`() = runTest {
+    val prefs = MemoryPrefs()
+    val registered = mutableListOf<String?>()
+    var fcm = "fcm-1"
+    var down = false
+    lateinit var session: AccountSession
+    val server =
+      AccountServer("https://vigie.example.test") { method, url, secret, body ->
+        when {
+          method == "POST" && url.endsWith("/auth/google") -> signedInAs(body)
+          method == "PUT" -> {
+            registered += secret
+            if (secret == "tok-first" && fcm == "fcm-2") {
+              // The person changes account meanwhile, and the new session does not get through.
+              down = true
+              session.signOut()
+              session.signInWithGoogle("second", "nonce")
+              down = false
+              Answer(200, """{"ok":true}""")
+            } else if (down) Answer(503, "{}") else Answer(200, """{"ok":true}""")
+          }
+          method == "GET" -> Answer(200, sampleFreeAccount)
+          else -> Answer(200, """{"ok":true}""")
+        }
+      }
+    session = AccountSession(prefs, server, fcmToken = { fcm })
+    session.signInWithGoogle("first", "nonce")
+    fcm = "fcm-2"
+    session.refresh()
+    assertEquals("", prefs.read(AccountSession.KEY_FCM))
+    session.refresh()
+    assertEquals(listOf<String?>("tok-first", "tok-first", "tok-second", "tok-second"), registered)
+    assertEquals("fcm-2", prefs.read(AccountSession.KEY_FCM))
   }
 }

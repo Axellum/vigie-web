@@ -149,7 +149,7 @@ export function placesOfCell(entries: readonly PlaceEntry[], lat: number, lon: n
 }
 
 /** The countries of GeoNames that are France: the overseas departments and collectivities have a code of their own. */
-const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
+export const FRANCE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF']);
 
 /** With France first, how many times its people a place of France counts: a namesake abroad larger than that stays before it. */
 const FRANCE_WEIGHT = 20;
@@ -210,4 +210,13 @@ export function searchPlaces(
 		out.sort((a, b) => b.score - a.score || weight(b.match) - weight(a.match));
 	}
 	return out.map((o) => o.match);
+}
+
+/** Whether two names are of one place: the same, or one that begins or ends the other ("Hossegor", "Soorts-Hossegor"). */
+export function sameName(a: string, b: string): boolean {
+	const [x, y] = [fold(a), fold(b)];
+	if (!x || !y) return false;
+	return (
+		x === y || x.startsWith(`${y} `) || x.endsWith(` ${y}`) || y.startsWith(`${x} `) || y.endsWith(` ${x}`)
+	);
 }

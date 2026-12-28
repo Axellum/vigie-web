@@ -44,7 +44,7 @@ vides.
   douze taux de 5 minutes du PIAF de Météo-France en France, sinon quatre pas de 15 minutes du modèle météo ; les champs
   radar de l'API ne sont pas utilisés), suivie de cinq colonnes « Lueur », les heures suivantes (avec leur pluie) ou les
   jours à partir de demain (maximale au-dessus de la minimale), teintées par leur soleil. Dessous, la phrase de la pluie
-  comme la carte la dit : quand elle vient et avec quelle force (« Pluie dans 35 min » puis « faible, puis modérée »), ou,
+  comme la carte la dit : quand elle vient et avec quelle force (« Pluie dans ~35 min » puis « faible, puis modérée »), ou,
   après une heure sèche, quand la suivante arrive (« Pas de pluie avant demain vers 9 h »), à partir de la prévision
   immédiate puis des heures (la carte lit aussi les pas d'AROME-PI entre elles, que la copie de la réponse tenue par le
   site ne garde pas).
@@ -52,8 +52,7 @@ vides.
   autre prévision que celle de Météo-France), les widgets moyen et grand montrent la frise, plus grande, plutôt qu'une carte
   aux tuiles moins nombreuses ; le grand ajoute les jours, à partir d'aujourd'hui, sous la phrase de la pluie.
 - **Un spot de surf** (un `spot` sans lieu) : les verdicts de ses quatre activités pour les douze prochaines heures, issus
-  du même modèle que les écrans de télévision (`/tv`), sa houle et sa prochaine marée. « Règles de Vigie, pas pour la
-  sécurité » est écrit dessous. Avec un lieu, le spot n'est plus dessiné ; l'appli le reçoit quand même dans le résumé. Un
+  du même modèle que les écrans de télévision (`/tv`), sa houle et sa prochaine marée. « Règles de Vigie » est écrit dessous. Avec un lieu, le spot n'est plus dessiné ; l'appli le reçoit quand même dans le résumé. Un
   hôte qui donne au spot moins de hauteur que ce que dit sa taille voit des parties entières masquées, jamais une coupée
   au milieu.
 - **Hors de France**, la page montre moins, jamais une supposition : quatre pas de 15 minutes pour la pluie de l'heure,

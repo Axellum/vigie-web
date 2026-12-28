@@ -66,7 +66,22 @@ variables, listed in [`docs/configuration.md`](docs/configuration.md).
 
 ## Licence, data and credits
 
-The code is under the [MIT licence](LICENSE). The data is not: it belongs to each provider and stays under
+The code written for the site and the Android app is free software under the
+[GNU Affero General Public License, version 3 or later](LICENSE), with a
+[permission for Google's libraries](android/ADDITIONAL-PERMISSION.md) in the app. The copy of the Home
+Assistant card in `static/ha-card/` stays under the [MIT licence](LICENSES/MIT.txt), as in
+[vigie-api](https://github.com/Axellum/vigie-api). What others made keeps its own licence: the libraries, the fonts, the
+[base maps the app carries](android/app/src/main/assets/map/README.md) and the Gradle wrapper. In short
+(the text of the licence is what counts):
+
+- use it, change it and run it for yourself as you like;
+- if you pass it on, or let others use a version you changed over a network, offer them its source under the same licence;
+- what was published under the MIT licence before this change stays under it;
+- the licence gives no right to use the name Vigie or its logo as your own brand: please give a changed version another name.
+
+Copyright © 2026 Axel Duviella. <!-- vie-privee-ok -->
+
+The data is not covered by it: it belongs to each provider and stays under
 that provider's terms, which the Vigie API lists in its `SOURCES.md`. The page "Our sources" shows the credit of
 every source, and each page those a licence asks for beside the data. The base map is © OpenMapTiles and © OpenStreetMap contributors, served by
 OpenFreeMap; the relief, aerial photo and BD TOPO details of France are the IGN's (Géoplateforme, Licence
@@ -74,4 +89,6 @@ Ouverte 2.0). The places of the search
 by name come from [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places.tsv.gz`) and, for the localities and
 resorts of France, from the IGN's completion service (Licence Ouverte 2.0, asked by the server), the borders from
 Natural Earth (public domain), except the land borders of France and French Guiana: the IGN's ADMIN EXPRESS COG CARTO
-departments (Licence Ouverte 2.0, `scripts/build-countries.mjs`).
+departments (Licence Ouverte 2.0, `scripts/build-countries.mjs`). The mountains drawn on the pages of a few ski areas come from
+the IGN and, for their ski runs, from OpenStreetMap (ODbL): `src/lib/scene/data/NOTICE.md`; the drawn beaches from
+the IGN and SRTM: `src/lib/scene/coasts/NOTICE.md`.
