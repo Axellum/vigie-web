@@ -2,9 +2,10 @@
 	import type { Lang } from '#lib/i18n.js';
 	import type { TvParams } from '../params.js';
 	import { cardLabel, dateAt, type SharedScreen, wallClock } from '../shared.js';
-	import { freshText, tvText } from '../text.js';
+	import { freshText } from '../text.js';
 	import AirTile from './AirTile.svelte';
 	import AuroraTile from './AuroraTile.svelte';
+	import Foot from './Foot.svelte';
 	import HazardsTile from './HazardsTile.svelte';
 	import OfficialTile from './OfficialTile.svelte';
 	import RainTile from './RainTile.svelte';
@@ -99,7 +100,13 @@
 									<div class="tv-col"><SurfTile surf={panel.surf} {lang} units={screen.units} /></div>
 								{:else if panel.card === 'sea'}
 									<div class="tv-col">
-										<SwellTile swell={panel.swell} {lang} waves={panel.waves} unit={screen.units.height} />
+										<SwellTile
+											swell={panel.swell}
+											{lang}
+											waves={panel.waves}
+											unit={screen.units.height}
+											calm={panel.calm}
+										/>
 									</div>
 									<div class="tv-col">
 										<WaterTile waterC={panel.waterC} {lang} unit={screen.units.temperature} />
@@ -108,7 +115,9 @@
 										<WindTile wind={panel.wind} {lang} unit={screen.units.wind} />
 									</div>
 								{:else if panel.card === 'tide'}
-									<div class="tv-col"><TideTile tide={panel.tide} {lang} unit={screen.units.height} /></div>
+									<div class="tv-col">
+										<TideTile tide={panel.tide} {lang} unit={screen.units.height} calm={panel.calm} />
+									</div>
 								{:else if panel.card === 'sky'}
 									<div class="tv-col"><AuroraTile aurora={panel.aurora} {lang} /></div>
 								{:else}
@@ -118,12 +127,7 @@
 						</section>
 					{/each}
 				</main>
-				<footer class="tv-foot">
-					<div class="tv-foot-text">
-						<b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}<br />
-						{screen.credit}
-					</div>
-				</footer>
+				<Foot credit={screen.credit} {lang} />
 			</div>
 		</div>
 		<div

@@ -2,7 +2,8 @@
 // Avalanche.report for Tyrol, South Tyrol and Trentino; the BRA of Météo-France for the French massifs). The danger level
 // is the European scale 1 to 5 as the service wrote it; the texts of the bulletin are the service's own, in the language
 // it published (English for the first two, French for Météo-France).
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
+import { point } from './langRules';
 import type { Level } from './types';
 
 /** The countries the services cover in part: asked only there, the API says whether the point is inside a massif. */
@@ -418,7 +419,7 @@ export function avalancheText(
 	key: AvalancheTextKey,
 	vars: Record<string, string | number> = {}
 ): string {
-	let out: string = TEXT[lang][key];
+	let out: string = inLang(lang, TEXT)[key];
 	for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
 	return out;
 }
@@ -430,22 +431,20 @@ export function avalancheLevelLabel(lang: Lang, lvl: number): string {
 /** The name of a problem; the service's own word when it is not one of the European ones. */
 export function avalancheProblemLabel(lang: Lang, type: string): string {
 	const key = `problem.${type}`;
-	return key in TEXT[lang] ? avalancheText(lang, key as AvalancheTextKey) : type.replaceAll('_', ' ');
+	return key in inLang(lang, TEXT) ? avalancheText(lang, key as AvalancheTextKey) : type.replaceAll('_', ' ');
 }
 
 /** The heading of the bulletin's texts: the language is said only when it is not the page's. */
 export function originalLabel(lang: Lang, bulletinLang: string | null): string {
 	const code = bulletinLang?.slice(0, 2).toLowerCase() ?? null;
 	const key = `language.${code}`;
-	if (!code || code === lang || !(key in TEXT[lang])) return avalancheText(lang, 'original');
+	if (!code || code === lang || !(key in inLang(lang, TEXT))) return avalancheText(lang, 'original');
 	return avalancheText(lang, 'originalIn', { language: avalancheText(lang, key as AvalancheTextKey) });
 }
 
-const ASPECT_FR: Record<string, string> = { W: 'O', NW: 'NO', SW: 'SO' };
-
-/** The compass points, in French with O for west. */
+/** The compass points, with the letters of the language. */
 export function aspectLabel(lang: Lang, aspect: string): string {
-	return lang === 'fr' ? (ASPECT_FR[aspect] ?? aspect) : aspect;
+	return point(lang, aspect);
 }
 
 /**
@@ -461,9 +460,7 @@ export function elevationText(
 		/^\d+$/.test(b)
 			? metres(Number(b))
 			: b === 'treeline'
-				? lang === 'fr'
-					? 'la limite des forêts'
-					: 'the treeline'
+				? inLang(lang, { fr: 'la limite des forêts', en: 'the treeline' })
 				: b;
 	if (p.lowerM && p.upperM) return avalancheText(lang, 'between', { low: at(p.lowerM), high: at(p.upperM) });
 	if (p.lowerM) return avalancheText(lang, 'above', { m: at(p.lowerM) });

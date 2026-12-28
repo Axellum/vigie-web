@@ -1,0 +1,1 @@
+- The home face of the widget page draws the Home Assistant card of today: its new colours of the temperatures, and one low a night and one high a day.

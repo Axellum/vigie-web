@@ -12,6 +12,7 @@
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import {
 		addDays,
+		bandFigures,
 		columnOf,
 		dateAt,
 		dayExtremes,
@@ -24,23 +25,28 @@
 		hourSky,
 		mmWords,
 		openDays,
+		rainAgrees,
 		readChoice,
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { number, percent } from '#lib/format.js';
 	import { HomePlace } from '#lib/homePlace.svelte.js';
-	import { translator } from '#lib/i18n.js';
+	import { translator, inLang } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { PlaceNamer } from '#lib/placeNamer.svelte.js';
 	import { PlaceState } from '#lib/placeState.svelte.js';
+	import { SNOW, WET } from '#lib/rainAhead.js';
+	import { hourRain } from '#lib/rainWord.js';
 	import { warningHref, warningTitle } from '#lib/rows.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { uvBand } from '#lib/weatherCharts.js';
-	import { atNight, boardPalette, gustWritten, wmoKind } from '#lib/widget/board.js';
+	import { atNight, boardPalette, gustWritten, measuredNow, wmoKind } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
 	import { rainTone, stripTone, tempTone } from '#lib/widget/stripTones.js';
 
@@ -105,11 +111,16 @@
 		const asked = choice.date ?? today;
 		return asked < today ? today : asked > last ? last : asked;
 	});
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const start = $derived(stripStart(date, now, offsetS));
 	const hours = $derived(served ? stripHours(served, start) : []);
 	const cursor = $derived(columnOf(date, hourFrom(choice.hour, choice.date, date), now, offsetS));
 	const hour = $derived(hours[cursor] ?? null);
+	/** The rain the radar sees goes before the forecast of the hour in progress. */
+	const raining = $derived(
+		hour != null && hour.t <= now && now < hour.t + 3600 && measuredNow(w?.rain, now) === true
+	);
+	const rainWord = $derived(hour ? hourRain(hour.mm, hour.chance, raining) : null);
 	const day = $derived(w?.daily.find((d) => d.date === date));
 	const drawn = $derived(hours.some((h) => h != null));
 
@@ -121,15 +132,13 @@
 				date: d,
 				kind: wmoKind(given?.code),
 				sky: given?.code ?? null,
-				lo: own?.lo ?? given?.tminC ?? null,
-				hi: own?.hi ?? given?.tmaxC ?? null
+				...bandFigures(given, own)
 			};
 		})
 	);
-	const locale = $derived(lang === 'fr' ? 'fr-FR' : 'en-GB');
 	/** « mercredi 23 décembre », « mardi 1er décembre ». */
 	const longDate = (d: string) => {
-		const words = new Intl.DateTimeFormat(locale, {
+		const words = new Intl.DateTimeFormat(LOCALE[lang], {
 			weekday: 'long',
 			day: 'numeric',
 			month: 'long',
@@ -140,9 +149,11 @@
 	const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 	const weekday = (d: string) =>
 		cap(
-			new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))
+			new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone: 'UTC' }).format(
+				new Date(`${d}T12:00:00Z`)
+			)
 		);
-	const shortDay = (d: string) => (d === today ? (lang === 'fr' ? 'Auj.' : 'Today') : f.day(d));
+	const shortDay = (d: string) => (d === today ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : f.day(d));
 	const bandWords = (b: (typeof band)[number]) =>
 		[
 			cap(longDate(b.date)),
@@ -155,6 +166,7 @@
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, date, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -163,7 +175,7 @@
 				sky: (code) => skyLabel(lang, code)
 			})
 	);
-	const windOfDay = $derived(date === today ? null : dayWind(day, hours));
+	const windOfDay = $derived(date === today ? null : dayWind(day, hours, (v) => f.wind(v)));
 	/** The official warnings in force during the hours drawn. */
 	const warnings = $derived(
 		s.here
@@ -203,7 +215,7 @@
 			`${weekday(dateAt(t, offsetS))} ${f.hour(t, offsetS)}`,
 			h ? hourSky(lang, h) : tr('day.noHour'),
 			h?.tempC != null ? `${f.deg(h.tempC)}°` : null,
-			h?.mm != null && h.mm >= 0.05 ? mmWords(lang, h.mm) : null,
+			h?.mm != null && h.mm >= WET ? mmWords(lang, h.mm) : null,
 			h?.windKmh != null ? f.wind(h.windKmh) : null
 		]
 			.filter((x) => x != null)
@@ -346,11 +358,25 @@
 									</p>{/if}
 							</div>
 						{/if}
-						{#if hour.mm != null}
+						{#if rainWord === 'raining'}
 							<div>
 								<p class="big mid">
-									<b style:color={rainTone(siteTheme.tone, hour.mm)}
-										>{hour.mm < 0.05 ? tr('day.dry') : f.unit(hour.mm, 'mm')}</b
+									<b style:color={rainTone(siteTheme.tone, 0.1)}
+										>{tr(SNOW.has(hour.code ?? 0) ? 'day.snowing' : 'day.rainingNow')}</b
+									>
+								</p>
+								<p class="muted">{tr('day.byRadar')}</p>
+							</div>
+						{:else if rainWord === 'chance'}
+							<div>
+								<p class="big mid"><b>{percent(lang, hour.chance)}</b></p>
+								<p class="muted">{tr('day.rainChanceWord')}</p>
+							</div>
+						{:else if hour.mm != null && rainAgrees(hour)}
+							<div>
+								<p class="big mid">
+									<b style:color={rainWord === 'dry' ? null : rainTone(siteTheme.tone, hour.mm)}
+										>{rainWord === 'dry' ? tr('day.dry') : f.unit(hour.mm, 'mm')}</b
 									>
 								</p>
 								{#if hour.chance != null}<p class="muted">
@@ -412,6 +438,12 @@
 				</div>
 			{/each}
 		</dl>
+		<!-- The page « Analyse » is a row of the place's page: from here, the day read is one touch away from its comparison. -->
+		{#if date === today && s.climateCovered}
+			<p class="analysis">
+				<a href="/near?open=climate{at.hash}" data-testid="day-analysis">{tr('day.analysis')}&nbsp;›</a>
+			</p>
+		{/if}
 		<Credits {lang} credits={s.credits} />
 	{/if}
 </div>
@@ -616,6 +648,13 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--muted);
+	}
+	.analysis {
+		margin: 0;
+	}
+	.analysis a {
+		display: inline-block;
+		padding-block: 10px;
 	}
 	dl {
 		margin: 0;

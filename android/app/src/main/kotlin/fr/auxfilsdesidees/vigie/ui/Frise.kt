@@ -152,6 +152,12 @@ object Frise {
   /** The first high or low water after [t]. */
   fun nextExtreme(extremes: List<TideExtreme>, t: Long): TideExtreme? = extremes.firstOrNull { it.timeUtc > t }
 
+  /**
+   * The instant that tells whether the tide rises or falls in the hour [hourUtc]: now in the hour under way, else its middle, so that the
+   * hour a high water falls in says its larger part.
+   */
+  fun tideInstant(hourUtc: Long, nowUtc: Long): Long = if (nowUtc in hourUtc until hourUtc + 3600L) nowUtc else hourUtc + 1800
+
   /** Whole hours from the current hour to [t]: 0 = now. */
   fun hoursFromNow(t: Long, nowUtc: Long, offsetS: Int): Long = Math.floorDiv(t - hourFloor(nowUtc, offsetS), 3600L)
 

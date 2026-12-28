@@ -31,7 +31,7 @@ function parseWaypoints(raw: unknown): RouteWaypoint[] | null {
 	return out;
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (!body || typeof body !== 'object') {
 		return json({ error: 'bad_request' }, { status: 400, headers: NO_STORE });
@@ -46,7 +46,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	try {
-		const planned = await planRoute(waypoints, profile, { pace, ephemeral });
+		const planned = await planRoute(waypoints, profile, { pace, ephemeral, asker: getClientAddress() });
 		return json(planned, { headers: NO_STORE });
 	} catch (err) {
 		if (err instanceof RoutingError) {

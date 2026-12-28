@@ -23,6 +23,8 @@ export interface IgnPlace extends PlaceMatch {
 	kind: IgnKind;
 	/** The town it is part of, when the IGN gives one. */
 	commune: string | null;
+	/** The IGN gave neither its town nor its postcode, found beside it: the village of a town merged into another. */
+	merged?: true;
 }
 
 /** One result of the completion service (`/geocodage/completion`, `type=PositionOfInterest`). */
@@ -39,6 +41,9 @@ export interface IgnCompletion {
 export const IGN_LIMIT = 5;
 /** A place of the IGN of the same name as a place of GeoNames this close is that place. */
 export const SAME_PLACE_KM = 3;
+/** A place the IGN gives without a town is that of the town it gives this close in the same answer (Conques, 1.7 km from the middle of
+ *  Conques-en-Rouergue: the villages of the towns merged since 2016 have no town nor postcode). */
+export const TOWN_KM = 3;
 /** Two places of the IGN of the same name this close are one (a beach drawn twice). */
 export const TWIN_KM = 1;
 
@@ -136,6 +141,11 @@ export function ignPlaces(
 	const q = fold(query.split(',', 1)[0]);
 	if (q.length < 2) return [];
 	const found: IgnPlace[] = [];
+	const towns = results.flatMap((r) => {
+		const name = r.names?.[0]?.trim();
+		const at = { lat: Number(r.y), lon: Number(r.x) };
+		return name && r.poiType?.includes('commune') && r.zipcode ? [{ name, zipcode: r.zipcode, ...at }] : [];
+	});
 	for (const r of results) {
 		const name = r.names?.[0]?.trim();
 		const lat = Number(r.y),
@@ -150,17 +160,22 @@ export function ignPlaces(
 		)
 			continue;
 		if (found.some((f) => fold(f.name) === key && km(f, at) <= TWIN_KM)) continue;
-		const department = departmentOf(r.zipcode) ?? territoryAt(lat, lon);
+		const town =
+			r.city?.trim() || r.zipcode
+				? null
+				: towns.filter((t) => km(t, at) <= TOWN_KM).sort((a, b) => km(a, at) - km(b, at))[0];
+		const department = departmentOf(r.zipcode ?? town?.zipcode) ?? territoryAt(lat, lon);
 		found.push({
 			source: 'ign',
 			kind: IGN_KINDS[word],
 			name,
-			commune: r.city?.trim() || null,
+			commune: r.city?.trim() || town?.name || null,
 			region: department?.name ?? null,
 			cc: department?.cc ?? 'FR',
 			lat: Math.round(lat * 1e4) / 1e4,
 			lon: Math.round(lon * 1e4) / 1e4,
-			population: null
+			population: null,
+			...(town && { merged: true as const })
 		});
 	}
 	const rank = (p: IgnPlace) => [
@@ -173,6 +188,24 @@ export function ignPlaces(
 		.sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2] || a.i - b.i)
 		.map(({ p }) => p)
 		.slice(0, limit);
+}
+
+/**
+ * The places of a search in their order: those of GeoNames, then those of the IGN; but a village that has the very name asked, in a town
+ * named after it, comes first when GeoNames has no place of that name (« Conques », of Conques-en-Rouergue, before Conques-sur-Orbiel).
+ * Only a village of a merged town (`merged`), once a town itself: the hamlet of Rueil, of Rueil-la-Gadelière, stays after Rueil-Malmaison.
+ */
+export function inOrder(query: string, geonames: PlaceMatch[], ign: IgnPlace[]): PlaceMatch[] {
+	const q = fold(query.split(',', 1)[0]);
+	const first = ign[0];
+	const village =
+		first?.merged === true &&
+		first.kind === 'locality' &&
+		fold(first.name) === q &&
+		fold(first.commune ?? '').includes(q);
+	if (!village || geonames.some((g) => [g.name, g.nameFr].some((n) => n && fold(n) === q)))
+		return [...geonames, ...ign];
+	return [first, ...geonames, ...ign.slice(1)];
 }
 
 /**

@@ -251,6 +251,12 @@ class NearbyBoardTest {
     assertEquals("mer agitée", minis[0].label)
     assertEquals("km/h d’est", minis[3].label)
     assertEquals("jusqu’à 22${nb}h", minis[6].label)
+    // No amount, and yet rain likelier than not: the dry spell ends there, or is not said when it is now.
+    fun rain(vararg pct: Pair<Int, Double>) =
+      NearbyBoard.seaAround(p.copy(hours = hours.mapIndexed { i, h -> h.copy(rainProbabilityPct = pct.toMap()[i]) }), now)[6].let { it.value to it.label }
+    assertEquals("sec" to "jusqu’à 17${nb}h", rain(4 to 77.0))
+    assertEquals("sec" to "jusqu’à 22${nb}h", rain(4 to 49.0))
+    assertEquals("pluie" to "possible", rain(0 to 77.0))
     // 18 km/h has no step, its gust of 38 the second.
     assertEquals(listOf("text", "wind2"), minis.subList(3, 5).map { it.tone })
     assertEquals("wind5", NearbyBoard.beachTiles(p.copy(windKmh = 64.0), now, null, null).first { it.key == "Vent" }.tone)
@@ -264,6 +270,32 @@ class NearbyBoardTest {
     // Without the sea: no wave, swell, water nor current; the sky stays.
     val dry = NearbyBoard.beachTiles(point(29.0, -4 * 3600, hours = hours), now, null, null).map { it.key }
     assertTrue(dry.none { it in listOf("Mer", "Houle", "Eau", "Courant") } && "Vent" in dry)
+  }
+
+  @Test
+  fun `beside a marine lake the waves of the ocean are not told, and the page says why`() {
+    // A marine lake and the ocean, two kilometres apart.
+    val lake = NearBeach("lake", "Plage Blanche", 10.01, -60.01, true, 0.4, openSea = false)
+    val ocean = NearBeach("ocean", "Plage Centrale", 10.01, -60.03, true, 0.3, openSea = true)
+    val pond = NearBeach("pond", "Plage de l’Étang", 10.01, -60.0, false, 0.1)
+    val all = listOf(pond, ocean, lake)
+    // The nearest to the place itself, not to its point rounded for the API ([NearBeach.distanceKm]); a lake inland is not looked at.
+    assertEquals(lake, NearbyBoard.calmBeach(all, 10.01, -60.0))
+    assertNull(NearbyBoard.calmBeach(all, 10.01, -60.029))
+    assertNull("not judged", NearbyBoard.calmBeach(listOf(lake.copy(openSea = null)), 10.01, -60.0))
+    assertNull("no beach read yet", NearbyBoard.calmBeach(emptyList(), 10.01, -60.0))
+    val note = NearbyBoard.calmNote(all)
+    assertTrue(note, note.startsWith("Pas de vagues ici") && note.endsWith("« mer ouverte » donnent les leurs."))
+    assertFalse("de la liste" in NearbyBoard.calmNote(listOf(lake, pond)))
+    assertEquals(listOf("lac ou rivière", "mer ouverte", "mer"), all.map { NearbyBoard.waterKind(it.sea, it.openSea == true) })
+
+    val p = point(12.0, 3600, marine = Marine(1.82, 300.0, 12.0, 1.6, 300.0, 12.0, 0.5, 180.0, 13.0, "Copernicus"), uv = 1.0)
+    assertEquals(p, NearbyBoard.withSea(p, ocean.tellsSea))
+    val calm = NearbyBoard.withSea(p, lake.tellsSea)
+    assertEquals("18", NearbyBoard.seaAround(calm, evening).first().value)
+    assertTrue(NearbyBoard.beachTiles(calm, evening, null, null).none { it.key in listOf("Mer", "Houle", "Eau", "Courant") })
+    assertEquals("Le temps ici", NearbyBoard.seaHereTitle(false))
+    assertEquals(" · temps lu à la plage à 18${nb}h${nb}10", NearbyBoard.beachReadNote(evening, 3600, false))
   }
 
   @Test
@@ -316,24 +348,24 @@ class NearbyBoardTest {
         // An answer without its attribution: the sources in short, without a link.
         Triple(
           "FES2022b",
-          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies), pas pour la navigation",
-          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded), not for navigation",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies)",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded)",
         ),
         Triple(
           "FES2022b + REFMAR",
-          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies) et REFMAR (Shom, Licence Ouverte 2.0), pas pour la navigation",
-          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded) and REFMAR (Shom, Licence Ouverte 2.0), not for navigation",
+          "marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constantes arrondies) et REFMAR (Shom, Licence Ouverte 2.0)",
+          "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, constants rounded) and REFMAR (Shom, Licence Ouverte 2.0)",
         ),
         Triple(
           "EOT20",
-          "marée calculée par Vigie avec EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constantes arrondies), pas pour la navigation",
-          "tide computed by Vigie with EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constants rounded), not for navigation",
+          "marée calculée par Vigie avec EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constantes arrondies)",
+          "tide computed by Vigie with EOT20 (Hart-Davis et al. 2021, DGFI-TUM, CC BY 4.0, constants rounded)",
         ),
         // A model the app does not know yet is named as the answer writes it, never replaced by one it knows.
-        Triple("GOT5.6", "marée calculée par Vigie avec GOT5.6, pas pour la navigation", "tide computed by Vigie with GOT5.6, not for navigation"),
+        Triple("GOT5.6", "marée calculée par Vigie avec GOT5.6", "tide computed by Vigie with GOT5.6"),
         // No model said (an answer from before the field), or an empty one: no model named, never EOT20 by default.
-        Triple(null, "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
-        Triple(" ", "marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation"),
+        Triple(null, "marée calculée par Vigie", "tide computed by Vigie"),
+        Triple(" ", "marée calculée par Vigie", "tide computed by Vigie"),
       )
     try {
       for ((model, fr, en) in cases) {
@@ -362,23 +394,23 @@ class NearbyBoardTest {
       NearbyBoard.beachCredit(null, null, BeachTide(true, 5000L, 9000L, 85, model, attribution), false).split(" · ").single { it.startsWith("marée") || it.startsWith("tide") }
     val api = "${TideSourcesTest.FES} | ${TideSourcesTest.REFMAR}"
     try {
-      val fr = "marée calculée par Vigie avec ${TideSourcesTest.POINT_FES} et ${TideSourcesTest.POINT_REFMAR}, pas pour la navigation"
+      val fr = "marée calculée par Vigie avec ${TideSourcesTest.POINT_FES} et ${TideSourcesTest.POINT_REFMAR}"
       assertEquals(fr, tide("FES2022b + REFMAR", api))
       // About 200 characters, where the API's credits made it 445 (about 13 lines at the foot of the sheet).
       assertTrue(fr.length.toString(), fr.length <= 210)
       // What the app cannot say all of (a source it does not know, a link none of its sources claims): the API's credit after the names.
       assertEquals(
-        "marée calculée par Vigie avec FES2022 (AVISO) et GOT5.6, pas pour la navigation : ${TideSourcesTest.FES} | GOT5.6, its credit",
+        "marée calculée par Vigie avec FES2022 (AVISO) et GOT5.6 : ${TideSourcesTest.FES} | GOT5.6, its credit",
         tide("FES2022b + GOT5.6", "${TideSourcesTest.FES} | GOT5.6, its credit"),
       )
       assertEquals(
-        "marée calculée par Vigie avec FES2022 (AVISO), pas pour la navigation : ${TideSourcesTest.FES}; terms: https://example.org/terms",
+        "marée calculée par Vigie avec FES2022 (AVISO) : ${TideSourcesTest.FES}; terms: https://example.org/terms",
         tide("FES2022b", "${TideSourcesTest.FES}; terms: https://example.org/terms"),
       )
       LangRes.english()
       assertEquals(
         "tide computed by Vigie with FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/10.24400/527896/A01-2024.004, constants rounded) and " +
-          "${TideSourcesTest.POINT_REFMAR}, not for navigation",
+          "${TideSourcesTest.POINT_REFMAR}",
         tide("FES2022b + REFMAR", api),
       )
     } finally {

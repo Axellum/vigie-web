@@ -97,7 +97,7 @@ function warningActiveAt(w: WarningSummary, t: number): boolean {
 	return onset <= t && t <= ends;
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (!body || typeof body !== 'object') {
 		return json({ error: 'bad_request' }, { status: 400, headers: NO_STORE });
@@ -130,9 +130,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		.map((s) => parseCellKey(s.cell005));
 
 	const box = routeBoundingBox(samples);
+	const asker = getClientAddress();
 
 	const [pointsRes, rainRes, gustRes, warningsList] = await Promise.all([
-		getRoutePoints(cells005, hoursNeeded, daysNeeded, maxPassageUtc),
+		getRoutePoints(cells005, hoursNeeded, daysNeeded, maxPassageUtc, asker),
 		rainSoonTargets.length
 			? getRouteRainSoon(rainSoonTargets).catch(() => ({
 					places: new Map<string, RainSoonPlace>(),
@@ -193,7 +194,9 @@ export const POST: RequestHandler = async ({ request }) => {
 	>();
 	if (reliefTargets.length > 0) {
 		const eleResults = await Promise.allSettled(
-			reliefTargets.map((target) => getRouteElevationPoint(target.lat, target.lon, target.quantizedEleM))
+			reliefTargets.map((target) =>
+				getRouteElevationPoint(target.lat, target.lon, target.quantizedEleM, asker)
+			)
 		);
 		reliefTargets.forEach((target, idx) => {
 			const res = eleResults[idx];

@@ -20,8 +20,8 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(`${AREA}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les Grands Montets');
-	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontée(s)'))).toBeVisible();
-	await expect(page.getByText('Ne pas utiliser pour la sécurité').first()).toBeVisible();
+	await expect(page.getByText(n('massif Mont-Blanc · 1 242 m – 2 765 m · 7 remontées'))).toBeVisible();
+	await expect(page.getByText('Modèle de neige en terrain plat').first()).toBeVisible();
 	await expect(page.getByTestId('site-dock').locator('[data-view="mountain"]')).toHaveAttribute(
 		'aria-current',
 		'page'
@@ -50,7 +50,7 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	await expect(page.getByRole('heading', { name: 'Bulletin d’avalanches', exact: true })).toBeVisible();
 
 	// The valley: five days with the snow of those that have some, and the rain of the hour.
-	const valley = page.getByRole('region', { name: '5 prochains jours · vallée' });
+	const valley = page.getByRole('region', { name: 'Prochains jours · vallée' });
 	await expect(valley.locator('.days li')).toHaveCount(5);
 	await expect(valley.locator('.days li').nth(2)).toContainText('5,7 cm');
 	await expect(valley).toContainText('Pluie ou neige dans l’heure');
@@ -72,6 +72,28 @@ test('a ski area: its cross-section, the bulletin of its massif, the valley and 
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width
 	);
+});
+
+test('the words of the danger never cover the label of the foot or of the top', async ({ page }) => {
+	await at(page);
+	// Tignes, where the danger changes 250 m over the foot; Les Grands Montets, where it changes 65 m under the top.
+	for (const id of ['ski-tignes-val-d-isere-7747', 'ski-les-grands-montets-2b69'])
+		for (const width of [360, 390, 1280]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto(`/mountain/${id}?lang=fr`);
+			await expect(page.locator('figure .band-lab.above')).toBeVisible();
+			const covered = await page.locator('figure').evaluate((figure) => {
+				const boxes = [...figure.querySelectorAll<HTMLElement>('.lab, .band-lab')]
+					.map((el) => ({ text: el.innerText, box: el.getBoundingClientRect() }))
+					.filter(({ box }) => box.width > 0);
+				const hit = (a: DOMRect, b: DOMRect) =>
+					a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+				return boxes.flatMap((a, i) =>
+					boxes.slice(i + 1).flatMap((b) => (hit(a.box, b.box) ? [`${a.text} / ${b.text}`] : []))
+				);
+			});
+			expect(covered, `${id}, ${width} px`).toEqual([]);
+		}
 });
 
 test('a ski area in English, and an address the API does not know', async ({ page }) => {
@@ -189,4 +211,20 @@ test('the list of the ski areas keeps its place after "skip to content", and its
 	await page.goBack();
 	await expect(orders).toHaveText(['Près de votre lieu', 'Le plus de neige', 'A à Z']);
 	await expect(orders.nth(2)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a weather read far above the foot of the area says its altitude, not "vallée"', async ({ page }) => {
+	await at(page);
+	// A route of the context: once the site's service worker runs, it asks for the point, out of the reach of the page's routes.
+	await page.context().route(
+		(url) => url.pathname === '/data/point.json',
+		async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), elevationM: 2492 } });
+		}
+	);
+	await page.goto(`${AREA}?lang=fr`);
+	const days = page.locator('section.valley');
+	await expect(days.getByRole('heading', { level: 2 })).toHaveText(n('Prochains jours · à 2 490 m'));
+	await expect(days.locator('.days li')).toHaveCount(5);
 });

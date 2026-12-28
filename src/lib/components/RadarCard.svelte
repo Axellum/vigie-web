@@ -8,7 +8,8 @@
 	import { radarLeadMinutes, radarTime, rate } from '#lib/radar.js';
 	import type { RadarLayer } from '#lib/radarLayer.svelte.js';
 
-	let { lang, radar }: { lang: Lang; radar: RadarLayer } = $props();
+	// `height`: that of the card shown (0 when none is), for what stands over it.
+	let { lang, radar, height = $bindable(0) }: { lang: Lang; radar: RadarLayer; height?: number } = $props();
 	const tr = $derived(translator(lang));
 
 	const data = $derived(radar.data);
@@ -48,13 +49,22 @@
 
 {#if radar.shown && !(radar.ruled && radar.none)}
 	{#if !radar.open}
-		<button type="button" class="fold" onclick={() => (radar.open = true)}>{tr('radar.show')}</button>
+		<button type="button" class="fold" bind:offsetHeight={height} onclick={() => (radar.open = true)}
+			>{tr('radar.show')}</button
+		>
 	{:else if radar.status === 'failed' && !data}
-		<div class="card" role="status">
+		<div class="card" role="status" bind:offsetHeight={height}>
 			<p class="note">{tr('radar.failed')}</p>
 		</div>
 	{:else if data}
-		<section class="card" aria-label={tr('radar.title')} data-testid="radar-card" data-kind={frame?.kind}>
+		<section
+			class="card"
+			aria-label={tr('radar.title')}
+			data-testid="radar-card"
+			data-kind={frame?.kind}
+			data-playing={radar.playing ? '' : undefined}
+			bind:offsetHeight={height}
+		>
 			<div class="head">
 				<h2 class="eyebrow">
 					{#if isNowcast && lead != null}
@@ -175,11 +185,15 @@
 		flex-direction: column;
 		gap: 5px;
 	}
-	/* On a phone the card keeps the time, the player and the colours: the numbers of the scale and the note give way, so that the
+	/* On a phone, upright or sideways, the card keeps the time, the player and the colours: the numbers of the scale and the note give way, so that the
 	   rain stays in sight (the scale is still said by the colours' label). */
 	@media (max-width: 520px) {
 		.card {
 			bottom: var(--radar-bottom, calc(54px + var(--map-foot, 0px) + var(--map-lip, 0px)));
+		}
+	}
+	@media (max-width: 520px), (max-height: 480px) and (orientation: landscape) {
+		.card {
 			gap: 4px;
 		}
 		.card .marks,

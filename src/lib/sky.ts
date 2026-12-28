@@ -3,7 +3,7 @@
 // (its ADR 0013), always said to be an estimate. A value the API did not give stays null.
 import type { FeatureCollection } from 'geojson';
 import { clock, clockAt, percent } from './format';
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 
 type Json = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -135,6 +135,16 @@ function estimateFrom(v: unknown): AuroraEstimate | null {
 		cloudsKnown: o.clouds_known === true,
 		method: str(o.method)
 	};
+}
+
+/**
+ * Whether an aurora may be seen from the place in the coming night: from the level « possible » (20 % at the best hour, clouds
+ * included when they are known: `LEVELS` of the API). The pages which do not speak of the aurora say it only then: most places never
+ * have one, and « very unlikely » there every day is no news. An estimate that is missing, or of a night now over, says nothing either.
+ */
+export function auroraTonight(aurora: Aurora | null | undefined, now: number): boolean {
+	const e = aurora?.place?.estimate;
+	return (e?.level === 'possible' || e?.level === 'likely') && (e.nightEnd ?? 0) > now;
 }
 
 /** The answer of `/v1/sky/aurora`. */
@@ -361,7 +371,7 @@ const TEXT = {
 export type SkyKey = keyof (typeof TEXT)['fr'];
 
 export function sky(lang: Lang, key: SkyKey, params: Record<string, string | number> = {}): string {
-	let text: string = TEXT[lang][key] ?? TEXT.fr[key];
+	let text: string = inLang(lang, TEXT)[key] ?? TEXT.fr[key];
 	for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
 	return text;
 }

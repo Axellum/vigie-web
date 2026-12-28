@@ -65,6 +65,8 @@
     <string name="readout_no_warning">no warning at this hour</string>
     <string name="readout_no_hour">No forecast at this hour</string>
     <string name="readout_chance">chance %1$d%%</string>
+    <string name="readout_chance_word">chance of rain</string>
+    <string name="readout_radar">seen by the radar</string>
     <string name="day_sea_far">Tide and activities: not worked out this far yet.</string>
     <string name="day_rise">Sunrise</string>
     <string name="day_set">Sunset</string>
@@ -122,6 +124,7 @@
     <string name="search_hint">Town, village or ski area</string>
     <string name="search_short">At least two letters.</string>
     <string name="search_none">No place found.</string>
+    <string name="search_hamlets">Also show %1$d hamlets named %2$s</string>
     <string name="search_busy">Searching…</string>
     <string name="locate">Use my position (within 1 km)</string>
     <string name="locating">Locating…</string>
@@ -174,10 +177,13 @@
         <item quantity="other">Vigie notifies this phone for %1$d places.</item>
     </plurals>
     <string name="notify_blocked">Android blocks Vigie notifications: tap \"Sound and vibration\" to allow them.</string>
+    <string name="notify_red_off">Android blocks Vigie\'s red alerts: tap \"Sound and vibration\" to allow them.</string>
+    <string name="notify_others_off">Android only shows Vigie\'s red alerts: tap \"Sound and vibration\" to allow the others.</string>
     <string name="notify_denied">Notifications denied: the bell stays on \"never\". Tap \"Sound and vibration\" to allow them.</string>
     <string name="notify_test">Send a test</string>
     <string name="notify_settings">Sound and vibration</string>
     <string name="notify_test_sent">Test sent: it will arrive in a few seconds.</string>
+    <string name="notify_test_hidden">Test sent, but Android will not show it.</string>
     <string name="notify_test_none">The server could not send anything to this phone. Try again later.</string>
     <string name="notify_test_forgotten">Vigie no longer recognized this phone: bells have been sent again.</string>
     <string name="notify_privacy">Without an account: the phone sends Vigie the name and point (within 1 km) of places with a bell or rain alert, along with its notification token. Vigie forgets it when no place has a bell or alert, or after 60 days without contact.</string>
@@ -453,7 +459,6 @@
     <string name="route_err_france_only">For now, Vigie plans routes in France only (not in New Caledonia or Polynesia).</string>
     <string name="route_err_upstream">Could not calculate this route. Check that every point is in France, then try again.</string>
     <string name="route_err_weather">Route weather is unavailable right now.</string>
-    <string name="route_disclaimer">Calculated by Vigie from model forecasts — does not replace official warnings.</string>
     <string name="route_credits_toggle">Sources and credits</string>
     <string name="route_credits_combined">Routing: IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Weather: %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
@@ -532,9 +537,42 @@
     <string name="look_block_season">Line of the season</string>
     <string name="look_block_hours">Hours</string>
     <string name="look_block_days">Days</string>
-    <string name="look_blocks_hint">A block removed leaves its room to the others; one always stays.</string>
     <string name="look_styles_hint">Clouds: the sky by level, the light and a temperature curve, as on the Meridien screen. Classic: a tile for each hour and each day, with its icon, its temperatures, its rain, its sunshine and its wind. Drawn sky: the sky of the Meridien screen in a case for each hour and each day (from tomorrow), the clouds at the top, the temperatures on it, the arc of the sun filled with its light, the rain and the wind at its foot.</string>
-    <string name="look_hint">The same settings for every place, kept on this phone.</string>
+    <string name="look_hint">The drawing is the same for every place; all is kept on this phone.</string>
+    <!-- « Accueil »: its blocks, to add, remove and move. -->
+    <string name="home_customise">Customise this home page</string>
+    <string name="home_start">Start from a ready-made one</string>
+    <string name="home_weather">Weather</string>
+    <string name="home_surf">Surf</string>
+    <string name="home_beach">Beach</string>
+    <string name="home_mountain">Mountain</string>
+    <string name="home_take_back">Bring back my arrangement</string>
+    <string name="home_add">Add a block</string>
+    <string name="home_remove">Remove: %1$s</string>
+    <string name="home_no_beach">No beach followed here: these blocks would stay empty.</string>
+    <string name="home_no_area">No ski area within 15 km: these blocks would stay empty.</string>
+    <string name="home_choose_beach">Choose a beach</string>
+    <string name="home_only_here">Only for %1$s</string>
+    <string name="home_only_here_on">The other places keep their home page.</string>
+    <string name="home_only_here_off">These blocks are those of every place.</string>
+    <string name="home_first">Back to the first home page</string>
+    <string name="line_temperature">Temperature</string>
+    <string name="line_swell">Swell</string>
+    <string name="line_freezing">Frost from</string>
+    <string name="line_nothing">no forecast for that day</string>
+    <string name="lines_title">The lines of “Day and hours”</string>
+    <string name="lines_no_beach">Swell and tide: choose a beach for this place first.</string>
+    <string name="lines_add">Add a line</string>
+    <string name="lines_at_now">now</string>
+    <string name="lines_now">Now</string>
+    <string name="look_block_day_hours">Day and hours</string>
+    <string name="look_block_tide">Tide</string>
+    <string name="look_block_water">Water and waves</string>
+    <string name="look_block_surf">Surf rating</string>
+    <string name="look_block_swell">Swell and wind</string>
+    <string name="look_block_freezing">Freezing level</string>
+    <string name="look_block_avalanches">Avalanches</string>
+    <string name="look_block_fresh_snow">Snow ahead</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
     <string name="colors_open">Colours</string>
@@ -609,6 +647,8 @@
     <string name="map_tides_back">Other layers held back</string>
     <string name="map_tides_restore">Bring them back</string>
     <string name="map_tides_restored">Other layers shown</string>
+    <string name="map_tides_inland">No sea here.</string>
+    <string name="map_tides_coast">See the coast</string>
     <string name="map_tides_hold">Hold them back</string>
     <string name="map_tides_play">Run through the hours</string>
     <string name="map_tides_pause">Stop the hours</string>
@@ -649,9 +689,8 @@
     <string name="map_tides_port_curve">Curve of the tide %1$s</string>
     <string name="map_tides_port_weather">Weather at this port</string>
     <string name="map_tides_port_none">The tide of this port could not be read.</string>
-    <string name="map_tides_port_limits">Heights relative to mean sea level, not to the chart datum. Not for navigation: the weather (wind, pressure, surge) is not included.</string>
-    <string name="map_tides_tail_model">%1$s model, not for navigation.</string>
-    <string name="map_tides_tail">Not for navigation.</string>
+    <string name="map_tides_port_limits">Heights relative to mean sea level, not to the chart datum. The weather (wind, pressure, surge) is not included.</string>
+    <string name="map_tides_tail_model">%1$s model.</string>
     <string name="map_tides_loading">Loading the tides…</string>
     <string name="map_tides_unavailable">The map of the tides is not available on this server.</string>
     <string name="map_tides_failed">The map of the tides could not be loaded.</string>
@@ -673,6 +712,10 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d on</item><item quantity="other">%1$d on</item></plurals>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_what">units, left alone</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="settings_terms_site">on the site</string>
+    <string name="settings_source">Source code</string>
+    <string name="settings_source_licence">free, AGPL</string>
     <string name="look_preview">Preview · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d d</string>

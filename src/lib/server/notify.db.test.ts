@@ -46,6 +46,7 @@ const { saveNativeDevice, saveSubscription } = await import('./push');
 const {
 	collectAlerts,
 	dispatchDeliveries,
+	listZoneAlerts,
 	matchAndNotify,
 	nextRetryDelayMs,
 	resolveAlertExpiry,
@@ -1133,12 +1134,12 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 		return shown;
 	}
 
-	const run = (now: Date, alerts: Alert[]) =>
+	const run = (now: Date, alerts: Alert[], unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => now,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete: true })
+			readAlerts: async () => ({ alerts, complete: true, unread })
 		});
 	const at = (iso: string) => new Date(iso);
 	const avis = (tag: string) => /MF-VIGILANCE-(\d+-\d+)-/.exec(tag)?.[1];
@@ -1246,6 +1247,21 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
 			await go(pau, true);
 			await next('2026-12-20T21:10:00Z', '2026-12-20T21:00:00Z');
+			expect(told(shown)).toEqual([]);
+		});
+
+		it('is not told again, back after bulletins that put the end off and a run that could not read them', async () => {
+			const { shown, go } = await phoneInTheLandes();
+			await go(pau, true);
+			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
+			await go(sabres, true);
+			await next('2026-12-20T09:42:00Z', RECORDED_STAMP);
+			shown.length = 0;
+			await next('2026-12-20T21:05:00Z', '2026-12-20T21:00:00Z');
+			await next('2026-12-21T05:05:00Z', '2026-12-21T05:00:00Z');
+			await run(at('2026-12-21T06:00:00Z'), [], ['FR']);
+			await go(pau, true);
+			await next('2026-12-21T07:00:00Z', '2026-12-21T05:00:00Z');
 			expect(told(shown)).toEqual([]);
 		});
 
@@ -1511,6 +1527,35 @@ describe('notify: warnings re-issued at each bulletin of Météo-France', () => 
 			await next('2026-12-20T09:32:00Z', RECORDED_STAMP);
 			expect(told(shown)).toEqual([]);
 		});
+	});
+
+	it('13 ter. does not tell a warning again when MeteoAlarm stands in for Météo-France, nor when Météo-France is back', async () => {
+		await accountZoneAtLabenne();
+		const shown = phone();
+		const first = at('2026-12-20T09:27:00Z');
+		await run(first, bulletin(RECORDED_STAMP, first));
+		expect(shown).toHaveLength(9);
+		// MeteoAlarm's copy of the same warnings: its own identifiers, and its own word for "pluie-inondation".
+		shown.length = 0;
+		const during = at('2026-12-20T11:00:00Z');
+		await run(
+			during,
+			bulletin(RECORDED_STAMP, during, {
+				change: (id, p) => {
+					p.source = 'meteoalarm';
+					p.identifier = `2.49.0.0.250.0.FR.${id}`;
+					if (p.phenomenon === 'rain') {
+						p.phenomenon = 'flood';
+						p.phenomenon_original = 'Rain-flood';
+						p.texts = []; // its CAP document was not read yet
+					}
+				}
+			})
+		);
+		expect(shown.map((m) => m.title)).toEqual([]);
+		const back = at('2026-12-20T15:05:00Z');
+		await run(back, bulletin('2026-12-20T15:00:00Z', back));
+		expect(shown.map((m) => m.title)).toEqual([]);
 	});
 
 	it('14. says when a warning falls beside the place of the zone, in its circle but not where the zone is', async () => {
@@ -1917,12 +1962,12 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		);
 		return userId;
 	}
-	const run = (at: Date, alerts: Alert[], complete = true) =>
+	const run = (at: Date, alerts: Alert[], complete = true, unread: string[] = []) =>
 		matchAndNotify(sql, {
 			now: () => at,
 			jitter: () => 0,
 			readServed: async () => ['FR'],
-			readAlerts: async () => ({ alerts, complete })
+			readAlerts: async () => ({ alerts, complete, unread })
 		});
 	const outcomes = async () =>
 		(
@@ -1960,6 +2005,909 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		await seed();
 		await run(paris(12), [orange({ old })]);
 		expect(bodies).toEqual([body]);
+	});
+
+	/** What the runs of `steps` tell: hours from noon, the alerts listed, the countries whose warnings were not read. */
+	async function play(steps: [hour: number, alerts: Alert[], unread?: string[]][]) {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		for (const [h, alerts, unread] of steps)
+			await run(new Date(paris(12).getTime() + h * HOUR), alerts, true, unread);
+		return titles.length;
+	}
+	const HOUR = 3_600_000;
+	const until = (hour: number, key: string, level: 'YELLOW' | 'ORANGE' | 'RED' = 'ORANGE') =>
+		orange({ key: `w:FR:${key}`, level, expiresAt: new Date(paris(12).getTime() + hour * HOUR) });
+
+	it('is not told again when its country could not be read meanwhile, before its own end', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[1, [], ['FR']],
+				[2, [], ['FR']],
+				[3, [until(6, 'b')]]
+			])
+		).toBe(1);
+	});
+
+	// The identifier of a Vigicrues warning has the reference of its bulletin, two a day or more, and its stretch of river.
+	const AG12 = (hour: number) => `${Math.floor(hour / 6)}:AG12~AG12`;
+	it.each([true, false])('of a river is told at the next flood, days later (all read: %s)', async (all) => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const flood = (x: number) => ({
+			...until(x + 24, AG12(x)),
+			thread: 'w:FR:vigicrues:AG12'
+		});
+		for (const x of [0, 6, 12]) await run(h(x), [flood(x)], all);
+		expect(titles).toHaveLength(1);
+		for (const x of [30, 100, 239]) await run(h(x), [], all);
+		for (const x of [240, 241, 270, 300]) await run(h(x), [flood(x)], all);
+		expect(titles).toHaveLength(2);
+		const rows = await sql<{ outcome: string }[]>`select outcome from zone_alerts`;
+		expect(rows.map((r) => r.outcome)).toEqual(['sent', 'sent']);
+	});
+
+	it.each([true, false])(
+		'of a river is not told again when Vigicrues alone could not be read meanwhile (all read: %s)',
+		async (all) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (hour: number) => ({
+				...until(hour, `crue-${hour}`),
+				thread: 'w:FR:vigicrues:AG12'
+			});
+			await run(h(0), [flood(24)], all);
+			for (const x of [1, 6, 12]) await run(h(x), [], all, ['FR:vigicrues']);
+			await run(h(13), [flood(37)], all);
+			expect(titles).toHaveLength(1);
+			// Read again, and no longer listed: it has ended, and the next one is news.
+			await run(h(14), [], all);
+			await run(h(15), [flood(39)], all);
+			expect(titles).toHaveLength(2);
+		}
+	);
+
+	it.each([
+		['ORANGE', 'YELLOW', true],
+		['ORANGE', 'YELLOW', false],
+		['RED', 'ORANGE', true],
+		['RED', 'ORANGE', false]
+	] as const)(
+		'of a river that goes down from %s to %s is told once, and told again if it rises (all read: %s)',
+		async (high, low, all) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
+				...until(x + 24, AG12(x), level),
+				thread: 'w:FR:vigicrues:AG12'
+			});
+			for (let x = 0; x <= 24; x += 3) await run(h(x), [flood(x, high)], all);
+			for (let x = 27; x <= 120; x += 3) await run(h(x), [flood(x, low)], all);
+			expect(titles).toHaveLength(1);
+			for (let x = 123; x <= 180; x += 3) await run(h(x), [flood(x, high)], all);
+			expect(titles).toHaveLength(2);
+		}
+	);
+
+	describe('with a lower one of its thread, when a message does not leave', () => {
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const flood = (x: number, level: 'YELLOW' | 'ORANGE' | 'RED') => ({
+			...until(x + 24, AG12(x), level),
+			thread: 'w:FR:vigicrues:AG12'
+		});
+		const yellow = (n: string) => until(40, `${n}:yellow`, 'YELLOW');
+		const every3h = (from: number, to: number, alerts: (x: number) => Alert[]) =>
+			Array.from({ length: Math.floor((to - from) / 3) + 1 }, (_, i): Step => [
+				from + 3 * i,
+				alerts(from + 3 * i)
+			]);
+		/** Hours from noon, the alerts in force, and the answer of the push service from then on. */
+		type Step = [hour: number, alerts: Alert[], push?: number];
+
+		/** What reached the person: the hour and the level of each message. */
+		async function reached(steps: Step[]) {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			let push = 200;
+			let at = 0;
+			const got: string[] = [];
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+					if (String(url) === SA_URI) return Response.json({ access_token: 'x', expires_in: 3599 });
+					if (push !== 200) return new Response(null, { status: push });
+					got.push(`${at} ${JSON.parse(String(init.body)).message.notification.title.split(' ')[0]}`);
+					return Response.json({ name: 'projects/vigie-test/messages/1' });
+				})
+			);
+			for (const [hour, alerts, answer] of steps) {
+				at = hour;
+				push = answer ?? push;
+				await run(h(hour), alerts);
+			}
+			return got;
+		}
+
+		it.each([
+			[
+				'a red flood that did not leave, then an orange one',
+				[
+					[0, [flood(0, 'RED')], 503],
+					[1, [flood(1, 'ORANGE')], 200],
+					...every3h(2, 60, (x) => [flood(x, 'ORANGE')])
+				],
+				'Orange'
+			],
+			[
+				'an orange flood that did not leave, then a yellow one for days',
+				[
+					[0, [flood(0, 'ORANGE')], 503],
+					[1, [flood(1, 'YELLOW')], 200],
+					...every3h(2, 120, (x) => [flood(x, 'YELLOW')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange that did not leave and is withdrawn',
+				[
+					[0, [yellow('a'), until(40, 'a')], 503],
+					[1, [yellow('b')], 200],
+					...every3h(2, 30, () => [yellow('b')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange that did not leave and is withdrawn, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(40, 'a'), yellow('a')], 503],
+					[13, [yellow('b')], 200],
+					...every3h(14, 32, () => [yellow('b')])
+				],
+				'Yellow'
+			],
+			[
+				'an orange refused, then over, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(15, 'a'), yellow('a')], 403],
+					[13, [until(15, 'a'), yellow('a')]],
+					[16, [yellow('a')], 200],
+					[17, [yellow('a')]],
+					[18, [yellow('a')]]
+				],
+				'Yellow'
+			],
+			[
+				'an orange refused once, the day after another',
+				[
+					[0, [until(6, 'z')]],
+					[7, []],
+					[12, [until(45, 'a')], 403],
+					[13, [until(45, 'a')], 200],
+					...every3h(14, 40, () => [until(45, 'a')])
+				],
+				'Orange'
+			],
+			[
+				'an orange refused, then over',
+				[
+					[0, [until(3, 'a'), yellow('a')], 403],
+					[1, [until(3, 'a'), yellow('a')]],
+					[4, [yellow('a')], 200],
+					[5, [yellow('a')]],
+					[6, [yellow('a')]]
+				],
+				'Yellow'
+			]
+		] as [string, Step[], string][])('tells the one that is left: %s', async (_, steps, level) => {
+			const got = (await reached(steps)).filter((x) => x !== '0 Orange');
+			expect(got).toHaveLength(1);
+			expect(got[0]).toContain(level);
+		});
+
+		const both = (n: string) => [until(20, n), until(60, `${n}:yellow`, 'YELLOW')];
+		const left = (n: string) => [until(60, `${n}:yellow`, 'YELLOW')];
+		it.each([
+			[
+				'a yellow flood, days before an orange one',
+				[
+					...every3h(0, 12, (x) => [flood(x, 'YELLOW')]),
+					...every3h(15, 189, () => []),
+					...every3h(192, 216, (x) => [flood(x, 'ORANGE')]),
+					...every3h(219, 340, (x) => [flood(x, 'YELLOW')])
+				],
+				['0 Yellow', '192 Orange']
+			],
+			[
+				'an orange flood, days before a red one',
+				[
+					...every3h(0, 12, (x) => [flood(x, 'ORANGE')]),
+					...every3h(15, 189, () => []),
+					...every3h(192, 216, (x) => [flood(x, 'RED')]),
+					...every3h(219, 340, (x) => [flood(x, 'ORANGE')])
+				],
+				['0 Orange', '192 Red']
+			],
+			[
+				'a yellow over in the morning, before an orange and a yellow',
+				[
+					[0, [until(6, 'z:yellow', 'YELLOW')]],
+					[7, []],
+					[9, []],
+					...every3h(12, 18, () => both('b')),
+					...every3h(21, 57, () => left('b'))
+				],
+				['0 Yellow', '12 Orange']
+			],
+			[
+				'both, missing from one answer and back under new identifiers',
+				[
+					[0, both('a')],
+					[1, both('a')],
+					[2, []],
+					...every3h(3, 18, () => both('b')),
+					...every3h(21, 57, () => left('b'))
+				],
+				['0 Orange', '3 Orange']
+			]
+		] as [string, Step[], string[]][])(
+			'does not tell what is left after the stronger one: %s',
+			async (_, steps, told) => {
+				expect(await reached(steps)).toEqual(told);
+			}
+		);
+
+		it('does not tell again a yellow that did not leave, once an orange was told', async () => {
+			const got = await reached([
+				[0, [flood(0, 'YELLOW')], 503],
+				[1, [flood(1, 'ORANGE')], 200],
+				...every3h(2, 23, (x) => [flood(x, 'ORANGE')]),
+				...every3h(26, 140, (x) => [flood(x, 'YELLOW')])
+			]);
+			expect(got).toEqual(['1 Orange']);
+		});
+	});
+
+	// The warnings as the API gives them: `identifier` has the reference of the bulletin (`20102026_10:AG12`), `id` has not.
+	it.each([
+		['with its name', 'Vistre'],
+		['without its name', null]
+	])(
+		'of a river is told once over its bulletins, down and up again, and at the next flood: %s',
+		async (_, name) => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const flood = (x: number, level: string, codes = ['AG12']) => {
+				const { data } = warningsFromApi('FR', {
+					features: codes.map((code) => ({
+						type: 'Feature',
+						id: `vigicrues:${code}`,
+						geometry: {
+							type: 'LineString',
+							coordinates: [
+								[4.3, 43.76],
+								[4.32, 43.76]
+							]
+						},
+						properties: {
+							source: 'vigicrues',
+							country: 'FR',
+							identifier: `bulletin-${Math.floor(x / 6)}:${code}`,
+							level,
+							phenomenon: 'flood',
+							area: { description: name, geocodes: [{ scheme: 'VIGICRUES_SECTION', value: code }] },
+							texts: []
+						}
+					}))
+				});
+				return warningAlerts({ ...data, generated: h(x).getTime() / 1000 }, h(x));
+			};
+			const told = async (from: number, to: number, alerts: (x: number) => Alert[]) => {
+				for (let x = from; x <= to; x += 3) await run(h(x), alerts(x));
+				return titles.length;
+			};
+			expect(await told(0, 24, (x) => flood(x, 'ORANGE'))).toBe(1);
+			expect(await told(27, 120, (x) => flood(x, 'YELLOW'))).toBe(1);
+			expect(await told(123, 150, (x) => flood(x, 'ORANGE'))).toBe(2);
+			expect(await told(153, 240, () => [])).toBe(2);
+			expect(await told(243, 270, (x) => flood(x, 'YELLOW'))).toBe(3);
+			// It drops for less than a day, or is not listed any more, and rises again: that is told, a red all the more.
+			expect(await told(273, 285, () => [])).toBe(3);
+			expect(await told(288, 312, (x) => flood(x, 'RED'))).toBe(4);
+			expect(await told(315, 333, (x) => flood(x, 'ORANGE'))).toBe(4);
+			expect(await told(336, 360, (x) => flood(x, 'RED'))).toBe(5);
+			expect(await told(363, 381, () => [])).toBe(5);
+			expect(await told(384, 400, (x) => flood(x, 'RED'))).toBe(6);
+			// Another stretch, of the same name or without one, is another flood.
+			expect(await told(402, 420, (x) => [...flood(x, 'RED'), ...flood(x, 'YELLOW', ['AG13'])])).toBe(7);
+		}
+	);
+
+	it('of a flood kept by the quiet hours is told in the morning at the level it went down to', async () => {
+		await seed();
+		const flood = (key: string, level: 'YELLOW' | 'ORANGE') => ({
+			...until(24, key, level),
+			thread: 'w:FR:vigicrues:AG12'
+		});
+		for (const hour of [1, 4, 6]) await run(paris(hour), [flood('night:AG12~AG12', 'ORANGE')]);
+		await run(paris(6, 54), [flood('night:AG12~AG12', 'ORANGE')]);
+		expect(titles).toHaveLength(0);
+		await run(paris(7, 6), [flood('morning:AG12~AG12', 'YELLOW')]);
+		await run(paris(10), [flood('morning:AG12~AG12', 'YELLOW')]);
+		expect(titles).toHaveLength(1);
+		expect(titles[0]).toContain('Yellow');
+	});
+
+	it('of a flood that goes down and rises again leaves no "already in force" in the history', async () => {
+		const userId = await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		for (let x = 0; x <= 130; x += 3)
+			await run(h(x), [
+				{ ...until(x + 24, AG12(x), x > 24 && x < 123 ? 'YELLOW' : 'ORANGE'), thread: 'w:FR:vigicrues:AG12' }
+			]);
+		expect((await listZoneAlerts(sql, userId)).map((r) => `${r.level} ${r.outcome}`)).toEqual([
+			'ORANGE sent',
+			'ORANGE sent'
+		]);
+	});
+
+	it('of a source that names two dangers alike is told for each', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const other = (key: string, hour: number) => ({
+			...until(hour, key, 'YELLOW'),
+			thread: 'w:US:noaa_nws:coast:other',
+			title: () => key
+		});
+		await run(paris(12), [other('fog', 10), other('air', 12)]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('of tomorrow is told at once, alone, when the same phenomenon is yellow today', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		const bulletin = (n: number, dawn = 18, end = 96) => [
+			{ ...until(dawn, `b${n}:yellow`, 'YELLOW'), title: () => 'yellow' },
+			{ ...until(30, `b${n}`, 'ORANGE'), title: () => 'orange' },
+			{ ...until(end, `b${n}:yellow-2`, 'YELLOW'), title: () => 'yellow after' }
+		];
+		const over = (x: number) => (a: Alert) => a.expiresAt > h(x);
+		for (let x = 0; x <= 90; x += 3) await run(h(x), bulletin(Math.floor(x / 12)).filter(over(x)));
+		// Neither the yellow of today, nor the orange when it begins, nor the yellow that is left after it.
+		expect(titles).toHaveLength(1);
+		expect(titles[0]).toContain('orange');
+		const [{ id }] = await sql<{ id: string }[]>`select id from users`;
+		expect((await listZoneAlerts(sql, id)).map((x) => x.level)).toEqual(['ORANGE']);
+	});
+
+	it('is told at once when it joins a yellow already told', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+		await run(h(0), [until(12, 'a', 'YELLOW')]);
+		await run(h(1), [until(12, 'b:yellow', 'YELLOW'), until(30, 'b', 'ORANGE')]);
+		await run(h(2), [until(12, 'b:yellow', 'YELLOW'), until(30, 'b', 'ORANGE')]);
+		expect(titles).toHaveLength(2);
+	});
+
+	it('is told once its last bulletin is over, though its country is still not read whole', async () => {
+		const second = until(30, 'b');
+		expect(
+			await play([
+				[0, [until(3, 'a')]],
+				[4, [], ['FR']],
+				[20, [second], ['FR']],
+				[21, [second], ['FR']]
+			])
+		).toBe(2);
+	});
+
+	it('is told again when it rises again, listed lower by an incomplete list meanwhile', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(9, 'a', 'RED')], []],
+			[2, [until(9, 'b', 'YELLOW')], ['FR']],
+			[6, [until(9, 'c', 'RED')], ['FR']]
+		];
+		expect(await play(steps)).toBe(2);
+	});
+
+	it('ends at its own level: a yellow that lasts longer does not hold the red back', async () => {
+		const steps: [number, Alert[], string[]][] = [
+			[0, [until(3, 'a', 'RED'), until(30, 'b', 'YELLOW')], []],
+			[5, [], ['FR']],
+			[20, [until(30, 'c', 'RED')], ['FR']]
+		];
+		await play(steps);
+		// The yellow listed with the red says nothing more.
+		expect(titles).toEqual(['Red · Alert RED', 'Red · Alert RED']);
+	});
+
+	it('ends as usual when another country is the one that could not be read', async () => {
+		expect(
+			await play([
+				[0, [until(6, 'a')]],
+				[2, [], ['ES']],
+				[5, [until(9, 'b')], ['ES']]
+			])
+		).toBe(2);
+	});
+
+	describe('while a source that has nothing to do with it cannot be read, run after run', () => {
+		/** Hours from noon and the alerts listed; `complete` is false as when the hazards, or the country of someone else, fail. */
+		async function playIncomplete(steps: [hour: number, alerts: Alert[]][]) {
+			for (const [h, alerts] of steps) await run(new Date(paris(12).getTime() + h * HOUR), alerts, false);
+			return titles.length;
+		}
+		const seedAwake = async () => {
+			await seed();
+			await sql`update users set quiet_hours = false`;
+		};
+
+		it('is told, though the same area was told another one of the same kind, now over', async () => {
+			await seedAwake();
+			await run(paris(12), [until(5, 'a')]);
+			expect(
+				await playIncomplete([
+					[2, [until(5, 'a')]],
+					[8, []],
+					[34, [until(46, 'b')]],
+					[35, [until(46, 'b')]]
+				])
+			).toBe(2);
+		});
+
+		it('is not told again when it is its own country that is not read whole', async () => {
+			await seedAwake();
+			await run(paris(12), [until(9, 'a')]);
+			await run(paris(14), [], false, ['FR']);
+			await run(paris(16), [until(9, 'b')], false, ['FR']);
+			expect(titles).toHaveLength(1);
+		});
+
+		it('is not told twice as a bulletin takes over from the one before', async () => {
+			await seedAwake();
+			await run(paris(12), [until(5, 'a')]);
+			expect(
+				await playIncomplete([
+					[4.9, [until(5, 'a')]],
+					[5.1, [until(20, 'b')]],
+					[19, [until(20, 'b')]],
+					[19.5, [until(30, 'c')]]
+				])
+			).toBe(1);
+		});
+
+		it.each([true, false])(
+			'is told again when it rises again after a time in yellow (all read: %s)',
+			async (all) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(6, 'a')]);
+				await run(h(6), [until(20, 'b', 'YELLOW')], all);
+				await run(h(12), [until(20, 'b', 'YELLOW')], all);
+				await run(h(30), [until(40, 'c')], all);
+				await run(h(30.1), [until(40, 'c')], all);
+				expect(titles).toEqual(['Orange · Alert ORANGE', 'Yellow · Alert YELLOW', 'Orange · Alert ORANGE']);
+			}
+		);
+
+		it('is told to a place added meanwhile, less what was in force there already', async () => {
+			await seedAwake();
+			await sql`update zones set baseline_done = false`;
+			const compared = async () =>
+				(await sql<{ baseline_done: boolean }[]>`select baseline_done from zones`)[0].baseline_done;
+			// Its own country not read: its first comparison waits.
+			await run(paris(12), [], false, ['FR']);
+			expect(await compared()).toBe(false);
+			const inForce = until(9, 'a');
+			expect(
+				await playIncomplete([
+					[0.1, [inForce]],
+					[1, [inForce, { ...until(9, 'b'), thread: 'w:FR:meteofrance:landes:thunderstorm' }]]
+				])
+			).toBe(1);
+		});
+
+		it('leaves the hazards of a place added meanwhile in silence as they come back, then tells the next one', async () => {
+			await seedAwake();
+			await sql`update zones set baseline_done = false`;
+			const quake = (n: number) =>
+				makeAlert({ key: `h:q${n}`, kind: 'EARTHQUAKE', level: 'YELLOW', expiresAt: paris(11) });
+			const known = [quake(1), quake(2), quake(3)];
+			await run(paris(12), [], false);
+			await run(paris(13), known);
+			expect(titles).toEqual([]);
+			await run(paris(14), [...known, quake(4)]);
+			expect(titles).toHaveLength(1);
+		});
+
+		describe('a place moved on the account', () => {
+			const H = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const spot = { name: 'Corte', lat: 42.3, lon: 9.15, radiusKm: 25, profile: null };
+			const around: Partial<Alert> = {
+				box: [9, 42.1, 9.3, 42.5],
+				geometry: {
+					type: 'Polygon',
+					coordinates: [
+						[
+							[9, 42.1],
+							[9.3, 42.1],
+							[9.3, 42.5],
+							[9, 42.5],
+							[9, 42.1]
+						]
+					]
+				}
+			};
+			const movable = async () => {
+				await seedAwake();
+				const { addPlace, setAlerts, updatePlace } = await import('./savedPlaces');
+				const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
+				await sql`delete from zones`;
+				const place = await addPlace(sql, user, spot as Parameters<typeof addPlace>[2]);
+				await setAlerts(sql, user, place, true);
+				await sql`update zones set min_level = 'YELLOW', kinds = '{VIGILANCE,EARTHQUAKE}'`;
+				return (lat: number) =>
+					updatePlace(sql, user, place, { ...spot, lat } as Parameters<typeof updatePlace>[3]);
+			};
+
+			it('keeps in silence the hazards that were in force there, read after the warnings', async () => {
+				const move = await movable();
+				await run(H(0), []);
+				await move(41.9);
+				await run(H(0.1), [], false);
+				await run(H(0.2), [
+					makeAlert({
+						key: 'h:q',
+						kind: 'EARTHQUAKE',
+						level: 'ORANGE',
+						expiresAt: H(20),
+						geometry: { type: 'Point', coordinates: [9.15, 41.9] },
+						box: [9.15, 41.9, 9.15, 41.9]
+					})
+				]);
+				expect(titles).toEqual([]);
+			});
+
+			it.each([true, false])(
+				'keeps in silence the warning in force where it comes back (all read: %s)',
+				async (all) => {
+					const move = await movable();
+					await run(H(0), []);
+					await run(H(1), [{ ...until(6, 'a'), ...around }]);
+					await run(H(7), []);
+					await move(48.5);
+					await run(H(9), []);
+					const yellow = { ...until(40, 'b', 'YELLOW'), ...around };
+					await run(H(10), [yellow]);
+					await move(spot.lat);
+					for (const x of [11, 11.1, 11.2]) await run(H(x), [yellow], all);
+					expect(titles).toEqual(['Orange · Alert ORANGE']);
+				}
+			);
+		});
+
+		it('leaves in silence the hazards in force for « Ici », added while they could not be read, then moved', async () => {
+			await seedAwake();
+			await sql`delete from users`;
+			const token = makeToken('silent');
+			const places = (lat?: number, moved?: true) => {
+				const parsed = parseAppDevice({
+					token,
+					places: [
+						{ name: 'Maison', lat: 46, lon: 0, radiusKm: 10 },
+						...(lat == null ? [] : [{ name: 'Ici', lat, lon: 0, radiusKm: 25, moved }])
+					]
+				});
+				if (parsed instanceof AppDeviceError) throw parsed;
+				return parsed;
+			};
+			const from = Date.now();
+			const h = (x: number) => new Date(from + x * HOUR);
+			const quakes = [1, 2, 3].map((n) =>
+				makeAlert({
+					key: `h:q${n}`,
+					kind: 'EARTHQUAKE',
+					level: 'YELLOW',
+					expiresAt: h(90),
+					box: [0, 44.1, 0, 44.1],
+					geometry: { type: 'Point', coordinates: [0, 44.1] }
+				})
+			);
+			const secret = await registerAppDevice(sql, places(), 100);
+			await run(h(0.01), []);
+			await updateAppDevice(sql, secret, places(44));
+			await run(h(0.02), [], false);
+			await updateAppDevice(sql, secret, places(44.05, true));
+			await run(h(0.03), [], false);
+			for (const x of [0.04, 0.05]) await run(h(x), quakes);
+			expect(titles).toEqual([]);
+		});
+
+		it.each([
+			[true, 13],
+			[false, 13],
+			[true, 34],
+			[false, 34]
+		])(
+			'is told once its own country is read again, long after the first ended (all read: %s, hour %i)',
+			async (all, back) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(5, 'a')]);
+				for (const x of [1, 4, 6, 8.5, 12, 20, 33]) if (x < back) await run(h(x), [], false, ['FR']);
+				await run(h(back), [until(back + 12, 'b')], all);
+				await run(h(back + 1), [until(back + 12, 'b')], all);
+				expect(titles).toHaveLength(2);
+			}
+		);
+
+		it.each([
+			[true, []],
+			[true, ['FR']],
+			[false, []],
+			[false, ['FR']]
+		] as [boolean, string[]][])(
+			'is told when it rises again after a time in yellow (all read: %s, not read whole: %s)',
+			async (all, unread) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				await run(h(0), [until(9, 'a', 'RED')]);
+				for (const x of [2, 4, 5.9]) await run(h(x), [until(9, 'b', 'YELLOW')], all, unread);
+				await run(h(6), [until(20, 'c', 'RED')], all, unread);
+				expect(titles.filter((t) => t.startsWith('Red'))).toHaveLength(2);
+			}
+		);
+
+		describe('with a second device, refused by Firebase at first', () => {
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			const seedTwo = async () => {
+				await seedAwake();
+				const [{ id: user }] = await sql<{ id: string }[]>`select id from users`;
+				await saveNativeDevice(sql, user, makeToken('second'));
+				const accepts = globalThis.fetch;
+				let pushes = 0;
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				vi.stubGlobal(
+					'fetch',
+					vi.fn(async (url: string | URL, init?: RequestInit) =>
+						String(url) !== SA_URI && ++pushes === 2
+							? new Response('{}', { status: 503 })
+							: accepts(url, init)
+					)
+				);
+			};
+
+			it.each([true, false])('does not leave for it once it has ended (all read: %s)', async (all) => {
+				await seedTwo();
+				await run(h(0), [until(9, 'a')], all);
+				expect(titles).toHaveLength(1);
+				await run(h(0.05), [], all);
+				expect(titles).toHaveLength(1);
+			});
+
+			it.each([true, false])(
+				'still leaves for it once the next bulletin took over (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(0.02, 'a')], all);
+					expect(titles).toHaveLength(1);
+					// Read before the end of the first, which is past when Firebase is asked again.
+					await matchAndNotify(sql, {
+						now: () => h(0.005),
+						readServed: async () => ['FR'],
+						readAlerts: async () => ({
+							alerts: [{ ...until(9, 'b'), url: '/b' }],
+							complete: all,
+							unread: []
+						}),
+						dispatch: false
+					});
+					for (const x of [0.05, 0.1]) await run(h(x), [{ ...until(9, 'b'), url: '/b' }], all);
+					const [left] = await sql<{ url: string }[]>`select url from notification_deliveries`;
+					expect(left.url).toBe('/b'); // the page of the bulletin in force: that of the first answers 410
+					expect(titles).toHaveLength(2);
+				}
+			);
+
+			it('gets only the red one when the next bulletin is worse', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				for (const x of [0.05, 0.1, 0.2]) await run(h(x), [until(9, 'b', 'RED')]);
+				expect(titles).toHaveLength(3);
+			});
+
+			it('is told whatever happens elsewhere to a warning of the same kind', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				const elsewhere = { ...until(9, 'c', 'RED'), cc: 'IT' };
+				for (const x of [0.05, 0.1, 0.2]) await run(h(x), [until(9, 'b'), elsewhere]);
+				expect(titles).toHaveLength(2);
+			});
+
+			it('is not told once the bell was put on red', async () => {
+				await seedTwo();
+				await run(h(0), [until(5, 'a')]);
+				await sql`update zones set min_level = 'RED'`;
+				for (const x of [0.05, 0.1]) await run(h(x), [until(9, 'b')]);
+				expect(titles).toHaveLength(1);
+			});
+
+			it.each([true, false])(
+				'gets one message, not two, after a day without a run (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(5, 'a')], all);
+					for (const x of [34, 34.1]) await run(h(x), [until(46, 'b')], all);
+					expect(titles).toHaveLength(3);
+				}
+			);
+
+			it.each([true, false])(
+				'gets the next one once, as the first device does (all read: %s)',
+				async (all) => {
+					await seedTwo();
+					await run(h(0), [until(5, 'a')], all);
+					await run(h(0.05), [], all);
+					for (const x of [0.1, 0.2, 0.3]) await run(h(x), [until(9, 'b')], all);
+					expect(titles).toHaveLength(3);
+				}
+			);
+		});
+
+		it.each([true, false])(
+			'is sent once when the next bulletin comes before Firebase is asked again for the one that ended (all read: %s)',
+			async (all) => {
+				await seedAwake();
+				const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+				const match = (at: Date, alerts: Alert[]) =>
+					matchAndNotify(sql, {
+						now: () => at,
+						readServed: async () => ['FR'],
+						readAlerts: async () => ({ alerts, complete: all, unread: [] }),
+						dispatch: false
+					});
+				await match(h(0), [until(9, 'a')]);
+				await sql`update notification_deliveries set status = 'sending', claimed_at = ${h(0.033)}`;
+				await match(h(0.0335), []);
+				await sql`
+				update notification_deliveries set status = 'pending', claimed_at = null, next_retry_at = ${h(0.1)}
+				where status = 'sending'`;
+				await match(h(0.067), [until(9, 'b')]);
+				await dispatchDeliveries(sql, { now: () => h(0.11) });
+				expect(titles).toHaveLength(1);
+			}
+		);
+
+		it('is not told again when its own country is read again soon after its end: the bulletin that follows', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await run(h(0), [until(5, 'a')]);
+			for (const x of [4, 5.5, 7]) await run(h(x), [], false, ['FR']);
+			await run(h(7.5), [until(20, 'b')]);
+			expect(titles).toHaveLength(1);
+		});
+
+		it('is told after more than a day without any run', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await run(h(0), [until(5, 'a')]);
+			await run(h(34), [until(46, 'b')]);
+			expect(titles).toHaveLength(2);
+		});
+
+		it('is sent once when it ended as it was leaving, and Firebase refused it', async () => {
+			await seedAwake();
+			const h = (x: number) => new Date(paris(12).getTime() + x * HOUR);
+			await matchAndNotify(sql, {
+				now: () => h(0),
+				readServed: async () => ['FR'],
+				readAlerts: async () => ({ alerts: [until(9, 'a')], complete: false, unread: [] }),
+				dispatch: false
+			});
+			await sql`update notification_deliveries set status = 'sending', claimed_at = ${h(0.01)}`;
+			await run(h(0.011), [], false);
+			await sql`update notification_deliveries set status = 'pending', claimed_at = null where status = 'sending'`;
+			await run(h(0.1), [], false);
+			await run(h(1), [until(9, 'b')], false);
+			expect(titles).toHaveLength(1);
+		});
+
+		it('is forgotten thirty days after its end, not after it matched', async () => {
+			await seedAwake();
+			const day = (x: number) => new Date(paris(12).getTime() + x * 24 * HOUR);
+			await run(day(0), [until(20 * 24, 'a')]);
+			await run(day(1), [], false);
+			const rows = async () => (await sql`select 1 from zone_alerts`).length;
+			await run(day(40), []);
+			expect(await rows()).toBe(1);
+			await run(day(51), []);
+			expect(await rows()).toBe(0);
+		});
+
+		it('is sent once when it ended while Firebase refused it, then is issued again', async () => {
+			await seedAwake();
+			const accepts = globalThis.fetch;
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (url: string | URL) =>
+					String(url) === SA_URI
+						? Response.json({ access_token: 'ya29.test', expires_in: 3599 })
+						: new Response('{}', { status: 503 })
+				)
+			);
+			await run(paris(12), [until(9, 'a')], false);
+			await run(new Date(paris(12).getTime() + 20_000), [], false);
+			vi.stubGlobal('fetch', accepts);
+			await run(paris(13), [until(9, 'b')], false);
+			expect(titles).toHaveLength(1);
+		});
+
+		it.each([true, false])(
+			'is not told again where the phone was told it days before, missing from two answers (first whole: %s)',
+			async (first) => {
+				await seedAwake();
+				await sql`delete from users`;
+				const here = (lat: number, moved?: true) => {
+					const parsed = parseAppDevice({
+						token: carried,
+						places: [{ name: 'Ici', lat, lon: 0, radiusKm: 10, moved }]
+					});
+					if (parsed instanceof AppDeviceError) throw parsed;
+					return parsed;
+				};
+				const carried = makeToken('carried');
+				// The zone of « Ici » is made at the real time as it moves: the runs are around it.
+				const from = Date.now();
+				const h = (x: number) => new Date(from + x * HOUR);
+				const long = orange({
+					key: 'w:FR:long',
+					expiresAt: h(90),
+					box: [-0.5, 43.5, 0.5, 44.5],
+					geometry: {
+						type: 'Polygon',
+						coordinates: [
+							[
+								[-0.5, 43.5],
+								[0.5, 43.5],
+								[0.5, 44.5],
+								[-0.5, 44.5],
+								[-0.5, 43.5]
+							]
+						]
+					}
+				});
+				const secret = await registerAppDevice(sql, here(44), 100);
+				await sql`update zones set baseline_done = true`;
+				await run(h(-50), [long]);
+				await updateAppDevice(sql, secret, here(44.2, true));
+				await run(h(0.1), [long]);
+				await run(h(0.2), [], first);
+				await run(h(0.3), []);
+				await run(h(0.4), [long]);
+				expect(titles).toHaveLength(1);
+			}
+		);
+	});
+
+	it('kept at night, still leaves in the morning when its country could not be read meanwhile', async () => {
+		await seed();
+		await run(paris(23), [orange()]);
+		await run(paris(3), [], true, ['FR']);
+		await run(paris(7), [orange()]);
+		expect(titles).toEqual(['Orange · Alert ORANGE']);
 	});
 
 	it('is never sent when it ended in the night', async () => {

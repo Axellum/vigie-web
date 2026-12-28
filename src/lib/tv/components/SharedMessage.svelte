@@ -25,7 +25,7 @@
 					<div class="tv-mut tv-t44 tv-mt24">{tvText(lang, 'emptyHelp')}</div>
 				</div>
 				<footer class="tv-foot">
-					<div class="tv-foot-text"><b>Vigie</b> · {tvText(lang, 'free')} · {tvText(lang, 'disclaimer')}</div>
+					<div class="tv-foot-text"><b>Vigie</b> · {tvText(lang, 'free')}</div>
 				</footer>
 			</div>
 		</div>

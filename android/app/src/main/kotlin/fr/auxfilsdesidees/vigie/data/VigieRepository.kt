@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import java.net.URLEncoder
+import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -102,6 +103,7 @@ class VigieRepository private constructor(
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
+              c.announce(place, coreSnapshot.point)
               c.read(place).also { p ->
                 prior = p
                 priorLoaded = true
@@ -110,7 +112,7 @@ class VigieRepository private constructor(
             }
           }
         }
-        onCore(coreSnapshot)
+        onCore(withAnnounced(place, coreSnapshot))
       }
 
       val overviewText = overviewTask?.await()
@@ -138,10 +140,16 @@ class VigieRepository private constructor(
         } else {
           parsedSnapshot
         }
-      if (snapshot.point.serverUtc > 0) copies?.let { c -> onDisk { c.save(place, raw) } }
-      snapshot
+      if (snapshot.point.serverUtc > 0) copies?.let { c ->
+        onDisk { c.save(place, raw) }
+        onDisk { c.announce(place, snapshot.point) }
+      }
+      withAnnounced(place, snapshot)
     }
   }
+
+  private suspend fun withAnnounced(place: Place, snapshot: Snapshot): Snapshot =
+    copies?.let { c -> onDisk { snapshot.copy(announced = c.announcedAt(place, snapshot.point)) } } ?: snapshot
 
   /** The last good read of [place] kept on the phone, with the spots followed now; null without one. */
   suspend fun saved(place: Place, spotIds: List<String>): Snapshot? {
@@ -149,7 +157,7 @@ class VigieRepository private constructor(
     return onDisk {
       val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
       val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) avalancheRegions() else null
-      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }
+      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }?.let { it.copy(announced = c.announcedAt(place, it.point)) }
     }
   }
 
@@ -188,20 +196,21 @@ class VigieRepository private constructor(
 
   /**
    * The site's place search merged with the API's ski areas (`/v1/ski/areas?q=`): at least two letters, else nothing is
-   * asked. France first, the site's order kept otherwise: the site ranks by population among equal matches, so « Brest »
-   * gave Brest in Belarus before Brest in Brittany. Ski areas are a bonus read: if `/v1/ski/areas` fails, towns still work.
+   * asked. `first=fr`, the site's rule for a search in French: a place of France before its namesakes abroad (« Brest »), unless
+   * one is far larger (« Londres », « Lisbonne »), and the hamlets last. Its order is kept: sorted again here, France first
+   * whatever the size, the capitals came after hamlets of their name. Ski areas are a bonus read: if `/v1/ski/areas` fails, towns still work.
    */
   suspend fun searchPlaces(query: String): Pair<List<PlaceHit>, String?> {
     val q = query.trim()
     if (q.length < 2) return emptyList<PlaceHit>() to null
     return coroutineScope {
       val townsJob = async {
-        VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}", false))
+        VigieParser.places(fetchWithFresh("$siteUrl/data/places.json?q=${URLEncoder.encode(q, "UTF-8")}&first=fr", false))
       }
       val skiJob = async { searchSkiAreas(q) }
-      val (rawTowns, placesCredit) = townsJob.await()
-      val (skiHits, skiCredit) = skiJob.await()
-      val towns = rawTowns.sortedBy { if (it.country == "FR") 0 else 1 }
+      val (towns, placesCredit) = townsJob.await()
+      val (areas, skiCredit) = skiJob.await()
+      val skiHits = areas.filterNot { insideAWord(it.name, q) }
       val merged = mergePlaceAndSkiHits(towns, skiHits)
       val credit =
         when {
@@ -264,6 +273,9 @@ class VigieRepository private constructor(
     private const val OVERVIEW_TTL_MS = 10 * 60_000L
     private const val MAX_SKI_HITS = 4
     private const val MAJOR_TOWN_POP = 1_000L
+    private val MARKS = Regex("""\p{Mn}+""")
+    private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
+    private val SKI_AREA_OF = Regex("""^(domaine|station)( skiable| nordique| de ski)?( de la | de l['’]| du | des | de | d['’]| )""")
     private val WORD_2 = Regex("""\b2\b""")
     private val WORD_DEUX = Regex("""\bdeux\b""", RegexOption.IGNORE_CASE)
     private val WORD_3 = Regex("""\b3\b""")
@@ -285,15 +297,36 @@ class VigieRepository private constructor(
     /**
      * Merges town hits with ski-area hits so resorts are immediately visible without burying populated towns:
      * when no ski area matched, [towns] is kept untouched; otherwise up to [MAX_SKI_HITS] ski areas follow the
-     * first populated town (if any) and precede minor localities/hamlets.
+     * first populated town (if any) and precede minor localities/hamlets. A town abroad gives way to the ski area of France
+     * of its name: « Valberg » is the one of the Alpes-Maritimes before Vålberg, in Sweden.
      */
     internal fun mergePlaceAndSkiHits(towns: List<PlaceHit>, skiAreas: List<PlaceHit>): List<PlaceHit> {
       if (skiAreas.isEmpty()) return towns
       val topSki = skiAreas.take(MAX_SKI_HITS)
-      val leadTown = towns.firstOrNull()?.takeIf { (it.population ?: 0L) >= MAJOR_TOWN_POP }
+      val leadTown =
+        towns.firstOrNull()?.takeIf { town ->
+          (town.population ?: 0L) >= MAJOR_TOWN_POP &&
+            (town.country == "FR" || topSki.none { it.country == "FR" && named(it.name, town.name) })
+        }
       if (leadTown == null) return topSki + towns
       return listOf(leadTown) + topSki + towns.drop(1)
     }
+
+    /** Whether [query] is only found inside a word of [name], never at the start of one: « Kaltenbronn » for « Bron ». */
+    internal fun insideAWord(name: String, query: String): Boolean {
+      val words = " " + bare(name).replace(NOT_WORD, " ")
+      val asked = bare(query).replace(NOT_WORD, " ").trim()
+      return asked in words && " $asked" !in words
+    }
+
+    /** Whether the ski area [area] has the name of the town [town]: « Domaine skiable Valberg », « Isola 2000 ». */
+    private fun named(area: String, town: String): Boolean {
+      val rest = SKI_AREA_OF.replaceFirst(bare(area), "")
+      return rest.startsWith(bare(town)) && rest.getOrNull(bare(town).length)?.isLetterOrDigit() != true
+    }
+
+    /** A name without its accents nor its capitals. */
+    private fun bare(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
 
     internal fun withAvalancheRegions(
       baseUrl: String = BASE_URL,

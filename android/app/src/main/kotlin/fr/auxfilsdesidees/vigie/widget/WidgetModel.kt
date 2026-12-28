@@ -145,7 +145,7 @@ object WidgetModel {
           state = v.state,
           level = v.level,
           title = Vigil.levelTitle(v.level),
-          until = v.until?.let { Vigil.until(it, nowUtc, s.point.utcOffsetS) },
+          until = Vigil.moment(v, nowUtc, s.point.utcOffsetS),
           detail = v.labels.joinToString(" · "),
           more = v.more,
           ago = if (readUtc > 0L && nowUtc - readUtc > WarningsRead.MAX_AGE_S) ago(nowUtc - readUtc) else null,
@@ -219,7 +219,7 @@ object WidgetModel {
       .mapNotNull { d -> dateKey(d.date)?.let { it to d } }
       .filter { (key, _) -> key >= today }
       .take(5)
-      .map { (key, d) -> DayView(dayLabel(key), skyOf(d.code, true), d.tmaxC, d.tminC, key == today) }
+      .map { (key, d) -> DayView(dayLabel(key), skyOf(d.code, true), d.highC, d.lowC, key == today) }
   }
 
   /** « Lun » … « Dim »: the short day of the site's widget (`dayLabel`), without its dot. */

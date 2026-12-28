@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,25 +38,31 @@ import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.HeightUnit
 import fr.auxfilsdesidees.vigie.data.HomeBlock
-import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.Idle
 import fr.auxfilsdesidees.vigie.data.TempUnit
+import fr.auxfilsdesidees.vigie.data.VigieRepository
 import fr.auxfilsdesidees.vigie.data.WindUnit
 import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 
+/** The one place that says what Vigie's forecasts are not for: the box at the head of the site's About page. */
+internal const val TERMS_URL = VigieRepository.BASE_URL + "/about#conditions"
+
+/** Where the source of the app is: its licence (AGPL) asks that whoever has the app can find it. */
+internal const val SOURCE_CODE_URL = "https://github.com/Axellum/vigie-web"
+
 /**
  * « Réglages », opened by the gear (the owner's sketch 4B, 2026-12-22): the headings of the Home Assistant card, in its order, each line
- * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded. [onAlerts] null: a
+ * with what is chosen now. « Mes lieux », « Accueil », « Apparence », « Pages », « Alertes », then « Avancé », folded, and the source code. [onAlerts] null: a
  * build without notifications has no alert.
  */
 @Composable
 internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHomeLook: () -> Unit, onAppearance: () -> Unit, onPages: () -> Unit, onAlerts: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
   val app by viewModel.app.collectAsStateWithLifecycle()
-  val look by HomeLookStore.of(context).look.collectAsStateWithLifecycle()
+  val look = lookAt(app.choices.currentPlace)
   val colors by AppColorsStore.of(context).colors.collectAsStateWithLifecycle()
   val store = AppSettingsStore.of(context)
   val settings by store.settings.collectAsStateWithLifecycle()
@@ -117,6 +124,12 @@ internal fun SettingsScreen(viewModel: HomeViewModel, onPlaces: () -> Unit, onHo
         }
         Text(stringResource(R.string.idle_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
       }
+    }
+    Glass(padding = 12.dp) {
+      val uri = LocalUriHandler.current
+      LinkRow(stringResource(R.string.settings_terms), stringResource(R.string.settings_terms_site)) { openHttpsUri(uri, TERMS_URL) }
+      RowRule()
+      LinkRow(stringResource(R.string.settings_source), stringResource(R.string.settings_source_licence)) { openHttpsUri(uri, SOURCE_CODE_URL) }
     }
   }
 }

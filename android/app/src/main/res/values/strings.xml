@@ -69,6 +69,8 @@
     <string name="readout_no_warning">aucune vigilance à cette heure</string>
     <string name="readout_no_hour">Pas de prévision à cette heure</string>
     <string name="readout_chance">chance %1$d %%</string>
+    <string name="readout_chance_word">chance de pluie</string>
+    <string name="readout_radar">vu par le radar</string>
     <string name="day_sea_far">Marée et activités : pas encore calculées pour ce jour.</string>
     <string name="day_rise">Lever</string>
     <string name="day_set">Coucher</string>
@@ -129,6 +131,8 @@
     <string name="search_hint">Ville, village ou station de ski</string>
     <string name="search_short">Deux lettres au moins.</string>
     <string name="search_none">Aucun lieu trouvé.</string>
+    <!-- %1$d: always 2 or more -->
+    <string name="search_hamlets">Voir aussi %1$d hameaux nommés %2$s</string>
     <string name="search_busy">Recherche…</string>
     <string name="locate">Utiliser ma position (à 1 km près)</string>
     <string name="locating">Position en cours…</string>
@@ -186,10 +190,13 @@
         <item quantity="other">Vigie prévient ce téléphone pour %1$d lieux.</item>
     </plurals>
     <string name="notify_blocked">Android bloque les notifications de Vigie : touchez « Son et vibreur » pour les autoriser.</string>
+    <string name="notify_red_off">Android bloque les alertes rouges de Vigie : touchez «\u00A0Son et vibreur\u00A0» pour les autoriser.</string>
+    <string name="notify_others_off">Android ne montre que les alertes rouges de Vigie : touchez «\u00A0Son et vibreur\u00A0» pour autoriser les autres.</string>
     <string name="notify_denied">Notifications refusées : la cloche reste sur « jamais ». Touchez « Son et vibreur » pour les autoriser.</string>
     <string name="notify_test">Envoyer un essai</string>
     <string name="notify_settings">Son et vibreur</string>
     <string name="notify_test_sent">Essai envoyé : il arrive dans quelques secondes.</string>
+    <string name="notify_test_hidden">Essai envoyé, mais Android ne l\'affichera pas.</string>
     <string name="notify_test_none">Le serveur n\'a rien pu envoyer à ce téléphone. Nouvel essai plus tard.</string>
     <string name="notify_test_forgotten">Vigie ne connaissait plus ce téléphone : les cloches sont envoyées de nouveau.</string>
     <string name="notify_privacy">Sans compte : le téléphone envoie à Vigie le nom et le point (à 1 km près) des lieux qui ont une cloche ou une alerte de pluie, avec son adresse de notification. Vigie l\'oublie quand plus aucun lieu n\'a de cloche ni d\'alerte, ou après 60 jours sans nouvelles.</string>
@@ -470,7 +477,6 @@
     <string name="route_err_france_only">Pour l\'instant, Vigie calcule les trajets en France seulement (sans la Nouvelle-Calédonie ni la Polynésie).</string>
     <string name="route_err_upstream">Impossible de calculer cet itinéraire. Vérifiez que tous les points sont en France, puis réessayez.</string>
     <string name="route_err_weather">Météo du trajet indisponible pour l\'instant.</string>
-    <string name="route_disclaimer">Calculé par Vigie à partir de prévisions de modèles — ne remplace pas les vigilances officielles.</string>
     <string name="route_credits_toggle">Sources et mentions</string>
     <string name="route_credits_combined">Routage : IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Météo : %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
@@ -549,9 +555,42 @@
     <string name="look_block_season">Ligne de la saison</string>
     <string name="look_block_hours">Heures</string>
     <string name="look_block_days">Jours</string>
-    <string name="look_blocks_hint">Un bloc retiré laisse sa place aux autres ; il en reste toujours un.</string>
     <string name="look_styles_hint">Nuages : le ciel par étage, la lumière et une courbe des températures, comme l\'écran Meridien. Classique : une tuile par heure et par jour, avec son icône, ses températures, sa pluie, son soleil et son vent. Ciel dessiné : le ciel de l\'écran Meridien dans une case par heure et par jour (à partir de demain), les nuages en haut, les températures dessus, l\'arc du soleil rempli de sa lumière, la pluie et le vent à son pied.</string>
-    <string name="look_hint">Les mêmes réglages pour tous les lieux, gardés sur ce téléphone.</string>
+    <string name="look_hint">Le dessin est le même pour tous les lieux ; tout est gardé sur ce téléphone.</string>
+    <!-- « Accueil » : ses blocs, à ajouter, enlever et déplacer. -->
+    <string name="home_customise">Personnaliser cet accueil</string>
+    <string name="home_start">Partir d\'un accueil tout prêt</string>
+    <string name="home_weather">Météo</string>
+    <string name="home_surf">Surf</string>
+    <string name="home_beach">Plage</string>
+    <string name="home_mountain">Montagne</string>
+    <string name="home_take_back">Reprendre mon rangement d\'avant</string>
+    <string name="home_add">Ajouter un bloc</string>
+    <string name="home_remove">Enlever : %1$s</string>
+    <string name="home_no_beach">Aucune plage suivie ici : ces blocs resteraient vides.</string>
+    <string name="home_no_area">Pas de station de ski à moins de 15 km : ces blocs resteraient vides.</string>
+    <string name="home_choose_beach">Choisir une plage</string>
+    <string name="home_only_here">Seulement pour %1$s</string>
+    <string name="home_only_here_on">Les autres lieux gardent leur accueil.</string>
+    <string name="home_only_here_off">Ces blocs sont ceux de tous les lieux.</string>
+    <string name="home_first">Revenir à l\'accueil d\'origine</string>
+    <string name="line_temperature">Température</string>
+    <string name="line_swell">Houle</string>
+    <string name="line_freezing">Gel dès</string>
+    <string name="line_nothing">pas de prévision ce jour-là</string>
+    <string name="lines_title">Les lignes de « Jour et heures »</string>
+    <string name="lines_no_beach">Houle et marée : choisir d\'abord une plage pour ce lieu.</string>
+    <string name="lines_add">Ajouter une ligne</string>
+    <string name="lines_at_now">maintenant</string>
+    <string name="lines_now">Maintenant</string>
+    <string name="look_block_day_hours">Jour et heures</string>
+    <string name="look_block_tide">Marée</string>
+    <string name="look_block_water">Eau et vagues</string>
+    <string name="look_block_surf">Note de surf</string>
+    <string name="look_block_swell">Houle et vent</string>
+    <string name="look_block_freezing">Altitude du gel</string>
+    <string name="look_block_avalanches">Avalanches</string>
+    <string name="look_block_fresh_snow">Neige à venir</string>
 
     <!-- « Couleurs de l'appli »: the theme of every page -->
     <string name="colors_open">Couleurs</string>
@@ -626,6 +665,8 @@
     <string name="map_tides_back">Autres couches en retrait</string>
     <string name="map_tides_restore">Les remettre</string>
     <string name="map_tides_restored">Autres couches affichées</string>
+    <string name="map_tides_inland">Pas de mer ici.</string>
+    <string name="map_tides_coast">Voir la côte</string>
     <string name="map_tides_hold">Les mettre en retrait</string>
     <string name="map_tides_play">Faire défiler les heures</string>
     <string name="map_tides_pause">Arrêter le défilement</string>
@@ -666,9 +707,8 @@
     <string name="map_tides_port_curve">Courbe de la marée %1$s</string>
     <string name="map_tides_port_weather">Météo de ce port</string>
     <string name="map_tides_port_none">La marée de ce port n’a pas pu être lue.</string>
-    <string name="map_tides_port_limits">Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. Pas pour la navigation : la météo (vent, pression, surcote) n’y est pas comprise.</string>
-    <string name="map_tides_tail_model">Modèle %1$s, pas pour la navigation.</string>
-    <string name="map_tides_tail">Pas pour la navigation.</string>
+    <string name="map_tides_port_limits">Hauteurs par rapport au niveau moyen de la mer, pas au zéro des cartes marines. La météo (vent, pression, surcote) n’y est pas comprise.</string>
+    <string name="map_tides_tail_model">Modèle %1$s.</string>
     <string name="map_tides_loading">Chargement des marées…</string>
     <string name="map_tides_unavailable">La carte des marées n’est pas disponible sur ce serveur.</string>
     <string name="map_tides_failed">La carte des marées n’a pas pu être chargée.</string>
@@ -690,6 +730,10 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d active</item><item quantity="many">%1$d actives</item><item quantity="other">%1$d actives</item></plurals>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_advanced_what">unités, repos</string>
+    <string name="settings_terms">Conditions d\'utilisation</string>
+    <string name="settings_terms_site">sur le site</string>
+    <string name="settings_source">Code source</string>
+    <string name="settings_source_licence">libre, AGPL</string>
     <string name="look_preview">Aperçu · %1$s</string>
     <string name="look_hours_shown">%1$d h</string>
     <string name="look_days_shown">%1$d j</string>

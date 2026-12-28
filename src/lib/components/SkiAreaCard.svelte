@@ -2,7 +2,8 @@
 	import { untrack } from 'svelte';
 	import Credits from './Credits.svelte';
 	import { calendarDay, number, percent } from '#lib/format.js';
-	import { countryName, translator, type Lang } from '#lib/i18n.js';
+	import { agreed, countryName, translator, type Lang, inLang } from '#lib/i18n.js';
+	import { inSentence } from '#lib/langRules.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import { areaWind } from '#lib/skiAreas.js';
 	import type { PointWeather, SkiAreaSummary } from '#lib/types.js';
@@ -13,7 +14,6 @@
 		area,
 		modelDate = null,
 		attribution = null,
-		note = null,
 		hasPistes = false,
 		onopenpistes,
 		onsummitcredit,
@@ -23,7 +23,6 @@
 		area: SkiAreaSummary;
 		modelDate?: string | null;
 		attribution?: string | null;
-		note?: string | null;
 		hasPistes?: boolean;
 		onopenpistes?: () => void;
 		/** The credit of the weather of the summit once read, for the window of the sources. */
@@ -47,10 +46,12 @@
 		const k = area.liftKinds;
 		if (!k) return [];
 		const parts: string[] = [];
-		if (k.gondola > 0) parts.push(`${k.gondola} ${tr('details.gondola').toLowerCase()}`);
-		if (k.chair > 0) parts.push(`${k.chair} ${tr('details.chairlift').toLowerCase()}`);
-		if (k.drag > 0) parts.push(`${k.drag} ${lang === 'fr' ? 'téléski(s)' : 'drag lift(s)'}`);
-		if (k.other > 0) parts.push(`${k.other} ${lang === 'fr' ? 'autre(s)' : 'other'}`);
+		if (k.gondola > 0) parts.push(`${k.gondola} ${inSentence(lang, tr('details.gondola'))}`);
+		if (k.chair > 0) parts.push(`${k.chair} ${inSentence(lang, tr('details.chairlift'))}`);
+		if (k.drag > 0)
+			parts.push(`${k.drag} ${agreed(lang, inLang(lang, { fr: 'téléski(s)', en: 'drag lift(s)' }), k.drag)}`);
+		if (k.other > 0)
+			parts.push(`${k.other} ${agreed(lang, inLang(lang, { fr: 'autre(s)', en: 'other' }), k.other)}`);
 		return parts;
 	});
 
@@ -116,9 +117,6 @@
 	}
 
 	const nearHref = $derived(`/near${placeHash({ lat: area.lat, lon: area.lon }, 15)}`);
-	const uniqueNotes = $derived([
-		...new Set([tr('ski.disclaimer'), note?.trim() || null].filter((x): x is string => Boolean(x)))
-	]);
 </script>
 
 <article class="ski-card" data-testid="ski-card">
@@ -263,9 +261,7 @@
 	<a class="card-link" href={nearHref}>{tr('ski.openNear')}</a>
 
 	<footer class="card-foot">
-		{#each uniqueNotes as text (text)}
-			<p class="muted small">{text}</p>
-		{/each}
+		<p class="muted small">{tr('ski.disclaimer')}</p>
 		<Credits {lang} credits={[attribution]} />
 	</footer>
 </article>

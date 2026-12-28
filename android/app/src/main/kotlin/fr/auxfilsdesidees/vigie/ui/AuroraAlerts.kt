@@ -111,13 +111,13 @@ internal fun AuroraSheet(viewModel: HomeViewModel, key: String, onClose: () -> U
           place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
           place.place.here -> {
             Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(AuroraWords.OFFICIAL)
+            SheetHint(AuroraWords.SOURCE)
             Text(HERE_AURORA_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
             SaveHere(viewModel, place, AURORA_SAVE) { k -> shown = k }
           }
           else -> {
             Text(AuroraWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(AuroraWords.OFFICIAL)
+            SheetHint(AuroraWords.SOURCE)
             AuroraQuestions(viewModel, place, onClose = onClose)
           }
         }

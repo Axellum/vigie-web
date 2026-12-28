@@ -8,10 +8,12 @@ import type { Fresh } from '#lib/tv/model.js';
 import type { SharedPage, SharedPlace } from './pageLinks';
 import type { Reading, SharedContext } from '#lib/tv/shared.js';
 import { drawnBlocks } from '#lib/tv/shared.js';
+import { shoreAt, tideHoldsAt } from '#lib/sea/shores.js';
 import {
 	ApiError,
 	BudgetError,
 	getHazards,
+	getSeaShores,
 	getServed,
 	getSurfOverview,
 	getTides,
@@ -24,6 +26,7 @@ export interface Readers {
 	point: typeof getTvPoint;
 	tide: typeof getTides;
 	aurora?: typeof getTvAurora;
+	shores?: typeof getSeaShores;
 }
 
 export interface ContextReaders {
@@ -34,7 +37,7 @@ export interface ContextReaders {
 	borders: () => Promise<Borders>;
 }
 
-const live: Readers = { point: getTvPoint, tide: getTides, aurora: getTvAurora };
+const live: Readers = { point: getTvPoint, tide: getTides, aurora: getTvAurora, shores: getSeaShores };
 
 let cachedBorders: Borders | null = null;
 async function loadBorders(): Promise<Borders> {
@@ -74,6 +77,10 @@ export async function readBlocks(page: SharedPage, readers: Readers = live): Pro
 		string,
 		ReturnType<typeof settled<NonNullable<Awaited<ReturnType<typeof getTvAurora>>>>>
 	>();
+	// A sheltered beach has neither the waves nor the tide of the open sea near it; one whose waves are not known may have the tide.
+	const shores = blocks.some((b) => b.type === 'sea' || b.type === 'tide')
+		? settled((readers.shores ?? live.shores!)())
+		: null;
 	const auroraReader = readers.aurora ?? live.aurora!;
 	for (const b of blocks) {
 		const key = keyOf(b.place);
@@ -86,11 +93,16 @@ export async function readBlocks(page: SharedPage, readers: Readers = live): Pro
 	const entries = await Promise.all(
 		blocks.map(async (b): Promise<[string, Reading]> => {
 			const key = keyOf(b.place);
+			const ofSea = b.type === 'sea' || b.type === 'tide';
+			const list = ofSea ? await shores : null;
+			let shore = !ofSea ? null : list ? shoreAt(list.value, b.place) : 'failed';
+			if (shore === 'calm' && b.type === 'tide' && list && tideHoldsAt(list.value, b.place)) shore = 'open';
 			return [
 				b.id,
 				{
 					point: (await points.get(key)) ?? null,
 					tide: b.type === 'tide' ? ((await tides.get(key)) ?? null) : null,
+					...(shore === 'calm' || shore === 'failed' ? { noSea: shore } : {}),
 					...(b.type === 'sky' ? { aurora: (await auroras.get(key)) ?? null } : {})
 				}
 			];

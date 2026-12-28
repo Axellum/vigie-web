@@ -38,8 +38,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    the avalanche bulletins of the Alps, and the base map (shown 5 seconds, then folded behind its "i"). An official
    warning keeps its source with it; the map's window lists the credits of what it shows; a television screen and a
    widget, which cannot follow a link, keep theirs. A new source is added to `/sources` in the same pull request, after
-   reading where its licence wants the credit. The date of the data stays beside them. The warning that Vigie does
-   not replace official warnings stays visible on every page, once.
+   reading where its licence wants the credit. The date of the data stays beside them. What Vigie's
+   forecasts are not for (they replace no official warning, no navigation) is said once, in the box of
+   `/about#conditions`, linked from the foot of every page and the bar of the map: no reminder of it elsewhere. A
+   sentence a source asks for, and advice for a danger at hand (avalanche, eclipse, bathing), stay where they are.
 4. **Sober by design.** The site reads the API only from its server, through the cache of
    `src/lib/server/vigie.ts` (one request per key in flight, a TTL per kind of data). Public pages and
    `/data/*` answers carry `Cache-Control` so that a proxy can serve them. The number of requests to the
@@ -63,7 +65,10 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
    reach no other server (`playwright.config.ts`).
 8. **Everything in the repository is in English** (code, comments, commits). The site itself speaks
    French and English (`src/lib/i18n/fr.js` and `en.js`, read by `src/lib/i18n.ts`); a new text gets both. A page
-   downloads the dictionary of its language only.
+   downloads the dictionary of its language only. The other languages (`de.js`, `es.js`, `it.js`, `nl.js`) are translated from
+   the English text and never hold up a change: a text without its translation is said in English
+   (`docs/translations.md`). For them to be reached, a text is a whole sentence with `{placeholders}` in the dictionary or in
+   a `{ fr, en }` table read by `inLang`, never one put together with `${…}`.
 9. **Public-facing text stays modest**: a personal project, made with AI, shared in case it helps; no
    promise, no marketing word, no detail of a private network or machine.
 10. **Git**: work on a branch, one commit per topic, stage files one by one, open a pull request against
@@ -73,8 +78,11 @@ Use PowerShell 5.1-compatible commands when you give a command to the owner (no 
     `<slug>.<added|changed|fixed|...>.md`, holding the bullet. CI runs `npm run changelog:check` and fails a pull request
     that edits `CHANGELOG.md`; a `release/` or `assemble/` branch puts the fragments in with
     `node scripts/changelog.mjs --write [--release X.Y.Z]`.
-12. **CI: `main` runs everything, a pull request skips only what it cannot touch.** Each commit of `main` gets its own
-    complete run, never cancelled by the next merge (a new push to a pull request does cancel that pull request's run). The
+12. **CI: `main` runs everything, a pull request skips only what it cannot touch.** On `main` one complete run goes at a time
+    and a single one waits: a newer merge replaces the one that waits, never the one in progress, so a commit of `main` may have
+    no run of its own but the latest always gets one (a new push to a pull request cancels that pull request's run). A **draft**
+    runs the types, the format, the unit tests and the build only; the end-to-end tests, the images and Android start when it is
+    marked ready, and until then their required checks are missing, never green (`scripts/ci-workflows.test.mjs`). The
     end-to-end tests run in four parts side by side (Playwright's `--shard`, the jobs `End-to-end tests, part i of 4`); the
     required check `Types, format, unit and end-to-end tests` is the job that waits for them and for the unit job, so its
     name does not change. A pull request whose every change is under `android/`, `docs/` or `changelog.d/`, or a Markdown

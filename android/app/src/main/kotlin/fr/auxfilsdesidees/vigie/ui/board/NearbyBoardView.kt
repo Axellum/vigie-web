@@ -222,13 +222,14 @@ private fun seaCredit(p: PointNow?): String? {
 /**
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. [showAll] opens the rest of the list.
+ * showers of 24 hours. [showAll] opens the rest of the list. [calmNote] says why there is no sea, where there is none to tell.
  */
 @Composable
 fun AroundBoardView(
   readNote: String,
   around: PointNow?,
   aroundStatus: String?,
+  calmNote: String?,
   beaches: List<NearBeach>,
   lat: Double,
   lon: Double,
@@ -244,10 +245,11 @@ fun AroundBoardView(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Title(NearbyBoard.seaHereTitle(), readNote, pal)
+        Title(NearbyBoard.seaHereTitle(calmNote == null), readNote, pal)
         if (around == null) Status(aroundStatus, pal)
         else {
           PageSentence(PageWords.sea(around.marine?.waveM, around.windKmh) ?: PageWords.nextHours(around, now))
+          calmNote?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
           val minis = NearbyBoard.seaAround(around, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             minis.chunked(4).forEach { row ->
@@ -278,7 +280,7 @@ fun AroundBoardView(
               ) {
                 Column(Modifier.weight(1f)) {
                   Text(NearbyBoard.shortName(b.name), color = pal.text, fontSize = fs(15f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
+                  Text(NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(lat, lon, b.lat, b.lon), b.sea, b.openSea == true), color = pal.t3, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Star(b.id in kept, 20, { onStar(b) }, pal)
               }
@@ -290,6 +292,7 @@ fun AroundBoardView(
         }
         around?.let { HoursColumns(NearbyBoard.windShowersTitle(), "", it, now, w, pal) }
         Credit(NearbyBoard.aroundCredit(seaCredit(around), around?.provider), pal)
+        DetailsBoard.cloudCredit(around?.weatherAttribution)?.let { Credit(it, pal) }
       }
     }
   }
@@ -321,7 +324,7 @@ fun BeachBoardView(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beach.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS) } ?: ""
+            val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS, beach.tellsSea) } ?: ""
             Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
@@ -334,6 +337,7 @@ fun BeachBoardView(
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
           Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide, quality != null), pal)
+          DetailsBoard.cloudCredit(point.weatherAttribution)?.let { Credit(it, pal) }
         }
       }
     }
@@ -558,6 +562,7 @@ private fun SkiBody(
           DaysColumns(NearbyBoard.daysTopTitle(), NearbyBoard.daysTopNote(), t, now, w, pal, { d -> snowOf[d]?.let(NearbyBoard::freshSnowUnder) ?: "" }, pal.text)
         }
         Credit(NearbyBoard.skiCredit(bulletin?.attribution, PlaceBoard.snowCredit(snow), any.provider), pal)
+        DetailsBoard.cloudCredit(any.weatherAttribution)?.let { Credit(it, pal) }
         AlertSources(pal)
   }
 }

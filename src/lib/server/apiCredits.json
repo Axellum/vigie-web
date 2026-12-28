@@ -130,6 +130,11 @@
 		"text": "Source: EUMETNET OPERA, composite radar européen (https://eumetnet.github.io/openradardata-documentation/, CC BY 4.0), read through MeteoGate's Open Radar Data API and drawn as tiles by a vigie-meteo gateway: its maximum reflectivity is turned into rain by Vigie (Marshall-Palmer), the intensity classes and their colours are ours"
 	},
 	{
+		"key": "eumetsat_cloud_mask",
+		"wording": "ours",
+		"text": "Contains modified EUMETSAT Meteosat Cloud Mask [Year] (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from this image and the forecast"
+	},
+	{
 		"key": "euregio_avalanche",
 		"wording": "ours",
 		"text": "Source: Avalanche.report — Avalanche Warning Service Tirol, Südtirol, Trentino (https://avalanche.report). CC BY 4.0 DEED"
@@ -165,6 +170,11 @@
 		"text": "Active faults: GEM Global Active Faults Database (Styron and Pagani, 2020, Earthquake Spectra, doi:10.1177/8755293020944182), CC BY-SA 4.0, simplified by Vigie"
 	},
 	{
+		"key": "geo_communes",
+		"wording": "ours",
+		"text": "Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, read on 2026-12-26"
+	},
+	{
 		"key": "georisques",
 		"wording": "ours",
 		"text": "Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, radon potential, seismic zoning, exposure to the clays and classified installations, as read on the date of the answer; the Seveso counts and distances are calculated by Vigie"
@@ -198,6 +208,11 @@
 		"key": "health_ecdc",
 		"wording": "ours",
 		"text": "Source: European Centre for Disease Prevention and Control (ECDC), https://www.ecdc.europa.eu. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); the countries an item names are matched by Vigie"
+	},
+	{
+		"key": "hourly_rain_chance",
+		"wording": "ours",
+		"text": "Chance of rain of each hour in France: ECMWF IFS ensemble forecast (CC BY 4.0), corrected by Vigie from the hourly rain measured by Météo-France (Licence Ouverte 2.0)"
 	},
 	{
 		"key": "hubeau_hydrometry",
@@ -495,6 +510,11 @@
 		"text": "Bathing sites: \"Qualité des sites de baignade\", TACCT on data.gouv.fr (Licence Ouverte 2.0), classes of the four years 2021 to 2024 calculated by TACCT from the results of the Ministère des Solidarités et de la Santé"
 	},
 	{
+		"key": "rain_of_several_models",
+		"wording": "ours",
+		"text": "Rain of the next days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)"
+	},
+	{
 		"key": "rainviewer",
 		"wording": "ours",
 		"text": "Radar data: RainViewer (https://www.rainviewer.com/)"
@@ -538,6 +558,11 @@
 		"key": "surf_height_factors",
 		"wording": "ours",
 		"text": "Height of the sea at some surf spots, when the correction is asked: factors calculated by Vigie from the measures of the wave buoys of Candhis, Cerema (Licence Ouverte 2.0), 2025-12-01 to 2026-10-31, against the MFWAM forecast of Météo-France (Copernicus Marine, through Open-Meteo)"
+	},
+	{
+		"key": "temperature_of_several_models",
+		"wording": "ours",
+		"text": "Temperature in two and three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)"
 	},
 	{
 		"key": "towns_list",

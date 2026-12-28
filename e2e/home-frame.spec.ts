@@ -124,7 +124,8 @@ test('the app-first home map fills the viewport without top chrome or fixed rail
 	await expect(modes.getByRole('button')).toHaveText(['Ici', 'Mer', 'Ciel', 'Voyager', 'Trajet']);
 	const seaModeBtn = modes.getByRole('button', { name: 'Mer' });
 	await seaModeBtn.click();
-	await expect(seaModeBtn).toHaveAttribute('aria-pressed', 'true');
+	// On a phone the panel makes way for the sheet of the mode; beside it on a wide screen, it stays and shows the mode on.
+	if (viewport.width >= 900) await expect(seaModeBtn).toHaveAttribute('aria-pressed', 'true');
 	await closeLayers(page);
 	await expect(panel).toHaveCount(0);
 
@@ -271,7 +272,7 @@ test('the sea family says where to go in the side panel, pins the spots on the m
 		(mobile) =>
 			(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
 				center: [-1.4448, mobile ? 43.65 : 43.66],
-				zoom: mobile ? 13 : 11
+				zoom: mobile ? 13 : 12.5
 			}),
 		info.project.name === 'mobile'
 	);
@@ -418,10 +419,9 @@ async function verifyLot1Acceptance(
 			await expect(drawer).toBeVisible();
 			await expect(timeline).toBeVisible();
 			await expect(creditsBar).toBeVisible();
-			// The warning is read whole beside the link to the sources, on a phone too.
-			expect(
-				await creditsBar.locator('.disclaimer-short').evaluate((el) => el.scrollWidth - el.clientWidth)
-			).toBeLessThanOrEqual(0);
+			// The sources and the terms are read whole, on a phone too.
+			await expect(creditsBar.locator('a[href="/about#conditions"]')).toBeVisible();
+			expect(await creditsBar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
 			const searchBox = (await searchPill.boundingBox())!;
 			const actionsBox = (await actionsPill.boundingBox())!;
@@ -464,9 +464,7 @@ async function verifyLot1Acceptance(
 
 	await openSources(page);
 	const sources = page.getByTestId('sources-popover');
-	await expect(sources).toContainText(
-		'Vigie ne remplace pas les alertes officielles : suivez les consignes de vos autorités.'
-	);
+	await expect(sources.locator('a[href="/about#conditions"]')).toHaveText('Conditions');
 	await expect(sources).toContainText('OpenFreeMap');
 	await expect(sources.locator('a[href="/sources"]')).toBeVisible();
 	await closeSources(page);
@@ -583,6 +581,34 @@ test('Lot 1 acceptance: independent panel collapse, pure-map Zen snapshot/restor
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
 });
 
+test('a mode picked in the layers shows its sheet: on a phone the panel that covered it closes', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	const layers = page.locator('#home-layers');
+	const pick = async (mode: string) => {
+		await page.getByTestId('layers-toggle').click();
+		await layers
+			.getByRole('group', { name: /^Modes$/ })
+			.getByRole('button', { name: mode })
+			.click();
+	};
+	const phone = (page.viewportSize()?.width ?? 0) < 900;
+
+	await pick('Trajet');
+	// `toBeVisible` does not see what covers an element: a touch does.
+	await expect(page.getByTestId('route-panel')).toBeVisible();
+	await page.getByTestId('route-panel').getByRole('radio', { name: 'Vélo' }).click({ timeout: 5_000 });
+	await expect(layers).toHaveCount(phone ? 0 : 1);
+
+	// Picked again, the mode goes out: nothing opens under the panel, which stays.
+	if (!phone) return;
+	await pick('Trajet');
+	await expect(page.getByTestId('route-panel')).toHaveCount(0);
+	await expect(layers).toBeVisible();
+});
+
 test('the layers, the route and the install sheet open from the keyboard and give the focus back to a button as they close', async ({
 	page
 }) => {
@@ -624,8 +650,7 @@ test('the layers, the route and the install sheet open from the keyboard and giv
 			.getByRole('button', { name: 'Trajet' })
 			.focus();
 		await page.keyboard.press('Enter');
-		await layers.locator('.close-btn').focus();
-		await page.keyboard.press('Escape');
+		// The mode opens its sheet under the layers' panel, which closes with it.
 		await expect(layers).toHaveCount(0);
 	}
 	await expect(route).toBeVisible();
@@ -697,8 +722,8 @@ test('Lot 1 regression: top pills never overlap at 320px/720px and PlaceSearch d
 		expect(actionsBox.x).toBeGreaterThanOrEqual(0);
 		expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(size.width);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
-		// The warning is read whole beside the link to the sources.
-		const cut = page.locator('.disclaimer-short');
+		// The sources and the terms are read whole.
+		const cut = page.getByTestId('bottom-credits-bar');
 		expect(await cut.evaluate((el) => el.scrollWidth - el.clientWidth), `${size.width} px`).toBe(0);
 	}
 
@@ -821,4 +846,86 @@ test('Lot 2 acceptance: 4-segment 14-day timeline (End -> J+14, J+3/J+7/J+14 sho
 		'Outside radar & high-res range (> +48 h) · medium-range ARPEGE / ECMWF IFS forecast'
 	);
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);
+});
+
+test('on a phone held sideways the islands are folded and leave the map in sight, the buttons of the zoom included', async ({
+	page
+}) => {
+	// Opened on a wide screen once, the drawer and the bar of time were kept open.
+	await page.addInitScript(() => {
+		localStorage.setItem('vigie.home.drawer.open', '1');
+		localStorage.setItem('vigie.home.timeline.open', '1');
+	});
+	await page.setViewportSize({ width: 740, height: 360 });
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	const drawer = page.getByTestId('context-drawer-toggle');
+	const timeline = page.getByTestId('timeline-toggle');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+
+	const islands = ['context-drawer', 'timeline-island'].map((id) => page.getByTestId(id));
+	const boxes = await Promise.all(islands.map(async (i) => (await i.boundingBox())!));
+	expect(boxesOverlap(boxes[0], boxes[1])).toBe(false);
+	for (const name of ['.maplibregl-ctrl-zoom-in', '.maplibregl-ctrl-zoom-out']) {
+		const button = page.locator(name);
+		const covered = await button.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return [r.top + 3, r.bottom - 3].some(
+				(y) => !el.contains(document.elementFromPoint(r.left + r.width / 2, y))
+			);
+		});
+		expect(covered, name).toBe(false);
+	}
+	// Most of the map is in sight: under a quarter of the screen was.
+	const free = await page.evaluate(() => {
+		let [n, map] = [0, 0];
+		for (let y = 4; y < innerHeight; y += 8)
+			for (let x = 4; x < innerWidth; x += 8) {
+				n++;
+				const el = document.elementFromPoint(x, y);
+				if (el?.closest('.maplibregl-map') && !el.closest('.maplibregl-ctrl')) map++;
+			}
+		return map / n;
+	});
+	expect(free).toBeGreaterThan(0.45);
+
+	// Opened, the bar of time has the room under the search to itself.
+	await timeline.click();
+	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
+	await expect(drawer).toBeHidden();
+	await timeline.click();
+	// The drawer opens under the search too, and the bar stays folded.
+	await drawer.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(timeline).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(async () => (await islands[0].boundingBox())!.y).toBeGreaterThan(54);
+	await drawer.click();
+
+	// With the forecast of a place, whose strip of hours is higher than the map: the bar stays in the screen, its button in sight.
+	await page.goto('/#46.16,-1.15,50');
+	await page.reload();
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 15_000 });
+	await timeline.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	const unfold = page.getByTestId('time-loupe').getByRole('button', { name: 'Déplier les prévisions' });
+	await expect(unfold).toBeVisible({ timeout: 15_000 });
+	const top = async () => (await islands[1].boundingBox())!.y;
+	expect(await top()).toBeGreaterThan(54);
+	await unfold.click();
+	await expect(
+		page.getByTestId('time-loupe').getByRole('img', { name: /^Les prévisions du lieu/ })
+	).toBeVisible();
+	expect(await top()).toBeGreaterThan(54);
+	// The largest phones, as wide as a small computer.
+	await page.setViewportSize({ width: 932, height: 430 });
+	await expect(drawer).toBeHidden();
+	expect(await top()).toBeGreaterThan(54);
+
+	// Upright again, what was kept is back, and the strip opened sideways is folded.
+	await page.setViewportSize({ width: 375, height: 740 });
+	await expect(timeline).toHaveAttribute('aria-expanded', 'true');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(unfold).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('vigie.home.timeline.open'))).toBe('1');
 });

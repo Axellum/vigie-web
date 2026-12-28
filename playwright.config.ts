@@ -114,8 +114,11 @@ export default defineConfig({
 				VIGIE_IGN_ALTI_URL: `http://127.0.0.1:${API_PORT}/ign/alti`,
 				VIGIE_IGN_GEOCODE_URL: `http://127.0.0.1:${API_PORT}/ign/geocode`,
 				VIGIE_HIKING: '1',
+				VIGIE_LIGHTNING: '1',
 				VIGIE_DEV_PAGES: '1',
 				VIGIE_RATE_LIMIT_PER_MINUTE: '100000',
+				// Every browser of the tests is one address, which a share of the day stops before its last quarter.
+				VIGIE_POINT_LOOKUPS_PER_DAY: '1000',
 				VIGIE_VAPID_PUBLIC_KEY: VAPID.publicKey,
 				VIGIE_VAPID_PRIVATE_KEY: VAPID.privateKey,
 				VIGIE_VAPID_SUBJECT: 'mailto:vigie@example.org',

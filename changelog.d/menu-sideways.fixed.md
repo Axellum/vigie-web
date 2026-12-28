@@ -1,0 +1,1 @@
+- On a phone held sideways, the menu of the bar scrolls when it is taller than the screen: its first links no longer leave by the top.

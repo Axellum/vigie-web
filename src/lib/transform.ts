@@ -20,6 +20,7 @@ import type {
 	HazardsData,
 	NearPlace,
 	PointWeather,
+	TimedTemperature,
 	PressureHistoryPoint,
 	ServedCountry,
 	SkiAreaSummary,
@@ -214,6 +215,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 			level: asLevel(p.level),
 			levelOriginal: str(p.level_original),
 			phenomenon: str(p.phenomenon),
+			...(/^rain[- ]flood$/i.test(str(p.phenomenon_original) ?? '') ? { rainFlood: true as const } : {}),
 			area: str(area.description),
 			sent: num(p.sent_utc),
 			onset: num(p.onset_utc) ?? num(p.effective_utc),
@@ -250,6 +252,7 @@ export function warningsFromApi(cc: string, body: unknown): ParsedWarnings {
 			warningsInFeed: num(o.warnings_in_feed),
 			warningsNotMatchable: num(o.warnings_not_matchable),
 			fetchedAgeS: num(o.fetched_age_s),
+			copyAgeS: num(o.copy_age_s),
 			note: str(o.note)
 		};
 	});
@@ -514,6 +517,46 @@ function dayRainPeaksOf(p: Record<string, unknown>): Map<string, number> {
 	return out;
 }
 
+/** Today against yesterday, with the hours of both days, when the API gives every figure of it. */
+function yesterdayOf(raw: unknown): PointWeather['yesterday'] {
+	const y = raw == null ? null : obj(raw);
+	const [untilUtc, todayMaxC, yesterdayMaxC, differenceC] = [
+		num(y?.until_utc),
+		num(y?.today_max_c),
+		num(y?.yesterday_max_c),
+		num(y?.difference_c)
+	];
+	if (untilUtc == null || todayMaxC == null || yesterdayMaxC == null || differenceC == null) return null;
+	const hours = (v: unknown) => (Array.isArray(v) ? v.map(num) : []);
+	const [todayC, yesterdayC] = [hours(y?.today_hours_c), hours(y?.yesterday_hours_c)];
+	if (todayC.length !== 24 || yesterdayC.length !== 24) return null;
+	return {
+		untilUtc,
+		todayMaxC,
+		yesterdayMaxC,
+		differenceC,
+		notable: y?.notable === true,
+		todayC,
+		yesterdayC
+	};
+}
+
+/** Whether the river model gives a flow, or gives none of its three figures; false when all it gives is 0. */
+function hasFlow(river: Record<string, unknown>): boolean {
+	const flows = [river.river_discharge_m3s, river.river_discharge_mean_m3s, river.river_discharge_max_m3s]
+		.map(num)
+		.filter((v) => v != null);
+	return flows.length === 0 || flows.some((v) => v > 0);
+}
+
+/** `night_low` or `day_high` of a day; null without its temperature or its hour. */
+function timedTemperature(raw: unknown): TimedTemperature | null {
+	const x = obj(raw),
+		c = num(x.temp_c),
+		t = num(x.time_utc);
+	return c == null || t == null ? null : { c, t, whole: x.whole === true };
+}
+
 /**
  * The weather of `/v1/point`, without the nearby hazards (the page has them) and without the tiles of a radar frame; with the rain
  * of now as the radar measured it (`rain_nowcast.wet_now`, ADR 0082 and 0100 of vigie-api).
@@ -537,6 +580,7 @@ export function pointFromApi(body: unknown): PointWeather {
 		generated: num(p.server_utc),
 		utcOffsetS: num(p.utc_offset_s),
 		provider: str(p.weather_provider),
+		elevationM: p.forecast_elevation_m === undefined ? undefined : num(p.forecast_elevation_m),
 		fallback: bool(p.fallback_used) ?? false,
 		attribution: str(p.weather_attribution),
 		current: c && {
@@ -569,10 +613,14 @@ export function pointFromApi(body: unknown): PointWeather {
 					gustMaxKmh: num(d.gust_max),
 					windDeg: num(d.wind_deg),
 					rainPeakMmH: peaks.get(date) ?? null,
-					sunshineH: num(d.sunshine_h)
+					sunshineH: num(d.sunshine_h),
+					heavyNightMm: obj(d.night_rain).heavy === true ? num(obj(d.night_rain).rain_mm) : null,
+					nightLow: timedTemperature(d.night_low),
+					dayHigh: timedTemperature(d.day_high)
 				}
 			];
 		}),
+		yesterday: yesterdayOf(p.compared_with_yesterday),
 		rain: rain && {
 			stepMinutes: num(rain.interval_minutes),
 			mmPerStep: numList(rain.mm_per_step),
@@ -629,13 +677,17 @@ export function pointFromApi(body: unknown): PointWeather {
 			stale: bool(air.stale) ?? false,
 			attribution: str(air.attribution)
 		},
-		river: river && {
-			todayM3s: num(river.river_discharge_m3s),
-			meanM3s: num(river.river_discharge_mean_m3s),
-			maxM3s: num(river.river_discharge_max_m3s),
-			stale: bool(river.stale) ?? false,
-			attribution: str(river.attribution)
-		},
+		// Nothing flows and nothing may, today nor in the week: the cell of the model has no river (a coast of an island), not a dry one.
+		river:
+			river && !hasFlow(river)
+				? null
+				: river && {
+						todayM3s: num(river.river_discharge_m3s),
+						meanM3s: num(river.river_discharge_mean_m3s),
+						maxM3s: num(river.river_discharge_max_m3s),
+						stale: bool(river.stale) ?? false,
+						attribution: str(river.attribution)
+					},
 		marine: marine && {
 			waveM: num(marine.wave_height_m),
 			waveDeg: num(marine.wave_direction_deg),

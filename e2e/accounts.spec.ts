@@ -89,9 +89,8 @@ async function createAccount(page: Page, name: string): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 
-// The forms and passkeys are checked against the site's origin, whose scheme SvelteKit 3 takes from
-// X-Forwarded-Proto (PROTOCOL_HEADER in playwright.config.ts), as Caddy sends it in production; without it the
-// server would believe it is on https. Added to the site's requests only: on the map's tiles it would turn them
+// The forms and passkeys are checked against the site's origin: ORIGIN (playwright.config.ts), as in production.
+// X-Forwarded-Proto is sent as Caddy sends it; it only counts for a server without ORIGIN. Added to the site's requests only: on the map's tiles it would turn them
 // into cross-origin requests that need a preflight.
 const PROXY = { 'x-forwarded-proto': 'http' };
 const forwardedProto = (context: BrowserContext) =>
@@ -581,16 +580,16 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// As the site always wrote it: °C and km/h.
 		await page.goto('/me');
-		await expect(page.getByText(/\d °C/).first()).toBeVisible({ timeout: 15_000 });
-		await expect(page.getByText(/\d km\/h/).first()).toBeVisible();
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\skm\/h/).first()).toBeVisible();
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 
 		// Settings: nothing changes until they are saved; then the cards, at once, and the site, in the language chosen.
 		await page.getByText('Réglages', { exact: true }).click();
 		await page.getByLabel('Température').selectOption('f');
 		await page.getByLabel('Vent').selectOption('kn');
 		await page.getByLabel('Langue').selectOption('en');
-		await expect(page.getByText(/d °F/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°F/)).toHaveCount(0);
 		// The page is not reloaded: the site's code changes its language (and fetches the English texts first).
 		await page.evaluate(() => ((window as unknown as { vigieStayed?: boolean }).vigieStayed = true));
 		await page.getByRole('button', { name: 'Enregistrer les réglages' }).click();
@@ -599,15 +598,15 @@ test('the units and the language are kept in the account, and the cards of the p
 		expect(await page.evaluate(() => (window as unknown as { vigieStayed?: boolean }).vigieStayed)).toBe(
 			true
 		);
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		// The first knots in the page may be a current in the sea details of a place, folded away: the one that is shown is meant.
 		await expect(
 			page
-				.getByText(/\d kn\b/)
+				.getByText(/\d\skn\b/)
 				.filter({ visible: true })
 				.first()
 		).toBeVisible();
-		await expect(page.getByText(/\d °C/)).toHaveCount(0);
+		await expect(page.getByText(/\d\s°C/)).toHaveCount(0);
 		expect((await cookieNames(context)).includes('vigie-lang')).toBe(true);
 
 		const [row] = await sql`select lang, prefs from users where id = ${user.id}`;
@@ -616,7 +615,7 @@ test('the units and the language are kept in the account, and the cards of the p
 
 		// Read again from the account: a new visit, with the cookie of the language gone, still in °F.
 		await page.reload();
-		await expect(page.getByText(/\d °F/).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/\d\s°F/).first()).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByLabel('Temperature')).toHaveValue('f');
 	} finally {
 		await sql.end();
@@ -976,6 +975,12 @@ test('without an account: sign-in page, invalid invitation, links, and no cross-
 		headers: { origin: 'https://example.org' }
 	});
 	expect(crossSite.status()).toBe(403);
+	// ORIGIN is the site's address, whatever the proxy's headers say: a wrong scheme there does not lock visitors out.
+	const wrongScheme = await request.post('/account/passkey/login-options', {
+		data: {},
+		headers: { origin: SITE, 'x-forwarded-proto': 'https' }
+	});
+	expect(wrongScheme.status()).toBe(200);
 	expect((await request.get('/account/export.json')).status()).toBe(401);
 });
 
@@ -1026,7 +1031,7 @@ test('zones: a place from near me, a country, a drawn zone; checked, exported, d
 		const canvas = page.locator('.maplibregl-canvas');
 		const box = (await canvas.boundingBox())!;
 		for (const [x, y] of points) await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText(`${points.length} coin(s)`)).toBeVisible();
+		await expect(page.getByText(`${points.length} coins`)).toBeVisible();
 	}
 	await draw([
 		[0.3, 0.3],
@@ -1121,7 +1126,7 @@ test.describe(() => {
 			[0.5, 0.7]
 		])
 			await canvas.click({ position: { x: box.width * x, y: box.height * y } });
-		await expect(page.getByText('3 coin(s)')).toBeVisible();
+		await expect(page.getByText('3 coins')).toBeVisible();
 		await page.getByLabel('Nom de la zone').fill('Triangle');
 		await page.getByRole('button', { name: 'Enregistrer la zone' }).click();
 		await expect(page.locator('.zones li').filter({ hasText: 'Triangle' })).toContainText(
@@ -2317,7 +2322,7 @@ test('my subscription: free plan, gift code redemption, history, and remote sess
 	}
 });
 
-test('a point held on the map is kept in the account, then drawn as a pin', async ({ page }) => {
+test('a point held on the map is kept in the account, then drawn with a star', async ({ page }) => {
 	await authenticator(page);
 	const name = unique('Pointe');
 	await createAccount(page, name);
@@ -2362,7 +2367,7 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 	const kept = body.kept.find((k) => k.name === 'Bastille');
 	expect(kept).toBeTruthy();
 	expect(Math.abs(kept!.lat - 45.188)).toBeLessThan(0.06);
-	// Held again (beside its pin, which is its own, closely enough to be the same spot), it is not offered to the account twice.
+	// Held again (under its pill, which is its own, closely enough to be the same spot: 50 m), it is not offered to the account twice.
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
 	await page.evaluate(
 		([lon, lat]) =>
@@ -2374,13 +2379,14 @@ test('a point held on the map is kept in the account, then drawn as a pin', asyn
 		([lon, lat]) => (window as unknown as { vigieMap: Handle }).vigieMap.project([lon, lat]),
 		[kept!.lon, kept!.lat]
 	);
-	await page.mouse.click(box.x + dot.x - 12, box.y + dot.y, { button: 'right' });
+	await page.mouse.click(box.x + dot.x, box.y + dot.y + 60, { button: 'right' });
 	await expect(sheet.getByRole('status')).toHaveText('Ce point est déjà dans votre compte.');
 	await expect(sheet.getByRole('button', { name: 'Garder dans mon compte' })).toHaveCount(0);
 	await sheet.getByRole('button', { name: 'Fermer' }).click();
-	// Opened from its pin, it is read at about 1 km.
+	// Opened from its pill, it is read at about 1 km.
 	const fine = page.waitForRequest((r) => r.url().includes('/data/point.json') && r.url().includes('fine=1'));
-	await page.getByTestId('kept-pin').filter({ hasText: 'Bastille' }).click();
+	await page.locator('[data-testid="town-pill"][data-town="Bastille"]').click();
+	await page.getByTestId('town-card').getByRole('link', { name: 'Toute la page du lieu' }).click();
 	await fine;
 	await page.goto('/me');
 	await expect(page.getByText('Bastille').first()).toBeVisible();

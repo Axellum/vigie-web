@@ -26,12 +26,18 @@ object TempScale {
   const val FROM = -60
   const val TO = 60
 
+  /** The contrast a degree is brought to: a hair over 4.5, as the card, whose colours are written in whole steps. */
+  private const val NEED = 4.52
+
   /** A mark of the scale: [c] °C, its colour [rgb] (0xRRGGBB). */
   private class Mark(val c: Int, val rgb: Int)
 
   private fun marks(vararg m: Pair<Int, Int>) = m.map { Mark(it.first, it.second) }
 
-  /** The frost, from the coldest to 0 °C, and the rest from 0 °C up (the card's `frost` and `above`). */
+  /**
+   * The frost, from the coldest to 0 °C, and the rest from 1 °C up: the owner's scale of 2026-12-27, blue, white at 14 °C, green
+   * from 18 to 20, yellow up to 24, then red at 35. A copy of `src/lib/widget/temperature-scale.json`, held to it by a test.
+   */
   private val FROST =
     mapOf(
       Theme.Dark to marks(-30 to 0xFF6FB8, -20 to 0xD86BF2, -10 to 0xA57CFF, -5 to 0xB39BFF, 0 to 0xD4C6FF),
@@ -39,8 +45,8 @@ object TempScale {
     )
   private val ABOVE =
     mapOf(
-      Theme.Dark to marks(0 to 0x5CD6FF, 12 to 0x7BE495, 24 to 0xFFC94A, 36 to 0xFF6B4A),
-      Theme.Light to marks(0 to 0x0A88B8, 12 to 0x2E9E55, 24 to 0xC77A00, 36 to 0xD0391E),
+      Theme.Dark to marks(1 to 0x2F6BFF, 5 to 0x5A7BFF, 14 to 0xFFFFFF, 18 to 0x1FE05A, 20 to 0x1FE05A, 22 to 0xFFE600, 24 to 0xFFE600, 35 to 0xFF0000),
+      Theme.Light to marks(1 to 0x0074C8, 14 to 0x6A6259, 18 to 0x0B7A2E, 20 to 0x0B7A2E, 22 to 0x7A6500, 24 to 0x7A6500, 35 to 0xBE1E2D),
     )
 
   /**
@@ -56,6 +62,10 @@ object TempScale {
     val d = floor(v + 0.5)
     return (if (v > 0) max(1.0, d) else d).toInt().coerceIn(FROM, TO)
   }
+
+  /** The marks of [theme], for the test that holds them to the reference: °C and 0xRRGGBB, the frost then the rest. */
+  internal fun marksOf(theme: Theme): Pair<List<Pair<Int, Int>>, List<Pair<Int, Int>>> =
+    FROST.getValue(theme).map { it.c to it.rgb } to ABOVE.getValue(theme).map { it.c to it.rgb }
 
   /** The colour of whole degree [d] in [theme] before it is made readable: mixed between the two marks around it. */
   fun raw(theme: Theme, d: Int): Color {
@@ -76,7 +86,7 @@ object TempScale {
   private val tables = ConcurrentHashMap<Key, Table>()
 
   /** The table of [theme] made to read at [need]:1 on each of [grounds] (opaque colours), worked out the first time. */
-  fun table(theme: Theme, grounds: List<Color>, need: Double = 4.5): Table =
+  fun table(theme: Theme, grounds: List<Color>, need: Double = NEED): Table =
     tables.getOrPut(Key(theme, grounds, need)) { Table((FROM..TO).map { readableOn(raw(theme, it), grounds, need) }) }
 
   /** The table of [theme] on the card's grounds ([CARD_GROUNDS]) and their tiles ([withTiles]), as the card's. */

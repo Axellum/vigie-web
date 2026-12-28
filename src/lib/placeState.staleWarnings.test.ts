@@ -33,7 +33,7 @@ function state(place: Place) {
 		uncovered: [],
 		compact: false
 	}));
-	ps.borders = borders;
+	ps.around.give(borders);
 	return ps;
 }
 
@@ -113,10 +113,11 @@ describe('a page left open, or opened without a network', () => {
 		});
 		await all(answers());
 		expect(ps.official).toBe('none');
-		// Under the bound the reading is not made again.
+		// Under the bound, a reading that fails leaves what the page had.
 		vi.setSystemTime(T0 + WARNINGS_STALE_MS - 1000);
 		await all(down);
-		expect(ps.countries.get('FR')?.stale).toBe(false);
+		expect(ps.countries.get('FR')).toMatchObject({ stale: true, old: false });
+		expect(ps.official).toBe('none');
 		vi.setSystemTime(T0 + WARNINGS_STALE_MS + 1000);
 		// Before any new reading: a tab opened again in the morning.
 		expect(ps.official).toBe('failed');
@@ -126,5 +127,79 @@ describe('a page left open, or opened without a network', () => {
 		vi.setSystemTime(T0 + WARNINGS_STALE_MS + 11 * 60_000);
 		await all(answers());
 		expect(ps.official).toBe('none');
+	});
+});
+
+describe('a page left open on screen', () => {
+	afterEach(() => vi.useRealTimers());
+	const at = (minutes: number) => vi.setSystemTime(1_797_800_060_000 + minutes * 60_000);
+	/** A feed whose site has an orange warning from the second request on, and fails when told to. */
+	function site() {
+		const asked = { times: 0, down: false };
+		const feed = new WarningsFeed(async () => {
+			if (++asked.times && asked.down) throw new TypeError('Failed to fetch');
+			const warnings = asked.times > 1 ? [{ id: 'wind', level: 'ORANGE', ends: null, expires: null }] : [];
+			return Response.json({ countries: { FR: { ...data('FR'), warnings } }, failed: [] });
+		});
+		return { asked, feed };
+	}
+
+	it('reads the warnings again every five minutes: one that comes out does not wait for hours', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		at(0);
+		const { asked, feed } = site();
+		const page = state(PARIS);
+		await page.loadCountry('FR', feed);
+		expect(page.countries.get('FR')?.data?.warnings).toEqual([]);
+
+		// The page asks each minute; nothing leaves before the time.
+		for (const minute of [1, 2, 3, 4]) {
+			at(minute);
+			await page.loadCountry('FR', feed);
+		}
+		expect(asked.times).toBe(1);
+		at(5);
+		await page.loadCountry('FR', feed);
+		expect(asked.times).toBe(2);
+		expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1);
+	});
+
+	it('opened while the site did not answer, asks again a minute later, its words kept meanwhile', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		at(0);
+		const { asked, feed } = site();
+		asked.down = true;
+		const page = state(PARIS);
+		await page.loadCountry('FR', feed);
+		expect(page.countries.get('FR')?.status).toBe('error');
+		asked.down = false;
+		at(0.7);
+		page.rereadCountries(feed);
+		expect(asked.times).toBe(1);
+		at(1);
+		page.rereadCountries(feed);
+		expect(page.countries.get('FR')?.status).toBe('error');
+		await vi.waitFor(() => expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1));
+	});
+
+	it('keeps what it had when that reading fails, says so, and asks again a minute later', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		at(0);
+		const { asked, feed } = site();
+		const page = state(PARIS);
+		await page.loadCountry('FR', feed);
+		asked.down = true;
+		at(5);
+		await page.loadCountry('FR', feed);
+		expect(page.countries.get('FR')).toMatchObject({ status: 'ok', stale: true, old: false });
+		expect(page.staleCountries.map((c) => c.cc)).toEqual(['FR']);
+		asked.down = false;
+		at(5.7);
+		await page.loadCountry('FR', feed);
+		expect(asked.times).toBe(2);
+		at(6);
+		await page.loadCountry('FR', feed);
+		expect(page.countries.get('FR')?.data?.warnings).toHaveLength(1);
+		expect(page.staleCountries).toEqual([]);
 	});
 });

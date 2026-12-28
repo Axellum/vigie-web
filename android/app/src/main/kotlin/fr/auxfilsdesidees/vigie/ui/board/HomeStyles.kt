@@ -422,7 +422,7 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
 
   /**
    * What each day writes besides its icon and its temperatures, each figure in the colour of its step (the card's of vigie-api
-   * #403): its hours of sunshine ([sunInk]), its rain in the class of its wettest hour (« sec » under 0.5 mm), its strongest wind
+   * #403): its hours of sunshine ([sunInk]), its rain in the class of its wettest hour (« sec » or its chance under 0.5 mm), its strongest wind
    * (left out when unknown) and its gusts.
    */
   fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
@@ -432,7 +432,7 @@ internal class AiryDayPlan(p: PointNow, now: Long, val days: List<HomeBoard.DayC
     days.mapIndexed { i, d ->
       StripCell(
         sun = d.sunshineH?.let { Ink(HomeBoard.sunHoursText(it, tight), sunInk(pal, i, paints)) },
-        rain = d.rainMm?.let { mm -> if (mm >= 0.5) Ink(HomeBoard.dayRainText(mm)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3) },
+        rain = d.rainMm?.let { mm -> Ink(HomeBoard.dayRainText(mm, d.chance)!!, if (mm >= 0.5) dayRainTone(pal, rainPeaks[i]) else pal.t3) },
         wind = windInk(pal, d.windMax),
         gust = d.gust?.takeIf { hasG }?.let { gustInk(pal, it, "${HomeBoard.gustsAbbr()}$NBSP${Units.windFigure(it)}") },
       )
@@ -660,7 +660,7 @@ internal class ClassicDayPlan(
   /**
    * What each day writes under its temperatures, each figure in the colour of its step (the card's of vigie-api #403), no pill and
    * no bar of the day since 2026-12-20 (the owner: « take the dash away »): the fresh snow from 1 cm in lavenders, else the rain
-   * from 0.5 mm in the class of its wettest hour (« sec » under it) and its chance beside it where the tile has the room, the
+   * from 0.5 mm in the class of its wettest hour (« sec » or its chance under it) and its chance beside it where the tile has the room, the
    * sunshine in golds (grey without any), the strongest wind (left out when unknown) and the gusts.
    */
   fun cells(pal: BoardPalette): List<StripCell> = cellsBy(pal)
@@ -672,7 +672,7 @@ internal class ClassicDayPlan(
       val wet = mm != null && mm >= 0.5
       StripCell(
         snow = snow?.let { Ink("${HomeBoard.fmt(it)}${NBSP}cm", pal.stripTone(Step.Snow, it) ?: pal.text) },
-        rain = mm?.let { if (wet) Ink(HomeBoard.dayRainText(it)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dryWord(), pal.t3, false) },
+        rain = mm?.let { if (wet) Ink(HomeBoard.dayRainText(it, d.chance)!!, dayRainTone(pal, rainPeaks[i])) else Ink(HomeBoard.dayRainText(it, d.chance)!!, pal.t3, false) },
         chance = d.chance?.takeIf { wet && roomy }?.let { Ink("${HomeBoard.fmt(it)}$NBSP%", pal.stripTone(Step.Chance, it) ?: pal.t3, false) },
         sun = d.sunshineH?.let { s -> Ink(HomeBoard.sunHoursText(s, cw < 64), if (s >= 0.05) pal.stripTone(Step.Sun, s) ?: pal.t3 else pal.t4) },
         wind = windInk(pal, d.windMax),
@@ -778,7 +778,7 @@ internal fun HoursBlock(whole: PointNow, now: Long, w: Float, pal: BoardPalette,
   val title = HomeBoard.hoursTitle(strip.slots.size)
   // The title opens today on now, an hour its day on it.
   val open = onDay?.let { { it(HomeBoard.localDay(now, p.utcOffsetS), null) } }
-  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
+  val cells = remember(strip, p, cw, onDay) { onDay?.let { hourCells(p, now, strip.slots.map { s -> s.ts }, { i -> cw * i }, { cw }, it) } }
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     when (style) {
       StripStyle.Clouds,

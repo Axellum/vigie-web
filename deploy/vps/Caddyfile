@@ -207,7 +207,8 @@
 }
 
 # Checks through an SSH tunnel, before and after the site is public:
-#   ssh -L 8090:127.0.0.1:8090 vigie@<server>, then http://localhost:8090 (a passkey works on localhost).
+#   ssh -L 8090:127.0.0.1:8090 vigie@<server>, then http://localhost:8090. Forms and passkeys work there as long as ORIGIN
+#   (web.env) is that address; once it is the public one, the tunnel is only good for reading.
 http://localhost:8090 {
 	bind 127.0.0.1
 	import site

@@ -6,6 +6,7 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import MapView from '#lib/components/MapView.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
+	import { forgetForecasts } from '#lib/forecastKept.js';
 	import { readFollowed, sameKeptSpot, type FollowedPlace } from '#lib/followed.js';
 	import { translator, type Key } from '#lib/i18n.js';
 	import { DEFAULT_RADIUS_KM, roundCoordinate, type PlaceKind } from '#lib/myPlaces.js';
@@ -124,17 +125,20 @@
 		}
 	});
 
-	const submit: SubmitFunction =
-		() =>
-		async ({ result, update }) => {
+	const submit: SubmitFunction = ({ action, formData }) => {
+		// A place taken out of the account: what this browser kept of its forecasts goes with it.
+		const gone = action.search === '?/remove' ? data.places.find((p) => p.id === formData.get('id')) : null;
+		return async ({ result, update }) => {
 			await update({ reset: false });
 			if (result.type === 'success') {
+				if (gone) forgetForecasts(gone, [...data.places.filter((p) => p.id !== gone.id), ...readFollowed()]);
 				const sent = result.data as { done?: string; count?: number } | undefined;
 				said = sent?.done ? tr(`places.done.${sent.done}` as Key, { n: sent.count ?? 0 }) : '';
 				editing = null;
 				asking = null;
 			}
 		};
+	};
 
 	const frame = $derived(point ? circleBox(point, radiusKm) : null);
 </script>

@@ -1,6 +1,7 @@
 // The words of the map of the tides that several of its parts write the same way.
 import { clock, minus, number } from './format';
 import { translator, type Lang } from './i18n';
+import { decimal } from './langRules';
 import { inLine, moonSun } from './moonSun';
 import type { TideView } from './tideField';
 import {
@@ -29,7 +30,7 @@ export function tideLasting(lang: Lang, s: number): string {
 /** A height of tide, always to the tenth, so that a column of them lines up: "8,0 m", "8.0 m". */
 export function tideMetres(lang: Lang, m: number): string {
 	const tenths = minus(m.toFixed(1));
-	return `${lang === 'fr' ? tenths.replace('.', ',') : tenths}\u00a0m`;
+	return `${decimal(lang, tenths)}\u00a0m`;
 }
 
 /** What is said in one sentence above the key of a view. The words between two `*` are the ones to stress. */

@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.PlaceHit
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -100,6 +101,13 @@ object Words {
    */
   fun placeWhere(region: String?, country: String?): String =
     listOfNotNull(region?.let { REGIONS[it] ?: it }, country?.takeIf { it !in FRANCE }?.let(::country)).joinToString(", ")
+
+  /**
+   * Where an answer of the search is, to tell it from its namesakes: the commune it is in before its region (« Soorts-Hossegor,
+   * Landes » and « Geloux, Landes », both named Hossegor), [placeWhere] alone for a town.
+   */
+  fun hitWhere(hit: PlaceHit): String =
+    listOfNotNull(hit.commune?.takeIf { it != hit.name }, placeWhere(hit.region, hit.country).ifEmpty { null }).joinToString(", ")
 
   /**
    * A place's « where » kept on the phone before it was written in French (« Brittany », « Catalonia, ES »), in French
@@ -502,6 +510,9 @@ object Words {
    */
   fun weatherAt(code: Int?, day: Boolean?): String = if (day == false && code == 0) Lang.pick("Nuit claire", "Clear night") else weather(code)
 
+  /** « il pleut », « il neige »: what the radar sees now, in an hour the forecast had dry. */
+  fun rainsNow(code: Int?): String = if (code in SNOW_CODES) Lang.pick("il neige", "snowing") else Lang.pick("il pleut", "raining")
+
   /** « Éclaircies, de 8° à 13°, 4 mm. »: one day of `daily` (rain said from half a millimetre). */
   fun daySentence(d: fr.auxfilsdesidees.vigie.data.Day): String {
     val rain = d.rainMm?.takeIf { it >= 0.5 }?.let { ", ${it.roundToInt()}${NBSP}mm" } ?: ""
@@ -514,14 +525,28 @@ object Words {
   /**
    * A whole day in one sentence, from the hours its frise draws ([hours], midnight to midnight): « Sec toute la journée, de 7° à
    * 12°. », « Pluie de 14 h à 18 h, 4 mm, de 7° à 12°. », « Averses entre 9 h et 18 h… » when it stops and starts; the strong gusts
-   * after it. Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
+   * after it. A day without an amount whose chance of rain ([day]) is one in two or more is not said dry: « Chance de pluie 98 %, de 7° à
+   * 12°. ». Null when the rain or the temperature of one of the hours is unknown: nothing is claimed of a day read in part.
+   * A [day] given with rain or snow that wets none of its hours says its sky and amount, or its snow, never « Sec » beside its drops;
+   * one given with snow, freezing rain or a storm says so even without an amount: it is drawn with it.
    */
-  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int): String? {
+  fun wholeDay(hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?>, offsetS: Int, day: fr.auxfilsdesidees.vigie.data.Day? = null): String? {
+    val chance = day?.rainProbabilityPct
     val h = hours.filterNotNull()
     if (h.isEmpty() || h.size < hours.size || h.any { it.rainMm == null || it.tempC == null }) return null
     val wet = h.indices.filter { h[it].rainMm!! >= 0.1 }
+    val fallen = day?.takeIf { wet.isEmpty() && (DayRain.falls(it) || DayRain.kept(it)) }
+    // Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
+    val snows = fallen != null && (fallen.snowfallCm ?: 0.0) > 0 && (fallen.code ?: 0) < 51
+    if (fallen != null && !snows && fallen.code == null) return null
     val sky =
-      if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
+      if (snows) Lang.pick("Neige", "Snow")
+      else if (fallen != null) {
+        val amount = fallen.rainMm?.takeIf { it >= 0.5 && fallen.code !in SNOW_CODES }
+        weather(fallen.code) + amount?.let { ", ${it.roundToInt()}${NBSP}mm" }.orEmpty()
+      } else if (wet.isEmpty() && chance != null && chance >= fr.auxfilsdesidees.vigie.ui.board.HomeBoard.LIKELY_PCT)
+        Lang.pick("Chance de pluie ${chance.roundToInt()}$NBSP%", "Chance of rain ${chance.roundToInt()}%")
+      else if (wet.isEmpty()) Lang.pick("Sec toute la journée", "Dry all day")
       else {
         val total = h.sumOf { it.rainMm!! }
         val steady = wet.size >= 0.7 * (wet.last() - wet.first() + 1)
@@ -572,6 +597,8 @@ object Words {
   fun dayWind(d: fr.auxfilsdesidees.vigie.data.Day?, far: Boolean, hours: List<fr.auxfilsdesidees.vigie.data.HourWeather?> = emptyList()): String? {
     val wind = maxOf(d?.windMaxKmh ?: return null, hours.maxOfOrNull { it?.windKmh ?: 0.0 } ?: 0.0)
     val gust = listOfNotNull(d.gustMax, hours.mapNotNull { it?.gustKmh }.maxOrNull()).maxOrNull()?.takeIf { it > wind }?.let { Units.windFigure(it) }
+      // The same figure twice says nothing: compared as written, in the unit of the reader.
+      ?.takeIf { it != Units.windFigure(wind) }
     return if (Lang.en) "Wind of the day: ${kmh(wind)}${gust?.let { ", gusts $it" }.orEmpty()}.${if (far) " No hour by hour this far." else ""}"
     else "Vent du jour : ${kmh(wind)}${gust?.let { ", rafales $it" }.orEmpty()}.${if (far) " Pas d'heure par heure si loin." else ""}"
   }
@@ -580,12 +607,12 @@ object Words {
   fun hourCell(h: fr.auxfilsdesidees.vigie.data.HourWeather?, t: Long, offsetS: Int): String =
     listOfNotNull(readoutTitle(t, offsetS), h?.weatherCode?.let { weatherAt(it, h.isDay).lowercaseFirst() }, h?.tempC?.let(::degrees)).joinToString(", ")
 
-  /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° ». */
-  fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?): String =
+  /** What it says of a day: « Mercredi 23 décembre, pluie faible, de 7° à 12° », [low] and [high] being the two figures its cell shows. */
+  fun dayCell(day: Long, d: fr.auxfilsdesidees.vigie.data.Day?, low: Double? = d?.tminC, high: Double? = d?.tmaxC): String =
     listOfNotNull(
       dayTitle(day),
       d?.code?.let { weather(it).lowercaseFirst() },
-      if (d?.tminC != null && d.tmaxC != null) Lang.pick("de ${degrees(d.tminC)} à ${degrees(d.tmaxC)}", "from ${degrees(d.tminC)} to ${degrees(d.tmaxC)}") else null,
+      if (low != null && high != null) Lang.pick("de ${degrees(low)} à ${degrees(high)}", "from ${degrees(low)} to ${degrees(high)}") else null,
     ).joinToString(", ")
 
   private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }

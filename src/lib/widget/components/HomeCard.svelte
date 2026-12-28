@@ -5,14 +5,27 @@
 	// asks its data with `callWS` and gets the latest the page read. When they change, the page sets the same configuration again, which is how a
 	// Lovelace card is told to read again (`setConfig` asks for the data when it already has `hass`).
 	import { onMount } from 'svelte';
-	import type { Lang } from '../../i18n';
+	import type { HomeStyle } from '../../homeStyle.svelte';
+	import { type Lang, inLang } from '../../i18n';
 	import { HA_CARD_URL } from '../haCard';
 	import { fakeHass, type CardData } from '../homeCard';
 
 	type Card = HTMLElement & { setConfig(config: object): void; hass: unknown };
 
-	let { name, lang, dark, data }: { name: string; lang: Lang; dark: boolean; data: CardData | null } =
-		$props();
+	let {
+		name,
+		lang,
+		dark,
+		data,
+		style = 'sky'
+	}: {
+		name: string;
+		lang: Lang;
+		dark: boolean;
+		data: CardData | null;
+		/** The style of its hours and its days: the one chosen for the home page of the site, on the card of a town. */
+		style?: HomeStyle;
+	} = $props();
 
 	let host: HTMLDivElement;
 	let card = $state<Card | null>(null);
@@ -22,14 +35,14 @@
 	let cardHeight = $state(0);
 	const scale = $derived(hostHeight > 0 && cardHeight > hostHeight ? hostHeight / cardHeight : 1);
 	let failed = $state(false);
-	// The hours and the days in the drawn sky (`sky`): there the sun and the moon are drawn at their real height, as in Home Assistant.
+	// The hours and the days in the drawn sky (`sky`) unless told otherwise: there the sun and the moon are drawn at their real height, as in Home Assistant.
 	const config = $derived({
 		pages: ['home', 'details'],
 		name,
 		spot: 'none',
 		idle: 'return',
-		hours_style: 'sky',
-		days_style: 'sky'
+		hours_style: style,
+		days_style: style
 	});
 
 	onMount(() => {
@@ -76,7 +89,9 @@
 
 <div class="host" class:dark bind:this={host} bind:clientHeight={hostHeight} data-card={card ? 'yes' : 'no'}>
 	{#if failed}
-		<p class="failed">{lang === 'fr' ? 'La carte ne s’est pas chargée.' : 'The card did not load.'}</p>
+		<p class="failed">
+			{inLang(lang, { fr: 'La carte ne s’est pas chargée.', en: 'The card did not load.' })}
+		</p>
 	{/if}
 </div>
 

@@ -15,7 +15,6 @@ import {
 	rainView,
 	RAIN_MAX_AGE_S,
 	skyKind,
-	tempColour,
 	vigilanceView
 } from './model';
 import { boardSize, parseWidgetParams, parseWidgetPlace } from './params';
@@ -147,6 +146,12 @@ describe('the rest of the place', () => {
 		);
 	});
 
+	it('says the low of the night and the high of the daylight of a day, when given', () => {
+		const told = { c: 5, t: NOW, whole: true };
+		const daily = point.daily.map((d) => ({ ...d, nightLow: told, dayHigh: { ...told, c: 11 } }));
+		expect(daysView({ ...point, daily }, NOW, 1)).toMatchObject([{ maxC: 11, minC: 5 }]);
+	});
+
 	it('names a day in a few letters', () => {
 		expect(dayLabel('fr', '2026-11-22')).toBe('Dim');
 		expect(dayLabel('en', '2026-11-22')).toBe('Sun');
@@ -165,13 +170,6 @@ describe('the rest of the place', () => {
 			'storm',
 			'cloudy'
 		]);
-	});
-
-	it('colours a temperature on the charter’s ramp', () => {
-		expect(tempColour(-20, 'sky')).toBe('#8FC4FF');
-		expect(tempColour(12, 'sky').toUpperCase()).toBe('#84E8A0');
-		expect(tempColour(40, 'light')).toBe('#D0391E');
-		expect(tempColour(6, 'dark')).toMatch(/^#[0-9a-f]{6}$/);
 	});
 });
 

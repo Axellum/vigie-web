@@ -20,6 +20,7 @@ const world = {} as {
 	revoked: string;
 	homeOnly: string;
 	english: string;
+	lake: string;
 	moving: string;
 	extraCards: string;
 	imperial: string;
@@ -103,6 +104,12 @@ test.beforeAll(async () => {
 
 		const en = await account('en');
 		const shore = await en.place('North Beach', 43.66, -1.44);
+		// Kept to 0.01 degree, as every place of an account: 550 m from the beach of the lake it was.
+		const lake = await en.place('The Lake', 43.66, -1.43);
+		world.lake = await en.link(
+			await en.page('By the lake', [block('ffff0001', 'sea', lake), block('ffff0002', 'tide', lake)]),
+			'Lake'
+		);
 		world.english = await en.link(
 			await en.page('Harbour office', [block('cccc0001', 'weather', shore), block('cccc0002', 'sea', shore)]),
 			'Office'
@@ -192,6 +199,21 @@ test('every card of the page takes its turn, with its own figures', async ({ pag
 	await expect(on).toContainText('Vigilances');
 	await page.clock.runFor(5_000);
 	await expect(on).toContainText('Météo'); // and round again
+});
+
+test('a sheltered beach has neither the swell nor the tide of the ocean near it, and the screen says so', async ({
+	page
+}) => {
+	await page.clock.install({ time: new Date() });
+	await page.goto(`/tv/p/${world.lake}?d=5`);
+	const on = page.locator('.tv-panel.tv-on');
+	await expect(on).toContainText('not known as open sea');
+	await expect(on).toContainText('kn');
+	await expect(on).not.toContainText('21°');
+	await page.clock.runFor(5_500);
+	await expect(on).toContainText('Tide');
+	await expect(on).toContainText('not known as open sea');
+	await expect(on).not.toContainText(/rising|falling/);
 });
 
 test('a link that was revoked, never existed or is badly formed answers 404, and the same page', async ({

@@ -1,7 +1,7 @@
 // The units a person chose for what the cards show (temperature, wind, height), in their account. The API and the
 // stored data stay in °C, km/h and metres; only what is written on the screen changes. Pure, so that the cards and
 // the tests share them. (The sea pages keep their own choice of knots or km/h without an account: sea/units.ts.)
-import type { Lang } from './i18n';
+import { type Lang, inLang } from './i18n';
 import { HEIGHT_UNITS, TEMPERATURE_UNITS, WIND_UNITS, type Prefs, type Units } from './prefs';
 
 export type { Units } from './prefs';
@@ -57,7 +57,7 @@ export function speedLabel(lang: Lang, unit: Units['wind']): string {
 		case 'ms':
 			return 'm/s';
 		case 'kn':
-			return lang === 'fr' ? 'nœuds' : 'kn';
+			return inLang(lang, { fr: 'nœuds', en: 'kn' });
 		case 'mph':
 			return 'mph';
 		default:

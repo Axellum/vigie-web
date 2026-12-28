@@ -43,6 +43,18 @@ export function neighbourAreas(
 	return [area, ...others].sort((x, y) => x.name.localeCompare(y.name, 'fr'));
 }
 
+/** Read this high above the foot of an area (m), the weather is no longer that of its valley. */
+export const VALLEY_GAP_M = 300;
+
+/**
+ * The altitude the weather « of the valley » of an area is really read at, to the nearest 10 m, when it is far above the foot of the area
+ * (Aiguille du Midi: a grid point at 2,492 m for a foot at 1,030 m); null when it is the valley's, or when one of the two is unknown.
+ */
+export function aboveValley(footM: number | null, elevationM: number | null | undefined): number | null {
+	if (footM == null || elevationM == null || elevationM <= footM + VALLEY_GAP_M) return null;
+	return Math.round(elevationM / 10) * 10;
+}
+
 /** The danger above and below an altitude of the bulletin, when its levels change with the altitude. */
 export interface DangerSplit {
 	/** The altitude in metres. */

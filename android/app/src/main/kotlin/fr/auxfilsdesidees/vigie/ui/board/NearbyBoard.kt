@@ -4,8 +4,9 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
-import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.DangerBand
+import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RatingBand
@@ -64,21 +65,21 @@ object NearbyBoard {
 
   fun aroundChip(): String = Lang.pick("Autour", "Around")
 
-  fun readNote(nearName: String, serverUtc: Long, utcOffsetS: Int): String =
+  fun readNote(nearName: String, serverUtc: Long, utcOffsetS: Int, sea: Boolean = true): String =
     if (Lang.en) "read ${Words.near(nearName)} at ${hm(serverUtc, utcOffsetS)}"
-    else "lue ${Words.near(nearName)} à ${hm(serverUtc, utcOffsetS)}"
+    else "${if (sea) "lue" else "lu"} ${Words.near(nearName)} à ${hm(serverUtc, utcOffsetS)}"
 
-  fun waterKind(sea: Boolean): String =
-    if (sea) Lang.pick("mer", "sea") else Lang.pick("lac ou rivière", "lake or river")
+  fun waterKind(sea: Boolean, open: Boolean = false): String =
+    if (sea && open) Lang.pick("mer ouverte", "open sea") else if (sea) Lang.pick("mer", "sea") else Lang.pick("lac ou rivière", "lake or river")
 
-  fun beachWhere(distanceKm: Double, at: String, sea: Boolean): String = "${km(distanceKm)} $at · ${waterKind(sea)}"
+  fun beachWhere(distanceKm: Double, at: String, sea: Boolean, open: Boolean = false): String = "${km(distanceKm)} $at · ${waterKind(sea, open)}"
 
   fun moreAround(count: Int): String = Lang.pick("+ $count autour", "+$count around")
 
   fun starLabel(kept: Boolean): String =
     if (kept) Lang.pick("Ne plus garder", "Remove from saved") else Lang.pick("Garder", "Save")
 
-  fun seaHereTitle(): String = Lang.pick("La mer ici", "Sea here")
+  fun seaHereTitle(sea: Boolean = true): String = if (sea) Lang.pick("La mer ici", "Sea here") else Lang.pick("Le temps ici", "Weather here")
 
   fun beachesWithinTitle(count: Int): String =
     if (Lang.en) "$count ${if (count > 1) "beaches" else "beach"} within 14 km"
@@ -98,9 +99,9 @@ object NearbyBoard {
       )
       .joinToString(" · ")
 
-  fun beachReadNote(serverUtc: Long, offsetS: Int): String =
-    if (Lang.en) " · sea and weather read at the beach at ${hm(serverUtc, offsetS)}"
-    else " · mer et temps lus à la plage à ${hm(serverUtc, offsetS)}"
+  fun beachReadNote(serverUtc: Long, offsetS: Int, sea: Boolean = true): String =
+    if (Lang.en) " · ${if (sea) "sea and weather" else "weather"} read at the beach at ${hm(serverUtc, offsetS)}"
+    else " · ${if (sea) "mer et temps lus" else "temps lu"} à la plage à ${hm(serverUtc, offsetS)}"
 
   fun beachHoursTitle(): String = Lang.pick("24 heures à la plage", "24 hours at the beach")
 
@@ -110,15 +111,15 @@ object NearbyBoard {
 
   /**
    * « marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/…, constantes arrondies) et REFMAR (Shom,
-   * Licence Ouverte 2.0, refmar.shom.fr), pas pour la navigation »: its sources in short, with the links the answer's
+   * Licence Ouverte 2.0, refmar.shom.fr) »: its sources in short, with the links the answer's
    * `attribution` gives (`/v1/tides`; [TideSources]); when the app cannot say it all, their names then the `attribution` as the
    * API writes it; without a source when the answer names none.
    */
   fun tideCredit(model: String?, attribution: String? = null): String {
     val sources = TideSources.pointNames(model, attribution)
     val head =
-      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
-      else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
+      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources", "tide computed by Vigie with $sources")
+      else Lang.pick("marée calculée par Vigie", "tide computed by Vigie")
     return TideSources.rawCredit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
   }
 
@@ -275,7 +276,7 @@ object NearbyBoard {
   private val DAY_FULL_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
 
   /** « demain », else the day's full name (« jeudi »); « tomorrow » or « Thursday » in English. */
-  private fun dayFull(day: Long, today: Long): String =
+  fun dayFull(day: Long, today: Long): String =
     if (day == today + 1) Lang.pick("demain", "tomorrow") else Lang.pick(DAY_FULL, DAY_FULL_EN)[Math.floorMod(day, 7L).toInt()]
 
   /** « ce matin », « cet après-midi », « ce soir », « cette nuit », at the place. */
@@ -293,17 +294,22 @@ object NearbyBoard {
   // ---------------------------------------------------------------------------------------------------- rain and sun
 
   /**
-   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm), else when the first rain starts
-   * ([firstUtc], null when none comes in the [span] hours read).
+   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm, null when only the radar sees it), else when the first rain starts
+   * ([firstUtc], null when none comes in the [span] hours read), and when it is likely before that without an amount ([likelyUtc]).
    */
-  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?)
+  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?, val likelyUtc: Long? = null) {
+    /** Until when it is dry; null when it stays so. */
+    val dryTo: Long? = likelyUtc ?: firstUtc
+  }
 
   fun showers(p: PointNow, now: Long): Showers? {
     val hours = p.hours.filter { it.timeUtc + 3600 > now }.take(24)
     if (hours.isEmpty() || hours.all { it.rainMm == null }) return null
     val first = hours.firstOrNull { (it.rainMm ?: 0.0) >= 0.1 }
     val under = first != null && first.timeUtc <= now
-    return Showers(under, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
+    val seen = p.rainSoon?.measuredNow(now) == true
+    val likely = HomeBoard.likelyRain(p, now, now, first?.timeUtc ?: (hours.last().timeUtc + 3600))?.from
+    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null, likely)
   }
 
   /** The next sunset while the sun is up (« coucher »), else the next sunrise (« lever »); null without the point. */
@@ -313,6 +319,27 @@ object NearbyBoard {
   }
 
   // ----------------------------------------------------------------------------------------------------- the sea around
+
+  /**
+   * The beach by the sea nearest to the place when it does not tell the sea ([NearBeach.tellsSea]), else null. The sea read at the
+   * place is that of the open sea off the coast: beside a marine lake, its waves are not those of the water there.
+   */
+  fun calmBeach(beaches: List<NearBeach>, lat: Double, lon: Double): NearBeach? =
+    beaches.filter { it.sea }.minByOrNull { Geo.km(lat, lon, it.lat, it.lon) }?.takeIf { !it.tellsSea }
+
+  /** Why « Autour » has no sea, and that a beach of the list has its own when one does. */
+  fun calmNote(beaches: List<NearBeach>): String {
+    val why =
+      Lang.pick(
+        "Pas de vagues ici${NBSP}: la plage la plus proche est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.",
+        "No waves here: the nearest beach is sheltered, or Vigie does not know whether it faces the open sea.",
+      )
+    val open = Lang.pick(" Celles de la liste marquées « mer ouverte » donnent les leurs.", " Those marked “open sea” in the list give theirs.")
+    return if (beaches.any { it.openSea == true }) why + open else why
+  }
+
+  /** The weather read at a place or a beach, without the sea where it is not that of the water there. */
+  fun withSea(p: PointNow, sea: Boolean): PointNow = if (sea) p else p.copy(marine = null)
 
   /** A small value of « La mer ici »: big, a word under it, its colour. */
   data class Mini(val value: String, val label: String, val tone: String? = null, val tempC: Double? = null)
@@ -331,7 +358,8 @@ object NearbyBoard {
       out +=
         when {
           s.now -> Mini(Lang.pick("pluie", "rain"), Lang.pick("en ce moment", "right now"), "rain")
-          s.firstUtc != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.firstUtc, p.utcOffsetS)}", "until ${hm(s.firstUtc, p.utcOffsetS)}"))
+          s.likelyUtc != null && s.likelyUtc <= now -> Mini(Lang.pick("pluie", "rain"), "possible", "rain")
+          s.dryTo != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.dryTo, p.utcOffsetS)}", "until ${hm(s.dryTo, p.utcOffsetS)}"))
           else -> Mini(Lang.pick("sec", "dry"), Lang.pick("sur ${s.span}${NBSP}h", "for ${s.span}${NBSP}h"))
         }
     }
@@ -553,16 +581,24 @@ object NearbyBoard {
   /** Whether the lines of a bulletin say its danger changes during the day. */
   fun changesInTheDay(bands: List<RatingBand>): Boolean = bands.any { it.period != null || it.peak }
 
-  /** The bands to draw on the altitude bar: unchanged when there are no periods, merged otherwise (same level both parts). */
+  /**
+   * The bands to draw over the altitude: the bulletin's own when its danger does not change during the day. When it does, the
+   * highest level each height reaches in the day (so the drawing never says less than the words beside it), neighbours of one level joined: the bulletin gives no hour for "earlier" and "later", so no hour can choose.
+   */
   fun chartBands(b: AvalancheBulletin): List<DangerBand> {
     if (b.bands.none { it.period != null }) return b.bands
-    val kept = LinkedHashMap<String, DangerBand>()
-    for (r in b.bands) {
-      val key = "${r.level}|${r.lowerM ?: ""}|${r.upperM ?: ""}"
-      val had = kept[key]
-      if (had == null) kept[key] = r.copy(period = null)
+    val out = mutableListOf<DangerBand>()
+    val edges = listOf(null) + b.bands.flatMap { listOfNotNull(it.lowerM, it.upperM) }.distinct().sorted() + null
+    for ((lo, hi) in edges.zipWithNext()) {
+      val held = b.bands.filter { (it.lowerM ?: Int.MIN_VALUE) <= (lo ?: Int.MIN_VALUE) && (hi ?: Int.MAX_VALUE) <= (it.upperM ?: Int.MAX_VALUE) }
+      if (held.isEmpty()) continue
+      // Not levelAt, which reads the lower of two bands split at the treeline: they have no height here, and hold every one.
+      val level = held.maxOf { it.level }
+      val last = out.lastOrNull()
+      if (last != null && last.level == level && last.upperM == lo) out[out.size - 1] = last.copy(upperM = hi)
+      else out += DangerBand(level, lo, hi, null)
     }
-    return kept.values.toList()
+    return out
   }
 
   /** The altitude wording of a rating band, or null when it spans every altitude. */
@@ -749,11 +785,21 @@ object NearbyBoard {
    * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
    * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
    */
-  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
+  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? = isoNow(top, foot, now)?.let(::freezingSaid)
+
+  /** The isotherm of [freezingNow]. */
+  private fun isoNow(top: PointNow?, foot: PointNow?, now: Long): Iso? {
     val p = foot ?: top ?: return null
     val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
     val f = foot?.takeIf { it !== top }
-    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    return isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM)
+  }
+
+  /** The isotherm of the hour [ts] on a page that shows now too: that of its tile for the hour under way ([freezingNow]), else [isoAt]. */
+  fun isoShown(top: PointNow?, foot: PointNow?, ts: Long, now: Long): Iso? = if (ts <= now && now < ts + 3600) isoNow(top, foot, now) else isoAt(top, foot, ts)
+
+  /** An isotherm as a tile writes it, and what it says when it is not the model's ([freezingNow]). */
+  fun freezingSaid(g: Iso): Pair<String, String?> {
     val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
     return when (g.kind) {
       IsoKind.MODEL -> hundreds(g.m) to null

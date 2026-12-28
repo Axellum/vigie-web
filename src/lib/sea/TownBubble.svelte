@@ -8,13 +8,14 @@
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
 	import PointWeather from '#lib/components/PointWeather.svelte';
-	import { number, calendarDay } from '#lib/format.js';
+	import { daySky } from '#lib/dayPage.js';
+	import { number, calendarDay, percent } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
 	import { placeHash, snapToGrid } from '#lib/near.js';
 	import type { PointWeather as Weather } from '#lib/types.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
-	import { skyLabel } from '#lib/weather.js';
-	import { dayRainColour, wetDay } from '#lib/widget/stripTones.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
+	import { dayRainColour, saidDry, wetDay } from '#lib/widget/stripTones.js';
 	import type { SeaPin } from './map.js';
 	import { seaText } from './text.js';
 	import { NEAREST_MAX_KM, nearestPins, type Town } from './town.js';
@@ -69,6 +70,8 @@
 	const days = $derived(weather.status === 'ok' ? weather.value.daily.slice(0, 5) : []);
 	// The rain of a day in the class of its wettest hour, from 0.5 mm, as the card's and the other pages'.
 	const tone = $derived(siteTheme.tone);
+	const sky = (d: Weather['daily'][number]) =>
+		weather.status === 'ok' ? daySky(lang, weather.value, d, Date.now() / 1000) : '';
 	const dayName = (date: string) => calendarDay(lang, date, true);
 	const deg = (c: number) => `${number(lang, c, 0)}°`;
 	// The page of the place, with the town's name (the page reads it from the navigation, as after a search).
@@ -99,24 +102,32 @@
 					<h3 id="town-days-title">{tr('w.days')}</h3>
 					<ol style:grid-template-columns="repeat({days.length}, minmax(0, 1fr))">
 						{#each days as d (d.date)}
+							{@const [lo, hi] = [lowOf(d), highOf(d)]}
 							<li>
 								<b>{dayName(d.date)}</b>
-								<span class="sky" title={d.code != null ? skyLabel(lang, d.code) : undefined}
-									>{#if d.code != null}{skyLabel(lang, d.code)}{/if}</span
+								<span
+									class="sky"
+									class:when={d.date === days[0].date}
+									title={d.code != null ? sky(d) : undefined}
+									>{#if d.code != null}{sky(d)}{/if}</span
 								>
 								<!-- An unknown temperature is left out, never a dash. -->
-								{#if d.tmaxC != null || d.tminC != null}<span class="temps"
-										>{#if d.tmaxC != null}<strong>{deg(d.tmaxC)}</strong
-											>{/if}{#if d.tmaxC != null && d.tminC != null}{' '}{/if}{#if d.tminC != null}<span
-												>{deg(d.tminC)}</span
+								{#if hi != null || lo != null}<span class="temps"
+										>{#if hi != null}<strong>{deg(hi)}</strong
+											>{/if}{#if hi != null && lo != null}{' '}{/if}{#if lo != null}<span>{deg(lo)}</span
 											>{/if}</span
 									>{/if}
 								{#if wetDay(d.rainMm)}
 									<span class="rain" style:color={dayRainColour(tone, d)}
 										>{number(lang, d.rainMm, d.rainMm < 10 ? 1 : 0)} mm</span
 									>
-								{:else if d.rainMm != null}
+								{:else if d.snowfallCm}
+									<span class="muted">❄ {number(lang, d.snowfallCm, 1)} cm</span>
+								{:else if saidDry(d.rainMm, d.rainProbabilityPct)}
 									<span class="muted">{t('town.dry')}</span>
+								{:else if d.rainMm != null}
+									<!-- No amount, yet a high chance: the chance speaks, never "dry". -->
+									<span class="muted">{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span>
 								{/if}
 							</li>
 						{/each}
@@ -324,6 +335,11 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		overflow-wrap: anywhere;
+	}
+	/* Today's can say when: « Averses faibles cet après-midi ». */
+	.days .sky.when {
+		-webkit-line-clamp: 5;
+		line-clamp: 5;
 	}
 	.days .temps strong {
 		font-size: 16px;
