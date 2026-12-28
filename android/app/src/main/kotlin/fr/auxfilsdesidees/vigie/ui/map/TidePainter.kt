@@ -143,6 +143,7 @@ internal class TidePainter(
         // Past the instants the map reaches, nothing is drawn rather than another time's tide.
         if (!s.on || meta == null || grid == null || s.t > s.last || !style.isFullyLoaded) {
           MapLayers.hideTide(style)
+          noPorts()
           if (!s.on) {
             sharp = null
             quick = null
@@ -293,14 +294,17 @@ internal class TidePainter(
   private var places = emptyList<PinPlace>()
   private var placedFor: Any? = null
 
+  /** No port is on the map: the beaches have their room back, and the labels are placed again when they return. */
+  private fun noPorts() {
+    placedFor = null
+    _taken.value = emptyList()
+  }
+
   /** The labels of the ports at the instant chosen, their sides chosen again when the map has moved or the view changed. */
   private fun labels(s: TideFieldModel.State): List<TidePin> {
     val data =
       s.portsNear
-        ?: return emptyList<TidePin>().also {
-          placedFor = null
-          _taken.value = emptyList()
-        }
+        ?: return emptyList<TidePin>().also { noPorts() }
     val zone = TimeZone.getDefault()
     val tides =
       TidePorts.ALL.mapNotNull { port -> data.ports.firstOrNull { it.id == port.id }?.let { port to TidePorts.now(it.extremes, s.t) } }

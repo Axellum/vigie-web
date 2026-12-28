@@ -62,6 +62,8 @@ internal object SpotLayout {
   private const val PLACE_KM = 8.0
   /** A followed place of the name of a place of the coast this near is that one; a followed point this near a beach is that beach. */
   private const val SAME_NAME_KM = 5.0
+  /** Of a degree of latitude: a little more than [SAME_NAME_KM]. */
+  private const val SAME_NAME_LAT = 0.046
   private const val SAME_SPOT_KM = 0.3
   /** A beach of the weather's list this near a beach of the sea is the same one, or beside it: one pill for both. */
   private const val BESIDE_KM = 0.5
@@ -148,9 +150,12 @@ internal object SpotLayout {
     return free
   }
 
-  /** Whether a pill of the sea is that of the beaches of [town]. */
+  /**
+   * Whether a pill of the sea is that of the beaches of [town]. Asked of every town of the map for every pill: the latitudes first,
+   * which set most of them apart, and the names last, which take the longest.
+   */
   private fun isPlace(p: SpotPill, town: TownInView) =
-    p.place && town.kind == TownKind.Town && KeptPills.sameName(p.name, town.name) && Geo.km(p.lat, p.lon, town.lat, town.lon) <= SAME_NAME_KM
+    p.place && town.kind == TownKind.Town && abs(p.lat - town.lat) <= SAME_NAME_LAT && Geo.km(p.lat, p.lon, town.lat, town.lon) <= SAME_NAME_KM && KeptPills.sameName(p.name, town.name)
 
   /** The beaches by place, the best first in each, a followed one before: those of one name near each other; one whose place is not known is alone. */
   fun byPlace(pins: List<MapPin>, followed: Set<String> = emptySet()): List<List<MapPin>> {

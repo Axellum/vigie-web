@@ -289,9 +289,11 @@ class TownPoolTest {
     pool.add(places, 45.5, 3.0, 9.0, 21_000f, 21_000f)
     val known = pool.known(45.5, 3.0, 9.0, 21_000f, 21_000f)
     assertEquals(3832 + 251 + 3624, known.size)
-    var ranked = TownPool.rank(known) { TownPicker.roomWidth(null, it.name, it.kind) }
-    val ms = measureNanoTime { ranked = TownPool.rank(known) { TownPicker.roomWidth(null, it.name, it.kind) } } / 1e6
-    println("BENCH rank of ${known.size}: ${"%.0f".format(ms)} ms, off the main thread")
+    // The beaches of the sea in as many places as on the coast of France, some of them beside towns of their name.
+    val sea = SpotLayout.of(List(600) { i -> MapPin("p-$i", "Spot $i", "Town ${i % 170 * 20}", 42.02 + (i % 170 * 20 % 90) * 0.1, -4.0 + (i % 170 * 20 / 90) * 0.25, "good", 0, "1,2 m · 9 s", null) }) { PillRoom(130f, 38f, 22f) }
+    var ranked = TownPool.rank(known, sea) { TownPicker.roomWidth(null, it.name, it.kind) }
+    val ms = measureNanoTime { ranked = TownPool.rank(known, sea) { TownPicker.roomWidth(null, it.name, it.kind) } } / 1e6
+    println("BENCH rank of ${known.size} beside ${sea.size} pills of the sea: ${"%.0f".format(ms)} ms, off the main thread")
     pool.rankedAs(ranked)
     val view = measureNanoTime { pool.rest(45.5, 3.0, 8.0) } / 1e6
     println("BENCH view: ${"%.2f".format(view)} ms")
