@@ -25,6 +25,10 @@ import {
 import { wallNow } from '../wallClock.svelte';
 import { noneHere } from '../placeStatus';
 
+/** How long the service worker may answer with its copy of the warnings: their `max-age`, then their `stale-while-revalidate`
+ *  (`cacheHeaders` in server/vigie.ts). */
+const COPY_MS = 5 * 60_000;
+
 type Load<T> = {
 	key: string;
 	status: 'loading' | 'ok' | 'error' | 'budget';
@@ -163,7 +167,10 @@ export class PlaceWidget {
 	async loadCountry(cc: string, again = false, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
 		if (!again || !previous?.data) this.stored.set(cc, { status: 'loading' });
-		const reading = await feed.read(cc, WARNINGS_REFRESH_MS);
+		// Read again so soon, the copy of the service worker is the reading on show: asked of the network. Later that copy is past
+		// its time, or the one of another widget of the page, which has just read the same countries.
+		const soon = again && previous?.freshAt != null && Date.now() - previous.freshAt < COPY_MS;
+		const reading = await feed.read(cc, WARNINGS_REFRESH_MS, soon);
 		const kept = keptWarnings(previous, reading, Date.now());
 		this.stored.set(cc, kept ? { status: 'ok', ...kept } : { status: 'error' });
 	}
