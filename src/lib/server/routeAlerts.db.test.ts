@@ -1001,6 +1001,7 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		small: number | null;
 		hailEnabled?: boolean;
 		gustKmh?: number;
+		rainMm?: number[];
 		suggestWindow30m?: boolean;
 	}) {
 		const uid = await makeUser('hail-user');
@@ -1040,7 +1041,7 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 			}
 		);
 		const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
-		const nowS = tDep - 600;
+		const nowS = tDep - 40 * 60; // every step is still ahead, as the API only gives those
 		return runRouteAlerts(sql, {
 			now: () => new Date(nowS * 1000),
 			pauseMs: 0,
@@ -1056,7 +1057,7 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 							stepEndUtc: [-1800, -900, 0, 900, 1800, 2700].map((s) => tDep + s),
 							gustKmh: Array(6).fill(c.gustKmh ?? 20),
 							hailKgM2: c.hail,
-							rainMm: Array(6).fill(0)
+							rainMm: c.rainMm ?? Array(6).fill(0)
 						}
 					])
 				),
@@ -1089,10 +1090,10 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 	});
 
 	it.each([
-		{ when: 'a quarter of an hour before', hail: [0, 20, 4, 0, 0, 0], alerted: 1, clear: 0 },
-		{ when: 'a quarter of an hour after', hail: [0, 0, 0, 4, 20, 0], alerted: 1, clear: 0 },
-		{ when: 'half an hour before', hail: [20, 0, 4, 0, 0, 0], alerted: 0, clear: 1 },
-		{ when: 'half an hour after', hail: [0, 0, 0, 4, 0, 20], alerted: 0, clear: 1 },
+		{ when: 'one step before', hail: [0, 20, 4, 0, 0, 0], alerted: 1, clear: 0 },
+		{ when: 'one step after', hail: [0, 0, 0, 4, 20, 0], alerted: 1, clear: 0 },
+		{ when: 'two steps before', hail: [20, 0, 4, 0, 0, 0], alerted: 0, clear: 1 },
+		{ when: 'two steps after', hail: [0, 0, 0, 4, 0, 20], alerted: 0, clear: 1 },
 		{ when: 'around, but under the threshold', hail: [0, 7.9, 4, 4, 7.9, 0], alerted: 0, clear: 1 }
 	])('hail $when the passage: $alerted alert', async (c) => {
 		expect(await runWithHail({ hail: c.hail, small: 8 })).toMatchObject({
@@ -1123,5 +1124,18 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		};
 		expect(await suggested(8)).toBeGreaterThan(0);
 		expect(await suggested(10)).toBe(0);
+	});
+
+	it('does not suggest a departure that keeps around it the hail it tells', async () => {
+		const suggested = async (hail: number[]) => {
+			// Rain at the first passage only: leaving a little later avoids it.
+			const run = await runWithHail({ hail, small: 8, rainMm: [2, 2, 2, 0, 0, 0], suggestWindow30m: true });
+			expect(run).toMatchObject({ due: 1, alerted: 1 });
+			const [occ] = await sql<{ recommended_offset_min: number | null }[]>`
+				select recommended_offset_min from route_alert_occurrences order by id desc limit 1`;
+			return occ.recommended_offset_min;
+		};
+		expect(await suggested([0, 0, 0, 0, 0, 0])).toBeGreaterThan(0);
+		expect(await suggested([0, 0, 0, 0, 20, 0])).toBe(0);
 	});
 });

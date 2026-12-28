@@ -647,6 +647,8 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			let maxRainMmH: number | null = null;
 			let maxGustKmh: number | null = null;
 			let hasHail = false;
+			/** Hail in the very step of a passage, and not only in the one before or after. */
+			let hailAtPassage = false;
 			let rainHit = false;
 			let gustHit = false;
 			let hailHit = false;
@@ -702,7 +704,10 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 						gustHit = true;
 					}
 				}
-				if (isHail(hailKgM2, hailSmallKgM2)) hasHail = true;
+				if (isHail(hailKgM2, hailSmallKgM2)) {
+					hasHail = true;
+					hailAtPassage = true;
+				}
 				if (row.hail_enabled && isHail(hailAroundPassage(gustPlace, t), hailSmallKgM2)) {
 					hasHail = true;
 					hailHit = true;
@@ -802,6 +807,15 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 					hailSmallKgM2
 				});
 				recommendedOffsetMin = win.bestDeltaMin;
+				// The window reads the exact step of each passage: when the hail told is only around them, it must not
+				// suggest a departure, for the rain or the gusts, that still has that hail around it.
+				if (recommendedOffsetMin && hailHit && !hailAtPassage) {
+					const shifted = departureUtc + recommendedOffsetMin * 60;
+					const stillAround = samples.some((s) =>
+						isHail(hailAroundPassage(gustPlaces.get(s.cell005) ?? null, shifted + s.offsetS), hailSmallKgM2)
+					);
+					if (stillAround) recommendedOffsetMin = 0;
+				}
 			}
 
 			let level: Exclude<Level, 'GREEN'> = 'YELLOW';
