@@ -9,7 +9,7 @@ LES ALERTES
 • Vigilances officielles : celles de Météo-France et les alertes officielles autour de vos lieux, à partir du niveau que vous choisissez.
 
 DES ALERTES COURTES
-Une notification dit quoi, où, quand et avec quelle force. Ce que Vigie calcule, et d'après quelles sources, se lit dans l'appli. Quand une source ne répond pas, Vigie se tait plutôt que de deviner.
+Une notification va à l'essentiel : quoi et où, et, pour ce que Vigie calcule, quand. Une vigilance officielle donne son niveau. Ce que Vigie calcule, et d'après quelles sources, se lit dans l'appli. Quand une source ne répond pas, Vigie se tait, ou dit que sa copie est ancienne, plutôt que de deviner.
 
 DANS L'APPLI
 • La pluie de l'heure qui vient, toutes les 5 minutes, et les prévisions des 14 prochains jours.
