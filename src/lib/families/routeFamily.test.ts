@@ -1089,3 +1089,55 @@ describe('RouteFamily, a saved walk opened again', () => {
 		expect(rf.pathOutdated).toBe(false);
 	});
 });
+
+describe('the weather of a saved route on a page left open', () => {
+	const saved = {
+		id: 'r',
+		name: 'r',
+		profile: 'car',
+		waypoints: [],
+		distanceM: 1000,
+		nominalDurationS: 600,
+		samples: [{ index: 0 }, { index: 1 }],
+		geomCoords: [
+			[-1, 43.7],
+			[-1, 43.8]
+		]
+	} as unknown as Parameters<RouteFamily['loadSavedRoute']>[0];
+	const settle = () => new Promise((r) => setTimeout(r));
+
+	it('is read again at its pace, a minute after a failure or a request without an answer', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		try {
+			let answer: () => Promise<Response> = async () => Response.json({ samples: [], warnings: [] });
+			const fetcher = vi.fn(() => answer());
+			const rf = new RouteFamily(fetcher as unknown as typeof fetch);
+			const after = async (s: number) => {
+				vi.setSystemTime((T0 + s) * 1000);
+				rf.rereadWeather(300);
+				await settle();
+				return fetcher.mock.calls.length;
+			};
+			rf.loadSavedRoute(saved);
+			await settle();
+			expect(rf.weatherAt).toBe(T0);
+			expect(await after(240)).toBe(1);
+
+			answer = async () => new Response('', { status: 502 });
+			expect(await after(300)).toBe(2);
+			// What was read stays, with its own time.
+			expect([rf.weatherFailed, rf.weather !== null, rf.weatherAt]).toEqual([true, true, T0]);
+			expect(await after(330)).toBe(2);
+			answer = () => new Promise(() => {});
+			expect(await after(360)).toBe(3);
+			expect(rf.weatherFailed).toBe(true);
+			expect(await after(390)).toBe(3);
+			answer = async () => Response.json({ samples: [], warnings: [] });
+			expect(await after(420)).toBe(4);
+			expect([rf.weatherFailed, rf.weatherAt]).toEqual([false, T0 + 420]);
+			expect(await after(480)).toBe(4);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

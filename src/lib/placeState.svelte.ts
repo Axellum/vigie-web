@@ -77,7 +77,8 @@ import {
 	type WarningsFeed,
 	type WarningsReading
 } from './warningsFeed';
-import { due, nextReading, REREAD_MS } from './reread';
+import { due, nextReading, REREAD_MS, RETRY_MS } from './reread';
+import { copyAgeMs } from './swRoutes';
 import { wallNow } from './wallClock.svelte';
 import { unread } from './warningsRead';
 
@@ -267,6 +268,8 @@ export class PlaceState {
 	/** The last weather asked for (a newer one wins) and when it was asked (epoch seconds, the page's clock). */
 	#wanted: string | null = null;
 	#triedAt = 0;
+	/** That last reading failed: a beach's is made again a minute later, not at its pace. */
+	#lastFailed = false;
 	/** The place the weather on show is for: a kept place's status known late reads it again without a blank. */
 	#shownFor: string | null = null;
 	/** When the weather on show was read (epoch seconds): said beside a kept place's rain, read again at PIAF's pace. */
@@ -683,13 +686,13 @@ export class PlaceState {
 		// kept meanwhile.
 		$effect(() => {
 			const now = this.now;
-			const every = this.fine ? FINE_REFRESH_S : this.compact && this.atBeach ? BEACH_REFRESH_S : null;
-			if (every === null || !this.weatherNode || !this.weatherKey) return;
+			if (!(this.fine || (this.compact && this.atBeach)) || !this.weatherNode || !this.weatherKey) return;
 			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
 			untrack(() => {
+				const every = this.fine ? FINE_REFRESH_S : this.#lastFailed ? RETRY_MS / 1000 : BEACH_REFRESH_S;
 				const w = this.weather;
 				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= every)
-					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, this.fine, true);
+					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, this.fine, true, !this.fine);
 			});
 		});
 
@@ -935,9 +938,10 @@ export class PlaceState {
 	/**
 	 * Reads the weather of `at`; `keep` (a kept place's next reading, or the same place at another node) keeps what is on show
 	 * until the new answer is there, and a failure of the same reading keeps it too: its time of reading says how old it is. Where
-	 * only the sea was asked in addition, a failure is the sea's alone: the weather already read stays.
+	 * only the sea was asked in addition, a failure is the sea's alone: the weather already read stays. `again`: from the network,
+	 * not the copy of the browser or of the service worker, which would be the reading before.
 	 */
-	async #loadWeather(key: string, at: Place, sea: boolean, fine = false, keep = false) {
+	async #loadWeather(key: string, at: Place, sea: boolean, fine = false, keep = false, again = false) {
 		const place = this.#placeId();
 		this.#wanted = key;
 		this.#triedAt = Math.floor(Date.now() / 1000);
@@ -945,6 +949,7 @@ export class PlaceState {
 		// A failure replaces what is on show only when that is not this very reading (a first one, or another node's).
 		const failed = (status: 'budget' | 'error') => {
 			if (this.#wanted !== key) return;
+			this.#lastFailed = true;
 			const shown = keep && this.weather?.status === 'ok' ? this.weather : null;
 			if (shown && sea && shown.key === `${at.lat},${at.lon},false,${fine}`) {
 				// Kept as the answer to this reading (what waits for the weather goes on, a kept place is read again at its pace).
@@ -956,7 +961,8 @@ export class PlaceState {
 		};
 		try {
 			const response = await fetch(
-				`/data/point.json?lat=${at.lat}&lon=${at.lon}${sea ? '&marine=1' : ''}${fine ? '&fine=1' : ''}`
+				`/data/point.json?lat=${at.lat}&lon=${at.lon}${sea ? '&marine=1' : ''}${fine ? '&fine=1' : ''}`,
+				again ? { cache: 'no-cache' } : undefined
 			);
 			if (response.status === 503) {
 				const body = await response.json().catch(() => ({}));
@@ -974,7 +980,9 @@ export class PlaceState {
 				this.#seaRead = null;
 				// The place may have moved within its cell meanwhile: the answer is that place's too.
 				this.#shownFor = this.weatherKey === key ? this.#placeId() : place;
-				this.readAt = Math.floor(Date.now() / 1000);
+				this.#lastFailed = false;
+				// The service worker's copy counts from when it was kept: without a network it is served whatever its age.
+				this.readAt = Math.floor((Date.now() - copyAgeMs(response.headers, Date.now())) / 1000);
 			}
 		} catch {
 			failed('error');

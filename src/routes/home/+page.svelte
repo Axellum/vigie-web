@@ -312,7 +312,7 @@
 		untrack(() => trip.rereadWeather(FINE_REFRESH_S));
 	});
 	const tripShown = $derived(
-		trip.plan && (trip.weather || trip.weatherStatus === 'error')
+		trip.plan && (trip.weather || trip.weatherFailed)
 			? tripAnswer(
 					trip.windowResult,
 					trip.weather?.warnings ?? [],

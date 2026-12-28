@@ -407,8 +407,18 @@ test('a page left open reads the beach again', async ({ page }) => {
 	const block = page.getByTestId('go-beach');
 	await expect(block).toHaveAttribute('data-answer', 'yes', { timeout: 15_000 });
 	say.hour = () => ({ precipMm: 2 });
+	await page.evaluate(() => {
+		const { fetch } = window;
+		window.fetch = (input, init) => {
+			if (String(input).startsWith('/data/point.json'))
+				document.body.dataset.cache = init?.cache ?? 'default';
+			return fetch(input, init);
+		};
+	});
 	await comeBack(page, 16);
 	await expect(block).toHaveAttribute('data-answer', 'no');
+	// From the network, not from the copy kept by the browser or the service worker.
+	await expect(page.locator('body')).toHaveAttribute('data-cache', 'no-cache');
 });
 
 test('a page left open that can read nothing again no longer says yes', async ({ page }) => {
@@ -422,6 +432,11 @@ test('a page left open that can read nothing again no longer says yes', async ({
 		await expect(page.getByTestId(id)).toHaveAttribute('data-answer', 'unknown');
 		await expect(page.getByTestId(id)).not.toContainText('oui');
 	}
+	// The network is back: the next minute is enough.
+	say.down = false;
+	await comeBack(page, 62);
+	await expect(page.getByTestId('go-trip')).toHaveAttribute('data-answer', 'dry');
+	await expect(page.getByTestId('go-beach')).toHaveAttribute('data-answer', 'yes');
 });
 
 test('a trip whose weather does not answer says so', async ({ page }) => {
