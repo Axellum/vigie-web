@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -1595,6 +1596,7 @@ private fun TopBar(
   var closed by rememberSaveable { mutableStateOf(false) }
   val focus = LocalFocusManager.current
   val field = remember { FocusRequester() }
+  val keyboard = LocalSoftwareKeyboardController.current
   fun pick(hit: SeaMapViewModel.Hit) {
     text = hit.name
     closed = true
@@ -1610,7 +1612,13 @@ private fun TopBar(
           .background(VigieColors.Bar, RoundedCornerShape(22.dp))
           .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp))
           // The text is one line high: beside it (the glass, the edges of the field), a tap writes too, it does not reach the map.
-          .pointerInput(Unit) { detectTapGestures { field.requestFocus() } }
+          .pointerInput(Unit) {
+            detectTapGestures {
+              field.requestFocus()
+              // The field may have the focus still, its keyboard closed by « Back »: asking for the focus alone opens nothing.
+              keyboard?.show()
+            }
+          }
           .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
