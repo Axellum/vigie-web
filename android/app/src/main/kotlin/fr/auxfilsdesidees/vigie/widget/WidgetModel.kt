@@ -96,7 +96,7 @@ object WidgetModel {
     val day = dayAt(p, nowUtc)
     val condition =
       listOfNotNull(
-          p.weatherCode?.let { Words.weatherAt(it, day) },
+          Words.weatherAt(p.weatherCode, day),
           p.feelsLikeC?.let { Lang.pick("ressenti ${Words.degrees(it)}", "feels like ${Words.degrees(it)}") },
         )
         .joinToString(" · ")

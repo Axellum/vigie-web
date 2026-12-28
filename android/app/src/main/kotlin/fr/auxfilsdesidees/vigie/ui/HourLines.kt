@@ -107,7 +107,7 @@ internal class LineReading(
     // The rain the radar sees goes before the forecast of the hour under way, as on the page of a day.
     val raining = seen?.takeIf { h.timeUtc <= now && now < h.timeUtc + 3600 }
     return when (l) {
-      HourLine.Sky -> HomeBoard.sky(w?.weatherCode, !h.night)
+      HourLine.Sky -> Words.weatherAt(w?.weatherCode, !h.night)
       HourLine.Temperature -> w?.tempC?.let(Words::degrees)
       HourLine.Rain ->
         when (HomeBoard.hourRain(w?.rainMm, w?.rainProbabilityPct, raining != null)) {

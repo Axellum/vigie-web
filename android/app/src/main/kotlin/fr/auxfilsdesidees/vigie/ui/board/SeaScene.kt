@@ -36,6 +36,9 @@ object SeaScene {
   /** The hour of the weather at the beach at [t]. */
   internal fun airAt(b: Beach, t: Long): BeachAirHour? = hourOf(hourFrom(t)).let { h -> b.weather?.hours?.firstOrNull { hourOf(it.timeUtc) == h } }
 
+  /** Whether an hour is one of the night, for the scene and for its words: one of the two answers is enough to say it. */
+  private fun night(air: BeachAirHour?, sea: SeaHour?): Boolean = air?.isDay == false || sea?.daylight == false
+
   /**
    * The height of the tide at [t]: between the two extremes around it on a half cosine (the card's `tideAtTime`), else the
    * hour's own; null without either. Two extremes given at the same time would divide 0 by 0: such a pair is passed over.
@@ -175,7 +178,7 @@ object SeaScene {
       gustKmh = max(wind, sea?.gustKmh ?: air?.gustKmh ?: wind),
       windWay = windWay(sea?.windRelative),
       rainMm = air?.precipMm ?: 0.0,
-      night = air?.isDay == false || sea?.daylight == false,
+      night = night(air, sea),
       clear = code != null && code <= 1,
     )
   }
@@ -211,7 +214,7 @@ object SeaScene {
     val code = (if (future) air?.weatherCode else w?.weatherCode ?: air?.weatherCode)
     val temp = if (future) air?.tempC else w?.tempC ?: air?.tempC
     val first = buildList {
-      code?.let { add(Span(Words.weather(it))) }
+      Words.weatherAt(code, !night(air, sea))?.let { add(Span(it)) }
       temp?.let {
         if (isNotEmpty()) add(Span(" · "))
         add(Span(Units.deg(it), it))

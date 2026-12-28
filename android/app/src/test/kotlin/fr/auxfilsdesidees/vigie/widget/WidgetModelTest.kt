@@ -57,6 +57,7 @@ class WidgetModelTest {
     val v = WidgetModel.view("Lorient", snapshot(), server + 60)
     assertEquals("15°", v.temp)
     assertEquals("Bruine · ressenti 10°", v.condition)
+    assertEquals("ressenti 10°", WidgetModel.view("Lorient", snapshot(point().copy(weatherCode = 42)), server + 60).condition)
     assertEquals(Sky.Rain, v.sky)
     val wind = v.wind!!
     assertEquals(37, wind.kmh)
