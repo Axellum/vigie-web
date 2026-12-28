@@ -2331,6 +2331,8 @@
 		flowEngine?.recolor(flowColors());
 		// The new style has none of the overlay until it has loaded (`addOverlay`).
 		overlayAdded = false;
+		// Nor the towns: no flag of a beach is placed until its tiles name them.
+		townMarkers?.styleChanged();
 		map.setStyle(STYLE[next], { diff: false });
 	}
 
