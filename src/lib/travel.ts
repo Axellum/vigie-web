@@ -550,13 +550,6 @@ export function travelRows(overview: Overview): TravelRow[] {
 	}));
 }
 
-/** A ministry's words for a step of its scale (the overview gives the step only). */
-export function stepWords(lang: Lang, ministry: Ministry | undefined, level: number | null) {
-	if (!ministry || level == null) return null;
-	const step = ministry.levels.find((s) => s.level === level);
-	return step ? inLanguage(lang, step.words) : null;
-}
-
 /** Vigie's label of the FCDO's statuses of an advice (the FCDO publishes no short wording of its own in its feed). */
 export function statusLabel(lang: Lang, statuses: string[]): string {
 	if (!statuses.length) return travel(lang, 'status.none');

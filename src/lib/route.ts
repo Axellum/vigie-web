@@ -77,7 +77,6 @@ export interface ParsedRouteTrace {
 export const ROUTE_MIN_WAYPOINTS = 2;
 export const ROUTE_MAX_WAYPOINTS = 7;
 export const ROUTE_MAX_SAMPLES = 80;
-export const ROUTE_POINTS_MAX = 40;
 export const ROUTE_ELEVATION_DELTA_M = 250;
 export const ROUTE_MAX_ELEVATION_POINTS = 5;
 export const ROUTE_ELEVATION_QUANTUM_M = 50;

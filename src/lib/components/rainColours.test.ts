@@ -439,6 +439,7 @@ function station6(precip6mMm: number): SpotStationReading {
 // the page, or in a colour of its own, fails here.
 // Each writing, with the colour given to it as it is written: the call, its arguments (the part of an hour of a quarter, the
 // day's wettest hour, a day from 0.5 mm) and its theme. A colour changed, or one given by another rule, fails here.
+// The days of the home page and of a massif are read as drawn, in e2e/strip-figures.spec.ts.
 const WRITINGS: [file: string, writing: string, colour: string][] = [
 	['src/lib/components/PointWeather.svelte', '{number(lang, mmH)}', 'style:color={rainTone(tone, mmH)}'],
 	['src/lib/components/PointWeather.svelte', '{number(lang, b.r)}', 'style:color={rainTone(tone, b.r)}'],
@@ -502,19 +503,9 @@ const WRITINGS: [file: string, writing: string, colour: string][] = [
 		'style:color={rainTone(siteTheme.tone, q.mm, 15, 2)}'
 	],
 	[
-		'src/routes/home/+page.svelte',
-		"{f.unit(d.mm, 'mm', 1)}",
-		'dayRainColour(siteTheme.tone, { rainMm: d.mm, rainPeakMmH: d.rainPeakMmH })'
-	],
-	[
 		'src/routes/mountain/[id]/+page.svelte',
 		"{f.unit(peak, 'mm/h')}",
 		'style:color={rainTone(siteTheme.tone, peak)}'
-	],
-	[
-		'src/routes/mountain/[id]/+page.svelte',
-		"{f.unit(d.mm, 'mm', 1)}",
-		'dayRainColour(siteTheme.tone, { rainMm: d.mm, rainPeakMmH: d.rainPeakMmH })'
 	]
 ];
 const RADAR = /\b(rainTone|dayRainColour|dayRainTone)\(|stripTone\([^()]*'rain'/;
