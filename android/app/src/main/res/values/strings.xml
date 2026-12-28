@@ -483,7 +483,7 @@
     <string name="route_credits_toggle">Sources et mentions</string>
     <string name="route_credits_combined">Routage : IGN BD TOPO® / OpenStreetMap ODbL / Valhalla / BRouter · Météo : %1$s</string>
     <string name="route_summary_dist_dur">%1$s · %2$s</string>
-    <string name="route_summary_elev"> · +%1$d m / -%2$d m</string>
+    <string name="route_summary_elev">+%1$d m / -%2$d m</string>
     <string name="route_summary_temp">Temp. %1$s</string>
     <string name="route_summary_rain">Pluie max %1$s</string>
     <string name="route_summary_gust">Raf. max %1$s</string>

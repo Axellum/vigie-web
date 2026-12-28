@@ -206,6 +206,7 @@ internal fun RouteTopPanel(
       .clip(shape)
       .background(VigieColors.Bar.copy(alpha = 0.96f))
       .border(1.dp, VigieColors.GlassBorder, shape)
+      .holdsTouches()
       .padding(10.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
@@ -577,7 +578,8 @@ internal fun RouteBottomSummary(
     val headText =
       buildString {
         append(stringResource(R.string.route_summary_dist_dur, kmText, durText))
-        if (elevGain != null) append(stringResource(R.string.route_summary_elev, elevGain.first, elevGain.second))
+        // The dot is written here: Android drops the space a text of the resources starts with.
+        if (elevGain != null) append(" · ").append(stringResource(R.string.route_summary_elev, elevGain.first, elevGain.second))
       }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(headText, color = VigieColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
