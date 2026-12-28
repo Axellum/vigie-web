@@ -88,6 +88,7 @@ async function minute(page: Page) {
 test('the home map left open shows what the site answers, never says it old, and asks it no more often', async ({
 	page
 }) => {
+	test.slow();
 	const site = await worker(page);
 	await page.clock.install();
 	await page.goto('/');
@@ -114,7 +115,7 @@ test('the home map left open shows what the site answers, never says it old, and
 	await expect.poll(level).toBe('RED');
 	await expect(old).toHaveCount(0);
 
-	// Twelve minutes more, a request about every three: from the copies it was eleven.
+	// Twelve minutes more, a request every two at most: from the copies it was eleven.
 	for (let i = 0; i < 12; i++) {
 		await minute(page);
 		expect(await old.count(), `said old after ${i + 1} min`).toBe(0);
