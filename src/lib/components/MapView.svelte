@@ -42,9 +42,11 @@
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
-	import type { Box } from '#lib/geo.js';
+	import { pointInBox, type Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
-	import type { Hazard } from '#lib/types.js';
+	import type { BeachMapEntry, Hazard } from '#lib/types.js';
+	import { beachesInOrder, flagFeatures, flagRoom } from '#lib/beachesMap.js';
+	import { ComingIn, worldAt, type FirstPlaces } from '#lib/entryZoom.js';
 	import type { RadarOnMap } from '#lib/radar.js';
 	import { LIGHTNING_DOTS, LIGHTNING_HALO, LIGHTNING_SOURCE, lightningLayers } from '#lib/lightningPaint.js';
 	import type { RainFieldOnMap } from '#lib/rainField.js';
@@ -68,8 +70,14 @@
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
-	import { pillName, type KeptPlace } from '#lib/keptPlaces.js';
-	import { TownMarkers, type TownInView, type TownPill, type WrittenName } from '#lib/townMarkers.js';
+	import { keptBeaches, pillName, type KeptPlace } from '#lib/keptPlaces.js';
+	import {
+		BEACH_ROOM,
+		TownMarkers,
+		type TownInView,
+		type TownPill,
+		type WrittenName
+	} from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
@@ -176,8 +184,8 @@
 		routeShelters?: FeatureCollection | null;
 		/** Indicative straight-line bailout line to the nearest refuge/shelter. */
 		routeBailoutLine?: FeatureCollection | null;
-		/** Viewport-filtered beach surveillance flag pins (`beachesMap.ts`). */
-		beachPins?: FeatureCollection | null;
+		/** The beaches of the catalog, all of them, drawn by their flags (`beachesMap.ts`); null: the layer is off. */
+		beaches?: readonly BeachMapEntry[] | null;
 		/** Viewport-filtered snow-proportional ski area pins (`skiAreas.ts`). */
 		skiPins?: FeatureCollection | null;
 		/** Downhill ski pistes for the active pilot resort (`skiPistes.ts`). */
@@ -263,7 +271,7 @@
 		hikingSlopes = null,
 		routeShelters = null,
 		routeBailoutLine = null,
-		beachPins = null,
+		beaches = null,
 		skiPins = null,
 		skiPistes = null,
 		skiLifts = null,
@@ -482,7 +490,7 @@
 	const routeStopsData = () => routeStops ?? EMPTY;
 	const routeSheltersData = () => routeShelters ?? EMPTY;
 	const routeBailoutLineData = () => routeBailoutLine ?? EMPTY;
-	const beachPinsData = () => beachPins ?? EMPTY;
+	let beachFlags: FeatureCollection = EMPTY;
 	const skiPinsData = () => skiPins ?? EMPTY;
 	const skiPistesData = () => skiPistes ?? EMPTY;
 	const skiLiftsData = () => skiLifts ?? EMPTY;
@@ -1314,7 +1322,7 @@
 		map.addSource('tides', { type: 'geojson', data: tideData() });
 		map.addSource('spots', { type: 'geojson', data: spotData() });
 		registerPoiIcons(map, currentTheme === 'dark');
-		map.addSource('beach-pins', { type: 'geojson', data: beachPinsData() });
+		map.addSource('beach-pins', { type: 'geojson', data: beachFlags });
 		map.addSource('ski-pins', { type: 'geojson', data: skiPinsData() });
 		// The countries at world scale, under the zones (which take over from `zonesFrom`): hatched without a source, veiled with
 		// nothing in force, in the colour of their highest level otherwise (the highest drawn last).
@@ -2047,10 +2055,70 @@
 		);
 	}
 	function syncPins() {
+		const before = spotMarkers?.sea;
 		drawSpots();
+		// Other pills of the sea: the other beaches find their places again beside them.
+		if (spotMarkers?.sea !== before) {
+			syncFlags();
+			if (townsOn) reportTowns();
+		}
 		// The pills of the towns are laid out again around them.
 		syncTowns();
 	}
+
+	// The beaches of the catalog, drawn by their flags. A beach has one look at every zoom, that of the layers that are on: the pill of the
+	// sea where it has one, else its flag when the catalog is ticked, else the pill of its weather.
+	const flagsInOrder = $derived(beaches && beachesInOrder(beaches));
+	const flagsIn = new ComingIn<BeachMapEntry>(flagRoom);
+	let flagsShown: BeachMapEntry[] = [];
+	/** What comes before the flags: the pills of the sea, and the places the visitor keeps, which stand for the beaches they were kept at.
+	 *  Made again when one of them changes. */
+	let flagsAfter: { of: unknown[]; first: FirstPlaces } | null = null;
+	function beforeFlags(
+		list: readonly BeachMapEntry[],
+		named: Parameters<typeof keptBeaches>[2]
+	): FirstPlaces {
+		const sea = spotMarkers?.sea ?? null;
+		const own = keptBeaches(kept ?? [], list, named);
+		const of = [list, sea, kept, [...own].map((b) => b.id).join()];
+		if (!flagsAfter || of.some((o, i) => o !== flagsAfter!.of[i])) {
+			const rooms = (kept ?? []).map((k) => ({ ...worldAt(k), ...BEACH_ROOM, from: 0, until: Infinity }));
+			flagsAfter = {
+				of,
+				first: {
+					standing: [...rooms, ...(sea?.standing ?? [])],
+					beside: (beach) => own.has(beach as BeachMapEntry) || !!sea?.beside(beach)
+				}
+			};
+		}
+		return flagsAfter.first;
+	}
+	function syncFlags() {
+		if (!map) return;
+		const box = view();
+		const named = flagsInOrder && townsOn && townMarkers ? townMarkers.towns(lang) : null;
+		const shown = flagsInOrder
+			? flagsIn.at(
+					flagsInOrder,
+					map.getZoom(),
+					beforeFlags(flagsInOrder, named?.all ?? null),
+					named?.towns ?? null,
+					named?.sure,
+					(b) => pointInBox(box, b.lon, b.lat)
+				)
+			: [];
+		if (shown.length === flagsShown.length && shown.every((b, i) => b === flagsShown[i])) return;
+		flagsShown = shown;
+		beachFlags = flagFeatures(shown);
+		(map.getSource('beach-pins') as GeoJSONSource | undefined)?.setData(beachFlags);
+	}
+	/** The room of the flags on screen, which the towns that come after them leave. */
+	const flagBoxes = (): PixelBox[] =>
+		flagsShown.map((b): PixelBox => {
+			const { x, y } = map!.project([b.lon, b.lat]);
+			const { left, right, up, down } = flagRoom(b);
+			return [x - left, y - up, x + right, y + down];
+		});
 
 	// The markers of the sargassum gases: a few communes of one island, drawn again only when the bulletin or the language changes.
 	const SARGASSUM_FROM_ZOOM = 8;
@@ -2166,7 +2234,13 @@
 		const first = [...portBoxes(), ...(spotMarkers?.chosenBoxes ?? [])];
 		townMarkers?.draw(pills, lang, currentTheme, first, {
 			boxes: spotMarkers?.boxes ?? [],
-			names: pills && towns ? towns.filter((t) => t.raw && !pills.includes(t)).map((t) => t.raw) : [],
+			flags: flagBoxes(),
+			names:
+				pills && towns
+					? towns
+							.filter((t) => t.raw && !pills.includes(t) && (t.own || spotMarkers?.writesNameOf(t)))
+							.map((t) => t.raw)
+					: [],
 			places: [
 				...(spotMarkers?.names ?? []),
 				...keptAlone().map((p) => ({ name: pillName(p.name), lat: p.lat, lon: p.lon, town: false }))
@@ -2175,10 +2249,22 @@
 		syncKept();
 	}
 	function reportTowns() {
-		if (map && townMarkers && towns) ontowns?.(townMarkers.inView(lang, townPlaces, kept ?? []));
+		// A beach has its flag instead of its weather while the catalog is ticked.
+		if (map && townMarkers && towns)
+			ontowns?.(
+				townMarkers.inView(
+					lang,
+					townPlaces,
+					kept ?? [],
+					spotMarkers?.sea ?? null,
+					beaches ? flagBoxes() : null
+				)
+			);
 	}
 	/** The base map's tiles of the view are there, with the names it writes: those the pills write are taken out, towns or not. */
 	function onBaseLoaded() {
+		townMarkers?.baseRead();
+		syncFlags();
 		syncTowns();
 		reportTowns();
 	}
@@ -2245,6 +2331,8 @@
 		flowEngine?.recolor(flowColors());
 		// The new style has none of the overlay until it has loaded (`addOverlay`).
 		overlayAdded = false;
+		// Nor the towns: no flag of a beach is placed until its tiles name them.
+		townMarkers?.styleChanged();
 		map.setStyle(STYLE[next], { diff: false });
 	}
 
@@ -2662,6 +2750,7 @@
 					stopMoving();
 					onmove?.(view(), map!.getZoom());
 					syncWind();
+					syncFlags();
 					syncPins();
 					showSargassum();
 					reportTownsWhenBaseLoaded();
@@ -2858,6 +2947,7 @@
 		void lang;
 		if (!ready) return;
 		untrack(() => {
+			syncFlags();
 			if (townsOn) reportTowns();
 			syncKept(true);
 		});
@@ -2908,10 +2998,13 @@
 		void towns;
 		void lang;
 		if (!ready) return;
-		syncTowns();
 		const on = towns !== null;
-		if (on && !townsOn) reportTowns();
+		const turned = on !== townsOn;
 		townsOn = on;
+		// The flags leave the towns their room as soon as they are there, and not at the next zoom.
+		if (turned) untrack(syncFlags);
+		syncTowns();
+		if (on && turned) reportTowns();
 	});
 	// The beaches and ski areas read (asked once the map comes close enough): the towns in view told again, with them.
 	let placesReported: readonly TownPlace[] = [];
@@ -2951,9 +3044,13 @@
 			(map.getSource('route-bailout') as GeoJSONSource).setData(routeBailoutLineData());
 	});
 	$effect(() => {
-		void beachPins;
-		if (ready && map?.getSource('beach-pins'))
-			(map.getSource('beach-pins') as GeoJSONSource).setData(beachPinsData());
+		void flagsInOrder;
+		if (!ready) return;
+		untrack(() => {
+			syncFlags();
+			if (townsOn) reportTowns();
+			syncTowns();
+		});
 	});
 	$effect(() => {
 		void skiPins;

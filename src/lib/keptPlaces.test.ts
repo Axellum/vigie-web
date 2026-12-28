@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pillName, withKept, type KeptPlace } from './keptPlaces';
+import { keptBeaches, pillName, withKept, type KeptPlace } from './keptPlaces';
 import { pillHtml, TownMarkers, type Ranked, type TownPill } from './townMarkers';
 import type { TownPlace } from './townPlaces';
 import { boardPalette } from './widget/board';
@@ -242,6 +242,7 @@ describe('the kept places drawn on the map', () => {
 				const p = xy(x, y);
 				return { x: p.x - o.x + 500, y: p.y - o.y + 350 };
 			},
+			getCenter: () => ({ lng: 0, lat: 0 }),
 			getBounds: () => ({ getWest: () => -180, getEast: () => 180, getSouth: () => -85, getNorth: () => 85 }),
 			querySourceFeatures: () => [],
 			getFilter: () => null,
@@ -283,5 +284,40 @@ describe('the kept places drawn on the map', () => {
 	it('under the top edge of the map, where a pill would be cut, it is a star, not a pin beside the pill of its place', () => {
 		// 330 px above the middle of the view at zoom 10.
 		expect(drawn(10, [2.5, 46.344], two[0])).toEqual({ kept: 1, as: { Maison: 'mark' } });
+	});
+});
+
+describe('the beaches the kept places stand for, which have no flag', () => {
+	const beaches = [north, south];
+	const theirs = (kept: KeptPlace, towns: Ranked[] | null = []) => [...keptBeaches([kept], beaches, towns)];
+	/** `m` metres south of a beach. */
+	const near = (b: TownPlace, m: number) => ({ lat: b.lat - m / 111_200, lon: b.lon });
+
+	it('that of its name, the nearest of two, the weather drawn or not', () => {
+		for (const towns of [[], null]) {
+			expect(theirs({ name: 'Plage Centrale', ...near(north, 130) }, towns)).toEqual([north]);
+			expect(theirs({ name: 'Plage Centrale, Landes, France', ...near(south, 80) }, towns)).toEqual([south]);
+		}
+	});
+
+	it('under another name, the one its pill stands for, as `withKept` has it', () => {
+		const home = { name: 'Chez nous', ...near(south, 100) };
+		const node = { name: 'Chez nous', lat: 43.65, lon: -1.45, rounded: true }; // vie-privee-ok
+		const village = town('Bourg', home.lat - 0.0003, home.lon);
+		for (const [kept, towns] of [
+			[home, []],
+			[node, []],
+			[home, [village]],
+			[{ name: 'Chez nous', ...near(south, 400) }, []]
+		] as [KeptPlace, Ranked[]][]) {
+			const [pill] = withKept([...towns, ...beaches.map(ranked)], [kept], beaches);
+			const its = pill.kind === 'beach' ? beaches.filter((b) => b.lat === pill.own!.lat) : [];
+			expect(theirs(kept, towns)).toEqual(its);
+		}
+		expect(theirs(home)).toEqual([south]);
+		expect(theirs(node)).toEqual([south]);
+		expect(theirs(home, [village])).toEqual([]);
+		// Without the weather it is a name alone, which does not say the beach.
+		expect(theirs(home, null)).toEqual([]);
 	});
 });

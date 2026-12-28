@@ -2,7 +2,7 @@ import { expect, test, type Page } from './test';
 import { openSources } from './layers';
 
 // The beaches and the ski areas of the API's list of the towns (`kind` and `place_id`, ADR 0095 of vigie-api) get their pill on the
-// home map in the room the towns leave: the ski areas from zoom 5, the beaches from zoom 6.5, a small icon before the name, the ski
+// home map in the room the towns leave: the ski areas from zoom 5, the beaches from zoom 9, a small icon before the name, the ski
 // areas with the most lifts first. Their card is a town's, with a button to the Sea page of the nearest surf spot within 5 km (a
 // beach) or to the Mountain page (a ski area), and none otherwise. e2e/mock-api.mjs puts in the list the real beaches and ski areas
 // of the Mont-Blanc, of Hossegor to Biarritz and of Nice (fixtures/town-places.json). The towns come from the recorded tiles of the
@@ -196,7 +196,7 @@ test('the card of a resort offers its runs in 3D, and opens them on this map', a
 	await expect(page).toHaveURL(new RegExp(`\\?pistes=${id}`));
 });
 
-test('a beach has its pill from zoom 6.5, its card a button to the Sea page of the surf spot within 5 km', async ({
+test('a beach has its pill from zoom 9, its card a button to the Sea page of the surf spot within 5 km', async ({
 	page
 }, info) => {
 	const errors = collectErrors(page);

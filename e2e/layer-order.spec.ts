@@ -307,6 +307,8 @@ test('the tint of a warning fades up close, so that the map stays readable insid
 test('beach-pin and ski-pin sit above base labels, below HTML markers, and survive light/dark style switches', async ({
 	page
 }) => {
+	// The beaches of the mock API are all in a town, which comes before them: the weather of the towns is off until the flags are drawn.
+	await page.addInitScript(() => localStorage.setItem('vigie-towns-map', '{"on":false}'));
 	await openFrance(page);
 	await page.evaluate(() => {
 		(window as unknown as { vigieMap: { jumpTo(o: object): void } }).vigieMap.jumpTo({
@@ -334,6 +336,11 @@ test('beach-pin and ski-pin sit above base labels, below HTML markers, and survi
 			{ timeout: 15_000 }
 		)
 		.toBe(true);
+
+	await openLayers(page, 'Météo');
+	await page.getByTestId('towns-toggle').check();
+	await closeLayers(page);
+	await expect(page.getByTestId('town-pill').first()).toBeVisible({ timeout: 20_000 });
 
 	const checkStackAndIcons = async () => {
 		const info = await page.evaluate(() => {

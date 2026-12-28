@@ -286,6 +286,22 @@ describe('the pills of the beaches on a map', () => {
 		expect(kept({ rounded: true, lat: 43.66 })).toBe(false);
 	});
 
+	it('does not show the weather of a town first, to turn into the pill of its beaches or to leave them its room', () => {
+		// San Sebastián keeps them off the map at this zoom: the town waits, its name stays on the base map.
+		const far = draw(5, { cities: [] });
+		expect(names()).toEqual([]);
+		expect(far.hides(town({}))).toBe(true);
+		expect(far.writesNameOf(town({}))).toBe(false);
+		expect(far.hides(town({ name: 'Pau', lat: 43.3, lon: 2 }))).toBe(false);
+		expect(draw(9.5).writesNameOf(town({}))).toBe(true);
+		// Once its beaches have parted, it has its weather again where they leave it the room.
+		const beside = town({ lat: 43.65, lon: -1.41 });
+		expect(draw(13).hides(beside)).toBe(false);
+		// A town of another name, where a beach comes closer.
+		const over = town({ name: 'Bourg', lat: 43.645, lon: -1.44 });
+		expect(draw(9.5).hides(over)).toBe(true);
+	});
+
 	it('takes the place of the weather of its beaches, and of no other', () => {
 		const m = draw(9.5);
 		const beach = (lat: number) => town({ kind: 'beach', name: 'x', lat, lon: -1.44 });

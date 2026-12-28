@@ -116,6 +116,8 @@ test('beach flags catalog layer: zoom hint, proxy fetch, decluttering, BeachCard
 	const errors = collectErrors(page);
 	const requests = trackNetworkRequests(page);
 
+	// The ten beaches of the mock API are all in a town, which comes before them: the weather of the towns is off.
+	await page.addInitScript(() => localStorage.setItem('vigie-towns-map', '{"on":false}'));
 	await page.goto('/');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 
@@ -218,6 +220,23 @@ test('beach flags catalog layer: zoom hint, proxy fetch, decluttering, BeachCard
 		.toBe(0);
 
 	expect(errors).toEqual([]);
+});
+
+test('with the weather of the towns, as on a first visit, a flag is there once out of its town and opens its card', async ({
+	page
+}) => {
+	test.slow();
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+	await openLayers(page, 'Plages');
+	await page.getByTestId('beach-flags-toggle').check();
+	await closeLayers(page);
+	await jump(page, -1.4445, 43.6605, 11); // vie-privee-ok
+	await expect(page.getByTestId('town-pill').first()).toBeVisible({ timeout: 20_000 });
+	await jump(page, -1.4445, 43.6605, 13); // vie-privee-ok
+	await collapseDrawer(page);
+	await clickRenderedFeature(page, 'beach-pin', 'beach-hossegor-sud-1001', -1.4445, 43.6605); // vie-privee-ok
+	await expect(page.getByTestId('beach-card')).toContainText("Plage Sud d'Hossegor", { timeout: 10_000 });
 });
 
 test('ski areas layer: snow-proportional icons, decluttering by lifts, SkiAreaCard summit weather, and attributions', async ({
@@ -330,6 +349,8 @@ test('beach flags and ski areas work in English and survive Light/Dark Atlas Tac
 	test.slow();
 	const errors = collectErrors(page);
 
+	// Without the weather of the towns, which come before the beaches of the mock API.
+	await page.addInitScript(() => localStorage.setItem('vigie-towns-map', '{"on":false}'));
 	await page.goto('/?lang=en');
 	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
 
