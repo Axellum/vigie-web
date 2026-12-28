@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.DayRain as SeenRain
 import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
 import kotlin.math.PI
@@ -776,13 +777,12 @@ object HomeBoard {
   }
 
   /**
-   * The weather code [h] is drawn by: under the rain the radar sees, the hour under way forecast without an amount takes the weather
-   * of now when that is a wet one. An hour drawn with a storm, snow or rain of its own keeps it.
+   * The weather code [h] is drawn by: under the rain the radar sees, the hour under way is read as on the page of its day
+   * ([SeenRain.codeUnderRain]).
    */
   internal fun codeSeen(p: PointNow, now: Long, h: HourWeather): Int? =
-    p.weatherCode?.takeIf {
-      it >= 51 && (h.weatherCode ?: 0) < 51 && (h.rainMm ?: 0.0) < WET_HOUR_MM && h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true
-    } ?: h.weatherCode
+    if (h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true) SeenRain.codeUnderRain(h.weatherCode, h.rainMm, p.weatherCode)
+    else h.weatherCode
 
   /** The first [n] slots of [step] hours of [hours] (hours from the current one, with a temperature). */
   private fun slotsOf(p: PointNow, now: Long, hours: List<HourWeather>, step: Int, n: Int): List<HourSlot> =

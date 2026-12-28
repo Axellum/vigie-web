@@ -991,4 +991,153 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		// With complete hourly data from fallback, evaluateRouteWindow returns a non-null delta (0 here since uniform).
 		expect(occ.recommended_offset_min).toBe(0);
 	});
+
+	/**
+	 * One run for a route that passes in the steps ending at the departure and 15 min later: `hail` gives the six steps from
+	 * 30 min before the departure to 45 min after it, so that the passages are its third and fourth values.
+	 */
+	async function runWithHail(c: {
+		hail: number[];
+		small: number | null;
+		hailEnabled?: boolean;
+		gustKmh?: number;
+		rainMm?: number[];
+		suggestWindow30m?: boolean;
+	}) {
+		const uid = await makeUser('hail-user');
+		await saveNativeDevice(sql, uid, makeToken('hail'));
+		await createRoute(
+			sql,
+			{ userId: uid },
+			{
+				name: 'Hail Route',
+				profile: 'car',
+				waypoints: [
+					{ lat: 48.85, lon: 2.35 },
+					{ lat: 48.9, lon: 2.4 }
+				],
+				geomCoords: [
+					[2.35, 48.85],
+					[2.4, 48.9]
+				],
+				distanceM: 10_000,
+				nominalDurationS: 600,
+				samples: [makeSample(0, 48.85, 2.35, 0), makeSample(1, 48.9, 2.4, 600)],
+				schedule: {
+					direction: 'outbound',
+					enabled: true,
+					weekdays: [1, 2, 3, 4, 5, 6, 7],
+					skipFrHolidays: false,
+					departureLocalTime: '14:00',
+					timeZone: 'Europe/Paris',
+					leadMinutes: 45,
+					rainEnabled: true,
+					gustThresholdKmh: 60,
+					hailEnabled: c.hailEnabled ?? true,
+					vigilanceMinLevel: 'YELLOW',
+					suggestWindow30m: c.suggestWindow30m ?? false,
+					allowDuringQuietHours: true
+				}
+			}
+		);
+		const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
+		const nowS = tDep - 40 * 60; // every step is still ahead, as the API only gives those
+		return runRouteAlerts(sql, {
+			now: () => new Date(nowS * 1000),
+			pauseMs: 0,
+			readRainSoon: async () => ({ places: new Map(), attribution: null, generatedUtc: nowS }),
+			readGustHailSoon: async (cells) => ({
+				places: new Map(
+					cells.map((cell) => [
+						cellKey005(cell.lat, cell.lon),
+						{
+							status: 'ok',
+							source: 'meteofrance_shortterm',
+							runUtc: nowS - 600,
+							stepEndUtc: [-1800, -900, 0, 900, 1800, 2700].map((s) => tDep + s),
+							gustKmh: Array(6).fill(c.gustKmh ?? 20),
+							hailKgM2: c.hail,
+							rainMm: c.rainMm ?? Array(6).fill(0)
+						}
+					])
+				),
+				attribution: 'Météo-France',
+				generatedUtc: nowS,
+				hailSmallKgM2: c.small
+			}),
+			readAlertPoints: async (cells) => ({
+				places: new Map(
+					cells.map((cell) => [
+						cellKey005(cell.lat, cell.lon),
+						makeHourlyTown(cell.lat, cell.lon, tDep - 3600, 0, 20)
+					])
+				),
+				attribution: 'Open-Meteo'
+			}),
+			readServed: async () => ['FR'],
+			readAlerts: async () => ({ alerts: [], complete: true })
+		});
+	}
+
+	it.each([
+		{ hail: 7.9, small: 8, alerted: 0, clear: 1 },
+		{ hail: 8, small: 8, alerted: 1, clear: 0 },
+		{ hail: 8, small: null, alerted: 1, clear: 0 },
+		{ hail: 8, small: 10, alerted: 0, clear: 1 }
+	])('tells hail of $hail kg/m² with a threshold of $small: $alerted alert', async (c) => {
+		const run = await runWithHail({ hail: Array(6).fill(c.hail), small: c.small });
+		expect(run).toMatchObject({ due: 1, alerted: c.alerted, clear: c.clear });
+	});
+
+	it.each([
+		{ when: 'one step before', hail: [0, 20, 4, 0, 0, 0], alerted: 1, clear: 0 },
+		{ when: 'one step after', hail: [0, 0, 0, 4, 20, 0], alerted: 1, clear: 0 },
+		{ when: 'two steps before', hail: [20, 0, 4, 0, 0, 0], alerted: 0, clear: 1 },
+		{ when: 'two steps after', hail: [0, 0, 0, 4, 0, 20], alerted: 0, clear: 1 },
+		{ when: 'around, but under the threshold', hail: [0, 7.9, 4, 4, 7.9, 0], alerted: 0, clear: 1 }
+	])('hail $when the passage: $alerted alert', async (c) => {
+		expect(await runWithHail({ hail: c.hail, small: 8 })).toMatchObject({
+			due: 1,
+			alerted: c.alerted,
+			clear: c.clear
+		});
+	});
+
+	it('does not tell the hail around the passage of a route that does not watch it', async () => {
+		const run = await runWithHail({ hail: [0, 20, 20, 20, 20, 0], small: 8, hailEnabled: false });
+		expect(run).toMatchObject({ due: 1, alerted: 0, clear: 1 });
+	});
+
+	it('moves the departure it suggests only for hail that reaches the threshold of the API', async () => {
+		const suggested = async (small: number) => {
+			// The gusts send the alert; the hail falls at the first passage only.
+			const run = await runWithHail({
+				hail: [8, 8, 8, 0, 0, 0],
+				small,
+				gustKmh: 60,
+				suggestWindow30m: true
+			});
+			expect(run).toMatchObject({ due: 1, alerted: 1 });
+			const [occ] = await sql<{ recommended_offset_min: number | null }[]>`
+				select recommended_offset_min from route_alert_occurrences order by id desc limit 1`;
+			return occ.recommended_offset_min;
+		};
+		expect(await suggested(8)).toBeGreaterThan(0);
+		expect(await suggested(10)).toBe(0);
+	});
+
+	it('does not suggest a departure that keeps around it the hail it tells', async () => {
+		const suggested = async (hail: number[]) => {
+			// Rain at the first passage only: leaving a little later avoids it.
+			const run = await runWithHail({ hail, small: 8, rainMm: [2, 2, 2, 0, 0, 0], suggestWindow30m: true });
+			expect(run).toMatchObject({ due: 1, alerted: 1 });
+			const [occ] = await sql<{ recommended_offset_min: number | null }[]>`
+				select recommended_offset_min from route_alert_occurrences order by id desc limit 1`;
+			return occ.recommended_offset_min;
+		};
+		expect(await suggested([0, 0, 0, 0, 0, 0])).toBeGreaterThan(0);
+		expect(await suggested([0, 0, 0, 0, 20, 0])).toBe(0);
+		// Hail before the first passage: leaving later moves away from it.
+		expect(await suggested([0, 20, 0, 0, 0, 0])).toBeGreaterThan(0);
+	});
 });

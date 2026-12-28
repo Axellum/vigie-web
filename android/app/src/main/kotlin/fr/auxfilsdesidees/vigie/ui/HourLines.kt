@@ -201,7 +201,8 @@ internal fun HourLines(lines: List<HourLine>, r: LineReading, cursor: Int, now: 
         val k = density
         val xc = g.xC(cursor)
         val tops = tops(lines)
-        drawHourTags(g, r.hours, offsetS, measurer, xc)
+        val chosen = if (now) nowWord else Words.hour(r.hours[cursor].timeUtc, offsetS)
+        drawHourTags(g, r.hours, offsetS, chosen, measurer, xc)
         lines.forEachIndexed { n, l ->
           val (from, height) = band(l)
           label(measurer, names[n], said[n], l, tops[n] * k, height * k)
@@ -225,7 +226,7 @@ internal fun HourLines(lines: List<HourLine>, r: LineReading, cursor: Int, now: 
           if (end - start > 1f) hourRing(xc, g.step, start * k, end * k, pal.accent)
           start = tops[n + 1]
         }
-        drawHourPill(g, if (now) nowWord else Words.hour(r.hours[cursor].timeUtc, offsetS), measurer, xc, pal)
+        drawHourPill(g, chosen, measurer, xc, pal)
       }
     )
   }

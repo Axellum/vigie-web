@@ -1,9 +1,10 @@
 import { error } from '@sveltejs/kit';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { ApiError, getWarnings } from '#lib/server/vigie.js';
+import { warningOfMark } from '#lib/server/warningThread.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
 	const cc = params.cc.toUpperCase();
 	let result;
 	try {
@@ -13,7 +14,11 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		throw e;
 	}
 	if (!result) error(404, 'No source of official warnings for this country');
-	const detail = result.value.details.get(params.id);
+	const { data, details } = result.value;
+	const now = Math.floor(Date.now() / 1000);
+	// The address of a message holds the bulletin it told: once replaced, the page is that of the one in force.
+	const next = details.has(params.id) ? null : warningOfMark(data, url.searchParams.get('thread'), now);
+	const detail = details.get(next?.id ?? params.id);
 	// 410, not 404: a warning lasts hours, and its address is gone for good once it ends, so a crawler stops asking.
 	if (!detail) error(410, 'This warning is not in force any more, or never was');
 	// From a copy the API could not read again: the layout says when it was read, and the page is kept 30 s.
@@ -22,6 +27,6 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		detail,
 		copy,
-		now: Math.floor(Date.now() / 1000)
+		now
 	};
 };

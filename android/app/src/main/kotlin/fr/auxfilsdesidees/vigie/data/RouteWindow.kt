@@ -60,6 +60,7 @@ object RouteWindow {
     gustHailSoonByCell: Map<String, RouteGustHailSeries>,
     hourlyByCell: Map<String, List<RouteHourlyPoint>>,
     warnings: List<RouteWarning> = emptyList(),
+    hailSmallKgM2: Double = RouteMath.HAIL_SMALL_KG_M2,
   ): RouteWindowResult {
     val rawDeltas = if (mode == RouteWindowMode.SOON) SOON_DELTAS else AROUND_DELTAS
     val validDeltas =
@@ -182,16 +183,16 @@ object RouteWindow {
           if (rainMmH == null || gustKmh == null) {
             incomplete = true
           } else {
-            totalWeatherPenalty += weatherPenalty(profile, rainMmH, precipProb, gustKmh, hailKgM2)
+            totalWeatherPenalty += weatherPenalty(profile, rainMmH, precipProb, gustKmh, hailKgM2, hailSmallKgM2)
           }
           maxWarnPenalty = max(maxWarnPenalty, warningPenalty(activeWarnings))
 
-          val risk = RouteMath.classifySampleRisk(profile, rainMmH, precipProb, gustKmh, hailKgM2, activeWarnings)
+          val risk = RouteMath.classifySampleRisk(profile, rainMmH, precipProb, gustKmh, hailKgM2, activeWarnings, hailSmallKgM2)
           if (risk.severity > worstRisk.severity) worstRisk = risk
 
           if (rainMmH != null) maxRain = max(maxRain ?: rainMmH, rainMmH)
           if (gustKmh != null) maxGust = max(maxGust ?: gustKmh, gustKmh)
-          if (hailKgM2 != null && hailKgM2 > 0.0) hasHail = true
+          if (RouteMath.isHail(hailKgM2, hailSmallKgM2)) hasHail = true
           if (tempC != null) {
             minTemp = minOf(minTemp ?: tempC, tempC)
             maxTemp = maxOf(maxTemp ?: tempC, tempC)
@@ -321,7 +322,7 @@ object RouteWindow {
     hailKgM2: Double?,
     warnings: List<RouteWarning>,
   ): Double =
-    weatherPenalty(profile, rainMmH, precipProbPct, gustKmh, hailKgM2) + warningPenalty(warnings)
+    weatherPenalty(profile, rainMmH, precipProbPct, gustKmh, hailKgM2, RouteMath.HAIL_SMALL_KG_M2) + warningPenalty(warnings)
 
   private fun weatherPenalty(
     profile: RouteProfile,
@@ -329,6 +330,7 @@ object RouteWindow {
     precipProbPct: Double?,
     gustKmh: Double?,
     hailKgM2: Double?,
+    hailSmallKgM2: Double,
   ): Double {
     var total = 0.0
     if (rainMmH != null && rainMmH > 0.0) {
@@ -377,7 +379,7 @@ object RouteWindow {
         }
     }
 
-    if (hailKgM2 != null && hailKgM2 > 0.0) {
+    if (hailKgM2 != null && RouteMath.isHail(hailKgM2, hailSmallKgM2)) {
       total += if (profile == RouteProfile.CAR) 100.0 + hailKgM2 * 5.0 else 200.0 + hailKgM2 * 10.0
     }
     return total

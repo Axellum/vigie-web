@@ -219,6 +219,46 @@ class RouteWindowTest {
   }
 
   @Test
+  fun `a trace of hail is ignored, hail from the small hail threshold is avoided`() {
+    val s0 = sample(0, offsetS = 0)
+    val hourly = List(3) { RouteHourlyPoint(baseDep + it * 3600L, 12.0, 0.0, null, 20.0) }
+    // The hail is in the first 15 minutes only: a departure from +5 min on is clear of it (the numbers of routeWindow.test.ts).
+    fun evaluate(hail: Double, small: Double = RouteMath.HAIL_SMALL_KG_M2) =
+      RouteWindow.evaluate(
+        samples = listOf(s0),
+        profile = RouteProfile.CAR,
+        baseDepartureUtc = baseDep,
+        nowUtc = baseDep,
+        mode = RouteWindowMode.SOON,
+        rainSoonByCell = emptyMap(),
+        gustHailSoonByCell =
+          mapOf(
+            s0.cell005 to
+              RouteGustHailSeries("ok", List(4) { baseDep + it * 900L }, List(4) { 20.0 }, listOf(hail, 0.0, 0.0, 0.0), List(4) { 0.0 })
+          ),
+        hourlyByCell = mapOf(s0.cell005 to hourly),
+        hailSmallKgM2 = small,
+      )
+
+    val trace = evaluate(7.9)
+    assertFalse(trace.slots[0].hasHail)
+    assertEquals(RouteRiskLevel.CALM, trace.slots[0].worstRisk)
+    assertEquals(0.0, trace.slots[0].score, 1e-6)
+    assertEquals(0, trace.bestDeltaMin)
+
+    val small = evaluate(8.0)
+    assertTrue(small.slots[0].hasHail)
+    assertEquals(RouteRiskLevel.HIGH, small.slots[0].worstRisk)
+    assertEquals(140.0, small.slots[0].score, 1e-6)
+    assertEquals(5, small.bestDeltaMin)
+
+    // The threshold the site gives comes first.
+    val higher = evaluate(8.0, small = 10.0)
+    assertFalse(higher.slots[0].hasHail)
+    assertEquals(RouteRiskLevel.CALM, higher.slots[0].worstRisk)
+  }
+
+  @Test
   fun `avoidsHazard prevents oscillation when later slot stays in same moderate tier and is not dry`() {
     val s0 = sample(0, offsetS = 0)
     // All steps have moderate bike rain (>= 0.2 and < 2.0): +0m = 1.8 mm/h, +30m = 1.0 mm/h (> 15% score drop, but same MODERATE tier, not dry).

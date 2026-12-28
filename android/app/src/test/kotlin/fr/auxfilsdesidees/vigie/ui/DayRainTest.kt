@@ -4,6 +4,7 @@ import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,8 +53,20 @@ class DayRainTest {
     assertEquals(3, DayRain.read(hour(0), 0.8, 3).weather?.weatherCode)
     assertEquals(3, DayRain.read(hour(0), null, 61).weather?.weatherCode)
     assertEquals(63, DayRain.read(hour(0, mm = 2.0, code = 63), 0.8, 61).weather?.weatherCode)
+    assertEquals(61, DayRain.read(hour(0, mm = 0.4), 0.8, 61).weather?.weatherCode) // an amount under a sky without rain
+    assertEquals(61, DayRain.read(hour(0, code = 63), 0.8, 61).weather?.weatherCode)
+    for (kept in listOf(95, 99, 73, 66)) assertEquals(kept, DayRain.read(hour(0, code = kept), 0.8, 61).weather?.weatherCode)
     assertEquals("il pleut", Words.rainsNow(61))
     assertEquals("il neige", Words.rainsNow(73))
+  }
+
+  @Test
+  fun `the strips of the Accueil and the page of the day draw the hour under way alike`() {
+    for (code in listOf(0, 3, 45, 51, 61, 63, 66, 73, 80, 95)) for (mm in listOf(null, 0.0, 0.4, 2.0)) {
+      val h = hour(0, mm = mm, code = code)
+      val p = point(hours = listOf(h))
+      assertEquals(DayRain.read(h, DayRain.seen(p, h.timeUtc, now, now), p.weatherCode).weather?.weatherCode, HomeBoard.codeSeen(p, now, h.weather!!))
+    }
   }
 
   private fun daily(chance: Double?, mm: Double = 0.0, snowCm: Double? = null) = Day("2026-12-28", 3, 5.0, 10.0, mm, chance, snowfallCm = snowCm)
