@@ -183,4 +183,35 @@ class SeaMapSheetTest {
     assertEquals("plouharnel-la-grande-plage", hit.id)
     assertEquals("Plouharnel", vm.spot(hit.id!!)?.place)
   }
+
+  @Test
+  fun `the list of a place reads nothing, and a beach opened from it goes back to it`() = runTest {
+    val asked = mutableListOf<String>()
+    val fetch: suspend (String) -> String = { url ->
+      asked += url
+      throw java.io.IOException("offline")
+    }
+    val vm = SeaMapViewModel(SeaMapReader("https://api.test", "https://site.test", PointGate(), fetch = fetch), { emptyList() }, BeachReader("https://api.test", fetch = fetch), work = UnconfinedTestDispatcher(testScheduler))
+    advanceUntilIdle()
+    val before = asked.size
+    val list = SeaMapViewModel.Sheet.Group("Capbreton", listOf("a", "b", "c"), kept = null)
+    vm.open(list)
+    advanceUntilIdle()
+    assertEquals(before, asked.size)
+    val town = SeaMapViewModel.Sheet.Town(Place("Capbreton", 43.642, -1.428))
+    vm.open(town, from = list)
+    vm.retry()
+    assertEquals(list, vm.behind.value)
+    vm.back()
+    assertEquals(list, vm.sheet.value)
+    assertNull(vm.behind.value)
+    // From the map, back closes; the cross closes all, the list too.
+    vm.back()
+    assertNull(vm.sheet.value)
+    vm.open(town, from = list)
+    vm.close()
+    assertNull(vm.sheet.value)
+    assertNull(vm.behind.value)
+    advanceUntilIdle()
+  }
 }

@@ -65,6 +65,10 @@ data class MapPin(
    * arrow after the speed; to 15° (a few pictures for the whole coast, the same arrow to the eye). Null otherwise.
    */
   val windFrom: Int? = null,
+  /** Where the swell comes from, in degrees, for the surf, to 15° too; null otherwise. */
+  val swellFrom: Int? = null,
+  /** The third of the range the tide is in: low, mid, high; null where the API does not say. */
+  val stage: String? = null,
 )
 
 /**
@@ -127,6 +131,8 @@ object SeaMap {
       if (a["available"].bool() != true) return@mapNotNull null
       val verdict = a["verdict"].str()?.takeIf { it in VERDICTS }
       val hour = now[id]
+      val tide = hour?.get("tide").objOrNull()
+      val text = pinText(activity, hour)
       MapPin(
         id = id,
         name = s["name"].str() ?: id,
@@ -135,11 +141,13 @@ object SeaMap {
         lon = lon,
         verdict = verdict,
         rank = rank(verdict),
-        text = pinText(activity, hour),
-        tide = hour?.get("tide").objOrNull()?.get("trend").str()?.takeIf { it == "rising" || it == "falling" },
+        text = text,
+        tide = tide?.get("trend").str()?.takeIf { it == "rising" || it == "falling" },
         windFrom =
           if (activity == MapActivity.Kite || activity == MapActivity.Boat) hour?.get("wind").objOrNull()?.get("from_deg").dbl()?.let(::windStep)
           else null,
+        swellFrom = if (activity == MapActivity.Surf && text != null) hour?.get("swell").objOrNull()?.get("from_deg").dbl()?.let(::windStep) else null,
+        stage = tide?.get("stage").str()?.takeIf { it in STAGES },
       )
     }
   }
@@ -236,6 +244,24 @@ object SeaMap {
             labelKey(p)?.let { put("label", JsonPrimitive(it)) }
             if (p.id in followed) put("followed", JsonPrimitive(true))
           },
+        )
+      }
+    )
+
+  /** The name of the picture of the pill of a beach: what it shows, the [name] and the [count] written under it, the [star]. */
+  fun spotKey(pin: MapPin, name: String, count: String?, star: Boolean): String =
+    "vigie-spot:${pin.verdict ?: "-"}:${pin.tide ?: "-"}:${pin.stage ?: "-"}:${pin.swellFrom ?: "-"}:${pin.windFrom ?: "-"}:${pin.text ?: "-"}:$star:${count ?: "-"}:$name"
+
+  /** The pill of a beach, or of a place's, on the map: its id, its point, its picture; [counted]: it says how many beaches it stands for; [own]: drawn whatever it covers. */
+  data class SpotFeature(val id: String, val lat: Double, val lon: Double, val image: String, val counted: Boolean, val own: Boolean)
+
+  fun spotFeatures(spots: List<SpotFeature>): String =
+    collection(
+      spots.map { s ->
+        point(
+          s.lat,
+          s.lon,
+          mapOf("id" to JsonPrimitive(s.id), "image" to JsonPrimitive(s.image), "counted" to JsonPrimitive(if (s.counted) 1 else 0), "own" to JsonPrimitive(s.own)),
         )
       }
     )
@@ -425,6 +451,7 @@ object SeaMap {
   }
 
   private val VERDICTS = setOf("good", "possible", "poor")
+  private val STAGES = setOf("low", "mid", "high")
   private const val NBSP = ' '
 
   private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: JsonObject(emptyMap())

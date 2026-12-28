@@ -75,7 +75,7 @@ internal class TownPool {
     val at = same.indexOfFirst { abs(it.town.lat - c.lat) < 0.03 && abs(it.town.lon - c.lon) < 0.04 }
     if (at < 0) {
       val id = String.format(Locale.ROOT, "%s@%.3f,%.3f", c.raw, c.lat, c.lon)
-      byName[c.raw] = same + Known(TownInView(id, c.name, c.lat, c.lon, c.order), from, tile)
+      byName[c.raw] = same + Known(TownInView(id, c.name, c.lat, c.lon, c.order, city = c.city), from, tile)
       return true
     }
     val had = same[at]
@@ -192,7 +192,7 @@ internal class TownPool {
     private const val SOON = 0.1
     /** Of a zoom: a town comes in this much after its pill has room, and goes when it has none left: a finger that hesitates does not make it blink. */
     const val STAYS = 0.12
-    /** Of a zoom: a beach or a ski area comes in for that much at least before a town takes its room back. */
+    /** Of a zoom: a ski area comes in for that much at least before a town takes its room back. */
     private const val PLACE_STAYS = 0.5
     /** Of a zoom: how much closer the map comes before a town that left in the same gesture is drawn again. */
     private const val BACK = 0.3
@@ -202,6 +202,10 @@ internal class TownPool {
     private const val STEP = 50
     private const val TILL = 16
 
+    /** The room of the pill of a town and its name around its point ([TownPillArt.townRoom]). */
+    private fun townRoom(width: Float) = PillRoom(width, TownPicker.PILL_BOX_H - TownPicker.POINT_FROM_BOTTOM - EDGE, TownPicker.POINT_FROM_BOTTOM + EDGE)
+
+    private const val EDGE = 3f
     private val LN2 = ln(2.0)
 
     /** Where a place is on the world of zoom 0, dp (MapLibre's tiles are of 512 dp). */
@@ -216,8 +220,10 @@ internal class TownPool {
     /**
      * The zoom each of [list] comes in at, as if the map came closer from the whole world: from the one it is named from, once its
      * pill ([widthOf], dp) has room beside those already there, the most important first. In the order they come in, the places last.
+     * The pills of the beaches of the [sea] ([SpotLayout]) come before the towns, but for the cities and the followed places: neither a
+     * town nor a beach of the weather comes in before one of them takes its room.
      */
-    fun rank(list: List<Known>, widthOf: (TownInView) -> Float): List<Ranked> {
+    fun rank(list: List<Known>, sea: List<SpotPill> = emptyList(), widthOf: (TownInView) -> Float): List<Ranked> {
       val all = list.map { k -> Ranked(k).apply { width = widthOf(k.town) + TownPicker.PILL_EDGE } }.sortedWith(IMPORTANCE)
       val nth = all.withIndex().associateTo(java.util.IdentityHashMap()) { (i, t) -> t to i }
       val grids = arrayOfNulls<HashMap<Long, ArrayList<Ranked>>>(TILL + 1)
@@ -252,7 +258,9 @@ internal class TownPool {
       for (i in steps.indices) {
         val zoom = i.toDouble() / STEP
         for (t in steps[i].sortedBy { nth.getValue(it) }) {
-          val until = near(t, floor(zoom).toInt()).maxOfOrNull { apart(t, it) } ?: zoom
+          val first = t.town.city || t.town.kept != null
+          val beside = if (first || sea.isEmpty()) zoom else SpotLayout.freeFrom(sea, t.town, townRoom(t.width), zoom)
+          val until = max(near(t, floor(zoom).toInt()).maxOfOrNull { apart(t, it) } ?: zoom, beside)
           // Two followed places side by side: the second is there at the closest zoom at the latest, over the first if it must.
           val last = if (t.town.kept != null) steps.lastIndex else steps.size
           if (until > zoom && i < last) wait(t, if (until < TILL) max(i + 1, ceil(until * STEP).toInt()) else last) else enter(t, zoom)
@@ -274,7 +282,13 @@ internal class TownPool {
             if (to > from) no += from to to
           }
         }
-        // The zooms at which it has its room; one that would leave again at once does not come in.
+        // A beach comes in to stay: it has one look and one place, whatever the zoom, and the map only adds others as it comes closer.
+        if (p.town.kind == TownKind.Beach) {
+          val zoom = max(no.maxOfOrNull { it.second } ?: 0.0, SpotLayout.freeFrom(sea, p.town, townRoom(p.width), p.known.from))
+          if (zoom <= TILL) enter(p, zoom)
+          continue
+        }
+        // The zooms at which a ski area has its room; one that would leave again at once does not come in.
         val room = ArrayList<Pair<Double, Double>>()
         var zoom = p.known.from
         for ((from, to) in no.sortedBy { it.first }) {

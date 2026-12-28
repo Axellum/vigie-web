@@ -8,7 +8,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -36,6 +38,24 @@ class SeaMapTest {
     assertEquals(1, kerou.rank)
     assertEquals("1,4 m · 11 s", kerou.text)
     assertEquals("1,6 m · 10 s", pins.getValue("plouharnel-la-grande-plage").text)
+    // Where the swell comes from, for the surf alone, and the third the tide is in, for all.
+    pins.values.forEach { assertTrue(it.swellFrom != null && it.swellFrom % 15 == 0) }
+    SeaMap.pins(overview, surf, MapActivity.Kite).forEach { assertNull(it.swellFrom) }
+    assertEquals(listOf("high", "low"), listOf(trestel, kerou).map { it.stage })
+  }
+
+  @Test
+  fun `beaches that look the same share the picture of their pill, and each says what its layers read`() {
+    val pin = SeaMap.pins(overview, surf, MapActivity.Surf).first()
+    val key = SeaMap.spotKey(pin, "Capbreton", "4 plages", star = false)
+    assertEquals(key, SeaMap.spotKey(pin.copy(id = "other", lat = 1.0), "Capbreton", "4 plages", star = false))
+    assertNotEquals(key, SeaMap.spotKey(pin, "Capbreton", null, star = false))
+    assertNotEquals(key, SeaMap.spotKey(pin, "Capbreton", "4 plages", star = true))
+    assertNotEquals(key, SeaMap.spotKey(pin.copy(verdict = "poor"), "Capbreton", "4 plages", star = false))
+    val f = Json.parseToJsonElement(SeaMap.spotFeatures(listOf(SeaMap.SpotFeature("place:a", 43.6, -1.4, key, counted = true, own = false)))).jsonObject.getValue("features").jsonArray.single().jsonObject
+    assertEquals(listOf(-1.4, 43.6), f.getValue("geometry").jsonObject.getValue("coordinates").jsonArray.map { it.jsonPrimitive.content.toDouble() })
+    val properties = f.getValue("properties").jsonObject.mapValues { it.value.jsonPrimitive.content }
+    assertEquals("place:a" to key, properties["id"] to properties["image"])
   }
 
   @Test
