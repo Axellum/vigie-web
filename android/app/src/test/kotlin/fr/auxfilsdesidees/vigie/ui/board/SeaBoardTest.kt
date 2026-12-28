@@ -58,6 +58,10 @@ class SeaBoardTest {
     val h = SeaBoard.head(beach, "Plage des Corsaires", now, offset)
     assertEquals("La mer descend · basse mer 13${nb}h${nb}03 · coef. 85 (estimé)", h.line)
     assertEquals("16°", h.water)
+    // A minute after the low water, in the same hour: the sea rises, and the next water is a high one.
+    val low = beach.extremes.first { it.timeUtc > now }
+    val turned = SeaBoard.head(beach, "Plage des Corsaires", low.timeUtc + 60, offset).line!!
+    assertTrue(turned, turned.startsWith("La mer monte · pleine mer "))
   }
 
   @Test

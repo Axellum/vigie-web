@@ -69,7 +69,9 @@ internal object SeaBoard {
   fun head(b: Beach, name: String, now: Long, offsetS: Int): Head {
     val h0 = hourAt(b, now)
     val next = b.extremes.firstOrNull { it.timeUtc > now }
-    val trend = h0?.tideTrend?.takeIf { it == "rising" || it == "falling" } ?: next?.let { if (it.high) "rising" else "falling" }
+    // The next turn is known to the minute, the way of an hour only for its beginning: at 13:46 after a low water at 13:37 the sea
+    // rises, though it fell at 13:00.
+    val trend = next?.let { if (it.high) "rising" else "falling" } ?: h0?.tideTrend?.takeIf { it == "rising" || it == "falling" }
     val parts = mutableListOf<String>()
     if (trend != null) parts += if (trend == "rising") Lang.pick("La mer monte", "Rising tide") else Lang.pick("La mer descend", "Falling tide")
     if (next != null) parts += "${if (next.high) Lang.pick("pleine mer", "high tide") else Lang.pick("basse mer", "low tide")} ${HomeBoard.hm(next.timeUtc, offsetS)}"
