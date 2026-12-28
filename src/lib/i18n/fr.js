@@ -2116,6 +2116,7 @@ export default {
 	'go.unread.warnings': 'Vigilances non lues',
 	'go.unread.rain': 'Pluie non lue',
 	'go.unread.gusts': 'Vent non lu',
+	'go.unread.hail': 'Grêle non lue',
 	'go.why.rain': 'Trop de pluie',
 	'go.why.storm': 'Orages prévus',
 	'go.why.hail': 'Grêle prévue',

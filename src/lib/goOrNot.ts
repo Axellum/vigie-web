@@ -1,7 +1,7 @@
 // "Shall I go or not?": one short answer for the beach of a place and for a trip, from the hours already read for the page. Pure.
 //
 // The order never changes: an official warning (orange or red) first, then what could not be read, then the rain, the storms and the
-// gusts. An answer is never a promise: at most "rather yes", never beside such a warning, and nothing is said of the bathing.
+// gusts; on a trip, hail or violent gusts already known come before what could not be read. An answer is never a promise: at most "rather yes", never beside such a warning, and nothing is said of the bathing.
 //
 // The hour taken off beside a rain (`EDGE_H`) and the strict rule of the wait (`WAIT_*`) come from a replay of past days, on the rain
 // alone. The gusts and the warnings were replayed after, their thresholds unchanged; the storms could not be judged (no measurement).
@@ -30,7 +30,7 @@ const WAIT_LEFT = 0.05;
 const WAIT_BESIDE = 0.5;
 const WAIT_MIN = 10;
 
-export type GoUnknown = 'warnings' | 'rain' | 'gusts';
+export type GoUnknown = 'warnings' | 'rain' | 'gusts' | 'hail';
 export type GoAnswer =
 	| { kind: 'warning'; warning: WarningSummary }
 	| { kind: 'unknown'; what: GoUnknown }
@@ -154,11 +154,14 @@ export function tripAnswer(
 	const leave = now.departureUtc;
 	const warning = strongWarning(warnings, leave, leave + durationS);
 	if (warning) return { kind: 'warning', warning };
-	if (!warningsRead) return { kind: 'unknown', what: 'warnings' };
-	if (now.incomplete || now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
-	if (now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
+	// A danger known on a part of the trip is not hidden by what could not be read elsewhere.
 	if (now.hasHail) return { kind: 'no', why: 'hail' };
-	if (now.peakGustKmh >= PROFILE_GUST_THRESHOLDS[profile].high) return { kind: 'no', why: 'gusts' };
+	if ((now.peakGustKmh ?? 0) >= PROFILE_GUST_THRESHOLDS[profile].high) return { kind: 'no', why: 'gusts' };
+	if (!warningsRead) return { kind: 'unknown', what: 'warnings' };
+	if (now.peakRainMmH === null) return { kind: 'unknown', what: 'rain' };
+	if (now.peakGustKmh === null) return { kind: 'unknown', what: 'gusts' };
+	if (now.hailUnread) return { kind: 'unknown', what: 'hail' };
+	if (now.incomplete) return { kind: 'unknown', what: 'rain' };
 	if (now.peakRainMmH < ROAD_DRY_BELOW) return { kind: 'dry' };
 	// Only the steps of 5 minutes can tell a departure from the next one.
 	if (now.peakRainMmH >= WAIT_FROM && result.rainResolution === '5m') {

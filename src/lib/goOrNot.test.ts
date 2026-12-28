@@ -150,6 +150,7 @@ describe('tripAnswer', () => {
 			peakRainMmH: r,
 			peakGustKmh: 20,
 			hasHail: false,
+			hailUnread: false,
 			maxWarningLevel: null,
 			risk: 'calm' as const,
 			...more
@@ -175,5 +176,18 @@ describe('tripAnswer', () => {
 		expect(say(result([0, 0, 0, 0, 0, 0, 0]), [warning('ORANGE')], false).kind).toBe('warning');
 		expect(say(result([0, 0], { hasHail: true }))).toEqual({ kind: 'no', why: 'hail' });
 		expect(say(result([0, 0], { peakGustKmh: 130 }))).toEqual({ kind: 'no', why: 'gusts' });
+	});
+	it('names what could not be read, and never hides a known danger behind it', () => {
+		const unread = { hailUnread: true, incomplete: true };
+		expect(say(result([0, 0], unread))).toEqual({ kind: 'unknown', what: 'hail' });
+		expect(say(result([0, 0], { peakGustKmh: null, incomplete: true }))).toEqual({
+			kind: 'unknown',
+			what: 'gusts'
+		});
+		expect(say(result([0, 0], { ...unread, hasHail: true }))).toEqual({ kind: 'no', why: 'hail' });
+		expect(say(result([null, 0], { ...unread, peakGustKmh: 130 }), [], false)).toEqual({
+			kind: 'no',
+			why: 'gusts'
+		});
 	});
 });

@@ -14,6 +14,8 @@ const at = (h: number) => DAY + (h - 2) * 3600;
 type Hour = Record<string, unknown>;
 /** The weather of the trip: its rain by the minute from now, its gusts, its warnings. */
 interface Trip {
+	/** What the hail of the trip answers: not read, or no model there. */
+	hail?: 'unknown' | 'outside';
 	rain?: (m: number) => number;
 	gust?: number | null;
 	read?: boolean;
@@ -222,7 +224,19 @@ async function open(page: Page, say: Say = {}) {
 									rate5mMmH: rates
 								}
 							},
-							gustHailSoon: {}
+							gustHailSoon: trip.hail
+								? {
+										a: {
+											status: trip.hail,
+											source: null,
+											runUtc: null,
+											stepEndUtc: [],
+											gustKmh: [],
+											hailKgM2: [],
+											rainMm: []
+										}
+									}
+								: {}
 						},
 						attributions: [],
 						disclaimer: '',
@@ -329,7 +343,19 @@ const TRIPS: { name: string; trip: Trip; kind: string; words: RegExp[] }[] = [
 	},
 	{ name: 'rain all along', trip: { rain: () => 3 }, kind: 'wet', words: [/Pluie sur la route/] },
 	{ name: 'very strong gusts', trip: { gust: 95 }, kind: 'no', words: [/Plutôt non/, /Fortes rafales/] },
-	{ name: 'gusts that were not read', trip: { gust: null }, kind: 'unknown', words: [/On ne sait pas/] },
+	{
+		name: 'gusts that were not read',
+		trip: { gust: null },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Vent non lu/]
+	},
+	{
+		name: 'hail that was not read',
+		trip: { hail: 'unknown' },
+		kind: 'unknown',
+		words: [/On ne sait pas/, /Grêle non lue/]
+	},
+	{ name: 'no hail model there', trip: { hail: 'outside' }, kind: 'dry', words: [/Plutôt oui/] },
 	{
 		name: 'warnings that were not read',
 		trip: { read: false },
