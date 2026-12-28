@@ -52,8 +52,7 @@ vides.
   autre prévision que celle de Météo-France), les widgets moyen et grand montrent la frise, plus grande, plutôt qu'une carte
   aux tuiles moins nombreuses ; le grand ajoute les jours, à partir d'aujourd'hui, sous la phrase de la pluie.
 - **Un spot de surf** (un `spot` sans lieu) : les verdicts de ses quatre activités pour les douze prochaines heures, issus
-  du même modèle que les écrans de télévision (`/tv`), sa houle et sa prochaine marée. « Règles de Vigie, pas pour la
-  sécurité » est écrit dessous. Avec un lieu, le spot n'est plus dessiné ; l'appli le reçoit quand même dans le résumé. Un
+  du même modèle que les écrans de télévision (`/tv`), sa houle et sa prochaine marée. « Règles de Vigie » est écrit dessous. Avec un lieu, le spot n'est plus dessiné ; l'appli le reçoit quand même dans le résumé. Un
   hôte qui donne au spot moins de hauteur que ce que dit sa taille voit des parties entières masquées, jamais une coupée
   au milieu.
 - **Hors de France**, la page montre moins, jamais une supposition : quatre pas de 15 minutes pour la pluie de l'heure,

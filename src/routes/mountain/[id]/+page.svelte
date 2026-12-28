@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import AvalanchePanel from '#lib/components/AvalanchePanel.svelte';
 	import Credits from '#lib/components/Credits.svelte';
+	import MountainScene from '#lib/components/MountainScene.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import {
 		avalancheLevelLabel,
@@ -33,7 +34,9 @@
 		section
 	} from '#lib/mountain.js';
 	import { snapToGrid } from '#lib/near.js';
+	import { pistesHref } from '#lib/skiPistesLink.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { sceneOf } from '#lib/scene/scenes.js';
 	import {
 		boardPalette,
 		measuredNow,
@@ -126,6 +129,9 @@
 			: ''
 	);
 
+	/** The drawing of the mountain, for the few areas that have one. */
+	const scene = $derived(area ? sceneOf(area.id) : undefined);
+
 	// --- the cross-section
 	const split = $derived(dangerSplit(bulletin));
 	const sec = $derived(area ? section(area, split) : null);
@@ -138,6 +144,18 @@
 	const yPct = (alt: number) => (sec ? (1 - heightOf(sec, alt)) * 100 : 0);
 	const footX = X0 + 3,
 		topX = X1 - 11;
+	/**
+	 * Where the words of the danger go when its line passes by the label of the foot or of the top, whose room it would take (the
+	 * lowest or highest third of the drawing): on the other side of the foot's label, or short of the top's.
+	 */
+	const bandSide = $derived.by(() => {
+		if (!sec || sec.split == null) return '';
+		const at = heightOf(sec, sec.split);
+		if (Math.abs(at - heightOf(sec, sec.foot)) < 0.32) return 'by-foot';
+		// Just under the top, or over it, the words stay above its label.
+		const under = heightOf(sec, sec.top) - at;
+		return under > 0.06 && under < 0.32 ? 'by-top' : '';
+	});
 	/** The slope of the area: a line from the foot to the top, then down a little beyond the top. */
 	const slope = $derived(
 		sec
@@ -251,8 +269,38 @@
 		<header class="head">
 			<h1>{area.name}</h1>
 			{#if facts}<p class="muted">{facts}</p>{/if}
+			{#if data.hasPistes}
+				<a class="runs" href={pistesHref(area.id)} data-testid="mountain-pistes">
+					<svg viewBox="0 0 20 20" aria-hidden="true"
+						><path d="M2.5 16.5L10 3.5l7.5 13zM10 3.5c-2 4 3 5 1 8s-2 3-2 5" /></svg
+					>
+					{tr('ski.pistes.open')}
+				</a>
+			{/if}
 			<p class="note">{tr('ski.disclaimer')}</p>
 		</header>
+
+		{#if scene}
+			{#key scene.file}
+				<MountainScene
+					{lang}
+					{scene}
+					{area}
+					below={data.snowBelow}
+					model={data.summary?.modelDate
+						? tr(data.modelStopped ? 'mountain.modelStopped' : 'mountain.model', {
+								date: dateOf(data.summary.modelDate)
+							})
+						: null}
+					{w}
+					waiting={weather.status === 'loading' || weather.id !== area.id}
+					{now}
+					{f}
+					{P}
+					where={readAt == null ? tr('mountain.scene.valley') : tr('mountain.scene.at', { alt: m(readAt) })}
+				/>
+			{/key}
+		{/if}
 
 		<div class="board">
 			<section class="card section" aria-labelledby="m-section">
@@ -316,10 +364,13 @@
 							{#if area.footDepthCm != null}<span>{tr('mountain.snow', { cm: area.footDepthCm })}</span>{/if}
 						</p>
 						{#if split && sec.split != null}
-							<p class="band-lab above sev-{avalancheTone(split.above)}" style:top="{yPct(sec.split)}%">
+							<p
+								class="band-lab above {bandSide} sev-{avalancheTone(split.above)}"
+								style:top="{yPct(sec.split)}%"
+							>
 								{tr('mountain.above', { m: m(split.m), level: avalancheLevelLabel(lang, split.above) })}
 							</p>
-							<p class="band-lab below" style:top="{yPct(sec.split)}%">
+							<p class="band-lab below {bandSide}" style:top="{yPct(sec.split)}%">
 								{tr('mountain.below', { m: m(split.m), level: avalancheLevelLabel(lang, split.below) })}
 							</p>
 						{/if}
@@ -433,6 +484,8 @@
 					<ol class="days">
 						{#each days as d (d.date)}
 							{@const bar = rainBarWidth(days, d.mm)}
+							<!-- No amount, yet a high chance: the chance speaks, never "dry". A day of snow says its snow. -->
+							{@const likely = d.mm != null && rainSaid(d) == null && !(d.snowCm != null && d.snowCm > 0)}
 							<li class:today={d.today}>
 								<b
 									>{d.name}{#if d.storm}<span
@@ -457,8 +510,9 @@
 												rainMm: d.mm,
 												rainPeakMmH: d.rainPeakMmH
 											})}>{f.unit(d.mm, 'mm', 1)}</span
-										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span
-										>{/if}{#if rainSaid(d) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
+										>{:else if rainSaid(d) === 'dry'}<span>{tr('day.dry')}</span>{:else if likely}<span
+											>{tr('day.wetChance', { v: percent(lang, d.rainProbabilityPct) })}</span
+										>{/if}{#if (rainSaid(d) || likely) && d.windMaxKmh != null}{' · '}{/if}{#if d.windMaxKmh != null}<span
 											style:color={stripTone(theme, 'wind', d.windMaxKmh)}
 											>{tr('mountain.wind', { v: f.wind(d.windMaxKmh) })}</span
 										>{/if}</span
@@ -583,6 +637,31 @@
 	}
 	.head p {
 		margin: 0 0 6px;
+	}
+	.runs {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin: 4px 0 12px;
+		padding: 10px 16px 10px 13px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--surface);
+		font: 600 15px/1 var(--font-body);
+		text-decoration: none;
+	}
+	.runs:hover,
+	.runs:focus-visible {
+		filter: brightness(1.08);
+	}
+	.runs svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.note {
 		background: color-mix(in srgb, var(--figure) 10%, var(--surface));
@@ -724,6 +803,19 @@
 		font-size: 12px;
 		font-weight: 600;
 		white-space: nowrap;
+	}
+	/* Clear of the label of the foot (its pin at 12 %, 10 px, then 125 px at most) or of the top (which ends at 86 %): on two lines
+	   where one does not fit. */
+	.band-lab.by-foot {
+		left: auto;
+		right: 4%;
+		max-width: calc(84% - 145px);
+		white-space: normal;
+		text-align: right;
+	}
+	.band-lab.by-top {
+		max-width: calc(76% - 113px);
+		white-space: normal;
 	}
 	.band-lab.above {
 		transform: translateY(calc(-100% - 4px));

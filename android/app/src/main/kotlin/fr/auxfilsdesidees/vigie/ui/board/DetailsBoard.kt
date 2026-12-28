@@ -13,6 +13,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -71,16 +72,23 @@ object DetailsBoard {
   data class Chips(val title: String, val chips: List<Chip>)
 
   /**
-   * The rain until [until], said in a few periods: « Sec → 14 h 50 », « Pluie → 16 h 15 », « Accalmie → 17 h 30 »… A dry gap
+   * The rain until [until], said in a few periods: « Sec → 14 h 50 », « Pluie → 16 h 15 », « Accalmie → 17 h 30 »…, and « Pluie possible → 10 h » where
+   * the forecast has no amount and yet rain is likely ([HomeBoard.likelyRain]). A dry gap
    * of 30 minutes or less between two rains is part of the rain, a rain whose known rates all stay under 1 mm/h is light, a
    * dry period between two rains under 3 hours is a lull. Eight at most; null when nothing is known.
    */
   fun chips(p: PointNow, now: Long, until: Long = nextNoon(p, now)): Chips? {
-    val runs = runsOf(p, now, until).ifEmpty { return null }
+    val runs = runsOf(p, now, until).flatMap { if (it.wet) listOf(it) else likelyWithin(p, now, it) }.ifEmpty { return null }
     val chips =
       runs.take(8).mapIndexed { k, r ->
-        val what = if (r.wet) r.word() else if (k > 0 && k < runs.size - 1 && r.to - r.from < 3 * 3600) Lang.pick("Accalmie", "Lull") else Lang.pick("Sec", "Dry")
-        Chip(r.wet, what, HomeBoard.hm(r.to, p.utcOffsetS))
+        val what =
+          when {
+            r.wet -> r.word()
+            r.likely -> Lang.pick("Pluie possible", "Rain possible")
+            k > 0 && k < runs.size - 1 && runs[k - 1].wet && runs[k + 1].wet && r.to - r.from < 3 * 3600 -> Lang.pick("Accalmie", "Lull")
+            else -> Lang.pick("Sec", "Dry")
+          }
+        Chip(r.wet || r.likely, what, HomeBoard.hm(r.to, p.utcOffsetS))
       }
     val day = HomeBoard.dayWord(until, now, p.utcOffsetS, false)
     val title =
@@ -89,8 +97,8 @@ object DetailsBoard {
     return Chips(title, chips)
   }
 
-  /** A period of the rain to come, wet or dry; a wet one with the [kind] and the known rates ([rs]) of its slots. */
-  private class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>) {
+  /** A period of the rain to come, wet or dry; a wet one with the [kind] and the known rates ([rs]) of its slots, a dry one where rain is [likely] or not. */
+  private class Run(val wet: Boolean, val from: Long, var to: Long, var kind: String?, val rs: MutableList<Double>, val likely: Boolean = false) {
     /** « Pluie », « Bruine faible »: its kind, and whether every known rate of it is light. */
     fun word(): String {
       val word = kindWord(kind ?: "rain")
@@ -125,22 +133,96 @@ object DetailsBoard {
     return runs
   }
 
+  /** The dry period [r] cut where rain is likely all the same ([HomeBoard.likelyRain]). */
+  private fun likelyWithin(p: PointNow, now: Long, r: Run): List<Run> {
+    val out = ArrayList<Run>()
+    fun add(from: Long, to: Long, likely: Boolean) {
+      if (to > from) out += Run(false, from, to, null, mutableListOf(), likely)
+    }
+    var at = r.from
+    while (true) {
+      val l = HomeBoard.likelyRain(p, now, at, r.to) ?: break
+      add(at, l.from, false)
+      add(l.from, l.to, true)
+      at = l.to
+    }
+    add(at, r.to, false)
+    return out
+  }
+
   /**
-   * The next 12 hours in one sentence, from the periods of [chips] (the radar, AROME-PI, then the hours): « Sec ces 12 prochaines
-   * heures. », « Pluie faible jusqu'à 16 h 15. », « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». Null when the rain is not known
-   * from now on; where it is known for less than 12 hours, it says until when.
+   * The next 12 hours in one sentence, counted from now: « Sec ces 12 prochaines heures. », « Pluie faible jusqu'à 16 h 15. »,
+   * « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
+   * rain announced within the hour is said in the words of the rain tile (« Pluie dans environ 20 min »), so that the two cannot
+   * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours: nothing is said dry without
+   * data. The dry spell ends where rain is likely all the same (« Sec jusqu'à 9 h, puis pluie possible (77 %) ») and a rain that has an
+   * amount is said after it. The site and the card say the same from the same cases (`e2e/fixtures/rain-sentence.json`).
    */
   fun sentence(p: PointNow, now: Long): String? {
     val until = now + 12 * 3600
-    // The first step of AROME-PI may start within the quarter of an hour: it says the rain from now.
-    val run = runsOf(p, now, until).firstOrNull()?.takeIf { it.from <= now + 900 } ?: return null
-    val what = if (run.wet) run.word() else Lang.pick("Sec", "Dry")
+    // The radar may give its first step of 5 minutes from the next one; a quarter hour or an hour to come says nothing of now, but for
+    // the minute the clock of the screen can be behind the answer.
+    val late = if (HomeBoard.nowcastFirst(p, now) != null) 300 else 60
+    val runs = runsOf(p, now, until)
+    val run = runs.firstOrNull()?.takeIf { it.from <= now + late } ?: return null
+    val soon = HomeBoard.rainSaid(p, now)?.takeIf { !HomeBoard.nowcastStale(p, now) }?.let { HomeBoard.rainTile(p, now)?.head }
     // The first hour with no rain given ends what is known: nothing is said past it.
     val known = HomeBoard.rainSlots(p, now).fold(run.from.coerceAtLeast(now)) { end, s -> if (s.from <= end) maxOf(end, s.to) else end }
     val to = minOf(run.to, known)
     val end = HomeBoard.hm(to, p.utcOffsetS)
-    val rain = if (to >= until) Lang.pick("$what ces 12 prochaines heures", "$what for the next 12 hours") else Lang.pick("$what jusqu'à $end", "$what until $end")
-    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).take(12), p.utcOffsetS)}."
+    // What the slot after [to] says ends the period; the end of the data does not.
+    val ends = HomeBoard.rainSlots(p, now).any { it.from == to && it.wet != run.wet }
+    val sky = skyOverDry(p, now)
+    val likely = if (run.wet) null else HomeBoard.likelyRain(p, now, now, to)
+    val rainAfter = runs.getOrNull(1)?.takeIf { it.wet && it.from == to }
+    val rain =
+      when {
+        soon != null -> soon
+        run.wet ->
+          run.word().let {
+            if (to >= until) Lang.pick("$it ces 12 prochaines heures", "$it for the next 12 hours")
+            else if (ends) Lang.pick("$it jusqu'à $end", "$it until $end")
+            else it
+          }
+        sky != null -> Words.weather(sky)
+        to < until && !ends -> return null
+        likely != null -> likelyWords(p, now, until, likely, rainAfter)
+        to >= until -> Lang.pick("Sec ces 12 prochaines heures", "Dry for the next 12 hours")
+        else -> Lang.pick("Sec jusqu'à $end", "Dry until $end")
+      }
+    return "$rain${Words.strongGusts(HomeBoard.currentHours(p, now).filter { it.timeUtc < until }, p.utcOffsetS)}."
+  }
+
+  /** « Sec jusqu'à 17 h, puis pluie possible (55 %), pluie vers 18 h »: a dry spell with its [likely] hours and the rain [next] after it. */
+  private fun likelyWords(p: PointNow, now: Long, until: Long, likely: HomeBoard.Likely, next: Run?): String {
+    fun hm(ts: Long) = HomeBoard.hm(ts, p.utcOffsetS)
+    val most = "${likely.pct.roundToInt()}$NBSP%"
+    val pct = if (likely.to - likely.from > 3600) Lang.pick("$most au plus", "up to $most") else most
+    val head =
+      when {
+        likely.from > now -> Lang.pick("Sec jusqu'à ${hm(likely.from)}, puis pluie possible ($pct)", "Dry until ${hm(likely.from)}, then rain possible ($pct)")
+        likely.to == next?.from -> Lang.pick("Pluie possible ($pct)", "Rain possible ($pct)")
+        likely.to >= until -> Lang.pick("Pluie possible ($pct) ces 12 prochaines heures", "Rain possible ($pct) for the next 12 hours")
+        else -> Lang.pick("Pluie possible ($pct) jusqu'à ${hm(likely.to)}", "Rain possible ($pct) until ${hm(likely.to)}")
+      }
+    return head + next?.let { ", ${it.word().lowercase(Locale.FRENCH)} ${Lang.pick("vers", "around")} ${hm(it.from)}" }.orEmpty()
+  }
+
+  /**
+   * The weather code to say rather than « sec »: that of now where it is drizzle, rain or snow and the hour has none of it (its amount
+   * is written 0, or not given and no radar says dry), or where the radar, dry, can miss it (drizzle, snow). A rain of the hour the
+   * radar does not see stays unsaid; without a radar, the weather read now is said over a forecast dry. A copy read before the hour
+   * under way is read by that hour, never by the weather of its time.
+   */
+  private fun skyOverDry(p: PointNow, now: Long): Int? {
+    val hour = HomeBoard.currentHours(p, now).firstOrNull()?.takeIf { it.timeUtc <= now }
+    val old = HomeBoard.nowcastStale(p, now) || (hour != null && p.serverUtc < hour.timeUtc)
+    val code = (if (old) hour?.weatherCode else p.weatherCode) ?: return null
+    if (code < 51) return null
+    val mm = hour?.rainMm
+    val radar = HomeBoard.nowcastFirst(p, now) != null
+    val none = if (mm != null && mm < 0.1) true else !radar && (mm == null || !old)
+    return code.takeIf { none || it <= 57 || HomeBoard.wmoPrecip(it) == "snow" }
   }
 
   // ----------------------------------------------------------------------------------------------- within the hour

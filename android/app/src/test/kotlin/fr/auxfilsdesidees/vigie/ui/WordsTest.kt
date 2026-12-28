@@ -185,6 +185,39 @@ class WordsTest {
     assertEquals("Sec toute la journée, de 7° à 12°, rafales à 62${nb}km/h vers 21${nb}h.", Words.wholeDay(day(gust = 21 to 62.0), off))
   }
 
+  // The day of the forecast can have other temperatures than its hours: those of the hours are said.
+  private fun daily(chance: Double?, mm: Double = 0.0, code: Int? = 3, snowCm: Double? = null) = Day("2026-11-23", code, 1.0, 20.0, mm, chance, snowfallCm = snowCm)
+
+  @Test
+  fun `a day with rain or snow that wets no hour says it, never dry`() {
+    assertEquals("${Words.weather(51)}, 1${nb}mm, de 7° à 12°.", Words.wholeDay(day(), off, daily(30.0, mm = 1.0, code = 51)))
+    assertEquals("${Words.weather(71)}, de 7° à 12°, rafales à 62${nb}km/h vers 21${nb}h.", Words.wholeDay(day(gust = 21 to 62.0), off, daily(30.0, mm = 1.0, code = 71)))
+    assertEquals("Neige, de 7° à 12°.", Words.wholeDay(day(), off, daily(30.0, mm = 0.3, snowCm = 2.0)))
+    assertEquals("${Words.weather(66)}, de 7° à 12°.", Words.wholeDay(day(), off, daily(30.0, mm = 0.3, code = 66, snowCm = 0.1)))
+    assertNull(Words.wholeDay(day(), off, daily(30.0, mm = 1.0, code = null)))
+    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(98.0, mm = 0.4, code = 61)))
+  }
+
+  @Test
+  fun `a day without an amount but likelier wet than dry says its chance, never dry`() {
+    assertEquals("Chance de pluie 98${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(98.0)))
+    assertEquals("Chance de pluie 50${nb}%, de 7° à 12°.", Words.wholeDay(day(), off, daily(50.0)))
+    assertEquals("Sec toute la journée, de 7° à 12°.", Words.wholeDay(day(), off, daily(49.0)))
+    assertEquals("Pluie de 14${nb}h à 18${nb}h, 4${nb}mm, de 7° à 12°.", Words.wholeDay(day((14..17).associateWith { 1.0 }), off, daily(98.0)))
+  }
+
+  @Test
+  fun `a day drawn with snow, what freezes or a storm is not said dry, however little falls`() {
+    fun said(code: Int, chance: Double = 30.0) = Words.wholeDay(day(), off, fr.auxfilsdesidees.vigie.data.Day("2026-11-23", code, 7.0, 12.0, 0.2, rainProbabilityPct = chance))
+    for (code in listOf(71, 85, 66, 95)) assertEquals("${Words.weather(code)}, de 7° à 12°.", said(code))
+    // Nor is its frise, under the sentence.
+    fun frise(code: Int) = DayRain.dry(emptyList(), fr.auxfilsdesidees.vigie.data.Day("2026-11-23", code, 7.0, 12.0, 0.2, rainProbabilityPct = 30.0), seen = false)
+    assertEquals(listOf(false, false, false, false, true), listOf(71, 85, 66, 95, 51).map(::frise))
+    // A drizzle is no longer drawn on a dry day.
+    assertEquals("Sec toute la journée, de 7° à 12°.", said(51))
+    assertEquals("Chance de pluie 60${nb}%, de 7° à 12°.", said(71, 60.0))
+  }
+
   @Test
   fun `the strongest gust is said only when every hour has its own`() {
     val h = day(gust = 2 to 62.0).mapIndexed { i, x -> if (i > 14) x.copy(gustKmh = null) else x }

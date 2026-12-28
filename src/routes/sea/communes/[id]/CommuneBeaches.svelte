@@ -334,7 +334,6 @@
 	</div>
 
 	<footer>
-		<p class="note">{t('safety')}</p>
 		<p class="small">{t('qualityNote')}</p>
 		<p class="small"><a href="/sea/places">{t('places')}</a></p>
 		<Credits

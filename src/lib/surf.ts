@@ -489,8 +489,6 @@ const TEXT = {
 		page: 'Surf',
 		pageIntro:
 			'La houle, le vent et la marée heure par heure sur les spots de la côte basque, de l’Atlantique et de la Manche, et une note à nous, expliquée critère par critère.',
-		safety:
-			'Pas pour la sécurité ni pour la navigation : regarder la mer sur place, les drapeaux et les sauveteurs avant d’y aller.',
 		'count.best': '{shown} spots sur {total}, du mieux noté au moins bien noté à cette heure',
 		'countAll.best': '{total} spots, du mieux noté au moins bien noté à cette heure',
 		spotsNote:
@@ -581,16 +579,14 @@ const TEXT = {
 		loupePartlyHours:
 			'Où la courbe du modèle s’arrête, la marée vient des heures de la prévision : pleines et basses mers non calculées sur cette partie.',
 		tideNote:
-			'Marée d’un modèle mondial au large, coefficients estimés par Vigie à Brest (pas ceux du SHOM) : pas pour la navigation ; dans une baie, un port ou un estuaire elle peut avoir une heure d’écart ou plus.',
-		noTide: 'Pas de marée pour ce jour.',
+			'Marée d’un modèle mondial au large, coefficients estimés par Vigie à Brest (pas ceux du SHOM) ; dans une baie, un port ou un estuaire elle peut avoir une heure d’écart ou plus.',
+		noTide: 'Pas de marée calculée pour ce jour.',
 		everyThree: 'Toutes les 3 heures'
 	},
 	en: {
 		page: 'Surf',
 		pageIntro:
 			'The swell, the wind and the tide hour by hour at spots on the Atlantic, Basque coast and the Channel, and a rating of ours, explained criterion by criterion.',
-		safety:
-			'Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards before going in.',
 		'count.best': '{shown} spots of {total}, the best rated now first',
 		'countAll.best': '{total} spots, the best rated now first',
 		spotsNote:
@@ -680,8 +676,8 @@ const TEXT = {
 		loupePartlyHours:
 			'Where the curve of the model stops, the tide comes from the hours of the forecast: no high or low water worked out on that part.',
 		tideNote:
-			'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones): not for navigation; in a bay, a harbour or an estuary it can be an hour or more off.',
-		noTide: 'No tide for this day.',
+			'Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones); in a bay, a harbour or an estuary it can be an hour or more off.',
+		noTide: 'No tide computed for this day.',
 		everyThree: 'Every 3 hours'
 	}
 } as const;

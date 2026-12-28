@@ -32,8 +32,14 @@
 <svelte:window onpointerdown={close} onkeydown={close} />
 
 {#snippet link(to: Lang, className: string)}
-	<a class={className} href={langHref(url, to)} rel="nofollow" hreflang={to} lang={to} data-sveltekit-reload
-		>{LANG_NAMES[to]}</a
+	<a
+		class={className}
+		href={langHref(url, to)}
+		rel="nofollow"
+		hreflang={to}
+		lang={to}
+		aria-current={to === lang ? 'true' : undefined}
+		data-sveltekit-reload>{LANG_NAMES[to]}</a
 	>
 {/snippet}
 
@@ -41,11 +47,19 @@
 	{@render link(others[0], look)}
 {:else}
 	<details class="langs" bind:this={menu}>
-		<summary class={look} aria-label={`${tr('shell.language')} (${LANG_NAMES[lang]})`}
-			>{LANG_NAMES[lang]}</summary
-		>
+		<summary class={look} aria-label={`${tr('shell.language')} (${LANG_NAMES[lang]})`}>
+			<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+				<path
+					d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3.5 9h17M3.5 15h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.6"
+				/>
+			</svg>
+			<span class="name">{LANG_NAMES[lang]}</span><span class="code" aria-hidden="true">{lang}</span>
+		</summary>
 		<ul>
-			{#each others as to (to)}
+			{#each langs as to (to)}
 				<li>{@render link(to, 'item')}</li>
 			{/each}
 		</ul>
@@ -76,6 +90,10 @@
 		position: relative;
 	}
 	.langs summary {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		min-height: 38px;
 		cursor: pointer;
 		list-style: none;
 		white-space: nowrap;
@@ -106,9 +124,29 @@
 		background: var(--surface);
 		box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
 	}
+	.code {
+		display: none;
+		text-transform: uppercase;
+		font-weight: 600;
+	}
+	/* The header of a phone has no room for a whole name. */
+	@media (max-width: 640px) {
+		.lang .name {
+			display: none;
+		}
+		.lang .code {
+			display: inline;
+		}
+	}
+	.item[aria-current] {
+		border-radius: 6px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-weight: 600;
+	}
 	.item {
 		display: block;
-		padding: 8px 14px;
+		padding: 10px 16px;
 		font-size: 14px;
 		color: var(--ink);
 		text-decoration: none;

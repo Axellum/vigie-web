@@ -288,6 +288,8 @@ data class PointNow(
   val hazardsSourcesTotal: Int? = null,
   /** `measured_fog` (vigie-api ADR 0123): the fog a near ground station measures; null for any other status and outside France. */
   val measuredFog: MeasuredFog? = null,
+  /** `air_hourly`: the European air quality index forecast for each hour (its start, UTC), up to 72 hours; empty without it. */
+  val airHours: Map<Long, Double> = emptyMap(),
   /** `compared_with_yesterday` (vigie-api ADR 0141): the two days of the place; null when an hour is not known. */
   val yesterday: TwoDays? = null,
 )
@@ -465,7 +467,7 @@ data class Day(
   val heavyNightMm: Double? = null,
   /**
    * The lowest of the night that ends in its morning and the highest of its daylight, with their hour (`night_low`, `day_high`, ADR
-   * 0142 of the API): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
+   * 0142 of the API, else [DayExtremes]): [tminC] and [tmaxC] are those of the 24 hours of the date. Null when over or not given.
    */
   val nightLow: TimedTemperature? = null,
   val dayHigh: TimedTemperature? = null,
@@ -556,6 +558,11 @@ data class HourWeather(
   val cloudHighPct: Double? = null,
   /** The mean solar radiation in W/m² over the hour that ends at [timeUtc] (`shortwave_wm2`, Open-Meteo's rule). */
   val shortwaveWm2: Double? = null,
+  /** The pressure at sea level in hPa and the dew point at 2 m in °C, at the start of the hour. */
+  val pressureHpa: Double? = null,
+  val dewPointC: Double? = null,
+  /** The mean UV index over the hour. */
+  val uvIndex: Double? = null,
 )
 
 /** One spot of `/v1/activities/overview` with its verdicts for the next 24 hours. */
@@ -581,12 +588,13 @@ data class TideExtreme(val timeUtc: Long, val high: Boolean, val heightM: Double
 /** The verdict of one activity for the hour starting at [timeUtc]; [daylight] false = a night hour (no verdict shown). */
 data class HourVerdict(val timeUtc: Long, val daylight: Boolean?, val verdict: String?)
 
-/** An official coastal warning over the spot: its level (`YELLOW`, `ORANGE`, `RED`…) and when it applies, when known. */
-data class CoastAlert(val level: String?, val startUtc: Long?, val endUtc: Long?)
+/** An official coastal warning over the spot: its level (`YELLOW`, `ORANGE`, `RED`…) and when it applies, when known; the [source] to credit. */
+data class CoastAlert(val level: String?, val startUtc: Long?, val endUtc: Long?, val source: String? = null)
 
 /**
  * The hours of one spot from `/v1/activities/{spot}`: the verdict of each activity hour by hour, the tide, the coastal
- * warnings. [vigilanceKnown] false = the warnings could not be read (an empty list then means nothing).
+ * warnings. [vigilanceKnown] false = the warnings could not be read (an empty list then means nothing). [generatedUtc]: when the
+ * server worked them out, 0 when it does not say.
  */
 data class SpotHours(
   val id: String,
@@ -595,6 +603,7 @@ data class SpotHours(
   val tide: List<TideExtreme>,
   val vigilanceKnown: Boolean,
   val alerts: List<CoastAlert>,
+  val generatedUtc: Long = 0L,
 )
 
 /** An issuer's own words for one warning, in one of its languages (one of `texts` of `/v1/vigilances`). */
@@ -651,6 +660,8 @@ data class Vigilances(
   val riversRead: Boolean = true,
   /** The age (s) of the copy the API holds when no source of a country answered ([WarningsRead.copyAgeS]). */
   val copyAgeS: Long? = null,
+  /** Warnings of the country of the place whose area has no outline at the API: one may hold the place, so an empty list proves nothing either. */
+  val unplaced: Int = 0,
 )
 
 /**
@@ -669,4 +680,6 @@ data class Snapshot(
   val vigilances: Vigilances? = null,
   val fetchedAtUtc: Long? = null,
   val spotsLoaded: Boolean = true,
+  /** The warmest announced the day before for each of the last days, by date, as kept on this phone ([Announced]). */
+  val announced: Map<String, Double> = emptyMap(),
 )

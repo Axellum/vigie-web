@@ -220,6 +220,16 @@ export const lowOf = (d: Day): number | null => (d.nightLow?.whole ? d.nightLow.
 export const highOf = (d: Day): number | null => (d.dayHigh?.whole ? d.dayHigh.c : d.tmaxC);
 
 /**
+ * The top of the label of a low `v` written under its point, at `top` and `h` px tall: across the dashed line of 0 °C (at `y`,
+ * drawn where `vals`, the temperatures of the curves, go through it), it goes down just under it, so that the line stays whole
+ * (the owner, 2026-12-27; the card's `lowTop`). A low of the frost has its point under the line already.
+ */
+export const lowTop = (vals: number[], y: number, v: number, top: number, h: number): number =>
+	v >= 0 && vals.some((t) => t < 0) && vals.some((t) => t > 0) && top <= y + 1 && y - 1 <= top + h
+		? y + 2
+		: top;
+
+/**
  * The figures of the curve of the days: one low a night and one high a day, at their hour, as the API tells them (the owner,
  * 2026-12-27: a night cold at 23:00 and colder at 3:00 was written twice). `starts`: the midnights of the days. Only the hours after
  * `after`: neither the temperature of now nor the joint with the hours. A day that starts from `after` on left without one (an

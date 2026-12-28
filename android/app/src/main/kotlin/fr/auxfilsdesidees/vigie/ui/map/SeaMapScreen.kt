@@ -90,7 +90,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -161,6 +160,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.WindField
 import fr.auxfilsdesidees.vigie.data.WindUnit
@@ -189,7 +189,6 @@ import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
-import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
@@ -309,20 +308,15 @@ fun SeaMapScreen(
     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).padding(0.0, if (open) topPx else 0.0, 0.0, bottom).build()))
   }
 
-  /**
-   * For the tides, turned on too close to see more than one colour: a whole coast around the middle of the map, which goes up to
-   * where their bar does not hide it.
-   */
-  fun standBack() {
+  /** For the tides, asked for where there is no sea: the coast found for them, up to where their bar does not hide it. */
+  fun toTheCoast(sea: Pair<Double, Double>) {
     val m = map ?: return
-    val at = m.cameraPosition.target ?: return
-    if (m.cameraPosition.zoom <= TIDES_CLOSE_ZOOM) return
     val dpPerDegree = 512 * 2.0.pow(TIDES_ZOOM) / 360
     val down = mapView.height / density.density * (0.5 - TIDES_AT)
-    val lat = TideFrame.unmercator(TideFrame.mercator(at.latitude) - down / dpPerDegree)
+    val lat = TideFrame.unmercator(TideFrame.mercator(sea.first) - down / dpPerDegree)
     // Without the room a sheet closed since had been given.
-    val back = CameraPosition.Builder().target(LatLng(lat, at.longitude)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
-    m.animateCamera(CameraUpdateFactory.newCameraPosition(back), TIDES_BACK_MS)
+    val coast = CameraPosition.Builder().target(LatLng(lat, sea.second)).zoom(TIDES_ZOOM).padding(0.0, 0.0, 0.0, 0.0).build()
+    m.animateCamera(CameraUpdateFactory.newCameraPosition(coast), TIDES_BACK_MS)
   }
 
   /** The point touched, brought above the sheet when the sheet would hide it; the map stays where it is otherwise. */
@@ -348,7 +342,7 @@ fun SeaMapScreen(
       }
       is MapLayers.Pick.Followed ->
         choices.places.firstOrNull { it.key == pick.key }?.let {
-          viewModel.open(viewModel.followedSheet(it.place))
+          viewModel.open(viewModel.followedSheet(it))
           reveal(m, at, it.place.lat, it.place.lon)
         }
       is MapLayers.Pick.Town -> {
@@ -525,7 +519,11 @@ fun SeaMapScreen(
       if (ui.pins.isNotEmpty()) timing.mark("pins shown")
     }
   }
-  LaunchedEffect(style, followedPlaces, alone) { style?.let { MapLayers.showPlaces(it, if (alone) emptyList() else followedPlaces, context) } }
+  // A followed place is a pill among the towns', and has its label while it has none (KeptPills).
+  val marked = if (alone) emptyList() else followedPlaces
+  LaunchedEffect(marked) { viewModel.townWeather.followed.value = marked }
+  val labelled = remember(marked, towns) { KeptPills.labelled(marked, towns) }
+  LaunchedEffect(style, labelled) { style?.let { MapLayers.showPlaces(it, labelled, context) } }
   // One of them turned on: it is asked for, and they all come back, as by the button of the tides. Another activity chosen, or a
   // layer turned on over a trip, where nothing is held back: for these tides only.
   val chosenLayers = listOf(weather.rain, weather.wind, flow.on)
@@ -534,8 +532,7 @@ fun SeaMapScreen(
     val (before, activity) = layersBefore
     layersBefore = chosenLayers to ui.activity
     val turnedOn = chosenLayers.zip(before).any { (now, was) -> now && !was }
-    if (turnedOn && !routeState.active) viewModel.tideField.restoreOthers(true)
-    else if (turnedOn || activity != ui.activity) viewModel.tideField.showOthersForNow()
+    if (turnedOn) viewModel.tideField.layerTurnedOn(trip = routeState.active) else if (activity != ui.activity) viewModel.tideField.showOthersForNow()
   }
   LaunchedEffect(style, pickedPlace) { style?.let { MapLayers.showPicked(it, pickedPlace?.let { p -> p.lat to p.lon }) } }
   // The rain radar: the image shown, all of them once played or slid.
@@ -738,7 +735,17 @@ fun SeaMapScreen(
           val held = Favourites.placeAt(c, shown.place)
           if (held != null) {
             val words = if (held.spots.isNotEmpty()) R.string.map_unstarred_with_spots else R.string.map_unstarred
-            home.unstarTown(held.key)?.let { u -> note = Note(resources.getString(words, held.place.label)) { home.undoUnstar(u) } }
+            // The ski area it stands for was followed with it, and has no pill of its own to be let go from: it goes too, unless
+            // another followed place has it.
+            val ski = keptSkiOf(c, held, shown.stands, keptNearby)
+            home.unstarTown(held.key)?.let { u ->
+              ski?.let { nearby?.unkeep(it) }
+              note =
+                Note(resources.getString(words, held.place.label)) {
+                  ski?.let { nearby?.keep(it) }
+                  home.undoUnstar(u)
+                }
+            }
           } else {
             home.starTown(shown.place)?.let { s -> note = Note(starred(s)) { home.undoStar(s) } }
           }
@@ -836,7 +843,12 @@ fun SeaMapScreen(
           )
         }
       }
-      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) PickHint(viewModel::pickHintDone)
+      if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) {
+        PickHint(viewModel::pickHintDone)
+        // Said once: shown, it does not come back behind the menu, a sheet or a trip that is closed, nor on the next visit. A phone only
+        // turned has it still.
+        DisposableEffect(Unit) { onDispose { if ((context as? Activity)?.isChangingConfigurations != true) viewModel.pickHintDone() } }
+      }
       // The foot of the search, where the towns' pills may begin.
       Spacer(
         Modifier.height(8.dp).onGloballyPositioned {
@@ -922,7 +934,7 @@ fun SeaMapScreen(
           TideFieldWords.shortOf(tide, resources::getString),
         ).joinToString(" · ")
       val credits: @Composable () -> Unit = {
-        ShortCredits(shortCredits, lightMap = lightMap) {
+        ShortCredits(shortCredits) {
           menuOpen = true
           page = MenuPage.Info
         }
@@ -951,13 +963,10 @@ fun SeaMapScreen(
               lightMap = lightMap,
               centreLon = camera[1],
               onPage = { page = it },
-              // Turned on, the tides are looked at: their bar takes the menu's place, from far enough to see them travel.
+              // Turned on, the tides are looked at: their bar takes the menu's place, on the coast the map is at.
               onTides = { on ->
                 viewModel.tideField.show(on)
-                if (on) {
-                  menuOpen = false
-                  standBack()
-                }
+                if (on) menuOpen = false
               },
               onLink = { url -> openExternalUri(context, url) },
               onBackground = {
@@ -993,6 +1002,7 @@ fun SeaMapScreen(
                     menuOpen = true
                     page = MenuPage.Tides
                   },
+                  onCoast = ::toTheCoast,
                   modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 )
               }
@@ -1070,6 +1080,13 @@ fun SeaMapScreen(
 
 /** A note of the map: what the star did, and « Annuler » while it shows; or what a wind's badge measured, under its [title]. */
 private class Note(val text: String, val title: String? = null, val undo: (() -> Unit)? = null)
+
+/** The ski area among [kept] that goes with [held], a followed place no longer followed: the one it [stands] for, when no other followed place has it. */
+internal fun keptSkiOf(choices: Choices, held: FollowedPlace, stands: TownPlace?, kept: Collection<String>): String? =
+  stands
+    ?.takeIf { it.kind == TownKind.SkiArea && it.placeId in kept }
+    ?.takeIf { skiHolder(choices.copy(places = choices.places - held), it.lat, it.lon) == null }
+    ?.placeId
 
 /** Nearest followed place without sea spots within [NearbyBoard.SKI_KM] whose Slopes tab covers ([lat], [lon]). */
 private fun skiHolder(choices: Choices, lat: Double, lon: Double): FollowedPlace? =
@@ -1249,17 +1266,17 @@ private fun SheetView(
           if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
-          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea }
+          val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
           if (beachSpot != null) {
             SheetButton(R.drawable.ic_waves, stringResource(R.string.map_go_beach), filled = false, Modifier.fillMaxWidth()) {
               viewModel.open(SeaMapViewModel.Sheet.Spot(beachSpot))
             }
           } else if (skiId != null) {
             SheetButton(R.drawable.ic_mountain, stringResource(R.string.map_go_mountain), filled = false, Modifier.fillMaxWidth()) {
-              viewModel.openSkiArea(skiId, sheet.place)
+              viewModel.openSkiArea(skiId, sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place)
             }
           }
-          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.place, marks, nearby)
+          if (sheet.kind == TownKind.Beach && nearby != null) BeachSheetPart(sheet.stands?.let { Place(it.name, it.lat, it.lon) } ?: sheet.place, marks, nearby)
           skiId?.let { NearbyBoard.snowAtTop(marks.snowOf(it)?.topCm, marks.snowDay) }?.let { Text(it, color = VigieColors.Text, fontSize = 15.sp) }
           TownBody(sheet.place, viewModel)
         }
@@ -1974,25 +1991,25 @@ private fun MenuButton(open: Boolean, lit: Boolean, onClick: () -> Unit) {
 
 /** The credits in short, on the map itself: touched, they open the menu's page of every source. */
 @Composable
-private fun ShortCredits(text: String, lightMap: Boolean, onOpen: () -> Unit) {
+private fun ShortCredits(text: String, onOpen: () -> Unit) {
   val label = stringResource(R.string.map_info)
   val shape = RoundedCornerShape(8.dp)
-  // On the map itself, in light with a shadow whatever the theme; on the light plan of the IGN, on a pill of the theme.
-  val tint = if (lightMap) VigieColors.Text else AppPalette.Sky.text2
-  val chrome = if (lightMap) Modifier.background(VigieColors.Bar, shape).border(1.dp, VigieColors.GlassBorder, shape) else Modifier
   Row(
-    Modifier.clip(shape).then(chrome).clickable(role = Role.Button, onClickLabel = label, onClick = onOpen).padding(horizontal = 6.dp, vertical = 3.dp),
+    // On a pill, whatever the background: the names and the pills of the map go on under it.
+    Modifier.clip(shape)
+      .background(VigieColors.Bar, shape)
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .clickable(role = Role.Button, onClickLabel = label, onClick = onOpen)
+      .padding(horizontal = 6.dp, vertical = 3.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+    Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = VigieColors.Text2, modifier = Modifier.size(14.dp))
     Spacer(Modifier.size(5.dp))
     Text(
       text,
-      color = tint,
+      color = VigieColors.Text2,
       fontSize = 10.5.sp,
       lineHeight = 13.sp,
-      maxLines = 2,
-      style = if (lightMap) TextStyle.Default else TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)),
     )
   }
 }
@@ -2426,12 +2443,11 @@ private const val SPOT_ZOOM = 12.5
 private const val TOWN_ZOOM = 11.0
 private const val LOCATE_ZOOM = 11.0
 
-/** Turned on closer than [TIDES_CLOSE_ZOOM], where the sea is of one colour, the tides are shown from [TIDES_ZOOM]: a whole coast. */
-private const val TIDES_CLOSE_ZOOM = 7.0
-private const val TIDES_ZOOM = 5.0
+/** From inland, the nearest coast is shown from here. */
+private const val TIDES_ZOOM = 7.0
 private const val TIDES_BACK_MS = 900
 
-/** How far down the map the place looked at is then: between the search and the bar of the tides. */
+/** How far down the map its sea is then: between the search and the bar of the tides. */
 private const val TIDES_AT = 0.36
 /** France as a whole, when no place is shown. */
 private val FRANCE = listOf(46.6, 2.4, 4.8)

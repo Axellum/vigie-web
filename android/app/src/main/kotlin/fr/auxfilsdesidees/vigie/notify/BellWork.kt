@@ -24,6 +24,9 @@ import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A failure of the bells' server already said in the app's words ([PhoneBells.describe]): « Mes alertes » shows its
@@ -42,6 +45,16 @@ object PhoneBells {
   private const val NOW = "vigie-bells"
   private const val DAILY = "vigie-bells-daily"
   private const val FIRST_DAILY_H = 2L
+  private val FULL = setOf(429, 503)
+
+  /** Firebase puts no limit of its own to the wait of its token, and the others wait behind [telling]. */
+  private const val TOKEN_MS = 30_000L
+
+  /**
+   * One telling at a time: the page, the background and a route being saved, together, registered the phone twice, and one
+   * secret was lost.
+   */
+  private val telling = Mutex()
 
   internal fun prefs(context: Context): KeyValue {
     val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -66,7 +79,7 @@ object PhoneBells {
       prefs(context),
       BellServer(siteUrl(context)),
       hasSavedRoutes = { RouteStore(AppData.settings(context)).hasRoutes() },
-    ) { VigieNotifications.token(context) }
+    ) { withTimeoutOrNull(TOKEN_MS) { VigieNotifications.token(context) } ?: error("no token from Firebase") }
 
   /** The point of « Ici » the server keeps, noted once after the update ([BellSync.noteHere]), before « Ici » moves. */
   fun noteHere(context: Context) = sync(context).noteHere(AppData.places(context).load())
@@ -81,7 +94,7 @@ object PhoneBells {
   suspend fun ensureRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
     VigieNotifications.makeChannels(context)
-    return sync(context).ensureSecret(TimeZone.getDefault().id)
+    return telling.withLock { sync(context).ensureSecret(TimeZone.getDefault().id) }
   }
 
   /** A route saved while signed out is in the phone's store: the daily work tells the server the phone is alive (60 days). */
@@ -95,9 +108,8 @@ object PhoneBells {
    */
   suspend fun renewRouteDevice(context: Context): String? {
     if (!VigieNotifications.available(context)) return null
-    val choices = AppData.places(context).load()
-    val s = sync(context).renewSecret(choices, TimeZone.getDefault().id)
-    if (choices.needsServer) later(context)
+    val s = telling.withLock { sync(context).renewSecret(AppData.places(context).load(), TimeZone.getDefault().id) }
+    if (AppData.places(context).load().needsServer) later(context)
     return s
   }
 
@@ -111,11 +123,11 @@ object PhoneBells {
     val state =
       try {
         if (noFirebase) BellState.Failed(noFirebase())
-        else sync(context).sync(choices, TimeZone.getDefault().id)
+        else telling.withLock { sync(context).sync(AppData.places(context).load(), TimeZone.getDefault().id) }
       } catch (err: CancellationException) {
         throw err
       } catch (err: Exception) {
-        BellState.Failed(describe(err))
+        BellState.Failed(describe(err), full = err is ApiException && err.status in FULL)
       }
     val work = WorkManager.getInstance(context)
     when (dailyFor(state, hasRoutes, noFirebase)) {

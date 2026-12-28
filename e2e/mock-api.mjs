@@ -700,10 +700,13 @@ const answer = (req, res) => {
 			.map(([lat, lon, , placeId]) => [placeId, lat, lon, lon < 0 ? 0 : 1]);
 		// A beach of the marine lake of Hossegor: it does not face the open sea, and has no curve.
 		beaches.push(['beach-plage-des-chenes-lieges-0000', 43.6648, -1.4313, null]); // vie-privee-ok
+		// A beach below the walls of Saint-Malo: its waves are not known, and the tide of the sea comes in.
+		beaches.push(['beach-plage-de-bon-secours-0000', 48.6483, -2.0291, null]); // vie-privee-ok
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(
 			JSON.stringify({
 				status: 'ok',
+				tide_without_waves: ['beach-plage-de-bon-secours-0000'],
 				start_utc: now,
 				end_utc: now + 54 * 3600,
 				count: beaches.length,
@@ -725,6 +728,21 @@ const answer = (req, res) => {
 	if (url.pathname === '/v1/ski/snow-summary') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' });
 		res.end(readFileSync(join(dir, 'ski-snow-summary.json')));
+		return;
+	}
+	// The levels of the snow model (`GET /v1/snow/depth`), as they were at Chamonix on 2026-12-27; no other place is recorded.
+	if (url.pathname === '/v1/snow/depth' && url.searchParams.get('base_m') === '1035') {
+		const levels = [
+			[2486, 130],
+			[2400, 117],
+			[2100, 95],
+			[1800, 65],
+			[1500, 44],
+			[1200, 2],
+			[1035, 1]
+		].map(([elevation_m, depth_cm]) => ({ elevation_m, depth_cm }));
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ status: 'available', model_date: '2026-12-16', levels, measures: [] }));
 		return;
 	}
 	// Pilot downhill ski pistes (`GET /v1/ski/pistes` and `/v1/ski/pistes/{id}`, vigie-api#441).
@@ -1066,6 +1084,31 @@ const answer = (req, res) => {
 		);
 		return;
 	}
+	// A bathing site below the walls of Saint-Malo that the API does not know to face the open sea, and where its tide holds
+	// (`tide_without_waves` above names the beach at its point).
+	if (url.pathname === '/v1/sea/places/bathing-bon-secours-0000') {
+		const answer = read('sea-place-bathing.json');
+		const own = { id: 'bathing-bon-secours-0000', lat: 48.6483, lon: -2.0291, exposure: null }; // vie-privee-ok
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
+		return;
+	}
+	// The Grande Plage of Biarritz, which has a drawing: it faces the open sea, and a surf spot is near.
+	if (url.pathname === '/v1/sea/places/bathing-grande-plage-nord-palais-cf73') {
+		const answer = read('sea-place-bathing.json');
+		const own = {
+			id: 'bathing-grande-plage-nord-palais-cf73',
+			name: 'Grande Plage Nord (Palais)',
+			lat: 43.4877, // vie-privee-ok
+			lon: -1.558, // vie-privee-ok
+			near: 'Biarritz',
+			commune: 'Biarritz',
+			exposure: 'open'
+		};
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)
@@ -1081,12 +1124,12 @@ const answer = (req, res) => {
 					? '?lat=43.65&lon=-1.45&marine=true'
 					: '') +
 				(url.pathname === '/v1/tides' ? tideKey(url.searchParams) : '');
-	// The cell beside Hossegor and that of Gourette on 27 December 2026 (places no other test asks for): the two days compared, the normals and the days a station
+	// The cell beside Hossegor and that of Gourette on 27 December 2026, or their node of a kept place (places no other test asks for): the two days compared, the normals and the days a station
 	// measured, as read that day (fixtures/analysis.json, e2e/analysis.spec.ts). Elsewhere, no station has recent days.
 	const analysed = Object.values(read('analysis.json')).find(
 		({ at }) =>
-			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.01 &&
-			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.01
+			Math.abs(Number(url.searchParams.get('lat')) - at.lat) < 0.015 &&
+			Math.abs(Number(url.searchParams.get('lon')) - at.lon) < 0.015
 	);
 	if (url.pathname === '/v1/climate/recent' || (analysed && url.pathname === '/v1/climate/normals')) {
 		res.writeHead(200, { 'content-type': 'application/json' });
@@ -1137,6 +1180,18 @@ const answer = (req, res) => {
 	) {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(readFileSync(join(dir, index['/v1/avalanches?bra'])));
+		return;
+	}
+	// Tignes: the same bulletin put on its massif, with the danger that changes at 1,800 m, 250 m over the foot of the area, as the
+	// one in force there on 27 December 2026 (its words are those of the Mont-Blanc: only the drawing of the area reads this one).
+	if (
+		url.pathname === '/v1/avalanches' &&
+		Math.abs(Number(url.searchParams.get('lat')) - 45.458) < 0.03 &&
+		Math.abs(Number(url.searchParams.get('lon')) - 6.9188) < 0.03
+	) {
+		const text = readFileSync(join(dir, index['/v1/avalanches?bra']), 'utf-8');
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(text.replaceAll('2700', '1800').replaceAll('Mont-Blanc', 'Haute-Tarentaise'));
 		return;
 	}
 	// Cauterets, in the Haute-Bigorre massif: its bulletin of 20 December 2026, whose level rises during the day (2, then 3), as
@@ -1496,8 +1551,12 @@ const answer = (req, res) => {
 		return;
 	}
 	if (today.has(file)) {
-		const days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
-		res.end(JSON.stringify(moved(read(file), days * 86400)));
+		let days = Math.floor((Date.now() / 1000 - recorded[file]) / 86400);
+		const body = read(file);
+		// The night of a place is always the coming one, as the API's: past the end of the one recorded, that of the next day.
+		const nightEnd = url.searchParams.has('lat') ? body.place?.estimate?.night_end_utc : null;
+		if (nightEnd && nightEnd + days * 86400 <= Date.now() / 1000) days += 1;
+		res.end(JSON.stringify(moved(body, days * 86400)));
 		return;
 	}
 	if (!added[key]) {

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	bandFigures,
 	columnOf,
 	dayExtremes,
 	dayHref,
@@ -7,6 +9,7 @@ import {
 	daySentence,
 	daySky,
 	dayWind,
+	dateAt,
 	hourFrom,
 	hourSky,
 	mmWords,
@@ -28,6 +31,7 @@ import { holdDictionaries } from './i18n';
 import fr from './i18n/fr.js';
 import { placeFormat } from './placeFormat';
 import type { PointWeather } from './types';
+import { skyLabel } from './weather';
 
 holdDictionaries({ fr });
 // Mirrors the app's WordsTest: the same hours must give the same sentence on the site and in the app.
@@ -35,6 +39,7 @@ const off = 3600;
 const midnight = 1795388400; // 2026-11-23 at 0 h at the place
 const f = placeFormat('fr');
 const say: Say = {
+	lang: 'fr',
 	tr: translator('fr'),
 	hour: (t) => f.hour(t, off),
 	deg: (c) => f.deg(c),
@@ -83,6 +88,59 @@ describe('a whole day in one sentence', () => {
 		['Neige de 6 h à 9 h, de 7° à 12°.', day(span(6, 9), 73)],
 		['Sec toute la journée, de 7° à 12°, rafales à 62 km/h vers 21 h.', day({}, 3, [21, 62])]
 	])('%s', (words, hours) => expect(flat(wholeDay(hours, say))).toBe(words));
+
+	it('is not said dry when its chance of rain is one in two or more', () => {
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 98 })))).toBe(
+			'Chance de pluie 98 %, de 7° à 12°.'
+		);
+		expect(flat(wholeDay(day(), say, daily('2026-11-23', { rainMm: 0.4, rainProbabilityPct: 49 })))).toBe(
+			'Sec toute la journée, de 7° à 12°.'
+		);
+		const w = point({
+			daily: [daily('2026-11-22'), daily('2026-11-23', { rainMm: 0, rainProbabilityPct: 90 })]
+		});
+		expect(flat(sentenceOf(w, '2026-11-23', day(), midnight - 7200, say))).toBe(
+			'Chance de pluie 90 %, de 7° à 12°.'
+		);
+	});
+
+	it('is not said dry when the day has rain or snow of which no hour has its 0.1 mm', () => {
+		const said = (over: object) =>
+			flat(
+				sentenceOf(
+					point({ daily: [daily('2026-11-22'), daily('2026-11-23', over)] }),
+					'2026-11-23',
+					day({}, 3, [15, 95]),
+					midnight - 7200,
+					{ ...say, sky: (c) => skyLabel('fr', c) }
+				)
+			);
+		expect(said({ rainMm: 1.2, rainProbabilityPct: 40 })).toBe(
+			'Couvert, 1 mm, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 71, rainProbabilityPct: 98 })).toBe(
+			'Neige faible, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		// Snow of the night: the code of a day is read in its daylight.
+		expect(said({ rainMm: 0.4, snowfallCm: 0.4, code: 3 })).toBe(
+			'Neige, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+		// A trace of snow hides neither freezing rain nor rain.
+		const end = 'de 7° à 12°, rafales à 95 km/h vers 15 h.';
+		// Snow, freezing rain or a storm is drawn whatever the amount: it is said, where a drizzle that is no longer drawn is not.
+		for (const code of [71, 85, 66, 95])
+			expect(said({ rainMm: 0.2, snowfallCm: null, code, rainProbabilityPct: 30 })).toBe(
+				`${skyLabel('fr', code)}, ${end}`
+			);
+		expect(said({ rainMm: 0.2, snowfallCm: null, code: 51, rainProbabilityPct: 30 })).toBe(
+			`Sec toute la journée, ${end}`
+		);
+		expect(said({ rainMm: 0.4, snowfallCm: 0.1, code: 66 })).toBe(`${skyLabel('fr', 66)}, ${end}`);
+		expect(said({ rainMm: 1.2, snowfallCm: 0.1, code: 61 })).toBe(`${skyLabel('fr', 61)}, 1 mm, ${end}`);
+		expect(said({ rainMm: 0.4, snowfallCm: 0, rainProbabilityPct: 40 })).toBe(
+			'Sec toute la journée, de 7° à 12°, rafales à 95 km/h vers 15 h.'
+		);
+	});
 
 	it('claims nothing of a day read in part', () => {
 		expect(wholeDay([...day().slice(1), null], say)).toBeNull();
@@ -202,7 +260,7 @@ describe('the sentence of today and the rain of the hour say one thing', () => {
 	it('says the snow of now as snow, also without a nowcast', () => {
 		const hours = day({ 11: 1.2, 12: 1.2 }).slice(11);
 		hours[0].code = 73;
-		expect(said(null, hours)).toBe('Neige.');
+		expect(said(null, hours)).toBe('Il neige.');
 	});
 	it('says the rain of the radar without any hour served', () => {
 		expect(said(rain([2, ...dry.slice(1)]), [])).toBe('Il pleut.');
@@ -331,6 +389,19 @@ describe('the days and the hours of a page', () => {
 		expect(dayExtremes(served, '2026-11-25', now, off)).toBeNull();
 	});
 
+	it('says in the band the low of the night, as the home page, else that of the 24 hours', () => {
+		const day = { tminC: 1, tmaxC: 14 } as Parameters<typeof bandFigures>[0] & object;
+		const told = (whole: boolean) => ({
+			...day,
+			nightLow: { c: 10, t: 0, whole },
+			dayHigh: { c: 13, t: 1, whole }
+		});
+		expect(bandFigures(told(true), { lo: 7, hi: 13.5 })).toEqual({ lo: 10, hi: 13 });
+		expect(bandFigures(told(false), { lo: 7, hi: 13.5 })).toEqual({ lo: 7, hi: 13.5 });
+		expect(bandFigures(day, null)).toEqual({ lo: 1, hi: 14 });
+		expect(bandFigures(undefined, null)).toEqual({ lo: null, hi: null });
+	});
+
 	it('says the wind of the day only when an hour lacks its own, never under an hour', () => {
 		const d = daily('2026-11-23', { gustMaxKmh: 35 });
 		expect(dayWind(d, day())).toBeNull();
@@ -402,6 +473,7 @@ describe('the hour under way', () => {
 		expect(rainAgrees(out.get(t)!)).toBe(false);
 		expect(rainAgrees(served.get(t)!)).toBe(true);
 		expect(rainAgrees({ ...out.get(t)!, mm: 0.4 })).toBe(true);
+		expect(rainAgrees({ ...out.get(t)!, mm: 0.07 })).toBe(false);
 		expect(served.get(t)?.tempC).toBe(12);
 	});
 	it('keeps the forecast of what now does not say, and of a reading of an hour ago or more', () => {
@@ -410,5 +482,78 @@ describe('the hour under way', () => {
 		expect(withCurrent(served, point({ current, generated: now - 3600 }), now)).toBe(served);
 		expect(withCurrent(served, point({ current, generated: null }), now)).toBe(served);
 		expect(withCurrent(served, point({ current: null, generated: now }), now)).toBe(served);
+	});
+});
+
+describe('the cases shared with the Android app and the Home Assistant card', () => {
+	const shared = JSON.parse(
+		readFileSync(new URL('../../e2e/fixtures/rain-sentence.json', import.meta.url), 'utf-8')
+	);
+	const words = { ...say, sky: (code: number) => skyLabel('fr', code) };
+	it.each(shared.cases as Record<string, never>[])('$name', (c: Record<string, any>) => {
+		const hourly = Array.from({ length: shared.hours }, (_, i) => {
+			const [mm, code] = c.wetHours[i + 10] ?? [0, 3];
+			return {
+				t: shared.firstHour + i * 3600,
+				precipMm: c.unknownHours?.includes(i + 10) ? null : mm,
+				precipProbPct: c.chances?.[i + 10] ?? null,
+				weatherCode: code
+			};
+		});
+		const w = point({
+			generated: c.now,
+			hourly: hourly as never,
+			current: { code: 'currentCode' in c ? c.currentCode : 3 } as never,
+			shortTerm: {
+				steps: (c.quarters ?? []).map((q: any) => ({ t: q.end, precipitation: q.kind, rainMm: q.mm }))
+			} as never,
+			rain: (c.radar
+				? { rate5mMmH: c.radar, mmPerStep: null, stepMinutes: 5, startUtc: c.now, horizonMinutes: 60 }
+				: null) as never
+		});
+		const hours = stripHours(withCurrent(servedHours(w), w, c.now), shared.firstHour);
+		expect(flat(sentenceOf(w, dateAt(c.now, off), hours, c.now, words))).toBe(flat(c.fr));
+	});
+	it.each(shared.windOfTheDay as Record<string, any>[])('the wind of the day: $name', (c) => {
+		const said = dayWind(daily('2026-11-23', { windMaxKmh: c.windMax, gustMaxKmh: c.gustMax }), [null], (v) =>
+			f.wind(v)
+		)!;
+		const words =
+			said.gust == null
+				? say.tr('day.wind', { v: f.wind(said.wind) })
+				: say.tr('day.windGust', { v: f.wind(said.wind), g: f.wind(said.gust).split(/\s/)[0] });
+		expect(flat(`${words}.`)).toBe(flat(c.fr));
+	});
+	const hourlyFrom = (t: number) =>
+		Array.from({ length: 14 }, (_, i) => ({ t: t + i * 3600, precipMm: 0, weatherCode: 3 })) as never;
+	it('does not lend the weather of the hour just gone to the one that starts', () => {
+		const t = midnight + 11 * 3600;
+		const said = (current: object, first: object, over = {}, now = t + 300) => {
+			const hourly = Array.from({ length: 14 }, (_, i) => ({
+				t: t + i * 3600,
+				precipMm: 0,
+				weatherCode: 3,
+				windKmh: 10,
+				windGustKmh: 15,
+				...(i ? {} : first)
+			}));
+			const w = point({ generated: t - 600, hourly: hourly as never, current: current as never, ...over });
+			const hours = stripHours(withCurrent(servedHours(w), w, now), t);
+			return flat(sentenceOf(w, '2026-11-23', hours, now, words));
+		};
+		const dry = 'Sec ces 12 prochaines heures.';
+		expect(said({ code: 61 }, {})).toBe(dry);
+		expect(said({ code: 73 }, { precipMm: 1, weatherCode: 61 })).toBe('Il pleut.');
+		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {})).toBe(dry);
+		expect(said({ code: 3, windKmh: 30, gustKmh: 60 }, {}, { generated: t + 60 })).toBe(
+			"Sec ces 12 prochaines heures, rafales fortes jusqu'à 12 h."
+		);
+		// The clock of the page a few seconds behind the answer.
+		expect(said({ code: 3 }, {}, { generated: t + 20, hourly: hourlyFrom(t) }, t - 20)).toBe(dry);
+		// Without a radar the quarter hours are believed over a rain forecast for the hour, never over the rain read now.
+		const steps = [1, 2, 3, 4].map((i) => ({ t: t + i * 900, precipitation: 'none', rainMm: 0 }));
+		const wet = { precipMm: 0.4, weatherCode: 61 };
+		expect(said({ code: 61 }, wet, { shortTerm: { steps } })).toBe(dry);
+		expect(said({ code: 61 }, wet, { shortTerm: { steps }, generated: t + 60 })).toBe('Pluie faible.');
 	});
 });

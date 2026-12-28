@@ -104,10 +104,6 @@
 			<a href="/sea/places">{t('placesPage')}</a>
 			<a href="/sea/buoys">{buoysText(lang, 'seaPageLink')}</a>
 		</p>
-		{#if sea.overview.disclaimer}
-			{@const said = apiSentence(lang, sea.overview.disclaimer)}
-			<p class="note small" lang={said.lang}>{said.text}</p>
-		{/if}
 		<Credits {lang} credits={[sea.overview.attribution]} />
 	{:else if sea.status === 'failed'}
 		<p class="note">{t('unavailable')}</p>

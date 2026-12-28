@@ -64,8 +64,6 @@ import kotlin.math.roundToInt
 object BoardArt {
   private var pal: BoardPalette = BoardPalette.Dark
 
-  internal fun dryDayLabel(): String = Lang.pick("sec", "dry")
-
   internal fun feelsLine(feelsC: Double?, humidityPct: Double?, showHumidity: Boolean): String =
     listOfNotNull(
       feelsC?.let { Lang.pick("ressenti ${Units.deg(it)}", "feels ${Units.deg(it)}") },
@@ -630,7 +628,7 @@ object BoardArt {
 
   /**
    * The rain at the foot of a column of the frise, as the card draws it: the bar standing on [base], at most [most] tall (the
-   * card's heights shrunk to fit), its amount under it; an hour's millimetres, a day's « 6 mm », « sec » for a dry day, a flat
+   * card's heights shrunk to fit), its amount under it; an hour's millimetres, a day's « 6 mm », « sec » for a dry day or its chance alone, a flat
    * bar for a dry hour.
    */
   private fun DrawScope.rainFoot(x: BoardWidget.FriseColumn, cx: Float, cw: Float, base: Float, most: Float, h: Float) {
@@ -646,7 +644,7 @@ object BoardArt {
       when {
         wet && day -> "${if (mm < 1) HomeBoard.fmt(mm, 1) else HomeBoard.fmt(mm)} mm"
         wet -> HomeBoard.fmt(mm, if (mm < 10) 1 else 0)
-        day -> dryDayLabel()
+        day -> HomeBoard.dayRainText(mm, x.chance)!!
         else -> return
       }
     label(fit(words, cw - 4, FOOT_SIZE, Weight.Bold), cx, h - FOOT_TEXT, FOOT_SIZE, if (wet) pal.rainInk(x.rate) else pal.t3)

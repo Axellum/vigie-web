@@ -12,7 +12,7 @@
 	<a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>
 	{tr('credits.and')}
 	{#if onopen}
-		<!-- Shorter on the map: the warning beside it must be read whole on a phone. -->
+		<!-- Shorter on the map, whose bar is one line on a phone. -->
 		<button
 			type="button"
 			data-testid="sources-popover-btn"
@@ -47,7 +47,7 @@
 		color: var(--surface);
 		font: 700 0.85em/1 var(--font-body);
 	}
-	/* The narrowest phones: the icon goes before a word of the warning beside it does. */
+	/* The narrowest phones: the icon goes before a word of the bar does. */
 	@media (max-width: 374px) {
 		.access:has(button) .i {
 			display: none;

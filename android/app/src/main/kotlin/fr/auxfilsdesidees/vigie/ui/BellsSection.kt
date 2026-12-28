@@ -12,9 +12,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -51,6 +55,7 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.Bell
 import fr.auxfilsdesidees.vigie.notify.BellState
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
+import fr.auxfilsdesidees.vigie.notify.VigieNotifications.Muted
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
@@ -146,41 +151,60 @@ private val CHOICES =
     null to R.string.bell_choice_never,
   )
 
-/**
- * The part « Notifications » of the page of the places: what the server keeps for this phone (or why not), the result of
- * a test, the test and Android's settings of the app's notifications, and what leaves the phone. [denied]: the person
- * just refused Android's permission, so the bell stayed off.
- */
+/** What Android hides of the app's notifications, read again on the return from its settings. */
 @Composable
-internal fun NotificationsSection(bells: BellsUi, belled: Int, denied: Boolean, onTest: () -> Unit) {
+internal fun mutedNow(): Muted {
   val context = LocalContext.current
-  var allowed by remember { mutableStateOf(VigieNotifications.allowed(context)) }
-  // Back from Android's settings: the permission may have changed there.
+  var muted by remember { mutableStateOf(VigieNotifications.muted(context)) }
   LifecycleResumeEffect(Unit) {
-    allowed = VigieNotifications.allowed(context)
+    muted = VigieNotifications.muted(context)
     onPauseOrDispose {}
   }
+  return muted
+}
+
+/** The result of a test the server sent: on its way, or hidden by Android ([muted]). */
+@Composable
+internal fun TestSentLine(muted: Muted) {
+  if (muted.hidesTest) Line(stringResource(R.string.notify_test_hidden), VigieColors.Warning)
+  else Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+}
+
+/**
+ * The part « Notifications » of the page of the places: what the server keeps for this phone (or why not), the result of
+ * a test, the test and Android's settings of the app's notifications, and what leaves the phone. [onlyRed]: every bell is
+ * for the red alerts alone. [denied]: the person just refused Android's permission, so the bell stayed off.
+ */
+@Composable
+internal fun NotificationsSection(bells: BellsUi, belled: Int, onlyRed: Boolean, denied: Boolean, onTest: () -> Unit) {
+  val context = LocalContext.current
+  val muted = mutedNow()
   Section(stringResource(R.string.notify_header))
   Glass {
     val state = bells.state
     when {
-      !allowed && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
+      muted == Muted.All && denied -> Line(stringResource(R.string.notify_denied), VigieColors.Warning)
       belled == 0 -> Line(stringResource(R.string.notify_none), VigieColors.Text2)
-      !allowed -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
+      muted == Muted.All -> Line(stringResource(R.string.notify_blocked), VigieColors.Warning)
       bells.busy -> Line(stringResource(R.string.notify_busy), VigieColors.Text2)
       state is BellState.Failed -> Line(state.message, VigieColors.Warning)
+      // Nothing of what these bells ask for would come: the line below alone.
+      onlyRed && muted == Muted.Red -> Unit
       else -> Line(pluralStringResource(R.plurals.notify_on, belled, belled), VigieColors.Text)
     }
+    if (belled > 0 && muted == Muted.Red) Line(stringResource(R.string.notify_red_off), VigieColors.Warning)
+    if (belled > 0 && muted == Muted.Others) Line(stringResource(R.string.notify_others_off), VigieColors.Warning)
     when (val note = bells.test) {
-      TestNote.Sent -> Line(stringResource(R.string.notify_test_sent), VigieColors.Good)
+      TestNote.Sent -> TestSentLine(muted)
       TestNote.NotSent -> Line(stringResource(R.string.notify_test_none), VigieColors.Warning)
       TestNote.Forgotten -> Line(stringResource(R.string.notify_test_forgotten), VigieColors.Text2)
       is TestNote.Failed -> Line(note.message, VigieColors.Warning)
       null -> {}
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      GhostButton(stringResource(R.string.notify_test), enabled = belled > 0 && !bells.busy && !bells.testing, Modifier.weight(1f), onTest)
-      GhostButton(stringResource(R.string.notify_settings), enabled = true, Modifier.weight(1f)) { openNotificationSettings(context) }
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      val half = Modifier.weight(1f).fillMaxHeight()
+      GhostButton(stringResource(R.string.notify_test), enabled = belled > 0 && !bells.busy && !bells.testing, half, onTest)
+      GhostButton(stringResource(R.string.notify_settings), enabled = true, half) { openNotificationSettings(context) }
     }
   }
   Credits(stringResource(R.string.notify_privacy))
@@ -201,10 +225,17 @@ internal fun GhostButton(label: String, enabled: Boolean, modifier: Modifier = M
       .clip(shape)
       .border(1.5.dp, VigieColors.Ink.copy(alpha = if (enabled) 0.22f else 0.10f), shape)
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-      .padding(horizontal = 12.dp),
+      .padding(horizontal = 12.dp, vertical = 4.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, color = if (enabled) VigieColors.Text else VigieColors.Text3, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    // Two lines hold in the 48 dp with letters of the usual size: on one, "Sound and vibration" lost its last word on a phone 360 dp wide.
+    Text(
+      label,
+      color = if (enabled) VigieColors.Text else VigieColors.Text3,
+      style = MaterialTheme.typography.titleSmall,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+    )
   }
 }
 

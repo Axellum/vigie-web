@@ -1,0 +1,1 @@
+- On the curves of the days, on the site and in the app, a low near 0° is written just under the dashed line of 0°, which stays whole, instead of across it.

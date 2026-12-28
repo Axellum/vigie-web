@@ -115,7 +115,7 @@ class EnglishBoardsTest {
     assertEquals("water", SeaBoard.waterLabel())
     assertEquals("ACTIVITIES", SeaBoard.activitiesHeader())
     assertEquals("next 24 h", SeaBoard.in24hLabel())
-    assertEquals("Vigie rules, not for safety or navigation", SeaBoard.rulesNote())
+    assertEquals("Vigie rules", SeaBoard.rulesNote())
     assertEquals(listOf("10:00", "16:00", "22:00", "04:00"), SeaBoard.ticks(now, off))
     assertEquals("The 72 hours", SeaBoard.ribbonTitle())
     assertEquals("tiles at the chosen hour", SeaBoard.ribbonRight())
@@ -170,7 +170,7 @@ class EnglishBoardsTest {
     assertEquals("eau", SeaBoard.waterLabel())
     assertEquals("ACTIVITÉS", SeaBoard.activitiesHeader())
     assertEquals("dans les 24 h", SeaBoard.in24hLabel())
-    assertEquals("Règles de Vigie, pas pour la sécurité ni la navigation", SeaBoard.rulesNote())
+    assertEquals("Règles de Vigie", SeaBoard.rulesNote())
     assertEquals(listOf("10${nb}h", "16${nb}h", "22${nb}h", "4${nb}h"), SeaBoard.ticks(now, off))
     assertEquals("Les 72 heures", SeaBoard.ribbonTitle())
     assertEquals("tuiles à l’heure choisie", SeaBoard.ribbonRight())
@@ -341,7 +341,7 @@ class EnglishBoardsTest {
         attribution = "Météo-France",
       )
     val normal = PlaceBoard.normal(normals, recent, point, now, 360f)
-    assertEquals("Milder than normal", AnalysisBoard.season(normals, point, now)!!.said)
+    assertEquals("Warmer than normal", AnalysisBoard.season(normals, point, now)!!.said)
     assertTrue(normal.credit.startsWith("Data: Météo-France"))
     assertEquals("Yesterday at Lorient", normal.measured!!.title)
 
@@ -428,7 +428,7 @@ class EnglishBoardsTest {
     assertEquals("Éclipse", PlaceBoard.View.Eclipse.label)
     assertEquals("1,25", PlaceBoard.fixed(1.25, 2))
     assertEquals("1er nov. 2020", PlaceBoard.recordDay("2020-11-01"))
-    assertEquals("Plus doux que la normale", AnalysisBoard.season(normals, point, now)!!.said)
+    assertEquals("Plus chaud que la normale", AnalysisBoard.season(normals, point, now)!!.said)
     assertEquals("moyen", PlaceBoard.SARG_WORDS[3])
     assertEquals("Ne jamais regarder le Soleil sans lunettes d’éclipse.", PlaceBoard.eclipseWarning())
     val waterLevels =

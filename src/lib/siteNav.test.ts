@@ -30,6 +30,7 @@ describe('the views of the dock', () => {
 			'/sources',
 			'/about',
 			'/screens',
+			'/testers',
 			'/privacy',
 			'/me',
 			'/account'

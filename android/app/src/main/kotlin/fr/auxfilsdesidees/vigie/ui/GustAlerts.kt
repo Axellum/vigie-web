@@ -140,13 +140,13 @@ internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -
           place == null -> Text(AlertSheetWords.placeGone(), color = VigieColors.Text2, style = MaterialTheme.typography.bodyLarge)
           place.place.here -> {
             Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(GustWords.OFFICIAL)
+            SheetHint(GustWords.SOURCE)
             Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
             SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
           }
           else -> {
             Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            SheetHint(GustWords.OFFICIAL)
+            SheetHint(GustWords.SOURCE)
             GustHailQuestions(viewModel, place, gustsFirst = ask.gusts, hailFirst = ask.hail, onClose = onClose)
           }
         }

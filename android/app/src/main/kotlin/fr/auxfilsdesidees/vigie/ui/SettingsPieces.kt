@@ -67,7 +67,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
-import fr.auxfilsdesidees.vigie.data.HomeLookStore
+import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -283,10 +283,11 @@ internal fun previewSplit(heights: List<Int>): Int = (1..heights.size).minByOrNu
  * page and scaled to hold in [previewHeight]. Nothing in it is touched, and a screen reader hears one name. Nothing before a first read.
  */
 @Composable
-internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
+internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, modifier: Modifier = Modifier) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   val place = app.choices.currentPlace ?: return
-  val snap = (app.stateOf(place) as? HomeState.Ready)?.snapshot ?: return
+  val state = app.stateOf(place) as? HomeState.Ready ?: return
+  val snap = state.snapshot
   val now = rememberWallNowUtc()
   val title = stringResource(R.string.look_preview, snap.place.label)
   val shape = RoundedCornerShape(12.dp)
@@ -298,10 +299,11 @@ internal fun LookPreview(viewModel: HomeViewModel, modifier: Modifier = Modifier
     Box(Modifier.fillMaxWidth()) { BlockTitle(title) }
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
-    val look by HomeLookStore.of(LocalContext.current).look.collectAsStateWithLifecycle()
+    val look = lookAt(place)
+    val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null)
     val height = previewHeight(LocalConfiguration.current.screenHeightDp)
     Layout(
-      content = { look.drawn.forEach { b -> key(b, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = setOf(b))) } } } },
+      content = { HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras) } } } },
       modifier = Modifier.fillMaxWidth(),
     ) { measurables, c ->
       val gap = 8.dp.roundToPx()

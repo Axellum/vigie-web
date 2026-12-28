@@ -14,10 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +38,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -38,9 +47,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
+import fr.auxfilsdesidees.vigie.data.BlockFamily
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.HomeLayout
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
+import fr.auxfilsdesidees.vigie.data.HomeTemplate
+import fr.auxfilsdesidees.vigie.data.HourLine
+import fr.auxfilsdesidees.vigie.data.NearbyParser
+import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.SkyRain
 import fr.auxfilsdesidees.vigie.data.SkyWind
 import fr.auxfilsdesidees.vigie.data.StripStyle
@@ -49,20 +65,24 @@ import fr.auxfilsdesidees.vigie.data.moved
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 
 /**
- * « Accueil », in the settings: the settings of the Home Assistant card (vigie-api #275) for the app, the same for every place and applied
- * at once, the Accueil drawn small over them ([LookPreview]): the drawing of the hours and of the days and how many of each, the blocks
- * and their order; with the drawn sky, its rain, its wind and its motion; what a touch opens.
+ * « Accueil », in the settings and under the Accueil itself: the place shown, drawn small over its settings ([LookPreview]) and
+ * following them at once. First its blocks ([BlocksChoice]), then the settings of the Home Assistant card (vigie-api #275), the same for
+ * every place: the drawing of the hours and of the days and how many of each; with the drawn sky, its rain, its wind and its motion;
+ * what a touch opens. [onPlaces] opens « Mes lieux », where the beaches of a place are followed.
  */
 @Composable
-internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
+internal fun HomeLookScreen(viewModel: HomeViewModel, sea: SeaViewModel, nearby: NearbyViewModel, onPlaces: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
   val store = HomeLookStore.of(context)
   val look by store.look.collectAsStateWithLifecycle()
   val appStore = AppSettingsStore.of(context)
   val app by appStore.settings.collectAsStateWithLifecycle()
+  val home by viewModel.app.collectAsStateWithLifecycle()
   SkyPage {
     SettingsHead(R.string.look_title, onBack)
-    Pinned({ LookPreview(viewModel, it) }) {
+    Pinned({ LookPreview(viewModel, sea, nearby, it) }) {
+      BlocksChoice(home.choices.currentPlace, nearby, onPlaces)
+
       BlockTitle(stringResource(R.string.look_hours))
       StyleChoice(look.hours) { store.set(look.copy(hours = it)) }
       Pills(HomeLook.HOURS, look.hoursShown, { stringResource(R.string.look_hours_shown, it) }) { store.set(look.copy(hoursShown = it)) }
@@ -81,20 +101,9 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
         }
       }
 
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        BlockTitle(stringResource(R.string.look_blocks))
-        Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-      }
-      Glass(padding = 8.dp) {
-        OrderedRows(look.order, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> store.set(look.copy(order = moved(look.order, from, to))) }) { _, b ->
-          val on = look.shows(b)
-          SwitchRow(stringResource(blockLabel(b)), on, enabled = !(on && look.blocks.size == 1)) { store.set(look.show(b, it)) }
-        }
-      }
-      Text(stringResource(R.string.look_blocks_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
       // Said under the temperature of now: nothing to say it under without that block.
       Glass(padding = 8.dp) {
-        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = look.shows(HomeBlock.Now)) { store.set(look.copy(againstYesterday = it)) }
+        SwitchRow(stringResource(R.string.look_yesterday), look.againstYesterday, enabled = lookAt(home.choices.currentPlace).shows(HomeBlock.Now)) { store.set(look.copy(againstYesterday = it)) }
       }
       Text(stringResource(R.string.look_yesterday_hint), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
 
@@ -107,6 +116,138 @@ internal fun HomeLookScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     }
   }
 }
+
+/**
+ * The blocks of the Accueil of [place]: four ready made to start from, the blocks shown in their order (a handle to move one, a cross to
+ * take it off), the drawer of all of them ([BlocksSheet]), whether all this is for that place alone, and the way back to the first Accueil. A start
+ * chosen over blocks one had arranged can be taken back.
+ */
+@Composable
+private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlaces: () -> Unit) {
+  val store = HomeLookStore.of(LocalContext.current)
+  val layouts by store.layouts.collectAsStateWithLifecycle()
+  val look = lookAt(place)
+  val own = place != null && place.key in layouts
+  val set = { l: HomeLayout -> store.arrange(place?.key, l) }
+  // Blocks one had arranged, for as long as something else stands in their place.
+  val aside by store.arranged.collectAsStateWithLifecycle()
+  val before = remember(aside, look, own) { store.back(place?.key) }
+  var adding by rememberSaveable { mutableStateOf(false) }
+
+  BlockTitle(stringResource(R.string.home_start))
+  Pills<HomeTemplate?>(HomeTemplate.entries, HomeTemplate.of(look), { stringResource(templateLabel(it ?: HomeTemplate.Weather)) }) { store.start(place?.key, it ?: HomeTemplate.Weather) }
+  if (before != null) AccentAction(R.drawable.ic_back, stringResource(R.string.home_take_back)) { store.takeBack(place?.key) }
+
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    BlockTitle(stringResource(R.string.look_blocks))
+    Text(stringResource(R.string.order_hint), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+  }
+  Glass(padding = 8.dp) {
+    OrderedRows(look.drawn, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> set(look.move(from, to).layout) }) { _, b ->
+      val name = stringResource(blockLabel(b))
+      // One block stays, or there would be no Accueil.
+      BlockRow(name, stringResource(R.string.home_remove, name), if (look.blocks.size > 1) ({ set(look.show(b, false).layout) }) else null)
+    }
+  }
+
+  AccentAction(R.drawable.ic_add, stringResource(R.string.home_add)) { adding = true }
+  if (adding) BlocksSheet(place, look, nearby, onPlaces, set) { adding = false }
+  if (look.shows(HomeBlock.DayHours)) LinesChoice(place, look, onPlaces, set)
+
+  if (place != null) {
+    Glass(padding = 8.dp) {
+      SwitchRow(stringResource(R.string.home_only_here, place.place.label), own, enabled = true) { on -> if (on) store.keepOnlyAt(place.key) else store.share(place.key) }
+    }
+    Text(stringResource(if (own) R.string.home_only_here_on else R.string.home_only_here_off), color = VigieColors.Text3, style = MaterialTheme.typography.bodySmall)
+  }
+  if (HomeTemplate.of(look) != HomeTemplate.Weather) AccentAction(R.drawable.ic_home, stringResource(R.string.home_first)) { store.start(place?.key, HomeTemplate.Weather) }
+}
+
+/** The tabs of the drawer and the families each holds. */
+private val SHELVES = listOf(listOf(BlockFamily.Weather), listOf(BlockFamily.Sea, BlockFamily.Surf), listOf(BlockFamily.Mountain))
+
+/** Every block by what it tells, to add or to take off: the drawer « Ajouter un bloc », opened on the weather. */
+@Composable
+private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyViewModel, onPlaces: () -> Unit, set: (HomeLayout) -> Unit, onClose: () -> Unit) {
+  var shelf by rememberSaveable { mutableIntStateOf(0) }
+  val families = SHELVES[shelf]
+  // Said here, or a block added would seem not to work: it has nothing to draw at this place.
+  val dry = place != null && place.spots.isEmpty() && BlockFamily.Sea in families
+  // Asked here too: a place with beaches followed asks for no catalogue of its own.
+  val areas = place?.let { NearbyReader.areas(nearby.baseUrl, it.place.lat, it.place.lon) }
+  LaunchedEffect(areas) { if (areas != null) nearby.ask(areas, 24 * 60 * 60L, NearbyParser::areas) }
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val flat = place != null && BlockFamily.Mountain in families && reads[areas?.first]?.known == true && skiAreaOf(place, nearby) == null
+  AddSheet(stringResource(R.string.home_add), onClose) {
+    Pills(SHELVES, families, { stringResource(familyLabel(it.first())) }) { shelf = SHELVES.indexOf(it) }
+    if (dry || flat) Text(stringResource(if (dry) R.string.home_no_beach else R.string.home_no_area), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+    PieceGrid(HomeBlock.entries.filter { it.family in families }, look::shows, { look.blocks.singleOrNull() == it }, { stringResource(blockLabel(it)) }) { b, on -> set(look.show(b, on).layout) }
+    if (dry)
+      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
+        onClose()
+        onPlaces()
+      }
+  }
+}
+
+/**
+ * The lines of the block « Jour et heures », in their order: a handle to move one, a cross to take it off, and the drawer of all of
+ * them. The last one stays.
+ */
+@Composable
+private fun LinesChoice(place: FollowedPlace?, look: HomeLook, onPlaces: () -> Unit, set: (HomeLayout) -> Unit) {
+  var adding by rememberSaveable { mutableStateOf(false) }
+  BlockTitle(stringResource(R.string.lines_title))
+  Glass(padding = 8.dp) {
+    OrderedRows(look.lines, { it.key }, { stringResource(lineName(it)) }, { from, to -> set(look.copy(lines = moved(look.lines, from, to)).layout) }) { _, l ->
+      val name = stringResource(lineName(l))
+      BlockRow(name, stringResource(R.string.home_remove, name), if (look.lines.size > 1) ({ set(look.show(l, false).layout) }) else null)
+    }
+  }
+  AccentAction(R.drawable.ic_add, stringResource(R.string.lines_add)) { adding = true }
+  if (!adding) return
+  val dry = place != null && place.spots.isEmpty()
+  AddSheet(stringResource(R.string.lines_title), onClose = { adding = false }) {
+    PieceGrid(HourLine.entries, { it in look.lines }, { look.lines.singleOrNull() == it }, { stringResource(lineName(it)) }) { l, on -> set(look.show(l, on).layout) }
+    if (dry) {
+      Text(stringResource(R.string.lines_no_beach), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+      AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
+        adding = false
+        onPlaces()
+      }
+    }
+  }
+}
+
+/** The name of a line in a list, where no height follows « Gel dès »: that of the block of the 0 °C. */
+private fun lineName(l: HourLine): Int = if (l == HourLine.Freezing) R.string.look_block_freezing else lineLabel(l)
+
+/** A block in the list: its [name], and the cross that takes it off ([said]: what a screen reader says); none on the last one ([onRemove] null). */
+@Composable
+private fun BlockRow(name: String, said: String, onRemove: (() -> Unit)?) {
+  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(name, color = VigieColors.Text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    if (onRemove != null) IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_close), said, tint = VigieColors.Text3, modifier = Modifier.size(20.dp)) }
+  }
+}
+
+@StringRes
+private fun templateLabel(t: HomeTemplate): Int =
+  when (t) {
+    HomeTemplate.Weather -> R.string.home_weather
+    HomeTemplate.Surf -> R.string.home_surf
+    HomeTemplate.Beach -> R.string.home_beach
+    HomeTemplate.Mountain -> R.string.home_mountain
+  }
+
+@StringRes
+private fun familyLabel(f: BlockFamily): Int =
+  when (f) {
+    BlockFamily.Weather -> R.string.home_weather
+    BlockFamily.Sea -> R.string.tab_sea
+    BlockFamily.Surf -> R.string.home_surf
+    BlockFamily.Mountain -> R.string.home_mountain
+  }
 
 @StringRes
 private fun tapLabel(t: Tap): Int =
@@ -125,6 +266,14 @@ private fun blockLabel(b: HomeBlock): Int =
     HomeBlock.Season -> R.string.look_block_season
     HomeBlock.Hours -> R.string.look_block_hours
     HomeBlock.Days -> R.string.look_block_days
+    HomeBlock.DayHours -> R.string.look_block_day_hours
+    HomeBlock.Tide -> R.string.look_block_tide
+    HomeBlock.Water -> R.string.look_block_water
+    HomeBlock.Surf -> R.string.look_block_surf
+    HomeBlock.Swell -> R.string.look_block_swell
+    HomeBlock.Freezing -> R.string.look_block_freezing
+    HomeBlock.Avalanches -> R.string.look_block_avalanches
+    HomeBlock.FreshSnow -> R.string.look_block_fresh_snow
   }
 
 @StringRes

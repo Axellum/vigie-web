@@ -19,6 +19,7 @@
 		loupeHourlySeries,
 		loupeSegments,
 		loupeT,
+		lowTop,
 		loupeX,
 		nearestChoice,
 		nightsOf,
@@ -69,18 +70,28 @@
 	const off = $derived(w.utcOffsetS ?? 0);
 
 	const FOLD_KEY = 'vigie.loupe.folded';
+	/** A phone held sideways: the strip alone is higher than the map. Folded whatever was kept, and what is chosen there is not. */
+	const LOW = '(min-width: 520px) and (max-height: 480px) and (orientation: landscape)';
 	let folded = $state(false);
 	onMount(() => {
-		try {
-			const kept = localStorage.getItem(FOLD_KEY);
-			// Folded at first on a phone, where the strip would hide most of the map.
-			folded = kept == null ? matchMedia('(max-width: 520px)').matches : kept === '1';
-		} catch {
-			/* no storage: as it first is */
-		}
+		const low = matchMedia(LOW);
+		const read = () => {
+			try {
+				const kept = low.matches ? '1' : localStorage.getItem(FOLD_KEY);
+				// Folded at first on a phone, where the strip would hide most of the map.
+				folded = kept == null ? matchMedia('(max-width: 520px)').matches : kept === '1';
+			} catch {
+				/* no storage: as it first is */
+			}
+		};
+		read();
+		// The phone turned.
+		low.addEventListener('change', read);
+		return () => low.removeEventListener('change', read);
 	});
 	function toggle() {
 		folded = !folded;
+		if (matchMedia(LOW).matches) return;
 		try {
 			localStorage.setItem(FOLD_KEY, folded ? '1' : '0');
 		} catch {
@@ -387,7 +398,7 @@
 						bw = words.length * size * 0.6 + 2;
 					const box = {
 						x: Math.min(Math.max(px - bw / 2, days[0].x0), W - bw),
-						y: tp.top ? py - 6 - size : py + 13 - size,
+						y: tp.top ? py - 6 - size : lowTop(temps, ty(0), p.v, py + 13 - size, size + 2),
 						w: bw,
 						h: size + 2
 					};
@@ -399,7 +410,7 @@
 						continue;
 					laid.push(box);
 					s += `<circle cx="${r1(px)}" cy="${r1(py)}" r="2.6" fill="${P.card}" stroke="${tempColour(P, p.v)}" stroke-width="1.6"/>`;
-					s += fig(box.x + bw / 2, tp.top ? py - 6 : py + 13, size, p.v, {
+					s += fig(box.x + bw / 2, box.y + size, size, p.v, {
 						anchor: 'middle',
 						weight: tp.top ? 700 : 500
 					});
@@ -412,7 +423,7 @@
 				const cx = (e.x0 + e.x1) / 2;
 				s += `<line x1="${r1(cx)}" x2="${r1(cx)}" y1="${r1(ty(hi))}" y2="${r1(ty(lo))}" stroke="${tempColour(P, (lo + hi) / 2)}" stroke-width="6" stroke-linecap="round"/>`;
 				s += fig(cx, ty(hi) - 6, 10, hi, { anchor: 'middle', weight: 700 });
-				s += fig(cx, ty(lo) + 13, 9.5, lo, { anchor: 'middle' });
+				s += fig(cx, lowTop(temps, ty(0), lo, ty(lo) + 3.5, 11.5) + 9.5, 9.5, lo, { anchor: 'middle' });
 			});
 			stops.sort((a, b) => a.x - b.x);
 			const grad = stops.length

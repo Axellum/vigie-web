@@ -65,6 +65,27 @@ class VigieParserTest {
   }
 
   @Test
+  fun `an answer that tells no low nor high of a day has those of its own hours`() {
+    // Midnight at Paris on 2026-12-08, then 24 hours: the coldest at 23:00, 5:00 the coldest before noon, 14:00 the warmest.
+    val midnight = 1_796_684_400L
+    val hours = (0 until 24).map { if (it == 23) 0 else if (it == 5) 1 else if (it == 14) 9 else 5 }
+    fun day(from: Int = 0, unknown: Int? = null, more: String = "") =
+      VigieParser.point(
+        """{"server_utc":1,"utc_offset_s":3600,"daily":[{"date":"2026-12-08","tmin":0,"tmax":9.5$more}],
+          "temp_hourly":{"start_utc":${midnight + from * 3600},"interval_minutes":60,"temp_c":${hours.mapIndexed { h, c -> c.takeIf { h != unknown } }.drop(from)}}}"""
+      ).days.single()
+    val whole = day()
+    assertEquals(TimedTemperature(1.0, midnight + 5 * 3600, true) to TimedTemperature(9.0, midnight + 14 * 3600, true), whole.nightLow to whole.dayHigh)
+    assertEquals(1.0 to 9.0, whole.lowC to whole.highC)
+    // Begun, or with an unknown hour: what is known is told, the list keeps the figures of the 24 hours.
+    assertEquals(TimedTemperature(5.0, midnight + 9 * 3600, false), day(from = 9).nightLow)
+    assertEquals(null to 9.5, day(from = 12).let { it.nightLow to it.highC })
+    assertEquals(false to 0.0, day(unknown = 3).let { it.nightLow!!.whole to it.lowC })
+    // Told by the API: as it says.
+    assertNull(day(more = ""","day_high":{"temp_c":8,"time_utc":${midnight + 13 * 3600},"whole":true}""").nightLow)
+  }
+
+  @Test
   fun `overview keeps only the followed spots, in the followed order`() {
     val ids = listOf("plouharnel-la-grande-plage", "missing-spot", "le-pouldu-plage-du-kerou")
     val (spots, stale) = VigieParser.overview(fixture("overview_three_spots.json"), ids)
@@ -111,6 +132,7 @@ class VigieParserTest {
     assertEquals(-1.84, s.tide[1].heightM, 0.0)
     assertTrue(s.vigilanceKnown)
     assertTrue(s.alerts.isEmpty())
+    assertEquals(1795363659L, s.generatedUtc)
   }
 
   @Test
@@ -123,7 +145,7 @@ class VigieParserTest {
         """{"spot": {"id": "x"}, "vigilance": {"status": "ok", "alerts": [{"id": "a", "source": "s", "attribution": "c",
         "level": "ORANGE", "onset_utc": 10, "expires_utc": 20, "ends_utc": null}]}}"""
       )
-    assertEquals(CoastAlert("ORANGE", 10L, 20L), alert.alerts.single())
+    assertEquals(CoastAlert("ORANGE", 10L, 20L, "s"), alert.alerts.single())
   }
 
   @Test

@@ -322,6 +322,14 @@ export const WET_DAY_MM = 0.5;
 export const wetDay = (mm: number | null | undefined): mm is number => num(mm) && mm >= WET_DAY_MM;
 
 /**
+ * Whether a forecast day can be said dry: under `WET_DAY_MM`, and its chance of rain, when known, under one in two. The amount and
+ * the chance come from different models, and the page said "dry" beside 98 % (Chamonix, 2026-12-26). In France the chance of a day
+ * holds (60 to 70 % told, rain on 64 to 69 % of those days: ADR 0120 of the API): from one in two, rain is the likelier.
+ */
+export const saidDry = (mm: number | null | undefined, chancePct?: number | null): boolean =>
+	num(mm) && !wetDay(mm) && !(num(chancePct) && chancePct >= 50);
+
+/**
  * The colour of a day's rain as the card colours it: from 0.5 mm (its wet day), the class of its wettest hour
  * (`dayRainTone`); none below, nor unknown, nor before the theme is known. Given the day itself, so that its total and its
  * wettest hour are not mistaken for each other where it is written.

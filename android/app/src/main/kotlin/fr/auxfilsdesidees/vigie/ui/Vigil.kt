@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.SpotHours
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WarningsRead
@@ -30,9 +31,19 @@ object Vigil {
   /**
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
-   * come, the strongest first.
+   * come, the strongest first. [partial] = others may be in force that were not read or that no place can be given.
+   * [from]: when the first of the highest level starts, while none of them is in force yet.
    */
-  data class View(val state: State, val level: String?, val labels: List<String>, val until: Long?, val more: Int, val live: List<Vigilance>)
+  data class View(
+    val state: State,
+    val level: String?,
+    val labels: List<String>,
+    val until: Long?,
+    val more: Int,
+    val live: List<Vigilance>,
+    val partial: Boolean = false,
+    val from: Long? = null,
+  )
 
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
   data class Report(val view: View, val status: Status, val expired: List<Vigilance>)
@@ -96,7 +107,10 @@ object Vigil {
       .filter { it.endUtc != null && it.endUtc <= nowUtc }
       .sortedWith(compareByDescending<Vigilance> { rank(it.level) }.thenByDescending { it.endUtc ?: Long.MIN_VALUE })
 
-  /** [v] null = the warnings could not be read; a place no source covers, or whose sources all failed, says so. */
+  /**
+   * [v] null = the warnings could not be read; a place no source covers, or whose sources all failed, says so. Warnings that no
+   * place can be given ([Vigilances.unplaced]) are no all-clear either, as in the Home Assistant integration.
+   */
   fun view(v: Vigilances?, nowUtc: Long): View {
     if (v == null) return View(State.Unread, null, emptyList(), null, 0, emptyList())
     val live = live(v, nowUtc)
@@ -104,7 +118,7 @@ object Vigil {
       val state =
         when {
           !v.covered -> State.NoSource
-          v.unavailable -> State.Unread
+          v.unavailable || v.unplaced > 0 -> State.Unread
           else -> State.None
         }
       return View(state, null, emptyList(), null, 0, emptyList())
@@ -112,8 +126,17 @@ object Vigil {
     val top = live.maxOf { rank(it.level) }
     val highest = live.filter { rank(it.level) == top }
     val labels = highest.map(::bannerLabel).distinct()
-    val others = live.filter { rank(it.level) != top }.map(::bannerLabel).filter { it !in labels }.distinct()
-    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live)
+    val from = highest.map { it.onsetUtc ?: nowUtc }.min().takeIf { it > nowUtc }
+    // While the highest level is still to come, a lower one already in force counts even for the same phenomenon: left out, the
+    // banner would read as nothing in force yet.
+    val others =
+      live
+        .filter { rank(it.level) != top }
+        .filter { (from != null && (it.onsetUtc ?: nowUtc) <= nowUtc) || bannerLabel(it) !in labels }
+        .map(::bannerLabel)
+        .distinct()
+    val partial = v.unavailable || v.unplaced > 0
+    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, partial, from)
   }
 
   /**
@@ -137,9 +160,58 @@ object Vigil {
     if (view.live.isNotEmpty()) return Report(view, Status.LastKnownWarnings, emptyList())
     val ended = expired(v, nowUtc)
     if (ended.isNotEmpty()) return Report(view, Status.ExpiredUnknown, ended)
-    val status = if (v.unavailable) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
+    val status = if (v.unavailable || v.unplaced > 0) Status.Unread else if (!v.covered) Status.NoSource else Status.StatusUnknown
     return Report(view, status, emptyList())
   }
+
+  /**
+   * The coastal warnings over the first beach followed ([spot]), for a banner of their own with its name. The beach may be far from the
+   * place (a town inland), under a warning the [place] is not under. Null when there is none, or when the banner of the place says it
+   * already: waves and flooding, as strong at least, over the same hours. Sources not read may leave warnings that were found: they are
+   * said; an empty list says nothing here, read or not.
+   */
+  fun beach(spot: SpotHours?, place: Report, nowUtc: Long, stale: Boolean): Report? {
+    if (spot == null) return null
+    val items =
+      spot.alerts.filter { it.level != "GREEN" }.mapIndexed { i, a ->
+        Vigilance("${spot.id}-$i", a.source, null, a.level, "coastal", null, null, false, null, a.startUtc, a.endUtc, null, null, null, null, null, null)
+      }
+    val report = report(Vigilances(covered = true, unavailable = !spot.vigilanceKnown, items = items, disclaimer = null), nowUtc, stale || isStale(spot.generatedUtc, nowUtc, false))
+    val view = report.view
+    if (view.live.isEmpty() || saysCoast(place.view, view, nowUtc)) return null
+    return report.copy(view = view.copy(labels = view.labels.map { "$it${Lang.pick("$NBSP:", ":")} ${spot.name}" }))
+  }
+
+  /** Whether the banner of [place] names the waves and the flooding for each warning of the [beach]: at its level or over it, from its start to its end. */
+  private fun saysCoast(place: View, beach: View, nowUtc: Long): Boolean {
+    val named = place.live.filter { it.phenomenon == "coastal" && rank(it.level) == rank(place.level) }
+    return beach.live.all { b ->
+      named.any {
+        rank(it.level) >= rank(b.level) &&
+          (it.onsetUtc ?: nowUtc) <= max(b.onsetUtc ?: nowUtc, nowUtc) &&
+          (it.endUtc ?: Long.MAX_VALUE) >= (b.endUtc ?: Long.MAX_VALUE)
+      }
+    }
+  }
+
+  /**
+   * Whether the head says [status] in words under its mark. Only « none in force » is left to the green check alone: warnings
+   * that could not be read, or that no source gives here, are written, as on the Home Assistant card, or the lack of
+   * information would pass for good news.
+   */
+  fun inWords(status: Status): Boolean = status != Status.None
+
+  /** Whether these words are a plain line, without the card a warning has around it. */
+  fun oneLine(status: Status): Boolean = status == Status.None || status == Status.NoSource || status == Status.Unread
+
+  /** What can be said of an hour none of the live warnings covers: [Status.None] only when every warning was read, placed and is recent. */
+  fun rest(report: Report): Status =
+    when {
+      report.view.live.isEmpty() -> report.status
+      report.view.partial -> Status.Unread
+      report.status == Status.LastKnownWarnings -> Status.StatusUnknown
+      else -> Status.None
+    }
 
   /** Warnings whose issuers should be credited in the UI (live warnings, or expired ones under [Status.ExpiredUnknown]). */
   fun credited(report: Report): List<Vigilance> =
@@ -253,6 +325,13 @@ object Vigil {
       else -> "${dateShort(key)} $clock"
     }
   }
+
+  /**
+   * When the warnings of [view] apply: « jusqu'à 13 h »; « dès 5 h » while none is in force yet, an end alone read as a warning
+   * under way. Null without a start to come nor an end.
+   */
+  fun moment(view: View, nowUtc: Long, offsetS: Int): String? =
+    view.from?.let { "${Lang.pick("dès", "from")} ${moment(it, nowUtc, offsetS)}" } ?: view.until?.let { until(it, nowUtc, offsetS) }
 
   /** « Depuis 17 h · jusqu'à demain 16 h », « Dès 20 h · … », « En cours, sans heure de fin » (a river section). */
   fun period(w: Vigilance, nowUtc: Long, offsetS: Int): String {

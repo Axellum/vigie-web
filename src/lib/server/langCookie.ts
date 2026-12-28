@@ -2,13 +2,12 @@
 // `?lang=xx` on any address, and by the settings of an account.
 import type { Cookies } from '@sveltejs/kit';
 import type { Lang } from '#lib/i18n.js';
-
-export const LANG_COOKIE = 'vigie-lang';
+import { LANG_COOKIE, LANG_COOKIE_S } from '#lib/langCookieName.js';
 
 export function setLangCookie(cookies: Cookies, lang: Lang, secure: boolean): void {
 	cookies.set(LANG_COOKIE, lang, {
 		path: '/',
-		maxAge: 60 * 60 * 24 * 365,
+		maxAge: LANG_COOKIE_S,
 		httpOnly: false,
 		sameSite: 'lax',
 		secure

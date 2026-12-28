@@ -50,8 +50,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
   the card, no bar at the bottom. The head of the glass card holds the place (and a dot per followed place on the
-  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings and the
-  gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
+  Accueil), « Relevé à 14 h 36 » (on a line of its own when the read is old or failed), the mark of the warnings (a
+  green check when none is in force; not read, or no source here: a line of words too) and the gear, over the bar Accueil · Détails · Heures · Mer. Everything scrolls, the system bars too; a tab is changed at the
   top of the page.
 - Places and spots: the first launch asks for a place (search, or the phone's approximate position rounded to about
   1 km, asked only when touched), then offers the nearest spots, those within 60 km ticked (three at most). Later, the
@@ -91,6 +91,13 @@ The user chooses the places and their spots; two home screen widgets show one of
   `tools/family_icons.py` (`--check` tells whether the copy still matches a card). Forest fires, which the card's season
   line also reads, come from another answer the app does not read yet. Under the days, a line names their rainy
   nights (`night_rain`, ADR 0128 of the API), which the icon of a day does not show.
+- The blocks of the Accueil (`data/HomeLook.kt`): those above, in that order, are the first Accueil and stay as they are
+  until one asks otherwise. « Personnaliser cet accueil », under it (and Réglages, `ui/HomeLookScreen.kt`), adds, removes
+  and moves blocks, starts from four ready-made pages (Météo, Surf, Plage, Montagne) and can keep them for one place.
+  The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
+  tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
+  area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
+  place leaves its room, and the settings say why.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
@@ -180,8 +187,10 @@ The user chooses the places and their spots; two home screen widgets show one of
   for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
   follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
   followed place; a town is followed alone. The Accueil, the Mer tab and the widgets read it as any other; a note says
-  where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot, a followed place a pill
-  with its name. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
+  where it went, with « Annuler » for 6 seconds. A followed spot has a star in place of its dot. A followed place has a pill
+  among those of the towns, first of all, with its name and a star, in the stead of the town, the beach or the ski area it was
+  followed at, whose tide or snow it has (`ui/map/KeptPills.kt`, the rule of the site's `keptPlaces.ts`); its name and a star alone
+  while the towns are off or its weather is not read. The map's reads of `/v1/point` keep to 4 a minute (`data/PointGate.kt`), under the server's 10. Only
   the search stays at the top: everything else is under one button at the foot of the map, whose menu has a page for
   each part (the activity, the rain radar, the wind measured and forecast, the towns' weather, the base map, the legend
   with every source); the radar's frise of time (Play and the slider) shows at the foot of the map only when chosen
@@ -500,8 +509,9 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/PointGate.kt` | the sea map's share of `/v1/point`: 4 a minute (tested on the JVM) |
 | `ui/map/SeaMapViewModel.kt` | the sea map's state: the base map chosen and kept, each read once, the pins again after 10 minutes, the activity, the search, the sheet and what it reads |
 | `ui/map/SeaMapScreen.kt` | the sea map: MapLibre's view and its life, the search, the base maps, the activities, the legend, the position, the credits, the sheet, its star and its note |
-| `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the pills of the followed places, what a touch finds |
+| `ui/map/MapLayers.kt` | the pins on the map: their source, their dots, their labels drawn as pictures and kept apart by MapLibre; the stars of the followed spots, the labels of the followed places without a pill, what a touch finds |
 | `ui/map/TownPool.kt`, `TownsOnMap.kt` | which towns have a pill, from which zoom, whatever the view (tested on the JVM); the towns read from the tiles and laid out while the map moves |
+| `ui/map/KeptPills.kt` | the followed places among those pills: one place, one pill, and what each stands for (tested on the JVM) |
 | `data/TideField.kt`, `TideWave.kt` | the grid of the tide model and its metadata, read and checked; the tide worked out from it: the state of the sea, the next high water, the range (tested on the JVM) |
 | `data/MoonSun.kt` | where the Moon and the Sun are, and the Moon's distance and phase (tested on the JVM) |
 | `data/TidePorts.kt` | the ten ports of the map of the tides: their hours, the tide gauges, the estimated coefficients (tested on the JVM) |

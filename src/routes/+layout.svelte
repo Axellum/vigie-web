@@ -10,9 +10,13 @@
 	import '@fontsource/barlow-semi-condensed/latin-700.css';
 	import '../app.css';
 	import { onMount } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { beforeNavigate } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { translator } from '#lib/i18n.js';
+	import { COPY_MARK, type CopyMessage } from '#lib/swRoutes.js';
+	import LangOffer from '#lib/components/LangOffer.svelte';
+	import TranslationNote from '#lib/components/TranslationNote.svelte';
 	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import {
 		type Field,
@@ -55,6 +59,34 @@
 		offline = !navigator.onLine;
 	};
 	$effect(readOnline);
+	// A device that says it has a network may reach nothing: the worker marks the page it answers from a copy then, and tells of the
+	// data of a page it gives the router from one. Forgotten when the page is left, or when the network comes back.
+	const copies = new SvelteSet<string>();
+	$effect(() => {
+		const root = document.documentElement;
+		if (root.hasAttribute(COPY_MARK)) copies.add(location.pathname);
+		root.removeAttribute(COPY_MARK);
+		const told = ({ data }: MessageEvent<CopyMessage | undefined>) => {
+			if (data?.vigieCopyOf) copies.add(data.vigieCopyOf);
+		};
+		navigator.serviceWorker?.addEventListener('message', told);
+		return () => navigator.serviceWorker?.removeEventListener('message', told);
+	});
+	$effect(() => {
+		const shown = path;
+		return () => copies.delete(shown);
+	});
+	const fromCopy = $derived(offline || copies.has(path));
+
+	// What was announced at the places once followed goes after some ten days, on any page; its code is read only where there is some.
+	$effect(() => {
+		try {
+			if (localStorage.getItem('vigie-forecasts') == null) return;
+		} catch {
+			return;
+		}
+		void import('#lib/forecastKept.js').then((m) => m.dropOldForecasts()).catch(() => {});
+	});
 
 	// A new version of the site is online: the page of a link is asked of the server, which gives it with its own code, and not drawn by
 	// the code this one was loaded with.
@@ -163,7 +195,13 @@
 	});
 </script>
 
-<svelte:window ononline={readOnline} onoffline={readOnline} />
+<svelte:window
+	ononline={() => {
+		copies.clear();
+		readOnline();
+	}}
+	onoffline={readOnline}
+/>
 
 {#if !isBare}<a class="skip" href="#main" onclick={skip}>{tr('nav.skip')}</a>{/if}
 <div class="shell" class:map-shell={isMap} class:home-shell={isHome} class:bare={isBare}>
@@ -187,10 +225,9 @@
 				<ThemeToggle lang={data.lang} />
 			</div>
 		</header>
-		<div class="notice" role="note">{tr('site.disclaimer')}</div>
 	{/if}
 	<main id="main">
-		{#if offline && !isHome && !isBare}
+		{#if fromCopy && !isHome && !isBare}
 			<div class="page-copy">
 				<p class="note" role="status" data-testid="offline-note">{tr('site.offline')}</p>
 			</div>
@@ -204,14 +241,17 @@
 		<footer class="foot">
 			<p><SourcesAccess lang={data.lang} /></p>
 			<p>
-				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a>
+				{tr('site.personal')} <a href="/about">{tr('nav.about')}</a> ·
+				<a href="/about#conditions">{tr('nav.terms')}</a>
 				{#if data.accounts}· <a href="/privacy">{tr('nav.privacy')}</a>{/if}
 			</p>
+			<TranslationNote lang={data.lang} />
 		</footer>
 	{/if}
 	{#if withDock}
 		<div class="dock-band" bind:offsetHeight={dockHeight}>
-			<SiteDock lang={data.lang} accounts={Boolean(data.accounts)} />
+			{#if data.langs.length > 2}<LangOffer lang={data.lang} />{/if}
+			<SiteDock lang={data.lang} langs={data.langs} accounts={Boolean(data.accounts)} />
 		</div>
 	{/if}
 </div>
@@ -274,7 +314,6 @@
 		margin: 0;
 	}
 	.bare .top,
-	.bare .notice,
 	.bare .foot {
 		display: none;
 	}
@@ -330,14 +369,6 @@
 	}
 	.account[aria-current='page'] {
 		font-weight: 600;
-	}
-	.notice {
-		padding-block: 6px;
-		padding-left: var(--gutter);
-		padding-right: var(--gutter-r);
-		font-size: 12.5px;
-		color: var(--muted);
-		border-bottom: 1px solid var(--line);
 	}
 	main:focus {
 		outline: none;
@@ -395,6 +426,12 @@
 	}
 	.shell.home-shell {
 		grid-template-rows: minmax(0, 1fr) auto;
+	}
+	/* A phone held sideways: the map has little height, the dock takes less of it. */
+	@media (min-width: 520px) and (max-height: 480px) and (orientation: landscape) {
+		.home-shell .dock-band {
+			padding: 4px 0 max(4px, env(safe-area-inset-bottom, 0px));
+		}
 	}
 	/* The map shown alone ("pure map") keeps the whole screen. */
 	.home-shell:has(:global(.app-viewport.pure)) .dock-band {

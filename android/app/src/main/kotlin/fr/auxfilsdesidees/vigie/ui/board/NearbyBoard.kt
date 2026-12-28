@@ -111,15 +111,15 @@ object NearbyBoard {
 
   /**
    * « marée calculée par Vigie avec FES2022 (AVISO, CNES/LEGOS/NOVELTIS/CLS, doi.org/…, constantes arrondies) et REFMAR (Shom,
-   * Licence Ouverte 2.0, refmar.shom.fr), pas pour la navigation »: its sources in short, with the links the answer's
+   * Licence Ouverte 2.0, refmar.shom.fr) »: its sources in short, with the links the answer's
    * `attribution` gives (`/v1/tides`; [TideSources]); when the app cannot say it all, their names then the `attribution` as the
    * API writes it; without a source when the answer names none.
    */
   fun tideCredit(model: String?, attribution: String? = null): String {
     val sources = TideSources.pointNames(model, attribution)
     val head =
-      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources, pas pour la navigation", "tide computed by Vigie with $sources, not for navigation")
-      else Lang.pick("marée calculée par Vigie, pas pour la navigation", "tide computed by Vigie, not for navigation")
+      if (sources != null) Lang.pick("marée calculée par Vigie avec $sources", "tide computed by Vigie with $sources")
+      else Lang.pick("marée calculée par Vigie", "tide computed by Vigie")
     return TideSources.rawCredit(model, attribution)?.let { head + Lang.pick(" : ", ": ") + it } ?: head
   }
 
@@ -276,7 +276,7 @@ object NearbyBoard {
   private val DAY_FULL_EN = listOf("Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday")
 
   /** « demain », else the day's full name (« jeudi »); « tomorrow » or « Thursday » in English. */
-  private fun dayFull(day: Long, today: Long): String =
+  fun dayFull(day: Long, today: Long): String =
     if (day == today + 1) Lang.pick("demain", "tomorrow") else Lang.pick(DAY_FULL, DAY_FULL_EN)[Math.floorMod(day, 7L).toInt()]
 
   /** « ce matin », « cet après-midi », « ce soir », « cette nuit », at the place. */
@@ -294,17 +294,22 @@ object NearbyBoard {
   // ---------------------------------------------------------------------------------------------------- rain and sun
 
   /**
-   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm), else when the first rain starts
-   * ([firstUtc], null when none comes in the [span] hours read).
+   * The rain of the next hours: [now] when it rains in the hour under way ([mmNow] mm, null when only the radar sees it), else when the first rain starts
+   * ([firstUtc], null when none comes in the [span] hours read), and when it is likely before that without an amount ([likelyUtc]).
    */
-  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?)
+  data class Showers(val now: Boolean, val firstUtc: Long?, val span: Int, val mmNow: Double?, val likelyUtc: Long? = null) {
+    /** Until when it is dry; null when it stays so. */
+    val dryTo: Long? = likelyUtc ?: firstUtc
+  }
 
   fun showers(p: PointNow, now: Long): Showers? {
     val hours = p.hours.filter { it.timeUtc + 3600 > now }.take(24)
     if (hours.isEmpty() || hours.all { it.rainMm == null }) return null
     val first = hours.firstOrNull { (it.rainMm ?: 0.0) >= 0.1 }
     val under = first != null && first.timeUtc <= now
-    return Showers(under, first?.timeUtc, hours.size, if (under) first?.rainMm else null)
+    val seen = p.rainSoon?.measuredNow(now) == true
+    val likely = HomeBoard.likelyRain(p, now, now, first?.timeUtc ?: (hours.last().timeUtc + 3600))?.from
+    return Showers(under || seen, first?.timeUtc, hours.size, if (under) first?.rainMm else null, likely)
   }
 
   /** The next sunset while the sun is up (« coucher »), else the next sunrise (« lever »); null without the point. */
@@ -353,7 +358,8 @@ object NearbyBoard {
       out +=
         when {
           s.now -> Mini(Lang.pick("pluie", "rain"), Lang.pick("en ce moment", "right now"), "rain")
-          s.firstUtc != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.firstUtc, p.utcOffsetS)}", "until ${hm(s.firstUtc, p.utcOffsetS)}"))
+          s.likelyUtc != null && s.likelyUtc <= now -> Mini(Lang.pick("pluie", "rain"), "possible", "rain")
+          s.dryTo != null -> Mini(Lang.pick("sec", "dry"), Lang.pick("jusqu’à ${hm(s.dryTo, p.utcOffsetS)}", "until ${hm(s.dryTo, p.utcOffsetS)}"))
           else -> Mini(Lang.pick("sec", "dry"), Lang.pick("sur ${s.span}${NBSP}h", "for ${s.span}${NBSP}h"))
         }
     }
@@ -779,11 +785,21 @@ object NearbyBoard {
    * temperatures the blocks above it show, those of now, not the hour's: near 0 °C their signs may differ, and « 0 °C sous le
    * pied » under a foot shown at +1° is the contradiction the rule is for (the review of #448).
    */
-  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? {
+  fun freezingNow(top: PointNow?, foot: PointNow?, now: Long): Pair<String, String?>? = isoNow(top, foot, now)?.let(::freezingSaid)
+
+  /** The isotherm of [freezingNow]. */
+  private fun isoNow(top: PointNow?, foot: PointNow?, now: Long): Iso? {
     val p = foot ?: top ?: return null
     val h = p.hours.lastOrNull { it.timeUtc <= now && it.freezingLevelM != null } ?: p.hours.firstOrNull { it.freezingLevelM != null } ?: return null
     val f = foot?.takeIf { it !== top }
-    val g = isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM) ?: return null
+    return isoOf(h.freezingLevelM, top?.tempC, top?.elevationM, f?.tempC, f?.elevationM)
+  }
+
+  /** The isotherm of the hour [ts] on a page that shows now too: that of its tile for the hour under way ([freezingNow]), else [isoAt]. */
+  fun isoShown(top: PointNow?, foot: PointNow?, ts: Long, now: Long): Iso? = if (ts <= now && now < ts + 3600) isoNow(top, foot, now) else isoAt(top, foot, ts)
+
+  /** An isotherm as a tile writes it, and what it says when it is not the model's ([freezingNow]). */
+  fun freezingSaid(g: Iso): Pair<String, String?> {
     val hundreds = { m: Double -> metres((m / 100).roundToInt() * 100) }
     return when (g.kind) {
       IsoKind.MODEL -> hundreds(g.m) to null

@@ -4,12 +4,14 @@
 // page. A value the sources did not give is left out, never guessed; nothing here is for safety.
 import type { Verdict } from '../activities';
 import { distanceKm } from '../near';
+import { fold, sameName } from '../places';
 import { beachKey, beachTides, type BeachTidesAnswer } from '../placeMarks';
 import type { TideExtreme } from '../tides';
 import { townNowReading, townsNowTooOld, type TownsNowAnswer } from '../townsNow';
 import { cellKey, type TownReading } from '../townWeather';
 import type { SeaOverview } from './overview';
 import { placeFromApi, type Quality, type SeaPlace } from './places';
+import { tideHoldsAtSite, type SeaShores } from './shores';
 
 /** A commune has a page from this many bathing sites: under it, the page of the site itself says as much. */
 export const MIN_BEACHES = 3;
@@ -202,8 +204,10 @@ export interface CommuneBeach {
 	exposure: Exposure;
 	/** The weather of its cell now, with when it was read; null when it is not known. */
 	weather: (BeachWeather & { timeUtc: number }) | null;
-	/** The turns of the sea, only at a beach known to be on the open sea. */
+	/** The turns of the sea, only at a beach known to be on the open sea, or where its tide holds without its waves. */
 	turns: TideExtreme[] | null;
+	/** Not known to face the open sea, and the tide holds there: the waves alone are not told (ADR 0139 of vigie-api). */
+	tideOnly: boolean;
 	surf: BeachSurf | null;
 }
 
@@ -269,7 +273,8 @@ export function communeBeaches(
 	answer: CommuneAnswer,
 	now: TownsNowAnswer,
 	tides: BeachTidesAnswer,
-	overview: SeaOverview | null
+	overview: SeaOverview | null,
+	shores: SeaShores | null = null
 ): CommuneBeach[] {
 	const cells = weatherByCell(now);
 	const turns = beachTides(tides);
@@ -278,6 +283,7 @@ export function communeBeaches(
 		const { place, beach } = site;
 		const exposure = siteExposure(site);
 		const open = exposure === 'open';
+		const tideOnly = exposure === null && shores !== null && tideHoldsAtSite(shores, place);
 		let surf: BeachSurf | null = null;
 		if (open && overview) {
 			let nearest = SAME_BEACH_KM;
@@ -298,7 +304,8 @@ export function communeBeaches(
 			quality: place.quality,
 			exposure,
 			weather: (beach && cells.get(cellKey(beach))) ?? cells.get(cellKey(place)) ?? null,
-			turns: open ? turnsNear(site, turns, points) : null,
+			turns: open || tideOnly ? turnsNear(site, turns, points) : null,
+			tideOnly,
 			surf
 		};
 	});
@@ -361,4 +368,27 @@ export function seaPoint(beaches: readonly CommuneBeach[]): CommuneBeach | null 
 export function boxOf(points: readonly { lat: number; lon: number }[]): [number, number, number, number] {
 	const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
 	return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
+/** A town and a place of the spots whose names say the same are one within this distance, km. */
+const COMMUNE_KM = 8;
+
+/**
+ * The communes that have a page, by the name of the place the spots give ("Lacanau-Océan" is at Lacanau); a place without one is left
+ * out. The page of a commune says all its beaches, where the map only has those the waves are worked out for.
+ */
+export function communesOfSpots(
+	spots: readonly { place?: string | null; lat: number; lon: number }[],
+	communes: readonly Commune[]
+): Record<string, { id: string; name: string }> {
+	const out: Record<string, { id: string; name: string }> = {};
+	for (const s of spots) {
+		if (!s.place || out[s.place]) continue;
+		const near = communes.filter(
+			(c) => c.bathing >= MIN_BEACHES && sameName(c.name, s.place!) && distanceKm(c, s) <= COMMUNE_KM
+		);
+		const it = near.find((c) => fold(c.name) === fold(s.place!)) ?? near[0];
+		if (it) out[s.place] = { id: it.id, name: it.name };
+	}
+	return out;
 }

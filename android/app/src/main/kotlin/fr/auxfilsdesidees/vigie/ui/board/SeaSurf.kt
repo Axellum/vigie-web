@@ -705,7 +705,7 @@ internal object SeaSurf {
 
   /**
    * The note at the foot of the tab: the survey and its years when a floor is drawn ([floor]), the breaking point when it is
-   * estimated on a section ([cut]), and always that the rating is Vigie's and replaces no safety advice.
+   * estimated on a section ([cut]); empty without either.
    */
   fun note(floor: Boolean, years: String?, cut: Boolean): String {
     val survey =
@@ -713,9 +713,7 @@ internal object SeaSurf {
       else
         years?.let { Lang.pick("Le fond est celui d’un levé de $it : une barre de sable bouge en quelques jours après une tempête.", "The sea floor is that of a survey of $it: a sand bar moves within days of a storm.") }
           ?: Lang.pick("Le fond est celui d’un levé passé : une barre de sable bouge en quelques jours après une tempête.", "The sea floor is that of a past survey: a sand bar moves within days of a storm.")
-    val rest =
-      if (cut) Lang.pick("Le déferlement est une estimation, la note est calculée par Vigie : ni l’un ni l’autre ne remplacent les consignes de sécurité.", "The breaking point is an estimate and the rating is worked out by Vigie: neither replaces safety advice.")
-      else Lang.pick("La note est calculée par Vigie : elle ne remplace pas les consignes de sécurité.", "The rating is worked out by Vigie: it does not replace safety advice.")
+    val rest = if (cut) Lang.pick("Le déferlement est une estimation.", "The breaking point is an estimate.") else null
     return listOfNotNull(survey, rest).joinToString(" ")
   }
 

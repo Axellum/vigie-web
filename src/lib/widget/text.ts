@@ -1,6 +1,7 @@
 // The words of the widget page, in French and English (its own table, as the television screen has: the page is a page of its own,
 // a few hundred pixels wide, and its words are short). A value of the API is never turned into a word here: this is only the labels.
 import { type Lang, inLang } from '../i18n';
+import { inSentence, LOCALE } from '../langRules';
 import type { RainNote } from './board';
 
 const TEXT = {
@@ -44,7 +45,7 @@ const TEXT = {
 		low: 'Basse mer {time}',
 		coefficient: 'coef. {n} (estimé)',
 		until: 'jusqu’à {time}',
-		rules: 'Règles de Vigie, pas pour la sécurité',
+		rules: 'Règles de Vigie',
 		kite: 'Kite, wing',
 		others: '{list} : {verdict}',
 		spotLoading: 'Spot…',
@@ -117,7 +118,7 @@ const TEXT = {
 		low: 'Low tide {time}',
 		coefficient: 'coef. {n} (estimated)',
 		until: 'until {time}',
-		rules: 'Vigie’s rules, not for safety',
+		rules: 'Vigie’s rules',
 		kite: 'Kite, wing',
 		others: '{list}: {verdict}',
 		spotLoading: 'Spot…',
@@ -171,4 +172,17 @@ export function strengthWords(lang: Lang, note: Extract<RainNote, { kind: 'stren
 		b = widgetText(lang, `strength.${note.peak}`);
 	const said = a === b ? a : widgetText(lang, 'rainThen', { a, b });
 	return note.after ? widgetText(lang, 'rainThenOn', { b: said }) : said;
+}
+
+/** `demain `, `samedi `… before an hour that is not today at the place, empty for today (the card's dayWord). */
+export function dayWord(lang: Lang, ts: number, now: number, offsetS: number): string {
+	const day = (t: number) => Math.floor((t + offsetS) / 86400);
+	const d = day(ts) - day(now);
+	if (d <= 0) return '';
+	if (d <= 2) return `${widgetText(lang, d === 1 ? 'tomorrow' : 'dayAfter')} `;
+	const word = new Intl.DateTimeFormat(LOCALE[lang], { weekday: 'long', timeZone: 'UTC' }).format(
+		(ts + offsetS) * 1000
+	);
+	// English keeps the capital of its days.
+	return `${lang === 'en' ? word : inSentence(lang, word)} `;
 }

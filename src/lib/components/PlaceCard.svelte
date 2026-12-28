@@ -25,6 +25,7 @@
 	import { colon, countryName, tOr, translator, type Key } from '#lib/i18n.js';
 	import { CARDINALS } from '#lib/langRules.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { warningsVerdict } from '#lib/placeStatus.js';
 	import { rainHalfHour, rainOfHour, todayAt, todayOf } from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { rainTone } from '#lib/widget/stripTones.js';
@@ -34,6 +35,7 @@
 	import type { Card } from '#lib/profiles.js';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { nearSurfSpots, surfText } from '#lib/surf.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import { tideReading } from '#lib/tides.js';
 	import { droughtAvailabilityOf, droughtSummary, droughtText } from '#lib/drought.js';
@@ -124,15 +126,9 @@
 		</p>
 	{/if}
 {/snippet}
-{#snippet warningsVerdict()}
+{#snippet officialVerdict()}
 	<p class="verdict">
-		{s.here.length
-			? tr('card.inForce', { n: s.here.length })
-			: s.official === 'none' || (s.official === 'unplaced' && !s.unreadHere)
-				? tr('card.noneHere')
-				: s.official === 'loading'
-					? tr('detail.loading')
-					: tr('point.placeFailed')}
+		{warningsVerdict(lang, s)}
 	</p>
 	{#if s.loading.length && !s.here.length}
 		<p class="muted small">
@@ -168,7 +164,7 @@
 		{/if}
 		{@render sargassumLine()}
 	{:else}
-		{#if has('warnings')}{@render warningsVerdict()}{/if}
+		{#if has('warnings')}{@render officialVerdict()}{/if}
 		{#if s.hasDrought && has('drought')}
 			{@const dSummary = droughtSummary(
 				lang,
@@ -341,7 +337,7 @@
 		{#if w.daily.some((d) => d.date > todayAt(w, s.now))}
 			<ul class="days">
 				{#each w.daily.filter((d) => d.date > todayAt(w, s.now)).slice(0, 3) as d (d.date)}
-					{@const temps = [d.tminC, d.tmaxC].filter((t) => t != null).map((t) => `${deg(t)}°`)}
+					{@const temps = [lowOf(d), highOf(d)].filter((t) => t != null).map((t) => `${deg(t)}°`)}
 					{#if temps.length}
 						<li>
 							<span class="muted">{day(d.date)}</span>
@@ -444,7 +440,7 @@
 <!-- Sea --------------------------------------------------------------------------------------------------- -->
 {#snippet seaSummary()}
 	{#if s.shore === 'calm'}
-		<p class="muted">{tr('card.seaCalm')}</p>
+		<p class="muted">{tr(s.tideHolds ? 'card.wavesUnknown' : 'card.seaCalm')}</p>
 	{:else if s.shore === 'failed'}
 		<p class="note">{tr('card.shoreFailed')}</p>
 		<button type="button" class="btn quiet" onclick={() => void s.askShores()}>{tr('near.seaRetry')}</button>

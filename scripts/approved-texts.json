@@ -29,12 +29,6 @@
 		"it": "593f8ea4",
 		"nl": "33d6f38c"
 	},
-	"A catalogue, not a forecast: nothing here says you can go today. Look at the sea, the flags and the lifeguards before going.": {
-		"de": "a5ccfdeb",
-		"es": "96b3d57c",
-		"it": "525c54c0",
-		"nl": "f14d7708"
-	},
 	"A forecast, not a measure nor a warning.": {
 		"de": "003d38e2",
 		"es": "2db20354",
@@ -71,29 +65,11 @@
 		"it": "e7718680",
 		"nl": "be20d7fb"
 	},
-	"Boat: where the wind and the sea let you go out today, with the reason for each verdict. Rules of Vigie, not for safety nor navigation.": {
-		"de": "fdbbbf68",
-		"es": "1cdb4cec",
-		"it": "365ba37b",
-		"nl": "c5f5a1f1"
-	},
 	"CDC level {level}": {
 		"de": "8e4c6a35",
 		"es": "4cac48d0",
 		"it": "2954c19c",
 		"nl": "b69466b3"
-	},
-	"Calculated by Vigie from model forecasts — does not replace official warnings.": {
-		"de": "57ab48c9",
-		"es": "7749e496",
-		"it": "d8690510",
-		"nl": "6fa6e2ed"
-	},
-	"Computed by Vigie, not for navigation.": {
-		"de": "f25e1417",
-		"es": "79785298",
-		"it": "745b2177",
-		"nl": "f50d048a"
 	},
 	"Crisis": {
 		"de": "692b7534",
@@ -113,12 +89,6 @@
 		"it": "2cd95d89",
 		"nl": "0651e7c6"
 	},
-	"Does not replace official warnings (Météo-France, CROSS, harbour office).": {
-		"de": "55fc0e09",
-		"es": "fe7a0b00",
-		"it": "e582d8a1",
-		"nl": "5ef3e319"
-	},
 	"Drought (VigiEau): {level}": {
 		"de": "153d17c9",
 		"es": "c75c8849",
@@ -130,18 +100,6 @@
 		"es": "e170a129",
 		"it": "65633e74",
 		"nl": "d23aa27c"
-	},
-	"Forecast of Météo-France's AROME-PI model, not a warning: official warnings are shown separately.": {
-		"de": "6842e0d7",
-		"es": "a4d63675",
-		"it": "66df83f9",
-		"nl": "178fa718"
-	},
-	"Forecast, not a radar. Does not replace official warnings.": {
-		"de": "ea198fa3",
-		"es": "980083e9",
-		"it": "0f5661ea",
-		"nl": "fc683aa2"
 	},
 	"GDACS alerts are automatic and do not replace official warnings.": {
 		"de": "6c68ddfb",
@@ -173,12 +131,6 @@
 		"it": "7aae68cd",
 		"nl": "7034bd9d"
 	},
-	"Kite, wing, windsurf: the spots where the wind is in your range today, with the reason for each verdict. Rules of Vigie, not for safety.": {
-		"de": "ac15a3af",
-		"es": "78de4516",
-		"it": "60420d9b",
-		"nl": "35d03c8e"
-	},
 	"Madininair’s bulletin{ofDay}: {level} gases in 1 commune out of {total} ({names}); very low or low elsewhere.": {
 		"de": "b4e28f41",
 		"es": "8ef9b1cd",
@@ -191,65 +143,17 @@
 		"it": "f681cca7",
 		"nl": "0fec6d32"
 	},
-	"Massif flat-ground snow model depth, not piste snowpack and not resort opening status. Not for safety.": {
-		"de": "52891ca6",
-		"es": "00162fef",
-		"it": "559993ad",
-		"nl": "683adc7c"
-	},
-	"Measures, not a forecast: the sea can change fast. Before going to sea, read the official marine weather bulletin.": {
-		"de": "21d3d3f0",
-		"es": "bee6566e",
-		"it": "65f0fefd",
-		"nl": "efc16de3"
-	},
 	"Never look at the Sun without eclipse glasses, even when it is almost fully hidden.": {
 		"de": "036ee85e",
 		"es": "8aff17f6",
 		"it": "611dbf24",
 		"nl": "c633fe76"
 	},
-	"Not for navigation. Astronomical tide fitted on SHOM REFMAR observations (nearby harbour, bay or estuary): weather surge (wind, pressure) is not included.": {
-		"de": "0211d7b6",
-		"es": "c3937f25",
-		"it": "292f531a",
-		"nl": "4c842728"
-	},
-	"Not for navigation. This is the astronomical tide the service predicts, relayed as it is by Vigie: the weather (surge) is not included, and a nearby harbour or bay can have its tide earlier or later.": {
-		"de": "f6d758af",
-		"es": "42da4daf",
-		"it": "528ee35e",
-		"nl": "8b872b97"
-	},
-	"Not for navigation. This is the tide of the open coast: inside a bay, a harbour, an estuary or a lagoon the real tide can come an hour later or more, and the weather (surge) is not included.": {
-		"de": "4c7d103d",
-		"es": "0a91cb98",
-		"it": "2b1aab54",
-		"nl": "a7fab3da"
-	},
-	"Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards before going in.": {
-		"de": "c33aece1",
-		"es": "7f8fb692",
-		"it": "c7922d9f",
-		"nl": "4ed99f81"
-	},
 	"Not for safety and not for navigation: look at the sea on the spot, the flags and the lifeguards, read the tide tables and the official warnings, and follow the instructions of the authorities.": {
 		"de": "6672bdc1",
 		"es": "218552de",
 		"it": "043274a5",
 		"nl": "ed98ae0f"
-	},
-	"Nothing here says that you can bathe today: look at the sea, the flags and the notices of the commune.": {
-		"de": "b45ca257",
-		"es": "a73e2c7e",
-		"it": "3c30c222",
-		"nl": "a1474d72"
-	},
-	"Official prediction {of}, not for navigation.": {
-		"de": "a63ef03b",
-		"es": "a511a658",
-		"it": "30b199f0",
-		"nl": "6478c827"
 	},
 	"Official warning · {where}": {
 		"de": "525c9b2a",
@@ -269,18 +173,6 @@
 		"it": "6cde7cfe",
 		"nl": "f0a76be7"
 	},
-	"One verdict per activity and per hour, from rules written by Vigie (at the end of this section): they know neither the beach, the bottom nor the person who goes. Not for safety.": {
-		"de": "f5a25d55",
-		"es": "f0cf01fb",
-		"it": "15a0baae",
-		"nl": "b936d7f5"
-	},
-	"One verdict per activity and per spot, from rules written by Vigie: they know neither the beach, the bottom nor the person who goes. Not for safety: look at the sea, the flags and the lifeguards before going in.": {
-		"de": "0f40cfac",
-		"es": "190c8092",
-		"it": "c8712b71",
-		"nl": "b87afcb8"
-	},
 	"Only a point to about 1 km is kept, never the address. The home is seen by you alone: it is on no shared page.": {
 		"de": "fd9dc848",
 		"es": "0b8bb37b",
@@ -296,13 +188,13 @@
 	"Orange coastal warning": {
 		"de": "7efbffa7",
 		"es": "771748c6",
-		"it": "35c49540",
+		"it": "79846534",
 		"nl": "68b08e9b"
 	},
 	"Orange warning": {
 		"de": "a11c352c",
 		"es": "dc1b53d0",
-		"it": "8b6f4424",
+		"it": "0dd15601",
 		"nl": "ede8fe98"
 	},
 	"Places followed in this browser only, without an account: they are not sent to the site.": {
@@ -326,25 +218,25 @@
 	"Quiet hours: from 22:00 to 07:00, red alerts only; an orange warning still in force is sent at 07:00": {
 		"de": "9f14836f",
 		"es": "8549502f",
-		"it": "1da2218d",
+		"it": "78563c4a",
 		"nl": "94a51b1a"
 	},
 	"Red": {
 		"de": "2207deb6",
 		"es": "7069e90c",
-		"it": "4b3b8535",
+		"it": "2777dc77",
 		"nl": "8ceda966"
 	},
 	"Red coastal warning": {
 		"de": "54764037",
 		"es": "24044217",
-		"it": "c8d8ac17",
+		"it": "5ca2d71d",
 		"nl": "87a4026e"
 	},
 	"Red warning": {
 		"de": "b964fbce",
 		"es": "b9735255",
-		"it": "867514d3",
+		"it": "dfe17e9b",
 		"nl": "31af3a2a"
 	},
 	"Reinforced alert": {
@@ -353,34 +245,16 @@
 		"it": "b854aa57",
 		"nl": "a645293f"
 	},
-	"Satellite estimate (~{km} km, typical delay ~{delay}), not a ground radar. Does not replace official warnings.": {
-		"de": "5bbab48c",
-		"es": "fe8bd99d",
-		"it": "5e354ee4",
-		"nl": "2859be1e"
-	},
-	"Satellite estimate, not a ground radar. Does not replace official warnings.": {
-		"de": "475b3a69",
-		"es": "b875fe22",
-		"it": "9e90e56f",
-		"nl": "6feb5f7f"
-	},
 	"Scores and snow proxies are modeled from hourly weather and IGN RGE ALTI terrain. Vigie does not know whether pistes are open, closed or groomed and never replaces Météo-France’s official avalanche bulletin (BRA).": {
 		"de": "5b04a7c0",
 		"es": "b687439e",
 		"it": "8ef340f6",
 		"nl": "2e019388"
 	},
-	"Shore fishing: the spots where the low water and the estimated coefficient allow it today, with the reason for each verdict. Rules of Vigie, not for safety.": {
-		"de": "41e9c9cd",
-		"es": "427875d2",
-		"it": "002a46ea",
-		"nl": "b2a3a2d2"
-	},
 	"Show or hide the {level} level": {
 		"de": "06b4c6b0",
 		"es": "d2341aa6",
-		"it": "002242d0",
+		"it": "06742aff",
 		"nl": "5894b9e0"
 	},
 	"Straight-line, not routed; opening state and guardianship are not verified.": {
@@ -388,12 +262,6 @@
 		"es": "322fee43",
 		"it": "ad798b47",
 		"nl": "f4034f70"
-	},
-	"Surf: the spots of the Atlantic and Channel coasts to go to today, with the reason for each verdict. Rules of Vigie, not for safety.": {
-		"de": "f1485472",
-		"es": "9ba20c92",
-		"it": "dec19ba3",
-		"nl": "bab398d3"
 	},
 	"The coastal warnings could not be read for this spot: no verdict is capped, and no warning shown does not mean there is none.": {
 		"de": "b63e911e",
@@ -426,16 +294,10 @@
 		"nl": "6ce00571"
 	},
 	"The swell is Météo-France's MFWAM wave model on its grid of about 8 km, computed every 3 hours (Open-Meteo gives it every hour): it does not see the sandbanks, the reefs, the jetties or nearshore wave refraction, and the waves on the beach can be much smaller or larger. `open_water_sectors` and `swell_sheltered` are straight-line geometric visibility over 20 km against OpenStreetMap coastlines and breakwaters, not a wave-refraction model. `bottom` comes from SHOM's 1/50 000 seafloor survey (where mapped, not for navigation). The wind is a forecast at 10 m. The tide is computed from a global model and can be an hour late or more inside a bay. The facing of a spot is worked out from the OpenStreetMap coastline. The rating is Vigie's own rule: a few thresholds, given in `rules`; it knows neither the spot nor the surfer.": {
-		"de": "c144c5b8",
-		"es": "fdea9f72",
-		"it": "96d1c458",
-		"nl": "89d6e47f"
-	},
-	"The values come from forecast models for the chosen place, not from measures on the spot. The screen does not replace the official warnings and says so at the bottom.": {
-		"de": "1deffb7b",
-		"es": "1ea0d195",
-		"it": "767e9f92",
-		"nl": "69ded84c"
+		"de": "a8c0f2d7",
+		"es": "d75b133d",
+		"it": "dde4c612",
+		"nl": "ad01c686"
 	},
 	"These places are kept in this browser only: nothing was sent to the site. Tick the ones you want to keep in your account, then add them.": {
 		"de": "11883fc2",
@@ -455,18 +317,6 @@
 		"it": "b80a005f",
 		"nl": "0b4248cb"
 	},
-	"Tide computed by Vigie, not for navigation.": {
-		"de": "34710b97",
-		"es": "6d01fe80",
-		"it": "c2b60228",
-		"nl": "e85c100c"
-	},
-	"Tide of a global model off the coast, coefficients estimated by Vigie at Brest (not the official ones): not for navigation; in a bay, a harbour or an estuary it can be an hour or more off.": {
-		"de": "6a5377c4",
-		"es": "6862ca5a",
-		"it": "19f81c2d",
-		"nl": "b5861f93"
-	},
 	"Unknown level": {
 		"de": "a705aa4e",
 		"es": "1f9a248d",
@@ -478,24 +328,6 @@
 		"es": "3021a60d",
 		"it": "c20d4107",
 		"nl": "5131f13c"
-	},
-	"Vigie does not replace official warnings": {
-		"de": "fb4dfd03",
-		"es": "d1edb8eb",
-		"it": "8e3a98c3",
-		"nl": "a17b178a"
-	},
-	"Vigie does not replace official warnings: follow the instructions of your authorities.": {
-		"de": "cf5d498c",
-		"es": "d4633b9e",
-		"it": "8424d743",
-		"nl": "8692038f"
-	},
-	"Vigie’s rules, not for safety": {
-		"de": "29feab76",
-		"es": "e8265a85",
-		"it": "efb4e737",
-		"nl": "25316435"
 	},
 	"Watch (vigilance)": {
 		"de": "366a190c",
@@ -530,13 +362,13 @@
 	"Yellow": {
 		"de": "5fa3188c",
 		"es": "8a7ae3ac",
-		"it": "464dabe2",
+		"it": "7c088aee",
 		"nl": "7e80575c"
 	},
 	"Yellow warning": {
 		"de": "1baae7e6",
 		"es": "67515930",
-		"it": "d44bc1ca",
+		"it": "9570a730",
 		"nl": "9460334e"
 	},
 	"Your data": {
@@ -590,13 +422,13 @@
 	"orange warning": {
 		"de": "a11c352c",
 		"es": "8ff6a227",
-		"it": "fb7e044a",
+		"it": "8ac18b8b",
 		"nl": "14e2c81d"
 	},
 	"red warning": {
 		"de": "b964fbce",
 		"es": "aca6da49",
-		"it": "fff924a4",
+		"it": "4493c279",
 		"nl": "408716f8"
 	},
 	"very high": {
@@ -614,7 +446,7 @@
 	"yellow warning": {
 		"de": "1baae7e6",
 		"es": "7ed12a72",
-		"it": "f99277c7",
+		"it": "ccd576b4",
 		"nl": "994f1604"
 	},
 	"{level} gases": {
@@ -650,31 +482,31 @@
 	"{level} warning": {
 		"de": "03dca3ff",
 		"es": "495948ca",
-		"it": "237ff81f",
+		"it": "23fd85e2",
 		"nl": "78d08368"
 	},
 	"{level} warning, {until}.": {
 		"de": "c4896fe9",
 		"es": "e3f6927d",
-		"it": "064c1bba",
+		"it": "fa88d30e",
 		"nl": "82f5a64f"
 	},
 	"{level} warning.": {
 		"de": "23a6cd10",
 		"es": "d37a86f7",
-		"it": "3343d267",
+		"it": "3069ae25",
 		"nl": "99c4fde1"
 	},
 	"{level} warning: {what}, {until}.": {
 		"de": "bc10337c",
 		"es": "f5e8164f",
-		"it": "3f3956c4",
+		"it": "5edc0bbb",
 		"nl": "062600f1"
 	},
 	"{level} warning: {what}.": {
 		"de": "6a4f7ff8",
 		"es": "a1aada4b",
-		"it": "32ea5693",
+		"it": "7628d916",
 		"nl": "23f8590d"
 	},
 	"{name}: {level} gases, {n} sensors": {
@@ -684,9 +516,9 @@
 		"nl": "7b3ffb92"
 	},
 	"{name}: {level} gases, {value} ppm of H2S at most, {n} sensors": {
-		"de": "051ffcdc",
-		"es": "9b45d434",
-		"it": "c4b4d9b4",
-		"nl": "43752e92"
+		"de": "2998cd10",
+		"es": "0c4bd018",
+		"it": "1a209177",
+		"nl": "84822ed1"
 	}
 }

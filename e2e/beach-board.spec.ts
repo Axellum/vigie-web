@@ -57,7 +57,7 @@ test('a spot opens on the sea of the hour, three days and the tide of the day, a
 	await expect(loupe).toContainText('BM 20 h 05');
 	await expect(curve).toHaveAttribute('d', /^M0\.0 .*L1000\.0 /);
 	await expect(loupe).not.toContainText('Où la courbe du modèle s’arrête');
-	await expect(loupe).toContainText('pas pour la navigation');
+	await expect(loupe).toContainText('coefficients estimés par Vigie');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()!.width
 	);

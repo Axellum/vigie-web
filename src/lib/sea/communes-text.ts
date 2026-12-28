@@ -56,6 +56,8 @@ const TEXT = {
 			'Pas de vagues ni de marée ici : celles du large ne valent pas pour ces eaux abritées.',
 		'noSea.unknown':
 			'Pas de vagues ni de marée ici : Vigie ne sait pas si cette plage donne sur la mer ouverte.',
+		'noSea.tideOnly':
+			'Pas de vagues ici : Vigie ne sait pas si cette plage donne sur la mer ouverte. La marée, elle, y entre.',
 		'noSea.failed':
 			'Ni vagues ni marée pour le moment : Vigie n’a pas pu lire si cette plage donne sur la mer ouverte.',
 		noTide: 'Pas d’horaires de marée ici : la fiche complète peut les avoir.',
@@ -63,8 +65,6 @@ const TEXT = {
 		qualityNote:
 			'La classe de l’eau d’une plage porte sur les saisons 2021 à 2024, pas sur l’état de l’eau aujourd’hui. Les drapeaux, l’affichage de la commune et les sauveteurs restent la référence.',
 		flag: 'Drapeau de baignade : regardez sur place, Vigie ne le connaît pas.',
-		safety:
-			'Rien ici ne dit qu’on peut se baigner aujourd’hui : regardez la mer, les drapeaux et l’affichage de la commune.',
 		places: 'Les lieux du littoral',
 		ofCommune: 'Toutes les plages {of}'
 	},
@@ -118,14 +118,14 @@ const TEXT = {
 		'noSea.sheltered':
 			'No waves nor tide here: those of the open sea do not hold for these sheltered waters.',
 		'noSea.unknown': 'No waves nor tide here: Vigie does not know whether this beach faces the open sea.',
+		'noSea.tideOnly':
+			'No waves here: Vigie does not know whether this beach faces the open sea. The tide does come in.',
 		'noSea.failed': 'No waves nor tide for now: Vigie could not read whether this beach faces the open sea.',
 		noTide: 'No hours of the tide here: the full page may have them.',
 		noWaves: 'The waves at this beach are not available for now.',
 		qualityNote:
 			'The class of the water of a beach is that of the seasons 2021 to 2024, not the state of the water today. The flags, the notices of the commune and the lifeguards remain the reference.',
 		flag: 'Bathing flag: look on the spot, Vigie does not know it.',
-		safety:
-			'Nothing here says that you can bathe today: look at the sea, the flags and the notices of the commune.',
 		places: 'The places of the coast',
 		ofCommune: 'All the beaches {of}'
 	}

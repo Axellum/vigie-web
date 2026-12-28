@@ -50,10 +50,21 @@ the check refuses its translation. A text whose English changes leaves the list 
 written whole in French and English: the readers of another language have the English one. The text of an official warning is
 never translated: it is shown as its issuer wrote it.
 
+## What the reader sees
+
+A translated language is never imposed. A browser that reads one gets the page in French or in English, with an offer in its own
+language over it (`LangOffer.svelte`); the answer, yes or no, is kept in the cookie of the language. The choice is in the header
+and in the menu of every page. Under each page, a line says that the text was translated with an AI and where to report an error, and
+that official warnings keep the text of their issuer. The pages written in French and English only say so above their English text.
+
+Search engines are told the address of each page in each language (`src/lib/seo.ts`): the bare address is the French one,
+`?lang=xx` the others. While only French and English are open, each page keeps one address.
+
 ## Opening a language
 
 `VIGIE_EXTRA_LANGS=de,es` in the server's environment (`docs/configuration.md`). Without it nothing of these languages can be
-seen, `?lang=de` included.
+seen, `?lang=de` included. Before that, `npm run translations -- --complete de,es` must pass: it fails when one of these languages
+lacks a text, where the ordinary check lets a missing one be said in English.
 
 ## Adding a language
 
