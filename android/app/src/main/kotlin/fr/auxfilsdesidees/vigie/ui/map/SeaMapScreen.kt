@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
@@ -86,6 +87,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -97,6 +100,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -887,7 +891,7 @@ fun SeaMapScreen(
 
     if (ui.style == null || ui.failed) {
       Column(
-        Modifier.align(Alignment.Center).padding(24.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(18.dp),
+        Modifier.align(Alignment.Center).padding(24.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).holdsTouches().padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -1590,6 +1594,7 @@ private fun TopBar(
   // A line touched closes the list until the next letter typed (its name may be the very word searched: « Capbreton »).
   var closed by rememberSaveable { mutableStateOf(false) }
   val focus = LocalFocusManager.current
+  val field = remember { FocusRequester() }
   fun pick(hit: SeaMapViewModel.Hit) {
     text = hit.name
     closed = true
@@ -1600,7 +1605,13 @@ private fun TopBar(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Round(R.drawable.ic_back, stringResource(R.string.back), onBack)
       Row(
-        Modifier.weight(1f).height(44.dp).background(VigieColors.Bar, RoundedCornerShape(22.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp)).padding(start = 14.dp),
+        Modifier.weight(1f)
+          .height(44.dp)
+          .background(VigieColors.Bar, RoundedCornerShape(22.dp))
+          .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(22.dp))
+          // The text is one line high: beside it (the glass, the edges of the field), a tap writes too, it does not reach the map.
+          .pointerInput(Unit) { detectTapGestures { field.requestFocus() } }
+          .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(20.dp))
@@ -1619,7 +1630,7 @@ private fun TopBar(
             cursorBrush = SolidColor(VigieColors.Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { search.hits.firstOrNull()?.let(::pick) ?: focus.clearFocus() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(field),
           )
         }
         if (text.isNotEmpty()) {
@@ -1641,7 +1652,7 @@ private fun TopBar(
     val current = !closed && search.query == text && text.trim().length >= 2
     if (current && (search.hits.isNotEmpty() || search.done)) {
       // Over the keyboard, whatever is left of the screen: the last lines are reached by scrolling.
-      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
+      Column(Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(22.dp)).holdsTouches().padding(vertical = 4.dp).verticalScroll(rememberScrollState())) {
         if (search.hits.isEmpty()) Small(stringResource(R.string.map_search_none), VigieColors.Text3, Modifier.padding(12.dp))
         search.hits.forEach { hit ->
           Row(
@@ -2137,7 +2148,13 @@ private fun TimeBar(weather: MapWeatherModel.State, model: MapWeatherModel, modi
   val epoch = weather.epoch
   val shape = RoundedCornerShape(22.dp)
   Row(
-    modifier.height(52.dp).clip(shape).background(VigieColors.Bar).border(1.dp, VigieColors.GlassBorder, shape).padding(start = 6.dp, end = 12.dp),
+    modifier
+      .height(52.dp)
+      .clip(shape)
+      .background(VigieColors.Bar)
+      .border(1.dp, VigieColors.GlassBorder, shape)
+      .holdsTouches()
+      .padding(start = 6.dp, end = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (radar == null || epoch == null) {

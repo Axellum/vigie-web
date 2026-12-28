@@ -220,10 +220,20 @@ class RouteLocalizationTest {
   @Test
   fun `no text starts or ends with a space, which Android would drop`() {
     for (dir in listOf("values", "values-en")) {
-      val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(res, "$dir/strings.xml")).getElementsByTagName("string")
-      val texts = (0 until nodes.length).map { nodes.item(it) as Element }
-      assertTrue(texts.isNotEmpty())
-      assertEquals(emptyList<String>(), texts.filter { it.textContent.startsWith(' ') || it.textContent.endsWith(' ') }.map { it.getAttribute("name") })
+      val files = File(res, dir).listFiles { f -> f.name.startsWith("strings") }.orEmpty()
+      assertTrue(files.size >= 2)
+      val lost =
+        files.flatMap { file ->
+          val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+          // The plurals and the arrays have their texts in items, under the name of the whole.
+          listOf("string", "item").flatMap { tag ->
+            val nodes = doc.getElementsByTagName(tag)
+            (0 until nodes.length).map { nodes.item(it) as Element }
+          }
+        }
+          .filter { it.textContent.startsWith(' ') || it.textContent.endsWith(' ') }
+          .map { it.getAttribute("name").ifEmpty { (it.parentNode as Element).getAttribute("name") } }
+      assertEquals(emptyList<String>(), lost)
     }
   }
 }
