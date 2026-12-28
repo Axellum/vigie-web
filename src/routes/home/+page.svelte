@@ -35,7 +35,6 @@
 	import { beachSeenAt } from '#lib/goScene.js';
 	import { beachAnswer, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
-	import { readShores, shoreAt, type SeaShores } from '#lib/sea/shores.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
 		heavyNightWords,
@@ -273,22 +272,20 @@
 	};
 
 	// --- "shall I go or not?": the beach when the place is at one, and the first route saved in the account
-	let shores = $state.raw<SeaShores | null>(null);
 	const trip = new RouteFamily();
-	onMount(() => {
-		readShores().then(
-			(v) => (shores = v),
-			() => {}
+	$effect(() => {
+		// Asked for an account only: a visitor without one has no route to read.
+		if (!at.signedIn) return;
+		untrack(
+			() =>
+				void trip.loadSavedRoutes().then(() => {
+					const first = trip.savedRoutes.find((r) => r.profile === 'car') ?? trip.savedRoutes[0];
+					if (first) trip.loadSavedRoute(first);
+				})
 		);
-		if (!data.accounts) return;
-		void trip.loadSavedRoutes().then(() => {
-			const first = trip.savedRoutes.find((r) => r.profile === 'car') ?? trip.savedRoutes[0];
-			if (first) trip.loadSavedRoute(first);
-		});
 	});
-	const atBeach = $derived(place != null && shores != null && shoreAt(shores, place) != null);
 	const beach = $derived(
-		w && atBeach
+		w && s.atBeach
 			? beachAnswer(
 					w,
 					s.official,

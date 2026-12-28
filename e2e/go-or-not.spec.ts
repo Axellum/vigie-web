@@ -161,6 +161,10 @@ async function open(page: Page, say: Say = {}) {
 	const trip = say.trip;
 	if (trip) {
 		await context.route(
+			(url) => url.pathname === '/account/places.json',
+			(route) => route.fulfill({ json: { signedIn: true, places: [], kept: [] } })
+		);
+		await context.route(
 			(url) => url.pathname === '/me/routes',
 			(route) => route.fulfill({ json: { routes: [TRIP], maxRoutes: 20, enforced: false } })
 		);
@@ -389,4 +393,14 @@ test('a place away from the sea, without a saved trip, has no block', async ({ p
 	await page.goto('/home?lang=fr#45.924,6.869,50');
 	await expect(page.getByRole('region', { name: /^Maintenant/ })).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('start-go')).toHaveCount(0);
+});
+
+test('without an account, the page asks for no saved route', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+	await open(page);
+	await expect(page.getByTestId('go-beach')).toBeVisible({ timeout: 15_000 });
+	await expect.poll(() => asked).toContain('/account/places.json');
+	await page.waitForLoadState('networkidle');
+	expect(asked).not.toContain('/me/routes');
 });

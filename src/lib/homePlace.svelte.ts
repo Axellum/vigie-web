@@ -26,6 +26,8 @@ export class HomePlace {
 	followed = $state<FollowedPlace[]>([]);
 	/** The places of the account signed in (none without one): a place kept there is read as closely as a followed one. */
 	#account = $state<AccountPlace[]>([]);
+	/** An account is signed in here: false until it is known. */
+	signedIn = $state(false);
 	/** The places of the account's "My page": read at about 1 km too. */
 	#accountKept = $state<AccountKept[]>([]);
 	/** False until the browser has read the address and the followed places: the page waits rather than flash its choice. */
@@ -95,7 +97,8 @@ export class HomePlace {
 		if (accounts)
 			fetch('/account/places.json')
 				.then((r) => (r.ok ? r.json() : null))
-				.then((body: { places?: AccountPlace[]; kept?: AccountKept[] } | null) => {
+				.then((body: { signedIn?: boolean; places?: AccountPlace[]; kept?: AccountKept[] } | null) => {
+					this.signedIn = body?.signedIn === true;
 					this.#account = body?.places ?? [];
 					this.#accountKept = body?.kept ?? [];
 				})
