@@ -86,7 +86,11 @@ object Words {
   private const val VOWELS = "aeiouyàâäéèêëîïôöùûüÿæœ"
 
   /** What a beach or a ski area is called by, when its name starts with it: French says it with « la ». */
-  private val FEMININE = setOf("plage", "grève", "crique", "baie", "pointe", "station")
+  private val FEMININE = setOf("plage", "plagette", "grève", "greve", "crique", "calanque", "conche", "baie", "pointe", "station")
+
+  /** The same with « l' », and with « les ». */
+  private val ELIDED = setOf("anse", "école", "ecole")
+  private val SEVERAL = setOf("plages", "grèves", "calanques")
 
   /** The article French puts before a name (none for most), and the name after it: « le » and « Havre », « la » and « plage de… ». */
   private fun articled(name: String): Pair<String, String> {
@@ -96,7 +100,8 @@ object Words {
     return when {
       (first == "le" || first == "les") && rest.isNotEmpty() -> "$first " to rest
       first in FEMININE -> "la " to name.replaceFirstChar { it.lowercase() }
-      first == "anse" -> "l'" to name.replaceFirstChar { it.lowercase() }
+      first in ELIDED -> "l'" to name.replaceFirstChar { it.lowercase() }
+      first in SEVERAL -> "les " to name.replaceFirstChar { it.lowercase() }
       first == "domaine" -> "le " to name
       (first == "grande" || first == "petite") && (second in FEMININE || second == "anse") -> "la " to name
       else -> "" to name

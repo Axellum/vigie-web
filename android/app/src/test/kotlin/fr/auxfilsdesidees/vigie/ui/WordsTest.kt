@@ -98,6 +98,9 @@ class WordsTest {
         "Grande Plage" to ("à la Grande Plage" to "de la Grande Plage"),
         "Petite Anse" to ("à la Petite Anse" to "de la Petite Anse"),
         "Anse de Paulilles" to ("à l'anse de Paulilles" to "de l'anse de Paulilles"),
+        "Calanque des Moines" to ("à la calanque des Moines" to "de la calanque des Moines"),
+        "École de voile" to ("à l'école de voile" to "de l'école de voile"),
+        "Plages du Prado" to ("aux plages du Prado" to "des plages du Prado"),
         "Domaine Skiable Chamrousse" to ("au Domaine Skiable Chamrousse" to "du Domaine Skiable Chamrousse"),
         // Not an article, nor a beach: a town keeps its name whole.
         "Leucate" to ("à Leucate" to "de Leucate"),

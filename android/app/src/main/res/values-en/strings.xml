@@ -630,7 +630,6 @@
     <string name="map_point">This point</string>
     <string name="map_point_keep">Keep</string>
     <string name="map_point_open">Open</string>
-    <string name="map_point_near">near %1$s</string>
     <string name="map_point_hint">A kept point is read at about 1 km, its rain of the hour in steps of 5 minutes where Météo-France gives them.</string>
     <string name="map_keep_place">Keep this place</string>
     <string name="map_all_home">Its whole home page</string>

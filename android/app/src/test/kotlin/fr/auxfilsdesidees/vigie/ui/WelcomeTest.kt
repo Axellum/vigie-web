@@ -83,6 +83,7 @@ class WelcomeTest {
     // Left from elsewhere: the clock read there, named by its town.
     val reunion = Mark("La Réunion", "Saint-Denis", -20.88, 55.45, 14_400)
     assertEquals("5${nb}h${nb}07 ici · 8${nb}h de moins qu'à Saint-Denis", Welcome.clock(now, -14_400, reunion))
+    assertEquals("5${nb}h${nb}07 ici · 8${nb}h de moins qu'au Tampon", Welcome.clock(now, -14_400, reunion.copy(name = "Le Tampon")))
     assertEquals("14${nb}h${nb}37 ici · 4${nb}h${nb}30 de plus qu'à Paris", Welcome.clock(now, 19_800, lorient))
     // No clock read where it left: the time alone.
     assertEquals("5${nb}h${nb}07 ici", Welcome.clock(now, -14_400, reunion.copy(offsetS = null)))

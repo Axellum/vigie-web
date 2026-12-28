@@ -1230,7 +1230,7 @@ private fun SheetView(
       }
       is SeaMapViewModel.Sheet.Point ->
         stringResource(R.string.map_point) to
-          listOfNotNull(point?.near?.let { stringResource(R.string.map_point_near, it) }, coordsText(sheet.place.lat, sheet.place.lon)).joinToString(" · ")
+          listOfNotNull(point?.near?.let(Words::near), coordsText(sheet.place.lat, sheet.place.lon)).joinToString(" · ")
       is SeaMapViewModel.Sheet.RouteStop -> stringResource(R.string.route_chip) to null
       is SeaMapViewModel.Sheet.Group -> sheet.name to pluralStringResource(R.plurals.settings_spots, sheet.spots.size, sheet.spots.size)
       is SeaMapViewModel.Sheet.Port -> sheet.port.name to stringResource(R.string.map_menu_tides)

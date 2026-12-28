@@ -648,7 +648,6 @@
     <string name="map_point">Ce point</string>
     <string name="map_point_keep">Garder</string>
     <string name="map_point_open">Ouvrir</string>
-    <string name="map_point_near">près de %1$s</string>
     <string name="map_point_hint">Un point gardé est lu à environ 1 km, sa pluie de l\'heure par pas de 5 minutes là où Météo-France les donne.</string>
     <string name="map_keep_place">Garder ce lieu</string>
     <string name="map_all_home">Tout son Accueil</string>
