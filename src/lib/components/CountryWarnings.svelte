@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Map and list of the warnings of one country (or of one of its areas), for the reading pages.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Feature, FeatureCollection } from 'geojson';
 	import { geometryBox, type Box } from '#lib/geo.js';
 	import type { Lang } from '#lib/i18n.js';
@@ -17,16 +17,19 @@
 		hazards?: Hazard[];
 		frame: Box | null;
 		now: number;
+		/** The outlines the page read since with the warnings, beside those the map asks for when it opens. */
+		since?: WarningsData['shapes'];
 	}
-	let { lang, cc, warnings, hazards = [], frame, now }: Props = $props();
+	let { lang, cc, warnings, hazards = [], frame, now, since }: Props = $props();
 
-	let shapes = $state<WarningsData['shapes'] | null>(null);
+	let opened = $state.raw<WarningsData['shapes'] | null>(null);
+	const shapes = $derived(since && Object.keys(since).length ? { ...opened, ...since } : opened);
 	onMount(async () => {
 		try {
 			const response = await fetch(`/data/warnings/${cc}.json`);
-			if (response.ok) shapes = ((await response.json()) as WarningsData).shapes;
+			if (response.ok) opened = ((await response.json()) as WarningsData).shapes;
 		} catch {
-			shapes = null;
+			opened = null;
 		}
 	});
 
@@ -51,11 +54,14 @@
 		features.sort((a, b) => rank(a) - rank(b));
 		return { type: 'FeatureCollection', features };
 	});
+	/** Framed on the warnings the map opened with: those the page reads later do not take the map from who has moved it. */
+	const first = untrack(() => ({ warnings, shapes: since ?? {} }));
 	const zoneFrame = $derived.by((): Box | null => {
-		if (!shapes || warnings.length > 40) return frame;
+		const known = { ...opened, ...first.shapes };
+		if (!Object.keys(known).length || first.warnings.length > 40) return frame;
 		let box: Box | null = null;
-		for (const w of warnings) {
-			const b = w.shape && shapes[w.shape] ? geometryBox(shapes[w.shape]) : null;
+		for (const w of first.warnings) {
+			const b = w.shape && known[w.shape] ? geometryBox(known[w.shape]) : null;
 			if (!b) continue;
 			box = box
 				? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])]

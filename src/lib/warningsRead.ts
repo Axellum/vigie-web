@@ -13,7 +13,8 @@ const SINGLE_HAZARD: ReadonlySet<string> = new Set(['vigicrues', 'tsunami']);
 /** The same for a service of the WMO's exchange, known by its id: NVE in Norway (floods, landslides, avalanches). */
 const SINGLE_HAZARD_IDS: ReadonlySet<string> = new Set(['no-nve-xx']);
 
-const answered = (c: Coverage, sinceS: number): boolean =>
+/** The source answered, or its last copy is recent enough: what it does not list is not in force. */
+export const answered = (c: Coverage, sinceS: number): boolean =>
 	c.status === 'ok' ||
 	(c.status === 'stale' && c.fetchedAgeS != null && c.fetchedAgeS + sinceS <= WARNINGS_SOURCE_MAX_AGE_S);
 

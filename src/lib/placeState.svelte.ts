@@ -77,6 +77,7 @@ import {
 	type WarningsFeed,
 	type WarningsReading
 } from './warningsFeed';
+import { due, nextReading, REREAD_MS } from './reread';
 import { wallNow } from './wallClock.svelte';
 import { unread } from './warningsRead';
 
@@ -124,15 +125,6 @@ type CountryState = {
 	/** When a page left open reads them again (ms). */
 	againAt?: number;
 };
-/** How long a page left open on screen waits before it reads the warnings again, as the home map does for the hazards: one that
- *  comes out must not wait there for the next visit, nor for the day the reading is too old to tell an absence. */
-const REREAD_MS = 5 * 60_000;
-/** The same after a request that got no answer, such as that of a phone awake before its network: at the next minute of the page. */
-const RETRY_MS = 50_000;
-/** Whether the time to read them again has come; a clock that went back is no reason to wait longer. */
-const due = (state: CountryState, now: number) =>
-	state.againAt == null || state.againAt <= now || state.againAt > now + REREAD_MS;
-
 /** One answer of the API about the rounded position, with the position it was asked for. */
 type Loaded<T> = { key: string; status: 'loading' | 'ok' | 'error'; value?: T } | null;
 type Extra = 'pollens' | 'catnat' | 'avalanches' | 'climate';
@@ -843,7 +835,8 @@ export class PlaceState {
 	rereadCountries(feed: WarningsFeed = warningsFeed) {
 		for (const cc of this.nearCountries) {
 			const known = this.stored.get(cc);
-			if (known && known.status !== 'loading' && due(known, Date.now())) void this.loadCountry(cc, feed);
+			if (known && known.status !== 'loading' && due(known.againAt, Date.now()))
+				void this.loadCountry(cc, feed);
 		}
 	}
 
@@ -851,20 +844,19 @@ export class PlaceState {
 	async loadCountry(cc: string, feed: WarningsFeed = warningsFeed) {
 		const previous = this.stored.get(cc);
 		const now = Date.now();
-		if (previous?.status === 'loading' || (previous?.status === 'ok' && !due(previous, now))) return;
+		if (previous?.status === 'loading' || (previous?.status === 'ok' && !due(previous.againAt, now))) return;
 		// What is on show, a failure too, stays until the answer comes.
 		this.stored.set(cc, { ...(previous ?? { status: 'loading' }), againAt: now + REREAD_MS });
 		let reading: WarningsReading | null = null;
 		try {
 			// Through the feed of the page: one request for the countries asked for together, and a country the home map
 			// has just read is not read again.
-			reading = await feed.read(cc, WARNINGS_REFRESH_MS);
+			reading = await feed.read(cc, WARNINGS_REFRESH_MS, previous != null);
 		} catch {
 			// As without an answer.
 		}
 		const kept = keptWarnings(previous, reading, Date.now());
-		// Counted from the request, a little short: the fifth minute of the page after it must not come just too early.
-		const againAt = reading ? now + REREAD_MS - 10_000 : Date.now() + RETRY_MS;
+		const againAt = nextReading(reading !== null, now, Date.now());
 		this.stored.set(cc, kept ? { status: 'ok', ...kept, againAt } : { status: 'error', againAt });
 	}
 
