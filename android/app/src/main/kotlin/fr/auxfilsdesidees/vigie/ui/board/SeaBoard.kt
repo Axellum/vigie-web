@@ -4,6 +4,8 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
 import kotlin.math.abs
@@ -75,9 +77,16 @@ internal object SeaBoard {
     val parts = mutableListOf<String>()
     if (trend != null) parts += if (trend == "rising") Lang.pick("La mer monte", "Rising tide") else Lang.pick("La mer descend", "Falling tide")
     if (next != null) parts += "${if (next.high) Lang.pick("pleine mer", "high tide") else Lang.pick("basse mer", "low tide")} ${HomeBoard.hm(next.timeUtc, offsetS)}"
-    b.coefficients.minByOrNull { abs(it.brestHighWaterUtc - now) }?.let { parts += Lang.pick("coef. ${HomeBoard.fmt(it.value, 1)} (estimé)", "coeff. ${HomeBoard.fmt(it.value, 1)} (estimated)") }
+    coefficient(b, next)?.let { parts += it }
     return Head(name, parts.takeIf { it.isNotEmpty() }?.joinToString(" · "), b.waterC?.let { Units.deg(it) }, b.waterC)
   }
+
+  /**
+   * « coef. 84 (estimé) », of the tide of the [turn] said beside it: its own for a high water, the one of the high water before it
+   * for a low one. Never the nearest to now, which is the last tide's for six hours.
+   */
+  fun coefficient(b: Beach, turn: TideExtreme?): String? =
+    turn?.let { TidePorts.coefficientOf(b.coefficients, it.timeUtc) }?.let { Lang.pick("coef. $it (estimé)", "coeff. $it (estimated)") }
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
 
