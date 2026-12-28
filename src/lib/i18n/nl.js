@@ -1100,6 +1100,8 @@ export default {
 	'Localities and resorts · IGN': 'Gehuchten en skidorpen · IGN',
 	'Locate me': 'Mijn locatie',
 	'Locating…': 'Locatie bepalen…',
+	'Look at the sea, the flags and the lifeguards before going.':
+		'Kijk vóór je gaat naar de zee, de vlaggen en de strandwachten.',
 	'Looking for the places nearby…': 'Plekken in de buurt zoeken…',
 	'Lost all your passkeys? Enter one of your recovery codes: it lets you add a passkey on this device. Each code works once.':
 		'Al je passkeys kwijt? Voer een van je herstelcodes in: daarmee kun je op dit apparaat een passkey toevoegen. Elke code werkt één keer.',
