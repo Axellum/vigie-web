@@ -20,9 +20,17 @@ export function beachFlagIconId(flag: BeachFlag | null | undefined): BeachFlagIc
 
 const seaFirst = (b: BeachMapEntry) => (b.water === 'sea' ? 0 : 1);
 
-/** The order the flags take their room in: the beaches of the sea, then those of the lakes and the rivers, by id. */
-export const beachesInOrder = (beaches: readonly BeachMapEntry[]): BeachMapEntry[] =>
-	[...beaches].sort((a, b) => seaFirst(a) - seaFirst(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+const inOrder = new WeakMap<readonly BeachMapEntry[], BeachMapEntry[]>();
+/** The order the flags take their room in: the beaches of the sea, then those of the lakes and the rivers, by id. One list for a catalog,
+ *  whose zooms are then worked out once, however often the layer is ticked. */
+export function beachesInOrder(beaches: readonly BeachMapEntry[]): BeachMapEntry[] {
+	let list = inOrder.get(beaches);
+	if (!list) {
+		list = [...beaches].sort((a, b) => seaFirst(a) - seaFirst(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+		inOrder.set(beaches, list);
+	}
+	return list;
+}
 
 /** The name beside a flag as the layer writes it: 11.5 px high, on lines of 10 times that (`text-max-width`). */
 const LETTER_PX = 6.4;

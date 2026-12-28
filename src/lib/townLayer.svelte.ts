@@ -299,14 +299,17 @@ export class TownLayer {
 			if (this.#snapshotLoading && !this.#snapshot) return;
 		}
 		const due = new Map<string, { lat: number; lon: number }>();
-		for (const t of this.towns) {
+		// The beaches come first among them (they keep their place on the map), and are asked last, but for a kept one.
+		const later = (t: TownInView) => Number(t.kind === 'beach' && !t.own);
+		const beachesLast = [...this.towns].sort((a, b) => later(a) - later(b));
+		for (const t of beachesLast) {
 			const key = cellKey(t);
 			if (due.has(key)) continue;
 			if (atNow && this.#fromSnapshot(key, nowS)) continue;
 			if (this.#due(key, now)) due.set(key, t);
 		}
 		const list = [...due.entries()];
-		// `towns` is in order of importance, and so is `due`: the first request holds the towns the visitor looks at first.
+		// They are in order of importance, and so is `due`: the first request holds the towns the visitor looks at first.
 		for (let i = 0; i < list.length; i += TOWNS_PER_PAGE_REQUEST)
 			void this.#load(list.slice(i, i + TOWNS_PER_PAGE_REQUEST));
 	}

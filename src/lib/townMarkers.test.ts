@@ -93,20 +93,20 @@ describe('the beaches among the towns, as the map comes closer', () => {
 	/** A map over the coast of the Landes that is moved from one zoom to the next, with the towns its tiles name from their zoom. */
 	function mapOf(labels: Label[]) {
 		const [lat0, lon0] = [43.65, -1.44];
-		const state = { zoom: 9, loaded: true };
+		const state = { zoom: 9 };
 		const px = () => (512 * 2 ** state.zoom) / 360;
 		const down = 1 / Math.cos((lat0 * Math.PI) / 180);
 		const map = {
 			getStyle: () => ({ layers: [{ id: 'l', type: 'symbol', source: 'base', 'source-layer': 'place' }] }),
 			getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }),
 			getZoom: () => state.zoom,
+			getCenter: () => ({ lng: lon0, lat: lat0 }),
 			getBounds: () => ({
 				getWest: () => lon0 - 500 / px(),
 				getEast: () => lon0 + 500 / px(),
 				getSouth: () => lat0 - 400 / px() / down,
 				getNorth: () => lat0 + 400 / px() / down
 			}),
-			isSourceLoaded: () => state.loaded,
 			project: ([lon, lat]: [number, number]) => ({
 				x: 500 + (lon - lon0) * px(),
 				y: 400 - (lat - lat0) * px() * down
@@ -126,9 +126,10 @@ describe('the beaches among the towns, as the map comes closer', () => {
 			lat: lat0 + d / 1000,
 			lon: lon0
 		}));
-		return (zoom: number, loaded = true, taken: [number, number, number, number][] = []) => {
-			Object.assign(state, { zoom, loaded });
-			const list = markers.inView('fr', near, [], null, taken);
+		return (zoom: number, loaded = true, flags: [number, number, number, number][] | null = null) => {
+			state.zoom = zoom;
+			if (loaded) markers.baseRead();
+			const list = markers.inView('fr', near, [], null, flags);
 			const names = (beaches: boolean) =>
 				list.filter((t) => (t.kind === 'beach') === beaches).map((t) => t.name);
 			return { beaches: names(true), towns: names(false) };
@@ -184,6 +185,7 @@ describe('the beaches among the towns, as the map comes closer', () => {
 	it('leave the towns out of the room of the beaches drawn by their flags', () => {
 		const view = mapOf([{ name: 'Bourg', lat: 43.65, lon: -1.2 }]);
 		expect(view(9).towns).toEqual(['Bourg']);
+		expect(view(9, true, [])).toEqual({ beaches: [], towns: ['Bourg'] });
 		expect(view(9, true, [[0, 0, 1000, 800]]).towns).toEqual([]);
 	});
 });

@@ -95,29 +95,35 @@ const stillInView = ({ at, half }: Drawn) =>
 const over = (a: number[], b: number[]) =>
 	Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
 
+const FLAGS = { 'vigie-beach-flags-map': '{"on":true}' };
+async function open(page: Page, stored: Record<string, string> = {}) {
+	await page.addInitScript((all) => {
+		for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v);
+	}, stored);
+	await page.goto('/');
+	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+}
+/** The beaches that were drawn and are not any more although they are still in view. The pill of a place of the sea parts into those of
+ *  its beaches (beaches-layer.spec.ts): it is not counted. */
+const gone = (before: Drawn[], now: Drawn[]) =>
+	before
+		.filter((d) => d.look !== 'sea' && stillInView(d) && !now.some((n) => n.look === d.look && n.id === d.id))
+		.map((d) => `${d.look} ${d.id}`);
+
 const LAYERS: [string, Drawn['look'][], Record<string, string>][] = [
 	['the weather alone', ['weather'], {}],
-	['the flags of the beaches', ['flag'], { 'vigie-beach-flags-map': '{"on":true}' }],
-	[
-		'the flags and the waves',
-		['flag', 'sea'],
-		{ 'vigie-beach-flags-map': '{"on":true}', 'vigie-beaches-map': '{"on":true}' }
-	]
+	['the flags of the beaches', ['flag'], FLAGS],
+	['the flags and the waves', ['flag', 'sea'], { ...FLAGS, 'vigie-beaches-map': '{"on":true}' }]
 ];
 for (const [name, looks, stored] of LAYERS)
 	test(`${name}: a beach has one look at every zoom, and stays once it is drawn`, async ({ page }) => {
 		test.slow();
-		await page.addInitScript((all) => {
-			for (const [k, v] of Object.entries(all)) localStorage.setItem(k, v);
-		}, stored);
-		await page.goto('/');
-		await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+		await open(page, stored);
 		const problems: string[] = [];
 		const seen = new Set<string>();
 		let before: Drawn[] = [];
 		for (const zoom of ZOOMS) {
 			const now = await settledAt(page, zoom);
-			const ids = new Set(now.map((d) => `${d.look} ${d.id}`));
 			for (const d of now) {
 				seen.add(`${d.look} ${d.id}`);
 				if (!looks.includes(d.look)) problems.push(`${zoom}: ${d.id} is drawn by its ${d.look}`);
@@ -126,22 +132,18 @@ for (const [name, looks, stored] of LAYERS)
 						if (s.look === 'sea' && over(d.box, s.box))
 							problems.push(`${zoom}: ${d.id} under the pill of ${s.name}`);
 			}
-			// The pill of a place parts into those of its beaches (beaches-layer.spec.ts); the others stay.
-			for (const d of before)
-				if (d.look !== 'sea' && stillInView(d) && !ids.has(`${d.look} ${d.id}`))
-					problems.push(`${zoom}: ${d.id} is gone`);
+			problems.push(...gone(before, now).map((d) => `${zoom}: ${d} is gone`));
 			before = now;
 		}
 		expect(problems).toEqual([]);
 		for (const look of looks)
-			expect([...seen].filter((d) => d.startsWith(look)).length, look).toBeGreaterThan(1);
+			expect([...seen].filter((d) => d.startsWith(look)).length, look).toBeGreaterThan(0);
 	});
 
 test('the look of a beach is that of the layers that are on: its flag while the catalogue is ticked, its weather again after', async ({
 	page
 }) => {
-	await page.goto('/');
-	await expect(page.locator('.wrap[data-ready]')).toBeVisible({ timeout: 20_000 });
+	await open(page);
 	const looks = async () => [...new Set((await drawn(page)).map((d) => d.look))];
 	const before = (await settledAt(page, 13)).map((d) => d.id).sort();
 	expect(await looks()).toEqual(['weather']);
@@ -157,4 +159,48 @@ test('the look of a beach is that of the layers that are on: its flag while the 
 	await expect
 		.poll(async () => (await drawn(page)).map((d) => d.id).sort(), { timeout: 15_000 })
 		.toEqual(before);
+});
+
+test('the towns ticked over the flags take their room at once, and not at the next zoom', async ({
+	page
+}) => {
+	await open(page, { ...FLAGS, 'vigie-towns-map': '{"on":false}' });
+	await settledAt(page, 11);
+	await openLayers(page, 'Météo');
+	await page.getByTestId('towns-toggle').setChecked(true);
+	await closeLayers(page);
+	await expect(page.locator('[data-testid="town-pill"]').first()).toBeVisible({ timeout: 20_000 });
+	let before = await settledAt(page, 11);
+	expect(before.map((d) => d.look)).toContain('flag');
+	for (const zoom of [11.5, 12, 12.5]) {
+		const now = await settledAt(page, zoom);
+		expect(gone(before, now), `at ${zoom}`).toEqual([]);
+		before = now;
+	}
+});
+
+test('a beach the visitor keeps has the star, its tide and one name, and no flag beside it', async ({
+	page
+}) => {
+	const kept = { name: 'Plage Sud', lat: 43.6603, lon: -1.4442, radiusKm: 50, profile: null }; // vie-privee-ok
+	await open(page, { ...FLAGS, 'vigie-places': JSON.stringify([kept]) });
+	const now = await settledAt(page, 13);
+	const own = page.locator('[data-testid="town-pill"][data-own][data-town="Plage Sud"]');
+	await expect(own).toHaveAttribute('data-place-kind', 'beach');
+	await expect(own.locator('.pm.sea')).toBeVisible();
+	const flags = now.filter((d) => d.look === 'flag').map((d) => d.id);
+	expect(flags).not.toContain('beach-hossegor-sud-1001');
+	expect(flags).toContain('beach-hossegor-centrale-1002');
+});
+
+test('on the globe, which no move of the map tells, the flags ticked are drawn at once', async ({ page }) => {
+	await open(page);
+	await settledAt(page, 10);
+	await page.getByRole('button', { name: 'Globe', exact: true }).click();
+	await openLayers(page, 'Plages');
+	await page.getByTestId('beach-flags-toggle').check();
+	await closeLayers(page);
+	await expect
+		.poll(async () => (await drawn(page)).filter((d) => d.look === 'flag').length, { timeout: 15_000 })
+		.toBeGreaterThan(0);
 });

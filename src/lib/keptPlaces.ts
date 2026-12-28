@@ -79,6 +79,43 @@ function nearest<T extends Spot>(
 }
 
 /**
+ * What a kept place stands for: the beach or the ski area of its name, else the nearest of all where it was kept (a place kept on a beach
+ * has often the name of the town), else the town of that spot.
+ */
+function standsFor<P extends Spot, T extends Spot>(
+	k: KeptPlace,
+	places: readonly P[],
+	towns: readonly T[]
+): { place: P | null; town: T | null } {
+	const at = { ...k, name: pillName(k.name) };
+	const short = fold(at.name);
+	const named = nearest(places, at, SAME_NAME_KM, (p) => fold(p.name) === short);
+	if (named) return { place: named, town: null };
+	const here = (t: Spot) => !k.rounded || sameKeptSpot(k, t);
+	const hereKm = k.rounded ? NODE_KM : SAME_SPOT_KM;
+	const place = nearest(places, at, hereKm, here);
+	const town = nearest(towns, at, place ? distanceKm(place, at) : hereKm, here);
+	return town ? { place: null, town } : { place, town: null };
+}
+
+/**
+ * The beaches the kept places stand for, which have the star and its name instead of their flag. `towns` are those the base map names;
+ * null while no weather is drawn: a kept place is a name alone then, and a beach under another name keeps its flag.
+ */
+export function keptBeaches<B extends Spot>(
+	kept: readonly KeptPlace[],
+	beaches: readonly B[],
+	towns: readonly Spot[] | null
+): Set<B> {
+	const out = new Set<B>();
+	for (const k of kept) {
+		const { place } = standsFor(k, beaches, towns ?? []);
+		if (place && (towns || fold(place.name) === fold(pillName(k.name)))) out.add(place);
+	}
+	return out;
+}
+
+/**
  * `list` (the towns, the ski areas and the beaches in view, the most important first) with the kept places before them, each in the
  * stead of the one it was kept at. That one is looked for in `places` too, all the beaches and ski areas: close to the map, the middle
  * of a ski area is out of view while the village it is kept at is not. Several kept at one place: each has its pill.
@@ -94,17 +131,7 @@ export function withKept(
 		const at = { ...k, name: pillName(k.name) };
 		const short = fold(at.name);
 		const same = (t: Spot) => fold(t.name) === short;
-		const here = (t: Spot) => !k.rounded || sameKeptSpot(k, t);
-		const hereKm = k.rounded ? NODE_KM : SAME_SPOT_KM;
-		// The beach or the ski area of its name, else the nearest of all where it was kept (a place kept on a beach has often the name of
-		// the town), else the town of its name.
-		let place = nearest(places, at, SAME_NAME_KM, same);
-		let town: Ranked | null = null;
-		if (!place) {
-			place = nearest(places, at, hereKm, here);
-			town = nearest(towns, at, place ? distanceKm(place, at) : hereKm, here);
-			if (town) place = null;
-		}
+		let { place, town } = standsFor(k, places, towns);
 		// The town of its name makes one with it, whatever it stands for: one name, one pill. A ski area of that name too can be farther
 		// from it than a beach is from its town.
 		const wide = place?.kind === 'ski_area' && same(place);

@@ -68,7 +68,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   else its flag while the catalogue of the beaches is on, else the pill of its weather. The map only adds beaches as it comes
   closer: each has a zoom it comes in at, the first from which it touches neither a beach that comes before it, nor a pill of the
   sea, nor a town the tiles name, worked out for the whole coast and not for the view (`src/lib/entryZoom.ts`). A town that comes
-  with closer tiles waits for the room a beach already has.
+  with closer tiles waits for the room a beach already has. The lists do not write a beach the same way: one is that of a pill of the sea
+  under the same name within 500 m, or at nearly the same point (`src/lib/sea/sameBeach.ts`). A beach the visitor keeps has its star
+  and no flag.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
   address, `#lat,lon,radius[,profile]`) and the matching is done there, on the data every visitor loads: the warnings of
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a

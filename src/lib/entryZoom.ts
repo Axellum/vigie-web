@@ -2,6 +2,7 @@
 // others as it comes closer. Worked out once for the whole list and not for what is on screen: a beach is there or not by the zoom
 // alone, and none comes and goes while the map is dragged. The app has the same rule (`TownPool.rank`, `SpotLayout.freeFrom`).
 // Pure functions, for the tests.
+import { MAP_MAX_ZOOM } from './ign';
 
 /** The room of what is drawn at a point, px: how far it goes on each side of that point. */
 export interface Room {
@@ -66,99 +67,141 @@ export function freeFrom(at: Waiting, others: Iterable<Standing>): number {
 }
 
 /**
- * The zoom each of `list` comes in at, the most important first: once nothing before it in the list, nor any of `standing`, touches it or
- * would come over it closer. Infinity: never.
+ * The zooms the places of a list come in at, the most important first: each once nothing before it in the list touches it, nor would come
+ * over it closer. Infinity: never. Worked out at once for the list alone; beside something else (`beside`), only what is near that and
+ * what follows from it is worked out again.
  */
-export function entryZooms(list: readonly Waiting[], standing: readonly Standing[] = []): number[] {
-	let min = Infinity;
-	let [reachAcross, reachDown] = [1, 1];
-	for (const p of [...list, ...standing]) {
-		reachAcross = Math.max(reachAcross, p.left, p.right);
-		reachDown = Math.max(reachDown, p.up, p.down);
+export class EntryZooms {
+	/** The list, each from its zoom. */
+	#there: Standing[] = [];
+	/** The list by cells: two farther apart than twice the greatest reach at the first zoom never touch. */
+	#cells = new Map<number, number[]>();
+	#cell: number[] = [];
+	readonly #reach = { across: 1, down: 1 };
+	readonly #side: number;
+
+	constructor(private readonly list: readonly Waiting[]) {
+		let min = Infinity;
+		for (const p of list) {
+			min = Math.min(min, p.min);
+			this.#reach.across = Math.max(this.#reach.across, p.left, p.right);
+			this.#reach.down = Math.max(this.#reach.down, p.up, p.down);
+		}
+		this.#side = worldSide(Number.isFinite(min) ? min : 0);
+		list.forEach((p, i) => {
+			const cell = this.#key(this.#column(p.x), this.#row(p.y));
+			this.#cell.push(cell);
+			this.#there.push({ ...p, from: this.#entry(i, this.#there, []), until: Infinity });
+			const there = this.#cells.get(cell);
+			if (there) there.push(i);
+			else this.#cells.set(cell, [i]);
+		});
 	}
-	for (const p of list) min = Math.min(min, p.min);
-	// Two farther apart than twice the greatest reach at the first zoom never touch: only the cells around are looked at.
-	const side = worldSide(Number.isFinite(min) ? min : 0);
-	const [w, h] = [(2 * reachAcross) / side, (2 * reachDown) / side];
-	const cells = new Map<number, Standing[]>();
-	const key = (x: number, y: number) => Math.floor(x / w) * 1e7 + Math.floor(y / h);
-	const put = (p: Standing) => {
-		const k = key(p.x, p.y);
-		const there = cells.get(k);
-		if (there) there.push(p);
-		else cells.set(k, [p]);
-	};
-	for (const p of standing) put(p);
-	return list.map((p) => {
-		// What is met at a closer zoom only is looked at from there: one pass is enough, whatever the order.
-		const at = { ...p };
-		for (let i = -1; i <= 1; i++)
-			for (let j = -1; j <= 1; j++) {
-				const there = cells.get(key(p.x + i * w, p.y + j * h));
-				if (there) at.min = freeFrom(at, there);
+
+	#column = (x: number) => Math.floor((x * this.#side) / (2 * this.#reach.across));
+	#row = (y: number) => Math.floor((y * this.#side) / (2 * this.#reach.down));
+	#key = (column: number, row: number) => column * 1e7 + row;
+	/** The cells a box of this reach round a point can touch one of the list in. */
+	#around({ x, y }: { x: number; y: number }, across: number, down: number): number[] {
+		const [w, h] = [(this.#reach.across + across) / this.#side, (this.#reach.down + down) / this.#side];
+		const out: number[] = [];
+		for (let c = this.#column(x - w); c <= this.#column(x + w); c++)
+			for (let r = this.#row(y - h); r <= this.#row(y + h); r++) out.push(this.#key(c, r));
+		return out;
+	}
+
+	/** The zoom of one of the list, those before it being `there`. The order they are met in does not matter: the last to leave it room. */
+	#entry(i: number, there: readonly Standing[], beside: readonly Standing[]): number {
+		const p = this.list[i];
+		const near = [...beside];
+		for (const cell of this.#around(p, this.#reach.across, this.#reach.down))
+			for (const j of this.#cells.get(cell) ?? []) {
+				if (j >= i) break;
+				if (there[j].from < Infinity) near.push(there[j]);
 			}
-		if (Number.isFinite(at.min)) put({ ...p, from: at.min, until: Infinity });
-		return at.min;
-	});
+		return freeFrom(p, near);
+	}
+
+	/** The zooms with `standing` there first; null for those `gone`, which one of them stands for. */
+	beside(standing: readonly Standing[], gone: (i: number) => boolean = () => false): (number | null)[] {
+		const near = new Map<number, Standing[]>();
+		for (const s of standing)
+			for (const cell of this.#around(s, Math.max(s.left, s.right), Math.max(s.up, s.down))) {
+				const there = near.get(cell);
+				if (there) there.push(s);
+				else near.set(cell, [s]);
+			}
+		const again = new Set(near.keys());
+		const there = [...this.#there];
+		return this.list.map((p, i) => {
+			if (!again.has(this.#cell[i])) return there[i].from;
+			const beside = near.get(this.#cell[i]) ?? [];
+			const left = beside.length > 0 && gone(i);
+			const from = left ? Infinity : this.#entry(i, there, beside);
+			if (from !== there[i].from) {
+				there[i] = { ...there[i], from };
+				for (const cell of this.#around(p, this.#reach.across, this.#reach.down)) again.add(cell);
+			}
+			return left ? null : from;
+		});
+	}
 }
 
-/** The pills of the beaches of the sea, which come before the other beaches: their places, and the beaches they stand for already. */
-export interface SeaPlaces {
+/** What comes before the beaches of a list, the pills of the sea first: their places, and the beaches they stand for already. */
+export interface FirstPlaces {
 	standing: readonly Standing[];
-	beside: (at: { lat: number; lon: number }) => boolean;
+	beside: (beach: { name: string; lat: number; lon: number }) => boolean;
 }
 
 /**
- * The beaches of a list that are drawn, view after view: from their zoom (`entryZooms`), and once no town the base map names takes their
- * room. The towns come before them, but are only known as the tiles bring them, the villages last: a beach drawn once keeps its place
- * at that zoom and closer, and a town that arrives later waits for a closer one.
+ * The beaches of a list that are drawn, view after view: from their zoom (`EntryZooms`), and once no town the base map names takes their
+ * room. The towns come before them, but are only known as the tiles bring them, the villages last: a beach drawn once beside them keeps
+ * its place at that zoom and closer, and a town that arrives later waits for a closer one.
  */
-export class ComingIn<T extends { lat: number; lon: number }> {
+export class ComingIn<T extends { name: string; lat: number; lon: number }> {
 	#list: readonly T[] | null = null;
-	#sea: SeaPlaces | null = null;
-	#places = new Map<T, Drawn & { from: number }>();
+	#first: FirstPlaces | null = null;
+	#rooms: (Waiting & { beach: T })[] = [];
+	#zooms = new EntryZooms([]);
+	#from: (number | null)[] = [];
 	/** The farthest zoom each was drawn at beside the towns. */
 	#since = new Map<T, number>();
 
-	/** `roomOf` gives the greatest room one takes, whatever it shows, and the zoom before which it is not drawn; null: never drawn. */
-	constructor(private readonly roomOf: (beach: T) => (Room & { min: number }) | null) {}
+	/** `roomOf` gives the greatest room one takes, whatever it shows, and the zoom before which it is not drawn. */
+	constructor(private readonly roomOf: (beach: T) => Room & { min: number }) {}
 
 	/**
-	 * Those of `list`, the most important first, that are drawn at `zoom`. `towns` are the towns known (null: none is drawn), all of them
-	 * in view once `sure`: before, only a beach already drawn is there.
+	 * Those of `list`, the most important first, that are drawn at `zoom`, beside what comes `first`. `towns` are the towns known (null:
+	 * none is drawn), all of them in view once `sure`: before, only a beach already drawn is there. At the last zoom of the map, one that
+	 * has no room yet is there too: there is no closer one.
 	 */
 	at(
 		list: readonly T[],
 		zoom: number,
-		sea: SeaPlaces | null,
+		first: FirstPlaces | null,
 		towns: readonly Drawn[] | null,
 		sure = true,
 		inView: (beach: T) => boolean = () => true
 	): T[] {
-		if (list !== this.#list || sea !== this.#sea) {
-			if (list !== this.#list) this.#since.clear();
-			this.#list = list;
-			this.#sea = sea;
-			const waiting: (Waiting & { beach: T })[] = [];
-			for (const beach of list) {
-				const room = sea?.beside(beach) ? null : this.roomOf(beach);
-				if (room) waiting.push({ ...worldAt(beach), ...room, beach });
-			}
-			const from = entryZooms(waiting, sea?.standing);
-			this.#places = new Map(waiting.map((p, i) => [p.beach, { ...p, from: from[i] }]));
+		const anew = list !== this.#list;
+		if (anew) {
+			this.#since.clear();
+			this.#rooms = list.map((beach) => ({ ...worldAt(beach), ...this.roomOf(beach), beach }));
+			this.#zooms = new EntryZooms(this.#rooms);
 		}
-		const out: T[] = [];
-		for (const [beach, p] of this.#places) {
-			if (zoom < p.from - 1e-6 || !inView(beach)) continue;
-			if (towns && zoom < (this.#since.get(beach) ?? Infinity) - 1e-6) {
-				if (!sure || towns.some((t) => touchAt(p, t, zoom))) continue;
-				this.#since.set(beach, zoom);
-			}
-			out.push(beach);
-		}
-		return out;
+		if (anew || first !== this.#first)
+			this.#from = this.#zooms.beside(first?.standing ?? [], (i) => first!.beside(this.#rooms[i].beach));
+		this.#list = list;
+		this.#first = first;
+		return this.#rooms
+			.filter((p, i) => {
+				const from = this.#from[i];
+				if (from === null || zoom < Math.min(from, MAP_MAX_ZOOM) - 1e-6 || !inView(p.beach)) return false;
+				if (!towns || zoom >= (this.#since.get(p.beach) ?? Infinity) - 1e-6) return true;
+				if (!sure || towns.some((t) => touchAt(p, t, zoom))) return false;
+				this.#since.set(p.beach, zoom);
+				return true;
+			})
+			.map((p) => p.beach);
 	}
-
-	/** The room of one of them. */
-	room = (beach: T): Drawn | undefined => this.#places.get(beach);
 }

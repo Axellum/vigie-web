@@ -7,8 +7,9 @@
 // The places the visitor keeps (keptPlaces.ts) come before them all, as on the Home Assistant card: each has the pill of a town, with
 // a star at its corner, and stands for the town, the beach or the ski area it was kept at, so that a place never has two labels.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
-import { ComingIn, worldAt, worldSide, type Drawn, type SeaPlaces } from './entryZoom';
+import { ComingIn, worldAt, worldSide, type Drawn, type FirstPlaces } from './entryZoom';
 import type { Lang } from './i18n';
+import { pointInBox } from './geo';
 import { PLACE_KM } from './sea/spotLayout';
 import { townOf } from './sea/town';
 import { SAME_NAME_KM, withKept, type KeptPlace, type OwnPlace } from './keptPlaces';
@@ -162,7 +163,8 @@ export const bandWidth = (kind: TownPlaceKind | undefined, tide: boolean): numbe
 /** The widest a pill gets, px, whatever the weather and the moment: that of a beach, with its band, the rain and the wind; that of a town. */
 const BEACH_MOST = 163;
 const TOWN_MOST = 136;
-const BEACH_ROOM = {
+/** The greatest room of the pill of a beach, with its star when it is kept. */
+export const BEACH_ROOM = {
 	left: BEACH_MOST / 2,
 	right: BEACH_MOST / 2,
 	up: PILL_TWO_H - POINT_FROM_BOTTOM,
@@ -215,6 +217,8 @@ export interface OtherNames {
 	names: string[];
 	/** The names written and where: the base map does not write that of the same place again, however far from the pill its label is. */
 	places?: readonly WrittenName[];
+	/** The room of the flags of the beaches, which the pills leave them. MapLibre takes the names they cover out by itself. */
+	flags?: Box[];
 }
 
 type Box = [number, number, number, number];
@@ -235,13 +239,17 @@ const labelBox = (x: number, y: number, name: string): Box => {
 	return [x - w / 2, y - 7, x + w / 2, y + 7];
 };
 
+const NONE: TownPlace[] = [];
+
 export class TownMarkers {
 	#markers = new Map<string, { marker: Marker; el: HTMLButtonElement; key: string }>();
 	/** The kept places of the last drawing, by their id: each has its pill or its mark, or is under the pill of another one. */
 	readonly kept = new Set<string>();
 	/** The towns the tiles have named so far, with the greatest room of their pills, by their ids: the beaches come after them. */
-	#named = new Map<string, Drawn>();
+	#named = new Map<string, Drawn & { name: string; lat: number; lon: number }>();
 	#beaches = new ComingIn<TownPlace>(() => BEACH_ROOM);
+	/** The view whose tiles are read (`baseRead`). */
+	#readView = '';
 	#places: readonly TownPlace[] | null = null;
 	/** The beaches and the ski areas of `#places`. */
 	#lists: { beach: TownPlace[]; ski_area: TownPlace[] } = { beach: [], ski_area: [] };
@@ -291,18 +299,37 @@ export class TownMarkers {
 			const order = (p.capital === 2 ? 0 : 1) * 1e6 + CLASS_ORDER[cls] * 1e4 + rank * 10;
 			const city = cls === 'city' ? { city: true as const } : {};
 			seen.set(id, { id, name: town.name, raw: p.name, lat: town.lat, lon: town.lon, order, ...city });
-			if (!this.#named.has(id)) this.#named.set(id, townRoom(town));
+			if (!this.#named.has(id))
+				this.#named.set(id, { ...townRoom(town), name: town.name, lat: town.lat, lon: town.lon });
 		}
 		return { source, towns: [...seen.values()] };
 	}
 
 	/**
-	 * What the beaches of the view leave their room to: the towns named so far, there or just beside it, and whether the tiles have named
-	 * them all (`sure`).
+	 * The tiles of the view are there, and name every town of it. Not asked of the map (`isSourceLoaded`): it says they are not as soon as
+	 * a name is taken out of its labels, and speaks of the view before for a moment after a jump.
 	 */
-	towns(lang: Lang): { towns: Drawn[]; sure: boolean } {
-		const { source } = this.#read(lang);
-		return { towns: this.#namedAround(), sure: source !== null && this.map.isSourceLoaded(source) };
+	baseRead() {
+		this.#readView = this.#view();
+	}
+	/** The view, whatever the projection: the globe turned on shows the same one, and no move of the map tells it. */
+	#view(): string {
+		const { lng, lat } = this.map.getCenter();
+		const { clientWidth, clientHeight } = this.map.getContainer();
+		return [this.map.getZoom(), lng, lat, clientWidth, clientHeight].join();
+	}
+
+	/**
+	 * What the beaches of the view leave their room to: the towns named so far, there or just beside it, and whether the tiles have named
+	 * them all (`sure`). `all`: those named so far, anywhere.
+	 */
+	towns(lang: Lang): { towns: Drawn[]; sure: boolean; all: { name: string; lat: number; lon: number }[] } {
+		this.#read(lang);
+		return {
+			towns: this.#namedAround(),
+			sure: this.#readView === this.#view(),
+			all: [...this.#named.values()]
+		};
 	}
 	#namedAround(): Drawn[] {
 		const b = this.map.getBounds();
@@ -320,14 +347,15 @@ export class TownMarkers {
 	 * The towns in view the base map names at this zoom, the most important first: the capital, the cities, the towns, the
 	 * villages, then the ski areas of `places` in the room the towns leave. The beaches of `places` that have come in (`ComingIn`, beside
 	 * the pills of the sea too) are before them: they left the towns their room when they did. The places the visitor keeps (`kept`) come
-	 * first, each in the stead of the one it was kept at (`withKept`). `taken` is the room of the beaches drawn otherwise, by their flags.
+	 * first, each in the stead of the one it was kept at (`withKept`). `flags` is the room of the beaches when they are drawn otherwise,
+	 * by their flags: those of `places` have no pill then, but for a kept one.
 	 */
 	inView(
 		lang: Lang,
 		places: readonly TownPlace[] = [],
 		kept: readonly KeptPlace[] = [],
-		sea: SeaPlaces | null = null,
-		taken: Box[] = []
+		sea: FirstPlaces | null = null,
+		flags: Box[] | null = null
 	): TownInView[] {
 		const { source, towns } = this.#read(lang);
 		if (source === null) return [];
@@ -344,12 +372,12 @@ export class TownMarkers {
 			};
 		}
 		const beaches = this.#beaches.at(
-			this.#lists.beach,
+			flags ? NONE : this.#lists.beach,
 			zoom,
 			sea,
 			this.#namedAround(),
-			this.map.isSourceLoaded(source),
-			(p) => p.lon >= box.west && p.lon <= box.east && p.lat >= box.south && p.lat <= box.north
+			this.#readView === this.#view(),
+			(p) => pointInBox([box.west, box.south, box.east, box.north], p.lon, p.lat)
 		);
 		const project = (lon: number, lat: number) => this.map.project([lon, lat]);
 		const seen = new Map<string, Ranked>();
@@ -376,7 +404,7 @@ export class TownMarkers {
 				...list.filter((t) => !t.own && t.kind !== 'beach')
 			],
 			(t) => pillSize(t),
-			[...boxes, ...taken]
+			[...boxes, ...(flags ?? [])]
 		);
 		return [...first, ...others].slice(0, TOWNS_IN_VIEW).map(({ town }) => {
 			const out: TownInView = {
@@ -446,7 +474,7 @@ export class TownMarkers {
 		const others = this.#layout(
 			list.filter((p) => !p.own && (p.reading || p.bare)),
 			(p) => pillSize(p),
-			[...avoid, ...sea.boxes, ...own.map((k) => k.box), ...alone.map((k) => k.box)]
+			[...avoid, ...sea.boxes, ...(sea.flags ?? []), ...own.map((k) => k.box), ...alone.map((k) => k.box)]
 		);
 		this.kept.clear();
 		for (const p of list) if (p.own) this.kept.add(p.id);

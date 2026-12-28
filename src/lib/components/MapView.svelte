@@ -42,11 +42,11 @@
 		registerIgnDemProtocol
 	} from '#lib/ignTerrain.js';
 	import { colon, translator, type Lang } from '#lib/i18n.js';
-	import type { Box } from '#lib/geo.js';
+	import { pointInBox, type Box } from '#lib/geo.js';
 	import { circleRing, type Place } from '#lib/near.js';
 	import type { BeachMapEntry, Hazard } from '#lib/types.js';
 	import { beachesInOrder, flagFeatures, flagRoom } from '#lib/beachesMap.js';
-	import { ComingIn } from '#lib/entryZoom.js';
+	import { ComingIn, worldAt, type FirstPlaces } from '#lib/entryZoom.js';
 	import type { RadarOnMap } from '#lib/radar.js';
 	import { LIGHTNING_DOTS, LIGHTNING_HALO, LIGHTNING_SOURCE, lightningLayers } from '#lib/lightningPaint.js';
 	import type { RainFieldOnMap } from '#lib/rainField.js';
@@ -70,8 +70,14 @@
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
-	import { pillName, type KeptPlace } from '#lib/keptPlaces.js';
-	import { TownMarkers, type TownInView, type TownPill, type WrittenName } from '#lib/townMarkers.js';
+	import { keptBeaches, pillName, type KeptPlace } from '#lib/keptPlaces.js';
+	import {
+		BEACH_ROOM,
+		TownMarkers,
+		type TownInView,
+		type TownPill,
+		type WrittenName
+	} from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
@@ -2065,19 +2071,42 @@
 	const flagsInOrder = $derived(beaches && beachesInOrder(beaches));
 	const flagsIn = new ComingIn<BeachMapEntry>(flagRoom);
 	let flagsShown: BeachMapEntry[] = [];
-	const NO_BEACHES: readonly BeachMapEntry[] = [];
+	/** What comes before the flags: the pills of the sea, and the places the visitor keeps, which stand for the beaches they were kept at.
+	 *  Made again when one of them changes. */
+	let flagsAfter: { of: unknown[]; first: FirstPlaces } | null = null;
+	function beforeFlags(
+		list: readonly BeachMapEntry[],
+		named: Parameters<typeof keptBeaches>[2]
+	): FirstPlaces {
+		const sea = spotMarkers?.sea ?? null;
+		const own = keptBeaches(kept ?? [], list, named);
+		const of = [list, sea, kept, [...own].map((b) => b.id).join()];
+		if (!flagsAfter || of.some((o, i) => o !== flagsAfter!.of[i])) {
+			const rooms = (kept ?? []).map((k) => ({ ...worldAt(k), ...BEACH_ROOM, from: 0, until: Infinity }));
+			flagsAfter = {
+				of,
+				first: {
+					standing: [...rooms, ...(sea?.standing ?? [])],
+					beside: (beach) => own.has(beach as BeachMapEntry) || !!sea?.beside(beach)
+				}
+			};
+		}
+		return flagsAfter.first;
+	}
 	function syncFlags() {
 		if (!map) return;
-		const [west, south, east, north] = view();
-		const named = townsOn && townMarkers ? townMarkers.towns(lang) : null;
-		const shown = flagsIn.at(
-			flagsInOrder ?? NO_BEACHES,
-			map.getZoom(),
-			spotMarkers?.sea ?? null,
-			named?.towns ?? null,
-			named?.sure,
-			(b) => b.lon >= west && b.lon <= east && b.lat >= south && b.lat <= north
-		);
+		const box = view();
+		const named = flagsInOrder && townsOn && townMarkers ? townMarkers.towns(lang) : null;
+		const shown = flagsInOrder
+			? flagsIn.at(
+					flagsInOrder,
+					map.getZoom(),
+					beforeFlags(flagsInOrder, named?.all ?? null),
+					named?.towns ?? null,
+					named?.sure,
+					(b) => pointInBox(box, b.lon, b.lat)
+				)
+			: [];
 		if (shown.length === flagsShown.length && shown.every((b, i) => b === flagsShown[i])) return;
 		flagsShown = shown;
 		beachFlags = flagFeatures(shown);
@@ -2204,7 +2233,8 @@
 		const pills = towns && pins ? towns.filter((t) => !spotMarkers?.hides(t)) : towns;
 		const first = [...portBoxes(), ...(spotMarkers?.chosenBoxes ?? [])];
 		townMarkers?.draw(pills, lang, currentTheme, first, {
-			boxes: [...(spotMarkers?.boxes ?? []), ...flagBoxes()],
+			boxes: spotMarkers?.boxes ?? [],
+			flags: flagBoxes(),
 			names:
 				pills && towns
 					? towns
@@ -2218,14 +2248,22 @@
 		});
 		syncKept();
 	}
-	/** The places of the list of the towns that have a pill: a beach has its flag instead while the catalog is ticked. */
-	const placesDrawn = $derived(beaches ? townPlaces.filter((p) => p.kind !== 'beach') : townPlaces);
 	function reportTowns() {
+		// A beach has its flag instead of its weather while the catalog is ticked.
 		if (map && townMarkers && towns)
-			ontowns?.(townMarkers.inView(lang, placesDrawn, kept ?? [], spotMarkers?.sea ?? null, flagBoxes()));
+			ontowns?.(
+				townMarkers.inView(
+					lang,
+					townPlaces,
+					kept ?? [],
+					spotMarkers?.sea ?? null,
+					beaches ? flagBoxes() : null
+				)
+			);
 	}
 	/** The base map's tiles of the view are there, with the names it writes: those the pills write are taken out, towns or not. */
 	function onBaseLoaded() {
+		townMarkers?.baseRead();
 		syncFlags();
 		syncTowns();
 		reportTowns();
@@ -2907,6 +2945,7 @@
 		void lang;
 		if (!ready) return;
 		untrack(() => {
+			syncFlags();
 			if (townsOn) reportTowns();
 			syncKept(true);
 		});
@@ -2957,10 +2996,13 @@
 		void towns;
 		void lang;
 		if (!ready) return;
-		syncTowns();
 		const on = towns !== null;
-		if (on && !townsOn) reportTowns();
+		const turned = on !== townsOn;
 		townsOn = on;
+		// The flags leave the towns their room as soon as they are there, and not at the next zoom.
+		if (turned) untrack(syncFlags);
+		syncTowns();
+		if (on && turned) reportTowns();
 	});
 	// The beaches and ski areas read (asked once the map comes close enough): the towns in view told again, with them.
 	let placesReported: readonly TownPlace[] = [];

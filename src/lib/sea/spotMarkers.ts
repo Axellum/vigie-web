@@ -3,7 +3,7 @@
 // written once: the pill of a place takes the place of that of its town, and of the weather of its beaches, and a place kept there
 // gives it its name and its star.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
-import { touchAt, worldAt, type SeaPlaces } from '../entryZoom';
+import { touchAt, worldAt, type FirstPlaces, type Standing } from '../entryZoom';
 import type { Lang } from '../i18n';
 import { sameKeptSpot } from '../followed';
 import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
@@ -11,13 +11,12 @@ import { distanceKm } from '../near';
 import { fold } from '../places';
 import { isWritten, roomOf, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
 import type { SeaPin } from './map';
+import { sameBeach } from './sameBeach';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
 import { spotPillHtml, spotPillLabel, spotPillParts, spotPillSize } from './spotPill';
 
 /** A place with this many beaches opens their list; with fewer, its best beach. */
 export const LIST_FROM = 3;
-/** A beach of the weather's list this near a beach of the sea is the same one, or beside it: one pill for both. */
-const BESIDE_KM = 0.5;
 
 export type SpotPick =
 	{ kind: 'spot'; id: string } | { kind: 'spots'; id: string; name: string; ids: string[]; kept?: string };
@@ -96,6 +95,8 @@ export class SpotMarkers {
 	#pins: readonly SeaPin[] | null = null;
 	#places = '';
 	#cities = false;
+	/** What `sea` was made of. */
+	#standing = '';
 	#items: SpotItem[] = [];
 	#shown: SpotItem[] = [];
 	#kept = new Set<string>();
@@ -108,8 +109,9 @@ export class SpotMarkers {
 		private readonly pick: (what: SpotPick) => void
 	) {}
 
-	/** The places of the pills of the whole coast, for the other beaches, which come after them; null while there are none. */
-	sea: SeaPlaces | null = null;
+	/** The places of the pills of the whole coast, for the other beaches, which come after them; null while there are none. The same
+	 *  object as long as they do not change: another hour often gives the same ones. */
+	sea: FirstPlaces | null = null;
 	/** The room taken on screen by the pills drawn, each and its name apart. */
 	boxes: SpotBox[] = [];
 	/** That of the beach whose card is open: the kept places leave it too, its own pill may be the one it stood under. */
@@ -163,18 +165,20 @@ export class SpotMarkers {
 			this.#places = of;
 			this.#cities = !!cities;
 			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places), !!cities) : [];
-			this.sea = pins && {
-				standing: this.#items.map((i) => ({
-					...worldAt(i),
-					left: i.w / 2,
-					right: i.w / 2,
-					up: HEAD,
-					down: i.h - HEAD,
-					from: i.from,
-					until: i.until
-				})),
-				beside: (at) => pins.some((p) => Math.abs(p.lat - at.lat) < 0.01 && distanceKm(p, at) <= BESIDE_KM)
-			};
+			const standing = this.#items.map((i): Standing => ({
+				...worldAt(i),
+				left: i.w / 2,
+				right: i.w / 2,
+				up: HEAD,
+				down: i.h - HEAD,
+				from: i.from,
+				until: i.until
+			}));
+			const now = JSON.stringify([standing, pins?.map((p) => p.id).sort()]);
+			if (!pins) this.sea = null;
+			else if (!this.sea || now !== this.#standing)
+				this.sea = { standing, beside: (beach) => pins.some((p) => sameBeach(p, beach)) };
+			this.#standing = now;
 		}
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
 		const zoom = this.map.getZoom();
