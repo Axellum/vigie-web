@@ -194,6 +194,9 @@ data class HomeLook(
 
   fun shows(block: HomeBlock): Boolean = block in blocks
 
+  /** Whether [block] is on the Accueil of every place or on that of one of [layouts]: a setting of that block then says something. */
+  fun showsSomewhere(block: HomeBlock, layouts: Map<String, HomeLayout>): Boolean = shows(block) || layouts.values.any { block in it.blocks }
+
   /** Whether a strip is in the drawn sky: its own settings apply. */
   val drawsSky: Boolean
     get() = hours == StripStyle.Sky || days == StripStyle.Sky
