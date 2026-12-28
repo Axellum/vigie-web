@@ -20,10 +20,10 @@ object KeptRain {
    * The old copy [p] with its hour to come written again from what it still knows ([HomeBoard.rainSlots]), as twelve steps of
    * five minutes from the one under way, and no longer flagged old, so that the rules of a fresh reading word it. What the
    * radar measured is dropped: it says nothing of now. Null when the copy does not cover the whole hour: a dry hour is never
-   * said from half of one. Without a nowcast (no radar there) its forecast is kept as it is.
+   * said from half of one. The weather of a read over an hour ago is dropped too: its snow is no longer that of now. Without a nowcast (no radar there) its forecast is kept as it is.
    */
   fun hour(p: PointNow, now: Long): PointNow? {
-    val fresh = p.copy(serverUtc = now, provider = p.provider?.replace(STALE, ""))
+    val fresh = p.copy(serverUtc = now, provider = p.provider?.replace(STALE, ""), weatherCode = p.weatherCode.takeIf { now - p.serverUtc < 3600 })
     val rn = p.rainSoon ?: return fresh
     // Without the start of its steps nobody knows which of them are over: the forecast alone is read.
     val dated = rn.copy(wetNow = null, wetNowSource = null, radarUtc = null, radarMmH = null, radarNearMmH = null).takeIf { it.startUtc != null }
