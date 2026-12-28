@@ -691,7 +691,9 @@ object BoardArt {
       drawCircle(pal.green, 3f.px, Offset((x + 3).px, cy.px))
       tx += 11
     }
-    textMid(fit(v.warnings.short, x + room - tx, size, Weight.Medium), tx, cy, pal.t3, size, Weight.Medium, Paint.Align.LEFT)
+    val left = x + room - tx + 0.5f // Half a dp: the room is often the width of these very words, through a few subtractions.
+    val said = v.warnings.shortIn { measure(it, size, Weight.Medium) <= left }
+    textMid(fit(said, left, size, Weight.Medium), tx, cy, pal.t3, size, Weight.Medium, Paint.Align.LEFT)
   }
 
   // ===================================================================================================== the card's page

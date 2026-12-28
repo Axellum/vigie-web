@@ -1,0 +1,1 @@
+- Android app: the widget « mon lieu » made small says « Aucune vig. » where « Aucune vigilance » was cut to « Aucune vigilan… ».

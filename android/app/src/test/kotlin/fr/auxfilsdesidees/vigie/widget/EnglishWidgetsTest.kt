@@ -74,6 +74,7 @@ class EnglishWidgetsTest {
     assertTrue(sample.condition.contains("feels like"))
     assertEquals("No warnings in force", sample.warnings.title)
     assertEquals("No warnings", sample.warnings.short)
+    assertEquals("No warning", sample.warnings.shortIn { false })
     assertEquals("No rain", sample.rain.short)
     assertEquals("model forecast", sample.wind!!.note)
     val stale = WidgetModel.view("Lorient", sampleSnapshot(now - 7200), now)
