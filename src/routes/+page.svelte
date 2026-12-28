@@ -1824,8 +1824,9 @@
 			status: previous?.data ? 'ok' : 'loading',
 			loadedAt: Date.now()
 		});
-		// Read with the other countries asked for in the same turn (and with the state of a place), in one request.
-		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS);
+		// Read with the other countries asked for in the same turn (and with the state of a place), in one request; a country
+		// read before, from the network: the copy of the service worker would be the reading before.
+		const reading = await warningsFeed.read(cc, WARNINGS_REFRESH_MS, previous != null);
 		const kept = keptWarnings(stored.get(cc), reading, Date.now());
 		if (reading && kept?.data === reading.data) {
 			const boxes = new Map<string, Box>();

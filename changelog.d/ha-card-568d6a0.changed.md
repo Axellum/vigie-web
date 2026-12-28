@@ -1,0 +1,1 @@
+- In the drawn sky of the widget and of the home page, snow falls as flakes, no longer as drops, over the minutes of the nowcast; in the Classic and Clouds styles, the hour in progress forecast with a little rain under a dry sky is drawn with the rain the radar sees (the Home Assistant card of vigie-api 568d6a0).
