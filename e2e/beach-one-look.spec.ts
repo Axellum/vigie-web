@@ -73,18 +73,23 @@ const drawn = (page: Page) =>
 		return [...out, ...flags.values()];
 	});
 
-/** The beaches drawn once the map has settled at a zoom: the same for a second. */
+/** The beaches drawn once the map has settled at a zoom: the same for a second, read three times at least. Counted in time, not in
+ *  readings: one takes a second by itself on a slow machine. */
 async function settledAt(page: Page, zoom: number): Promise<Drawn[]> {
 	await page.evaluate(
 		([center, z]) => (window as unknown as { vigieMap: VigieMap }).vigieMap.jumpTo({ center, zoom: z }),
 		[CENTRE, zoom] as const
 	);
 	let all: Drawn[] = [];
-	const seen: string[] = [];
+	const jumped = Date.now();
+	let same = { as: '', since: 0, times: 0 };
 	await expect(async () => {
 		all = await drawn(page);
-		seen.push(JSON.stringify(all.map((d) => [d.look, d.id]).sort()));
-		expect(seen.length > 6 && seen.slice(-5).every((s) => s === seen.at(-1))).toBe(true);
+		const as = JSON.stringify(all.map((d) => [d.look, d.id]).sort());
+		same = as === same.as ? { ...same, times: same.times + 1 } : { as, since: Date.now(), times: 1 };
+		expect(same.times).toBeGreaterThan(2);
+		expect(Date.now() - same.since).toBeGreaterThan(1000);
+		expect(Date.now() - jumped).toBeGreaterThan(1500);
 	}).toPass({ intervals: [250], timeout: 20_000 });
 	return all;
 }
@@ -117,7 +122,8 @@ const LAYERS: [string, Drawn['look'][], Record<string, string>][] = [
 ];
 for (const [name, looks, stored] of LAYERS)
 	test(`${name}: a beach has one look at every zoom, and stays once it is drawn`, async ({ page }) => {
-		test.slow();
+		// Fifteen zooms, each waited for.
+		test.setTimeout(180_000);
 		await open(page, stored);
 		const problems: string[] = [];
 		const seen = new Set<string>();
@@ -164,6 +170,7 @@ test('the look of a beach is that of the layers that are on: its flag while the 
 test('the towns ticked over the flags take their room at once, and not at the next zoom', async ({
 	page
 }) => {
+	test.slow();
 	await open(page, { ...FLAGS, 'vigie-towns-map': '{"on":false}' });
 	await settledAt(page, 11);
 	await openLayers(page, 'Météo');
