@@ -231,8 +231,9 @@ test('with the weather of the towns, as on a first visit, a flag is there once o
 	await openLayers(page, 'Plages');
 	await page.getByTestId('beach-flags-toggle').check();
 	await closeLayers(page);
-	await jump(page, -1.4445, 43.6605, 13); // vie-privee-ok
+	await jump(page, -1.4445, 43.6605, 11); // vie-privee-ok
 	await expect(page.getByTestId('town-pill').first()).toBeVisible({ timeout: 20_000 });
+	await jump(page, -1.4445, 43.6605, 13); // vie-privee-ok
 	await collapseDrawer(page);
 	await clickRenderedFeature(page, 'beach-pin', 'beach-hossegor-sud-1001', -1.4445, 43.6605); // vie-privee-ok
 	await expect(page.getByTestId('beach-card')).toContainText("Plage Sud d'Hossegor", { timeout: 10_000 });
