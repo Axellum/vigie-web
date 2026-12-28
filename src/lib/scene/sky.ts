@@ -1,13 +1,38 @@
 // The sky of a scene and what falls from it: the sun and the moon where they really stand, the stars, the clouds of the hour, the
 // rain, the snow and a storm. Heights and widths in the points of the scene (400 high).
 import { moonPath } from '../moonSun';
-import type { Moment, MountainColours, SkyColours } from './light';
-import { EYE_Y, HEIGHT } from './relief';
-import { TAU, alpha, chance, clamp, disc, fall, halo, mix, range, seeded, turnFrom, type Ink } from './paint';
+import type { Moment, SkyColours } from './light';
+import {
+	HEIGHT,
+	TAU,
+	alpha,
+	chance,
+	clamp,
+	disc,
+	fall,
+	halo,
+	mix,
+	range,
+	seeded,
+	turnFrom,
+	type Ink
+} from './paint';
 
 /** The motion of a scene comes round again after this time (s). */
 export const LOOP_S = 8;
 
+/** Where a scene is seen from, and how the sky lies in it. */
+export interface View {
+	lat: number;
+	lon: number;
+	/** Where the middle of the drawing looks (degrees from the north), and the points of a degree. */
+	azimuth: number;
+	pxPerDeg: number;
+	/** The height the sky ends at, behind what stands there. */
+	horizon: number;
+	/** The height in the drawing of the sun or the moon, from its degrees above the horizon. */
+	up(degrees: number): number;
+}
 export interface Frame {
 	g: Ink;
 	/** The width of the scene, in points. */
@@ -18,10 +43,9 @@ export interface Frame {
 	seconds: number;
 	moment: Moment;
 	sky: SkyColours;
-	hills: MountainColours;
 	/** The wind, 0 calm to 1 strong. */
 	gust: number;
-	view: { azimuth: number; pxPerDeg: number };
+	view: View;
 	seed: number;
 }
 export const wave = (f: Pick<Frame, 'seconds'>, turns: number, phase = 0) =>
@@ -31,29 +55,31 @@ export const ramp = (f: Pick<Frame, 'seconds'>, turns: number, phase = 0) => {
 	return u - Math.floor(u);
 };
 
-/** The height the sky meets the mountains at, behind them. */
-const HORIZON = EYE_Y - 20;
-export const xOf = (f: Pick<Frame, 'W' | 'view'>, azimuth: number) =>
+export const xOf = (f: { W: number; view: Pick<View, 'azimuth' | 'pxPerDeg'> }, azimuth: number) =>
 	f.W / 2 + turnFrom(f.view.azimuth, azimuth) * f.view.pxPerDeg;
+
+/** How much of the moon is lit, 0 to 1. */
+export const moonlight = (m: Moment) => (1 - Math.cos(TAU * m.moon.phase)) / 2;
+/** How much the moon shows: the sun fades before it lights up. */
+export const moonShown = (m: Moment) => (m.moon.height > -1 ? clamp((m.light.night - 0.5) * 3) : 0);
 
 export function drawSky(f: Frame) {
 	const { g, W, sky: C, moment } = f,
+		{ horizon } = f.view,
 		{ night, grey } = moment.light,
 		clear = 1 - grey * 0.92;
-	g.fillStyle = fall(g, 0, HORIZON + 20, [
+	g.fillStyle = fall(g, 0, horizon + 20, [
 		[0, C.top],
 		[0.55, C.middle],
 		[1, C.horizon]
 	]);
 	g.fillRect(0, 0, W, HEIGHT);
 
-	const place = (p: { azimuth: number; height: number }) =>
-		[xOf(f, p.azimuth), EYE_Y - p.height * f.view.pxPerDeg] as const;
+	const place = (p: { azimuth: number; height: number }) => [xOf(f, p.azimuth), f.view.up(p.height)] as const;
 	const [sunX, sunY] = place(moment.sun),
 		[moonX, moonY] = place(moment.moon);
-	const full = (1 - Math.cos(TAU * moment.moon.phase)) / 2,
-		// The sun fades before the moon lights up.
-		moonShare = moment.moon.height > -1 ? clamp((night - 0.5) * 3) : 0;
+	const full = moonlight(moment),
+		moonShare = moonShown(moment);
 	const light = (x: number, y: number, a: number) => {
 		if (a <= 0.01) return;
 		g.fillStyle = halo(g, x, y, 330, [
@@ -68,8 +94,9 @@ export function drawSky(f: Frame) {
 	light(sunX, sunY, clear * clamp(1 - night * 1.9));
 	light(moonX, moonY, clear * moonShare * full);
 	if (grey > 0.2) {
-		g.fillStyle = halo(g, W * 0.62, HORIZON, 420, [
-			[0, alpha(C.glow, 0.42 * grey)],
+		g.fillStyle = halo(g, W * 0.62, horizon, 420, [
+			// At night a covered sky glows less than in the day.
+			[0, alpha(C.glow, 0.42 * grey * (1 - 0.55 * night))],
 			[1, alpha(C.glow, 0)]
 		]);
 		g.fillRect(0, 0, W, HEIGHT);
@@ -79,10 +106,10 @@ export function drawSky(f: Frame) {
 	if (night > 0.3) {
 		const R = seeded(5);
 		for (let i = 0; i < W * 0.24; i++) {
-			const y = R() ** 1.4 * HORIZON * 0.95,
+			const y = R() ** 1.4 * horizon * 0.95,
 				x = R() * W,
 				r = 0.35 + R() ** 3 * 1.1;
-			disc(g, x, y, r, alpha('#ffffff', (0.25 + 0.7 * R()) * night * (1 - grey) * (1 - y / HORIZON / 1.15)));
+			disc(g, x, y, r, alpha('#ffffff', (0.25 + 0.7 * R()) * night * (1 - grey) * (1 - y / horizon / 1.15)));
 		}
 	}
 	if (clear > 0.1 && night < 0.6) disc(g, sunX, sunY, 17, alpha(C.sun, clear * clamp((0.6 - night) * 4)));
@@ -100,12 +127,15 @@ export const CLOUD_LAYERS = 2;
 /** One of the two layers of clouds, which drift one against the other. */
 export function drawClouds(f: Frame, layer: number) {
 	const { g, W, sky: C } = f,
+		{ horizon } = f.view,
 		cover = f.moment.weather.cloud,
-		heavy = f.moment.light.grey > 0.4;
+		heavy = f.moment.light.grey > 0.4,
+		// The covered sky of a night is dark: only a few clouds catch its light.
+		colour = heavy ? mix(C.cloud, C.top, 0.62 * f.moment.light.night) : C.cloud;
 	const R = seeded(31 + layer * 7 + f.seed);
 	for (let i = 0; i < Math.round(3 + cover * 5); i++) {
 		const x = R() * W,
-			y = heavy ? -10 + R() * 105 : 40 + R() * (HORIZON - 110),
+			y = heavy ? -10 + R() * 105 : 40 + R() * (horizon - 110),
 			length = (heavy ? 200 : 90) + R() * 150,
 			thick = (heavy ? 34 : 7) + R() * (heavy ? 30 : 9);
 		for (let j = 0; j < (heavy ? 26 : 15); j++) {
@@ -115,8 +145,8 @@ export function drawClouds(f: Frame, layer: number) {
 			g.translate(x + (u * length) / 2, y + (R() - 0.5) * thick * 0.7);
 			g.scale(heavy ? 1.8 : 3.4, 1);
 			g.fillStyle = halo(g, 0, 0, r, [
-				[0, alpha(C.cloud, heavy ? 0.23 : 0.17)],
-				[1, alpha(C.cloud, 0)]
+				[0, alpha(colour, heavy ? 0.23 : 0.17)],
+				[1, alpha(colour, 0)]
 			]);
 			g.fillRect(-r, -r, 2 * r, 2 * r);
 			g.restore();
@@ -129,13 +159,14 @@ export const cloudDrift = (f: Pick<Frame, 'seconds'>, layer: number) =>
 /** The few stars that twinkle, and the lightning of a storm: over the sky, under the clouds and behind the mountains. */
 export function drawSparks(f: Frame) {
 	const { g, W, moment } = f,
+		{ horizon } = f.view,
 		{ night, grey } = moment.light;
 	if (night > 0.3 && grey < 1)
 		for (let i = 0; i < 9; i++)
 			disc(
 				g,
 				chance(i, 1) * W,
-				chance(i, 2) * HORIZON * 0.6,
+				chance(i, 2) * horizon * 0.6,
 				1.1,
 				alpha('#ffffff', (0.5 + 0.5 * wave(f, 1 + (i % 3), chance(i, 3))) * 0.8 * night * (1 - grey))
 			);
@@ -144,7 +175,7 @@ export function drawSparks(f: Frame) {
 		flash = Math.max(0, 1 - Math.abs(u - 0.3) * 40, 0.8 - Math.abs(u - 0.345) * 30);
 	if (flash <= 0) return;
 	g.fillStyle = alpha('#e8e4ff', flash * 0.22);
-	g.fillRect(0, 0, W, HORIZON + 30);
+	g.fillRect(0, 0, W, horizon + 30);
 	const R = seeded(8);
 	let x = W * 0.3,
 		y = 70;
@@ -156,7 +187,7 @@ export function drawSparks(f: Frame) {
 	g.lineJoin = 'round';
 	g.beginPath();
 	g.moveTo(x, y);
-	while (y < HORIZON - 2) {
+	while (y < horizon - 2) {
 		y += 9 + R() * 15;
 		x += (R() - 0.46) * 22;
 		g.lineTo(x, y);

@@ -90,4 +90,5 @@ by name come from [GeoNames](https://www.geonames.org/) (CC BY 4.0, `data/places
 resorts of France, from the IGN's completion service (Licence Ouverte 2.0, asked by the server), the borders from
 Natural Earth (public domain), except the land borders of France and French Guiana: the IGN's ADMIN EXPRESS COG CARTO
 departments (Licence Ouverte 2.0, `scripts/build-countries.mjs`). The mountains drawn on the pages of a few ski areas come from
-the IGN and, for their ski runs, from OpenStreetMap (ODbL): `src/lib/scene/data/NOTICE.md`.
+the IGN and, for their ski runs, from OpenStreetMap (ODbL): `src/lib/scene/data/NOTICE.md`; the drawn beaches from
+the IGN and SRTM: `src/lib/scene/coasts/NOTICE.md`.

@@ -772,14 +772,23 @@ object HomeBoard {
     val step = if (w / 24 >= 34) 1 else if (w / 12 >= 28) 2 else 3
     val n = minOf(hours.size / step, 24 / step)
     if (n < 4) return null
-    return Hours(step, slotsOf(p, hours, step, n))
+    return Hours(step, slotsOf(p, now, hours, step, n))
   }
 
+  /**
+   * The weather code [h] is drawn by: under the rain the radar sees, the hour under way forecast without an amount takes the weather
+   * of now when that is a wet one. An hour drawn with a storm, snow or rain of its own keeps it.
+   */
+  internal fun codeSeen(p: PointNow, now: Long, h: HourWeather): Int? =
+    p.weatherCode?.takeIf {
+      it >= 51 && (h.weatherCode ?: 0) < 51 && (h.rainMm ?: 0.0) < WET_HOUR_MM && h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true
+    } ?: h.weatherCode
+
   /** The first [n] slots of [step] hours of [hours] (hours from the current one, with a temperature). */
-  private fun slotsOf(p: PointNow, hours: List<HourWeather>, step: Int, n: Int): List<HourSlot> =
+  private fun slotsOf(p: PointNow, now: Long, hours: List<HourWeather>, step: Int, n: Int): List<HourSlot> =
       (0 until n).map { i ->
         val g = hours.subList(i * step, (i + 1) * step)
-        val code = g.mapNotNull { it.weatherCode }.maxOrNull()
+        val code = g.mapNotNull { codeSeen(p, now, it) }.maxOrNull()
         val day = isDayAt(p, g[0], step * 1800L)
         val mm = g.mapNotNull { it.rainMm }
         val chance = g.mapNotNull { it.rainProbabilityPct }
@@ -1358,7 +1367,7 @@ object HomeBoard {
     val step = if (w / 24 >= 34) 1 else if (w / 12 >= 28) 2 else 3
     val n = hours.size / step
     if (n < 4) return null
-    return HourStrip(step, slotsOf(p, hours, step, n), minOf(n, 24 / step))
+    return HourStrip(step, slotsOf(p, now, hours, step, n), minOf(n, 24 / step))
   }
 
   /** The narrowest column of an hour of the Accueil, and of a day (the card's `HOUR_COL_PX` and `DAY_COL_PX` since 2026-12-12). */
@@ -1373,7 +1382,7 @@ object HomeBoard {
   fun homeHours(p: PointNow, now: Long, w: Float): HourStrip? {
     val hours = currentHours(p, now).filter { it.tempC != null }
     if (hours.size < 4) return null
-    return HourStrip(1, slotsOf(p, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
+    return HourStrip(1, slotsOf(p, now, hours, 1, hours.size), minOf(hours.size, (w / HOUR_COL).toInt().coerceIn(5, 18)))
   }
 
   /** [p] with the hours of the next [n] only (the setting of the Accueil); the answer itself when it has no more. */

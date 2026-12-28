@@ -193,6 +193,9 @@ export function warningAlerts(
 		const geometry = w.shape ? (data.shapes[w.shape] ?? null) : null;
 		const areaSlug = w.area ? slug(w.area) : null;
 		const key = `w:${w.cc}:${w.id}`;
+		// Vigicrues puts the reference of its bulletin in the identifier (`20102026_10:AG12`), two a day or more, and may not name the
+		// river: the API's own id is the stretch alone (`vigicrues:AG12`).
+		const stretch = w.source === 'vigicrues' ? w.apiId : null;
 		found.push({
 			key,
 			kind: 'VIGILANCE',
@@ -206,7 +209,7 @@ export function warningAlerts(
 			title: (lang) => warningTitle(w, lang),
 			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
 			// phenomenon do not. Without both, the warning is its own thread.
-			thread: areaSlug && w.phenomenon ? warningThread(w, areaSlug) : key,
+			thread: stretch ? `w:${w.cc}:${stretch}` : areaSlug && w.phenomenon ? warningThread(w, areaSlug) : key,
 			area: w.area,
 			reread: !stale && answered(w.source),
 			old: old(w.source)
@@ -976,9 +979,8 @@ export async function matchAndNotify(
 				p.outcome === 'quiet' &&
 				p.level === 'ORANGE' &&
 				(strongAt.get(`${p.zone_id}|${p.thread ?? p.alert_key}`) ?? 0) < p.matched_at.getTime();
-			// Over for a day, an official warning is no longer known by its identifier: Vigicrues names a stretch of river, whatever
-			// the flood, and the next one is news. It gives no end: that is two days after it was last seen. So a flood that goes on
-			// while Vigicrues does not answer for longer is told again.
+			// Over for a day, an official warning is no longer known by its identifier: a source may use it again. Vigicrues gives no
+			// end: a flood that goes on while it does not answer for longer than a day is told again.
 			if (!(p.alert_key.startsWith('w:') && endedSince(p, 24))) {
 				raise(told, k, p.level);
 				if (!kept) raise(toldAloud, k, p.level);
@@ -1018,6 +1020,8 @@ export async function matchAndNotify(
 		// one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of one thread can
 		// be two dangers ("other", in the United States): each is told.
 		const inStretches = (a: Alert) => threadOf(a).startsWith('w:FR:meteofrance:');
+		// Vigicrues gives a stretch of river one warning, of one colour: what is lower than the last one is that flood going down.
+		const ofOneStretch = (a: Alert) => threadOf(a).startsWith('w:FR:vigicrues:');
 		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);
 		const strongest = new Map<string, Match>();
 		for (const m of newly) {
@@ -1179,7 +1183,7 @@ export async function matchAndNotify(
 		);
 		// Two kinds of official warnings in force are no news, and are written in silence, to stay known once the stronger one has
 		// been over for a day: a flood that goes down under one identifier, and the yellow listed with an orange of its thread. Only
-		// once the stronger one has left: if its message fails, the lower one is still to be told.
+		// once the stronger one has left: if its message fails, or the quiet hours kept it, the lower one is still to be told.
 		const threadLevel = (z: ZoneRow, a: Alert, level: Level = a.level) => `${z.id}|${threadOf(a)}|${level}`;
 		const written = new Set([
 			...previous
@@ -1196,8 +1200,11 @@ export async function matchAndNotify(
 					p.thread === threadOf(a) &&
 					rank(p.level) > rank(a.level) &&
 					p.outcome !== 'pending' &&
+					p.outcome !== 'quiet' &&
 					!ended.has(p) &&
-					(p.alert_key === a.key || (inStretches(a) && inForceHere.has(threadLevel(z, a, p.level))))
+					(p.alert_key === a.key ||
+						ofOneStretch(a) ||
+						(inStretches(a) && inForceHere.has(threadLevel(z, a, p.level))))
 			);
 			if (!under) continue;
 			written.add(threadLevel(z, a));

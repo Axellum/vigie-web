@@ -1093,6 +1093,22 @@ const answer = (req, res) => {
 		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
 		return;
 	}
+	// The Grande Plage of Biarritz, which has a drawing: it faces the open sea, and a surf spot is near.
+	if (url.pathname === '/v1/sea/places/bathing-grande-plage-nord-palais-cf73') {
+		const answer = read('sea-place-bathing.json');
+		const own = {
+			id: 'bathing-grande-plage-nord-palais-cf73',
+			name: 'Grande Plage Nord (Palais)',
+			lat: 43.4877, // vie-privee-ok
+			lon: -1.558, // vie-privee-ok
+			near: 'Biarritz',
+			commune: 'Biarritz',
+			exposure: 'open'
+		};
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ ...answer, place: { ...answer.place, ...own } }));
+		return;
+	}
 	const key =
 		url.pathname === '/v1/sea/places'
 			? placesKey(url)

@@ -665,7 +665,7 @@ internal fun SkyHoursView(h: SkyHoursPlan, w: Float, pal: BoardPalette, onDay: O
   val dark = BoardPalette.Dark
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     SectionHeader(HomeBoard.hoursTitle(h.n, 1, NB), pal, onDay?.let { { it(HomeBoard.localDay(h.now, h.p.utcOffsetS), null) } }) {}
-    val cells = remember(h, onDay) { onDay?.let { hourCells(h.p, h.list.map { s -> s.ts }, h::left, h::width, it) } }
+    val cells = remember(h, onDay) { onDay?.let { hourCells(h.p, h.now, h.list.map { s -> s.ts }, h::left, h::width, it) } }
     ScrollStripBox(w, h.height, cells) { scroll ->
       Box(Modifier.width(h.wa.dp).height(h.height.dp).inSight { seen = it }) {
         if (moving) {

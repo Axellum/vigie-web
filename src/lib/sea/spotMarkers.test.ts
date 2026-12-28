@@ -3,7 +3,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotBox } from './spotLayout';
-import { isKept, SpotMarkers, type SpotPick } from './spotMarkers';
+import { besideName, isKept, pillNaming, SpotMarkers, type SpotPick } from './spotMarkers';
 import type { KeptPlace } from '../keptPlaces';
 
 // The order the pills are given their room in: the places kept, the cities, the beaches of the sea. A map and a page made of what the
@@ -158,6 +158,68 @@ describe('the pills of the beaches on a map', () => {
 		const n = draw(9.5, { own: [own(), other], ownBox: () => [400, 400, 600, 600] });
 		expect(names()).not.toContain('Capbreton');
 		expect(n.hides(own())).toBe(false);
+	});
+
+	it('tells the names it writes, and where: those of its pills, under the name of a place kept there', () => {
+		expect(draw(9.5).names).toMatchObject([
+			{ name: 'Capbreton', lat: 43.655, lon: -1.44, town: true },
+			{ name: 'Labenne', lat: 43.59, lon: -1.44, town: true }
+		]);
+		// Closer, a beach: its own name, which is not that of a town.
+		expect(draw(14).names).toContainEqual(
+			expect.objectContaining({ name: 'Plage centre', lat: 43.65, lon: -1.44, town: false })
+		);
+		const kept = own({ name: 'Capbreton, maison' });
+		const m = draw(9.5, { own: [kept] });
+		expect(m.names.map((n) => n.name)).toContain('Capbreton, maison');
+		m.clear();
+		expect(m.names).toEqual([]);
+	});
+
+	it('writes the name of a kept place for it only when that name is whole in its own', () => {
+		const { names } = draw(9.5);
+		const at = (name: string) => pillNaming(names, { name, ...CENTRE } as KeptPlace)?.name;
+		expect(at('Capbreton')).toBe('Capbreton');
+		expect(at('Port de Capbreton')).toBeUndefined();
+		expect(at('Ailleurs')).toBeUndefined();
+		const hossegor = { name: 'Soorts-Hossegor', ...CENTRE, town: true };
+		expect(pillNaming([hossegor], { name: 'Hossegor', ...CENTRE } as KeptPlace)).toBe(hossegor);
+	});
+
+	it('leaves the weather of a town out, by its whole name, as far as its beaches are from it', () => {
+		const m = draw(9.5);
+		const north = { lat: 43.655 + 6.8 / 111.2 };
+		expect(m.hides(town(north))).toBe(true);
+		expect(m.hides(town({ ...north, name: 'Port de Capbreton' }))).toBe(false);
+		expect(m.hides(town({ lat: 43.655 + 8.5 / 111.2 }))).toBe(false);
+	});
+
+	it('stands for a place kept in a town as far as its beaches are from it, by its whole name', () => {
+		// Lit-et-Mixe is 6.8 km from its one beach of the list.
+		const north = { lat: 43.655 + 6.8 / 111.2 };
+		expect(draw(9.5, { own: [own(north)] }).standsFor('own:capbreton')).toBe(true);
+		expect(draw(9.5, { own: [own({ lat: 43.655 + 8.5 / 111.2 })] }).standsFor('own:capbreton')).toBe(false);
+		// Under a name of the visitor's own, it stays where it is: the beach has another name.
+		expect(draw(9.5, { own: [own({ ...north, name: 'Bureau' })] }).standsFor('own:capbreton')).toBe(false);
+		expect(draw(9.5, { own: [own({ name: 'Bureau' })] }).standsFor('own:capbreton')).toBe(true);
+		const item = { name: 'Capbreton', lat: 43.655, lon: -1.44, place: true, pins: COAST.slice(0, 3) };
+		const kept = (name: string) => isKept(item, [{ name, lon: -1.44, ...north } as KeptPlace]);
+		expect(kept('Capbreton, Landes, France')).toBe(true);
+		expect(kept('Port de Capbreton')).toBe(false);
+	});
+
+	it('puts a mark that would cover a pill or its name at the end of that name, and leaves any other where it is', () => {
+		const [{ boxes }] = draw(9.5).names;
+		const [pill, name] = boxes;
+		expect(besideName(boxes, pill[0] - 12, pill[1], 11)).toEqual([0, 0]);
+		for (const [x, y] of [
+			[(pill[0] + pill[2]) / 2, pill[1] + 2],
+			[name[2] - 4, name[3] - 2]
+		]) {
+			const [dx, dy] = besideName(boxes, x, y, 11);
+			expect(Math.abs(x + dx - 11 - name[2] - 2)).toBeLessThanOrEqual(0.5);
+			expect(Math.abs(y + dy - (name[1] + name[3]) / 2)).toBeLessThanOrEqual(0.5);
+		}
 	});
 
 	it('leaves a city its room and its weather', () => {

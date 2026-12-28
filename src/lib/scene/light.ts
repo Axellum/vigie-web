@@ -364,5 +364,58 @@ export const MOUNTAIN: Palette<MountainColour> = {
 		dark: '#10131f'
 	}
 };
+
+/** A beach: the land far off and close to, the mist between them, the sea on the horizon side and under the eye, the sand. */
+export const COAST: Palette<'far' | 'near' | 'mist' | 'sea' | 'seaDeep' | 'sand'> = {
+	day: {
+		far: '#9cbfd2',
+		near: '#1f4a55',
+		mist: '#dfeae6',
+		sea: '#4f9bb8',
+		seaDeep: '#1d5f7d',
+		sand: '#d9c59a'
+	},
+	dusk: {
+		far: '#b9788f',
+		near: '#2a1f45',
+		mist: '#f5a987',
+		sea: '#b0708c',
+		seaDeep: '#3c3366',
+		sand: '#8b5f6e'
+	},
+	night: {
+		far: '#2e4a74',
+		near: '#050a1a',
+		mist: '#41628f',
+		sea: '#1c365f',
+		seaDeep: '#081430',
+		sand: '#141f3d'
+	},
+	grey: {
+		far: '#92a4ae',
+		near: '#24343f',
+		mist: '#b9c5c9',
+		sea: '#6d8590',
+		seaDeep: '#30454f',
+		sand: '#6d7274'
+	},
+	snow: {
+		far: '#b2bfc9',
+		near: '#33454f',
+		mist: '#dde4e8',
+		sea: '#8397a3',
+		seaDeep: '#415663',
+		sand: '#8f969a'
+	},
+	storm: {
+		far: '#5b6078',
+		near: '#10131f',
+		mist: '#74748a',
+		sea: '#4b566c',
+		seaDeep: '#171c2e',
+		sand: '#34364a'
+	}
+};
+export type CoastColours = Record<keyof (typeof COAST)['day'], string>;
 export type SkyColours = Record<keyof (typeof SKY)['day'], string>;
 export type MountainColours = Record<MountainColour, string>;
