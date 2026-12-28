@@ -89,8 +89,10 @@
 	import { keepView, RENEW_EVENT, tabStore, takeView } from '#lib/freshVersion.js';
 	import { pillLabel, rainShown, type TownReading } from '#lib/townWeather.js';
 	import { hazardsFreshAt } from '#lib/hazardsFreshAt.svelte.js';
+	import { fetchHazards, HAZARDS_STALE_MS } from '#lib/hazardsReading.svelte.js';
+	import { due, REREAD_MS } from '#lib/reread.js';
 	import { sourceName } from '#lib/sourceNames.js';
-	import { keptOnFailure, pageStaleMs } from '#lib/staleCopy.js';
+	import { keptOnFailure } from '#lib/staleCopy.js';
 	import {
 		asOfClock,
 		keptWarnings,
@@ -233,8 +235,6 @@
 	let hazardsGenerated = $derived<number | null>(data.hazards?.generated ?? null);
 	const hazardsFresh = hazardsFreshAt(() => data);
 	let hazardsDown = $derived(data.hazards === null);
-	// The site keeps the hazards 60 s (`TTL_S.hazards`): three hours.
-	const HAZARDS_STALE_MS = pageStaleMs(60_000);
 	let now = $derived(data.now);
 
 	// --- the point: the API's events, the strongest first, of the area the map shows ---------------------------
@@ -898,6 +898,11 @@
 		hazards,
 		hazardsAttribution,
 		hazardsDisclaimer,
+		hazardsFailed: hazardsDown,
+		hazardsOldSince:
+			hazardsStale && !hazardsDown && hazardsFresh.value != null
+				? Math.floor(hazardsFresh.value / 1000)
+				: null,
 		served: data.served,
 		uncovered: data.uncovered,
 		// The home panel draws short lines: what the weather already summarises is not asked again in full.
@@ -2564,17 +2569,17 @@
 		void loadPlaces();
 		const tick = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		// Only while the tab is on screen; back from the background, the list is asked at once if it is a minute old.
-		const stopRefresh = pollWhileVisible(async () => {
+		const refresh = async () => {
 			try {
-				const r = await fetch('/data/hazards.json');
-				if (!r.ok) throw new Error(String(r.status));
-				const value = await r.json();
+				const value = await fetchHazards();
+				// Without a network, the last copy of the service worker, of any age: past the bound it is no reading.
+				if (!keptOnFailure(value.freshAt, Date.now(), HAZARDS_STALE_MS)) throw new Error('old copy');
 				hazards = value.items;
 				hazardsAttribution = value.attribution;
-				hazardsDisclaimer = value.disclaimer ?? null;
-				hazardsGenerated = value.generated ?? null;
-				hazardsStale = value.stale === true;
-				if (!hazardsStale) hazardsFresh.value = Date.now();
+				hazardsDisclaimer = value.disclaimer;
+				hazardsGenerated = value.generated;
+				hazardsStale = value.stale;
+				hazardsFresh.value = value.freshAt;
 				hazardsDown = false;
 			} catch {
 				// Not read again: the list on show stays, said old, while under the bound; past it, it leaves and the page says
@@ -2589,7 +2594,11 @@
 			// Those of the places followed and of the town on show too, wherever the map looks.
 			for (const cc of new Set([...visibleCountries, ...placeCountries.flat(), ...townCountries]))
 				void loadCountry(cc);
-		}, 60_000);
+		};
+		const stopRefresh = pollWhileVisible(refresh, 60_000);
+		// A page the browser kept, opened without a network: its list is not left a minute as if it had just been read.
+		const readAt = hazardsFresh.value;
+		if (readAt != null && due(readAt + REREAD_MS, Date.now()) && !document.hidden) void refresh();
 		return () => {
 			clearInterval(tick);
 			stopRefresh();

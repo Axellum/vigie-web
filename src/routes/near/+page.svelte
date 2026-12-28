@@ -25,6 +25,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
+	import { HazardsReading } from '#lib/hazardsReading.svelte.js';
 	import MapView from '#lib/components/MapView.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import PlaceSummary from '#lib/components/PlaceSummary.svelte';
@@ -237,16 +238,18 @@
 
 	// The place's own state: its warnings, hazards, weather, tide and surf spots, loaded as the place changes (the same
 	// state "my page" makes for each of its places).
+	const hazards = new HazardsReading(() => data);
 	const s = new PlaceState(() => ({
 		place,
 		radiusKm,
 		profile,
 		lang,
 		now,
-		hazards: data.hazards,
-		hazardsAttribution: data.hazardsAttribution,
-		hazardsDisclaimer: data.hazardsDisclaimer,
-		hazardsFailed: data.apiDown,
+		hazards: hazards.items,
+		hazardsAttribution: hazards.attribution,
+		hazardsDisclaimer: hazards.disclaimer,
+		hazardsFailed: hazards.failed,
+		hazardsOldSince: hazards.oldSince,
 		served: data.served,
 		uncovered: data.uncovered,
 		// A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes.
@@ -338,7 +341,7 @@
 				</button>
 			{/if}
 		</div>
-		{#if data.apiDown}<p class="note">{tr('error.api')}</p>{/if}
+		{#if data.apiDown && hazards.failed}<p class="note">{tr('error.api')}</p>{/if}
 		{#if place}
 			{#if s.sentence.length}
 				<div class="said">
