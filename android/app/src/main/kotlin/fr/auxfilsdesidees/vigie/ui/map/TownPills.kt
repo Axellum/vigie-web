@@ -60,9 +60,9 @@ internal object TownPicker {
   /** The zoom from which OpenMapTiles' base map names each kind of place (its `label_city`, `label_town`, `label_village`). */
   private val FROM_ZOOM = mapOf("city" to 3.0, "town" to 6.0, "village" to 9.0)
   private val CLASS_ORDER = mapOf("city" to 0, "town" to 1, "village" to 2)
-  /** The site's zooms (vigie-web#372): a ski area from the zoom the base map names a town at, a beach from a village's. */
+  /** The rule of the site (vigie-web#372): a ski area from the zoom of its towns, a beach from that of the villages, which come before it. */
   const val SKI_MIN_ZOOM = 5.0
-  const val BEACH_MIN_ZOOM = 6.5
+  const val BEACH_MIN_ZOOM = 9.0
 
   /**
    * Where a ski area and a beach stand in the order of importance, as on the site (vigie-web#378): after every town the base

@@ -128,11 +128,27 @@ class TownPoolTest {
 
   @Test
   fun `a beach a town hides takes no room from the next beach`() {
-    // The first beach is alone until the map names the village, at 11; the second one is then clear of both.
+    // The map names the village at 11: the first beach, alone until then, waits to be clear of it instead of leaving; the second one is.
     val beaches = listOf(43.0, 43.007).mapIndexed { i, lat -> TownPlace("beach-$i", "Plage $i", lat, -1.4, TownKind.Beach) }
     val pool = pool(listOf(town("Bourg", 42.9935, -1.4, from = 11.0)), beaches, at = 43.0 to -1.4, zoom = 11.0)
     val seen = listOf(10.9, 11.1, 13.0).map { pool.rest(43.0, -1.4, it).names() }
-    assertEquals(listOf(setOf("Plage 0"), setOf("Bourg", "Plage 1"), setOf("Bourg", "Plage 0", "Plage 1")), seen)
+    assertEquals(listOf(setOf("Plage 1"), setOf("Bourg", "Plage 1"), setOf("Bourg", "Plage 0", "Plage 1")), seen)
+  }
+
+  @Test
+  fun `a beach there once stays as the map comes closer, beside the towns and the pills of the sea`() {
+    val random = Random(11)
+    val beaches = List(200) { i -> TownPlace("beach-$i", "Plage $i", 43.0 + random.nextDouble() * 2, -1.0 + random.nextDouble() * 4, TownKind.Beach) }
+    val sea = SpotLayout.of(List(30) { i -> MapPin("s-$i", "Spot $i", "Lieu $i", 43.0 + i / 15.0, 1.0, "good", 0, "1,2 m · 9 s", null) }) { PillRoom(130f, 38f, 22f) }
+    val pool = pool(many, beaches, zoom = 9.0)
+    val ranked = TownPool.rank(pool.known(44.0, 1.0, 7.0, 9000f, 9000f), sea) { TownPicker.roomWidth(null, it.name, it.kind) }.filter { it.town.kind == TownKind.Beach }
+    var before = emptySet<String>()
+    for (step in 90..160) {
+      val now = ranked.filter { it.fits(step / 10.0) }.map { it.town.name }.toSet()
+      assertEquals("zoom ${step / 10.0}", emptySet<String>(), before - now)
+      before = now
+    }
+    assertTrue("${before.size} beaches", before.size > 20)
   }
 
   @Test
@@ -270,8 +286,8 @@ class TownPoolTest {
     val places =
       List(251) { i -> TownPlace("s-$i", "Ski $i", 44.5 + (i % 25) * 0.08, 5.5 + (i / 25) * 0.2, TownKind.SkiArea, "s-$i") } +
         List(3624) { i -> TownPlace("b-$i", "Beach $i", 42.5 + (i % 120) * 0.05, -2.0 + (i / 120) * 0.35, TownKind.Beach, "b-$i") }
-    pool.add(places, 45.5, 3.0, 6.6, 4000f, 4000f)
-    val known = pool.known(45.5, 3.0, 6.6, 4000f, 4000f)
+    pool.add(places, 45.5, 3.0, 9.0, 21_000f, 21_000f)
+    val known = pool.known(45.5, 3.0, 9.0, 21_000f, 21_000f)
     assertEquals(3832 + 251 + 3624, known.size)
     var ranked = TownPool.rank(known) { TownPicker.roomWidth(null, it.name, it.kind) }
     val ms = measureNanoTime { ranked = TownPool.rank(known) { TownPicker.roomWidth(null, it.name, it.kind) } } / 1e6

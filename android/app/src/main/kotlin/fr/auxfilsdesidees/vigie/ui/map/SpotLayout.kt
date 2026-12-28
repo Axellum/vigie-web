@@ -126,13 +126,19 @@ internal object SpotLayout {
   }
 
   /**
-   * The zoom from which a town at [x], [y] of the world, that takes [room], has it beside the [pills] of the sea, which come before it:
-   * those there at [zoom], and those that come within [soon] of a zoom, which would take its place at once.
+   * The zoom from which [town], that takes [room], has it for good beside the [pills] of the sea, which come before it: those there at
+   * [zoom] and those that come closer, which would take its place then. A town also waits while one of them is that place: its weather
+   * does not come first, to turn into the pill of its beaches.
    */
-  fun freeFrom(pills: List<SpotPill>, x: Double, y: Double, room: PillRoom, zoom: Double, soon: Double): Double {
+  fun freeFrom(pills: List<SpotPill>, town: TownInView, room: PillRoom, zoom: Double): Double {
+    val (x, y) = TownPool.worldX(town.lon) to TownPool.worldY(town.lat)
     var free = zoom
     for (p in pills) {
-      if (p.from > zoom + soon || p.until <= zoom) continue
+      if (p.until <= free) continue
+      if (isPlace(p, town)) {
+        free = p.until
+        continue
+      }
       val s = 2.0.pow(max(zoom, p.from))
       val (dx, dy) = x - p.x to y - p.y
       if (!meet(p.room, room, dx * s, dy * s)) continue
@@ -141,6 +147,10 @@ internal object SpotLayout {
     }
     return free
   }
+
+  /** Whether a pill of the sea is that of the beaches of [town]. */
+  private fun isPlace(p: SpotPill, town: TownInView) =
+    p.place && town.kind == TownKind.Town && KeptPills.sameName(p.name, town.name) && Geo.km(p.lat, p.lon, town.lat, town.lon) <= SAME_NAME_KM
 
   /** The beaches by place, the best first in each, a followed one before: those of one name near each other; one whose place is not known is alone. */
   fun byPlace(pins: List<MapPin>, followed: Set<String> = emptySet()): List<List<MapPin>> {
@@ -301,6 +311,6 @@ internal object SpotLayout {
     if (t.kind == TownKind.Beach) return pins.any { Geo.km(it.lat, it.lon, t.lat, t.lon) <= BESIDE_KM }
     // A city keeps its weather beside the pill of its beaches, which leaves it its room.
     if (t.kind != TownKind.Town || t.city) return false
-    return shown.any { it.pill.place && KeptPills.sameName(it.pill.name, t.name) && Geo.km(it.pill.lat, it.pill.lon, t.lat, t.lon) <= SAME_NAME_KM }
+    return shown.any { isPlace(it.pill, t) }
   }
 }

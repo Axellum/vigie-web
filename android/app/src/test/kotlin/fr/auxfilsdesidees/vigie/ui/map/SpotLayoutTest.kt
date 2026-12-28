@@ -189,16 +189,18 @@ class SpotLayoutTest {
   }
 
   @Test
-  fun `a town has its room once no pill of the sea is there, nor comes at once`() {
+  fun `a town has its room once no pill of the sea will take it`() {
     val pill = of(listOf(pin("a", "Vieux-Boucau", 43.79, -1.4))).first { it.place }
-    val (x, y) = TownPool.worldX(-1.36) to TownPool.worldY(43.76)
-    val town = PillRoom(80f, 38f, 10f)
-    val apart = SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from, 0.5)
-    assertTrue(apart > pill.from)
-    // Just before the beach comes, it waits too; well before, it comes in.
-    assertEquals(apart, SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from - 0.3, 0.5), 1e-6)
-    assertEquals(pill.from - 0.6, SpotLayout.freeFrom(listOf(pill), x, y, town, pill.from - 0.6, 0.5), 1e-6)
-    assertEquals(apart, SpotLayout.freeFrom(listOf(pill), x, y, town, apart, 0.5), 1e-6)
+    val room = PillRoom(80f, 38f, 10f)
+    fun from(zoom: Double, name: String = "Soustons", kind: TownKind = TownKind.Town) = SpotLayout.freeFrom(listOf(pill), TownInView("t", name, 43.76, -1.36, 0.0, kind), room, zoom)
+    val apart = from(pill.from)
+    assertTrue(apart > pill.from && apart < pill.until)
+    // Before the beach comes, near or far, it waits too: it would leave then.
+    for (before in listOf(0.3, 0.6, 2.0)) assertEquals(apart, from(pill.from - before), 1e-6)
+    assertEquals(apart, from(apart), 1e-6)
+    // The town of these beaches waits until they part: its weather does not turn into their pill. A beach of that name is not that town.
+    assertEquals(pill.until, from(pill.from - 2, "Vieux-Boucau-les-Bains"), 1e-6)
+    assertEquals(apart, from(pill.from - 2, "Vieux-Boucau", TownKind.Beach), 1e-6)
   }
 
   @Test
