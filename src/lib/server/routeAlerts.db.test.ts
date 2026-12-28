@@ -1137,5 +1137,7 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		};
 		expect(await suggested([0, 0, 0, 0, 0, 0])).toBeGreaterThan(0);
 		expect(await suggested([0, 0, 0, 0, 20, 0])).toBe(0);
+		// Hail before the first passage: leaving later moves away from it.
+		expect(await suggested([0, 20, 0, 0, 0, 0])).toBeGreaterThan(0);
 	});
 });
