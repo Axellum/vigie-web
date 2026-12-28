@@ -188,7 +188,10 @@
 			dernier passage de l'appli et de dernier envoi, et le nombre d'envois échoués de suite&nbsp;; les
 			alertes qui ont touché ces lieux, 30 jours. Rien qui dise qui vous êtes&nbsp;: ni nom, ni compte, ni
 			adresse IP. Les notifications passent par Google comme ci-dessus, avec les noms de vos lieux et de vos
-			trajets.
+			trajets. Pour une alerte sur un lieu, Google reçoit aussi le point du premier lieu concerné, arrondi à
+			environ un kilomètre&nbsp;: il sert le plus souvent à ouvrir l'appli sur ce lieu quand vous touchez la
+			notification. Si ce lieu est « Ici », c'est la dernière position arrondie de votre téléphone que le site
+			connaît.
 		</p>
 		<p>
 			Le lieu « Ici » de l'appli suit le téléphone&nbsp;: sa position approximative est relue quand l'appli
@@ -519,7 +522,10 @@
 			and the choice of quiet hours; the dates it was added, last seen from the app and last sent to, and the
 			number of failed sendings in a row; the alerts that fell in these places, 30 days. Nothing that says who
 			you are: no name, no account, no IP address. The notifications go through Google as above, with the
-			names of your places and routes.
+			names of your places and routes. For an alert on a place, Google also receives the point of the first
+			place concerned, rounded to about a kilometre: it mostly serves to open the app on that place when you
+			touch the notification. If that place is « Ici », it is the last rounded position of your phone the site
+			knows.
 		</p>
 		<p>
 			The app's place « Ici » follows the phone: its approximate position is read again when the app opens,
