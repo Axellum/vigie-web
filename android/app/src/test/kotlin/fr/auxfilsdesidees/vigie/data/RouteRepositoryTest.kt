@@ -294,7 +294,8 @@ class RouteRepositoryTest {
                 "stepEndUtc": [1800000900],
                 "gustKmh": [32.0],
                 "hailKgM2": [0.0],
-                "rainMm": [0.15]
+                "rainMm": [0.15],
+                "hailUnreadUntilUtc": 1800021600
               }
             }
           },
@@ -324,6 +325,7 @@ class RouteRepositoryTest {
       assertEquals(listOf(0.6, 1.2, 1.8), weather.rainSoonByCell["48.8,2.3"]!!.rate5mMmH)
       assertNotNull(weather.gustHailSoonByCell["48.8,2.3"])
       assertEquals(listOf(32.0), weather.gustHailSoonByCell["48.8,2.3"]!!.gustKmh)
+      assertEquals(1_800_021_600L, weather.gustHailSoonByCell["48.8,2.3"]!!.hailUnreadUntilUtc)
       val hourly = weather.hourlyByCell["48.8,2.3"]
       assertNotNull(hourly)
       assertEquals(1, hourly!!.size)
