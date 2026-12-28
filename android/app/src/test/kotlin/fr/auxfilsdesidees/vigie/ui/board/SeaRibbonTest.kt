@@ -224,9 +224,12 @@ class SeaRibbonTest {
     val liar = holed.copy(hours = holed.hours.map { if (it.timeUtc == after) it.copy(tideTrend = if (next.high) "falling" else "rising") else it })
     val line = SeaBoard.head(liar, "Plage", at, offset).line!!
     assertTrue(line, line.startsWith(if (next.high) "La mer monte" else "La mer descend"))
-    // At the hour after the gap, that hour's own way.
+    // Nor from an hour that says the opposite of the next water: the way of an hour is the one of its beginning.
     val own = SeaBoard.head(liar, "Plage", after, offset).line!!
-    assertTrue(own, own.startsWith(if (next.high) "La mer descend" else "La mer monte"))
+    assertTrue(own, own.startsWith(if (liar.extremes.first { it.timeUtc > after }.high) "La mer monte" else "La mer descend"))
+    // Without any water to come, the hour's own way.
+    val alone = SeaBoard.head(liar.copy(extremes = emptyList()), "Plage", after, offset).line!!
+    assertTrue(alone, alone.startsWith(if (next.high) "La mer descend" else "La mer monte"))
   }
 
   @Test
