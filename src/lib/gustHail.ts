@@ -34,6 +34,8 @@ export const MAX_RUN_AGE_S = 150 * 60;
 /** Whether these alerts cross the quiet hours as a red warning does: no (they wait for the morning). */
 export const GUST_HAIL_CROSS_QUIET_HOURS = false;
 const STEP_S = 15 * 60;
+/** How far ahead the model goes. */
+const HORIZON_S = 6 * 60 * 60;
 
 export type GustHailStatus = 'ok' | 'outside' | 'unknown';
 export type GustHailKind = 'gusts_soon' | 'hail_soon';
@@ -51,6 +53,8 @@ export interface GustHailPlace {
 	hailKgM2: number[];
 	/** Optional 15-minute AROME-PI precipitation in mm (null entries when absent from the gateway run; empty unless `ok`). */
 	rainMm?: (number | null)[];
+	/** Set by `markHailUnread` for a route: the hail should be known up to there, and could not be read (or is too old). */
+	hailUnreadUntilUtc?: number;
 }
 
 export interface GustHailAnswer {
@@ -139,6 +143,17 @@ export function usableGustHail(place: GustHailPlace, nowS: number): GustHailPlac
 		hailKgM2: place.hailKgM2.slice(first),
 		...(place.rainMm !== undefined ? { rainMm: place.rainMm.length ? place.rainMm.slice(first) : [] } : {})
 	};
+}
+
+/**
+ * For a route: marks a place whose hail could not be read, or comes from a run too old (as for the alerts of a place; the last
+ * answer, kept while the API fails, ends there too). Its steps stay: a danger they hold is still told, but they are no all-clear.
+ */
+export function markHailUnread(place: GustHailPlace, nowS: number): GustHailPlace {
+	const read =
+		place.status === 'outside' ||
+		(place.status === 'ok' && place.runUtc !== null && nowS - place.runUtc <= MAX_RUN_AGE_S);
+	return read ? place : { ...place, hailUnreadUntilUtc: nowS + HORIZON_S };
 }
 
 /** What a rule found in a reading: the episode ahead (null: none), and whether the whole forecast is calm. */

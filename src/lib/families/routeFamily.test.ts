@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { UNKNOWN_GUST_HAIL } from '#lib/gustHail.js';
 import {
 	buildRouteLineGeoJson,
 	buildRouteStopsGeoJson,
@@ -265,6 +266,15 @@ describe('RouteFamily GeoJSON and window projection helpers', () => {
 		expect(shifted.samples[2].risk).toBe('unknown');
 		expect(shifted.segments[0].risk).toBe('calm');
 		expect(shifted.segments[1].risk).toBe('unknown');
+	});
+
+	it('keeps a shifted departure unknown when the hail of its cell could not be read', () => {
+		const plan = makePlan();
+		const weather = makeWeather(0);
+		const riskAt = () => projectRouteWeatherAt(plan.samples, weather, T0 + 16 * 60, 'car').samples[0].risk;
+		expect(riskAt()).toBe('calm');
+		weather.cellSeries.gustHailSoon['48.85,2.35'] = UNKNOWN_GUST_HAIL;
+		expect(riskAt()).toBe('unknown');
 	});
 
 	it('counts the hail of a shifted departure from the threshold given with the weather', () => {

@@ -774,9 +774,9 @@ private fun WindowSlotChip(
   val bg = if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.04f)
   val dotColor =
     when {
-      slot.incomplete -> Color(0xFF94A3B8)
       slot.worstRisk == RouteRiskLevel.HIGH -> Color(0xFFEF4444)
       slot.worstRisk == RouteRiskLevel.MODERATE -> Color(0xFFF59E0B)
+      slot.incomplete -> Color(0xFF94A3B8)
       else -> Color(0xFF22C55E)
     }
   Column(

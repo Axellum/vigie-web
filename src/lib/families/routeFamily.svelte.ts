@@ -12,6 +12,7 @@ import {
 	classifySampleRisk,
 	colorRouteSegments,
 	computeElevationStats,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -229,6 +230,7 @@ export function projectRouteWeatherAt(
 				precipProbPct,
 				gustKmh,
 				hailKgM2,
+				hailUnread: isHailUnread(gustPlace, t),
 				warnings: activeWarnings,
 				rainSource,
 				gustSource
