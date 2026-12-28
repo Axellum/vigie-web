@@ -192,7 +192,7 @@ internal fun TideBar(
           .clip(shape)
           .background(VigieColors.Bar.copy(alpha = 0.97f))
           .border(1.dp, VigieColors.GlassBorder, shape)
-          .then(if (coast != null) Modifier.clickable(role = Role.Button) { onCoast(coast) } else Modifier)
+          .then(if (coast != null) Modifier.clickable(role = Role.Button) { onCoast(coast) } else Modifier.holdsTouches())
           .heightIn(min = 48.dp)
           .wrapContentHeight()
           .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -205,6 +205,7 @@ internal fun TideBar(
       .clip(shape)
       .background(VigieColors.Bar.copy(alpha = 0.97f))
       .border(1.dp, VigieColors.GlassBorder, shape)
+      .holdsTouches()
       .padding(start = 10.dp, end = 10.dp, bottom = 4.dp)
   ) {
     FoldHandle(folded, onFold)

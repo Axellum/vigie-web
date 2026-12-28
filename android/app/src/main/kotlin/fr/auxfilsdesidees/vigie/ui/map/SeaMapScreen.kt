@@ -1137,7 +1137,11 @@ private fun round4(v: Double): Double = Math.round(v * 10_000) / 10_000.0
 @Composable
 private fun NoteBar(note: Note, onDone: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().background(VigieColors.Bar, RoundedCornerShape(12.dp)).border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    Modifier.fillMaxWidth()
+      .background(VigieColors.Bar, RoundedCornerShape(12.dp))
+      .border(1.dp, VigieColors.GlassBorder, RoundedCornerShape(12.dp))
+      .holdsTouches()
+      .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -1240,7 +1244,7 @@ private fun SheetView(
   var pulled by remember { mutableStateOf(0f) }
   val pull = rememberDraggableState { pulled += it }
   val handle = stringResource(R.string.map_sheet_size)
-  Column(modifier.fillMaxWidth().clip(shape).background(VigieColors.Bar.copy(alpha = 1f)).border(1.dp, VigieColors.GlassBorder, shape)) {
+  Column(modifier.fillMaxWidth().clip(shape).background(VigieColors.Bar.copy(alpha = 1f)).border(1.dp, VigieColors.GlassBorder, shape).holdsTouches()) {
     Box(
       Modifier.fillMaxWidth()
         .height(22.dp)

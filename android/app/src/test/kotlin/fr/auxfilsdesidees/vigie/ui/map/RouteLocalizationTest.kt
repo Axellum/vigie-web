@@ -216,4 +216,14 @@ class RouteLocalizationTest {
     assertTrue(fr!!.contains("%1\$d"))
     assertTrue(en!!.contains("%1\$d"))
   }
+
+  @Test
+  fun `no text starts or ends with a space, which Android would drop`() {
+    for (dir in listOf("values", "values-en")) {
+      val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(res, "$dir/strings.xml")).getElementsByTagName("string")
+      val texts = (0 until nodes.length).map { nodes.item(it) as Element }
+      assertTrue(texts.isNotEmpty())
+      assertEquals(emptyList<String>(), texts.filter { it.textContent.startsWith(' ') || it.textContent.endsWith(' ') }.map { it.getAttribute("name") })
+    }
+  }
 }
