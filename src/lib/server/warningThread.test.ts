@@ -16,7 +16,7 @@ interface Given {
 	area?: string | null;
 	code?: string;
 	phenomenon?: string;
-	ends?: number | null;
+	expires?: number | null;
 }
 /** The answer of the API, as it gives it. */
 const answer = (cc: string, ...given: Given[]) =>
@@ -33,7 +33,7 @@ const answer = (cc: string, ...given: Given[]) =>
 				level: g.level ?? 'ORANGE',
 				phenomenon: g.phenomenon ?? 'flood',
 				area: { description: g.area ?? null, geocodes: g.code ? [{ value: g.code }] : [] },
-				ends_utc: g.ends ?? null
+				expires_utc: g.expires ?? null
 			}
 		}))
 	});
@@ -73,7 +73,7 @@ const wind = (stamp: string, more: Partial<Given> = {}): Given => ({
 	area: 'Pyrénées-Atlantiques',
 	code: 'FR-64',
 	phenomenon: 'wind',
-	ends: S + 6 * 3600,
+	expires: S + 6 * 3600,
 	...more
 });
 
@@ -101,18 +101,40 @@ describe('the address of a message, opened after the next bulletin', () => {
 	});
 
 	it('shows the strongest one in force', async () => {
-		const over = wind('over', { level: 'RED', ends: S - 60 });
+		const over = wind('over', { level: 'RED', expires: S });
 		expect(await opened('FR', wind('a'), over, wind('b', { level: 'YELLOW' }), wind('c'))).toBe(
 			'MF-VIGILANCE-64-1-c ORANGE'
 		);
 	});
 
-	it('is gone once nothing of it is left, and never shows another place or another danger', async () => {
+	it('is gone once nothing of it is left, and never shows another place or another phenomenon', async () => {
 		expect(await opened('FR', wind('a'))).toBe(410);
 		expect(await opened('FR', wind('a'), wind('b', { level: 'GREEN' }))).toBe(410);
 		expect(await opened('FR', wind('a'), wind('b', { area: 'Landes', code: 'FR-40' }))).toBe(410);
 		expect(await opened('FR', wind('a'), wind('b', { phenomenon: 'snow-ice' }))).toBe(410);
 		expect(await opened('FR', flood('1'), flood('2', { id: 'vigicrues:AG13' }))).toBe(410);
+	});
+
+	it('shows the first to end of two of one colour, and the bulletin of the address while it is listed', async () => {
+		const later = wind('later', { expires: S + 9 * 3600 });
+		expect(await opened('FR', wind('a'), later, wind('b'))).toBe('MF-VIGILANCE-64-1-b ORANGE');
+		const today = wind('a', { level: 'YELLOW' });
+		expect(await opened('FR', today, today, wind('tomorrow'))).toBe('MF-VIGILANCE-64-1-a YELLOW');
+	});
+
+	it('does not take one place for another of the same name', async () => {
+		const teslin = (id: string, code: string, more: Partial<Given> = {}): Given => ({
+			id,
+			identifier: id,
+			source: 'eccc',
+			area: 'Teslin',
+			phenomenon: 'wind',
+			code,
+			...more
+		});
+		const yukon = teslin('y1', 'fea1-2441', { level: 'RED' });
+		expect(await opened('CA', teslin('b1', 'fea1-2418'), yukon)).toBe(410);
+		expect(await opened('CA', teslin('b1', 'fea1-2418'), yukon, teslin('b2', 'fea1-2418'))).toBe('b2 ORANGE');
 	});
 
 	it('does not take one danger for another where the source names neither', async () => {

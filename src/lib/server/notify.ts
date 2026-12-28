@@ -1414,7 +1414,8 @@ export async function matchAndNotify(
 
 /**
  * The account's history: what its zones matched in the last 30 days, the latest first; not what is only written to stay known, under a
- * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ».
+ * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ». The address of one that
+ * is over no longer leads to the warning that replaced it (`lastingWarningHref`): weeks later, that is another one.
  */
 export async function listZoneAlerts(sql: Sql, userId: string) {
 	return sql<
@@ -1428,7 +1429,8 @@ export async function listZoneAlerts(sql: Sql, userId: string) {
 			kind: string;
 		}[]
 	>`
-		select a.matched_at, a.level, a.title, a.url, a.outcome, a.kind, z.name as zone
+		select a.matched_at, a.level, a.title, a.outcome, a.kind, z.name as zone,
+			case when a.ends_at < now() then split_part(a.url, '?', 1) else a.url end as url
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.user_id = ${userId} and a.matched_at > now() - interval '30 days'
 			and not (a.outcome = 'baseline' and exists (

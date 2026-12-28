@@ -1489,7 +1489,7 @@ test('a warning and an alert are not indexed, and an ended warning answers 410 a
 });
 
 test('the address of a notification opens the bulletin that replaced the one it told', async ({ page }) => {
-	const mark = createHash('sha256').update('w:FR:vigicrues:GA32').digest('hex').slice(0, 16);
+	const mark = createHash('sha256').update('w:FR:vigicrues:GA32|GA32').digest('hex').slice(0, 16);
 	const gone = '/warning/fr/19102026_16%3AGA32~GA32';
 	expect((await page.goto(gone))?.status()).toBe(410);
 	expect((await page.goto(`${gone}?thread=${mark}`))?.status()).toBe(200);

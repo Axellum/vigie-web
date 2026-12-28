@@ -22,11 +22,17 @@ export function warningThread(w: WarningSummary): string | null {
 	return `w:FR:meteofrance:${area}:${w.rainFlood ? 'rain' : w.phenomenon}`;
 }
 
-/** A short mark of the thread, for an address: an area of the United States may be named by 500 letters. "other" gets none:
- *  two warnings of it can be two dangers. */
+/**
+ * A short mark of the thread, for an address: an area of the United States may be named by 500 letters. The page looks for it in the
+ * whole country, where two areas can have one name (Teslin, in the Yukon and in British Columbia): it has the code of the area too,
+ * which ends the site's id. Not in metropolitan France: Météo-France and MeteoAlarm have each their codes, and a name is one area.
+ * "other" gets none: two warnings of it can be two dangers.
+ */
 function threadMark(w: WarningSummary): string | null {
 	const thread = w.phenomenon === 'other' ? null : warningThread(w);
-	return thread && createHash('sha256').update(thread).digest('hex').slice(0, 16);
+	if (!thread) return null;
+	const code = thread.startsWith('w:FR:meteofrance:') ? '' : (/~([^~]+)(?:~\d+)?$/.exec(w.id)?.[1] ?? '');
+	return createHash('sha256').update(`${thread}|${code}`).digest('hex').slice(0, 16);
 }
 
 /** The address of a warning in a message, which may be opened hours later: it finds the bulletin that replaced this one. */
@@ -35,16 +41,17 @@ export function lastingWarningHref(w: WarningSummary): string {
 	return mark ? `${warningHref(w)}?thread=${mark}` : warningHref(w);
 }
 
-/** The warning in force that has this mark: the strongest one, then the first to end, as for the message (`matchAndNotify`). */
+/** The warning in force that has this mark: the strongest one, then the first to end (a day from now when its source gives no end),
+ *  as for the message (`matchAndNotify`). */
 export function warningOfMark(
 	data: Pick<WarningsData, 'warnings'>,
 	mark: string | null,
 	nowS: number
 ): WarningSummary | null {
 	if (!mark) return null;
-	const end = (w: WarningSummary) => w.ends ?? w.expires ?? Infinity;
+	const end = (w: WarningSummary) => w.ends ?? w.expires ?? nowS + 86_400;
 	const found = data.warnings.filter(
 		(w) => rank(w.level) > rank('GREEN') && end(w) > nowS && threadMark(w) === mark
 	);
-	return found.sort((a, b) => rank(b.level) - rank(a.level) || (end(a) < end(b) ? -1 : 1))[0] ?? null;
+	return found.sort((a, b) => rank(b.level) - rank(a.level) || end(a) - end(b))[0] ?? null;
 }
