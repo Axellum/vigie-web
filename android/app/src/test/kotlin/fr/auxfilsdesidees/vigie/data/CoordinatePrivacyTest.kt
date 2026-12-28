@@ -137,7 +137,7 @@ class CoordinatePrivacyTest {
     assertEquals("https://api.test/v1/point?lat=43.5074&lon=-1.5375&compact=false&marine=true", NearbyReader.beach("https://api.test", listedBeach).second)
     // At 17:40 UTC on 28/12/2026: from 18 hours before the hour it is, for the coefficient of the tide that falls.
     assertEquals(
-      "https://api.test/v1/tides?lat=43.5074&lon=-1.5375&start=2026-12-27T23:00:00Z&days=1.75&interval_minutes=60",
+      "https://api.test/v1/tides?lat=43.5074&lon=-1.5375&start=2026-12-27T23:00:00Z&days=1.75&interval_minutes=60", // vie-privee-ok: a beach of the public list
       NearbyReader.tide("https://api.test", listedBeach, 1_798_479_600).second,
     )
     assertEquals(
