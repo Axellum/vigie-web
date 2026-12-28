@@ -18,8 +18,8 @@ import type { TownPlace } from './townPlaces';
 import { boardPalette } from './widget/board';
 import { SCALES, stripTone } from './widget/stripTones';
 
-// The beaches and ski areas of the list of the towns, given pills from the Home Assistant card's zooms (vigie-api#353), after every
-// town of the base map, the biggest ski areas first.
+// The beaches and ski areas of the list of the towns, given pills after every town of the base map, the biggest ski areas first; a beach
+// comes in to stay.
 
 const beach: TownPlace = {
 	kind: 'beach',
@@ -45,13 +45,13 @@ const at = (lon: number, lat: number) => ({ x: 500 + (lon - 2.5) * 100, y: 400 -
 const town = (cls: number, rank: number, capital = false) => (capital ? 0 : 1e6) + cls * 1e4 + rank * 10;
 
 describe('the beaches and ski areas given a pill', () => {
-	it('a ski area from the zoom a town is named at, a beach from a village’s', () => {
-		expect(PLACE_FROM_ZOOM).toEqual({ ski_area: 5, beach: 6.5 });
+	it('a ski area from the zoom a town is named at, a beach from the one the tiles bring the villages at', () => {
+		expect(PLACE_FROM_ZOOM).toEqual({ ski_area: 5, beach: 9 });
 		const kinds = (zoom: number) => placesInView([beach, ski], zoom, at, 1000, 800).map((p) => p.kind);
 		expect(kinds(4.9)).toEqual([]);
 		expect(kinds(5)).toEqual(['ski_area']);
-		expect(kinds(6.4)).toEqual(['ski_area']);
-		expect(kinds(6.5)).toEqual(['beach', 'ski_area']);
+		expect(kinds(8.9)).toEqual(['ski_area']);
+		expect(kinds(9)).toEqual(['beach', 'ski_area']);
 	});
 
 	it('only those in view, with room for their pill under the top edge', () => {
@@ -60,14 +60,14 @@ describe('the beaches and ski areas given a pill', () => {
 		const out = { ...ski, id: 'ski-out', lat: 41 }; // y = 800, the bottom edge
 		const box = { west: -2.5, south: 41, east: 7.5, north: 49 };
 		const names = (list: TownPlace[], b?: typeof box) =>
-			placesInView(list, 8, at, 1000, 800, b).map((p) => p.placeId ?? p.name);
+			placesInView(list, 9, at, 1000, 800, b).map((p) => p.placeId ?? p.name);
 		expect(names([beach, ski, far, top, out], box)).toEqual(['Grande Plage', 'ski-1', 'ski-out']);
 		// The box given by the map leaves out what is outside it before any projection.
 		expect(names([beach, ski], { west: 0, south: 44, east: 7.5, north: 49 })).toEqual(['ski-1']);
 	});
 
 	it('a ski area with its id and size, a beach with an id of its place only, neither with a name of the tiles to hide', () => {
-		const [s, b] = placesInView([ski, beach], 8, at, 1000, 800);
+		const [s, b] = placesInView([ski, beach], 9, at, 1000, 800);
 		expect(s).toEqual({
 			id: 'place:ski-1',
 			name: 'Flaine',
@@ -83,6 +83,108 @@ describe('the beaches and ski areas given a pill', () => {
 		expect(b.id).toBe('place:beach@43.48,-1.56');
 		expect(b).not.toHaveProperty('placeId');
 		expect(b.order).toBe(PLACE_ORDER.beach);
+	});
+});
+
+describe('the beaches among the towns, as the map comes closer', () => {
+	type Label = { name: string; lat: number; lon: number; from?: number };
+	/** The beaches, thousandths of a degree north of the middle of the map: about as many pixels at zoom 9. */
+	const NORTH = [0, 4, 8, 60, 130];
+	/** A map over the coast of the Landes that is moved from one zoom to the next, with the towns its tiles name from their zoom. */
+	function mapOf(labels: Label[]) {
+		const [lat0, lon0] = [43.65, -1.44];
+		const state = { zoom: 9, loaded: true };
+		const px = () => (512 * 2 ** state.zoom) / 360;
+		const down = 1 / Math.cos((lat0 * Math.PI) / 180);
+		const map = {
+			getStyle: () => ({ layers: [{ id: 'l', type: 'symbol', source: 'base', 'source-layer': 'place' }] }),
+			getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }),
+			getZoom: () => state.zoom,
+			getBounds: () => ({
+				getWest: () => lon0 - 500 / px(),
+				getEast: () => lon0 + 500 / px(),
+				getSouth: () => lat0 - 400 / px() / down,
+				getNorth: () => lat0 + 400 / px() / down
+			}),
+			isSourceLoaded: () => state.loaded,
+			project: ([lon, lat]: [number, number]) => ({
+				x: 500 + (lon - lon0) * px(),
+				y: 400 - (lat - lat0) * px() * down
+			}),
+			querySourceFeatures: () =>
+				labels
+					.filter((l) => (l.from ?? 0) <= Math.floor(state.zoom))
+					.map(({ name, lat, lon }) => ({
+						properties: { class: 'village', name },
+						geometry: { type: 'Point', coordinates: [lon, lat] }
+					}))
+		};
+		const markers = new TownMarkers(map as unknown as MlMap, {} as never, { hover() {}, pick() {} });
+		const near: TownPlace[] = NORTH.map((d, i) => ({
+			...beach,
+			name: `Plage ${i}`,
+			lat: lat0 + d / 1000,
+			lon: lon0
+		}));
+		return (zoom: number, loaded = true, taken: [number, number, number, number][] = []) => {
+			Object.assign(state, { zoom, loaded });
+			const list = markers.inView('fr', near, [], null, taken);
+			const names = (beaches: boolean) =>
+				list.filter((t) => (t.kind === 'beach') === beaches).map((t) => t.name);
+			return { beaches: names(true), towns: names(false) };
+		};
+	}
+	const zooms = Array.from({ length: 71 }, (_, i) => 9 + i / 10);
+	/** Those that leave although they are in view, as the map comes closer. */
+	function leaving(view: ReturnType<typeof mapOf>): string[] {
+		const out: string[] = [];
+		let before: string[] = [];
+		for (const z of zooms) {
+			const now = view(z).beaches;
+			// A pill is 45 px over its point: past that, it is out of the view.
+			const inView = (n: string) => NORTH[+n.slice(-1)] * 2 ** (z - 9) < 340;
+			out.push(...before.filter((n) => !now.includes(n) && inView(n)).map((n) => `${n} at ${z}`));
+			before = now;
+		}
+		return out;
+	}
+
+	it('come in one after the other, and none leaves, whatever village the tiles bring', () => {
+		const villages = [
+			{ name: 'Bourg', lat: 43.71, lon: -1.42 },
+			{ name: 'Hameau', lat: 43.652, lon: -1.43, from: 11 },
+			{ name: 'Lieu', lat: 43.66, lon: -1.45, from: 13 }
+		];
+		const view = mapOf(villages);
+		expect(view(8.9).beaches).toEqual([]);
+		expect(leaving(view)).toEqual([]);
+		expect(view(15).beaches).toEqual(['Plage 0', 'Plage 1']);
+		expect(view(14).beaches).toEqual(['Plage 0', 'Plage 1', 'Plage 2']);
+	});
+
+	it('leave a village its room, and one that comes after them waits for a closer zoom', () => {
+		// 60 thousandths of a degree north, the village comes before the beach beside it.
+		const view = mapOf([
+			{ name: 'Bourg', lat: 43.71, lon: -1.42 },
+			{ name: 'Hameau', lat: 43.65, lon: -1.439, from: 11 }
+		]);
+		expect(view(9.5)).toEqual({ beaches: ['Plage 0', 'Plage 4'], towns: ['Bourg'] });
+		expect(view(11).towns).toEqual(['Bourg']);
+		expect(view(11).beaches).toContain('Plage 0');
+	});
+
+	it('wait for the tiles of the view, but for those already there', () => {
+		const view = mapOf([]);
+		expect(view(9.5, false).beaches).toEqual([]);
+		const there = view(9.5).beaches;
+		expect(there).toEqual(['Plage 0', 'Plage 3', 'Plage 4']);
+		expect(view(9.6, false).beaches).toEqual(there);
+	});
+
+	it('leave the towns out of the room of the beaches drawn by their flags', () => {
+		const view = mapOf([{ name: 'Bourg', lat: 43.65, lon: -1.2 }]);
+		expect(view(9).towns).toEqual(['Bourg']);
+		expect(view(9, true, [[0, 0, 1000, 800]]).towns).toEqual([]);
 	});
 });
 

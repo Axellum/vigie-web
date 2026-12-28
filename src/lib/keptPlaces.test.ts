@@ -244,6 +244,7 @@ describe('the kept places drawn on the map', () => {
 			},
 			getBounds: () => ({ getWest: () => -180, getEast: () => 180, getSouth: () => -85, getNorth: () => 85 }),
 			querySourceFeatures: () => [],
+			isSourceLoaded: () => true,
 			getFilter: () => null,
 			setFilter: () => {}
 		};

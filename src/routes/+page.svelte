@@ -181,7 +181,6 @@
 		type Box
 	} from '#lib/geo.js';
 	import { countryName, t, tOr, translator, type Key } from '#lib/i18n.js';
-	import { filterBeachesForMap } from '#lib/beachesMap.js';
 	import { filterSkiAreasForMap } from '#lib/skiAreas.js';
 	import { IGN_RELIEF_ATTRIBUTION } from '#lib/ignTerrain.js';
 	import {
@@ -1446,9 +1445,7 @@
 				void loadSkiPistesIndex();
 			});
 	});
-	const beachPins = $derived(
-		beachFlagsOn && beachesMap?.status === 'ok' ? filterBeachesForMap(beachesMap.beaches, view, zoom) : null
-	);
+	const catalogBeaches = $derived(beachFlagsOn && beachesMap?.status === 'ok' ? beachesMap.beaches : null);
 	const skiPins = $derived(
 		skiOn && skiSummary?.status === 'ok' ? filterSkiAreasForMap(skiSummary.areas, view, zoom) : null
 	);
@@ -2753,7 +2750,7 @@
 						: null
 					: mapSelected}
 			pins={spotsOn && !skiView ? spotPins : null}
-			beachPins={mapBack ? null : beachPins}
+			beaches={mapBack ? null : catalogBeaches}
 			skiPins={mapBack ? null : skiPins}
 			skiPistes={othersBack ? null : skiPistesGeoJson}
 			skiLifts={othersBack ? null : skiLiftsGeoJson}

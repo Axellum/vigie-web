@@ -93,7 +93,7 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 		expect(placeAsks()).toEqual([placesUrl('ski_area')]);
 		expect(layer.places.map((p) => p.id)).toEqual(['ski-flaine-9f1e']);
 
-		layer.move(6.5);
+		layer.move(9);
 		layer.sync();
 		layer.sync(); // an effect running again while the list is on its way asks nothing more
 		await flush();
@@ -152,7 +152,7 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 			lon: -1.55,
 			kind: 'beach'
 		};
-		const layer = layerAt(7, [town]);
+		const layer = layerAt(9, [town]);
 		layer.sync();
 		await flush();
 		expect(layer.attributions).toEqual(['Weather: test.']);
@@ -177,7 +177,7 @@ describe('the beaches and the ski areas of the list of the towns, read by the "W
 
 	it('gives a beach its tide and a ski area its snow, with their credits, asked once one is in view', async () => {
 		const town: TownInView = { id: 'a', name: 'A', raw: 'A', lat: 45, lon: 5 };
-		const layer = layerAt(7, [town]);
+		const layer = layerAt(9, [town]);
 		layer.sync();
 		await flush();
 		expect(asked.filter((u) => u in states)).toEqual([]);

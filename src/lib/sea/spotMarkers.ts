@@ -3,12 +3,13 @@
 // written once: the pill of a place takes the place of that of its town, and of the weather of its beaches, and a place kept there
 // gives it its name and its star.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
+import { touchAt, worldAt, type SeaPlaces } from '../entryZoom';
 import type { Lang } from '../i18n';
 import { sameKeptSpot } from '../followed';
 import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { fold } from '../places';
-import { isWritten, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
+import { isWritten, roomOf, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
 import type { SeaPin } from './map';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
 import { spotPillHtml, spotPillLabel, spotPillParts, spotPillSize } from './spotPill';
@@ -107,6 +108,8 @@ export class SpotMarkers {
 		private readonly pick: (what: SpotPick) => void
 	) {}
 
+	/** The places of the pills of the whole coast, for the other beaches, which come after them; null while there are none. */
+	sea: SeaPlaces | null = null;
 	/** The room taken on screen by the pills drawn, each and its name apart. */
 	boxes: SpotBox[] = [];
 	/** That of the beach whose card is open: the kept places leave it too, its own pill may be the one it stood under. */
@@ -117,13 +120,25 @@ export class SpotMarkers {
 		return this.#kept.has(id);
 	}
 
-	/** Whether a pill of the weather is left out: another one, of the sea, is that place. */
+	/**
+	 * Whether a pill of the weather is left out: one of the sea is that place, or will be closer, or will take its room. A town does not
+	 * show its weather first, to turn into the pill of its beaches.
+	 */
 	hides(t: TownPill): boolean {
-		if (!this.#pins) return false;
+		if (!this.#pins || !this.sea) return false;
 		if (t.own) return this.#kept.has(t.id);
-		if (t.kind === 'beach') return this.#pins.some((p) => distanceKm(p, t) <= BESIDE_KM);
+		if (t.kind === 'beach') return this.sea.beside(t);
 		// A city keeps its weather beside the pill of its beaches, which leaves it its room.
-		return !t.kind && !t.city && this.#shown.some((s) => writes(s, t.name, t));
+		if (t.kind || t.city) return false;
+		const zoom = this.map.getZoom();
+		if (this.#items.some((s) => zoom < s.until && Math.abs(s.lat - t.lat) < 0.1 && writes(s, t.name, t)))
+			return true;
+		const room = roomOf(t);
+		return this.sea.standing.some((s) => s.from > zoom && touchAt(room, s, s.from));
+	}
+	/** Whether a pill of the sea writes the name of this town. */
+	writesNameOf(t: TownPill): boolean {
+		return this.#shown.some((s) => writes(s, t.name, t));
 	}
 
 	/**
@@ -148,6 +163,18 @@ export class SpotMarkers {
 			this.#places = of;
 			this.#cities = !!cities;
 			this.#items = pins ? layoutCoast(pins, spotPillSize, (item) => isKept(item, places), !!cities) : [];
+			this.sea = pins && {
+				standing: this.#items.map((i) => ({
+					...worldAt(i),
+					left: i.w / 2,
+					right: i.w / 2,
+					up: HEAD,
+					down: i.h - HEAD,
+					from: i.from,
+					until: i.until
+				})),
+				beside: (at) => pins.some((p) => Math.abs(p.lat - at.lat) < 0.01 && distanceKm(p, at) <= BESIDE_KM)
+			};
 		}
 		const { clientWidth: w, clientHeight: h } = this.map.getContainer();
 		const zoom = this.map.getZoom();
@@ -249,6 +276,8 @@ export class SpotMarkers {
 		this.boxes = [];
 		this.chosenBoxes = [];
 		this.names = [];
+		this.sea = null;
+		this.#pins = null;
 		this.#shown = [];
 		this.#kept.clear();
 	}

@@ -1,13 +1,12 @@
-// Pure viewport filtering and progressive spatial decluttering for the beaches catalog (`/v1/beaches/map`).
-// No network, no DOM: prepares GeoJSON FeatureCollections for MapLibre's `beach-pin` symbol layer.
-import type { Feature, FeatureCollection, Point } from 'geojson';
-import { pointInBox, type Box } from './geo';
+// The beaches of the catalog (`/v1/beaches/map`) drawn by their flags: which come first, the room each takes, and the GeoJSON of
+// MapLibre's `beach-pin` symbol layer. From which zoom each is drawn is worked out by entryZoom.ts: it has one look, and stays once
+// there. No network, no DOM.
+import type { FeatureCollection, Point } from 'geojson';
+import type { Room } from './entryZoom';
 import type { BeachFlag, BeachMapEntry } from './types';
 
 export const BEACHES_MIN_ZOOM = 6;
 export const BEACHES_INLAND_ZOOM = 9;
-export const BEACHES_FULL_ZOOM = 11;
-export const BEACHES_MAX_FEATURES = 800;
 
 export type BeachFlagIconId =
 	'beach-flag-none' | 'beach-flag-green' | 'beach-flag-yellow' | 'beach-flag-red' | 'beach-flag-purple';
@@ -19,73 +18,46 @@ export function beachFlagIconId(flag: BeachFlag | null | undefined): BeachFlagIc
 	return 'beach-flag-none';
 }
 
-function mercatorPixel(lon: number, lat: number, zoom: number): [number, number] {
-	const worldPx = 256 * 2 ** zoom;
-	const x = ((lon + 180) / 360) * worldPx;
-	const sinLat = Math.max(-0.9999, Math.min(0.9999, Math.sin((lat * Math.PI) / 180)));
-	const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldPx;
-	return [x, y];
-}
+const seaFirst = (b: BeachMapEntry) => (b.water === 'sea' ? 0 : 1);
 
-function beachPriority(b: BeachMapEntry): number {
-	return b.water === 'sea' ? 0 : 1;
-}
+/** The order the flags take their room in: the beaches of the sea, then those of the lakes and the rivers, by id. */
+export const beachesInOrder = (beaches: readonly BeachMapEntry[]): BeachMapEntry[] =>
+	[...beaches].sort((a, b) => seaFirst(a) - seaFirst(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+/** The name beside a flag as the layer writes it: 11.5 px high, on lines of 10 times that (`text-max-width`). */
+const LETTER_PX = 6.4;
+const LINE_PX = 115;
 /**
- * Filters beaches to the visible map bounds and applies progressive zoom-scaled spatial decluttering:
- * - `zoom < 6`: returns empty (UI displays zoom-in hint).
- * - `6 <= zoom < 9`: coastal (`water === 'sea'`) beaches thinned on a 44 px grid.
- * - `9 <= zoom < 11`: sea + inland beaches thinned on a 28 px grid.
- * - `zoom >= 11`: all viewport beaches up to `maxFeatures` (deterministic priority: `sea` first, then `id`).
+ * The room of a flag and of its name on its right, px, with a little air, and the zoom before which it is not drawn. At least what
+ * MapLibre reckons for it, which would leave out one of two that touch.
  */
-export function filterBeachesForMap(
-	beaches: readonly BeachMapEntry[],
-	bounds: Box | null | undefined,
-	zoom: number,
-	maxFeatures = BEACHES_MAX_FEATURES
-): FeatureCollection<Point> {
-	if (!bounds || !Number.isFinite(zoom) || zoom < BEACHES_MIN_ZOOM || maxFeatures <= 0) {
-		return { type: 'FeatureCollection', features: [] };
-	}
-
-	const includeInland = zoom >= BEACHES_INLAND_ZOOM;
-	const candidates: BeachMapEntry[] = [];
-	for (const b of beaches) {
-		if (!includeInland && b.water !== 'sea') continue;
-		if (!pointInBox(bounds, b.lon, b.lat)) continue;
-		candidates.push(b);
-	}
-
-	candidates.sort((a, b) => beachPriority(a) - beachPriority(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-
-	const features: Feature<Point>[] = [];
-	const useGrid = zoom < BEACHES_FULL_ZOOM;
-	const cellPx = zoom < BEACHES_INLAND_ZOOM ? 44 : 28;
-	const occupied = useGrid ? new Set<string>() : null;
-
-	for (const b of candidates) {
-		if (features.length >= maxFeatures) break;
-		if (occupied) {
-			const [px, py] = mercatorPixel(b.lon, b.lat, zoom);
-			const key = `${Math.floor(px / cellPx)},${Math.floor(py / cellPx)}`;
-			if (occupied.has(key)) continue;
-			occupied.add(key);
-		}
-		features.push({
-			type: 'Feature',
-			id: b.id,
-			geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
-			properties: {
-				id: b.id,
-				name: b.name,
-				water: b.water,
-				country: b.country,
-				flag: b.flag,
-				icon: beachFlagIconId(b.flag),
-				priority: beachPriority(b)
-			}
-		});
-	}
-
-	return { type: 'FeatureCollection', features };
+export function flagRoom(b: BeachMapEntry): Room & { min: number } {
+	const w = b.name.length * LETTER_PX;
+	const half = 8 * Math.ceil(w / LINE_PX) + 5;
+	return {
+		left: 24,
+		right: Math.min(w, LINE_PX) + 10,
+		up: half,
+		down: half,
+		min: b.water === 'sea' ? BEACHES_MIN_ZOOM : BEACHES_INLAND_ZOOM
+	};
 }
+
+/** The flags drawn, the most important first. */
+export const flagFeatures = (beaches: readonly BeachMapEntry[]): FeatureCollection<Point> => ({
+	type: 'FeatureCollection',
+	features: beaches.map((b, i) => ({
+		type: 'Feature',
+		id: b.id,
+		geometry: { type: 'Point', coordinates: [b.lon, b.lat] },
+		properties: {
+			id: b.id,
+			name: b.name,
+			water: b.water,
+			country: b.country,
+			flag: b.flag,
+			icon: beachFlagIconId(b.flag),
+			priority: i
+		}
+	}))
+});

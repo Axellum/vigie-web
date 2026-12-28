@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beachFlagIconId, filterBeachesForMap } from './beachesMap';
-import type { Box } from './geo';
+import { beachesInOrder, beachFlagIconId, flagFeatures, flagRoom } from './beachesMap';
+import { ComingIn } from './entryZoom';
 import { beachesMapFromApi } from './transform';
 import type { BeachMapEntry } from './types';
 
@@ -89,51 +89,48 @@ describe('beachFlagIconId', () => {
 	});
 });
 
-describe('filterBeachesForMap', () => {
-	const franceBox: Box = [-5, 42, 9, 51];
-	const sample: BeachMapEntry[] = [
-		{ id: 'sea-b', name: 'Sea B', lat: 44.0, lon: -1.2, water: 'sea', country: 'FR', flag: null },
-		{
-			id: 'sea-a',
-			name: 'Sea A (same cell)',
-			lat: 44.01,
-			lon: -1.205,
-			water: 'sea',
-			country: 'FR',
-			flag: 'green'
-		},
-		{ id: 'inland-1', name: 'Lake Annecy', lat: 45.9, lon: 6.14, water: 'inland', country: 'FR', flag: null },
-		{ id: 'outside', name: 'Miami', lat: 25.78, lon: -80.13, water: 'sea', country: 'US', flag: 'red' }
-	];
+describe('the beaches drawn by their flags', () => {
+	const beach = (id: string, over: Partial<BeachMapEntry> = {}): BeachMapEntry => ({
+		id,
+		name: `Plage ${id}`,
+		lat: 44,
+		lon: -1.2,
+		water: 'sea',
+		country: 'FR',
+		flag: null,
+		...over
+	});
+	const lake = beach('annecy', { lat: 45.9, lon: 6.14, water: 'inland' });
+	const list = beachesInOrder([lake, beach('b'), beach('a', { lat: 44.01, lon: -1.205, flag: 'green' })]);
+	const ids = (zoom: number) => new ComingIn(flagRoom).at(list, zoom, null, null).map((b) => b.id);
 
-	it('returns empty features below zoom 6', () => {
-		expect(filterBeachesForMap(sample, franceBox, 5.9).features).toEqual([]);
-		expect(filterBeachesForMap(sample, null, 8).features).toEqual([]);
+	it('those of the sea first, then by id', () => {
+		expect(list.map((b) => b.id)).toEqual(['a', 'b', 'annecy']);
 	});
 
-	it('shows only sea beaches at zoom 6..8 and deterministically declutters dense cells', () => {
-		const fc = filterBeachesForMap(sample, franceBox, 7);
-		expect(fc.features).toHaveLength(1);
-		expect(fc.features[0].properties).toMatchObject({
-			id: 'sea-a',
-			name: 'Sea A (same cell)',
-			icon: 'beach-flag-green',
-			priority: 0
+	it('those of the sea from zoom 6, those of the lakes and the rivers from 9, two near each other once they part', () => {
+		expect(ids(5.9)).toEqual([]);
+		expect(ids(7)).toEqual(['a']);
+		expect(ids(9)).toEqual(['a', 'annecy']);
+		expect(ids(12)).toEqual(['a', 'b', 'annecy']);
+	});
+
+	it('takes the room of its name on its right, on two lines when it is long', () => {
+		const short = flagRoom(beach('x', { name: 'Huchet' }));
+		const long = flagRoom(beach('x', { name: 'Plage du Domaine du Parc de Peyre' }));
+		expect(short.right).toBeLessThan(60);
+		expect(long.right).toBeLessThan(130);
+		expect(long.down).toBeGreaterThan(short.down);
+	});
+
+	it('gives the layer its icon, and the order it draws them in', () => {
+		const { features } = flagFeatures(list);
+		expect(features[0]).toMatchObject({
+			id: 'a',
+			geometry: { coordinates: [-1.205, 44.01] },
+			properties: { name: 'Plage a', icon: 'beach-flag-green', priority: 0 }
 		});
-	});
-
-	it('reveals inland beaches from zoom 9 and keeps full viewport above zoom 11 up to maxFeatures', () => {
-		const z9 = filterBeachesForMap(sample, franceBox, 9);
-		expect(z9.features.map((f) => f.properties?.id)).toContain('inland-1');
-		expect(z9.features.every((f) => f.properties?.id !== 'outside')).toBe(true);
-
-		const z12 = filterBeachesForMap(sample, franceBox, 12);
-		expect(z12.features.map((f) => f.properties?.id)).toEqual(['sea-a', 'sea-b', 'inland-1']);
-		expect(z12.features[1].properties?.icon).toBe('beach-flag-none');
-		expect(z12.features[2].properties?.priority).toBe(1);
-
-		const capped = filterBeachesForMap(sample, franceBox, 12, 2);
-		expect(capped.features).toHaveLength(2);
+		expect(features[2].properties).toMatchObject({ water: 'inland', icon: 'beach-flag-none', priority: 2 });
 	});
 });
 
