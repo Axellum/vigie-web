@@ -180,6 +180,12 @@ class RainFirstTest {
   }
 
   @Test
+  fun `the snow of now is not that of a rain of later`() {
+    val snowing = view(rates(), rainAt = 5..6, code = 3).let { it.copy(point = it.point.copy(weatherCode = 73)) }
+    assertEquals("puis pluie", RainFirst.rain(snowing).tail.plain())
+  }
+
+  @Test
   fun `a rain of tomorrow is written by its day, its hour under it`() {
     val l = RainFirst.rain(view(rates(), rainAt = 19..20))
     assertEquals(listOf("Au sec jusqu’à", "demain", "vers 10 h, puis pluie"), l.words())
