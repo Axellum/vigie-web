@@ -30,7 +30,7 @@ export interface SpotItem {
 }
 
 /** Two beaches of one place name farther apart than this are of two places. */
-const PLACE_KM = 8;
+export const PLACE_KM = 8;
 /** The zooms the layout is worked out at. */
 const FROM = 3;
 const TILL = 16;
