@@ -134,7 +134,10 @@ describe('the beaches among the towns, as the map comes closer', () => {
 				list.filter((t) => (t.kind === 'beach') === beaches).map((t) => t.name);
 			return { beaches: names(true), towns: names(false) };
 		};
-		return Object.assign(at, { towns: () => markers.towns('fr') });
+		return Object.assign(at, {
+			towns: () => markers.towns('fr'),
+			styleChanged: () => markers.styleChanged()
+		});
 	}
 	const zooms = Array.from({ length: 71 }, (_, i) => 9 + i / 10);
 	/** Those that leave although they are in view, as the map comes closer. */
@@ -191,6 +194,20 @@ describe('the beaches among the towns, as the map comes closer', () => {
 		view(9, true, []);
 		expect(view.towns()).toMatchObject({ sure: true, towns: [{}], all: [{}, {}] });
 		view(15, true, []);
+		expect(view.towns().towns).toHaveLength(2);
+		// A new style has none of its tiles yet.
+		view.styleChanged();
+		expect(view.towns().sure).toBe(false);
+	});
+
+	it('leave its room to a village that is there in the place of one left out', () => {
+		const view = mapOf([
+			{ name: 'Bourg', lat: 43.65, lon: -1.2 },
+			{ name: 'Hameau', lat: 43.652, lon: -1.1 }
+		]);
+		// A flag over the first alone.
+		const at = 500 + (0.24 * 512 * 2 ** 9) / 360;
+		expect(view(9, true, [[at - 60, 380, at - 20, 420]]).towns).toEqual(['Hameau']);
 		expect(view.towns().towns).toHaveLength(2);
 	});
 

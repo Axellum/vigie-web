@@ -250,6 +250,8 @@ export class TownMarkers {
 	#beaches = new ComingIn<TownPlace>(() => BEACH_ROOM);
 	/** The view whose tiles are read (`baseRead`). */
 	#readView = '';
+	/** The towns of the last answer (`inView`), and its zoom. */
+	#told = { zoom: Infinity, ids: new Set<string>() };
 	#places: readonly TownPlace[] | null = null;
 	/** The beaches and the ski areas of `#places`. */
 	#lists: { beach: TownPlace[]; ski_area: TownPlace[] } = { beach: [], ski_area: [] };
@@ -279,6 +281,7 @@ export class TownMarkers {
 	styleChanged() {
 		this.#filters.clear();
 		this.#hidden = '';
+		this.#readView = '';
 	}
 
 	/** The towns the tiles of the view name at this zoom, with their order, whether they are on screen or beside it. */
@@ -326,8 +329,12 @@ export class TownMarkers {
 	 */
 	towns(lang: Lang): { towns: Drawn[]; sure: boolean; all: { name: string; lat: number; lon: number }[] } {
 		const { towns } = this.#read(lang);
+		const drawn = new Set(this.#layout(towns.sort(byImportance), pillSize).map(({ town }) => town));
+		// Those already drawn, too: one may have the room of another that is left out.
+		if (this.map.getZoom() >= this.#told.zoom)
+			for (const t of towns) if (this.#told.ids.has(t.id)) drawn.add(t);
 		return {
-			towns: this.#layout(towns.sort(byImportance), pillSize).map(({ town }) => townRoom(town)),
+			towns: [...drawn].map(townRoom),
 			sure: this.#readView === this.#view(),
 			all: [...this.#named.values()]
 		};
@@ -407,7 +414,9 @@ export class TownMarkers {
 			(t) => pillSize(t),
 			[...boxes, ...(flags ?? [])]
 		);
-		return [...first, ...others].slice(0, TOWNS_IN_VIEW).map(({ town }) => {
+		const told = [...first, ...others].slice(0, TOWNS_IN_VIEW);
+		this.#told = { zoom, ids: new Set(told.map(({ town }) => town.id)) };
+		return told.map(({ town }) => {
 			const out: TownInView = {
 				id: town.id,
 				name: town.name,

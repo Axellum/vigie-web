@@ -84,7 +84,7 @@ export class ComingIn<T extends { name: string; lat: number; lon: number }> {
 	/** The greatest reach of one of them, px. */
 	#reach = 1;
 	/** Those that came in, from the farthest zoom each was drawn at. */
-	#there = new Map<T, Standing>();
+	#there = new Map<T, Standing & { min: number; beach: T }>();
 	#alone = new Map<T, number | null>();
 	#towns = false;
 
@@ -122,9 +122,18 @@ export class ComingIn<T extends { name: string; lat: number; lon: number }> {
 		}
 		// The towns are drawn from now on: the beaches leave them their room.
 		if (list !== this.#list || (towns && !this.#towns)) this.#there.clear();
-		if (list !== this.#list || first !== this.#first) this.#alone.clear();
+		const beside = list !== this.#list || first !== this.#first;
 		this.#list = list;
 		this.#first = first;
+		if (beside) {
+			this.#alone.clear();
+			// One that is not drawn any more, or only closer, does not hold the room of its neighbours until then.
+			for (const [beach, s] of this.#there) {
+				const alone = this.#aloneFrom(s);
+				if (alone === null) this.#there.delete(beach);
+				else if (alone > s.from) this.#there.set(beach, { ...s, from: alone });
+			}
+		}
 		this.#towns = towns !== null;
 
 		const last = zoom >= MAP_MAX_ZOOM - 1e-6;
@@ -154,11 +163,16 @@ export class ComingIn<T extends { name: string; lat: number; lon: number }> {
 			for (const p of here) {
 				if (out.has(p) || towns?.some((t) => touchAt(p, t, zoom))) continue;
 				const own = this.#there.get(p.beach);
-				if (!last && around(p).some((s) => s !== own && touchAt(p, s, Math.max(zoom, s.from)))) continue;
-				const s = { ...p, from: zoom, until: Infinity };
-				this.#there.set(p.beach, s);
-				put(s);
-				out.add(p);
+				const free =
+					zoom >= this.#aloneFrom(p)! - 1e-6 &&
+					!around(p).some((s) => s !== own && touchAt(p, s, Math.max(zoom, s.from)));
+				// Drawn over another at the last zoom only, it holds no room farther out.
+				if (free) {
+					const s = { ...p, from: zoom, until: Infinity };
+					this.#there.set(p.beach, s);
+					put(s);
+				}
+				if (free || last) out.add(p);
 			}
 		}
 		return here.filter((p) => out.has(p)).map((p) => p.beach);

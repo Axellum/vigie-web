@@ -129,6 +129,19 @@ describe('the beaches drawn, view after view', () => {
 	it('are all there at the last zoom of the map, those that never have their room too', () => {
 		const twins = [...list, beach('d', 0)];
 		expect(ids(fresh().at(twins, 15.9, null, null))).toBe('abc');
-		expect(ids(fresh().at(twins, 16, null, null))).toBe('abcd');
+		const m = fresh();
+		expect(ids(m.at(twins, 16, null, null))).toBe('abcd');
+		// Neither of the two keeps the other away on the way back.
+		expect(ids(m.at(twins, 14, null, null))).toBe('abc');
+	});
+
+	it('leave the room they had once a pill of the sea stands for them, and never meet when it goes', () => {
+		const two = [beach('a', 0), beach('b', 30)];
+		const m = fresh();
+		expect(ids(m.at(two, 9, null, []))).toBe('a');
+		const sea = { standing: [there(-15, 9)], beside: (b: { name: string }) => b.name === 'a' };
+		expect(ids(m.at(two, 9, sea, []))).toBe('b');
+		expect(ids(m.at(two, 9, null, []))).toBe('b');
+		expect(ids(m.at(two, 11, null, []))).toBe('ab');
 	});
 });
