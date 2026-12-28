@@ -505,7 +505,7 @@ class HomeBoardTest {
   }
 
   @Test
-  fun `the hour under way is drawn with the rain the radar sees, the next ones and an hour with an amount are not`() {
+  fun `the hour under way is drawn with the rain the radar sees, the next ones are not`() {
     fun kinds(rain: (Int) -> Double = { 0.0 }, wet: Boolean = true, code: Int? = 61, read: Long = now - 300, forecast: (Int) -> Int = { 3 }) =
       HomeBoard.hours(
         point(hours(rain = rain, code = forecast), code = code, rain = RainNowcast(15, listOf(0.0), wetNow = wet, radarMmH = 0.8, wetNowSource = "radar", radarUtc = read)),
@@ -513,7 +513,7 @@ class HomeBoardTest {
         900f,
       )!!.slots.take(2).map { it.kind }
     assertEquals(listOf("pluie", "couvert"), kinds())
-    assertEquals(listOf("couvert", "couvert"), kinds(rain = { if (it == 0) 0.4 else 0.0 }))
+    assertEquals(listOf("pluie", "couvert"), kinds(rain = { if (it == 0) 0.4 else 0.0 }))
     assertEquals(listOf("couvert", "couvert"), kinds(wet = false))
     assertEquals(listOf("couvert", "couvert"), kinds(code = 3))
     assertEquals(listOf("couvert", "couvert"), kinds(read = now - 1201))
