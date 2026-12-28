@@ -74,6 +74,7 @@ import {
 	GUST_HAIL_SOON_MAX,
 	gustCell,
 	gustHailFromApi,
+	UNKNOWN_GUST_HAIL,
 	type GustHailAnswer,
 	type GustHailPlace
 } from '#lib/gustHail.js';
@@ -3042,7 +3043,9 @@ export async function getRouteRainSoon(cells: { lat: number; lon: number }[]): P
 }
 
 /**
- * Deduplicated `/v1/gusts-hail/soon` lookup for `0.05°` route cells (batched up to `GUST_HAIL_SOON_MAX = 100`).
+ * Deduplicated `/v1/gusts-hail/soon` lookup for `0.05°` route cells (batched up to `GUST_HAIL_SOON_MAX = 100`). The cells of a request
+ * that fails are `unknown`, as the API says of a place it could not read: never left out, which would read as "no hail to know",
+ * and without losing the cells of the other requests.
  */
 export async function getRouteGustHailSoon(cells: { lat: number; lon: number }[]): Promise<{
 	places: Map<string, GustHailPlace>;
@@ -3062,7 +3065,11 @@ export async function getRouteGustHailSoon(cells: { lat: number; lon: number }[]
 	const list = [...unique.values()];
 	for (let i = 0; i < list.length; i += GUST_HAIL_SOON_MAX) {
 		const batch = list.slice(i, i + GUST_HAIL_SOON_MAX);
-		const ans = await getGustHailSoon(batch);
+		const ans = await getGustHailSoon(batch).catch(() => null);
+		if (!ans) {
+			for (const cell of batch) places.set(`${cell.lat},${cell.lon}`, UNKNOWN_GUST_HAIL);
+			continue;
+		}
 		if (ans.value.attribution) attribution = ans.value.attribution;
 		generatedUtc = ans.value.generatedUtc;
 		hailSmallKgM2 = ans.value.hailSmallKgM2;

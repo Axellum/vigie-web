@@ -9,6 +9,7 @@ import {
 	computePresetHikingSegmentSeconds,
 	computeToblerSegmentSeconds,
 	findElevationExtrema,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -219,6 +220,33 @@ describe('exact step interval lookups and Lagrangian risk coloring', () => {
 		expect(lookupHourlyStep(hourly, 3600)?.precipMm).toBe(1.2);
 		expect(lookupHourlyStep(hourly, 7199)?.precipMm).toBe(1.2);
 		expect(lookupHourlyStep(hourly, 7200)).toBeNull();
+	});
+
+	it('tells a hail that failed to be read from one the model does not give', () => {
+		const place = (status: GustHailPlace['status'], stepEndUtc: number[]): GustHailPlace => ({
+			status,
+			source: null,
+			runUtc: null,
+			stepEndUtc,
+			gustKmh: stepEndUtc.map(() => 20),
+			hailKgM2: stepEndUtc.map(() => 0)
+		});
+		expect(isHailUnread(place('unknown', []), 1000)).toBe(true);
+		expect(isHailUnread(place('ok', []), 1000)).toBe(true);
+		expect(isHailUnread(place('outside', []), 1000)).toBe(false);
+		expect(isHailUnread(null, 1000)).toBe(false);
+		// The steps end at 1000, 1900 and 3700: the one that ends at 2800 is missing.
+		const gap = place('ok', [1000, 1900, 3700]);
+		expect([100, 1000, 1900, 1901, 2800, 2801, 3700, 3701].map((t) => isHailUnread(gap, t))).toEqual([
+			false,
+			false,
+			false,
+			true,
+			true,
+			false,
+			false,
+			false
+		]);
 	});
 
 	it('treats null precipProbPct in France as valid rain detection and never coerces unknown to calm', () => {

@@ -363,6 +363,66 @@ describe('POST /api/route/weather endpoint', () => {
 		expect(take.mock.calls).toEqual(Array(4).fill(['203.0.113.1']));
 	});
 
+	it.each([
+		{ hail: 'its request fails', answer: () => new Response(null, { status: 503 }), risk: 'unknown' },
+		{ hail: 'its place is unknown', answer: 'unknown', risk: 'unknown' },
+		{ hail: 'its place is outside the model', answer: 'outside', risk: 'calm' }
+	])('a dry and still route when $hail: $risk', async ({ answer, risk }) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const url = new URL(String(input));
+				const at = url.searchParams.getAll('at');
+				if (url.pathname === '/v1/points')
+					return Response.json({
+						places: at.map((k) => ({
+							lat: Number(k.split(',')[0]),
+							lon: Number(k.split(',')[1]),
+							utc_offset_s: 3600,
+							current: { temp_c: 12 },
+							daily: [],
+							hourly: makeHourlyApi(T0, 12, 0, 20)
+						})),
+						attribution: 'Open-Meteo'
+					});
+				if (url.pathname === '/v1/gusts-hail/soon')
+					return typeof answer === 'function'
+						? answer()
+						: Response.json({
+								generated_utc: T0,
+								hail_small_kg_m2: 8,
+								places: at.map(() => ({ status: answer })),
+								attribution: null
+							});
+				if (url.pathname === '/v1/vigilances/countries') return Response.json([]);
+				return new Response(null, { status: 404 });
+			})
+		);
+		const { POST } = await import('../../routes/api/route/weather/+server');
+		const response = await POST({
+			request: new Request('http://localhost/api/route/weather', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					profile: 'car',
+					departureUtc: T0,
+					samples: [
+						{ lat: 46.0, lon: 3.0, offsetS: 0 },
+						{ lat: 46.1, lon: 3.1, offsetS: 1200 },
+						// More than 6 hours ahead: past the model, never asked, so nothing failed.
+						{ lat: 46.5, lon: 3.5, offsetS: 8 * 3600 }
+					]
+				})
+			}),
+			getClientAddress: () => '203.0.113.1'
+		} as Parameters<typeof POST>[0]);
+		const body = await response.json();
+		expect(body.samples.map((s: { risk: string }) => s.risk)).toEqual([risk, risk, 'calm']);
+		// The page and the app compare the departures from the series: they are told of the failure too.
+		expect(body.cellSeries.gustHailSoon['46,3'].status).toBe(risk === 'calm' ? 'outside' : 'unknown');
+		expect(body.cellSeries.gustHailSoon['46.5,3.5']).toBeUndefined();
+	});
+
 	it('aligns IEEE-754 half-way coords (0.235/0.075) and preserves single-summit elevationSamples against full-route median', async () => {
 		const askedRainAt: string[][] = [];
 		const askedGustAt: string[][] = [];

@@ -10,6 +10,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import postgres from 'postgres';
 import webpush from 'web-push';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { UNKNOWN_GUST_HAIL, type GustHailPlace } from '#lib/gustHail.js';
 import { cellKey001, cellKey005 } from '#lib/route.js';
 import type { TownWeather } from '#lib/townWeather.js';
 import type { Alert } from './notify';
@@ -997,11 +998,13 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 	 * 30 min before the departure to 45 min after it, so that the passages are its third and fourth values.
 	 */
 	async function runWithHail(c: {
-		hail: number[];
+		/** Null: the hail could not be read; 'outside': the model does not cover the route; 'throws': its request fails. */
+		hail: number[] | null | 'outside' | 'throws';
 		small: number | null;
 		hailEnabled?: boolean;
 		gustKmh?: number;
 		rainMm?: number[];
+		hourlyRainMm?: number;
 		suggestWindow30m?: boolean;
 	}) {
 		const uid = await makeUser('hail-user');
@@ -1046,11 +1049,10 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 			now: () => new Date(nowS * 1000),
 			pauseMs: 0,
 			readRainSoon: async () => ({ places: new Map(), attribution: null, generatedUtc: nowS }),
-			readGustHailSoon: async (cells) => ({
-				places: new Map(
-					cells.map((cell) => [
-						cellKey005(cell.lat, cell.lon),
-						{
+			readGustHailSoon: async (cells) => {
+				if (c.hail === 'throws') throw new Error('upstream 503');
+				const place: GustHailPlace = Array.isArray(c.hail)
+					? {
 							status: 'ok',
 							source: 'meteofrance_shortterm',
 							runUtc: nowS - 600,
@@ -1059,17 +1061,19 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 							hailKgM2: c.hail,
 							rainMm: c.rainMm ?? Array(6).fill(0)
 						}
-					])
-				),
-				attribution: 'Météo-France',
-				generatedUtc: nowS,
-				hailSmallKgM2: c.small
-			}),
+					: { ...UNKNOWN_GUST_HAIL, status: c.hail === 'outside' ? 'outside' : 'unknown' };
+				return {
+					places: new Map(cells.map((cell) => [cellKey005(cell.lat, cell.lon), place])),
+					attribution: 'Météo-France',
+					generatedUtc: nowS,
+					hailSmallKgM2: c.small
+				};
+			},
 			readAlertPoints: async (cells) => ({
 				places: new Map(
 					cells.map((cell) => [
 						cellKey005(cell.lat, cell.lon),
-						makeHourlyTown(cell.lat, cell.lon, tDep - 3600, 0, 20)
+						makeHourlyTown(cell.lat, cell.lon, tDep - 3600, c.hourlyRainMm ?? 0, 20)
 					])
 				),
 				attribution: 'Open-Meteo'
@@ -1139,5 +1143,28 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		expect(await suggested([0, 0, 0, 0, 20, 0])).toBe(0);
 		// Hail before the first passage: leaving later moves away from it.
 		expect(await suggested([0, 20, 0, 0, 0, 0])).toBeGreaterThan(0);
+	});
+
+	it.each([
+		{ hail: null, hailEnabled: true, unknown: 1, clear: 0 },
+		{ hail: 'throws' as const, hailEnabled: true, unknown: 1, clear: 0 },
+		{ hail: 'outside' as const, hailEnabled: true, unknown: 0, clear: 1 },
+		{ hail: null, hailEnabled: false, unknown: 0, clear: 1 }
+	])('hail $hail on a dry route, watched: $hailEnabled: $clear clear, $unknown unknown', async (c) => {
+		const run = await runWithHail({ hail: c.hail, small: 8, hailEnabled: c.hailEnabled });
+		expect(run).toMatchObject({ due: 1, alerted: 0, unknown: c.unknown, clear: c.clear });
+	});
+
+	it('says the forecast is incomplete in an alert whose hail could not be read', async () => {
+		const bodyWith = async (hail: null | 'outside') => {
+			await sql`delete from notification_deliveries`;
+			const run = await runWithHail({ hail, small: 8, hourlyRainMm: 2 });
+			expect(run).toMatchObject({ due: 1, alerted: 1 });
+			const [sent] = await sql<{ body: string }[]>`
+				select body from notification_deliveries`;
+			return sent.body;
+		};
+		expect(await bodyWith(null)).toMatch(/Prévision incomplète|Forecast incomplete/);
+		expect(await bodyWith('outside')).not.toMatch(/Prévision incomplète|Forecast incomplete/);
 	});
 });

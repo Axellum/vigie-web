@@ -180,6 +180,8 @@ object RouteWindow {
               startOk && endOk
             }
 
+          val hailUnread = isHailUnread(gustHailSoonByCell[sample.cell005], t)
+          if (hailUnread) incomplete = true
           if (rainMmH == null || gustKmh == null) {
             incomplete = true
           } else {
@@ -187,7 +189,7 @@ object RouteWindow {
           }
           maxWarnPenalty = max(maxWarnPenalty, warningPenalty(activeWarnings))
 
-          val risk = RouteMath.classifySampleRisk(profile, rainMmH, precipProb, gustKmh, hailKgM2, activeWarnings, hailSmallKgM2)
+          val risk = RouteMath.classifySampleRisk(profile, rainMmH, precipProb, gustKmh, hailKgM2, activeWarnings, hailSmallKgM2, hailUnread)
           if (risk.severity > worstRisk.severity) worstRisk = risk
 
           if (rainMmH != null) maxRain = max(maxRain ?: rainMmH, rainMmH)
@@ -306,6 +308,17 @@ object RouteWindow {
       }
     }
     return null
+  }
+
+  /**
+   * Whether the hail at `tUtc` should be known and could not be read (`isHailUnread` of the site's `route.ts`). False where the
+   * model says nothing: a place `outside` it, a passage past its last step, a place never asked (no series).
+   */
+  fun isHailUnread(series: RouteGustHailSeries?, tUtc: Long): Boolean {
+    if (series == null || series.status == "outside") return false
+    if (series.status != "ok" || series.stepEndUtc.isEmpty()) return true
+    val amid = tUtc > series.stepEndUtc.first() - 900L && tUtc <= series.stepEndUtc.last()
+    return amid && lookupGustHail15m(series, tUtc)?.hailKgM2 == null
   }
 
   /**

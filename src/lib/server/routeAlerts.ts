@@ -4,7 +4,7 @@
 // sequential concurrency=1 /v1/points fallback (<= 20 cells, 150 ms pause), quiet hours, 30-min window
 // suggestion, and the notification_deliveries outbox.
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
-import { HAIL_SMALL_KG_M2, type GustHailPlace } from '#lib/gustHail.js';
+import { HAIL_SMALL_KG_M2, UNKNOWN_GUST_HAIL, type GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
 import { t as text, type Lang, inLang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
@@ -12,6 +12,7 @@ import { rainStrength } from '#lib/rainBounds.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
 	isHail,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -494,7 +495,7 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			gustPlaces = res.places;
 			hailSmallKgM2 = res.hailSmallKgM2 ?? HAIL_SMALL_KG_M2;
 		} catch {
-			gustPlaces = new Map();
+			gustPlaces = new Map([...gustCells.keys()].map((key) => [key, UNKNOWN_GUST_HAIL]));
 		}
 	}
 
@@ -653,7 +654,7 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			let gustHit = false;
 			let hailHit = false;
 			let hasUnknown = false;
-			/** A step without the rain or the gusts this route watches. */
+			/** A step without the rain, the gusts or the hail this route watches. */
 			let partial = false;
 			const series: RoutePointSeries[] = [];
 
@@ -689,6 +690,11 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 					hasUnknown = true;
 				}
 				if ((row.rain_enabled && rainMmH === null) || (row.gust_threshold_kmh !== null && gustKmh === null)) {
+					partial = true;
+				}
+				// The hail is not in the hourly forecast that stands in for the rain and the gusts: nothing replaces it.
+				if (row.hail_enabled && isHailUnread(gustPlace, t)) {
+					hasUnknown = true;
 					partial = true;
 				}
 				if (rainMmH !== null) {

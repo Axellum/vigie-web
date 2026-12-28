@@ -6,6 +6,7 @@ import type { RainSoonPlace } from './rainSoon';
 import {
 	classifySampleRisk,
 	isHail,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -55,6 +56,8 @@ export interface RouteWindowSlot {
 	peakRainMmH: number | null;
 	peakGustKmh: number | null;
 	hasHail: boolean;
+	/** The hail of a passage could not be read: the slot is `incomplete`, for that at least. */
+	hailUnread: boolean;
 	maxWarningLevel: Level | null;
 	risk: RouteRiskLevel;
 }
@@ -166,6 +169,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				peakRainMmH: null,
 				peakGustKmh: null,
 				hasHail: false,
+				hailUnread: false,
 				maxWarningLevel: null,
 				risk: 'unknown'
 			})),
@@ -213,6 +217,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 		let peakRainMmH: number | null = null;
 		let peakGustKmh: number | null = null;
 		let hasHail = false;
+		let hailUnread = false;
 		let maxWarn: Level | null = null;
 		let slotRisk: RouteRiskLevel = 'calm';
 
@@ -248,6 +253,11 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			const warnTop = maxLevel(activeWarnings.map((w) => w.level));
 			if (rank(warnTop) > rank(maxWarn)) maxWarn = warnTop;
 
+			const unread = isHailUnread(p.gustHailSoon, t);
+			if (unread) {
+				hailUnread = true;
+				incomplete = true;
+			}
 			if (rainMmH === null || gustKmh === null) {
 				incomplete = true;
 			} else {
@@ -271,6 +281,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 					precipProbPct,
 					gustKmh,
 					hailKgM2,
+					hailUnread: unread,
 					warnings: activeWarnings
 				},
 				profile,
@@ -288,6 +299,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			peakRainMmH,
 			peakGustKmh,
 			hasHail,
+			hailUnread,
 			maxWarningLevel: maxWarn,
 			risk: slotRisk
 		};

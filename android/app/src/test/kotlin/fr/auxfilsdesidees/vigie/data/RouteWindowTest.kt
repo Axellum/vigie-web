@@ -259,6 +259,33 @@ class RouteWindowTest {
   }
 
   @Test
+  fun `a hail that could not be read is never calm, and calm where the model does not cover it`() {
+    val s0 = sample(0, offsetS = 0)
+    fun evaluate(series: RouteGustHailSeries?, rain: Double = 0.0) =
+      RouteWindow.evaluate(
+        samples = listOf(s0),
+        profile = RouteProfile.CAR,
+        baseDepartureUtc = baseDep,
+        nowUtc = baseDep,
+        mode = RouteWindowMode.SOON,
+        rainSoonByCell = emptyMap(),
+        gustHailSoonByCell = if (series == null) emptyMap() else mapOf(s0.cell005 to series),
+        hourlyByCell = mapOf(s0.cell005 to List(3) { RouteHourlyPoint(baseDep + it * 3600L, 12.0, rain, null, 20.0) }),
+      )
+    val none = RouteGustHailSeries("unknown", emptyList(), emptyList(), emptyList(), emptyList())
+
+    val unread = evaluate(none)
+    assertTrue(unread.slots.all { it.incomplete && it.worstRisk == RouteRiskLevel.UNKNOWN })
+    assertTrue(unread.allIncomplete)
+    assertNull(unread.bestDeltaMin)
+    // What is known stays told.
+    assertEquals(RouteRiskLevel.HIGH, evaluate(none, rain = 5.0).slots[0].worstRisk)
+    for (notCovered in listOf(none.copy(status = "outside"), null)) {
+      assertTrue(evaluate(notCovered).slots.all { !it.incomplete && it.worstRisk == RouteRiskLevel.CALM })
+    }
+  }
+
+  @Test
   fun `avoidsHazard prevents oscillation when later slot stays in same moderate tier and is not dry`() {
     val s0 = sample(0, offsetS = 0)
     // All steps have moderate bike rain (>= 0.2 and < 2.0): +0m = 1.8 mm/h, +30m = 1.0 mm/h (> 15% score drop, but same MODERATE tier, not dry).
