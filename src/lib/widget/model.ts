@@ -8,6 +8,7 @@ import { rank } from '../levels';
 import { distanceKm, type Place, type WarningHere } from '../near';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import type { OfficialState } from '../sentence';
+import { highOf, lowOf } from '../timeLoupe';
 import type { TvActivity } from '../tv/model';
 import type { Level, PointWeather } from '../types';
 import type { WidgetTheme } from './params';
@@ -166,48 +167,6 @@ export function featured(activities: TvActivity[]): TvActivity | null {
 	);
 }
 
-// --- the colours ---------------------------------------------------------------------------------------------------------------------
-
-const RAMP: [number, string][] = [
-	[-10, '#8FC4FF'],
-	[0, '#62D8FF'],
-	[12, '#84E8A0'],
-	[24, '#FFCB52'],
-	[36, '#FF7555']
-];
-const RAMP_LIGHT: [number, string][] = [
-	[-10, '#2F6FDB'],
-	[0, '#0A88B8'],
-	[12, '#2E9E55'],
-	[24, '#C77A00'],
-	[36, '#D0391E']
-];
-
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-
-/** The colour of a temperature on the charter's ramp (cold blue to hot red), darker on the light theme. */
-export function tempColour(t: number, theme: WidgetTheme): string {
-	const ramp = theme === 'light' ? RAMP_LIGHT : RAMP;
-	if (t <= ramp[0][0]) return ramp[0][1];
-	for (let i = 1; i < ramp.length; i++) {
-		const [t1, c1] = ramp[i];
-		const [t0, c0] = ramp[i - 1];
-		if (t <= t1) {
-			const k = (t - t0) / (t1 - t0);
-			const a = rgb(c0),
-				b = rgb(c1);
-			return `#${a
-				.map((v, j) =>
-					Math.round(v + (b[j] - v) * k)
-						.toString(16)
-						.padStart(2, '0')
-				)
-				.join('')}`;
-		}
-	}
-	return ramp[ramp.length - 1][1];
-}
-
 // --- the sky -------------------------------------------------------------------------------------------------------------------------
 
 export type SkyKind =
@@ -250,5 +209,5 @@ export function daysView(w: PointWeather | null, now: number, count = 5): DayVie
 	return w.daily
 		.filter((d) => d.date >= today)
 		.slice(0, count)
-		.map((d) => ({ date: d.date, code: d.code, maxC: d.tmaxC, minC: d.tminC }));
+		.map((d) => ({ date: d.date, code: d.code, maxC: highOf(d), minC: lowOf(d) }));
 }

@@ -1,6 +1,7 @@
 // Server-side multi-engine routing, IGN elevation enrichment, and address geocoding proxy.
 // - Enforces <= 4 req/s across all IGN endpoints (routing + altimetry + geocoding).
 // - Enforces 24h LRU caches (max 2,000 entries) and daily routing budget.
+// - Leaves each network address its share of them (routeShares.ts).
 // - NEVER falls back `bike` to IGN `car` or `pedestrian`.
 // - NEVER logs searched addresses, coordinates, or user waypoints.
 import {
@@ -12,7 +13,8 @@ import {
 	VIGIE_ROUTING_LOOKUPS_PER_DAY,
 	VIGIE_VALHALLA_URL
 } from '$app/env/private';
-import { distanceKm } from '#lib/near.js';
+import { countryAt, distanceKm, edgeDistanceKm, type Borders } from '#lib/near.js';
+import { FRANCE } from '#lib/places.js';
 import {
 	applyHikingTiming,
 	sampleRoute,
@@ -22,7 +24,7 @@ import {
 	type RouteSample,
 	type RouteWaypoint
 } from '#lib/route.js';
-import { SlidingBudget } from './budget';
+import { BoundedBudgetMap, SlidingBudget } from './budget';
 import { TtlCache } from './cache';
 import {
 	recordBudgetExhausted,
@@ -31,18 +33,45 @@ import {
 	registerIgnQueueProvider,
 	type UpstreamService
 } from './metrics';
+import { LookupShares } from './routeShares';
 
 export type RoutingEngine = 'ign' | 'brouter' | 'valhalla' | 'ors';
 
 export class RoutingError extends Error {
 	constructor(
 		readonly code:
-			'bike_routing_unavailable' | 'routing_unavailable' | 'geocoding_unavailable' | 'budget' | 'upstream',
+			| 'bike_routing_unavailable'
+			| 'routing_unavailable'
+			| 'geocoding_unavailable'
+			| 'budget'
+			| 'busy'
+			| 'upstream',
 		readonly status: number,
 		message: string
 	) {
 		super(message);
 	}
+}
+
+/** No engine has a map of the place: the visitor is told so, never to try again later. */
+function notCovered(engine: string): RoutingError {
+	return new RoutingError('routing_unavailable', 422, `${engine} has no map of this area`);
+}
+
+const ASKER_REFUSED = 429;
+/** A refusal of who asks, not of what is asked: too many lookups at once, or a share used up. Never kept in a cache. */
+function refusal(code: 'busy' | 'budget'): RoutingError {
+	return new RoutingError(code, ASKER_REFUSED, 'Too many lookups from this address');
+}
+
+const keepError = (err: unknown) => !(err instanceof RoutingError && err.status === ASKER_REFUSED);
+
+function isBudget(err: unknown): boolean {
+	return err instanceof RoutingError && err.code === 'budget';
+}
+
+function isNotCovered(err: unknown): boolean {
+	return err instanceof RoutingError && err.code === 'routing_unavailable';
 }
 
 export interface PlannedRoute {
@@ -71,13 +100,28 @@ const DEFAULT_ORS_BIKE_URL = 'https://api.openrouteservice.org/v2/directions/cyc
 const ROUTING_LOOKUPS_DEFAULT = 5000;
 const CACHE_TTL_MS = 24 * 3600 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
+/** A route whose altitudes could not be read is asked again sooner. */
+const NO_ALTITUDES_TTL_MS = 60 * 1000;
 const IGN_ALTI_MAX_POINTS = 100;
 const IGN_MIN_ELE_M = -500;
 const IGN_MAX_ELE_M = 9000;
 const IGN_NODATA = -99999;
 const IGN_MAX_RPS = 4;
+/** The longest a request waits for its turn at the IGN. */
+const IGN_MAX_WAIT_MS = 8000;
+/**
+ * The longest a route waits for those before it from the same network address: a little more than two engines that take all of their
+ * 12 seconds, the second asked after the first. The site listens as long as that; the Android app stops after 20 seconds without an answer.
+ */
+const ENGINE_MAX_WAIT_MS = 26_000;
+/** The IGN still joins a stop this far across the border to its own roads, km: Geneva is at 4, Lausanne at 13, San Sebastián, which it does not, at 16. */
+const IGN_REACH_ABROAD_KM = 15;
 const ORS_MAX_PER_MIN = 35;
 const ORS_MAX_PER_DAY = 1800;
+/** One network address's part of that minute. */
+const ORS_SHARE_PER_MIN = Math.floor(ORS_MAX_PER_MIN / 3);
+/** Valhalla's « No suitable edges near location »: its maps hold no road within reach of a stop. */
+const VALHALLA_NO_ROAD_NEAR = 171;
 
 const IGN_ATTRIBUTION = 'IGN Géoplateforme (BD TOPO®), Licence Ouverte 2.0';
 const IGN_GEOCODE_ATTRIBUTION = 'IGN Géoplateforme (BAN / BD TOPO®), Licence Ouverte 2.0';
@@ -104,6 +148,25 @@ export function inIgnCoverage(waypoints: readonly RouteWaypoint[]): boolean {
 			([west, south, east, north]) => w.lon >= west && w.lon <= east && w.lat >= south && w.lat <= north
 		)
 	);
+}
+
+let borders: Borders | null = null;
+/**
+ * Whether one of the stops is in another country, beyond the reach of the IGN's roads. The box of metropolitan France also holds
+ * Brussels, Bern and Milan, and the IGN answers the same 404 « No path found » for them as for a French island: only the borders
+ * tell the two apart. Just across the border (Monaco, Geneva) the IGN does plan routes, so that a 404 there has another cause,
+ * the sea or the length. A stop out at sea is in no country, and is not taken for one abroad.
+ */
+async function hasStopAbroad(waypoints: readonly RouteWaypoint[]): Promise<boolean> {
+	borders ??= (await import('#lib/data/borders.json')).default as unknown as Borders;
+	const world = borders;
+	const france = [...FRANCE].flatMap((cc) => world[cc] ?? []);
+	return waypoints.some((w) => {
+		const cc = countryAt(world, w);
+		if (cc === null || FRANCE.has(cc)) return false;
+		const km = edgeDistanceKm({ type: 'MultiPolygon', coordinates: france }, w);
+		return km === null || km > IGN_REACH_ABROAD_KM;
+	});
 }
 
 function readUrlSetting(raw: string | undefined, fallback: string): string | null {
@@ -147,6 +210,7 @@ function orsApiKey(): string | null {
 
 let routingBudgetPool: SlidingBudget | null = null;
 let routingBudgetLimit = ROUTING_LOOKUPS_DEFAULT;
+let lookupShares: LookupShares | null = null;
 function routingBudget(): SlidingBudget {
 	if (!routingBudgetPool) {
 		const raw = Number(VIGIE_ROUTING_LOOKUPS_PER_DAY || ROUTING_LOOKUPS_DEFAULT);
@@ -156,15 +220,48 @@ function routingBudget(): SlidingBudget {
 	return routingBudgetPool;
 }
 
-function takeRoutingBudget(service: UpstreamService, operation: string): void {
+function shares(): LookupShares {
+	if (!lookupShares) {
+		routingBudget();
+		lookupShares = new LookupShares(routingBudgetLimit);
+	}
+	return lookupShares;
+}
+
+/**
+ * An answer of a cache; one it does not hold is looked up within the share of the network address that asks, whose refusal is
+ * for it alone (`TtlCache.getForCaller`).
+ */
+async function cachedLookup<T>(
+	cache: TtlCache,
+	key: string,
+	ttlMs: number | ((value: T) => number),
+	network: string,
+	load: () => Promise<T>
+): Promise<T> {
+	const run = async () => {
+		const refused = shares().enter(network, routingBudget().used());
+		if (refused) throw refusal(refused);
+		try {
+			return await load();
+		} finally {
+			shares().leave(network);
+		}
+	};
+	return (await cache.getForCaller<T>(key, ttlMs, run, { keepError })).value;
+}
+
+function takeRoutingBudget(service: UpstreamService, operation: string, network: string): void {
 	if (!routingBudget().take()) {
 		recordBudgetExhausted('routing');
 		recordUpstreamRequest(service, operation, 'budget');
 		throw new RoutingError('budget', 503, 'Daily routing lookups are used up');
 	}
+	shares().count(network);
 }
 
 const orsMinuteBudget = new SlidingBudget(ORS_MAX_PER_MIN, 60_000);
+const orsMinuteShares = new BoundedBudgetMap(ORS_SHARE_PER_MIN, 60_000);
 const orsDayBudget = new SlidingBudget(ORS_MAX_PER_DAY, 86_400_000);
 
 function classifyTimeout(error: unknown): 'timeout' | 'error' {
@@ -172,49 +269,98 @@ function classifyTimeout(error: unknown): 'timeout' | 'error' {
 	return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'error';
 }
 
+interface Waiter {
+	since: number;
+	go: () => void;
+	refuse: (err: RoutingError) => void;
+}
+
 /**
- * Serialized sliding-window limiter ensuring outgoing IGN requests never exceed 4 requests per second
- * across routing, altimetry, and geocoding combined.
+ * Sliding-window limiter ensuring outgoing IGN requests never exceed 4 requests per second across routing, altimetry, and
+ * geocoding combined. The turns go round the askers, one request each, so that the requests of one do not hold those of the
+ * others; a request that waited too long is refused rather than made for somebody who has left.
  */
 export class IgnRateLimiter {
 	private timestamps: number[] = [];
-	private queue: Promise<void> = Promise.resolve();
+	/** The requests that wait, by asker; the first asker of the map has the next turn. */
+	private readonly lines = new Map<string, Waiter[]>();
 	private waiting = 0;
+	private serving = false;
 
 	constructor(
 		private readonly maxPerSecond = IGN_MAX_RPS,
 		private readonly now: () => number = Date.now,
-		private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+		private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+		private readonly maxWaitMs = IGN_MAX_WAIT_MS
 	) {}
 
 	get queueDepth(): number {
 		return this.waiting;
 	}
 
-	acquire(): Promise<void> {
-		this.waiting++;
-		const run = this.queue.then(async () => {
-			try {
-				for (;;) {
-					const t = this.now();
-					this.timestamps = this.timestamps.filter((x) => t - x < 1000);
-					if (this.timestamps.length < this.maxPerSecond) {
-						this.timestamps.push(t);
-						return;
-					}
-					const waitMs = Math.max(1, 1000 - (t - this.timestamps[0]));
-					await this.sleep(waitMs);
-				}
-			} finally {
+	acquire(asker = ''): Promise<void> {
+		return new Promise((go, refuse) => {
+			const line = this.lines.get(asker);
+			const waiter = { since: this.now(), go, refuse };
+			if (line) line.push(waiter);
+			else this.lines.set(asker, [waiter]);
+			this.waiting++;
+			if (!this.serving) void this.serve();
+		});
+	}
+
+	private async serve(): Promise<void> {
+		this.serving = true;
+		for (;;) {
+			const t = this.now();
+			this.refuseLate(t);
+			if (this.lines.size === 0) break;
+			this.timestamps = this.timestamps.filter((x) => t - x < 1000);
+			if (this.timestamps.length < this.maxPerSecond) {
+				this.timestamps.push(t);
+				this.next().go();
+			} else {
+				await this.sleep(Math.max(1, 1000 - (t - this.timestamps[0])));
+			}
+		}
+		this.serving = false;
+	}
+
+	/** Takes the first request of the asker whose turn it is, who then goes behind the others. */
+	private next(): Waiter {
+		const [asker, line] = this.lines.entries().next().value!;
+		const waiter = line.shift()!;
+		this.waiting--;
+		this.lines.delete(asker);
+		if (line.length > 0) this.lines.set(asker, line);
+		return waiter;
+	}
+
+	private refuseLate(t: number): void {
+		for (const [asker, line] of this.lines) {
+			while (line.length > 0 && t - line[0].since > this.maxWaitMs) {
+				line.shift()!.refuse(refusal('busy'));
 				this.waiting--;
 			}
-		});
-		this.queue = run.catch(() => {});
-		return run;
+			if (line.length === 0) this.lines.delete(asker);
+		}
 	}
 }
 
 const ignLimiter = new IgnRateLimiter();
+
+/** Counts a request to the IGN and waits for its turn; one refused there was not made, and does not count. */
+async function takeIgnTurn(operation: string, network: string): Promise<void> {
+	takeRoutingBudget('ign', operation, network);
+	try {
+		await ignLimiter.acquire(network);
+	} catch (err) {
+		routingBudget().undo();
+		shares().undo(network);
+		throw err;
+	}
+}
+
 const routeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'route');
 const geocodeCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'geocode');
 const elevationCache = new TtlCache(Date.now, 15_000, CACHE_MAX_ENTRIES, 'elevation');
@@ -263,7 +409,8 @@ function distributeTiming(
  * Never invents elevation if the API fails or returns nodata (`-99999` / out of `[-500, 9000]`).
  */
 async function enrichIgnElevation(
-	coords: { lat: number; lon: number; eleM: number | null }[]
+	coords: { lat: number; lon: number; eleM: number | null }[],
+	network: string
 ): Promise<{ lat: number; lon: number; eleM: number | null }[]> {
 	const url = ignAltiUrl();
 	if (!url || coords.length === 0) return coords;
@@ -284,9 +431,8 @@ async function enrichIgnElevation(
 
 	let sampledElevations: (number | null)[] | null = null;
 	try {
-		const cached = await elevationCache.get(cacheKey, CACHE_TTL_MS, async () => {
-			takeRoutingBudget('ign', 'elevation');
-			await ignLimiter.acquire();
+		const read = async () => {
+			await takeIgnTurn('elevation', network);
 			const started = performance.now();
 			try {
 				const response = await fetch(url, {
@@ -313,8 +459,8 @@ async function enrichIgnElevation(
 				recordUpstreamRequest('ign', 'elevation', classifyTimeout(err), (performance.now() - started) / 1000);
 				throw err;
 			}
-		});
-		sampledElevations = cached.value;
+		};
+		sampledElevations = (await elevationCache.get(cacheKey, CACHE_TTL_MS, read, { keepError })).value;
 	} catch {
 		return coords;
 	}
@@ -375,12 +521,12 @@ export function decodePolyline6(encoded: string): { lat: number; lon: number }[]
 async function fetchIgnRoute(
 	waypoints: readonly RouteWaypoint[],
 	profile: 'car' | 'foot',
-	pace: RoutePace
+	pace: RoutePace,
+	network: string
 ): Promise<PlannedRoute> {
 	const url = ignRoutingUrl();
 	if (!url) throw new RoutingError('routing_unavailable', 503, 'IGN routing is disabled');
-	takeRoutingBudget('ign', 'route');
-	await ignLimiter.acquire();
+	await takeIgnTurn('route', network);
 
 	const ignProfile = profile === 'car' ? 'car' : 'pedestrian';
 	const params = new URLSearchParams({
@@ -416,6 +562,7 @@ async function fetchIgnRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('ign', 'route', 'error', (performance.now() - started) / 1000);
+		if (response.status === 404 && (await hasStopAbroad(waypoints))) throw notCovered('IGN routing');
 		throw new RoutingError('upstream', 502, `IGN routing answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -442,7 +589,7 @@ async function fetchIgnRoute(
 		}));
 
 	if (coords.some((c) => c.eleM === null)) {
-		coords = await enrichIgnElevation(coords);
+		coords = await enrichIgnElevation(coords, network);
 	}
 
 	if (profile === 'foot') {
@@ -485,11 +632,12 @@ async function fetchIgnRoute(
 async function fetchBrouterRoute(
 	waypoints: readonly RouteWaypoint[],
 	profile: 'bike' | 'foot',
-	pace: RoutePace
+	pace: RoutePace,
+	network: string
 ): Promise<PlannedRoute> {
 	const base = brouterUrl();
 	if (!base) throw new RoutingError('routing_unavailable', 503, 'BRouter is not configured');
-	takeRoutingBudget('brouter', 'route');
+	takeRoutingBudget('brouter', 'route', network);
 
 	const brouterProfile = profile === 'bike' ? 'fastbike' : 'hiking-mountain';
 	const params = new URLSearchParams({
@@ -511,6 +659,8 @@ async function fetchBrouterRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('brouter', 'route', 'error', (performance.now() - started) / 1000);
+		// BRouter reads its maps by squares of 5 degrees, and names the one it does not have.
+		if (/^datafile \S+ not found/.test(await response.text().catch(() => ''))) throw notCovered('BRouter');
 		throw new RoutingError('upstream', 502, `BRouter answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -577,11 +727,12 @@ async function fetchBrouterRoute(
 async function fetchValhallaRoute(
 	waypoints: readonly RouteWaypoint[],
 	profile: RouteProfile,
-	pace: RoutePace
+	pace: RoutePace,
+	network: string
 ): Promise<PlannedRoute> {
 	const base = valhallaUrl();
 	if (!base) throw new RoutingError('routing_unavailable', 503, 'Valhalla is not configured');
-	takeRoutingBudget('valhalla', 'route');
+	takeRoutingBudget('valhalla', 'route', network);
 
 	const costing = profile === 'car' ? 'auto' : profile === 'bike' ? 'bicycle' : 'pedestrian';
 	const started = performance.now();
@@ -603,6 +754,8 @@ async function fetchValhallaRoute(
 	}
 	if (!response.ok) {
 		recordUpstreamRequest('valhalla', 'route', 'error', (performance.now() - started) / 1000);
+		const fault = (await response.json().catch(() => null)) as { error_code?: unknown } | null;
+		if (fault?.error_code === VALHALLA_NO_ROAD_NEAR) throw notCovered('Valhalla');
 		throw new RoutingError('upstream', 502, `Valhalla answered ${response.status}`);
 	}
 	const body = (await response.json()) as {
@@ -663,15 +816,20 @@ async function fetchValhallaRoute(
 	};
 }
 
-async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<PlannedRoute> {
+async function fetchOrsBikeRoute(
+	waypoints: readonly RouteWaypoint[],
+	network: string
+): Promise<PlannedRoute> {
 	const apiKey = orsApiKey();
 	if (!apiKey) throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike routing not configured');
+	if (orsMinuteShares.used(network) >= ORS_SHARE_PER_MIN) throw refusal('busy');
 	if (!orsMinuteBudget.take() || !orsDayBudget.take()) {
 		recordBudgetExhausted('ors');
 		recordUpstreamRequest('ors', 'route', 'budget');
 		throw new RoutingError('bike_routing_unavailable', 422, 'ORS bike preview rate limit reached');
 	}
-	takeRoutingBudget('ors', 'route');
+	takeRoutingBudget('ors', 'route', network);
+	orsMinuteShares.take(network);
 
 	const started = performance.now();
 	let response: Response;
@@ -738,6 +896,13 @@ async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<P
 	};
 }
 
+/** A route of the IGN without any altitude is missing them (and its walking time with them), unless they are turned off. */
+function routeTtlMs(route: PlannedRoute): number {
+	const missing =
+		route.engine === 'ign' && ignAltiUrl() !== null && route.points.every((p) => p.eleM === null);
+	return missing ? NO_ALTITUDES_TTL_MS : CACHE_TTL_MS;
+}
+
 /**
  * Multi-engine route planner.
  * CRITICAL INVARIANT: `bike` NEVER falls back to IGN `car` or `pedestrian`.
@@ -745,8 +910,9 @@ async function fetchOrsBikeRoute(waypoints: readonly RouteWaypoint[]): Promise<P
 export async function planRoute(
 	waypoints: readonly RouteWaypoint[],
 	profile: RouteProfile,
-	opts: { pace?: RoutePace; ephemeral?: boolean } = {}
+	opts: { pace?: RoutePace; ephemeral?: boolean; asker?: string } = {}
 ): Promise<PlannedRoute> {
+	const network = LookupShares.networkOf(opts.asker ?? '');
 	const pace = opts.pace ?? 'normal';
 	const ephemeral = opts.ephemeral !== false;
 	const inIgn = inIgnCoverage(waypoints);
@@ -777,45 +943,51 @@ export async function planRoute(
 		.map((w) => `${w.lat.toFixed(4)},${w.lon.toFixed(4)}`)
 		.join(';')}`;
 
-	const cached = await routeCache.get<PlannedRoute>(key, CACHE_TTL_MS, async () => {
+	const plan = async (): Promise<PlannedRoute> => {
 		if (engineChoice === 'ign') {
-			return fetchIgnRoute(waypoints, profile as 'car' | 'foot', pace);
+			return fetchIgnRoute(waypoints, profile as 'car' | 'foot', pace, network);
 		}
 		if (engineChoice === 'brouter') {
 			try {
-				return await fetchBrouterRoute(waypoints, profile as 'bike' | 'foot', pace);
+				return await fetchBrouterRoute(waypoints, profile as 'bike' | 'foot', pace, network);
 			} catch (err) {
-				if (profile === 'bike') {
-					if (valhallaOn) {
-						try {
-							return await fetchValhallaRoute(waypoints, 'bike', pace);
-						} catch {
-							// Fall through to ephemeral ORS or clean 422 bike_routing_unavailable.
-						}
+				if (isBudget(err)) throw err;
+				// Out of coverage only when every engine says so: the fault of one of them may pass.
+				let fault = isNotCovered(err) ? null : err;
+				if (valhallaOn) {
+					try {
+						return await fetchValhallaRoute(waypoints, profile, pace, network);
+					} catch (second) {
+						if (!isNotCovered(second)) fault = second;
 					}
-					if (orsOn && ephemeral) return fetchOrsBikeRoute(waypoints);
+				}
+				if (profile === 'bike' && orsOn && ephemeral) return fetchOrsBikeRoute(waypoints, network);
+				if (fault === null) throw notCovered('Every engine');
+				if (profile === 'bike') {
 					throw new RoutingError('bike_routing_unavailable', 422, 'Bike routing engine failed');
 				}
-				if (profile === 'foot' && valhallaOn) {
-					return fetchValhallaRoute(waypoints, 'foot', pace);
-				}
-				throw err;
+				throw fault;
 			}
 		}
 		if (engineChoice === 'valhalla') {
 			try {
-				return await fetchValhallaRoute(waypoints, profile, pace);
+				return await fetchValhallaRoute(waypoints, profile, pace, network);
 			} catch (err) {
+				if (isBudget(err)) throw err;
 				if (profile === 'bike') {
-					if (orsOn && ephemeral) return fetchOrsBikeRoute(waypoints);
+					if (orsOn && ephemeral) return fetchOrsBikeRoute(waypoints, network);
+					if (isNotCovered(err)) throw err;
 					throw new RoutingError('bike_routing_unavailable', 422, 'Bike routing engine failed');
 				}
 				throw err;
 			}
 		}
-		return fetchOrsBikeRoute(waypoints);
+		return fetchOrsBikeRoute(waypoints, network);
+	};
+	return cachedLookup(routeCache, key, routeTtlMs, network, () => {
+		if (engineChoice === 'ign') return plan();
+		return shares().inTurn(network, plan, ENGINE_MAX_WAIT_MS, () => refusal('busy'));
 	});
-	return cached.value;
 }
 
 /**
@@ -823,18 +995,21 @@ export async function planRoute(
  * Zero logging of query strings or returned coordinates.
  */
 export async function geocodeAddress(
-	query: string
+	query: string,
+	asker = ''
 ): Promise<{ results: GeocodeResult[]; attribution: string }> {
+	const network = LookupShares.networkOf(asker);
 	const url = ignGeocodeUrl();
 	if (!url) throw new RoutingError('geocoding_unavailable', 503, 'Geocoding service is disabled');
 	const trimmed = query.trim();
 	const cacheKey = trimmed.toLowerCase();
-	const cached = await geocodeCache.get<{ results: GeocodeResult[]; attribution: string }>(
+	return cachedLookup<{ results: GeocodeResult[]; attribution: string }>(
+		geocodeCache,
 		cacheKey,
 		CACHE_TTL_MS,
+		network,
 		async () => {
-			takeRoutingBudget('ign', 'geocode');
-			await ignLimiter.acquire();
+			await takeIgnTurn('geocode', network);
 			const params = new URLSearchParams({
 				q: trimmed,
 				index: 'address,poi',
@@ -886,5 +1061,4 @@ export async function geocodeAddress(
 			return { results, attribution: IGN_GEOCODE_ATTRIBUTION };
 		}
 	);
-	return cached.value;
 }

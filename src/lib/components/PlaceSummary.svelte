@@ -3,7 +3,7 @@
 	// that says the whole of it when the row is opened. A native `<details>`: the keyboard and a screen reader know it. A card is
 	// made when its row opens, not before: the charts and the tables of the closed ones cost nothing, and what only they draw (the
 	// measured wind, the sea) is asked then. Without a place (`state` null) it keeps the room of the rows, for the first paint.
-	import { untrack, type Component } from 'svelte';
+	import { tick, untrack, type Component } from 'svelte';
 	import LazyNote from '#lib/components/LazyNote.svelte';
 	import LevelPill from '#lib/components/LevelPill.svelte';
 	import type PlaceCard from '#lib/components/PlaceCard.svelte';
@@ -12,16 +12,20 @@
 	import type { LazyComponent } from '#lib/lazy.svelte.js';
 	import { placeRows, type AuroraState, type PlaceRow, type RowId } from '#lib/placeRows.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
+	import { auroraTonight } from '#lib/sky.js';
 
 	let {
 		lang,
 		state: s,
-		card
+		card,
+		opened
 	}: {
 		lang: Lang;
 		state: PlaceState | null;
 		/** The code of the cards, loaded with the place's data. */
 		card: LazyComponent<typeof PlaceCard>;
+		/** The row asked by the address (`?open=`), open and in view from the start. */
+		opened?: string | null;
 	} = $props();
 	const tr = $derived(translator(lang));
 	const Card = $derived(card.current as Component<Record<string, unknown>> | null);
@@ -37,18 +41,32 @@
 			if (auroraKey === key) return;
 			auroraKey = key;
 			aurora = { status: 'loading' };
-			s.skyCredit = null;
 			void auroraReads.read(at).then((read) => {
-				if (auroraKey !== key) return;
-				aurora = read;
-				if (read.status === 'ok') s.skyCredit = read.value.attribution ?? null;
+				if (auroraKey === key) aurora = read;
 			});
 		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		if (!s) return;
+		const read = aurora?.status === 'ok' ? aurora.value : null;
+		s.skyCredit = (auroraTonight(read, s.now) && read?.attribution) || null;
 	});
 
 	const groups = $derived(s ? placeRows(s, aurora) : []);
 	/** The rows kept open, by name: another place chosen keeps them, to compare the two. */
 	let open = $state<Partial<Record<RowId, boolean>>>({});
+	// The row the address asks for is opened once, when it has its answer; closed since, it stays closed.
+	let asked = untrack(() => opened ?? null);
+	$effect(() => {
+		const row = asked && groups.flatMap((g) => g.rows).find((r) => r.id === asked);
+		if (!row || !row.opens) return;
+		asked = null;
+		toggled(row.id, true);
+		void tick().then(() =>
+			document.querySelector(`details[data-row="${row.id}"]`)?.scrollIntoView({ block: 'start' })
+		);
+	});
 
 	function toggled(id: RowId, now: boolean) {
 		if ((open[id] ?? false) === now) return;

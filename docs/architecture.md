@@ -57,8 +57,12 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   id (its card's button needs none). The page asks the ski areas from zoom 5 and the beaches from zoom 6.5 (the zooms of the
   card of Home Assistant), once a visit, and the map lays them out in the room the towns leave: after every town of the base
   map, villages included, so that the towns have the same pills with or without them; the ski areas with the most lifts
-  first, then the biggest drop, then the beaches; a small icon before the name. Their weather
-  is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
+  first, then the biggest drop, then the beaches; a band at the head of the pill shows the
+  place itself: a flag before the sea, as high as the tide is full, with an arrow for the way it goes, or peaks as white as the
+  snow comes down, and a second line says the next high or low water, or the depth of the snow at the top. The tides of every
+  beach come in one answer (`/data/beach-tides.json`, the API's `/v1/beaches/tides`), the snow of the day in another
+  (`/data/ski.json`), each asked once a beach or a ski area is in view and again after 3 hours
+  (`src/lib/placeMarks.ts`). Their weather is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
   5 km (a beach) or to the Mountain page (a ski area), none otherwise. The beach flags and the ski triangles of the "Sea" and
   "Mountain & Snow" layers stay as they were. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.
 - **Near me** (`/near`). The place is chosen in the browser (its position, a click on the map, or the page's
@@ -66,9 +70,14 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   the countries around it (an area that holds it, a river section within 5 km, the areas within 2 km when a
   simplified coast leaves it outside, like the API's margins) and the hazards within the radius. Which country
   the place is in comes from simplified borders (`src/lib/data/borders.json`, every country of the API's
-  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli, loaded with the first place). Only the weather and the name of a position need the server: the page sends the position rounded to the API's
+  world borders, the land borders of France and French Guiana from the IGN; 216 kB in Brotli). A place loads those of its area
+  only, one of about twenty (`src/lib/borderAreas.ts`; 15 kB for metropolitan France and Corsica), which give the same answers as the
+  whole file; the area is chosen by the node of the place's cell, never by the place, and a page that does not send that node
+  (the followed places of the map) reads the whole file. Only the weather and the name of a position need the server: the page sends the position rounded to the API's
   weather grid (0.05°, about 5 km), and the server caches each grid point and bounds the requests that reach
-  the API (`docs/configuration.md`, "Weather by place"). What the browser knows about one place lives in
+  the API (`docs/configuration.md`, "Weather by place"). Whether the place is at a beach that
+  does not face the open sea, where the waves and the tide of the cell do not hold, is looked for in the browser too, in one list of the
+  beaches of France (`/data/sea-shores.json`, `src/lib/sea/shores.ts`). What the browser knows about one place lives in
   `src/lib/placeState.svelte.ts` (the warnings, hazards, weather, tide and surf spots it loads as the place changes) and each card
   is `src/lib/components/PlaceCard.svelte`, so that another page can show the same cards of a place without copying them. What
   the weather already summarises (the drought, the avalanche bulletin) is asked in full only where a card draws it
@@ -87,7 +96,9 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   On the home map a point is kept or opened by holding it, as on the Vigie card of Home Assistant (ADR 0081 of vigie-api): a
   double click, a right click or a finger kept still 550 ms (the map's zoom on a double click is then off) opens a sheet
   (`src/lib/components/HoldSheet.svelte`) that keeps it with a name, in this browser or in the account (`/me/places?/add`), or
-  opens it. The kept places are drawn as pins with their name and no figure: a pin asks nothing until it is opened.
+  opens it. The kept places come first among the pills of the "Weather" layer, with a star and the weather of
+  their 5 km cell, asked with that of the towns (`src/lib/keptPlaces.ts`); one kept at a town, a beach or a ski area stands for it.
+  Where there are no pills (the layer off, the map too far) they are pins with their name, which ask nothing until opened.
 - **Search by name** (`/data/places.json?q=`, and `&first=fr` from the pages in French: the places of France first). The server keeps the GeoNames places of at least 500 people
   (237,435, with the other names of the cities of 100,000 or more, so that "Genève" or "Londres" are found, and the
   French name of the cities of 50,000 or more and of the regions, shown in French)
@@ -115,7 +126,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`src/lib/radar.ts`, `radarLayer.svelte.ts`, `components/RadarCard.svelte`): the last 35 minutes (8 images, 5 minutes
   apart), Play, a slider, the legend. The list of images is `/data/radar.json` (kept 5 minutes, asked at most once every 5);
   the tiles are relayed by `/data/radar/<epoch>/<z>/<x>/<y>.png` (only images the API lists; kept a day by browsers, the
-  site's rate limit does not count `.png`), so a visitor's requests go to the site, never to the API's rate-limited front.
+  site's rate limit counts the map's images apart), so a visitor's requests go to the site, never to the API's rate-limited front.
   A provisional image of Europe's mosaic (Météo-France's radars alone, OPERA's about 2 minutes later; the API says
   `complete: false` and `stamp: "<epoch>-0"`) has its own address, `/data/radar/europe/<epoch>-0/...`; while the newest image
   is provisional the list is kept 30 seconds by the site and 15 by browsers (no `stale-while-revalidate`), and asked again by
@@ -175,7 +186,7 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 - **Service worker** (`src/service-worker/index.ts`; how each request is answered is in `src/lib/swRoutes.ts`, tested).
   It keeps the site's own files at its install, except those most visits never use, kept once a page asks for them: the
   Home Assistant card of the widgets, the WOFF fallbacks of the fonts, and what the pages only import on demand, such as
-  the detailed borders of a place (`precachePlan` in `src/lib/swCache.ts`, from the client build's manifest). It also keeps
+  the detailed borders around a place (`precachePlan` in `src/lib/swCache.ts`, from the client build's manifest). It also keeps
   the files of the base map whose address changes with their content
   (OpenFreeMap's tiles of a planet, glyphs, sprites and relief; under `/data/basemap/`, anything but a style) from one
   version of the site to the next, 400 at most. Pages come from the network first, the last copy being shown without a
@@ -184,18 +195,28 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   answered from its copy only as long as the answer's own `Cache-Control` allows a cache (`max-age`, then
   `stale-while-revalidate` while the next one is fetched), so never older than the browser's own cache could serve it,
   and a 502 or 504 of `/data/*` goes through as is (the site answers 502 itself while the API does not answer): the page
-  keeps what it shows. Pages and data are kept by the language they were made in (`Content-Language`, set by
+  keeps what it shows. A page asked for without a network nor a copy is answered with a page of the worker's own
+  (`src/lib/offlinePage.ts`, status 503, never kept, with no data on it): it says there is no network and leads to the views
+  that have a copy. A copy shown for want of a network is marked (`markCopy`, or a message for the data the router asks for),
+  so that the page says it is one even where the device believes it has a network. The television screens, the widgets and what is in a frame get the failure itself, on which the script or
+  the app that shows them counts to try again. Pages and data are kept by the language they were made in (`Content-Language`, set by
   `src/hooks.server.ts`) and looked for in the language of the visit (`?lang`, else the site's last answer): a copy in
   one language never stands in for the other. Nothing of an account, its sign-in, its invitations or a private link is
   kept, nor any answer marked `private` or `no-store`. A new version takes over at once and keeps the files of the version
   before, so that a page left open (the widget of the Windows app) neither keeps the old worker nor breaks.
+  Such a page keeps the code it was loaded with, though: once a new version is known (`/_app/version.json`), the page of a
+  link followed is loaded whole (but between the activities of the sea map, which stays as it is), and a page nobody is using renews itself, hidden for a quarter of an hour, just back
+  after that, or untouched on screen for half an hour (`src/lib/freshVersion.ts`, `+layout.svelte`). Never on the pages
+  of an account, nor with a dialog open, something written, a route drawn or a point held; the home map looks where it
+  looked. A new thing a reload would lose has `data-in-use` while it is there.
 - **Identifiers.** A hazard keeps the API's feature id. A warning's id is the identifier of the official
   message plus its area's first code: one CAP message often covers several areas, which the API returns as
   one warning each.
 - **No data is made up.** A value the API did not give is not shown (or shows "–"). The issuer's texts are
   shown unchanged, in the issuer's languages. The level and phenomenon the site shows come from the API's
   derived fields and are said to be derived.
-- **Privacy.** Fonts are bundled. No third-party script, no audience measurement, one cookie (the language).
+- **Privacy.** Fonts are bundled. No third-party script, no audience measurement, one cookie without an account (the
+  language; a screen being paired gets another, for 15 minutes).
   The only third-party hosts are those of the map, loaded by the visitor's browser: the base map (OpenFreeMap)
   and the IGN's layers of France: relief, aerial photo and BD TOPO details (its Géoplateforme, `data.geopf.fr`,
   `src/lib/ign.ts`), which can be turned off.
@@ -208,12 +229,14 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
 | `src/lib/transform.ts`                                     | API answers to the site's models (pure functions, tested).                                                                                                                                                        |
 | `src/lib/geo.ts`, `src/lib/data/countries.json`            | The boxes of every country the API has a border for (Natural Earth, public domain, by `scripts/build-countries.mjs`; run it again when the API's borders change).                                                 |
 | `src/lib/near.ts`, `src/lib/data/borders.json`             | Where a place stands: warnings that hold it, rivers and hazards around it, its country (borders simplified by `scripts/build-countries.mjs`; France's land borders: IGN, Licence Ouverte 2.0).                    |
+| `src/lib/borderAreas.ts`, `src/lib/data/border-areas/`     | The borders of each area of the world, cut from `borders.json` without changing an answer by `scripts/build-border-areas.mjs`; run it again after `build-countries.mjs`.                                          |
 | `src/lib/worldTints.ts`, `src/lib/data/world-borders.json` | The countries of the home map at world scale, in the colour of their highest warning (from `/v1/events`); borders simplified further by `scripts/build-world-borders.mjs`.                                        |
 | `src/lib/sentence.ts`, `src/lib/profiles.ts`               | Near me: the place in one sentence, and the order of the cards for each profile.                                                                                                                                  |
 | `src/lib/events.ts`                                        | The world in events (`/v1/events`, compact, read by the server every 5 min and served old while read again): titles, the sentence.                                                                                |
 | `src/lib/followed.ts`                                      | The places followed in the browser (localStorage, never sent); an account's come from `/account/places.json` (private).                                                                                           |
 | `src/lib/places.ts`, `src/lib/server/places.ts`            | The search by name, and the places kept in memory (`data/places.tsv.gz`, built by `scripts/build-places.mjs`).                                                                                                    |
 | `src/lib/sea/`, `src/routes/sea/`                          | The sea pages: the verdicts of every spot (`/sea`) and the catalogue of the coast (`/sea/places`, from `GET /v1/sea/places`; around me: `/data/sea-places.json`).                                                 |
+| `src/routes/sea/communes/`                                 | The beaches of a commune on a map and in a list (`/sea/communes/<id>`, from `GET /v1/sea/communes/{id}`): `src/lib/sea/communes.ts`.                                                                              |
 | `src/lib/server/db.ts`, `migrations/`                      | The accounts database and its schema, migrated at start.                                                                                                                                                          |
 | `scripts/patch-postgres.mjs`                               | Run by `npm ci`: corrects the PostgreSQL driver, which stopped the site when its connection was lost in the middle of a transaction. The build of the image checks that it is done.                               |
 | `src/lib/server/accounts.ts`, `passkeys.ts`                | Sessions, invitations, export and deletion; the passkey ceremonies.                                                                                                                                               |

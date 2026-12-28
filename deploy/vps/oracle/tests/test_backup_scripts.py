@@ -42,6 +42,7 @@ import urllib.parse
 ORACLE_DIR = Path(__file__).resolve().parent.parent
 TIRER_SCRIPT = ORACLE_DIR / "bin" / "tirer-sauvegarde-vigie"
 COPIER_SCRIPT = ORACLE_DIR / "bin" / "copier-comptes-drive"
+DUMP_SCRIPT = ORACLE_DIR.parent / "backup.sh"
 
 # Wednesday 16 December 2026, 06:45 UTC: neither a Sunday nor the first of a month.
 WEDNESDAY = calendar.timegm((2026, 12, 16, 6, 45, 0))
@@ -820,6 +821,28 @@ class BackupScriptsTests(unittest.TestCase):
         self.assertNotEqual(res_gpg.returncode, 0)
         self.assertEqual(self.gatus.calls[-1]["query"]["success"], "false")
         self.assertEqual(self.gatus.calls[-1]["query"]["error"], "echec-gpg-chiffrement")
+
+    # ---- backup.sh (the dump itself) ----
+
+    def test_dump_goes_on_the_fifth_day_even_a_few_minutes_short(self) -> None:
+        write_stub(self.stub_dir, "podman", "printf 'PGDMP'\n")
+        dumps = self.root / "vigie" / "backups"
+        dumps.mkdir(parents=True)
+        now = time.time()
+        day, quarter = 86400, 900  # the timer starts up to 15 minutes late, at random (RandomizedDelaySec)
+        ages = {
+            "vigie-day4-late.dump": 4 * day + quarter,
+            "vigie-day5-early.dump": 5 * day - quarter,
+            "vigie-day5-late.dump": 5 * day + quarter,
+        }
+        for name, age in ages.items():
+            (dumps / name).write_bytes(b"PGDMP")
+            os.utime(dumps / name, (now - age, now - age))
+        res = self._run_script(DUMP_SCRIPT, {"HOME": to_bash_path(self.root)})
+        self.assertEqual(res.returncode, 0, res.stderr)
+        left = {p.name for p in dumps.iterdir()}
+        self.assertEqual(left & set(ages), {"vigie-day4-late.dump"})
+        self.assertEqual(len(left), 2, "the four-day dump and the one just made")
 
 
 if __name__ == "__main__":

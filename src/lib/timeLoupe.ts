@@ -211,6 +211,61 @@ export function turningPoints(values: number[], threshold = CURVE_TURN_C): { i: 
 	return out;
 }
 
+type Day = PointWeather['daily'][number];
+/**
+ * The low and the high of a day written on its own: those of its night and its daylight (`nightLow`, `dayHigh`), which the curve
+ * writes too, so that the two never disagree; those of its 24 hours once the night (the day) has begun, or when they are not given.
+ */
+export const lowOf = (d: Day): number | null => (d.nightLow?.whole ? d.nightLow.c : d.tminC);
+export const highOf = (d: Day): number | null => (d.dayHigh?.whole ? d.dayHigh.c : d.tmaxC);
+
+/**
+ * The top of the label of a low `v` written under its point, at `top` and `h` px tall: across the dashed line of 0 °C (at `y`,
+ * drawn where `vals`, the temperatures of the curves, go through it), it goes down just under it, so that the line stays whole
+ * (the owner, 2026-12-27; the card's `lowTop`). A low of the frost has its point under the line already.
+ */
+export const lowTop = (vals: number[], y: number, v: number, top: number, h: number): number =>
+	v >= 0 && vals.some((t) => t < 0) && vals.some((t) => t > 0) && top <= y + 1 && y - 1 <= top + h
+		? y + 2
+		: top;
+
+/**
+ * The figures of the curve of the days: one low a night and one high a day, at their hour, as the API tells them (the owner,
+ * 2026-12-27: a night cold at 23:00 and colder at 3:00 was written twice). `starts`: the midnights of the days. Only the hours after
+ * `after`: neither the temperature of now nor the joint with the hours. A day that starts from `after` on left without one (an
+ * unknown hour), or whose low comes before the curve, takes that of its own hours: the lowest before noon, the highest from 8:00
+ * to 20:00. Both at the same hour (a day that only gets colder): the high alone. An answer that tells none of them (an API from
+ * before its ADR 0142) keeps the peaks and dips. As the Home Assistant card's `dayCurve`.
+ */
+export function curveFigures(
+	pts: { t: number; v: number }[],
+	days: Day[],
+	starts: number[],
+	after: number
+): { i: number; top: boolean }[] {
+	if (!days.some((d) => d.nightLow || d.dayHigh)) return turningPoints(pts.map((p) => p.v));
+	const out: { i: number; top: boolean }[] = [];
+	const own = (from: number, to: number, top: boolean) => {
+		let m = -1;
+		pts.forEach((p, i) => {
+			if (p.t <= after || p.t < from || p.t > to) return;
+			if (m < 0 || (top ? p.v > pts[m].v : p.v < pts[m].v)) m = i;
+		});
+		return m;
+	};
+	days.forEach((d, j) => {
+		for (const [x, top, from, to] of [
+			[d.dayHigh, true, 8, 20],
+			[d.nightLow, false, 0, 11]
+		] as const) {
+			let i = x ? pts.findIndex((p) => p.t === x.t && p.t > after) : -1;
+			if (i < 0 && starts[j] >= after) i = own(starts[j] + from * 3600, starts[j] + to * 3600, top);
+			if (i >= 0 && !out.some((f) => f.i === i)) out.push({ i, top });
+		}
+	});
+	return out.sort((a, b) => a.i - b.i);
+}
+
 const rad = (d: number) => (d * Math.PI) / 180;
 /** The height of the sun at a place and a time, in degrees (the almanac's short formulas: about 0.1°). */
 export function sunElevation(lat: number, lon: number, ts: number): number {

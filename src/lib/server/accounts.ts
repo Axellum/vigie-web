@@ -313,13 +313,17 @@ export async function exportUser(sql: Sql, userId: string): Promise<Record<strin
 }
 
 /** Deletes a person and everything attached to them (passkeys, sessions, invitations, challenges, the Google account
- *  linked, the codes sent to their address, subscriptions and their history). A payment a provider reported stays without
- *  the person (migration 015). */
+ *  linked, the codes sent to their address or asked by them, subscriptions and their history). Of a code there stays, for a
+ *  day, that one was sent, without its address: the mails of the day are still counted (emailCodes.ts). A payment a
+ *  provider reported stays without the person (migration 015). */
 export async function deleteUser(sql: Sql, userId: string): Promise<void> {
 	await sql.begin(async (tx) => {
-		await tx.unsafe('delete from email_codes where email = (select email from users where id = $1)', [
-			userId
-		]);
+		await tx.unsafe(
+			`update email_codes set email = 'deleted', code_hash = '', user_id = null, attempts = 0,
+				expires_at = created_at, used_at = created_at
+			 where user_id = $1 or email = (select email from users where id = $1)`,
+			[userId]
+		);
 		await tx.unsafe('delete from users where id = $1', [userId]);
 	});
 }

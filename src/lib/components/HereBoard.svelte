@@ -4,13 +4,21 @@
 	// the sky), then the next days. It reads the place's state (`placeState.svelte.ts`) as the cards of "near me" do; a value the
 	// API did not give is left out, a tile without data is not drawn. The official warnings and the hazards keep their own
 	// cards (`HerePanel`): their words are the issuer's.
+	import { untrack } from 'svelte';
 	import { sourceName } from '#lib/sourceNames.js';
-	import NearSky from '#lib/components/NearSky.svelte';
+	import FogLine from '#lib/components/FogLine.svelte';
+	import SkyCard from '#lib/components/SkyCard.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
+	import { auroraReads } from '#lib/auroraRead.js';
 	import { AQI_BANDS, AQI_GAUGE_MAX, aqiColour, gaugePoint } from '#lib/airGauge.js';
 	import { translator, type Key } from '#lib/i18n.js';
+	import { CARDINALS } from '#lib/langRules.js';
+	import { placeHash } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PlaceState } from '#lib/placeState.svelte.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
+	import { auroraTonight, type Aurora } from '#lib/sky.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
 	import { compass, skyLabel } from '#lib/weather.js';
 	import { aqiBand, mergePressureSeries, pressureTrend } from '#lib/weatherCharts.js';
 	import {
@@ -25,6 +33,7 @@
 		rainHeadOf,
 		ratedPeak,
 		stepHeight,
+		windowSpan,
 		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
@@ -52,6 +61,30 @@
 	const hour0 = $derived(w?.hourly?.find((h) => h.t <= now && now < h.t + 3600) ?? null);
 	const kind = $derived(atNight(wmoKind(c?.code ?? hour0?.weatherCode), hour0?.isDay !== false));
 	const today = $derived(todayOf(w, now));
+	const todayLow = $derived(today ? lowOf(today) : null);
+	const todayHigh = $derived(today ? highOf(today) : null);
+
+	// --- the aurora of the cell, whose tile is drawn only when one may be seen tonight
+	let read = $state.raw<Aurora | null>(null);
+	const aurora = $derived(c && auroraTonight(read, s.now) ? read : null);
+	let auroraKey: string | null = null;
+	$effect(() => {
+		const at = s.order.includes('sky') ? s.cell : null;
+		const key = at && `${at.lat},${at.lon}`;
+		untrack(() => {
+			if (auroraKey === key) return;
+			auroraKey = key;
+			read = null;
+			if (!at) return;
+			void auroraReads.read(at).then((got) => {
+				if (auroraKey === key && got.status === 'ok') read = got.value;
+			});
+		});
+	});
+	// Credited where it is shown, and as long as it is.
+	$effect(() => {
+		s.skyCredit = aurora?.attribution ?? null;
+	});
 
 	// --- the rain of the hour
 	const bars = $derived(rainBars(w, now));
@@ -60,11 +93,19 @@
 	const RAIN_W = 340,
 		RAIN_H = 42;
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, now);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	const headOf = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(headOf && tr(headOf.key, { minutes: headOf.minutes ?? 0 }));
+	// When that rain is likely to start, in words and as a band behind the bars.
+	const rainWhen = $derived.by(() => {
+		const r = headOf?.window;
+		if (!r) return null;
+		const to = f.hour(r.to, w?.utcOffsetS);
+		return r.fromNow
+			? tr('towns.rainFromNow', { to })
+			: tr('towns.rainBetween', { from: f.hour(r.from, w?.utcOffsetS), to });
 	});
 	const peak = $derived(ratedPeak(bars));
+	const span = $derived(windowSpan(bars, headOf?.window, RAIN_W));
 
 	// --- the wind on a compass: the arrow goes where the wind blows
 	const windTo = $derived(c?.windDeg == null ? null : (c.windDeg + 180) % 360);
@@ -84,7 +125,7 @@
 	const needle = $derived(eaqi == null ? null : gaugePoint(eaqi, GC, GC, GR - 11));
 
 	// --- the tide: the next 24 hours of its curve, now at the left
-	const tide = $derived(s.order.includes('tide') ? s.tide.value : null);
+	const tide = $derived(s.order.includes('tide') ? s.tideShown : null);
 	const SPARK_W = 150,
 		SPARK_H = 38;
 	function spark(points: [number, number][]): { d: string; area: string; first: [number, number] } | null {
@@ -146,13 +187,14 @@
 							)}{/if}</span
 					>
 				{/if}
+				<YesterdayLine {lang} weather={w} {f} hash={s.place ? placeHash(s.place, s.radiusKm, null) : ''} />
 				<!-- The line of today with something of it known only: never its word alone. -->
-				{#if today && (today.tminC != null || today.tmaxC != null || wetDay(today.rainMm))}
+				{#if today && (todayLow != null || todayHigh != null || wetDay(today.rainMm))}
 					<span
-						>{today.tminC != null && today.tmaxC != null
-							? tr('board.today', { lo: f.deg(today.tminC), hi: f.deg(today.tmaxC) })
-							: today.tminC != null || today.tmaxC != null
-								? tr('board.todayOne', { t: f.deg(today.tmaxC ?? today.tminC) })
+						>{todayLow != null && todayHigh != null
+							? tr('board.today', { lo: f.deg(todayLow), hi: f.deg(todayHigh) })
+							: todayLow != null || todayHigh != null
+								? tr('board.todayOne', { t: f.deg(todayHigh ?? todayLow) })
 								: tr('board.todayWord')}{#if wetDay(today.rainMm)}
 							{' · '}<span style:color={dayRainColour(tone, today)}>{f.unit(today.rainMm, 'mm')}</span
 							>{/if}</span
@@ -160,6 +202,7 @@
 				{/if}
 			</div>
 		</div>
+		<FogLine {lang} weather={w} place={s.place} />
 
 		{#if w.provider || w.stale}
 			<p class="s origin">
@@ -178,8 +221,13 @@
 								>{after}</span
 							>{/if}
 					</p>{/if}
+				{#if rainWhen}<p class="s">{rainWhen}</p>{/if}
 				<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" class="rain" aria-hidden="true">
 					<rect width={RAIN_W} height={RAIN_H} rx="5" class="well" />
+					{#if span}
+						<rect class="when" x={span.x} width={span.width} height={RAIN_H} rx="4" />
+						<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+					{/if}
 					{#each bars as b, i (b.at)}
 						{@const bw = RAIN_W / bars.length}
 						{@const h = stepHeight(b, RAIN_H - 4)}
@@ -232,11 +280,9 @@
 					<div class="row">
 						<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
 							<circle cx="32" cy="32" r="27" class="ring" />
-							{#each ['N', 'E', 'S', 'O'] as l, i (l)}
+							{#each CARDINALS[lang] as l, i (i)}
 								{@const a = (i * Math.PI) / 2}
-								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal"
-									>{lang === 'en' && l === 'O' ? 'W' : l}</text
-								>
+								<text x={32 + Math.sin(a) * 20} y={32 - Math.cos(a) * 20 + 3.5} class="cardinal">{l}</text>
 							{/each}
 							{#if windTo != null}
 								<g transform="rotate({windTo} 32 32)">
@@ -316,6 +362,24 @@
 					{/if}
 					{#if sea.seaTempC != null}<p class="s">{tr('board.water', { t: f.temp(sea.seaTempC, 0) })}</p>{/if}
 				</section>
+			{:else if s.seaHeldBack}
+				<section class="tile">
+					<h4>{tr('card.sea')}</h4>
+					<p class="s">
+						{tr(
+							s.seaHeldBack === 'failed'
+								? 'card.shoreFailed'
+								: s.tideHolds
+									? 'card.wavesUnknown'
+									: 'card.seaCalm'
+						)}
+					</p>
+					{#if s.seaHeldBack === 'failed'}
+						<button type="button" class="btn quiet" onclick={() => void s.askShores()}
+							>{tr('near.seaRetry')}</button
+						>
+					{/if}
+				</section>
 			{/if}
 
 			{#if c.pressureHpa != null}
@@ -336,7 +400,7 @@
 				</section>
 			{/if}
 
-			{#if s.order.includes('sky')}
+			{#if aurora}
 				<section class="tile wide">
 					<h4>{tr('card.sky')}</h4>
 					{#if w.space?.kp != null}
@@ -346,7 +410,7 @@
 						</div>
 					{/if}
 					<div class="s sky">
-						<NearSky {lang} cell={s.cell} bare onattribution={(a) => (s.skyCredit = a)} />
+						<SkyCard {lang} {aurora} bare />
 					</div>
 				</section>
 			{/if}
@@ -491,6 +555,14 @@
 	}
 	.well {
 		fill: var(--bg);
+	}
+	/* When the rain announced is likely to start: a band behind the bars, in the ink of the page, never a colour of rain. */
+	.when {
+		fill: var(--muted);
+		opacity: 0.16;
+	}
+	.when-top {
+		fill: var(--muted);
 	}
 	.lbl {
 		font-size: 10.5px;

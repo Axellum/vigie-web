@@ -96,12 +96,14 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         if (opened == null) {
           val ask = NearbyReader.placeSea(base, place.lat, place.lon)
           LaunchedEffect(ask.first, again) { nearby.ask(ask, age(15 * MIN), VigieParser::point) }
-          val around = point(ask.first)
-          val note = around?.let { NearbyBoard.readNote(place.nearName, it.serverUtc, it.utcOffsetS) } ?: ""
+          val calm = NearbyBoard.calmBeach(items, place.lat, place.lon)
+          val around = point(ask.first)?.let { NearbyBoard.withSea(it, calm == null) }
+          val note = around?.let { NearbyBoard.readNote(place.nearName, it.serverUtc, it.utcOffsetS, calm == null) } ?: ""
           AroundBoardView(
             readNote = note,
             around = around,
             aroundStatus = status(ask.first),
+            calmNote = if (calm != null) NearbyBoard.calmNote(items) else null,
             beaches = items,
             lat = place.lat,
             lon = place.lon,
@@ -117,23 +119,23 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           val ask = NearbyReader.beach(base, b)
           val tideAsk = NearbyReader.tide(base, b)
           val bathAsk = NearbyReader.bathing(base, b)
-          val france = b.lat in 41.0..51.5 && b.lon in -5.5..9.8
+          val hasTide = b.tellsSea && b.lat in 41.0..51.5 && b.lon in -5.5..9.8
           val bathing = NearbyParser.hasBathingSites(b.lat, b.lon)
           LaunchedEffect(ask.first, again) {
             nearby.ask(ask, age(10 * MIN), VigieParser::point)
-            // The tide: Vigie has it in mainland France only (the sketch's rule). The bathing water: mainland France and the
+            // The tide: Vigie has it in mainland France only (the sketch's rule), on the open sea. The bathing water: mainland France and the
             // five overseas departments, where the API lists the monitored bathing sites.
-            if (france) nearby.ask(tideAsk, age(30 * MIN), NearbyParser::tide)
+            if (hasTide) nearby.ask(tideAsk, age(30 * MIN), NearbyParser::tide)
             if (bathing) nearby.ask(bathAsk, 24 * 60 * MIN) { NearbyParser.bathingQuality(it, b.lat, b.lon) }
           }
           BeachBoardView(
             beach = b,
-            where = NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(place.lat, place.lon, b.lat, b.lon), b.sea),
+            where = NearbyBoard.beachWhere(b.distanceKm, NearbyBoard.at(place.lat, place.lon, b.lat, b.lon), b.sea, b.openSea == true),
             kept = b.id in kept,
             onStar = { nearby.toggle(b.id) },
-            point = point(ask.first),
+            point = point(ask.first)?.let { NearbyBoard.withSea(it, b.tellsSea) },
             status = status(ask.first),
-            tide = if (france) reads[tideAsk.first].of<BeachTide>() else null,
+            tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
           )

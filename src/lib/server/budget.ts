@@ -28,6 +28,11 @@ export class SlidingBudget {
 		return true;
 	}
 
+	/** Takes back the last request counted: it came to nothing. */
+	undo(): void {
+		this.times.pop();
+	}
+
 	used(): number {
 		this.prune(this.now());
 		return this.times.length;
@@ -127,5 +132,21 @@ export class BoundedBudgetMap {
 
 	take(key: string): boolean {
 		return this.get(key).take();
+	}
+
+	/** What this key has used in the window, without counting anything. */
+	used(key: string): number {
+		return this.entries.get(key)?.budget.used() ?? 0;
+	}
+
+	/** Takes back the last request counted for this key. */
+	undo(key: string): void {
+		this.entries.get(key)?.budget.undo();
+	}
+
+	/** Gives this key its whole budget back. */
+	forget(key: string): void {
+		const node = this.entries.get(key);
+		if (node) this.remove(node);
 	}
 }

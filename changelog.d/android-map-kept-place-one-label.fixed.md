@@ -1,0 +1,1 @@
+- Android app, map: a followed place that is a ski area, a beach or a town of the map has one pill, with its name, a star and the snow or the tide of that place. Its label was drawn over the pill of the place, so that the name stood there twice and the weather was hidden. Its sheet has the snow or the tide too, under any name.

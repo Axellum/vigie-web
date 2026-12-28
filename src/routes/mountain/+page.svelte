@@ -7,8 +7,9 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import OrderedList from '#lib/components/OrderedList.svelte';
 	import { FOLLOWED_EVENT } from '#lib/followed.js';
-	import { number } from '#lib/format.js';
+	import { firstOfMonth, number } from '#lib/format.js';
 	import { translator } from '#lib/i18n.js';
+	import { LOCALE } from '#lib/langRules.js';
 	import { flatAreas, mostSnowFirst } from '#lib/mountain.js';
 	import { nearestFirst, ofPlace, orderInForce } from '#lib/nearestFirst.js';
 	import { PlaceList } from '#lib/placeList.svelte.js';
@@ -62,12 +63,15 @@
 
 	const modelDate = $derived(
 		data.modelDate
-			? new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-					day: 'numeric',
-					month: 'long',
-					year: 'numeric',
-					timeZone: 'UTC'
-				}).format(new Date(`${data.modelDate}T12:00:00Z`))
+			? firstOfMonth(
+					lang,
+					new Intl.DateTimeFormat(LOCALE[lang], {
+						day: 'numeric',
+						month: 'long',
+						year: 'numeric',
+						timeZone: 'UTC'
+					}).format(new Date(`${data.modelDate}T12:00:00Z`))
+				)
 			: null
 	);
 	// The snow from the foot to the top; one known depth alone, named; nothing when neither is known.
@@ -101,7 +105,9 @@
 			groups={order === 'az' ? massifs : undefined}
 		>
 			{#snippet note()}
-				{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
+				{#if modelDate}<p class="muted small">
+						{tr(data.modelStopped ? 'mountain.modelListStopped' : 'mountain.modelList', { date: modelDate })}
+					</p>{/if}
 			{/snippet}
 			{#snippet row(a)}
 				<div class="row">
@@ -112,7 +118,9 @@
 				</div>
 			{/snippet}
 		</OrderedList>
-		{#if modelDate}<p class="muted small">{tr('mountain.modelList', { date: modelDate })}</p>{/if}
+		{#if modelDate}<p class="muted small">
+				{tr(data.modelStopped ? 'mountain.modelListStopped' : 'mountain.modelList', { date: modelDate })}
+			</p>{/if}
 	{/if}
 	<Credits {lang} credits={[data.attribution]} />
 </div>

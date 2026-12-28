@@ -1,6 +1,12 @@
 // The only place that talks to the Vigie API. Every call goes through the cache: the number of requests
 // to the API depends on the number of distinct keys and on the TTLs, not on the number of visitors.
 import {
+	snowLevelsFromApi,
+	snowMeasuresFromApi,
+	type SnowLevel,
+	type SnowMeasures
+} from '#lib/snowMeasures.js';
+import {
 	VIGIE_API_URL,
 	VIGIE_AURORA_LOOKUPS_PER_DAY,
 	VIGIE_ME_POINT_LOOKUPS_PER_DAY,
@@ -25,6 +31,7 @@ import {
 	type TownsAnswer,
 	type TownWeather
 } from '#lib/townWeather.js';
+import { beachTidesFromApi, type BeachTidesAnswer } from '#lib/placeMarks.js';
 import { TOWNS_NOW_MAX_AGE_S, townsNowFresh, townsNowFromApi, type TownsNowAnswer } from '#lib/townsNow.js';
 import {
 	skiAreaSizes,
@@ -45,7 +52,8 @@ import { auroraFromApi, ovalFromApi, type Aurora } from '#lib/sky.js';
 import { droughtFromApi, type DroughtResponse } from '#lib/drought.js';
 import { avalanchesFromApi, type AvalanchesResponse } from '#lib/avalanches.js';
 import { catnatFromApi, type CatNatResponse } from '#lib/catnat.js';
-import { climateFromApi, type ClimateResponse } from '#lib/climate.js';
+import { climateRecentFromApi, RAIN_DAYS, RAIN_MAX_KM, type ClimateRecent } from '#lib/analysis.js';
+import { climateElevation, climateFromApi, type ClimateResponse } from '#lib/climate.js';
 import {
 	radarFromApi,
 	radarNowcastFromApi,
@@ -73,6 +81,7 @@ import { quantizeElevation } from '#lib/route.js';
 import { observedRainFromApi, offObservedRain, type ObservedRain } from '#lib/observedRain.js';
 import { cloudFieldFromApi, offCloudField, type CloudField, type CloudLevelId } from '#lib/cloudField.js';
 import { pollensFromApi, type PollensResponse } from '#lib/pollens.js';
+import { lightningFromApi } from '#lib/lightning.js';
 import { BULLETIN_AT, sargassumFromApi, type SargassumResponse } from '#lib/sargassum.js';
 import { spotStationFromApi, type SpotStationReading } from '#lib/stations.js';
 import { activitiesFromApi, buoysFromApi, type ActivitiesForecast, type SurfBuoys } from '#lib/activities.js';
@@ -85,12 +94,26 @@ import { tideFieldFromApi, type TideFieldMeta } from '#lib/tideField.js';
 import { COEFFICIENT_PORT, TIDE_PORTS, weatherGapFromApi, type TidePortsData } from '#lib/tidePorts.js';
 import { pageStaleMs } from '#lib/staleCopy.js';
 import {
-	collectNamedIds,
+	communeAnswerFromApi,
+	communeCode,
+	communeListFromApi,
+	MIN_BEACHES,
+	siteSeaFromApi,
+	type Commune,
+	type CommuneAnswer,
+	type SiteSea
+} from '#lib/sea/communes.js';
+import { shoresFromApi, type SeaShores } from '#lib/sea/shores.js';
+import {
+	collectBathing,
 	isPlaceId,
+	MAX_PAGE,
 	placeAnswerFromApi,
 	placeListFromApi,
 	placesQueryString,
+	searchPlaceIds,
 	type PlacesQuery,
+	type SeaPlace,
 	type SeaPlaceAnswer,
 	type SeaPlaceList
 } from '#lib/sea/places.js';
@@ -155,6 +178,7 @@ import type {
 	UncoveredCountry
 } from '#lib/types.js';
 import { BoundedBudgetMap, SlidingBudget } from './budget';
+import { VisitorBudget } from './visitorBudget';
 import { TtlCache, type Cached, type ReadOptions } from './cache';
 import { mapLimit } from './mapLimit';
 import {
@@ -218,18 +242,22 @@ export const TTL_S = {
 	pollens: 3600,
 	// Madininair publishes its sargassum bulletin once a day at noon in Martinique; the API keeps it 30 minutes.
 	sargassum: 1800,
+	// The API makes its answer again every 30 s at most; a visitor sees the ages counted from it.
+	lightning: 30,
 	// The CatNat decrees are a file bundled in the API (one vintage a year): the same answer all day.
 	catnat: 86_400,
 	// The climate sheets are bundled in the API (rebuilt about once a month): the same answer all day.
 	climate: 86_400,
+	// The days a station measured: a new one once a day, at midday; the API keeps them an hour.
+	climateRecent: 3600,
 	// The avalanche services publish once or twice a day (SLF at 08:00 and 17:00 local time).
 	avalanches: 1800,
 	// The places of the coast are a file bundled in the API (built once, ADR 0021 of the API): no provider is asked, and the
-	// answer is the same all day. The ids of the named places (the sitemap) are read through a few pages: kept longer.
+	// answer is the same all day. The pages offered to search engines (one per commune) are picked from a few pages: kept longer.
 	seaPlaces: 3600,
 	// The offshore buoys of Météo-France send a record an hour; the API reads them every 30 minutes.
 	seaBuoys: 600,
-	seaPlaceIds: 21_600,
+	seaSearchPlaces: 21_600,
 	// The radar sends an image every 5 minutes; the list is not asked again before. A tile of an image never changes.
 	radar: 300,
 	// A list whose newest image is provisional (Europe's mosaic before OPERA's radars, about 2 minutes): asked again sooner.
@@ -246,6 +274,9 @@ export const TTL_S = {
 	// The beaches and ski areas of the same list (`/data/town-places.json`): the list changes only when the API's is rebuilt, so an
 	// hour; an answer that cannot be used (an API older than its `kind` column) is asked again after five minutes.
 	townPlaces: 3600,
+	// The API works the tides of the beaches out once every six hours; one it cannot give yet is asked again after five minutes.
+	beachTides: 900,
+	beachTidesUnusable: 300,
 	townPlacesUnusable: 300,
 	radarNowcast: 60,
 	radarTile: 86_400,
@@ -291,7 +322,7 @@ const pointCache = new TtlCache(Date.now, 15_000, 2000, 'point');
 // The kept places' nodes of about 1 km, apart: many more nodes than cells, they never push the shared 5 km cells out.
 const pointFineCache = new TtlCache(Date.now, 15_000, 1000, 'pointfine');
 // The whole answers of `/v1/point` that the Home Assistant card draws (`getPointAnswer`): much larger than the site's reading,
-// and asked only by the home face of the widget page, so fewer are kept.
+// and asked only where the card is drawn (the widget page, the card of a town, the home page in one of its styles), so fewer are kept.
 const pointAnswerCache = new TtlCache(Date.now, 15_000, 200, 'point_answer');
 const fireCache = new TtlCache(Date.now, 15_000, 400, 'fire');
 const tideCache = new TtlCache(Date.now, 15_000, 2000, 'tide');
@@ -361,6 +392,11 @@ const PAGE_WAIT: ReadOptions = {
  * wait for a new reading as before, and so does the snapshot of the towns, whose rows are checked against the clock.
  */
 const PAGE: ReadOptions = { staleWhileRefresh: true, ...PAGE_WAIT };
+/**
+ * A share of the day used up is about who asks (an account, a network address, the alerts), never about the key. It is said at
+ * once: callers who ask together wait for the refusals of the others, rather than ask the API one by one.
+ */
+const OWN_SHARE = { keepError: (error: unknown) => !(error instanceof BudgetError), refusedWaits: 10 };
 /** The world in events may take a minute to read after a quiet spell (`EVENTS_TIMEOUT_MS`): its copy at once, no shorter wait. */
 const EVENTS_READ: ReadOptions = { staleWhileRefresh: true, maxStaleMs: pageStaleMs };
 
@@ -382,7 +418,9 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/towns/weather') return 'towns_weather';
 	if (pathname === '/v1/rain/soon') return 'rain_soon';
 	if (pathname === '/v1/gusts-hail/soon') return 'gusts_hail_soon';
+	if (pathname === '/v1/beaches') return 'beaches';
 	if (pathname === '/v1/beaches/map') return 'beaches_map';
+	if (pathname === '/v1/beaches/tides') return 'beaches_tides';
 	if (pathname === '/v1/hiking/shelters/map') return 'hiking_shelters_map';
 	if (pathname === '/v1/ski/snowfall') return 'ski_snowfall';
 	if (pathname === '/v1/ski/snow-summary') return 'ski_snow_summary';
@@ -422,8 +460,10 @@ function vigieOperation(path: string): string {
 	if (pathname === '/v1/drought') return 'drought';
 	if (pathname === '/v1/pollens') return 'pollens';
 	if (pathname === '/v1/sargassum/gases') return 'sargassum';
+	if (pathname === '/v1/lightning/recent') return 'lightning';
 	if (pathname === '/v1/history/catnat') return 'catnat';
 	if (pathname === '/v1/climate/normals') return 'climate';
+	if (pathname === '/v1/climate/recent') return 'climate_recent';
 	if (pathname === '/v1/avalanches') return 'avalanches';
 	return 'other';
 }
@@ -648,14 +688,17 @@ export function getTsunamiWarnings(): Promise<Cached<ParsedWarnings>> {
 	);
 }
 
-/** The site's daily share of the weather requests (`VIGIE_POINT_LOOKUPS_PER_DAY`, 0 turns the weather off). */
-let pointBudget: SlidingBudget | null = null;
+/**
+ * The site's daily share of the weather requests (`VIGIE_POINT_LOOKUPS_PER_DAY`, 0 turns the weather off). As in every share of
+ * the visitors without an account, its last quarter is for the network addresses that took little of it (`VisitorBudget`).
+ */
+let pointBudget: VisitorBudget | null = null;
 let pointBudgetLimit = 200;
-function budget(): SlidingBudget {
+function budget(): VisitorBudget {
 	if (!pointBudget) {
 		const value = Number(VIGIE_POINT_LOOKUPS_PER_DAY || 200);
 		pointBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 200;
-		pointBudget = new SlidingBudget(pointBudgetLimit);
+		pointBudget = new VisitorBudget(pointBudgetLimit);
 	}
 	return pointBudget;
 }
@@ -665,11 +708,11 @@ function budget(): SlidingBudget {
  * a kept place is read again every 5 minutes while its page is open, and must never stop the weather of the other places. Beyond
  * it a kept place is read at its 5 km cell (`getPointFine`).
  */
-let fineBudget: SlidingBudget | null = null;
-function fineShare(): SlidingBudget {
+let fineBudget: VisitorBudget | null = null;
+function fineShare(): VisitorBudget {
 	if (!fineBudget) {
 		budget();
-		fineBudget = new SlidingBudget(pointBudgetLimit);
+		fineBudget = new VisitorBudget(pointBudgetLimit);
 	}
 	return fineBudget;
 }
@@ -703,8 +746,26 @@ function takeAccountPointBudget(accountId: string): boolean {
 	return true;
 }
 
-/** The weather requests of the last 24 hours are used up: the page says so instead of asking. */
+/** The weather requests of the last 24 hours are used up, for everybody or for who asks: the page says so instead of asking. */
 export class BudgetError extends Error {}
+
+/** Counts one request to the API against a share of the visitors, for the network address `asker`; none left: `BudgetError`. */
+function takeVisitorShare(
+	share: VisitorBudget,
+	name: BudgetName | null,
+	operation: string,
+	asker?: string
+): void {
+	const got = share.take(asker);
+	if (got === 'taken') return;
+	if (got === 'spent' && name) recordBudgetExhausted(name);
+	recordUpstreamRequest('vigie_api', operation, 'budget');
+	throw new BudgetError(
+		got === 'spent'
+			? 'The weather requests of the day are used up'
+			: 'The weather requests left of the day are for the network addresses that made few'
+	);
+}
 
 function quantizePointElevation(elevation: number | undefined): number | null {
 	if (elevation === undefined || elevation === null || !Number.isFinite(elevation)) return null;
@@ -716,14 +777,16 @@ function quantizePointElevation(elevation: number | undefined): number | null {
  * Weather at the grid point nearest to a position. A request that is not in the cache counts against the
  * site's daily share (or the signed-in accounts' share when `accountId` is provided), whether or not the API
  * had the answer in its own cache: the count stays on the safe side. Reuses fresh marine/TV cache entries of
- * the same grid cell without spending another request when no custom elevation is asked.
+ * the same grid cell without spending another request when no custom elevation is asked. `asker`: the network address of the
+ * visitor, for the site's share.
  */
 export function getPoint(
 	lat: number,
 	lon: number,
 	marine: boolean,
 	accountId?: string,
-	elevation?: number
+	elevation?: number,
+	asker?: string
 ): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
 	const ele = quantizePointElevation(elevation);
@@ -738,28 +801,27 @@ export function getPoint(
 		// time): wait for it, it holds this reading, instead of asking the API a second time.
 		const answering = marine ? null : pointAnswerCache.pending(`answer:${cell.lat},${cell.lon}`);
 		if (answering) {
-			const again = () => getPoint(lat, lon, marine, accountId, elevation);
+			const again = () => getPoint(lat, lon, marine, accountId, elevation, asker);
 			return answering.then(again, again);
 		}
 	}
 	const key = `point:${cell.lat},${cell.lon}:${marine ? 'marine' : 'land'}:${ele ?? 'ground'}`;
-	return pointCache.get(
+	return pointCache.getForCaller(
 		key,
 		TTL_S.point * 1000,
 		async () => {
-			takePointBudget(accountId, 'point');
+			takePointBudget(accountId, 'point', asker);
 			return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine, ele)}`, 30_000));
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
 }
 
 /** A request of the weather of a point counts against the day's share; none left: `BudgetError`. */
-function takePointBudget(accountId: string | undefined, operation = 'point'): void {
-	const allowed = accountId ? takeAccountPointBudget(accountId) : budget().take();
-	if (!allowed) {
-		const b: BudgetName = accountId ? 'me_point' : 'point';
-		recordBudgetExhausted(b);
+function takePointBudget(accountId: string | undefined, operation = 'point', asker?: string): void {
+	if (!accountId) return takeVisitorShare(budget(), 'point', operation, asker);
+	if (!takeAccountPointBudget(accountId)) {
+		recordBudgetExhausted('me_point');
 		recordUpstreamRequest('vigie_api', operation, 'budget');
 		throw new BudgetError('The weather requests of the day are used up');
 	}
@@ -838,6 +900,35 @@ interface FineRead {
 	forecast: boolean;
 }
 
+/** Asks the API for a kept place's node, against its share: the answer, and whether its forecast is the node's too. */
+async function readFineNode(
+	node: { lat: number; lon: number },
+	marine: boolean,
+	accountId?: string,
+	asker?: string
+): Promise<{ body: unknown; forecast: boolean }> {
+	if (accountId) takePointBudget(accountId, 'point_fine');
+	else takeVisitorShare(fineShare(), null, 'point_fine', asker);
+	const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
+	const nodeKey = `${node.lat},${node.lon}`;
+	const refusedAt = fineForecastRefused.get(nodeKey);
+	if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
+		fineForecastRefused.delete(nodeKey);
+	if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
+		try {
+			const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
+			return { body, forecast: fineForecastServed(body) };
+		} catch (e) {
+			// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
+			if (!(e instanceof ApiError)) throw e;
+			if (fineForecastRefused.size >= 1000)
+				fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
+			fineForecastRefused.set(nodeKey, Date.now());
+		}
+	}
+	return { body: await getJson(`/v1/point?${query}`, 30_000), forecast: false };
+}
+
 /**
  * The weather of a place the visitor keeps (followed in this browser, or a place or the home of an account), at the node of the
  * API's grid of the rain of the next hour (`RAIN_GRID_DEG`, 0.01°, about 1 km) rather than of the forecast's (0.05°): the rain of
@@ -845,51 +936,60 @@ interface FineRead {
  * told its cell (ADR 0092 of vigie-api). The API still gives the rest of the forecast (temperature, wind, days) for its 0.05° cell, unless `fineForecastAt`.
  * Kept `TTL_S.pointFine` per node in a cache of their own. An account's reading counts against its share, as `getPoint`; a
  * visitor's against the kept places' own (`fineShare`). Beyond its share, the place is read at its 5 km cell as any other
- * (`fine` false).
+ * (`fine` false); an old copy of the node stands in only when the cell cannot be read either, or has an older copy.
  */
 export async function getPointFine(
 	lat: number,
 	lon: number,
 	marine: boolean,
-	accountId?: string
+	accountId?: string,
+	asker?: string
 ): Promise<Cached<PointWeather> & { fine: boolean; fineForecast: boolean }> {
 	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	// The whole answer of the same node is on its way (the home page asks for both when it draws the card's strips): as `getPoint`,
+	// wait for it, it holds this reading.
+	const answering = pointAnswerCache.pending(`answerfine:${node.lat},${node.lon}`);
+	if (answering) {
+		const again = () => getPointFine(lat, lon, marine, accountId, asker);
+		return answering.then(again, again);
+	}
 	const key = `pointfine:${node.lat},${node.lon}:${marine ? 'marine' : 'land'}`;
+	// The page reads a kept place again every 5 minutes, its strips after it: where they are drawn, the whole answer is what is asked
+	// again, once for the two. Were it not to come, the reading below asks for itself.
+	if (
+		pointAnswerCache.peek(`answerfine:${node.lat},${node.lon}`)?.stale &&
+		(pointFineCache.peek(key)?.stale ?? true)
+	)
+		await getPointAnswerFine(lat, lon, accountId, asker).catch(() => {});
+	const atNode = (read: Cached<FineRead>) => ({
+		...read,
+		value: read.value.weather,
+		fine: true,
+		fineForecast: read.value.forecast
+	});
+	let copy: Cached<FineRead> | null = null;
 	try {
-		const read = await pointFineCache.get<FineRead>(
+		const read = await pointFineCache.getForCaller<FineRead>(
 			key,
 			TTL_S.pointFine * 1000,
 			async () => {
-				if (accountId) takePointBudget(accountId, 'point_fine');
-				else if (!fineShare().take()) {
-					recordUpstreamRequest('vigie_api', 'point_fine', 'budget');
-					throw new BudgetError("The kept places' requests of the day are used up");
-				}
-				const query = pointQuery(node, marine, null, RAIN_GRID_DEG);
-				const nodeKey = `${node.lat},${node.lon}`;
-				const refusedAt = fineForecastRefused.get(nodeKey);
-				if (refusedAt !== undefined && Date.now() - refusedAt > FINE_FORECAST_REFUSED_MS)
-					fineForecastRefused.delete(nodeKey);
-				if (!fineForecastRefused.has(nodeKey) && (await fineForecastAt(node))) {
-					try {
-						const body = await getJson(`/v1/point?${query}&forecast_grid=0.01`, 30_000);
-						return { weather: pointFromApi(body), forecast: fineForecastServed(body) };
-					} catch (e) {
-						// A 422 (outside the API's France) or a failure of the 0.01° reading: asked as before, and not again for a while.
-						if (!(e instanceof ApiError)) throw e;
-						if (fineForecastRefused.size >= 1000)
-							fineForecastRefused.delete(fineForecastRefused.keys().next().value!);
-						fineForecastRefused.set(nodeKey, Date.now());
-					}
-				}
-				return { weather: pointFromApi(await getJson(`/v1/point?${query}`, 30_000)), forecast: false };
+				const { body, forecast } = await readFineNode(node, marine, accountId, asker);
+				return { weather: pointFromApi(body), forecast };
 			},
-			PAGE_WAIT
+			{ ...PAGE_WAIT, ...OWN_SHARE }
 		);
-		return { ...read, value: read.value.weather, fine: true, fineForecast: read.value.forecast };
+		if (!read.refused) return atNode(read);
+		copy = read;
 	} catch (e) {
 		if (!(e instanceof BudgetError)) throw e;
-		return { ...(await getPoint(lat, lon, marine, accountId)), fine: false, fineForecast: false };
+	}
+	try {
+		const cell = await getPoint(lat, lon, marine, accountId, undefined, asker);
+		if (copy && cell.stale && cell.fetchedAt < copy.fetchedAt) return atNode(copy);
+		return { ...cell, fine: false, fineForecast: false };
+	} catch (e) {
+		if (copy) return atNode(copy);
+		throw e;
 	}
 }
 
@@ -905,19 +1005,65 @@ export const FINE_POINT_HEADERS = { 'cache-control': 'private, max-age=60' } as 
  * site's reading of the same answer is kept too, so that `getPoint` for the same cell (the widget's summary) does not ask the API
  * a second time.
  */
-export function getPointAnswer(lat: number, lon: number, accountId?: string): Promise<Cached<unknown>> {
+export function getPointAnswer(
+	lat: number,
+	lon: number,
+	accountId?: string,
+	asker?: string
+): Promise<Cached<unknown>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointAnswerCache.get(
+	return pointAnswerCache.getForCaller<unknown>(
 		`answer:${cell.lat},${cell.lon}`,
 		TTL_S.point * 1000,
 		async () => {
-			takePointBudget(accountId);
+			takePointBudget(accountId, 'point', asker);
 			const body: unknown = await getJson(`/v1/point?${pointQuery(cell, true)}`, 30_000);
 			pointCache.put(`point:${cell.lat},${cell.lon}:marine:ground`, pointFromApi(body), TTL_S.point * 1000);
 			return body;
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
+}
+
+/**
+ * The whole answer for a place the visitor keeps, at its node of about 1 km as `getPointFine` reads it: what the card's strips draw on
+ * the home page, so that they say the same figures as the blocks above them. Same share, lifetime and way back to the 5 km cell; the
+ * site's reading of the same answer is kept too, for `getPointFine`.
+ */
+export async function getPointAnswerFine(
+	lat: number,
+	lon: number,
+	accountId?: string,
+	asker?: string
+): Promise<Cached<unknown> & { fine: boolean }> {
+	const node = snapToGrid({ lat, lon }, RAIN_GRID_DEG);
+	let copy: Cached<unknown> | null = null;
+	try {
+		const read = await pointAnswerCache.getForCaller<unknown>(
+			`answerfine:${node.lat},${node.lon}`,
+			TTL_S.pointFine * 1000,
+			async () => {
+				const { body, forecast } = await readFineNode(node, true, accountId, asker);
+				const reading: FineRead = { weather: pointFromApi(body), forecast };
+				for (const kind of ['marine', 'land'])
+					pointFineCache.put(`pointfine:${node.lat},${node.lon}:${kind}`, reading, TTL_S.pointFine * 1000);
+				return body;
+			},
+			{ ...PAGE_WAIT, ...OWN_SHARE }
+		);
+		if (!read.refused) return { ...read, fine: true };
+		copy = read;
+	} catch (e) {
+		if (!(e instanceof BudgetError)) throw e;
+	}
+	try {
+		const cell = await getPointAnswer(lat, lon, accountId, asker);
+		if (copy && cell.stale && cell.fetchedAt < copy.fetchedAt) return { ...copy, fine: true };
+		return { ...cell, fine: false };
+	} catch (e) {
+		if (copy) return { ...copy, fine: true };
+		throw e;
+	}
 }
 
 // --- the weather of the towns of the home map (`/data/towns.json`) ----------------------------------------------------------------
@@ -933,13 +1079,13 @@ const TOWN_MISSING_TTL_MS = 60_000;
  * apart from the share of the places (`VIGIE_POINT_LOOKUPS_PER_DAY`): a visitor moving the map asks many towns, and the weather
  * of "near me" must not stop for it. Each cell asked of the API counts, whether or not the API had it in its own cache.
  */
-let townBudget: SlidingBudget | null = null;
+let townBudget: VisitorBudget | null = null;
 let townBudgetLimit = 4000;
-function townShare(): SlidingBudget {
+function townShare(): VisitorBudget {
 	if (!townBudget) {
 		const value = Number(VIGIE_TOWN_LOOKUPS_PER_DAY || 4000);
 		townBudgetLimit = Number.isFinite(value) && value >= 0 ? Math.floor(value) : 4000;
-		townBudget = new SlidingBudget(townBudgetLimit);
+		townBudget = new VisitorBudget(townBudgetLimit);
 	}
 	return townBudget;
 }
@@ -963,34 +1109,48 @@ async function readTowns(cells: { lat: number; lon: number }[]): Promise<TownRea
 	return places.map((weather) => ({ weather, credit: attribution }));
 }
 
+/** Asks together, in one reading, for the cells asked for in the same turn; one asked for later opens another reading. */
+function readTogether<C, R>(read: (cells: C[]) => Promise<R[]>): (cell: C) => Promise<R> {
+	let open: { cells: C[]; places: Promise<R[]> } | null = null;
+	return (cell) => {
+		if (!open) {
+			const cells: C[] = [];
+			const places = Promise.resolve().then(() => {
+				open = null;
+				return read(cells);
+			});
+			open = { cells, places };
+		}
+		const index = open.cells.push(cell) - 1;
+		return open.places.then((places) => places[index]);
+	};
+}
+
 /**
  * The weather of the cells of some towns (at most `TOWNS_PER_REQUEST`, already on the grid), in the order given. The cells not in
  * the cache are asked of the API in one request; two visitors asking the same cell at the same moment share it. A cell beyond the
- * day's share keeps its last weather if it has one, else none, and the answer says the share is used up.
+ * day's share, or beyond what is left of it for the network address `asker`, keeps its last weather if it has one, else none,
+ * and the answer says the share is used up.
  */
-export async function getTowns(cells: { lat: number; lon: number }[]): Promise<TownsAnswer> {
-	const asked: { lat: number; lon: number }[] = [];
+export async function getTowns(cells: { lat: number; lon: number }[], asker?: string): Promise<TownsAnswer> {
 	let paused = false;
-	let batch: Promise<TownRead[]> | null = null;
+	const readTown = readTogether(readTowns);
 	const results = await Promise.allSettled(
 		cells.map((cell) =>
-			townCache.get<TownRead>(
+			townCache.getForCaller<TownRead>(
 				`town:${cellKey(cell)}`,
 				(value) => (value.weather ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
 				() => {
-					if (!townShare().take()) {
+					try {
+						takeVisitorShare(townShare(), 'town', 'points', asker);
+					} catch (e) {
 						paused = true;
-						recordBudgetExhausted('town');
-						recordUpstreamRequest('vigie_api', 'points', 'budget');
-						return Promise.reject(new BudgetError('The towns of the day are used up'));
+						throw e;
 					}
-					const index = asked.push(cell) - 1;
-					// The loads of this call are all registered before the request goes: one request for all of them.
-					batch ??= Promise.resolve().then(() => readTowns(asked));
-					return batch.then((places) => places[index]);
+					return readTown(cell);
 				},
 				// A town the API could not read is asked again before it is shown, as its short TTL says.
-				{ ...PAGE, staleWhileRefresh: (value) => value.weather !== null }
+				{ ...PAGE, ...OWN_SHARE, staleWhileRefresh: (value) => value.weather !== null }
 			)
 		)
 	);
@@ -1076,6 +1236,25 @@ export async function getTownPlaces(
 	}
 }
 
+// The tides of the beaches (`/data/beach-tides.json`): one entry.
+const beachTidesCache = new TtlCache(Date.now, 15_000, 1, 'beach_tides');
+
+/** The high and low waters of every beach of France by the sea: one request to the API whatever the number of visitors. */
+export async function getBeachTides(): Promise<{ answer: BeachTidesAnswer; stale: boolean }> {
+	try {
+		const cached = await beachTidesCache.get<BeachTidesAnswer>(
+			'beach-tides',
+			(v) => (v.usable ? TTL_S.beachTides : TTL_S.beachTidesUnusable) * 1000,
+			async () => beachTidesFromApi(await getJson('/v1/beaches/tides', 30_000)),
+			{ ...PAGE, staleWhileRefresh: (v) => v.usable }
+		);
+		return { answer: cached.value, stale: cached.stale };
+	} catch (e) {
+		if (e instanceof ApiError) return { answer: { usable: false }, stale: true };
+		throw e;
+	}
+}
+
 /**
  * The rain of the next minutes at 1 to `RAIN_SOON_MAX` cells of the API's grid (0.01°), in their order: one request. Only the
  * alerts read it (rainAlerts.ts); a cell is asked once whatever the number of rules on it. A value served `stale` (the API did
@@ -1114,6 +1293,39 @@ export function getSkiSnowfall(): Promise<Cached<SnowAnswer>> {
 		const answer = snowAnswerFromApi(await getJson('/v1/ski/snowfall', 30_000));
 		if (!answer) throw new ApiError('Vigie API gave no snowfall for the ski areas', null);
 		return answer;
+	});
+}
+
+/** The readings of the posts near a ski area (`GET /v1/snow/depth`), asked only while the snow model has stopped; kept an hour. */
+export function getSnowMeasures(
+	lat: number,
+	lon: number,
+	footM: number,
+	topM: number
+): Promise<Cached<SnowMeasures>> {
+	const query = `lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&base_m=${footM}&top_m=${topM}`;
+	return cache.get(`snow-measures:${query}`, 3_600_000, async () =>
+		snowMeasuresFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000))
+	);
+}
+
+/**
+ * The levels of the snow model from an altitude to another at a place (the same call), for a drawing that shows the mountain under
+ * its ski area; kept an hour. `modelDate`: the day of the model the page goes by, so that a new day is not told with the levels of
+ * the day before. An answer without any level is an error, asked again and not kept.
+ */
+export function getSnowLevels(
+	lat: number,
+	lon: number,
+	fromM: number,
+	toM: number,
+	modelDate: string | null
+): Promise<Cached<SnowLevel[]>> {
+	const query = `lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&base_m=${fromM}&top_m=${toM}`;
+	return cache.get(`snow-levels:${modelDate}:${query}`, 3_600_000, async () => {
+		const levels = snowLevelsFromApi(await getJson(`/v1/snow/depth?${query}`, 30_000));
+		if (!levels.length) throw new ApiError('Vigie API gave no level of the snow model', null);
+		return levels;
 	});
 }
 
@@ -1357,19 +1569,19 @@ export function getAuroraOval(): Promise<Cached<ReturnType<typeof ovalFromApi>>>
  * The aurora estimate of the coming night at the grid point nearest to a position. It costs the API at most the daily
  * forecast request of that point (shared with the weather), so it counts against the same daily share.
  */
-export function getAuroraPlace(lat: number, lon: number): Promise<Cached<Aurora>> {
+export function getAuroraPlace(lat: number, lon: number, asker?: string): Promise<Cached<Aurora>> {
 	const cell = snapToGrid({ lat, lon });
 	const tvFresh = pointCache.peek<Aurora>(`tvaurora:${cell.lat},${cell.lon}`);
 	if (tvFresh && !tvFresh.stale) return Promise.resolve(tvFresh);
-	return pointCache.get(
+	return pointCache.getForCaller(
 		`aurora:${cell.lat},${cell.lon}`,
 		TTL_S.auroraPlace * 1000,
 		async () => {
-			takePointBudget(undefined, 'aurora');
+			takePointBudget(undefined, 'aurora', asker);
 			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
 			return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
 }
 
@@ -1396,15 +1608,20 @@ function auroraAlertShare(): SlidingBudget {
  */
 export function getAuroraForAlert(lat: number, lon: number): Promise<Cached<Aurora>> {
 	const cell = snapToGrid({ lat, lon });
-	return pointCache.get(`aurora:${cell.lat},${cell.lon}`, TTL_S.auroraPlace * 1000, async () => {
-		if (!auroraAlertShare().take()) {
-			recordBudgetExhausted('aurora_alert');
-			recordUpstreamRequest('vigie_api', 'aurora', 'budget');
-			throw new BudgetError('The aurora readings of the alerts are used up for the day');
-		}
-		const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
-		return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
-	});
+	return pointCache.getForCaller(
+		`aurora:${cell.lat},${cell.lon}`,
+		TTL_S.auroraPlace * 1000,
+		async () => {
+			if (!auroraAlertShare().take()) {
+				recordBudgetExhausted('aurora_alert');
+				recordUpstreamRequest('vigie_api', 'aurora', 'budget');
+				throw new BudgetError('The aurora readings of the alerts are used up for the day');
+			}
+			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			return auroraFromApi(await getJson(`/v1/sky/aurora?${query}`, 30_000));
+		},
+		OWN_SHARE
+	);
 }
 
 /** NASA's solar eclipses of the next ten years, as the API gives them (one answer for every visitor). */
@@ -1437,40 +1654,65 @@ export function eclipseSoon(date: string, now = Date.now()): boolean {
  * The API works it out without a request, except for the clouds in the 48 hours before: only then does it count
  * against the daily share of weather requests.
  */
-export function getEclipsePlace(date: string, lat: number, lon: number): Promise<Cached<Eclipse>> {
+export function getEclipsePlace(
+	date: string,
+	lat: number,
+	lon: number,
+	asker?: string
+): Promise<Cached<Eclipse>> {
 	const at = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 };
 	const soon = eclipseSoon(date);
-	return pointCache.get(
+	return pointCache.getForCaller(
 		`eclipse:${date}:${at.lat},${at.lon}`,
 		(soon ? TTL_S.eclipseSoon : TTL_S.eclipsePlace) * 1000,
 		async () => {
-			if (soon) takePointBudget(undefined, 'eclipses');
+			if (soon) takePointBudget(undefined, 'eclipses', asker);
 			const query = new URLSearchParams({ lat: String(at.lat), lon: String(at.lon) });
 			const eclipse = eclipseFromApi(await getJson(`/v1/sky/eclipses/${date}?${query}`, 30_000));
 			if (!eclipse) throw new ApiError(`Vigie API gave no eclipse for ${date}`, null);
 			return eclipse;
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
 }
 
 /**
- * The tide at a coastal point: two days from the current hour, every 15 minutes. Asked with `prediction=official` (vigie-api
+ * The tide at a coastal point, every 15 minutes: two days from the current hour, or the `window` asked for (`from` in epoch seconds). Asked with `prediction=official` (vigie-api
  * ADR 0073): the official prediction of a national service where the API has one (Kartverket in Norway, north of 66 N too,
  * where the model has no cell; NOAA CO-OPS within 10 km of a harmonic station), the API's tide model elsewhere; the curve says
- * which. The position is rounded to 0.05 degree (the model's cells are 1/8 degree); null where neither has a tide (inland).
+ * which. The position is rounded to 0.05 degree, which is as much of a visitor's place as the tide needs; null where neither has a
+ * tide (inland). A place of a public list is read by `getPlaceTides`.
  */
-export async function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
-	const rlat = Math.round(lat * 20) / 20;
-	const rlon = Math.round(lon * 20) / 20;
+export function getTides(lat: number, lon: number): Promise<Cached<TideCurve> | null> {
+	return tidesAt(Math.round(lat * 20) / 20, Math.round(lon * 20) / 20);
+}
+
+/**
+ * The tide of a place of a public list (a surf spot, a beach), asked at the place itself, as the API works out the tide of its
+ * activities. Rounded to 0.05 degree, the beach of La Gravière had the tide of the harbour of Bayonne, whose gauge the API takes up
+ * to 15 km away: the node asked was 14.6 km from it, the beach is 17 (2026-12-27, two low waters on one page).
+ */
+export function getPlaceTides(
+	place: { lat: number; lon: number },
+	window?: { from: number; days: number }
+): Promise<Cached<TideCurve> | null> {
+	return tidesAt(Math.round(place.lat * 1e4) / 1e4, Math.round(place.lon * 1e4) / 1e4, window);
+}
+
+async function tidesAt(
+	rlat: number,
+	rlon: number,
+	window?: { from: number; days: number }
+): Promise<Cached<TideCurve> | null> {
+	const start = window ? `&start=${new Date(window.from * 1000).toISOString()}` : '';
 	try {
 		return await tideCache.get(
-			`tides:${rlat},${rlon}`,
+			`tides:${rlat},${rlon}${window ? `,${window.from},${window.days}` : ''}`,
 			TTL_S.tides * 1000,
 			async () =>
 				tidesFromApi(
 					await getJson(
-						`/v1/tides?lat=${rlat}&lon=${rlon}&days=2&interval_minutes=15&prediction=official`,
+						`/v1/tides?lat=${rlat}&lon=${rlon}&days=${window?.days ?? 2}&interval_minutes=15&prediction=official${start}`,
 						15_000
 					)
 				),
@@ -1879,9 +2121,9 @@ export async function getActivities(id: string): Promise<Cached<ActivitiesForeca
 // work out the verdicts of 51 spots over and over. Past that, the page keeps the default range and says so.
 const RANGE_ASKS_PER_DAY = 120;
 const rangeCache = new TtlCache(Date.now, 15_000, 40, 'range');
-let rangeBudget: SlidingBudget | null = null;
-function rangeShare(): SlidingBudget {
-	rangeBudget ??= new SlidingBudget(RANGE_ASKS_PER_DAY);
+let rangeBudget: VisitorBudget | null = null;
+function rangeShare(): VisitorBudget {
+	rangeBudget ??= new VisitorBudget(RANGE_ASKS_PER_DAY);
 	return rangeBudget;
 }
 
@@ -1889,8 +2131,9 @@ function rangeShare(): SlidingBudget {
  * The headline of the four activities of every spot (surf, kite, boat, shore fishing), for the default wind range of the kite
  * or, in whole knots, for the one asked for (`0 < min < max`, 60 at most: the caller has checked it).
  */
-export function getActivitiesOverview(
-	range: { min: number; max: number } | null = null
+export async function getActivitiesOverview(
+	range: { min: number; max: number } | null = null,
+	asker?: string
 ): Promise<Cached<SeaOverview>> {
 	const read = async (query: string) => {
 		const overview = seaOverviewFromApi(await getJson(`/v1/activities/overview${query}`, 30_000));
@@ -1900,14 +2143,19 @@ export function getActivitiesOverview(
 	if (!range) return cache.get('sea-overview', TTL_S.seaOverview * 1000, () => read(''));
 	const min = Math.round(range.min);
 	const max = Math.round(range.max);
-	return rangeCache.get(`sea-overview:${min}-${max}`, TTL_S.seaOverview * 1000, async () => {
-		if (!rangeShare().take()) {
-			recordBudgetExhausted('range');
-			recordUpstreamRequest('vigie_api', 'activities_overview', 'budget');
-			throw new BudgetError('The wind ranges asked for today are used up');
-		}
-		return read(`?wind_min_kn=${min}&wind_max_kn=${max}`);
-	});
+	const got = await rangeCache.getForCaller(
+		`sea-overview:${min}-${max}`,
+		TTL_S.seaOverview * 1000,
+		async () => {
+			takeVisitorShare(rangeShare(), 'range', 'activities_overview', asker);
+			return read(`?wind_min_kn=${min}&wind_max_kn=${max}`);
+		},
+		OWN_SHARE
+	);
+	// The default range, which the page shows and says instead, tells more than verdicts too old.
+	if (got.refused && Date.now() - got.fetchedAt > pageStaleMs(TTL_S.seaOverview * 1000))
+		throw new BudgetError('The wind ranges of the day are used up, and the copy of this one is too old');
+	return got;
 }
 
 // The catalogue of the coast reads a file of the API, whatever is asked: its own small cache keeps a visitor's search words from
@@ -2125,17 +2373,127 @@ export function getCloudFieldImage(level: CloudLevelId, stamp: string): Promise<
 	});
 }
 
-/** The ids of the places that have a name (the sitemap): every kind, page by page, or an error if one page cannot be read. */
-export function getNamedPlaceIds(): Promise<Cached<string[]>> {
+/**
+ * The communes that have a page of their own (`MIN_BEACHES` bathing sites): one request to the API. None when the API is older than its
+ * `/v1/sea/communes`: the pages of the places then stand for every commune, as before.
+ */
+export function getSeaCommunes(): Promise<Cached<Commune[]>> {
 	return cache.get(
-		'sea-place-ids',
-		TTL_S.seaPlaceIds * 1000,
-		() =>
-			collectNamedIds(
-				async (type, offset) => (await getSeaPlaces({ types: [type], limit: 500, offset })).value
-			),
+		'sea-communes',
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			let body: unknown;
+			try {
+				body = await getJson(`/v1/sea/communes?min_bathing=${MIN_BEACHES}`, 15_000);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return [];
+				throw e;
+			}
+			const communes = communeListFromApi(body);
+			if (!communes) throw new ApiError('Vigie API gave no whole list of the communes', null);
+			return communes;
+		},
 		PAGE
 	);
+}
+
+/**
+ * Whether a bathing site faces the open sea: one request to the API's own catalogue of beaches, kept as long as the places. Not judged
+ * when the API is older than its `/v1/beaches`.
+ */
+export function getSiteSea(place: { id: string; lat: number; lon: number }): Promise<Cached<SiteSea>> {
+	return placesCache.get(
+		`site-sea:${place.id}`,
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const near = `near_lat=${place.lat}&near_lon=${place.lon}&radius_km=200&limit=20`;
+			try {
+				return siteSeaFromApi(await getJson(`/v1/beaches?${near}`, 15_000), place);
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) return { judged: false, exposure: null };
+				throw e;
+			}
+		},
+		PAGE
+	);
+}
+
+/** One commune of the coast with its beaches and its ports, by the INSEE code its address ends with; null for one that has no page. */
+export async function getSeaCommune(id: string): Promise<Cached<CommuneAnswer> | null> {
+	const code = communeCode(id);
+	if (!code) return null;
+	try {
+		const read = await placesCache.get(
+			`sea-commune:${code}`,
+			TTL_S.seaPlaces * 1000,
+			async () => {
+				const answer = communeAnswerFromApi(await getJson(`/v1/sea/communes/${code}`, 15_000));
+				if (!answer) throw new ApiError(`Vigie API gave no commune for ${code}`, null);
+				return answer;
+			},
+			PAGE
+		);
+		return read.value.commune.bathing >= MIN_BEACHES ? read : null;
+	} catch (e) {
+		if (e instanceof ApiError && e.status === 404) return null;
+		throw e;
+	}
+}
+
+/** Every bathing site of the catalogue: every page of it is read, or it is an error. */
+function getBathingSites(): Promise<Cached<SeaPlace[]>> {
+	return cache.get(
+		'sea-search-places',
+		TTL_S.seaSearchPlaces * 1000,
+		async () => {
+			const sites = await collectBathing(
+				async (offset) => (await getSeaPlaces({ types: ['bathing'], limit: MAX_PAGE, offset })).value
+			);
+			if (!sites?.length) throw new ApiError('Vigie API gave no whole list of the bathing sites', null);
+			return sites;
+		},
+		PAGE
+	);
+}
+
+/**
+ * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): asked of the API once
+ * whatever the number of visitors (the sites in several pages).
+ */
+export function getSeaShores(): Promise<Cached<SeaShores>> {
+	return cache.get(
+		'sea-shores',
+		TTL_S.seaPlaces * 1000,
+		async () => {
+			const [tides, sites] = await Promise.all([getJson('/v1/beaches/tides', 30_000), getBathingSites()]);
+			const shores = shoresFromApi(tides, sites.value);
+			if (!shores) throw new ApiError('Vigie API gave no list of the beaches', null);
+			return shores;
+		},
+		PAGE
+	);
+}
+
+let searchPages: { sites: SeaPlace[]; communes: Commune[]; ids: string[] } | null = null;
+
+/**
+ * The ids of the pages of places offered to search engines, one per commune that has no page of its own (`searchPlaceIds`). Chosen from
+ * the communes as they are read now, not as they were when the sites were read: the two lists are not kept as long, and a commune
+ * must have one page in the sitemap, neither two nor none.
+ */
+export async function getSearchPlaceIds(): Promise<Cached<string[]>> {
+	const [communes, sites] = await Promise.all([getSeaCommunes(), getBathingSites()]);
+	if (searchPages?.sites !== sites.value || searchPages.communes !== communes.value)
+		searchPages = {
+			sites: sites.value,
+			communes: communes.value,
+			ids: searchPlaceIds(sites.value, new Set(communes.value.map((c) => c.code)))
+		};
+	return {
+		value: searchPages.ids,
+		stale: sites.stale || communes.stale,
+		fetchedAt: Math.min(sites.fetchedAt, communes.fetchedAt)
+	};
 }
 
 /** The offshore buoys of Météo-France and their latest record, from north to south. */
@@ -2227,25 +2585,53 @@ export function getSargassum(): Promise<Cached<SargassumResponse | null>> {
 	);
 }
 
-/** The natural disasters recognised in the commune nearest one snapped position (France only). */
+/**
+ * The lightning of the last hour (ADR 0137 of vigie-api), one answer for everybody. No copy past its time is given while it is read
+ * again: the first visitor after a quiet hour would be told that nothing is known.
+ */
+export function getLightning(): Promise<Cached<ReturnType<typeof lightningFromApi>>> {
+	return pointCache.get(
+		'lightning',
+		TTL_S.lightning * 1000,
+		async () => lightningFromApi(await getJson('/v1/lightning/recent', 15_000)),
+		PAGE_WAIT
+	);
+}
+
+/** The natural disasters recognised in the communes a place of the cell can be in (France only); the browser picks its own. */
 export function getCatNat(lat: number, lon: number): Promise<Cached<CatNatResponse | null>> {
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
 		`catnat:${cell.lat},${cell.lon}`,
 		TTL_S.catnat * 1000,
 		async () => {
-			const query = new URLSearchParams({ lat: String(cell.lat), lon: String(cell.lon) });
+			// Eight decrees a commune: what the card lists; the counts are those of all.
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				...cellQuery,
+				limit: '8'
+			});
 			return catnatFromApi(await getJson(`/v1/history/catnat?${query}`, 15_000));
 		},
 		PAGE
 	);
 }
 
-/** The normals and records of the month at the Météo-France station nearest one snapped position (France and overseas). */
-export function getClimate(lat: number, lon: number, month: number): Promise<Cached<ClimateResponse | null>> {
+/**
+ * The normals and records of the month at the Météo-France station nearest one snapped position (France and overseas), near
+ * `elevation` first when it is given.
+ */
+export function getClimate(
+	lat: number,
+	lon: number,
+	month: number,
+	elevation: number | null = null
+): Promise<Cached<ClimateResponse | null>> {
+	const metres = climateElevation(elevation);
 	const cell = snapToGrid({ lat, lon });
 	return pointCache.get(
-		`climate:${cell.lat},${cell.lon}:${month}`,
+		`climate:${cell.lat},${cell.lon}:${month}:${metres ?? ''}`,
 		TTL_S.climate * 1000,
 		async () => {
 			const query = new URLSearchParams({
@@ -2253,7 +2639,30 @@ export function getClimate(lat: number, lon: number, month: number): Promise<Cac
 				lon: String(cell.lon),
 				month: String(month)
 			});
+			if (metres != null) query.set('elevation', String(metres));
 			return climateFromApi(await getJson(`/v1/climate/normals?${query}`, 15_000));
+		},
+		PAGE
+	);
+}
+
+/** The last days a Météo-France station near one snapped position measured (France and overseas). */
+export function getClimateRecent(lat: number, lon: number): Promise<Cached<ClimateRecent>> {
+	const cell = snapToGrid({ lat, lon });
+	return pointCache.get(
+		`climate-recent:${cell.lat},${cell.lon}`,
+		TTL_S.climateRecent * 1000,
+		async () => {
+			const query = new URLSearchParams({
+				lat: String(cell.lat),
+				lon: String(cell.lon),
+				days: String(RAIN_DAYS),
+				max_distance_km: String(RAIN_MAX_KM)
+			});
+			// A source the API could not read is an error, asked again soon: not an answer to keep an hour.
+			const value = climateRecentFromApi(await getJson(`/v1/climate/recent?${query}`, 15_000));
+			if (!value) throw new ApiError('the recent days could not be read', null);
+			return value;
 		},
 		PAGE
 	);
@@ -2403,9 +2812,10 @@ export const SHORT_CACHE_CONTROL = 'public, max-age=30, s-maxage=30';
 /**
  * Cache-Control for an answer built from data kept `ttl` seconds: browsers keep it half as long. An answer from a copy the API
  * could not read again (`stale`) is kept 30 s, with no `stale-while-revalidate`: a proxy must not keep it for the TTL, nor serve
- * it long after, while the API is down.
+ * it long after, while the API is down. One given because the reading was refused to who asks (`Cached.refused`) is for them only.
  */
-export function cacheHeaders(ttl: number, stale = false): Record<string, string> {
+export function cacheHeaders(ttl: number, stale = false, refused = false): Record<string, string> {
+	if (refused) return { 'cache-control': 'no-store' };
 	if (stale) return { 'cache-control': SHORT_CACHE_CONTROL };
 	return {
 		'cache-control': `public, max-age=${Math.round(ttl / 2)}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`
@@ -2415,17 +2825,17 @@ export function cacheHeaders(ttl: number, stale = false): Record<string, string>
 // --- Route weather (interactive `/api/route/weather` + background alert fallback) -----------------------------------------------
 
 const ROUTE_WEATHER_LOOKUPS_DEFAULT = 10_000;
-let routeWeatherBudgetPool: SlidingBudget | null = null;
+let routeWeatherBudgetPool: VisitorBudget | null = null;
 let routeWeatherBudgetLimit = ROUTE_WEATHER_LOOKUPS_DEFAULT;
 let routeAttribution: string | null = null;
 
 /** Daily cell lookup budget for interactive route weather (`VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY`, default 10,000). */
-export function routeWeatherBudget(): SlidingBudget {
+export function routeWeatherBudget(): VisitorBudget {
 	if (!routeWeatherBudgetPool) {
 		const value = Number(VIGIE_ROUTE_WEATHER_LOOKUPS_PER_DAY || ROUTE_WEATHER_LOOKUPS_DEFAULT);
 		routeWeatherBudgetLimit =
 			Number.isFinite(value) && value >= 0 ? Math.floor(value) : ROUTE_WEATHER_LOOKUPS_DEFAULT;
-		routeWeatherBudgetPool = new SlidingBudget(routeWeatherBudgetLimit);
+		routeWeatherBudgetPool = new VisitorBudget(routeWeatherBudgetLimit);
 	}
 	return routeWeatherBudgetPool;
 }
@@ -2490,7 +2900,8 @@ export async function getRoutePoints(
 	cells: { lat: number; lon: number }[],
 	hours = 48,
 	days = 3,
-	maxTimestampUtc?: number
+	maxTimestampUtc?: number,
+	asker?: string
 ): Promise<{
 	points: Map<string, TownWeather | null>;
 	attribution: string | null;
@@ -2523,13 +2934,11 @@ export async function getRoutePoints(
 	let paused = false;
 	let failed = false;
 	if (toFetch.length > 0) {
-		const asked: { key: string; cell: { lat: number; lon: number } }[] = [];
-		let batchPromise: Promise<Map<string, TownWeather | null>> | null = null;
-		const runBatches = async (): Promise<Map<string, TownWeather | null>> => {
-			const loaded = new Map<string, TownWeather | null>();
+		const readPlace = readTogether(async (asked: { lat: number; lon: number }[]) => {
+			const loaded: (TownWeather | null)[] = [];
 			for (let i = 0; i < asked.length; i += TOWNS_PER_REQUEST) {
 				const chunk = asked.slice(i, i + TOWNS_PER_REQUEST);
-				const query = new URLSearchParams(chunk.map((item) => ['at', `${item.cell.lat},${item.cell.lon}`]));
+				const query = new URLSearchParams(chunk.map((cell) => ['at', `${cell.lat},${cell.lon}`]));
 				query.set('hours', String(clampedHours));
 				query.set('days', String(clampedDays));
 				const { places, attribution } = routePointsFromApi(
@@ -2541,28 +2950,26 @@ export async function getRoutePoints(
 				if (places.length !== chunk.length) {
 					throw new ApiError('Vigie API answered another number of places', null);
 				}
-				chunk.forEach((item, idx) => loaded.set(item.key, places[idx]));
+				loaded.push(...places);
 			}
 			return loaded;
-		};
+		});
 
 		const settled = await Promise.allSettled(
 			toFetch.map(({ key, cell }) =>
-				routePointCache.get<TownWeather | null>(
+				routePointCache.getForCaller<TownWeather | null>(
 					`routePoints:${key}:${clampedHours}`,
 					(value) => (value ? TTL_S.point * 1000 : TOWN_MISSING_TTL_MS),
 					() => {
-						if (!routeWeatherBudget().take()) {
+						try {
+							takeVisitorShare(routeWeatherBudget(), 'route_weather', 'points', asker);
+						} catch (e) {
 							paused = true;
-							recordBudgetExhausted('route_weather');
-							recordUpstreamRequest('vigie_api', 'points', 'budget');
-							return Promise.reject(new BudgetError('Route weather lookups of the day are used up'));
+							throw e;
 						}
-						asked.push({ key, cell });
-						batchPromise ??= Promise.resolve().then(runBatches);
-						return batchPromise.then((map) => map.get(key) ?? null);
+						return readPlace(cell);
 					},
-					{ ...PAGE, staleWhileRefresh: (value) => value !== null }
+					{ ...PAGE, ...OWN_SHARE, staleWhileRefresh: (value) => value !== null }
 				)
 			)
 		);
@@ -2587,24 +2994,21 @@ export async function getRoutePoints(
 export function getRouteElevationPoint(
 	lat: number,
 	lon: number,
-	elevationM: number
+	elevationM: number,
+	asker?: string
 ): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
 	const ele = quantizeElevation(elevationM);
-	return routeElevationCache.get(
+	return routeElevationCache.getForCaller(
 		`routeEle:${cell.lat},${cell.lon}:${ele}`,
 		TTL_S.point * 1000,
 		async () => {
-			if (!routeWeatherBudget().take()) {
-				recordBudgetExhausted('route_weather');
-				recordUpstreamRequest('vigie_api', 'point', 'budget');
-				throw new BudgetError('Route weather lookups of the day are used up');
-			}
+			takeVisitorShare(routeWeatherBudget(), 'route_weather', 'point', asker);
 			const query = pointQuery(cell, false);
 			query.set('elevation', String(ele));
 			return pointFromApi(await getJson(`/v1/point?${query}`, 30_000));
 		},
-		PAGE
+		{ ...PAGE, ...OWN_SHARE }
 	);
 }
 

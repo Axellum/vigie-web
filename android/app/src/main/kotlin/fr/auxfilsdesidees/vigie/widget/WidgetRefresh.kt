@@ -29,6 +29,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.ApiException
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.Hello
 import fr.auxfilsdesidees.vigie.data.MapWarm
@@ -36,6 +37,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -104,6 +106,31 @@ object WidgetRefresh {
       .setInputData(workDataOf(RefreshWorker.WAITING to true))
       .build()
 
+  /**
+   * The read asked again after one that failed on a network that reaches the Internet (the API too busy, 429, or starting again): a
+   * minute later, then after one, two and four minutes more ([RefreshWorker.TRIES] tries), to spare the battery and the server. Left to the half-hourly work, one failed read
+   * kept every widget on an old copy for up to half an hour.
+   */
+  internal fun againRequest(): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<RefreshWorker>()
+      .setConstraints(networkConstraints())
+      .setInitialDelay(60, TimeUnit.SECONDS)
+      .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
+      .setInputData(workDataOf(RefreshWorker.WAITING to true))
+      .build()
+
+  /** One at a time, with the read that waits for the network: whichever was asked first reads for both. */
+  internal fun readAgain(context: Context) {
+    WorkManager.getInstance(context).enqueueUniqueWork(WAITING, ExistingWorkPolicy.KEEP, againRequest())
+  }
+
+  /** Whether a read that failed may pass a minute later: no answer, too many asks, the server in trouble; not a place it refuses. */
+  internal fun worthAgain(err: Exception): Boolean =
+    when (err) {
+      is ApiException -> err.status == 408 || err.status == 425 || err.status == 429 || err.status >= 500
+      else -> err is IOException
+    }
+
   /** One at a time: the refreshes of a night without network leave a single read for the morning. */
   internal fun waitForNetwork(context: Context) {
     WorkManager.getInstance(context).enqueueUniqueWork(WAITING, ExistingWorkPolicy.KEEP, waitingRequest())
@@ -111,7 +138,7 @@ object WidgetRefresh {
 
   /**
    * When the first of the copies read at [readsUtc] (the server's times, in seconds) turns old after [nowMs], in epoch
-   * milliseconds: from then on a widget says its age and no longer the rain of its hour ([Words.OLD_READ_S], read here,
+   * milliseconds: from then on a widget says its age, and its rain as the copy still knows it ([Words.OLD_READ_S], read here,
    * not changed). Null when none will.
    */
   internal fun nextAgeingMs(readsUtc: Collection<Long>, nowMs: Long): Long? =
@@ -461,8 +488,10 @@ object WidgetRefresh {
    * Draw every widget from the copies on the phone, then, [online], read the places of the widgets that need it and draw
    * them all again ([drawThenRead]). When a copy turned old ([aged]), read first, [online], then draw ([readThenDraw]). One
    * refresh reads at a time: the second finds the copies the first one read fresh, and its drawing joins the first one's.
+   * [failed] is told before the drawing when a read failed that may pass later: the drawing may stop this very work
+   * ([scheduleAgeing]).
    */
-  internal suspend fun refresh(context: Context, online: Boolean, aged: Boolean = false) {
+  internal suspend fun refresh(context: Context, online: Boolean, aged: Boolean = false, failed: () -> Unit = {}) {
     Lang.sync(context)
     val keys =
       reading.withLock {
@@ -472,7 +501,7 @@ object WidgetRefresh {
       }
     if (keys.isEmpty()) return
     val draw: suspend () -> Unit = { afterChange(context) }
-    val read: suspend () -> Boolean = { reading.withLock { readPlaces(context, keys) } }
+    val read: suspend () -> Boolean = { reading.withLock { readPlaces(context, keys, failed) } }
     if (aged) readThenDraw(online, draw, read) else drawThenRead(online, draw, read)
   }
 
@@ -480,17 +509,18 @@ object WidgetRefresh {
    * Read the place of the widget [appWidgetId] when its copy is old, then draw again the widgets of that place. Not
    * [online], nothing: the widget was drawn from its copy when it was placed.
    */
-  internal suspend fun refreshPlaced(context: Context, appWidgetId: Int, online: Boolean) {
+  internal suspend fun refreshPlaced(context: Context, appWidgetId: Int, online: Boolean, failed: () -> Unit = {}) {
     if (!online) return
     val id = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull() ?: return
     val place = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PlaceWidget.PLACE] ?: return
-    if (reading.withLock { readPlaces(context, setOf(place)) }) afterRead(context, place)
+    if (reading.withLock { readPlaces(context, setOf(place), failed) }) afterRead(context, place)
   }
 
-  /** Read again those of the [keys] whose copy is old; true when a read was kept. */
-  private suspend fun readPlaces(context: Context, keys: Set<String>): Boolean {
+  /** Read again those of the [keys] whose copy is old; true when a read was kept; [failed] is told once when one failed that may pass later. */
+  private suspend fun readPlaces(context: Context, keys: Set<String>, failed: () -> Unit): Boolean {
     if (keys.isEmpty()) return false
     var read = false
+    var again = false
     val repository = AppData.repository(context)
     val now = System.currentTimeMillis() / 1000
     for (followed in AppData.places(context).load().places.filter { it.key in keys }) {
@@ -501,10 +531,12 @@ object WidgetRefresh {
         read = true
       } catch (err: CancellationException) {
         throw err
-      } catch (_: Exception) {
+      } catch (err: Exception) {
         // No network, or the API failed: the copy stays, with its age.
+        if (worthAgain(err)) again = true
       }
     }
+    if (again) failed()
     return read
   }
 }
@@ -586,15 +618,16 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       waiting = waiting,
       attempt = runAttemptCount,
       online = WidgetRefresh.online(app),
-      refresh = { online, aged ->
-        if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetRefresh.refreshPlaced(app, placed, online)
-        else WidgetRefresh.refresh(app, online, aged)
+      refresh = { online, aged, failed ->
+        if (placed != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetRefresh.refreshPlaced(app, placed, online, failed)
+        else WidgetRefresh.refresh(app, online, aged, failed)
       },
       // While the phone is awake for the widgets, what the sea map shows first is read too, when old.
       warm = { MapWarm.warm(app) },
       // The widgets' hello of the day: one more phone with a widget in the site's count, nothing that says which.
       hello = { Hello.once(app, Hello.WIDGET) },
       waitForNetwork = { WidgetRefresh.waitForNetwork(app) },
+      readAgain = { WidgetRefresh.readAgain(app) },
     )
   }
 
@@ -608,7 +641,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     /** The read that waited for the network ([WidgetRefresh.waitingRequest]). */
     const val WAITING = "waiting"
 
-    /** How many times the read that waited is tried on a network not yet found to reach the Internet, thirty seconds apart. */
+    /** How many times the read that waited is tried while the network does not reach the Internet or the read fails. */
     internal const val TRIES = 4
 
     /**
@@ -616,21 +649,28 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
      * read first on a network that reaches the Internet ([online]) and then drawn, else drawn first and then read; and on
      * such a network the half-hourly work also reads the sea map and says the hello of the day. Not online, a read is left
      * waiting for the network ([waitForNetwork]). That one ([waiting]) leaves no other: it is tried again while the network
-     * settles, [TRIES] times. Else a success every time: a read that failed keeps its copy, with its age, and the next half
-     * hour tries again; a retry would only keep the phone awake.
+     * settles, [TRIES] times. A read that failed online keeps its copy, with its age, and is asked again a minute later
+     * ([readAgain]), [TRIES] times too; then the next half hour tries again.
      */
     internal suspend fun work(
       ageing: Boolean,
       online: Boolean,
-      refresh: suspend (online: Boolean, aged: Boolean) -> Unit,
+      refresh: suspend (online: Boolean, aged: Boolean, failed: () -> Unit) -> Unit,
       warm: suspend () -> Unit,
       hello: suspend () -> Unit,
       waiting: Boolean = false,
       attempt: Int = 0,
       waitForNetwork: () -> Unit = {},
+      readAgain: () -> Unit = {},
     ): ListenableWorker.Result {
-      if (waiting && !online) return if (attempt + 1 < TRIES) ListenableWorker.Result.retry() else ListenableWorker.Result.success()
-      refresh(online, ageing)
+      val next = if (attempt + 1 < TRIES) ListenableWorker.Result.retry() else ListenableWorker.Result.success()
+      if (waiting && !online) return next
+      var failed = false
+      refresh(online, ageing) {
+        failed = true
+        if (!waiting) readAgain()
+      }
+      if (waiting && failed) return next
       if (!online) waitForNetwork()
       if (online && !ageing) {
         warm()

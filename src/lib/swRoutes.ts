@@ -4,7 +4,7 @@
 // answer's own Cache-Control: the copy is never older than what the browser's own cache could have served. Online, the
 // only other copy shown is a page's of less than five minutes, while the front answers 502 or 504 (a restart of the site:
 // `answerNetworkFirst`); data never comes from a copy past its Cache-Control while there is a network.
-import { asLang, type Lang } from './i18n';
+import { asLang, type Lang, LANGS, OTHER_LANGS } from './i18n';
 import { fromKeptCopy, isDataImage } from './swCache';
 
 /**
@@ -186,6 +186,52 @@ export function fallbackOnStatus(status: number): boolean {
  */
 export const GATEWAY_COPY_MAX_AGE = 5 * 60;
 
+/** The screens for televisions and the widgets: pages shown without the site around them, by an app or a screen. */
+const BARE = /^\/(tv|widget)(\/|$)/;
+
+/**
+ * Whether a request that found neither the network nor a copy is answered with the worker's own page (src/lib/offlinePage.ts):
+ * a page of the site opened in a window. Not one in a frame, nor a television screen or a widget: the app or the script that
+ * opened them must see the failure to try again.
+ */
+export function wantsOfflinePage(request: { mode: string; destination: string }, pathname: string): boolean {
+	return request.mode === 'navigate' && request.destination === 'document' && !BARE.test(pathname);
+}
+
+/** The attribute, on the `html` of a page, by which the page knows it is a copy shown for want of the site's answer. */
+export const COPY_MARK = 'data-vigie-copy';
+
+/** What the worker tells the page that asked for the data of a page (`path`) and got a copy, for want of a network. */
+export interface CopyMessage {
+	vigieCopyOf: string;
+}
+
+/**
+ * A copy of a page as it is shown when the network fails, marked so that the page says it is one (src/routes/+layout.svelte):
+ * a device that says it has a network may reach nothing, and `navigator.onLine` alone would show old warnings as current. The
+ * data of a page the site's router asks for cannot be marked: the worker sends a message instead (`CopyMessage`).
+ */
+export async function markCopy(copy: Response): Promise<Response> {
+	if (!/^text\/html/i.test(copy.headers.get('content-type') ?? '')) return copy;
+	const html = await copy.text();
+	return new Response(html.replace(/<html(?=[\s>])/i, `<html ${COPY_MARK}`), {
+		status: copy.status,
+		statusText: copy.statusText,
+		headers: copy.headers
+	});
+}
+
+/**
+ * The request the worker sends for a page the browser would take from its own cache however old it is (`force-cache`): the site
+ * reached with the back button, or a tab the browser opens again. The network is asked, as for any page: an old page would bring the
+ * code of the site of then, and its alerts. Null for any other request, sent as it is.
+ */
+export function freshPageRequest(request: Request): Request | null {
+	return request.mode === 'navigate' && request.cache === 'force-cache'
+		? new Request(request, { cache: 'no-cache' })
+		: null;
+}
+
 /** What `answerNetworkFirst` needs of the worker: what is asked, its clock, the network, the kept copy, language noting, and keeping a copy. */
 export interface NetworkFirstWorker {
 	/** A page (or the data of a page the site's router asks for), or `/data/*`. */
@@ -196,6 +242,10 @@ export interface NetworkFirstWorker {
 	copy(): Promise<Response | undefined>;
 	noteLang(response: Response): Lang | null;
 	keep(lang: Lang, response: Response): void;
+	/** Told when the copy of a page stands in for a network that failed. */
+	copyShown?(): void;
+	/** The answer without a network nor a copy; the browser's own error when there is none. */
+	otherwise?(): Promise<Response>;
 }
 
 /**
@@ -223,7 +273,13 @@ export async function answerNetworkFirst(worker: NetworkFirstWorker): Promise<Re
 		}
 		return response;
 	} catch {
-		return (await worker.copy()) ?? Response.error();
+		const copy = await worker.copy();
+		if (copy && worker.kind === 'pages') {
+			worker.copyShown?.();
+			return markCopy(copy);
+		}
+		if (copy) return copy;
+		return (await worker.otherwise?.()) ?? Response.error();
 	}
 }
 
@@ -297,6 +353,17 @@ export function langOf(url: URL, lastSeen: string | null): Lang | null {
 	return asLang(url.searchParams.get('lang')) ?? asLang(lastSeen);
 }
 
+/**
+ * The languages the copy of a page is looked for in, in order. The worker does not know which of the other languages the
+ * site offers: one it does not is answered in the language of the visit, and that page was kept as such.
+ */
+export function pageLangsOf(url: URL, lastSeen: string | null): Lang[] {
+	const lang = langOf(url, lastSeen);
+	const seen = asLang(lastSeen);
+	if (!lang) return [];
+	return (OTHER_LANGS as readonly Lang[]).includes(lang) && seen && seen !== lang ? [lang, seen] : [lang];
+}
+
 /** The bounds of the caches of the worker (entries; the oldest put go first, see trimCache). */
 export const MAX_PAGES = 60;
 export const MAX_DATA = 200;
@@ -330,7 +397,7 @@ export function cachesToDelete(keys: readonly string[], version: string): string
 		names.images,
 		names.basemap,
 		names.meta,
-		...(['fr', 'en'] as const).flatMap((l) => [names.pages(l), names.data(l)])
+		...LANGS.flatMap((l) => [names.pages(l), names.data(l)])
 	]);
 	// The shell of a version was `vigie-<version>` before the caches were split (it held the pages and the data too).
 	const previousShell = keys

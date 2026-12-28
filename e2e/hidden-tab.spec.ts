@@ -50,3 +50,30 @@ test('the map sends nothing while the tab is hidden and asks again at once on th
 	await expect.poll(() => asked).toBe(2);
 	expect(errors).toEqual([]);
 });
+
+test('the page of a place reads the warnings again every five minutes, and not while the tab is hidden', async ({
+	page
+}) => {
+	let asked = 0;
+	await page.route('**/data/warnings.json?*', (route) => {
+		asked++;
+		return route.continue();
+	});
+	await page.clock.install();
+	await page.goto('/near#48.857,2.352,10');
+	await expect.poll(() => asked, { timeout: 15_000 }).toBe(1);
+
+	// Visible: a warning that came out since is there within minutes.
+	await page.clock.runFor(4 * 60_000);
+	expect(asked).toBe(1);
+	await page.clock.runFor(2 * 60_000);
+	await expect.poll(() => asked).toBe(2);
+
+	// Hidden, the clock of the page runs on and nothing is sent; back on screen, the warnings are asked at once.
+	await setHidden(page, true);
+	await page.clock.runFor(12 * 60_000);
+	await page.waitForTimeout(500);
+	expect(asked).toBe(2);
+	await setHidden(page, false);
+	await expect.poll(() => asked).toBe(3);
+});

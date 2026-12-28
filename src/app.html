@@ -15,6 +15,22 @@
 				var theme = localStorage.getItem('vigie-theme');
 				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
 			} catch (e) {}
+			// The greeting of the home map is for who follows no place (the rule of src/lib/firstVisit.ts): the others never see it.
+			try {
+				var kept = [];
+				try {
+					kept = JSON.parse(localStorage.getItem('vigie-places')) || [];
+				} catch (e) {}
+				if (
+					location.pathname === '/' &&
+					(location.hash.length > 1 ||
+						/[?&](families|level|period|kind|marees|pistes)(=|&|$)/.test(location.search) ||
+						kept.length > 0 ||
+						localStorage.getItem('vigie-signed-in') ||
+						sessionStorage.getItem('vigie-welcome-closed'))
+				)
+					document.documentElement.dataset.homeKnown = '';
+			} catch (e) {}
 			// "Near me" opened with a place in its address (the rule of src/lib/earlyPlace.ts): the page keeps the room of the
 			// place's cards from the first paint, before its code reads the address (src/routes/near/+page.svelte). If that code
 			// does not start (a file of the site that fails), the room is given back after 8 s: the page reads as without it.

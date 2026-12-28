@@ -1,0 +1,1 @@
+- A test walks the site from the home page by the links a reader sees, on a phone and on a computer, and fails when a page is linked from nowhere. The few pages that have no link are listed in it, each with its reason.

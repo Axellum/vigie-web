@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug build only. The release build keeps Android's default: HTTPS everywhere. -->
+<!-- Debug build only: clear text to the machine itself. The release build has none (src/main/res/xml/network_security_config.xml). -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>

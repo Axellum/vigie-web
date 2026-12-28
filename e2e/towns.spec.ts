@@ -86,7 +86,7 @@ test('a pill for each town over France, the gist on hover, the whole card on a c
 	await expect(air).toContainText('indice européen (0 à 100 et plus)');
 	await expect(air.locator('.bars li').first()).toContainText('PM2,5');
 	await expect(air.locator('.who').first()).toBeVisible();
-	await expect(air.getByRole('heading', { name: 'Les 3 prochains jours' })).toHaveCount(0);
+	await expect(air.getByRole('heading', { name: 'Les prochains jours' })).toHaveCount(0);
 	// The fires: the recorded point has none within its radius, said plainly, never as an alert.
 	await expect(card.locator('.fires')).toContainText('Aucune détection en 24 h à moins de 50 km.');
 	await expect(card.getByRole('link', { name: 'Toute la page du lieu' })).toHaveAttribute(

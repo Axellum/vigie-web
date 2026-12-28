@@ -9,7 +9,9 @@ import {
 	droughtAvailabilityOf,
 	droughtOfPlace,
 	nearDroughtTerritory,
+	nodeAtSea,
 	droughtFromApi,
+	droughtInBubble,
 	droughtLevelLabel,
 	droughtSeverityTone,
 	droughtStatusFromApi,
@@ -24,6 +26,17 @@ import {
 
 const fixture = (name: string) =>
 	JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'e2e', 'fixtures', name), 'utf-8'));
+
+describe('the bubble of a town, which has no borders', () => {
+	const cellPart = { lat: 46.18, lon: 6.1, country: 'FR' };
+
+	it('says a drought not known, but not that of the French part of a cell across the border', () => {
+		expect(droughtInBubble({ status: 'unavailable', cellPart: null })).toBe(true);
+		expect(droughtInBubble({ status: 'unavailable', cellPart })).toBe(false);
+		expect(droughtInBubble({ status: 'available', cellPart })).toBe(true);
+		expect(droughtInBubble(null)).toBe(false);
+	});
+});
 
 describe('VigiEau drought restrictions', () => {
 	const raw = fixture('drought-fr.json');
@@ -193,7 +206,7 @@ describe('VigiEau drought restrictions told water type by water type', () => {
 		});
 		for (const availability of [point.availability, {}]) {
 			expect(droughtSummary('fr', 'unavailable', null, availability)).toEqual({
-				text: droughtText('fr', 'summaryUnavailable'),
+				text: 'Sécheresse (VigiEau) : inconnue',
 				muted: true
 			});
 			expect(droughtSummary('en', 'unavailable', null, availability)?.text).toBe(
@@ -286,7 +299,7 @@ describe('VigiEau drought restrictions told water type by water type', () => {
 						if (!anyUnavailable) continue;
 						expect(line, JSON.stringify(availability)).not.toBe(droughtText(lang, 'summaryNone'));
 						expect(line, JSON.stringify(availability)).toMatch(
-							lang === 'fr' ? /indisponible/ : /unavailable/
+							lang === 'fr' ? /indisponible|inconnue/ : /unavailable|not known/
 						);
 						const b = droughtWaterBreakdown(availability);
 						expect(b.none.some((wt) => b.unavailable.includes(wt))).toBe(false);
@@ -325,6 +338,12 @@ describe('the drought read on the French part of a cell', () => {
 		});
 		expect(point!.cellPart).toEqual({ lat: 50.78, lon: 3.12, country: 'FR' });
 		expect(droughtStatusFromApi({ status: 'available', max_level: 'vigilance' })!.cellPart).toBeNull();
+	});
+
+	it('tells a cell whose node is at sea from one whose node is past a border', () => {
+		expect(nodeAtSea(borders, { lat: 48.7, lon: -2.05 })).toBe(true); // off Saint-Malo
+		expect(nodeAtSea(borders, { lat: 50.8, lon: 3.15 })).toBe(false); // Belgium, by Halluin
+		expect(nodeAtSea(borders, { lat: 48.85, lon: 2.35 })).toBe(false);
 	});
 
 	it('is shown only for a place within 2 km of France', () => {
@@ -366,6 +385,9 @@ describe('the drought read on the French part of a cell', () => {
 		const args = [value.status, value.maxLevel, value.availability] as const;
 		expect(droughtSummary('fr', ...args, { cellPart: true })!.text).toBe(
 			'Sécheresse (VigiEau), lue sur la partie française de la maille : vigilance (pas de restriction obligatoire)'
+		);
+		expect(droughtSummary('fr', ...args, { cellPart: true, atSea: true })!.text).toBe(
+			'Sécheresse (VigiEau), lue sur la partie terrestre de la maille : vigilance (pas de restriction obligatoire)'
 		);
 		expect(droughtSummary('en', ...args, { cellPart: true })!.text).toBe(
 			'Drought (VigiEau), read on the French part of the 5 km cell: watch (no mandatory restriction)'

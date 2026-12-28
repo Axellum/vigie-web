@@ -1,0 +1,1 @@
+- **Routes and address search**: the lookups are shared out between the network addresses that ask: the turns at the IGN go round them, and each has a bounded number of lookups in progress and a share of the day (`docs/configuration.md`). A route whose altitudes could not be read is asked for again after a minute instead of 24 hours.

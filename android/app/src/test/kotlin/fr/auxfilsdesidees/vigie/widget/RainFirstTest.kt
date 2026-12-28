@@ -60,25 +60,40 @@ class RainFirstTest {
   @Test
   fun `a day under half a millimetre is dry on the pages of the widget, as in the app`() {
     assertEquals(listOf(null, null, null, "0,5", "9,6", "12"), listOf(null, 0.1, 0.4, 0.5, 9.6, 12.3).map(RainFirst::dayMm))
-    assertEquals(listOf("sec", "0,5 mm"), listOf(0.4, 0.5).map { HomeBoard.dayRainText(it)!!.plain() })
+    assertEquals(listOf("sec", "0,5 mm"), listOf(0.4, 0.5).map { HomeBoard.dayRainText(it, null)!!.plain() })
   }
 
   @Test
-  fun `a shower to come is said by its hour, its end and its strength`() {
+  fun `a shower to come is said by about when it starts, its margin and its strength, never its end`() {
     val l = RainFirst.rain(view(rates(0.0, 0.0, .4, 1.1, 2.4, 9.0, 3.6, 2.1, .9, .3)))
-    assertEquals(listOf("Pluie à", "15 h 55", "jusqu’à 16 h 35"), l.words())
-    assertEquals(listOf("forte à 16 h 10", "finie à 16 h 35"), l.notes.map { it.plain() })
+    assertEquals(listOf("Pluie vers", "16 h", "± 15 min"), l.words())
+    assertEquals(listOf("± 15 min", "pluie forte"), l.notes.map { it.plain() })
     assertEquals(listOf("maint.", "16 h 15", "16 h 45"), l.marks.map { it.text.plain() })
     assertTrue(l.wet)
     assertEquals(12, l.bars.size)
-    // Drawn again when it starts: « Pluie à 15 h 55 » is over then.
+    // Drawn again when the drops before it start, at 15:55.
+    assertEquals(now + 600, l.turns)
+  }
+
+  @Test
+  fun `a rain to come by quarter hours keeps its end, the margin is not known there`() {
+    val v = view(null)
+    val l = RainFirst.rain(v.copy(point = v.point.copy(rainSoon = RainNowcast(15, listOf(0.0, 0.0, 0.9, 0.0), null, now))))
+    assertEquals(listOf("Pluie vers", "16 h 15", "jusqu’à 16 h 30"), l.words())
+    assertEquals(listOf("modérée à 16 h 15", "finie à 16 h 30"), l.notes.map { it.plain() })
+  }
+
+  @Test
+  fun `drops alone are possible, at no time`() {
+    val l = RainFirst.rain(view(rates(0.0, 0.0, 0.3, 0.7)))
+    assertEquals(listOf("Quelques gouttes", "possibles", "dans l’heure"), l.words())
     assertEquals(now + 600, l.turns)
   }
 
   @Test
   fun `a dry step of five minutes does not end a shower, ten minutes do`() {
-    assertEquals("jusqu’à 16 h 10", RainFirst.rain(view(rates(0.0, 0.5, 0.5, 0.0, 0.5))).tail.plain())
-    assertEquals("jusqu’à 16 h", RainFirst.rain(view(rates(0.0, 0.5, 0.5, 0.0, 0.0, 0.5))).tail.plain())
+    assertEquals("16 h 10", RainFirst.rain(view(rates(0.5, 0.5, 0.5, 0.0, 0.5))).big.plain())
+    assertEquals("16 h", RainFirst.rain(view(rates(0.5, 0.5, 0.5, 0.0, 0.0, 0.5))).big.plain())
   }
 
   @Test
@@ -94,7 +109,7 @@ class RainFirstTest {
   @Test
   fun `a rain that goes on past the hour has no made-up end`() {
     val l = RainFirst.rain(view(List(12) { if (it < 6) 0.0 else 1.0 }))
-    assertEquals(listOf("Pluie à", "16 h 15", "encore à 16 h 45"), l.words())
+    assertEquals(listOf("Pluie vers", "16 h 15", "± 20 min"), l.words())
   }
 
   @Test
@@ -191,6 +206,27 @@ class RainFirstTest {
     assertEquals(listOf("Au sec pendant", "1 h", "au moins"), RainFirst.rain(view(rates(), count = 0)).words())
   }
 
+  /** The view with the chance of rain of some hours, counted from the hour under way. */
+  private fun BoardWidget.View.likely(vararg pct: Pair<Int, Double>) =
+    copy(point = point.copy(hours = point.hours.mapIndexed { i, h -> h.copy(rainProbabilityPct = pct.toMap()[i]) }))
+
+  @Test
+  fun `a dry spell ends where rain is likely, though it has no amount`() {
+    assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie possible"), RainFirst.rain(view(rates()).likely(3 to 77.0)).words())
+    assertEquals(listOf("Au sec pendant", "2 jours", "selon la prévision"), RainFirst.rain(view(rates()).likely(3 to 49.0)).words())
+    assertEquals(listOf("Au sec jusqu’à", "demain", "vers 10 h, pluie possible"), RainFirst.rain(view(rates()).likely(19 to 60.0)).words())
+    // Before a rain with an amount too: its bars stay.
+    val before = RainFirst.rain(view(rates(), rainAt = 6..7).likely(3 to 77.0))
+    assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie possible"), before.words())
+    assertTrue(before.bars.any { it > 0 })
+    // The radar is believed for its hour; without it, rain is likely from now on.
+    assertEquals(listOf("Au sec pendant", "2 jours", "selon la prévision"), RainFirst.rain(view(rates()).likely(0 to 90.0)).words())
+    val now = RainFirst.rain(view(null).likely(0 to 90.0))
+    assertEquals(listOf("Pluie possible", "90 %", "jusqu’à 16 h"), now.words())
+    assertEquals("Pluie", now.short)
+    assertEquals(listOf("Pluie possible", "90 %", "puis pluie vers 16 h"), RainFirst.rain(view(null, rainAt = 1..2).likely(0 to 90.0)).words())
+  }
+
   @Test
   fun `without a radar the forecast answers, never to the minute`() {
     assertEquals(listOf("Au sec jusqu’à", "18 h", "puis pluie"), RainFirst.rain(view(null, rainAt = 3..4)).words())
@@ -199,11 +235,27 @@ class RainFirstTest {
   }
 
   @Test
-  fun `an old copy never gives an hour of rain`() {
+  fun `an old copy gives the rain it still knows of, and when it was read`() {
     val l = RainFirst.rain(view(rates(0.0, 0.0, 1.0), readAt = now - 7200))
-    assertEquals(listOf("Pluie de l’heure", "non lue", "relevé de 13 h 45"), l.words())
-    assertTrue(l.bars.isEmpty())
-    assertEquals(null, l.turns)
+    assertEquals(listOf("Pluie vers", "15 h 55", "relevé de 13 h 45"), l.words())
+    assertEquals(12, l.bars.size)
+    // No margin: it was measured on fresh readings. The hour of the read is never replaced by a warning.
+    assertEquals(listOf("relevé de 13 h 45"), l.notes.map { it.plain() })
+    assertTrue(l.needsTail)
+    // A dry hour is said to the end of its nowcast; after it the copy is out of date, its bars still give the next rain.
+    assertEquals(listOf("Au sec jusque vers", "16 h 45", "relevé de 13 h 45"), RainFirst.rain(view(rates(), rainAt = 18..19, readAt = now - 7200)).words())
+    val over = RainFirst.rain(view(rates(), rainAt = 4..5, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
+    assertEquals(listOf("Pluie de l’heure", "pas à jour", "relevé de 13 h 45"), over.words())
+    assertTrue(over.bars.any { it > 0 })
+    assertFalse(over.wet)
+    // A rain the old copy has now is only expected, by its nowcast or by its forecast: no end is said for it.
+    assertEquals(listOf("Pluie", "prévue", "relevé de 13 h 45"), RainFirst.rain(view(rates(1.0, 1.0, 1.0), readAt = now - 7200)).words())
+    val forecast = RainFirst.rain(view(rates(), rainAt = 0..2, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
+    assertEquals(listOf("Pluie", "prévue", "relevé de 13 h 45"), forecast.words())
+    // Nothing at all known of the hour.
+    val none = RainFirst.rain(view(rates(), count = 0, readAt = now - 7200).with { it.copy(rainSoon = it.rainSoon!!.copy(startUtc = now - 7200)) })
+    assertEquals(listOf("Pluie de l’heure", "pas à jour", "relevé de 13 h 45"), none.words())
+    assertTrue(none.bars.isEmpty())
   }
 
   @Test
@@ -219,11 +271,10 @@ class RainFirstTest {
   private fun BoardWidget.View.with(change: (PointNow) -> PointNow) = copy(point = change(point))
 
   @Test
-  fun `a fresh answer the server kept from before gives no hour of rain`() {
+  fun `a fresh answer the server kept from before says it is old`() {
     // The API flags such a provider « (stale … ) » while its own time is fresh.
     val v = view(rates(0.0, 0.0, 1.0)).with { it.copy(provider = "Météo-France (stale cache)") }
-    assertEquals(listOf("Pluie de l’heure", "non lue", "relevé ancien"), RainFirst.rain(v).words())
-    assertTrue(RainFirst.rain(v).bars.isEmpty())
+    assertEquals(listOf("Pluie vers", "15 h 55", "relevé ancien"), RainFirst.rain(v).words())
   }
 
   private fun measured(rates: List<Double>, mmH: Double) =
@@ -256,7 +307,7 @@ class RainFirstTest {
   @Test
   fun `the hours are written in English too`() {
     LangRes.english()
-    assertEquals(listOf("Rain at", "15:55", "until 16:10"), RainFirst.rain(view(rates(0.0, 0.0, 1.0, 1.0, 1.0))).words())
+    assertEquals(listOf("Rain around", "15:55", "± 15 min"), RainFirst.rain(view(rates(0.0, 0.0, 1.0, 1.0, 1.0))).words())
     assertEquals(listOf("Dry until", "18:00", "then rain"), RainFirst.rain(view(rates(), rainAt = 3..4)).words())
   }
 

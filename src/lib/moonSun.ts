@@ -8,6 +8,8 @@ export interface MoonSun {
 	elongation: number;
 	/** From the centre of the Earth to that of the Moon, km. */
 	moonKm: number;
+	/** How far the Moon stands from the ecliptic, degrees, north of it when positive: 5 at most. */
+	moonLatitude: number;
 }
 
 /** The mean distance of the Moon, km. */
@@ -49,6 +51,17 @@ const TERMS: readonly [number, number, number, number, number, number][] = [
 	[4, 0, 0, 0, 3861, -11650],
 	[2, 0, -3, 0, 3665, 14403]
 ];
+/** The same multiples, then the sine terms of its latitude (1e-6 degree). */
+const LATITUDE: readonly [number, number, number, number, number][] = [
+	[0, 0, 0, 1, 5128122],
+	[0, 0, 1, 1, 280602],
+	[0, 0, 1, -1, 277693],
+	[2, 0, 0, -1, 173237],
+	[2, 0, -1, 1, 55413],
+	[2, 0, -1, -1, 46271],
+	[2, 0, 0, 1, 32573],
+	[0, 0, 2, 1, 17198]
+];
 
 /** At an instant (UTC epoch seconds). */
 export function moonSun(t: number): MoonSun {
@@ -65,6 +78,9 @@ export function moonSun(t: number): MoonSun {
 		lon += l * Math.sin(x);
 		km += r * Math.cos(x);
 	}
+	let latitude = 0;
+	for (const [d, sunM, moonM, f, b] of LATITUDE)
+		latitude += b * Math.sin((d * D + sunM * M + moonM * m + f * F) * RAD);
 	const moon = 218.3164477 + 481267.88123421 * T + lon / 1e6;
 	const sun =
 		280.46646 +
@@ -72,7 +88,11 @@ export function moonSun(t: number): MoonSun {
 		1.914602 * Math.sin(M * RAD) +
 		0.019993 * Math.sin(2 * M * RAD) +
 		0.000289 * Math.sin(3 * M * RAD);
-	return { elongation: turn(moon - sun), moonKm: 385_000.56 + km / 1000 };
+	return {
+		elongation: turn(moon - sun),
+		moonKm: 385_000.56 + km / 1000,
+		moonLatitude: latitude / 1e6
+	};
 }
 
 export type MoonPhase =

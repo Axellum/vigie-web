@@ -3,7 +3,8 @@
 // API's coverage `note` is written for the developers who use it, in English, and the pages leave it out.
 import { CREDITS_FR } from './creditsFr';
 import { clock, number } from './format';
-import { t, type Lang } from './i18n';
+import { t, type Lang, inLang } from './i18n';
+import { LOCALE } from './langRules';
 import type { Coverage, PointWeather } from './types';
 
 export { sourceName } from './sourceNames';
@@ -62,9 +63,11 @@ function parisTime(lang: Lang, text: string): string {
 	const at = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(text) ? text : `${text}Z`);
 	if (Number.isNaN(at.getTime())) return text;
 	const unix = at.getTime() / 1000;
-	const day = at.toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Europe/Paris' });
+	const day = at.toLocaleDateString(LOCALE[lang], { timeZone: 'Europe/Paris' });
 	const hour = clock(lang, unix, 'Europe/Paris');
-	return lang === 'fr' ? `${day} à ${hour}, heure de Paris` : `${day}, ${hour} Paris time`;
+	return inLang(lang, { fr: '{day} à {hour}, heure de Paris', en: '{day}, {hour} Paris time' })
+		.replace('{day}', day)
+		.replace('{hour}', hour);
 }
 
 /**
@@ -77,6 +80,10 @@ export function creditInLang(lang: Lang, line: string): string {
 		return line.replace(DATED, (_, words: string, time: string) => words + parisTime(lang, time));
 	const known = CREDITS_FR[line];
 	if (known) return known;
+	// The answers give the year of a credit (« …Cloud Mask 2026 (… »), the table the place of it.
+	const year = /\b20\d\d\b/.exec(line);
+	const dated = year && CREDITS_FR[line.replace(year[0], '[Year]')];
+	if (dated) return dated.replace('[Year]', year[0]);
 	const updated = /^(.*)\. Last update: (.+)$/.exec(line);
 	if (updated && CREDITS_FR[updated[1]])
 		return `${CREDITS_FR[updated[1]]}. Dernière mise à jour : ${parisTime(lang, updated[2])}`;

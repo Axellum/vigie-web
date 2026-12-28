@@ -9,10 +9,10 @@ serveur (secrets Podman), jamais dans le dépôt.
 | Variable                         | Par défaut                         | Sens                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | -------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VIGIE_API_URL`                  | `http://127.0.0.1:8080`            | URL de base de l'instance de l'API Vigie que le site lit (depuis son serveur seulement).                                                                                                                                                                                                                                                                                                                                           |
-| `VIGIE_RATE_LIMIT_PER_MINUTE`    | `240`                              | Requêtes qu'une même adresse peut faire par minute (pages et `/data/*` ; les fichiers propres au site ne sont pas comptés).                                                                                                                                                                                                                                                                                                        |
+| `VIGIE_RATE_LIMIT_PER_MINUTE`    | `240`                              | Requêtes qu'une même adresse peut faire par minute (pages, `/data/*`, adresses qui ne mènent nulle part). Les images de la carte (`/data/….png` : radar, pluie, nuages, vent) sont comptées à part, avec 25 fois ce nombre ; les fichiers propres au site ne sont pas comptés.                                                                                                                                                     |
 | `PORT`, `HOST`                   | `3000`, `0.0.0.0`                  | Où le serveur Node écoute (adapter-node).                                                                                                                                                                                                                                                                                                                                                                                          |
-| `ORIGIN`                         | –                                  | L'adresse publique du site, par exemple `https://example.org` : les liens d'invitation (`scripts/invite.mjs`) et le contact des notifications. SvelteKit lui-même ne la lit plus.                                                                                                                                                                                                                                                  |
-| `PROTOCOL_HEADER`                | –                                  | Derrière un reverse proxy : `PROTOCOL_HEADER=X-Forwarded-Proto`, le schéma qu'utilisent les visiteurs. Sans lui, SvelteKit suppose https ; les formulaires et les passkeys le comparent à celui du navigateur.                                                                                                                                                                                                                     |
+| `ORIGIN`                         | –                                  | L'adresse publique du site, par exemple `https://example.org` : les liens d'invitation (`scripts/invite.mjs`) et le contact des notifications. Le serveur la prend pour sa propre adresse : les formulaires et les passkeys sont refusés depuis une autre, et le serveur ne démarre pas si elle est vide ou sans `https://`. Sans elle, l'adresse vient de la requête.                                                             |
+| `PROTOCOL_HEADER`                | –                                  | Derrière un reverse proxy, quand `ORIGIN` n'est pas posée (ignorée sinon) : `PROTOCOL_HEADER=X-Forwarded-Proto`, le schéma qu'utilisent les visiteurs. Sans lui, SvelteKit suppose https ; les formulaires et les passkeys le comparent à celui du navigateur.                                                                                                                                                                     |
 | `ADDRESS_HEADER`, `XFF_DEPTH`    | –                                  | Derrière un reverse proxy : `ADDRESS_HEADER=X-Forwarded-For` et `XFF_DEPTH=1`, pour que la limite de débit voie l'adresse du visiteur et non celle du proxy.                                                                                                                                                                                                                                                                       |
 | `VIGIE_PLACES_FILE`              | `data/places.tsv.gz`               | Les lieux de la recherche par nom (`scripts/build-places.mjs`). Quand il ne peut pas être lu, la recherche répond 503 et le reste fonctionne.                                                                                                                                                                                                                                                                                      |
 | `VIGIE_IGN_COMPLETION`           | le service de l'IGN                | Le service de complétion de la Géoplateforme (`https://data.geopf.fr/geocodage/completion`) qui ajoute à la recherche par nom les localités et les stations de France ; `off` ne l'interroge jamais (GeoNames seul).                                                                                                                                                                                                               |
@@ -21,7 +21,9 @@ serveur (secrets Podman), jamais dans le dépôt.
 | `VIGIE_POINT_LOOKUPS_PER_DAY`    | `200`                              | Requêtes météo de la page « Autour de moi » et requêtes de point anonymes qui peuvent atteindre l'API en 24 heures (défauts de cache) ; `0` les coupe. Voir plus bas.                                                                                                                                                                                                                                                              |
 | `VIGIE_ME_POINT_LOOKUPS_PER_DAY` | `1000`                             | Réserve quotidienne de requêtes `/data/point.json` réservée aux comptes connectés sur « Ma page » (`/me`), plafonnée à 500 par compte et par jour ; `0` les coupe.                                                                                                                                                                                                                                                                 |
 | `VIGIE_POINT_FINE_FORECAST`      | non réglé                          | `1` : un lieu gardé en France métropolitaine ou en Corse (frontières du site) demande aussi à l'API sa prévision à son nœud de 0,01° (`forecast_grid=0.01`, ADR 0098 de vigie-api), pas seulement sa pluie ; demandé comme avant sur un 422 ou un échec (ce nœud plus pendant 6 h). La fiche ne dit la prévision du point que si la réponse de l'API dit `forecast_grid_deg: 0.01`. À régler seulement quand l'API en service l'a. |
+| `VIGIE_EXTRA_LANGS`              | vide                               | Langues proposées en plus du français et de l'anglais, par leurs codes (`de,es,it,nl` ; voir `translations.md`). Sans elle, elles restent cachées.                                                                                                                                                                                                                                                                                 |
 | `VIGIE_HIKING`                   | non réglé                          | `1` : un trajet à pied montre le mode randonnée (profil, départ sur la journée entière, pauses, pentes et refuges de l'IGN, relief à 10 m), et les heures des mailles portent les trois valeurs qu'il lit. Non réglé : un trajet à pied garde ses trois allures et la fenêtre de ±30 min, et `/data/hiking/shelters.json` répond 404.                                                                                              |
+| `VIGIE_LIGHTNING`                | non réglé                          | `1` : la carte a un calque « Éclairs » (ceux de la dernière heure, vus par satellite), éteint tant que le lecteur ne le coche pas. À régler seulement quand l'API en service répond à `/v1/lightning/recent` (son propre `VIGIE_LIGHTNING=1`, ADR 0137 de vigie-api). Non réglé : le calque n'est pas dans la liste, rien n'est demandé, et `/data/lightning.json` répond 404.                                                     |
 | `VIGIE_DEV_PAGES`                | non réglé                          | `1` : les pages d'essai sous `/dev` répondent. Non réglé : 404, comme sur un site public ; `npm run dev` les montre toujours.                                                                                                                                                                                                                                                                                                      |
 | `VIGIE_AURORA_LOOKUPS_PER_DAY`   | `2000`                             | Part quotidienne des estimations d'aurores lues pour les alertes des aurores, à part de la météo des visiteurs ; `0` met ces alertes en pause.                                                                                                                                                                                                                                                                                     |
 | `VIGIE_TOWN_LOOKUPS_PER_DAY`     | `4000`                             | Mailles de la grille météo que les villes de la carte d'accueil (sa couche « Météo », `/data/towns.json`) peuvent demander à l'API en 24 heures (défauts de cache), à part la part des lieux ; `0` coupe les pastilles. Voir plus bas.                                                                                                                                                                                             |
@@ -66,6 +68,13 @@ requêtes `/me` des comptes connectés utilisent une réserve distincte, `VIGIE_
 plafonnées à 500 par compte et par jour). Les entrées fraîches du cache marin et du cache TV sont réutilisées d'une
 réserve à l'autre sans dépenser une autre requête. Au-delà de sa part, la page dit que la météo par lieu est en pause ;
 les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire : un redémarrage le remet à zéro.
+
+Chaque part des visiteurs sans compte (les lieux, les lieux gardés, les villes de la carte, la météo des trajets et les plages
+de vent du kite) garde son dernier quart pour les adresses réseau qui y ont peu pris : un vingtième de la part au plus, ou 10
+requêtes quand c'est davantage (une adresse IPv6 compte par son /56, et un /48 entier comme trois). Seul ce quart est réparti
+par adresse, pour qu'une page laissée ouverte toute la journée sur un lieu continue d'être lue. Dans ce quart, une adresse qui a
+pris plus garde la dernière copie que le site a de ce qu'elle demande, pendant 3 heures au plus, et lit sinon les mêmes mots que
+quand la part est épuisée.
 
 Un lieu que le visiteur garde (suivi, ou lieu ou domicile d'un compte) est lu au nœud de la grille de la pluie de l'heure de
 l'API (0,01°, environ 1 km, `fine=1`), gardé 4 minutes, et relu toutes les 5 minutes tant que sa page est ouverte et vue : un
@@ -163,10 +172,15 @@ alors pas). Les deux aboutissent au compte d'une adresse : retrouvé s'il exist
 de l'inscription ouverte ci-dessus. L'adresse devient celle du compte, prouvée (un code reçu, ou Google qui dit l'avoir
 vérifiée), un compte par adresse (migration `016_email_sign_in`).
 
-- **Un code par e-mail** (`src/lib/server/emailCodes.ts`) : 6 chiffres, valable 10 minutes, 5 essais, une fois ; un
-  nouveau code remplace le précédent ; seule une empreinte est gardée, un jour. La page répond « un code a été envoyé »,
-  que l'adresse ait un compte ou non. Limites : 5 codes par heure vers une adresse, 10 demandés et 30 tapés par heure
-  depuis une adresse réseau, et un plafond par jour pour tout le site.
+- **Un code par e-mail** (`src/lib/server/emailCodes.ts`) : 6 chiffres, valable 10 minutes, 5 essais, une fois, sur la
+  page qui l'a demandé (un autre code demandé pour la même adresse n'y change rien) ; seule une empreinte est gardée, un
+  jour. La page répond « un code a été envoyé », que l'adresse ait un compte ou non. Limites :
+  - pour une adresse réseau : 30 codes tapés par heure ; et, une adresse IPv6 comptée par son /56, 10 demandes par heure et
+    40 codes par jour, 5 quand la moitié de la journée du site est utilisée ; pour une même adresse e-mail, 5 codes par
+    heure et 8 par jour, comptés à nouveau dès qu'un code est tapé juste ;
+  - pour une adresse e-mail, qui que ce soit qui demande : 20 codes par jour restés sans usage, et un seul essai par code,
+    au lieu de 5, quand ces codes ont eu 10 essais faux en 24 heures ;
+  - pour tout le site : `VIGIE_MAILS_PER_DAY`.
 - **Continuer avec Google** (`src/lib/server/google.ts`) : un lien vers la page de Google et retour (flux OAuth par code
   avec PKCE), aucun script de Google sur les pages du site. Seul `openid email` est demandé. Le jeton d'identité est
   vérifié par le serveur : signature de Google, émetteur, identifiant client du site comme audience, nonce de la
@@ -299,7 +313,9 @@ point du lieu, `place: "lat,lon"`, pour que l'appli ouvre ses vigilances). Un li
 un lieu qui a bougé ou changé de niveau est comparé de nouveau sans notifier, sauf celui dont l'appli dit qu'il suit le
 téléphone et qu'il a bougé (`moved: true`) : ce qui est en cours à son nouveau point est signalé une fois, moins ce que le
 téléphone a déjà reçu ou avait en silence quand la cloche de ce lieu a été allumée. Ce qui a été envoyé à un téléphone est
-effacé au bout d'un jour, et les vigilances emportées du point quitté un jour après leur fin. Une adresse peut enregistrer 30 nouveaux téléphones par heure ;
+effacé au bout d'un jour, et les vigilances emportées du point quitté un jour après leur fin. Une adresse peut enregistrer 30 nouveaux téléphones par heure
+(une adresse IPv6 compte par son /64), et 60 en 24 heures, 20 une fois la moitié des places prises, un téléphone
+retiré rendant sa place (une adresse IPv6 par son /56, et un /48 entier comme trois) ;
 `VIGIE_MAX_APP_DEVICES` les plafonne tous. Un téléphone dont l'appli n'a pas donné signe depuis 60 jours est oublié avec ses lieux : l'appli renvoie ses lieux au moins une fois par jour.
 
 ### L'appli liée à un compte
@@ -319,7 +335,7 @@ sont gardés sous forme de SHA-256 ; le secret attend chiffré avec le code jus
 | `GET /account/app/account`       | Avec `Authorization: Bearer <secret>` : `{name, quietHours, zones: [{name, minLevel}]}` du compte.                       |
 | `PUT /account/app/account`       | `{token}` : un nouveau jeton FCM pour le téléphone.                                                                      |
 | `DELETE /account/app/account`    | Délie le téléphone. Le retirer depuis la page du compte fait la même chose : le secret répond alors 401.                 |
-| `POST /account/app/account/test` | Une notification de test (10 par heure pour un téléphone).                                                               |
+| `POST /account/app/account/test` | Une notification de test (10 par heure pour un compte, celles de sa page comprises).                                     |
 
 Une adresse peut demander 20 codes toutes les 5 minutes ; un compte peut saisir 10 codes toutes les 15 minutes. Un code
 non utilisé est oublié par le nettoyage quotidien une fois expiré.
@@ -332,9 +348,10 @@ notifications peuvent partir), le serveur lit `GET /v1/rain/soon` de l'API pour 
 cellule de 0,01°, 100 cellules par requête : les requêtes dépendent des lieux suivis, pas des visiteurs (2 000 règles sur
 1 000 cellules ont fait 10 requêtes dans un test). Elle prévient :
 
-- une fois par averse : une pluie qui commence après au moins 30 minutes de lectures sèches, quand son début entre dans le
-  délai de la règle (15 minutes par défaut ; 5, 10, 15, 20 ou 30) ; pas de nouveau tant qu'il pleut ; une règle nouvelle
-  ne dit pas la pluie déjà en vue ;
+- une fois par averse : une pluie de 2 mm/h ou plus (modérée) qui commence après au moins 30 minutes de lectures sans
+  une telle pluie en vue, quand son début entre dans le délai de la règle (15 minutes par défaut ; 5, 10, 15, 20 ou 30) ;
+  une pluie plus faible n'est pas dite, et une longue pluie l'est de nouveau si elle se renforce après 30
+  minutes de ce genre ; une règle nouvelle ne dit pas la pluie déjà en vue ;
 - jamais pour un lieu que l'API n'a pas pu lire (`unknown` : la règle apparaît en pause, et sa période sèche repart de
   zéro), pour un lieu hors de la prévision immédiate (`outside`), ni d'après une lecture de plus de 10 minutes ;
 - 6 fois au plus en 24 heures pour un appareil ou un compte ; rien pendant la nuit calme (la pluie n'est jamais rouge) :

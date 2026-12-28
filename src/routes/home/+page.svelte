@@ -7,12 +7,15 @@
 	// position rounded to the weather grid leaves the browser. A value the API did not give is left out.
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import Credits from '#lib/components/Credits.svelte';
+	import FogLine from '#lib/components/FogLine.svelte';
+	import HomeStrips from '#lib/components/HomeStrips.svelte';
 	import HourStrip from '#lib/components/HourStrip.svelte';
 	import PlaceSearch from '#lib/components/PlaceSearch.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
+	import YesterdayLine from '#lib/components/YesterdayLine.svelte';
 	import { avalancheLevelLabel, avalancheText, avalancheTone } from '#lib/avalanches.js';
 	import { droughtLevelLabel } from '#lib/drought.js';
 	import {
@@ -24,10 +27,21 @@
 		sentenceOf,
 		servedHours,
 		stripHours,
-		stripStart
+		stripStart,
+		withCurrent
 	} from '#lib/dayPage.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
-	import { homeAlerts, homeDays, rainQuarters, rainBarWidth, rainSaid } from '#lib/homeBoard.js';
+	import {
+		heavyNightWords,
+		homeAlerts,
+		homeDays,
+		rainQuarters,
+		rainBarWidth,
+		rainSaid
+	} from '#lib/homeBoard.js';
+	import { askEarly } from '#lib/earlyFetch.js';
+	import { stripsUrl, touchedHref } from '#lib/homeStrips.js';
+	import { homeStyle } from '#lib/homeStyle.svelte.js';
 	import { number, percent } from '#lib/format.js';
 	import { rounded } from '#lib/rounded.js';
 	import { translator, type Key } from '#lib/i18n.js';
@@ -50,6 +64,7 @@
 		rainHeadOf,
 		ratedPeak,
 		stepHeight,
+		windowSpan,
 		NO_RATE_DASH,
 		boltSvg,
 		stormColour,
@@ -74,6 +89,7 @@
 	let now = $state(Math.floor(Date.now() / 1000));
 
 	onMount(() => {
+		homeStyle.start();
 		const stop = at.listen(data.accounts);
 		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 60_000);
 		return () => {
@@ -90,6 +106,20 @@
 	// The site's one reading of it (`siteTheme`), light until it is known.
 	const dark = $derived(siteTheme.dark ?? false);
 	const P = $derived(boardPalette(dark ? 'dark' : 'light'));
+
+	// The hours and the days in a style of the card, when one is chosen in the menu. Asked for before the page's own weather: the site
+	// reads the two from one answer of the API.
+	const strips = $derived(homeStyle.value && place ? stripsUrl(place, at.kept) : null);
+	/** The strips that did not come: the site's own blocks instead, until another place or another style. */
+	let stripsFailed = $state<string | null>(null);
+	const stripsKey = $derived(`${strips} ${homeStyle.value}`);
+	/** The strips are slow to come: the site's own blocks until they are drawn. */
+	let stripsLate = $state(false);
+	const asksStrips = $derived(strips !== null && stripsFailed !== stripsKey);
+	const drawsStrips = $derived(asksStrips && !stripsLate);
+	$effect(() => {
+		if (strips) askEarly(strips);
+	});
 
 	// The place's own state, as on the map's "here": what the weather already sums up (the drought, the avalanche danger) is
 	// not asked again in full.
@@ -136,7 +166,9 @@
 				? null
 				: s.unreadHere
 					? 'start.alert.failed'
-					: 'start.alert.none';
+					: s.unplaced.length
+						? 'start.alert.unplaced'
+						: 'start.alert.none';
 		return (
 			{
 				none: 'start.alert.none',
@@ -155,14 +187,22 @@
 	const quarters = $derived(rainQuarters(bars, now));
 	const peak = $derived(ratedPeak(bars));
 	// « Il pleut », « Il neige », « Pluie dans 10 min »…: the head of the card's rain tile (board.ts, `rainHeadOf`).
-	const rainHead = $derived.by(() => {
-		const h = rainHeadOf(w, first, now);
-		return h && tr(h.key, { minutes: h.minutes ?? 0 });
+	const headOf = $derived(rainHeadOf(w, first, now));
+	const rainHead = $derived(headOf && tr(headOf.key, { minutes: headOf.minutes ?? 0 }));
+	// When that rain is likely to start, in words and as a band behind the bars.
+	const rainWhen = $derived.by(() => {
+		const r = headOf?.window;
+		if (!r) return null;
+		const to = f.hour(r.to, w?.utcOffsetS);
+		return r.fromNow
+			? tr('towns.rainFromNow', { to })
+			: tr('towns.rainBetween', { from: f.hour(r.from, w?.utcOffsetS), to });
 	});
 	// Drawn at the width it has, so that its words keep their size on a computer; low when there is nothing to draw.
 	let rainWidth = $state(0);
 	const RAIN_W = $derived(rainWidth || 360);
 	const RAIN_H = $derived(bars.some((b) => b.r > 0) ? 56 : 10);
+	const span = $derived(windowSpan(bars, headOf?.window, RAIN_W));
 
 	// --- air, water and mountains
 	const avalanche = $derived(
@@ -179,13 +219,14 @@
 	// --- the answer first, then the hours: the same as the page of the day they open
 	const offsetS = $derived(w?.utcOffsetS ?? 0);
 	const today = $derived(dateAt(now, offsetS));
-	const served = $derived(w ? servedHours(w) : null);
+	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const hours0 = $derived(stripStart(today, now, offsetS));
 	const hours = $derived(served ? stripHours(served, hours0) : []);
 	const dayUrl = $derived(dayHref(hash, w ? today : null));
 	const sentence = $derived(
 		w &&
 			sentenceOf(w, today, hours, now, {
+				lang,
 				tr,
 				hour: (t) => f.hour(t, offsetS),
 				deg: (v) => f.deg(v),
@@ -227,6 +268,7 @@
 
 	// --- the next days
 	const days = $derived(homeDays(w, now, lang));
+	const heavyNight = $derived(heavyNightWords(days, lang));
 	// The figures of the days in the colours of their steps, as the card's (`stripTones`), in the theme of the palette (light until
 	// the site's is known). The rain, in the class of its rate (a day by its wettest hour), takes the site's theme
 	// itself (`siteTheme.tone`): null on the server, so no colour of rain is drawn before the theme is known, whether or not the
@@ -282,7 +324,7 @@
 										<span class="more">+{a.more}</span>{/if}</a
 								>
 							{:else if a.kind === 'avalanche'}
-								<span class="lvl" aria-hidden="true">{a.level}</span>
+								<span class="lvl sev-{avalancheTone(a.level) ?? 'NONE'}" aria-hidden="true">{a.level}</span>
 								<span
 									>{tr('start.alert.avalanche', { n: a.level })}{#if a.region}{' · '}{a.region}{/if}</span
 								>
@@ -329,6 +371,7 @@
 						<div class="d">
 							{#if c.code != null}<b>{skyLabel(lang, c.code)}</b>{/if}
 							{#if c.feelsLikeC != null}<span>{tr('board.feels', { t: f.deg(c.feelsLikeC) })}</span>{/if}
+							<YesterdayLine {lang} weather={w} {f} {hash} />
 							{#if c.rainMm != null && c.rainMm > 0}
 								<!-- The rain of the last hour, a rate, in the colour of its class, as the card's. -->
 								{@const [before, after] = tr('start.rainNow', { v: '\u0000' }).split('\u0000')}
@@ -353,14 +396,15 @@
 										><b class="data">{f.wind(c.windKmh)}</b>{#if c.windDeg != null}{' '}{compass(
 												lang,
 												c.windDeg
-											)}{/if}{#if c.gustKmh != null}{' · '}{tr('board.gusts', {
-												v: f.wind(c.gustKmh)
-											})}{/if}</span
+											)}{/if}{#if c.gustKmh != null}{' · '}<span class="whole"
+												>{tr('board.gusts', { v: f.wind(c.gustKmh) })}</span
+											>{/if}</span
 									>
 								</span>
 							{/if}
 						</div>
 					</div>
+					<FogLine {lang} weather={w} {place} />
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
 				{:else if s.weather}
@@ -384,8 +428,13 @@
 									>{after}</span
 								>{/if}
 						</p>{/if}
+					{#if rainWhen}<p class="muted when-words">{rainWhen}</p>{/if}
 					<div class="bars" bind:clientWidth={rainWidth}>
 						<svg viewBox="0 0 {RAIN_W} {RAIN_H + 14}" height={RAIN_H + 14} aria-hidden="true">
+							{#if span}
+								<rect class="when" x={span.x} width={span.width} height={RAIN_H} rx="4" />
+								<rect class="when-top" x={span.x} width={span.width} height="3" rx="1.5" />
+							{/if}
 							{#each bars as b, i (b.at)}
 								{@const bw = RAIN_W / bars.length}
 								{@const h = stepHeight(b, RAIN_H - 4)}
@@ -426,7 +475,8 @@
 							{/each}
 						</svg>
 					</div>
-					{#if quarters.length}
+					<!-- Under a dry hour, four times « 0 mm » would say again what the title says. -->
+					{#if quarters.some((q) => q.mm !== 0)}
 						<ol class="quarters">
 							{#each quarters as q, i (q.from)}
 								<li>
@@ -457,7 +507,26 @@
 				{/if}
 			</section>
 
-			<section class="tile days" aria-labelledby="start-days">
+			{#if asksStrips && homeStyle.value && strips && place}
+				<div class="card-strips" class:late={stripsLate}>
+					{#key `${place.lat},${place.lon}`}
+						<HomeStrips
+							style={homeStyle.value}
+							{lang}
+							{dark}
+							name={title}
+							label={tr('homeStyle.strips')}
+							url={strips}
+							readAt={s.readAt}
+							bind:late={stripsLate}
+							onopen={(key, offset) => void goto(touchedHref(hash, key, dateAt(now, offset), offset))}
+							onfail={() => (stripsFailed = stripsKey)}
+						/>
+					{/key}
+				</div>
+			{/if}
+
+			<section class="tile days" hidden={drawsStrips} aria-labelledby="start-days">
 				<header>
 					<h2 id="start-days">
 						<a href={dayUrl}>{tr('start.days')}<span aria-hidden="true">›</span></a>
@@ -521,20 +590,33 @@
 												class="gust"
 												style:color={stripTone(tone, 'gust', d.gustMaxKmh)}
 												title={tr('board.gusts', { v: f.wind(d.gustMaxKmh) })}
-												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(' ')[0] })}</span
+												>{tr('board.gustsShort', { v: f.wind(d.gustMaxKmh).split(/\s/)[0] })}</span
 											>{/if}
 									</span>
 								{/if}
 							</li>
 						{/each}
 					</ol>
+					{#if heavyNight}
+						<p class="night">
+							<svg viewBox="3 2 19 21" width="17" height="17" aria-hidden="true"
+								><path d="M15.5 3.2a7 7 0 1 0 5.3 9.6 5.6 5.6 0 0 1-5.3-9.6Z" fill={P.icon.moon} /><path
+									d="M6 17.5l-1.4 4M11 17.5l-1.4 4M16 17.5l-1.4 4"
+									stroke={rainTone(siteTheme.tone, 3, 60, 1)}
+									stroke-width="2.4"
+									stroke-linecap="round"
+								/></svg
+							>
+							<span>{heavyNight}</span>
+						</p>
+					{/if}
 				{:else if s.weather?.status === 'loading'}
 					<p class="muted">{tr('start.loading')}</p>
 				{/if}
 			</section>
 
 			{#if !w || hours.some((h) => h?.tempC != null)}
-				<section class="tile hours" aria-labelledby="start-hours">
+				<section class="tile hours" hidden={drawsStrips} aria-labelledby="start-hours">
 					<header>
 						<h2 id="start-hours">
 							<a href={dayUrl}>{tr('start.hours')}<span aria-hidden="true">›</span></a>
@@ -559,7 +641,9 @@
 				<header><h2 id="start-massif">{tr('start.massif')}</h2></header>
 				{#if avalanche}
 					<p class="bra" style:--tone={toneVar(avalancheTone(avalanche.maxLevel) ?? 'none')}>
-						<span class="lvl" aria-hidden="true">{avalanche.maxLevel}</span>
+						<span class="lvl sev-{avalancheTone(avalanche.maxLevel) ?? 'NONE'}" aria-hidden="true"
+							>{avalanche.maxLevel}</span
+						>
 						<span>
 							<b
 								>{avalancheText(lang, 'summary', {
@@ -719,9 +803,9 @@
 	.waiting .now {
 		min-height: 154px;
 	}
-	/* The bars of the hour with their quarters under them. */
+	/* The bars of a dry hour, the most common: the quarters of a wet one come under them. */
 	.waiting .rain {
-		min-height: 168px;
+		min-height: 112px;
 	}
 	.waiting .days {
 		min-height: 262px;
@@ -804,6 +888,13 @@
 		color: var(--on-sev);
 		font: 700 14px/1 var(--font-data);
 	}
+	.lvl.sev-YELLOW {
+		color: var(--on-yellow);
+	}
+	.lvl.sev-GREEN,
+	.lvl.sev-ORANGE {
+		color: var(--on-orange);
+	}
 	.bolt {
 		color: var(--tone);
 		font-weight: 700;
@@ -860,12 +951,28 @@
 	.d .wind-now b {
 		font-size: 14px;
 	}
+	/* On the next line as a whole, and cut only where a line is too short for it. */
+	.whole {
+		display: inline-block;
+	}
 	.rain {
 		grid-area: rain;
 	}
 	.head {
 		margin: 0;
 		font-weight: 600;
+	}
+	/* When the rain announced is likely to start: a band behind the bars, in the ink of the page, never a colour of rain. */
+	.when {
+		fill: var(--muted);
+		opacity: 0.16;
+	}
+	.when-top {
+		fill: var(--muted);
+	}
+	.when-words {
+		margin: 0;
+		font-size: 13px;
 	}
 	.bars svg {
 		display: block;
@@ -900,6 +1007,24 @@
 	.quarters b.word {
 		font-weight: 600;
 		color: var(--ink);
+	}
+	.tile[hidden] {
+		display: none;
+	}
+	/* The room of the two blocks it stands for, side by side on a computer, one over the other on a phone. */
+	.card-strips {
+		grid-row: days-start / hours-end;
+		grid-column: 1 / -1;
+		min-width: 0;
+		padding-block: 6px;
+	}
+	/* Under the blocks of the site that stand for them: as wide as they will be, which the card measures, and no height. */
+	.card-strips.late {
+		align-self: start;
+		height: 0;
+		padding: 0;
+		overflow: hidden;
+		visibility: hidden;
 	}
 	.massif {
 		grid-area: massif;
@@ -986,6 +1111,17 @@
 		gap: 6px;
 		min-width: 0;
 		font-size: 13px;
+	}
+	.night {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 10px 0 0;
+		font-size: 13px;
+		line-height: 1.3;
+	}
+	.night svg {
+		flex: none;
 	}
 	.days li.today {
 		border-color: var(--accent);
@@ -1147,20 +1283,33 @@
 		.links header {
 			grid-column: 1 / -1;
 		}
-		/* Every figure of a day stays, under each other in a narrow column. */
+		/* Every figure of a day stays, under each other in a narrow column, never wider than its cell: a column takes the room of its
+		   words, and the strip scrolls where six do not fit (snow, large text). */
 		.days ol {
 			gap: 4px;
+			grid-template-columns: none;
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(max-content, 1fr);
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			padding: 2px 0;
 		}
 		.days {
 			padding-inline: 8px;
 		}
 		.days li {
-			padding: 8px 0;
+			padding: 8px 2px;
 			gap: 4px;
 			font-size: 11px;
 		}
 		.days .wind {
 			font-size: 11px;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.days .facts,
+		.days .wind {
+			font-family: var(--font-body);
 		}
 		.temps {
 			display: flex;

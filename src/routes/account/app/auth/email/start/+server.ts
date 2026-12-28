@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { APP_NO_STORE, appLang } from '#lib/server/appAuth.js';
 import { accountsEnabled, db } from '#lib/server/db.js';
-import { codeRequests, sendCode } from '#lib/server/emailCodes.js';
+import { sendCode } from '#lib/server/emailCodes.js';
 import { SignInError } from '#lib/server/signIn.js';
 import { codeMailer, mailsPerDay } from '#lib/server/signInEnv.js';
 import type { RequestHandler } from './$types';
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress }) =
 				mailer,
 				host: url.hostname,
 				perDay: mailsPerDay(),
-				tryAllowed: () => codeRequests.take(getClientAddress())
+				asker: getClientAddress()
 			}
 		);
 		return json({ id, email }, { headers: APP_NO_STORE });

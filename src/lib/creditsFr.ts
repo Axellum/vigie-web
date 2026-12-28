@@ -59,6 +59,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// gdacs
 	'Global Disaster Alert and Coordination System, GDACS (https://www.gdacs.org). GDACS alerts are automatic and do not replace official warnings':
 		'Global Disaster Alert and Coordination System, GDACS (https://www.gdacs.org). Les alertes du GDACS sont automatiques et ne remplacent pas les vigilances officielles',
+	// geo_communes
+	'Communes: API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, read on 2026-12-26':
+		'Communes : API Découpage Administratif (geo.api.gouv.fr), Licence Ouverte 2.0, lue le 26/12/2026',
 	// georisques
 	'Source: Géorisques (https://www.georisques.gouv.fr, BRGM for the State, Licence Ouverte 2.0), report of the risks of the position, radon potential, seismic zoning, exposure to the clays and classified installations, as read on the date of the answer; the Seveso counts and distances are calculated by Vigie':
 		'Source : Géorisques (https://www.georisques.gouv.fr, BRGM pour l’État, Licence Ouverte 2.0), rapport des risques de la position, potentiel radon, zonage sismique, exposition aux argiles et installations classées, tels que lus à la date de la réponse ; les nombres et les distances des sites Seveso sont calculés par Vigie',
@@ -170,6 +173,9 @@ export const CREDITS_FR: Record<string, string> = {
 	// meteofrance_snow_model
 	'Source: Météo-France, données de modèle de simulation nivologique (https://www.data.gouv.fr/datasets/68243ea47db32bb739936ef7, Licence Ouverte 2.0), the depth of the day given (model_date), flat ground; the massif of a position and a depth between two levels of the model are worked out by Vigie; a model, not a measure':
 		'Source : Météo-France, données de modèle de simulation nivologique (https://www.data.gouv.fr/datasets/68243ea47db32bb739936ef7, Licence Ouverte 2.0), la hauteur du jour indiqué, en terrain plat ; le massif d’une position et une hauteur entre deux niveaux du modèle sont calculés par Vigie ; un modèle, pas une mesure',
+	// meteofrance_snow_posts
+	'Source: Météo-France, données climatologiques de base quotidiennes (https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes, Licence Ouverte 2.0), depth of snow read at the posts, dated as in the answer (observed_utc); the choice of the posts and their distance are calculated by Vigie':
+		'Source : Météo-France, données climatologiques de base quotidiennes (https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-quotidiennes, Licence Ouverte 2.0), hauteur de neige relevée aux postes, datée comme dans la réponse (observed_utc) ; le choix des postes et leur distance sont calculés par Vigie',
 	// meteofrance_station_daily
 	'Source: Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), read by a vigie-meteo gateway and dated as in the answer (fetched_at_utc); a measure Météo-France marks doubtful is left out; the choice of the station and its distance are calculated by Vigie':
 		'Source : Météo-France, données climatologiques de base quotidiennes (https://portail-api.meteofrance.fr, Licence Ouverte 2.0), lues par une passerelle vigie-meteo, à la date indiquée ; une mesure que Météo-France marque douteuse est écartée ; le choix de la station et sa distance sont calculés par Vigie',
@@ -379,6 +385,14 @@ export const CREDITS_FR: Record<string, string> = {
 		'Vigilances d’un service météorologique national, d’après le registre du Severe Weather Information Centre de l’OMM (https://severeweather.wmo.int). Les conditions de l’émetteur s’appliquent à chaque vigilance',
 	'Source: Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). Contains modified EUMETSAT Meteosat product [Year] (Lightning Imager, CC BY 4.0). The time and the place of each flash are worked out by Vigie':
 		'Source : Deutscher Wetterdienst (https://www.dwd.de/copyright, CC BY 4.0). « Contains modified EUMETSAT Meteosat product [Year] » (Lightning Imager, CC BY 4.0). L’heure et le lieu de chaque éclair sont calculés par Vigie',
+	'Chance of rain of each hour in France: ECMWF IFS ensemble forecast (CC BY 4.0), corrected by Vigie from the hourly rain measured by Météo-France (Licence Ouverte 2.0)':
+		'Chance de pluie de chaque heure en France : prévision d’ensemble IFS d’ECMWF (CC BY 4.0), corrigée par Vigie d’après la pluie horaire mesurée par Météo-France (Licence Ouverte 2.0)',
+	'Rain of the next days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)':
+		'Pluie des prochains jours en France : calculée par Vigie à partir des prévisions de Météo-France (Licence Ouverte 2.0), d’ECMWF (CC BY 4.0), de la NOAA et du Deutscher Wetterdienst (CC BY 4.0)',
+	'Temperature in two and three days in France: worked out by Vigie from the forecasts of Météo-France (Licence Ouverte 2.0), ECMWF (CC BY 4.0), NOAA and Deutscher Wetterdienst (CC BY 4.0)':
+		'Température dans deux et trois jours en France : calculée par Vigie à partir des prévisions de Météo-France (Licence Ouverte 2.0), d’ECMWF (CC BY 4.0), de la NOAA et du Deutscher Wetterdienst (CC BY 4.0)',
+	'Contains modified EUMETSAT Meteosat Cloud Mask [Year] (https://view.eumetsat.int, CC BY 4.0). The cloud cover of now and of the next hours is worked out by Vigie from this image and the forecast':
+		'« Contains modified EUMETSAT Meteosat Cloud Mask [Year] » (https://view.eumetsat.int, CC BY 4.0). La couverture nuageuse de maintenant et des heures suivantes est calculée par Vigie à partir de cette image et de la prévision',
 	'Source: Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), brought to a grid over France and used in a calculation by Vigie':
 		'Source : Deutscher Wetterdienst, ICON-D2-RUC (opendata.dwd.de, CC BY 4.0), ramené à une grille sur la France et utilisé dans un calcul de Vigie',
 	'Mountain refuges and shelters of France: IGN, BD TOPO (zone_d_activite_ou_d_interet) and RGE ALTI (ground elevations), read through the Géoplateforme (data.geopf.fr) on 2026-12-22, Licence Ouverte 2.0; representative points and straight-line distances worked out by Vigie':

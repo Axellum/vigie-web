@@ -108,7 +108,6 @@
 	<header class="intro">
 		<h1>{surfText(lang, 'page')}</h1>
 		<p class="muted">{surfText(lang, 'pageIntro')}</p>
-		<p class="note">{surfText(lang, 'safety')}</p>
 	</header>
 
 	{#if spots.length}

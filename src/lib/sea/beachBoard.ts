@@ -3,15 +3,14 @@
 // give is left out.
 import { dayKey, type SurfHour } from '../surf';
 import type { TideCurve, TideExtreme } from '../tides';
+import { dateFormat } from '../intl';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** The local hour (0 to 23) of an instant in the spots' time zone. */
 export function localHour(t: number): number {
 	return Number(
-		new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(
-			t * 1000
-		)
+		dateFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(t * 1000)
 	);
 }
 
@@ -58,6 +57,15 @@ export function midnightOf(t: number): number {
 	while (dayKey(m - 1) === key) m -= 3600;
 	while (dayKey(m) !== key) m += 3600;
 	return m;
+}
+
+/** The three days of the page and the half day after them, for the next high or low water of the last evening. */
+const TIDE_DAYS = 3.5;
+
+/** What to ask the tide service for, so that its curve covers whole days: from the local midnight of the first hour of the
+ *  forecast, not from now. Undefined without hours. */
+export function tideWindow(hours: SurfHour[]): { from: number; days: number } | undefined {
+	return hours.length ? { from: midnightOf(hours[0].t), days: TIDE_DAYS } : undefined;
 }
 
 /** The instant of the local hour `hh` of the day that starts at `from`, on the hour (a day of 23 or 25 hours too). */

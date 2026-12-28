@@ -7,7 +7,12 @@
 	import TideCurve from './TideCurve.svelte';
 	import Trend from './Trend.svelte';
 
-	let { tide, lang, unit = 'm' }: { tide: TvTide | null; lang: Lang; unit?: Units['height'] } = $props();
+	let {
+		tide,
+		lang,
+		unit = 'm',
+		calm = false
+	}: { tide: TvTide | null; lang: Lang; unit?: Units['height']; calm?: boolean } = $props();
 	// A time unknown (no clock of the place) leaves the kind of the tide alone.
 	const next = $derived(
 		tide?.next.map((e) => [tvText(lang, e.kind), e.time].filter(Boolean).join(' ')).join(' · ') ?? ''
@@ -39,6 +44,6 @@
 					})}{/if}{/if}
 		</div>
 	{:else}
-		<div class="tv-nodata"><span>{tvText(lang, 'noData')}</span></div>
+		<div class="tv-nodata"><span>{tvText(lang, calm ? 'calm' : 'noData')}</span></div>
 	{/if}
 </div>

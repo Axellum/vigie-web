@@ -157,7 +157,7 @@ class SeaMapCopiesTest {
     m.towns(listOf(carnac))
     runCurrent()
     // Drawn from the copy; asked again (older than a quarter of an hour), and kept when the network fails.
-    assertEquals(listOf("Carnac"), m.state.value.pills!!.map { it.town.name })
+    assertEquals(listOf("Carnac"), m.state.value.pills!!.filter { it.reading != null }.map { it.town.name })
     assertEquals(1, asked.count { it.contains("/data/towns.json") })
 
     // A copy older than half a day is not drawn.
@@ -168,7 +168,7 @@ class SeaMapCopiesTest {
     old.move(8.0)
     old.towns(listOf(carnac))
     runCurrent()
-    assertTrue(old.state.value.pills!!.isEmpty())
+    assertEquals(listOf(TownPill(carnac, null)), old.state.value.pills)
   }
 
   @Test

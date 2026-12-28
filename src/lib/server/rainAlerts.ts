@@ -5,8 +5,8 @@
 // queues what is news (ruleAlerts.ts), for the app through FCM and the browsers of an account through Web Push.
 //
 // - A place the API could not read now is paused: no alert, and never "dry" (its dry spell starts again).
-// - One notification per shower: a rain that starts after at least 30 minutes with no rain in sight; a forecast that moves is
-//   the same shower.
+// - One notification per shower: a rain of 2 mm/h or more that starts after at least 30 minutes with none in sight; a
+//   forecast that moves is the same shower. A lighter rain is not told.
 // - One notification per owner and run, naming its places; `ALERTS_PER_DAY` at most in 24 hours, the other alerts' included.
 // - Quiet hours: nothing is sent from 22:00 to 07:00 when the account asked for them (a rain is never red), and always to a
 //   device of the app, which has no such choice (its bells' official warnings still come at night).
@@ -193,7 +193,7 @@ export async function runRainAlerts(
 					place: r.name,
 					start: tell,
 					generatedUtc,
-					...showerOf(place, tell)
+					...showerOf(place, tell, generatedUtc)
 				};
 				byOwner.set(owner, [...(byOwner.get(owner) ?? []), { rule: r, told, place }]);
 			}
@@ -217,7 +217,7 @@ export async function runRainAlerts(
 							ruleId: rule.id,
 							kind: 'rain_soon',
 							eventUtc: told.start,
-							maxMmH: place.maxMmH,
+							maxMmH: told.peakMmH ?? place.maxMmH,
 							source: place.source,
 							readUtc: told.generatedUtc
 						},

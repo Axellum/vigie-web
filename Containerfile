@@ -15,9 +15,12 @@ FROM docker.io/library/node:22-slim
 LABEL org.opencontainers.image.title="Vigie Web" \
       org.opencontainers.image.description="Website for the Vigie API. A personal project, shared in case it helps." \
       org.opencontainers.image.source="https://github.com/Axellum/vigie-web" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-or-later AND MIT AND OFL-1.1 AND CC-BY-4.0"
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+# The code; MIT for the copy of the Home Assistant card. The fonts (OFL) and the places (CC BY) keep their own licences.
+COPY --from=build /app/LICENSE ./
+COPY --from=build /app/LICENSES ./LICENSES
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/build ./build

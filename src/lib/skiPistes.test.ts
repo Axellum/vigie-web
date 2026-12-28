@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	difficultyBadge,
 	buildSkiLiftsGeoJson,
 	buildSkiPistesGeoJson,
 	computePisteCycle,
@@ -301,6 +302,10 @@ describe('physical scoring and cycle time', () => {
 		expect(pistesFc.features).toHaveLength(1);
 		expect(pistesFc.features[0].properties?.selected).toBe(true);
 		expect(pistesFc.features[0].properties?.color).toBe('#dc2626');
+		// The others fade behind the run chosen, and none does when none is.
+		const fades = (chosen: string | null) =>
+			buildSkiPistesGeoJson([ev], 11, 'difficulty', chosen).features[0].properties?.faded;
+		expect([fades('piste-1'), fades('another'), fades(null)]).toEqual([false, true, false]);
 
 		const liftsFc = buildSkiLiftsGeoJson([
 			{
@@ -324,5 +329,30 @@ describe('physical scoring and cycle time', () => {
 			}
 		]);
 		expect(liftsFc.features).toHaveLength(1);
+	});
+});
+
+describe('difficultyBadge', () => {
+	const light = (hex: string) => {
+		const [r, g, b] = [1, 3, 5]
+			.map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+			.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	it('is readable for every difficulty', () => {
+		for (const d of [
+			'novice',
+			'easy',
+			'intermediate',
+			'advanced',
+			'expert',
+			'freeride',
+			'extreme',
+			null
+		] as const) {
+			const { back, ink } = difficultyBadge(d);
+			const [a, b] = [light(back), light(ink)].sort((x, y) => y - x);
+			expect((a + 0.05) / (b + 0.05), String(d)).toBeGreaterThanOrEqual(4.5);
+		}
 	});
 });

@@ -213,7 +213,7 @@ test('a surf spot: the verdicts of its activities and its tide', async ({ page }
 	await page.setViewportSize({ width: SIZES.medium[0], height: SIZES.medium[1] });
 	await page.goto('/widget?size=medium&theme=light&spot=tv-hossegor');
 	await expect(page.getByText(/Bon|Possible|Déconseillé/).first()).toBeVisible();
-	await expect(page.getByText('Règles de Vigie, pas pour la sécurité')).toBeVisible();
+	await expect(page.getByText('Règles de Vigie', { exact: true })).toBeVisible();
 	expect(await overflow(page)).toBe(0);
 	expect(errors).toEqual([]);
 });

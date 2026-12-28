@@ -36,7 +36,7 @@ test('the catalogue says what it is before anything else, and counts each kind w
 	await page.goto('/sea/places');
 	await expect(page).toHaveTitle(/Lieux du littoral/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Les lieux du littoral' })).toBeVisible();
-	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
+	await expect(page.getByText('Un catalogue : il dit où sont les lieux', { exact: false })).toBeVisible();
 	// The English sentence of the API (its caveats) is not shown on the French page: the page says it in French.
 	await expect(page.getByText('not a forecast', { exact: false })).toHaveCount(0);
 
@@ -110,8 +110,7 @@ test('a port says what it is, what Vigie does not know, and answers from the sur
 	await expect(page).toHaveTitle('Vigie · Port de Saint-Malo (Bas-Sablons) · port du littoral');
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
 	await expect(page.getByText('Port', { exact: true }).first()).toBeVisible();
-	await expect(page.getByText('Un catalogue, pas une prévision', { exact: false }).first()).toBeVisible();
-	await expect(page.locator('meta[name="robots"]')).toHaveCount(0); // a name of its own: worth a search result
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow'); // one page per commune is offered, a bathing site's
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		'href',
 		/\/sea\/places\/port-port-de-saint-malo-f697$/
@@ -264,7 +263,6 @@ test('the English page says the same, and a place is added to the page of the ac
 }) => {
 	await page.goto(`${PORT}?lang=en`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Port de Saint-Malo' })).toBeVisible();
-	await expect(page.getByText('A catalogue, not a forecast', { exact: false }).first()).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2, name: 'Go there today?' })).toBeVisible();
 	await expect(page.getByText('Uses: fishing, pleasure boats, passengers, trade.')).toBeVisible();
 	await expect(page.getByText('Catalogue built on 8 November 2026.')).toBeVisible();
@@ -333,6 +331,12 @@ test('the sea page links to the catalogue, which is in the sitemap, and the navi
 	).toHaveAttribute('aria-current', 'page');
 	const xml = await (await request.get('/sitemap.xml')).text();
 	expect(xml).toContain('https://vigie.auxfilsdesidees.fr/sea/places</loc>');
+	// One page per commune: the most central of the bathing sites recorded at Saint-Malo; the others stay open, and say it.
+	expect(xml).toContain('/sea/places/bathing-la-hoguette-a99e</loc>');
+	expect(xml).not.toContain('/sea/places/bathing-bon-secours-4142</loc>');
+	expect(xml).not.toContain('/sea/places/port-');
+	await page.goto(BATHING);
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
 });
 
 test('when the catalogue does not answer, the page says so and invents no place', async ({ page }) => {
@@ -340,4 +344,73 @@ test('when the catalogue does not answer, the page says so and invents no place'
 	await page.goto('/sea/places?type=port');
 	await expect(page.getByText('Le catalogue des lieux ne répond pas pour le moment.')).toBeVisible();
 	await expect(page.locator('ul.places')).toHaveCount(0);
+});
+
+test('a bathing site whose waves alone are unknown has the tide, and says why it has no waves', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	await page.goto('/sea/places/bathing-bon-secours-0000');
+	await expect(page.locator('.calm')).toContainText('Pas de vagues ici');
+	await expect(page.locator('.calm')).toContainText('La marée, elle, y entre');
+	await expect(page.getByRole('heading', { level: 2, name: /marée/i })).toHaveCount(1);
+	await expect(page.locator('section.answer')).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('the page of a beach says once to look at the sea, the flags and the lifeguards before going, and only a beach', async ({
+	page
+}) => {
+	// Found by its first words: the longer reminder it used to close would count too.
+	const advice = page.getByText('Regardez la mer', { exact: false });
+	const words = 'Regardez la mer, les drapeaux et les sauveteurs avant d’y aller.';
+	await page.goto(BATHING);
+	await expect(page.locator('section.answer').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// A beach out of reach of the waves has no answer from the surf spots: the advice is beside the reason.
+	await page.goto('/sea/places/bathing-blanche-lac-marin-b60e');
+	await expect(page.locator('.calm').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// Neither flags nor lifeguards in a port.
+	await page.goto(PORT);
+	await expect(page.locator('section.answer')).toBeVisible();
+	await expect(advice).toHaveCount(0);
+
+	await page.goto(`${BATHING}?lang=en`);
+	await expect(
+		page.getByText('Look at the sea, the flags and the lifeguards before going.', { exact: true })
+	).toHaveCount(1);
+});
+
+test('a bathing site of a marine lake has neither the tide nor the surf of the ocean beside it, and says why', async ({
+	page
+}) => {
+	const errors = collectErrors(page);
+	const tide = page.getByRole('heading', { level: 2, name: /marée/i });
+	// Nor has a site not known to face the open sea, or one the API did not answer for.
+	for (const [id, why] of [
+		['blanche-lac-marin-b60e', 'eaux abritées'],
+		['naturistes-9fe1', 'ne sait pas'],
+		// What the API says of the site itself holds over the beach beside, which is on the ocean.
+		['plage-centrale-sud-27f1', 'ne sait pas'],
+		['plage-du-rey-lac-marin-b0a4', 'n’a pas pu lire']
+	]) {
+		await page.goto(`/sea/places/bathing-${id}`);
+		await expect(page.locator('.calm')).toContainText(why);
+		await expect(page.locator('section.answer')).toHaveCount(0);
+		await expect(tide).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Ce que c’est' })).toBeVisible();
+	}
+	// The ocean, a kilometre away, keeps both; so does a site an older API says nothing of.
+	for (const open of [
+		'/sea/places/bathing-la-graviere-0480',
+		'/sea/places/bathing-parc-lac-marin-6648',
+		BATHING
+	]) {
+		await page.goto(open);
+		await expect(page.locator('section.answer')).toBeVisible();
+		await expect(tide).toHaveCount(1);
+		await expect(page.locator('.calm')).toHaveCount(0);
+	}
+	expect(errors).toEqual([]);
 });

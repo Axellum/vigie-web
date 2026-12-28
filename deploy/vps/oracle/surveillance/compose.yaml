@@ -94,10 +94,12 @@ services:
       - ./vmalert/alerts.yml:/etc/vmalert/alerts.yml:ro
 
   grafana:
-    image: docker.io/grafana/grafana-oss:11.5.2
+    # grafana, not grafana-oss: the same open source edition, the other name has had no new version since June 2026.
+    image: docker.io/grafana/grafana:13.4.1
     container_name: grafana
     restart: unless-stopped
-    mem_limit: 384m
+    # 13.4 takes 240 to 290 MB, where 11.5 took 75 to 100.
+    mem_limit: 512m
     depends_on:
       - victoria-metrics
     ports:

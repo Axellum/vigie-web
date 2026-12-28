@@ -157,12 +157,28 @@ describe('collectAlerts says whether the source of a warning was read again', ()
 	it.each([
 		['answered', line('ok'), false],
 		['has a copy of two hours', { ...line('stale'), fetched_age_s: 2 * 3600 }, false],
-		['has a copy of four hours', { ...line('stale'), fetched_age_s: 4 * 3600 }, true]
+		['has a copy of four hours', { ...line('stale'), fetched_age_s: 4 * 3600 }, true],
+		// A department missing from the map: the others were read a minute ago.
+		['answered just now, but for a part', { ...line('stale'), fetched_age_s: null, copy_age_s: 60 }, false],
+		['lacked a part four hours ago', { ...line('stale'), fetched_age_s: null, copy_age_s: 4 * 3600 }, true],
+		['lacks a part, of an age it does not say', { ...line('stale'), fetched_age_s: null }, true]
 	])('the warning is an old one or not when its source %s', async (_, given, expected) => {
 		coverage = [given];
 		const { collectAlerts } = await import('./notify');
 		const { alerts } = await collectAlerts(['FR'], new Date(), { maxAgeMs: 60_000 });
 		expect(alerts.map((x) => x.old)).toEqual([expected]);
+	});
+
+	it('the rivers alone were not read: the country was, and their own warnings are not over', async () => {
+		const { collectAlerts } = await import('./notify');
+		const unread = async (given: object[], minutes: number) => {
+			coverage = given;
+			vi.setSystemTime(T0 + minutes * 60_000);
+			return (await collectAlerts(['FR'], new Date(), { maxAgeMs: 60_000 })).unread;
+		};
+		expect(await unread([line('ok'), line('ok', 'vigicrues')], 0)).toEqual([]);
+		expect(await unread([line('ok'), line('unavailable', 'vigicrues')], 5)).toEqual(['FR:vigicrues']);
+		expect(await unread([line('unavailable'), line('unavailable', 'vigicrues')], 10)).toEqual(['FR']);
 	});
 
 	it('the site serves its own last copy, the API being away', async () => {

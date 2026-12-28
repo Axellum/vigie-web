@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	climateElevation,
 	climateMayCome,
 	climateDay,
 	climateFromApi,
@@ -48,6 +49,24 @@ describe('climate', () => {
 		expect(climateDay(stopped as never, 32, 15)?.record).toBeNull();
 	});
 
+	it('compares nothing with a station far above or below the place', () => {
+		// Saint-Denis (La Réunion), 2026-12-26: 30 °C by the sea "beat" the record, 29.2 °C, of a station at 1,069 m.
+		const station = { ...raw.station, altitude_m: 1069, altitude_near: false };
+		const far = climateFromApi({ ...raw, station })!;
+		expect(climateDay(far as never, 32, 15)).toBeNull();
+		const near = climateFromApi({ ...raw, station: { ...station, altitude_near: true } })!;
+		expect(climateDay(near as never, 32, 15)?.record).toBe('heat');
+		// An API that does not say it compares as before.
+		expect(climateFromApi(raw)?.station?.altitudeNear).toBeNull();
+	});
+
+	it('asks with the altitude to 50 m', () => {
+		expect(climateElevation(57)).toBe(50);
+		expect(climateElevation(-3)).toBe(0);
+		expect(climateElevation(null)).toBeNull();
+		expect(climateElevation(undefined)).toBeNull();
+	});
+
 	it('places a temperature on the gauge, from the cold record to the heat record', () => {
 		const records = {
 			tmin: { value: 0, date: null, since: null },
@@ -69,6 +88,14 @@ describe('climate', () => {
 		expect(monthOf('en', 4)).toBe('April');
 		expect(stationName('CORTE (20)')).toBe('Corte (20)');
 		expect(stationName('ST-GIRONS')).toBe('St-Girons');
+		expect(stationName('HOUCHES (LES) (74)')).toBe('Les Houches (74)');
+		expect(stationName('GUICHE(LA) (71)')).toBe('La Guiche (71)');
+		expect(stationName('LE BRULE - VAL FLEURI_SAPC (974)')).toBe('Le Brule - Val Fleuri (974)');
+		expect(stationName('CHOMERAC SA_RCE (07)')).toBe('Chomerac (07)');
+		expect(stationName('EVIAN SA (74)')).toBe('Evian (74)');
+		expect(stationName('ROUFFACH - SA (68)')).toBe('Rouffach (68)');
+		expect(stationName('GUILLONVILLE_CA28 (28)')).toBe('Guillonville (28)');
+		expect(stationName('GORO_ANCIENNE_PEPINIERE (988)')).toBe('Goro Ancienne Pepiniere (988)');
 		expect(stationName('LE PUY-CHADRAC')).toBe('Le Puy-Chadrac');
 		expect(stationName("PLOUMANAC'H")).toBe("Ploumanac'h");
 		expect(stationName("L'ISLE-D'ABEAU")).toBe("L'Isle-d'Abeau");

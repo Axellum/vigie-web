@@ -1,11 +1,14 @@
 // A day hour by hour (/home/day), as the Android app shows it: the days that can be opened, the 24 hours of one, and one sentence
 // worked out on the hours drawn, by the same rules as the app's `Frise` and `Words`, so that both say the same thing of the same
 // answer. Pure: numbers of the answer and the words of the dictionary, no clock of its own.
-import { number } from './format';
-import type { Lang, translator } from './i18n';
+import { number, percent } from './format';
+import { type Lang, inLang, t, type translator } from './i18n';
+import { rainAhead, likelyRain, SNOW, WET } from './rainAhead';
 import { dayStart, nightsOf, sunElevation } from './timeLoupe';
-import type { PointWeather, StepSeries } from './types';
+import type { PointWeather, ShortTermStep, StepSeries } from './types';
 import { skyLabel } from './weather';
+import { measuredNow, rainBars, rainFirst, rainHeadOf } from './widget/board';
+import { saidDry, wetDay } from './widget/stripTones';
 
 type Translate = ReturnType<typeof translator>;
 
@@ -127,13 +130,47 @@ export function servedHours(w: PointWeather): Map<number, DayHour> {
 	return out;
 }
 
+/**
+ * The hours served with the one under way told as « Maintenant » on the home page: its temperature, wind and sky are those of
+ * `current`, read less than an hour ago, and not the forecast of that hour, so that « maintenant » is one figure everywhere. The rain
+ * and its chance stay those of the hour.
+ */
+export function withCurrent(
+	served: Map<number, DayHour>,
+	w: PointWeather,
+	now: number
+): Map<number, DayHour> {
+	const c = w.current;
+	const t = hourFloor(now, w.utcOffsetS ?? 0);
+	const hour = served.get(t);
+	if (!c || !hour || w.generated == null || Math.abs(now - w.generated) >= 3600) return served;
+	const wind = known(c.windKmh);
+	return new Map(served).set(t, {
+		...hour,
+		tempC: c.tempC ?? hour.tempC,
+		// A feeling, a gust and a direction go with their own temperature and wind.
+		feelsC: known(c.tempC) ? c.feelsLikeC : hour.feelsC,
+		windKmh: c.windKmh ?? hour.windKmh,
+		gustKmh: wind ? c.gustKmh : hour.gustKmh,
+		windDeg: wind ? c.windDeg : hour.windDeg,
+		code: c.code ?? hour.code
+	});
+}
+
+/**
+ * Whether the rain of an hour can be written beside its sky: no « sec » under « Pluie faible », when it rains now in an hour forecast
+ * dry. From 51 on, every WMO code is drizzle, rain, snow or a storm.
+ */
+export const rainAgrees = (h: DayHour): boolean => h.mm != null && !(h.mm < WET && (h.code ?? 0) >= 51);
+
 /** The 24 hours from `start`: null for an hour the answer does not serve. */
 export const stripHours = (served: Map<number, DayHour>, start: number): (DayHour | null)[] =>
 	Array.from({ length: HOURS }, (_, i) => served.get(start + i * 3600) ?? null);
 
 /**
- * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws, so that the
- * band of the days never says another figure; null else (today, the last days), where the figures of `daily` stand.
+ * The lowest and highest of a day, from midnight to midnight, when each of its hours is served: what its curve draws. The
+ * band of the days says them when the low of the night and the high of the daylight are not given (`lowOf`, `highOf`); null else
+ * (today, the last days), where the figures of `daily` stand.
  */
 export function dayExtremes(
 	served: Map<number, DayHour>,
@@ -146,15 +183,31 @@ export function dayExtremes(
 	return temps.every(known) ? { lo: Math.min(...temps), hi: Math.max(...temps) } : null;
 }
 
-/** The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. */
+/**
+ * The two figures of a day in the band: a list of days, it says the low of the night and the high of the daylight as the days of the
+ * home page do; not given, those of the 24 hours (`own`, `dayExtremes`), else those of `daily`.
+ */
+export const bandFigures = (
+	given: PointWeather['daily'][number] | undefined,
+	own: { lo: number; hi: number } | null
+): { lo: number | null; hi: number | null } => ({
+	lo: given?.nightLow?.whole ? given.nightLow.c : (own?.lo ?? given?.tminC ?? null),
+	hi: given?.dayHigh?.whole ? given.dayHigh.c : (own?.hi ?? given?.tmaxC ?? null)
+});
+
+/**
+ * The strongest wind and gust of a day whose hours do not all have theirs: never under what one of its hours says. The gust is said
+ * where its `figure`, as written in the visitor's unit, is not that of the wind.
+ */
 export function dayWind(
 	day: PointWeather['daily'][number] | undefined,
-	hours: (DayHour | null)[]
+	hours: (DayHour | null)[],
+	figure: (kmh: number) => string = (kmh) => String(Math.round(kmh))
 ): { wind: number; gust: number | null } | null {
 	if (!known(day?.windMaxKmh) || hours.every((h) => known(h?.windKmh) && known(h?.gustKmh))) return null;
 	const wind = Math.max(day.windMaxKmh, ...hours.map((h) => h?.windKmh ?? 0));
 	const gust = Math.max(day.gustMaxKmh ?? 0, ...hours.map((h) => h?.gustKmh ?? 0));
-	return { wind, gust: gust > wind ? gust : null };
+	return { wind, gust: gust > wind && figure(gust) !== figure(wind) ? gust : null };
 }
 
 /** The sunrise, the sunset and the length of the day; what does not happen that day (polar day and night) is null. */
@@ -173,6 +226,7 @@ export function dayOfSun(lat: number, lon: number, date: string, offsetS: number
 
 /** How a sentence writes its figures: the page's own (`placeFormat`), so that they follow the visitor's units. */
 export interface Say {
+	lang: Lang;
 	tr: Translate;
 	hour: (t: number) => string;
 	deg: (c: number) => string;
@@ -183,33 +237,171 @@ export interface Say {
 
 /** From this gust on (km/h) a sentence says it. */
 const STRONG_GUST = 50;
-/** From this rain on (mm in the hour) an hour is wet. */
-const WET = 0.1;
-const SNOW = new Set([71, 73, 75, 77, 85, 86]);
+/** From this code on, every WMO code is drizzle, rain, snow or a storm. */
+const FALLS = 51;
+/** The last code of drizzle, freezing drizzle included. */
+const LAST_DRIZZLE = 57;
+/** Snow, what freezes and storms: drawn whatever the amount, where drizzle and rain are not. */
+const KEPT = (code: number): boolean => [56, 57, 66, 67].includes(code) || SNOW.has(code) || code >= 95;
 
-/** The next 12 hours in one sentence; null when the rain of one of them is unknown: nothing is claimed dry without data. */
-export function next12Hours(hours: (DayHour | null)[], say: Say): string | null {
-	const h = hours.slice(0, 12);
-	if (!h.length || !h.every((x): x is DayHour => known(x?.mm))) return null;
-	const wet = h.findIndex((x) => x.mm! >= WET);
-	const head =
-		wet < 0
-			? say.tr('day.dry12')
-			: wet === 0
-				? say.tr(h[0].mm! >= 1 ? 'day.raining' : 'day.drops')
-				: say.tr('day.dryUntil', { h: say.hour(h[wet].t) });
-	const strong = h.findLastIndex((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
-	if (strong < 0) return `${head}.`;
-	const now = (h[0].gustKmh ?? 0) >= STRONG_GUST;
-	return `${head}${say.tr(now ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(h[strong].t + (now ? 3600 : 0)) })}.`;
+/** What the nowcast says of the hour to come: its rain in words, or until when it sees none. Both null without a nowcast. */
+export interface SoonSaid {
+	rain: string | null;
+	dryTo: number | null;
 }
 
-/** A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. */
-export function wholeDay(hours: (DayHour | null)[], say: Say): string | null {
+/** The hour to come in the words of the tile « Pluie dans l'heure » (`rainHeadOf`), so that the sentence over it never says another thing. */
+export function soonSaid(w: PointWeather, now: number, say: Say): SoonSaid {
+	const bars = rainBars(w, now);
+	const head = rainHeadOf(w, rainFirst(bars, now, measuredNow(w.rain, now)), now);
+	if (!head) return { rain: null, dryTo: null };
+	if (head.key !== 'towns.dryHour' && head.key !== 'towns.dryHalfHour')
+		return { rain: say.tr(head.key, { minutes: head.minutes ?? 0 }), dryTo: null };
+	const last = bars.at(-1);
+	return { rain: null, dryTo: last?.known ? last.at + last.minutes * 60 : null };
+}
+
+/**
+ * The 12 hours from now in one sentence; null when the rain is not known up to the first one of them: nothing is claimed dry without
+ * data. `soon` (the radar and its forecast of the hour) speaks first, then the quarter hours of AROME-PI, then the hours
+ * (`rainAhead`): an hour forecast wet is not rain now where a finer source sees none. Nor is anything said dry under a sky of drizzle,
+ * rain or snow (`sky`, that of now) of which the hour has no amount, or which the radar can miss (drizzle, snow): that sky is said.
+ * The dry spell ends where rain is likely all the same (`likelyRain`), and a rain that has an amount is said after it.
+ */
+export function next12Hours(
+	hours: (DayHour | null)[],
+	say: Say,
+	soon: SoonSaid = { rain: null, dryTo: null },
+	now: number = hours[0]?.t ?? 0,
+	quarters: ShortTermStep[] = [],
+	sky: SkyNow = { code: hours[0]?.code ?? null, read: false }
+): string | null {
+	const end = now + 12 * 3600;
+	const h = hours.filter((x): x is DayHour => x != null && x.t < end && x.t + 3600 > now);
+	const ahead = soon.rain == null ? rainAhead(hours, quarters, soon.dryTo, now, end) : null;
+	if (soon.rain == null && !ahead) return null;
+	const head =
+		soon.rain ??
+		(!ahead!.dry
+			? say.tr(ahead!.snow ? 'towns.snowNow' : (ahead!.rate ?? Infinity) >= 1 ? 'day.raining' : 'day.drops')
+			: skyOverDry(h.find((x) => x.t <= now)?.mm ?? null, sky, soon.dryTo != null)
+				? say.sky(sky.code!)
+				: dryWords(hours, ahead!.until, ahead!.snow, Math.max(now, soon.dryTo ?? now), now, end, say));
+	const strong = h.findLast((x) => (x.gustKmh ?? 0) >= STRONG_GUST);
+	if (!strong) return `${head}.`;
+	const blows = h[0].t <= now && (h[0].gustKmh ?? 0) >= STRONG_GUST;
+	return `${head}${say.tr(blows ? 'day.gustsUntil' : 'day.gustsAround', { h: say.hour(strong.t + (blows ? 3600 : 0)) })}.`;
+}
+
+/** « Sec jusqu'à 9 h, puis pluie possible (77 %) »: the dry spell from `now` to `until` (null: to `end`); a radar sees it dry to `seen`, `snow` ends it. */
+function dryWords(
+	hours: (DayHour | null)[],
+	until: number | null,
+	snow: boolean,
+	seen: number,
+	now: number,
+	end: number,
+	say: Say
+): string {
+	const likely = likelyRain(hours, seen, until ?? end);
+	if (!likely) return until == null ? say.tr('day.dry12') : say.tr('day.dryUntil', { h: say.hour(until) });
+	const pct = percent(say.lang, likely.pct);
+	const p = likely.to - likely.from > 3600 ? say.tr('day.atMost', { p: pct }) : pct;
+	const then = until == null ? '' : say.tr(snow ? 'day.thenSnow' : 'day.thenRain', { h: say.hour(until) });
+	const head =
+		likely.from > now
+			? say.tr('day.dryThenLikely', { h: say.hour(likely.from), p })
+			: likely.to === until
+				? say.tr('day.likelyNow', { p })
+				: likely.to >= end
+					? say.tr('day.likely12', { p })
+					: say.tr('day.likelyUntil', { p, h: say.hour(likely.to) });
+	return `${head}${then}`;
+}
+
+/** The weather code of now, and whether it was read now rather than forecast for the hour. */
+export interface SkyNow {
+	code: number | null;
+	read: boolean;
+}
+
+/**
+ * Whether the sky of now is said rather than « sec »: `mm` is the rain of the hour under way, `radar` whether one sees it dry. Without
+ * a radar, the weather read now is said over a forecast dry.
+ */
+const skyOverDry = (mm: number | null, { code, read }: SkyNow, radar: boolean): boolean =>
+	code != null &&
+	code >= FALLS &&
+	((known(mm) && mm < WET) || (!radar && (!known(mm) || read)) || code <= LAST_DRIZZLE || SNOW.has(code));
+
+/**
+ * The weather of a day's line. Today's drizzle, rain or snow that is not there yet is said with when it comes (« Bruine ce soir »):
+ * the line is read under the weather of now, and « Ciel clair » then « Bruine » on one screen look like a contradiction. The part of
+ * the day is the first with two hours of it, so that a rain starting at 17 h is this evening's; the first hour's when none has two.
+ * Only the hours of that very weather count: a storm at 17 h is not this morning's because a drizzle is. Without one still to come, or
+ * with rain now or within the hour, nothing more is said than the day's own word.
+ */
+export function daySky(lang: Lang, w: PointWeather, d: PointWeather['daily'][number], now: number): string {
+	const label = skyLabel(lang, d.code);
+	const offset = w.utcOffsetS ?? 0;
+	if ((d.code ?? 0) < FALLS || d.date !== dateAt(now, offset)) return label;
+	const code = w.current?.code;
+	const soon = rainFirst(rainBars(w, now), now, measuredNow(w.rain, now)) ?? -1;
+	if (code == null || code >= FALLS || soon >= 0) return label;
+	const falls = [...servedHours(w).values()]
+		.filter((h) => h.t + 3600 > now && dateAt(h.t, offset) === d.date && kindOf(h.code) === kindOf(d.code))
+		.sort((a, b) => a.t - b.t)
+		.map((h) => ({ t: h.t, own: h.code === d.code, part: partOfDay(hourAt(h.t, offset)) }));
+	const parts = falls.filter((h) => h.own).map((h) => h.part);
+	const part = parts.find((p, i) => parts.indexOf(p) < i) ?? parts[0];
+	// It falls before that part of the day, by more than the hour that leads into it: « ce soir » would send someone out in the rain of
+	// 14 h, under another code.
+	const first = falls.findIndex((h) => h.part === part);
+	const early = first > 1 || (first === 1 && falls[1].t - falls[0].t > 3600);
+	return part && !early ? `${label} ${t(lang, part)}` : label;
+}
+
+/** What falls under a code: a storm, snow, or rain (drizzle and showers too); null when nothing does. */
+const kindOf = (code: number | null) =>
+	code == null || code < FALLS ? null : code >= 95 ? 'storm' : SNOW.has(code) ? 'snow' : 'rain';
+
+const partOfDay = (hour: number): Parameters<typeof t>[1] =>
+	hour < 5
+		? 'auroraAlert.tonight'
+		: hour < 12
+			? 'snowAlert.today.morning'
+			: hour < 18
+				? 'snowAlert.today.afternoon'
+				: 'snowAlert.today.evening';
+
+/**
+ * A whole day in one sentence, from the hours its strip draws; null when the rain or the temperature of one is unknown. Hours without
+ * rain in a day (`given`) whose chance of rain is one in two or more (`saidDry`) are not said dry: the sentence says that chance. Nor
+ * are they in a day given with rain or snow, which falls too little at a time to wet an hour: the sky of that day is said, or its snow.
+ * A day given with snow, freezing rain or a storm says so even without an amount: it is drawn with it (`KEPT`).
+ */
+export function wholeDay(
+	hours: (DayHour | null)[],
+	say: Say,
+	given?: PointWeather['daily'][number]
+): string | null {
 	if (!hours.length || !hours.every((x): x is DayHour => known(x?.mm) && known(x?.tempC))) return null;
 	const h = hours as DayHour[];
 	const wet = h.flatMap((x, i) => (x.mm! >= WET ? [i] : []));
-	let head = say.tr('day.dryAll');
+	let head = saidDry(0, given?.rainProbabilityPct)
+		? say.tr('day.dryAll')
+		: `${say.tr('day.rainChance')} ${percent(say.lang, given?.rainProbabilityPct)}`;
+	const kept = KEPT(given?.code ?? 0) && saidDry(0, given?.rainProbabilityPct);
+	if (!wet.length && given && (wetDay(given.rainMm) || given.snowfallCm || kept)) {
+		// Only where the code says nothing that falls: a trace of snow never hides freezing rain, rain or a storm.
+		const snows = !!given.snowfallCm && (given.code ?? 0) < FALLS;
+		if (!snows && !known(given.code)) return null;
+		const mm =
+			wetDay(given.rainMm) && !snows && !SNOW.has(given.code ?? -1)
+				? `, ${say.mm(Math.round(given.rainMm))}`
+				: '';
+		head = `${snows ? say.tr('day.snow') : say.sky(given.code!)}${mm}`;
+	}
 	if (wet.length) {
 		const first = wet[0],
 			last = wet[wet.length - 1];
@@ -247,6 +439,16 @@ export function daySentence(d: PointWeather['daily'][number] | undefined, say: S
 	return `${say.sky(d.code)}, ${say.tr('day.range', { lo: say.deg(d.tminC), hi: say.deg(d.tmaxC) })}${rain}.`;
 }
 
+/**
+ * The sky of now: that of `current` while it was read in the hour under way, else that forecast for the hour. An answer read before
+ * that hour began says the weather of its own time.
+ */
+function skyNow(w: PointWeather, own: (DayHour | null)[], now: number): SkyNow {
+	const start = hourFloor(now, w.utcOffsetS ?? 0);
+	const read = w.generated != null && w.generated >= start && w.current?.code != null;
+	return { code: read ? w.current!.code : (own.find((h) => h?.t === start)?.code ?? null), read };
+}
+
 /** The sentence at the head of a day. */
 export function sentenceOf(
 	w: PointWeather,
@@ -260,8 +462,20 @@ export function sentenceOf(
 	// The lowest and highest of the curve where it is whole, so that the sentence never says another figure than the strip.
 	const temps = today ? [] : hours.map((h) => h?.tempC ?? null);
 	const whole = temps.length > 0 && temps.every(known);
+	// The clock of a page moves by the minute: it may be a little behind the answer.
+	const at = Math.max(now, w.generated ?? now);
+	// The first hour drawn has the weather of now (`withCurrent`), which is not what its rain is made of; read before that hour, nor is
+	// it that of its gusts.
+	const served = servedHours(w);
+	const before = w.generated != null && w.generated < hourFloor(at, w.utcOffsetS ?? 0);
+	const own = hours.map((h) => {
+		const forecast = h && served.get(h.t);
+		return !forecast ? h : before ? forecast : { ...h, code: forecast.code };
+	});
 	return (
-		(today ? next12Hours(hours, say) : wholeDay(hours, say)) ??
+		(today
+			? next12Hours(own, say, soonSaid(w, now, say), at, w.shortTerm?.steps ?? [], skyNow(w, own, at))
+			: wholeDay(hours, say, given)) ??
 		daySentence(
 			given && whole ? { ...given, tminC: Math.min(...temps), tmaxC: Math.max(...temps) } : given,
 			say
@@ -290,14 +504,12 @@ export const dayHref = (hash: string, date: string | null, hour: number | null =
 	`/home/day${date == null ? '' : `?d=${date}${hour == null ? '' : `&h=${hour}`}`}${hash}`;
 
 /** « 10 mm », « 0,4 mm »: a height of rain in a sentence, whole from 10 mm on. */
-export const mmWords = (lang: 'fr' | 'en', v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
+export const mmWords = (lang: Lang, v: number) => `${number(lang, v, v >= 10 ? 0 : 1)}\u00a0mm`;
 
 /** The sky of an hour in words, a clear one at night said as the app does. */
 export const hourSky = (lang: Lang, h: DayHour) =>
 	h.code == null
 		? null
 		: h.code === 0 && !h.isDay
-			? lang === 'fr'
-				? 'Nuit claire'
-				: 'Clear night'
+			? inLang(lang, { fr: 'Nuit claire', en: 'Clear night' })
 			: skyLabel(lang, h.code);

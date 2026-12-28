@@ -8,11 +8,15 @@ Vigie Web routes French car and pedestrian itineraries through IGN Géoplateform
 
 1. Copy `brouter.env.example` to `brouter.env` and adjust `JAVA_OPTS` (default `-Xmx2500m`).
 2. Download the desired `.rd5` routing tiles (and optional SRTM elevation segments) into the `brouter_segments` volume from `https://brouter.de/brouter/segments4/`.
-3. Start BRouter:
+3. Start BRouter (the first start builds its image, `brouter/Containerfile`):
 
 ```sh
 docker compose up -d brouter
 ```
+
+BRouter prints each request in full and has no setting for it. In this image its output goes through `brouter/log.sed`, which keeps the time, the duration, the profile and the kind of a fault, and leaves out the stops and the address of who asks. What became of each request is in the metrics of the site: `vigie_web_upstream_requests_total{service="brouter"}` (`ok`, `error`, `timeout`) and the status of `/api/route/plan`.
+
+With Podman, build it as `localhost/vigie-brouter:current` (`podman build -t localhost/vigie-brouter:current deploy/routing/brouter`), then restart the unit that runs it.
 
 4. Set in `vigie_web` environment:
 

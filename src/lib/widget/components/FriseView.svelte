@@ -22,6 +22,7 @@
 		rainBars,
 		rainColour,
 		rainFirst,
+		rainHeadOf,
 		rainHalfHour,
 		rainNote,
 		snowAt,
@@ -35,7 +36,7 @@
 	import type { WidgetForecast, WidgetSize, WidgetTheme } from '../params';
 	import type { PlaceWidget } from '../placeWidget.svelte';
 	import { labelOf } from '../summary';
-	import { strengthWords, widgetText, type WidgetKey } from '../text';
+	import { dayWord, strengthWords, widgetText, type WidgetKey } from '../text';
 	import Glyph from './Glyph.svelte';
 
 	let {
@@ -77,22 +78,24 @@
 	);
 	const warningWords = $derived(pillWords(lang, vigilance));
 	const quiet = $derived(
-		vigilance.state === 'none' || vigilance.state === 'unplaced'
+		vigilance.state === 'none'
 			? tx('quiet')
 			: vigilance.state === 'nosource'
 				? tx('vigilanceNoSource')
-				: vigilance.state === 'failed'
+				: vigilance.state === 'failed' || vigilance.state === 'unplaced'
 					? tx('vigilanceFailed')
 					: tx('vigilanceLoading')
 	);
-	const calm = $derived(vigilance.state === 'none' || vigilance.state === 'unplaced');
+	const calm = $derived(vigilance.state === 'none');
 
 	// --- the rain of the hour: the card's rule, unless the reading is too old to say it ---
 	const read = $derived(rainView(w, now));
 	const bars = $derived(read.status === 'unknown' ? [] : rainBars(w, now));
 	const first = $derived(rainFirst(bars, now, read.status === 'unknown' ? null : measuredNow(w?.rain, now)));
 	const snow = $derived(first !== null && first >= 0 && snowAt(w, now + first * 60));
-	const note = $derived(w ? rainNote(w, bars, now) : null);
+	// A rain on its way, as the pages of the site say it: about when, or only that a few drops are possible.
+	const soon = $derived(first !== null && first > 0 ? rainHeadOf(w, first, now) : null);
+	const note = $derived(w ? rainNote(w, bars, now, soon) : null);
 	// A dry hour followed by a known dry spell is said in one sentence, short enough for the small widget: « Pas de pluie avant
 	// après-demain vers 9 h » rather than « Pas de pluie dans l'heure » and a « Prochaine pluie… » cut in the middle.
 	const dryHour = $derived(first !== null && first < 0 && note != null && note.kind !== 'strength');
@@ -109,21 +112,12 @@
 				? tx(dryHour ? 'noRain' : rainHalfHour(w?.rain) ? 'rainNoneHalf' : 'rainNone')
 				: first === 0
 					? tx(snow ? 'snowNow' : 'rainNow')
-					: tx(snow ? 'snowSoon' : 'rainSoon', { n: first })
+					: soon?.key === 'towns.rainLight'
+						? tx('rainLight')
+						: soon?.key === 'towns.snowLight'
+							? tx('snowLight')
+							: tx(soon?.key === 'towns.snowIn' ? 'snowSoon' : 'rainSoon', { n: soon?.minutes ?? first })
 	);
-	/** `demain `, `samedi `… before an hour that is not today, at the place (the card's dayWord). */
-	const dayWord = (ts: number) => {
-		const day = (t: number) => Math.floor((t + offset) / 86400);
-		const d = day(ts) - day(now);
-		if (d <= 0) return '';
-		if (d === 1) return `${tx('tomorrow')} `;
-		if (d === 2) return `${tx('dayAfter')} `;
-		const word = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-			weekday: 'long',
-			timeZone: 'UTC'
-		}).format((ts + offset) * 1000);
-		return `${word.toLowerCase()} `;
-	};
 	const rainSub = $derived.by(() => {
 		if (!note) return '';
 		if (note.kind === 'strength') return strengthWords(lang, note);
@@ -136,7 +130,7 @@
 				? 'nextRain'
 				: 'dryUntil';
 		return tx(key, {
-			d: dayWord(at),
+			d: dayWord(lang, at, now, offset),
 			t: hourLabel(lang, at, offset)
 		});
 	});

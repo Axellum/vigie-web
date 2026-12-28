@@ -42,14 +42,14 @@ name over the top 48 pixels, which the page leaves empty.
   Météo-France's PIAF in France, else four steps of 15 minutes of the weather model; the radar fields of the API are not
   used), followed by five « Lueur » columns, the next hours (with their rain) or the days from tomorrow (high over
   low), tinted by their sun. Under it the sentence of the rain as the card says it: when it comes and how strong
-  (« Pluie dans 35 min » then « faible, puis modérée »), or after a dry hour when the next one comes (« Pas de pluie avant
+  (« Pluie dans ~35 min » then « faible, puis modérée »), or after a dry hour when the next one comes (« Pas de pluie avant
   demain vers 9 h »), from the nowcast then the hours (the card also reads AROME-PI's steps between them, which the
   site's copy of the answer does not keep).
 - **Where the card draws no home page of France** (outside France, or when the API fell back from Météo-France's
   forecast), the medium and large widgets show the frise, larger, rather than a card with fewer tiles; the large
   one adds the days, from today, under the sentence of the rain.
 - **A surf spot** (a `spot` without a place): the verdicts of its four activities for the next twelve hours, from the
-  same model as the television screens (`/tv`), its swell and its next tide. "Vigie's rules, not for safety" is written
+  same model as the television screens (`/tv`), its swell and its next tide. "Vigie's rules" is written
   under them. With a place, the spot is no longer drawn; the app still gets it in the summary. A host that gives the
   spot less height than its size says gets whole parts hidden, never one cut in the middle.
 - **Outside France** the page shows less, never a guess: four steps of 15 minutes for the rain of the hour, "no

@@ -73,6 +73,12 @@ describe('keptWarnings', () => {
 		expect(now.server_utc).toBe(NOW);
 		expect(keptWarnings({ ...w, vigilances: [w.vigilances[0]] }, NOW)!.max_level).toBe('none');
 	});
+	it('tells no absence once they have ended when the page could not tell what follows', () => {
+		expect(
+			keptWarnings({ ...w, vigilances: [w.vigilances[0]], unknown_after: true }, NOW)!.max_level
+		).toBeNull();
+		expect(keptWarnings({ ...w, unknown_after: true }, NOW)!.max_level).toBe('yellow');
+	});
 	it('tells no absence when they were read over three hours ago, and keeps those in force', () => {
 		const old = NOW - 3 * 3600 - 1;
 		expect(keptWarnings({ ...w, max_level: 'none', vigilances: [] }, NOW, old)!.max_level).toBeNull();

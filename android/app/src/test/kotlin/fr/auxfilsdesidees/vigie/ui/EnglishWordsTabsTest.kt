@@ -73,7 +73,7 @@ class EnglishWordsTabsTest {
     assertEquals("Off", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22:00"))
     assertEquals(
-      "Alerts about 15${nb}min before rain in Lorient, once per shower (after at least 30${nb}min dry). Quiet from 22:00 to 07:00, up to 6 alerts per day.",
+      "Alerts about 15${nb}min before rain in Lorient, once per shower. Not for light rain (under 2${nb}mm/h). Quiet from 22:00 to 07:00, up to 6 alerts per day.",
       RainWords.summary(15, "Lorient"),
     )
 
@@ -85,7 +85,7 @@ class EnglishWordsTabsTest {
     assertEquals("Coupée", RainWords.state(RainAlert(15, on = false), null, t, off).text)
     assertTrue(RainWords.RULES.contains("22${nb}h"))
     assertEquals(
-      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse (après au moins 30${nb}min sans pluie). Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
+      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse. Pas pour une pluie faible (moins de 2${nb}mm/h). Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
       RainWords.summary(15, "Lorient"),
     )
   }
@@ -96,14 +96,14 @@ class EnglishWordsTabsTest {
     assertEquals("Possible hail · Brest", GustWords.hailTitle("Brest"))
     assertEquals("Gusts and hail in Brest", GustWords.sheetTitle("Brest"))
     assertEquals("Even small · within 6${nb}h", GustWords.HAIL_RULE)
-    assertEquals("An alert computed by Vigie from Météo-France's AROME-PI model, not an official warning.", GustWords.OFFICIAL)
+    assertEquals("From Météo-France's AROME-PI model.", GustWords.SOURCE)
     assertTrue(GustWords.summary(80, true, "Brest")!!.contains("gusts over 80${nb}km/h or hail"))
 
     LangRes.french()
     assertEquals("Rafales · Brest", GustWords.gustTitle("Brest"))
     assertEquals("Grêle possible · Brest", GustWords.hailTitle("Brest"))
     assertEquals("Rafales et grêle à Brest", GustWords.sheetTitle("Brest"))
-    assertEquals("Une alerte calculée par Vigie d'après le modèle AROME-PI de Météo-France, pas une vigilance officielle.", GustWords.OFFICIAL)
+    assertEquals("D'après le modèle AROME-PI de Météo-France.", GustWords.SOURCE)
     assertTrue(GustWords.summary(80, true, "Brest")!!.contains("des rafales de plus de 80${nb}km/h ou de la grêle"))
   }
 
@@ -114,8 +114,8 @@ class EnglishWordsTabsTest {
     assertEquals("Aurora · Lille", AuroraWords.title("Lille"))
     assertEquals("Aurora in Lille", AuroraWords.sheetTitle("Lille"))
     assertEquals(
-      "A Vigie estimate (NOAA forecast Kp, darkness, Moon, clouds), not an official forecast. In France, visible aurora is rare.",
-      AuroraWords.OFFICIAL,
+      "A Vigie estimate (NOAA forecast Kp, darkness, Moon, clouds). In France, visible aurora is rare.",
+      AuroraWords.SOURCE,
     )
     assertTrue(AuroraWords.summary("possible", night = false, place = "Lille").contains("07:00"))
     val activeRule = RuleSeen("slot", "Lorient", 47.75, -3.37, 0, "on", t, t, null)
@@ -128,8 +128,8 @@ class EnglishWordsTabsTest {
     assertEquals("Aurores · Lille", AuroraWords.title("Lille"))
     assertEquals("Aurores à Lille", AuroraWords.sheetTitle("Lille"))
     assertEquals(
-      "Une estimation de Vigie (Kp prévu par la NOAA, nuit, Lune, nuages), pas une prévision officielle. En France, les aurores visibles sont rares.",
-      AuroraWords.OFFICIAL,
+      "Une estimation de Vigie (Kp prévu par la NOAA, nuit, Lune, nuages). En France, les aurores visibles sont rares.",
+      AuroraWords.SOURCE,
     )
     assertTrue(AuroraWords.summary("possible", night = false, place = "Lille").contains("7${nb}h"))
     assertEquals("Pas encore transmise au serveur de Vigie", SpotWords.state(on = true, snow = false, rule = null, nowUtc = t, offsetS = off).text)

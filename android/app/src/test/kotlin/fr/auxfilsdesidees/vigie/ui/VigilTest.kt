@@ -77,6 +77,31 @@ class VigilTest {
   }
 
   @Test
+  fun `the banner says from when while the highest level is still to come`() {
+    fun said(vararg w: Vigilance) = Vigil.moment(Vigil.view(fixture("vigilances_ajaccio.json").copy(items = w.toList()), now), now, off)
+    val evening = 1795377600L // 21 h
+    val end = 1795446000L // tomorrow 16 h
+    assertEquals("dès 21${nb}h", said(warning("YELLOW", evening, end)))
+    assertEquals("dès demain 16${nb}h", said(warning("YELLOW", end, null)))
+    // One of the same level is in force: the banner says until when, as before.
+    assertEquals("jusqu'à demain 16${nb}h", said(warning("YELLOW", evening, end), warning("YELLOW", now - 3600, now + 3600, "rain")))
+    assertEquals("jusqu'à demain 16${nb}h", said(warning("YELLOW", null, end)))
+    // A lower level in force does not make the orange one start.
+    assertEquals("dès 21${nb}h", said(warning("ORANGE", evening, end), warning("YELLOW", now - 3600, end)))
+    assertNull(said(warning("YELLOW", null, null)))
+  }
+
+  @Test
+  fun `a lower level in force is counted while the highest is still to come, even for the same phenomenon`() {
+    fun more(vararg w: Vigilance) = Vigil.view(fixture("vigilances_ajaccio.json").copy(items = w.toList()), now).more
+    val yellowNow = warning("YELLOW", now - 3600, now + 7200)
+    assertEquals(1, more(warning("ORANGE", now + 7200, now + 90000), yellowNow))
+    // Once the orange one is in force, or while the yellow one is to come too, the same phenomenon is said once.
+    assertEquals(0, more(warning("ORANGE", now - 60, now + 90000), yellowNow))
+    assertEquals(0, more(warning("ORANGE", now + 7200, now + 90000), warning("YELLOW", now + 3600, now + 7200)))
+  }
+
+  @Test
   fun `a river in flood names the river and its distance, has no hours and no place on the frise`() {
     val view = Vigil.view(fixture("vigilances_montreuil.json"), now)
     assertEquals("ORANGE", view.level)
@@ -96,6 +121,41 @@ class VigilTest {
     assertEquals(Vigil.State.Unread, Vigil.view(Vigilances(true, true, emptyList(), null), now).state)
     val ended = Vigilances(true, false, listOf(warning("ORANGE", now - 7200, now - 60)), null)
     assertEquals(Vigil.State.None, Vigil.view(ended, now).state)
+  }
+
+  @Test
+  fun `warnings that no place can be given are not an all-clear`() {
+    val italy = { unplaced: Int, warnings: String ->
+      VigieParser.vigilances(
+        """{"server_utc":$now,"countries":["IT"],"vigilances":[$warnings],
+          "coverage":[{"source":"meteoalarm","country":"IT","status":"ok","fetched_age_s":0,"warnings_not_matchable":$unplaced}]}"""
+      )
+    }
+    val hidden = italy(4, "")
+    assertEquals(Vigil.State.Unread, Vigil.view(hidden, now).state)
+    assertEquals(Vigil.Status.Unread, Vigil.report(hidden, now, stale = false).status)
+    assertEquals(Vigil.Status.Unread, Vigil.report(hidden, now, stale = true).status)
+    assertNull(Welcome.vigil(Vigil.view(hidden, now)))
+    assertEquals(Vigil.State.None, Vigil.view(italy(0, ""), now).state)
+    // One found at the place is told, whatever the others; once it is over, nothing says that none is left.
+    val orange = """{"id":"w","source":"meteoalarm","level":"ORANGE","phenomenon":"wind","ends_utc":${now + 3600}}"""
+    assertEquals("ORANGE", Vigil.view(italy(3, orange), now).level)
+    assertEquals(Vigil.State.Unread, Vigil.view(italy(3, orange), now + 7200).state)
+    // The hours it does not cover are not free of warnings either.
+    assertEquals(Vigil.Status.Unread, Vigil.rest(Vigil.report(italy(3, orange), now, stale = false)))
+    assertEquals(Vigil.Status.None, Vigil.rest(Vigil.report(italy(0, orange), now, stale = false)))
+    assertEquals(Vigil.Status.StatusUnknown, Vigil.rest(Vigil.report(italy(0, orange), now, stale = true)))
+  }
+
+  @Test
+  fun `warnings of a neighbour that no place can be given say nothing of the place`() {
+    val menton =
+      VigieParser.vigilances(
+        """{"server_utc":$now,"countries":["FR","IT"],"vigilances":[],"coverage":[
+          {"source":"meteofrance","country":"FR","status":"ok","fetched_age_s":0,"warnings_not_matchable":0},
+          {"source":"meteoalarm","country":"IT","status":"ok","fetched_age_s":0,"warnings_not_matchable":167}]}"""
+      )
+    assertEquals(Vigil.State.None, Vigil.view(menton, now).state)
   }
 
   @Test
@@ -190,5 +250,18 @@ class VigilTest {
     assertEquals(true, Vigil.isStale(snap, now + 60, hasError = true))
     assertEquals(true, Vigil.isStale(snap, now + Words.OLD_READ_S, hasError = false))
     assertEquals(point.serverUtc, Vigil.referenceServerUtc(snap.copy(vigilances = null)))
+  }
+
+  @Test
+  fun `only none in force is left to the green check, everything else is written`() {
+    val read = Vigilances(covered = true, unavailable = false, items = emptyList(), disclaimer = null)
+    val inWords = { v: Vigilances?, stale: Boolean -> Vigil.inWords(Vigil.report(v, now, stale).status) }
+    assertEquals(false, inWords(read, false))
+    // The source failed, a warning has no place, nothing was read, no source here, no network: the lack of information is said.
+    assertEquals(true, inWords(read.copy(unavailable = true), false))
+    assertEquals(true, inWords(read.copy(unplaced = 1), false))
+    assertEquals(true, inWords(null, false))
+    assertEquals(true, inWords(read.copy(covered = false), false))
+    assertEquals(true, inWords(read, true))
   }
 }

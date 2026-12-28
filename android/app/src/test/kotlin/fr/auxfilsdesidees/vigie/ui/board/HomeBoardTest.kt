@@ -4,6 +4,8 @@ import fr.auxfilsdesidees.vigie.data.Avalanche
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.Drought
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.MeasuredFog
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.Pollen
 import fr.auxfilsdesidees.vigie.data.PollenDay
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -105,6 +107,27 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `a measured fog says its distance from the place itself and its hour, while its measure is recent`() {
+    val reims = Place("Reims", 49.25, 4.05)
+    // The weather is read at a node of the grid, further from the station than the place: the distance is not counted from it.
+    fun line(ageS: Long, fog: MeasuredFog = MeasuredFog(49.322, 4.05, now - ageS, 30), place: Place = reims) =
+      HomeBoard.fogLine(point().copy(lat = 49.23, lon = 4.05, measuredFog = fog), place, now)
+    assertEquals("Brouillard mesuré à 8${nb}km, à 12${nb}h${nb}06", line(14 * 60))
+    assertEquals("Brouillard mesuré à moins de 1${nb}km, à 12${nb}h${nb}06", line(14 * 60, place = Place("Station", 49.32, 4.05)))
+    assertTrue(line(1800) != null)
+    assertNull(line(1801))
+    assertTrue(line(-300) != null)
+    assertNull(line(-301))
+    assertNull(HomeBoard.fogLine(point(), reims, now))
+  }
+
+  @Test
+  fun `a measured fog changes neither the icon nor the words of now`() {
+    val p = point(hours(), code = 0)
+    assertEquals(HomeBoard.now(p, now), HomeBoard.now(p.copy(measuredFog = MeasuredFog(44.9, -0.58, now - 60, 30)), now))
+  }
+
+  @Test
   fun `the gust peak comes from AROME-PI when it is there, else the next twelve hours`() {
     val st = ShortTerm(15, listOf(ShortStep(hour + 900, 50.0, "none"), ShortStep(hour + 1800, 70.0, "none"), ShortStep(hour + 2700, 60.0, "none")))
     assertEquals(70.0 to hour + 1800, HomeBoard.gustPeak(point(hours(), shortTerm = st), now))
@@ -177,8 +200,11 @@ class HomeBoardTest {
     val p = point(hours(), rain = piaf(0.0, 0.0, 0.5, 2.0, 8.0))
     assertEquals(9, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
-    assertEquals("Pluie dans 9${nb}min", t.head)
-    assertEquals("faible, puis forte", t.sub)
+    // 0.5 mm/h in 9 minutes, then 2 in 14: the rain announced is the second, its strength with it, 15 minutes either way.
+    assertEquals("Pluie dans environ 15${nb}min", t.head)
+    assertEquals("probable d’ici 12${nb}h${nb}49 · modérée, puis forte", t.sub)
+    assertEquals(0.02f, t.window!!.first, 0.01f)
+    assertEquals(0.5f, t.window!!.second, 0.01f)
     assertEquals(12, t.bars.size)
     assertEquals(listOf("12${nb}h${nb}19", "12${nb}h${nb}44", "13${nb}h${nb}14"), t.marks)
   }
@@ -186,7 +212,39 @@ class HomeBoardTest {
   @Test
   fun `snow coming is called snow when AROME-PI says so`() {
     val st = ShortTerm(15, listOf(ShortStep(hour + 900, null, "snow")))
-    assertEquals("Neige dans 9${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5), shortTerm = st), now)!!.head)
+    assertEquals("Neige dans environ 10${nb}min", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 1.5), shortTerm = st), now)!!.head)
+  }
+
+  @Test
+  fun `a few drops are said possible, with no time, no strength and no window`() {
+    val t = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.3, 0.7)), now)!!
+    assertEquals("Quelques gouttes possibles dans l’heure" to "", t.head to t.sub)
+    assertNull(t.window)
+    // Shorter on a widget, as the site's.
+    assertEquals("Quelques gouttes possibles", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.3, 0.7)), now, clock = true)!!.head)
+    val st = ShortTerm(15, listOf(ShortStep(hour + 900, null, "snow")))
+    assertEquals("Quelques flocons possibles dans l’heure", HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.5), shortTerm = st), now)!!.head)
+  }
+
+  @Test
+  fun `the margin widens with the time ahead, and the window has two hours once it is away from now`() {
+    fun at(i: Int) = HomeBoard.rainSaid(point(hours(), rain = piaf(*DoubleArray(i + 1) { if (it == i) 1.0 else 0.0 })), now)!!
+    assertEquals(listOf(15, 15, 20, 20, 30, 30), listOf(1, 3, 4, 7, 8, 11).map { at(it).marginMin })
+    assertEquals(listOf(5, 15, 20, 35, 40, 55), listOf(1, 3, 4, 7, 8, 11).map { at(it).minutes })
+    assertEquals("probable de 12${nb}h${nb}29 à 13${nb}h${nb}29", at(8).window(now, 3600))
+  }
+
+  @Test
+  fun `the margins change after 16 and 36 minutes`() {
+    fun margin(min: Int) = HomeBoard.rainSaid(point(hours(), rain = RainNowcast(5, List(4) { 0.0 }, listOf(0.0, 1.0), now + min * 60L - 300)), now)!!.marginMin
+    assertEquals(listOf(15, 20, 20, 30), listOf(16, 17, 36, 37).map(::margin))
+  }
+
+  @Test
+  fun `the amount beside a rain announced is that of a shower in its window, not of another rain`() {
+    fun sub(quarter: Int) = HomeBoard.rainTile(point(hours(), rain = piaf(0.0, 0.0, 0.0, 0.8), shortTerm = ShortTerm(15, List(24) { ShortStep(hour + it * 900L, null, if (it == quarter) "rain" else "none", if (it == quarter) 6.0 else 0.0) })), now)!!.sub
+    assertEquals("probable d’ici 12${nb}h${nb}49 · faible · 6${nb}mm", sub(2))
+    assertEquals("probable d’ici 12${nb}h${nb}49 · faible", sub(18))
   }
 
   @Test
@@ -231,7 +289,7 @@ class HomeBoardTest {
   fun `the radar measuring it dry now leaves the step under way, the rain comes with the next`() {
     val p = point(hours(), rain = piaf(1.5, 1.5).radar(false, 0.0))
     assertEquals(4, HomeBoard.nowcastFirst(p, now))
-    assertEquals("Pluie dans 4${nb}min", HomeBoard.rainTile(p, now)!!.head)
+    assertEquals("Pluie dans environ 5${nb}min", HomeBoard.rainTile(p, now)!!.head)
     assertEquals(0.0, HomeBoard.nowcastBars(p, now)[0].r, 0.0)
   }
 
@@ -327,11 +385,14 @@ class HomeBoardTest {
   }
 
   @Test
-  fun `an old or stale reading says nothing of the hour to come`() {
-    assertEquals("Pluie de l’heure non lue", HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!.head)
+  fun `an old or stale reading gives the rain it still knows of, and when it was read`() {
+    val old = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), serverUtc = now - 2000), now)!!
+    assertEquals("Pluie prévue", old.head)
+    assertTrue(old.sub, old.sub.startsWith("relevé de "))
     val stale = HomeBoard.rainTile(point(hours(), rain = piaf(2.0), provider = "Météo-France (stale copy)"), now)!!
-    assertEquals("Pluie de l’heure non lue", stale.head)
-    assertTrue(stale.bars.isEmpty())
+    assertEquals("Pluie prévue", stale.head)
+    assertTrue(stale.sub, stale.sub.startsWith("relevé ancien"))
+    assertTrue(stale.bars.any { it.r > 0 })
     assertNull(HomeBoard.rainTile(point(hours()), now))
   }
 
@@ -340,7 +401,8 @@ class HomeBoardTest {
     val p = point(hours(), rain = RainNowcast(15, listOf(0.0, 0.3, 0.0, 0.0)))
     assertEquals(15, HomeBoard.nowcastFirst(p, now))
     val t = HomeBoard.rainTile(p, now)!!
-    assertEquals("Pluie dans 15${nb}min", t.head)
+    assertEquals("Pluie dans environ 15${nb}min", t.head)
+    assertNull(t.window)
     assertEquals("faible", t.sub) // 0.3 mm in 15 minutes = 1.2 mm/h, under 2
     assertTrue(t.marks.isEmpty())
   }
@@ -368,8 +430,8 @@ class HomeBoardTest {
   @Test
   fun `rain within the half hour is counted from now, as within the hour`() {
     val t = HomeBoard.rainTile(point(hours(), rain = halfHour(0.0, 0.0, 2.0)), now)!!
-    assertEquals("Pluie dans 9${nb}min", t.head)
-    assertEquals("modérée", t.sub)
+    assertEquals("Pluie dans environ 10${nb}min", t.head)
+    assertEquals("modérée", t.sub) // no window: the margins were not measured there
   }
 
   // ----------------------------------------------------------------------------------------------------------- season
@@ -443,6 +505,27 @@ class HomeBoardTest {
   }
 
   @Test
+  fun `the hour under way is drawn with the rain the radar sees, the next ones and an hour with an amount are not`() {
+    fun kinds(rain: (Int) -> Double = { 0.0 }, wet: Boolean = true, code: Int? = 61, read: Long = now - 300, forecast: (Int) -> Int = { 3 }) =
+      HomeBoard.hours(
+        point(hours(rain = rain, code = forecast), code = code, rain = RainNowcast(15, listOf(0.0), wetNow = wet, radarMmH = 0.8, wetNowSource = "radar", radarUtc = read)),
+        now,
+        900f,
+      )!!.slots.take(2).map { it.kind }
+    assertEquals(listOf("pluie", "couvert"), kinds())
+    assertEquals(listOf("couvert", "couvert"), kinds(rain = { if (it == 0) 0.4 else 0.0 }))
+    assertEquals(listOf("couvert", "couvert"), kinds(wet = false))
+    assertEquals(listOf("couvert", "couvert"), kinds(code = 3))
+    assertEquals(listOf("couvert", "couvert"), kinds(read = now - 1201))
+    assertEquals(listOf("orage", "couvert"), kinds(forecast = { if (it == 0) 95 else 3 }))
+    assertEquals(listOf("neige", "couvert"), kinds(code = 73))
+    // A screen reader hears what is drawn.
+    val p = point(hours(isDay = { true }), code = 61, rain = RainNowcast(15, listOf(0.0), wetNow = true, radarMmH = 0.8, wetNowSource = "radar", radarUtc = now - 300))
+    val cells = hourCells(p, now, listOf(hour, hour + 3600), { 0f }, { 1f }) { _, _ -> }
+    assertEquals(listOf("pluie faible", "couvert"), (0..1).map { cells.label(it).split(", ")[1] })
+  }
+
+  @Test
   fun `a night slot has the night icon and no sun`() {
     val s = HomeBoard.hours(point(hours(isDay = { false }, code = { 0 })), now, 388f)!!.slots[0]
     assertEquals("lune", s.kind)
@@ -475,6 +558,21 @@ class HomeBoardTest {
     assertEquals(310.0, d[2].deg!!, 0.0)
     assertNull(d[3].gust)
     assertNull(d[3].deg)
+  }
+
+  @Test
+  fun `a heavy rain of a night names its two days and about how much`() {
+    // Friday 27/11/2026 at the place; the night of the 26th is gone.
+    fun line(vararg mm: Pair<String, Double>, shown: Int = 14) =
+      HomeBoard.heavyNightLine(point(days = days(30.0).map { d -> d.copy(heavyNightMm = mm.toMap()[d.date]) }), now, shown)
+    assertEquals("Nuit pluvieuse de mardi à mercredi, environ 11${nb}mm", line("2026-12-01" to 11.2))
+    assertEquals(
+      "Nuits pluvieuses de vendredi à samedi (environ 3${nb}mm), de dimanche à lundi (environ 14${nb}mm) et de mardi à mercredi (environ 11${nb}mm)",
+      line(today to 2.5, "2026-11-29" to 14.0, "2026-12-01" to 11.2),
+    )
+    assertNull(line())
+    assertNull(line("2026-11-26" to 20.0))
+    assertNull(line("2026-12-01" to 11.2, shown = 4)) // a day the strip does not show
   }
 
   @Test

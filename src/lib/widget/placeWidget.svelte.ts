@@ -6,8 +6,9 @@
 // The state owns effects: make it while a component is being created.
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { BordersAround } from '../bordersAround.svelte';
 import { byLevelThenTime } from '../levels';
-import { countriesNear, countryAt, snapToGrid, warningsAt, type Borders, type Place } from '../near';
+import { countriesNear, countryAt, snapToGrid, warningsAt, type Place } from '../near';
 import { warningRow } from '../rows';
 import type { OfficialState } from '../sentence';
 import { keptOnFailure, PAGE_STALE_MIN_MS } from '../staleCopy';
@@ -22,7 +23,7 @@ import {
 	type WarningsFeed
 } from '../warningsFeed';
 import { wallNow } from '../wallClock.svelte';
-import { unread } from '../warningsRead';
+import { noneHere } from '../placeStatus';
 
 type Load<T> = {
 	key: string;
@@ -57,7 +58,9 @@ export class PlaceWidget {
 			})
 			.sort((a, b) => byLevelThenTime(warningRow(a.warning), warningRow(b.warning)));
 	});
-	borders = $state<Borders | null>(null);
+	readonly around = new BordersAround();
+	/** The borders around the place (`borderAreas.ts`): null while they load. */
+	readonly borders = $derived(this.place ? this.around.of(this.place) : null);
 	readonly country = $derived(this.place && this.borders ? countryAt(this.borders, this.place) : undefined);
 	readonly official = $derived.by((): OfficialState => {
 		if (
@@ -69,9 +72,8 @@ export class PlaceWidget {
 		if (this.here.length) return 'warnings';
 		const states = this.nearCountries.map((cc) => this.countries.get(cc)?.status);
 		if (states.includes('loading') || this.country === undefined) return 'loading';
-		if (states.includes('error') || (this.country && unread(this.countries.get(this.country))))
-			return 'failed';
-		return 'none';
+		if (states.includes('error')) return 'failed';
+		return this.country ? noneHere(this.countries.get(this.country)) : 'none';
 	});
 	/** The warnings on show come from an old reading, not made again since: when (epoch seconds), to be said beside them. */
 	readonly oldReadAt = $derived.by((): number | null => {
@@ -91,9 +93,9 @@ export class PlaceWidget {
 		const times = [...codes].map((cc) => this.countries.get(cc)?.readAt);
 		return times.length && times.every((t) => t != null) ? Math.min(...times) : null;
 	});
-	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read. */
+	/** What `official` becomes once the warnings on show are over, until the next reading: never "none" if not read or not placed. */
 	readonly officialAfter = $derived<OfficialState>(
-		this.country && unread(this.countries.get(this.country)) ? 'failed' : 'none'
+		this.country ? noneHere(this.countries.get(this.country)) : 'none'
 	);
 	readonly officialCredits = $derived([
 		...new Set(
@@ -120,8 +122,7 @@ export class PlaceWidget {
 		});
 
 		$effect(() => {
-			if (this.place && !this.borders)
-				import('../data/borders.json').then((m) => (this.borders = m.default as unknown as Borders));
+			void this.loadBorders();
 		});
 
 		$effect(() => {
@@ -139,6 +140,11 @@ export class PlaceWidget {
 	}
 	get served(): string[] {
 		return this.#input().served;
+	}
+
+	/** Loads the borders around the place, once per area. */
+	async loadBorders(): Promise<void> {
+		if (this.place) await this.around.load(this.place);
 	}
 
 	/** Read everything again (the site's cache answers when nothing changed). */

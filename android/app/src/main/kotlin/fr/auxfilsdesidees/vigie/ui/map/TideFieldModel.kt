@@ -64,6 +64,10 @@ class TideFieldModel(
     val restored: Boolean = false,
     /** The ports in view: their hours, the coefficients and the gauges are said for these coasts only. */
     val near: List<TidePort> = emptyList(),
+    /** What of the world the map shows. */
+    val seen: GeoBox? = null,
+    /** Whether that had no sea, when its grid was last read: said until the grid of the next place is, so that nothing blinks on the way. */
+    val land: Boolean = false,
     val ports: TidePortsData? = null,
     val portsFailed: Boolean = false,
   ) {
@@ -78,9 +82,21 @@ class TideFieldModel(
     val lost: Boolean
       get() = failed && !ready && grid?.let { it.east - it.west < 350 } == true
 
-    /** Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. */
+    /** Whether there is no sea to colour on the part of the map shown: in the mountains, the tides have nothing to say. */
+    val inland: Boolean
+      get() = on && land
+
+    /**
+     * Whether the other layers of the map step back: the colours and the lines of the tides are read on an empty sea. Not before there
+     * are some: in the mountains the others would leave, and come back at once. Nor where they could not be read.
+     */
     val alone: Boolean
-      get() = on && !restored
+      get() = on && !restored && !inland && grid != null && !lost
+
+    /** Inland, the coast the tides are to be seen at, latitude and longitude; null: none to go to. */
+    val coast: Pair<Double, Double>? by lazy {
+      if (!inland || grid == null || seen == null) null else TideField.coast(grid, (seen.south + seen.north) / 2, (seen.west + seen.east) / 2)
+    }
 
     /** The tides of the ports, near them only. */
     val portsNear: TidePortsData?
@@ -159,7 +175,13 @@ class TideFieldModel(
     if (on == _state.value.on) return
     pause()
     // The hour chosen, and the others shown for now, last as long as the tides stay on; the others asked back stay so.
-    _state.update { it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000) }
+    // Nor does the grid read last, unless it is that of the place shown now.
+    val known = _state.value.meta?.let { grids["${it.version}:$box"] }
+    _state.update {
+      val fresh =
+        it.copy(on = on, restored = othersKept, chosen = null, from = null, nowS = clock() / 1000, grid = null, ready = false, failed = false, land = false)
+      if (known != null) fresh.read(known) else fresh
+    }
     if (on) sync()
   }
 
@@ -177,9 +199,18 @@ class TideFieldModel(
     _state.update { it.copy(restored = restored) }
   }
 
-  /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged. */
+  /**
+   * A layer of the map was turned on: all of them are back over the tides, for good, or for these only over a [trip] or before there are
+   * tides to see, where none was held back. Inland, nothing changes for the coast.
+   */
+  fun layerTurnedOn(trip: Boolean) {
+    val s = _state.value
+    if (trip || s.grid == null || s.lost) showOthersForNow() else if (!s.inland) restoreOthers(true)
+  }
+
+  /** The other layers shown again for these tides only, the choice of [restoreOthers] unchanged; inland they never left. */
   fun showOthersForNow() {
-    _state.update { if (it.on) it.copy(restored = true) else it }
+    _state.update { if (it.on && !it.inland) it.copy(restored = true) else it }
   }
 
   // ------------------------------------------------------------------------------------------------------------------ the time
@@ -246,7 +277,7 @@ class TideFieldModel(
   fun move(view: GeoBox?) {
     lastView = view
     box = snap(view, _state.value.meta)
-    _state.update { it.copy(near = TidePorts.inView(view)) }
+    _state.update { it.copy(near = TidePorts.inView(view), seen = view) }
     sync()
   }
 
@@ -274,12 +305,12 @@ class TideFieldModel(
     metaLoading = true
     metaAt = clock()
     metaFailed = false
-    _state.update { it.copy(loading = it.meta == null, failed = false, unavailable = false) }
+    _state.update { it.copy(loading = it.meta == null, failed = it.failed && it.meta != null, unavailable = false) }
     scope.launch {
       try {
         val meta = reader.tideFieldMeta()
         if (meta == null) {
-          _state.update { it.copy(meta = null, grid = null, ready = false, loading = false, unavailable = true) }
+          _state.update { it.copy(meta = null, grid = null, ready = false, loading = false, failed = false, unavailable = true, land = false) }
           return@launch
         }
         if (_state.value.meta?.version != meta.version) {
@@ -296,7 +327,9 @@ class TideFieldModel(
       } catch (_: Exception) {
         metaFailed = true
         // The last ones hold for days: the picture stays, and goes on with the clock.
-        _state.update { it.copy(loading = false, failed = it.meta == null) }
+        val last = _state.value.meta
+        _state.update { it.copy(loading = false, failed = it.failed || last == null) }
+        if (last != null && _state.value.on) box?.let { ensureGrid(last.version, it) }
       } finally {
         metaLoading = false
       }
@@ -307,16 +340,23 @@ class TideFieldModel(
   private fun snap(view: GeoBox?, meta: TideFieldMeta?): String =
     if (meta != null) TideField.snapBox(view, meta.latBounds) else TideField.snapBox(view)
 
+  /** The grid of the view is there: what it shows has sea, or not. */
+  private fun State.read(grid: TideFieldGrid) =
+    copy(grid = grid, ready = true, loading = false, failed = false, land = !TideField.seaIn(grid, seen))
+
   private fun ensureGrid(version: String, bbox: String) {
     val key = "$version:$bbox"
     val known = grids[key]
     if (known != null) {
-      _state.update { it.copy(grid = known, ready = true, loading = false, failed = false) }
+      _state.update { it.read(known) }
       return
     }
     _state.update { it.copy(ready = false) }
     if (key in inFlight) return
-    if (clock() - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) return
+    if (clock() - (failedBoxes[key] ?: Long.MIN_VALUE / 2) < TideField.RETRY_MS) {
+      _state.update { it.copy(loading = false, failed = true, land = false) }
+      return
+    }
     inFlight += key
     _state.update { it.copy(loading = true) }
     scope.launch {
@@ -327,12 +367,13 @@ class TideFieldModel(
         failedBoxes.remove(key)
         // The map may have moved meanwhile, or another version come.
         val wanted = box == bbox && _state.value.meta?.version == version
-        _state.update { if (wanted) it.copy(grid = parsed, ready = true, loading = false, failed = false) else it }
+        _state.update { if (wanted) it.read(parsed) else it }
       } catch (err: CancellationException) {
         throw err
       } catch (_: Exception) {
         failedBoxes[key] = clock()
-        if (box == bbox) _state.update { it.copy(loading = false, failed = true) }
+        // Nothing is known of the place then: not even that it has no sea.
+        if (box == bbox) _state.update { it.copy(loading = false, failed = true, land = false) }
       } finally {
         inFlight -= key
       }

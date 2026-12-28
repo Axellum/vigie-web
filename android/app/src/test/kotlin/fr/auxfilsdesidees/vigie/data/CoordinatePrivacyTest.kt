@@ -75,7 +75,7 @@ class CoordinatePrivacyTest {
       NearbyReader.bathing("https://api.test", nearBeach).second,
       NearbyReader.height("https://api.test", skiArea, 2200).second,
       NearbyReader.avalanches("https://api.test", skiArea).second,
-      PlaceAsks.normals("https://api.test", rawLat, rawLon).second,
+      PlaceAsks.normals("https://api.test", rawLat, rawLon, 1037.0).second,
       PlaceAsks.recent("https://api.test", rawLat, rawLon).second,
       PlaceAsks.water("https://api.test", rawLat, rawLon).second,
       PlaceAsks.risks("https://api.test", rawLat, rawLon).second,

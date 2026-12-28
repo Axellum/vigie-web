@@ -42,7 +42,7 @@ class RainWordsTest {
   @Test
   fun `the summary of a new alert names the place and the lead time`() {
     assertEquals(
-      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse (après au moins 30${nb}min sans pluie). " +
+      "Je vous préviens environ 15${nb}min avant la pluie à Lorient, une fois par averse. Pas pour une pluie faible (moins de 2${nb}mm/h). " +
         "Rien de 22${nb}h à 7${nb}h, 6 au plus par jour.",
       RainWords.summary(15, "Lorient"),
     )

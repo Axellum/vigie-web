@@ -6,12 +6,16 @@
 	// the table of days stays empty. A block the API did not give is left out.
 	import AirGauge from '#lib/components/AirGauge.svelte';
 	import DroughtPanel from '#lib/components/DroughtPanel.svelte';
+	import { droughtInBubble } from '#lib/drought.js';
+	import FogLine from '#lib/components/FogLine.svelte';
 	import FireRadar from '#lib/components/FireRadar.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import WeatherCharts from '#lib/components/WeatherCharts.svelte';
 	import { ensembleView, hourLabel, percent } from '#lib/ensemble.js';
+	import { daySky } from '#lib/dayPage.js';
 	import { number, calendarDay, clock } from '#lib/format.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import type { Place } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { DEFAULT_UNITS, type Units } from '#lib/units.js';
@@ -26,7 +30,8 @@
 		RAIN_BAR_MIN
 	} from '#lib/widget/board.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
-	import { dayRainColour, rainTone, wetDay } from '#lib/widget/stripTones.js';
+	import { highOf, lowOf } from '#lib/timeLoupe.js';
+	import { dayRainColour, rainTone, saidDry, wetDay } from '#lib/widget/stripTones.js';
 	import type { MeasuredComparison } from '#lib/weatherCharts.js';
 
 	type Part =
@@ -63,7 +68,8 @@
 		units = DEFAULT_UNITS,
 		measured = null,
 		now,
-		fine = false
+		fine = false,
+		place = null
 	}: {
 		lang: Lang;
 		weather: PointWeather & { stale?: boolean };
@@ -73,6 +79,8 @@
 		now?: number;
 		/** A place the visitor keeps, read at about 1 km: its rain of the hour in steps of 5 minutes where PIAF gives them. */
 		fine?: boolean;
+		/** The place itself, for the line of the measured fog; without it the line is not drawn (a card whose summary has it). */
+		place?: Place | null;
 	} = $props();
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
@@ -174,6 +182,7 @@
 				<span class="sky">
 					<span class="muted small">{tr('w.now')}</span>
 					{#if known(current.code)}<strong>{skyLabel(lang, current.code)}</strong>{/if}
+					<FogLine {lang} {weather} {place} />
 					{#if current.feelsLikeC != null}
 						<span class="muted">{tr('w.feels', { t: fmt.temp(current.feelsLikeC) })}</span>
 					{/if}
@@ -222,6 +231,8 @@
 				<p>{tr('w.rainNone')}</p>
 			{:else if rain.wet}
 				<p>{@render rainSome('w.rainSome', rain.peak)}</p>
+			{:else if !rates?.length}
+				<p>{tr('start.rainNone')}</p>
 			{/if}
 			{#if rates?.length}
 				<ol class="steps five" aria-label={tr('w.rainFive')}>
@@ -364,21 +375,20 @@
 					</thead>
 					<tbody>
 						{#each weather.daily as d (d.date)}
+							{@const dry = saidDry(d.rainMm, d.rainProbabilityPct) && !d.snowfallCm}
 							<tr>
 								<th scope="row">{day(d.date)}</th>
 								<td
-									>{#if known(d.code)}{skyLabel(lang, d.code)}{/if}</td
+									>{#if known(d.code)}{daySky(lang, weather, d, at)}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tminC)}{`${fmt.deg(d.tminC)}°`}{/if}</td
+									>{#if known(lowOf(d))}{`${fmt.deg(lowOf(d))}°`}{/if}</td
 								>
 								<td class="num data"
-									>{#if known(d.tmaxC)}{`${fmt.deg(d.tmaxC)}°`}{/if}</td
+									>{#if known(highOf(d))}{`${fmt.deg(highOf(d))}°`}{/if}</td
 								>
 								<td class="num data" style:color={dayRainColour(tone, d)}
-									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if known(d.rainMm) && !d.snowfallCm}{tr(
-											'day.dry'
-										)}{/if}</td
+									>{#if wetDay(d.rainMm)}{unit(d.rainMm, 'mm')}{:else if dry}{tr('day.dry')}{/if}</td
 								>
 								<td class="num data"
 									>{#if known(d.rainProbabilityPct)}{unit(d.rainProbabilityPct, '%', 0)}{/if}</td
@@ -493,7 +503,7 @@
 		{/if}
 	</div>
 
-	{#if weather.drought && show('drought')}
+	{#if weather.drought && droughtInBubble(weather.drought) && show('drought')}
 		<DroughtPanel {lang} status={weather.drought} />
 	{/if}
 

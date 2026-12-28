@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.BeachReader
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GeoBox
 import fr.auxfilsdesidees.vigie.data.GoogleMapsImportResult
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
@@ -42,6 +43,7 @@ import fr.auxfilsdesidees.vigie.data.SeaMapReader
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TownKind
+import fr.auxfilsdesidees.vigie.data.TownPlace
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.BeachState
@@ -119,6 +121,8 @@ class SeaMapViewModel(
       val skiAreaId: String? = null,
       val kind: TownKind = TownKind.Town,
       val beachSpotId: String? = null,
+      /** The beach or the ski area a followed place stands for ([KeptPills]): its tide, its snow, its page. The star is that of the place. */
+      val stands: TownPlace? = null,
     ) : Sheet
 
     /** A point picked by a long press on the map: waits for Keep or Open ([opened] stays false until Open fetches weather). */
@@ -144,6 +148,8 @@ class SeaMapViewModel(
     val departureUtc: Long = 0L,
     val departureOffsetFromNowMin: Int = 0,
     val plan: RoutePlan? = null,
+    /** The stops [plan] was made for: [waypoints] may have changed since. */
+    val planStops: List<RouteWaypoint> = emptyList(),
     val weather: RouteWeatherResponse? = null,
     val window: RouteWindowResult? = null,
     val selectedDeltaMin: Int = 0,
@@ -159,7 +165,19 @@ class SeaMapViewModel(
     val activeSavedRouteId: String? = null,
     val activeDirection: RouteDirection = RouteDirection.OUTBOUND,
     val fitBoundsId: Long = 0L,
-  )
+  ) {
+    /**
+     * The stops or the profile are no longer those the path shown was made for, or a stop is empty. Saved so, the route would
+     * keep the old path, and its alerts, which read the path and not the stops, would follow it.
+     */
+    val pathOutdated: Boolean
+      get() =
+        plan != null &&
+          (plan.profile != profile ||
+            waypoints.size != planStops.size ||
+            waypoints.zip(planStops).any { (now, made) -> now.lat != made.lat || now.lon != made.lon } ||
+            waypoints.any { it.lat == 0.0 && it.lon == 0.0 })
+  }
 
   /**
    * The weather of a town's sheet: the last good read (null before one), whether it is being read, whether it failed. [warnings]: the
@@ -314,6 +332,14 @@ class SeaMapViewModel(
       beachSpotId = if (kind == TownKind.Beach) SeaMap.nearestSpotId(catalogue, place.lat, place.lon, 5.0) else null,
     )
 
+  /** The sheet of a followed place touched on the map: with what the beach or the ski area it stands for has to say, as its pill. */
+  fun followedSheet(followed: FollowedPlace): Sheet.Town {
+    val stands = KeptPills.standsFor(followed, townWeather.state.value, townWeather.extraPlaces.value)
+    if (stands?.kind != TownKind.Beach) return townSheet(followed.place).copy(stands = stands)
+    // Its Mer page is that of the beach, as its tide.
+    return townSheet(Place(stands.name, stands.lat, stands.lon), TownKind.Beach).copy(place = followed.place, stands = stands)
+  }
+
   /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */
   fun openSkiArea(id: String, fallback: Place) {
     skiArea(id)?.let {
@@ -393,7 +419,12 @@ class SeaMapViewModel(
   val search: StateFlow<Search> = _search.asStateFlow()
   private val _route = MutableStateFlow(RouteUi())
   val route: StateFlow<RouteUi> = _route.asStateFlow()
-  private var routeJob: Job? = null
+  /** The path being computed. Another departure or another pace leaves it, only what replaces it stops it ([stopPlanAndImport]). */
+  private var planJob: Job? = null
+  /** The weather being read for the path shown: stopped only by another read of it, or with the path. */
+  private var weatherJob: Job? = null
+  /** The link of Google Maps being read, until its stops are proposed. */
+  private var importJob: Job? = null
 
   private var dark: String? = null
   /** Language (`Lang.en`) for which [dark] and [photos] were translated, so runtime language changes rebuild them. */
@@ -661,7 +692,7 @@ class SeaMapViewModel(
         val towns =
           try {
             searchPlaces(query).take(TOWNS_SHOWN).map { hit ->
-              val where = Words.placeWhere(hit.region, hit.country).ifEmpty { null }
+              val where = Words.hitWhere(hit).ifEmpty { null }
               val detail =
                 if (hit.skiAreaId != null) listOfNotNull(where, Words.skiRange(hit.footM, hit.topM)).joinToString(" · ").ifEmpty { null }
                 else where
@@ -690,7 +721,8 @@ class SeaMapViewModel(
   }
 
   fun clearRoute() {
-    routeJob?.cancel()
+    stopPlanAndImport()
+    weatherJob?.cancel()
     _route.value = RouteUi(active = _route.value.active)
     if (_sheet.value is Sheet.RouteStop) close()
   }
@@ -775,7 +807,7 @@ class SeaMapViewModel(
     val placesDeferred = if (!hasAddressHint) orNull { searchPlaces(q) }.orEmpty() else emptyList()
     val geocodeHits = orNull { routeRepository.geocode(q) }.orEmpty()
     val fromPlaces = placesDeferred.take(4).map { h ->
-      val where = Words.placeWhere(h.region, h.country).ifEmpty { null }
+      val where = Words.hitWhere(h).ifEmpty { null }
       RouteGeocodeHit(label = if (where != null) "${h.name} ($where)" else h.name, lat = h.lat, lon = h.lon, kind = "place")
     }
     return (geocodeHits + fromPlaces).distinctBy { "${RouteMath.snapToGrid(it.lat, it.lon, 0.01)}:${it.label}" }.take(6)
@@ -801,11 +833,14 @@ class SeaMapViewModel(
     }
   }
 
-  /** Resolves an incoming Google Maps share or `geo:` URI and opens the confirmation sheet before routing. */
+  /**
+   * Resolves an incoming Google Maps share or `geo:` URI and opens the confirmation sheet before routing. A path being computed
+   * is given up for it; the one shown stays, and its weather still arrives.
+   */
   fun importGoogleMaps(rawInput: String) {
-    routeJob?.cancel()
+    stopPlanAndImport()
     _route.update { it.copy(active = true, loadingImport = true, errorCode = null, errorMessage = null) }
-    routeJob =
+    importJob =
       viewModelScope.launch {
         try {
           val resolved = mapsResolver.resolve(rawInput)
@@ -846,6 +881,7 @@ class SeaMapViewModel(
     hereCoords: Pair<Double, Double>? = null,
   ) {
     val pending = _route.value.pendingImport
+    stopPlanAndImport()
     _route.update {
       it.copy(
         pendingImport = null,
@@ -869,7 +905,7 @@ class SeaMapViewModel(
         } else {
           localPlan
         }
-      _route.update { it.copy(plan = updatedPlan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
+      _route.update { it.copy(plan = updatedPlan, planStops = waypoints, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
       refreshRouteWeather(updatedPlan)
     } else {
       calculateRoute(hereCoords)
@@ -888,11 +924,10 @@ class SeaMapViewModel(
       return
     }
     val depUtc = cur.departureUtc.takeIf { it > 0L } ?: ((clock() / 1000) + cur.departureOffsetFromNowMin.coerceAtLeast(0) * 60L)
-    routeJob?.cancel()
+    stopPlanAndImport()
     _route.update {
       it.copy(
         loadingPlan = true,
-        loadingWeather = false,
         waypoints = resolvedWaypoints,
         departureUtc = depUtc,
         errorCode = null,
@@ -900,12 +935,15 @@ class SeaMapViewModel(
         activeSavedRouteId = null,
       )
     }
-    routeJob =
+    planJob =
       viewModelScope.launch {
         try {
           val plan = routeRepository.plan(resolvedWaypoints, cur.profile, cur.pace, ephemeral = true)
-          _route.update { it.copy(loadingPlan = false, plan = plan, collapsed = true, fitBoundsId = it.fitBoundsId + 1) }
-          loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
+          _route.update {
+            it.copy(loadingPlan = false, plan = plan, planStops = resolvedWaypoints, collapsed = true, fitBoundsId = it.fitBoundsId + 1)
+          }
+          // For the departure of now: it may have changed since the path was asked.
+          refreshRouteWeather(plan)
         } catch (err: CancellationException) {
           throw err
         } catch (err: RouteApiException) {
@@ -961,7 +999,8 @@ class SeaMapViewModel(
         else -> atUtc
       }
     val mode = if (atUtc != null) RouteWindowMode.AROUND else RouteWindowMode.SOON
-    routeJob?.cancel()
+    stopPlanAndImport()
+    weatherJob?.cancel()
     _route.update {
       it.copy(
         active = true,
@@ -970,6 +1009,7 @@ class SeaMapViewModel(
         waypoints = wps,
         departureUtc = depUtc,
         plan = plan,
+        planStops = wps,
         activeSavedRouteId = saved.id,
         activeDirection = direction,
         fitBoundsId = it.fitBoundsId + 1,
@@ -977,16 +1017,24 @@ class SeaMapViewModel(
         errorMessage = null,
       )
     }
-    routeJob =
+    weatherJob =
       viewModelScope.launch {
         loadWeatherAndWindow(plan, depUtc, mode, preferredOffsetMin = preferredOffsetMin)
       }
   }
 
+  /** Gives up the path being computed and the link being read, for what replaces them: neither will answer, nothing waits for them. */
+  private fun stopPlanAndImport() {
+    planJob?.cancel()
+    importJob?.cancel()
+    _route.update { it.copy(loadingPlan = false, loadingImport = false) }
+  }
+
+  /** Reads the weather of [plan], the path shown, for the departure chosen, in place of the read under way. */
   private fun refreshRouteWeather(plan: RoutePlan) {
     val depUtc = _route.value.departureUtc.takeIf { it > 0L } ?: (clock() / 1000)
-    routeJob?.cancel()
-    routeJob =
+    weatherJob?.cancel()
+    weatherJob =
       viewModelScope.launch {
         loadWeatherAndWindow(plan, depUtc, RouteWindowMode.SOON, preferredOffsetMin = 0)
       }
@@ -1063,8 +1111,8 @@ class SeaMapViewModel(
   }
 
   /**
-   * Saves the route shown. A secret the server refuses (it forgot this phone) is asked again once from [renew], and the route
-   * saved with the new one.
+   * Saves the route shown, refused when its path is not the one of its stops ([RouteUi.pathOutdated]). A secret the server
+   * refuses (it forgot this phone) is asked again once from [renew], and the route saved with the new one.
    */
   suspend fun saveCurrentRoute(
     name: String,
@@ -1075,6 +1123,7 @@ class SeaMapViewModel(
     val cur = _route.value
     val plan = cur.plan ?: return Result.failure(IllegalStateException("No computed route"))
     if (!plan.canSave) return Result.failure(RouteApiException(422, "ephemeral_route"))
+    if (cur.pathOutdated) return Result.failure(RouteApiException(422, "outdated_route"))
     _route.update { it.copy(savingRoute = true) }
     return try {
       val saved =
