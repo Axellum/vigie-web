@@ -33,24 +33,40 @@ class WeatherWordsTest {
   private fun point(code: Int?, hours: List<HourWeather> = emptyList()) =
     PointNow(now, 0, null, null, 12.0, 11.0, 10.0, 20.0, 270.0, 0.0, code, emptyList(), hours)
 
+  /** The words of now on the home page, in an hour of the day or of the night. */
+  private fun home(code: Int?, day: Boolean = true): String? =
+    HomeBoard.now(point(code, listOf(HourWeather(now - Math.floorMod(now, 3600L), 12.0, 0.0, 10.0, 20.0, 270.0, code, day))), now).label
+
   /** The first words of the Sea page now, null when its first line starts with the air. */
-  private fun sea(code: Int?): String? =
-    SeaScene.words(beach.copy(weather = beach.weather!!.copy(weatherCode = code)), now, false)[0].first().takeIf { it.tempC == null }?.text
+  private fun sea(code: Int?, day: Boolean = true): String? {
+    val w = beach.weather!!
+    val b = beach.copy(weather = w.copy(weatherCode = code, hours = w.hours.map { it.copy(isDay = day) }), hours = beach.hours.map { it.copy(daylight = day) })
+    return SeaScene.words(b, now, false)[0].first().takeIf { it.tempC == null }?.text
+  }
 
   @Test
-  fun `the home page and the Sea page give a code the same name, in both languages`() {
+  fun `the home page and the Sea page give a code the same name, by day and by night, in both languages`() {
     for (english in listOf(false, true)) {
       if (english) LangRes.english() else LangRes.french()
-      for (code in codes) {
-        assertNotNull("$code", Words.weather(code))
-        assertEquals("$code", Words.weather(code), HomeBoard.now(point(code), now).label)
-        assertEquals("$code", Words.weather(code), sea(code))
+      for (code in codes) for (day in listOf(true, false)) {
+        assertNotNull("$code", Words.weatherAt(code, day))
+        assertEquals("$code, day $day", Words.weatherAt(code, day), home(code, day))
+        assertEquals("$code, day $day", Words.weatherAt(code, day), sea(code, day))
       }
     }
   }
 
   @Test
-  fun `the fog that freezes and the storm with hail are named, as on the site and on the card`() {
+  fun `a clear sky is a clear night on the Sea page too, told by the weather or by the sea`() {
+    assertEquals(listOf("Ciel clair", "Nuit claire"), listOf(true, false).map { sea(0, it) })
+    // The hour of the sea alone knows the night.
+    val w = beach.weather!!
+    val b = beach.copy(weather = w.copy(weatherCode = 0, hours = emptyList()), hours = beach.hours.map { it.copy(daylight = false) })
+    assertEquals("Nuit claire", SeaScene.words(b, now, false)[0].first().text)
+  }
+
+  @Test
+  fun `the fog that freezes and the storm with hail are named, as on the card`() {
     assertEquals(listOf("Brouillard givrant", "Orage avec grêle", "Orage avec grêle"), listOf(48, 96, 99).map(::sea))
     LangRes.english()
     assertEquals(listOf("Freezing fog", "Thunderstorm with hail", "Thunderstorm with hail"), listOf(48, 96, 99).map(::sea))
@@ -62,7 +78,7 @@ class WeatherWordsTest {
       if (english) LangRes.english() else LangRes.french()
       for (code in listOf(42, 60, 120)) {
         assertNull(Words.weather(code))
-        assertNull(HomeBoard.now(point(code), now).label)
+        assertNull(home(code))
         assertNull(sea(code))
       }
       assertNull(Words.weather(null))

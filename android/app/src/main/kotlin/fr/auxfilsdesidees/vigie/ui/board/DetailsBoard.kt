@@ -154,8 +154,8 @@ object DetailsBoard {
    * The next 12 hours in one sentence, counted from now: « Sec ces 12 prochaines heures. », « Pluie faible jusqu'à 16 h 15. »,
    * « Sec jusqu'à 14 h 50, rafales fortes vers 21 h. ». It reads the radar, AROME-PI, then the hours, as the periods of [chips]. A
    * rain announced within the hour is said in the words of the rain tile (« Pluie dans environ 20 min »), so that the two cannot
-   * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours: nothing is said dry without
-   * data. The dry spell ends where rain is likely all the same (« Sec jusqu'à 9 h, puis pluie possible (77 %) ») and a rain that has an
+   * differ. Null when the rain is not known up to the first rain, or up to the end of the 12 hours, or when the sky over a dry spell has a
+   * code the app has no words for: nothing is said dry without data. The dry spell ends where rain is likely all the same (« Sec jusqu'à 9 h, puis pluie possible (77 %) ») and a rain that has an
    * amount is said after it. The site and the card say the same from the same cases (`e2e/fixtures/rain-sentence.json`).
    */
   fun sentence(p: PointNow, now: Long): String? {

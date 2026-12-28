@@ -294,5 +294,8 @@ class WordsTest {
     assertEquals("Lundi 23${nb}novembre", Words.dayCell(20_780L, null))
     assertEquals("Lundi · 14${nb}h, nuit claire, 9°", Words.hourCell(day()[14].copy(weatherCode = 0, isDay = false), midnight + 14 * 3600, off))
     assertEquals("Lundi · 14${nb}h", Words.hourCell(null, midnight + 14 * 3600, off))
+    // A code without words is left out, with its comma.
+    assertEquals("Lundi · 14${nb}h, 9°", Words.hourCell(day()[14].copy(weatherCode = 42), midnight + 14 * 3600, off))
+    assertEquals("Lundi 23${nb}novembre, de 7° à 12°", Words.dayCell(20_780L, d.copy(code = 42)))
   }
 }
