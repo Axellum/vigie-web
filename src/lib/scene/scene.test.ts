@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { snowLevelsFromApi } from '../snowMeasures';
 import { sunElevation } from '../timeLoupe';
 import { MOUNTAIN, SKY, between, coloursAt, momentOf, moonAt, sunAt, weatherOf, type Moment } from './light';
-import { HEIGHT, colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
+import { HEIGHT } from './paint';
+import { colourShape, readMountain, shapeOf, type Lighting, type Mountain } from './relief';
 import { runShows } from './runs';
 import { SCENES, askedBelow, sceneOf, snowDrawn, subjectOf } from './scenes';
 

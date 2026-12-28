@@ -526,8 +526,8 @@ function drawTree(
 }
 
 /** The smoke of three chimneys, leaning with the wind. */
-export function drawSmoke(f: Frame, v: VillageStyle) {
-	const { g, W, hills: T } = f,
+export function drawSmoke(f: Frame, v: VillageStyle, T: MountainColours) {
+	const { g, W } = f,
 		night = f.moment.light.night,
 		rise = riseOf(v, W),
 		colour = mix(T.mist, '#ffffff', 0.3 * (1 - night));

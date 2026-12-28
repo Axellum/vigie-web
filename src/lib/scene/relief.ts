@@ -3,11 +3,10 @@
 // its forest. The snow, the light and the mist are laid here, for the hour asked: nothing of them is in the file.
 // Two steps, both without a canvas so that a worker can do them ($lib/scene/reliefWorker): the shape of the view, once; then its
 // colours, once an hour.
-import { chance, clamp, lerp, rgb } from './paint';
+import { HEIGHT, chance, clamp, lerp, rgb } from './paint';
 import type { MountainColours, Position } from './light';
 
-/** A scene is drawn in a box 400 points high, as wide as its frame asks; the eye looks at this height of it. */
-export const HEIGHT = 400;
+/** The height the eye looks at, in points. */
 export const EYE_Y = 300;
 
 /** A run seen from the village: its distance (m), then its points: to the right of the view, above the eye (points), altitude (m). */
