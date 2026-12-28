@@ -9,6 +9,7 @@ import {
 	cellKey005,
 	classifySampleRisk,
 	colorRouteSegments,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -149,12 +150,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 					generatedUtc: null
 				}),
 		gustHailTargets.length
-			? getRouteGustHailSoon(gustHailTargets).catch(() => ({
-					places: new Map<string, GustHailPlace>(),
-					attribution: null,
-					generatedUtc: null,
-					hailSmallKgM2: null
-				}))
+			? getRouteGustHailSoon(gustHailTargets)
 			: Promise.resolve({
 					places: new Map<string, GustHailPlace>(),
 					attribution: null,
@@ -287,6 +283,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 				precipProbPct,
 				gustKmh,
 				hailKgM2,
+				hailUnread: isHailUnread(gustPlace, t),
 				warnings: sampleWarnings,
 				rainSource,
 				gustSource

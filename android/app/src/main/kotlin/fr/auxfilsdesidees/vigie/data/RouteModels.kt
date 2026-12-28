@@ -171,6 +171,8 @@ data class RouteGustHailSeries(
   val gustKmh: List<Double?>,
   val hailKgM2: List<Double?>,
   val rainMm: List<Double?>,
+  /** The hail should be known up to there, and could not be read or is too old, as the site gives it. */
+  val hailUnreadUntilUtc: Long? = null,
 )
 
 /** Cached 60-min hourly series per `0.05°` cell. */
@@ -519,7 +521,7 @@ object RouteMath {
    */
   fun isHail(hailKgM2: Double?, hailSmallKgM2: Double = HAIL_SMALL_KG_M2): Boolean = hailKgM2 != null && hailKgM2 >= hailSmallKgM2
 
-  /** Classifies risk for a single sample; missing rain or gust stays UNKNOWN (never CALM). */
+  /** Classifies risk for a single sample; missing rain or gust, or a hail that could not be read, stays UNKNOWN (never CALM). */
   fun classifySampleRisk(
     profile: RouteProfile,
     rainMmH: Double?,
@@ -528,6 +530,7 @@ object RouteMath {
     hailKgM2: Double?,
     warnings: List<RouteWarning>,
     hailSmallKgM2: Double = HAIL_SMALL_KG_M2,
+    hailUnread: Boolean = false,
   ): RouteRiskLevel {
     val hasRedOrOrange = warnings.any { it.level == "ORANGE" || it.level == "RED" }
     val hasYellow = warnings.any { it.level == "YELLOW" }
@@ -545,7 +548,7 @@ object RouteMath {
     if (hasYellow || rainModerate || (gustKmh != null && gustKmh >= gustModKmh(profile))) {
       return RouteRiskLevel.MODERATE
     }
-    if (rainMmH == null || gustKmh == null) return RouteRiskLevel.UNKNOWN
+    if (rainMmH == null || gustKmh == null || hailUnread) return RouteRiskLevel.UNKNOWN
     return RouteRiskLevel.CALM
   }
 

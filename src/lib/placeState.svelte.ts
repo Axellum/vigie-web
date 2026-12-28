@@ -96,6 +96,8 @@ export interface PlaceInput {
 	hazardsDisclaimer?: string | null;
 	/** The hazards could not be read (the API did not answer): the empty list says nothing of the place. */
 	hazardsFailed?: boolean;
+	/** When the list was last read (epoch seconds), when the page could not read it again since. */
+	hazardsOldSince?: number | null;
 	/** The countries that have official warnings. */
 	served: string[];
 	uncovered: UncoveredCountry[];
@@ -824,6 +826,9 @@ export class PlaceState {
 	}
 	get hazardsFailed(): boolean {
 		return this.#input().hazardsFailed ?? false;
+	}
+	get hazardsOldSince(): number | null {
+		return this.#input().hazardsOldSince ?? null;
 	}
 	get compact(): boolean {
 		return this.#input().compact ?? false;

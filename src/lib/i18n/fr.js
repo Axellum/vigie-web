@@ -2198,6 +2198,8 @@ export default {
 	'route.pace.normal': 'Normale',
 	'route.hiking.pace.normal': 'Classique',
 	'route.pace.fast': 'Rapide',
+	'route.pace.saved':
+		'Les durées affichées sont celles de l’enregistrement. Recalculé, le trajet prendra l’allure choisie, « {pace} » par défaut ; s’il vient d’une trace, importez-la plutôt à nouveau.',
 	'route.hiking.pace.fast': 'Soutenu',
 	'route.hiking.paceHint': 'Munter par défaut · Soutenu : Tobler × 0,85',
 	'route.hiking.breaks': 'Inclure les pauses (sommet + 10 min / 1 h 30)',
@@ -2332,6 +2334,8 @@ export default {
 	'route.savedLacksStops': 'Pour enregistrer ce trajet, choisissez son départ et son arrivée.',
 	'route.savedOutdated':
 		'Ce trajet a changé depuis son calcul. Pour l’enregistrer, recalculez-le, sans laisser d’étape vide.',
+	'route.savedOutdatedWalk':
+		'Ce trajet a changé depuis son enregistrement. Pour l’enregistrer à nouveau, recalculez-le, sans laisser d’étape vide ; s’il vient d’une trace, importez-la plutôt à nouveau.',
 	'route.savedOutdatedTrace':
 		'Les étapes ne sont plus celles de la trace importée. Pour enregistrer cette trace, importez-la à nouveau : recalculer le trajet la remplacerait.',
 	'route.saveErr.full': 'Vous avez déjà le nombre maximal de trajets. Supprimez-en un, puis réessayez.',

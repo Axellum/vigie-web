@@ -5,11 +5,13 @@
 	import MyPageView from '#lib/components/MyPageView.svelte';
 	import MyLinks from '#lib/components/MyLinks.svelte';
 	import MySettings from '#lib/components/MySettings.svelte';
+	import { HazardsReading } from '#lib/hazardsReading.svelte.js';
 	import { translator } from '#lib/i18n.js';
 
 	let { data, form } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
+	const hazards = new HazardsReading(() => data);
 	// A place added, moved or removed makes a new view, with a new state for each place.
 	const signature = $derived(
 		data.places.map((p) => `${p.id}:${p.lat},${p.lon},${p.radiusKm},${p.profile}`).join('|')
@@ -27,7 +29,7 @@
 		<p class="eyebrow">{data.user.name}</p>
 		<h1>{data.page.title}</h1>
 		<p class="muted small">{tr('me.private')}</p>
-		{#if data.apiDown}<p class="note">{tr('error.api')}</p>{/if}
+		{#if data.apiDown && hazards.failed}<p class="note">{tr('error.api')}</p>{/if}
 	</header>
 
 	{#key signature}
@@ -35,8 +37,10 @@
 			{lang}
 			places={data.places}
 			blocks={data.page.blocks}
-			hazards={data.hazards}
-			hazardsAttribution={data.hazardsAttribution}
+			hazards={hazards.items}
+			hazardsAttribution={hazards.attribution}
+			hazardsFailed={hazards.failed}
+			hazardsOldSince={hazards.oldSince}
 			served={data.served}
 			uncovered={data.uncovered}
 			pageId={data.page.id}

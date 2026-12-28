@@ -348,7 +348,8 @@ class RouteRepository(
         val gusts = ((o["gustKmh"] ?: o["gust_kmh"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
         val hails = ((o["hailKgM2"] ?: o["hail_kg_m2"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
         val rains = ((o["rainMm"] ?: o["rain_mm"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
-        gustHailMap[RouteMath.normalizeCellKey(cell)] = RouteGustHailSeries(o.str("status") ?: "unknown", ends, gusts, hails, rains)
+        gustHailMap[RouteMath.normalizeCellKey(cell)] = 
+          RouteGustHailSeries(o.str("status") ?: "unknown", ends, gusts, hails, rains, o.long("hailUnreadUntilUtc"))
       }
 
       val hourlyMap = HashMap<String, List<RouteHourlyPoint>>()

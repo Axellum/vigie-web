@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateRouteWindow } from './routeWindow';
 import type { RainSoonPlace } from './rainSoon';
-import type { GustHailPlace } from './gustHail';
+import { UNKNOWN_GUST_HAIL, type GustHailPlace } from './gustHail';
 
 const T0 = 1_796_032_800; // aligned UTC timestamp
 
@@ -197,6 +197,26 @@ describe('30-minute departure window engine', () => {
 		expect(result.avoidedHazard).toBe(true);
 		expect(result.slots.find((s) => s.deltaMin === 0)!.score).toBeGreaterThan(0);
 		expect(result.slots.find((s) => s.deltaMin === 15)!.score).toBe(0);
+	});
+
+	it('never tells a departure calm when its hail could not be read, and calm where the model does not cover it', () => {
+		const evaluate = (gustHailSoon: GustHailPlace | null, rain = 0) =>
+			evaluateRouteWindow({
+				mode: 'soon',
+				baseDepartureUtc: T0,
+				profile: 'car',
+				series: [{ sampleIndex: 0, offsetS: 0, gustHailSoon, hourly: makeHourly(T0, 3, rain, 20) }]
+			});
+		const unread = evaluate(UNKNOWN_GUST_HAIL);
+		expect(unread.slots.every((s) => s.hailUnread && s.incomplete && s.risk === 'unknown')).toBe(true);
+		expect(unread.allIncomplete).toBe(true);
+		expect(unread.bestDeltaMin).toBeNull();
+		// What is known stays told.
+		expect(evaluate(UNKNOWN_GUST_HAIL, 5).slots[0]).toMatchObject({ risk: 'high', peakRainMmH: 5 });
+		for (const notCovered of [{ ...UNKNOWN_GUST_HAIL, status: 'outside' as const }, null]) {
+			const res = evaluate(notCovered);
+			expect(res.slots.every((s) => !s.hailUnread && !s.incomplete && s.risk === 'calm')).toBe(true);
+		}
 	});
 
 	it('enforces 15% anti-oscillation hysteresis when improvement is tiny (< 15%)', () => {

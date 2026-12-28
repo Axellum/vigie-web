@@ -71,6 +71,14 @@ class KeptRainTest {
   }
 
   @Test
+  fun `the snow of the read is that of the hour for an hour, no longer`() {
+    // An hour of rain under an overcast code, so of no kind of its own.
+    fun at(now: Long) = copy(rates(0..11), wet = (0..5).toSet()).let { p -> p.copy(weatherCode = 73, hours = p.hours.map { it.copy(weatherCode = 3) }) }.let { KeptRain.tile(it, now)!!.head }
+    assertEquals("Neige prévue", at(read + 40 * 60))
+    assertEquals("Pluie prévue", at(read + 2 * 3600))
+  }
+
+  @Test
   fun `where the radar stops in an hour of rain, the start is not made up`() {
     // Dry to 16:45 by the radar, the hour of 16:00 rains by the forecast: not « Pluie vers 16 h 45 », the end of the radar.
     val t = KeptRain.tile(copy(rates(1..0), wet = setOf(1)), read + 40 * 60)!!

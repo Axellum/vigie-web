@@ -12,6 +12,7 @@ import {
 	classifySampleRisk,
 	colorRouteSegments,
 	computeElevationStats,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -69,6 +70,8 @@ export interface PlannedRouteResponse {
 	canSave: boolean;
 	attribution: string;
 	format?: 'gpx' | 'kml' | 'geojson';
+	/** A saved route opened again: its path has lost its elevations, and nothing says the pace of a walk nor its breaks. */
+	saved?: true;
 }
 
 export interface RouteGeocodeResult {
@@ -229,6 +232,7 @@ export function projectRouteWeatherAt(
 				precipProbPct,
 				gustKmh,
 				hailKgM2,
+				hailUnread: isHailUnread(gustPlace, t),
 				warnings: activeWarnings,
 				rainSource,
 				gustSource
@@ -477,9 +481,16 @@ export class RouteFamily {
 	/** Too few stops are left to save the route shown: one was emptied or removed since it was planned. */
 	readonly lacksStops = $derived(this.validWaypoints.length < ROUTE_MIN_WAYPOINTS);
 
+	/** The walk shown is a saved one: its times are those it was saved with, and only the server can give others. */
+	readonly savedTimes = $derived(this.plan?.saved === true && this.plan.profile === 'foot');
+	/** A pace or the breaks were chosen since that walk was opened: they wait for it to be computed again. */
+	#walkChosen = $state(false);
+	/** The pace to show as chosen: none for a saved walk just opened, whose own is not known. */
+	readonly chosenPace = $derived(this.savedTimes && !this.#walkChosen ? null : this.pace);
+
 	/**
-	 * The stops or the profile are no longer those the path shown was made for. Saved so, the route would keep the old path, and
-	 * its alerts, which read the path and not the stops, would follow it.
+	 * The stops, the profile or the pace are no longer those the path shown was made for. Saved so, the route would keep the old
+	 * path and times, and its alerts, which read them and not the stops, would follow them.
 	 */
 	readonly pathOutdated = $derived.by((): boolean => {
 		if (!this.plan) return false;
@@ -487,6 +498,7 @@ export class RouteFamily {
 		const now = this.validWaypoints;
 		return (
 			this.plan.profile !== this.profile ||
+			(this.savedTimes && this.#walkChosen) ||
 			now.length !== made.length ||
 			now.some((w, i) => w.lat !== made[i].lat || w.lon !== made[i].lon)
 		);
@@ -881,13 +893,19 @@ export class RouteFamily {
 	#retimeFootPlan(): void {
 		// The path shown can still be a car's or a bike's, until the walk is computed: its times are not a walker's.
 		if (this.profile !== 'foot' || this.plan?.profile !== 'foot') return;
+		// Timed here, a saved walk would go as on flat ground: it keeps its times until it is computed again.
+		if (this.savedTimes) {
+			this.#walkChosen = true;
+			this.#saveFailure = null;
+			return;
+		}
 		this.plan = this.#timedWalk(this.plan);
 		this.#resetTerrain10m(this.terrain10mOn);
 		void this.fetchWeather();
 	}
 
 	setPace(next: RoutePace): void {
-		if (this.pace === next) return;
+		if (this.chosenPace === next) return;
 		this.pace = next;
 		this.#retimeFootPlan();
 	}
@@ -1363,6 +1381,12 @@ export class RouteFamily {
 		this.profile = dto.profile;
 		this.waypoints = dto.waypoints.map((w) => ({ ...w }));
 		this.#pathStops = this.validWaypoints;
+		this.#walkChosen = false;
+		// A new computation takes what the form says, never the pace and the breaks chosen for another walk.
+		if (dto.profile === 'foot') {
+			this.pace = 'normal';
+			this.includeBreaks = false;
+		}
 		this.activeSavedRouteId = dto.id;
 		const total = Math.max(1, dto.nominalDurationS);
 		const coords = dto.geomCoords;
@@ -1381,7 +1405,8 @@ export class RouteFamily {
 			engine: 'ign',
 			profile: dto.profile,
 			canSave: true,
-			attribution: ''
+			attribution: '',
+			saved: true
 		};
 		this.planStatus = 'ok';
 		this.planError = null;
