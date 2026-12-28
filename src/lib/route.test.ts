@@ -9,6 +9,7 @@ import {
 	computePresetHikingSegmentSeconds,
 	computeToblerSegmentSeconds,
 	findElevationExtrema,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -24,7 +25,7 @@ import {
 	type RouteWeatherSample
 } from './route';
 import type { RainSoonPlace } from './rainSoon';
-import type { GustHailPlace } from './gustHail';
+import { markHailUnread, type GustHailPlace } from './gustHail';
 import type { WarningSummary } from './types';
 
 describe('Naismith / Munter hiking duration math', () => {
@@ -221,6 +222,46 @@ describe('exact step interval lookups and Lagrangian risk coloring', () => {
 		expect(lookupHourlyStep(hourly, 7200)).toBeNull();
 	});
 
+	it('tells a hail that failed to be read from one the model does not give', () => {
+		const place = (status: GustHailPlace['status'], stepEndUtc: number[]): GustHailPlace => ({
+			status,
+			source: null,
+			runUtc: null,
+			stepEndUtc,
+			gustKmh: stepEndUtc.map(() => 20),
+			hailKgM2: stepEndUtc.map(() => 0)
+		});
+		expect(isHailUnread(place('unknown', []), 1000)).toBe(true);
+		expect(isHailUnread(place('ok', []), 1000)).toBe(true);
+		expect(isHailUnread(place('outside', []), 1000)).toBe(false);
+		expect(isHailUnread(null, 1000)).toBe(false);
+		// Marked at 5000: up to 6 hours ahead, whatever steps an old run still holds, and with a danger they hold kept.
+		const now = 5000;
+		const run = (ageS: number) => ({ ...place('ok', [1000, 1900]), runUtc: now - ageS });
+		for (const failed of [place('unknown', []), run(150 * 60 + 1)]) {
+			const marked = markHailUnread(failed, now);
+			expect([1000, now + 6 * 3600, now + 6 * 3600 + 1].map((t) => isHailUnread(marked, t))).toEqual([
+				true,
+				true,
+				false
+			]);
+			expect(marked.stepEndUtc).toEqual(failed.stepEndUtc);
+		}
+		for (const read of [place('outside', []), run(150 * 60)]) expect(markHailUnread(read, now)).toBe(read);
+		// The steps end at 1000, 1900 and 3700: the one that ends at 2800 is missing.
+		const gap = place('ok', [1000, 1900, 3700]);
+		expect([100, 1000, 1900, 1901, 2800, 2801, 3700, 3701].map((t) => isHailUnread(gap, t))).toEqual([
+			false,
+			false,
+			false,
+			true,
+			true,
+			false,
+			false,
+			false
+		]);
+	});
+
 	it('treats null precipProbPct in France as valid rain detection and never coerces unknown to calm', () => {
 		expect(
 			classifySampleRisk(
@@ -265,6 +306,21 @@ describe('exact step interval lookups and Lagrangian risk coloring', () => {
 				'car'
 			)
 		).toBe('high');
+	});
+
+	it('counts hail only from the "small hail" threshold, a trace of it in a plain shower is not a danger', () => {
+		const risk = (hailKgM2: number, small?: number) =>
+			classifySampleRisk(
+				{ rainMmH: 0, precipProbPct: null, gustKmh: 20, hailKgM2, warnings: [] },
+				'car',
+				small
+			);
+		expect(risk(0.3)).toBe('calm');
+		expect(risk(7.9)).toBe('calm');
+		expect(risk(8)).toBe('high');
+		// The threshold the API gives comes first.
+		expect(risk(8, 10)).toBe('calm');
+		expect(risk(10, 10)).toBe('high');
 	});
 
 	it('colors segments with worst endpoint and marks partial when an endpoint is unknown', () => {

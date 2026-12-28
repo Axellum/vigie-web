@@ -20,7 +20,12 @@ export interface HazardsLoad {
 export function hazardsFreshAt(load: () => HazardsLoad) {
 	let at = $derived.by<number | undefined>(() => {
 		const data = load();
-		return data.hazards ? freshAtOfLoad(data.stale, data.hazardsReadAt, data.now, Date.now()) : undefined;
+		if (!data.hazards) return undefined;
+		const now = Date.now();
+		// A page the service worker kept says that it is fresh, whatever its age: the time the site read them tells. Never after
+		// now, for a browser whose clock is late.
+		if (!data.stale && data.hazardsReadAt != null) return Math.min(now, data.hazardsReadAt * 1000);
+		return freshAtOfLoad(data.stale, data.hazardsReadAt, data.now, now);
 	});
 	// A derived is worked out when first read: read here before the page is drawn, and again as soon as a new load arrives.
 	$effect.pre(() => {

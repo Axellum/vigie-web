@@ -22,7 +22,7 @@ import { boxesOverlap, coveredInView, geometryBox, type Box } from '#lib/geo.js'
 import { t, type Key, type Lang } from '#lib/i18n.js';
 import { asLevel, rank } from '#lib/levels.js';
 import { countryAt, type Borders } from '#lib/near.js';
-import { hazardHref, warningHref, warningTitle } from '#lib/rows.js';
+import { hazardHref, warningTitle } from '#lib/rows.js';
 import { slug } from '#lib/transform.js';
 import type { Level, WarningsData } from '#lib/types.js';
 import { oldCopy, unreadSingles, WARNINGS_SOURCE_MAX_AGE_S, warningsRead } from '#lib/warningsRead.js';
@@ -33,6 +33,7 @@ import { mapLimit } from './mapLimit';
 import { deliverToAccount, webPushEnabled, type PushMessage } from './push';
 import { OLD_S, ruleWords, type KeptNews, type Reader, type RuleTag } from './ruleWords';
 import { ApiError, getHazards, getServed, getWarnings } from './vigie';
+import { lastingWarningHref, warningThread } from './warningThread';
 
 type Notifiable = Exclude<Level, 'GREEN'>;
 
@@ -155,17 +156,6 @@ export function resolveAlertExpiry(
 const ageS = (generatedS: number | null, now: Date, allowStaleSnapshot: boolean): number =>
 	generatedS == null || allowStaleSnapshot ? 0 : Math.max(0, now.getTime() / 1000 - generatedS);
 
-/**
- * The thread of a warning: what its bulletins have in common, the source, the area and the phenomenon. In France MeteoAlarm
- * stands in for Météo-France when it gives no answer, with a copy of the same warnings: one thread for both, or each would be
- * told again when the source changes, both ways.
- */
-function warningThread(w: WarningsData['warnings'][number], areaSlug: string): string {
-	if (w.cc !== 'FR' || w.source !== 'meteoalarm') return `w:${w.cc}:${w.source}:${areaSlug}:${w.phenomenon}`;
-	// Météo-France's "pluie-inondation", a rain warning there, is a "rain-flood" of MeteoAlarm, which the API counts as a flood.
-	return `w:FR:meteofrance:${areaSlug}:${w.rainFlood ? 'rain' : w.phenomenon}`;
-}
-
 /** The official warnings of a country (`getWarnings`) that can be told: yellow and above. */
 export function warningAlerts(
 	data: Pick<WarningsData, 'shapes' | 'warnings' | 'generated'> & Partial<Pick<WarningsData, 'coverage'>>,
@@ -193,23 +183,18 @@ export function warningAlerts(
 		const geometry = w.shape ? (data.shapes[w.shape] ?? null) : null;
 		const areaSlug = w.area ? slug(w.area) : null;
 		const key = `w:${w.cc}:${w.id}`;
-		// Vigicrues puts the reference of its bulletin in the identifier (`20102026_10:AG12`), two a day or more, and may not name the
-		// river: the API's own id is the stretch alone (`vigicrues:AG12`).
-		const stretch = w.source === 'vigicrues' ? w.apiId : null;
 		found.push({
 			key,
 			kind: 'VIGILANCE',
 			level,
 			cc: w.cc,
 			areaSlug,
-			url: warningHref(w),
+			url: lastingWarningHref(w),
 			geometry,
 			box: geometry ? geometryBox(geometry) : null,
 			expiresAt: resolveAlertExpiry(w.ends ?? w.expires, data.generated, now, allowStaleSnapshot),
 			title: (lang) => warningTitle(w, lang),
-			// The identifier changes at each bulletin (MF-VIGILANCE-64-3-2026-12-20T09:21:52Z); the area and the
-			// phenomenon do not. Without both, the warning is its own thread.
-			thread: stretch ? `w:${w.cc}:${stretch}` : areaSlug && w.phenomenon ? warningThread(w, areaSlug) : key,
+			thread: warningThread(w) ?? key,
 			area: w.area,
 			reread: !stale && answered(w.source),
 			old: old(w.source)
@@ -1016,10 +1001,10 @@ export async function matchAndNotify(
 			morning.add(g);
 			return true;
 		});
-		// Météo-France gives a phenomenon one warning per stretch of hours in one colour: yellow today, orange tomorrow. The strongest
-		// one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of one thread can
-		// be two dangers ("other", in the United States): each is told.
-		const inStretches = (a: Alert) => threadOf(a).startsWith('w:FR:meteofrance:');
+		// Météo-France gives a phenomenon one warning per stretch of hours in one colour, overseas too: yellow today, orange tomorrow.
+		// The strongest one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of
+		// one thread can be two dangers ("other", in the United States): each is told.
+		const inStretches = (a: Alert) => /^w:[A-Z]{2}:meteofrance:/.test(threadOf(a));
 		// Vigicrues gives a stretch of river one warning, of one colour: what is lower than the last one is that flood going down.
 		const ofOneStretch = (a: Alert) => threadOf(a).startsWith('w:FR:vigicrues:');
 		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);
@@ -1429,7 +1414,8 @@ export async function matchAndNotify(
 
 /**
  * The account's history: what its zones matched in the last 30 days, the latest first; not what is only written to stay known, under a
- * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ».
+ * warning told of the same thread (`matchAndNotify`): it was not « already in force when the zone was made ». The address of one that
+ * is over no longer leads to the warning that replaced it (`lastingWarningHref`): weeks later, that is another one.
  */
 export async function listZoneAlerts(sql: Sql, userId: string) {
 	return sql<
@@ -1443,7 +1429,8 @@ export async function listZoneAlerts(sql: Sql, userId: string) {
 			kind: string;
 		}[]
 	>`
-		select a.matched_at, a.level, a.title, a.url, a.outcome, a.kind, z.name as zone
+		select a.matched_at, a.level, a.title, a.outcome, a.kind, z.name as zone,
+			case when a.ends_at < now() then split_part(a.url, '?', 1) else a.url end as url
 		from zone_alerts a join zones z on z.id = a.zone_id
 		where a.user_id = ${userId} and a.matched_at > now() - interval '30 days'
 			and not (a.outcome = 'baseline' and exists (

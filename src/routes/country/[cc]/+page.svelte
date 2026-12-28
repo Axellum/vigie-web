@@ -7,28 +7,30 @@
 	import { coverageCount, sourceName } from '#lib/credits.js';
 	import { countryName, t, translator, type Key } from '#lib/i18n.js';
 	import { byLevelThenTime, LEVELS, maxLevel, rank } from '#lib/levels.js';
+	import StaleCopy from '#lib/components/StaleCopy.svelte';
+	import StaleWarnings from '#lib/components/StaleWarnings.svelte';
 	import { hazardRow, warningRow } from '#lib/rows.js';
 	import { slug } from '#lib/transform.js';
 	import { travel } from '#lib/travel.js';
-	import { wallNow } from '#lib/wallClock.svelte.js';
-	import { unread, WARNINGS_SOURCE_MAX_AGE_S } from '#lib/warningsRead.js';
+	import { CountryReading } from '#lib/countryReading.svelte.js';
+	import { HazardsReading } from '#lib/hazardsReading.svelte.js';
+	import { pointInBox } from '#lib/geo.js';
 
 	let { data } = $props();
 	const lang = $derived(data.lang);
 	const tr = $derived(translator(lang));
 	const name = $derived(countryName(lang, data.cc));
-	const warnings = $derived(data.warnings?.warnings ?? []);
-	/** The API answered without having read the country's sources, or the page was left open too long: an empty list then says nothing. */
-	const notRead = $derived(
-		unread({
-			data: data.warnings ?? undefined,
-			old: data.fetchedAt != null && wallNow() / 1000 - data.fetchedAt > WARNINGS_SOURCE_MAX_AGE_S
-		})
-	);
+	const country = new CountryReading(() => data);
+	const warnings = $derived(country.data?.warnings ?? []);
+	/** The API answered without having read the country's sources, or the page could not read them again for too long: an empty list
+	 *  then says nothing. */
+	const notRead = $derived(country.notRead);
 
 	const counts = $derived(
 		Object.fromEntries(LEVELS.map((l) => [l, warnings.filter((w) => w.level === l).length]))
 	);
+	/** Not read, a level without a warning is not known to have none: it is left out, never counted 0. */
+	const counted = $derived(notRead ? LEVELS.filter((l) => counts[l] > 0) : LEVELS);
 	const areas = $derived.by(() => {
 		const map = new Map<string, typeof warnings>();
 		for (const w of warnings) {
@@ -44,13 +46,21 @@
 			}))
 			.sort((a, b) => rank(b.level) - rank(a.level) || a.area.localeCompare(b.area, lang));
 	});
-	const hazardRows = $derived(data.hazards.map(hazardRow).sort(byLevelThenTime));
+	const hazardsRead = new HazardsReading(() => data);
+	const hazards = $derived.by(() => {
+		const box = data.box;
+		return box ? hazardsRead.items.filter((h) => pointInBox(box, h.lon, h.lat)) : [];
+	});
+	/** Not read, or not for too long: without a word, the section that goes would say that there is none. Said once when nothing of
+	 *  the page could be read. */
+	const hazardsUnread = $derived(data.box != null && hazardsRead.failed && country.data != null);
+	const hazardRows = $derived(hazards.map(hazardRow).sort(byLevelThenTime));
 </script>
 
 <!-- Without an answer from the API the number of warnings is unknown: the description does not give one. -->
 <Seo
 	title={tr('country.title', { country: name })}
-	description={!data.warnings || (notRead && !warnings.length)
+	description={!country.data || (notRead && !warnings.length)
 		? tr('country.title', { country: name })
 		: warnings.length
 			? tr('country.description', { country: name, n: warnings.length })
@@ -61,10 +71,10 @@
 	<header class="intro">
 		<p class="eyebrow"><a href="/countries">{tr('nav.countries')}</a></p>
 		<h1>{tr('country.title', { country: name })}</h1>
-		{#if data.fetchedAt}
-			<p class="muted small">{tr('updated', { time: '' })} <Time {lang} unix={data.fetchedAt} sentence /></p>
+		{#if country.readAt}
+			<p class="muted small">{tr('updated', { time: '' })} <Time {lang} unix={country.readAt} sentence /></p>
 		{/if}
-		{#if data.apiDown}
+		{#if data.apiDown && !country.data}
 			<p class="note">{tr('error.api')}</p>
 		{/if}
 		{#if data.accounts}
@@ -77,19 +87,35 @@
 		</p>
 	</header>
 
-	{#if data.warnings}
-		<div class="summary">
-			{#each LEVELS as level (level)}
-				<div class="count sev-{level}">
-					<span class="n data">{counts[level]}</span><span class="t">{t(lang, `level.${level}` as Key)}</span>
-				</div>
-			{/each}
-		</div>
+	{#if country.data}
+		{#if counted.length}
+			<div class="summary">
+				{#each counted as level (level)}
+					<div class="count sev-{level}">
+						<span class="n data">{counts[level]}</span>
+						<span class="t">{t(lang, `level.${level}` as Key)}</span>
+					</div>
+				{/each}
+			</div>
+		{/if}
 
-		<CountryWarnings {lang} cc={data.cc} {warnings} hazards={data.hazards} frame={data.box} now={data.now} />
+		<!-- Its map keeps the outlines and the frame of the country it opened with. -->
+		{#key data.cc}
+			<CountryWarnings
+				{lang}
+				cc={data.cc}
+				{warnings}
+				{hazards}
+				frame={data.box}
+				now={country.now}
+				since={country.data.shapes}
+			/>
+		{/key}
 
 		{#if notRead}
 			<p class="note">{tr('list.failedWarnings', { countries: name })}</p>
+		{:else}
+			<StaleWarnings {lang} countries={country.stale} />
 		{/if}
 		{#if warnings.length === 0}
 			{#if !notRead}<p>{tr('country.none')}</p>{/if}
@@ -108,7 +134,7 @@
 							</h3>
 							<div class="list">
 								{#each group.rows as row (row.key)}
-									<AlertRow {lang} {row} now={data.now} />
+									<AlertRow {lang} {row} now={country.now} />
 								{/each}
 							</div>
 						</div>
@@ -120,8 +146,8 @@
 		<section class="block">
 			<h2>{tr('country.coverage')}</h2>
 			<ul class="coverage">
-				{#each data.warnings.coverage as c (c.source + c.country)}
-					{@const count = coverageCount(lang, c)}
+				{#each country.data.coverage as c (c.source + c.country)}
+					{@const count = coverageCount(lang, c, country.sinceS)}
 					<li>
 						<strong>{sourceName(lang, c.source)}</strong>
 						{#if c.status === 'unavailable'}
@@ -136,23 +162,29 @@
 		</section>
 	{/if}
 
-	{#if hazardRows.length}
-		<section class="block">
+	{#if hazardRows.length || hazardsUnread}
+		<section class="block" data-testid="country-hazards">
 			<h2>{tr('country.hazards')}</h2>
-			<div class="list">
-				{#each hazardRows as row (row.key)}
-					<AlertRow {lang} {row} now={data.now} />
-				{/each}
-			</div>
+			{#if hazardsUnread}
+				<p class="note">{tr('error.api')}</p>
+			{:else}
+				<!-- The time of the page is that of its warnings: a list of hazards that could not be read again has its own. -->
+				<StaleCopy {lang} stale={hazardsRead.oldSince != null} at={hazardsRead.oldSince} />
+				<div class="list">
+					{#each hazardRows as row (row.key)}
+						<AlertRow {lang} {row} now={country.now} />
+					{/each}
+				</div>
+			{/if}
 		</section>
 	{/if}
 
 	<Credits
 		{lang}
 		credits={[
-			...(data.warnings?.attributions ?? []),
-			data.warnings?.disclaimer,
-			hazardRows.length ? data.hazardsAttribution : null
+			...(country.data?.attributions ?? []),
+			country.data?.disclaimer,
+			hazardRows.length ? hazardsRead.attribution : null
 		]}
 	/>
 </div>

@@ -7,6 +7,7 @@ import { PlaceState } from './placeState.svelte';
 import { render } from 'svelte/server';
 import HereBoard from './components/HereBoard.svelte';
 import { hasShores, resetShores } from './sea/shores';
+import { KEPT_AT } from './swRoutes';
 import type { TideCurve } from './tides';
 
 // The sea is asked in addition to a weather already read: when that reading fails, the weather stays and the sea alone is said to
@@ -71,6 +72,18 @@ async function withWeather() {
 	await made.ps.askShores();
 	return made;
 }
+
+describe('when the weather on show was read', () => {
+	it('counts from the copy of the service worker, served without a network whatever its age', async () => {
+		const { ps } = state();
+		const copy = point();
+		copy.headers.set(KEPT_AT, String(Date.now() - 2 * 3600_000));
+		answers = [copy];
+		await ps.followWeather();
+		expect(Date.now() / 1000 - ps.readAt!).toBeGreaterThanOrEqual(7200);
+		expect(Date.now() / 1000 - ps.readAt!).toBeLessThan(7260);
+	});
+});
 
 describe('the sea at a beach', () => {
 	const curve = { attribution: 'Tide: test.' } as unknown as TideCurve;

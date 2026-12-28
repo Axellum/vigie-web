@@ -241,12 +241,12 @@ describe('POST /api/route/weather endpoint', () => {
 						run_utc: T0 - 1800,
 						step_end_utc: [T0 + 900, T0 + 1800, T0 + 2700],
 						gust_kmh: [30, 45, 30],
-						hail_kg_m2: [0, 0, 0],
+						hail_kg_m2: [0, 8.5, 0],
 						rain_mm: [0.1, 0.2, 0]
 					}));
 					return Response.json({
 						generated_utc: T0,
-						hail_small_kg_m2: 8,
+						hail_small_kg_m2: 9,
 						places,
 						attribution: 'Météo-France AROME-PI'
 					});
@@ -346,6 +346,10 @@ describe('POST /api/route/weather endpoint', () => {
 		expect(body.samples[0].rainSource).toBe('piaf');
 		expect(body.samples[0].rainMmH).toBe(5.0);
 		expect(body.samples[0].risk).toBe('high');
+		// The hail is under the threshold the API gives: the yellow warning alone sets the risk.
+		expect(body.hailSmallKgM2).toBe(9);
+		expect(body.samples[1].hailKgM2).toBe(8.5);
+		expect(body.samples[1].risk).toBe('moderate');
 		expect(body.samples[1].elevationCorrectedM).toBe(1850);
 		expect(body.samples[1].tempC).toBe(1.5);
 		expect(body.warnings).toHaveLength(1);
@@ -357,6 +361,176 @@ describe('POST /api/route/weather endpoint', () => {
 		expect(body.cellSeries.points['45,6']).toBeDefined();
 		// Its two cells and its two relief points, each counted for the network address of who asks.
 		expect(take.mock.calls).toEqual(Array(4).fill(['203.0.113.1']));
+	});
+
+	it.each([
+		{ hail: 'its request fails', answer: () => new Response(null, { status: 503 }), risk: 'unknown' },
+		{ hail: 'its place is unknown', answer: 'unknown', risk: 'unknown' },
+		{
+			hail: 'its run is hours old, as in an answer kept while the API fails',
+			answer: 'old',
+			risk: 'unknown'
+		},
+		{ hail: 'its place is outside the model', answer: 'outside', risk: 'calm' }
+	])('a dry and still route when $hail: $risk', async ({ answer, risk }) => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const url = new URL(String(input));
+				const at = url.searchParams.getAll('at');
+				if (url.pathname === '/v1/points')
+					return Response.json({
+						places: at.map((k) => ({
+							lat: Number(k.split(',')[0]),
+							lon: Number(k.split(',')[1]),
+							utc_offset_s: 3600,
+							current: { temp_c: 12 },
+							daily: [],
+							hourly: makeHourlyApi(T0, 12, 0, 20)
+						})),
+						attribution: 'Open-Meteo'
+					});
+				if (url.pathname === '/v1/gusts-hail/soon')
+					return typeof answer === 'function'
+						? answer()
+						: Response.json({
+								generated_utc: T0,
+								hail_small_kg_m2: 8,
+								places: at.map(() =>
+									answer === 'old'
+										? {
+												status: 'ok',
+												run_utc: T0 - 5 * 3600,
+												step_end_utc: [T0 + 900, T0 + 1800],
+												gust_kmh: [20, 20],
+												hail_kg_m2: [0, 0]
+											}
+										: { status: answer }
+								),
+								attribution: null
+							});
+				if (url.pathname === '/v1/vigilances/countries') return Response.json([]);
+				return new Response(null, { status: 404 });
+			})
+		);
+		const { POST } = await import('../../routes/api/route/weather/+server');
+		const response = await POST({
+			request: new Request('http://localhost/api/route/weather', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					profile: 'car',
+					departureUtc: T0,
+					samples: [
+						{ lat: 46.0, lon: 3.0, offsetS: 0 },
+						{ lat: 46.1, lon: 3.1, offsetS: 1200 },
+						// More than 6 hours ahead: past the model, so nothing failed, in the cell of the start as elsewhere.
+						{ lat: 46.5, lon: 3.5, offsetS: 8 * 3600 },
+						{ lat: 46.0, lon: 3.0, offsetS: 9 * 3600 }
+					]
+				})
+			}),
+			getClientAddress: () => '203.0.113.1'
+		} as Parameters<typeof POST>[0]);
+		const body = await response.json();
+		expect(body.samples.map((s: { risk: string }) => s.risk)).toEqual([risk, risk, 'calm', 'calm']);
+		// The page and the app compare the departures from the series: they are told of the failure too.
+		expect(body.cellSeries.gustHailSoon['46,3'].hailUnreadUntilUtc !== undefined).toBe(risk === 'unknown');
+		expect(body.cellSeries.gustHailSoon['46.5,3.5']).toBeUndefined();
+	});
+
+	const ok = { source: 'meteoalarm', source_id: null, status: 'ok', fetched_age_s: 60 };
+	const red = (country: string, more = {}) => ({
+		type: 'Feature',
+		geometry: null,
+		properties: {
+			identifier: 'W-1',
+			source: 'meteoalarm',
+			country,
+			level: 'RED',
+			phenomenon: 'Wind',
+			onset_utc: T0 - 3600,
+			ends_utc: T0 + 7200,
+			texts: [],
+			...more
+		}
+	});
+	it.each([
+		{ name: 'every source answered', it: {}, read: true },
+		{ name: 'the source of the country failed', it: { status: 'unavailable' }, read: false },
+		{ name: 'the request for the country fails', it: { down: true }, read: false },
+		{ name: 'the answer of the API is hours old', it: { server: T0 - 4 * 3600 }, read: false },
+		{ name: 'a red warning has no area', it: { features: [red('IT')] }, read: false },
+		{
+			name: 'a yellow warning has no area',
+			it: { features: [red('IT', { level: 'YELLOW' })] },
+			read: true
+		},
+		{
+			name: 'a red warning without an area is for the next day',
+			it: { features: [red('IT', { onset_utc: T0 + 86_400, ends_utc: T0 + 90_000 })] },
+			read: true
+		},
+		{
+			name: 'a red warning without an area is that of a neighbour the route does not cross',
+			fr: { features: [red('FR')] },
+			it: {},
+			lat: 45.07,
+			lon: 7.68,
+			read: true
+		}
+	] as {
+		name: string;
+		it: { status?: string; down?: boolean; server?: number; features?: unknown[] };
+		fr?: { features: unknown[] };
+		lat?: number;
+		lon?: number;
+		read: boolean;
+	}[])('the warnings of the route are read: $read when $name', async (c) => {
+		const { lat = 42.4, lon = 12.9 } = c;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const url = new URL(String(input));
+				if (url.pathname === '/v1/points') return Response.json({ places: [], attribution: 'Open-Meteo' });
+				if (url.pathname === '/v1/vigilances/countries')
+					return Response.json(
+						(c.fr ? ['IT', 'FR'] : ['IT']).map((country) => ({
+							country,
+							sources: ['meteoalarm'],
+							licence_verified: true
+						}))
+					);
+				if (url.pathname === '/v1/vigilances.geojson') {
+					const cc = url.searchParams.get('country')!;
+					const say = cc === 'IT' ? c.it : c.fr!;
+					if ('down' in say) return new Response(null, { status: 503 });
+					const { status = 'ok', server = T0, features = [] } = say as (typeof c)['it'];
+					return Response.json({
+						type: 'FeatureCollection',
+						metadata: { server_utc: server, attribution: 'x', coverage: [{ ...ok, country: cc, status }] },
+						features
+					});
+				}
+				return new Response(null, { status: 404 });
+			})
+		);
+		const { POST } = await import('../../routes/api/route/weather/+server');
+		const response = await POST({
+			request: new Request('http://localhost/api/route/weather', {
+				method: 'POST',
+				body: JSON.stringify({
+					profile: 'car',
+					departureUtc: T0,
+					samples: [
+						{ lat, lon, offsetS: 0 },
+						{ lat: lat + 0.05, lon, offsetS: 1200 }
+					]
+				})
+			}),
+			getClientAddress: () => '203.0.113.1'
+		} as Parameters<typeof POST>[0]);
+		expect((await response.json()).warningsRead).toBe(c.read);
 	});
 
 	it('aligns IEEE-754 half-way coords (0.235/0.075) and preserves single-summit elevationSamples against full-route median', async () => {

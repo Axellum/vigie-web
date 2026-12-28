@@ -128,10 +128,10 @@ class TownPlacesMapTest {
 
     assertEquals("no ski area below zoom 5", emptyList<TownKind>(), kinds(4.5, ski))
     assertEquals(listOf(TownKind.SkiArea), kinds(5.5, ski))
-    assertEquals("no beach below zoom 6.5", emptyList<TownKind>(), kinds(6.4, beach))
-    assertEquals(listOf(TownKind.Beach), kinds(7.0, beach))
+    assertEquals("no beach before the villages", emptyList<TownKind>(), kinds(8.9, beach))
+    assertEquals(listOf(TownKind.Beach), kinds(9.0, beach))
     // After every town the base map names, the villages too; the ski areas before the beaches (the site's rule, vigie-web#378).
-    val (a, b) = listOf(ski, beach).map { PhoneView(it.lat, it.lon, 7.0).pills(emptyList(), listOf(it)).single().order }
+    val (a, b) = listOf(ski, beach).map { PhoneView(it.lat, it.lon, 9.0).pills(emptyList(), listOf(it)).single().order }
     assertTrue(a > villageOrder && b > a)
 
     // Pill width reserves the band of a beach (with its tide) or a ski area, and pillKey distinguishes kinds.

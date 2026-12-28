@@ -295,6 +295,7 @@ class RouteRepository(
     internal fun parseWeatherResponse(body: String, profile: RouteProfile): RouteWeatherResponse {
       val root = parseObj(body) ?: throw RouteApiException(500, "invalid_json")
       val warnings = (root["warnings"] as? JsonArray).orEmpty().mapNotNull { parseWarning(it as? JsonObject) }
+      val hailSmallKgM2 = root.dbl("hailSmallKgM2") ?: RouteMath.HAIL_SMALL_KG_M2
       val samples =
         (root["samples"] as? JsonArray).orEmpty().mapIndexedNotNull { idx, e ->
           val o = e as? JsonObject ?: return@mapIndexedNotNull null
@@ -306,7 +307,7 @@ class RouteRepository(
           val wList = (o["warnings"] as? JsonArray).orEmpty().mapNotNull { parseWarning(it as? JsonObject) }
           val risk =
             o.str("risk")?.let(RouteRiskLevel::of)
-              ?: RouteMath.classifySampleRisk(profile, rainMmH, prob, gustKmh, hailKgM2, wList)
+              ?: RouteMath.classifySampleRisk(profile, rainMmH, prob, gustKmh, hailKgM2, wList, hailSmallKgM2)
           RouteWeatherSample(
             index = o.int("index") ?: idx,
             timeUtc = timeUtc,
@@ -347,7 +348,8 @@ class RouteRepository(
         val gusts = ((o["gustKmh"] ?: o["gust_kmh"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
         val hails = ((o["hailKgM2"] ?: o["hail_kg_m2"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
         val rains = ((o["rainMm"] ?: o["rain_mm"]) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.doubleOrNull }
-        gustHailMap[RouteMath.normalizeCellKey(cell)] = RouteGustHailSeries(o.str("status") ?: "unknown", ends, gusts, hails, rains)
+        gustHailMap[RouteMath.normalizeCellKey(cell)] = 
+          RouteGustHailSeries(o.str("status") ?: "unknown", ends, gusts, hails, rains, o.long("hailUnreadUntilUtc"))
       }
 
       val hourlyMap = HashMap<String, List<RouteHourlyPoint>>()
@@ -391,6 +393,7 @@ class RouteRepository(
         rainSoonByCell = rainSeriesMap,
         gustHailSoonByCell = gustHailMap,
         hourlyByCell = hourlyMap,
+        hailSmallKgM2 = hailSmallKgM2,
       )
     }
 

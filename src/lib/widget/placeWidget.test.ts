@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import bordersJson from '../data/borders.json';
 import { BOXES } from '../geo';
 import type { Borders } from '../near';
+import { dataStrategy, KEPT_AT } from '../swRoutes';
 import type { Coverage, WarningsData } from '../types';
 import { WARNINGS_STALE_MS, WarningsFeed } from '../warningsFeed';
 import { PlaceWidget } from './placeWidget.svelte';
@@ -127,6 +128,72 @@ describe('a warning read long ago', () => {
 		await readAll(w, kept(inForce('FR', T0 + 10 * 3600)));
 		expect(w.official).toBe('warnings');
 		expect(w.oldReadAt).toBeNull();
+	});
+});
+
+describe('a widget that reads again, behind the service worker', () => {
+	const T0 = 1_797_800_000;
+	const at = (seconds: number) => vi.setSystemTime((T0 + seconds) * 1000);
+
+	/** The site behind the rule of the service worker; `feed()`: what one page reads through, all share the copies. */
+	function worker() {
+		const site = { asked: 0, issued: false };
+		const copies = new Map<string, { headers: Record<string, string>; body: string }>();
+		const feed = () =>
+			new WarningsFeed(async (url, init) => {
+				const copy = copies.get(url);
+				const strategy = dataStrategy(copy ? new Headers(copy.headers) : null, Date.now(), init?.cache);
+				if (strategy !== 'copy') {
+					site.asked++;
+					const codes = new URL(url, 'https://site.test').searchParams.get('cc')!.split(',');
+					const countries = Object.fromEntries(
+						codes.map((cc) => [cc, site.issued && cc === 'FR' ? inForce('FR', T0 + 36_000) : data(cc)])
+					);
+					const headers = {
+						'cache-control': 'public, max-age=60, s-maxage=120, stale-while-revalidate=240',
+						[KEPT_AT]: String(Date.now())
+					};
+					copies.set(url, { headers, body: JSON.stringify({ countries }) });
+					if (strategy === 'network') return Response.json({ countries });
+				}
+				return new Response(copy!.body, { headers: copy!.headers });
+			});
+		return { site, feed };
+	}
+
+	it('shows what the site answers soon after a return on screen, not the copy of that return', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const { site, feed } = worker();
+		const w = widget();
+		const from = feed();
+		await readAll(w, from);
+		// Back on screen after seven minutes: read at once. Then a warning is issued, and the reading of every ten minutes comes.
+		at(7 * 60);
+		await readAll(w, from, true);
+		expect(w.official).toBe('none');
+		site.issued = true;
+		at(10 * 60);
+		await readAll(w, from, true);
+		expect(w.official).toBe('warnings');
+		expect(site.asked).toBe(3);
+	});
+
+	it('shares one request with the other widgets of the page at the reading of every ten minutes', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: T0 * 1000 });
+		const { site, feed } = worker();
+		const widgets = [0, 5, 10, 15].map((delay) => ({ delay, w: widget(), from: feed() }));
+		for (const { delay, w, from } of widgets) {
+			at(delay);
+			await readAll(w, from);
+		}
+		expect(site.asked).toBe(1);
+		site.issued = true;
+		for (const { delay, w, from } of widgets) {
+			at(10 * 60 + delay);
+			await readAll(w, from, true);
+			expect(w.official).toBe('warnings');
+		}
+		expect(site.asked).toBe(2);
 	});
 });
 

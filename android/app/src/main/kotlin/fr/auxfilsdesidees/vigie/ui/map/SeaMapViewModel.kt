@@ -107,7 +107,7 @@ class SeaMapViewModel(
   /** The address of the tiles of one image of the radar's slider, measured or forecast. */
   fun radarTiles(radar: Radar, frame: RadarFrame): String = reader.radarTiles(radar, frame)
 
-  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), a point picked, a route stop, or a port and its tide. */
+  /** What the sheet shows: a spot of the map (its Mer page), a ski area, a town (its Accueil), a point picked, a route stop, what a pill stands for, or a port and its tide. */
   sealed interface Sheet {
     data class Spot(val spot: CatalogueSpot) : Sheet
 
@@ -129,6 +129,9 @@ class SeaMapViewModel(
     data class Point(val place: Place, val opened: Boolean = false) : Sheet
 
     data class RouteStop(val index: Int) : Sheet
+
+    /** What one pill of the map stands for: the beaches of a place ([spots], their ids), and the followed place it is too ([kept], its key). A row each. */
+    data class Group(val name: String, val spots: List<String>, val kept: String? = null) : Sheet
 
     /** A port of the map of the tides: its tide is already read ([tideField]). */
     data class Port(val port: TidePort) : Sheet {
@@ -212,11 +215,16 @@ class SeaMapViewModel(
     _tall.value = tall
   }
 
-  /** Opens the sheet of [sheet] and reads what it shows, when it was not read in the last [FRESH_MS]. */
-  fun open(sheet: Sheet) {
+  /** The list the sheet was opened from, there again when one goes back. */
+  private val _behind = MutableStateFlow<Sheet.Group?>(null)
+  val behind: StateFlow<Sheet.Group?> = _behind.asStateFlow()
+
+  /** Opens the sheet of [sheet], over the list [from] when it was opened there, and reads what it shows, when it was not read in the last [FRESH_MS]. */
+  fun open(sheet: Sheet, from: Sheet.Group? = null) {
+    _behind.value = from
     _sheet.value = sheet
     sheetJob?.cancel()
-    if (sheet is Sheet.RouteStop || sheet is Sheet.Port) return
+    if (sheet is Sheet.RouteStop || sheet is Sheet.Port || sheet is Sheet.Group) return
     if (sheet is Sheet.Point && !sheet.opened) {
       _tall.value = false
       pickHintDone()
@@ -230,6 +238,7 @@ class SeaMapViewModel(
           is Sheet.Town -> readTown(sheet.place)
           is Sheet.Point -> readTown(sheet.place)
           is Sheet.RouteStop,
+          is Sheet.Group,
           is Sheet.Port -> Unit
         }
       }
@@ -254,8 +263,14 @@ class SeaMapViewModel(
   }
 
   fun close() {
+    _behind.value = null
     _sheet.value = null
     sheetJob?.cancel()
+  }
+
+  /** Back to the list the sheet was opened from; closed, when it was opened from the map. */
+  fun back() {
+    _behind.value?.let { open(it) } ?: close()
   }
 
   /** Reads the sheet's beach or town again (its retry), whatever its age. */
@@ -267,9 +282,10 @@ class SeaMapViewModel(
       is Sheet.Town -> _towns.update { it - sheet.place.pointKey }
       is Sheet.Point -> _towns.update { it - sheet.place.pointKey }
       is Sheet.RouteStop,
+      is Sheet.Group,
       is Sheet.Port -> return
     }
-    open(sheet)
+    open(sheet, _behind.value)
   }
 
   private suspend fun readBeach(id: String) {
@@ -611,7 +627,8 @@ class SeaMapViewModel(
 
   fun choose(activity: MapActivity) {
     if (activity == _ui.value.activity) return
-    _ui.update { it.copy(activity = activity) }
+    // The ski areas are not beaches, while those are read.
+    _ui.update { it.copy(activity = activity, pins = if (it.activity == MapActivity.Ski) emptyList() else it.pins) }
     if (activity == MapActivity.Ski) {
       _ui.update { it.copy(pins = SeaMap.skiPins(skiAreas)) }
       lastBox?.let(::loadSkiAreas)
@@ -1062,6 +1079,7 @@ class SeaMapViewModel(
             gustHailSoonByCell = weather.gustHailSoonByCell,
             hourlyByCell = weather.hourlyByCell,
             warnings = weather.warnings,
+            hailSmallKgM2 = weather.hailSmallKgM2,
           )
         } else {
           null

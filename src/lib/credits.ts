@@ -6,6 +6,7 @@ import { clock, number } from './format';
 import { t, type Lang, inLang } from './i18n';
 import { LOCALE } from './langRules';
 import type { Coverage, PointWeather } from './types';
+import { answered, WARNINGS_SOURCE_MAX_AGE_S } from './warningsRead';
 
 export { sourceName } from './sourceNames';
 
@@ -111,9 +112,12 @@ export function pointCredits(weather: PointWeather): (string | null)[] {
 	];
 }
 
-/** How many warnings a source lists for the country, and how many of them have no outline; null when unknown. */
-export function coverageCount(lang: Lang, c: Coverage): string | null {
-	if (c.status === 'unavailable' || c.warningsInFeed == null) return null;
+/**
+ * How many warnings a source lists for the country, and how many of them have no outline; null when unknown: the source did not
+ * answer, or not lately, or the page read it too long ago (`sinceS`), and « 0 vigilance en cours » would be a guess.
+ */
+export function coverageCount(lang: Lang, c: Coverage, sinceS = 0): string | null {
+	if (c.warningsInFeed == null || sinceS > WARNINGS_SOURCE_MAX_AGE_S || !answered(c, sinceS)) return null;
 	const count = t(lang, 'country.inFeed', { n: number(lang, c.warningsInFeed, 0) });
 	return c.warningsNotMatchable
 		? `${count}, ${t(lang, 'country.notMatchable', { n: number(lang, c.warningsNotMatchable, 0) })}`

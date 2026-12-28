@@ -87,6 +87,7 @@ export type RowsInput = Pick<
 	| 'staleCountries'
 	| 'near'
 	| 'hazardsFailed'
+	| 'hazardsOldSince'
 	| 'weather'
 	| 'w'
 	| 'weatherSettled'
@@ -207,7 +208,7 @@ function hazards(s: RowsInput): RowAnswer {
 		fires &&
 		fires.radiusKm !== s.radiusKm &&
 		t(lang, 'row.firesWithin', { km: number(lang, fires.radiusKm!, 0) });
-	const old = fires?.stale && t(lang, 'row.stale');
+	const old = (fires?.stale || s.hazardsOldSince != null) && t(lang, 'row.stale');
 	// The alerts were not read: never "none".
 	if (s.hazardsFailed) return { ...failed(lang), note: notes([seen, within, old]) };
 	if (s.near.length) {
@@ -215,11 +216,16 @@ function hazards(s: RowsInput): RowAnswer {
 		const kind = tOr(lang, `cat1.${top.category}`, top.category);
 		return {
 			pill: top.level ?? undefined,
-			text: s.near.length === 1 ? kind : several(lang, 'hazards', s.near.length)
+			text: s.near.length === 1 ? kind : several(lang, 'hazards', s.near.length),
+			note: s.hazardsOldSince != null ? t(lang, 'row.stale') : undefined
 		};
 	}
 	if (seen) return { text: seen, note: notes([within, old]) };
-	return { text: t(lang, 'row.hazardsNone'), tone: 'calm' };
+	return {
+		text: t(lang, 'row.hazardsNone'),
+		tone: 'calm',
+		note: s.hazardsOldSince != null ? t(lang, 'row.stale') : undefined
+	};
 }
 
 function drought(s: RowsInput): RowAnswer | null {

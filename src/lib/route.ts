@@ -2,7 +2,7 @@
 // No network calls, no wall clock, no fabricated values: missing weather remains null / 'unknown'.
 import { distanceKm, snapToGrid } from './near';
 import type { RainSoonPlace } from './rainSoon';
-import type { GustHailPlace } from './gustHail';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from './gustHail';
 import type { HourlyWeatherPoint, WarningSummary } from './types';
 
 export type RouteProfile = 'car' | 'bike' | 'foot';
@@ -637,6 +637,20 @@ export function lookupGustHailStep(
 }
 
 /**
+ * Whether the hail at `t` should be known and could not be read: the place is `unknown` or its run too old (`markHailUnread`,
+ * up to the 6 hours of the model), or a step is missing amid its steps.
+ * False where the model says nothing: a place `outside` it, a passage past its last step, a place never asked (no series).
+ * The one rule for the map, the departure window and the alerts: a route is never calm on a hail that failed to be read.
+ */
+export function isHailUnread(place: GustHailPlace | null | undefined, t: number): boolean {
+	if (!place || place.status === 'outside') return false;
+	if (place.hailUnreadUntilUtc !== undefined) return t <= place.hailUnreadUntilUtc;
+	if (place.status !== 'ok' || !place.stepEndUtc.length) return true;
+	const amid = place.stepEndUtc[0] - 900 < t && t <= place.stepEndUtc[place.stepEndUtc.length - 1];
+	return amid && lookupGustHailStep(place, t) === null;
+}
+
+/**
  * Exact hourly lookup `[time_utc, time_utc + 3600)` on `/v1/points` / `/v1/point`.
  */
 export function lookupHourlyStep<
@@ -647,8 +661,19 @@ export function lookupHourlyStep<
 }
 
 /**
+ * Whether a hail diagnostic counts as hail on a route: from Météo-France's "small hail" threshold, as the alerts of a place.
+ * The model gives a trace of it (over 0) in many a plain shower.
+ */
+export function isHail(
+	hailKgM2: number | null,
+	hailSmallKgM2: number = HAIL_SMALL_KG_M2
+): hailKgM2 is number {
+	return hailKgM2 !== null && hailKgM2 >= hailSmallKgM2;
+}
+
+/**
  * Classifies one sample's weather risk according to profile thresholds.
- * Missing rain or gust data never coerces to `'calm'` (returns `'unknown'` unless a known hazard triggers `moderate`/`high`).
+ * Missing rain or gust data, or a hail that could not be read, never coerces to `'calm'` (returns `'unknown'` unless a known hazard triggers `moderate`/`high`).
  */
 export function classifySampleRisk(
 	sample: {
@@ -656,17 +681,20 @@ export function classifySampleRisk(
 		precipProbPct: number | null;
 		gustKmh: number | null;
 		hailKgM2: number | null;
+		/** `isHailUnread`: the hail should be known there, and is not. */
+		hailUnread?: boolean;
 		warnings: readonly WarningSummary[];
 		rainSource?: RouteRainSource;
 		gustSource?: RouteGustSource;
 	},
-	profile: RouteProfile
+	profile: RouteProfile,
+	hailSmallKgM2: number = HAIL_SMALL_KG_M2
 ): RouteRiskLevel {
 	const thresholds = PROFILE_GUST_THRESHOLDS[profile];
 	const hasRedOrOrange = sample.warnings.some((w) => w.level === 'RED' || w.level === 'ORANGE');
 	if (
 		(sample.rainMmH !== null && sample.rainMmH >= 4.0) ||
-		(sample.hailKgM2 !== null && sample.hailKgM2 > 0) ||
+		isHail(sample.hailKgM2, hailSmallKgM2) ||
 		(sample.gustKmh !== null && sample.gustKmh >= thresholds.high) ||
 		hasRedOrOrange
 	) {
@@ -685,6 +713,7 @@ export function classifySampleRisk(
 	if (
 		sample.rainMmH === null ||
 		sample.gustKmh === null ||
+		sample.hailUnread ||
 		sample.rainSource === 'none' ||
 		sample.gustSource === 'none'
 	) {

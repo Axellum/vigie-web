@@ -4,13 +4,15 @@
 // sequential concurrency=1 /v1/points fallback (<= 20 cells, 150 ms pause), quiet hours, 30-min window
 // suggestion, and the notification_deliveries outbox.
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
-import type { GustHailPlace } from '#lib/gustHail.js';
+import { HAIL_SMALL_KG_M2, markHailUnread, UNKNOWN_GUST_HAIL, type GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
 import { t as text, type Lang, inLang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
 import { rainStrength } from '#lib/rainBounds.js';
 import type { RainSoonPlace } from '#lib/rainSoon.js';
 import {
+	isHail,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -258,6 +260,15 @@ async function sentInLast24h(
 }
 
 /**
+ * The most hail forecast around a passage: its 15-min step, the one before and the one after. A shower may come a
+ * little earlier or later than forecast, and a departure found clear is not looked at again.
+ */
+function hailAroundPassage(place: GustHailPlace | null, t: number): number | null {
+	const known = [t - 900, t, t + 900].flatMap((at) => lookupGustHailStep(place, at)?.hailKgM2 ?? []);
+	return known.length ? Math.max(...known) : null;
+}
+
+/**
  * The title, body and summary of a route's notification, in the language of its device (exported for its test). The title says
  * the departure and the two gravest dangers, the body the route, when to leave, the other dangers and the official warning in its
  * issuer's words. From which models it comes, and that it replaces no official warning, is on the page it opens.
@@ -476,13 +487,17 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 	}
 
 	let gustPlaces = new Map<string, GustHailPlace>();
+	let hailSmallKgM2 = HAIL_SMALL_KG_M2;
 	if (gustCells.size > 0) {
 		try {
 			stats.requests += Math.ceil(gustCells.size / 100);
 			const res = await (deps.readGustHailSoon ?? getRouteGustHailSoon)([...gustCells.values()]);
 			gustPlaces = res.places;
+			hailSmallKgM2 = res.hailSmallKgM2 ?? HAIL_SMALL_KG_M2;
 		} catch {
-			gustPlaces = new Map();
+			gustPlaces = new Map(
+				[...gustCells.keys()].map((key) => [key, markHailUnread(UNKNOWN_GUST_HAIL, nowS)])
+			);
 		}
 	}
 
@@ -635,11 +650,13 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			let maxRainMmH: number | null = null;
 			let maxGustKmh: number | null = null;
 			let hasHail = false;
+			/** Hail in the very step of a passage, and not only in the one before or after. */
+			let hailAtPassage = false;
 			let rainHit = false;
 			let gustHit = false;
 			let hailHit = false;
 			let hasUnknown = false;
-			/** A step without the rain or the gusts this route watches. */
+			/** A step without the rain, the gusts or the hail this route watches. */
 			let partial = false;
 			const series: RoutePointSeries[] = [];
 
@@ -677,6 +694,11 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 				if ((row.rain_enabled && rainMmH === null) || (row.gust_threshold_kmh !== null && gustKmh === null)) {
 					partial = true;
 				}
+				// The hail is not in the hourly forecast that stands in for the rain and the gusts: nothing replaces it.
+				if (row.hail_enabled && isHailUnread(gustPlace, t)) {
+					hasUnknown = true;
+					partial = true;
+				}
 				if (rainMmH !== null) {
 					maxRainMmH = maxRainMmH === null ? rainMmH : Math.max(maxRainMmH, rainMmH);
 					const prob = hourly?.precipProbPct ?? null;
@@ -690,9 +712,13 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 						gustHit = true;
 					}
 				}
-				if (hailKgM2 !== null && hailKgM2 > 0) {
+				if (isHail(hailKgM2, hailSmallKgM2)) {
 					hasHail = true;
-					if (row.hail_enabled) hailHit = true;
+					hailAtPassage = true;
+				}
+				if (row.hail_enabled && isHail(hailAroundPassage(gustPlace, t), hailSmallKgM2)) {
+					hasHail = true;
+					hailHit = true;
 				}
 
 				if (row.suggest_window_30m) {
@@ -785,9 +811,20 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 					baseDepartureUtc: departureUtc,
 					profile: row.profile,
 					series,
-					nowUtc: nowS
+					nowUtc: nowS,
+					hailSmallKgM2,
+					watchHail: row.hail_enabled
 				});
 				recommendedOffsetMin = win.bestDeltaMin;
+				// The window reads the exact step of each passage: when the hail told is only around them, it must not
+				// suggest a departure, for the rain or the gusts, that still has that hail around it.
+				if (recommendedOffsetMin && hailHit && !hailAtPassage) {
+					const shifted = departureUtc + recommendedOffsetMin * 60;
+					const stillAround = samples.some((s) =>
+						isHail(hailAroundPassage(gustPlaces.get(s.cell005) ?? null, shifted + s.offsetS), hailSmallKgM2)
+					);
+					if (stillAround) recommendedOffsetMin = 0;
+				}
 			}
 
 			let level: Exclude<Level, 'GREEN'> = 'YELLOW';

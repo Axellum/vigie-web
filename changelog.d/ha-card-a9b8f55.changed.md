@@ -1,0 +1,1 @@
+- On the home page, in the Classic and Clouds styles, the hour in progress shows its drops when the radar sees rain that the forecast does not have (the Home Assistant card of vigie-api a9b8f55). The widget page, in the drawn sky, is unchanged.

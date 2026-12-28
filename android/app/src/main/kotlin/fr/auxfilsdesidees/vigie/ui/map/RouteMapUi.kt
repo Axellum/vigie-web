@@ -608,7 +608,7 @@ internal fun RouteBottomSummary(
       val maxT = temps.maxOrNull()
       val maxRain = shown.mapNotNull { it.rainMmH }.maxOrNull()
       val maxGust = shown.mapNotNull { it.gustKmh }.maxOrNull()
-      val hasHail = shown.any { (it.hailKgM2 ?: 0.0) > 0.0 }
+      val hasHail = shown.any { RouteMath.isHail(it.hailKgM2, route.weather?.hailSmallKgM2 ?: RouteMath.HAIL_SMALL_KG_M2) }
       val hasUnknown = shown.any { it.risk == RouteRiskLevel.UNKNOWN }
 
       val metrics = buildList {
@@ -774,9 +774,9 @@ private fun WindowSlotChip(
   val bg = if (selected) chosenEdge.copy(alpha = CHOSEN_VEIL) else VigieColors.Ink.copy(alpha = 0.04f)
   val dotColor =
     when {
-      slot.incomplete -> Color(0xFF94A3B8)
       slot.worstRisk == RouteRiskLevel.HIGH -> Color(0xFFEF4444)
       slot.worstRisk == RouteRiskLevel.MODERATE -> Color(0xFFF59E0B)
+      slot.incomplete -> Color(0xFF94A3B8)
       else -> Color(0xFF22C55E)
     }
   Column(
@@ -811,6 +811,7 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
   val routeState by viewModel.route.collectAsStateWithLifecycle()
   val sample = routeState.plan?.samples?.firstOrNull { it.index == index } ?: return
   val weather = routeState.shownSamples.firstOrNull { it.index == index } ?: routeState.weather?.samples?.firstOrNull { it.index == index }
+  val hailSmall = routeState.weather?.hailSmallKgM2 ?: RouteMath.HAIL_SMALL_KG_M2
   val now = weather?.timeUtc ?: (routeState.departureUtc + sample.offsetS)
   val offsetS = TimeZone.getDefault().getOffset(now * 1000) / 1000
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -837,7 +838,7 @@ internal fun RouteStopBody(index: Int, viewModel: SeaMapViewModel) {
     Text(stringResource(R.string.route_stop_rain, RouteFormat.withSource(rainTxt, weather?.rainSource)), color = VigieColors.Text2, fontSize = 13.sp)
     val gustTxt = weather?.gustKmh?.let(Words::kmh) ?: stringResource(R.string.route_stop_unavailable)
     Text(stringResource(R.string.route_stop_gust, RouteFormat.withSource(gustTxt, weather?.gustSource)), color = VigieColors.Text2, fontSize = 13.sp)
-    weather?.hailKgM2?.takeIf { it > 0.0 }?.let { hail ->
+    weather?.hailKgM2?.takeIf { RouteMath.isHail(it, hailSmall) }?.let { hail ->
       Text(stringResource(R.string.route_stop_hail, RouteFormat.hail(hail)), color = VigieColors.Warning, fontSize = 13.sp)
     }
     weather?.warnings?.map { it.inAppLanguage() }?.forEach { w ->

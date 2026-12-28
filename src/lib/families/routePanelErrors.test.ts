@@ -221,3 +221,65 @@ describe('a route whose stops changed since its path was made', () => {
 		await computing;
 	});
 });
+
+describe('a saved walk opened again', () => {
+	const words = {
+		fr: 'Les durées affichées sont celles de l’enregistrement',
+		en: 'The times shown are those the route was saved with'
+	};
+	const byDefault = { fr: '«\u00a0Normale\u00a0» par défaut', en: '“Normal” by default' };
+	const recompute = {
+		fr: 'Pour l’enregistrer à nouveau, recalculez-le',
+		en: 'To save it again, compute it again'
+	};
+	/** What both sentences say of a walk that came from a trace: computed again, it would lose it. */
+	const traced = {
+		fr: /s’il vient d’une trace, importez-la plutôt à nouveau/g,
+		en: /if it came from a trace, import the trace again instead/g
+	};
+	const checkedPaces = (html: string) =>
+		[...html.matchAll(/<button[^>]*data-testid="route-pace-(slow|normal|fast)"[^>]*>/g)]
+			.filter((m) => m[0].includes('aria-checked="true"'))
+			.map((m) => m[1]);
+
+	it('shows no pace as chosen and says why, then asks to compute it again once one is', () => {
+		const route = new RouteFamily((async () => new Response(null, { status: 503 })) as typeof fetch);
+		route.loadSavedRoute({
+			id: 'a',
+			name: 'Trail',
+			profile: 'foot',
+			waypoints: [
+				{ lat: 45.98, lon: 6.89, label: 'Start' },
+				{ lat: 46.05, lon: 6.98, label: 'End' }
+			],
+			distanceM: 10_400,
+			nominalDurationS: 23_090,
+			samples: [],
+			geomCoords: [
+				[6.89, 45.98],
+				[6.98, 46.05]
+			],
+			isPrivate: true,
+			schedules: [],
+			createdAt: 1_797_948_000,
+			updatedAt: 1_797_948_000
+		});
+		route.inputsExpanded = true;
+		for (const lang of ['fr', 'en'] as const) {
+			const html = signedInPanel(lang, route);
+			expect(checkedPaces(html)).toEqual([]);
+			expect(html).toContain(words[lang]);
+			expect(html).toContain(byDefault[lang]);
+			expect(html.match(traced[lang])).toHaveLength(1);
+			expect(saveFormSays(recompute, lang, route)).toEqual({ says: false, disabled: false });
+		}
+		route.setPace('normal');
+		for (const lang of ['fr', 'en'] as const) {
+			const html = signedInPanel(lang, route);
+			expect(checkedPaces(html)).toEqual(['normal']);
+			expect(html).toContain(words[lang]);
+			expect(html.match(traced[lang])).toHaveLength(2);
+			expect(saveFormSays(recompute, lang, route)).toEqual({ says: true, disabled: true });
+		}
+	});
+});

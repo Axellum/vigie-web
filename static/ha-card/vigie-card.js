@@ -2368,8 +2368,13 @@ function isDayAt(c, h, mid = 1800) {
 // "a little clearer, like Meridien"). A slot: the temperature at its start, its most significant weather (the highest WMO
 // code), its highest chance of rain, its rain, its mean wind and its highest gust.
 const HOUR_COL_PX = 52;
+// The hour in progress under a rain the radar sees and the sky of its forecast does not have, whatever its amount: it is drawn by the weather of now, as on the page of a day.
+function seenHour(c, h) {
+  const code = c.point?.current?.weather_code;
+  return !precipCode(h.weather_code) && precipCode(code) && h.time_utc <= c.now && c.now < h.time_utc + 3600 && measuredNow(c) === true ? { ...h, weather_code: code } : h;
+}
 function hourSlots(c, w) {
-  const hours = currentHours(c).filter((h) => num(h.temp_c));
+  const hours = currentHours(c).filter((h) => num(h.temp_c)).map((h) => seenHour(c, h));
   const step = 1;
   const n = Math.floor(Math.min(hours.length, HOUR_COUNTS.includes(Number(c.config?.home_hours)) ? Number(c.config.home_hours) : Infinity) / step);
   if (n < 4) return null;
@@ -4428,13 +4433,15 @@ function wmoPrecip(code) {
 const precipCode = (code) => num(code) && code >= 50;
 // The kind of precipitation at a time: AROME-PI's step there, else the hour of the answer, else the weather now. An hour whose
 // code says no precipitation leaves the kind to the weather now: under an overcast hour (3), the snow the API sets now (71)
-// is snow, not rain.
+// is snow, not rain. The weather now says the hour to come alone, and nothing once it was read over an hour ago: its snow is not that
+// of a rain of the evening (the app's rule).
 function kindAt(c, ts) {
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   const s = (Array.isArray(st?.steps) ? st.steps : []).find((x) => num(x.time_utc) && x.time_utc - m <= ts && ts < x.time_utc && typeof x.precipitation === 'string' && x.precipitation !== 'none');
   if (s) return s.precipitation;
   const h = currentHours(c).find((x) => x.time_utc <= ts && ts < x.time_utc + 3600);
-  return wmoPrecip([h?.weather_code, c.point?.current?.weather_code].find(precipCode));
+  const read = c.point?.server_utc, here = ts < c.now + 3600 && !(num(read) && c.now - read > 3600);
+  return wmoPrecip([h?.weather_code, here ? c.point?.current?.weather_code : null].find(precipCode));
 }
 // The rain from now on, as one list of slots: the nowcast first, then AROME-PI by 15 minutes, then the hours; each source only
 // after the end of the one before, the hours in a hole of the radar or of the quarter
@@ -4469,7 +4476,8 @@ function rainSlices(c) {
   const out = [];
   let end = c.now;
   const push = (from, to, r, kind, wet) => { if (to <= end || !num(r)) return; out.push({ from: Math.max(from, end), to, r: Math.max(0, r), kind, wet }); end = to; };
-  for (const b of nowcastBars(c)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0);
+  // The nowcast has no kind of its own: snow is said as the words of the card say it (`kindAt`), else it was drawn in drops of rain.
+  for (const b of nowcastBars(c)) { const kind = kindAt(c, Math.max(b.at, c.now)); push(b.at, b.at + b.minutes * 60, b.r, SNOWY.includes(kind) ? kind : null, b.r > 0); }
   const st = c.point?.short_term, m = (st?.interval_minutes || 15) * 60;
   for (const s of Array.isArray(st?.steps) ? st.steps : []) {
     if (!num(s.time_utc) || typeof s.precipitation !== 'string') continue;
@@ -7983,7 +7991,7 @@ function seaPanorama(c, F, air, state, sub) {
   const deg = (t, digits = 0) => `<span style="color:${readableOn(tempColour(PALETTES.dark, t, digits), SCENE_GROUNDS)}">${c.deg(t, digits)}°</span>`;
   const headline = [label && esc(label), num(air.temp_c) ? deg(air.temp_c) : ''].filter(Boolean).join(' · ');
   const waves = F.H0?.waves || { height_m: F.O0?.waves_m }, wind = F.H0?.wind || { gust_kmh: F.O0?.gust_kmh };
-  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
+  const details = [num(air.feels_like_c) && c.t('feels', { t: deg(air.feels_like_c) }), num(air.precipitation_mm) && !(!c.future && precipCode(code) && air.precipitation_mm < 0.05) && `${c.fmt(air.precipitation_mm, 1)} mm/h`].filter(Boolean);
   const sea = [state && c.t('pl_sea', { w: c.t(`sea_${state}`) }), num(waves?.height_m) && `${c.fmt(waves.height_m, 1)} m`, num(waves?.period_s) && `${c.fmt(waves.period_s, 1)} s`].filter(Boolean);
   const gust = num(wind?.gust_kmh) ? c.t('mp_wind_gusts', { s: `${c.spd(wind.gust_kmh)} ${c.t('kmh')}` }) : '';
   const draw = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');

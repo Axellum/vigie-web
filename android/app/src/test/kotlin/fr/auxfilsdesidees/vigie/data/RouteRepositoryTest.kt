@@ -294,10 +294,12 @@ class RouteRepositoryTest {
                 "stepEndUtc": [1800000900],
                 "gustKmh": [32.0],
                 "hailKgM2": [0.0],
-                "rainMm": [0.15]
+                "rainMm": [0.15],
+                "hailUnreadUntilUtc": 1800021600
               }
             }
           },
+          "hailSmallKgM2": 9,
           "attributions": ["Météo-France", "Open-Meteo"],
           "disclaimer": "Calculated by Vigie — does not replace official warnings."
         }
@@ -311,6 +313,7 @@ class RouteRepositoryTest {
       assertEquals(1, weather.samples.size)
       assertEquals(1_800_000_000L, weather.samples[0].timeUtc)
       assertEquals("Météo-France · Open-Meteo", weather.attribution)
+      assertEquals(9.0, weather.hailSmallKgM2, 1e-6)
       assertEquals(1, weather.warnings.size)
       assertEquals("meteofrance", weather.warnings[0].issuer)
       assertEquals(1_799_999_000L, weather.warnings[0].onsetUtc)
@@ -322,6 +325,7 @@ class RouteRepositoryTest {
       assertEquals(listOf(0.6, 1.2, 1.8), weather.rainSoonByCell["48.8,2.3"]!!.rate5mMmH)
       assertNotNull(weather.gustHailSoonByCell["48.8,2.3"])
       assertEquals(listOf(32.0), weather.gustHailSoonByCell["48.8,2.3"]!!.gustKmh)
+      assertEquals(1_800_021_600L, weather.gustHailSoonByCell["48.8,2.3"]!!.hailUnreadUntilUtc)
       val hourly = weather.hourlyByCell["48.8,2.3"]
       assertNotNull(hourly)
       assertEquals(1, hourly!!.size)

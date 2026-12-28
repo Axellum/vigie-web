@@ -8,6 +8,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainRate
 import fr.auxfilsdesidees.vigie.data.WindScale
+import fr.auxfilsdesidees.vigie.ui.DayRain as SeenRain
 import fr.auxfilsdesidees.vigie.ui.Units
 import java.util.Locale
 import kotlin.math.PI
@@ -397,13 +398,17 @@ object HomeBoard {
       else -> "rain"
     }
 
-  /** The kind of precipitation at a time: AROME-PI's step there, else the hour, else the weather now. */
+  /**
+   * The kind of precipitation at a time: AROME-PI's step there, else the hour, else the weather now. An hour whose code says no
+   * precipitation leaves the kind to the weather now (the card's `kindAt`): the snow of now under an overcast hour is snow, not rain;
+   * within the hour to come alone, as it says nothing of a rain of tonight.
+   */
   fun kindAt(p: PointNow, now: Long, ts: Long): String {
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     st?.steps?.firstOrNull { it.timeUtc <= ts && ts < it.timeUtc + m && it.precipitation != null && it.precipitation != "none" }?.let { return it.precipitation!! }
     val h = currentHours(p, now).firstOrNull { it.timeUtc <= ts && ts < it.timeUtc + 3600 }
-    return wmoPrecip(h?.weatherCode ?: p.weatherCode)
+    return wmoPrecip(listOf(h?.weatherCode, p.weatherCode.takeIf { ts < now + 3600 }).firstOrNull { it != null && it >= 51 })
   }
 
   /** One slot of the rain to come: [wet], its kind in the words of AROME-PI when known, its rate in mm/h when known. */
@@ -461,7 +466,8 @@ object HomeBoard {
       out += Slice(maxOf(from, end), to, maxOf(0.0, r), kind, wet)
       end = to
     }
-    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, null, b.r > 0)
+    // The nowcast has no kind of its own: snow is said as the words say it ([kindAt]), else it was drawn in drops of rain.
+    for (b in nowcastBars(p, now)) push(b.at, b.at + b.minutes * 60, b.r, kindAt(p, now, maxOf(b.at, now)).takeIf { it in SNOWY }, b.r > 0)
     val st = p.shortTerm
     val m = (st?.intervalMinutes ?: 15) * 60L
     for (s in st?.steps.orEmpty()) {
@@ -782,13 +788,12 @@ object HomeBoard {
   }
 
   /**
-   * The weather code [h] is drawn by: under the rain the radar sees, the hour under way forecast without an amount takes the weather
-   * of now when that is a wet one. An hour drawn with a storm, snow or rain of its own keeps it.
+   * The weather code [h] is drawn by: under the rain the radar sees, the hour under way is read as on the page of its day
+   * ([SeenRain.codeUnderRain]).
    */
   internal fun codeSeen(p: PointNow, now: Long, h: HourWeather): Int? =
-    p.weatherCode?.takeIf {
-      it >= 51 && (h.weatherCode ?: 0) < 51 && (h.rainMm ?: 0.0) < WET_HOUR_MM && h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true
-    } ?: h.weatherCode
+    if (h.timeUtc <= now && now < h.timeUtc + 3600 && p.rainSoon?.measuredNow(now) == true) SeenRain.codeUnderRain(h.weatherCode, h.rainMm, p.weatherCode)
+    else h.weatherCode
 
   /** The first [n] slots of [step] hours of [hours] (hours from the current one, with a temperature). */
   private fun slotsOf(p: PointNow, now: Long, hours: List<HourWeather>, step: Int, n: Int): List<HourSlot> =

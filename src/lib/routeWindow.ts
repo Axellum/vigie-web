@@ -1,10 +1,12 @@
 // Pure 30-minute departure window comparison engine (Lot C).
 // Zero extra API calls: evaluates exclusively from already-fetched in-memory series.
-import type { GustHailPlace } from './gustHail';
+import { HAIL_SMALL_KG_M2, type GustHailPlace } from './gustHail';
 import { maxLevel, rank } from './levels';
 import type { RainSoonPlace } from './rainSoon';
 import {
 	classifySampleRisk,
+	isHail,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -42,6 +44,10 @@ export interface RouteWindowInput {
 	profile: RouteProfile;
 	series: readonly RoutePointSeries[];
 	nowUtc?: number;
+	/** The "small hail" threshold the API gave with the series; Météo-France's when it is not known. */
+	hailSmallKgM2?: number;
+	/** False for an alert that does not watch the hail: one that could not be read does not make a slot incomplete. */
+	watchHail?: boolean;
 }
 
 export interface RouteWindowSlot {
@@ -52,6 +58,10 @@ export interface RouteWindowSlot {
 	peakRainMmH: number | null;
 	peakGustKmh: number | null;
 	hasHail: boolean;
+	/** The hail of a passage could not be read: the slot is `incomplete`, for that at least. */
+	hailUnread: boolean;
+	/** The gusts of a passage could not be read: the slot is `incomplete`, for that at least. */
+	gustUnread: boolean;
 	maxWarningLevel: Level | null;
 	risk: RouteRiskLevel;
 }
@@ -112,8 +122,8 @@ function gustPenalty(gustKmh: number, profile: RouteProfile): number {
 	return 45.5 + (gustKmh - 65) * 3.5;
 }
 
-function hailPenalty(hailKgM2: number | null, profile: RouteProfile): number {
-	if (hailKgM2 === null || hailKgM2 <= 0) return 0;
+function hailPenalty(hailKgM2: number | null, profile: RouteProfile, hailSmallKgM2: number): number {
+	if (!isHail(hailKgM2, hailSmallKgM2)) return 0;
 	return profile === 'car' ? 100.0 + hailKgM2 * 5.0 : 200.0 + hailKgM2 * 10.0;
 }
 
@@ -144,7 +154,15 @@ function worstRisk(a: RouteRiskLevel, b: RouteRiskLevel): RouteRiskLevel {
  * - 15% anti-oscillation hysteresis relative to delta = 0.
  */
 export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult {
-	const { mode, baseDepartureUtc, profile, series, nowUtc } = input;
+	const {
+		mode,
+		baseDepartureUtc,
+		profile,
+		series,
+		nowUtc,
+		hailSmallKgM2 = HAIL_SMALL_KG_M2,
+		watchHail = true
+	} = input;
 	const rawDeltas = mode === 'soon' ? [...SOON_DELTAS] : [...AROUND_DELTAS];
 	const deltas =
 		mode === 'around' && nowUtc !== undefined
@@ -163,6 +181,8 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 				peakRainMmH: null,
 				peakGustKmh: null,
 				hasHail: false,
+				hailUnread: false,
+				gustUnread: false,
 				maxWarningLevel: null,
 				risk: 'unknown'
 			})),
@@ -210,6 +230,8 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 		let peakRainMmH: number | null = null;
 		let peakGustKmh: number | null = null;
 		let hasHail = false;
+		let hailUnread = false;
+		let gustUnread = false;
 		let maxWarn: Level | null = null;
 		let slotRisk: RouteRiskLevel = 'calm';
 
@@ -245,13 +267,19 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			const warnTop = maxLevel(activeWarnings.map((w) => w.level));
 			if (rank(warnTop) > rank(maxWarn)) maxWarn = warnTop;
 
+			const unread = watchHail && isHailUnread(p.gustHailSoon, t);
+			if (unread) {
+				hailUnread = true;
+				incomplete = true;
+			}
+			if (gustKmh === null) gustUnread = true;
 			if (rainMmH === null || gustKmh === null) {
 				incomplete = true;
 			} else {
 				totalPenalty += rainPenalty(rainMmH, precipProbPct, profile);
 				totalPenalty += gustPenalty(gustKmh, profile);
 			}
-			totalPenalty += hailPenalty(hailKgM2, profile);
+			totalPenalty += hailPenalty(hailKgM2, profile, hailSmallKgM2);
 			totalPenalty += warningPenalty(activeWarnings);
 
 			if (rainMmH !== null) {
@@ -260,7 +288,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			if (gustKmh !== null) {
 				peakGustKmh = peakGustKmh === null ? gustKmh : Math.max(peakGustKmh, gustKmh);
 			}
-			if (hailKgM2 !== null && hailKgM2 > 0) hasHail = true;
+			if (isHail(hailKgM2, hailSmallKgM2)) hasHail = true;
 
 			const sampleRisk = classifySampleRisk(
 				{
@@ -268,9 +296,11 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 					precipProbPct,
 					gustKmh,
 					hailKgM2,
+					hailUnread: unread,
 					warnings: activeWarnings
 				},
-				profile
+				profile,
+				hailSmallKgM2
 			);
 			slotRisk = worstRisk(slotRisk, sampleRisk);
 		}
@@ -284,6 +314,8 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			peakRainMmH,
 			peakGustKmh,
 			hasHail,
+			hailUnread,
+			gustUnread,
 			maxWarningLevel: maxWarn,
 			risk: slotRisk
 		};

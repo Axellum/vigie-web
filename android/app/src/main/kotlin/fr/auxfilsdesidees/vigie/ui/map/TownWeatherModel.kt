@@ -41,6 +41,7 @@ data class TownInView(
   val kept: String? = null,
   val of: String? = null,
   val hides: Pair<Double, Double>? = null,
+  val city: Boolean = false,
 ) {
   val cell: TownCell = TownWeather.cellOf(lat, lon)
 }
@@ -143,6 +144,8 @@ class TownWeatherModel(
   val extraPlaces: StateFlow<List<TownPlace>> = _extraPlaces.asStateFlow()
   /** The followed places the map marks, each a pill of its own ([KeptPills]); none while the tides are drawn alone. */
   val followed = MutableStateFlow<List<FollowedPlace>>(emptyList())
+  /** The pills of the beaches of the sea, which the towns leave their room ([TownPool.rank]). */
+  internal val sea = MutableStateFlow<List<SpotPill>>(emptyList())
   private val extraRead = HashSet<TownKind>()
   private var extraReading = false
 

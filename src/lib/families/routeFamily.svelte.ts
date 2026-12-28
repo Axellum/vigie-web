@@ -6,12 +6,14 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { Box } from '../geo';
 import type { GustHailPlace } from '../gustHail';
 import type { RainSoonPlace } from '../rainSoon';
+import { RETRY_MS } from '../reread';
 import {
 	applyHikingTiming,
 	applyHikingTimingWithBreaks,
 	classifySampleRisk,
 	colorRouteSegments,
 	computeElevationStats,
+	isHailUnread,
 	lookupGustHailStep,
 	lookupHourlyStep,
 	lookupRainSoonMmH,
@@ -69,6 +71,8 @@ export interface PlannedRouteResponse {
 	canSave: boolean;
 	attribution: string;
 	format?: 'gpx' | 'kml' | 'geojson';
+	/** A saved route opened again: its path has lost its elevations, and nothing says the pace of a walk nor its breaks. */
+	saved?: true;
 }
 
 export interface RouteGeocodeResult {
@@ -82,11 +86,15 @@ export interface RouteWeatherResponse {
 	samples: RouteWeatherSample[];
 	segments: RouteSegment[];
 	warnings: WarningSummary[];
+	/** Every country of the route had its warnings read; absent from an older answer. */
+	warningsRead?: boolean;
 	cellSeries: {
 		points: Record<string, TownWeather>;
 		rainSoon: Record<string, RainSoonPlace>;
 		gustHailSoon: Record<string, GustHailPlace>;
 	};
+	/** From how much the hail diagnostic counts as hail, as the API gives it (Météo-France's "small hail"). */
+	hailSmallKgM2?: number;
 	attributions: string[];
 	disclaimer: string;
 	paused: boolean;
@@ -225,11 +233,13 @@ export function projectRouteWeatherAt(
 				precipProbPct,
 				gustKmh,
 				hailKgM2,
+				hailUnread: isHailUnread(gustPlace, t),
 				warnings: activeWarnings,
 				rainSource,
 				gustSource
 			},
-			profile
+			profile,
+			weather.hailSmallKgM2
 		);
 
 		return {
@@ -401,6 +411,11 @@ export class RouteFamily {
 	weatherStatus = $state<'idle' | 'loading' | 'ok' | 'error'>('idle');
 	weatherError = $state<string | null>(null);
 	weather = $state<RouteWeatherResponse | null>(null);
+	/** When the weather on show was read, and when it was last asked for (epoch seconds). */
+	weatherAt = $state<number | null>(null);
+	#weatherAskedAt = 0;
+	/** The last reading that ended failed; kept while the next one is on its way. */
+	weatherFailed = $state(false);
 
 	windowMode = $state<WindowMode>('soon');
 	selectedDeltaMin = $state(0);
@@ -472,9 +487,16 @@ export class RouteFamily {
 	/** Too few stops are left to save the route shown: one was emptied or removed since it was planned. */
 	readonly lacksStops = $derived(this.validWaypoints.length < ROUTE_MIN_WAYPOINTS);
 
+	/** The walk shown is a saved one: its times are those it was saved with, and only the server can give others. */
+	readonly savedTimes = $derived(this.plan?.saved === true && this.plan.profile === 'foot');
+	/** A pace or the breaks were chosen since that walk was opened: they wait for it to be computed again. */
+	#walkChosen = $state(false);
+	/** The pace to show as chosen: none for a saved walk just opened, whose own is not known. */
+	readonly chosenPace = $derived(this.savedTimes && !this.#walkChosen ? null : this.pace);
+
 	/**
-	 * The stops or the profile are no longer those the path shown was made for. Saved so, the route would keep the old path, and
-	 * its alerts, which read the path and not the stops, would follow it.
+	 * The stops, the profile or the pace are no longer those the path shown was made for. Saved so, the route would keep the old
+	 * path and times, and its alerts, which read them and not the stops, would follow them.
 	 */
 	readonly pathOutdated = $derived.by((): boolean => {
 		if (!this.plan) return false;
@@ -482,6 +504,7 @@ export class RouteFamily {
 		const now = this.validWaypoints;
 		return (
 			this.plan.profile !== this.profile ||
+			(this.savedTimes && this.#walkChosen) ||
 			now.length !== made.length ||
 			now.some((w, i) => w.lat !== made[i].lat || w.lon !== made[i].lon)
 		);
@@ -512,6 +535,7 @@ export class RouteFamily {
 			baseDepartureUtc: this.departureUtc,
 			profile: this.profile,
 			nowUtc: this.nowUtc,
+			hailSmallKgM2: w.hailSmallKgM2,
 			series: p.samples.map((s) => ({
 				sampleIndex: s.index,
 				offsetS: s.offsetS,
@@ -875,13 +899,19 @@ export class RouteFamily {
 	#retimeFootPlan(): void {
 		// The path shown can still be a car's or a bike's, until the walk is computed: its times are not a walker's.
 		if (this.profile !== 'foot' || this.plan?.profile !== 'foot') return;
+		// Timed here, a saved walk would go as on flat ground: it keeps its times until it is computed again.
+		if (this.savedTimes) {
+			this.#walkChosen = true;
+			this.#saveFailure = null;
+			return;
+		}
 		this.plan = this.#timedWalk(this.plan);
 		this.#resetTerrain10m(this.terrain10mOn);
 		void this.fetchWeather();
 	}
 
 	setPace(next: RoutePace): void {
-		if (this.pace === next) return;
+		if (this.chosenPace === next) return;
 		this.pace = next;
 		this.#retimeFootPlan();
 	}
@@ -1077,9 +1107,21 @@ export class RouteFamily {
 		}
 	}
 
+	/**
+	 * Reads the weather of the route again once it is `everyS` old, for a page left open; what is on show stays until the answer.
+	 * After a failure, or a request that never answers, at the next minute.
+	 */
+	rereadWeather(everyS: number): void {
+		if (!this.plan) return;
+		const waits = this.weatherFailed || this.weatherStatus === 'loading' ? RETRY_MS / 1000 : everyS;
+		if (Math.floor(Date.now() / 1000) - this.#weatherAskedAt >= waits) void this.fetchWeather();
+	}
+
 	async fetchWeather(): Promise<void> {
 		if (!this.plan || this.plan.samples.length < 2) return;
 		const ticket = ++this.#weatherTicket;
+		const askedAt = Math.floor(Date.now() / 1000);
+		this.#weatherAskedAt = askedAt;
 		this.weatherStatus = 'loading';
 		this.weatherError = null;
 		this.selectedDeltaMin = 0;
@@ -1098,17 +1140,21 @@ export class RouteFamily {
 			if (!res.ok) {
 				const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
 				this.weatherStatus = 'error';
+				this.weatherFailed = true;
 				this.weatherError = errBody?.error ?? 'weather_unavailable';
 				return;
 			}
 			const body = (await res.json()) as RouteWeatherResponse;
 			if (ticket !== this.#weatherTicket) return;
 			this.weather = body;
+			this.weatherAt = askedAt;
+			this.weatherFailed = false;
 			this.weatherStatus = 'ok';
 			this.inputsExpanded = false;
 		} catch {
 			if (ticket !== this.#weatherTicket) return;
 			this.weatherStatus = 'error';
+			this.weatherFailed = true;
 			this.weatherError = 'weather_unavailable';
 		}
 	}
@@ -1357,6 +1403,12 @@ export class RouteFamily {
 		this.profile = dto.profile;
 		this.waypoints = dto.waypoints.map((w) => ({ ...w }));
 		this.#pathStops = this.validWaypoints;
+		this.#walkChosen = false;
+		// A new computation takes what the form says, never the pace and the breaks chosen for another walk.
+		if (dto.profile === 'foot') {
+			this.pace = 'normal';
+			this.includeBreaks = false;
+		}
 		this.activeSavedRouteId = dto.id;
 		const total = Math.max(1, dto.nominalDurationS);
 		const coords = dto.geomCoords;
@@ -1375,7 +1427,8 @@ export class RouteFamily {
 			engine: 'ign',
 			profile: dto.profile,
 			canSave: true,
-			attribution: ''
+			attribution: '',
+			saved: true
 		};
 		this.planStatus = 'ok';
 		this.planError = null;
