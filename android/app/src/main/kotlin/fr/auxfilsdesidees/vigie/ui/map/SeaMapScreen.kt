@@ -906,7 +906,8 @@ fun SeaMapScreen(
         window.height,
         search = phoneBars.getTop(density) + with(density) { SEARCH_FOOT.roundToPx() },
         trip = routeTopOverlayPx.takeIf { routeState.active },
-        cramped = wide && typing,
+        keyboard = WindowInsets.ime.getBottom(density),
+        least = with(density) { SHEET_LEAST.roundToPx() },
       )
     Column(
       Modifier.align(Alignment.BottomStart)
@@ -1187,14 +1188,13 @@ internal fun tripFoot(summary: Int, buttons: Int, wide: Boolean, typing: Boolean
 /**
  * What a sheet and the credits over it leave free at the top of a window [height] px high: the phone's bar and the search, down to
  * [search] px, or the panel of the trip, down to [trip] px. That one grows while the trip is edited: it takes a third of the window at
- * most from the sheet. Nothing when [cramped], sideways with the keyboard out: no line would be left to write in.
+ * most from the sheet. Nothing where the [keyboard] would leave them less than [least] px (sideways, or two apps on the screen): the
+ * line one writes in comes first.
  */
-internal fun aboveSheet(height: Int, search: Int, trip: Int?, cramped: Boolean): Int =
-  when {
-    cramped -> 0
-    trip != null -> trip.coerceIn(search, maxOf(search, height / 3))
-    else -> search
-  }
+internal fun aboveSheet(height: Int, search: Int, trip: Int?, keyboard: Int, least: Int): Int {
+  val above = trip?.coerceIn(search, maxOf(search, height / 3)) ?: search
+  return if (keyboard > 0 && height - above - keyboard < least) 0 else above
+}
 
 internal enum class SheetSize {
   Compact,
@@ -2538,6 +2538,9 @@ private val FOOT_BUTTONS = 132.dp
 
 /** The foot of the search under the phone's bar: its margin, its height and the space below. */
 private val SEARCH_FOOT = 58.dp
+
+/** What the credits, the head of a sheet and the line one writes in take together. */
+private val SHEET_LEAST = 200.dp
 
 /** The least height of a line of the menu: 48 dp, 44 on a phone held sideways (all the first page's lines fit). */
 private val LocalMenuLine = compositionLocalOf { 48.dp }
