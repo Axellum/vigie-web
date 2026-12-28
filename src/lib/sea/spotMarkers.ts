@@ -5,7 +5,7 @@
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from '../i18n';
 import { sameKeptSpot } from '../followed';
-import { pillName, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
+import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
 import { fold } from '../places';
 import { isWritten, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
@@ -45,7 +45,12 @@ const writes = (
 export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | null =>
 	own.find((k) =>
 		item.place
-			? writes(item, k.name, k) || (k.own?.of != null && !k.kind && writes(item, k.own.of, k))
+			? writes(item, k.name, k) ||
+				(k.own?.of != null &&
+					!k.kind &&
+					// Under a name of the visitor's own, not on a beach far from it.
+					distanceKm(k, item) <= SAME_NAME_KM &&
+					writes(item, k.own.of, k))
 			: distanceKm(k, item) <= SAME_SPOT_KM || (k.own != null && distanceKm(k.own, item) <= SAME_SPOT_KM)
 	) ?? null;
 

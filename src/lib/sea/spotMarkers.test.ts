@@ -199,6 +199,9 @@ describe('the pills of the beaches on a map', () => {
 		const north = { lat: 43.655 + 6.8 / 111.2 };
 		expect(draw(9.5, { own: [own(north)] }).standsFor('own:capbreton')).toBe(true);
 		expect(draw(9.5, { own: [own({ lat: 43.655 + 8.5 / 111.2 })] }).standsFor('own:capbreton')).toBe(false);
+		// Under a name of the visitor's own, it stays where it is: the beach has another name.
+		expect(draw(9.5, { own: [own({ ...north, name: 'Bureau' })] }).standsFor('own:capbreton')).toBe(false);
+		expect(draw(9.5, { own: [own({ name: 'Bureau' })] }).standsFor('own:capbreton')).toBe(true);
 		const item = { name: 'Capbreton', lat: 43.655, lon: -1.44, place: true, pins: COAST.slice(0, 3) };
 		const kept = (name: string) => isKept(item, [{ name, lon: -1.44, ...north } as KeptPlace]);
 		expect(kept('Capbreton, Landes, France')).toBe(true);
