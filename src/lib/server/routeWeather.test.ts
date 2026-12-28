@@ -366,6 +366,11 @@ describe('POST /api/route/weather endpoint', () => {
 	it.each([
 		{ hail: 'its request fails', answer: () => new Response(null, { status: 503 }), risk: 'unknown' },
 		{ hail: 'its place is unknown', answer: 'unknown', risk: 'unknown' },
+		{
+			hail: 'its run is hours old, as in an answer kept while the API fails',
+			answer: 'old',
+			risk: 'unknown'
+		},
 		{ hail: 'its place is outside the model', answer: 'outside', risk: 'calm' }
 	])('a dry and still route when $hail: $risk', async ({ answer, risk }) => {
 		vi.stubGlobal(
@@ -391,7 +396,17 @@ describe('POST /api/route/weather endpoint', () => {
 						: Response.json({
 								generated_utc: T0,
 								hail_small_kg_m2: 8,
-								places: at.map(() => ({ status: answer })),
+								places: at.map(() =>
+									answer === 'old'
+										? {
+												status: 'ok',
+												run_utc: T0 - 5 * 3600,
+												step_end_utc: [T0 + 900, T0 + 1800],
+												gust_kmh: [20, 20],
+												hail_kg_m2: [0, 0]
+											}
+										: { status: answer }
+								),
 								attribution: null
 							});
 				if (url.pathname === '/v1/vigilances/countries') return Response.json([]);
@@ -409,17 +424,18 @@ describe('POST /api/route/weather endpoint', () => {
 					samples: [
 						{ lat: 46.0, lon: 3.0, offsetS: 0 },
 						{ lat: 46.1, lon: 3.1, offsetS: 1200 },
-						// More than 6 hours ahead: past the model, never asked, so nothing failed.
-						{ lat: 46.5, lon: 3.5, offsetS: 8 * 3600 }
+						// More than 6 hours ahead: past the model, so nothing failed, in the cell of the start as elsewhere.
+						{ lat: 46.5, lon: 3.5, offsetS: 8 * 3600 },
+						{ lat: 46.0, lon: 3.0, offsetS: 9 * 3600 }
 					]
 				})
 			}),
 			getClientAddress: () => '203.0.113.1'
 		} as Parameters<typeof POST>[0]);
 		const body = await response.json();
-		expect(body.samples.map((s: { risk: string }) => s.risk)).toEqual([risk, risk, 'calm']);
+		expect(body.samples.map((s: { risk: string }) => s.risk)).toEqual([risk, risk, 'calm', 'calm']);
 		// The page and the app compare the departures from the series: they are told of the failure too.
-		expect(body.cellSeries.gustHailSoon['46,3'].status).toBe(risk === 'calm' ? 'outside' : 'unknown');
+		expect(body.cellSeries.gustHailSoon['46,3'].hailUnreadUntilUtc !== undefined).toBe(risk === 'unknown');
 		expect(body.cellSeries.gustHailSoon['46.5,3.5']).toBeUndefined();
 	});
 

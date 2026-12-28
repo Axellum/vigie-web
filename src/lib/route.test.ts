@@ -25,7 +25,7 @@ import {
 	type RouteWeatherSample
 } from './route';
 import type { RainSoonPlace } from './rainSoon';
-import type { GustHailPlace } from './gustHail';
+import { markHailUnread, type GustHailPlace } from './gustHail';
 import type { WarningSummary } from './types';
 
 describe('Naismith / Munter hiking duration math', () => {
@@ -235,6 +235,19 @@ describe('exact step interval lookups and Lagrangian risk coloring', () => {
 		expect(isHailUnread(place('ok', []), 1000)).toBe(true);
 		expect(isHailUnread(place('outside', []), 1000)).toBe(false);
 		expect(isHailUnread(null, 1000)).toBe(false);
+		// Marked at 5000: up to 6 hours ahead, whatever steps an old run still holds, and with a danger they hold kept.
+		const now = 5000;
+		const run = (ageS: number) => ({ ...place('ok', [1000, 1900]), runUtc: now - ageS });
+		for (const failed of [place('unknown', []), run(150 * 60 + 1)]) {
+			const marked = markHailUnread(failed, now);
+			expect([1000, now + 6 * 3600, now + 6 * 3600 + 1].map((t) => isHailUnread(marked, t))).toEqual([
+				true,
+				true,
+				false
+			]);
+			expect(marked.stepEndUtc).toEqual(failed.stepEndUtc);
+		}
+		for (const read of [place('outside', []), run(150 * 60)]) expect(markHailUnread(read, now)).toBe(read);
 		// The steps end at 1000, 1900 and 3700: the one that ends at 2800 is missing.
 		const gap = place('ok', [1000, 1900, 3700]);
 		expect([100, 1000, 1900, 1901, 2800, 2801, 3700, 3701].map((t) => isHailUnread(gap, t))).toEqual([

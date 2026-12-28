@@ -171,6 +171,8 @@ data class RouteGustHailSeries(
   val gustKmh: List<Double?>,
   val hailKgM2: List<Double?>,
   val rainMm: List<Double?>,
+  /** The hail should be known up to there, and could not be read or is too old, as the site gives it. */
+  val hailUnreadUntilUtc: Long? = null,
 )
 
 /** Cached 60-min hourly series per `0.05°` cell. */

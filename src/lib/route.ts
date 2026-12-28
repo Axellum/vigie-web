@@ -637,12 +637,14 @@ export function lookupGustHailStep(
 }
 
 /**
- * Whether the hail at `t` should be known and could not be read: the place is `unknown`, or a step is missing amid its steps.
+ * Whether the hail at `t` should be known and could not be read: the place is `unknown` or its run too old (`markHailUnread`,
+ * up to the 6 hours of the model), or a step is missing amid its steps.
  * False where the model says nothing: a place `outside` it, a passage past its last step, a place never asked (no series).
  * The one rule for the map, the departure window and the alerts: a route is never calm on a hail that failed to be read.
  */
 export function isHailUnread(place: GustHailPlace | null | undefined, t: number): boolean {
 	if (!place || place.status === 'outside') return false;
+	if (place.hailUnreadUntilUtc !== undefined) return t <= place.hailUnreadUntilUtc;
 	if (place.status !== 'ok' || !place.stepEndUtc.length) return true;
 	const amid = place.stepEndUtc[0] - 900 < t && t <= place.stepEndUtc[place.stepEndUtc.length - 1];
 	return amid && lookupGustHailStep(place, t) === null;

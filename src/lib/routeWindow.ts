@@ -46,6 +46,8 @@ export interface RouteWindowInput {
 	nowUtc?: number;
 	/** The "small hail" threshold the API gave with the series; Météo-France's when it is not known. */
 	hailSmallKgM2?: number;
+	/** False for an alert that does not watch the hail: one that could not be read does not make a slot incomplete. */
+	watchHail?: boolean;
 }
 
 export interface RouteWindowSlot {
@@ -150,7 +152,15 @@ function worstRisk(a: RouteRiskLevel, b: RouteRiskLevel): RouteRiskLevel {
  * - 15% anti-oscillation hysteresis relative to delta = 0.
  */
 export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult {
-	const { mode, baseDepartureUtc, profile, series, nowUtc, hailSmallKgM2 = HAIL_SMALL_KG_M2 } = input;
+	const {
+		mode,
+		baseDepartureUtc,
+		profile,
+		series,
+		nowUtc,
+		hailSmallKgM2 = HAIL_SMALL_KG_M2,
+		watchHail = true
+	} = input;
 	const rawDeltas = mode === 'soon' ? [...SOON_DELTAS] : [...AROUND_DELTAS];
 	const deltas =
 		mode === 'around' && nowUtc !== undefined
@@ -253,7 +263,7 @@ export function evaluateRouteWindow(input: RouteWindowInput): RouteWindowResult 
 			const warnTop = maxLevel(activeWarnings.map((w) => w.level));
 			if (rank(warnTop) > rank(maxWarn)) maxWarn = warnTop;
 
-			const unread = isHailUnread(p.gustHailSoon, t);
+			const unread = watchHail && isHailUnread(p.gustHailSoon, t);
 			if (unread) {
 				hailUnread = true;
 				incomplete = true;

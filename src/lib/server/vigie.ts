@@ -74,6 +74,7 @@ import {
 	GUST_HAIL_SOON_MAX,
 	gustCell,
 	gustHailFromApi,
+	markHailUnread,
 	UNKNOWN_GUST_HAIL,
 	type GustHailAnswer,
 	type GustHailPlace
@@ -3045,7 +3046,7 @@ export async function getRouteRainSoon(cells: { lat: number; lon: number }[]): P
 /**
  * Deduplicated `/v1/gusts-hail/soon` lookup for `0.05°` route cells (batched up to `GUST_HAIL_SOON_MAX = 100`). The cells of a request
  * that fails are `unknown`, as the API says of a place it could not read: never left out, which would read as "no hail to know",
- * and without losing the cells of the other requests.
+ * and without losing the cells of the other requests. An answer kept from before the API failed has a run too old in the end.
  */
 export async function getRouteGustHailSoon(cells: { lat: number; lon: number }[]): Promise<{
 	places: Map<string, GustHailPlace>;
@@ -3062,19 +3063,21 @@ export async function getRouteGustHailSoon(cells: { lat: number; lon: number }[]
 	let attribution: string | null = null;
 	let generatedUtc: number | null = null;
 	let hailSmallKgM2: number | null = null;
+	const nowS = Math.floor(Date.now() / 1000);
 	const list = [...unique.values()];
 	for (let i = 0; i < list.length; i += GUST_HAIL_SOON_MAX) {
 		const batch = list.slice(i, i + GUST_HAIL_SOON_MAX);
 		const ans = await getGustHailSoon(batch).catch(() => null);
 		if (!ans) {
-			for (const cell of batch) places.set(`${cell.lat},${cell.lon}`, UNKNOWN_GUST_HAIL);
+			for (const cell of batch)
+				places.set(`${cell.lat},${cell.lon}`, markHailUnread(UNKNOWN_GUST_HAIL, nowS));
 			continue;
 		}
 		if (ans.value.attribution) attribution = ans.value.attribution;
 		generatedUtc = ans.value.generatedUtc;
 		hailSmallKgM2 = ans.value.hailSmallKgM2;
 		batch.forEach((cell, idx) => {
-			places.set(`${cell.lat},${cell.lon}`, ans.value.places[idx]);
+			places.set(`${cell.lat},${cell.lon}`, markHailUnread(ans.value.places[idx], nowS));
 		});
 	}
 	return { places, attribution, generatedUtc, hailSmallKgM2 };

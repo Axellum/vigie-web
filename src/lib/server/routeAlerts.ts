@@ -4,7 +4,7 @@
 // sequential concurrency=1 /v1/points fallback (<= 20 cells, 150 ms pause), quiet hours, 30-min window
 // suggestion, and the notification_deliveries outbox.
 import { coveredInView, boxesOverlap, type Box } from '#lib/geo.js';
-import { HAIL_SMALL_KG_M2, UNKNOWN_GUST_HAIL, type GustHailPlace } from '#lib/gustHail.js';
+import { HAIL_SMALL_KG_M2, markHailUnread, UNKNOWN_GUST_HAIL, type GustHailPlace } from '#lib/gustHail.js';
 import { number } from '#lib/format.js';
 import { t as text, type Lang, inLang } from '#lib/i18n.js';
 import { rank } from '#lib/levels.js';
@@ -495,7 +495,9 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 			gustPlaces = res.places;
 			hailSmallKgM2 = res.hailSmallKgM2 ?? HAIL_SMALL_KG_M2;
 		} catch {
-			gustPlaces = new Map([...gustCells.keys()].map((key) => [key, UNKNOWN_GUST_HAIL]));
+			gustPlaces = new Map(
+				[...gustCells.keys()].map((key) => [key, markHailUnread(UNKNOWN_GUST_HAIL, nowS)])
+			);
 		}
 	}
 
@@ -810,7 +812,8 @@ export async function runRouteAlerts(sql: Sql, deps: RouteAlertDeps = {}): Promi
 					profile: row.profile,
 					series,
 					nowUtc: nowS,
-					hailSmallKgM2
+					hailSmallKgM2,
+					watchHail: row.hail_enabled
 				});
 				recommendedOffsetMin = win.bestDeltaMin;
 				// The window reads the exact step of each passage: when the hail told is only around them, it must not

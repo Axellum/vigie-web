@@ -280,6 +280,10 @@ class RouteWindowTest {
     assertNull(unread.bestDeltaMin)
     // What is known stays told.
     assertEquals(RouteRiskLevel.HIGH, evaluate(none, rain = 5.0).slots[0].worstRisk)
+    // Marked by the site: a run too old is no all-clear, and past the 6 hours of the model nothing is missing.
+    val old = RouteGustHailSeries("ok", List(4) { baseDep + it * 900L }, List(4) { 20.0 }, List(4) { 0.0 }, List(4) { 0.0 }, baseDep + 3600)
+    assertTrue(evaluate(old).slots.all { it.worstRisk == RouteRiskLevel.UNKNOWN })
+    assertTrue(evaluate(old.copy(hailUnreadUntilUtc = baseDep - 1)).slots.all { it.worstRisk == RouteRiskLevel.CALM })
     for (notCovered in listOf(none.copy(status = "outside"), null)) {
       assertTrue(evaluate(notCovered).slots.all { !it.incomplete && it.worstRisk == RouteRiskLevel.CALM })
     }

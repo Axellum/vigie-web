@@ -316,6 +316,7 @@ object RouteWindow {
    */
   fun isHailUnread(series: RouteGustHailSeries?, tUtc: Long): Boolean {
     if (series == null || series.status == "outside") return false
+    series.hailUnreadUntilUtc?.let { return tUtc <= it }
     if (series.status != "ok" || series.stepEndUtc.isEmpty()) return true
     val amid = tUtc > series.stepEndUtc.first() - 900L && tUtc <= series.stepEndUtc.last()
     return amid && lookupGustHail15m(series, tUtc)?.hailKgM2 == null

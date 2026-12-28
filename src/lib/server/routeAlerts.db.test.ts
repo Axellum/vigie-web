@@ -1005,6 +1005,8 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		gustKmh?: number;
 		rainMm?: number[];
 		hourlyRainMm?: number;
+		/** The hourly rain only from there (seconds after the departure). */
+		hourlyRainFromS?: number;
 		suggestWindow30m?: boolean;
 	}) {
 		const uid = await makeUser('hail-user');
@@ -1044,6 +1046,11 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 			}
 		);
 		const tDep = Math.floor(Date.UTC(2026, 4, 15, 12, 0, 0) / 1000); // 14:00 CEST
+		const from = c.hourlyRainFromS;
+		const dryBefore = (town: TownWeather): TownWeather =>
+			from === undefined
+				? town
+				: { ...town, hourly: town.hourly?.map((h) => (h.t < tDep + from ? { ...h, precipMm: 0 } : h)) };
 		const nowS = tDep - 40 * 60; // every step is still ahead, as the API only gives those
 		return runRouteAlerts(sql, {
 			now: () => new Date(nowS * 1000),
@@ -1073,7 +1080,7 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 				places: new Map(
 					cells.map((cell) => [
 						cellKey005(cell.lat, cell.lon),
-						makeHourlyTown(cell.lat, cell.lon, tDep - 3600, c.hourlyRainMm ?? 0, 20)
+						dryBefore(makeHourlyTown(cell.lat, cell.lon, tDep - 3600, c.hourlyRainMm ?? 0, 20))
 					])
 				),
 				attribution: 'Open-Meteo'
@@ -1166,5 +1173,25 @@ describe('runRouteAlerts, sequential fallback, PostGIS corridor & outbox deliver
 		};
 		expect(await bodyWith(null)).toMatch(/Prévision incomplète|Forecast incomplete/);
 		expect(await bodyWith('outside')).not.toMatch(/Prévision incomplète|Forecast incomplete/);
+	});
+
+	it('keeps the departure suggested for the rain when an unread hail is not watched', async () => {
+		const suggested = async (hailEnabled: boolean) => {
+			const run = await runWithHail({
+				hail: null,
+				small: 8,
+				hailEnabled,
+				hourlyRainMm: 2,
+				hourlyRainFromS: 0,
+				suggestWindow30m: true
+			});
+			expect(run).toMatchObject({ due: 1, alerted: 1 });
+			const [occ] = await sql<{ recommended_offset_min: number | null }[]>`
+				select recommended_offset_min from route_alert_occurrences order by id desc limit 1`;
+			return occ.recommended_offset_min;
+		};
+		expect(await suggested(false)).toBeLessThan(0);
+		// Watched, no departure can be said better: the alert says the forecast is incomplete.
+		expect(await suggested(true)).toBeNull();
 	});
 });
