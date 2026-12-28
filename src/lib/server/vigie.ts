@@ -130,6 +130,7 @@ import {
 import {
 	tideTileBox,
 	tideTileFromApi,
+	showsFrenchCoefficient,
 	tidesFromApi,
 	type TideCurve,
 	type TideLevel,
@@ -1752,6 +1753,31 @@ export function getTideCoefficients(): Promise<Cached<TideCurve['coefficients']>
 		},
 		PAGE
 	);
+}
+
+/**
+ * The tide of a place as a screen says it: with the coefficients of `getTideCoefficients` in place of those of its own window, which
+ * starts at the hour it is. Its own are kept when the others do not come: the one of the water that falls is then not known.
+ */
+export async function withTideCoefficients(
+	tide: Promise<Cached<TideCurve> | null>,
+	at: { lat: number; lon: number }
+): Promise<Cached<TideCurve> | null> {
+	const [curve, list] = await Promise.all([
+		tide,
+		showsFrenchCoefficient(at.lat, at.lon)
+			? getTideCoefficients().catch((e: unknown) => {
+					if (e instanceof ApiError) return null;
+					throw e;
+				})
+			: null
+	]);
+	if (!curve || !list) return curve;
+	return {
+		...curve,
+		value: { ...curve.value, coefficients: list.value },
+		stale: curve.stale || list.stale
+	};
 }
 
 /** Three points at a time: the API works each one out, and nobody waits for the last. */
