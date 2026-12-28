@@ -82,11 +82,14 @@ internal object SeaBoard {
   }
 
   /**
-   * « coef. 84 (estimé) », of the tide of the [turn] said beside it: its own for a high water, the one of the high water before it
-   * for a low one. Never the nearest to now, which is the last tide's for six hours.
+   * « coef. 84 (estimé) », of the tide of the [turn] said beside it, not of the high water nearest to now: just after a low water
+   * that is still the last one. The API drops a coefficient six hours after its high water: before a low water that comes later
+   * than that (the north of Brittany), the nearest one left is the next tide's.
    */
   fun coefficient(b: Beach, turn: TideExtreme?): String? =
-    turn?.let { TidePorts.coefficientOf(b.coefficients, it.timeUtc) }?.let { Lang.pick("coef. $it (estimé)", "coeff. $it (estimated)") }
+    turn
+      ?.let { TidePorts.coefficientOf(b.coefficients, it.timeUtc) ?: TidePorts.coefficientAt(b.coefficients, it.timeUtc) }
+      ?.let { Lang.pick("coef. $it (estimé)", "coeff. $it (estimated)") }
 
   // ----------------------------------------------------------------------------------------------------------- the tiles
 

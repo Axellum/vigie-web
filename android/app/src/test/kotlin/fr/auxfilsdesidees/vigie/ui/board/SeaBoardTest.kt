@@ -78,8 +78,10 @@ class SeaBoardTest {
     assertTrue(SeaBoard.head(b, "", at - 3_600, offset).line!!.endsWith(" · coef. 94 (estimé)"))
     // The low water of the night falls from the high water of 20 h.
     assertTrue(SeaBoard.head(b, "", at + 42_000, offset).line!!.endsWith(" · coef. 84 (estimé)"))
-    // The high water of a low one is no longer given: nothing rather than another tide's.
-    assertNull(SeaBoard.coefficient(b.copy(coefficients = b.coefficients.drop(1)), turns[1]))
+    // The high water before a low one is no longer given (Saint-Malo): the next tide's, as before.
+    assertEquals("coef. 84 (estimé)", SeaBoard.coefficient(b.copy(coefficients = b.coefficients.drop(1)), turns[1]))
+    assertNull(SeaBoard.coefficient(b.copy(coefficients = emptyList()), turns[1]))
+    assertNull(SeaBoard.coefficient(b, null))
   }
 
   @Test
