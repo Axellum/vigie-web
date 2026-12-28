@@ -496,7 +496,7 @@
     <string name="route_res_5m">PIAF 5 min</string>
     <string name="route_res_15m">AROME-PI 15 min</string>
     <string name="route_res_60m">Horaire 1 h</string>
-    <string name="route_res_mixed">Mixte</string>
+    <string name="route_res_mixed">mixte selon les secteurs</string>
     <string name="route_window_incomplete">Données partielles</string>
     <string name="route_stop_title">Jalon à %1$s</string>
     <string name="route_stop_km">km %1$s</string>

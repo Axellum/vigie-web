@@ -478,7 +478,7 @@
     <string name="route_res_5m">PIAF 5 min</string>
     <string name="route_res_15m">AROME-PI 15 min</string>
     <string name="route_res_60m">Hourly 1 h</string>
-    <string name="route_res_mixed">Mixed</string>
+    <string name="route_res_mixed">mixed along the route</string>
     <string name="route_window_incomplete">Partial data</string>
     <string name="route_stop_title">Stop at %1$s</string>
     <string name="route_stop_km">km %1$s</string>
