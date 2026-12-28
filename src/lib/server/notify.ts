@@ -1001,10 +1001,10 @@ export async function matchAndNotify(
 			morning.add(g);
 			return true;
 		});
-		// Météo-France gives a phenomenon one warning per stretch of hours in one colour: yellow today, orange tomorrow. The strongest
-		// one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of one thread can
-		// be two dangers ("other", in the United States): each is told.
-		const inStretches = (a: Alert) => threadOf(a).startsWith('w:FR:meteofrance:');
+		// Météo-France gives a phenomenon one warning per stretch of hours in one colour, overseas too: yellow today, orange tomorrow.
+		// The strongest one is told, at once, then the first to end; one already over is told by nobody. Elsewhere, two warnings of
+		// one thread can be two dangers ("other", in the United States): each is told.
+		const inStretches = (a: Alert) => /^w:[A-Z]{2}:meteofrance:/.test(threadOf(a));
 		// Vigicrues gives a stretch of river one warning, of one colour: what is lower than the last one is that flood going down.
 		const ofOneStretch = (a: Alert) => threadOf(a).startsWith('w:FR:vigicrues:');
 		const live = (a: Alert) => (a.expiresAt.getTime() > now.getTime() ? 1 : 0);

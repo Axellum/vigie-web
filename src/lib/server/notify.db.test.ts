@@ -20,6 +20,7 @@ import webpush from 'web-push';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CutLine } from './cutLine';
 import type { Sql } from './db';
+import type { WarningsData } from '../types';
 import type { Alert } from './notify';
 
 const env: Record<string, string | undefined> = {};
@@ -2402,6 +2403,49 @@ describe('an orange warning of the quiet hours, in the morning', () => {
 		expect(titles[0]).toContain('orange');
 		const [{ id }] = await sql<{ id: string }[]>`select id from users`;
 		expect((await listZoneAlerts(sql, id)).map((x) => x.level)).toEqual(['ORANGE']);
+	});
+
+	it('of tomorrow overseas is told once too, and each danger of the same island', async () => {
+		await seed();
+		await sql`update users set quiet_hours = false`;
+		const reunion = (id: string, phenomenon: string, level: 'YELLOW' | 'ORANGE' | 'RED', hours: number) => ({
+			id: `MF-VIGILANCE-974-${id}`,
+			cc: 'RE',
+			source: 'meteofrance',
+			area: 'La Réunion',
+			phenomenon,
+			level,
+			shape: 'MF_OM:974',
+			ends: paris(12).getTime() / 1000 + hours * 3600
+		});
+		const told = async (hour: number, stamp: string) => {
+			const at = new Date(paris(12).getTime() + hour * HOUR);
+			const warnings = [
+				reunion(`12-${stamp}`, 'rain', 'RED', 30),
+				reunion(`12-${stamp}:yellow`, 'rain', 'YELLOW', 10),
+				reunion(`1-${stamp}`, 'wind', 'RED', 20),
+				reunion(`10-${stamp}`, 'wind', 'RED', 30),
+				reunion(`3-${stamp}`, 'other', 'RED', 20),
+				reunion(`11-${stamp}`, 'other', 'RED', 30)
+			] as unknown as WarningsData['warnings'];
+			const alerts = warningAlerts({ shapes: {}, warnings, generated: at.getTime() / 1000 }, at);
+			// The recorded person watches France: the threads are what is looked at here.
+			await run(
+				at,
+				alerts.map((a, i) => ({
+					...orange(),
+					...a,
+					cc: 'FR',
+					geometry: orange().geometry,
+					title: () => `${i}`
+				}))
+			);
+		};
+		await told(0, '2026-12-27T08:00:00Z');
+		// Never the yellow of today: the red of the same rain says more.
+		expect(titles.map((x) => x.split(' ').at(-1)).sort()).toEqual(['0', '2', '3', '4', '5']);
+		await told(6, '2026-12-27T14:00:00Z');
+		expect(titles).toHaveLength(5);
 	});
 
 	it('is told at once when it joins a yellow already told', async () => {

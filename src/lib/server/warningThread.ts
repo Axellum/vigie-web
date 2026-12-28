@@ -10,6 +10,9 @@ import type { WarningsData, WarningSummary } from '#lib/types.js';
  *
  * In France MeteoAlarm stands in for Météo-France when it gives no answer, with a copy of the same warnings: one thread for
  * both, or each would be told again when the source changes, both ways.
+ *
+ * Overseas, the API has one word for dangers Météo-France numbers apart: a wind for the « Vent » and the « Cyclone » (10), "other"
+ * for those it does not know. Each number has its own thread then.
  */
 export function warningThread(w: WarningSummary): string | null {
 	// Vigicrues puts the reference of its bulletin in the identifier (`20102026_10:AG12`), two a day or more, and may not name the
@@ -17,6 +20,9 @@ export function warningThread(w: WarningSummary): string | null {
 	if (w.source === 'vigicrues' && w.apiId) return `w:${w.cc}:${w.apiId}`;
 	const area = w.area ? slug(w.area) : null;
 	if (!area || !w.phenomenon) return null;
+	const number = w.cc !== 'FR' && w.source === 'meteofrance' && /^MF-VIGILANCE-\d+-(\d+)-/.exec(w.id)?.[1];
+	if (number && (number === '10' || w.phenomenon === 'other'))
+		return `w:${w.cc}:meteofrance:${area}:${number === '10' ? 'cyclone' : `other-${number}`}`;
 	if (w.cc !== 'FR' || w.source !== 'meteoalarm') return `w:${w.cc}:${w.source}:${area}:${w.phenomenon}`;
 	// Météo-France's "pluie-inondation", a rain warning there, is a "rain-flood" of MeteoAlarm, which the API counts as a flood.
 	return `w:FR:meteofrance:${area}:${w.rainFlood ? 'rain' : w.phenomenon}`;
