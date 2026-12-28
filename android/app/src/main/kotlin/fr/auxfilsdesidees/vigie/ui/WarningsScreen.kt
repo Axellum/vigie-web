@@ -229,7 +229,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), tint = VigieColors.Text) }
       Text(
-        stringResource(R.string.vigil_title, followed?.place?.name.orEmpty()),
+        followed?.place?.name?.ifBlank { null }?.let { stringResource(R.string.vigil_title, Words.at(it)) } ?: stringResource(R.string.vigil_title_here),
         color = VigieColors.Text,
         style = MaterialTheme.typography.headlineSmall,
       )

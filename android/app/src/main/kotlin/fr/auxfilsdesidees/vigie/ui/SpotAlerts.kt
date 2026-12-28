@@ -123,7 +123,7 @@ internal object SpotSheetWords {
 
   fun morningNote(): String = Lang.pick("pour un créneau du jour", "for a slot the same day")
 
-  fun slotTitle(name: String): String = Lang.pick("Créneau à $name", "Slot at $name")
+  fun slotTitle(name: String): String = Lang.pick("Créneau ${Words.at(name)}", "Slot at $name")
 
   fun qActivity(numbered: Boolean = false): String =
     if (numbered) Lang.pick("3. Pour quelle activité ?", "3. For which activity?")
@@ -133,7 +133,7 @@ internal object SpotSheetWords {
     if (numbered) Lang.pick("4. Quand me prévenir ?", "4. When should I alert you?")
     else Lang.pick("Quand me prévenir ?", "When should I alert you?")
 
-  fun snowTitle(name: String): String = Lang.pick("Neige fraîche à $name", "Fresh snow at $name")
+  fun snowTitle(name: String): String = Lang.pick("Neige fraîche ${Words.at(name)}", "Fresh snow at $name")
 
   fun qSnowAmount(numbered: Boolean = false): String =
     if (numbered) Lang.pick("3. À partir de combien en 48 h ?", "3. From how much in 48 h?")

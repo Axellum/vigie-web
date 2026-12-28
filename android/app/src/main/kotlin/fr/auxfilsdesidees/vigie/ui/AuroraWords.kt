@@ -19,7 +19,7 @@ object AuroraWords {
   fun title(place: String): String = Lang.pick("Aurores · $place", "Aurora · $place")
 
   /** « Aurores à Lorient »: the title of the sheet. */
-  fun sheetTitle(place: String): String = Lang.pick("Aurores à $place", "Aurora in $place")
+  fun sheetTitle(place: String): String = Lang.pick("Aurores ${Words.at(place)}", "Aurora in $place")
 
   /** « possibles » or « probables », as the notification says them. */
   private fun said(level: String): String =
@@ -49,7 +49,7 @@ object AuroraWords {
         "15 minutes, $hours. Up to 6 alerts per day. If the estimate cannot be made, the alert pauses and says so."
     }
     val hours = if (night) "jour et nuit, même de 22${NBSP}h à 7${NBSP}h" else "de 7${NBSP}h à 22${NBSP}h"
-    return "Je vous préviens une fois par nuit si Vigie estime des aurores ${said(level)} cette nuit à $place : chance de " +
+    return "Je vous préviens une fois par nuit si Vigie estime des aurores ${said(level)} cette nuit ${Words.at(place)} : chance de " +
       "${AuroraAlert.floor(level)}${NBSP}% ou plus à la meilleure heure, nuages compris quand ils sont prévus. Vérifié tous " +
       "les quarts d'heure, $hours. 6 alertes au plus par jour. Si l'estimation ne peut pas être faite, l'alerte se met en " +
       "pause et le dit."

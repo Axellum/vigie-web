@@ -85,10 +85,52 @@ object Words {
 
   private const val VOWELS = "aeiouyàâäéèêëîïôöùûüÿæœ"
 
-  /** « près d'Ajaccio », « près de Brest »; « near Ajaccio » in English. */
-  fun near(name: String): String =
-    if (Lang.en) "near $name"
-    else if (name.firstOrNull()?.lowercaseChar()?.let { it in VOWELS } == true) "près d'$name" else "près de $name"
+  /** What a beach or a ski area is called by, when its name starts with it: French says it with « la ». */
+  private val FEMININE = setOf("plage", "grève", "crique", "baie", "pointe", "station")
+
+  /** The article French puts before a name (none for most), and the name after it: « le » and « Havre », « la » and « plage de… ». */
+  private fun articled(name: String): Pair<String, String> {
+    val first = name.substringBefore(' ').lowercase()
+    val rest = name.substringAfter(' ', "")
+    val second = rest.substringBefore(' ').lowercase()
+    return when {
+      (first == "le" || first == "les") && rest.isNotEmpty() -> "$first " to rest
+      first in FEMININE -> "la " to name.replaceFirstChar { it.lowercase() }
+      first == "anse" -> "l'" to name.replaceFirstChar { it.lowercase() }
+      first == "domaine" -> "le " to name
+      (first == "grande" || first == "petite") && (second in FEMININE || second == "anse") -> "la " to name
+      else -> "" to name
+    }
+  }
+
+  /**
+   * A place in a sentence: « à Brest », « au Havre », « aux Sables-d'Olonne », « à la plage de la Gravière »; the name alone in
+   * English, where the sentence says « in » or « at ». The site's `atCommune`, and the names of the beaches.
+   */
+  fun at(name: String): String {
+    if (Lang.en) return name
+    val (article, rest) = articled(name)
+    return when (article) {
+      "le " -> "au $rest"
+      "les " -> "aux $rest"
+      else -> "à $article$rest"
+    }
+  }
+
+  /** The same after « de »: « de Brest », « d'Ajaccio », « du Havre », « des 2 Alpes », « de la plage de la Gravière ». */
+  fun of(name: String): String {
+    if (Lang.en) return name
+    val (article, rest) = articled(name)
+    return when {
+      article == "le " -> "du $rest"
+      article == "les " -> "des $rest"
+      article.isEmpty() && rest.firstOrNull()?.lowercaseChar()?.let { it in VOWELS } == true -> "d'$rest"
+      else -> "de $article$rest"
+    }
+  }
+
+  /** « près d'Ajaccio », « près de Brest », « près du Havre »; « near Ajaccio » in English. */
+  fun near(name: String): String = if (Lang.en) "near $name" else "près ${of(name)}"
 
   /** A population with grouping (« 58 112 hab. », « 58,112 inh. » in English). */
   fun population(n: Long): String =
