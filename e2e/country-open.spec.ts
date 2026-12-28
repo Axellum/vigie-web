@@ -7,6 +7,9 @@ const MIN = 60_000;
 
 test.use({ serviceWorkers: 'block' });
 
+// A test may end on a request it has just counted: its answer, still on its way, is waited for before the page closes.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'wait' }));
+
 async function setHidden(page: Page, hidden: boolean) {
 	await page.evaluate((h) => {
 		Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
