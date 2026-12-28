@@ -3,7 +3,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import type { TownPill } from '../townMarkers';
 import type { SeaPin } from './map';
 import type { SpotBox } from './spotLayout';
-import { besideName, isKept, SpotMarkers, type SpotPick } from './spotMarkers';
+import { besideName, isKept, pillNaming, SpotMarkers, type SpotPick } from './spotMarkers';
 import type { KeptPlace } from '../keptPlaces';
 
 // The order the pills are given their room in: the places kept, the cities, the beaches of the sea. A map and a page made of what the
@@ -169,11 +169,29 @@ describe('the pills of the beaches on a map', () => {
 		expect(draw(14).names).toContainEqual(
 			expect.objectContaining({ name: 'Plage centre', lat: 43.65, lon: -1.44, town: false })
 		);
-		const kept = own({ name: 'Capbreton, chez nous' });
+		const kept = own({ name: 'Capbreton, maison' });
 		const m = draw(9.5, { own: [kept] });
-		expect(m.names.map((n) => n.name)).toContain('Capbreton, chez nous');
+		expect(m.names.map((n) => n.name)).toContain('Capbreton, maison');
 		m.clear();
 		expect(m.names).toEqual([]);
+	});
+
+	it('writes the name of a kept place for it only when that name is whole in its own', () => {
+		const { names } = draw(9.5);
+		const at = (name: string) => pillNaming(names, { name, ...CENTRE } as KeptPlace)?.name;
+		expect(at('Capbreton')).toBe('Capbreton');
+		expect(at('Port de Capbreton')).toBeUndefined();
+		expect(at('Ailleurs')).toBeUndefined();
+		const hossegor = { name: 'Soorts-Hossegor', ...CENTRE, town: true };
+		expect(pillNaming([hossegor], { name: 'Hossegor', ...CENTRE } as KeptPlace)).toBe(hossegor);
+	});
+
+	it('leaves the weather of a town out, by its whole name, as far as its beaches are from it', () => {
+		const m = draw(9.5);
+		const north = { lat: 43.655 + 6.8 / 111.2 };
+		expect(m.hides(town(north))).toBe(true);
+		expect(m.hides(town({ ...north, name: 'Port de Capbreton' }))).toBe(false);
+		expect(m.hides(town({ lat: 43.655 + 8.5 / 111.2 }))).toBe(false);
 	});
 
 	it('puts a mark that would cover a pill or its name at the end of that name, and leaves any other where it is', () => {
@@ -185,8 +203,8 @@ describe('the pills of the beaches on a map', () => {
 			[name[2] - 4, name[3] - 2]
 		]) {
 			const [dx, dy] = besideName(boxes, x, y, 11);
-			expect(x + dx - 11).toBe(name[2] + 2);
-			expect(y + dy).toBe((name[1] + name[3]) / 2);
+			expect(Math.abs(x + dx - 11 - name[2] - 2)).toBeLessThanOrEqual(0.5);
+			expect(Math.abs(y + dy - (name[1] + name[3]) / 2)).toBeLessThanOrEqual(0.5);
 		}
 	});
 

@@ -271,13 +271,25 @@ describe('the names of the base map beside those the pills write', () => {
 		expect(hidden({ places: [pill] }, [{ name: 'Hossegor', lat: 43.66, lon: -1.4 }])).toEqual(['Hossegor']);
 	});
 
-	it('keeps the other names, and that of a place of the same name elsewhere', () => {
+	it('keeps the other names, a place of the same name far away among them', () => {
 		expect(
 			hidden({ places: [pill] }, [
 				{ name: 'Angresse', lat: 43.66, lon: -1.38 },
 				{ name: 'Hossegor', lat: 43.8, lon: -1.3 }
 			])
 		).toEqual([]);
+	});
+
+	it('takes a town by its whole name only where its beaches are far from its label', () => {
+		// Lit-et-Mixe is 6.8 km from its one beach of the list.
+		const far = { name: 'Lit-et-Mixe', lat: 43.66, lon: -1.44, town: true };
+		const labels = [
+			{ name: 'Lit-et-Mixe', lat: 43.66, lon: -1.355 },
+			{ name: 'Mixe', lat: 43.66, lon: -1.356 }
+		];
+		expect(hidden({ places: [far] }, labels)).toEqual(['Lit-et-Mixe']);
+		expect(hidden({ places: [{ ...far, town: false }] }, labels)).toEqual([]);
+		expect(hidden({ places: [far] }, [{ ...labels[0], lon: -1.33 }])).toEqual([]);
 	});
 
 	it('takes a beach by its whole name only: it is not the town its name begins or ends with', () => {

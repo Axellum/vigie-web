@@ -7,6 +7,7 @@
 // a star at its corner, and stands for the town, the beach or the ski area it was kept at, so that a place never has two labels.
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from './i18n';
+import { PLACE_KM } from './sea/spotLayout';
 import { townOf } from './sea/town';
 import { SAME_NAME_KM, withKept, type KeptPlace, type OwnPlace } from './keptPlaces';
 import { distanceKm } from './near';
@@ -171,16 +172,22 @@ function pillSize(t: TownInView | TownPill): { w: number; h: number } {
 	};
 }
 
-/** A name a pill writes: that of a town (`town`), which the base map may write longer or shorter, or of a beach, which is not its town. */
+/** A name a pill writes: that of a town (`town`), which the base map may write longer or shorter, or of a beach or a kept place. */
 export interface WrittenName {
 	name: string;
 	lat: number;
 	lon: number;
 	town: boolean;
 }
-/** Whether a name at a point is one already written: that of the same place. */
-export const isWritten = (w: WrittenName, name: string, at: { lat: number; lon: number }): boolean =>
-	distanceKm(w, at) <= SAME_NAME_KM && (w.town ? sameName(name, w.name) : fold(name) === fold(w.name));
+/**
+ * Whether a name at a point is one already written: that of the same place. The pill of a town is at the best of its beaches, which can
+ * be farther from its label than two places with a name in common are from each other: its whole name is asked for there.
+ */
+export function isWritten(w: WrittenName, name: string, at: { lat: number; lon: number }): boolean {
+	const km = distanceKm(w, at);
+	if (w.town && km <= SAME_NAME_KM) return sameName(name, w.name);
+	return km <= (w.town ? PLACE_KM : SAME_NAME_KM) && fold(name) === fold(w.name);
+}
 /** What the map writes beside the towns: the pills of the beaches of the sea, the pins of the kept places. */
 export interface OtherNames {
 	boxes: Box[];

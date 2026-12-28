@@ -7,8 +7,8 @@ import type { Lang } from '../i18n';
 import { sameKeptSpot } from '../followed';
 import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
-import { sameName } from '../places';
-import { STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
+import { fold, sameName } from '../places';
+import { isWritten, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
 import type { SeaPin } from './map';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
 import { spotPillHtml, spotPillLabel, spotPillParts, spotPillSize } from './spotPill';
@@ -69,7 +69,14 @@ export function besideName(
 	r: number
 ): [number, number] {
 	const covers = [pill, name].some((b) => x + r > b[0] && x - r < b[2] && y + r > b[1] && y - r < b[3]);
-	return covers ? [name[2] + r + 2 - x, (name[1] + name[3]) / 2 - y] : [0, 0];
+	return covers ? [Math.round(name[2] + r + 2 - x), Math.round((name[1] + name[3]) / 2 - y)] : [0, 0];
+}
+
+/** The pill that writes the name of a kept place, whole: that of a town whose name is or has this one, not one this name has in it. */
+export function pillNaming<T extends WrittenName>(names: readonly T[], place: KeptPlace): T | null {
+	const name = pillName(place.name);
+	const whole = (w: T) => fold(w.name).length >= fold(name).length;
+	return names.find((w) => w.town && whole(w) && isWritten(w, name, place)) ?? null;
 }
 
 export class SpotMarkers {
@@ -108,7 +115,9 @@ export class SpotMarkers {
 		return (
 			!t.kind &&
 			!t.city &&
-			this.#shown.some((s) => s.place && sameName(s.name, t.name) && distanceKm(s, t) <= SAME_NAME_KM)
+			this.#shown.some(
+				(s) => s.place && isWritten({ name: s.name, lat: s.lat, lon: s.lon, town: true }, t.name, t)
+			)
 		);
 	}
 

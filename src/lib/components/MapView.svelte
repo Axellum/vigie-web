@@ -64,12 +64,12 @@
 	import { buildingsOverPhoto, photoPieces, waterOverPhoto, type PhotoOnMap } from '#lib/aerialPhoto.js';
 	import { detailsPieces, type DetailsOnMap } from '#lib/mapDetails.js';
 	import type { SeaPin } from '#lib/sea/map.js';
-	import { besideName, SpotMarkers } from '#lib/sea/spotMarkers.js';
+	import { besideName, pillNaming, SpotMarkers } from '#lib/sea/spotMarkers.js';
 	import { registerPoiIcons } from '#lib/poiIcons.js';
 	import { levelLabel, sargassumColour, type SargassumPin } from '#lib/sargassum.js';
 	import { townOf, type Town } from '#lib/sea/town.js';
 	import { pillName, type KeptPlace } from '#lib/keptPlaces.js';
-	import { isWritten, TownMarkers, type TownInView, type TownPill } from '#lib/townMarkers.js';
+	import { TownMarkers, type TownInView, type TownPill, type WrittenName } from '#lib/townMarkers.js';
 	import type { TownPlace } from '#lib/townPlaces.js';
 	import { whenBaseLoaded } from '#lib/baseLoaded.js';
 	import type { Camera } from '#lib/freshVersion.js';
@@ -2102,12 +2102,20 @@
 		return (kept ?? []).filter((p) => !drawn.has(`${p.lat},${p.lon}`));
 	}
 	function syncKept(anew = false) {
+		const moved = new Map<WrittenName, number>();
 		const pins = keptAlone().map((place) => {
-			// The pill of the beaches of the place writes its name: the mark alone then, at the end of that name where it would cover it.
-			const pill = spotMarkers?.names.find((w) => w.town && isWritten(w, pillName(place.name), place));
+			// The pill of the beaches of the place writes its name: the mark alone then, at the end of that name where it would cover it,
+			// and one after the other when there are several.
+			const pill = pillNaming(spotMarkers?.names ?? [], place);
 			if (!pill || !map) return { place, aside: null };
 			const { x, y } = map.project([place.lon, place.lat]);
-			return { place, aside: besideName(pill.boxes, x, y, KEPT_MARK_R) };
+			const aside = besideName(pill.boxes, x, y, KEPT_MARK_R);
+			if (aside[0] || aside[1]) {
+				const before = moved.get(pill) ?? 0;
+				moved.set(pill, before + 1);
+				aside[0] += before * (2 * KEPT_MARK_R + 2);
+			}
+			return { place, aside };
 		});
 		const now = JSON.stringify(pins);
 		if (!anew && now === pinned) return;
@@ -2161,7 +2169,7 @@
 			names: pills && towns ? towns.filter((t) => t.raw && !pills.includes(t)).map((t) => t.raw) : [],
 			places: [
 				...(spotMarkers?.names ?? []),
-				...keptAlone().map((p) => ({ name: pillName(p.name), lat: p.lat, lon: p.lon, town: true }))
+				...keptAlone().map((p) => ({ name: pillName(p.name), lat: p.lat, lon: p.lon, town: false }))
 			]
 		});
 		syncKept();
@@ -2428,6 +2436,8 @@
 					ready = true;
 					townMarkers?.styleChanged();
 					syncTowns();
+					// A new style (the other theme) has none of its tiles yet, and the names to take out are read from them.
+					reportTownsWhenBaseLoaded();
 				});
 				// Where a point can be held, a click waits for a double click to be ruled out (the second click of a pair never
 				// counts): a double click holds the point without first opening what is under it.
@@ -3207,8 +3217,9 @@
 		white-space: nowrap;
 		max-width: 11rem;
 	}
-	/* 22 px wide: KEPT_MARK_R on each side of its place. */
+	/* 22 px wide: KEPT_MARK_R on each side of its place. Over the pin of another place kept near, which would hide it whole. */
 	:global(.vigie-kept.mark) {
+		z-index: 3;
 		box-sizing: border-box;
 		justify-content: center;
 		width: 22px;
