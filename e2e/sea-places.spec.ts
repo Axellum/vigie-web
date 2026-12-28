@@ -358,6 +358,30 @@ test('a bathing site whose waves alone are unknown has the tide, and says why it
 	expect(errors).toEqual([]);
 });
 
+test('the page of a beach says once to look at the sea, the flags and the lifeguards before going, and only a beach', async ({
+	page
+}) => {
+	// Found by its first words: the longer reminder it used to close would count too.
+	const advice = page.getByText('Regardez la mer', { exact: false });
+	const words = 'Regardez la mer, les drapeaux et les sauveteurs avant d’y aller.';
+	await page.goto(BATHING);
+	await expect(page.locator('section.answer').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// A beach out of reach of the waves has no answer from the surf spots: the advice is beside the reason.
+	await page.goto('/sea/places/bathing-blanche-lac-marin-b60e');
+	await expect(page.locator('.calm').getByText(words, { exact: true })).toBeVisible();
+	await expect(advice).toHaveText([words]);
+	// Neither flags nor lifeguards in a port.
+	await page.goto(PORT);
+	await expect(page.locator('section.answer')).toBeVisible();
+	await expect(advice).toHaveCount(0);
+
+	await page.goto(`${BATHING}?lang=en`);
+	await expect(
+		page.getByText('Look at the sea, the flags and the lifeguards before going.', { exact: true })
+	).toHaveCount(1);
+});
+
 test('a bathing site of a marine lake has neither the tide nor the surf of the ocean beside it, and says why', async ({
 	page
 }) => {

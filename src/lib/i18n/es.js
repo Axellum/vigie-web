@@ -1105,6 +1105,8 @@ export default {
 	'Localities and resorts · IGN': 'Parajes y estaciones · IGN',
 	'Locate me': 'Localizarme',
 	'Locating…': 'Localizando…',
+	'Look at the sea, the flags and the lifeguards before going.':
+		'Observe el mar, las banderas y a los socorristas antes de ir.',
 	'Looking for the places nearby…': 'Buscando los lugares cercanos…',
 	'Lost all your passkeys? Enter one of your recovery codes: it lets you add a passkey on this device. Each code works once.':
 		'¿Ha perdido todas sus llaves de acceso? Introduzca uno de sus códigos de recuperación: le permite añadir una en este dispositivo. Cada código sirve una sola vez.',
