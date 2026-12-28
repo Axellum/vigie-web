@@ -16,6 +16,7 @@ import { type Lang, inLang } from '../i18n';
 import { LOCALE } from '../langRules';
 import { RAIN_HEAVY_FROM_MM_H, RAIN_MODERATE_FROM_MM_H } from '../rainBounds';
 import { compass, hourLabel, SURF_TIME_ZONE, type SurfForecast, type SurfHour, type SurfSpot } from '../surf';
+import { coefficientOf } from '../tidePorts';
 import { showsFrenchCoefficient, type TideCurve } from '../tides';
 import type { PointWeather } from '../types';
 import { skyLabel } from '../weather';
@@ -380,12 +381,11 @@ export function tideView(
 	const slope = here == null ? null : next != null ? next - here : last != null ? here - last : null;
 	const trend = slope == null || slope === 0 ? null : slope > 0 ? 'rising' : 'falling';
 	const upcoming = curve.extremes.filter((e) => e.t > now);
-	const coefficient = showsFrenchCoefficient(spot.lat, spot.lon)
-		? (curve.coefficients.reduce<{ t: number; value: number } | null>(
-				(best, c) => (best == null || Math.abs(c.t - now) < Math.abs(best.t - now) ? c : best),
-				null
-			)?.value ?? null)
-		: null;
+	// That of the water announced first, not of the high water nearest to now: null when the list does not have it.
+	const coefficient =
+		upcoming[0] && showsFrenchCoefficient(spot.lat, spot.lon)
+			? coefficientOf(curve.coefficients, upcoming[0])
+			: null;
 	return {
 		trend,
 		next: upcoming.slice(0, 2).map((e) => ({ kind: e.kind, time: label(lang, e.t) })),

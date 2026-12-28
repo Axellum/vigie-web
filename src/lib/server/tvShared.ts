@@ -19,7 +19,8 @@ import {
 	getTides,
 	getTvAurora,
 	getTvPoint,
-	getWarnings
+	getWarnings,
+	withTideCoefficients
 } from './vigie';
 
 export interface Readers {
@@ -37,7 +38,12 @@ export interface ContextReaders {
 	borders: () => Promise<Borders>;
 }
 
-const live: Readers = { point: getTvPoint, tide: getTides, aurora: getTvAurora, shores: getSeaShores };
+const live: Readers = {
+	point: getTvPoint,
+	tide: (lat, lon) => withTideCoefficients(getTides(lat, lon), { lat, lon }),
+	aurora: getTvAurora,
+	shores: getSeaShores
+};
 
 let cachedBorders: Borders | null = null;
 async function loadBorders(): Promise<Borders> {

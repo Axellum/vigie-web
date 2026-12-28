@@ -1,0 +1,1 @@
+- The screen of a spot, that of a shared page and the widget of a spot have the coefficient of the high or low water they announce, no longer of the high water nearest to now; none when it is not known.
