@@ -74,6 +74,7 @@ test('a place kept there, without the weather of the towns, is a mark beside the
 		const at = { radiusKm: 50, profile: null };
 		const kept = [
 			{ ...at, name, lat: 43.788, lon: -1.402 },
+			{ ...at, name: 'Vieux-Boucau', lat: 43.786, lon: -1.401 },
 			{ ...at, name: `Port de ${name}`, lat: 43.78, lon: -1.39 }
 		];
 		localStorage.setItem('vigie-places', JSON.stringify(kept));
@@ -90,10 +91,19 @@ test('a place kept there, without the weather of the towns, is a mark beside the
 	// A name the pill does not write whole is still written.
 	await expect(page.getByTestId('kept-pin').filter({ hasText: `Port de ${PLACE}` })).toHaveCount(1);
 	await expect.poll(() => names(page), { timeout: 15_000 }).toEqual({ drawn: true, twice: [] });
-	const [m, n] = [(await mark.boundingBox())!, (await pill.locator('.nm').boundingBox())!];
-	expect(m.x >= n.x + n.width || m.x + m.width <= n.x || m.y >= n.y + n.height || m.y + m.height <= n.y).toBe(
-		true
-	);
+	// The two marks at the end of the name, none over it nor over the other.
+	const other = page.getByRole('button', { name: /^Lieu gardé\s: Vieux-Boucau$/ });
+	await expect(other).toHaveText('');
+	const boxes = await Promise.all([mark, other, pill.locator('.nm')].map((l) => l.boundingBox()));
+	const [a, b, n] = boxes.map((x) => x!);
+	for (const [x, y] of [
+		[a, n],
+		[b, n],
+		[a, b]
+	])
+		expect(
+			x.x >= y.x + y.width || x.x + x.width <= y.x || x.y >= y.y + y.height || x.y + x.height <= y.y
+		).toBe(true);
 	// It opens the place, as the pin with its name does.
 	if (info.project.name === 'mobile') await mark.tap();
 	else await mark.click();

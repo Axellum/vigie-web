@@ -5,9 +5,9 @@
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Lang } from '../i18n';
 import { sameKeptSpot } from '../followed';
-import { pillName, SAME_NAME_KM, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
+import { pillName, SAME_SPOT_KM, SAME_TOWN_KM, type KeptPlace } from '../keptPlaces';
 import { distanceKm } from '../near';
-import { fold, sameName } from '../places';
+import { fold } from '../places';
 import { isWritten, STAR_MARK, type TownPill, type WrittenName } from '../townMarkers';
 import type { SeaPin } from './map';
 import { HEAD, layoutCoast, spotsOnScreen, type SpotBox, type SpotItem } from './spotLayout';
@@ -33,12 +33,19 @@ export const pickOf = (item: SpotItem, kept?: Pick<TownPill, 'id' | 'name'> | nu
 			}
 		: { kind: 'spot', id: item.pin.id };
 
+/** Whether the pill of a place writes this name of that place (`isWritten`): one rule for the towns, the kept places and the base map. */
+const writes = (
+	item: Pick<SpotItem, 'name' | 'lat' | 'lon' | 'place'>,
+	name: string,
+	at: { lat: number; lon: number }
+): boolean =>
+	item.place && isWritten({ name: item.name, lat: item.lat, lon: item.lon, town: true }, name, at);
+
 /** The kept place a pill of the sea stands for: kept at the place of its name, or at the beach itself. */
 export const keptAt = (item: SpotItem, own: readonly TownPill[]): TownPill | null =>
 	own.find((k) =>
 		item.place
-			? (sameName(k.name, item.name) || (k.own?.of != null && !k.kind && sameName(k.own.of, item.name))) &&
-				distanceKm(k, item) <= SAME_NAME_KM
+			? writes(item, k.name, k) || (k.own?.of != null && !k.kind && writes(item, k.own.of, k))
 			: distanceKm(k, item) <= SAME_SPOT_KM || (k.own != null && distanceKm(k.own, item) <= SAME_SPOT_KM)
 	) ?? null;
 
@@ -52,12 +59,11 @@ export const isKept = (
 	places: readonly KeptPlace[]
 ): boolean =>
 	places.some((k) => {
-		const km = distanceKm(k, item);
-		if (!item.place) return k.rounded ? sameKeptSpot(k, item) : km <= SAME_SPOT_KM;
+		if (!item.place) return k.rounded ? sameKeptSpot(k, item) : distanceKm(k, item) <= SAME_SPOT_KM;
 		const name = pillName(k.name);
 		return (
 			(name === k.name && item.pins.some((p) => distanceKm(k, p) <= SAME_TOWN_KM)) ||
-			(km <= SAME_NAME_KM && [name, name.split(/,\s/)[0]].some((n) => sameName(n, item.name)))
+			[name, name.split(/,\s/)[0]].some((n) => writes(item, n, k))
 		);
 	});
 
@@ -112,13 +118,7 @@ export class SpotMarkers {
 		if (t.own) return this.#kept.has(t.id);
 		if (t.kind === 'beach') return this.#pins.some((p) => distanceKm(p, t) <= BESIDE_KM);
 		// A city keeps its weather beside the pill of its beaches, which leaves it its room.
-		return (
-			!t.kind &&
-			!t.city &&
-			this.#shown.some(
-				(s) => s.place && isWritten({ name: s.name, lat: s.lat, lon: s.lon, town: true }, t.name, t)
-			)
-		);
+		return !t.kind && !t.city && this.#shown.some((s) => writes(s, t.name, t));
 	}
 
 	/**
