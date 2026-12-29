@@ -168,27 +168,32 @@
 			Dans l'appli Android, une notification passe par Google (Firebase Cloud Messaging), comme pour toute
 			appli Android, et elle n'est <b>pas</b> chiffrée pour votre appareil&nbsp;: Google voit son titre (le niveau
 			et le titre de l'alerte) et son texte (les noms de vos zones et de vos trajets). Choisissez des noms de zone
-			qui ne disent rien de vous si cela vous gêne. En activer une enregistre chez Google un identifiant d'installation
-			et une adresse de notification, quel que soit votre choix pour les rapports de plantage. Vous pouvez arrêter
-			les notifications de l'appli depuis votre compte ou dans les réglages d'Android.
+			qui ne disent rien de vous si cela vous gêne. Activer une notification, enregistrer un trajet sans compte
+			ou vous connecter à votre compte dans l'appli (si Android la laisse envoyer des notifications) enregistre
+			chez Google un identifiant d'installation et une adresse de notification, quel que soit votre choix pour les
+			rapports de plantage. Google garde cet identifiant jusqu'à ce que nous demandions son effacement, et peut
+			traiter ces données hors de l'Union européenne. Vous pouvez arrêter les notifications de l'appli depuis votre
+			compte ou dans les réglages d'Android.
 		</p>
 		<p>
-			Si l'appli Android plante et si vous avez accepté les rapports de plantage, un rapport part vers Google
-			(Firebase Crashlytics)&nbsp;: l'endroit du code où elle s'est arrêtée, le modèle du téléphone, sa
-			version d'Android, sa mémoire, son espace de stockage, sa batterie, sa langue et son pays, le type de
-			réseau et le code de l'opérateur, la version de l'appli et des identifiants tirés au hasard. Il ne
-			contient ni vos lieux, ni votre position, ni votre compte. Il sert seulement à corriger l'appli&nbsp;;
-			Google le garde 90 jours, puis commence à l'effacer. Avec votre accord, l'appli lit aussi de temps en
-			temps les réglages de cet outil chez Google et y enregistre un identifiant tiré au hasard, que Google
-			garde jusqu'à ce que son effacement soit demandé.
+			Si l'appli Android plante ou se bloque et si vous avez accepté les rapports de plantage, un rapport part
+			vers Google (Firebase Crashlytics). Il contient notamment l'heure, l'erreur (son message et l'endroit du
+			code où l'appli s'est arrêtée), la marque et le modèle du téléphone, s'il est débridé, sa version
+			d'Android, sa mémoire, son espace de stockage, sa batterie, sa langue et son pays, son décalage horaire,
+			le type de réseau et le code de l'opérateur, la version de l'appli et des identifiants tirés au hasard.
+			Vigie n'y met ni vos lieux, ni votre position, ni votre compte. Il sert seulement à corriger
+			l'appli&nbsp;; Google le garde 90 jours, puis commence à l'effacer. Avec votre accord, l'appli lit aussi
+			de temps en temps les réglages de cet outil chez Google, en donnant le modèle du téléphone, sa version
+			d'Android et celle de l'appli, et y enregistre l'identifiant d'installation cité plus haut. Google peut
+			traiter ces données hors de l'Union européenne.
 		</p>
 		<p>
 			L'appli vous demande cet accord avant tout envoi (base légale&nbsp;: votre consentement). Si vous
 			refusez, ou sans réponse, rien ne part et l'appli marche pareil. Vous pouvez changer d'avis à tout
 			moment dans ses réglages, à « Confidentialité »&nbsp;: un refus vaut tout de suite, seul un envoi déjà
-			en route peut encore arriver. Les versions de l'appli antérieures à la 51 envoient ces rapports sans le
-			demander, et signalent aussi à Google chaque ouverture de l'appli&nbsp;: mettez l'appli à jour pour
-			choisir.
+			en route peut encore arriver. Il n'efface pas ce que Google a déjà reçu. Les versions de l'appli
+			publiées depuis le 6 décembre 2026 et antérieures à la 51 envoient ces rapports sans le demander, et
+			signalent aussi à Google chaque ouverture de l'appli&nbsp;: mettez l'appli à jour pour choisir.
 		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
@@ -359,19 +364,22 @@
 			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes de chaque jour sous 7
 			jours (une copie faite à part peut durer plus&nbsp;: voir « Combien de temps »). Restent, hors du
 			site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; chez Google, si l'appli en a
-			envoyé, les rapports de plantage, 90 jours avant que leur effacement commence, l'identifiant tiré au
-			hasard et, pour une version antérieure à la 51, les ouvertures de l'appli, qui ne disent pas de quel
-			compte ils viennent&nbsp;; et ce que l'appli garde dans votre téléphone et dans sa sauvegarde Android,
-			que vous effacez vous-même. Les cloches, les alertes et les trajets que l'appli a enregistrés sans
-			compte restent&nbsp;: éteignez-les ou supprimez-les dans l'appli. Si vous la désinstallez sans le faire,
-			ils s'effacent 60 jours au plus après son dernier passage. Si vous ne pouvez plus vous connecter,
-			écrivez à <a href="mailto:{CONTACT}">{CONTACT}</a>.
+			envoyé, les rapports de plantage, 90 jours avant que leur effacement commence, et, pour une version
+			antérieure à la 51, les ouvertures de l'appli&nbsp;; chez Google encore, si vous avez accepté ces
+			rapports ou si l'appli s'est enregistrée pour les notifications, l'identifiant d'installation et
+			l'adresse de notification&nbsp;; rien de cela ne dit de quel compte il vient&nbsp;; et ce que l'appli
+			garde dans votre téléphone et dans sa sauvegarde Android, que vous effacez vous-même. Les cloches, les
+			alertes et les trajets que l'appli a enregistrés sans compte restent&nbsp;: éteignez-les ou
+			supprimez-les dans l'appli. Si vous la désinstallez sans le faire, ils s'effacent 60 jours au plus après
+			son dernier passage. Si vous ne pouvez plus vous connecter, écrivez à <a href="mailto:{CONTACT}"
+				>{CONTACT}</a
+			>.
 		</p>
 		<h2>Où</h2>
 		<p>
 			Sur le serveur du site, loué à Oracle dans sa région cloud de Marseille, en France, dans l'Union
-			européenne. Une copie chiffrée de la base va aussi chaque jour sur Google Drive. Les notifications et
-			les codes par e-mail passent par les services cités plus haut.
+			européenne. Une copie chiffrée de la base va aussi chaque jour sur Google Drive. Les notifications, les
+			rapports de plantage et les codes par e-mail passent par les services cités plus haut.
 		</p>
 	{:else}
 		<p>
@@ -517,24 +525,30 @@
 			In the Android app, a notification goes through Google (Firebase Cloud Messaging), as for any Android
 			app, and it is <b>not</b> encrypted for your device: Google sees its title (the level and title of the alert)
 			and its text (the names of your zones and routes). Choose zone names that say nothing about you if that bothers
-			you. Turning one on registers an installation identifier and a notification address at Google, whatever you
-			chose for the crash reports. You can stop the app's notifications from your account or in Android's settings.
+			you. Turning one on, saving a route without an account or signing in to your account in the app (if Android
+			lets it send notifications) registers an installation identifier and a notification address at Google, whatever
+			you chose for the crash reports. Google keeps this identifier until we ask for its erasing, and may process
+			this data outside the European Union. You can stop the app's notifications from your account or in Android's
+			settings.
 		</p>
 		<p>
-			If the Android app crashes and you accepted crash reports, a report goes to Google (Firebase
-			Crashlytics): the place in the code where it stopped, the phone's model, its Android version, its
-			memory, its storage, its battery, its language and country, the kind of network and the operator's code,
-			the app's version and identifiers drawn at random. It holds none of your places, your position or your
-			account. It only serves to fix the app; Google keeps it 90 days, then starts erasing it. With your
-			agreement, the app also reads this tool's settings at Google now and then and registers there an
-			identifier drawn at random, which Google keeps until its erasing is asked for.
+			If the Android app crashes or freezes and you accepted crash reports, a report goes to Google (Firebase
+			Crashlytics). It holds, among others, the time, the error (its message and the place in the code where
+			the app stopped), the phone's make and model, whether it is rooted, its Android version, its memory, its
+			storage, its battery, its language and country, its time offset, the kind of network and the operator's
+			code, the app's version and identifiers drawn at random. Vigie puts none of your places, your position
+			or your account in it. It only serves to fix the app; Google keeps it 90 days, then starts erasing it.
+			With your agreement, the app also reads this tool's settings at Google now and then, giving the phone's
+			model, its Android version and the app's, and registers there the installation identifier named above.
+			Google may process this data outside the European Union.
 		</p>
 		<p>
 			The app asks for this agreement before anything is sent (legal basis: your consent). If you refuse, or
 			do not answer, nothing leaves and the app works the same. You can change your mind at any time in its
 			settings, under "Privacy": a no takes effect at once, only a sending already on its way can still
-			arrive. Versions of the app older than 51 send these reports without asking, and also tell Google each
-			time the app is opened: update the app to choose.
+			arrive. It does not erase what Google already received. Versions of the app published since 6 December
+			2026 and older than 51 send these reports without asking, and also tell Google each time the app is
+			opened: update the app to choose.
 		</p>
 		<h2 id="app">The Android app without an account</h2>
 		<p>
@@ -681,19 +695,20 @@
 			Everything attached to the account is erased at once, and from the daily backups within 7 days (a copy
 			made apart may last longer: see "For how long"). What remains is outside the site: the record of the
 			codes sent, at Brevo, for a month; at Google, if the app sent any, the crash reports, for 90 days before
-			their erasing starts, the identifier drawn at random and, for a version older than 51, the openings of
-			the app, which do not say which account they come from; and what the app keeps on your phone and in its
-			Android backup, which you erase yourself. The bells, alerts and routes the app saved without an account
-			stay: turn them off or delete them in the app. If you uninstall it without doing so, they are erased 60
-			days at most after its last sign. If you can no longer sign in, write to <a href="mailto:{CONTACT}"
-				>{CONTACT}</a
+			their erasing starts, and, for a version older than 51, the openings of the app; at Google again, if you
+			accepted these reports or if the app registered for the notifications, the installation identifier and
+			the notification address; none of this says which account it comes from; and what the app keeps on your
+			phone and in its Android backup, which you erase yourself. The bells, alerts and routes the app saved
+			without an account stay: turn them off or delete them in the app. If you uninstall it without doing so,
+			they are erased 60 days at most after its last sign. If you can no longer sign in, write to <a
+				href="mailto:{CONTACT}">{CONTACT}</a
 			>.
 		</p>
 		<h2>Where</h2>
 		<p>
 			On the site's server, rented from Oracle in its cloud region of Marseille, France, in the European
-			Union. An encrypted copy of the database also goes to Google Drive every day. The notifications and the
-			codes by e-mail go through the services named above.
+			Union. An encrypted copy of the database also goes to Google Drive every day. The notifications, the
+			crash reports and the codes by e-mail go through the services named above.
 		</p>
 	{/if}
 </div>
