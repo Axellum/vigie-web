@@ -95,6 +95,7 @@
 							activity={sea.active}
 							unit={sea.choice.unit}
 							from={sea.overview.generated}
+							at={sea.moment}
 						/>
 					</li>{/each}
 			</ul>

@@ -30,6 +30,7 @@
 		slotWords,
 		surfText,
 		swellText,
+		tideWay,
 		type SurfForecast,
 		type Swell,
 		type SurfHour,
@@ -190,11 +191,11 @@
 		const relative = w.relative ? surfText(lang, `relative.${w.relative}`) : null;
 		return [parts.join(', '), dir, relative].filter(Boolean).join(' · ');
 	};
-	const tideSaid = (tide: SurfHour['tide']): string | null =>
+	const tideSaid = (tide: SurfHour['tide'], way: 'rising' | 'falling' | null): string | null =>
 		tide
 			? [
 					`${tide.height >= 0 ? '+' : ''}${number(lang, tide.height, 2)} m`,
-					surfText(lang, `trend.${tide.trend}`),
+					way ? surfText(lang, `trend.${way}`) : null,
 					tide.stage ? surfText(lang, `stage.${tide.stage}`) : null
 				]
 					.filter(Boolean)
@@ -285,7 +286,15 @@
 					.join(' · ')
 			: ''
 	);
-	const tideTrend = $derived(tide.value?.now?.trend ?? hour?.tide?.trend ?? null);
+	// The way to the next high or low water of the curve; without one, that of the hour, turned when its own turn is past.
+	const nextTurn = $derived(tide.value?.extremes.find((e) => e.t > tide.now) ?? null);
+	const tideTrend = $derived(
+		nextTurn
+			? nextTurn.kind === 'high'
+				? 'rising'
+				: 'falling'
+			: (tide.value?.now?.trend ?? tideWay(hour?.tide ?? null, tide.now))
+	);
 	const tideNext = $derived.by((): string | null => {
 		const now = tide.value?.now ?? null;
 		const next = [now?.nextLow, now?.nextHigh].filter((e) => e != null).sort((a, b) => a.t - b.t);
@@ -529,8 +538,8 @@
 							<dd>{Math.round(hour.angle)}°</dd>{/if}
 						{#if windSaid(hour.wind)}<dt>{surfText(lang, 'wind')}</dt>
 							<dd>{windSaid(hour.wind)}</dd>{/if}
-						{#if tideSaid(hour.tide)}<dt>{surfText(lang, 'tide')}</dt>
-							<dd>{tideSaid(hour.tide)}</dd>{/if}
+						{#if tideSaid(hour.tide, tideTrend)}<dt>{surfText(lang, 'tide')}</dt>
+							<dd>{tideSaid(hour.tide, tideTrend)}</dd>{/if}
 					</dl>
 					{#if hour.sheltered}<p class="muted small">{surfText(lang, 'sheltered')}</p>{/if}
 				{/if}

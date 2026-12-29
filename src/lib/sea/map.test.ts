@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { surfOverviewFromApi, type SurfSpotNow } from '../surf';
 import { pinText, seaPins, verdictClass } from './map';
+import SeaSpotCard from './SeaSpotCard.svelte';
+import { seaText } from './text';
 import { rankSpots, seaOverviewFromApi } from './overview';
 
 const fixture = (name: string) =>
@@ -10,6 +13,7 @@ const fixture = (name: string) =>
 
 const overview = seaOverviewFromApi(fixture('activities-overview.json'))!;
 const surf = surfOverviewFromApi(fixture('surf-overview.json'))!;
+const NOW = surf.generated;
 const hour = (now: Partial<NonNullable<SurfSpotNow['now']>>): SurfSpotNow['now'] => ({
 	t: 0,
 	daylight: true,
@@ -52,7 +56,7 @@ describe('the figures of a pin', () => {
 describe('the pins of the sea map', () => {
 	it('has one pin per spot that can be judged, in the order of the list, with the verdict and the figures of the API', () => {
 		const rows = rankSpots(overview.spots, 'surf', null);
-		const pins = seaPins('fr', rows, surf.spots, 'surf', 'kmh');
+		const pins = seaPins('fr', rows, surf.spots, 'surf', 'kmh', NOW);
 		expect(pins.map((p) => p.id)).toEqual(rows.map((r) => r.spot.id));
 		for (const [i, pin] of pins.entries()) {
 			expect(pin.verdict).toBe(rows[i].activity.verdict);
@@ -77,7 +81,7 @@ describe('the pins of the sea map', () => {
 
 	it('draws the wind direction on the pins of the kite, and keeps the verdict when the surf overview is missing', () => {
 		const rows = rankSpots(overview.spots, 'kite', null);
-		const pins = seaPins('en', rows, surf.spots, 'kite', 'kn');
+		const pins = seaPins('en', rows, surf.spots, 'kite', 'kn', NOW);
 		const withWind = pins.filter((p) => p.windFrom != null);
 		expect(withWind.length).toBeGreaterThan(0);
 		expect(withWind[0].label).toContain('wind from ');
@@ -85,14 +89,14 @@ describe('the pins of the sea map', () => {
 		// The swell's arrow is the surf's alone.
 		expect(pins.every((p) => p.swellFrom == null)).toBe(true);
 
-		const bare = seaPins('fr', rows, null, 'kite', 'kmh');
+		const bare = seaPins('fr', rows, null, 'kite', 'kmh', NOW);
 		expect(bare.map((p) => p.verdict)).toEqual(rows.map((r) => r.activity.verdict));
 		expect(bare.every((p) => p.text == null && p.tide == null && p.windFrom == null)).toBe(true);
 	});
 
 	it('adds the wind of the hour to the pins of the surf when it is asked for, and only the API’s', () => {
 		const rows = rankSpots(overview.spots, 'surf', null);
-		const pins = seaPins('fr', rows, surf.spots, 'surf', 'kmh', true);
+		const pins = seaPins('fr', rows, surf.spots, 'surf', 'kmh', NOW, true);
 		for (const pin of pins) {
 			const now = surf.spots.find((s) => s.id === pin.id)?.now ?? null;
 			// The figures stay the swell's; the wind follows them, in the unit chosen, with where it comes from.
@@ -103,18 +107,18 @@ describe('the pins of the sea map', () => {
 		}
 		expect(pins.some((p) => p.wind != null)).toBe(true);
 		// Without the choice, the same pins as before; on the kite the wind is already the figure: not said twice.
-		expect(seaPins('fr', rows, surf.spots, 'surf', 'kmh').every((p) => p.wind == null)).toBe(true);
-		const kite = seaPins('fr', rankSpots(overview.spots, 'kite', null), surf.spots, 'kite', 'kmh', true);
+		expect(seaPins('fr', rows, surf.spots, 'surf', 'kmh', NOW).every((p) => p.wind == null)).toBe(true);
+		const kite = seaPins('fr', rankSpots(overview.spots, 'kite', null), surf.spots, 'kite', 'kmh', NOW, true);
 		expect(kite.every((p) => p.wind == null)).toBe(true);
 		expect(
-			seaPins('fr', rows, null, 'surf', 'kmh', true).every((p) => p.wind == null && p.windFrom == null)
+			seaPins('fr', rows, null, 'surf', 'kmh', NOW, true).every((p) => p.wind == null && p.windFrom == null)
 		).toBe(true);
 	});
 
 	it('keeps the verdict and drops the figures of the current hour while the map shows another moment', () => {
 		const rows = rankSpots(overview.spots, 'surf', null);
-		const now = seaPins('fr', rows, surf.spots, 'surf', 'kmh', true);
-		const other = seaPins('fr', rows, surf.spots, 'surf', 'kmh', true, false);
+		const now = seaPins('fr', rows, surf.spots, 'surf', 'kmh', NOW, true);
+		const other = seaPins('fr', rows, surf.spots, 'surf', 'kmh', NOW, true, false);
 		expect(now.some((p) => p.text != null)).toBe(true);
 		expect(other.map((p) => p.verdict)).toEqual(now.map((p) => p.verdict));
 		for (const pin of other) {
@@ -136,5 +140,48 @@ describe('the pins of the sea map', () => {
 			verdictClass('poor'),
 			verdictClass(null)
 		]).toEqual(['v-good', 'v-possible', 'v-poor', 'v-none']);
+	});
+});
+
+describe('the way of the tide on a pin', () => {
+	const START = 1798527600; // 2026-12-29, 8:00 in Paris
+	const HIGH = START + 19 * 60; // high water at 8:19
+	const at = (now: number, turns: number | null = HIGH) => {
+		const rows = rankSpots(overview.spots, 'surf', null).slice(0, 1);
+		// As the API writes it.
+		const raw = fixture('surf-overview.json');
+		const tide = { height_m: 1.6, trend: 'rising', stage: 'high', turns_utc: turns };
+		const spots = raw.spots.map((s: { id: string }) =>
+			s.id === rows[0].spot.id ? { ...s, now: { time_utc: START, tide } } : s
+		);
+		return seaPins('fr', rows, surfOverviewFromApi({ ...raw, spots })!.spots, 'surf', 'kmh', now)[0];
+	};
+
+	it('turns at the high water of the hour, not at the next hour', () => {
+		expect(at(HIGH - 60).tide).toBe('rising');
+		expect(at(HIGH).tide).toBe('falling');
+		expect(at(START + 62 * 60).tide).toBe('falling');
+		expect(at(START + 62 * 60).label).toContain(seaText('fr', 'pin.tide.falling'));
+	});
+
+	it('keeps the way of the hour with an API that does not say the turn, and says nothing hours after it', () => {
+		expect(at(START + 62 * 60, null).tide).toBe('rising');
+		expect(at(HIGH + 4 * 3600).tide).toBeNull();
+	});
+});
+
+describe('the tide on the card of a spot', () => {
+	it('is that of now, not of the start of the hour', () => {
+		const [row] = rankSpots(overview.spots, 'surf', null);
+		const tide = { height: 1.6, trend: 'rising' as const, stage: null, turns: 10_000 };
+		const words = (at: number) =>
+			render(SeaSpotCard, {
+				props: { lang: 'fr', row, now: hour({ tide }), activity: 'surf', unit: 'kmh', from: NOW, at }
+			}).body;
+		const [up, down] = [seaText('fr', 'pin.tide.rising'), seaText('fr', 'pin.tide.falling')];
+		expect(words(9_999)).toContain(up);
+		expect(words(9_999)).not.toContain(down);
+		expect(words(10_000)).toContain(down);
+		expect(words(10_000)).not.toContain(up);
 	});
 });

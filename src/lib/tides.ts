@@ -19,9 +19,24 @@ export interface TideExtreme {
 /** How far from now the API's reading of "now" may be and still be told as the tide now (seconds). */
 export const NOW_TOLERANCE_S = 1800;
 
-/** The reading of "now" of a curve when it is of now (within `NOW_TOLERANCE_S`), null when it has none or has grown old. */
+/**
+ * The reading of "now" of a curve when it is of now (within `NOW_TOLERANCE_S`), null when it has none or has grown old. Once a high
+ * or low water has passed since it was made, the sea goes the other way, to the next ones of the curve.
+ */
 export function tideReading(curve: TideCurve, now: number): TideNow | null {
-	return curve.now && Math.abs(curve.now.t - now) <= NOW_TOLERANCE_S ? curve.now : null;
+	const read = curve.now;
+	if (!read || Math.abs(read.t - now) > NOW_TOLERANCE_S) return null;
+	if (![read.nextHigh, read.nextLow].some((e) => e && e.t <= now)) return read;
+	// The way to the next one, never the way read turned over: read seconds before a high water, the API already says "falling".
+	const after = curve.extremes.find((e) => e.t > now);
+	if (!after) return null;
+	const next = (kind: 'high' | 'low') => curve.extremes.find((e) => e.kind === kind && e.t > now) ?? null;
+	return {
+		...read,
+		trend: after.kind === 'high' ? 'rising' : 'falling',
+		nextHigh: next('high'),
+		nextLow: next('low')
+	};
 }
 
 export interface TideNow {

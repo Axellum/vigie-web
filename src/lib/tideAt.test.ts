@@ -137,6 +137,18 @@ describe('the "now" of a tide curve', () => {
 		expect(tide.value?.now?.t).toBe(T0);
 	});
 
+	it('goes the other way once a high water has passed since the reading, to the next ones of the curve', () => {
+		const at = (kind: 'high' | 'low', t: number) => ({ kind, t, h: 1, range: 2 });
+		const [high, low, after] = [at('high', T0 + 600), at('low', T0 + 23_000), at('high', T0 + 45_000)];
+		const c = { ...curve(T0), extremes: [high, low, after] };
+		c.now = { ...c.now!, nextHigh: high, nextLow: low };
+		expect(tideReading(c, T0 + 599)).toBe(c.now);
+		expect(tideReading(c, T0 + 600)).toMatchObject({ trend: 'falling', nextHigh: after, nextLow: low });
+		// Read seconds before the high water, the API already says that it falls: it still does after it.
+		c.now = { ...c.now!, trend: 'falling' };
+		expect(tideReading(c, T0 + 600)).toMatchObject({ trend: 'falling', nextHigh: after, nextLow: low });
+	});
+
 	it('is written by the server when it is given, and left to the browser when it is not', () => {
 		const at = { lat: 46, lon: -1 };
 		const html = (given?: { curve: TideCurve | null; at: number }) =>

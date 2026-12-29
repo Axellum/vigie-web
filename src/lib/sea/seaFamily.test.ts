@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { seaOverviewFromApi, type SeaOverview } from './overview';
 import SeaPanel from './SeaPanel.svelte';
 import { SeaFamily } from './seaFamily.svelte';
@@ -35,6 +35,25 @@ describe('the sea family of the home map', () => {
 			expect(sea.stale, `verdicts ${overviewStale}, figures ${surfStale}`).toBe(said);
 			const { body } = render(SeaPanel, { props: { lang: 'fr', sea, place: null } });
 			expect(body.includes(NOTE), `the panel, verdicts ${overviewStale}, figures ${surfStale}`).toBe(said);
+		}
+	});
+
+	it('gives its pins the time now, for the arrow of the tide', async () => {
+		vi.useFakeTimers();
+		try {
+			const sea = await family(false, false);
+			const { id } = sea.pins[0];
+			const start = 1_798_527_600;
+			const turns = start + 19 * 60;
+			const tide = { height: 1.6, trend: 'rising' as const, stage: null, turns };
+			sea.surf = [{ id, now: { tide, swell: {}, wind: {} } }] as unknown as typeof sea.surf;
+			const way = () => sea.pins.find((p) => p.id === id)!.tide;
+			vi.setSystemTime(start * 1000);
+			expect(way()).toBe('rising');
+			vi.setSystemTime((start + 62 * 60) * 1000);
+			expect(way()).toBe('falling');
+		} finally {
+			vi.useRealTimers();
 		}
 	});
 });

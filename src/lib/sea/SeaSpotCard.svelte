@@ -6,7 +6,7 @@
 	import { activityText, reasonText, type ActivityId } from '#lib/activities.js';
 	import { number, clockOf } from '#lib/format.js';
 	import { colon, type Lang } from '#lib/i18n.js';
-	import { hourLabel, slotLabel, surfText, type SurfNow } from '#lib/surf.js';
+	import { hourLabel, slotLabel, surfText, tideWay, type SurfNow } from '#lib/surf.js';
 	import { ringArc, slotOnTrack, trackTicks } from './board.js';
 	import type { WindUnit } from './choice.js';
 	import { pinText } from './map.js';
@@ -20,7 +20,8 @@
 		now,
 		activity,
 		unit,
-		from
+		from,
+		at
 	}: {
 		lang: Lang;
 		row: SeaRow;
@@ -30,6 +31,8 @@
 		unit: WindUnit;
 		/** When the verdicts were made: the start of the track. */
 		from: number;
+		/** Now: the tide turns within the hour of the figures. */
+		at: number;
 	} = $props();
 
 	const t = (key: string, vars: Record<string, string | number> = {}) => seaText(lang, key, vars);
@@ -55,6 +58,7 @@
 	const wind = $derived(now ? pinText(lang, 'kite', now, unit) : null);
 	const windRel = $derived(now?.wind.relative ? surfText(lang, `relative.${now.wind.relative}`) : null);
 	const tide = $derived(now?.tide ?? null);
+	const way = $derived(tideWay(tide, at));
 	const windFirst = $derived(activity === 'kite' || activity === 'boat');
 
 	const rating = $derived(activity === 'surf' ? (now?.rating ?? null) : null);
@@ -126,17 +130,17 @@
 				{/if}
 			{/snippet}
 			{#if windFirst}{@render windFig()}{@render swellFig()}{:else}{@render swellFig()}{@render windFig()}{/if}
-			{#if tide}
+			{#if tide && way}
 				<span class="fig muted">
 					<svg class="arrow tide" viewBox="0 0 16 16" aria-hidden="true">
 						<path d="M1.5 14c1.6-1.2 3-1.2 4.4 0s2.8 1.2 4.2 0 2.8-1.2 4.4 0" />
-						{#if tide.trend === 'rising'}<path d="M8 10.5V2.5M5 5.5l3-3 3 3" />{:else}<path
+						{#if way === 'rising'}<path d="M8 10.5V2.5M5 5.5l3-3 3 3" />{:else}<path
 								d="M8 2.5v8M5 7.5l3 3 3-3"
 							/>{/if}
 					</svg>
 					{activity === 'shore_fishing' && tide.stage
 						? surfText(lang, `stage.${tide.stage}`)
-						: t(`pin.tide.${tide.trend}`)}
+						: t(`pin.tide.${way}`)}
 				</span>
 			{/if}
 		</span>

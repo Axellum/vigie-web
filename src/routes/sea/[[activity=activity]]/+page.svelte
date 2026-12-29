@@ -34,6 +34,7 @@
 	import { communePath } from '#lib/sea/communes.js';
 	import { communeText, ofCommune } from '#lib/sea/communes-text.js';
 	import { focusFirst } from '#lib/focusFirst.js';
+	import { minuteClock } from '#lib/nowClock.svelte.js';
 	import { bestFirst, seaPins, verdictClass, windIsTheFigure } from '#lib/sea/map.js';
 	import { answerOf, NEAR_KM, orderSpots, rankSpots, SLUGS, type SeaOrder } from '#lib/sea/overview.js';
 	import SeaSettings from '#lib/sea/SeaSettings.svelte';
@@ -148,7 +149,8 @@
 		v ? activityText(lang, `verdict.${v}`) : activityText(lang, 'unknown');
 
 	// --- the map: the pins of the spots (`sea/map.ts`), their dots, the card of the spot chosen --------------------------------
-	const pins = $derived(seaPins(lang, rows, data.surf, active, choice.unit, choice.beachWind));
+	const moment = $derived(minuteClock.fiveMinutes);
+	const pins = $derived(seaPins(lang, rows, data.surf, active, choice.unit, moment, choice.beachWind));
 	const frame = $derived.by((): Box | null => {
 		if (!rows.length) return null;
 		const lats = rows.map((r) => r.spot.lat);
