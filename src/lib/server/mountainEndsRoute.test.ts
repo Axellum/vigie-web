@@ -11,7 +11,8 @@ const recorded = JSON.parse(
 	readFileSync(new URL('../../../e2e/fixtures/ski-snow-summary.json', import.meta.url), 'utf-8')
 );
 const others = recorded.areas.filter((a: { id: string }) => !DRAWN.includes(a.id));
-const OTHER = 'ski-tignes-val-d-isere-7747';
+/** An area of the summary that has no drawing of its own: the drawn ones are given its place and its altitudes. */
+const OTHER: string = others[0].id;
 const SUMMARY = JSON.stringify({
 	...recorded,
 	areas: [...others, ...DRAWN.map((id) => ({ ...others[0], id }))]
@@ -74,7 +75,8 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 		expect(asked).toHaveLength(1);
 		const [lat, lon, topM] = asked[0].searchParams.getAll('at')[0].split(',').map(Number);
 		const [, , footM] = asked[0].searchParams.getAll('at')[1].split(',').map(Number);
-		expect([lat, lon, footM, topM]).toEqual([45.458, 6.9188, 1550, 3456]);
+		const { foot_m: foot0, top_m: top0 } = others[0];
+		expect([lat, lon, footM, topM]).toEqual([others[0].lat, others[0].lon, foot0, top0]);
 		for (const response of visitors)
 			expect(await response.json()).toMatchObject({
 				stale: false,
@@ -91,7 +93,7 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 	});
 
 	it.each([false, true])(
-		'is 21 requests at most in any hour for the whole site (API down: %s)',
+		'is three requests an hour and a drawn area at most for the whole site (API down: %s)',
 		async (silent) => {
 			down = silent;
 			for (let minute = 0; minute < 24 * 60; minute++) {
@@ -102,7 +104,7 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 			}
 			// In the hour that follows each of them, and not by the clock alone.
 			const hours = times.map((from) => times.filter((t) => t >= from && t < from + 60 * MINUTE).length);
-			expect(Math.max(...hours)).toBe(21);
+			expect(Math.max(...hours)).toBe(3 * DRAWN.length);
 			expect(asked.length).toBeGreaterThan(24 * 20);
 		},
 		30_000

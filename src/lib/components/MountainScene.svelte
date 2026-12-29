@@ -90,7 +90,15 @@
 	subject={'kind' in scene ? tr('mountain.scene.any') : subjectOf(board.lang, scene)}
 	play={async (canvas, still, on) =>
 		(await import('#lib/scene/mountainStage.js')).playMountain(canvas, scene, still, on)}
-	fallOf={(hour, code) => mountainFall(board.lang, ends, hour, code, radarOf(hour))}
+	fallOf={(hour, code) =>
+		mountainFall(
+			board.lang,
+			ends,
+			hour,
+			code,
+			'kind' in scene ? null : scene.village.altitudeM,
+			radarOf(hour)
+		)}
 	askOf={(at): MountainAsk => ({ ...at, snowFromM: drawnFromM })}
 	line={snowLine}
 >

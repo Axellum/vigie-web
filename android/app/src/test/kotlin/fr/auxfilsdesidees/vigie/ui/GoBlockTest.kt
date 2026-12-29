@@ -270,6 +270,9 @@ class GoBlockTest {
     assertEquals("hossegor", drawn(listed("graviere", 43.6717, -1.4414))) // vie-privee-ok
     assertNull(drawn(listed("chenes-lieges", 43.6647, -1.4311))) // vie-privee-ok
     assertNull(drawn(listed("port-pin", 43.2039, 5.5107))) // vie-privee-ok
+    // The cove of the fishing port, 200 m from the Grande Plage that is drawn.
+    assertNull(drawn(listed("portu-zaharra", 43.4835, -1.5634))) // vie-privee-ok
+    assertEquals("biarritz", drawn(listed("grande-plage", 43.4848, -1.5589))) // vie-privee-ok
     // As a surf spot, or a place kept there.
     val spot = CatalogueSpot("biarritz-plage-du-port-vieux", "Plage du Port Vieux", "Biarritz", 43.4825, -1.5679) // vie-privee-ok
     assertNull(drawn(FollowedBeach(Place(spot.name, spot.lat, spot.lon), "k", spot = spot)))

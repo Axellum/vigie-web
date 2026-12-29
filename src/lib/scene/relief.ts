@@ -12,7 +12,7 @@ export const EYE_Y = 300;
 /** A run seen from the village: its distance (m), then its points: to the right of the view, above the eye (points), altitude (m). */
 export type Run = [distanceM: number, points: [right: number, up: number, altitudeM: number][]];
 export interface Landmark {
-	kind: 'needle' | 'cable' | 'waterfall';
+	kind: 'needle' | 'cable' | 'waterfall' | 'observatory';
 	azimuth: number;
 	/** Degrees above the eye; `down` is the foot of a waterfall. */
 	up: number;
@@ -103,7 +103,8 @@ export function readMountain(file: ArrayBuffer): Mountain {
 	for (const q of planes) {
 		for (let i = 0; i < q.altitude.length; i += 3)
 			if (q.altitude[i] > 95) slopes.push(upward(q.east[i] * 0.02, q.north[i] * 0.02, 0));
-		for (let i = 0; i < q.altitude.length; i += 7) altitudes.push(q.altitude[i] * 20);
+		// An empty cell, at 0, is nowhere on the mountain.
+		for (let i = 0; i < q.altitude.length; i += 7) if (q.altitude[i] > 0) altitudes.push(q.altitude[i] * 20);
 	}
 	slopes.sort(byValue);
 	altitudes.sort(byValue);

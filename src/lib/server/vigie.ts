@@ -1479,7 +1479,7 @@ const unavailableSkiSummary = (): SkiSnowSummaryData => ({
 /**
  * The weather at the top and at the foot of a ski area whose mountain is drawn, in one request to `/v1/points`, as the Android app
  * asks it; null for the other areas, and for one without altitudes. It is of no visitor's share: one request in flight for an area,
- * its answer or its failure kept 20 minutes for every visitor, so 21 requests an hour at most for the seven areas together. Asked by
+ * its answer or its failure kept 20 minutes for every visitor, so 39 requests an hour at most for the thirteen areas together. Asked by
  * the browser once the page is there, and not by the page: a robot walking the areas costs nothing.
  */
 export function getMountainEnds(

@@ -15,6 +15,8 @@ import fr.auxfilsdesidees.vigie.data.SnowLevel
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.Words
+import java.io.File
+import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -50,6 +52,8 @@ class DrawnScenesTest {
 
   private fun radar(mmH: Double) = RainNowcast(15, listOf(0.0, 0.0, 0.0, 0.0), wetNow = true, radarMmH = mmH, wetNowSource = "radar", radarUtc = now - 300)
 
+  private fun asset(name: String) = GZIPInputStream(File("src/main/assets/scene/$name.bin").inputStream()).use { it.readBytes() }
+
   private fun snow(vararg levels: Pair<Int, Double>) = SnowDepth("Aravis", "2026-12-16", levels.map { SnowLevel(it.first, it.second, false) }, null, null)
 
   // ------------------------------------------------------------------------------------------------------------- the places
@@ -60,6 +64,9 @@ class DrawnScenesTest {
     // Two areas under the same mountain.
     assertEquals("chamonix", DrawnScenes.mountainOf("ski-brevent-flegere-chamonix-b29b")?.file)
     assertEquals("chamonix", DrawnScenes.mountainOf("ski-aiguille-du-midi-chamonix-5b6c")?.file)
+    // An area is found by its id: its name is not that of the place drawn.
+    assertEquals("la-mongie", DrawnScenes.mountainOf("ski-grand-tourmalet-2f2a")?.file)
+    assertEquals("alpe-d-huez", DrawnScenes.mountainOf("ski-alpe-d-huez-grand-domaine-fd9f")?.file)
     assertNull(DrawnScenes.mountainOf("ski-les-grands-montets-2b69"))
     assertNull(DrawnScenes.mountainOf("ski-le-grand-bornand-0000"))
   }
@@ -75,6 +82,14 @@ class DrawnScenesTest {
     assertEquals("biarritz", DrawnScenes.beachAt(43.483, -1.559)?.file)
     assertNull(DrawnScenes.beachAt(43.477, -1.568))
     assertNull("Tanchet", DrawnScenes.beachAt(46.480, -1.761))
+    // The walled town of Saint-Malo, and the end of the bay of Wissant its cape is seen from; Dinard and Trouville have their own sand.
+    assertEquals("saintmalo", DrawnScenes.beachAt(48.649, -2.024)?.file)
+    assertEquals("wissant", DrawnScenes.beachAt(50.898, 1.675)?.file)
+    assertNull("Dinard", DrawnScenes.beachAt(48.634, -2.056))
+    assertNull("Trouville", DrawnScenes.beachAt(49.371, 0.081))
+    // All along the Promenade, from one end of its bathing sites to the other; not the port, behind the hill of the castle.
+    for (lon in listOf(7.251, 7.258, 7.266, 7.273)) assertEquals("at $lon", "nice", DrawnScenes.beachAt(43.695, lon)?.file)
+    assertNull("the port of Nice", DrawnScenes.beachAt(43.694, 7.287))
     // One drawing for a place, whatever the order of the list.
     assertEquals(DrawnScenes.BEACHES.map { it.file }, DrawnScenes.BEACHES.map { b -> b.sites.first().let { DrawnScenes.beachAt(it.lat, it.lon)?.file } })
   }
@@ -86,6 +101,48 @@ class DrawnScenesTest {
     assertEquals("palombaggia", DrawnScenes.beachListed(41.558, 9.325)?.file)
     assertNull("Port-Pin", DrawnScenes.beachListed(43.204, 5.511))
     assertNull("no beach of the list there", DrawnScenes.beachListed(49.708, 0.201))
+    // A shore the list cuts in several beaches: each of its pages has the drawing.
+    val pages =
+      mapOf(
+        "saintmalo" to listOf(48.6591 to -1.9997, 48.6566 to -2.0048, 48.6539 to -2.0122, 48.6525 to -2.0231), // vie-privee-ok
+        "deauville" to listOf(49.3606 to 0.0643),
+        "wissant" to listOf(50.9059 to 1.6818),
+        "conche" to listOf(46.2467 to -1.5342),
+        "luz" to listOf(43.3913 to -1.6645),
+        "collioure" to listOf(42.527 to 3.0855, 42.5278 to 3.0871, 42.5279 to 3.0867, 42.524 to 3.0858, 42.524 to 3.0873), // vie-privee-ok
+        "cassis" to listOf(43.2127 to 5.5379, 43.213 to 5.5313),
+        "nice" to
+          listOf(
+            43.6921 to 7.2512,
+            43.6928 to 7.2541,
+            43.6935 to 7.257,
+            43.694 to 7.2592,
+            43.6942 to 7.2613,
+            43.6944 to 7.2633,
+            43.6945 to 7.2649,
+            43.6946 to 7.266,
+            43.6946 to 7.2672,
+            43.6946 to 7.2695,
+            43.6947 to 7.2721,
+          ),
+      )
+    for ((file, places) in pages) for ((lat, lon) in places) assertEquals("$file at $lat, $lon", file, DrawnScenes.beachListed(lat, lon)?.file)
+    assertNull("Castel, under the hill", DrawnScenes.beachListed(43.6944, 7.2764)) // vie-privee-ok
+    assertNull("Dunes du Chatelet", DrawnScenes.beachListed(50.8773, 1.6385)) // vie-privee-ok
+  }
+
+  @Test
+  fun `the boardwalk of Deauville stays all year, its parasols are taken in`() {
+    val coast = readCoast(asset("deauville"), BEACH_STYLES.getValue("deauville"))
+    val moment = momentOf(coast.lat, coast.lon, hour, 3600, SceneWeather.of(1, 0.0, 10.0))
+    val tones = Tones(coast, SkyColours(coloursAt(SKY, moment)), CoastColours(coloursAt(COAST, moment)), moment.light)
+    fun taken(month: Int, code: Int = 1, mm: Double = 0.0, windKmh: Double = 10.0) = parasolsIn(LandHour(moment.light, SceneWeather.of(code, mm, windKmh), month, tones))
+    assertFalse("a day of July", taken(7))
+    assertTrue("December", taken(12))
+    assertTrue("rain", taken(7, code = 63, mm = 2.0))
+    assertTrue("wind", taken(7, windKmh = 50.0))
+    // What folds is inside its drawing: the rest is there whatever the month.
+    assertFalse(DEAUVILLE_BEACH.folded(LandHour(moment.light, SceneWeather.of(1, 0.0, 10.0), 12, tones)))
   }
 
   @Test
@@ -174,7 +231,7 @@ class DrawnScenesTest {
 
   private val footRead = point(listOf(at(hour, 3), at(hour + 3600, 3)))
 
-  private fun drawnOn(h: MountainSection.Hour, atFoot: Boolean = true) = DrawnScenes.mountainWeather(footRead, h, atFoot, 1031, 2476, now)
+  private fun drawnOn(h: MountainSection.Hour, atFoot: Boolean = true, villageM: Int? = 1040) = DrawnScenes.mountainWeather(footRead, h, atFoot, 1031, 2476, villageM, now)
 
   @Test
   fun `the mountain is drawn under what its page says falls at its foot, not under the code of the hour`() {
@@ -426,6 +483,17 @@ class DrawnScenesTest {
   }
 
   @Test
+  fun `a village high above the foot has the snow of the summits before the foot is read`() {
+    val h = section(Triple(73, -7.0, 1.5), Triple(null, null, null))
+    // Half way up, 1,753.5 m, as nothing tells where snow turns to rain.
+    assertEquals(SnowAbove(1.5, (1031 + 2476) / 2.0), drawnOn(h, atFoot = false, villageM = 1753).snowAbove)
+    val high = drawnOn(h, atFoot = false, villageM = 1800)
+    assertEquals(null, high.snowAbove)
+    assertEquals(0.0 to 1.5, high.rain to high.snow)
+    assertEquals("Neige en haut", DrawnScenes.mountainWords(h, atFoot = false))
+  }
+
+  @Test
   fun `until the foot is read nothing falls on the village, and the words are said of the top`() {
     val unread = Triple<Int?, Double?, Double?>(null, null, null)
     fun drawn(top: Triple<Int?, Double?, Double?>) = drawnOn(section(top, unread), atFoot = false)
@@ -444,7 +512,7 @@ class DrawnScenesTest {
 
   @Test
   fun `an hour without a forecast says so, and a dry one has no rain`() {
-    assertEquals(SceneWeather.UNKNOWN, DrawnScenes.mountainWeather(footRead, null, atFoot = true, 1031, 2476, now))
+    assertEquals(SceneWeather.UNKNOWN, DrawnScenes.mountainWeather(footRead, null, atFoot = true, 1031, 2476, 1040, now))
     assertEquals("Ciel non connu", DrawnScenes.mountainWords(null, atFoot = true))
     // A code of rain in a dry hour: the page says nothing falls.
     assertEquals("Couvert", DrawnScenes.mountainWords(section(Triple(3, -7.0, 0.0), Triple(61, 4.0, 0.0)), atFoot = true))
@@ -490,6 +558,8 @@ class DrawnScenesTest {
     val sancy = "ski-le-grand-sancy-6945"
     assertEquals("Vigie n’a pas la hauteur de neige de ce massif\u00A0: le dessin n’en montre pas.", line(null, area = sancy, footM = 1225))
     assertEquals("Neige à partir de 1\u00A0500\u00A0m", line(snow(1832 to 20.0, 1500 to 4.0, 1225 to 0.0), area = sancy, footM = 1225))
+    // The Cantal and the Vosges have none either.
+    assertEquals(listOf("mont-dore", "le-lioran", "la-bresse"), DrawnScenes.MOUNTAINS.filterNot { it.depths }.map { it.file })
   }
 
   @Test
@@ -596,6 +666,7 @@ class DrawnScenesTest {
       assertEquals("The Aravis range, a drawing. Now", DrawnScenes.aria(place, "Now"))
       assertEquals("Relief: IGN", DrawnScenes.reliefCredit(place))
       assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.first()))
+      assertEquals("Drawn by hand · shore: IGN", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single { it.composed }))
       assertEquals("No snow on the ground", line(snow(2476 to 0.0)))
       assertEquals("Snow from 1,817\u00A0m up; no data below", line(snow(2095 to 13.0, 1817 to 4.0)))
       assertTrue(line(null, area = "ski-le-grand-sancy-6945").startsWith("Vigie has no snow depth for this massif"))
