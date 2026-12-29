@@ -42,7 +42,7 @@ function lampOf(m: Mountain, moment: Moment): Position {
 	const aside = Math.abs(off) < 100 ? Math.sign(off || 1) * Math.min(100, 30 + Math.abs(off) * 1.35) : off;
 	return { azimuth: m.azimuth + aside, height: Math.max(moment.sun.height, 20) };
 }
-function lightingOf(
+export function lightingOf(
 	m: Mountain,
 	moment: Moment,
 	colours: MountainColours,
