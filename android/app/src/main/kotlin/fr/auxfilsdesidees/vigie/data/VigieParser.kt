@@ -610,6 +610,7 @@ object VigieParser {
         val name = a["name"].str()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val lat = a["lat"].dbl() ?: return@mapNotNull null
         val lon = a["lon"].dbl() ?: return@mapNotNull null
+        val kinds = a["lift_kinds"].objOrNull()
         PlaceHit(
           name = name,
           region = null,
@@ -621,6 +622,9 @@ object VigieParser {
           footM = a["foot_m"].int(),
           topM = a["top_m"].int(),
           lifts = a["lifts"].int(),
+          gondolas = kinds?.get("gondola").int() ?: 0,
+          chairs = kinds?.get("chair").int() ?: 0,
+          drags = kinds?.get("drag").int() ?: 0,
         )
       }
         .sortedWith(

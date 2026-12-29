@@ -361,6 +361,15 @@ class SeaMapViewModel(
     return townSheet(Place(stands.name, stands.lat, stands.lon), TownKind.Beach).copy(place = followed.place, stands = stands)
   }
 
+  /**
+   * The sheet of an answer of the search. A ski area opens its own, wherever it is: it was that of a town, without its mountain nor its
+   * lifts, for an area the map had not drawn yet, which is any area far from what it shows.
+   */
+  fun sheetOf(hit: Hit): Sheet =
+    hit.id?.let(::spot)?.let { Sheet.Spot(it) }
+      ?: hit.skiArea?.let { Sheet.Ski(skiArea(it.id) ?: it) }
+      ?: Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail))
+
   /** Opens the mountain sheet for ski area [id], loading its metadata from `/v1/ski/areas` if not yet cached. */
   fun openSkiArea(id: String, fallback: Place) {
     skiArea(id)?.let {
@@ -429,7 +438,7 @@ class SeaMapViewModel(
     val lon: Double,
     val spot: Boolean,
     val id: String? = null,
-    val skiAreaId: String? = null,
+    val skiArea: SkiArea? = null,
   )
 
   data class Search(val query: String = "", val hits: List<Hit> = emptyList(), val busy: Boolean = false, val done: Boolean = false)
@@ -734,7 +743,7 @@ class SeaMapViewModel(
               val detail =
                 if (hit.skiAreaId != null) listOfNotNull(where, Words.skiRange(hit.footM, hit.topM)).joinToString(" · ").ifEmpty { null }
                 else where
-              Hit(hit.name, detail, hit.lat, hit.lon, spot = false, skiAreaId = hit.skiAreaId)
+              Hit(hit.name, detail, hit.lat, hit.lon, spot = false, skiArea = hit.skiArea)
             }
           } catch (err: CancellationException) {
             throw err

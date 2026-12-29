@@ -872,15 +872,7 @@ fun SeaMapScreen(
         ) { hit ->
           menuOpen = false
           goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
-          val spot = hit.id?.let(viewModel::spot)
-          val ski = hit.skiAreaId?.let(viewModel::skiArea)
-          viewModel.open(
-            when {
-              spot != null -> SeaMapViewModel.Sheet.Spot(spot)
-              ski != null -> SeaMapViewModel.Sheet.Ski(ski)
-              else -> SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail), skiAreaId = hit.skiAreaId)
-            }
-          )
+          viewModel.open(viewModel.sheetOf(hit))
         }
       }
       if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) {
@@ -1732,7 +1724,7 @@ private fun TopBar(
           ) {
             when {
               hit.spot -> ActivityGlyph("surf", VigieColors.Text3, 18.dp)
-              hit.skiAreaId != null -> Icon(painterResource(R.drawable.ic_mountain), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+              hit.skiArea != null -> Icon(painterResource(R.drawable.ic_mountain), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
               else -> Icon(painterResource(R.drawable.ic_location), null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.size(10.dp))
