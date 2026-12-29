@@ -168,24 +168,27 @@
 			Dans l'appli Android, une notification passe par Google (Firebase Cloud Messaging), comme pour toute
 			appli Android, et elle n'est <b>pas</b> chiffrée pour votre appareil&nbsp;: Google voit son titre (le niveau
 			et le titre de l'alerte) et son texte (les noms de vos zones et de vos trajets). Choisissez des noms de zone
-			qui ne disent rien de vous si cela vous gêne. Vous pouvez arrêter les notifications de l'appli depuis votre
-			compte ou dans les réglages d'Android.
+			qui ne disent rien de vous si cela vous gêne. En activer une enregistre chez Google un identifiant d'installation
+			et une adresse de notification, quel que soit votre choix pour les rapports de plantage. Vous pouvez arrêter
+			les notifications de l'appli depuis votre compte ou dans les réglages d'Android.
 		</p>
 		<p>
 			Si l'appli Android plante et si vous avez accepté les rapports de plantage, un rapport part vers Google
 			(Firebase Crashlytics)&nbsp;: l'endroit du code où elle s'est arrêtée, le modèle du téléphone, sa
-			version d'Android, sa mémoire, son espace de stockage et un identifiant tiré au hasard à l'installation.
-			Il ne contient ni vos lieux, ni votre position, ni votre compte. Il sert seulement à corriger
-			l'appli&nbsp;; Google le garde 90 jours, puis commence à l'effacer. Même sans plantage, et seulement
-			avec le même accord, cet outil signale à Google que l'appli a été ouverte&nbsp;: l'heure, la version de
-			l'appli, la marque et le modèle du téléphone, sa version d'Android, le type de réseau et un identifiant
-			tiré au hasard. Cela sert à savoir à quelle fréquence l'appli plante.
+			version d'Android, sa mémoire, son espace de stockage, sa batterie, sa langue et son pays, le type de
+			réseau et le code de l'opérateur, la version de l'appli et des identifiants tirés au hasard. Il ne
+			contient ni vos lieux, ni votre position, ni votre compte. Il sert seulement à corriger l'appli&nbsp;;
+			Google le garde 90 jours, puis commence à l'effacer. Avec votre accord, l'appli lit aussi de temps en
+			temps les réglages de cet outil chez Google et y enregistre un identifiant tiré au hasard, que Google
+			garde jusqu'à ce que son effacement soit demandé.
 		</p>
 		<p>
 			L'appli vous demande cet accord avant tout envoi (base légale&nbsp;: votre consentement). Si vous
 			refusez, ou sans réponse, rien ne part et l'appli marche pareil. Vous pouvez changer d'avis à tout
-			moment dans ses réglages. Les versions de l'appli antérieures à la 51 envoient ces rapports sans le
-			demander&nbsp;: mettez l'appli à jour pour choisir.
+			moment dans ses réglages, à « Confidentialité »&nbsp;: un refus vaut tout de suite, seul un envoi déjà
+			en route peut encore arriver. Les versions de l'appli antérieures à la 51 envoient ces rapports sans le
+			demander, et signalent aussi à Google chaque ouverture de l'appli&nbsp;: mettez l'appli à jour pour
+			choisir.
 		</p>
 		<h2 id="appli">L'appli Android sans compte</h2>
 		<p>
@@ -356,12 +359,13 @@
 			Tout ce qui est attaché au compte est effacé tout de suite, et des sauvegardes de chaque jour sous 7
 			jours (une copie faite à part peut durer plus&nbsp;: voir « Combien de temps »). Restent, hors du
 			site&nbsp;: la trace de l'envoi des codes chez Brevo, un mois&nbsp;; chez Google, si l'appli en a
-			envoyé, les rapports de plantage, 90 jours avant que leur effacement commence, et les ouvertures de
-			l'appli, qui ne disent pas de quel compte ils viennent&nbsp;; et ce que l'appli garde dans votre
-			téléphone et dans sa sauvegarde Android, que vous effacez vous-même. Les cloches, les alertes et les
-			trajets que l'appli a enregistrés sans compte restent&nbsp;: éteignez-les ou supprimez-les dans l'appli.
-			Si vous la désinstallez sans le faire, ils s'effacent 60 jours au plus après son dernier passage. Si
-			vous ne pouvez plus vous connecter, écrivez à <a href="mailto:{CONTACT}">{CONTACT}</a>.
+			envoyé, les rapports de plantage, 90 jours avant que leur effacement commence, l'identifiant tiré au
+			hasard et, pour une version antérieure à la 51, les ouvertures de l'appli, qui ne disent pas de quel
+			compte ils viennent&nbsp;; et ce que l'appli garde dans votre téléphone et dans sa sauvegarde Android,
+			que vous effacez vous-même. Les cloches, les alertes et les trajets que l'appli a enregistrés sans
+			compte restent&nbsp;: éteignez-les ou supprimez-les dans l'appli. Si vous la désinstallez sans le faire,
+			ils s'effacent 60 jours au plus après son dernier passage. Si vous ne pouvez plus vous connecter,
+			écrivez à <a href="mailto:{CONTACT}">{CONTACT}</a>.
 		</p>
 		<h2>Où</h2>
 		<p>
@@ -513,21 +517,24 @@
 			In the Android app, a notification goes through Google (Firebase Cloud Messaging), as for any Android
 			app, and it is <b>not</b> encrypted for your device: Google sees its title (the level and title of the alert)
 			and its text (the names of your zones and routes). Choose zone names that say nothing about you if that bothers
-			you. You can stop the app's notifications from your account or in Android's settings.
+			you. Turning one on registers an installation identifier and a notification address at Google, whatever you
+			chose for the crash reports. You can stop the app's notifications from your account or in Android's settings.
 		</p>
 		<p>
 			If the Android app crashes and you accepted crash reports, a report goes to Google (Firebase
 			Crashlytics): the place in the code where it stopped, the phone's model, its Android version, its
-			memory, its storage and an identifier drawn at random when the app is installed. It holds none of your
-			places, your position or your account. It only serves to fix the app; Google keeps it 90 days, then
-			starts erasing it. Even without a crash, and only with the same agreement, this tool tells Google that
-			the app was opened: the time, the app's version, the phone's make and model, its Android version, the
-			kind of network and an identifier drawn at random. This serves to know how often the app crashes.
+			memory, its storage, its battery, its language and country, the kind of network and the operator's code,
+			the app's version and identifiers drawn at random. It holds none of your places, your position or your
+			account. It only serves to fix the app; Google keeps it 90 days, then starts erasing it. With your
+			agreement, the app also reads this tool's settings at Google now and then and registers there an
+			identifier drawn at random, which Google keeps until its erasing is asked for.
 		</p>
 		<p>
 			The app asks for this agreement before anything is sent (legal basis: your consent). If you refuse, or
 			do not answer, nothing leaves and the app works the same. You can change your mind at any time in its
-			settings. Versions of the app older than 51 send these reports without asking: update the app to choose.
+			settings, under "Privacy": a no takes effect at once, only a sending already on its way can still
+			arrive. Versions of the app older than 51 send these reports without asking, and also tell Google each
+			time the app is opened: update the app to choose.
 		</p>
 		<h2 id="app">The Android app without an account</h2>
 		<p>
@@ -674,11 +681,13 @@
 			Everything attached to the account is erased at once, and from the daily backups within 7 days (a copy
 			made apart may last longer: see "For how long"). What remains is outside the site: the record of the
 			codes sent, at Brevo, for a month; at Google, if the app sent any, the crash reports, for 90 days before
-			their erasing starts, and the openings of the app, which do not say which account they come from; and
-			what the app keeps on your phone and in its Android backup, which you erase yourself. The bells, alerts
-			and routes the app saved without an account stay: turn them off or delete them in the app. If you
-			uninstall it without doing so, they are erased 60 days at most after its last sign. If you can no longer
-			sign in, write to <a href="mailto:{CONTACT}">{CONTACT}</a>.
+			their erasing starts, the identifier drawn at random and, for a version older than 51, the openings of
+			the app, which do not say which account they come from; and what the app keeps on your phone and in its
+			Android backup, which you erase yourself. The bells, alerts and routes the app saved without an account
+			stay: turn them off or delete them in the app. If you uninstall it without doing so, they are erased 60
+			days at most after its last sign. If you can no longer sign in, write to <a href="mailto:{CONTACT}"
+				>{CONTACT}</a
+			>.
 		</p>
 		<h2>Where</h2>
 		<p>
