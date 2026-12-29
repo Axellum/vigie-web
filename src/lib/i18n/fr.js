@@ -769,6 +769,7 @@ export default {
 	'mountain.scene.snowUpRainBase': 'Neige en haut, pluie au pied',
 	'mountain.scene.snowUp': '{sky}, neige en haut',
 	'mountain.scene.rainUp': '{sky}, pluie en haut',
+	'mountain.scene.freezingUp': '{sky}, {what} en haut',
 	'mountain.scene.valley': 'vallée',
 	'mountain.scene.at': 'à {alt}',
 	'mountain.scene.by': 'Relief : IGN',

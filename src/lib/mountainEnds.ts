@@ -6,6 +6,7 @@ import { translator, type Lang } from './i18n';
 import { SNOW, WET } from './rainAhead';
 import { FALLS, snowAbove, STORM, type SnowAbove } from './scene/light';
 import type { HourlyWeatherPoint } from './types';
+import { skyLabel } from './weather';
 
 /** An end of the area in an hour. */
 export type EndHour = Pick<HourlyWeatherPoint, 'tempC' | 'weatherCode' | 'precipMm'>;
@@ -27,13 +28,20 @@ export interface MountainEnds {
 	hours: EndsHour[];
 }
 
+/** The drizzle and the rain that freeze where they fall. */
 const FREEZING = new Set([56, 57, 66, 67]);
 const OVERCAST = 3;
 
-/** What falls at an end in an hour: how much (mm), as snow or as rain. */
+/** What the radar measured of the rain of now on the place (`measuredNow`): whether it falls, and how much (mm/h). */
+export interface RadarNow {
+	wet: boolean;
+	mmH: number;
+}
+/** What falls at an end in an hour: how much (mm), as snow or as rain; `freezing`: its code, for rain that freezes. */
 interface Fallen {
 	mm: number;
 	snow: boolean;
+	freezing: number | null;
 }
 export interface MountainFall {
 	/** What falls on the village; null, nothing. */
@@ -46,18 +54,25 @@ export interface MountainFall {
 	said: (sky: string) => string;
 }
 
-/** Whether what falls is snow: at 1 °C or below, or up to 3 °C where the code of the model says so; null, nothing tells. */
-const snows = ({ tempC, weatherCode }: EndHour): boolean | null =>
-	tempC != null
-		? tempC <= 1 || (SNOW.has(weatherCode ?? -1) && tempC <= 3)
-		: weatherCode != null
-			? SNOW.has(weatherCode)
-			: null;
-/** Undefined: something falls and nothing says what. */
-function fallenAt(end: EndHour): Fallen | null | undefined {
-	if (end.precipMm == null || end.precipMm < WET) return null;
+const freezes = (code: number | null): boolean => FREEZING.has(code ?? -1);
+/**
+ * Whether what falls is snow: at 1 °C or below, or up to 3 °C where the code of the model says so; null, nothing tells. But rain that
+ * freezes is rain, whatever the cold: called snow, its ice would be hidden.
+ */
+function snows({ tempC, weatherCode }: EndHour): boolean | null {
+	if (freezes(weatherCode)) return false;
+	if (tempC != null) return tempC <= 1 || (SNOW.has(weatherCode ?? -1) && tempC <= 3);
+	return weatherCode != null ? SNOW.has(weatherCode) : null;
+}
+/** Null: nothing falls. Undefined: it is not known, no amount being given, or nothing saying of what. */
+function fallenAt(end: EndHour, radar: RadarNow | null): Fallen | null | undefined {
+	let mm = end.precipMm;
+	// Rain the radar sees falls even where the forecast has nothing.
+	if (radar?.wet && (mm == null || mm < WET)) mm = Math.max(0.5, radar.mmH);
+	if (mm == null) return undefined;
+	if (mm < WET) return null;
 	const snow = snows(end);
-	return snow == null ? undefined : { mm: end.precipMm, snow };
+	return snow == null ? undefined : { mm, snow, freezing: freezes(end.weatherCode) ? end.weatherCode : null };
 }
 
 /**
@@ -88,46 +103,51 @@ function turnsAtM({ footM, topM, readFootM, readTopM }: Omit<MountainEnds, 'hour
 
 /**
  * The code the words and the icon of an hour are taken from: its own, unless it says of what falls on the village another thing than
- * is known, being that of an altitude higher than the village. A storm stays said.
+ * is known, being that of an altitude higher than the village. A storm stays said, and so does rain that freezes there.
  */
 function codeAtFoot(code: number | null, foot: Fallen | null): number | null {
 	if (code != null && code >= STORM) return code;
-	const falls = code != null && code >= FALLS;
-	if (!foot) return falls ? OVERCAST : code;
-	return falls && SNOW.has(code) === foot.snow ? code : foot.snow ? 73 : 63;
+	if (foot?.freezing != null) return foot.freezing;
+	if (!foot) return falls(code) ? OVERCAST : code;
+	return falls(code) && SNOW.has(code!) === foot.snow ? code : foot.snow ? 73 : 63;
 }
+const falls = (code: number | null): boolean => code != null && code >= FALLS;
 
 /**
  * What falls on the mountain in the hour that starts at `t`, whose weather code is `code` at the altitude the page reads; null where
- * nothing does at either end, or it is not known. Null too under freezing rain: by its temperature it would be drawn, and said, as
- * snow.
+ * nothing does at either end, or where it is not known at one of them: the drawing and its words are then those of that code. So
+ * they are where that code alone is of freezing rain, which is never to be hidden.
+ *
+ * `radar`: what it measured, for the hour under way, null when it was not read. Whether something falls is then its to say, for both
+ * ends, whose temperatures only tell snow from rain. Where it sees none, nothing does, unless both codes of now still have some: the
+ * API takes back the model's rain, and leaves the snow and the drizzle a radar misses.
  */
 export function mountainFall(
 	lang: Lang,
 	ends: MountainEnds | null,
 	t: number,
-	code: number | null
+	code: number | null,
+	radar: RadarNow | null = null
 ): MountainFall | null {
 	const h = ends?.hours.find((x) => x.t === t);
-	if (!ends || !h || [code, h.top.weatherCode, h.foot.weatherCode].some((c) => FREEZING.has(c ?? -1)))
-		return null;
-	const top = fallenAt(h.top),
-		foot = fallenAt(h.foot);
+	if (!ends || !h || (freezes(code) && !freezes(h.foot.weatherCode))) return null;
+	if (radar && !radar.wet && !(falls(code) && falls(h.foot.weatherCode))) return null;
+	const top = fallenAt(h.top, radar),
+		foot = fallenAt(h.foot, radar);
 	if (top === undefined || foot === undefined || (!top && !foot)) return null;
 	const tr = translator(lang),
 		there = codeAtFoot(code, foot),
 		above = top?.snow && !foot?.snow ? snowAbove(top.mm, turnsAtM(ends, h)) : null;
-	return {
-		foot,
-		above,
-		code: there,
-		said: (sky) =>
-			above && foot && (there ?? 0) < STORM
+	const said = (sky: string) => {
+		if (above)
+			return foot && foot.freezing == null && (there ?? 0) < STORM
 				? tr('mountain.scene.snowUpRainBase')
-				: above
-					? tr('mountain.scene.snowUp', { sky })
-					: foot
-						? sky
-						: tr('mountain.scene.rainUp', { sky })
+				: tr('mountain.scene.snowUp', { sky });
+		if (top?.freezing != null && foot?.freezing == null) {
+			const what = skyLabel(lang, top.freezing);
+			return tr('mountain.scene.freezingUp', { sky, what: what[0].toLowerCase() + what.slice(1) });
+		}
+		return foot ? sky : tr('mountain.scene.rainUp', { sky });
 	};
+	return { foot, above, code: there, said };
 }

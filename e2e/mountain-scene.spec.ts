@@ -173,6 +173,28 @@ test('snow on the summits and rain on the village, once both are read', async ({
 	expect(ends.asked).toEqual(['?area=ski-brevent-flegere-chamonix-b29b']);
 });
 
+test('in the hour under way, the radar goes before the amounts at both ends', async ({ page }) => {
+	await serve(page, () => 3, { wetNow: false, wetNowSource: 'radar', radarUtc: now - 120, radarMmH: 0 });
+	const ends = await serveEnds(
+		page,
+		{ tempC: -6, weatherCode: 73, precipMm: 1 },
+		{ tempC: 4, weatherCode: 3, precipMm: 1 }
+	);
+	ends.give();
+	const read = page.waitForResponse('**/data/mountain-ends.json*');
+	await page.goto(`${AREA}?lang=fr`);
+	await read;
+	await expect(canvas(page)).toHaveClass(/shown/);
+	const hour = page.getByTestId('scene-hour');
+	// The next hour is the forecast's: both ends are read by then.
+	await scene(page).getByRole('slider').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(hour).toContainText('Neige en haut, pluie au pied');
+	await page.keyboard.press('ArrowLeft');
+	await expect(hour).toContainText('Couvert');
+	await expect(hour).not.toContainText(/haut|pied/);
+});
+
 test('what falls at both ends is not told apart when it cannot be read', async ({ page }) => {
 	await serve(page, () => 63);
 	await page.route('**/data/mountain-ends.json*', (route) => route.fulfill({ status: 502, body: '' }));

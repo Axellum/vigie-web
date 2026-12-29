@@ -757,6 +757,7 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.scene.snowUpRainBase': 'Snow up high, rain at the base',
 	'mountain.scene.snowUp': '{sky}, snow up high',
 	'mountain.scene.rainUp': '{sky}, rain up high',
+	'mountain.scene.freezingUp': '{sky}, {what} up high',
 	'mountain.scene.valley': 'valley',
 	'mountain.scene.at': 'at {alt}',
 	'mountain.scene.by': 'Relief: IGN',

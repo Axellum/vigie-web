@@ -5,12 +5,13 @@
 	import { onMount, type ComponentProps } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { translator } from '#lib/i18n.js';
-	import { mountainFall, type MountainEnds } from '#lib/mountainEnds.js';
+	import { mountainFall, type MountainEnds, type RadarNow } from '#lib/mountainEnds.js';
 	import { snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
 	import type { MountainAsk } from '#lib/scene/mountainStage.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
 	import type { SnowLevel } from '#lib/snowMeasures.js';
 	import type { SkiAreaSummary } from '#lib/types.js';
+	import { measuredNow } from '#lib/widget/board.js';
 
 	let {
 		scene,
@@ -48,6 +49,13 @@
 		return () => controller.abort();
 	});
 
+	/** What the radar measured, for the hour under way (`hour`: its start). */
+	const radarOf = (hour: number): RadarNow | null => {
+		const { w, now } = board,
+			wet = hour <= now && now < hour + 3600 ? measuredNow(w?.rain, now) : null;
+		return wet === null ? null : { wet, mmH: w?.rain?.radarMmH ?? 0 };
+	};
+
 	const metres = (v: number) => board.f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area, below));
 	/** The runs go with the snow, and their credit with them. */
@@ -76,7 +84,7 @@
 	subject={'kind' in scene ? tr('mountain.scene.any') : subjectOf(board.lang, scene)}
 	play={async (canvas, still, on) =>
 		(await import('#lib/scene/mountainStage.js')).playMountain(canvas, scene, still, on)}
-	fallOf={(hour, code) => mountainFall(board.lang, ends, hour, code)}
+	fallOf={(hour, code) => mountainFall(board.lang, ends, hour, code, radarOf(hour))}
 	askOf={(at): MountainAsk => ({ ...at, snowFromM: drawnFromM })}
 	line={snowLine}
 >

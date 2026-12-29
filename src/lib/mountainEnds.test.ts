@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { holdDictionaries } from './i18n';
 import en from './i18n/en.js';
 import fr from './i18n/fr.js';
-import { mountainFall, type EndHour, type MountainEnds } from './mountainEnds';
+import { mountainFall, type EndHour, type MountainEnds, type RadarNow } from './mountainEnds';
 import { between, momentOf, weatherOf, withFall, type SnowAbove } from './scene/light';
 import { altitudesSeen, readMountain, seenAt } from './scene/relief';
 import { SCENES } from './scene/scenes';
@@ -31,8 +31,8 @@ const endsOf = (top: End, foot: End, isoM: number | null): MountainEnds => ({
 	hours: [{ t: T, top: endOf(top), foot: endOf(foot), isoM }]
 });
 /** What is drawn of an hour, and what is said of it, its code being that of the foot. */
-function shown(top: End, foot: End, isoM: number | null) {
-	const fall = mountainFall('fr', endsOf(top, foot, isoM), T, foot[0]),
+function shown(top: End, foot: End, isoM: number | null, radar: RadarNow | null = null) {
+	const fall = mountainFall('fr', endsOf(top, foot, isoM), T, foot[0], radar),
 		code = fall ? fall.code : foot[0],
 		sky = weatherOf({ code: foot[0], mm: foot[2], windKmh: 10 }),
 		weather = fall ? withFall(sky, fall) : sky,
@@ -46,7 +46,8 @@ const TOPS: End[] = [
 	[75, 2.4, 1.2],
 	[61, 2.4, 1.2],
 	[3, -7, 0],
-	[95, -2, 4]
+	[95, -2, 4],
+	[66, -1, 1.5]
 ];
 const FEET: End[] = [
 	[63, 3.1, 2.7],
@@ -54,33 +55,50 @@ const FEET: End[] = [
 	[73, 2.2, 1.5],
 	[63, -1.5, 0.8],
 	[95, 6, 5.5],
-	[2, 4, 0]
+	[2, 4, 0],
+	[66, -1, 1.5],
+	[56, 0.5, 0.2],
+	[63, 4, null]
 ];
 const ISOS = [null, 600, 1540, 2100, 2900];
+const DRY: RadarNow = { wet: false, mmH: 0 },
+	WET: RadarNow = { wet: true, mmH: 1.2 };
+/** The hour under way: the codes are those of now, which the API set by the radar; the amounts are the forecast's. */
+const NOW: [RadarNow, top: End, foot: End][] = [
+	[DRY, [73, -7, 1], [3, 4, 1]],
+	[DRY, [73, -7, null], [3, 4, null]],
+	// The snow and the drizzle a radar misses stay the model's.
+	[DRY, [73, -7, 0.4], [71, -1, 0.3]],
+	[DRY, [73, -7, 0.4], [51, 4, 0.3]],
+	[WET, [73, -7, 0.2], [63, 4, 0]],
+	[WET, [73, -7, 0], [63, 4, 0.2]],
+	[WET, [73, -7, null], [61, 4, null]],
+	[WET, [63, 3.5, 0], [63, 5, 0]],
+	[WET, [73, -7, 2], [66, -1, 0]]
+];
 
+function figure(top: End, foot: End, isoM: number | null, radar: RadarNow | null = null) {
+	const { weather, code, bare } = shown(top, foot, isoM, radar),
+		{ cloud, rain, snow, storm, snowAbove } = weather;
+	return {
+		...(radar && { radar }),
+		top,
+		foot,
+		isoM,
+		cloud,
+		rain,
+		snow,
+		storm,
+		above: snowAbove ? [snowAbove.mm, round(snowAbove.fromM, 3)] : null,
+		// Its sky is named by each in its own words.
+		code,
+		words: bare
+	};
+}
 function figures() {
 	return {
-		hours: TOPS.flatMap((top) =>
-			FEET.flatMap((foot) =>
-				ISOS.map((isoM) => {
-					const { weather, code, bare } = shown(top, foot, isoM),
-						{ cloud, rain, snow, storm, snowAbove } = weather;
-					return {
-						top,
-						foot,
-						isoM,
-						cloud,
-						rain,
-						snow,
-						storm,
-						above: snowAbove ? [snowAbove.mm, round(snowAbove.fromM, 3)] : null,
-						// Its sky is named by each in its own words.
-						code,
-						words: bare
-					};
-				})
-			)
-		),
+		hours: TOPS.flatMap((top) => FEET.flatMap((foot) => ISOS.map((isoM) => figure(top, foot, isoM)))),
+		now: NOW.map(([radar, top, foot]) => figure(top, foot, 1540, radar)),
 		seen: Object.fromEntries(
 			SCENES.map((s) => {
 				const raw = gunzipSync(readFileSync(new URL(`./scene/data/${s.file}.bin`, import.meta.url)));
@@ -101,7 +119,7 @@ it('is drawn and said as in the Android app', () => {
 	if (process.env.UPDATE_SCENES)
 		writeFileSync(
 			FIXTURE,
-			`{\n"hours": [\n${now.hours.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"seen": ${JSON.stringify(now.seen)}\n}\n`
+			`{\n"hours": [\n${now.hours.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"now": [\n${now.now.map((h) => JSON.stringify(h)).join(',\n')}\n],\n"seen": ${JSON.stringify(now.seen)}\n}\n`
 		);
 	expect(now).toEqual(JSON.parse(readFileSync(FIXTURE, 'utf-8')));
 });
@@ -157,8 +175,32 @@ describe('snow on the summits and not on the village', () => {
 		// Past the hours read, and an hour that has not the kind of what falls.
 		expect(mountainFall('fr', ends, T + 3600, 63)).toBeNull();
 		expect(mountainFall('fr', endsOf([null, null, 1], [63, 4, 1], 1540), T, 63)).toBeNull();
-		// Freezing rain falls under 0 °C: it is not to pass for snow.
-		expect(mountainFall('fr', endsOf([73, -7, 1], [66, -1, 1], null), T, 66)).toBeNull();
+		// An amount that is not given is not a dry hour.
+		expect(mountainFall('fr', endsOf([73, -7, null], [63, 4, 1], 1540), T, 63)).toBeNull();
+		expect(mountainFall('fr', endsOf([73, -7, 1], [63, 4, null], 1540), T, 63)).toBeNull();
+	});
+
+	it('never passes freezing rain for snow', () => {
+		const foot = shown([73, -7, 1], [66, -1, 1.5], null);
+		expect(foot.words).toBe('Pluie verglaçante, neige en haut');
+		expect([foot.weather.rain, foot.weather.snow, foot.code]).toEqual([1.5, 0, 66]);
+		expect(shown([66, -1, 1.5], [63, 4, 1], null).words).toBe('Pluie, pluie verglaçante en haut');
+		expect(shown([66, -1, 1.5], [66, -1, 1.5], null).words).toBe('Pluie verglaçante');
+		// At the altitude the page reads and not at the foot: its code stays the only word of it.
+		expect(mountainFall('fr', endsOf([73, -7, 1], [63, 4, 1], null), T, 66)).toBeNull();
+	});
+
+	it('lets the radar say whether something falls now', () => {
+		// Dry: the API took the rain of the forecast back, but not its amount.
+		const dry = shown([73, -7, 1], [3, 4, 1], 1540, DRY);
+		expect(dry.words).toBe('Couvert');
+		expect(dry.weather).toEqual(weatherOf({ code: 3, mm: 1, windKmh: 10 }));
+		// Read higher up by the page, where the model has snow: dry in the village all the same.
+		expect(mountainFall('fr', endsOf([73, -7, 1], [3, 4, 1], 1540), T, 73, DRY)).toBeNull();
+		// Wet, and nothing forecast at the foot.
+		const wet = shown([73, -7, 0.2], [63, 4, 0], 1540, WET);
+		expect(wet.words).toBe('Neige en haut, pluie au pied');
+		expect([wet.weather.rain, wet.weather.snowAbove?.mm]).toEqual([1.2, 0.5]);
 	});
 
 	it('comes, goes and moves with the hours', () => {
