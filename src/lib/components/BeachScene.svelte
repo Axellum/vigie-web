@@ -67,7 +67,7 @@
 		weather = null;
 		forecast = null;
 		void Promise.all([
-			read(`/data/point.json?lat=${grid.lat}&lon=${grid.lon}`, signal).catch(() => null),
+			read(`/data/point.json?lat=${grid.lat}&lon=${grid.lon}&scene=1`, signal).catch(() => null),
 			spot ? read(`/data/spot/${spot}.json`, signal).catch(() => null) : null
 		]).then(([point, card]) => {
 			if (signal.aborted) return;

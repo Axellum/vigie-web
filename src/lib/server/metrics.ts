@@ -12,7 +12,8 @@ export type BudgetName =
 	| 'warm'
 	| 'aurora_alert'
 	| 'tv_point'
-	| 'range';
+	| 'range'
+	| 'scene';
 export type CacheOutcome = 'hit' | 'coalesced_hit' | 'miss' | 'stale';
 export type UpstreamService = 'vigie_api' | 'ign' | 'brouter' | 'valhalla' | 'ors';
 export type UpstreamStatus = 'ok' | 'error' | 'timeout' | 'budget';

@@ -74,10 +74,12 @@ with every other client of the same API instance and every program on the same a
 part of it for them. The site therefore keeps its own part bounded: Each answer is cached 15 minutes per grid point (0.05°, the API's forecast grid). Anonymous `/near` lookups share
 `VIGIE_POINT_LOOKUPS_PER_DAY` (200 by default, at most 1,500 weighted calls, about 17 % of the quota), while signed-in `/me`
 lookups use a separate pool `VIGIE_ME_POINT_LOOKUPS_PER_DAY` (1,000 by default, capped at 500 per account/day). Fresh marine
-and TV cache entries are reused across pools without spending another lookup. Beyond its share, the page says that the weather
+and TV cache entries are reused across pools without spending another lookup. The drawings of the bathing sites have a share of
+their own, 1,000 lookups a day whoever asks, so that beach pages opened one after the other never stop the weather of the places;
+beyond it the drawing alone goes without its sky. Beyond its share, the page says that the weather
 by place is paused; the warnings and hazards are not affected. The count is in memory: a restart starts it again.
 
-Each share of the visitors without an account (the places, the kept places, the towns of the map, the weather of the routes and
+Each share of the visitors without an account (the places, the kept places, the drawings of the beaches, the towns of the map, the weather of the routes and
 the wind ranges of the kite) keeps its last quarter for the network addresses that took little of it: a twentieth of the share
 at most, or 10 requests when that is more (an IPv6 address counts by its /56, and a whole /48 as three of them). Only that
 quarter is shared out by address, so that a page left open on a place all day goes on being read. In it, an address that took

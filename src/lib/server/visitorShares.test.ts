@@ -77,6 +77,24 @@ describe('the weather of the places', () => {
 		expect(fetches).toHaveLength(32);
 	});
 
+	it('gives the drawings of the beaches a share of their own, which never stops the weather of the places', async () => {
+		const { BudgetError, getPoint } = await import('./vigie');
+		const drawing = (i: number, lat = LAT) =>
+			getPoint(lat, lon(i), false, undefined, undefined, undefined, true);
+		// More beaches than the whole share of the places (40): the home page of another visitor still has its weather.
+		for (let i = 0; i < 60; i++) await drawing(i);
+		expect((await getPoint(LAT, lon(100), false, undefined, undefined, BUSY)).stale).toBe(false);
+		// The two read the same copy of a cell.
+		await getPoint(LAT, lon(0), false, undefined, undefined, BUSY);
+		expect(fetches).toHaveLength(61);
+		// The other way round: the places used up, the drawings go on; then the drawings used up, alone.
+		for (let i = 101; i < 140; i++) await getPoint(LAT, lon(i), false);
+		await expect(getPoint(LAT, lon(150), false)).rejects.toBeInstanceOf(BudgetError);
+		await drawing(150);
+		for (let i = 0; i < 939; i++) await drawing(i, 46);
+		await expect(drawing(939, 46)).rejects.toBeInstanceOf(BudgetError);
+	});
+
 	it('gives who is refused the last copy, said stale, up to 3 hours', async () => {
 		const { BudgetError, getPoint } = await import('./vigie');
 		for (let i = 0; i < 30; i++) await getPoint(LAT, lon(i), false, undefined, undefined, BUSY);

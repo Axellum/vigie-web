@@ -721,6 +721,15 @@ function fineShare(): VisitorBudget {
 }
 
 /**
+ * The drawings' share of the day: every page of a bathing site asks for the weather of its drawing, and there are thousands of them
+ * (a robot that runs the pages reads one after the other). Apart from the others, so that they never stop the weather of the home
+ * page; used up, the drawing alone goes without its sky.
+ */
+const SCENE_LOOKUPS_PER_DAY = 1000;
+let sceneBudget: VisitorBudget | null = null;
+const sceneShare = () => (sceneBudget ??= new VisitorBudget(SCENE_LOOKUPS_PER_DAY));
+
+/**
  * Signed-in accounts' daily share of point weather requests (`VIGIE_ME_POINT_LOOKUPS_PER_DAY`, 1,000 by default),
  * separate from anonymous `budget()` so saved places on `/me` (up to 96 grid refreshes/day each) do not drain `/near`.
  * One account cannot consume more than half of the pool (capped at 500/day by default) unless the pool is smaller.
@@ -781,7 +790,7 @@ function quantizePointElevation(elevation: number | undefined): number | null {
  * site's daily share (or the signed-in accounts' share when `accountId` is provided), whether or not the API
  * had the answer in its own cache: the count stays on the safe side. Reuses fresh marine/TV cache entries of
  * the same grid cell without spending another request when no custom elevation is asked. `asker`: the network address of the
- * visitor, for the site's share.
+ * visitor, for the site's share. `scene`: for a drawing, which has a share of its own, whoever asks (`sceneShare`).
  */
 export function getPoint(
 	lat: number,
@@ -789,7 +798,8 @@ export function getPoint(
 	marine: boolean,
 	accountId?: string,
 	elevation?: number,
-	asker?: string
+	asker?: string,
+	scene = false
 ): Promise<Cached<PointWeather>> {
 	const cell = snapToGrid({ lat, lon });
 	const ele = quantizePointElevation(elevation);
@@ -804,7 +814,7 @@ export function getPoint(
 		// time): wait for it, it holds this reading, instead of asking the API a second time.
 		const answering = marine ? null : pointAnswerCache.pending(`answer:${cell.lat},${cell.lon}`);
 		if (answering) {
-			const again = () => getPoint(lat, lon, marine, accountId, elevation, asker);
+			const again = () => getPoint(lat, lon, marine, accountId, elevation, asker, scene);
 			return answering.then(again, again);
 		}
 	}
@@ -813,7 +823,8 @@ export function getPoint(
 		key,
 		TTL_S.point * 1000,
 		async () => {
-			takePointBudget(accountId, 'point', asker);
+			if (scene) takeVisitorShare(sceneShare(), 'scene', 'point', asker);
+			else takePointBudget(accountId, 'point', asker);
 			return pointFromApi(await getJson(`/v1/point?${pointQuery(cell, marine, ele)}`, 30_000));
 		},
 		{ ...PAGE, ...OWN_SHARE }
@@ -3178,6 +3189,7 @@ registerBudgetProvider('aurora_alert', () => ({
 registerBudgetProvider('tv_point', () => ({ used: tvBudget().used(), limit: tvPointBudgetLimit }));
 registerBudgetProvider('warm', () => ({ used: warmBudget().used(), limit: warmBudgetLimit }));
 registerBudgetProvider('range', () => ({ used: rangeShare().used(), limit: RANGE_ASKS_PER_DAY }));
+registerBudgetProvider('scene', () => ({ used: sceneShare().used(), limit: SCENE_LOOKUPS_PER_DAY }));
 registerBudgetProvider('route_weather', () => ({
 	used: routeWeatherBudget().used(),
 	limit: routeWeatherBudgetLimit
