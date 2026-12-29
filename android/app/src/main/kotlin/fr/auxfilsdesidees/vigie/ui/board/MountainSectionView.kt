@@ -140,7 +140,7 @@ internal object MountainInk {
  * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, the tiles and the notes. [hours] are
  * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
  * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place; [waiting] the end not read yet, said first under it.
- * [drawing]: what the area has over its section at the same hour, given its time and its words (the mountain drawn as its village
+ * [drawing]: what the area has over its section, given the same hour and its words (the mountain drawn as its village
  * sees it, for the areas that have one). The ribbon, what falls and the play then stand under that drawing, which they move too,
  * and the section folds under them with its tiles and its notes, folded until it is opened.
  */
@@ -158,7 +158,7 @@ internal fun MountainSectionView(
   w: Float,
   pal: BoardPalette,
   waiting: String? = null,
-  drawing: (@Composable (Long, String) -> Unit)? = null,
+  drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? = null,
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
@@ -231,7 +231,7 @@ internal fun MountainSectionView(
     val falls = MountainSection.phase(h, whole)
     val hours: @Composable () -> Unit = { SectionRibbon(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, off), pal, choose) }
     if (drawing != null) {
-      drawing(h.ts, MountainSection.whenLabel(h, now, off))
+      drawing(h, MountainSection.whenLabel(h, now, off))
       hours()
       // What falls at the top and at the base is said nowhere else: it stays with the ribbon, or why it is not said yet.
       Row(Modifier.heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {

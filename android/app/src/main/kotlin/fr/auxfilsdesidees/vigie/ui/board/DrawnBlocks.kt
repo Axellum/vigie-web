@@ -23,19 +23,21 @@ import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /**
- * The mountain of a ski area as its village sees it, at the hour [ts] of the page (in words, [hour]), under the weather of [p] and
- * with the snow the model gives, once it is read ([snowWaiting]); [below]: that under the foot of the area, where it was to be read
- * ([deeper], [DrawnScenes.askedBelow]).
+ * The mountain of a ski area as its village sees it, at the hour [h] of its section (in words, [hour]; null: none is forecast), under
+ * the sky of [p], the foot of the area ([atFoot]) or its top until the foot is read, with what the page says falls there, and with the
+ * snow the model gives, once it is read ([snowWaiting]); [below]: that under the foot of the area, where it was to be read ([deeper],
+ * [DrawnScenes.askedBelow]).
  */
 @Composable
 internal fun MountainDrawing(
   place: DrawnMountain,
   p: PointNow,
+  atFoot: Boolean,
   snow: SnowDepth?,
   below: SnowDepth?,
   deeper: Boolean,
   snowWaiting: Boolean,
-  ts: Long,
+  h: MountainSection.Hour?,
   hour: String,
   now: Long,
   w: Float,
@@ -43,12 +45,12 @@ internal fun MountainDrawing(
 ) {
   val off = p.utcOffsetS
   val ask =
-    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), snowFromM = DrawnScenes.snowFromM(snow, below))
+    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, now), snowFromM = DrawnScenes.snowFromM(snow, below))
   val line =
     if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) { Text(hour, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1) }
-    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.skyWords(p, ts, now)}", line, w, pal)
+    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.mountainWords(h, atFoot)}", line, w, pal)
   }
 }
 
@@ -59,8 +61,9 @@ internal fun MountainDrawing(
 @Composable
 internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette) {
   val off = p.utcOffsetS
-  val hours = remember(p, now) { MountainSection.hours(p, null, now) }
-  // The bars of the rain do not depend on heights: none here.
+  // Rain or snow by the code alone, as in the words and in the drawing: the rule of the cold of a mountain is not that of a beach.
+  val hours = remember(p, now) { MountainSection.hours(p, null, now).map { it.copy(topC = null) } }
+  // The bars do not depend on heights: none here.
   val ribbon = remember(hours, now, off, w, Lang.en) { MountainSection.ribbon(hours, now, off, 0, 0, w) }
   var chosen by rememberSaveable(place.file) { mutableStateOf<Long?>(null) }
   val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0

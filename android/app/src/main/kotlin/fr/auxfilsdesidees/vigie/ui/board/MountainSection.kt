@@ -399,22 +399,36 @@ internal object MountainSection {
   /** Whether an end is wet at the hour: 0,1 mm or more there (unknown: not). */
   fun wet(mm: Double?): Boolean = mm != null && mm >= 0.1
 
+  /** What falls at an end of the area in an hour: how much (mm), as snow or as rain. */
+  data class Fallen(val mm: Double, val snow: Boolean)
+
+  /** What falls at the top of the area and at its foot in an hour; null at an end where nothing does. */
+  data class Ends(val top: Fallen?, val foot: Fallen?)
+
   /**
-   * What falls above the line and under it at the hour, as the model says at each end that is wet ([wet], its own
-   * precipitation, never the other end's): above it the top's (flakes, drops where it rains up there); under it the foot's,
-   * flakes and drops mixed where it rains at the foot and snows at the top (the snow line lies somewhere between, the model does
-   * not say where). Nothing on the side of a dry end. Null when both ends are dry, or a wet end's snow or rain is unknown: nothing
-   * is drawn falling.
+   * What falls at each end in the hour, as the model says there: its own precipitation ([wet], never the other end's), snow or rain
+   * by its temperature and its code ([snowAt]). The one place that says it: the words of the hour ([phase]), the section ([falls]),
+   * the bars of the ribbon and the mountain drawn over them ([fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes.mountainWeather]) all
+   * read it here, so that none shows rain where another says snow. Null: an end is wet and nothing says of what.
+   */
+  fun falling(h: Hour): Ends? =
+    Ends(
+      top = if (wet(h.topMm)) Fallen(h.topMm!!, snowAt(h.topC, h.topCode) ?: return null) else null,
+      foot = if (wet(h.footMm)) Fallen(h.footMm!!, snowAt(h.footC, h.footCode) ?: return null) else null,
+    )
+
+  /**
+   * What falls above the line and under it at the hour, by what falls at each end ([falling]): above it the top's (flakes, drops
+   * where it rains up there); under it the foot's, flakes and drops mixed where it rains at the foot and snows at the top (the snow
+   * line lies somewhere between, the model does not say where). Nothing on the side of a dry end. Null when both ends are dry, or a
+   * wet end's snow or rain is unknown: nothing is drawn falling.
    */
   fun falls(h: Hour): Falls? {
-    val topWet = wet(h.topMm)
-    val footWet = wet(h.footMm)
-    if (!topWet && !footWet) return null
-    val top = if (topWet) snowAt(h.topC, h.topCode) ?: return null else null
-    val foot = if (footWet) snowAt(h.footC, h.footCode) ?: return null else null
+    val (top, foot) = falling(h) ?: return null
+    if (top == null && foot == null) return null
     return Falls(
-      above = top?.let { if (it) Fall.FLAKES else Fall.DROPS },
-      under = foot?.let { if (it) Fall.FLAKES else if (top == true) Fall.MIXED else Fall.DROPS },
+      above = top?.let { if (it.snow) Fall.FLAKES else Fall.DROPS },
+      under = foot?.let { if (it.snow) Fall.FLAKES else if (top?.snow == true) Fall.MIXED else Fall.DROPS },
     )
   }
 
@@ -628,8 +642,8 @@ internal object MountainSection {
       hours.mapIndexedNotNull { i, hr ->
         val mm = hr.mm?.takeIf { it >= 0.1 } ?: return@mapIndexedNotNull null
         val tall = max(3f, (sqrt(min(mm, 4.0) / 4.0) * (h - 4)).toFloat())
-        val f = falls(hr)
-        val snow = if (f != null) (f.above ?: f.under) == Fall.FLAKES else snowAt(hr.topC, hr.topCode) == true
+        val ends = falling(hr)
+        val snow = (ends?.top ?: ends?.foot)?.snow ?: (snowAt(hr.topC, hr.topCode) == true)
         Bar(x(ts[i]) - max(1.5f, bw * 0.35f), max(3f, bw * 0.7f), tall, snow, mm)
       }
     val nights = ArrayList<Pair<Float, Float>>()

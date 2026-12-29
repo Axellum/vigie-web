@@ -533,16 +533,16 @@ private fun SkiBody(
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
         // An area the app draws has its drawing first, at the hour of the section; the weather is that of its village.
-        val drawing: (@Composable (Long, String) -> Unit)? =
+        val drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? =
           DrawnScenes.mountainOf(area.id)?.let { place ->
             val deeper = DrawnScenes.askedBelow(area.id, footM, snow) != null
-            ({ ts, hour -> MountainDrawing(place, foot ?: any, snow, snowBelow, deeper, snowWaiting, ts, hour, now, w, pal) })
+            ({ h, hour -> MountainDrawing(place, foot ?: any, foot != null, snow, snowBelow, deeper, snowWaiting, h, hour, now, w, pal) })
           }
         if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
           val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)
           MountainSectionView(area.id, footM, topM, sectionHours, any.utcOffsetS, bulletin, snow, now, w, pal, waiting, drawing)
         } else {
-          drawing?.invoke(now, NearbyBoard.moment(now, off))
+          drawing?.invoke(sectionHours.firstOrNull(), NearbyBoard.moment(now, off))
           Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())
             if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())

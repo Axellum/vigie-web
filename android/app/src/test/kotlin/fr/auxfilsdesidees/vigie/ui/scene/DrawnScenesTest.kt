@@ -12,7 +12,9 @@ import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.SnowLevel
+import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.Words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -162,6 +164,90 @@ class DrawnScenesTest {
     assertEquals(0.0, DrawnScenes.weatherAt(later, hour + 3600, now).rain, 0.0)
     assertTrue(DrawnScenes.beachLine(later, now, now, SpotWaves.None).startsWith("Il pleut · 9°"))
     assertTrue(DrawnScenes.beachLine(later, hour + 3600, now, SpotWaves.None).startsWith("Peu nuageux · 7°"))
+  }
+
+  // ------------------------------------------------------------------------------------------ what falls on a mountain drawn
+
+  /** An hour of the section of an area: the code, the temperature and the precipitation of its top, then of its foot. */
+  private fun section(top: Triple<Int?, Double?, Double?>, foot: Triple<Int?, Double?, Double?>, ts: Long = hour + 3600) =
+    MountainSection.Hour(ts, top.second, foot.second, null, null, 10.0, 20.0, 45.0, listOfNotNull(top.third, foot.third).maxOrNull(), true, 50.0, 10.0, null, top.first, foot.first, top.third, foot.third)
+
+  private val footRead = point(listOf(at(hour, 3), at(hour + 3600, 3)))
+
+  private fun drawnOn(h: MountainSection.Hour, atFoot: Boolean = true) = DrawnScenes.mountainWeather(footRead, h, atFoot, now)
+
+  @Test
+  fun `the mountain is drawn under what its page says falls at its foot, not under the code of the hour`() {
+    // Three hours of real forecasts whose code said another thing than the sentence of the page.
+    val brevent = section(Triple(73, -7.0, 1.0), Triple(55, 0.5, 1.0))
+    assertEquals("Neige jusqu’au pied", MountainSection.phase(brevent))
+    assertEquals(1.0 to 0.0, drawnOn(brevent).let { it.snow to it.rain })
+    assertEquals("Neige", DrawnScenes.mountainWords(brevent, atFoot = true))
+
+    val clusaz = section(Triple(73, -4.0, 2.7), Triple(71, 3.1, 2.7))
+    assertEquals("Neige en haut, pluie au pied", MountainSection.phase(clusaz))
+    assertEquals(0.0 to 2.7, drawnOn(clusaz).let { it.snow to it.rain })
+    assertEquals("Pluie", DrawnScenes.mountainWords(clusaz, atFoot = true))
+    // Both ends are known, for a drawing that would show them apart.
+    assertEquals(MountainSection.Ends(MountainSection.Fallen(2.7, snow = true), MountainSection.Fallen(2.7, snow = false)), MountainSection.falling(clusaz))
+
+    val gavarnie = section(Triple(0, -9.0, 0.0), Triple(0, -5.2, 0.2))
+    assertEquals("Neige au pied", MountainSection.phase(gavarnie))
+    // The least snow drawn, under clouds: snow does not fall from a clear sky.
+    assertEquals(SceneWeather(true, 0.95, 0.0, 0.5, storm = false, fog = false, windKmh = 20.0), drawnOn(gavarnie))
+    assertEquals("Neige", DrawnScenes.mountainWords(gavarnie, atFoot = true))
+  }
+
+  @Test
+  fun `no hour is drawn, coloured or told against the sentence of its page`() {
+    val codes = listOf(null, 0, 3, 45, 51, 55, 61, 66, 71, 75, 80, 85, 95)
+    val temps = listOf(null, -8.0, 0.0, 0.5, 1.0, 1.1, 2.9, 3.0, 3.1, 9.0)
+    val rains = listOf(null, 0.0, 0.05, 0.1, 2.7)
+    val snowWords = codes.filter(SceneWeather::snows).map { Words.weather(it) } + "Neige"
+    val rainWords = codes.filter { SceneWeather.falls(it) && !SceneWeather.snows(it) }.map { Words.weather(it) } + "Pluie"
+    val ends = codes.flatMap { c -> temps.flatMap { t -> rains.map { mm -> Triple(c, t, mm) } } }
+    var told = 0
+    // Every foot, under a top of each kind: snow, rain, dry, unknown.
+    for (top in listOf(Triple(73, -7.0, 1.5), Triple(61, 5.0, 1.5), Triple(3, -7.0, 0.0), Triple(null, null, null), Triple(null, null, 1.5)))
+      for (foot in ends) {
+        val h = section(top, foot)
+        val drawn = drawnOn(h)
+        val words = DrawnScenes.mountainWords(h, atFoot = true)
+        val under = MountainSection.falls(h)?.under
+        val fallsAs = if (drawn.snow > 0) "snow" else if (drawn.rain > 0) "rain" else null
+        val saidAs = if (words in snowWords) "snow" else if (words in rainWords && !(words == "Orage" && under == null)) "rain" else null
+        val expected = when (under) {
+          MountainSection.Fall.FLAKES -> "snow"
+          MountainSection.Fall.MIXED, MountainSection.Fall.DROPS -> "rain"
+          null -> null
+        }
+        assertEquals("drawn, $h", expected, fallsAs)
+        assertEquals("told « $words », $h", expected, saidAs)
+        when (val phase = MountainSection.phase(h)) {
+          "Neige jusqu’au pied", "Neige au pied" -> assertEquals("$phase, $h", "snow", fallsAs)
+          "Neige en haut, pluie au pied", "Pluie jusqu’en haut", "Pluie au pied" -> assertEquals("$phase, $h", "rain", fallsAs)
+          "Neige en haut", "Pluie en haut" -> assertNull("$phase, $h", fallsAs)
+          else -> assertNull(phase)
+        }
+        if (MountainSection.phase(h) != null) told++
+        // The bar of the hour in the ribbon: what falls at the top, or at the foot where only the foot is wet.
+        val bar = MountainSection.ribbon(listOf(h, h.copy(ts = h.ts + 3600, mm = null)), now, 3600, 1000, 2000, 300f)!!.bars.firstOrNull()
+        val above = MountainSection.falls(h)?.above
+        if (above != null) assertEquals("bar, $h", above == MountainSection.Fall.FLAKES, bar!!.snow)
+        else if (under != null) assertEquals("bar, $h", under == MountainSection.Fall.FLAKES, bar!!.snow)
+      }
+    assertTrue("$told hours with a sentence", told > 500)
+  }
+
+  @Test
+  fun `until the foot is read the mountain has the weather of its top, and an hour without a forecast says so`() {
+    val h = section(Triple(73, -7.0, 1.5), Triple(null, null, null))
+    assertEquals(1.5, drawnOn(h, atFoot = false).snow, 0.0)
+    assertEquals(Words.weather(73), DrawnScenes.mountainWords(h, atFoot = false))
+    assertEquals(SceneWeather.UNKNOWN, DrawnScenes.mountainWeather(footRead, null, atFoot = true, now))
+    assertEquals("Ciel non connu", DrawnScenes.mountainWords(null, atFoot = true))
+    // A code of rain in a dry hour: the page says nothing falls.
+    assertEquals("Couvert", DrawnScenes.mountainWords(section(Triple(3, -7.0, 0.0), Triple(61, 4.0, 0.0)), atFoot = true))
   }
 
   @Test

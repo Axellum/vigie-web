@@ -244,6 +244,38 @@ internal object DrawnScenes {
     return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
   }
 
+  /** What falls where the weather of a mountain drawn is read ([MountainSection.falling]): at its foot, where its village is; at its top until the foot is read. */
+  private fun fallenOn(h: MountainSection.Hour, atFoot: Boolean): MountainSection.Fallen? = MountainSection.falling(h)?.let { if (atFoot) it.foot else it.top }
+
+  private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode
+
+  /**
+   * The weather drawn on a mountain at the hour [h] of its section: the sky of the end read ([p], the foot when [atFoot]), and what
+   * the page says falls there, in place of what the code of the hour says of it: a code of drizzle at 0 °C is snow for both. Snow at
+   * the top and rain at the foot are both known here; the drawing has one weather, that of the foot. What the radar sees now is left
+   * out: the page says nothing of it.
+   */
+  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, now: Long): SceneWeather {
+    if (h == null) return SceneWeather.UNKNOWN
+    val sky = SceneWeather.of(codeOn(h, atFoot), null, hourOf(p, h.ts, now)?.windKmh)
+    return fallenOn(h, atFoot).let { sky.falling(it?.mm, it?.snow == true) }
+  }
+
+  /** That weather in words: those of the code, unless they say of what falls another thing than the page. */
+  fun mountainWords(h: MountainSection.Hour?, atFoot: Boolean): String {
+    val code = codeOn(h, atFoot)
+    val said = Words.weather(code)
+    val fallen = h?.let { fallenOn(it, atFoot) }
+    return when {
+      fallen == null -> if (SceneWeather.falls(code) && !SceneWeather.storms(code)) Words.weather(OVERCAST) else said
+      SceneWeather.falls(code) && SceneWeather.snows(code) == fallen.snow -> said
+      fallen.snow -> Lang.pick("Neige", "Snow")
+      else -> Lang.pick("Pluie", "Rain")
+    } ?: Lang.pick("Ciel non connu", "Sky not known")
+  }
+
+  private const val OVERCAST = 3
+
   /**
    * Down to which altitude the snow of an area is read once more for its drawing: that of its village, where it is under the foot of
    * the area ([footM]) and there is snow at that foot. Null: what was read of the [snow] says enough, or the area is not drawn.

@@ -73,6 +73,11 @@ internal data class SceneWeather(
   val fog: Boolean,
   val windKmh: Double,
 ) {
+  /** This sky with [mm] of snow or of rain falling from it, whatever its code says; null, nothing falls. */
+  fun falling(mm: Double?, snows: Boolean): SceneWeather =
+    if (mm == null) copy(rain = 0.0, snow = 0.0)
+    else copy(known = true, cloud = COVERED, rain = if (snows) 0.0 else max(LEAST_RAIN, mm), snow = if (snows) max(LEAST_SNOW, mm) else 0.0)
+
   companion object {
     /** Drawn when the hour is not served: a plain sky, which the words beside it take back. */
     val UNKNOWN = SceneWeather(known = false, cloud = 0.35, rain = 0.0, snow = 0.0, storm = false, fog = false, windKmh = 5.0)
@@ -81,23 +86,33 @@ internal data class SceneWeather(
     private const val FALLS = 51
     private const val STORM = 95
 
+    /** The clouds something falls from, and the least of it drawn (mm in the hour). */
+    private const val COVERED = 0.95
+    private const val LEAST_RAIN = 0.3
+    private const val LEAST_SNOW = 0.5
+
     /** The codes of snow, the site's `SNOW`. */
     private val SNOW = setOf(71, 73, 75, 77, 85, 86)
     private val CLOUDS = doubleArrayOf(0.05, 0.2, 0.5, 0.92)
 
     fun snows(code: Int?): Boolean = code in SNOW
 
+    /** Whether the words of a code say that something falls. */
+    fun falls(code: Int?): Boolean = code != null && code >= FALLS
+
+    fun storms(code: Int?): Boolean = code != null && code >= STORM
+
     /** The weather to draw for an hour, from the [code] its icon is drawn from, so that the scene and the icon say the same sky. */
     fun of(code: Int?, mm: Double?, windKmh: Double?): SceneWeather {
       if (code == null) return UNKNOWN
-      val falls = code >= FALLS
+      val falls = falls(code)
       val snows = snows(code)
       return SceneWeather(
         known = true,
-        cloud = if (falls || code >= 45) 0.95 else CLOUDS[code.coerceIn(0, 3)],
-        rain = if (falls && !snows) max(0.3, mm ?: 1.0) else 0.0,
-        snow = if (snows) max(0.5, mm ?: 1.0) else 0.0,
-        storm = code >= STORM,
+        cloud = if (falls || code >= 45) COVERED else CLOUDS[code.coerceIn(0, 3)],
+        rain = if (falls && !snows) max(LEAST_RAIN, mm ?: 1.0) else 0.0,
+        snow = if (snows) max(LEAST_SNOW, mm ?: 1.0) else 0.0,
+        storm = storms(code),
         fog = code == 45 || code == 48,
         windKmh = windKmh ?: UNKNOWN.windKmh,
       )
