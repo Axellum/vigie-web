@@ -1,7 +1,9 @@
 package fr.auxfilsdesidees.vigie
 
 import android.app.Application
+import android.content.Context
 import android.content.res.Configuration
+import fr.auxfilsdesidees.vigie.crash.CrashReports
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
 import fr.auxfilsdesidees.vigie.data.Http
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
@@ -14,9 +16,16 @@ import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
  * pays for it.
  */
 class VigieApplication : Application() {
+  /** The one moment before Firebase starts by itself (its content provider comes next, then [onCreate]). */
+  override fun attachBaseContext(base: Context) {
+    super.attachBaseContext(base)
+    CrashReports.beforeFirebase(this)
+  }
+
   override fun onCreate() {
     super.onCreate()
     Http.init(this)
+    CrashReports.of(this).start()
     Lang.sync(this)
     // Before a widget or a notification writes a figure without the app open.
     Units.follow(AppSettingsStore.of(this).settings.value)

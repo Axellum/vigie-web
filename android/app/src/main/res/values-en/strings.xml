@@ -720,6 +720,18 @@
     <plurals name="settings_alerts_on"><item quantity="one">%1$d on</item><item quantity="other">%1$d on</item></plurals>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_advanced_what">units, left alone</string>
+    <!-- The consent to the crash reports (2026-12-29): asked once, changed in the settings. Nothing leaves without a yes. -->
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_page">Privacy page on the site</string>
+    <string name="crash_ask">Send crash reports?</string>
+    <string name="crash_send">Send crash reports</string>
+    <string name="crash_why">With a yes, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
+    <string name="crash_what">It holds the error, the state of the phone (model, Android version, memory, battery, language, network), the version of the app and an identifier drawn at random. Vigie puts neither your places nor your account in it.</string>
+    <string name="crash_settings">The app also contacts Google now and then, without a crash, for the settings of this tool.</string>
+    <string name="crash_change">Without a “yes”, nothing leaves. You can change your mind in the settings, under “Privacy”.</string>
+    <string name="crash_yes">Yes</string>
+    <string name="crash_no">No</string>
+    <string name="crash_hint">Off, nothing leaves. On, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
     <string name="settings_terms">Terms of use</string>
     <string name="settings_terms_site">on the site</string>
     <string name="settings_source">Source code</string>
