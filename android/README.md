@@ -45,9 +45,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach (again after 15 minutes), found with the list of the
   spots and `GET /v1/beaches` around each followed place of France (once a day).
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
-  on the phone (the app's private preferences); no account, no tracking. A crash of the release build sends a crash
-  report to Firebase Crashlytics (the stack, the phone's model and Android version, an identifier drawn at install;
-  never a place nor an account), only when built with the Firebase config below. A place with a bell (below) is one
+  on the phone (the app's private preferences); no account, no tracking. Crash reports
+  leave only with the person's yes ([below](#crash-reports)). A place with a bell (below) is one
   exception: its name and point go to the site, with the phone's notification address. A phone linked to an account
   (below) is the other: the site keeps its notification address with the account.
 - The frame, as the Home Assistant card (chosen by the author on 27/11/2026 among three sketches): nothing fixed around
@@ -397,9 +396,6 @@ npx firebase-tools crashlytics:mappingfile:upload --app=<the app's Firebase id> 
   app/build/outputs/mapping/release/mapping.txt
 ```
 
-Crashlytics collects only from the release build made with the Firebase config (irebase_crashlytics_collection_enabled,
-set in `app/build.gradle.kts`): never from the debug, benchmark or profiling builds.
-
 The app carries a baseline profile (`app/src/main/baseline-prof.txt`): the classes and methods of its start, of the
 first place chosen and of the sea map, which the phone compiles ahead of time when it installs the app (Google Play
 uses it, `androidx.profileinstaller` installs it otherwise). It is written on a phone with Android 13 or newer by the
@@ -417,6 +413,30 @@ To see its effect on a phone after `adb install`: start the app once, then
 `adb shell cmd package compile --reset fr.auxfilsdesidees.vigie.bench` goes back to the app without it.
 
 Write it again when the start or the map change much; an old profile still works, it only covers less.
+
+### Crash reports
+
+Nothing goes to Google for the crash reports before the person says yes, nor after a no, nor without an answer
+(`crash/CrashReports.kt`). « Envoyer les rapports de plantage ? » comes once over the Accueil: after the steps of the first
+launch, or at the first opening by the app's icon of a version that did not ask yet, never when a notification, a widget or
+a shared route opened the app. The answer changes in « Réglages », « Confidentialité », « Envoyer les rapports de plantage »
+(“Settings”, “Privacy”, “Send crash reports”). Only the release build made with the Firebase config has anything to send,
+hence the question and the setting (`fr.auxfilsdesidees.vigie.crash_reports`, set in `app/build.gradle.kts`): never the
+debug, benchmark or profiling builds.
+
+- Without a yes, Crashlytics is off (`firebase_crashlytics_collection_enabled` is false in the manifest of every build). A
+  crash is only written on the phone, and deleted at the next start. What a version up to 50, which did not ask, left waiting
+  for the network is deleted before Firebase starts.
+- With a yes, what was left is deleted first, then Crashlytics is turned on. A crash sends the stack, the state of the phone
+  (model, Android version, memory, battery, language and country, kind of network and operator), the version of the app and an
+  identifier drawn at random; the app adds no place and no account. Without a crash, the app reads Crashlytics' settings at Google and registers that identifier there.
+- A no after a yes takes effect at once, crash of the running app included: only an upload already on its way can still arrive.
+- The signal the Firebase Sessions library sends at each opening is off for good (`firebase_sessions_enabled`), a yes included:
+  Crashlytics' share of sessions without a crash stays empty.
+- The answer stays out of the backups: a new phone asks again.
+
+The notifications have a consent of their own: Google gives the phone its address (Firebase Cloud Messaging) when the person
+turns one on, whatever the answer here.
 
 ### Notifications need a Firebase config
 
@@ -504,6 +524,9 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `widget/WidgetConfigActivity.kt` | the choice of the widget's place and of its next hours or days, when it is placed or reconfigured |
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
+| `crash/CrashReports.kt` | the consent to the crash reports: the answer kept, when the question comes, and what follows from it |
+| `crash/Crashlytics.kt` | Firebase Crashlytics as that consent drives it: on, off, what is left on the phone deleted |
+| `ui/CrashReportsSheet.kt` | the question, over the Accueil |
 | `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
 | `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
 | `ui/BellsSection.kt` | the bell of each place, its four choices, and the part « Notifications » of that page |
