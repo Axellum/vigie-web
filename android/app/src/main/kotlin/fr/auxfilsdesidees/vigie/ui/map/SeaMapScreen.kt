@@ -1334,7 +1334,10 @@ private fun SheetView(
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski ->
-          if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
+          if (nearby != null) {
+            SheetWarnings(sheet.place, viewModel)
+            SkiSheetBody(sheet.area, nearby, followed, onStar)
+          } else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
           val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
@@ -1613,6 +1616,16 @@ private fun PickHint(onDone: () -> Unit) {
   }
 }
 
+/** The official warnings of the place of a sheet, over what it shows: those of a town, and those of a ski area at the place of its pin. */
+@Composable
+private fun SheetWarnings(place: Place, viewModel: SeaMapViewModel) {
+  val towns by viewModel.towns.collectAsStateWithLifecycle()
+  val t = towns[place.pointKey] ?: return
+  val p = t.point ?: return
+  // Not a word while they are being read: « not read » is said only once the read is over without them.
+  if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
+}
+
 /** A town's weather, as the Accueil draws it (`/v1/point`, through the map's share): read when the sheet opens, again after ten minutes. */
 @Composable
 private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
@@ -1621,8 +1634,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
   val p = t.point
   when {
     p != null -> {
-      // Not a word while they are being read: « not read » is said only once the read is over without them.
-      if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p, t.warningsAt / 1000, t.failed)
+      SheetWarnings(place, viewModel)
       HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
       DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }

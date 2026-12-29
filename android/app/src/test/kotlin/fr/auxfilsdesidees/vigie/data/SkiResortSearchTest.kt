@@ -283,7 +283,11 @@ class SkiResortSearchTest {
     val sheet = vm.sheetOf(area) as SeaMapViewModel.Sheet.Ski
     assertEquals("ski-avoriaz-b83a", sheet.area.id)
     assertEquals("35 remontées (3 télécabines, 18 télésièges, 13 téléskis) · 966 à 2\u00A0244\u00A0m · sur le domaine", NearbyBoard.areaLine(sheet.area))
-    // Nothing more is asked for it than the weather of its sheet.
+    // Its official warnings are read with the weather of its place, and the area itself is not asked again.
+    vm.open(sheet)
+    advanceUntilIdle()
+    assertEquals(1, asked.count { it.contains("/v1/vigilances") })
+    assertNotNull(vm.towns.value[sheet.place.pointKey]?.warnings)
     assertEquals(0, asked.count { it.contains("/v1/ski/areas") })
 
     // The village of that name keeps its own.
