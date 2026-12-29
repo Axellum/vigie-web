@@ -81,6 +81,7 @@ import fr.auxfilsdesidees.vigie.ui.Glass
 import fr.auxfilsdesidees.vigie.ui.SkyPage
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.drawUnderBars
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.theme.VigieTheme
 import kotlin.math.roundToInt
@@ -174,6 +175,7 @@ class WidgetConfigActivity : ComponentActivity() {
         )
       }
     }
+    drawUnderBars()
   }
 
   private fun save(appWidgetId: Int, followed: FollowedPlace) {
