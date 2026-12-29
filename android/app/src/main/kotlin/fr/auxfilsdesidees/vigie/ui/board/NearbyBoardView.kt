@@ -68,6 +68,7 @@ import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import java.util.Locale
 
 /*
@@ -222,7 +223,8 @@ private fun seaCredit(p: PointNow?): String? {
 /**
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. [showAll] opens the rest of the list. [calmNote] says why there is no sea, where there is none to tell.
+ * showers of 24 hours. A place on a beach the app draws has its drawing first. [showAll] opens the rest of the list. [calmNote]
+ * says why there is no sea, where there is none to tell.
  */
 @Composable
 fun AroundBoardView(
@@ -250,6 +252,7 @@ fun AroundBoardView(
         else {
           PageSentence(PageWords.sea(around.marine?.waveM, around.windKmh) ?: PageWords.nextHours(around, now))
           calmNote?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
+          DrawnScenes.beachAt(lat, lon)?.let { BeachDrawing(it, around, now, w, pal) }
           val minis = NearbyBoard.seaAround(around, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             minis.chunked(4).forEach { row ->
@@ -437,7 +440,7 @@ private fun SnowAlertButton(b: SnowButton) {
  * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
  * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
  * ground from the foot to the top, under the tiles. [topFailed], [footFailed]: the last read of that end failed (its copy, if
- * any, stays shown), said under the section while that end is missing.
+ * any, stays shown), said under the section while that end is missing. [snowWaiting]: [snow] is still being read for the first time.
  */
 @Composable
 fun SkiBoardView(
@@ -454,6 +457,7 @@ fun SkiBoardView(
   snow: SnowDepth? = null,
   topFailed: Boolean = false,
   footFailed: Boolean = false,
+  snowWaiting: Boolean = false,
 ) {
   val pal = BoardPalette.current
   val any = top ?: foot
@@ -472,7 +476,7 @@ fun SkiBoardView(
           Status(status, pal)
           snowAlert?.let { SnowAlertButton(it) }
         } else {
-          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, topFailed, footFailed)
+          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, topFailed, footFailed, snowWaiting)
         }
       }
     }
@@ -494,6 +498,7 @@ private fun SkiBody(
   snow: SnowDepth?,
   topFailed: Boolean,
   footFailed: Boolean,
+  snowWaiting: Boolean,
 ) {
   val off = any.utcOffsetS
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -506,10 +511,14 @@ private fun SkiBody(
         val footM = area.footM
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
+        // An area the app draws has its drawing first, at the hour of the section; the weather is that of its village.
+        val drawing: (@Composable (Long, String) -> Unit)? =
+          DrawnScenes.mountainOf(area.id)?.let { place -> { ts, hour -> MountainDrawing(place, foot ?: any, snow, snowWaiting, ts, hour, now, w, pal) } }
         if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
           val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)
-          MountainSectionView(area.id, footM, topM, sectionHours, any.utcOffsetS, bulletin, snow, now, w, pal, waiting)
+          MountainSectionView(area.id, footM, topM, sectionHours, any.utcOffsetS, bulletin, snow, now, w, pal, waiting, drawing)
         } else {
+          drawing?.invoke(now, NearbyBoard.moment(now, off))
           Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeightBlock(NearbyBoard.heightTopTitle(area.topM), top, pal, Modifier.weight(1f).fillMaxHeight())
             if (foot != null && foot !== top) HeightBlock(NearbyBoard.heightBottomTitle(area.footM), foot, pal, Modifier.weight(1f).fillMaxHeight())

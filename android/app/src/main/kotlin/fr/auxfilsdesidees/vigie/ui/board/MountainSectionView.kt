@@ -132,6 +132,8 @@ internal object MountainInk {
  * The section of an area from [footM] to [topM] at the hour chosen on its ribbon, the ribbon, the tiles and the notes. [hours] are
  * the area's ([MountainSection.hours], two at least: the sheet keeps its two blocks of now otherwise, [MountainSection.draws]);
  * [bulletin] and [snow] the sheet's; [offsetS] the offset of the place; [waiting] the end not read yet, said first under it.
+ * [drawing]: what the area has over its section at the same hour, given its time and its words (the mountain drawn as its village
+ * sees it, for the areas that have one).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -147,6 +149,7 @@ internal fun MountainSectionView(
   w: Float,
   pal: BoardPalette,
   waiting: String? = null,
+  drawing: (@Composable (Long, String) -> Unit)? = null,
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
@@ -194,6 +197,10 @@ internal fun MountainSectionView(
       .heightIn(min = with(density) { (if (playing) tallest else 0).toDp() }),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
+    if (drawing != null) {
+      drawing(h.ts, MountainSection.whenLabel(h, now, off))
+      Spacer(Modifier.height(4.dp))
+    }
     SectionHeader(MountainSection.sectionTitle(), pal) {}
     // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); on the right
     // « ▶ 69 h » for the hours read, only where the section can move (not with the animations off or the battery saver on) and
@@ -566,7 +573,7 @@ private fun DrawScope.textMid(m: TextMeasurer, text: String, x: Float, baseline:
  * arrows move it ([onIndex]); for a screen reader it is a slider of the hours, its value the words of the pill.
  */
 @Composable
-private fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, pal: BoardPalette, onIndex: (Int) -> Unit) {
+internal fun SectionRibbon(r: MountainSection.Ribbon, index: Int, label: String, pal: BoardPalette, onIndex: (Int) -> Unit) {
   val measurer = rememberTextMeasurer()
   val n = r.hours.size
   val pillW = SeaBoard.pillWidth(false)

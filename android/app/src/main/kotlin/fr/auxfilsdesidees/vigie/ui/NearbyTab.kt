@@ -226,6 +226,7 @@ private fun SkiPage(
             snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
             topFailed = reads[topAsk.first]?.failed == true,
             footFailed = footAsk?.let { reads[it.first]?.failed } == true,
+            snowWaiting = snowAsk != null && reads[snowAsk.first].waiting,
           )
         }
 }

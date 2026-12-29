@@ -1120,7 +1120,12 @@ object HomeBoard {
   fun sunDay(p: PointNow, now: Long, back: Int = 0): SunDay? {
     val lat = p.lat ?: return null
     val lon = p.lon ?: return null
-    val start = localDay(now - back * 86_400L, p.utcOffsetS) * 86_400 - p.utcOffsetS
+    return sunDay(lat, lon, now - back * 86_400L, p.utcOffsetS)
+  }
+
+  /** The local day of [ts] at a place, [offsetS] seconds from UTC. */
+  fun sunDay(lat: Double, lon: Double, ts: Long, offsetS: Int): SunDay {
+    val start = localDay(ts, offsetS) * 86_400 - offsetS
     fun up(ts: Double) = sunElevation(lat, lon, ts) > -0.833
     var rise: Long? = null
     var set: Long? = null

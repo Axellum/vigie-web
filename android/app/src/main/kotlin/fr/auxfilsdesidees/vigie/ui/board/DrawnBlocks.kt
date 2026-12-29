@@ -1,0 +1,61 @@
+package fr.auxfilsdesidees.vigie.ui.board
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnSceneView
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
+
+/**
+ * The mountain of a ski area as its village sees it, at the hour [ts] of the page (in words, [hour]), under the weather of [p] and
+ * with the snow the model gives, once it is read ([snowWaiting]).
+ */
+@Composable
+internal fun MountainDrawing(place: DrawnMountain, p: PointNow, snow: SnowDepth?, snowWaiting: Boolean, ts: Long, hour: String, now: Long, w: Float, pal: BoardPalette) {
+  val off = p.utcOffsetS
+  val ask =
+    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), snowFromM = DrawnScenes.snowFromM(snow))
+  val line =
+    if (snowWaiting) null else DrawnScenes.snowLine(snow, MountainSection.groundDate(snow?.modelDate, now, off))
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionHeader(place.subject, pal) { Text(hour, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1) }
+    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.skyWords(p, ts, now)}", line, w, pal)
+  }
+}
+
+/** A beach at an hour of its own ribbon: its drawing, the 72 hours a finger goes through, and the words of the one chosen. */
+@Composable
+internal fun BeachDrawing(place: DrawnBeach, p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+  val off = p.utcOffsetS
+  val hours = remember(p, now) { MountainSection.hours(p, null, now) }
+  // The bars of the rain do not depend on heights: none here.
+  val ribbon = remember(hours, now, off, w, Lang.en) { MountainSection.ribbon(hours, now, off, 0, 0, w) }
+  var chosen by rememberSaveable(place.file) { mutableStateOf<Long?>(null) }
+  val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
+  val ts = hours.getOrNull(index)?.ts ?: now
+  val waves = DrawnScenes.wavesAt(p, ts, now)
+  val ask = SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), waveM = waves?.first, periodS = waves?.second)
+  val line = DrawnScenes.beachLine(p, ts, now)
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionHeader(place.subject, pal) {}
+    val hour = ribbon?.let { SeaBoard.ribbonLabel(it.hours, index, now, off) } ?: HomeBoard.hm(now, off)
+    DrawnSceneView(place, ask, "$hour · $line", null, w, pal)
+    if (ribbon != null) SectionRibbon(ribbon, index, hour, pal) { chosen = if (it <= 0) null else ribbon.hours[it] }
+    // Under the ribbon and on two lines whatever they say: nothing moves under the finger that slides over the hours.
+    Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, minLines = 2)
+  }
+}

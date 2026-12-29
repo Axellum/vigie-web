@@ -167,6 +167,9 @@ val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
 /** The cases of the rain shared with the site, the API and the card: RainWordTest reads that very file. */
 val rainWord: File = rootProject.file("../e2e/fixtures/rain-word.json")
 val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-regions.json")
+/** The figures of the site's drawn scenes, and the two files the app has a copy of: SceneReferenceTest reads those very files. */
+val drawnScenes: List<File> =
+  listOf("e2e/fixtures/drawn-scenes.json", "src/lib/scene/data/la-clusaz.bin", "src/lib/scene/coasts/etretat.bin").map { rootProject.file("../$it") }
 
 /**
  * The app's strings in French and in English: the tests of the English words read these very files, as Android would give them
@@ -180,6 +183,7 @@ tasks.withType<Test>().configureEach {
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
   inputs.file(rainWord).withPropertyName("rainWord").withPathSensitivity(PathSensitivity.NONE)
   inputs.file(siteAvalancheRegions).withPropertyName("siteAvalancheRegions").withPathSensitivity(PathSensitivity.NONE)
+  inputs.files(drawnScenes).withPropertyName("drawnScenes").withPathSensitivity(PathSensitivity.NAME_ONLY)
   inputs.files(listOf("values", "values-en").flatMap { d -> listOf("strings.xml", "strings_widgets.xml").map { strings.resolve("$d/$it") } }, localesConfig)
     .withPropertyName("strings").withPathSensitivity(PathSensitivity.RELATIVE)
   systemProperty("vigie.res", strings.absolutePath)

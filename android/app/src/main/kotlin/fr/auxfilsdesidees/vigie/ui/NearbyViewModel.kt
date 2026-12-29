@@ -28,6 +28,10 @@ data class NearbyRead(val value: Any? = null, val readUtc: Long = 0, val reading
 /** The value of a read, as the type the page asked it with. */
 inline fun <reified T> NearbyRead?.of(): T? = this?.value as? T
 
+/** Whether a read asked has said nothing yet: neither an answer, nor a copy, nor a failure. */
+val NearbyRead?.waiting: Boolean
+  get() = this == null || (!known && !failed)
+
 /**
  * The reads of the Plages and Pistes tab, each asked only when the page shows it, as the Mer tab asks its beaches: its copy
  * on the phone first, at once, then the network when that copy is older than asked. A failed read keeps the copy and is tried

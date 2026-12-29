@@ -199,6 +199,7 @@ import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
+import fr.auxfilsdesidees.vigie.ui.waiting
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.resume
@@ -1396,6 +1397,7 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
     topFailed = reads[topAsk.first]?.failed == true,
     footFailed = footAsk?.let { reads[it.first]?.failed } == true,
+    snowWaiting = snowAsk != null && reads[snowAsk.first].waiting,
   )
 }
 
