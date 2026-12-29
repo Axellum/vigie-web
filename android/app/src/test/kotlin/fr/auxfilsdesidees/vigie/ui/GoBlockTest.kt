@@ -65,7 +65,8 @@ class GoBlockTest {
   @Test
   fun `no answer for a place that is at no beach`() {
     assertNull(GoBlock.beach(snapshot(at(9)), town, emptyList(), false, at(9)))
-    assertNull(GoBlock.beach(snapshot(at(9)), Place("Dax", 43.71, -1.05), beaches, false, at(9)))
+    val inland = Place("Dax", 43.71, -1.05)
+    assertNull(GoBlock.beach(snapshot(at(9)).copy(place = inland), inland, beaches, false, at(9)))
   }
 
   @Test
@@ -86,15 +87,41 @@ class GoBlockTest {
   }
 
   @Test
-  fun `a read tried again after a failure does not bring the yes back before it answers`() {
-    val copy = snapshot(at(9))
-    val failure = GoBlock.Failure()
-    assertFalse(failure.stands(copy, failed = false))
-    assertTrue(failure.stands(copy, failed = true))
-    // The page tries again: it no longer says that it failed.
-    assertTrue(failure.stands(copy, failed = false))
-    assertTrue(failure.stands(copy.copy(spots = emptyList(), spotsLoaded = false), failed = false))
-    assertFalse(failure.stands(snapshot(at(9, 12)), failed = false))
+  fun `the page of the point before says nothing of the beach under the name of the next one`() {
+    // « Ici » went on by 4 km: its page stays until the new point is read ([HomeViewModel.moveHere]).
+    val before = Place("Anglet", 43.51, -1.53, here = true)
+    val next = Place("Biarritz", 43.48, -1.56, here = true)
+    val there = listOf(NearBeach("b", "Grande Plage", 43.484, -1.559, true, 0.1, true))
+    val old = snapshot(at(9)).copy(place = before)
+    assertNull(GoBlock.beach(old, next, there, false, at(9)))
+    // The town alone was not known yet: the point is the same, so is the weather.
+    assertEquals("Biarritz", GoBlock.beach(old.copy(place = next.copy(name = "")), next, there, false, at(9))?.name)
+  }
+
+  @Test
+  fun `a read is new for the clock of the page, which stands at the minute, but not for a clock put back`() {
+    for (late in 0..60) {
+      assertTrue("$late", said(snapshot(at(9, 5) + late), at(9, 5)) is GoAnswer.Yes)
+      assertEquals("$late", GoAnswer.Dry, trip(read(at(9, 5) + late), at(9, 5))?.answer)
+    }
+    for (late in listOf(61L, 120L, 3600L, 7200L)) {
+      assertTrue("$late", said(snapshot(at(9, 5) + late), at(9, 5)) is GoAnswer.Unknown)
+      assertTrue("$late", trip(read(at(9, 5) + late), at(9, 5))?.answer is GoAnswer.Unknown)
+    }
+    // A phone two hours late, not put back: its copy and its page have the same clock.
+    assertTrue(said(snapshot(at(9)).copy(fetchedAtUtc = at(7)), at(7) - 30) is GoAnswer.Yes)
+  }
+
+  @Test
+  fun `a page opened at half a minute, then read again, never doubts between the two`() {
+    // The place and the trip read at 9:00:30 and every five minutes, second by second for a quarter of an hour.
+    for (s in 30..900L) {
+      val now = at(9) + s
+      val lastRead = at(9) + 30 + (s - 30) / 300 * 300
+      val page = if (s < 60) at(9) + 30 else now - now % 60
+      assertTrue("$s", said(snapshot(lastRead), page) is GoAnswer.Yes)
+      assertEquals("$s", GoAnswer.Dry, GoBlock.trip(read(lastRead), snapshot(lastRead), page)?.answer)
+    }
   }
 
   @Test
@@ -111,6 +138,15 @@ class GoBlockTest {
     assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), said(snap, at(10, 5)))
     assertTrue(said(snap.copy(point = point(at(9, 6))), at(10, 5)) is GoAnswer.Yes)
     assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), said(snap.copy(point = point(0)), at(10, 5)))
+  }
+
+  @Test
+  fun `an hour for the forecast of a beach and a quarter of an hour for a trip, to the second`() {
+    fun beach(ageS: Long) = said(Snapshot(town, point(at(9)), emptyList(), false, null, warnings(at(9) + ageS), fetchedAtUtc = at(9) + ageS), at(9) + ageS)
+    for (age in listOf(0L, 3599, 3600)) assertTrue("$age", beach(age) is GoAnswer.Yes)
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), beach(3601))
+    for (age in listOf(0L, 899, 900)) assertEquals("$age", GoAnswer.Dry, trip(read(at(9)), at(9) + age)?.answer)
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), trip(read(at(9)), at(9) + 901)?.answer)
   }
 
   @Test

@@ -68,32 +68,27 @@ internal object GoBlock {
   }
 
   /**
-   * Whether what is shown of a place is still what a failed read left there: the page forgets a failure while it tries again, and the
-   * answer would say « Plutôt oui » for as long as each try. Only a read that brings something ends it.
+   * How far (s) the clock of the page may stand behind a read: it is set at each full minute, and a read comes in between. Further
+   * behind, the phone's clock was put back, and nothing tells the age of what was read any more.
    */
-  class Failure {
-    private var left: Pair<Long?, Long>? = null
-
-    fun stands(snap: Snapshot, failed: Boolean): Boolean {
-      val shown = snap.fetchedAtUtc to snap.point.serverUtc
-      if (failed) left = shown
-      return left == shown
-    }
-  }
+  private const val CLOCK_STEP_S = 60L
 
   /** The time at the server, from the phone's [wallNowUtc]: a phone that is not on time does not make a copy younger. */
   fun nowUtc(snap: Snapshot, wallNowUtc: Long): Long = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
 
   /**
-   * The answer of the beach [place] is at among [beaches]; null when it is at none. [failed]: the last read of the place brought nothing.
+   * The answer of the beach [place] is at among [beaches]; null when it is at none, and while [snap] is still that of another point:
+   * « Ici » that moved a few kilometres keeps its page until the new one is read, and the answer of a point is not told under the name
+   * of the next. [failed]: the last read of the place brought nothing.
    * The warnings count as read only where the head of the page would say that there is none: all of them read, placed and recent.
    * The forecast counts from the hour the server gave it, on a copy kept on the phone too.
    */
   fun beach(snap: Snapshot, place: Place, beaches: List<NearBeach>, failed: Boolean, wallNowUtc: Long): Card? {
-    if (!GoOrNot.atBeach(place, beaches)) return null
+    if (snap.place.lat != place.lat || snap.place.lon != place.lon || !GoOrNot.atBeach(place, beaches)) return null
     val now = nowUtc(snap, wallNowUtc)
     val report = Vigil.report(snap.vigilances, now, Vigil.isStale(snap, now, failed))
-    val old = snap.point.serverUtc <= 0 || now - snap.point.serverUtc > GoOrNot.BEACH_MAX_AGE_S
+    val putBack = snap.fetchedAtUtc != null && snap.fetchedAtUtc - wallNowUtc > CLOCK_STEP_S
+    val old = putBack || snap.point.serverUtc <= 0 || now - snap.point.serverUtc > GoOrNot.BEACH_MAX_AGE_S
     val b = GoOrNot.beach(snap.point, report.view.live.map(::GoWarning), Vigil.rest(report) == Vigil.Status.None, now, old)
     return Card(place.name.ifBlank { place.label }, b.answer, beach = b)
   }
@@ -105,10 +100,12 @@ internal object GoBlock {
   fun trip(read: GoTripRead?, snap: Snapshot, wallNowUtc: Long): Card? {
     if (read == null || (read.weather == null && !read.failed)) return null
     val trip = read.trip
-    val now = nowUtc(snap, wallNowUtc)
+    // A read that came since the clock of the page was last set is one of now: the trip leaves then, not before the rain it was told.
+    val wall = if (read.askedUtc - wallNowUtc in 0..CLOCK_STEP_S) read.askedUtc else wallNowUtc
+    val now = nowUtc(snap, wall)
     val w = read.weather
     val window = w?.let { GoOrNot.window(trip.samples, trip.profile, it, now) }
-    val old = wallNowUtc - read.askedUtc !in 0..GoOrNot.TRIP_MAX_AGE_S
+    val old = wall - read.askedUtc !in 0..GoOrNot.TRIP_MAX_AGE_S
     val answer = GoOrNot.trip(window, w?.warnings.orEmpty().map(::GoWarning), w?.warningsRead == true && !read.failed, trip.profile, trip.nominalDurationS, old)
     val dark = snap.point.hours.lastOrNull { it.timeUtc <= now }?.isDay == false
     return Card(trip.name.ifBlank { trip.waypoints.mapNotNull { it.label }.joinToString(" → ") }, answer, trip = trip, night = dark)
