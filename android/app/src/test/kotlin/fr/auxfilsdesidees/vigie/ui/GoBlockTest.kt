@@ -1,0 +1,208 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.GoAnswer
+import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.NearBeach
+import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RouteGustHailSeries
+import fr.auxfilsdesidees.vigie.data.RouteHourlyPoint
+import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteRainSeries
+import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.RouteWarning
+import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
+import fr.auxfilsdesidees.vigie.data.SavedRoute
+import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.Vigilance
+import fr.auxfilsdesidees.vigie.data.Vigilances
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** « J'y vais ou pas ? » on the Accueil: an answer grows old, and never says « Plutôt oui » from what no longer counts as read. */
+class GoBlockTest {
+  private val day = 1783980000L // 14 July 2026, midnight in Paris
+
+  private fun at(h: Int, min: Int = 0) = day + h * 3600L + min * 60
+
+  private val town = Place("Biarritz", 43.483, -1.559)
+  private val beaches = listOf(NearBeach("b", "Grande Plage", 43.484, -1.559, true, 0.1, true))
+
+  private fun point(readUtc: Long) =
+    PointNow(
+      serverUtc = readUtc,
+      utcOffsetS = 7200,
+      provider = "Météo-France",
+      alertLevel = null,
+      tempC = 24.0,
+      feelsLikeC = 24.0,
+      windKmh = 10.0,
+      gustKmh = 20.0,
+      windDeg = 270.0,
+      rain1hMm = 0.0,
+      weatherCode = 1,
+      days = emptyList(),
+      hours = (0 until 96).map { HourWeather(at(it), 24.0, 0.0, 10.0, 20.0, 270.0, 1, it % 24 in 7..21) },
+    )
+
+  private fun warning(level: String, from: Long, to: Long) =
+    Vigilance("w", "meteofrance", "Météo-France", level, "wind", null, null, false, null, from, to, null, null, null, null, null, null)
+
+  private fun warnings(readUtc: Long, vararg w: Vigilance, covered: Boolean = true, unavailable: Boolean = false, unplaced: Int = 0) =
+    Vigilances(covered, unavailable, w.toList(), null, serverUtc = readUtc, unplaced = unplaced)
+
+  /** What the phone holds, read at [readUtc] by a clock that is on time. */
+  private fun snapshot(readUtc: Long, vigilances: Vigilances? = warnings(readUtc)) = Snapshot(town, point(readUtc), emptyList(), false, null, vigilances, fetchedAtUtc = readUtc)
+
+  private fun said(snap: Snapshot, nowUtc: Long, failed: Boolean = false): GoAnswer = requireNotNull(GoBlock.beach(snap, town, beaches, failed, nowUtc)).answer
+
+  private val unread = GoAnswer.Unknown(GoAnswer.Unread.Warnings)
+
+  @Test
+  fun `no answer for a place that is at no beach`() {
+    assertNull(GoBlock.beach(snapshot(at(9)), town, emptyList(), false, at(9)))
+    assertNull(GoBlock.beach(snapshot(at(9)), Place("Dax", 43.71, -1.05), beaches, false, at(9)))
+  }
+
+  @Test
+  fun `a page left open minute after minute says yes for half an hour, then that it does not know`() {
+    val snap = snapshot(at(9))
+    val yes = (0..12 * 60).filter { said(snap, at(9, it)) is GoAnswer.Yes }
+    assertEquals((0..29).toList(), yes)
+    for (min in 30..12 * 60) assertEquals("$min", unread, said(snap, at(9, min)))
+  }
+
+  @Test
+  fun `the app opened again hours later on its copy, or without a network, never says yes`() {
+    // The copy kept on the phone counts from the time the server gave it, whether or not the read in its place has failed yet.
+    val copy = snapshot(at(8))
+    for (hour in 9..72) for (failed in listOf(false, true)) assertFalse("$hour $failed", said(copy, at(hour), failed) is GoAnswer.Yes)
+    // The read just failed: even a copy of a few minutes no longer vouches for the warnings.
+    assertEquals(unread, said(copy, at(8, 3), failed = true))
+  }
+
+  @Test
+  fun `a read tried again after a failure does not bring the yes back before it answers`() {
+    val copy = snapshot(at(9))
+    val failure = GoBlock.Failure()
+    assertFalse(failure.stands(copy, failed = false))
+    assertTrue(failure.stands(copy, failed = true))
+    // The page tries again: it no longer says that it failed.
+    assertTrue(failure.stands(copy, failed = false))
+    assertTrue(failure.stands(copy.copy(spots = emptyList(), spotsLoaded = false), failed = false))
+    assertFalse(failure.stands(snapshot(at(9, 12)), failed = false))
+  }
+
+  @Test
+  fun `a phone whose clock is wrong counts the age from the server's`() {
+    // Two hours late: the copy taken at 9 is read at 9 on the server, 7 on the phone.
+    val snap = snapshot(at(9)).copy(fetchedAtUtc = at(7))
+    assertTrue(said(snap, at(7, 10)) is GoAnswer.Yes)
+    assertEquals(unread, said(snap, at(7, 31)))
+  }
+
+  @Test
+  fun `warnings read again beside a forecast an hour old do not make the forecast younger`() {
+    val snap = Snapshot(town, point(at(9)), emptyList(), false, null, warnings(at(10, 5)), fetchedAtUtc = at(10, 5))
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), said(snap, at(10, 5)))
+    assertTrue(said(snap.copy(point = point(at(9, 6))), at(10, 5)) is GoAnswer.Yes)
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), said(snap.copy(point = point(0)), at(10, 5)))
+  }
+
+  @Test
+  fun `warnings not read, not placed or of a place no source covers are no all-clear`() {
+    val t = at(9)
+    assertTrue(said(snapshot(t), t) is GoAnswer.Yes)
+    assertEquals(unread, said(snapshot(t, null), t))
+    assertEquals(unread, said(snapshot(t, warnings(t, covered = false)), t))
+    assertEquals(unread, said(snapshot(t, warnings(t, unavailable = true)), t))
+    assertEquals(unread, said(snapshot(t, warnings(t, unplaced = 1)), t))
+    // A yellow one in force does not hide that the others were not read.
+    assertEquals(unread, said(snapshot(t, warnings(t, warning("YELLOW", t, at(18)), unavailable = true)), t))
+    assertTrue(said(snapshot(t, warnings(t, warning("YELLOW", t, at(18)))), t) is GoAnswer.Yes)
+  }
+
+  @Test
+  fun `a warning known is said from an old copy too, until it ends`() {
+    val snap = snapshot(at(9), warnings(at(9), warning("ORANGE", at(9), at(17))))
+    for (h in 9..16) assertTrue("$h", said(snap, at(h), failed = h > 9) is GoAnswer.Warned)
+    assertEquals(unread, said(snap, at(17, 1)))
+  }
+
+  @Test
+  fun `the picture follows the answer, by day and by night`() {
+    val yes = requireNotNull(GoBlock.beach(snapshot(at(9)), town, beaches, false, at(9)))
+    assertEquals(R.drawable.go_beach_clear, yes.picture)
+    assertEquals(R.drawable.go_beach_rain, yes.copy(answer = unread).picture)
+    assertEquals("Biarritz" to false, yes.name to yes.tomorrow)
+    val late = requireNotNull(GoBlock.beach(snapshot(at(22)), town, beaches, false, at(22)))
+    assertTrue(late.tomorrow)
+    // What a frieze of the hours can light later on: the day and its good hours.
+    assertEquals(at(24), late.beach?.dayStartUtc)
+    assertEquals(GoAnswer.Yes(at(34), at(44), null, cool = false), late.answer)
+    assertEquals(R.drawable.go_road_clear, trip(read(at(9)), at(9))?.picture)
+    assertEquals(R.drawable.go_road_night, trip(read(at(23)), at(23))?.picture)
+    assertEquals(R.drawable.go_road_night_rain, trip(read(at(23)).copy(failed = true), at(23))?.picture)
+  }
+
+  // --------------------------------------------------------------------------------------------------------- the trip
+
+  private val route = SavedRoute("r", "Dax → Bayonne", RouteProfile.CAR, emptyList(), emptyList(), 50_000, 1200, List(2) { RouteSample(it, 43.7, -1.05, null, 0.0, it * 1200, "43.7,-1.05", "43.7,-1.05") })
+
+  /** The weather along the route asked at [askedUtc]: an hour of rain by 5 minutes, dry; the gusts and the hail of six hours. */
+  private fun read(askedUtc: Long, vararg w: RouteWarning, rain: Double = 0.0) =
+    GoTripRead(
+      route,
+      RouteWeatherResponse(
+        samples = emptyList(),
+        warnings = w.toList(),
+        attribution = "",
+        disclaimer = "",
+        rainSoonByCell = mapOf("43.7,-1.05" to RouteRainSeries("ok", askedUtc, 5, List(24) { rain })),
+        gustHailSoonByCell = mapOf("43.7,-1.05" to RouteGustHailSeries("ok", List(24) { askedUtc + it * 900L }, List(24) { 20.0 }, List(24) { 0.0 }, List(24) { 0.0 })),
+        hourlyByCell = mapOf("43.7,-1.05" to List(12) { RouteHourlyPoint(askedUtc - 3600 + it * 3600L, 20.0, 0.0, null, 20.0) }),
+        warningsRead = true,
+      ),
+      askedUtc,
+    )
+
+  private fun trip(read: GoTripRead?, nowUtc: Long) = GoBlock.trip(read, snapshot(nowUtc), nowUtc)
+
+  @Test
+  fun `a trip says nothing before its first read, and that it does not know when that read failed`() {
+    assertNull(trip(null, at(9)))
+    assertNull(trip(GoTripRead(route), at(9)))
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), trip(GoTripRead(route, failed = true), at(9))?.answer)
+  }
+
+  @Test
+  fun `a trip read once says yes for a quarter of an hour, then that it does not know`() {
+    val r = read(at(9))
+    val yes = (0..12 * 60).filter { trip(r, at(9, it))?.answer == GoAnswer.Dry }
+    assertEquals((0..15).toList(), yes)
+    for (min in 16..12 * 60) assertTrue("$min", trip(r, at(9, min))?.answer is GoAnswer.Unknown)
+    // A clock put back does not make it young again.
+    assertTrue(trip(r, at(8))?.answer is GoAnswer.Unknown)
+  }
+
+  @Test
+  fun `once the read in its place has failed, a trip keeps the danger it held, not its yes`() {
+    val t = at(9)
+    assertEquals(GoAnswer.Dry, trip(read(t), at(9, 5))?.answer)
+    assertEquals(unread, trip(read(t).copy(failed = true), at(9, 5))?.answer)
+    val storm = RouteWarning("w", "RED", "thunderstorm", null, null, null, t, at(18), null, null, null)
+    assertTrue(trip(read(t, storm).copy(failed = true), at(9, 5))?.answer is GoAnswer.Warned)
+    assertTrue(trip(read(t, storm).copy(failed = true), at(14))?.answer is GoAnswer.Warned)
+  }
+
+  @Test
+  fun `a rain read for now is not that of an hour later`() {
+    assertEquals(GoAnswer.Wet, trip(read(at(9), rain = 3.0), at(9))?.answer)
+    // The minutes read are over: nothing is made up from them.
+    assertTrue(trip(read(at(9), rain = 3.0), at(16))?.answer is GoAnswer.Unknown)
+  }
+}

@@ -553,6 +553,7 @@
     <string name="look_sky_animation">Pluie et éclair animés</string>
     <string name="look_sky_animation_hint">Les gouttes tombent lentement jusqu\'au sol, l\'éclair illumine le nuage de temps en temps ; rien ne bouge si le téléphone demande moins d\'animations.</string>
     <string name="look_blocks">Blocs</string>
+    <string name="look_block_go">J\'y vais ou pas ? (plage, trajet)</string>
     <string name="look_block_now">Maintenant et ses jauges</string>
     <string name="look_block_sky_band">Soleil et lune</string>
     <string name="look_block_rain_hour">Pluie de l\'heure (ou orage)</string>

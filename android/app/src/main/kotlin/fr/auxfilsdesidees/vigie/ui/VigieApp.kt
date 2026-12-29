@@ -724,15 +724,21 @@ private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?) {
   }
 }
 
-/** Ticks at each minute boundary so warning expirations and read-age labels update while a screen stays open. */
+/**
+ * Ticks at each minute boundary so warning expirations and read-age labels update while a screen stays open, and at once when the app
+ * comes back to the front: a wait stands still while the phone sleeps, and an answer hours old would pass for one of now.
+ */
 @Composable
 internal fun rememberWallNowUtc(): Long {
+  val owner = LocalLifecycleOwner.current
   val now by
-    produceState(System.currentTimeMillis() / 1000) {
-      while (true) {
-        val ms = System.currentTimeMillis()
-        delay(60_000 - ms % 60_000 + 50)
-        value = System.currentTimeMillis() / 1000
+    produceState(System.currentTimeMillis() / 1000, owner) {
+      owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        while (true) {
+          val ms = System.currentTimeMillis()
+          value = ms / 1000
+          delay(60_000 - ms % 60_000 + 50)
+        }
       }
     }
   return now
@@ -846,6 +852,7 @@ private fun HomeTab(
         onTab(Tab.Sea)
       },
       places = openPlaces,
+      trip = { openSavedRoute(it, RouteDirection.OUTBOUND) },
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then?.at) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {

@@ -19,7 +19,8 @@ import kotlinx.serialization.json.put
  * How the Accueil is drawn: the settings of the Home Assistant card of 2026-12-12 and 13 (vigie-api #270 to #275), kept on the
  * phone, the same for every place but for the blocks and their order, which a place can have for itself. Without a setting the
  * Accueil is the card's: both strips in « Nuages », the card's six blocks, and the drawn sky still, its rain in a veil and its wind
- * in a band. The blocks of the app alone (the day and its hours, the sea, the mountain) are there to be added.
+ * in a band; over them, « J'y vais ou pas ? » where it has an answer. The other blocks of the app alone (the day and its hours, the
+ * sea, the mountain) are there to be added.
  */
 
 /** The style of a strip of the Accueil: the card's `hours_style` and `days_style`. */
@@ -79,10 +80,12 @@ enum class BlockFamily {
 }
 
 /**
- * A block of the Accueil, in the order of the page: the card's `home_blocks`, then those of the app alone, which are not shown until
- * they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
+ * A block of the Accueil, in the order of the page: « J'y vais ou pas ? » and the card's `home_blocks`, then those of the app alone,
+ * which are not shown until they are [added]. [half]: a small tile, two of them side by side ([HomeLook.rows]).
  */
 enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weather, val added: Boolean = false, val half: Boolean = false) {
+  /** « J'y vais ou pas ? »: the beach of the place and a saved trip, as on the site. Drawn only where one of them has an answer. */
+  Go("go"),
   Now("now"),
   SkyBand("sky_band"),
   RainHour("rain_hour"),
@@ -114,11 +117,18 @@ enum class HomeBlock(val key: String, val family: BlockFamily = BlockFamily.Weat
   /** The most fresh snow of the days to come at its top. */
   FreshSnow("fresh_snow", BlockFamily.Mountain, added = true, half = true);
 
+  /** Whether the weather of any place fills it; the others leave their room where they have nothing to say. */
+  val filled: Boolean
+    get() = !added && this != Go
+
   companion object {
     fun of(key: String?): HomeBlock? = entries.firstOrNull { it.key == key }
 
     /** The Accueil without a setting. */
     val START = entries.filterNot { it.added }
+
+    /** Those the Accueil without a setting got after blocks could be arranged: an Accueil arranged before receives them. */
+    val LATER = setOf(Go)
   }
 }
 
@@ -156,9 +166,9 @@ data class HomeLayout(val blocks: Set<HomeBlock>, val order: List<HomeBlock>, va
 /** An Accueil ready made, for a start: the blocks it shows and the lines of its hours, from top to bottom. The weather's is the Accueil without a setting. */
 enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> = HourLine.START) {
   Weather(HomeBlock.START),
-  Surf(listOf(HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
-  Beach(listOf(HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
-  Mountain(listOf(HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
+  Surf(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Surf, HomeBlock.Tide, HomeBlock.Swell, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Wind, HourLine.Swell, HourLine.Tide)),
+  Beach(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Tide, HomeBlock.Water, HomeBlock.RainHour, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Rain, HourLine.Tide)),
+  Mountain(listOf(HomeBlock.Go, HomeBlock.Now, HomeBlock.Freezing, HomeBlock.Avalanches, HomeBlock.DayHours), listOf(HourLine.Sky, HourLine.Temperature, HourLine.Wind, HourLine.Freezing));
 
   val layout: HomeLayout
     get() = HomeLayout(blocks.toSet(), HomeLook.wholeOrder(blocks), lines)
@@ -171,7 +181,7 @@ enum class HomeTemplate(val blocks: List<HomeBlock>, val lines: List<HourLine> =
 
 /**
  * The look of the Accueil: the style of its hours and of its days, how many of each it gives ([HOURS], [DAYS]), the blocks it shows
- * (at least one) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
+ * (at least one, see [last]) and the [order] it draws them in; for the drawn sky, its rain, its wind and whether it moves (the drops
  * fall and the bolt lights the cloud, never when the phone asks for less motion); [againstYesterday]: whether now is followed by
  * « 6° de moins qu'hier », off until it is asked for (chosen by the author on 27/12/2026).
  */
@@ -217,11 +227,11 @@ data class HomeLook(
     return copy(order = order.map { if (it in blocks) next.next() else it })
   }
 
-  /** With [block] shown or not; the last block shown stays. */
-  fun show(block: HomeBlock, on: Boolean): HomeLook {
-    val next = if (on) blocks + block else blocks - block
-    return if (next.isEmpty()) this else copy(blocks = next)
-  }
+  /** Whether [block] is the last one: it stays, or there would be no Accueil. « J'y vais ou pas ? » alone would often draw nothing. */
+  fun last(block: HomeBlock): Boolean = (blocks - HomeBlock.Go).let { rest -> if (rest.isEmpty()) block in blocks else rest.singleOrNull() == block }
+
+  /** With [block] shown or not; the last one stays. */
+  fun show(block: HomeBlock, on: Boolean): HomeLook = if (on) copy(blocks = blocks + block) else if (last(block)) this else copy(blocks = blocks - block)
 
   /** With [line] under the other lines of the hours, or without it; the last line stays. */
   fun show(line: HourLine, on: Boolean): HomeLook {
@@ -258,7 +268,8 @@ data class HomeLook(
           if (l.skyRain != DEFAULT.skyRain) put("sky_rain", l.skyRain.key)
           if (l.skyWind != DEFAULT.skyWind) put("sky_wind", l.skyWind.key)
           if (l.skyAnimation) put("sky_animation", true)
-          if (l.order != DEFAULT.order) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
+          // Also when a block of [HomeBlock.LATER] was taken off: named here, it does not come back ([received]).
+          if (l.order != DEFAULT.order || !l.blocks.containsAll(HomeBlock.LATER)) put("order", buildJsonArray { l.order.forEach { add(JsonPrimitive(it.key)) } })
           if (l.hoursShown != DEFAULT.hoursShown) put("hours_shown", l.hoursShown)
           if (l.daysShown != DEFAULT.daysShown) put("days_shown", l.daysShown)
           if (l.againstYesterday) put("against_yesterday", true)
@@ -274,7 +285,7 @@ data class HomeLook(
       val o = objectOf(text) ?: return DEFAULT
       fun key(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
       fun number(k: String, among: List<Int>, other: Int) = (o[k] as? JsonPrimitive)?.intOrNull?.takeIf { it in among } ?: other
-      val blocks = blocksOf(o, "blocks").toSet()
+      val blocks = received(o)
       return HomeLook(
         hours = StripStyle.of(key("hours")) ?: DEFAULT.hours,
         days = StripStyle.of(key("days")) ?: DEFAULT.days,
@@ -293,6 +304,12 @@ data class HomeLook(
     private fun objectOf(text: String?): JsonObject? = text?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
 
     private fun blocksOf(o: JsonObject, k: String) = (o[k] as? JsonArray)?.mapNotNull { HomeBlock.of((it as? JsonPrimitive)?.contentOrNull) }.orEmpty()
+
+    /** The blocks written in [o], and those of [HomeBlock.LATER] when it was written before them: its order does not name them. Empty: none this version knows. */
+    private fun received(o: JsonObject): Set<HomeBlock> {
+      val written = blocksOf(o, "blocks").toSet()
+      return if (written.isEmpty()) written else written + (HomeBlock.LATER - blocksOf(o, "order").toSet())
+    }
 
     private fun linesOf(lines: List<HourLine>) = buildJsonArray { lines.forEach { add(JsonPrimitive(it.key)) } }
 
@@ -330,7 +347,7 @@ data class HomeLook(
     fun decodeLayouts(text: String?): Map<String, HomeLayout> =
       objectOf(text).orEmpty().mapNotNull { (place, v) ->
         val o = v as? JsonObject ?: return@mapNotNull null
-        val blocks = blocksOf(o, "blocks").toSet().ifEmpty { return@mapNotNull null }
+        val blocks = received(o).ifEmpty { return@mapNotNull null }
         place to HomeLayout(blocks, wholeOrder(blocksOf(o, "order")), linesOf(o))
       }.toMap()
   }

@@ -8,17 +8,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BlockFamily
 import fr.auxfilsdesidees.vigie.data.Catalogue
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
+import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.HomeLook
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
@@ -27,6 +32,7 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.board.HomeExtras
@@ -62,11 +68,38 @@ internal fun skiAreaOf(place: FollowedPlace, nearby: NearbyViewModel): SkiArea? 
 private val STAY_NOW = setOf(HomeBlock.Water, HomeBlock.Avalanches, HomeBlock.FreshSnow)
 
 /** What a page of the Accueil opens from its blocks; null: nothing (the small Accueil of the settings). */
-internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val places: () -> Unit)
+internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val places: () -> Unit, val trip: (SavedRoute) -> Unit)
 
 /**
- * The blocks of the Accueil the weather of its place does not fill, for [look] at [place]: the day and its hours; the tide, the water,
- * the surf and the swell of its first beach followed; the 0 °C, the avalanches and the fresh snow of its ski area. The day and the hour
+ * What « J'y vais ou pas ? » answers at [place]: for its beach when it is at one, for the saved trip when there is one. Two reads of its
+ * own, only while the block is drawn: the beaches around a place whose spots are followed, once a day (elsewhere they are read already,
+ * for the fourth tab), and the weather along the trip, in front of the reader alone ([GoTripViewModel.follow]).
+ */
+@Composable
+private fun goCards(state: HomeState.Ready, place: FollowedPlace, now: Long, nearby: NearbyViewModel): List<GoBlock.Card> {
+  val snap = state.snapshot
+  val around = NearbyReader.beaches(nearby.baseUrl, place.place.lat, place.place.lon)
+  val spots = place.spots.isNotEmpty()
+  LaunchedEffect(around, spots) { if (spots) nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val failure = remember(place.key) { GoBlock.Failure() }
+  val beach =
+    remember(state, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), failure.stands(snap, state.error != null), now) }
+
+  val trips = LocalGoTrip.current ?: return listOfNotNull(beach)
+  val saved by trips.routes.collectAsStateWithLifecycle()
+  val trip = remember(saved) { GoOrNot.tripOf(saved) }
+  val owner = LocalLifecycleOwner.current
+  val ahead by rememberUpdatedState(GoBlock.nowUtc(snap, now) - now)
+  LaunchedEffect(trip, trips, owner) { if (trip != null) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip) { ahead } } }
+  val read by trips.read.collectAsStateWithLifecycle()
+  val road = remember(state, read, trip, now) { read?.takeIf { it.trip == trip }?.let { GoBlock.trip(it, snap, now) } }
+  return listOfNotNull(beach, road)
+}
+
+/**
+ * The blocks of the Accueil the weather of its place does not fill, for [look] at [place]: « J'y vais ou pas ? » where the place is at a
+ * beach or a trip is saved, which goes on saying now ([goCards]); the day and its hours; the tide, the water, the surf and the swell of its first beach followed; the 0 °C, the avalanches and the fresh snow of its ski area. The day and the hour
  * are those of [chosen], in every block: the tide, the surf, the swell and the 0 °C are those of the hour [then] when it is not now; the
  * water, the avalanches and the snow of the days to come go on saying now. Only what a block or a line of the hours shown needs is read, as often as the Mer and Pistes pages read it: an Accueil without them asks for nothing more than before. A place
  * by the sea without a beach followed offers to choose one; far from the sea or from the mountain, their blocks leave their room.
@@ -138,6 +171,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
       BlockFamily.Weather -> null
     }
   val openSea = opens?.fourth?.takeIf { spot != null }
+  val go = if (HomeBlock.Go in look.drawn) goCards(state, place, now, nearby) else emptyList()
   // The Pistes page is the fourth one of a place near an area where no beach is followed.
   val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby) == NearbyBoard.Fourth.Ski }
 
@@ -145,6 +179,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
     HomeExtras(
       has = { block ->
         when {
+          block == HomeBlock.Go -> go.isNotEmpty()
           block == HomeBlock.DayHours -> true
           choose && block == seaBlocks.firstOrNull() -> true
           block == HomeBlock.Swell -> spot != null && (beach == null || SeaBoard.seaTiles(beach, now).isNotEmpty())
@@ -153,6 +188,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
       }
     ) { block, modifier ->
       when {
+        block == HomeBlock.Go -> StaysNow(then != null, modifier) { GoBlockView(go, off, open = opens?.let { o -> { card -> card.trip?.let(o.trip) ?: o.fourth() } }) }
         block == HomeBlock.DayHours ->
           Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionHeader(stringResource(R.string.look_block_day_hours), BoardPalette.current, opens?.hours) {}
