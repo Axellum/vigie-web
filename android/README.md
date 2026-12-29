@@ -207,7 +207,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
+  after 10 minutes. The official warnings over a town or a ski area have their own read: they show when the weather
+  fails, and those of the last read stay as the last known when theirs does. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
   waters of its pill, its waves, its water, its UV, the class of its bathing water; `BeachPartView`), nothing of the sea
   for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
   follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a

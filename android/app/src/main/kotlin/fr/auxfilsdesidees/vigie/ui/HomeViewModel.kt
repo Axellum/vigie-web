@@ -390,7 +390,7 @@ class HomeViewModel(
     when {
       kept != null && warnings == null -> HomeState.Ready(kept, error = message)
       kept != null && kept.place.pointKey == place.pointKey -> HomeState.Ready(kept.copy(vigilances = warnings), error = message, warningsRead = true)
-      else -> HomeState.Failed(message, warnings ?: known?.copy(kept = true), place)
+      else -> HomeState.Failed(message, warnings ?: known?.lastKnown(), place)
     }
 
   private fun mergeEnrichment(

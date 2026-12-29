@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointGate
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TownKind
 import fr.auxfilsdesidees.vigie.ui.Vigil
 import kotlinx.coroutines.CompletableDeferred
@@ -118,7 +119,7 @@ class SeaMapSheetTest {
     fails = true
     vm.open(SeaMapViewModel.Sheet.Town(town))
     advanceUntilIdle()
-    assertEquals(3, asked.size)
+    assertEquals(4, asked.size)
     val state = vm.towns.value.getValue(town.pointKey)
     assertTrue(state.failed)
     assertNotNull(state.point)
@@ -127,9 +128,9 @@ class SeaMapSheetTest {
     fails = false
     vm.retry()
     advanceUntilIdle()
-    assertEquals(5, asked.size)
+    assertEquals(6, asked.size)
     assertEquals(false, vm.towns.value.getValue(town.pointKey).failed)
-    // The grid node, never the place itself. A weather that fails at once gives up the read of its warnings.
+    // The grid node, never the place itself.
     val (weather, warnings) = asked.partition { "/v1/point" in it }
     assertEquals(3, weather.size)
     assertTrue(weather.all { it.startsWith("https://api.test/v1/point?lat=43.64&lon=-1.43&cell=0.01") })
@@ -187,6 +188,117 @@ class SeaMapSheetTest {
     assertNotNull(vm.towns.value.getValue(town.pointKey).warnings)
     // The weather, still fresh, was not read a second time.
     assertEquals(1, weather)
+  }
+
+  /** The sheets that say the official warnings of their place: a town's, and a ski area's. */
+  private val sheets =
+    listOf(
+      SeaMapViewModel.Sheet.Town(Place("Ajaccio", 41.92, 8.74)),
+      SeaMapViewModel.Sheet.Ski(SkiArea("ski-essai", "Essai", 41.92, 8.74, 0.0, null, null, null)),
+    )
+
+  private val down: suspend () -> String = { throw java.io.IOException("offline") }
+  private var weather: suspend () -> String = down
+  private var warnings: suspend () -> String = down
+  private var nowMs = 0L
+
+  private fun reading(work: kotlinx.coroutines.CoroutineDispatcher): SeaMapViewModel {
+    val fetch: suspend (String) -> String = { url -> if ("/v1/vigilances" in url) warnings() else if ("/v1/point" in url) weather() else down() }
+    return SeaMapViewModel(SeaMapReader("https://api.test", "https://site.test", PointGate(clock = { nowMs }), fetch = fetch), { emptyList() }, clock = { nowMs }, work = work)
+  }
+
+  /** What the sheet says of the warnings, ten minutes at most after they were read. */
+  private fun SeaMapViewModel.TownState.said(): Vigil.Status {
+    val at = warnings?.serverUtc ?: 0L
+    return Vigil.report(warnings, at, Vigil.isStale(at, at, warnings?.kept == true)).status
+  }
+
+  @Test
+  fun `warnings read while the weather of a sheet fails are said without it`() = runTest {
+    for (sheet in sheets) {
+      val place = if (sheet is SeaMapViewModel.Sheet.Ski) sheet.place else (sheet as SeaMapViewModel.Sheet.Town).place
+      val vm = reading(UnconfinedTestDispatcher(testScheduler))
+      fun state() = vm.towns.value.getValue(place.pointKey)
+      // More towns were opened before than are kept in memory: the one on show is not the one that goes.
+      nowMs = 1_000
+      weather = { fixture("point_lorient.json") }
+      warnings = { fixture("vigilances_ajaccio.json") }
+      for (i in 1..9) {
+        nowMs += 60_000
+        vm.open(SeaMapViewModel.Sheet.Town(Place("Ville", 45.0 + i, 0.0)))
+        advanceUntilIdle()
+      }
+      nowMs += 60_000
+      // The failure is said at once, the warnings as soon as they are there.
+      val late = CompletableDeferred<Unit>()
+      weather = down
+      warnings = {
+        late.await()
+        fixture("vigilances_ajaccio.json")
+      }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>(true, true, null), listOf(state().failed, state().reading, state().warnings))
+      late.complete(Unit)
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>(null, true, false), listOf(state().point, state().failed, state().reading))
+      assertEquals(2, state().warnings?.items?.size)
+      assertEquals(Vigil.Status.Warnings, state().said())
+      // « Réessayer » leaves them on show while it reads, and their list once it is empty.
+      val gate = CompletableDeferred<Unit>()
+      weather = {
+        gate.await()
+        fixture("point_lorient.json")
+      }
+      warnings = { NONE }
+      vm.retry()
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>(null, false, true, 2), listOf(state().point, state().failed, state().reading, state().warnings?.items?.size))
+      gate.complete(Unit)
+      advanceUntilIdle()
+      assertNotNull(state().point)
+      assertEquals(Vigil.Status.None, state().said())
+    }
+  }
+
+  @Test
+  fun `warnings that fail stay in the sheet as the last known, never as none in force`() = runTest {
+    for (sheet in sheets) for ((read, said) in listOf(fixture("vigilances_ajaccio.json") to Vigil.Status.LastKnownWarnings, NONE to Vigil.Status.Unread)) for (weatherToo in listOf(false, true)) {
+      val place = if (sheet is SeaMapViewModel.Sheet.Ski) sheet.place else (sheet as SeaMapViewModel.Sheet.Town).place
+      val vm = reading(UnconfinedTestDispatcher(testScheduler))
+      fun state() = vm.towns.value.getValue(place.pointKey)
+      nowMs = 1_000
+      weather = { fixture("point_lorient.json") }
+      warnings = { read }
+      vm.open(sheet)
+      advanceUntilIdle()
+      nowMs += SeaMapViewModel.FRESH_MS
+      warnings = down
+      if (weatherToo) weather = down
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(listOf(weatherToo, false), listOf(state().failed, state().reading))
+      assertEquals(if (weatherToo) 1_000L else nowMs, state().readAt)
+      assertEquals(1_000L, state().warningsAt)
+      assertEquals(said, state().said())
+      // Asked again when the sheet opens again, and of now once they are read.
+      warnings = { read }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>(nowMs, false), listOf(state().warningsAt, state().warnings?.kept))
+      // Closed between the weather and its warnings: they are read at the next opening, though the weather is of now.
+      nowMs += SeaMapViewModel.FRESH_MS
+      weather = { fixture("point_lorient.json") }
+      warnings = { CompletableDeferred<String>().await() }
+      vm.open(sheet)
+      advanceUntilIdle()
+      vm.close()
+      nowMs += 60_000
+      warnings = { read }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(listOf<Any?>(nowMs - 60_000, nowMs, false), listOf(state().readAt, state().warningsAt, state().reading))
+    }
   }
 
   @Test
@@ -262,5 +374,11 @@ class SeaMapSheetTest {
     assertNull(vm.sheet.value)
     assertNull(vm.behind.value)
     advanceUntilIdle()
+  }
+
+  private companion object {
+    /** The answer of the API for a place its sources were read for, under no warning. */
+    const val NONE =
+      """{"version":"1.0","server_utc":1795373156,"countries":["FR"],"vigilances":[],"coverage":[{"source":"meteofrance","country":"FR","status":"ok","fetched_age_s":30,"warnings_not_matchable":0},{"source":"vigicrues","country":"FR","status":"ok","fetched_age_s":30,"warnings_not_matchable":0}],"uncovered":[]}"""
   }
 }

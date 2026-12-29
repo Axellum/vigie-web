@@ -490,8 +490,7 @@ object VigieParser {
       raw.vigilances
         ?.let { orNull { vigilances(it) } }
         ?.copy(fetchedAtUtc = raw.vigilancesFetchedAtUtc)
-        // Those of a read before still tell the warnings that they hold, never that there is none.
-        ?.let { if (raw.vigilancesKept) it.copy(kept = true, unavailable = true, riversRead = false) else it }
+        ?.let { if (raw.vigilancesKept) it.lastKnown() else it }
     return Snapshot(
       place = place,
       point = point,

@@ -679,9 +679,12 @@ data class Vigilances(
   val unplaced: Int = 0,
   /** The phone's UTC seconds of their own read, when it is not that of the weather they stand beside ([Snapshot.fetchedAtUtc]); null when it is. */
   val fetchedAtUtc: Long? = null,
-  /** The last read did not bring them: they are the last known, whatever their age. */
+  /** The last read did not bring them: they are the last known, whatever their age ([lastKnown]). */
   val kept: Boolean = false,
-)
+) {
+  /** Those of a read before, once one did not bring them: they still tell the warnings they hold, never that there is none. */
+  fun lastKnown(): Vigilances = copy(kept = true, unavailable = true, riversRead = false)
+}
 
 /**
  * Everything one refresh reads. [favourite] is null when its hours could not be read, [vigilances] when the official

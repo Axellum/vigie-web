@@ -190,15 +190,15 @@ internal fun WarningBanner(
  * The official warnings of a town, over its weather in the sheet of the map: the banner of the Accueil ([WarningBanner]). The town is not
  * a place followed, so it has no page of its own: a touch unfolds the warnings under the banner, with their sources. [warnings] null: they
  * could not be read. [weatherUtc]: the server's time of the weather they came with, for warnings it did not date (0: none).
- * [fetchedAtUtc]: the phone's clock at the read; [failed]: the last read failed, what shows is older.
+ * [fetchedAtUtc]: the phone's clock at the read.
  */
 @Composable
-internal fun TownWarnings(key: String, warnings: Vigilances?, weatherUtc: Long, offsetS: Int, fetchedAtUtc: Long, failed: Boolean) {
+internal fun TownWarnings(key: String, warnings: Vigilances?, weatherUtc: Long, offsetS: Int, fetchedAtUtc: Long) {
   val ref = warnings?.serverUtc?.takeIf { it > 0L } ?: weatherUtc
   val now = Vigil.effectiveNowUtc(rememberWallNowUtc(), ref, fetchedAtUtc)
   val off = offsetS
   val read = Vigil.readUtc(warnings, ref, now)
-  val report = Vigil.report(warnings, now, Vigil.isStale(read, now, failed))
+  val report = Vigil.report(warnings, now, Vigil.isStale(read, now, warnings?.kept == true))
   val cards = Vigil.credited(report)
   var open by rememberSaveable(key) { mutableStateOf(false) }
   val readTime = if (read > 0L) Words.readTime(read, now, off) else null
@@ -211,17 +211,26 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, weatherUtc: Long, 
 
 /**
  * Under the words of a read that failed, on the pages of a place without any weather to show: « Réessayer », or that it is read again,
- * then its official warnings when they were read all the same. The weather gives the clock of the place: without it their hours are those
- * of the phone, and the page says so.
+ * then its official warnings when they were read all the same ([WarningsAlone]).
  */
 @Composable
 internal fun FailedFoot(state: HomeState.Failed, onRetry: () -> Unit) {
   if (state.refreshing) Text(stringResource(R.string.refreshing), color = VigieColors.Text3)
   else TextButton(onClick = onRetry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
-  val w = state.warnings ?: return
+  state.warnings?.let { WarningsAlone(state.at?.pointKey.orEmpty(), it, it.fetchedAtUtc ?: 0L) }
+}
+
+/**
+ * [TownWarnings] of a place whose weather could not be read. The weather gives the clock of the place: without it their hours are those of
+ * the phone, and a line says so.
+ */
+@Composable
+internal fun WarningsAlone(key: String, warnings: Vigilances?, fetchedAtUtc: Long) {
   val offsetS = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
-  TownWarnings(state.at?.pointKey.orEmpty(), w, 0L, offsetS, w.fetchedAtUtc ?: 0L, failed = w.kept)
-  if (w.items.isNotEmpty()) Credits(stringResource(R.string.vigil_phone_time))
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    TownWarnings(key, warnings, 0L, offsetS, fetchedAtUtc)
+    if (!warnings?.items.isNullOrEmpty()) Credits(stringResource(R.string.vigil_phone_time))
+  }
 }
 
 /** When the weather of [state] was read, or why it is not of now ([read]), with « Réessayer » once a read failed. */

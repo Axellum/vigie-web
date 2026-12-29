@@ -185,6 +185,7 @@ import fr.auxfilsdesidees.vigie.ui.NamingForm
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.TownWarnings
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.WarningsAlone
 import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.BeachPartView
 import fr.auxfilsdesidees.vigie.ui.board.DetailsBoard
@@ -1616,14 +1617,19 @@ private fun PickHint(onDone: () -> Unit) {
   }
 }
 
-/** The official warnings of the place of a sheet, over what it shows: those of a town, and those of a ski area at the place of its pin. */
+/**
+ * The official warnings of the place of a sheet, over what it shows: those of a town, and those of a ski area at the place of its pin. They
+ * have their own read: the weather of the place may fail without them.
+ */
 @Composable
 private fun SheetWarnings(place: Place, viewModel: SeaMapViewModel) {
   val towns by viewModel.towns.collectAsStateWithLifecycle()
   val t = towns[place.pointKey] ?: return
-  val p = t.point ?: return
   // Not a word while they are being read: « not read » is said only once the read is over without them.
-  if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p.serverUtc, p.utcOffsetS, t.warningsAt / 1000, t.failed)
+  if (t.warnings == null && t.reading) return
+  val p = t.point
+  if (p != null) TownWarnings(place.pointKey, t.warnings, p.serverUtc, p.utcOffsetS, t.warningsAt / 1000)
+  else WarningsAlone(place.pointKey, t.warnings, t.warningsAt / 1000)
 }
 
 /** A town's weather, as the Accueil draws it (`/v1/point`, through the map's share): read when the sheet opens, again after ten minutes. */
@@ -1635,15 +1641,22 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
   when {
     p != null -> {
       SheetWarnings(place, viewModel)
-      HomeBoardView(p, rememberWallNowUtc(), place = place)
+      val now = rememberWallNowUtc()
+      // The warnings over it may be of now: a weather of before says its own time.
+      if (t.failed && p.serverUtc > 0L) Text(stringResource(R.string.old_data, Words.readTime(p.serverUtc, now, p.utcOffsetS), stringResource(R.string.map_town_failed)), color = VigieColors.Text2, fontSize = 14.sp)
+      HomeBoardView(p, now, place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
       DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
     }
     t.failed -> {
       Text(stringResource(R.string.map_town_failed), color = VigieColors.Text2, fontSize = 14.sp)
       TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+      SheetWarnings(place, viewModel)
     }
-    else -> Text(stringResource(R.string.sea_loading), color = VigieColors.Text2, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+    else -> {
+      Text(stringResource(R.string.sea_loading), color = VigieColors.Text2, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+      SheetWarnings(place, viewModel)
+    }
   }
 }
 /** The back arrow and the search: the spots of the map first, then the towns of the site's search (two letters at least). */
