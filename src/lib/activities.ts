@@ -9,7 +9,7 @@ import { inSentence, plainColonOf } from './langRules';
 import type { WindUnit } from './sea/choice';
 import { windText } from './sea/units';
 import { dayKey, spotFromApi, SURF_TIME_ZONE, type SurfSpot } from './surf';
-import { coefficientOf } from './tidePorts';
+import { coefficientsOf } from './tidePorts';
 import { dateFormat } from './intl';
 
 export type Verdict = 'good' | 'possible' | 'poor';
@@ -371,16 +371,14 @@ export const BAR_HEIGHT: Record<Verdict, number> = { good: 100, possible: 66, po
 
 /** The high and low waters of a day (in the spots' time zone), and the estimated coefficient of each of its high waters. */
 export function tideOfDay(
-	tide: ActivitiesForecast['tide'],
+	tide: Pick<NonNullable<ActivitiesForecast['tide']>, 'extremes' | 'coefficients'> | null,
 	key: string
 ): { extremes: TideExtreme[]; coefficients: number[] } {
 	if (!tide) return { extremes: [], coefficients: [] };
 	const extremes = tide.extremes.filter((e) => dayKey(e.t) === key);
 	return {
 		extremes,
-		coefficients: extremes.flatMap((e) =>
-			e.kind === 'high' ? (coefficientOf(tide.coefficients, e) ?? []) : []
-		)
+		coefficients: coefficientsOf(tide.coefficients, extremes)
 	};
 }
 
@@ -713,6 +711,14 @@ export function activityText(
 }
 
 /** The rules the API wrote, in English; these are their French while they are the words translated (as for the surf rating). */
+/** The words of a rule before the API of 2026-12-29: the site may be online before it, or answer from a copy made before. */
+const RULES_BEFORE_FR: Record<string, [string, string]> = {
+	shore_fishing: [
+		"only in the 2 hours before a low water, judged at the middle of the hour; outside, poor. Coefficient estimated by Vigie (not SHOM's) of the Brest high water nearest in time to that low water: 70 to 99 good, 50 to 69 possible, 100 and over possible (the SNSM says 100 and over is a danger), under 50 poor. Wind force 5 or less good, 6 possible, 7 and over poor. Sea under 1.25 m good, under 2.5 m possible, else poor. Without the low water, null",
+		'seulement dans les 2 heures avant une basse mer, jugé au milieu de l’heure ; en dehors, déconseillé. Coefficient estimé par Vigie (pas celui du SHOM) de la pleine mer de Brest la plus proche dans le temps de cette basse mer : de 70 à 99, bon ; de 50 à 69, possible ; 100 et plus, possible (la SNSM dit que 100 et plus est un danger) ; sous 50, déconseillé. Vent de force 5 ou moins, bon ; 6, possible ; 7 et plus, déconseillé. Mer sous 1,25 m, bon ; sous 2,5 m, possible ; sinon déconseillé. Sans la basse mer, pas de verdict'
+	]
+};
+
 const RULES_FR: Record<string, [string, string]> = {
 	verdict: [
 		'good, possible or poor, hour by hour: the verdict of an hour is the lowest of its criteria; a criterion whose value is unknown counts for nothing, except the one an activity cannot be judged without (kite: the wind; boat: the wind; shore fishing: the low water and the wind), which makes the verdict null; with none known the verdict is null',
@@ -735,8 +741,8 @@ const RULES_FR: Record<string, [string, string]> = {
 		'vent moyen en force Beaufort (nœuds arrondis) : 4 ou moins, bon ; 5, possible ; 6 et plus, déconseillé. Rafales : force 5 ou moins, bon ; 6 à 7, possible ; 8 et plus, déconseillé. Mer (hauteur significative des vagues) : sous 1,25 m, bon ; sous 2,5 m, possible ; sinon déconseillé. Avec une catégorie de bateau (catégories de conception de la directive européenne 2013/53/UE) : D (eaux protégées, jusqu’à force 4 et 0,5 m) : vent 3 ou moins, bon ; 4, possible ; rafales 4 ou moins, bon ; 5, possible ; mer sous 0,3 m, bon ; sous 0,5 m, possible. C (près des côtes, jusqu’à force 6 et 2,0 m) : vent 4 ou moins, bon ; 5 à 6, possible ; rafales 5 ou moins, bon ; 6 à 7, possible ; mer sous 1,0 m, bon ; sous 2,0 m, possible. B (au large, jusqu’à force 8 et 4,0 m) : vent 5 ou moins, bon ; 6 à 8, possible ; rafales 6 ou moins, bon ; 7 à 9, possible ; mer sous 2,0 m, bon ; sous 4,0 m, possible. A (en haute mer, au-delà de force 8 et 4,0 m) : vent 6 ou moins, bon ; 7 à 9, possible ; rafales 7 ou moins, bon ; 8 à 10, possible ; mer sous 3,0 m, bon ; sous 6,0 m, possible'
 	],
 	shore_fishing: [
-		"only in the 2 hours before a low water, judged at the middle of the hour; outside, poor. Coefficient estimated by Vigie (not SHOM's) of the Brest high water nearest in time to that low water: 70 to 99 good, 50 to 69 possible, 100 and over possible (the SNSM says 100 and over is a danger), under 50 poor. Wind force 5 or less good, 6 possible, 7 and over poor. Sea under 1.25 m good, under 2.5 m possible, else poor. Without the low water, null",
-		'seulement dans les 2 heures avant une basse mer, jugé au milieu de l’heure ; en dehors, déconseillé. Coefficient estimé par Vigie (pas celui du SHOM) de la pleine mer de Brest la plus proche dans le temps de cette basse mer : de 70 à 99, bon ; de 50 à 69, possible ; 100 et plus, possible (la SNSM dit que 100 et plus est un danger) ; sous 50, déconseillé. Vent de force 5 ou moins, bon ; 6, possible ; 7 et plus, déconseillé. Mer sous 1,25 m, bon ; sous 2,5 m, possible ; sinon déconseillé. Sans la basse mer, pas de verdict'
+		"only in the 2 hours before a low water, judged at the middle of the hour; outside, poor. Coefficient estimated by Vigie (not SHOM's) of the tide that falls to that low water: 70 to 99 good, 50 to 69 possible, 100 and over possible (the SNSM says 100 and over is a danger), under 50 poor. Wind force 5 or less good, 6 possible, 7 and over poor. Sea under 1.25 m good, under 2.5 m possible, else poor. Without the low water, null",
+		'seulement dans les 2 heures avant une basse mer, jugé au milieu de l’heure ; en dehors, déconseillé. Coefficient estimé par Vigie (pas celui du SHOM) de la marée qui descend vers cette basse mer : de 70 à 99, bon ; de 50 à 69, possible ; 100 et plus, possible (la SNSM dit que 100 et plus est un danger) ; sous 50, déconseillé. Vent de force 5 ou moins, bon ; 6, possible ; 7 et plus, déconseillé. Mer sous 1,25 m, bon ; sous 2,5 m, possible ; sinon déconseillé. Sans la basse mer, pas de verdict'
 	],
 	vigilance: [
 		'an official coastal warning (phenomenon coastal; in France the wave-submersion vigilance) in force at the spot: red makes every verdict poor; orange keeps the boat and the shore fishing at possible at best; yellow changes nothing. Where the warnings could not be read, nothing is capped and vigilance.status says unknown',
@@ -749,7 +755,7 @@ export function ruleLines(lang: Lang, rules: ActivitiesForecast['rules']): { key
 	return ['verdict', 'headline', 'surf', 'kite', 'boat', 'shore_fishing', 'vigilance'].flatMap((key) => {
 		const api = rules[key];
 		if (!api) return [];
-		const fr = RULES_FR[key];
-		return [{ key, text: lang === 'fr' && fr && api === fr[0] ? fr[1] : phrase(lang, api) }];
+		const fr = [RULES_FR[key], RULES_BEFORE_FR[key]].find((words) => words?.[0] === api);
+		return [{ key, text: lang === 'fr' && fr ? fr[1] : phrase(lang, api) }];
 	});
 }

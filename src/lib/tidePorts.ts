@@ -213,6 +213,14 @@ export function coefficientOf(
 }
 
 export type TideForce = 'great' | 'strong' | 'modest' | 'small';
+/** The coefficients of the high waters among `turns`, in their order: one for each, none for a high water the list does not have. */
+export function coefficientsOf(
+	list: readonly { t: number; value: number }[],
+	turns: readonly { t: number; kind: 'high' | 'low' }[]
+): number[] {
+	return turns.flatMap((e) => (e.kind === 'high' ? (coefficientOf(list, e) ?? []) : []));
+}
+
 /** The usual words for a coefficient: 95 and over a great tide, 70 the mean of all tides, under 50 a small one. */
 export function tideForce(coefficient: number): TideForce {
 	return coefficient >= 95 ? 'great' : coefficient >= 70 ? 'strong' : coefficient >= 50 ? 'modest' : 'small';

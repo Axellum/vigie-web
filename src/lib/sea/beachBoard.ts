@@ -3,6 +3,7 @@
 // give is left out.
 import { dayKey, type SurfHour } from '../surf';
 import type { TideCurve, TideExtreme } from '../tides';
+import { coefficientsOf } from '../tidePorts';
 import { dateFormat } from '../intl';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -23,7 +24,7 @@ export interface BeachDay {
 	swellMin: number | null;
 	swellMax: number | null;
 	gustMax: number | null;
-	/** The French coefficients of the day (the API's estimate at Brest), in order. */
+	/** The French coefficient (the API's estimate at Brest) of each high water of the day at the spot, in order. */
 	coefficients: number[];
 }
 
@@ -45,7 +46,10 @@ export function beachDays(hours: SurfHour[], tides: TideCurve | null, count = 3)
 			swellMin: swells.length ? Math.min(...swells) : null,
 			swellMax: swells.length ? Math.max(...swells) : null,
 			gustMax: gusts.length ? Math.max(...gusts) : null,
-			coefficients: (tides?.coefficients ?? []).filter((c) => dayKey(c.t) === d.key).map((c) => c.value)
+			coefficients: coefficientsOf(
+				tides?.coefficients ?? [],
+				(tides?.extremes ?? []).filter((e) => dayKey(e.t) === d.key)
+			)
 		};
 	});
 }
@@ -59,13 +63,22 @@ export function midnightOf(t: number): number {
 	return m;
 }
 
-/** The three days of the page and the half day after them, for the next high or low water of the last evening. */
-const TIDE_DAYS = 3.5;
+/** The four dates the seventy-two hours of the forecast and of the verdicts reach (all but at midnight), and the half day after them,
+ *  for the next high or low water of the last evening. */
+const TIDE_DAYS = 4.5;
+/** And the half day before them: a high water of the first morning comes from a high water of Brest up to twelve hours before it,
+ *  whose coefficient the API gives only when it is in the window asked for. */
+const TIDE_BEFORE_DAYS = 0.5;
 
-/** What to ask the tide service for, so that its curve covers whole days: from the local midnight of the first hour of the
- *  forecast, not from now. Undefined without hours. */
+/** What to ask the tide service for, so that its curve covers whole days and has the coefficient of each of their high waters: from
+ *  half a day before the local midnight of the first hour of the forecast, not from now. Undefined without hours. */
 export function tideWindow(hours: SurfHour[]): { from: number; days: number } | undefined {
-	return hours.length ? { from: midnightOf(hours[0].t), days: TIDE_DAYS } : undefined;
+	return hours.length
+		? {
+				from: midnightOf(hours[0].t) - TIDE_BEFORE_DAYS * 86_400,
+				days: TIDE_BEFORE_DAYS + TIDE_DAYS
+			}
+		: undefined;
 }
 
 /** The instant of the local hour `hh` of the day that starts at `from`, on the hour (a day of 23 or 25 hours too). */

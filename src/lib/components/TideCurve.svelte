@@ -15,6 +15,7 @@
 		tideReading,
 		type TideCurve
 	} from '#lib/tides.js';
+	import { coefficientsOf } from '#lib/tidePorts.js';
 	import { tideSourceText } from '#lib/tideSource.js';
 	import { DEFAULT_UNITS, height, heightLabel, type Units } from '#lib/units.js';
 
@@ -85,6 +86,8 @@
 		return null;
 	});
 	const french = $derived(curve.cell != null && showsFrenchCoefficient(curve.cell.lat, curve.cell.lon));
+	/** One for each high water listed, not one for each high water of Brest in the window: at Dunkerque they are not the same. */
+	const coefficients = $derived(french ? coefficientsOf(curve.coefficients, shown) : []);
 	const next = $derived(reading?.trend === 'rising' ? reading.nextHigh : (reading?.nextLow ?? null));
 	const zero = $derived(geometry.low < 0 && geometry.high > 0 ? geometry.y(0) : null);
 	const zeroPct = $derived(zero != null ? (zero / H) * 100 : null);
@@ -177,11 +180,11 @@
 		{/each}
 	</ol>
 
-	{#if french && curve.coefficients.length}
+	{#if coefficients.length}
 		<p class="coefficients">
 			<span>{tr('tide.coefficients')}</span>
-			{#each curve.coefficients as c (c.t)}
-				<span class="data coefficient" title={dayHour(c.t)}>{c.value}</span>
+			{#each coefficients as value, i (i)}
+				<span class="data coefficient">{value}</span>
 			{/each}
 		</p>
 		<p class="muted small">{tr('tide.coefficientNote')}</p>

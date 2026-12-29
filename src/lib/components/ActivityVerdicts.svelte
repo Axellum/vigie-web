@@ -28,6 +28,7 @@
 	import type { WindUnit } from '#lib/sea/choice.js';
 	import { apiSentence } from '#lib/sea/text.js';
 	import { dayLabel, hourLabel, slotLabel } from '#lib/surf.js';
+	import type { TideCurve } from '#lib/tides.js';
 
 	let {
 		lang,
@@ -35,6 +36,7 @@
 		buoy = null,
 		buoyAttribution = null,
 		buoyMaxKm = null,
+		tides = null,
 		night = $bindable(false),
 		windUnit = 'kn'
 	}: {
@@ -43,6 +45,8 @@
 		buoy?: SpotBuoy | null;
 		buoyAttribution?: string | null;
 		buoyMaxKm?: number | null;
+		/** The tide of the spot over whole days, the one the head of the page is drawn from; without it, that of the verdicts. */
+		tides?: TideCurve | null;
 		night?: boolean;
 		/** The unit a wind in knots is shown in (the visitor's choice, kept in this browser). */
 		windUnit?: WindUnit;
@@ -51,6 +55,18 @@
 	const t = (key: string, vars: Record<string, string | number> = {}) => activityText(lang, key, vars);
 	const days = $derived(verdictDays(v.activities, night));
 	const byTime = $derived(new Map(v.activities.map((a) => [a.id, new Map(a.hours.map((h) => [h.t, h]))])));
+	// One tide for the page: the days at its head and those here say the same waters and the same coefficients.
+	const pageTide = $derived(
+		tides && {
+			extremes: tides.extremes.map((e) => ({ t: e.t, kind: e.kind, height: e.h })),
+			coefficients: tides.coefficients
+		}
+	);
+	/** The tide of a day; that of the verdicts for a day the page's own does not reach. */
+	const tideShown = (key: string) => {
+		const own = tideOfDay(pageTide, key);
+		return own.extremes.length ? own : tideOfDay(v.tide, key);
+	};
 	const rules = $derived(ruleLines(lang, v.rules));
 	const glyph = (verdict: Verdict | null) =>
 		verdict === 'good' ? '✓' : verdict === 'possible' ? '~' : verdict === 'poor' ? '✕' : '?';
@@ -146,7 +162,7 @@
 	<p class="muted small">{t('stripNote')}</p>
 	<label class="small"><input type="checkbox" bind:checked={night} /> {t('showNight')}</label>
 	{#each days as day (day.key)}
-		{@const tide = tideOfDay(v.tide, day.key)}
+		{@const tide = tideShown(day.key)}
 		<div class="day">
 			<h4>{dayLabel(lang, day.t)}</h4>
 			{#if tide.extremes.length}

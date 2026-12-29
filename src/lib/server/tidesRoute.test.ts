@@ -35,10 +35,13 @@ describe('/data/tides.json', () => {
 		return GET({ url: new URL(`https://site.test/data/tides.json${query}`) } as Parameters<typeof GET>[0]);
 	}
 
+	/** The tides asked but that of Brest, read for the coefficients. */
+	const ofPlaces = () => tides.filter((t) => t !== '/v1/tides 48.4 -4.5');
+
 	it('asks for a spot and a place of the catalogue where they are', async () => {
 		await get('?spot=spot-a');
 		await get('?place=bathing-a');
-		expect(tides).toEqual(['/v1/tides 48.62 -2.03', '/v1/tides 48.64 -2.01']);
+		expect(ofPlaces()).toEqual(['/v1/tides 48.62 -2.03', '/v1/tides 48.64 -2.01']);
 	});
 
 	it('reads the coefficients at Brest from eighteen hours before the hour it is, for the tide that falls', async () => {
@@ -73,9 +76,35 @@ describe('/data/tides.json', () => {
 		}
 	});
 
+	it('gives the tide of a place the coefficients read at Brest from before now, beside its own', async () => {
+		const heights = [
+			{ time_utc: 1, height_m: 0 },
+			{ time_utc: 2, height_m: 1 }
+		];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL) => {
+				const ofBrest = new URL(String(input)).searchParams.get('lat') === '48.4';
+				return Response.json({
+					heights,
+					coefficients_estimated: [
+						ofBrest
+							? { brest_high_water_utc: 1798440900, value: 94 }
+							: { brest_high_water_utc: 1798485780, value: 84 }
+					]
+				});
+			})
+		);
+		const values = async (query: string) =>
+			(await (await get(query)).json()).coefficients.map((c: { value: number }) => c.value).sort();
+		expect(await values('?spot=spot-a')).toEqual([84, 94]);
+		// Nothing read at Brest for a place where the French coefficient means nothing.
+		expect(await values('?lat=43.6&lon=7.1')).toEqual([84]);
+	});
+
 	it('rounds a position given, whoever gives it', async () => {
 		await get('?lat=48.62&lon=-2.03');
-		expect(tides).toEqual(['/v1/tides 48.6 -2.05']);
+		expect(ofPlaces()).toEqual(['/v1/tides 48.6 -2.05']);
 	});
 
 	// Every file of the site but its tests, by its path without the dots.
