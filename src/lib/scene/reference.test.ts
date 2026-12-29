@@ -6,7 +6,9 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { readBeach } from './beachPaint';
 import { BEACHES } from './beaches';
-import { closeness, lookAt, tonesOf, towersOf } from './coast';
+import { closeness, crestAt, lookAt, tonesOf, towersOf } from './coast';
+import * as landmarks from './landmarks';
+import * as landmarks2 from './landmarks2';
 import { COAST, MOUNTAIN, SKY, coloursAt, momentOf, moonAt, sunAt, weatherOf } from './light';
 import { lightingOf } from './mountainStage';
 import { chance, mix, noise, seeded } from './paint';
@@ -37,6 +39,10 @@ const HOURS = [
 	{ t: at('2027-03-20T13:30:00Z'), code: 45, mm: null, windKmh: null },
 	{ t: at('2027-03-20T17:50:00Z'), code: 63, mm: 2.2, windKmh: 60 }
 ];
+
+/** The name of what is drawn on the sand of a beach, that of the code. */
+const nameOf = (drawn: unknown) =>
+	Object.entries({ ...landmarks, ...landmarks2 }).find(([, own]) => own === drawn)?.[0] ?? null;
 
 /** One pixel in `step`, red, green, blue and opacity in hexadecimal. */
 function some(pixels: Uint8ClampedArray, step: number) {
@@ -105,11 +111,18 @@ function figures() {
 				bareNearby: !!style.bareNearby,
 				grass: !!style.grass,
 				walker: [style.walker?.at ?? null, !!style.walker?.board],
-				onSand: !!style.onSand,
+				town: style.town ?? null,
+				onSand: nameOf(style.onSand),
 				moving: !!style.moving
 			},
 			read: [c.eyeM, c.azimuth, c.bands.length, c.lights.length, c.cove ? 1 : 0],
 			shore: [4, 160, 320, 480, 636].map((x) => near(line.shore(x))),
+			// The land behind each landmark that stands in a direction.
+			crests: (style.landmarks ?? []).flatMap(({ at: place }) => {
+				if (!('azimuth' in place)) return [];
+				const top = crestAt(c, line, place.azimuth, place.metres);
+				return [top === undefined ? null : near(top)];
+			}),
 			towers: towersOf(c, line, style).map((o) => [o.x, o.foot, o.top, o.metres].map(near)),
 			tones: [shades.sea, shades.beach]
 		};

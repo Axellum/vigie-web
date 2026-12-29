@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
@@ -32,6 +33,25 @@ class SceneReferenceTest {
 
     /** Angles and points are written to a thousandth. */
     const val NEAR = 6e-4
+
+    /** What is drawn on the sand of a beach, under the names the site's code gives it. */
+    val ON_SAND =
+      mapOf(
+        "tents" to TENTS,
+        "crest" to CREST,
+        "caique" to CAIQUE,
+        "granite" to GRANITE,
+        "parasols" to PARASOLS,
+        "umbrellaPine" to UMBRELLA_PINE,
+        "breakwater" to BREAKWATER,
+        "deauvilleBeach" to DEAUVILLE_BEACH,
+        "flobarts" to FLOBARTS,
+        "palings" to PALINGS,
+        "tamarisks" to TAMARISKS,
+        "catalanBoats" to CATALAN_BOATS,
+        "agave" to AGAVE,
+        "blueChairs" to BLUE_CHAIRS,
+      )
   }
 
   private val site = Json.parseToJsonElement(File("../../e2e/fixtures/drawn-scenes.json").readText(Charsets.UTF_8)).jsonObject
@@ -210,7 +230,16 @@ class SceneReferenceTest {
       val (at, board) = composed.array("walker")
       assertEquals(at.jsonPrimitive.doubleOrNull, style.walker?.at)
       assertEquals("$name: board", board.jsonPrimitive.content == "true", style.walker?.board)
-      assertEquals("$name: on the sand", composed.text("onSand") == "true", style.onSand != null)
+      assertEquals("$name: on the sand", composed["onSand"]?.jsonPrimitive?.contentOrNull, ON_SAND.entries.find { it.value === style.onSand }?.key)
+      assertEquals("$name: something on the sand", style.onSand != null, composed["onSand"] !is JsonNull)
+      val town = composed["town"] as? JsonObject
+      assertEquals("$name: a town", town != null, style.town != null)
+      town?.let {
+        assertEquals("$name: walls", it.array("walls").map(::colour), style.town!!.walls.map(::ink))
+        assertEquals("$name: roofs", it.array("roofs").map(::colour), style.town.roofs.map(::ink))
+        assertEquals("$name: how high a roof is", it.getValue("roofM").jsonPrimitive.double, style.town.roofM, 0.0)
+        assertEquals("$name: chimneys", it["chimneys"]?.jsonPrimitive?.content == "true", style.town.chimneys)
+      }
       assertEquals("$name: moving", composed.text("moving") == "true", style.moving != null)
 
       assertArrayEquals(
@@ -221,6 +250,11 @@ class SceneReferenceTest {
       )
       val look = Look(coast, 640.0)
       assertArrayEquals("$name: shore", o.getValue("shore").numbers(), doubleArrayOf(4.0, 160.0, 320.0, 480.0, 636.0).map(look::shore).toDoubleArray(), NEAR)
+      val crests = style.landmarks.mapNotNull { it.at as? Place.Toward }.map { crestAt(coast, look, it.azimuth, it.metres) }
+      assertEquals("$name: crests", o.array("crests").size, crests.size)
+      o.array("crests").zip(crests).forEach { (theirs, crest) ->
+        if (theirs is JsonNull) assertEquals("$name: no land behind a landmark", null, crest) else assertEquals("$name: a crest", theirs.jsonPrimitive.double, crest!!, NEAR)
+      }
       val towers = towersOf(coast, look, style)
       assertEquals("$name: lighthouses", o.array("towers").size, towers.size)
       o.array("towers").zip(towers).forEach { (theirs, tower) -> assertArrayEquals(name, theirs.numbers(), doubleArrayOf(tower.x, tower.foot, tower.top, tower.metres), NEAR) }
@@ -228,6 +262,18 @@ class SceneReferenceTest {
       val tones = Tones(coast, SkyColours(coloursAt(SKY, moment)), CoastColours(coloursAt(COAST, moment)), moment.light)
       assertEquals("$name: sea and sand", o.array("tones").map(::colour), listOf(tones.sea, tones.beach))
     }
+  }
+
+  @Test
+  fun `the antenna of La Rhune stands on the summit the relief draws`() {
+    val coast = readCoast(asset("luz"), BEACH_STYLES.getValue("luz"))
+    val look = Look(coast, 640.0)
+    val at = RHUNE.at as Place.Toward
+    val top = crestAt(coast, look, at.azimuth, at.metres)!!
+    // Nothing beside it is higher, and it is well over the houses.
+    for (aside in -80..80) assertTrue("$aside", (crestAt(coast, look, at.azimuth + aside / 20.0, at.metres) ?: HORIZON) >= top)
+    assertTrue("$top", top < HORIZON - 50)
+    assertEquals("no relief is drawn behind the back", null, crestAt(coast, look, at.azimuth + 180, at.metres))
   }
 
   @Test
