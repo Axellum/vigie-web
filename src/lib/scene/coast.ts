@@ -490,7 +490,7 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						yBase(m)
 					);
 				walls.set(i, foot);
-				if (style.town && perM > 0.12) drawRoofs(style.town, i, j, foot);
+				if (style.town && perM > 0.12) drawRoofs(style.town, i, j, yBase);
 				else shape(i, j, yTop, foot, KIND.building, mist * 0.35);
 			} else shape(i, j, yTop, yBase, kind, mist);
 		});
@@ -512,7 +512,14 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						r * (0.6 + 0.4 * R())
 					);
 			}
-			if (kind === KIND.building && !(style.bareNearby && fromM < 300) && perM > 0.3 && (j - i) * dx > 2)
+			// The houses of a town have their windows with their walls.
+			if (
+				kind === KIND.building &&
+				!(style.bareNearby && fromM < 300) &&
+				perM > 0.3 &&
+				!style.town &&
+				(j - i) * dx > 2
+			)
 				drawWindows(i, j, walls.get(i) ?? yBase);
 		});
 		if (fromM < 3000) drawFoot();
@@ -561,6 +568,13 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 					low = Math.max(foot(column), top + rise + 2);
 				g.fillStyle = own(pick(town.walls), 0.8 * (1 - 0.6 * (1 - near) ** 2));
 				g.fillRect(at, top + rise, end - at + 0.3, low - top - rise);
+				const high = clamp(perM * 3, 4.6, 9);
+				for (let wy = top + rise + 2; wy + high * 0.55 < low - 1; wy += high)
+					for (let wx = at + 1.8; wx + 2 < end - 1; wx += 4.6) {
+						const on = lit > 0.15 && R() < 0.34 * lit + 0.05;
+						g.fillStyle = on ? T.window : alpha(T.near, 0.34 * near + 0.14);
+						g.fillRect(wx, wy, 2, high * 0.55);
+					}
 				const roof = own(pick(town.roofs), 0.85 * (1 - 0.6 * (1 - near) ** 2)),
 					slope = Math.min(rise * 0.7, (end - at) / 2.4);
 				polygon(

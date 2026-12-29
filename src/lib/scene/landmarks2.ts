@@ -224,10 +224,7 @@ export const fortNational: Landmark = {
 export const breakwater: OnSand = {
 	draw(g, { look, T, perM, tint, day }) {
 		const { W } = look;
-		for (const [from, to, count] of [
-			[[W * 0.02, 398], [W * 0.47, 262], 26],
-			[[W * 0.68, 408], [W * 0.66, 300], 11]
-		] as const) {
+		for (const [from, to, count] of [[[W * 0.02, 398], [W * 0.47, 262], 26]] as const) {
 			for (let i = count - 1; i >= 0; i--) {
 				const u = (i / count) ** 0.8,
 					x = lerp(from[0], to[0], u) + (chance(i, 4) - 0.5) * 3,
@@ -236,7 +233,6 @@ export const breakwater: OnSand = {
 					high = size * (2.1 + 0.6 * chance(i, 5)),
 					wide = size * 0.3,
 					lean = (chance(i, 6) - 0.5) * wide;
-				if (y < look.shore(x) + 2 && from[0] > W / 2) continue;
 				g.fillStyle = alpha(T.near, 0.2);
 				ellipse(g, x + high * 0.3, y + 1, high * 0.34, wide * 0.3);
 				polygon(
@@ -498,6 +494,7 @@ export const offshoreSails: readonly Landmark[] = (
 /** Cap Blanc-Nez: its chalk face with the grass on top, and the obelisk of the Dover Patrol. Drawn higher than it is. */
 export const blancNez: Landmark = {
 	at: { azimuth: 40, metres: 3900 },
+	before: 900,
 	draw(g, { x, y: Y, tint, T }) {
 		const sea = Y(0) + 1.5,
 			high = 62,
@@ -514,7 +511,11 @@ export const blancNez: Landmark = {
 			[x + 96, sea - high * 0.62],
 			[x + 160, sea - high * 0.56]
 		];
-		polygon(g, [[x - 86, sea], [x - 75, sea - high * 0.3], ...top, [x + 170, sea]], grass);
+		polygon(
+			g,
+			[[x - 86, sea], [x - 75, sea - high * 0.3], ...top, [x + 215, sea - high * 0.3], [x + 300, sea]],
+			grass
+		);
 		// The face, cut in the green where the sea eats it.
 		polygon(
 			g,
@@ -1022,16 +1023,58 @@ export const collioureTower: Landmark = {
 		// Its rocks and their reflection.
 		const rock = [tint('#9c8068', 0.8), tint('#cdb093', 0.8)] as const;
 		for (let i = 0; i < 11; i++) boulder(g, x - 68 + i * 8.4, foot + 1, 6 + 2 * chance(i, 2), 3.5, rock);
-		g.fillStyle = alpha(pink, 0.22);
-		g.fillRect(x - 11, foot + 6, 22, 16);
+		for (let i = 0; i < 8; i++) {
+			g.fillStyle = alpha(i < 5 ? stone : pink, 0.4 - i * 0.035);
+			ellipse(g, x + (chance(i, 41) - 0.5) * 7, foot + 8 + i * 3.6, 11 - i * 0.8 + 4 * chance(i, 42), 1);
+		}
 		if (lit > 0.3) glow(g, x, foot - 40, 46, T.window, 0.45 * lit);
+	}
+};
+
+/** A row of southern houses, colourful, under low tiled roofs. */
+function southern(g: Ink, s: Spot, from: number, to: number, foot: number, high: number, seed: number) {
+	const R = seeded(seed),
+		walls = ['#eaa88c', '#f2d08a', '#f6e8d0', '#dd8f7c', '#f3c9a0'];
+	for (let at = from; at < to - 6;) {
+		const wide = 11 + 9 * R(),
+			tall = high * (0.75 + 0.45 * R()),
+			top = foot - tall,
+			end = Math.min(to, at + wide);
+		g.fillStyle = s.tint(walls[Math.floor(R() * walls.length)], 0.85);
+		g.fillRect(at, top, end - at + 0.3, tall);
+		polygon(
+			g,
+			[
+				[at - 1, top + 0.4],
+				[at + 2.5, top - 5],
+				[end - 2.5, top - 5],
+				[end + 1, top + 0.4]
+			],
+			s.tint('#b35a43', 0.82)
+		);
+		for (let wy = top + 3.5; wy < foot - 6; wy += 8)
+			for (let wx = at + 2.5; wx < end - 3.5; wx += 5) {
+				g.fillStyle = s.lit > 0.2 && R() < 0.4 ? s.T.window : alpha(s.T.near, 0.42);
+				g.fillRect(wx, wy, 2.2, 4);
+			}
+		at = end;
+	}
+}
+export const collioureHouses: Landmark = {
+	at: { azimuth: 1, metres: 380 },
+	before: 200,
+	draw(g, s) {
+		const foot = s.y(0) + 6;
+		southern(g, s, s.x - 90, s.x + 34, foot - 14, 25, 71);
+		southern(g, s, s.x - 80, s.x + 46, foot, 21, 72);
 	}
 };
 
 /** Collioure: the walls of the royal castle, above the water. */
 export const royalCastle: Landmark = {
 	at: { azimuth: 346, metres: 272 },
-	before: 20,
+	// Nearest of all: after the ground, which would cover its rocks.
+	before: 0,
 	draw(g, { x, y: Y, tint, T }) {
 		const foot = Y(0) + 8,
 			wall = tint('#c2a27c', 0.82),
@@ -1053,6 +1096,7 @@ export const royalCastle: Landmark = {
 			g.fillStyle = fill;
 			for (let at = x + from; at < x + to - 3; at += 9) g.fillRect(at, foot - high - 4, 5, 5);
 		};
+		block(-150, -92, 34, shade);
 		block(-100, -10, 52, wall);
 		block(-60, -34, 82, shade);
 		block(-20, 50, 40, wall);
@@ -1067,6 +1111,16 @@ export const royalCastle: Landmark = {
 			[44, 34]
 		])
 			g.fillRect(x + a, foot - h, 2.4, 5);
+		const rock = [tint('#9c8068', 0.8), tint('#cdb093', 0.8)] as const;
+		for (let i = 0; i < 34; i++)
+			boulder(
+				g,
+				x - 154 + i * 6.8 + 3 * chance(i, 4),
+				foot + 1 + 3 * chance(i, 5),
+				4 + 6 * chance(i, 3),
+				3 + 4 * chance(i, 6),
+				rock
+			);
 	}
 };
 
@@ -1131,14 +1185,131 @@ export const catalanBoats: OnSand = {
 
 // --- Cassis
 
+/**
+ * Cap Canaille: the ochre red wall that climbs from inland to the cape and falls sheer into the sea, its foot of scree and
+ * pines. Composed: the relief near Cassis gives round hills cut short.
+ */
+export const canaille: Landmark = {
+	at: { azimuth: 124, metres: 2760 },
+	draw(g, { x, y: Y, tint, T }) {
+		const sea = Y(0) + 2,
+			// From its place in the picture: the cape ends right of the middle.
+			c = (dx: number, up: number): Point => [x + dx, sea - up],
+			red = tint('#c2643f', 0.9),
+			ochre = tint('#e0a066', 0.9),
+			deep = tint('#8f4a38', 0.85),
+			pale = tint('#eccb9a', 0.85),
+			pine = tint('#46694f', 0.75);
+		const crest: Point[] = [
+			c(-330, 40),
+			c(-285, 58),
+			c(-240, 52),
+			c(-190, 72),
+			c(-130, 92),
+			c(-70, 108),
+			c(-10, 128),
+			c(40, 140),
+			c(82, 152),
+			c(112, 156),
+			c(134, 146)
+		];
+		// The wall and its drop.
+		polygon(
+			g,
+			[c(-340, -4), ...crest, c(142, 104), c(152, 92), c(156, 40), c(170, 20), c(188, -1)],
+			fall(g, sea - 156, sea, [
+				[0, ochre],
+				[0.45, red],
+				[1, deep]
+			])
+		);
+		// Its ribs and gullies.
+		for (let i = 0; i < 17; i++) {
+			const dx = -200 + i * 21 + 9 * chance(i, 5),
+				top = i < 16 ? 62 + (dx + 200) * 0.25 : 100,
+				deepTo = top * (0.35 + 0.2 * chance(i, 6));
+			polygon(
+				g,
+				[c(dx, top - 6), c(dx + 7, deepTo), c(dx + 2, deepTo - 8), c(dx - 3, deepTo)],
+				alpha(deep, 0.55)
+			);
+			polygon(g, [c(dx + 3, top - 8), c(dx + 9, deepTo + 6), c(dx + 6, top - 12)], alpha(pale, 0.5));
+		}
+		// The pale band of its strata, along the lean of the crest.
+		for (const [drop, width, colour] of [
+			[13, 3.2, pale],
+			[31, 1.6, deep]
+		] as const)
+			line(
+				g,
+				alpha(colour, 0.8),
+				width,
+				crest.map(([px, py]): Point => [px, py + drop])
+			);
+		line(g, pine, 3.4, crest.slice(0, 8));
+		// The scree and its pines down to the water.
+		polygon(
+			g,
+			[c(-340, -4), c(-300, 30), c(-200, 38), c(-110, 46), c(-30, 36), c(50, 30), c(120, 12), c(170, -1)],
+			tint('#a7865f', 0.75)
+		);
+		const R = seeded(33);
+		for (let i = 0; i < 260; i++) {
+			const u = R(),
+				dx = -330 + u * 450,
+				up = R() * (dx < -100 ? 36 : 34 - (dx + 100) * 0.12);
+			g.fillStyle = mix(pine, T.near, 0.22 * R());
+			ellipse(g, x + dx, sea - Math.max(1, up), 3 + 4 * R(), 2 + 2.6 * R());
+		}
+		g.fillStyle = alpha(mix(T.horizon, '#ffffff', 0.6), 0.55);
+		ellipse(g, x + 20, sea + 1.5, 176, 1.4);
+	}
+};
+
+/** Cassis: the tall painted houses of its harbour, and its quay. */
+export const cassisHarbour: Landmark = {
+	at: { azimuth: 104, metres: 430 },
+	draw(g, s) {
+		const foot = s.y(0) + 7;
+		southern(g, s, s.x - 96, s.x + 26, foot - 16, 26, 81);
+		southern(g, s, s.x - 110, s.x + 44, foot, 27, 82);
+		g.fillStyle = s.tint('#d9c7a4', 0.85);
+		g.fillRect(s.x - 116, foot - 1, 166, 5);
+	}
+};
+
 /** The castle of Cassis on its height. */
 export const cassisCastle: Landmark = {
-	at: { azimuth: 113, metres: 615 },
+	at: { azimuth: 117, metres: 615 },
 	before: 200,
 	draw(g, { x, y: Y, tint, T, lit }) {
 		const foot = Y(95),
 			wall = tint('#e0c49a', 0.85),
 			shade = tint('#ab8f6b', 0.82);
+		// The wooded hill it stands on, down to behind the harbour.
+		const low = Y(0) + 4;
+		polygon(
+			g,
+			[
+				[x - 150, low],
+				[x - 108, foot + 34],
+				[x - 76, foot + 20],
+				[x - 48, foot + 7],
+				[x - 8, foot + 3],
+				[x + 34, foot + 6],
+				[x + 58, foot + 22],
+				[x + 92, foot + 33],
+				[x + 140, low]
+			],
+			tint('#8c8a62', 0.8)
+		);
+		for (let i = 0; i < 46; i++) {
+			const u = chance(i, 61),
+				dx = -110 + u * 210,
+				down = 12 + 26 * chance(i, 62) + Math.abs(dx) * 0.16;
+			g.fillStyle = tint(chance(i, 63) < 0.5 ? '#4f6e4c' : '#5f7a50', 0.75);
+			ellipse(g, x + dx, Math.min(low - 2, foot + down), 4 + 4 * chance(i, 64), 3 + 2 * chance(i, 65));
+		}
 		const tower = (from: number, wide: number, high: number, fill: string) => {
 			g.fillStyle = fill;
 			g.fillRect(x + from, foot - high, wide, high + 8);

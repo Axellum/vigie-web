@@ -26,6 +26,9 @@ import {
 	basqueFront,
 	blancNez,
 	blueChairs,
+	canaille,
+	cassisHarbour,
+	collioureHouses,
 	breakwater,
 	cassisCastle,
 	catalanBoats,
@@ -141,22 +144,22 @@ export const BEACH_STYLES: Record<string, BeachStyle> = {
 		walker: { at: 0.46 }
 	},
 	collioure: {
-		colours: { sand: '#d9c6a8', water: '#2a9bb8', rock: '#c6a27e' },
-		ground: '#a8957d',
+		colours: { sand: '#ecd7b0', water: '#2a9bb8', rock: '#c6a27e' },
 		town: {
 			walls: ['#eaa88c', '#f2d08a', '#f6e8d0', '#dd8f7c', '#e8c2a0'],
 			roofs: ['#b9634a', '#a8553f'],
 			roofM: 3
 		},
-		landmarks: [royalCastle, collioureTower],
+		landmarks: [collioureHouses, royalCastle, collioureTower],
 		onSand: catalanBoats,
 		walker: { at: 0.4 }
 	},
 	cassis: {
 		colours: { rock: '#d99c66', water: '#259fb4', sand: '#e9d9bb' },
-		ground: '#c9baa0',
 		town: { walls: ['#f0c9a0', '#f7e3bd', '#e8a98c', '#f9f0dd'], roofs: ['#b9634a'], roofM: 3 },
-		landmarks: [cassisCastle, ...pointus],
+		landmarks: [canaille, cassisCastle, cassisHarbour, ...pointus],
+		// The lights across the bay stand behind the cape.
+		ownLights: [1, 2, 3],
 		onSand: agave,
 		walker: { at: 0.46 }
 	},
