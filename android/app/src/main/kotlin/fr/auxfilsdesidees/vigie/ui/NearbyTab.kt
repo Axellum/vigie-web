@@ -15,8 +15,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.Catalogue
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
@@ -24,6 +26,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -35,6 +38,9 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChip
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChips
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /*
  * The fourth tab when it is not « Mer » (NearbyBoard.fourth): « Plages » by the sea, « Pistes » near a ski area. Its reads go
@@ -113,6 +119,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { calm == null }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
           )
         } else {
           val b = opened
@@ -147,6 +154,28 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
       }
       NearbyBoard.Fourth.Sea -> Unit
     }
+  }
+}
+
+/**
+ * The waves of a beach drawn, hour by hour: those of its nearest surf spot, as on the site. Nothing of them is read but for the
+ * drawing: the list of the spots once a day, then the hours of that one as often as the Mer tab reads its own.
+ */
+@Composable
+private fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean): SpotWaves {
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val spotsAsk = NearbyReader.spots(nearby.baseUrl)
+  LaunchedEffect(spotsAsk.first) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
+  val spots = reads[spotsAsk.first]
+  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, beach) }
+  val ask = spot?.let { NearbyReader.spotHours(nearby.baseUrl, it.id) }
+  LaunchedEffect(ask?.first, again) { ask?.let { nearby.ask(it, age(10 * MIN), BeachParser::spotHours) } }
+  val read = if (ask == null) spots else reads[ask.first]
+  return when {
+    read.waiting -> SpotWaves.Reading
+    ask != null -> read.of<Catalogue<SeaHour>>()?.let { SpotWaves.Known(it.items, it.attribution) } ?: SpotWaves.Unread
+    read.of<List<CatalogueSpot>>() == null -> SpotWaves.Unread
+    else -> SpotWaves.None
   }
 }
 

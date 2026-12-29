@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
+import java.net.URLEncoder
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.cos
@@ -65,7 +66,7 @@ data class SkiArea(
   val country: String? = null,
 )
 
-/** One of the two catalogues around a point, and its credit. */
+/** A list the API serves (one of the two catalogues around a point, the hours of a spot), and its credit. */
 data class Catalogue<T>(val items: List<T>, val attribution: String?)
 
 /** A level of the bulletin over a band of heights ([lowerM] to [upperM], open when null) and optional part of the day (`earlier` / `later`). */
@@ -455,6 +456,12 @@ class NearbyReader(
     /** The place with its sea (« Autour »): its point at two decimals too, the sea is the same over a kilometre. */
     fun placeSea(baseUrl: String, lat: Double, lon: Double) =
       "sea_${p2(lat, lon)}" to "$baseUrl/v1/point?${Geo.nodeQuery(lat, lon)}&compact=false&marine=true"
+
+    /** The surf spots and where they are: the list the choice of the spots of a place reads. */
+    fun spots(baseUrl: String) = "spots" to "$baseUrl/v1/activities/overview"
+
+    /** The 72 hours of a spot: the first of the reads of the Mer tab ([BeachReader]), alone. */
+    fun spotHours(baseUrl: String, spotId: String) = "spot_${id(spotId)}" to "$baseUrl/v1/surf/spots/${URLEncoder.encode(spotId, "UTF-8")}?days=3"
 
     fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${listed(b.lat, b.lon)}&compact=false&marine=true"
 

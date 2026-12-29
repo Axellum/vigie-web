@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.ui.scene.DrawnMountain
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnSceneView
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
+import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /**
  * The mountain of a ski area as its village sees it, at the hour [ts] of the page (in words, [hour]), under the weather of [p] and
@@ -37,9 +38,12 @@ internal fun MountainDrawing(place: DrawnMountain, p: PointNow, snow: SnowDepth?
   }
 }
 
-/** A beach at an hour of its own ribbon: its drawing, the 72 hours a finger goes through, and the words of the one chosen. */
+/**
+ * A beach at an hour of its own ribbon: its drawing under the weather and the sea of [p] and the waves [spot] forecasts, the 72 hours
+ * a finger goes through, and the words of the one chosen.
+ */
 @Composable
-internal fun BeachDrawing(place: DrawnBeach, p: PointNow, now: Long, w: Float, pal: BoardPalette) {
+internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette) {
   val off = p.utcOffsetS
   val hours = remember(p, now) { MountainSection.hours(p, null, now) }
   // The bars of the rain do not depend on heights: none here.
@@ -47,9 +51,9 @@ internal fun BeachDrawing(place: DrawnBeach, p: PointNow, now: Long, w: Float, p
   var chosen by rememberSaveable(place.file) { mutableStateOf<Long?>(null) }
   val index = ribbon?.let { SeaBoard.ribbonIndex(it.hours, chosen) } ?: 0
   val ts = hours.getOrNull(index)?.ts ?: now
-  val waves = DrawnScenes.wavesAt(p, ts, now)
-  val ask = SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), waveM = waves?.first, periodS = waves?.second)
-  val line = DrawnScenes.beachLine(p, ts, now)
+  val waves = DrawnScenes.wavesAt(p, ts, now, spot)
+  val ask = SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), waveM = waves?.heightM, periodS = waves?.periodS)
+  val line = DrawnScenes.beachLine(p, ts, now, spot)
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) {}
     val hour = ribbon?.let { SeaBoard.ribbonLabel(it.hours, index, now, off) } ?: HomeBoard.hm(now, off)

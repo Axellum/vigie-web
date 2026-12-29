@@ -1,12 +1,15 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import kotlin.math.abs
@@ -33,6 +36,23 @@ internal class DrawnMountain(file: String, fr: String, en: String, val areaId: S
 internal class DrawnBeach(file: String, fr: String, en: String, val lat: Double, val lon: Double, val style: BeachStyle) : DrawnPlace(file, fr, en) {
   override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
 }
+
+/**
+ * What is known, hour by hour, of the waves of a beach drawn: its nearest surf spot has a forecast, read or not yet; or no spot is
+ * near enough, or the beach is sheltered, and there is none.
+ */
+internal sealed interface SpotWaves {
+  data object None : SpotWaves
+
+  data object Reading : SpotWaves
+
+  data object Unread : SpotWaves
+
+  data class Known(val hours: List<SeaHour>, val attribution: String? = null) : SpotWaves
+}
+
+/** The waves drawn at an hour: their height, their period; [readUtc], when they were read, when they are those of another hour. */
+internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val readUtc: Long? = null)
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
@@ -115,9 +135,29 @@ internal object DrawnScenes {
   /** The altitude the snow of an area starts from, by the model's [levels][SnowDepth.levels] of its massif: the lowest one with some; null, none is drawn. */
   fun snowFromM(snow: SnowDepth?): Double? = snow?.levels?.filter { it.depthCm > 0 }?.minOfOrNull { it.elevationM }?.toDouble()
 
-  /** The waves drawn at the hour of [ts]: those of now for the hour under way; none known for another. */
-  fun wavesAt(p: PointNow, ts: Long, now: Long): Pair<Double, Double?>? =
-    p.marine?.waveM?.takeIf { MountainSection.hourFrom(ts) == MountainSection.hourFrom(now) }?.let { it to p.marine.wavePeriodS }
+  /**
+   * How far a surf spot may be for its waves to be those of a beach (km), as on the site: on the same open coast, the model, whose
+   * cells are 8 km wide, says the same of both.
+   */
+  private const val WAVES_KM = 8.0
+
+  /** The surf spot whose waves are those of [beach]: the nearest one, when it is near enough. */
+  fun spotOfWaves(spots: List<CatalogueSpot>, beach: DrawnBeach): CatalogueSpot? =
+    spots.minByOrNull { Geo.km(beach.lat, beach.lon, it.lat, it.lon) }?.takeIf { Geo.km(beach.lat, beach.lon, it.lat, it.lon) <= WAVES_KM }
+
+  /**
+   * The waves drawn at the hour of [ts], so that the sea is never calm under words that say it rough: for the hour under way, those
+   * read now, which the page says already; else those of the forecast of [spot]; else those read now, kept for want of a forecast and
+   * said so. A sea read longer ago than the app shows elsewhere ([NearbyBoard.BEACH_FRESH_S]) is no longer that of now. Null: none
+   * known, the sea is drawn calm.
+   */
+  fun wavesAt(p: PointNow, ts: Long, now: Long, spot: SpotWaves): WavesDrawn? {
+    val start = MountainSection.hourFrom(ts)
+    val read = p.marine?.takeIf { now - p.serverUtc < NearbyBoard.BEACH_FRESH_S }?.let { m -> m.waveM?.let { WavesDrawn(it, m.wavePeriodS) } }
+    if (read != null && start == MountainSection.hourFrom(now)) return read
+    val forecast = (spot as? SpotWaves.Known)?.hours?.firstOrNull { it.timeUtc == start }
+    return forecast?.waveM?.let { WavesDrawn(it, forecast.wavePeriodS) } ?: read?.copy(readUtc = p.serverUtc)
+  }
 
   // -------------------------------------------------------------------------------------------------------------- the words
 
@@ -148,13 +188,27 @@ internal object DrawnScenes {
     }
   }
 
-  /** What a beach drawn shows at the hour of [ts]: its sky, its temperature, its wind, its waves, or why the sea is calm. */
-  fun beachLine(p: PointNow, ts: Long, now: Long): String {
+  /** Why the waves of an hour are not those of a forecast. */
+  private fun whyNone(spot: SpotWaves): String =
+    when (spot) {
+      SpotWaves.Reading -> Lang.pick("prévision en lecture", "forecast being read")
+      SpotWaves.Unread -> Lang.pick("prévision non lue", "forecast not read")
+      else -> Lang.pick("pas de prévision", "no forecast")
+    }
+
+  /**
+   * What a beach drawn shows at the hour of [ts]: its sky, its temperature, its wind and its waves, or when these were read if they
+   * are those of now kept for another hour, or why the sea is calm.
+   */
+  fun beachLine(p: PointNow, ts: Long, now: Long, spot: SpotWaves): String {
     val hour = hourOf(p, ts, now)
     val sea =
-      wavesAt(p, ts, now)?.let { (heightM, periodS) ->
-        Lang.pick("vagues ", "waves ") + Units.sea(heightM) + periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
-      } ?: Lang.pick("mer : pas de prévision, dessinée calme", "sea: no forecast, drawn calm")
+      wavesAt(p, ts, now, spot)?.let { (heightM, periodS, readUtc) ->
+        val height = Units.sea(heightM)
+        val every = periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
+        val at = readUtc?.let { HomeBoard.hm(it, p.utcOffsetS) }
+        if (at == null) Lang.pick("vagues ", "waves ") + height + every else Lang.pick("vagues de $at ($height), ", "waves of $at ($height), ") + whyNone(spot)
+      } ?: whyNone(spot).let { Lang.pick("mer : $it, dessinée calme", "sea: $it, drawn calm") }
     return listOfNotNull(skyWords(p, ts, now), hour?.tempC?.let(Words::degrees), hour?.windKmh?.let { Lang.pick("vent ", "wind ") + Words.kmh(it) }, sea)
       .joinToString(" · ")
   }

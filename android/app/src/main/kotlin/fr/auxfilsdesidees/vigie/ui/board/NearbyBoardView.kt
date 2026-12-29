@@ -69,6 +69,7 @@ import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import java.util.Locale
 
 /*
@@ -213,8 +214,8 @@ private fun Status(text: String?, pal: BoardPalette) {
 }
 
 /** The credit of the sea: the models its attribution names. */
-private fun seaCredit(p: PointNow?): String? {
-  val a = p?.marine?.attribution ?: return null
+private fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
+  val a = listOfNotNull(p?.marine?.attribution, (spot as? SpotWaves.Known)?.attribution).joinToString()
   return listOfNotNull("Open-Meteo".takeIf { "Open-Meteo" in a }, "DWD".takeIf { "DWD" in a }, "Copernicus".takeIf { "Copernicus" in a }).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
 
@@ -223,11 +224,12 @@ private fun seaCredit(p: PointNow?): String? {
 /**
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
- * showers of 24 hours. A place on a beach the app draws has its drawing first. [showAll] opens the rest of the list. [calmNote]
+ * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot; the sea
+ * read too long ago for that drawing is then left out of the words around it too. [showAll] opens the rest of the list. [calmNote]
  * says why there is no sea, where there is none to tell.
  */
 @Composable
-fun AroundBoardView(
+internal fun AroundBoardView(
   readNote: String,
   around: PointNow?,
   aroundStatus: String?,
@@ -241,6 +243,7 @@ fun AroundBoardView(
   onOpen: (NearBeach) -> Unit,
   onStar: (NearBeach) -> Unit,
   now: Long,
+  waves: SpotWaves = SpotWaves.None,
 ) {
   val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -250,10 +253,12 @@ fun AroundBoardView(
         Title(NearbyBoard.seaHereTitle(calmNote == null), readNote, pal)
         if (around == null) Status(aroundStatus, pal)
         else {
-          PageSentence(PageWords.sea(around.marine?.waveM, around.windKmh) ?: PageWords.nextHours(around, now))
+          val drawn = DrawnScenes.beachAt(lat, lon)
+          val here = if (drawn == null) around else NearbyBoard.beachNow(around, around.serverUtc, now)
+          PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
           calmNote?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
-          DrawnScenes.beachAt(lat, lon)?.let { BeachDrawing(it, around, now, w, pal) }
-          val minis = NearbyBoard.seaAround(around, now)
+          drawn?.let { BeachDrawing(it, here, waves, now, w, pal) }
+          val minis = NearbyBoard.seaAround(here, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             minis.chunked(4).forEach { row ->
               Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -294,7 +299,7 @@ fun AroundBoardView(
           }
         }
         around?.let { HoursColumns(NearbyBoard.windShowersTitle(), "", it, now, w, pal) }
-        Credit(NearbyBoard.aroundCredit(seaCredit(around), around?.provider), pal)
+        Credit(NearbyBoard.aroundCredit(seaCredit(around, waves), around?.provider), pal)
         DetailsBoard.cloudCredit(around?.weatherAttribution)?.let { Credit(it, pal) }
       }
     }

@@ -68,6 +68,14 @@ class BeachTest {
   }
 
   @Test
+  fun `the hours of a spot read from its forecast alone`() {
+    val spot = BeachParser.spotHours(surf)
+    assertEquals(BeachParser.beach(BeachParser.keep(surf, activities, point, bathing, t0 + 600)!!)!!.hours, spot.items)
+    assertTrue(spot.attribution!!.contains("Copernicus"))
+    assertTrue(runCatching { BeachParser.spotHours("""{"detail":"Not Found"}""") }.isFailure)
+  }
+
+  @Test
   fun `without the forecast and the verdicts nothing is kept`() {
     assertNull(BeachParser.keep(null, null, point, bathing, t0))
     assertNull(BeachParser.keep("not json", """{"detail":"Not Found"}""", point, bathing, t0))

@@ -1,14 +1,18 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.SnowLevel
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,8 +92,8 @@ class DrawnScenesTest {
     assertEquals(0.8, wet.rain, 0.0)
     val later = point(listOf(at(hour, 1), at(hour + 3600, 1)), code = 1, rain = radar(2.4))
     assertEquals(0.0, DrawnScenes.weatherAt(later, hour + 3600, now).rain, 0.0)
-    assertTrue(DrawnScenes.beachLine(later, now, now).startsWith("Il pleut · 9°"))
-    assertTrue(DrawnScenes.beachLine(later, hour + 3600, now).startsWith("Peu nuageux · 7°"))
+    assertTrue(DrawnScenes.beachLine(later, now, now, SpotWaves.None).startsWith("Il pleut · 9°"))
+    assertTrue(DrawnScenes.beachLine(later, hour + 3600, now, SpotWaves.None).startsWith("Peu nuageux · 7°"))
   }
 
   @Test
@@ -106,15 +110,64 @@ class DrawnScenesTest {
     }
   }
 
+  private val sea = Marine(1.4, null, 7.4, null, null, null, null, null, null, null)
+  private val hours = listOf(at(hour, 3), at(hour + 3600, 3), at(hour + 7200, 3))
+
+  /** A forecast of the nearest spot: the hour under way, the next one, and nothing after. */
+  private fun forecast(vararg heights: Double?) = SpotWaves.Known(heights.mapIndexed { i, h -> seaHour(hour + 3600 * i, h) })
+
+  private fun seaHour(ts: Long, waveM: Double?) = SeaHour(ts, waveM, 9.2, null, null, null, null, null, null, null, null, null, null)
+
   @Test
-  fun `the waves are those of now, the sea of the other hours is said unknown`() {
-    val sea = Marine(1.2, null, 7.4, null, null, null, null, null, null, null)
-    val p = point(listOf(at(hour, 3), at(hour + 3600, 3)), code = 3, marine = sea)
-    assertEquals(1.2 to 7.4, DrawnScenes.wavesAt(p, now, now))
-    assertNull(DrawnScenes.wavesAt(p, hour + 3600, now))
-    assertTrue(DrawnScenes.beachLine(p, now, now).endsWith("vagues 1,2\u00A0m, toutes les 7\u00A0s"))
-    assertTrue(DrawnScenes.beachLine(p, hour + 3600, now).endsWith("mer : pas de prévision, dessinée calme"))
-    assertNull(DrawnScenes.wavesAt(point(emptyList()), now, now))
+  fun `the waves are those of the nearest spot, hour by hour, and of now for the hour under way`() {
+    val p = point(hours, marine = sea)
+    val spot = forecast(1.3, 1.1)
+    // One figure for now: that of « La mer ici », not the forecast of the spot for the same hour.
+    assertEquals(WavesDrawn(1.4, 7.4), DrawnScenes.wavesAt(p, now, now, spot))
+    assertEquals(WavesDrawn(1.1, 9.2), DrawnScenes.wavesAt(p, hour + 3600, now, spot))
+    assertTrue(DrawnScenes.beachLine(p, now, now, spot).endsWith("vagues 1,4\u00A0m, toutes les 7\u00A0s"))
+    assertTrue(DrawnScenes.beachLine(p, hour + 3600, now, spot).endsWith("vagues 1,1\u00A0m, toutes les 9\u00A0s"))
+    // Without the sea of the place, or with one too old, the forecast alone.
+    assertEquals(WavesDrawn(1.3, 9.2), DrawnScenes.wavesAt(point(hours), now, now, spot))
+    assertEquals(WavesDrawn(1.3, 9.2), DrawnScenes.wavesAt(point(hours, marine = sea, readUtc = now - 3 * 3600), now, now, spot))
+  }
+
+  @Test
+  fun `without a forecast the sea read now is kept for every hour, and said so`() {
+    val p = point(hours, marine = sea)
+    val kept = WavesDrawn(1.4, 7.4, readUtc = now)
+    for ((spot, why) in listOf(SpotWaves.None to "pas de prévision", SpotWaves.Reading to "prévision en lecture", SpotWaves.Unread to "prévision non lue")) {
+      assertEquals(WavesDrawn(1.4, 7.4), DrawnScenes.wavesAt(p, now, now, spot))
+      assertEquals(kept, DrawnScenes.wavesAt(p, hour + 3600, now, spot))
+      assertTrue(DrawnScenes.beachLine(p, now, now, spot).endsWith("vagues 1,4\u00A0m, toutes les 7\u00A0s"))
+      assertTrue(DrawnScenes.beachLine(p, hour + 3600, now, spot).endsWith("vagues de 14\u00A0h\u00A023 (1,4\u00A0m), $why"))
+    }
+    // The hours the forecast of the spot does not reach, and one it leaves empty.
+    assertEquals(kept, DrawnScenes.wavesAt(p, hour + 7200, now, forecast(1.3, 1.1)))
+    assertEquals(kept, DrawnScenes.wavesAt(p, hour + 3600, now, forecast(1.3, null)))
+  }
+
+  @Test
+  fun `a sea that is not known is drawn calm and said so, at every hour`() {
+    // None read; one read as long ago as the app stops showing it elsewhere: it is no longer the sea of now.
+    val old = now - NearbyBoard.BEACH_FRESH_S
+    for (p in listOf(point(hours), point(hours, marine = sea, readUtc = old)))
+      for (ts in listOf(now, hour + 3600)) {
+        assertNull(DrawnScenes.wavesAt(p, ts, now, SpotWaves.None))
+        assertTrue(DrawnScenes.beachLine(p, ts, now, SpotWaves.None).endsWith("mer : pas de prévision, dessinée calme"))
+      }
+    assertNotNull(DrawnScenes.wavesAt(point(hours, marine = sea, readUtc = old + 1), hour + 3600, now, SpotWaves.None))
+    assertTrue(DrawnScenes.beachLine(point(hours), now, now, SpotWaves.Unread).endsWith("mer : prévision non lue, dessinée calme"))
+  }
+
+  @Test
+  fun `the spot of a beach is the nearest one, eight kilometres away at most`() {
+    val beach = DrawnScenes.beachAt(49.707, 0.203)!!
+    fun spot(id: String, km: Double) = CatalogueSpot(id, id, null, beach.lat + km / 111.2, beach.lon)
+    assertEquals("near", DrawnScenes.spotOfWaves(listOf(spot("far", 7.5), spot("near", 3.0)), beach)?.id)
+    assertEquals("edge", DrawnScenes.spotOfWaves(listOf(spot("edge", 7.9)), beach)?.id)
+    assertNull(DrawnScenes.spotOfWaves(listOf(spot("out", 8.1)), beach))
+    assertNull(DrawnScenes.spotOfWaves(emptyList(), beach))
   }
 
   @Test
@@ -126,7 +179,9 @@ class DrawnScenesTest {
       assertEquals("Relief: IGN", DrawnScenes.reliefCredit(place))
       assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single()))
       assertEquals("No snow on the ground", DrawnScenes.snowLine(snow(2476 to 0.0), null))
-      assertEquals("Overcast · 7° · wind 20\u00A0km/h · sea: no forecast, drawn calm", DrawnScenes.beachLine(point(listOf(at(hour + 3600, 3))), hour + 3600, now))
+      assertEquals("Overcast · 7° · wind 20\u00A0km/h · sea: no forecast, drawn calm", DrawnScenes.beachLine(point(listOf(at(hour + 3600, 3))), hour + 3600, now, SpotWaves.None))
+      assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), hour + 3600, now, SpotWaves.None).endsWith("waves of 14:23 (1.4\u00A0m), no forecast"))
+      assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), now, now, SpotWaves.None).endsWith("waves 1.4\u00A0m, every 7\u00A0s"))
     } finally {
       LangRes.french()
     }
