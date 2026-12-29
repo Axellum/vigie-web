@@ -364,9 +364,13 @@ object Vigil {
   /** The warnings without any hour (a river section in flood): the banner says them, the frise cannot place them. */
   fun untimed(live: List<Vigilance>): List<Vigilance> = live.filter { it.onsetUtc == null && it.endUtc == null }
 
-  /** The warnings with hours that apply at [t]. */
+  /** The warnings with hours that apply during the hour of [t], as [lanes] draws them: one that starts at 20 h 41 is of 20 h. */
   fun at(live: List<Vigilance>, t: Long): List<Vigilance> =
-    live.filter { (it.onsetUtc != null || it.endUtc != null) && (it.onsetUtc ?: Long.MIN_VALUE) <= t && t < (it.endUtc ?: Long.MAX_VALUE) }
+    live.filter { (it.onsetUtc != null || it.endUtc != null) && (it.onsetUtc ?: Long.MIN_VALUE) < t + 3600 && t < (it.endUtc ?: Long.MAX_VALUE) }
+
+  /** When [w] applies, read at the hour of [t]: « dès 20 h 41 » in the hour it is to start in, then « jusqu'à 16 h »; null without an end. */
+  fun hourWords(w: Vigilance, t: Long, nowUtc: Long, offsetS: Int): String? =
+    if (w.onsetUtc != null && w.onsetUtc > max(t, nowUtc)) "${Lang.pick("dès", "from")} ${moment(w.onsetUtc, t, offsetS)}" else w.endUtc?.let { until(it, t, offsetS) }
 
   private val SOURCES =
     mapOf(
