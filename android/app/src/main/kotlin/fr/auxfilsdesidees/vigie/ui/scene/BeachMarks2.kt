@@ -309,8 +309,9 @@ internal val FISH_LOCK =
 
 /** The antenna on the summit of La Rhune. */
 internal val RHUNE =
-  Landmark(Place.Toward(azimuth = 168.1, metres = 9595.0)) { g, spot ->
-    val top = spot.y(760.0)
+  // The summit as the relief draws it.
+  Landmark(Place.Toward(azimuth = 167.04, metres = 9595.0)) { g, spot ->
+    val top = spot.crest() ?: spot.y(760.0)
     g.line(alpha(spot.tones.near, 0.7), 1.3, spot.x, top + 3, spot.x, top - 13)
     g.fillStyle(alpha(spot.tones.near, 0.6))
     g.fillRect(spot.x - 4, top - 1, 8.0, 3.0)

@@ -104,13 +104,13 @@ class DrawnScenesTest {
     // A shore the list cuts in several beaches: each of its pages has the drawing.
     val pages =
       mapOf(
-        "saintmalo" to listOf(48.6591 to -1.9997, 48.6566 to -2.0048, 48.6539 to -2.0122, 48.6525 to -2.0231),
+        "saintmalo" to listOf(48.6591 to -1.9997, 48.6566 to -2.0048, 48.6539 to -2.0122, 48.6525 to -2.0231), // vie-privee-ok
         "deauville" to listOf(49.3606 to 0.0643),
         "wissant" to listOf(50.9059 to 1.6818),
         "conche" to listOf(46.2467 to -1.5342),
         "luz" to listOf(43.3913 to -1.6645),
-        "collioure" to listOf(42.527 to 3.0855, 42.5278 to 3.0871, 42.5279 to 3.0867, 42.524 to 3.0858, 42.524 to 3.0873),
-        "cassis" to listOf(43.2127 to 5.5379),
+        "collioure" to listOf(42.527 to 3.0855, 42.5278 to 3.0871, 42.5279 to 3.0867, 42.524 to 3.0858, 42.524 to 3.0873), // vie-privee-ok
+        "cassis" to listOf(43.2127 to 5.5379, 43.213 to 5.5313),
         "nice" to
           listOf(
             43.6921 to 7.2512,
@@ -127,8 +127,8 @@ class DrawnScenesTest {
           ),
       )
     for ((file, places) in pages) for ((lat, lon) in places) assertEquals("$file at $lat, $lon", file, DrawnScenes.beachListed(lat, lon)?.file)
-    assertNull("Castel, under the hill", DrawnScenes.beachListed(43.6944, 7.2764))
-    assertNull("Dunes du Chatelet", DrawnScenes.beachListed(50.8773, 1.6385))
+    assertNull("Castel, under the hill", DrawnScenes.beachListed(43.6944, 7.2764)) // vie-privee-ok
+    assertNull("Dunes du Chatelet", DrawnScenes.beachListed(50.8773, 1.6385)) // vie-privee-ok
   }
 
   @Test
@@ -655,6 +655,7 @@ class DrawnScenesTest {
       assertEquals("The Aravis range, a drawing. Now", DrawnScenes.aria(place, "Now"))
       assertEquals("Relief: IGN", DrawnScenes.reliefCredit(place))
       assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.first()))
+      assertEquals("Drawn by hand · shore: IGN", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single { it.composed }))
       assertEquals("No snow on the ground", line(snow(2476 to 0.0)))
       assertEquals("Snow from 1,817\u00A0m up; no data below", line(snow(2095 to 13.0, 1817 to 4.0)))
       assertTrue(line(null, area = "ski-le-grand-sancy-6945").startsWith("Vigie has no snow depth for this massif"))

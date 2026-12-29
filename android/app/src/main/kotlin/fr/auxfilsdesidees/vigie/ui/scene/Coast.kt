@@ -250,6 +250,8 @@ internal class Spot(
   val tones: Tones,
   /** How much the lamps are lit. */
   val lit: Double,
+  /** The top of the land that stands at its distance, where it stands; null when there is none. */
+  val crest: () -> Double?,
 )
 
 /** Where a landmark stands. */
@@ -358,6 +360,7 @@ private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: B
             tone = tone,
             tones = tones,
             lit = lit,
+            crest = { crestAt(o.azimuth, o.metres) },
           )
         g.save()
         g.globalAlpha = seen(o.metres)
@@ -376,6 +379,14 @@ private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: B
     }
     if (!grounded) ground()
     place(0.0)
+  }
+
+  private fun crestAt(azimuth: Double, metres: Double): Double? {
+    val column = ((look.azimuthAt(look.x(azimuth)) - c.first) / c.step).roundToInt()
+    return c.bands
+      .filter { metres >= it.fromM && metres < it.toM }
+      .flatMap { band -> band.outlines.mapNotNull { o -> o.top.getOrNull(column - o.first)?.let { look.y(it / c.unit, look.stretch(band.fromM)) } } }
+      .minOrNull()
   }
 
   /** The ground of the foreground: the sea never shows through on the side of the land. */

@@ -17,7 +17,7 @@ internal class BeachStyle(
   /** The gravel or the stones of its foreground. */
   val ground: Int? = null,
   val landmarks: List<Landmark> = emptyList(),
-  /** Lighthouses a landmark draws itself. */
+  /** Lighthouses not to draw: a landmark draws them itself, or stands in front of their light. */
   val ownLights: List<Int> = emptyList(),
   /** No house is drawn close by: the landmarks have them. */
   val bareNearby: Boolean = false,
@@ -357,6 +357,8 @@ internal val BEACH_STYLES: Map<String, BeachStyle> =
         rock = ink(0xd8cbb6),
         town = Town(walls = listOf(0xddd2c1, 0xcdbfa9, 0xe6dccb), roofs = listOf(0x4c5663, 0x5b6270), roofM = 5.0, chimneys = true),
         landmarks = listOf(RAMPARTS, FORT_NATIONAL),
+        // The one behind the fort.
+        ownLights = listOf(1),
         walker = Walker(0.53),
         onSand = BREAKWATER,
       ),
@@ -365,6 +367,8 @@ internal val BEACH_STYLES: Map<String, BeachStyle> =
         sand = ink(0xecdcb6),
         town = Town(walls = listOf(0xf3e7d0, 0xe9d6b8, 0xf7f0e2), roofs = listOf(0x9a5a48, 0x6f5a52), roofM = 6.0),
         landmarks = listOf(VILLAS) + OFFSHORE_SAILS,
+        // Those across the estuary would shine through the villas and the hill.
+        ownLights = listOf(2, 3, 5, 6, 10),
         walker = Walker(0.46),
         onSand = DEAUVILLE_BEACH,
       ),
@@ -406,8 +410,8 @@ internal val BEACH_STYLES: Map<String, BeachStyle> =
         water = ink(0x259fb4),
         town = Town(walls = listOf(0xf0c9a0, 0xf7e3bd, 0xe8a98c, 0xf9f0dd), roofs = listOf(0xb9634a), roofM = 3.0),
         landmarks = listOf(CANAILLE, CASSIS_CASTLE, CASSIS_HARBOUR) + POINTUS,
-        // The lights across the bay stand behind the cape.
-        ownLights = listOf(1, 2, 3),
+        // All far off: they stand behind the cape and the hill of the castle.
+        ownLights = (0..7).toList(),
         walker = Walker(0.46),
         onSand = AGAVE,
       ),

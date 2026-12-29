@@ -56,9 +56,11 @@ internal class Where(val lat: Double, val lon: Double) {
 /**
  * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site, and
  * where it is seen from when that is another end of the shore. [listed]: the beaches the app lists there, whose pages show it too; null
- * or none, the list has none of that name. [openSea]: that list had it on the open sea when it was drawn.
+ * or none, the list has none of that name. [openSea]: that list had it on the open sea when it was drawn. [composed]: drawn by hand, no
+ * relief in it, so none is credited.
  */
-internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: List<Where>, val openSea: Boolean) : DrawnPlace(file, fr, en) {
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: List<Where>, val openSea: Boolean, val composed: Boolean = false) :
+  DrawnPlace(file, fr, en) {
   constructor(file: String, fr: String, en: String, sites: List<Where>, listed: Where?, openSea: Boolean) : this(file, fr, en, sites, listOfNotNull(listed), openSea)
 
   val style: BeachStyle = BEACH_STYLES.getValue(file)
@@ -265,7 +267,7 @@ internal object DrawnScenes {
         "saintmalo",
         "Les remparts de Saint-Malo",
         "The ramparts of Saint-Malo",
-        listOf(Where(48.659, -2.000), Where(48.660, -1.999), Where(48.652, -2.020)),
+        listOf(Where(48.659, -2.000), Where(48.660, -1.999), Where(48.652, -2.023), Where(48.652, -2.020)),
         listed = listOf(Where(48.659, -2.000), Where(48.657, -2.005), Where(48.654, -2.012), Where(48.653, -2.023)),
         openSea = true,
       ),
@@ -303,7 +305,15 @@ internal object DrawnScenes {
         listed = listOf(Where(42.527, 3.086), Where(42.528, 3.087), Where(42.524, 3.086), Where(42.524, 3.087)),
         openSea = false,
       ),
-      DrawnBeach("cassis", "Le cap Canaille, à Cassis", "Cap Canaille, at Cassis", listOf(Where(43.213, 5.537)), listed = Where(43.213, 5.538), openSea = true),
+      DrawnBeach(
+        "cassis",
+        "Le cap Canaille, à Cassis",
+        "Cap Canaille, at Cassis",
+        listOf(Where(43.213, 5.537), Where(43.213, 5.531)),
+        listed = listOf(Where(43.213, 5.538), Where(43.213, 5.531)),
+        openSea = true,
+        composed = true,
+      ),
       // One shingle beach, which the lists cut into fourteen bathing sites and eleven private beaches.
       DrawnBeach(
         "nice",
@@ -600,7 +610,8 @@ internal object DrawnScenes {
   fun reliefCredit(place: DrawnPlace): String =
     when (place) {
       is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
-      is DrawnBeach -> Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
+      is DrawnBeach ->
+        if (place.composed) Lang.pick("Dessin composé à la main · rivage : IGN", "Drawn by hand · shore: IGN") else Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
     }
 
   /** Whose the ski runs are, said where they are drawn: they go with the snow. */
