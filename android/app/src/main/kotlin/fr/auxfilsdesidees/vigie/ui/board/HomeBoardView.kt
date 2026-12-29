@@ -588,8 +588,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
     val tx = x(d.start + hh * 3600L)
     drawLine(pal.t4, Offset(tx * k, (base - 3) * k), Offset(tx * k, (base + 3) * k), strokeWidth = k)
     val tick = HomeBoard.sunTick(hh)
-    val half = wide(tick, 9.5f, FontWeight.Normal) / 2
-    if (tx - half >= from && tx + half <= to) textAt(m, tick, tx, sh - 1, 9.5f, pal.t4, align = 0)
+    if (sky.fits(d.start + hh * 3600L, wide(tick, 9.5f, FontWeight.Normal), from, to)) textAt(m, tick, tx, sh - 1, 9.5f, pal.t4, align = 0)
   }
   val nowE = HomeBoard.sunElevation(lat, lon, now)
   val at = Offset(x(now) * k, sky.y(now) * k)
@@ -611,8 +610,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
     if (setUnder != null) textAt(m, setWords(it), gw, sh - 1, 10.5f, pal.text, FontWeight.Bold, align = 1)
     else textAt(m, setWords(it), x(it) + SkyCourse.BESIDE, base - 5, 11.5f, pal.text, FontWeight.Bold, align = -1)
   }
-  // The line of words at the top, its baseline at 13: the longest the curve leaves alone.
-  fun box(left: Float, width: Float) = DayCurve.Box(left, 4f, width, 12f)
+  // The words at the top: the longest the curve leaves alone.
   p.uvIndex?.let { uv ->
     val col = toneColour(pal, HomeBoard.uvTone(uv))
     drawRoundRect(col, Offset((gw - 22) * k, k), Size(20f * k, 16f * k), CornerRadius(5f * k))
@@ -627,7 +625,7 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
       if (highest && max != null) append(" · max ${HomeBoard.fmt(max)}")
     }
     val uvs = listOfNotNull(words(word = true, highest = true).takeIf { gw >= 270 }, words(word = true, highest = false).takeIf { gw >= 220 }, words(word = false, highest = false))
-    textAt(m, sky.longest(uvs) { textWidth(m, it, 10.5f, FontWeight.Normal).let { l -> box(gw - 26 - l, l) } }, gw - 26, 13f, 10.5f, pal.t2, align = 1)
+    textAt(m, sky.longest(uvs) { textWidth(m, it, 10.5f, FontWeight.Normal).let { l -> sky.topLine(gw - 26 - l, l) } }, gw - 26, 13f, 10.5f, pal.t2, align = 1)
   }
   d.len?.let { len ->
     val gain = HomeBoard.dayGain(d, y)
@@ -636,9 +634,9 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
       append(after)
     }
     val daylight = " ${HomeBoard.ofDaylight()}"
-    // The length alone: in English, « of daylight » reaches the noon of a summer's day.
+    // The length alone: in English, « of daylight » reaches the curve in summer.
     val lengths = listOfNotNull(words("$daylight · $gain").takeIf { gain.isNotEmpty() && gw >= 200 }, words(daylight), words(""))
-    textAt(m, sky.longest(lengths) { box(2f, textWidth(m, it, 11f, FontWeight.Normal)) }, 2f, 13f, 11f, pal.t2, align = -1)
+    textAt(m, sky.longest(lengths) { sky.topLine(2f, textWidth(m, it, 11f, FontWeight.Normal)) }, 2f, 13f, 11f, pal.t2, align = -1)
   }
 }
 
