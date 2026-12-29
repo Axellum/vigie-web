@@ -159,10 +159,10 @@ fun SeaBoardView(
               if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, choose)
             }
             if (tab == "plage") {
-              // The living scene at the hour chosen, its words under it.
+              // The living scene at the hour chosen, its words under it. A beach that has its drawing keeps the words alone.
               val future = at != now
-              val words = remember(beach, at, Lang.en) { SeaScene.words(beach, at, future) }
-              SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
+              val words = remember(beach, at, drawn != null, Lang.en) { SeaScene.words(beach, at, future, drawn != null) }
+              if (drawn == null) SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
               if (words.isNotEmpty()) SceneWordsView(words, pal)
             }
             if (ribbon != null && label != null) {

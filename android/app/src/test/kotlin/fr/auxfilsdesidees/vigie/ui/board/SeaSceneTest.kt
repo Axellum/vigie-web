@@ -243,6 +243,28 @@ class SeaSceneTest {
     assertTrue(SeaScene.tideWord(-1.18)!!.contains("1,2${nb}m"))
   }
 
+  /** The gauge of the scene is alone to say the water at that very minute (the table has it at each hour): it goes into the words. */
+  @Test
+  fun `where a drawing stands in for the scene, its words are kept and say the height of the water its gauge gave`() {
+    fun said(b: Beach, drawn: Boolean, at: Long = now) = SeaScene.words(b, at, at != now, drawn).map { l -> l.joinToString("") { it.text } }
+    val water = SeaScene.tideWord(SeaScene.tideAt(beach, now))
+    assertEquals("−1,2${nb}m", water)
+    assertEquals(said(beach, false).map { if (it.startsWith("Mer")) "$it · marée $water" else it }, said(beach, true))
+    // At an hour chosen, the water of that hour, not of now.
+    val later = said(beach, true, hours[30])
+    assertTrue("$later", later.any { it.startsWith("Mer") && it.endsWith("marée ${SeaScene.tideWord(SeaScene.tideAt(beach, hours[30]))}") })
+    // Without the waves the line starts with it; without a tide nothing is added.
+    assertTrue(said(beach.copy(hours = emptyList()), true).contains("Marée $water"))
+    val still = beach.copy(extremes = emptyList(), hours = beach.hours.map { it.copy(tideM = null) })
+    assertEquals(said(still, false), said(still, true))
+    LangRes.english()
+    try {
+      assertEquals("High sea · 7.6${nb}m · 13.7${nb}s · tide −1.2${nb}m", said(beach, true)[2])
+    } finally {
+      LangRes.french()
+    }
+  }
+
   @Test
   fun `in English`() {
     LangRes.english()

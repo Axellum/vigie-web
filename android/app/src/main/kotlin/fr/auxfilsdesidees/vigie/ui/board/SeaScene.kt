@@ -205,9 +205,10 @@ object SeaScene {
   /**
    * The words under the scene, the card's (`seaPanorama`): the sky and the air (the first line, larger), then what the air
    * feels like (now only) and the rain of the hour, the sea (its state, its height, its period), the wind (whence, its speed,
-   * its gusts). Only what is known is written: a line with nothing known is left out, never a dash.
+   * its gusts). Only what is known is written: a line with nothing known is left out, never a dash. [drawn]: a drawing of the
+   * beach stands where the scene did, without its tide gauge: the height of the water at that instant goes with the sea.
    */
-  fun words(b: Beach, at: Long, future: Boolean): List<List<Span>> {
+  fun words(b: Beach, at: Long, future: Boolean, drawn: Boolean = false): List<List<Span>> {
     val sea = seaAt(b, at)
     val air = airAt(b, at)
     val w = b.weather
@@ -237,7 +238,8 @@ object SeaScene {
       sea?.waveM?.let { Lang.pick("Mer ${SeaBoard.seaState(it)}", "${SeaBoard.seaState(it).replaceFirstChar(Char::uppercase)} sea") },
       sea?.waveM?.let { Units.sea(it) },
       sea?.wavePeriodS?.let { "${HomeBoard.fmt(it, 1)}${NBSP}s" },
-    ).joinToString(" · ")
+      tideWord(tideAt(b, at))?.takeIf { drawn }?.let { Lang.pick("marée $it", "tide $it") },
+    ).joinToString(" · ").replaceFirstChar(Char::uppercase)
     val wind = sea?.windKmh ?: air?.windKmh
     val gust = sea?.gustKmh ?: air?.gustKmh
     val rel = relWord(sea?.windRelative)
