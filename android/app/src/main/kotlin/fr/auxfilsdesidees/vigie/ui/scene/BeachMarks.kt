@@ -13,6 +13,7 @@ internal class BeachStyle(
   val sand: Int? = null,
   val rock: Int? = null,
   val water: Int? = null,
+  val town: Town? = null,
   /** The gravel or the stones of its foreground. */
   val ground: Int? = null,
   val landmarks: List<Landmark> = emptyList(),
@@ -26,6 +27,12 @@ internal class BeachStyle(
   val onSand: OnSand? = null,
   val moving: Moving? = null,
 )
+
+/**
+ * A town whose houses are told apart, each with its roof: the colours of its walls and of its roofs (`0xrrggbb`), how high these stand
+ * from the eaves to the ridge (m).
+ */
+internal class Town(val walls: List<Int>, val roofs: List<Int>, val roofM: Double, val chimneys: Boolean = false)
 
 /** Somebody on the sand, [at] a share of the width or where the sand is the deepest, a surfboard under the arm. */
 internal class Walker(val at: Double? = null, val board: Boolean = false)
@@ -292,7 +299,7 @@ private val ORATORY =
   }
 
 /** No sail out at night, in a storm, in the fog nor in a gale. */
-private fun ashore(h: LandHour) = h.light.night > 0.6 || h.weather.storm || h.weather.fog || h.weather.windKmh > 40
+internal fun ashore(h: LandHour) = h.light.night > 0.6 || h.weather.storm || h.weather.fog || h.weather.windKmh > 40
 
 private fun sail(azimuth: Double, metres: Double, height: Double) =
   Landmark(Place.Toward(azimuth, metres), away = ::ashore) { g, spot -> g.sailboat(spot.x, spot.y(0.0) + 1, height, spot.tint(0xffffff, 0.9), spot.tint(0xc98a4a, 0.7)) }
@@ -343,5 +350,75 @@ internal val BEACH_STYLES: Map<String, BeachStyle> =
         landmarks = listOf(RED_ROCKS),
         walker = Walker(0.4),
         onSand = UMBRELLA_PINE,
+      ),
+    "saintmalo" to
+      BeachStyle(
+        sand = ink(0xe3d3b4),
+        rock = ink(0xd8cbb6),
+        town = Town(walls = listOf(0xddd2c1, 0xcdbfa9, 0xe6dccb), roofs = listOf(0x4c5663, 0x5b6270), roofM = 5.0, chimneys = true),
+        landmarks = listOf(RAMPARTS, FORT_NATIONAL),
+        walker = Walker(0.53),
+        onSand = BREAKWATER,
+      ),
+    "deauville" to
+      BeachStyle(
+        sand = ink(0xecdcb6),
+        town = Town(walls = listOf(0xf3e7d0, 0xe9d6b8, 0xf7f0e2), roofs = listOf(0x9a5a48, 0x6f5a52), roofM = 6.0),
+        landmarks = listOf(VILLAS) + OFFSHORE_SAILS,
+        walker = Walker(0.46),
+        onSand = DEAUVILLE_BEACH,
+      ),
+    "wissant" to
+      BeachStyle(sand = ink(0xe6d5ae), rock = ink(0xf7f2e4), landmarks = listOf(BLANC_NEZ), grass = true, walker = Walker(0.34, board = true), onSand = FLOBARTS),
+    "conche" to
+      BeachStyle(
+        sand = ink(0xeedfbb),
+        town = Town(walls = listOf(0xfbf7ee), roofs = listOf(0xb4634a), roofM = 3.0),
+        landmarks = listOf(BALEINES, FISH_LOCK),
+        ownLights = listOf(2),
+        grass = true,
+        walker = Walker(0.52),
+        onSand = PALINGS,
+      ),
+    "luz" to
+      BeachStyle(
+        sand = ink(0xefdcb4),
+        rock = ink(0xb9b7a4),
+        town = Town(walls = listOf(0xfbf7ee, 0xf4efe2), roofs = listOf(0xb4523c, 0xa4483a), roofM = 4.0, chimneys = true),
+        landmarks = listOf(RHUNE, BASQUE_FRONT) + TUNA_BOATS,
+        walker = Walker(0.46),
+        onSand = TAMARISKS,
+      ),
+    "collioure" to
+      BeachStyle(
+        sand = ink(0xecd7b0),
+        rock = ink(0xc6a27e),
+        water = ink(0x2a9bb8),
+        town = Town(walls = listOf(0xeaa88c, 0xf2d08a, 0xf6e8d0, 0xdd8f7c, 0xe8c2a0), roofs = listOf(0xb9634a, 0xa8553f), roofM = 3.0),
+        landmarks = listOf(COLLIOURE_HOUSES, ROYAL_CASTLE, COLLIOURE_TOWER),
+        walker = Walker(0.4),
+        onSand = CATALAN_BOATS,
+      ),
+    "cassis" to
+      BeachStyle(
+        sand = ink(0xe9d9bb),
+        rock = ink(0xd99c66),
+        water = ink(0x259fb4),
+        town = Town(walls = listOf(0xf0c9a0, 0xf7e3bd, 0xe8a98c, 0xf9f0dd), roofs = listOf(0xb9634a), roofM = 3.0),
+        landmarks = listOf(CANAILLE, CASSIS_CASTLE, CASSIS_HARBOUR) + POINTUS,
+        // The lights across the bay stand behind the cape.
+        ownLights = listOf(1, 2, 3),
+        walker = Walker(0.46),
+        onSand = AGAVE,
+      ),
+    "nice" to
+      BeachStyle(
+        sand = ink(0xc9c3b8),
+        water = ink(0x1f97c4),
+        town = Town(walls = listOf(0xfbf1df, 0xf3d9b4, 0xeec3a8, 0xf7ecd6), roofs = listOf(0xc4714f, 0xb05f45), roofM = 4.0),
+        ground = ink(0xa9a49b),
+        landmarks = listOf(NEGRESCO),
+        walker = Walker(0.45),
+        onSand = BLUE_CHAIRS,
       ),
   )

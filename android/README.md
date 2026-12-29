@@ -152,8 +152,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
-- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of seven ski areas (and their sheet on the
-  map) opens on their mountain, and eight beaches are drawn, as the site draws them, for a place followed within 1 km of
+- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of thirteen ski areas (and their sheet on the
+  map) opens on their mountain, and sixteen beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
   of the living scene, whose words stay, with the height of the tide its gauge gave (`SeaScene.words`); where it cannot be made, the scene comes back;
@@ -172,7 +172,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for that snow, written by the site's
   `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
   houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
-  landmarks (`BeachMarks.kt`) and what stands on its sand (`BeachSand.kt`). The places the site makes up a mountain or a
+  landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`). The places the site makes up a mountain or a
   beach for keep the pages they had.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the

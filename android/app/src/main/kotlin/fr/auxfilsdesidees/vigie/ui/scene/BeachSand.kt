@@ -22,8 +22,8 @@ internal class SandSpot(
   val day: Double,
 )
 
-/** [folded]: taken in when the season, the weather or the night sends everybody home. */
-internal class OnSand(val folded: (LandHour) -> Boolean = { false }, val draw: (Pen, SandSpot) -> Unit)
+/** [folded]: taken in when the season, the weather or the night sends everybody home. [draw] has the hour for what folds in part only. */
+internal class OnSand(val folded: (LandHour) -> Boolean = { false }, val draw: (Pen, SandSpot, LandHour) -> Unit)
 
 /** [hidden]: by the weather, or by how much it is night. The last of [draw] is the motion of the scene ([Frame.wave]). */
 internal class Moving(val hidden: (SceneWeather, Double) -> Boolean, val draw: (Pen, SandSpot, (Int, Double) -> Double) -> Unit)
@@ -31,10 +31,10 @@ internal class Moving(val hidden: (SceneWeather, Double) -> Boolean, val draw: (
 private fun wet(w: SceneWeather) = w.rain > 0 || w.snow > 0
 
 /** The months of a beach with tents and parasols. */
-private fun season(month: Int) = month in 5..9
+internal fun season(month: Int) = month in 5..9
 
 /** Étretat: its pebbles, and a caïque drawn up on them. */
-internal val CAIQUE = OnSand { g, spot ->
+internal val CAIQUE = OnSand { g, spot, _ ->
   val look = spot.look
   val tint = spot.tint
   val near = spot.tones.near
@@ -73,7 +73,7 @@ private val TENT_COLOURS = intArrayOf(0x2f6fb0, 0xc8473f, 0x3f8f6a, 0xe0a23a, 0x
 
 /** Biarritz: the striped tents of the Grande Plage. */
 internal val TENTS =
-  OnSand(folded = { h -> !season(h.month) || wet(h.weather) || h.weather.windKmh > 60 || h.light.night > 0.9 }) { g, spot ->
+  OnSand(folded = { h -> !season(h.month) || wet(h.weather) || h.weather.windKmh > 60 || h.light.night > 0.9 }) { g, spot, _ ->
     val look = spot.look
     TENT_COLOURS.forEachIndexed { i, colour ->
       val u = i / 7.0
@@ -107,7 +107,7 @@ private val PARASOL_PLACES =
 
 /** Les Sables-d'Olonne: its parasols. */
 internal val PARASOLS =
-  OnSand(folded = { h -> !season(h.month) || wet(h.weather) || h.weather.windKmh > 45 || h.light.night > 0.5 }) { g, spot ->
+  OnSand(folded = { h -> !season(h.month) || wet(h.weather) || h.weather.windKmh > 45 || h.light.night > 0.5 }) { g, spot, _ ->
     for (o in PARASOL_PLACES) {
       val x = spot.look.w * o.share
       val size = spot.perM(o.y)
@@ -132,11 +132,11 @@ internal val PARASOLS =
 
 /** Le Pilat: people on the crest of the dune, at their size. */
 internal val CREST =
-  OnSand(folded = { h -> wet(h.weather) || h.weather.fog || h.light.night > 0.5 }) { g, spot ->
+  OnSand(folded = { h -> wet(h.weather) || h.weather.fog || h.light.night > 0.5 }) { g, spot, _ ->
     val c = spot.coast
     val look = spot.look
     // The highest line of the land in front, with how far it is.
-    val top = HashMap<Int, Pair<Int, Double>>()
+    val top = HashMap<Int, Pair<Double, Double>>()
     for (band in c.bands) {
       if (band.fromM > 1000) continue
       for (o in band.outlines)
@@ -158,7 +158,7 @@ internal val CREST =
   }
 
 /** Saint-Guirec: the pink granite close to. */
-internal val GRANITE = OnSand { g, spot ->
+internal val GRANITE = OnSand { g, spot, _ ->
   val rock = Rock(spot.tint(0xd99a83, 0.8), spot.tint(0xf6cdb6, 0.85))
   val w = spot.look.w
   g.boulder(w * 0.99, 372.0, 74.0, 46.0, rock, 0.1)
@@ -168,7 +168,7 @@ internal val GRANITE = OnSand { g, spot ->
 }
 
 /** Palombaggia: an umbrella pine, and red rocks at its foot. */
-internal val UMBRELLA_PINE = OnSand { g, spot ->
+internal val UMBRELLA_PINE = OnSand { g, spot, _ ->
   val w = spot.look.w
   val dark = mix(spot.tint(0x234f3c, 0.7), spot.tones.near, 0.35)
   val rock = Rock(spot.tint(0xcb7450, 0.82), spot.tint(0xf2a983, 0.88))

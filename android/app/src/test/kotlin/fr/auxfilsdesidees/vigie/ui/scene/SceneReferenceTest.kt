@@ -154,13 +154,14 @@ class SceneReferenceTest {
       fun yes(key: String) = v[key]?.jsonPrimitive?.content == "true"
       assertEquals(v.getValue("church").jsonPrimitive.double, place.village.church, 0.0)
       assertEquals(v.text("tower"), place.village.tower.name.lowercase())
-      assertEquals(v.text("houses") == "stone", place.village.stone)
+      assertEquals(v.text("houses"), place.village.houses.name.lowercase())
       assertEquals(v.getValue("count").jsonPrimitive.int, place.village.count)
       assertEquals(v.getValue("altitudeM").jsonPrimitive.int, place.village.altitudeM)
       assertEquals(v.getValue("seed").jsonPrimitive.int, place.village.seed)
       assertEquals("$name: hillock", yes("hillock"), place.village.hillock)
       assertEquals("$name: fence", yes("fence"), place.village.fence)
-      assertEquals(v["tree"]?.jsonPrimitive?.double, place.village.tree)
+      assertEquals("$name: tree", v["tree"]?.jsonPrimitive?.double, place.village.tree)
+      assertEquals("$name: lake", v["lake"]?.jsonPrimitive?.double, place.village.lake)
       assertEquals(v.array("firs").map { fir -> fir.numbers().let { (from, tall) -> from to tall } }, place.village.firs)
 
       val m = readMountain(asset(name))
@@ -227,6 +228,16 @@ class SceneReferenceTest {
       val tones = Tones(coast, SkyColours(coloursAt(SKY, moment)), CoastColours(coloursAt(COAST, moment)), moment.light)
       assertEquals("$name: sea and sand", o.array("tones").map(::colour), listOf(tones.sea, tones.beach))
     }
+  }
+
+  @Test
+  fun `the lines of a silhouette are read to the tenth, and a beach may have no land of its own`() {
+    fun bands(name: String) = readCoast(asset(name), BEACH_STYLES.getValue(name)).bands.flatMap { it.outlines }
+    // Two beaches whose lines were redrawn have tenths, the tops as well as the rock under the grass.
+    assertTrue(bands("luz").any { o -> o.top.any { it % 1 != 0.0 } })
+    assertTrue(bands("nice").any { o -> o.rock.orEmpty().any { it != null && it % 1 != 0.0 } })
+    // All the land of Cassis is drawn by its landmarks: its file has only what is under the horizon, 100 km away.
+    assertTrue(bands("cassis").all { o -> o.metres.all { it > 100_000 } && o.top.all { it < 0 } })
   }
 
   @Test
