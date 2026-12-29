@@ -12,6 +12,7 @@ import fr.auxfilsdesidees.vigie.data.Marine
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideCoefficient
 import fr.auxfilsdesidees.vigie.data.TideSourcesTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -311,6 +312,10 @@ class NearbyBoardTest {
     assertEquals(listOf("Basse mer", "UV"), NearbyBoard.beachSheetTiles(p.copy(marine = null), now, BeachTide(false, null, now + 60, null), null).map { it.key })
     assertEquals(emptyList<String>(), NearbyBoard.beachSheetTiles(p.copy(marine = null, uvIndex = null), now, null, "unclassified?").map { it.key })
     assertEquals("Eau de baignade : ministère de la Santé", NearbyBoard.beachPartCredit(null, null, true))
+    // Read before the high water and shown after it: the sea has turned, and the low water is the next one.
+    val read = BeachTide(true, now - 300, now + 6 * 3600, 71, coefficients = listOf(TideCoefficient(now + 1800, 84.0)))
+    val turned = NearbyBoard.beachSheetTiles(p.copy(marine = null, uvIndex = null), now, read, null)
+    assertEquals(listOf("Basse mer" to "descend · coef. 84"), turned.map { it.key to it.detail })
     // Hardly any tide: said once, without an hour; the sea stays.
     val flat = NearbyBoard.beachSheetTiles(p, now, BeachTide(null, null, null, null, hardly = true), null)
     assertEquals(listOf("Marée", "Mer", "Eau", "UV"), flat.map { it.key })

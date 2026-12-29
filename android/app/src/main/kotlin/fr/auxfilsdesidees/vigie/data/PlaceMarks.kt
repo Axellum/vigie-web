@@ -49,6 +49,12 @@ object PlaceMarks {
   /** A beach by its point, as the list of the places and that of the tides both give it; the same as the id of its pill. */
   fun beachId(lat: Double, lon: Double): String = String.format(Locale.ROOT, "%s@%.4f,%.4f", TownKind.Beach.wire, lat, lon)
 
+  /** The point of a [beachId]; null for another id. */
+  fun pointOf(id: String): Pair<Double, Double>? {
+    val (lat, lon) = id.substringAfter("${TownKind.Beach.wire}@", "").split(',').map { it.toDoubleOrNull() }.takeIf { it.size == 2 } ?: return null
+    return (lat ?: return null) to (lon ?: return null)
+  }
+
   fun tides(text: String): PlaceStates<List<TideExtreme>>? {
     val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
     if ((root["usable"] as? JsonPrimitive)?.booleanOrNull != true) return null
