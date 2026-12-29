@@ -760,7 +760,7 @@ private fun ReadoutLine(content: @Composable () -> Unit) =
  * nor chance of rain hour by hour, nor a feeling: no line is kept for them. [raining]: the rate the radar sees now, in the hour under way.
  */
 @Composable
-internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status, warningRows: Int, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier, raining: Double? = null) {
+internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status, warningRows: Int, vigilNow: Long, nowUtc: Long, offsetS: Int, far: Boolean, weather: Boolean, modifier: Modifier = Modifier, raining: Double? = null) {
   val wx = h.weather
   val fromNow = Frise.hoursFromNow(h.timeUtc, nowUtc, offsetS)
   val said = HomeBoard.hourRain(wx?.rainMm, wx?.rainProbabilityPct, raining != null)
@@ -802,7 +802,7 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status
           )
           Spacer(Modifier.width(8.dp))
           Text(Vigil.label(v), color = VigieColors.Text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-          Vigil.hourWords(v, h.timeUtc, nowUtc, offsetS)?.let { Text(it, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+          Vigil.hourWords(v, h.timeUtc, vigilNow, offsetS)?.let { Text(it, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
       }
     }
