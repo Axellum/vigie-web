@@ -309,6 +309,8 @@ private class DayReading(
   val hours: List<FriseHour>,
   val daily: Map<Long, Day>,
   val report: Vigil.Report,
+  /** Now for the warnings: by the server's clock where the phone's is wrong ([Vigil.effectiveNowUtc]). */
+  val vigilNow: Long,
   val warningRows: Int,
   wallNowUtc: Long,
 ) {
@@ -374,7 +376,7 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, warningRows, wallNowUtc)
+  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, vigilNow, warningRows, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
@@ -393,7 +395,7 @@ private fun DayFrise(r: DayReading, onChoose: (Long, Long?) -> Unit, held: @Comp
   val label = Words.hourCell(r.read.weather, r.read.timeUtc, r.off)
   // A day with no hour at all has nothing to read by the hour.
   if (r.hasWeather || r.seaRows || r.warningRows > 0 || r.isToday)
-    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
+    held({ if (r.hasWeather || r.warningRows > 0) Readout(r.read, Vigil.at(r.live, at.timeUtc), Vigil.rest(r.report), r.warningRows, r.vigilNow, r.now, r.off, r.far, r.hasWeather, it, r.radar) }) {
       FriseCard(r.hours, r.c, today = r.isToday, spot = r.spot, seaRows = r.seaRows, report = r.report, offsetS = r.off, dayWind = r.dayWind.takeIf { r.far }, label = label, dry = r.dry) {
         onChoose(r.shown, r.start + it * 3600L)
       }

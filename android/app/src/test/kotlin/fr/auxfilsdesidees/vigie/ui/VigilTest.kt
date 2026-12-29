@@ -173,6 +173,36 @@ class VigilTest {
   }
 
   @Test
+  fun `an hour has the warnings that start or end inside it`() {
+    val h20 = 1795374000L // Sunday 20 h
+    fun said(w: Vigilance, vararg hours: Long) = hours.map { Vigil.at(listOf(w), it).size }
+    // From 20 h 41 to Monday 16 h 20: « maintenant, 20 h » has it, as the hour of 16 h, not that of 19 h nor of 17 h.
+    val red = warning("RED", h20 + 41 * 60, h20 + 20 * 3600 + 20 * 60)
+    assertEquals(listOf(0, 1, 1, 1, 0), said(red, h20 - 3600, h20, h20 + 3600, h20 + 20 * 3600, h20 + 21 * 3600))
+    // On the hour, at both ends: the hour before has nothing of it, nor the one after.
+    assertEquals(listOf(0, 1, 0), said(warning("RED", h20, h20 + 3600), h20 - 3600, h20, h20 + 3600))
+    // Over midnight, the last hour of a day and the first of the next; and whole inside one hour.
+    assertEquals(listOf(0, 1, 1, 0), said(warning("RED", h20 + 3 * 3600 + 1800, h20 + 4 * 3600 + 1200), h20 + 2 * 3600, h20 + 3 * 3600, h20 + 4 * 3600, h20 + 5 * 3600))
+    assertEquals(listOf(0, 1, 0), said(warning("RED", h20 + 600, h20 + 1200), h20 - 3600, h20, h20 + 3600))
+    // A start or an end alone; without any, the banner says it, no hour does.
+    assertEquals(listOf(0, 1, 1), said(warning("RED", h20 + 60, null), h20 - 3600, h20, h20 + 3600))
+    assertEquals(listOf(1, 1, 0), said(warning("RED", null, h20 + 60), h20 - 3600, h20, h20 + 3600))
+    assertEquals(listOf(0), said(warning("RED", null, null), h20))
+  }
+
+  @Test
+  fun `the hour a warning starts in says from when, the next ones until when`() {
+    val h20 = 1795374000L
+    val red = warning("RED", h20 + 41 * 60, h20 + 20 * 3600)
+    assertEquals("dès 20${nb}h${nb}41", Vigil.hourWords(red, h20, now, off))
+    // Under way since 20 h 41, at 20 h 50.
+    assertEquals("jusqu'à demain 16${nb}h", Vigil.hourWords(red, h20, h20 + 50 * 60, off))
+    assertEquals("jusqu'à demain 16${nb}h", Vigil.hourWords(red, h20 + 3600, now, off))
+    assertEquals("dès 23${nb}h${nb}30", Vigil.hourWords(warning("RED", h20 + 3 * 3600 + 1800, null), h20 + 3 * 3600, now, off))
+    assertNull(Vigil.hourWords(warning("RED", h20, null), h20 + 3600, now, off))
+  }
+
+  @Test
   fun `the label is the site's word, else the issuer's without its level`() {
     assertEquals("Canicule", Vigil.label(warning("YELLOW", null, null, phenomenon = "other", event = "Vigilance jaune canicule")))
     assertEquals("Autre", Vigil.label(warning("YELLOW", null, null, phenomenon = null)))
