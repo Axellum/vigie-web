@@ -521,8 +521,8 @@ private fun DrawScope.airRing(pal: BoardPalette, s: Float, i: Int) {
  * The band of the sky (the card's `skyBand`, [h] dp high, border included): the height of the sun over the local day, gold
  * above the horizon and dotted at night, the sun (or the moon below the horizon) at the time it is, sunrise and sunset where
  * the curve crosses the horizon, the length of the day and what it gained on yesterday, the UV now and its highest of the day,
- * and the moon. A narrow band leaves out the highest UV, then the word of the UV and what the day gained. None without the
- * place's position.
+ * and the moon. A narrow band leaves out the highest UV, then the word of the UV and what the day gained; so does one whose curve
+ * would pass through them ([SkyCourse]). None without the place's position.
  */
 @Composable
 private fun SkyBand(p: PointNow, now: Long, w: Float, h: Float, pal: BoardPalette) {
@@ -560,13 +560,10 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
   val lon = p.lon ?: return
   val k = density
   val off = p.utcOffsetS
-  val base = (sh * 0.64f).roundToInt().toFloat()
-  val up = base - 6
-  val down = sh - base - 14
-  val top = maxOf(50.0, d.top)
-  fun x(ts: Long) = 4 + ((ts - d.start).toFloat() / 86_400f) * (gw - 8)
-  fun yv(e: Double) = if (e >= 0) base - minOf(e / top, 1.0).toFloat() * up else base + minOf(-e / 40, 1.0).toFloat() * down
-  val pts = (0..96).map { i -> val ts = d.start + i * 900L; Offset(x(ts) * k, yv(HomeBoard.sunElevation(lat, lon, ts)) * k) }
+  val sky = SkyCourse(lat, lon, d, gw, sh)
+  val base = sky.base
+  fun x(ts: Long) = sky.x(ts)
+  val pts = sky.points.map { Offset(it.x * k, it.y * k) }
   val course = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y) }
   val area = Path().apply { addPath(course); lineTo(pts.last().x, base * k); lineTo(pts[0].x, base * k); close() }
   val gold = pal.glowSun
@@ -579,13 +576,22 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
     drawPath(course, pal.glowNight.copy(alpha = 0.8f), style = Stroke(1.6f * k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * k, 3f * k))))
   }
   drawLine(pal.t4, Offset(0f, base * k), Offset(gw * k, base * k), strokeWidth = k)
+  // The hours of the sunrise and of the sunset, beside their points; under the line, at the edge, for the one that has no room there.
+  fun wide(text: String, size: Float, weight: FontWeight) = textWidth(m, AnnotatedString(text), size, weight)
+  fun riseWords(ts: Long) = "↑ ${HomeBoard.hm(ts, off)}"
+  fun setWords(ts: Long) = "↓ ${HomeBoard.hm(ts, off)}"
+  val riseUnder = d.rise?.takeIf { sky.sinks(it, rising = true, wide(riseWords(it), 11.5f, FontWeight.Bold)) }
+  val setUnder = d.set?.takeIf { sky.sinks(it, rising = false, wide(setWords(it), 11.5f, FontWeight.Bold)) }
+  val from = riseUnder?.let { wide(riseWords(it), 10.5f, FontWeight.Bold) + 3 } ?: 0f
+  val to = gw - (setUnder?.let { wide(setWords(it), 10.5f, FontWeight.Bold) + 3 } ?: 0f)
   for (hh in listOf(6, 12, 18)) {
     val tx = x(d.start + hh * 3600L)
     drawLine(pal.t4, Offset(tx * k, (base - 3) * k), Offset(tx * k, (base + 3) * k), strokeWidth = k)
-    textAt(m, HomeBoard.sunTick(hh), tx, sh - 1, 9.5f, pal.t4, align = 0)
+    val tick = HomeBoard.sunTick(hh)
+    if (sky.fits(d.start + hh * 3600L, wide(tick, 9.5f, FontWeight.Normal), from, to)) textAt(m, tick, tx, sh - 1, 9.5f, pal.t4, align = 0)
   }
   val nowE = HomeBoard.sunElevation(lat, lon, now)
-  val at = Offset(x(now) * k, yv(nowE) * k)
+  val at = Offset(x(now) * k, sky.y(now) * k)
   val sun = pal.iconRoles["vs"] ?: pal.yellow
   if (nowE > -0.833) {
     drawCircle(sun.copy(alpha = 0.22f), 11f * k, at)
@@ -596,35 +602,41 @@ private fun DrawScope.skyCourse(m: TextMeasurer, p: PointNow, now: Long, d: Home
   }
   d.rise?.let {
     drawCircle(pal.yellow, 3.2f * k, Offset(x(it) * k, base * k))
-    textAt(m, "↑ ${HomeBoard.hm(it, off)}", x(it) - 5, base - 5, 11.5f, pal.text, FontWeight.Bold, align = 1)
+    if (riseUnder != null) textAt(m, riseWords(it), 0f, sh - 1, 10.5f, pal.text, FontWeight.Bold, align = -1)
+    else textAt(m, riseWords(it), x(it) - SkyCourse.BESIDE, base - 5, 11.5f, pal.text, FontWeight.Bold, align = 1)
   }
   d.set?.let {
     drawCircle(pal.orange, 3.2f * k, Offset(x(it) * k, base * k))
-    textAt(m, "↓ ${HomeBoard.hm(it, off)}", x(it) + 5, base - 5, 11.5f, pal.text, FontWeight.Bold, align = -1)
+    if (setUnder != null) textAt(m, setWords(it), gw, sh - 1, 10.5f, pal.text, FontWeight.Bold, align = 1)
+    else textAt(m, setWords(it), x(it) + SkyCourse.BESIDE, base - 5, 11.5f, pal.text, FontWeight.Bold, align = -1)
   }
+  // The words at the top: the longest the curve leaves alone.
   p.uvIndex?.let { uv ->
     val col = toneColour(pal, HomeBoard.uvTone(uv))
     drawRoundRect(col, Offset((gw - 22) * k, k), Size(20f * k, 16f * k), CornerRadius(5f * k))
     textAt(m, HomeBoard.fmt(uv), gw - 12, 13f, 11f, pal.onPill, FontWeight.ExtraBold, align = 0)
     val max = p.days.firstOrNull()?.uvMax
-    val words = buildAnnotatedString {
+    fun words(word: Boolean, highest: Boolean) = buildAnnotatedString {
       append("UV")
-      if (gw >= 220) {
+      if (word) {
         append(" ")
         withStyle(SpanStyle(color = col, fontWeight = FontWeight.Bold)) { append(HomeBoard.uvWord(uv)) }
       }
-      if (max != null && gw >= 270) append(" · max ${HomeBoard.fmt(max)}")
+      if (highest && max != null) append(" · max ${HomeBoard.fmt(max)}")
     }
-    textAt(m, words, gw - 26, 13f, 10.5f, pal.t2, align = 1)
+    val uvs = listOfNotNull(words(word = true, highest = true).takeIf { gw >= 270 }, words(word = true, highest = false).takeIf { gw >= 220 }, words(word = false, highest = false))
+    textAt(m, sky.longest(uvs) { textWidth(m, it, 10.5f, FontWeight.Normal).let { l -> sky.topLine(gw - 26 - l, l) } }, gw - 26, 13f, 10.5f, pal.t2, align = 1)
   }
   d.len?.let { len ->
     val gain = HomeBoard.dayGain(d, y)
-    val words = buildAnnotatedString {
+    fun words(after: String) = buildAnnotatedString {
       withStyle(SpanStyle(color = pal.text, fontWeight = FontWeight.Bold)) { append(HomeBoard.dayLength(len)) }
-      append(" ${HomeBoard.ofDaylight()}")
-      if (gain.isNotEmpty() && gw >= 200) append(" · $gain")
+      append(after)
     }
-    textAt(m, words, 2f, 13f, 11f, pal.t2, align = -1)
+    val daylight = " ${HomeBoard.ofDaylight()}"
+    // The length alone: in English, « of daylight » reaches the curve in summer.
+    val lengths = listOfNotNull(words("$daylight · $gain").takeIf { gain.isNotEmpty() && gw >= 200 }, words(daylight), words(""))
+    textAt(m, sky.longest(lengths) { sky.topLine(2f, textWidth(m, it, 11f, FontWeight.Normal)) }, 2f, 13f, 11f, pal.t2, align = -1)
   }
 }
 
