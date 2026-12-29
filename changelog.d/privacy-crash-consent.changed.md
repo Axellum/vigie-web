@@ -1,0 +1,1 @@
+- Privacy page and records of processing: crash reports of the Android app rest on consent, asked by the app from version 51 (older versions send without asking); where Brevo keeps its data, and what its invisible image may tell it.
