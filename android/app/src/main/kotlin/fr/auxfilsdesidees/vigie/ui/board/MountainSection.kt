@@ -459,6 +459,9 @@ internal object MountainSection {
     return if (mm == null || !(wet(mm) || freezing != null)) null else snowAt(c, code)?.let { Fallen(mm, it, freezing) }
   }
 
+  /** Whether rain freezes at an end at the hour: the longest words of [phase], which take two lines on a phone. */
+  fun freezes(h: Hour): Boolean = falling(h).let { it.top?.freezing != null || it.foot?.freezing != null }
+
   /** How much is drawn falling at the hour, in the section and on the ribbon: the larger amount of the two ends, 0,1 mm for less rain that freezes. */
   fun drawnMm(h: Hour): Double? = if (wet(h.mm)) h.mm else if (falls(h) != null) 0.1 else null
 

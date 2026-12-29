@@ -182,6 +182,7 @@ class MountainSectionTest {
     val icy = rain.copy(mm = 0.05, topMm = 0.0, footMm = 0.05, topCode = 3, footC = -1.0, footCode = 66)
     assertEquals(MountainSection.Falls(null, MountainSection.Fall.DROPS), MountainSection.falls(icy))
     assertTrue(MountainSection.fallCount(MountainSection.drawnMm(icy)) > 0)
+    assertEquals(listOf(true, false, false), listOf(icy, rain, icy.copy(footMm = null)).map(MountainSection::freezes))
     assertEquals(listOf(false), MountainSection.ribbon(listOf(icy, icy.copy(ts = icy.ts + 3600, footCode = 61, footC = 4.0)), now, 3600, 1047, 2486, 328f)!!.bars.map { it.snow })
     assertEquals("Neige ou pluie d’après le modèle en haut et au pied. La limite pluie-neige se tient en général sous l’iso 0${nb}°C.", MountainSection.phaseNote())
     LangRes.english()

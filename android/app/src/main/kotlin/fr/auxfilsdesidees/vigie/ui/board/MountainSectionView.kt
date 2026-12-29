@@ -162,6 +162,9 @@ internal fun MountainSectionView(
 ) {
   val off = offsetS
   val ribbon = remember(hours, now, off, footM, topM, w, Lang.en) { MountainSection.ribbon(hours, now, off, footM, topM, w) } ?: return
+  // The two lines of rain that freezes have their place kept at every hour, where one of them has some: nothing moves under the
+  // finger that changes the hour.
+  val icy = remember(hours) { hours.any(MountainSection::freezes) }
   // The one cursor: the hour chosen (null: now), kept as its time so that it stays on its hour.
   var chosen by rememberSaveable(areaId) { mutableStateOf<Long?>(null) }
   val index = SeaBoard.ribbonIndex(ribbon.hours, chosen)
@@ -234,7 +237,7 @@ internal fun MountainSectionView(
       drawing(h, MountainSection.whenLabel(h, now, off))
       hours()
       // What falls at the top and at the base is said nowhere else: it stays with the ribbon, or why it is not said yet.
-      Row(Modifier.heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.heightIn(min = if (icy) 32.dp else 26.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(falls ?: waiting ?: "", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         play()
       }
@@ -243,7 +246,7 @@ internal fun MountainSectionView(
       SectionHeader(MountainSection.sectionTitle(), pal) {}
       // The hour, then what falls: on the same line where both fit, the words on the next one otherwise (never cut); the play on
       // the right.
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.heightIn(min = if (icy) 48.dp else 26.dp), verticalAlignment = Alignment.CenterVertically) {
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(1.dp), itemVerticalAlignment = Alignment.CenterVertically) {
           Text(MountainSection.whenLabel(h, now, off), color = pal.text, fontSize = fs(13f), fontWeight = FontWeight.Bold, maxLines = 1)
           falls?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium) }
