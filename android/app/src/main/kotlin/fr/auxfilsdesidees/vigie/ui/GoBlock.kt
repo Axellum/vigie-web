@@ -50,12 +50,11 @@ import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
 import fr.auxfilsdesidees.vigie.ui.map.KeptPills
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
-import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
 import fr.auxfilsdesidees.vigie.ui.scene.Still
 import fr.auxfilsdesidees.vigie.ui.scene.StillPicture
-import kotlin.math.roundToInt
 
 /**
  * « J'y vais ou pas ? » on the Accueil, as on the site: the answer of the beach of the place, and that of a saved trip. The rules are
@@ -110,44 +109,53 @@ internal object GoBlock {
    */
   fun beach(snap: Snapshot, place: Place, beaches: List<NearBeach>, failed: Boolean, wallNowUtc: Long): Card? {
     if (snap.place.lat != place.lat || snap.place.lon != place.lon || !GoOrNot.atBeach(place, beaches)) return null
-    return answered(snap, place.name.ifBlank { place.label }, failed, wallNowUtc)
+    return answered(snap, place.name.ifBlank { place.label }, DrawnScenes.beachSeen(place.lat, place.lon), failed, wallNowUtc)
   }
 
-  /** The answer of the beach [snap] is the read of, and its drawing. */
-  private fun answered(snap: Snapshot, name: String, failed: Boolean, wallNowUtc: Long): Card {
+  /** The answer of the beach [snap] is the read of, over its [drawing] where it has one, in the middle of the hour that shows it. */
+  private fun answered(snap: Snapshot, name: String, drawing: DrawnBeach?, failed: Boolean, wallNowUtc: Long): Card {
     val p = snap.point
     val now = nowUtc(snap, wallNowUtc)
     val report = Vigil.report(snap.vigilances, now, Vigil.isStale(snap, now, failed))
     val putBack = snap.fetchedAtUtc != null && snap.fetchedAtUtc - wallNowUtc > CLOCK_STEP_S
     val old = putBack || snap.point.serverUtc <= 0 || now - snap.point.serverUtc > GoOrNot.BEACH_MAX_AGE_S
-    val b = GoOrNot.beach(snap.point, report.view.live.map(::GoWarning), Vigil.rest(report) == Vigil.Status.None, now, old)
+    val warnings = report.view.live.map(::GoWarning)
+    val b = GoOrNot.beach(snap.point, warnings, Vigil.rest(report) == Vigil.Status.None, now, old)
     val at = GoOrNot.shownAt(b, p, now)
-    val weather = DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == at })
-    return Card(name, b.answer, beach = b, still = drawn(snap.place, at, p.utcOffsetS, weather))
+    val weather = DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == at }, GoOrNot.darkAt(warnings, at))
+    return Card(name, b.answer, beach = b, still = drawing?.let { Still(it, SceneAsk(at + 1800, p.utcOffsetS, weather)) })
   }
 
-  /** The drawing of the beach at [place], in the middle of the hour [at]; null where it is not drawn. */
-  private fun drawn(place: Place, at: Long, offsetS: Int, weather: SceneWeather): Still? =
-    DrawnScenes.beachAt(place.lat, place.lon)?.let { Still(it, SceneAsk(at + 1800, offsetS, weather)) }
-
-  /** « On ne sait pas » of a beach nothing was read of, not even its hours: drawn at two in the afternoon by the sun, under a covered sky. */
-  private fun unread(followed: FollowedBeach, wallNowUtc: Long): Card {
-    val answer = GoAnswer.Unknown(GoAnswer.Unread.Rain)
-    val offset = (followed.at.lon / 15).roundToInt() * 3600
-    val at = Math.floorDiv(wallNowUtc + offset, 86_400L) * 86_400L - offset + 14 * 3600L
-    return Card(nameOf(followed), answer, followed = followed, still = drawn(followed.at, at, offset, DrawnScenes.weatherShown(answer, null)))
-  }
+  /** The weather of a beach it could not be read of: no hour, and the clock of its longitude. Its warnings are answered for all the same. */
+  private fun unread(at: Place) =
+    PointNow(
+      serverUtc = 0,
+      utcOffsetS = GoOrNot.roughOffsetS(at.lon),
+      provider = null,
+      alertLevel = null,
+      tempC = null,
+      feelsLikeC = null,
+      windKmh = null,
+      gustKmh = null,
+      windDeg = null,
+      rain1hMm = null,
+      weatherCode = null,
+      days = emptyList(),
+    )
 
   /**
    * The answer of the beach [followed] while the page shows a place that is at none, from the reads of that beach alone: its weather
-   * ([point]) and its official warnings ([warnings]). Null while the first ones are awaited; « On ne sait pas » when they brought nothing.
+   * ([point]) and its official warnings ([warnings]). Null while the first ones are awaited; « On ne sait pas » when they brought nothing,
+   * but a warning that was read is said without the weather.
    */
   fun followed(followed: FollowedBeach, point: NearbyRead?, warnings: NearbyRead?, wallNowUtc: Long): Card? {
     if (point.waiting || warnings.waiting) return null
-    val p = point.of<PointNow>() ?: return unread(followed, wallNowUtc)
+    val read = point.of<PointNow>()
+    val p = read?.takeIf { it.zoneKnown } ?: read?.copy(utcOffsetS = GoOrNot.roughOffsetS(followed.at.lon)) ?: unread(followed.at)
     val told = warnings.of<Vigilances>()
     val snap = Snapshot(followed.at, p, emptyList(), false, vigilances = told, fetchedAtUtc = (if (told != null && told.serverUtc > 0) warnings else point)?.readUtc)
-    return answered(snap, nameOf(followed), point?.failed == true || warnings?.failed == true, wallNowUtc).copy(followed = followed, offsetS = p.utcOffsetS)
+    val failed = (read != null && point?.failed == true) || warnings?.failed == true
+    return answered(snap, nameOf(followed), DrawnScenes.beachOf(followed), failed, wallNowUtc).copy(followed = followed, offsetS = p.utcOffsetS)
   }
 
   /**

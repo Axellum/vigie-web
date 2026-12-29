@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 /** What an answer of « J'y vais ou pas ? » says of an official warning, of the place or of the trip; [event] in the app's language. */
 data class GoWarning(val level: String?, val phenomenon: String?, val event: String?, val onsetUtc: Long?, val endUtc: Long?) {
@@ -149,16 +150,32 @@ object GoOrNot {
     val byStart = p.hours.associateBy { it.timeUtc }
     val day = (max(from, b.dayStartUtc + BEACH_FROM_H * HOUR) until to step HOUR).filter { byStart[it]?.isDay != false }
     if (why == GoAnswer.Why.Storm) {
-      // The lightning of an hour is told at its end.
-      p.stormAhead?.peakToUtc?.let { return within(Math.floorDiv(it + HOUR - 1, HOUR) * HOUR - HOUR) }
+      // The lightning of an hour is told at its end. That of the night, of another day or gone by is not what the answer tells of.
+      val peak = p.stormAhead?.peakToUtc?.let { Math.floorDiv(it + HOUR - 1, HOUR) * HOUR - HOUR }
+      if (peak != null && peak >= now && peak in day) return peak
       day.firstOrNull { (byStart[it]?.weatherCode ?: 0) >= STORM_CODE }?.let { return it }
     }
     fun size(t: Long) = (if (why == GoAnswer.Why.Gusts) byStart[t]?.gustKmh else byStart[t]?.rainMm) ?: 0.0
     return day.fold(afternoon) { most, t -> if (size(t) > size(most)) t else most }
   }
 
+  /** The offset (s) of a beach whose weather was not read, from its longitude alone. As on the site. */
+  fun roughOffsetS(lon: Double): Int = (lon / 15).roundToInt() * HOUR.toInt()
+
+  /** The phenomena no fine sky is drawn beside, by the codes of the API. A heat wave has its sun, and the waves have the sky of the hour. */
+  private val DARK = setOf("thunderstorm", "rain", "flood", "snow-ice", "wind")
+
+  fun isDark(w: GoWarning): Boolean = w.phenomenon in DARK
+
+  /** Whether an orange or red warning of one of them is in force during the hour that starts at [t]. */
+  fun darkAt(warnings: List<GoWarning>, t: Long): Boolean = strongWarnings(warnings, t, t + HOUR).any(::isDark)
+
+  /** The orange and red warnings in force at some time between two instants. */
+  private fun strongWarnings(warnings: List<GoWarning>, from: Long, to: Long): List<GoWarning> =
+    warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
+
   private fun strongWarning(warnings: List<GoWarning>, from: Long, to: Long): GoWarning? {
-    val strong = warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
+    val strong = strongWarnings(warnings, from, to)
     return strong.firstOrNull { it.level == "RED" } ?: strong.firstOrNull()
   }
 

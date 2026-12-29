@@ -21,6 +21,7 @@ import fr.auxfilsdesidees.vigie.data.TripSlot
 import fr.auxfilsdesidees.vigie.data.TripWindow
 import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -154,10 +155,39 @@ class GoOrNotCasesTest {
     val shown = c["shown"]?.jsonObject ?: return null
     val p = point(c)
     val t = GoOrNot.shownAt(b, p, now)
-    val sky = DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == t })
-    val said = "${(t - dayStart) / 3600.0} ${if (sky.storm) "storm" else if (sky.rain > 0) "rain" else if (sky.cloud > 0.9) "grey" else "dry"}"
+    val said = "${(t - dayStart) / 3600.0} ${skyOf(DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == t }, GoOrNot.darkAt(warnings(c), t)))}"
     val written = "${shown.num("h")} ${shown.word("sky")}"
     return if (said == written) null else "${c["name"]}: drawn $said, not $written"
+  }
+
+  private fun skyOf(w: SceneWeather): String = if (w.storm) "storm" else if (w.rain > 0) "rain" else if (w.cloud > 0.9) "grey" else "dry"
+
+  @Test
+  fun `the sky beside a warning, on a fine day, is that of the site`() {
+    val fine = HourWeather(at(14.0), 24.0, 0.0, 10.0, 20.0, null, 0, true)
+    val cases = doc.getValue("skies").jsonArray.map { c -> c.jsonArray.map { it.jsonPrimitive.content } }
+    assertTrue(cases.size > 5)
+    for ((phenomenon, sky) in cases) assertEquals(phenomenon, sky, skyOf(DrawnScenes.weatherShown(GoAnswer.Warned(GoWarning("ORANGE", phenomenon, null, null, null)), fine)))
+  }
+
+  @Test
+  fun `the block draws the beach the site draws`() {
+    val cases = doc.getValue("drawn").jsonObject.getValue("cases").jsonArray.map { it.jsonArray }
+    assertTrue(cases.size > 15)
+    none(
+      cases.mapNotNull { c ->
+        val (lat, lon) = c.point(from = 1)
+        val file = DrawnScenes.beachSeen(lat, lon)?.file
+        if (file == c[3].jsonPrimitive.contentOrNull) null else "${c[0]}: $file"
+      }
+    )
+  }
+
+  @Test
+  fun `a beach nothing was read of has the offset of its longitude, as on the site`() {
+    val cases = doc.getValue("offsets").jsonArray.map { it.jsonArray }
+    assertTrue(cases.size > 5)
+    for (c in cases) assertEquals("${c[0]}", c[1].jsonPrimitive.intOrNull, GoOrNot.roughOffsetS(requireNotNull(c[0].jsonPrimitive.doubleOrNull)))
   }
 
   private fun JsonElement.point(from: Int = 0): Pair<Double, Double> = jsonArray.let { requireNotNull(it[from].jsonPrimitive.doubleOrNull) to requireNotNull(it[from + 1].jsonPrimitive.doubleOrNull) }
@@ -168,7 +198,8 @@ class GoOrNotCasesTest {
     assertTrue(cases.size > 6)
     none(
       cases.mapNotNull { c ->
-        val beaches = c.getValue("beaches").jsonArray.mapIndexed { i, b -> b.point().let { (lat, lon) -> NearBeach("b$i", "", lat, lon, true, 0.0, true) } }
+        fun around(key: String, sea: Boolean) = c[key]?.jsonArray.orEmpty().mapIndexed { i, b -> b.point().let { (lat, lon) -> NearBeach("$key$i", "", lat, lon, sea, 0.0, sea) } }
+        val beaches = around("beaches", sea = true) + around("lakes", sea = false)
         val kept = c.getValue("kept").jsonArray.map { k -> k.point(from = 1).let { (lat, lon) -> FollowedPlace(Place(k.jsonArray[0].jsonPrimitive.content, lat, lon), emptyList()) } }
         val (lat, lon) = c.getValue("place").point()
         val place = Place("", lat, lon)
