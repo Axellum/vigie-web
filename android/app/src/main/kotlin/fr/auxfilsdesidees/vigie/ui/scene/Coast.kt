@@ -58,10 +58,10 @@ private object Kind {
 internal class Stretch(val from: Int, val kind: Int, val heightM: Double)
 
 /**
- * A silhouette: its first column; its top and its base for each column (`unit` in a degree, above the horizon); its stretches; where
+ * A silhouette: its first column; its top and its base for each column (`unit` in a degree, above the horizon, or tenths of it); its stretches; where
  * its rock starts under the grass, if it has some; its distance (m), every 16 columns.
  */
-internal class Outline(val first: Int, val top: IntArray, val base: IntArray, val stretches: List<Stretch>, val rock: List<Int?>?, val metres: DoubleArray)
+internal class Outline(val first: Int, val top: DoubleArray, val base: DoubleArray, val stretches: List<Stretch>, val rock: List<Double?>?, val metres: DoubleArray)
 
 /** The silhouettes between two distances (m). */
 internal class Band(val fromM: Double, val toM: Double, val outlines: List<Outline>)
@@ -139,10 +139,10 @@ internal fun readCoast(file: ByteArray, style: BeachStyle): Coast {
             val a = outline.jsonArray
             Outline(
               first = a[0].jsonPrimitive.int,
-              top = a[1].ints(),
-              base = a[2].ints(),
+              top = a[1].numbers().toDoubleArray(),
+              base = a[2].numbers().toDoubleArray(),
               stretches = a[3].jsonArray.map { s -> s.numbers().let { (first, kind, heightM) -> Stretch(first.toInt(), kind.toInt(), heightM) } },
-              rock = (a[4] as? JsonArray)?.map { if (it is JsonNull) null else it.jsonPrimitive.int },
+              rock = (a[4] as? JsonArray)?.map { if (it is JsonNull) null else it.jsonPrimitive.double },
               metres = a[5].numbers().toDoubleArray(),
             )
           },
@@ -250,6 +250,8 @@ internal class Spot(
   val tones: Tones,
   /** How much the lamps are lit. */
   val lit: Double,
+  /** The top of the land that stands at its distance, where it stands; null when there is none. */
+  val crest: () -> Double?,
 )
 
 /** Where a landmark stands. */
@@ -301,6 +303,15 @@ private fun sightOf(w: SceneWeather): Double =
 
 /** The land, from the farthest to the nearest, with its landmarks between them. */
 internal fun drawLand(g: Pen, c: Coast, look: Look, style: BeachStyle, h: LandHour) = LandDrawing(g, c, look, style, h).draw()
+
+/** The top of the land that stands at a distance, in a direction: its height in the drawing; null when there is none. */
+internal fun crestAt(c: Coast, look: Look, azimuth: Double, metres: Double): Double? {
+  val column = ((look.azimuthAt(look.x(azimuth)) - c.first) / c.step).roundToInt()
+  return c.bands
+    .filter { metres >= it.fromM && metres < it.toM }
+    .flatMap { band -> band.outlines.mapNotNull { o -> o.top.getOrNull(column - o.first)?.let { look.y(it / c.unit, look.stretch(band.fromM)) } } }
+    .minOrNull()
+}
 
 private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: BeachStyle, val h: LandHour) {
   val w = look.w
@@ -358,6 +369,7 @@ private class LandDrawing(val g: Pen, val c: Coast, val look: Look, val style: B
             tone = tone,
             tones = tones,
             lit = lit,
+            crest = { crestAt(c, look, o.azimuth, o.metres) },
           )
         g.save()
         g.globalAlpha = seen(o.metres)
@@ -466,7 +478,9 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
       if (kind == Kind.BUILDING && !houses) return@forEachIndexed
       val leaves = if (kind == Kind.CONIFER || kind == Kind.LEAFY) 1.0 else if (kind == Kind.SHRUB) 0.4 else 0.0
       val deep = leaves * clamp(heightM, 4.0, 24.0) * perM
+      val town = land.style.town.takeIf { kind == Kind.BUILDING && perM > 0.12 }
       if (deep > 0) cap(i, j, deep, land.tint(kind, nearAt((i + j) / 2.0)))
+      else if (town != null) roofs(town, i, j)
       else if (kind == Kind.BUILDING) {
         val foot = { m: Int ->
           var sum = 0.0
@@ -483,7 +497,8 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
     o.stretches.forEachIndexed { k, (i, kind, heightM) ->
       val j = endOf(k)
       if ((kind == Kind.CONIFER || kind == Kind.LEAFY) && perM > 0.22) crowns(i, j, kind, heightM)
-      if (kind == Kind.BUILDING && houses && perM > 0.3 && (j - i) * dx > 2) windows(i, j, walls[i] ?: ::yBase)
+      // The houses of a town have their windows with their walls.
+      if (kind == Kind.BUILDING && houses && land.style.town == null && perM > 0.3 && (j - i) * dx > 2) windows(i, j, walls[i] ?: ::yBase)
     }
     if (fromM < 3000) foot(if (mostlyRock) Kind.ROCK else Kind.GREEN)
     g.restore()
@@ -541,7 +556,7 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
     g.fill()
   }
 
-  private fun cliffs(line: List<Int?>, mist: Double) {
+  private fun cliffs(line: List<Double?>, mist: Double) {
     var i = 0
     while (i < n) {
       if (line[i] == null) {
@@ -576,6 +591,44 @@ private class OutlineDrawing(val land: LandDrawing, val o: Outline, val fromM: D
     while (at < x(j)) {
       g.ellipse(at, yTop(((at - x0) / dx).roundToInt()) + r * 0.35, r * (0.8 + 0.5 * next()), r * (0.6 + 0.4 * next()))
       at += r * (0.9 + next() * 0.9)
+    }
+  }
+
+  /** The stretch cut into houses: a wall of its own for each, with its windows, and a roof inside the outline of the relief. */
+  private fun roofs(town: Town, i: Int, j: Int) {
+    val next = Seeded(i * 11 + fromM.toInt())
+    val wide = clamp(PX_PER_DEG * DEG / middleM * 13, 5.0, 30.0)
+    val rise = clamp(town.roofM * perM, 1.6, 15.0)
+    val shown = (0.22 + 0.78 * land.dayShare) * (1 - 0.35 * land.grey) * (1 - 0.6 * (1 - near).pow(2))
+    fun own(colours: List<Int>, share: Double) = mix(land.toneAt(near), ink(colours[min(colours.size - 1, floor(next() * colours.size).toInt())]), share * shown)
+    var at = x(i)
+    while (at < x(j) - 2) {
+      val end = min(x(j), at + wide * (0.65 + 0.8 * next()))
+      val column = (((at + end) / 2 - x0) / dx).roundToInt().coerceIn(i, j)
+      val top = yTop(column)
+      val low = max(yBase(column), top + rise + 2)
+      g.fillStyle(own(town.walls, 0.8))
+      g.fillRect(at, top + rise, end - at + 0.3, low - top - rise)
+      val storey = clamp(perM * 3, 4.6, 9.0)
+      var sill = top + rise + 2
+      while (sill + storey * 0.55 < low - 1) {
+        var pane = at + 1.8
+        while (pane + 2 < end - 1) {
+          val on = land.lit > 0.15 && next() < 0.34 * land.lit + 0.05
+          g.fillStyle(if (on) land.tones.window else alpha(land.tones.near, 0.34 * near + 0.14))
+          g.fillRect(pane, sill, 2.0, storey * 0.55)
+          pane += 4.6
+        }
+        sill += storey
+      }
+      val slope = min(rise * 0.7, (end - at) / 2.4)
+      g.fillStyle(own(town.roofs, 0.85))
+      g.polygon(at - 0.5, top + rise + 0.4, at + slope, top, end - slope, top, end + 0.5, top + rise + 0.4)
+      if (town.chimneys && end - at > 5) {
+        g.fillRect(at + slope, top - rise * 0.45, 1.6, rise * 0.55)
+        g.fillRect(end - slope - 1.6, top - rise * 0.45, 1.6, rise * 0.55)
+      }
+      at = end
     }
   }
 

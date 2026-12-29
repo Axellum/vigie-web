@@ -265,6 +265,20 @@ function sightOf(w: SceneWeather): number {
 	return w.cloud > 0.7 ? 60_000 : 1e9;
 }
 
+/** The top of the land that stands at a distance, in a direction: its height in the drawing; undefined when there is none. */
+export function crestAt(c: Coast, look: Look, azimuth: number, metres: number): number | undefined {
+	const column = Math.round((look.azimuthAt(look.x(azimuth)) - c.first) / c.step);
+	let top: number | undefined;
+	for (const [fromM, toM, outlines] of c.bands) {
+		if (metres < fromM || metres >= toM) continue;
+		for (const [first, tops] of outlines) {
+			const at = tops[column - first];
+			if (at !== undefined) top = Math.min(top ?? Infinity, look.y(at / c.unit, look.stretch(fromM)));
+		}
+	}
+	return top;
+}
+
 /** The land, from the farthest to the nearest, with its landmarks between them. */
 export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: LandHour) {
 	const { W, x: xOf, y: yOf, stretch: stretchAt } = look,
@@ -316,24 +330,11 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 				tone: toneAt(near),
 				T,
 				lit,
-				crest: () => crestAt(azimuth, own)
+				crest: () => crestAt(c, look, azimuth, own)
 			});
 			g.restore();
 		}
 	};
-
-	function crestAt(azimuth: number, metres: number) {
-		const column = Math.round((look.azimuthAt(xOf(azimuth)) - c.first) / c.step);
-		let top: number | undefined;
-		for (const [fromM, toM, outlines] of c.bands) {
-			if (metres < fromM || metres >= toM) continue;
-			for (const [first, tops] of outlines) {
-				const at = tops[column - first];
-				if (at !== undefined) top = Math.min(top ?? Infinity, yOf(at / c.unit, stretchAt(fromM)));
-			}
-		}
-		return top;
-	}
 
 	/** The ground of the foreground: the sea never shows through on the side of the land. */
 	let grounded = false;

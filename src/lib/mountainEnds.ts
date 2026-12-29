@@ -1,7 +1,7 @@
 // What falls at the top of a ski area and at its foot, hour by hour, and what the drawing of its mountain makes of it. The weather of
 // the page is read at one altitude (that of the model: 1,470 m at La Clusaz, 3,135 m at La Grave), which says nothing of the snow line:
 // both ends are read for the mountains really drawn (`getMountainEnds`). The rules are those of the Android app
-// (`MountainSection.falling`, `NearbyBoard.isoOf`, `DrawnScenes.snowAbove`), checked by both against `e2e/fixtures/mountain-falls.json`.
+// (`MountainSection.falling`, `NearbyBoard.isoOf`, `DrawnScenes.mountainWeather`), checked by both against `e2e/fixtures/mountain-falls.json`.
 import { translator, type Lang } from './i18n';
 import { SNOW, WET } from './rainAhead';
 import { FALLS, snowAbove, STORM, type SnowAbove } from './scene/light';
@@ -28,6 +28,8 @@ export interface MountainEnds {
 	hours: EndsHour[];
 }
 
+/** A village drawn no higher than this above the foot of its area is at that foot (m): the weather there is read to 50 m. */
+const AT_FOOT_M = 50;
 /** The drizzle and the rain that freeze where they fall. */
 const FREEZING = new Set([56, 57, 66, 67]);
 const OVERCAST = 3;
@@ -44,9 +46,9 @@ interface Fallen {
 	freezing: number | null;
 }
 export interface MountainFall {
-	/** What falls on the village; null, nothing. */
+	/** What falls on the village drawn; null, nothing. */
 	foot: Fallen | null;
-	/** The snow that falls on the summits and not on the village; null where the same falls on both, or no snow up there. */
+	/** The snow that falls on the summits and not on that village; null where the same falls on both, or no snow up there. */
 	above: SnowAbove | null;
 	/** The code of the words and of the icon of the hour (`codeAtFoot`). */
 	code: number | null;
@@ -122,12 +124,16 @@ const falls = (code: number | null): boolean => code != null && code >= FALLS;
  * ends, whose temperatures only tell snow from rain: rain it sees falls even where the forecast has nothing. Where it sees none,
  * nothing does, unless both codes of now still have some: the API takes back the model's rain, and leaves the snow, the drizzle and
  * the ice a radar misses.
+ *
+ * `villageM`: where the village drawn stands. High above the foot (Avoriaz, at 1,800 m over 966 m), it has the snow of the summits
+ * where snow turns to rain lower than it, and the relief no limit; the words, which are of the foot, stay.
  */
 export function mountainFall(
 	lang: Lang,
 	ends: MountainEnds | null,
 	t: number,
 	code: number | null,
+	villageM: number | null,
 	radar: RadarNow | null = null
 ): MountainFall | null {
 	const h = ends?.hours.find((x) => x.t === t);
@@ -140,7 +146,8 @@ export function mountainFall(
 	if (top === undefined || foot === undefined || (!top && !foot)) return null;
 	const tr = translator(lang),
 		there = codeAtFoot(code, foot),
-		above = top?.snow && !foot?.snow ? snowAbove(top.mm, turnsAtM(ends, h)) : null;
+		above = top?.snow && !foot?.snow ? snowAbove(top.mm, turnsAtM(ends, h)) : null,
+		inSnow = above && villageM != null && villageM > above.fromM && villageM > ends.footM + AT_FOOT_M;
 	const said = (sky: string) => {
 		if (above)
 			return foot && foot.freezing == null && (there ?? 0) < STORM
@@ -152,5 +159,5 @@ export function mountainFall(
 		}
 		return foot ? sky : tr('mountain.scene.rainUp', { sky });
 	};
-	return { foot, above, code: there, said };
+	return { foot: inSnow ? top! : foot, above: inSnow ? null : above, code: there, said };
 }

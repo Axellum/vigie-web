@@ -152,14 +152,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
-- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of seven ski areas (and their sheet on the
-  map) opens on their mountain, and eight beaches are drawn, as the site draws them, for a place followed within 1 km of
+- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of thirteen ski areas (and their sheet on the
+  map) opens on their mountain, and sixteen beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
   of the living scene, whose words stay, with the height of the tide its gauge gave (`SeaScene.words`); where it cannot be made, the scene comes back;
   the sky is the forecast's; what falls on a mountain is what its page says falls at the foot (`MountainSection.falling`, read by
   the sentence, the section, the ribbon and the drawing alike), not the code of the hour, with the snow of the summits over it where it
   falls on the top alone (`DrawnScenes.snowAbove`): it stops over some height, near the 0 °C level when it cuts the slope, else half way up, and always above the village; until the foot is read nothing falls on the village, and the words are those of the top (« Neige en haut »).
+  A village drawn more than 50 m above the foot (Avoriaz, Tignes, L'Alpe d'Huez, La Mongie) has that snow too where it stands over that height, and the relief no limit (`DrawnScenes.mountainWeather`); the words, which are of the foot, stay.
   In the hour under way the radar goes before the amounts of the forecast (`MountainSection.mmNow`): read at the foot, it says whether something falls at both ends, whose temperatures only tell snow from rain, as long as the weather code it set (an hour from the read); an amount that is not given is not a dry hour.
   Rain that freezes is rain whatever the cold and however little of it there is, under its own name (« Pluie verglaçante »). The snow on the ground starts at the altitude of the snow model already read, and the waves are those of
   the nearest spot within 8 km, hour by hour, else those read now, kept for every hour and said to be, else a calm sea, said
@@ -172,7 +173,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for that snow, written by the site's
   `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
   houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
-  landmarks (`BeachMarks.kt`) and what stands on its sand (`BeachSand.kt`). The places the site makes up a mountain or a
+  landmarks (`BeachMarks.kt`, `BeachMarks2.kt` for the second series) and what stands on its sand (`BeachSand.kt`, `BeachSand2.kt`). The places the site makes up a mountain or a
   beach for keep the pages they had.
 - The sea in Plages: the waves and the tide are shown at a beach on the open sea only (`exposure` of `GET /v1/beaches`, France);
   sheltered, not known or by a lake, a beach has its weather alone, and « Autour » follows the nearest beach by the sea. Where the
@@ -557,7 +558,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
 | `ui/scene/Stage.kt`, `MountainStage.kt`, `BeachStage.kt` | the layers of an hour and what a frame lays down, for a mountain and for a beach |
 | `ui/scene/SceneMath.kt`, `SceneLight.kt`, `Relief.kt`, `Coast.kt` | the chance, the sun, the moon and the colours of an hour, the files read (tested on the JVM against the site's figures) |
-| `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt`, `BeachSand.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls, the village, the sea, the landmarks of a beach, what stands on its sand and moves before it |
+| `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt`, `BeachMarks2.kt`, `BeachSand.kt`, `BeachSand2.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls, the village, the sea, the landmarks of a beach, what stands on its sand and moves before it |
 | `app/src/main/assets/scene/` | the site's files of these places, copied (a test compares them), and their notice |
 | `ui/board/BoardPalette.kt` | the card's dark and light colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
 | `ui/board/BoardColumns.kt` | the hours and the days of the home page and their heights, drawn once for the app and the widgets |

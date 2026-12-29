@@ -16,16 +16,18 @@ import kotlin.math.sqrt
  * and its firs are white when the snow comes down to it.
  */
 
-/** The top of the tower of a church. */
-internal enum class Steeple { LANTERN, ONION, POINTED, ROMANESQUE }
+/** The top of the tower of a church; [SWEPT]: a modern one whose roof rises in a curve, without a tower. */
+internal enum class Steeple { LANTERN, ONION, POINTED, ROMANESQUE, SWEPT }
+
+/** The houses of a village: a floor of wood over a pale one, walls of stone, the stepped wooden blocks of a resort built high, long low farms. */
+internal enum class Houses { WOOD, STONE, TALL, FARM }
 
 /** How the village of a mountain is composed, as in the site's `scenes.ts`. */
 internal class VillageStyle(
   /** Where the church stands across the scene, 0 to 1. */
   val church: Double,
   val tower: Steeple,
-  /** Walls of stone, or a floor of wood over a pale one. */
-  val stone: Boolean = false,
+  val houses: Houses = Houses.WOOD,
   /** How many houses. */
   val count: Int,
   /** The altitude of the village: its roofs are white when the snow comes down to it. */
@@ -35,6 +37,8 @@ internal class VillageStyle(
   /** The tall firs of the edge: how far from it (share of the width), and their height. */
   val firs: List<Pair<Double, Double>> = emptyList(),
   val fence: Boolean = false,
+  /** A lake before the village, its middle at this share of the width: iced over when the snow comes down to it. */
+  val lake: Double? = null,
   /** A tall tree at this share of the width: bare in winter, in leaf from mid-April to October. */
   val tree: Double? = null,
   /** What the random places of the houses start from. */
@@ -62,8 +66,11 @@ private class HouseLook(
 
 private val WINDOWS = listOf(-0.27 to 0.68, 0.0 to 0.72, 0.27 to 0.68, -0.27 to 0.2, 0.22 to 0.2)
 
-/** A house from the front, [s] wide: a broad roof, a pale ground floor under a floor of wood, or walls of [stone]. */
-private fun drawHouse(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int, stone: Boolean) {
+/** A house from the front, [s] wide: a broad roof, a pale ground floor under a floor of wood, or walls of stone. */
+private fun drawHouse(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int, houses: Houses) {
+  if (houses == Houses.TALL) return drawBlock(g, x, y, s, q, k)
+  if (houses == Houses.FARM) return drawFarm(g, x, y, s, q, k)
+  val stone = houses == Houses.STONE
   val h = s * (if (stone) 0.62 else 0.46)
   val gable = s * (if (stone) 0.36 else 0.27)
   val depth = s * (0.5 + 0.4 * chance(k, 5))
@@ -110,8 +117,66 @@ private fun drawHouse(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: 
   }
 }
 
+/** A tall block of a ski resort: wood all over, rows of windows and a roof that rises to one side. */
+private fun drawBlock(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int) {
+  val w = s * (1.15 + 0.6 * chance(k, 5))
+  val h = s * (0.75 + 0.8 * chance(k, 6))
+  val rise = s * (0.3 + 0.25 * chance(k, 9)) * (if (chance(k, 7) < 0.5) -1 else 1)
+  val front = mix(q.wood1, q.wood2, 0.2 + 0.7 * chance(k, 8))
+  val left = x - w / 2
+  val yl = y - h + min(0.0, rise)
+  val yr = y - h - max(0.0, rise)
+  g.fillStyle(front)
+  g.polygon(left, y, left, yl, left + w, yr, left + w, y)
+  g.fillStyle(mix(front, q.dark, 0.28))
+  g.polygon(left + w * 0.66, y, left + w * 0.66, lerp(yl, yr, 0.66), left + w, yr, left + w, y)
+  g.strokeStyle(q.roofLit)
+  g.lineWidth = max(1.2, s * 0.14)
+  g.roundCaps(false)
+  g.beginPath()
+  g.moveTo(left - 1, yl)
+  g.lineTo(left + w + 1, yr)
+  g.stroke()
+  // The balconies, one dark line a floor.
+  g.fillStyle(alpha(q.dark, 0.3))
+  var floor = y - s * 0.3
+  while (floor > max(yl, yr) + s * 0.12) {
+    g.fillRect(left, floor, w, 0.7)
+    floor -= s * 0.27
+  }
+  for (row in 0 until 5) {
+    val top = y - s * 0.17 - row * s * 0.27
+    if (top < max(yl, yr) + s * 0.08) continue
+    for (c in 0 until 4) {
+      g.fillStyle(if (chance(k * 7 + row * 31, c * 17) < 0.6) mix(q.pane, q.lamp, q.lit) else q.pane)
+      g.fillRect(left + w * (0.1 + 0.23 * c), top, max(0.8, w * 0.1), s * 0.11)
+    }
+  }
+}
+
+/** A long farm under one broad roof. */
+private fun drawFarm(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, k: Int) {
+  val w = s * (1.7 + 0.5 * chance(k, 5))
+  val h = s * 0.42
+  val left = x - w / 2
+  g.fillStyle(mix(q.wall, q.stone, 0.5 * chance(k, 6)))
+  g.fillRect(left, y - h, w, h)
+  g.fillStyle(mix(q.wood1, q.wood2, 0.5))
+  g.fillRect(left + w * 0.62, y - h, w * 0.38, h)
+  g.fillStyle(q.roofLit)
+  g.polygon(left - s * 0.14, y - h + 1, left + s * 0.3, y - h - s * 0.45, left + w - s * 0.3, y - h - s * 0.45, left + w + s * 0.14, y - h + 1)
+  g.fillStyle(q.roofShade)
+  g.polygon(left + w - s * 0.3, y - h - s * 0.45, left + w + s * 0.14, y - h + 1, left + w - s * 0.7, y - h + 1)
+  g.fillRect(left + w * 0.3, y - h - s * 0.62, s * 0.13, s * 0.2)
+  for (i in 0 until 4) {
+    g.fillStyle(if (chance(k * 7 + i * 31, 3) < 0.6) mix(q.pane, q.lamp, q.lit) else q.pane)
+    g.fillRect(left + w * (0.08 + 0.15 * i), y - h * 0.68, s * 0.11, s * 0.13)
+  }
+}
+
 /** The church, [s] high. */
 private fun drawChurch(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, tower: Steeple) {
+  if (tower == Steeple.SWEPT) return drawSweptChurch(g, x, y, s, q)
   val romanesque = tower == Steeple.ROMANESQUE
   val wide = s * (if (romanesque) 0.27 else 0.17)
   val body = s * (if (romanesque) 0.62 else 0.55)
@@ -213,6 +278,75 @@ private fun drawChurch(g: Pen, x: Double, y: Double, s: Double, q: HouseLook, to
   g.stroke()
 }
 
+/** A church of today: one roof sweeping up from the ground to a point, a tall window in the gable and the cross above. */
+private fun drawSweptChurch(g: Pen, x: Double, y: Double, s: Double, q: HouseLook) {
+  fun u(dx: Double) = x + q.turned * dx * s
+  fun v(dy: Double) = y - dy * s
+  g.fillStyle(mix(q.wall, q.dark, if (q.light == q.turned) 0.1 else 0.24))
+  g.beginPath()
+  g.moveTo(u(-0.62), y)
+  g.lineTo(u(-0.56), v(0.26))
+  g.quadraticCurveTo(u(-0.05), v(0.34), u(0.14), v(1.02))
+  g.lineTo(u(0.26), y)
+  g.closePath()
+  g.fill()
+  g.strokeStyle(q.roofLit)
+  g.lineWidth = s * 0.075
+  g.roundCaps()
+  g.beginPath()
+  g.moveTo(u(-0.6), v(0.28))
+  g.quadraticCurveTo(u(-0.05), v(0.36), u(0.14), v(1.04))
+  g.lineTo(u(0.29), v(0.04))
+  g.stroke()
+  g.fillStyle(mix(q.pane, q.lamp, q.lit))
+  g.polygon(u(0.08), v(0.1), u(0.13), v(0.72), u(0.19), v(0.1))
+  for (i in 0 until 4) g.fillRect(u(-0.46 + 0.11 * i) - s * 0.018, v(0.2), s * 0.036, s * 0.11)
+  g.strokeStyle(q.slate)
+  g.lineWidth = max(0.8, s * 0.022)
+  g.beginPath()
+  g.moveTo(u(0.14), v(1.04))
+  g.lineTo(u(0.14), v(1.26))
+  g.moveTo(u(0.09), v(1.18))
+  g.lineTo(u(0.19), v(1.18))
+  g.stroke()
+}
+
+/** A lake before the village, its middle at the share [at] of the width: the sky in it, or ice and the snow on its banks. */
+private fun drawLake(g: Pen, w: Double, at: Double, h: VillageHour, white: Boolean) {
+  val hills = h.hills
+  val horizon = h.sky.horizon
+  val x = w * at
+  val y = 381.0
+  val rx = w * 0.21
+  val ry = 13.0
+  val open = mix(mix(horizon, ink(0x3d7fa6), 0.55), hills.dark, 0.6 * h.light.night)
+  val water = if (white) mix(open, hills.snow1, 0.32) else open
+  /** A shore that is not a perfect oval, in the colour already chosen. */
+  fun shape(down: Double, a: Double, b: Double) {
+    g.beginPath()
+    for (i in 0 until 48) {
+      val u = TAU * i / 48
+      val k = 0.78 + 0.34 * noise(3 * cos(u) + 7, 51) + 0.2 * noise(3 * sin(u) + 5, 52)
+      g.lineTo(x + cos(u) * a * k, y + down + sin(u) * b * k)
+    }
+    g.closePath()
+    g.fill()
+  }
+  g.fillStyle(if (white) hills.snow3 else alpha(hills.dark, 0.3))
+  shape(-2.0, rx + 3, ry + 1.5)
+  g.fillStyle(fall(y - ry, y + ry, Stop(0.0, mix(water, hills.dark, 0.3)), Stop(0.55, water), Stop(1.0, mix(water, horizon, 0.4))))
+  shape(0.0, rx, ry)
+  // The mountain and its woods seen in it, then the light on it.
+  g.fillStyle(alpha(hills.dark, 0.16))
+  for (i in 0 until 22) {
+    val u = x + (chance(i, 63) - 0.5) * rx * 1.3
+    val foot = y - ry * 0.55
+    g.polygon(u - 2, foot, u, foot + 3 + 6 * chance(i, 64), u + 2, foot)
+  }
+  g.fillStyle(if (white) alpha(hills.snow1, 0.6) else alpha(horizon, 0.45))
+  for (i in 0 until 7) g.fillRect(x + (chance(i, 61) - 0.5) * rx * 1.1, y - ry * 0.35 + i * 1.7, 8 + 34 * chance(i, 62), 0.8)
+}
+
 /** The ground the village stands on: a rise, higher under the church. */
 private fun riseOf(v: VillageStyle, w: Double): (Double) -> Double {
   val church = w * v.church
@@ -280,6 +414,8 @@ internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
     g.ground(w, 5.0) { y - 9 * noise(it / 95 + i * 3.1, 40 + i) + 4 * i }
   }
 
+  if (v.lake != null) drawLake(g, w, v.lake, h, white)
+
   // 3. The houses, close around the church, drawn from the farthest to the nearest.
   val next = Seeded(v.seed)
   val houses = ArrayList<House>()
@@ -298,7 +434,7 @@ internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
   val things = ArrayList<Pair<Double, () -> Unit>>()
   for (o in houses)
     things += o.y to {
-      drawHouse(g, o.x, o.y, o.s, look, o.k, v.stone)
+      drawHouse(g, o.x, o.y, o.s, look, o.k, v.houses)
       if (white) {
         g.fillStyle(alpha(hills.snow1, 0.55))
         g.ellipse(o.x, o.y + 0.6, o.s * 0.62, 1.3)
@@ -311,6 +447,7 @@ internal fun drawVillage(g: Pen, w: Double, v: VillageStyle, h: VillageHour) {
     val y = rise(x) + 2 + wood() * 34
     if (houses.any { abs(it.x - x) < it.s * 0.8 && it.y < y + 9 && it.y > y - 22 }) continue
     if (abs(x - church) < 14) continue
+    if (v.lake != null && y > 366 && abs(x - w * v.lake) < w * 0.23) continue
     val tall = 9 + 13 * chance(i, 78)
     things += y to { g.fir(x, y, tall, mix(firColour, hills.mist, 0.16), i.toDouble()) }
   }
@@ -431,15 +568,50 @@ internal fun drawSmoke(f: Frame, v: VillageStyle, hills: MountainColours) {
 
 internal fun acrossOf(w: Double, m: Mountain, azimuth: Double) = w / 2 + turnFrom(m.azimuth, azimuth) * m.pxPerDeg
 
-/** What stands on the mountain itself: the needle of a summit station, a waterfall. */
+/** What stands on the mountain itself: the needle of a summit station, an observatory, a waterfall. */
 internal fun drawSummits(g: Pen, w: Double, m: Mountain, hills: MountainColours, night: Double) {
   for (o in m.landmarks) {
     val x = acrossOf(w, m, o.azimuth)
     when (o.kind) {
+      "observatory" -> drawObservatory(g, x, ridgeAt(m, w, x) + 3, hills, night)
       "needle" -> drawNeedle(g, x, ridgeAt(m, w, x) - 1, hills, night)
       "waterfall" -> drawWaterfall(g, x, EYE_Y - o.up * m.pxPerDeg, EYE_Y - o.down * m.pxPerDeg, hills)
     }
   }
+}
+
+/** The observatory of a summit: long buildings, two domes and the tall mast. */
+private fun drawObservatory(g: Pen, x: Double, y: Double, hills: MountainColours, night: Double) {
+  val wall = mix(mix(hills.snow1, hills.rock2, 0.35), hills.dark, night * 0.55)
+  val shade = mix(wall, hills.dark, 0.3)
+  val dark = mix(hills.dark, hills.rock2, 0.3)
+  g.fillStyle(shade)
+  g.fillRect(x - 17, y - 6, 34.0, 8.0)
+  g.fillStyle(wall)
+  g.fillRect(x - 12, y - 10, 15.0, 7.0)
+  fun dome(middle: Double, r: Double, up: Double) {
+    g.fillStyle(shade)
+    g.fillRect(middle - r, y - up, r * 2, up - 2)
+    g.fillStyle(mix(hills.snow1, hills.dark, night * 0.4))
+    g.beginPath()
+    g.arc(middle, y - up, r, r, 180.0, 180.0)
+    g.fill()
+    g.strokeStyle(shade)
+    g.lineWidth = 0.8
+    g.beginPath()
+    g.moveTo(middle + 1, y - up - r)
+    g.lineTo(middle + 2.5, y - up)
+    g.stroke()
+  }
+  dome(x - 13, 4.2, 8.0)
+  dome(x + 8, 5.4, 9.0)
+  g.fillStyle(dark)
+  g.polygon(x - 2.2, y - 8, x - 0.7, y - 34, x + 0.7, y - 34, x + 2.2, y - 8)
+  g.fillRect(x - 3, y - 24, 6.0, 1.6)
+  g.fillRect(x - 0.4, y - 41, 0.8, 8.0)
+  if (night <= 0.4) return
+  g.disc(x, y - 41, 1.3, ink(0xff8d7a))
+  for (dx in intArrayOf(-7, -2, 13)) g.disc(x + dx, y - 2, 0.9, ink(0xffd98a))
 }
 
 private fun drawNeedle(g: Pen, x: Double, y: Double, hills: MountainColours, night: Double) {
