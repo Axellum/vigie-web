@@ -50,8 +50,12 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
    */
   fun update(place: Place, change: (RawRead?) -> RawRead) = synchronized(WRITES) { save(place, change(read(place))) }
 
-  /** A whole read takes the place of the copy: read at the same moment by a widget and by the app, either is of now. */
-  fun save(place: Place, raw: RawRead) = synchronized(WRITES) {
+  /**
+   * A read takes the place of the copy, but for warnings the server told after those of [read]: a widget may have read a red one while the
+   * app was still waiting for the spots of its own read.
+   */
+  fun save(place: Place, read: RawRead) = synchronized(WRITES) {
+    val raw = read(place)?.let { read.withLatestWarnings(it) } ?: read
     val text =
       buildJsonObject {
           put("version", VERSION)
@@ -87,6 +91,13 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
     } catch (err: Exception) {
       null
     }
+
+  private fun RawRead.withLatestWarnings(copy: RawRead): RawRead {
+    val known = copy.vigilances
+    if (known == null || known == vigilances) return this
+    if (vigilances != null && KeptWarnings.timeOf(vigilances) >= KeptWarnings.timeOf(known)) return this
+    return copy(vigilances = known, vigilancesFetchedAtUtc = copy.vigilancesFetchedAtUtc ?: copy.fetchedAtUtc, vigilancesKept = copy.vigilancesKept)
+  }
 
   /** Keeps what [point] announces for the next day. */
   fun announce(place: Place, point: PointNow) {

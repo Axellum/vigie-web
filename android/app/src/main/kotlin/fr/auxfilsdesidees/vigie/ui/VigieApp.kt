@@ -409,7 +409,7 @@ private fun Frame(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel, ne
         Tab.Place ->
           PlaceContent(app.stateOf(place), tab, viewModel::refresh) {
             // « Lieu » is there in France only (overseas included): elsewhere the tab shown last gives way to the Accueil.
-            if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it.snapshot, nearby) }
+            if (PlaceBoard.available(it.snapshot.point)) CardHead(it, tab, onTab, null, onSettings, onWarnings) { PlacePage(it, nearby) }
             else LaunchedEffect(Unit) { onTab(Tab.Home) }
           }
       }

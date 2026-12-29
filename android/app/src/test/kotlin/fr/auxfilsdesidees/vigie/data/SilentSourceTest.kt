@@ -89,6 +89,7 @@ class SilentSourceTest {
   /** The weather is read beside the warnings, or it fails: the same is said of them. */
   private suspend fun VigieRepository.bothWays(then: suspend VigieRepository.() -> Unit) {
     for (weatherToo in listOf(true, false)) {
+      copies.forget(LORIENT) // back in time: another phone
       nowUtc = server
       weather = { pointAt(nowUtc) }
       warnings = { answer(flood(), wind()) }
@@ -217,6 +218,47 @@ class SilentSourceTest {
     assertNotNull(got)
     assertEquals(listOf<Long?>(asked, nowUtc), listOf(got?.fetchedAtUtc, got?.vigilances?.fetchedAtUtc))
     assertEquals(Vigil.Status.Warnings, got?.said()?.status)
+  }
+
+  @Test
+  fun `a slow read of the app does not take away the red warning a widget read meanwhile`() = runTest {
+    // The app read that there was none and waits for the weather; or it could not read them and waits for its spots.
+    for (slowSpots in listOf(false, true)) {
+      copies.forget(LORIENT)
+      nowUtc = server
+      weather = { pointAt(nowUtc) }
+      warnings = { answer() }
+      repository().load(LORIENT, emptyList())
+      nowUtc += 600
+      val gate = CompletableDeferred<Unit>()
+      val asked = nowUtc
+      val app =
+        VigieRepository.forTest(baseUrl = "https://api.test", clock = { nowUtc * 1000 }, copies = copies, io = UnconfinedTestDispatcher(testScheduler)) { url, _ ->
+          val spots = "/v1/activities" in url
+          if (spots == slowSpots && "/v1/vigilances" !in url) gate.await()
+          if (spots || (slowSpots && "/v1/vigilances" in url)) throw IOException("timeout")
+          if ("/v1/point" in url) pointAt(asked) else answer()
+        }
+      val slow = launch { app.load(LORIENT, listOf("plouharnel-la-grande-plage")) }
+      advanceUntilIdle()
+      nowUtc += 10
+      val widgetUtc = nowUtc
+      warnings = { answer(flood()) }
+      repository().load(LORIENT, emptyList())
+      nowUtc += 5
+      assertTrue(slow.isActive)
+      gate.complete(Unit)
+      advanceUntilIdle()
+      assertTrue(slow.isCompleted)
+      val snap = requireNotNull(repository().saved(LORIENT, emptyList()))
+      assertEquals(listOf(Vigil.Status.Warnings, "RED"), snap.said().let { listOf(it.status, it.view.level) })
+      assertEquals(listOf<Long?>(widgetUtc, widgetUtc), snap.vigilances!!.let { listOf(it.serverUtc, it.fetchedAtUtc) })
+      // Lifted at the next read, as any.
+      nowUtc += 60
+      warnings = { answer() }
+      repository().load(LORIENT, emptyList())
+      assertEquals(Vigil.Status.None, requireNotNull(repository().saved(LORIENT, emptyList())).said().status)
+    }
   }
 
   private companion object {

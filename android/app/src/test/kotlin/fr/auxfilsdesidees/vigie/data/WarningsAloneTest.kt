@@ -244,6 +244,7 @@ class WarningsAloneTest {
   fun `warnings that could not be read again stay as the last known, with the time of their own read`() = runTest {
     val repo = repository()
     for (spots in listOf(SPOTS, emptyList())) for (bad in listOf<suspend () -> String>({ throw ApiException(503) }, { throw IOException("timeout") }, { "{" }, { "{}" })) {
+      copies.forget(LORIENT) // back in time: another phone
       nowUtc = server
       warnings = { warningsAt(nowUtc, "RED") }
       repo.load(LORIENT, spots)

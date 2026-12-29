@@ -37,7 +37,8 @@ internal fun sinceNoonUtc(now: Long): Long = Math.floorMod(now - 43_200L, 86_400
 
 /** The page of the « Lieu » tab under the head of the card. */
 @Composable
-internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
+internal fun PlacePage(state: HomeState.Ready, nearby: NearbyViewModel) {
+  val snap = state.snapshot
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val base = nearby.baseUrl
   val place = snap.place
@@ -78,7 +79,8 @@ internal fun PlacePage(snap: Snapshot, nearby: NearbyViewModel) {
     point = snap.point,
     announced = snap.announced,
     here = snap.place.here,
-    vigilances = snap.vigilances,
+    // Not read now, a warning is the last known, and there is no word that there is none.
+    vigilances = snap.vigilances?.let { if (Vigil.isStale(snap, Vigil.nowUtc(snap, now), state.warningsFailed)) it.lastKnown() else it },
     now = now,
     status = if (allRead) stringResource(R.string.place_no_data) else stringResource(if (failed) R.string.sea_unread else R.string.sea_loading),
     waiting = !allRead,
