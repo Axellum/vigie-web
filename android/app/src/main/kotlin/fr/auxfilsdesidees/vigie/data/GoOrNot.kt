@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 /** What an answer of « J'y vais ou pas ? » says of an official warning, of the place or of the trip; [event] in the app's language. */
 data class GoWarning(val level: String?, val phenomenon: String?, val event: String?, val onsetUtc: Long?, val endUtc: Long?) {
@@ -38,6 +39,13 @@ sealed interface GoAnswer {
 
 /** The [answer] of a beach and the day it is for, which starts at [dayStartUtc] at the place. */
 data class GoBeach(val dayStartUtc: Long, val tomorrow: Boolean, val answer: GoAnswer)
+
+/**
+ * A beach the user follows, by whichever star ([Favourites.beaches]): [at], its name and where it is; [commune], or else the followed
+ * place it is [near], when they are known. A touch opens it on the pages of the followed place that shows it ([holder], its key), as a
+ * surf [spot] or as a beach of its list ([beachId]); a spot no page shows, parked by « Ici », has no holder.
+ */
+data class FollowedBeach(val at: Place, val holder: String?, val commune: String? = null, val near: String? = null, val spot: CatalogueSpot? = null, val beachId: String? = null)
 
 /** One departure of a trip as its answer looks at it (the slot of the site's `routeWindow.ts`). */
 data class TripSlot(
@@ -110,8 +118,64 @@ object GoOrNot {
     }
   }
 
+  /**
+   * The followed beach answered for at [place]: the nearest one, however far, the first of the list of two as near. One beach is
+   * answered for at a time: a place that is itself at a beach ([atBeach]) keeps its own answer. The rule of the site.
+   */
+  fun followedBeach(place: Place, atBeach: Boolean, followed: List<FollowedBeach>): FollowedBeach? =
+    if (atBeach) null else followed.minByOrNull { Geo.km(place.lat, place.lon, it.at.lat, it.at.lon) }
+
+  /** The hours of the day a drawing of the answer may show: from 8:00 to 20:00 at the place. */
+  private const val SHOWN_FROM_H = 8
+  private const val SHOWN_TO_H = 20
+  private const val AFTERNOON_H = 14
+  private const val STORM_CODE = 95
+
+  /**
+   * The hour that shows an answer: the first good one of a yes, now while it rains, that of the storm, of the strongest gust or of the
+   * most rain of a no; the early afternoon where no hour says more than another. As on the site (`hourShown`).
+   */
+  fun shownAt(b: GoBeach, p: PointNow, now: Long): Long {
+    val to = b.dayStartUtc + SHOWN_TO_H * HOUR
+    val from = max(b.dayStartUtc + SHOWN_FROM_H * HOUR, Math.floorDiv(now, HOUR) * HOUR).coerceAtMost(to - HOUR)
+    fun within(t: Long) = t.coerceIn(from, to - HOUR)
+    val afternoon = within(b.dayStartUtc + AFTERNOON_H * HOUR)
+    val why = (b.answer as? GoAnswer.No)?.why
+    when (b.answer) {
+      is GoAnswer.Yes -> return within(b.answer.fromUtc)
+      is GoAnswer.Wait -> return from
+      is GoAnswer.Unknown -> return afternoon
+      else -> Unit
+    }
+    val byStart = p.hours.associateBy { it.timeUtc }
+    val day = (max(from, b.dayStartUtc + BEACH_FROM_H * HOUR) until to step HOUR).filter { byStart[it]?.isDay != false }
+    if (why == GoAnswer.Why.Storm) {
+      // The lightning of an hour is told at its end. That of the night, of another day or gone by is not what the answer tells of.
+      val peak = p.stormAhead?.peakToUtc?.let { Math.floorDiv(it + HOUR - 1, HOUR) * HOUR - HOUR }
+      if (peak != null && peak >= now && peak in day) return peak
+      day.firstOrNull { (byStart[it]?.weatherCode ?: 0) >= STORM_CODE }?.let { return it }
+    }
+    fun size(t: Long) = (if (why == GoAnswer.Why.Gusts) byStart[t]?.gustKmh else byStart[t]?.rainMm) ?: 0.0
+    return day.fold(afternoon) { most, t -> if (size(t) > size(most)) t else most }
+  }
+
+  /** The offset (s) of a beach whose weather was not read, from its longitude alone. As on the site. */
+  fun roughOffsetS(lon: Double): Int = (lon / 15).roundToInt() * HOUR.toInt()
+
+  /** The phenomena no fine sky is drawn beside, by the codes of the API. A heat wave has its sun, and the waves have the sky of the hour. */
+  private val DARK = setOf("thunderstorm", "rain", "flood", "snow-ice", "wind")
+
+  fun isDark(w: GoWarning): Boolean = w.phenomenon in DARK
+
+  /** Whether an orange or red warning of one of them is in force during the hour that starts at [t]. */
+  fun darkAt(warnings: List<GoWarning>, t: Long): Boolean = strongWarnings(warnings, t, t + HOUR).any(::isDark)
+
+  /** The orange and red warnings in force at some time between two instants. */
+  private fun strongWarnings(warnings: List<GoWarning>, from: Long, to: Long): List<GoWarning> =
+    warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
+
   private fun strongWarning(warnings: List<GoWarning>, from: Long, to: Long): GoWarning? {
-    val strong = warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
+    val strong = strongWarnings(warnings, from, to)
     return strong.firstOrNull { it.level == "RED" } ?: strong.firstOrNull()
   }
 

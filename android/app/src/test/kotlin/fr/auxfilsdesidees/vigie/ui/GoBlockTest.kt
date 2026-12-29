@@ -1,6 +1,8 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
@@ -50,8 +52,8 @@ class GoBlockTest {
       hours = (0 until 96).map { HourWeather(at(it), 24.0, 0.0, 10.0, 20.0, 270.0, 1, it % 24 in 7..21) },
     )
 
-  private fun warning(level: String, from: Long, to: Long) =
-    Vigilance("w", "meteofrance", "Météo-France", level, "wind", null, null, false, null, from, to, null, null, null, null, null, null)
+  private fun warning(level: String, from: Long, to: Long, phenomenon: String = "wind") =
+    Vigilance("w", "meteofrance", "Météo-France", level, phenomenon, null, null, false, null, from, to, null, null, null, null, null, null)
 
   private fun warnings(readUtc: Long, vararg w: Vigilance, covered: Boolean = true, unavailable: Boolean = false, unplaced: Int = 0) =
     Vigilances(covered, unavailable, w.toList(), null, serverUtc = readUtc, unplaced = unplaced)
@@ -184,6 +186,112 @@ class GoBlockTest {
     assertEquals(R.drawable.go_road_clear, trip(read(at(9)), at(9))?.picture)
     assertEquals(R.drawable.go_road_night, trip(read(at(23)), at(23))?.picture)
     assertEquals(R.drawable.go_road_night_rain, trip(read(at(23)).copy(failed = true), at(23))?.picture)
+  }
+
+  // --------------------------------------------------------------------------------------------------- a followed beach
+
+  private val graviere = FollowedBeach(Place("La Gravière", 43.671, -1.44), "43.7100,-1.0500", commune = "Soorts-Hossegor") // vie-privee-ok
+
+  private fun read(value: Any?, readUtc: Long, failed: Boolean = false) = NearbyRead(value, readUtc, failed = failed, known = true)
+
+  private fun away(point: NearbyRead?, warnings: NearbyRead?, nowUtc: Long) = GoBlock.followed(graviere, point, warnings, nowUtc)
+
+  @Test
+  fun `a followed beach is answered for from its own reads, under its own name`() {
+    val t = at(9)
+    val card = requireNotNull(away(read(point(t), t), read(warnings(t), t), t))
+    assertEquals("La Gravière, Soorts-Hossegor", card.name)
+    assertEquals(GoAnswer.Yes(at(10), at(20), null, cool = false), card.answer)
+    assertEquals(graviere, card.followed)
+    // The hours are those of the beach, wherever the page is.
+    assertEquals(7200, card.offsetS)
+    val warned = away(read(point(t), t), read(warnings(t, warning("ORANGE", t, at(17))), t), t)
+    assertTrue(warned?.answer is GoAnswer.Warned)
+  }
+
+  @Test
+  fun `a followed beach waits for both of its reads, and says it does not know when they bring nothing`() {
+    val t = at(9)
+    val failed = NearbyRead(failed = true)
+    assertNull(away(null, null, t))
+    assertNull(away(read(point(t), t), null, t))
+    assertNull(away(NearbyRead(reading = true), read(warnings(t), t), t))
+    assertEquals(unread, away(read(point(t), t), failed, t)?.answer)
+    val nothing = requireNotNull(away(failed, read(warnings(t), t), t))
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), nothing.answer)
+    assertEquals(R.drawable.go_beach_rain, nothing.picture)
+    // Its own beach all the same, by day and never under a fine sky.
+    assertEquals("hossegor", nothing.still?.place?.file)
+    assertEquals(at(16, 30), nothing.still?.ask?.t)
+    assertEquals(0.95, requireNotNull(nothing.still).ask.weather.cloud, 0.0)
+    // A copy that could not be read again, or that is half an hour old, no longer says yes.
+    assertEquals(unread, away(read(point(t), t, failed = true), read(warnings(t), t), t)?.answer)
+    assertEquals(unread, away(read(point(t), t), read(warnings(t), t), at(9, 30))?.answer)
+  }
+
+  @Test
+  fun `a warning read is said whatever happened to the weather of the beach`() {
+    val t = at(9)
+    val red = warnings(t, warning("RED", at(12), at(18), "thunderstorm"))
+    val failed = NearbyRead(failed = true)
+    val card = requireNotNull(away(failed, read(red, t), t))
+    assertEquals("RED", (card.answer as? GoAnswer.Warned)?.warning?.level)
+    assertEquals(0.95, requireNotNull(card.still).ask.weather.cloud, 0.0)
+    // From a copy that could not be read again, by a phone two hours late, and beside a point that answered without its weather nor its zone.
+    assertTrue(away(failed, read(red, t, failed = true), t)?.answer is GoAnswer.Warned)
+    assertTrue(away(failed, read(red, at(7)), at(7))?.answer is GoAnswer.Warned)
+    assertTrue(away(read(point(t).copy(hours = emptyList()), t), read(red, t), t)?.answer is GoAnswer.Warned)
+    // Read again after the weather, which is an hour old: a warning that was not there is said.
+    assertTrue(away(read(point(t), t), read(warnings(at(11), warning("RED", at(12), at(18))), at(11)), at(11))?.answer is GoAnswer.Warned)
+    // Neither was read: the warnings come first, as on the site.
+    assertEquals(unread, away(failed, failed, t)?.answer)
+  }
+
+  @Test
+  fun `a beach whose zone is not known has the hours of its longitude`() {
+    // 15:00 in Martinique, 19:00 UTC: by the hours of Greenwich, the day at the beach would be over and the warning forgotten.
+    val salines = FollowedBeach(Place("Les Salines", 14.40, -60.87), "k")
+    val now = day + 7200 + 19 * 3600
+    val storms = read(warnings(now, warning("RED", now, now + 3600)), now)
+    val nowhere = point(now).copy(utcOffsetS = 0, zoneKnown = false, hours = emptyList())
+    for (point in listOf(NearbyRead(failed = true), read(nowhere, now))) {
+      val card = requireNotNull(GoBlock.followed(salines, point, storms, now))
+      assertTrue(card.answer is GoAnswer.Warned)
+      assertEquals(-14_400, card.offsetS)
+    }
+  }
+
+  @Test
+  fun `the block has the drawing of the very beach followed`() {
+    val t = at(9)
+    fun drawn(b: FollowedBeach) = requireNotNull(GoBlock.followed(b, read(point(t), t), read(warnings(t), t), t)).still?.place?.file
+    fun listed(name: String, lat: Double, lon: Double) = FollowedBeach(Place(name, lat, lon), "k", near = "k", beachId = "beach-$name")
+    assertEquals("hossegor", drawn(listed("centrale", 43.6622, -1.4442))) // vie-privee-ok
+    assertEquals("hossegor", drawn(listed("graviere", 43.6717, -1.4414))) // vie-privee-ok
+    assertNull(drawn(listed("chenes-lieges", 43.6647, -1.4311))) // vie-privee-ok
+    assertNull(drawn(listed("port-pin", 43.2039, 5.5107))) // vie-privee-ok
+    // As a surf spot, or a place kept there.
+    val spot = CatalogueSpot("biarritz-plage-du-port-vieux", "Plage du Port Vieux", "Biarritz", 43.4825, -1.5679) // vie-privee-ok
+    assertNull(drawn(FollowedBeach(Place(spot.name, spot.lat, spot.lon), "k", spot = spot)))
+    assertEquals("hossegor", drawn(graviere))
+  }
+
+  @Test
+  fun `a drawn beach shows the hour of its answer, another one the picture of all`() {
+    val t = at(9)
+    val drawn = requireNotNull(requireNotNull(away(read(point(t), t), read(warnings(t), t), t)).still)
+    assertEquals("hossegor", drawn.place.file)
+    assertEquals(at(10, 30), drawn.ask.t)
+    val elsewhere = graviere.copy(at = Place("Plage de Trestel", 48.8225, -3.3552)) // vie-privee-ok
+    assertNull(requireNotNull(GoBlock.followed(elsewhere, read(point(t), t), read(warnings(t), t), t)).still)
+    assertEquals("biarritz", requireNotNull(GoBlock.beach(snapshot(t), town, beaches, false, t)).still?.place?.file)
+  }
+
+  @Test
+  fun `a beach without its commune is told by the place it was kept from`() {
+    val kept = FollowedBeach(Place("Plage Centrale", 44.0, -1.3), "k", near = "Seignosse", beachId = "b")
+    assertEquals("Plage Centrale, près de Seignosse", GoBlock.nameOf(kept).replace('\u00A0', ' '))
+    assertEquals("Plage de Seignosse", GoBlock.nameOf(kept.copy(at = Place("Plage de Seignosse", 44.0, -1.3))))
   }
 
   // --------------------------------------------------------------------------------------------------------- the trip

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeaPlace } from './places';
-import { shoreAt, shoresFromApi, tideHoldsAt, type SeaShores } from './shores';
+import { atSeaBeach, shoreAt, shoresFromApi, tideHoldsAt, type SeaShores } from './shores';
 
 const TIDES = {
 	fields: ['place_id', 'lat', 'lon', 'curve'],
@@ -39,6 +39,19 @@ describe('shoresFromApi', () => {
 			[43.6699, -1.4312], // vie-privee-ok
 			[48.65, -2.03]
 		]);
+	});
+
+	it('leaves the beaches of the lakes and the rivers at the end, and counts them', () => {
+		const lake: [string, number, number, null] = ['beach-leon', 43.887, -1.32, null];
+		const body = { ...TIDES, beaches: [lake, ...TIDES.beaches] };
+		const shores = shoresFromApi(body, [site(44.75, -1.14, 'sheltered')], new Set(['beach-leon']))!;
+		expect(shores.calm.at(-1)).toEqual([43.887, -1.32]);
+		expect(shores.inland).toBe(1);
+		// Its waves are not those of the sea, and a day there is no day at the sea; the marine lake of Hossegor is by it.
+		expect(shoreAt(shores, { lat: 43.887, lon: -1.32 })).toBe('calm');
+		expect(atSeaBeach(shores, { lat: 43.887, lon: -1.32 })).toBe(false);
+		expect(atSeaBeach(shores, { lat: 43.669, lon: -1.431 })).toBe(true);
+		expect(atSeaBeach(shores, { lat: 44.75, lon: -1.14 })).toBe(true);
 	});
 
 	it('is no list without the columns, or without a beach of the open sea', () => {

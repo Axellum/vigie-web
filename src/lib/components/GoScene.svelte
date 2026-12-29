@@ -3,7 +3,7 @@
 	// slides over the band, and the beach takes the light and the weather of the hour. The code that draws comes when it is opened.
 	import { onMount } from 'svelte';
 	import { hourSky, mmWords, servedHours, withCurrent } from '#lib/dayPage.js';
-	import { bandOf } from '#lib/goScene.js';
+	import { bandOf, hourShown, weatherPicked } from '#lib/goScene.js';
 	import type { BeachAnswer } from '#lib/goOrNot.js';
 	import { goWords } from '#lib/goOrNotWords.js';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -13,7 +13,7 @@
 	import { canShow } from '#lib/scene/canShow.js';
 	import { weatherOf } from '#lib/scene/light.js';
 	import type { BeachAsk } from '#lib/scene/beachStage.js';
-	import type { PointWeather } from '#lib/types.js';
+	import type { PointWeather, WarningSummary } from '#lib/types.js';
 
 	interface Props {
 		lang: Lang;
@@ -21,12 +21,14 @@
 		name: string;
 		said: BeachAnswer;
 		w: PointWeather;
+		/** The official warnings of the beach. */
+		warnings: readonly WarningSummary[];
 		now: number;
 		f: ReturnType<typeof placeFormat>;
 		href: string;
 		onclose: () => void;
 	}
-	let { lang, beach, name, said, w, now, f, href, onclose }: Props = $props();
+	let { lang, beach, name, said, w, warnings, now, f, href, onclose }: Props = $props();
 	const tr = $derived(translator(lang));
 	const HOUR = 3600;
 	const offsetS = $derived(w.utcOffsetS ?? 0);
@@ -36,15 +38,18 @@
 
 	const band = $derived(bandOf(said.dayStart, now));
 	let picked = $state<number | null>(null);
-	const at = $derived(
-		Math.min(Math.max(picked ?? good?.from ?? said.dayStart + 14 * HOUR, band.from), band.to - HOUR)
-	);
 	const served = $derived(withCurrent(servedHours(w), w, now));
+	/** It opens on the hour the block shows. */
+	const opened = $derived(hourShown(said, served, now, w.storms?.peakToUtc));
+	const at = $derived(Math.min(Math.max(picked ?? opened, band.from), band.to - HOUR));
 	const hour = $derived(served.get(at) ?? null);
+	const weather = $derived(weatherPicked(said, opened, at, hour, warnings));
+	/** The words of the sky are left out where the drawing covers it: "clear sky" is not said under clouds. */
+	const clouded = $derived(weather.cloud > weatherOf(hour).cloud);
 	const told = $derived(
 		[
 			hourOf(at),
-			hour ? hourSky(lang, hour) : tr('day.noHour'),
+			!hour ? tr('day.noHour') : clouded ? null : hourSky(lang, hour),
 			hour?.tempC != null ? f.temp(hour.tempC) : null,
 			hour?.mm != null && hour.mm >= WET ? mmWords(lang, hour.mm) : null
 		]
@@ -82,7 +87,13 @@
 	$effect(() => {
 		// The waves are not read here: the sea is drawn calm, and the page says so.
 		if (player && width)
-			player.show({ t: at + 1800, offsetS, weather: weatherOf(hour), waveM: null, periodS: null });
+			player.show({
+				t: at + 1800,
+				offsetS,
+				weather,
+				waveM: null,
+				periodS: null
+			});
 	});
 </script>
 

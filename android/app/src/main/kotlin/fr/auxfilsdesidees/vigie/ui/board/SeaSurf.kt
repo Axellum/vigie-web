@@ -368,8 +368,13 @@ internal object SeaSurf {
   private fun seaAt(b: Beach, t: Long): SeaHour? = hourOf(hourFrom(t)).let { h -> b.hours.firstOrNull { hourOf(it.timeUtc) == h } }
 
   /** The verdict of an activity for the hour of [t] (`good`, `possible`, `poor`), else null (the card's `verdictAt`). */
-  fun verdictAt(b: Beach, id: String, t: Long): String? =
-    b.activities.firstOrNull { it.id == id }?.hours?.firstOrNull { hourOf(it.timeUtc) == hourOf(hourFrom(t)) }?.verdict?.takeIf { it in VERDICTS }
+  fun verdictAt(b: Beach, id: String, t: Long): String? = verdictHour(b, id, t)?.verdict?.takeIf { it in VERDICTS }
+
+  /** The same by day, null at night: the verdicts are for the daylight hours. */
+  fun dayVerdictAt(b: Beach, id: String, t: Long): String? = verdictHour(b, id, t)?.takeIf { it.daylight == true }?.verdict?.takeIf { it in VERDICTS }
+
+  private fun verdictHour(b: Beach, id: String, t: Long) =
+    b.activities.firstOrNull { it.id == id }?.hours?.firstOrNull { hourOf(it.timeUtc) == hourOf(hourFrom(t)) }
 
   private val VERDICTS = setOf("good", "possible", "poor")
 

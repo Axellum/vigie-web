@@ -95,7 +95,7 @@ internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
 }
 
 /** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
-private fun open(context: Context, place: DrawnPlace): Stage =
+internal fun open(context: Context, place: DrawnPlace): Stage =
   place.stage(GZIPInputStream(context.assets.open("scene/${place.file}.bin")).use { it.readBytes() })
 
 /**

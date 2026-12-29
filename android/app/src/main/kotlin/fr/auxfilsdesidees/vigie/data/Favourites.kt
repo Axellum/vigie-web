@@ -37,6 +37,24 @@ object Favourites {
    */
   fun places(c: Choices): List<FollowedPlace> = c.places.filter { !it.place.here && it.place.name.isNotBlank() }
 
+  /**
+   * The beaches followed, whichever star made them so: the followed places that are at one themselves, the surf spots followed
+   * ([catalogue]: where they are) and the beaches kept in the Plages tab ([kept], their ids), which a place whose spots are followed
+   * does not have. [around]: the beaches around a followed place. What is not read yet is left out.
+   */
+  fun beaches(c: Choices, catalogue: List<CatalogueSpot>, kept: List<String>, around: (Place) -> List<NearBeach>): List<FollowedBeach> {
+    val known = catalogue.associateBy { it.id }
+    return c.places.flatMap { f ->
+      val near = around(f.place)
+      fun spot(id: String, holder: String?) = known[id]?.let { FollowedBeach(Place(it.name, it.lat, it.lon), holder, commune = it.place, spot = it) }
+      val listed = near.filter { f.spots.isEmpty() && it.id in kept && it.sea && it.openSea != null }
+      listOfNotNull(FollowedBeach(f.place, f.key).takeIf { !f.place.here && GoOrNot.atBeach(f.place, near) }) +
+        f.spots.mapNotNull { spot(it, f.key) } +
+        f.parked.mapNotNull { spot(it, null) } +
+        listed.map { FollowedBeach(Place(it.name, it.lat, it.lon), f.key, near = f.place.name, beachId = it.id) }
+    }
+  }
+
   /** The followed place at the same point as [place] (four decimals, as two followed places are told apart); null without one. */
   fun placeAt(c: Choices, place: Place): FollowedPlace? = c.places.firstOrNull { !it.place.here && it.place.pointKey == place.pointKey }
 

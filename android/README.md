@@ -41,7 +41,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   a day), `GET /v1/point?marine=true` at the place (two decimals too) and at a beach shown, `GET /v1/tides` and
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
   the foot of an area shown, both in one request (`GET /v1/point?elevation=` for each from a server that does not take the
-  altitude), and `GET /v1/avalanches` there.
+  altitude), and `GET /v1/avalanches` there; for « J'y vais ou pas ? » at a place that is at no beach, `GET /v1/point` and
+  `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach (again after 15 minutes), found with the list of the
+  spots and `GET /v1/beaches` around each followed place of France (once a day).
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
   on the phone (the app's private preferences); no account, no tracking. A crash of the release build sends a crash
   report to Firebase Crashlytics (the stack, the phone's model and Android version, an identifier drawn at install;
@@ -556,6 +558,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
+| `ui/scene/StillPicture.kt` | a drawn place as one picture that does not move, painted once, for « J'y vais ou pas ? » |
 | `ui/scene/Stage.kt`, `MountainStage.kt`, `BeachStage.kt` | the layers of an hour and what a frame lays down, for a mountain and for a beach |
 | `ui/scene/SceneMath.kt`, `SceneLight.kt`, `Relief.kt`, `Coast.kt` | the chance, the sun, the moon and the colours of an hour, the files read (tested on the JVM against the site's figures) |
 | `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt`, `BeachMarks2.kt`, `BeachSand.kt`, `BeachSand2.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls, the village, the sea, the landmarks of a beach, what stands on its sand and moves before it |

@@ -73,7 +73,15 @@ data class MapPin(
   val tideHour: Long? = null,
   /** [text] is the word of [stage] (shore fishing), and follows it. */
   val textIsThird: Boolean = false,
+  /** When [verdict] is, for the sheet to say it; null for a ski area. */
+  val judged: PillVerdict? = null,
 )
+
+/**
+ * The verdict of a pill for the [activity] of the map: the best of the daylight hours of the 24 that follow [madeUtc], when the API made it,
+ * and its longest run of hours, from [startUtc] to [endUtc] (excluded), none for a `poor`.
+ */
+data class PillVerdict(val activity: String, val verdict: String?, val startUtc: Long?, val endUtc: Long?, val madeUtc: Long?)
 
 /**
  * The sea map of the app, as the site's (`src/lib/sea/map.ts` of vigie-web, page `/sea`): one pin per spot that can be
@@ -127,7 +135,9 @@ object SeaMap {
           .getOrNull()
           ?.toMap()
       } ?: emptyMap()
-    return Json.parseToJsonElement(overview).obj()["spots"].arr().mapNotNull { it.objOrNull() }.mapNotNull { s ->
+    val root = Json.parseToJsonElement(overview).obj()
+    val made = root["generated_utc"].dbl()?.toLong()
+    return root["spots"].arr().mapNotNull { it.objOrNull() }.mapNotNull { s ->
       val id = s["id"].str() ?: return@mapNotNull null
       val lat = s["lat"].dbl() ?: return@mapNotNull null
       val lon = s["lon"].dbl() ?: return@mapNotNull null
@@ -155,6 +165,10 @@ object SeaMap {
         stage = stage,
         tideHour = hour?.get("time_utc").dbl()?.toLong()?.takeIf { tide != null },
         textIsThird = activity == MapActivity.ShoreFishing && stage != null,
+        judged =
+          a["best_slot"].objOrNull().let { slot ->
+            PillVerdict(activity.id, verdict, slot?.get("start_utc").dbl()?.toLong(), slot?.get("end_utc").dbl()?.toLong(), made)
+          },
       )
     }
   }

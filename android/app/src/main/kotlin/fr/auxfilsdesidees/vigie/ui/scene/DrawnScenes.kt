@@ -4,7 +4,10 @@ import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachSpot
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.GoAnswer
+import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -358,6 +361,43 @@ internal object DrawnScenes {
   fun beachListed(lat: Double, lon: Double): DrawnBeach? = BEACHES.find { b -> b.listed.any { it.kmTo(lat, lon) <= SAME_KM } }
 
   /**
+   * The beaches beside a drawn one, for a place that is at one of them (`beside` of the site's `scene/beaches.ts`): on the [same] sand,
+   * which its drawing shows too, or on an [other] shore, which it does not though it is near.
+   */
+  private class Beside(val same: List<Where> = emptyList(), val other: List<Where> = emptyList())
+
+  private val BESIDE =
+    mapOf(
+      // La Gravière: one beach along the ocean, with the sea on the same side.
+      "hossegor" to Beside(same = listOf(Where(43.671, -1.440), Where(43.672, -1.441))),
+      // Miramar, by its bathing site and its beach; the Port-Vieux.
+      "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568))),
+      // The Bastille.
+      "stguirec" to Beside(other = listOf(Where(48.832, -3.490))),
+    )
+
+  /** How far from its bathing sites a place of « J'y vais ou pas ? » is still on the sand of a drawn beach, and at a beach beside it (km). */
+  private const val SEEN_KM = 0.6
+  private const val BESIDE_KM = 0.3
+
+  /** The beach the block of « J'y vais ou pas ? » draws at a place: nearer than [beachAt], and none of another shore. As on the site (`beachSeenAt`). */
+  fun beachSeen(lat: Double, lon: Double): DrawnBeach? =
+    BEACHES.flatMap { b ->
+        val beside = BESIDE[b.file] ?: Beside()
+        b.sites.map { Triple(b, it.kmTo(lat, lon), SEEN_KM) } + beside.same.map { Triple(b, it.kmTo(lat, lon), BESIDE_KM) } + beside.other.map { Triple(null, it.kmTo(lat, lon), BESIDE_KM) }
+      }
+      .filter { (_, km, within) -> km <= within }
+      .minByOrNull { (_, km) -> km }
+      ?.first
+
+  /** That of a beach followed from afar: of the app's list, that very beach or one of the same sand; else as at a place ([beachSeen]). */
+  fun beachOf(followed: FollowedBeach): DrawnBeach? {
+    val (lat, lon) = followed.at.lat to followed.at.lon
+    if (followed.beachId == null) return beachSeen(lat, lon)
+    return beachListed(lat, lon) ?: BEACHES.find { b -> BESIDE[b.file]?.same.orEmpty().any { it.kmTo(lat, lon) <= SAME_KM } }
+  }
+
+  /**
    * Whether the beach drawn where a place stands has the waves of the open sea: by its own line in the [list] of the app, else as the
    * beach nearest to the place. The town of Hossegor is nearer to the beaches of its lake than to the ocean it is drawn on.
    */
@@ -415,6 +455,30 @@ internal object DrawnScenes {
     val mm = max(0.5, p.rainSoon?.radarMmH ?: 0.0)
     val snows = SceneWeather.snows(hour?.weatherCode)
     return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
+  }
+
+  /** The least of a rain an answer tells of and that its hour does not have (mm in the hour). */
+  private const val FALLING_MM = 0.5
+
+  /** The clouds of a sky nothing is known of, and the least of those beside a warning no fine sky goes with. */
+  private const val COVERED = 0.95
+
+  /**
+   * The weather that shows an answer of « J'y vais ou pas ? »: that of its [hour], which never says the contrary of the words beside it;
+   * a covered sky where nothing is known, never a fine one, and at least beside a warning of storms, of rain, of flood, of snow or of
+   * violent wind, or where one is in force at that hour ([dark]). As on the site (`weatherShown`).
+   */
+  fun weatherShown(answer: GoAnswer, hour: HourWeather?, dark: Boolean = false): SceneWeather {
+    val sky = forecastOf(hour)
+    val why = (answer as? GoAnswer.No)?.why
+    return when {
+      answer is GoAnswer.Yes -> sky.copy(rain = 0.0, snow = 0.0)
+      answer is GoAnswer.Wait || why == GoAnswer.Why.Rain || why == GoAnswer.Why.Storm ->
+        (if (sky.rain > 0 || sky.snow > 0) sky else sky.falling(max(FALLING_MM, hour?.rainMm ?: 0.0), snows = false)).let { if (why == GoAnswer.Why.Storm) it.copy(storm = true) else it }
+      answer is GoAnswer.Unknown || !sky.known -> SceneWeather.UNKNOWN.copy(cloud = COVERED)
+      dark || (answer is GoAnswer.Warned && GoOrNot.isDark(answer.warning)) -> sky.copy(cloud = max(sky.cloud, COVERED))
+      else -> sky
+    }
   }
 
   private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode

@@ -2565,15 +2565,22 @@ function getBathingSites(): Promise<Cached<SeaPlace[]>> {
 
 /**
  * Every beach and bathing site of France, those of the open sea apart (`shoresFromApi`): asked of the API once
- * whatever the number of visitors (the sites in several pages).
+ * whatever the number of visitors (the sites in several pages). Which of them are on a lake or a river, the catalogue of the map says;
+ * without it the list is served all the same, and read again a minute later.
  */
 export function getSeaShores(): Promise<Cached<SeaShores>> {
 	return cache.get(
 		'sea-shores',
-		TTL_S.seaPlaces * 1000,
+		(shores) => (shores.inland === undefined ? 60_000 : TTL_S.seaPlaces * 1000),
 		async () => {
-			const [tides, sites] = await Promise.all([getJson('/v1/beaches/tides', 30_000), getBathingSites()]);
-			const shores = shoresFromApi(tides, sites.value);
+			const [tides, sites, map] = await Promise.all([
+				getJson('/v1/beaches/tides', 30_000),
+				getBathingSites(),
+				readBeachesMap().catch(() => null)
+			]);
+			const { status, beaches = [] } = map?.value ?? {};
+			const inland = beaches.filter((b) => b.water === 'inland').map((b) => b.id);
+			const shores = shoresFromApi(tides, sites.value, status === 'ok' ? new Set(inland) : undefined);
 			if (!shores) throw new ApiError('Vigie API gave no list of the beaches', null);
 			return shores;
 		},

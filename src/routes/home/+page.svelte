@@ -32,8 +32,10 @@
 		stripStart,
 		withCurrent
 	} from '#lib/dayPage.js';
-	import { beachSeenAt } from '#lib/goScene.js';
-	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer } from '#lib/goOrNot.js';
+	import { BeachSight } from '#lib/beachSight.svelte.js';
+	import { FollowedBeach } from '#lib/followedBeach.svelte.js';
+	import { darkAt, hourShown, weatherShown } from '#lib/goScene.js';
+	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, roughOffsetS, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -272,7 +274,7 @@
 			.join(', ');
 	};
 
-	// --- "shall I go or not?": the beach when the place is at one, and the first route saved in the account
+	// --- "shall I go or not?": the beach when the place is at one, else the nearest one followed, and the first route saved in the account
 	const trip = new RouteFamily();
 	$effect(() => {
 		// Asked for an account only: a visitor without one has no route to read.
@@ -285,20 +287,59 @@
 				})
 		);
 	});
-	const beach = $derived(
-		w && s.atBeach
-			? beachAnswer(
-					w,
-					s.official,
-					s.here.map((h) => h.warning),
-					!s.ownRead,
-					now,
-					s.readAt === null || now - s.readAt > BEACH_MAX_AGE_S
-				)
-			: null
+	const away = new FollowedBeach(() => ({
+		place,
+		kept: at.keeps,
+		lang,
+		now,
+		served: data.served,
+		uncovered: data.uncovered
+	}));
+	/** What the block answers for: the place itself when it is at a beach, else the followed beach. */
+	const go = $derived.by(() => {
+		if (place && s.atBeach) return w && { s, at: place, name: title, hash };
+		if (!away.at || away.naming) return null;
+		const { lat, lon, radiusKm: km = RADIUS_KM } = away.at;
+		return {
+			s: away.state,
+			at: { lat, lon },
+			name: away.name ?? f.where({ lat, lon }),
+			hash: placeHash(away.at, km)
+		};
+	});
+	/** The hours of its beach: those of a followed one are never those of the place on show, its weather unread or not. */
+	const goOffsetS = $derived(
+		go?.s.w?.utcOffsetS ?? (go?.s === away.state ? roughOffsetS(go.at.lon) : offsetS)
 	);
-	/** The large landscape of the beach, for the few drawn ones. */
-	const drawnBeach = $derived(place && beach ? beachSeenAt(place) : null);
+	const goWarnings = $derived(go ? go.s.here.map((h) => h.warning) : []);
+	/** The answer of a followed beach is told once its weather and its warnings have answered, well or not; without the borders, which say
+	 *  whose warnings are its own, nothing more is waited for. */
+	const beach = $derived.by(() => {
+		if (!go) return null;
+		const { s } = go;
+		const asked = s.official === 'loading' && !(s.bordersFailed && !s.loading.length);
+		if (s === away.state && (!s.weatherSettled || asked)) return null;
+		return beachAnswer(
+			{ hourly: [], storms: null, rain: null, ...s.w, utcOffsetS: goOffsetS },
+			s.official,
+			goWarnings,
+			!s.ownRead,
+			now,
+			s.readAt === null || now - s.readAt > BEACH_MAX_AGE_S
+		);
+	});
+	const goHref = $derived(go && beach ? dayHref(go.hash, dateAt(beach.dayStart, goOffsetS)) : '');
+	/** What is drawn of the beach, and the hour of the drawing: that of the answer. */
+	const sight = new BeachSight(() =>
+		go ? { ...go.at, name: go.s === away.state ? away.siteName : shownName } : null
+	);
+	const beachAsk = $derived.by(() => {
+		if (!go || !beach) return null;
+		const hours = go.s.w ? withCurrent(servedHours(go.s.w), go.s.w, now) : new Map();
+		const t = hourShown(beach, hours, now, go.s.w?.storms?.peakToUtc);
+		const weather = weatherShown(beach, hours.get(t) ?? null, darkAt(goWarnings, t));
+		return { t: t + 1800, offsetS: goOffsetS, weather };
+	});
 	let sceneOpen = $state(false);
 	$effect(() => {
 		// Another place: its landscape waits for a touch.
@@ -420,27 +461,30 @@
 				{#if figures.length}<p class="muted">{figures.join(' · ')}</p>{/if}
 			</div>
 
-			{#if beach || tripShown}
+			{#if go || tripShown}
 				<section class="gos" aria-label={tr('go.title')} data-testid="start-go">
-					{#if beach}<GoOrNot
+					{#if go}<GoOrNot
 							{lang}
 							activity="beach"
-							name={title}
-							answer={beach.answer}
-							tomorrow={beach.tomorrow}
-							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
-							hour={(t) => f.hour(t, offsetS)}
-							onopen={drawnBeach ? () => (sceneOpen = true) : undefined}
+							name={go.name}
+							answer={beach?.answer ?? null}
+							tomorrow={beach?.tomorrow}
+							href={goHref || dayHref(go.hash, null)}
+							hour={(t) => f.hour(t, goOffsetS)}
+							scene={sight.scene}
+							ask={beachAsk}
+							onopen={beach && go.s.w && sight.drawn ? () => (sceneOpen = true) : undefined}
 						/>{/if}
-					{#if beach && w && drawnBeach && sceneOpen}<GoScene
+					{#if go?.s.w && beach && sight.drawn && sceneOpen}<GoScene
 							{lang}
-							beach={drawnBeach}
-							name={title}
+							beach={sight.drawn}
+							name={go.name}
 							said={beach}
-							{w}
+							w={go.s.w}
+							warnings={goWarnings}
 							{now}
 							{f}
-							href={dayHref(hash, dateAt(beach.dayStart, offsetS))}
+							href={goHref}
 							onclose={() => (sceneOpen = false)}
 						/>{/if}
 					{#if tripShown}<GoOrNot

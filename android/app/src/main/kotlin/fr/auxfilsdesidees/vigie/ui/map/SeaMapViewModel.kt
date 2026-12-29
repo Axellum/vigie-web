@@ -246,6 +246,8 @@ class SeaMapViewModel(
         }
       }
     if (sheet is Sheet.Point) pickHintDone()
+    // The sheet of a beach says what its pill means: a map left open reads its pills again with it.
+    if (sheet is Sheet.Spot) load()
   }
 
   /** Opens the weather of the currently held point (the user chose Open in the long-press sheet): the sheet rises over it. */
