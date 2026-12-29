@@ -329,8 +329,17 @@ object NearbyBoard {
   fun calmBeach(beaches: List<NearBeach>, lat: Double, lon: Double): NearBeach? =
     beaches.filter { it.sea }.minByOrNull { Geo.km(lat, lon, it.lat, it.lon) }?.takeIf { !it.tellsSea }
 
-  /** Why « Autour » has no sea, and that a beach of the list has its own when one does. */
-  fun calmNote(beaches: List<NearBeach>): String {
+  /**
+   * Why « Autour » has no sea, and that a beach of the list has its own when one does. [drawn]: the beach of the open sea the page
+   * draws all the same, its waves with it; the two beaches are then named, so that no word denies the drawing (nor the list, whose
+   * distances are those of the rounded point asked of the API: the beach judged the nearest may not be its first).
+   */
+  fun calmNote(beaches: List<NearBeach>, nearest: NearBeach? = null, drawn: NearBeach? = null): String {
+    if (nearest != null && drawn != null)
+      return Lang.pick(
+        "Le dessin montre la mer ouverte, à ${Words.km(drawn.distanceKm)} (${drawn.name}). Vigie ne donne pas de vagues pour la plage d’à côté (${nearest.name})${NBSP}: elle est abritée, ou son exposition n’est pas connue.",
+        "The drawing shows the open sea, ${Words.km(drawn.distanceKm)} away (${drawn.name}). Vigie gives no waves for the beach close by (${nearest.name}): it is sheltered, or its exposure is not known.",
+      )
     val why =
       Lang.pick(
         "Pas de vagues ici${NBSP}: la plage la plus proche est abritée, ou Vigie ne sait pas si elle donne sur la mer ouverte.",
@@ -485,6 +494,18 @@ object NearbyBoard {
    * out; the tide, computed ahead, stays.
    */
   fun beachNow(p: PointNow, readUtc: Long, now: Long): PointNow = if (now - readUtc < BEACH_FRESH_S) p else p.copy(marine = null, uvIndex = null)
+
+  /** What the page of a beach shows of its weather, its words as its drawing; [seaLeftOut]: it had a sea, too old to be told. */
+  data class BeachShown(val point: PointNow, val seaLeftOut: Boolean)
+
+  /**
+   * The weather a page shows of the beach read ([p]): where that beach is [drawn], its sea is left out once old ([beachNow]), so that no
+   * word tells waves its drawing no longer has; the other pages show it as it was read, with when.
+   */
+  fun beachShown(p: PointNow, drawn: Boolean, now: Long): BeachShown {
+    val shown = if (drawn) beachNow(p, p.serverUtc, now) else p
+    return BeachShown(shown, seaLeftOut = p.marine != null && shown.marine == null)
+  }
 
   /** « lu à 14 h 02 », beside the title while something read is shown; empty otherwise. */
   fun beachPartNote(p: PointNow, tide: BeachTide?): String =

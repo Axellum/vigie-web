@@ -1,0 +1,5 @@
+- Android app, Pistes tab, every ski area: the sentence under the hours and the mountain in section say the same thing.
+  - Rain or drizzle that freezes under 1 °C was called snow and drawn as flakes, which hid its ice: it is now rain, under its own name (« Pluie verglaçante au pied »), even where less than 0.1 mm falls.
+  - « Neige en haut, pluie au pied » is said whenever the section shows it: it was left out with the top a little above 0 °C. Rain up high over snow at the foot, which an inversion gives, is said too.
+  - In the hour under way, the rain radar says whether something falls, before the amounts of the forecast: rain that did not come is no longer said, and rain that came unforeseen is.
+  - An amount the forecast does not give is no longer taken for a dry hour.

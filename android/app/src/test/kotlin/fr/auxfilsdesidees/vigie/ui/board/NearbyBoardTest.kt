@@ -288,6 +288,11 @@ class NearbyBoardTest {
     val note = NearbyBoard.calmNote(all)
     assertTrue(note, note.startsWith("Pas de vagues ici") && note.endsWith("« mer ouverte » donnent les leurs."))
     assertFalse("de la liste" in NearbyBoard.calmNote(listOf(lake, pond)))
+    // The page draws the ocean all the same: both beaches are named.
+    val drawn = NearbyBoard.calmNote(all, lake, ocean)
+    assertFalse(drawn, "Pas de vagues ici" in drawn)
+    assertTrue(drawn, drawn.startsWith("Le dessin montre la mer ouverte, à 0,3${nb}km (Plage Centrale). Vigie ne donne pas de vagues pour la plage d’à côté (Plage Blanche)"))
+    assertEquals(note, NearbyBoard.calmNote(all, lake, null))
     assertEquals(listOf("lac ou rivière", "mer ouverte", "mer"), all.map { NearbyBoard.waterKind(it.sea, it.openSea == true) })
 
     val p = point(12.0, 3600, marine = Marine(1.82, 300.0, 12.0, 1.6, 300.0, 12.0, 0.5, 180.0, 13.0, "Copernicus"), uv = 1.0)
@@ -334,6 +339,20 @@ class NearbyBoardTest {
     assertTrue(NearbyBoard.beachPartNote(p, tide).startsWith("lu à "))
     assertEquals("", NearbyBoard.beachPartNote(old, tide))
     assertEquals("a lake has its UV alone", "", NearbyBoard.beachPartNote(p.copy(uvIndex = null), null))
+  }
+
+  @Test
+  fun `the page of a beach drawn leaves out a sea of three hours ago, the others show it as read`() {
+    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
+    val p = point(29.0, -4 * 3600, marine = sea, uv = 7.2)
+    val later = p.serverUtc + 3 * 3600
+    val old = NearbyBoard.beachShown(p, drawn = true, later)
+    assertNull(old.point.marine)
+    assertTrue(old.seaLeftOut)
+    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = true, p.serverUtc + 600))
+    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = false, later))
+    // A beach read without a sea has none to leave out.
+    assertFalse(NearbyBoard.beachShown(p.copy(marine = null), drawn = true, later).seaLeftOut)
   }
 
   @Test

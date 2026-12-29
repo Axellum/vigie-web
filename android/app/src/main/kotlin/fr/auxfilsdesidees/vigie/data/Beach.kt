@@ -297,6 +297,12 @@ object BeachParser {
       null
     }
 
+  /** The hours of a spot as `/v1/surf/spots/{spot}` answers them, with the credit of their forecast. */
+  fun spotHours(text: String): Catalogue<SeaHour> {
+    val root = Json.parseToJsonElement(text) as JsonObject
+    return Catalogue(root.getValue("hours").arr().mapNotNull { it.objOrNull() }.mapNotNull(::hourOf), root["attribution"].str())
+  }
+
   private fun beachOf(root: JsonObject): Beach {
     val s = root["spot"].obj()
     val forecast = root["forecast"].objOrNull()

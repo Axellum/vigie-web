@@ -20,13 +20,14 @@ enum class MoonPhase {
 
 /**
  * The Moon and the Sun as the tides feel them: [elongation], the Moon's lead over the Sun along the ecliptic (degrees from 0 to
- * 360: 0 new moon, 90 first quarter, 180 full, 270 last), and [moonKm], from the centre of the Earth to that of the Moon.
+ * 360: 0 new moon, 90 first quarter, 180 full, 270 last), [moonKm], from the centre of the Earth to that of the Moon, and
+ * [moonLatitude], how far the Moon stands from the ecliptic (degrees, north of it when positive: 5 at most).
  *
  * The main terms of Jean Meeus's « Astronomical Algorithms » (chapters 25 and 47), worked out on the phone so that the map asks
  * nobody: within a few minutes of the published times of the phases and about 20 km of the published distances (`MoonSunTest`),
  * plenty for a drawing. Not an ephemeris. A port of the site's `src/lib/moonSun.ts`.
  */
-data class MoonSun(val elongation: Double, val moonKm: Double) {
+data class MoonSun(val elongation: Double, val moonKm: Double, val moonLatitude: Double) {
   companion object {
     /** The mean distance of the Moon, km. */
     const val MOON_MEAN_KM = 384_400.0
@@ -73,8 +74,24 @@ data class MoonSun(val elongation: Double, val moonKm: Double) {
         intArrayOf(2, 0, -3, 0, 3665, 14403),
       )
 
+    /** The same multiples, then the sine terms of its latitude (1e-6 degree). */
+    private val LATITUDE =
+      arrayOf(
+        intArrayOf(0, 0, 0, 1, 5128122),
+        intArrayOf(0, 0, 1, 1, 280602),
+        intArrayOf(0, 0, 1, -1, 277693),
+        intArrayOf(2, 0, 0, -1, 173237),
+        intArrayOf(2, 0, -1, 1, 55413),
+        intArrayOf(2, 0, -1, -1, 46271),
+        intArrayOf(2, 0, 0, 1, 32573),
+        intArrayOf(0, 0, 2, 1, 17198),
+      )
+
     /** At an instant ([t], UTC epoch seconds). */
-    fun at(t: Long): MoonSun {
+    fun at(t: Long): MoonSun = at(t.toDouble())
+
+    /** The same at a fraction of a second. */
+    fun at(t: Double): MoonSun {
       // Julian centuries since 2000, in the uniform time of the ephemerides (69 s ahead of UTC in the 2020s).
       val c = ((t + 69) / 86_400.0 + 2_440_587.5 - 2_451_545) / 36_525
       val lead = 297.8501921 + 445267.1114034 * c
@@ -88,6 +105,8 @@ data class MoonSun(val elongation: Double, val moonKm: Double) {
         lon += term[4] * sin(x)
         km += term[5] * cos(x)
       }
+      var latitude = 0.0
+      for (term in LATITUDE) latitude += term[4] * sin((term[0] * lead + term[1] * sunAnomaly + term[2] * moonAnomaly + term[3] * nodeDistance) * RAD)
       val moon = 218.3164477 + 481267.88123421 * c + lon / 1e6
       val sun =
         280.46646 +
@@ -95,7 +114,7 @@ data class MoonSun(val elongation: Double, val moonKm: Double) {
           1.914602 * sin(sunAnomaly * RAD) +
           0.019993 * sin(2 * sunAnomaly * RAD) +
           0.000289 * sin(3 * sunAnomaly * RAD)
-      return MoonSun(turn(moon - sun), 385_000.56 + km / 1000)
+      return MoonSun(turn(moon - sun), 385_000.56 + km / 1000, latitude / 1e6)
     }
 
     /** The name of a phase: the four main ones for about a day around their instant. */

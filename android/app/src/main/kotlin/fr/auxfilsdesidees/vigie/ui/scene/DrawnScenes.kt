@@ -1,0 +1,484 @@
+package fr.auxfilsdesidees.vigie.ui.scene
+
+import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachSpot
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.NearBeach
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SeaHour
+import fr.auxfilsdesidees.vigie.data.SnowDepth
+import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
+import fr.auxfilsdesidees.vigie.ui.board.MountainSection
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.SeaScene
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** A place the app draws: its file in `assets/scene/`, and what is seen there. */
+internal sealed class DrawnPlace(val file: String, private val fr: String, private val en: String) {
+  /** « La chaîne des Aravis », « The Aravis range ». */
+  val subject: String
+    get() = Lang.pick(fr, en)
+
+  /** The scene of the place, from its file once unzipped. */
+  abstract fun stage(file: ByteArray): Stage
+}
+
+/**
+ * A mountain, drawn as the village of a ski area sees it; [areas]: the ids of those whose page shows it. [runs]: its ski runs are on it.
+ * [depths]: Vigie has the depth of the snow of its massif.
+ */
+internal class DrawnMountain(
+  file: String,
+  fr: String,
+  en: String,
+  val areas: List<String>,
+  val village: VillageStyle,
+  private val seed: Int,
+  val runs: Boolean = false,
+  val depths: Boolean = true,
+) : DrawnPlace(file, fr, en) {
+  override fun stage(file: ByteArray) = MountainStage(readMountain(file), village, seed)
+}
+
+/** Where something stands, to a hundred metres. */
+internal class Where(val lat: Double, val lon: Double) {
+  fun kmTo(lat: Double, lon: Double): Double = Geo.km(this.lat, this.lon, lat, lon)
+}
+
+/**
+ * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site.
+ * [listed]: the beach the app lists there, whose page shows it too; null, the list has none of that name. [openSea]: that list had it
+ * on the open sea when it was drawn.
+ */
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: Where?, val openSea: Boolean) : DrawnPlace(file, fr, en) {
+  val style: BeachStyle = BEACH_STYLES.getValue(file)
+
+  override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
+}
+
+/**
+ * What is known, hour by hour, of the waves of a beach drawn: its nearest surf spot has a forecast, read or not yet; or no spot is
+ * near enough, or the beach is sheltered, and there is none.
+ */
+internal sealed interface SpotWaves {
+  data object None : SpotWaves
+
+  data object Reading : SpotWaves
+
+  data object Unread : SpotWaves
+
+  /** [oldSince]: when they were read, for a copy that could not be read again. */
+  data class Known(val hours: List<SeaHour>, val attribution: String? = null, val oldSince: Long? = null) : SpotWaves
+}
+
+/**
+ * The waves drawn at an hour: their height, their period; [readUtc], when they were read, when they are those of another hour;
+ * [oldSince], when their forecast was, for an old copy of it.
+ */
+internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val readUtc: Long? = null, val oldSince: Long? = null)
+
+/**
+ * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
+ * `SceneBoard`). The mountains and the beaches the site makes up for the other places are not here: those keep the scenes they had.
+ * Pure.
+ */
+internal object DrawnScenes {
+  val MOUNTAINS =
+    listOf(
+      DrawnMountain(
+        file = "chamonix",
+        fr = "Le mont Blanc",
+        en = "Mont Blanc",
+        areas = listOf("ski-brevent-flegere-chamonix-b29b", "ski-aiguille-du-midi-chamonix-5b6c"),
+        seed = 855,
+        village =
+          VillageStyle(
+            church = 0.27,
+            tower = Steeple.LANTERN,
+            count = 22,
+            altitudeM = 1035,
+            firs = listOf(0.13 to 62.0, 0.05 to 118.0, 0.095 to 90.0, 0.012 to 150.0, 0.19 to 40.0),
+            seed = 57,
+          ),
+      ),
+      DrawnMountain(
+        file = "la-grave",
+        fr = "La Meije",
+        en = "La Meije",
+        areas = listOf("ski-la-grave-bc6c"),
+        seed = 738,
+        village = VillageStyle(church = 0.25, tower = Steeple.ROMANESQUE, stone = true, count = 17, altitudeM = 1480, hillock = true, fence = true, seed = 50),
+      ),
+      DrawnMountain(
+        file = "la-clusaz",
+        fr = "La chaîne des Aravis",
+        en = "The Aravis range",
+        areas = listOf("ski-la-clusaz-74f9"),
+        seed = 863,
+        runs = true,
+        village =
+          VillageStyle(
+            church = 0.7,
+            tower = Steeple.ONION,
+            count = 20,
+            altitudeM = 1040,
+            firs = listOf(0.02 to 84.0, 0.06 to 104.0, 0.1 to 70.0, 0.135 to 88.0, 0.175 to 48.0, 0.24 to 30.0),
+            seed = 57,
+          ),
+      ),
+      DrawnMountain(
+        file = "gavarnie",
+        fr = "Le cirque de Gavarnie",
+        en = "The cirque of Gavarnie",
+        areas = listOf("ski-gavarnie-gedre-ec30"),
+        seed = 845,
+        village =
+          VillageStyle(church = 0.72, tower = Steeple.POINTED, stone = true, count = 14, altitudeM = 1365, firs = listOf(0.035 to 96.0, 0.085 to 58.0, 0.16 to 34.0), seed = 57),
+      ),
+      DrawnMountain(
+        file = "gresse-en-vercors",
+        fr = "Le mont Aiguille",
+        en = "Mont Aiguille",
+        areas = listOf("ski-gresse-en-vercors-c3db"),
+        seed = 649,
+        village = VillageStyle(church = 0.68, tower = Steeple.POINTED, stone = true, count = 13, altitudeM = 1205, firs = listOf(0.2 to 26.0), tree = 0.085, seed = 43),
+      ),
+      DrawnMountain(
+        file = "mont-dore",
+        fr = "Le puy de Sancy",
+        en = "Puy de Sancy",
+        areas = listOf("ski-le-grand-sancy-6945"),
+        seed = 872,
+        // Météo-France models the snow of the Alps, the Pyrenees and Corsica only.
+        depths = false,
+        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, stone = true, count = 20, altitudeM = 1050, fence = true, seed = 57),
+      ),
+    )
+
+  val BEACHES =
+    listOf(
+      DrawnBeach("hossegor", "La plage d’Hossegor", "The beach of Hossegor", listOf(Where(43.664, -1.442)), listed = Where(43.662, -1.444), openSea = true),
+      DrawnBeach("biarritz", "La Grande Plage de Biarritz", "The Grande Plage of Biarritz", listOf(Where(43.488, -1.558), Where(43.485, -1.562)), listed = Where(43.485, -1.559), openSea = true),
+      DrawnBeach("pilat", "La dune du Pilat", "The Dune of Pilat", listOf(Where(44.600, -1.211)), listed = Where(44.600, -1.211), openSea = false),
+      DrawnBeach("etretat", "Les falaises d’Étretat", "The cliffs of Étretat", listOf(Where(49.708, 0.201)), listed = null, openSea = true),
+      DrawnBeach("stguirec", "L’anse de Saint-Guirec", "The cove of Saint-Guirec", listOf(Where(48.833, -3.487)), listed = Where(48.833, -3.486), openSea = false),
+      DrawnBeach(
+        "sables",
+        "La Grande Plage des Sables-d’Olonne",
+        "The Grande Plage of Les Sables-d’Olonne",
+        listOf(Where(46.494, -1.783), Where(46.494, -1.789)),
+        listed = Where(46.493, -1.784),
+        openSea = true,
+      ),
+      DrawnBeach("envau", "La calanque d’En-Vau", "The Calanque d’En-Vau", listOf(Where(43.202, 5.499)), listed = Where(43.202, 5.498), openSea = false),
+      DrawnBeach("palombaggia", "La plage de Palombaggia", "Palombaggia beach", listOf(Where(41.558, 9.326)), listed = Where(41.558, 9.325), openSea = true),
+    )
+
+  /** The drawing of a ski area, if it has one. */
+  fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { areaId in it.areas }
+
+  /** How far from the sand a place may stand and still call that beach its own (km): the length of a small seaside town. */
+  private const val HERE_KM = 1.0
+
+  /** The beach drawn where a place stands: by its position, whatever its name is. */
+  fun beachAt(lat: Double, lon: Double): DrawnBeach? =
+    BEACHES.map { b -> b to b.sites.minOf { it.kmTo(lat, lon) } }.filter { it.second <= HERE_KM }.minByOrNull { it.second }?.first
+
+  /** The beach drawn where a surf spot stands. */
+  fun beachOf(spot: BeachSpot): DrawnBeach? = spot.lat?.let { lat -> spot.lon?.let { beachAt(lat, it) } }
+
+  /** How far from its position to the hundred metres a beach of the app's list may be and still be that one (km): the next is 200 m away. */
+  private const val SAME_KM = 0.1
+
+  /** The drawing of a beach of the app's list, on its own page: that very beach, not the one beside it. */
+  fun beachListed(lat: Double, lon: Double): DrawnBeach? = BEACHES.find { b -> b.listed != null && b.listed.kmTo(lat, lon) <= SAME_KM }
+
+  /**
+   * Whether the beach drawn where a place stands has the waves of the open sea: by its own line in the [list] of the app, else as the
+   * beach nearest to the place. The town of Hossegor is nearer to the beaches of its lake than to the ocean it is drawn on.
+   */
+  fun onOpenSea(beach: DrawnBeach, list: List<NearBeach>, nearestIsCalm: Boolean): Boolean = listed(beach, list)?.tellsSea ?: !nearestIsCalm
+
+  /** The line of a beach drawn in the [list] of the app. */
+  fun listed(beach: DrawnBeach, list: List<NearBeach>): NearBeach? = list.firstOrNull { beachListed(it.lat, it.lon) === beach }
+
+  /**
+   * Whether the sheet of a beach on the map draws its waves: where its pill has a tide ([hasTide]), which the API gives on the open sea
+   * only. While no tide could be read ([tidesRead] false), as the list had that beach.
+   */
+  fun tellsSea(beach: DrawnBeach, hasTide: Boolean, tidesRead: Boolean): Boolean = hasTide || (!tidesRead && beach.openSea)
+
+  // -------------------------------------------------------------------------------------------------------- what is asked
+
+  /** The instant drawn for the hour of [ts]: the hour under way as it is now, to ten minutes; another one at its middle. */
+  fun instant(ts: Long, now: Long): Long {
+    val hour = MountainSection.hourFrom(ts)
+    return if (hour == MountainSection.hourFrom(now)) now - Math.floorMod(now, 600L) else hour + 1800
+  }
+
+  /** How old a read may be for its `current` to be the weather of now (s), as on the site. */
+  private const val CURRENT_S = 3600L
+
+  /**
+   * The hour of [ts] as the forecast has it, the hour under way with the temperature, the wind and the sky of `current`, so that
+   * « maintenant » is one figure everywhere; null when it is not forecast.
+   */
+  private fun hourOf(p: PointNow, ts: Long, now: Long): HourWeather? {
+    val start = MountainSection.hourFrom(ts)
+    val hour = p.hours.firstOrNull { it.timeUtc == start } ?: return null
+    if (start != MountainSection.hourFrom(now) || abs(now - p.serverUtc) >= CURRENT_S) return hour
+    return hour.copy(tempC = p.tempC ?: hour.tempC, windKmh = p.windKmh ?: hour.windKmh, weatherCode = p.weatherCode ?: hour.weatherCode)
+  }
+
+  /** The weather of an hour, before what the radar sees. */
+  private fun forecastOf(hour: HourWeather?): SceneWeather = SceneWeather.of(hour?.weatherCode, hour?.rainMm, hour?.windKmh)
+
+  /** Whether something falls now by the radar, in an hour ([hour], that of [ts]) where the forecast has nothing. */
+  private fun fallsUnsaid(p: PointNow, hour: HourWeather?, ts: Long, now: Long): Boolean =
+    hour != null &&
+      MountainSection.hourFrom(ts) == MountainSection.hourFrom(now) &&
+      p.rainSoon?.measuredNow(now) == true &&
+      forecastOf(hour).let { it.rain == 0.0 && it.snow == 0.0 }
+
+  /** The weather drawn at the hour of [ts]: that of the forecast, or what the radar sees falling now where the forecast has nothing. */
+  fun weatherAt(p: PointNow, ts: Long, now: Long): SceneWeather {
+    val hour = hourOf(p, ts, now)
+    val weather = forecastOf(hour)
+    if (!fallsUnsaid(p, hour, ts, now)) return weather
+    val mm = max(0.5, p.rainSoon?.radarMmH ?: 0.0)
+    val snows = SceneWeather.snows(hour?.weatherCode)
+    return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
+  }
+
+  private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode
+
+  /**
+   * The weather drawn on a mountain at the hour [h] of its section: the sky of the end read ([p]), the foot, where its village is
+   * ([atFoot]), or the top until the foot is read; what the page says falls at that foot ([MountainSection.falling]), in place of what
+   * the code of the hour says of it: a code of drizzle at 0 °C is snow for both; and the snow of the summits alone ([snowAbove]). Where
+   * what falls at the foot is not known, that code stays the only word of it. On a village not read yet nothing falls: what is known is
+   * what falls up there. The radar has its say of the hour under way in the section already ([MountainSection.hours]).
+   */
+  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, now: Long): SceneWeather {
+    if (h == null) return SceneWeather.UNKNOWN
+    val sky = SceneWeather.of(codeOn(h, atFoot), null, hourOf(p, h.ts, now)?.windKmh)
+    val (_, foot, _, footKnown) = MountainSection.falling(h)
+    if (atFoot && !footKnown) return sky
+    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = snowAbove(h, atFoot, footM, topM))
+  }
+
+  /**
+   * The snow that falls on the summits at the hour and not in the village ([MountainSection.falling]): it rains there, or nothing
+   * falls, or it is not read yet; down to where the section says it turns ([MountainSection.turnsAtM]). Null where the same falls on
+   * both, where the top has rain or nothing, and where what falls at the foot read is not known: the drawing then has the weather of
+   * the village alone, all over.
+   */
+  fun snowAbove(h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?): SnowAbove? {
+    if (h == null || footM == null || topM == null) return null
+    val (top, foot, _, footKnown) = MountainSection.falling(h)
+    return if (top?.snow == true && foot?.snow != true && (footKnown || !atFoot)) SceneWeather.above(top.mm, MountainSection.turnsAtM(h, footM, topM)) else null
+  }
+
+  /**
+   * That weather in words: those of the code, unless they say of what falls another thing than the page; and what falls on the
+   * heights where the village has not the same: their snow, their rain over a dry village, which is not drawn, or their rain that
+   * freezes. Until the foot is read, they are those of the top, and say so.
+   */
+  fun mountainWords(h: MountainSection.Hour?, atFoot: Boolean): String {
+    val said = wordsThere(h, atFoot)
+    val here = said ?: Lang.pick("Ciel non connu", "Sky not known")
+    if (h == null) return here
+    if (!atFoot) return if (said == null) here else Lang.pick("$here en haut", "$here up high")
+    val (top, foot, _, footKnown) = MountainSection.falling(h)
+    val told =
+      when {
+        !footKnown || top == null -> false
+        top.snow -> foot?.snow != true
+        top.freezing != null -> foot?.freezing == null
+        else -> foot == null
+      }
+    if (!told) return here
+    if (top!!.snow && foot != null && foot.freezing == null && !SceneWeather.storms(h.footCode)) return Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base")
+    val up = MountainSection.word(top).replaceFirstChar { it.lowercaseChar() }
+    return Lang.pick("$here, $up en haut", "$here, $up up high")
+  }
+
+  /** The words of the end read; null, its sky is not known. */
+  private fun wordsThere(h: MountainSection.Hour?, atFoot: Boolean): String? {
+    val code = codeOn(h, atFoot)
+    val said = Words.weather(code)
+    val ends = h?.let(MountainSection::falling) ?: return said
+    val fallen = if (atFoot) ends.foot else ends.top
+    return when {
+      !(if (atFoot) ends.footKnown else ends.topKnown) -> said
+      SceneWeather.storms(code) -> said
+      fallen == null -> if (SceneWeather.falls(code)) Words.weather(OVERCAST) else said
+      SceneWeather.falls(code) && SceneWeather.snows(code) == fallen.snow -> said
+      fallen.snow -> Lang.pick("Neige", "Snow")
+      else -> Lang.pick("Pluie", "Rain")
+    }
+  }
+
+  private const val OVERCAST = 3
+
+  /**
+   * Down to which altitude the snow of an area is read once more for its drawing: that of its village, where it is under the foot of
+   * the area ([footM]) and there is snow at that foot. Null: what was read of the [snow] says enough, or the area is not drawn.
+   */
+  fun askedBelow(areaId: String, footM: Int?, snow: SnowDepth?): Int? {
+    val villageM = mountainOf(areaId)?.village?.altitudeM ?: return null
+    val lowest = snow?.levels?.minByOrNull { it.elevationM } ?: return null
+    return villageM.takeIf { footM != null && it < footM && lowest.depthCm > 0 }
+  }
+
+  /**
+   * The altitude the snow of an area starts from, by the model's [levels][SnowDepth.levels] of its massif: the lowest one with some, in
+   * the [snow] of the area or in that [below] its foot ([askedBelow]); null, none is drawn.
+   */
+  fun snowFromM(snow: SnowDepth?, below: SnowDepth? = null): Double? =
+    (snow?.levels.orEmpty() + below?.levels.orEmpty()).filter { it.depthCm > 0 }.minOfOrNull { it.elevationM }?.toDouble()
+
+  /**
+   * How far a surf spot may be for its waves to be those of a beach (km), as on the site: on the same open coast, the model, whose
+   * cells are 8 km wide, says the same of both.
+   */
+  private const val WAVES_KM = 8.0
+
+  /** The surf spot whose waves are those of [beach]: the nearest one, when it is near enough. */
+  fun spotOfWaves(spots: List<CatalogueSpot>, beach: DrawnBeach): CatalogueSpot? =
+    spots.map { it to beach.sites.first().kmTo(it.lat, it.lon) }.minByOrNull { it.second }?.takeIf { it.second <= WAVES_KM }?.first
+
+  /**
+   * The waves drawn at the hour of [ts], so that the sea is never calm under words that say it rough: for the hour under way, those
+   * read now, which the page says already; else those of the forecast of [spot]; else those read now, kept for want of a forecast and
+   * said so. A sea read longer ago than the app shows elsewhere ([NearbyBoard.BEACH_FRESH_S]) is no longer that of now. Null: none
+   * known, the sea is drawn calm.
+   */
+  fun wavesAt(p: PointNow, ts: Long, now: Long, spot: SpotWaves): WavesDrawn? {
+    val start = MountainSection.hourFrom(ts)
+    val read = p.marine?.takeIf { now - p.serverUtc < NearbyBoard.BEACH_FRESH_S }?.let { m -> m.waveM?.let { WavesDrawn(it, m.wavePeriodS) } }
+    if (read != null && start == MountainSection.hourFrom(now)) return read
+    val known = spot as? SpotWaves.Known
+    val forecast = known?.hours?.firstOrNull { it.timeUtc == start }
+    return forecast?.waveM?.let { WavesDrawn(it, forecast.wavePeriodS, oldSince = known.oldSince) } ?: read?.copy(readUtc = p.serverUtc)
+  }
+
+  /** When a forecast was read ([readUtc]), if it is to be said: its last read [failed] and it is old, the rule of the Mer tab; else null. */
+  fun oldSince(readUtc: Long, failed: Boolean, now: Long): Long? = readUtc.takeIf { failed && now - it >= Words.OLD_READ_S }
+
+  /** What the drawing of a surf spot is asked at an hour of its page: the sky and the sea its words say, those read now for now. */
+  fun spotAsk(b: Beach, at: Long, now: Long, offsetS: Int): SceneAsk {
+    val air = SeaScene.airAt(b, at)
+    val sea = SeaScene.seaAt(b, at)
+    val code = (if (at == now) b.weather?.weatherCode else null) ?: air?.weatherCode
+    return SceneAsk(instant(at, now), offsetS, SceneWeather.of(code, air?.precipMm, sea?.windKmh ?: air?.windKmh), waveM = sea?.waveM, periodS = sea?.wavePeriodS)
+  }
+
+  /** Said under a sea drawn calm for want of its waves. */
+  private fun calm(why: String) = Lang.pick("mer : $why, dessinée calme", "sea: $why, drawn calm")
+
+  /** What the drawing of a surf spot says that its page does not: that no wave of the hour is known. */
+  fun spotLine(ask: SceneAsk): String? = if (ask.waveM != null) null else calm(whyNone(SpotWaves.None)).replaceFirstChar { it.uppercaseChar() }
+
+  // -------------------------------------------------------------------------------------------------------------- the words
+
+  /** What a screen reader says of the drawing, [hour] the words of its hour. */
+  fun aria(place: DrawnPlace, hour: String): String = Lang.pick("${place.subject}, dessin. $hour", "${place.subject}, a drawing. $hour")
+
+  /**
+   * The snow on the ground as the drawing has it: from which altitude, none, or not known, and then none is drawn. [below]: that under
+   * the foot of the area; [deeper]: it was to be read ([askedBelow]). [dated]: the day of the model when it is not today's
+   * ([MountainSection.groundDate]).
+   */
+  fun snowLine(place: DrawnMountain, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
+    if (!place.depths && snow == null)
+      return Lang.pick("Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.", "Vigie has no snow depth for this massif: the drawing shows none.")
+    if (snow == null || snow.levels.isEmpty())
+      return Lang.pick("L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.", "The altitude of the snow is not known today: the drawing shows none.")
+    val from = snowFromM(snow, below)?.toInt()
+    val said =
+      if (from == null) Lang.pick("Pas de neige au sol", "No snow on the ground")
+      else
+        NearbyBoard.metres(from).let {
+          if (deeper && below == null) Lang.pick("Neige dès $it ; plus bas, pas de donnée", "Snow from $it up; no data below")
+          else Lang.pick("Neige à partir de $it", "Snow from $it up")
+        }
+    return listOfNotNull(said, dated).joinToString(" · ")
+  }
+
+  /** The sky drawn at the hour of [ts], in words: that of its icon, what the radar sees falling now, or that it is not known. */
+  fun skyWords(p: PointNow, ts: Long, now: Long): String {
+    val hour = hourOf(p, ts, now)
+    return when {
+      !fallsUnsaid(p, hour, ts, now) -> Words.weather(hour?.weatherCode) ?: Lang.pick("Ciel non connu", "Sky not known")
+      SceneWeather.snows(hour?.weatherCode) -> Lang.pick("Il neige", "Snowing now")
+      else -> Lang.pick("Il pleut", "Raining now")
+    }
+  }
+
+  /** Why the waves of an hour are not those of a forecast. */
+  private fun whyNone(spot: SpotWaves): String =
+    when (spot) {
+      SpotWaves.Reading -> Lang.pick("prévision en lecture", "forecast being read")
+      SpotWaves.Unread -> Lang.pick("prévision non lue", "forecast not read")
+      else -> Lang.pick("pas de prévision", "no forecast")
+    }
+
+  /**
+   * What a beach drawn shows at the hour of [ts]: its sky, its temperature, its wind and its waves, when these were read if they are
+   * those of now kept for another hour or of an old forecast, or why the sea is calm.
+   */
+  fun beachLine(p: PointNow, ts: Long, now: Long, spot: SpotWaves): String {
+    val hour = hourOf(p, ts, now)
+    val sea =
+      wavesAt(p, ts, now, spot)?.let { (heightM, periodS, readUtc, oldSince) ->
+        val height = Units.sea(heightM)
+        val every = periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
+        val at = readUtc?.let { HomeBoard.hm(it, p.utcOffsetS) }
+        val old = oldSince?.let { Lang.pick(" (prévision ", " (forecast ") + Words.readTime(it, now, p.utcOffsetS) + ")" }.orEmpty()
+        if (at == null) Lang.pick("vagues ", "waves ") + height + every + old else Lang.pick("vagues lues à $at : $height, ", "waves read at $at: $height, ") + whyNone(spot)
+      } ?: calm(whyNone(spot))
+    return listOfNotNull(skyWords(p, ts, now), hour?.tempC?.let(Words::degrees), hour?.windKmh?.let { Lang.pick("vent ", "wind ") + Words.kmh(it) }, sea)
+      .joinToString(" · ")
+  }
+
+  /** Whose the relief is. */
+  fun reliefCredit(place: DrawnPlace): String =
+    when (place) {
+      is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
+      is DrawnBeach -> Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
+    }
+
+  /** Whose the ski runs are, said where they are drawn: they go with the snow. */
+  fun runsCredit(): String = Lang.pick("© contributeurs OpenStreetMap", "© OpenStreetMap contributors")
+
+  const val RUNS_URL = "https://www.openstreetmap.org/copyright"
+
+  // --------------------------------------------------------------------------------------------------------------- the size
+
+  /** The shape of the drawing, its width over its height: the site's on a phone. */
+  const val ASPECT = 8f / 5
+
+  /** How wide a page of [w] dp draws a place, in dp: on a tablet laid flat the drawing and the hours under it stay on the screen. */
+  fun width(w: Float): Float = min(w, 760f)
+
+  /** The widest picture worked out, in pixels: past it a wider one shows no more of a relief known to a tenth of a degree. */
+  private const val MAX_WIDTH = 1100f
+
+  /** Pixels in a dp, at most: a screen of 3 gains nothing in a drawing this soft, and pays for it. */
+  private const val MAX_RATIO = 2f
+
+  /** The pixels of the layers of a drawing [w] dp wide ([width]), on a screen of [density] pixels in a dp: its width, its height. */
+  fun pixels(w: Float, density: Float): Pair<Int, Int> {
+    val ratio = minOf(MAX_WIDTH / max(1f, w), density, MAX_RATIO)
+    return max(1, Math.round(w * ratio)) to max(1, Math.round(w / ASPECT * ratio))
+  }
+}

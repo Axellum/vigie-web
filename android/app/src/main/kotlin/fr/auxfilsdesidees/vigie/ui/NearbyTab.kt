@@ -15,8 +15,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
+import fr.auxfilsdesidees.vigie.data.BeachParser
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.Catalogue
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
@@ -24,6 +26,7 @@ import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceParser
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -35,6 +38,9 @@ import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChip
 import fr.auxfilsdesidees.vigie.ui.board.NearbyChips
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /*
  * The fourth tab when it is not « Mer » (NearbyBoard.fourth): « Plages » by the sea, « Pistes » near a ski area. Its reads go
@@ -98,12 +104,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           LaunchedEffect(ask.first, again) { nearby.ask(ask, age(15 * MIN), VigieParser::point) }
           val calm = NearbyBoard.calmBeach(items, place.lat, place.lon)
           val around = point(ask.first)?.let { NearbyBoard.withSea(it, calm == null) }
-          val note = around?.let { NearbyBoard.readNote(place.nearName, it.serverUtc, it.utcOffsetS, calm == null) } ?: ""
           AroundBoardView(
-            readNote = note,
+            nearName = place.nearName,
             around = around,
             aroundStatus = status(ask.first),
-            calmNote = if (calm != null) NearbyBoard.calmNote(items) else null,
+            calm = calm,
             beaches = items,
             lat = place.lat,
             lon = place.lon,
@@ -113,6 +118,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, ::age, again, now) } ?: SpotWaves.None,
           )
         } else {
           val b = opened
@@ -138,6 +144,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
+            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, ::age, again, now) } ?: SpotWaves.None,
           )
         }
       }
@@ -148,6 +155,38 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
       NearbyBoard.Fourth.Sea -> Unit
     }
   }
+}
+
+/**
+ * The waves of a beach drawn, hour by hour: those of its nearest surf spot, as on the site. Nothing of them is read but for the
+ * drawing: the list of the spots once a day, then the hours of that one as often as the Mer tab reads its own. A copy that could not
+ * be read again says its age, by the rule of that tab ([DrawnScenes.oldSince]).
+ */
+@Composable
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean, now: Long): SpotWaves {
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val spotsAsk = NearbyReader.spots(nearby.baseUrl)
+  LaunchedEffect(spotsAsk.first) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
+  val spots = reads[spotsAsk.first]
+  val spot = spots.of<List<CatalogueSpot>>()?.let { DrawnScenes.spotOfWaves(it, beach) }
+  val ask = spot?.let { NearbyReader.spotHours(nearby.baseUrl, it.id) }
+  LaunchedEffect(ask?.first, again) { ask?.let { nearby.ask(it, age(10 * MIN), BeachParser::spotHours) } }
+  val read = if (ask == null) spots else reads[ask.first]
+  return when {
+    read.waiting -> SpotWaves.Reading
+    ask != null -> read.of<Catalogue<SeaHour>>()?.let { SpotWaves.Known(it.items, it.attribution, oldSince = DrawnScenes.oldSince(read?.readUtc ?: 0, read?.failed == true, now)) } ?: SpotWaves.Unread
+    read.of<List<CatalogueSpot>>() == null -> SpotWaves.Unread
+    else -> SpotWaves.None
+  }
+}
+
+/**
+ * What to ask for the snow between the village of an area drawn and its foot, once the [snow] of the area is read; null, nothing: the
+ * area is not drawn, or what was read says enough.
+ */
+internal fun snowBelowAsk(base: String, area: SkiArea, snow: SnowDepth?): Pair<String, String>? {
+  val villageM = DrawnScenes.askedBelow(area.id, area.footM, snow) ?: return null
+  return area.topM?.let { PlaceAsks.snow(base, area, villageM, it) }
 }
 
 /** « Pistes »: the chips of the areas (the kept ones, else the nearest, and the next one), « + n autour » for the list, then the area. */
@@ -212,6 +251,9 @@ private fun SkiPage(
             nearby.ask(avAsk, age(30 * MIN), NearbyParser::bulletin)
             snowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) }
           }
+          val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
+          val belowAsk = snowBelowAsk(base, a, snow)
+          LaunchedEffect(belowAsk?.first, again) { belowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) } }
           SkiBoardView(
             area = a,
             kept = a.id in kept,
@@ -223,9 +265,11 @@ private fun SkiPage(
             onBulletin = { url -> openHttpsUri(uri, url) },
             now = now,
             snowAlert = link?.let { snowButton(it, a) },
-            snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
+            snow = snow,
+            snowBelow = belowAsk?.let { reads[it.first].of<SnowDepth>() },
             topFailed = reads[topAsk.first]?.failed == true,
             footFailed = footAsk?.let { reads[it.first]?.failed } == true,
+            snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting,
           )
         }
 }
