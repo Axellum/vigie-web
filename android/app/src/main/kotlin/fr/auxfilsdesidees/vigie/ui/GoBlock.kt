@@ -98,12 +98,12 @@ internal object GoBlock {
   private const val CLOCK_STEP_S = 60L
 
   /** The time at the server, from the phone's [wallNowUtc]: a phone that is not on time does not make a copy younger. */
-  fun nowUtc(snap: Snapshot, wallNowUtc: Long): Long = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+  fun nowUtc(snap: Snapshot, wallNowUtc: Long): Long = Vigil.nowUtc(snap, wallNowUtc)
 
   /**
    * The answer of the beach [place] is at among [beaches]; null when it is at none, and while [snap] is still that of another point:
    * « Ici » that moved a few kilometres keeps its page until the new one is read, and the answer of a point is not told under the name
-   * of the next. [failed]: the last read of the place brought nothing.
+   * of the next. [failed]: the last read of the place did not bring its warnings.
    * The warnings count as read only where the head of the page would say that there is none: all of them read, placed and recent.
    * The forecast counts from the hour the server gave it, on a copy kept on the phone too.
    */
@@ -117,7 +117,7 @@ internal object GoBlock {
     val p = snap.point
     val now = nowUtc(snap, wallNowUtc)
     val report = Vigil.report(snap.vigilances, now, Vigil.isStale(snap, now, failed))
-    val putBack = snap.fetchedAtUtc != null && snap.fetchedAtUtc - wallNowUtc > CLOCK_STEP_S
+    val putBack = maxOf(snap.fetchedAtUtc ?: 0L, snap.vigilances?.fetchedAtUtc ?: 0L) - wallNowUtc > CLOCK_STEP_S
     val old = putBack || snap.point.serverUtc <= 0 || now - snap.point.serverUtc > GoOrNot.BEACH_MAX_AGE_S
     val warnings = report.view.live.map(::GoWarning)
     val b = GoOrNot.beach(snap.point, warnings, Vigil.rest(report) == Vigil.Status.None, now, old)

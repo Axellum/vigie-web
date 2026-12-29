@@ -19,6 +19,7 @@ import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.data.WaterLevels
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.Vigil
 import fr.auxfilsdesidees.vigie.ui.Words
 import java.util.TimeZone
 import kotlin.math.abs
@@ -373,9 +374,6 @@ internal object PlaceBoard {
   /** A station named as Hub'Eau names it, without the bridge in brackets nor the part after a dash: the river and the town. */
   fun riverName(s: String?): String = (s ?: "").replace(Regex("""\s*\[[^\]]*\]"""), "").replace(Regex("""\s+-\s+.*$"""), "").trim()
 
-  private val LEVEL_RANK = mapOf("yellow" to 1, "orange" to 2, "red" to 3)
-  private val LEVEL_WORD = mapOf("yellow" to "jaune", "orange" to "orange", "red" to "rouge")
-  private val LEVEL_WORD_EN = mapOf("yellow" to "yellow", "orange" to "orange", "red" to "red")
   private val SEASON_WORDS =
     mapOf(
       "very_low" to "Très basse pour la saison",
@@ -434,9 +432,11 @@ internal object PlaceBoard {
           )
       }
       if (vigilances != null && riversKnown(vigilances)) {
-        val top = vigilances.items.filter { it.source == "vigicrues" && LEVEL_RANK[it.level] != null }.maxByOrNull { LEVEL_RANK[it.level]!! }
+        val top = vigilances.items.filter { it.source == "vigicrues" && Vigil.rank(it.level) > 0 }.maxByOrNull { Vigil.rank(it.level) }
+        val level = top?.let { Words.warningLevel(it.level) }
         notes +=
-          if (top != null) Lang.pick("Vigicrues${NBSP}: vigilance ${LEVEL_WORD[top.level]}", "Vigicrues: ${LEVEL_WORD_EN[top.level]} warning")
+          if (top != null && (vigilances.kept || top.keptUtc != null)) Lang.pick("Vigicrues${NBSP}: dernière vigilance connue $level", "Vigicrues: last known warning $level")
+          else if (top != null) Lang.pick("Vigicrues${NBSP}: vigilance $level", "Vigicrues: $level warning")
           else Lang.pick("Vigicrues${NBSP}: pas de vigilance", "Vigicrues: no warning")
       }
       st.observedUtc?.takeIf { now - it > 3 * 3600 }?.let { notes += Lang.pick("relevé à ${NearbyBoard.hm(it, offsetS)}", "read at ${NearbyBoard.hm(it, offsetS)}") }

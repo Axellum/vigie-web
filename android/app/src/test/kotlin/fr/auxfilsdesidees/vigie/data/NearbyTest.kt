@@ -201,6 +201,21 @@ class NearbyTest {
   }
 
   @Test
+  fun `the warnings of a followed beach keep those of a source that is silent`() = runTest {
+    fun answer(status: String, warnings: String = "") =
+      """{"server_utc":1000,"countries":["FR"],"coverage":[{"source":"meteofrance","country":"FR","status":"$status"}],"vigilances":[$warnings]}"""
+    var said = answer("ok", """{"id":"w","source":"meteofrance","country":"FR","level":"ORANGE","phenomenon":"coastal","ends_utc":5000}""")
+    val reader = NearbyReader("https://api", Memory(), PointGate(), clock = { 1_000_000L }, fetch = { said })
+    val (name, url) = NearbyReader.followedWarnings("https://api", Place("Hossegor", 43.66, -1.44))
+    suspend fun levels() = VigieParser.vigilances(reader.read(name, url).text).items.map { it.level to it.keptUtc }
+    assertEquals(listOf<Pair<String?, Long?>>("ORANGE" to null), levels())
+    said = answer("unavailable")
+    repeat(2) { assertEquals(listOf<Pair<String?, Long?>>("ORANGE" to 1000L), levels()) }
+    said = answer("ok")
+    assertEquals(emptyList<Pair<String?, Long?>>(), levels())
+  }
+
+  @Test
   fun `two areas opened within a minute have both their ends at once, a third waits for the gate`() = runTest {
     var now = 1_000_000L
     val waited = mutableListOf<Long>()

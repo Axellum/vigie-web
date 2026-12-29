@@ -463,7 +463,7 @@ object VigieParser {
     raw: RawRead,
     avalancheRegions: AvalancheRegions.Outlines? = null,
   ): Snapshot {
-    val parsedPoint = point(raw.point)
+    val parsedPoint = point(requireNotNull(raw.point) { "no weather read" })
     val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, VigieRepository.RAIN_GRID_DEG)
     val point =
       if (avalancheRegions != null && AvalancheRegions.inBoxes(nodeLat, nodeLon)) {
@@ -486,7 +486,11 @@ object VigieParser {
     val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
     val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }
-    val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }
+    val vigilances =
+      raw.vigilances
+        ?.let { orNull { vigilances(it) } }
+        ?.copy(fetchedAtUtc = raw.vigilancesFetchedAtUtc)
+        ?.let { if (raw.vigilancesKept) it.lastKnown() else it }
     return Snapshot(
       place = place,
       point = point,
@@ -524,10 +528,7 @@ object VigieParser {
    */
   fun vigilances(text: String): Vigilances {
     val root = Json.parseToJsonElement(text).obj()
-    val sources =
-      root["coverage"].arr().mapNotNull { it.objOrNull() }.map {
-        WarningsRead.Source(it["source"].str(), it["source_id"].str(), it["country"].str(), it["status"].str(), it["fetched_age_s"].long())
-      }
+    val sources = warningSources(root)
     val items =
       root["vigilances"].arr().mapNotNull { it.objOrNull() }.map { v ->
         val texts = v["texts"].arr().mapNotNull { it.objOrNull() }
@@ -564,6 +565,7 @@ object VigieParser {
           web = chosen?.get("web").str() ?: link,
           attribution = v["attribution"].str(),
           english = english?.takeIf { it !== chosen }?.let(::words),
+          keptUtc = v[KeptWarnings.KEPT_UTC].long(),
         )
       }
     // The country the place is in comes first; one across a border within 2 km after it, as on the site it says nothing here.
@@ -582,6 +584,12 @@ object VigieParser {
           .sumOf { (it["warnings_not_matchable"].long() ?: 0L).coerceAtLeast(0L).toInt() },
     )
   }
+
+  /** What an answer of `/v1/vigilances` ([root]) says of each of its sources. */
+  internal fun warningSources(root: JsonObject): List<WarningsRead.Source> =
+    root["coverage"].arr().mapNotNull { it.objOrNull() }.map {
+      WarningsRead.Source(it["source"].str(), it["source_id"].str(), it["country"].str(), it["status"].str(), it["fetched_age_s"].long())
+    }
 
   private val DATA_FILE = Regex("""\.(geo)?json(\?|$)|\.xml(\?|$)""", RegexOption.IGNORE_CASE)
 

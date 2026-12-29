@@ -207,7 +207,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   when the screen is idle after its first frame, not when the map opens. A touch on a spot, a
   followed place or a town of the base map opens its sheet from the bottom (half the screen, or most of it pulled up):
   the beach as the Mer tab draws it, or the town's weather as the Accueil (`/v1/point`), read when it opens and again
-  after 10 minutes. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
+  after 10 minutes. The official warnings over a town or a ski area have their own read: they show when the weather
+  fails, and those of the last read stay as the last known when theirs does. A beach has « À la plage » over its weather, as the Home Assistant card and the site do (the next two
   waters of its pill, its waves, its water, its UV, the class of its bathing water; `BeachPartView`), nothing of the sea
   for a beach of a lake; a ski area has the depth of the snow at its top with the day of Météo-France's model. Its star
   follows it, in the followed places the app already has (`data/Favourites.kt`): a spot joins the nearest followed place within 60 km, else it comes with its town (the site's, as « Ici »), which becomes a
@@ -241,6 +242,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   down to the place's spots, in the app's folder that the phone's backup leaves out). It shows at once at the next
   launch while the network answers, and stays when it does not, with when it was read, in the head of every tab: « Données
   d'hier 18 h 05 · Pas de réponse du serveur… ». A failed or unreadable read never replaces it; a place no longer followed loses its copy.
+  The official warnings have a read of their own: when the weather alone fails, those just read take the place of the ones in the
+  copy and are said as of now, « none in force » too, beside a weather that keeps its age and its error; a page already open has them
+  as soon as they are read, and without any weather to show, the page of the failure says them. A place that moved (« Ici ») never gets
+  those of another point. When they alone fail, those of the copy stay as the last known, with when they were read, and an empty list
+  then reads « non lues », never « none in force ». A 200 is not a read of every source: the warnings of one that gave the API nothing
+  (`unavailable` in `coverage`) stay as the last known beside the new ones, on the map and for a followed beach too (`data/KeptWarnings.kt`).
   The screen then reads as of that time (the frise, the days, the warnings); the rain of the hour to come, past 30
   minutes, reads « non lue ».
 - The home screen widget « Vigie · mon lieu » (Glance): its place is chosen among the followed places when it is
@@ -478,6 +485,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/PlacesStore.kt` | the followed places and their spots, and every change to them (tested on the JVM) |
 | `data/Beach.kt` | a beach of the Mer tab: its four answers cut down and kept, read back, asked again (tested on the JVM) |
 | `data/OfflineCopies.kt` | the last good read of each place, kept on the phone for the launch and the offline (tested on the JVM) |
+| `data/KeptWarnings.kt` | the official warnings still known of a source that gave the API no answer, joined to the new ones (tested on the JVM) |
 | `data/Geo.kt` | distances, the nearest spots, the rounding of a position (tested on the JVM) |
 | `data/GeoGeometry.kt` | point-in-polygon and flat-plane degree distance helpers matching the site's `src/lib/avalancheRegions.ts` (tested on the JVM) |
 | `data/AvalancheRegions.kt` | resolves a kept place's avalanche massif locally via `regionAt` and `cell_regions`; triggers border reads from the `0.01°` node alone (`nodeNearBorder`, tested on the JVM) |

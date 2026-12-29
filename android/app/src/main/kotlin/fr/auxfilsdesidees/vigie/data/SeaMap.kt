@@ -544,16 +544,32 @@ class SeaMapReader(
   /** The last answers of the map kept on the phone ([MapCopies]); none in a test that does not give them. */
   private val copies: MapCopies? = null,
   private val clock: () -> Long = System::currentTimeMillis,
+  /** The last warnings read at a followed place, as its copy keeps them ([VigieRepository.knownWarnings]). */
+  private val knownWarnings: suspend (Place) -> String? = { null },
   private val fetch: suspend (String) -> String = VigieRepository::httpGet,
 ) {
+  /** The last warnings read for the sheets, by point, a few of them: the places of the map have no copy on the phone. */
+  private val lastWarnings =
+    object : LinkedHashMap<String, String>() {
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 20
+    }
+
   /** The weather of [place] for its sheet at the 0.01° grid node, after waiting for the gate. */
   suspend fun point(place: Place): PointNow {
     gate.take()
     return VigieParser.point(fetch("$baseUrl/v1/point?${Geo.nodeQuery(place.lat, place.lon)}&cell=0.01&compact=false"))
   }
 
-  /** The official warnings in force at [place] for its sheet, at the same 0.01° grid node. Without the gate: it shares `/v1/point` only. */
-  suspend fun vigilances(place: Place): Vigilances = VigieParser.vigilances(fetch(VigieRepository.vigilancesUrl(baseUrl, place)))
+  /**
+   * The official warnings in force at [place] for its sheet, at the same 0.01° grid node, with those still known of a source that gave the
+   * API nothing ([KeptWarnings]). Without the gate: it shares `/v1/point` only.
+   */
+  suspend fun vigilances(place: Place): Vigilances {
+    val key = place.pointKey
+    val answer = fetch(VigieRepository.vigilancesUrl(baseUrl, place))
+    val text = KeptWarnings.joined(answer) { listOfNotNull(lastWarnings[key], knownWarnings(place)).maxByOrNull(KeptWarnings::timeOf) }
+    return VigieParser.vigilances(text).also { lastWarnings[key] = text }
+  }
 
   /** The site's dark style, read now and kept for the next opening; an [Exception] when the answer is not a style. */
   suspend fun style(): String {

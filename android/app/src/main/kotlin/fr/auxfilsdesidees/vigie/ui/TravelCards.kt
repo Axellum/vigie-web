@@ -105,7 +105,7 @@ private fun WelcomeCard(
   }
   val p = snap.point
   val now = rememberWallNowUtc()
-  val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+  val vigilNow = Vigil.nowUtc(snap, now)
   val stale = Vigil.isStale(snap, vigilNow, hasError)
   val report = Vigil.report(snap.vigilances, vigilNow, stale)
   val reads by nearby.reads.collectAsStateWithLifecycle()
