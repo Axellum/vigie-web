@@ -120,16 +120,20 @@ internal object MountainSection {
 
   /**
    * How much falls at an end in the hour under way, [mm] being its forecast: whether something falls is the radar's to say where it was
-   * read ([RainNowcast.measuredNow]), at the foot ([p]; the top until the foot is read) for both ends, whose temperatures only tell snow
-   * from rain. Rain it sees falls even where the forecast has nothing. Where it sees none, nothing does, unless the weather code of now
-   * still has some: the API takes back the model's rain, and leaves the snow and the drizzle a radar misses.
+   * read, at the foot ([p]; the top until the foot is read) for both ends, whose temperatures only tell snow from rain. Rain it sees
+   * falls even where the forecast has nothing. Where it sees none, nothing does, unless the weather code of now still has some: the API
+   * takes back the model's rain, and leaves the snow, the drizzle and the ice a radar misses. What it saw holds as long as that code,
+   * an hour from the read, and not the 20 minutes of its image ([RainNowcast.measuredNow]): on a page that cannot be read again, the
+   * amounts of the forecast would then contradict that code again.
    */
-  private fun mmNow(mm: Double?, p: PointNow, now: Long): Double? =
-    when (p.rainSoon?.measuredNow(now)) {
+  private fun mmNow(mm: Double?, p: PointNow, now: Long): Double? {
+    val radar = p.rainSoon?.takeIf { it.wetNowSource == "radar" && abs(now - p.serverUtc) < 3600 }
+    return when (radar?.wetNow) {
       null -> mm
-      true -> if (wet(mm)) mm else max(0.5, p.rainSoon.radarMmH ?: 0.0)
+      true -> if (wet(mm)) mm else max(0.5, radar.radarMmH ?: 0.0)
       false -> if (SceneWeather.falls(p.weatherCode)) mm else 0.0
     }
+  }
 
   /**
    * The line under the section while one end is not read yet: « Lecture du pied en cours… », or « Pied non lu pour le moment »
@@ -421,7 +425,7 @@ internal object MountainSection {
   /** What falls above the line of the isotherm and under it at the hour; null on a side where nothing falls. */
   data class Falls(val above: Fall?, val under: Fall?)
 
-  /** Whether an end is wet at the hour: 0,1 mm or more there (unknown: not). */
+  /** Whether an end is wet at the hour by its amount: 0,1 mm or more there (unknown: not). */
   fun wet(mm: Double?): Boolean = mm != null && mm >= 0.1
 
   /** What falls at an end of the area in an hour: how much (mm), as snow or as rain; [freezing]: its code, for rain that freezes where it falls. */
@@ -449,8 +453,14 @@ internal object MountainSection {
     return Ends(top, foot, known(h.topMm, top), known(h.footMm, foot))
   }
 
-  private fun fallen(mm: Double?, c: Double?, code: Int?): Fallen? =
-    if (mm == null || !wet(mm)) null else snowAt(c, code)?.let { Fallen(mm, it, code.takeIf(FREEZING_CODES::contains)) }
+  /** What falls at an end, [mm] in the hour; however little of it there is, rain that freezes falls: its code is never erased. */
+  private fun fallen(mm: Double?, c: Double?, code: Int?): Fallen? {
+    val freezing = code.takeIf(FREEZING_CODES::contains)
+    return if (mm == null || !(wet(mm) || freezing != null)) null else snowAt(c, code)?.let { Fallen(mm, it, freezing) }
+  }
+
+  /** How much is drawn falling at the hour, in the section and on the ribbon: the larger amount of the two ends, 0,1 mm for less rain that freezes. */
+  fun drawnMm(h: Hour): Double? = if (wet(h.mm)) h.mm else if (falls(h) != null) 0.1 else null
 
   /**
    * What falls above the line and under it at the hour, by what falls at each end ([falling]): above it the top's (flakes, drops
@@ -678,7 +688,7 @@ internal object MountainSection {
     val bw = 3600f / span * w
     val bars =
       hours.mapIndexedNotNull { i, hr ->
-        val mm = hr.mm?.takeIf { it >= 0.1 } ?: return@mapIndexedNotNull null
+        val mm = drawnMm(hr) ?: return@mapIndexedNotNull null
         val tall = max(3f, (sqrt(min(mm, 4.0) / 4.0) * (h - 4)).toFloat())
         val ends = falling(hr)
         val snow = (ends.top ?: ends.foot)?.snow ?: (snowAt(hr.topC, hr.topCode) == true)

@@ -402,7 +402,7 @@ private class PaneGeo(val h: MountainSection.Hour, val footM: Int, val topM: Int
   val isoMark = h.iso?.let { MountainSection.isoMark(it, span) }
   val isoY = isoMark?.let { MountainSection.isoY(it, span, H) }
   val falls = MountainSection.falls(h)
-  val fallN = MountainSection.fallCount(h.mm)
+  val fallN = MountainSection.fallCount(MountainSection.drawnMm(h))
   val split = MountainSection.splitY(h, span, footM, topM, H)
   val fallBottom = min(H - 10f, y(zb - 40))
 

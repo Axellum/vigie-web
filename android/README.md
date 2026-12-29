@@ -160,8 +160,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   the sky is the forecast's; what falls on a mountain is what its page says falls at the foot (`MountainSection.falling`, read by
   the sentence, the section, the ribbon and the drawing alike), not the code of the hour, with the snow of the summits over it where it
   falls on the top alone (`DrawnScenes.snowAbove`): it stops over some height, near the 0 °C level when it cuts the slope, else half way up, and always above the village; until the foot is read nothing falls on the village, and the words are those of the top (« Neige en haut »).
-  In the hour under way the radar goes before the amounts of the forecast (`MountainSection.mmNow`): read at the foot, it says whether something falls at both ends, whose temperatures only tell snow from rain; an amount that is not given is not a dry hour.
-  Rain that freezes is rain whatever the cold, under its own name (« Pluie verglaçante »). The snow on the ground starts at the altitude of the snow model already read, and the waves are those of
+  In the hour under way the radar goes before the amounts of the forecast (`MountainSection.mmNow`): read at the foot, it says whether something falls at both ends, whose temperatures only tell snow from rain, as long as the weather code it set (an hour from the read); an amount that is not given is not a dry hour.
+  Rain that freezes is rain whatever the cold and however little of it there is, under its own name (« Pluie verglaçante »). The snow on the ground starts at the altitude of the snow model already read, and the waves are those of
   the nearest spot within 8 km, hour by hour, else those read now, kept for every hour and said to be, else a calm sea, said
   too; an old forecast says when it was read; a sheltered beach is drawn calm, and the level of the sea does not follow the tide, as on the site. Three reads the app already had are asked for the drawing, while it shows: the list of the spots (once a day),
   the hours of that spot (every ten minutes), and the snow between the village and the foot of the area where the village is the

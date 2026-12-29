@@ -311,6 +311,13 @@ class DrawnScenesTest {
     assertEquals("Pluie verglaçante en haut" to "Couvert, pluie verglaçante en haut", said(section(icy, none)))
     assertEquals("Bruine verglaçante au pied" to "Bruine verglaçante", said(section(none, Triple(56, -4.0, 0.2))))
     for (top in listOf(icy, snow, rain, none)) assertEquals(0.8 to 0.0, drawnOn(section(top, icy)).let { it.rain to it.snow })
+    // Little of it is enough, even none by the rounded amounts: its code is not erased, at the foot nor at the top.
+    for (mm in listOf(0.05, 0.0)) {
+      val trace = section(snow, Triple(66, -1.0, mm))
+      assertEquals("Neige en haut, pluie verglaçante au pied" to "Pluie verglaçante, neige en haut", said(trace))
+      assertEquals(0.3 to 0.0, drawnOn(trace).let { it.rain to it.snow })
+      assertEquals("Pluie verglaçante en haut" to "Couvert, pluie verglaçante en haut", said(section(Triple(66, -1.0, mm), none)))
+    }
     LangRes.english()
     assertEquals("Snow up high, freezing rain at the base" to "Freezing rain, snow up high", said(section(snow, icy)))
     LangRes.french()
@@ -364,9 +371,15 @@ class DrawnScenesTest {
     // The snow a radar misses stays: the API leaves its code to the model.
     val missed = first(end(73, -7.0, 0.4, 73, dry), end(71, -1.0, 0.3, 71, dry))
     assertEquals("Neige jusqu’au pied", MountainSection.phase(missed))
-    // An image too old says nothing: the forecast alone.
+    // Read again by nobody, it still holds with the weather code it set, its image being too old for the rain of now…
     val old = dry.copy(radarUtc = now - 1500)
-    assertEquals("Neige en haut, pluie au pied", MountainSection.phase(first(end(73, -7.0, 1.0, 73, old), end(63, 4.0, 1.0, 63, old))))
+    fun left(radar: RainNowcast, foot: Int, down: Double, since: Long) =
+      first(end(73, -7.0, 1.0, 73, radar).copy(serverUtc = now - since), end(foot, 4.0, down, 63, radar).copy(serverUtc = now - since))
+    assertNull(MountainSection.phase(left(old, 3, 1.0, 1440)))
+    assertEquals("Neige en haut, pluie au pied", MountainSection.phase(left(radar(1.2).copy(radarUtc = now - 1500), 63, 0.0, 1440)))
+    // … and no longer than that code, an hour: the forecast alone.
+    assertEquals("Neige en haut, pluie au pied", MountainSection.phase(left(old, 3, 1.0, 3600)))
+    assertEquals("Neige en haut", MountainSection.phase(left(radar(1.2), 63, 0.0, 3600)))
     // The hours to come are the forecast's.
     val later = MountainSection.hours(point(listOf(at(hour, 73, 1.0, -7.0), at(hour + 3600, 73, 1.0, -7.0)), code = 3, rain = dry), point(listOf(at(hour, 63, 1.0, 4.0), at(hour + 3600, 63, 1.0, 4.0)), code = 3, rain = dry), now)[1]
     assertEquals("Neige en haut, pluie au pied", MountainSection.phase(later))
