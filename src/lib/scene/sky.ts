@@ -32,6 +32,8 @@ export interface View {
 	horizon: number;
 	/** The height in the drawing of the sun or the moon, from its degrees above the horizon. */
 	up(degrees: number): number;
+	/** The height in the drawing an altitude is seen at, where snow turns to rain; a beach has none. */
+	altitude?(metres: number): number;
 }
 export interface Frame {
 	g: Ink;
@@ -213,17 +215,36 @@ export function drawFog(g: Ink, W: number, colour: string, strength: number, onl
 	g.restore();
 }
 
-/** The rain and the snow, in front of everything: three depths of them. */
+/** Half the height, in points, over which the snow of the summits turns to the rain of the village. */
+const TURN = 34;
+/** How the drops and the flakes slant. */
+const leanOf = (f: Frame) => 0.08 + f.gust * 0.55;
+
+/**
+ * The rain and the snow, in front of everything: three depths of them. Where it snows on the summits and not in the village, the
+ * same flakes and the same drops, the ones going as the others come.
+ */
 export function drawFalling(f: Frame) {
 	const { g, W, sky: C } = f,
-		{ rain, snow } = f.moment.weather,
-		lean = 0.08 + f.gust * 0.55,
+		{ rain, snow, snowAbove } = f.moment.weather,
+		lean = leanOf(f),
 		wide = W / 640;
+	const turn = snowAbove ? (f.view.altitude?.(snowAbove.fromM) ?? HEIGHT / 2) : 0;
+	/** A colour that goes from an opacity above that height to another below it, little by little. */
+	const turning = (colour: string, above: number, below: number) =>
+		fall(g, turn - TURN, turn + TURN, [
+			[0, alpha(colour, above)],
+			[1, alpha(colour, below)]
+		]);
 	if (rain > 0.02)
 		range(3).forEach((k) => {
 			const drops = clamp(rain / 8) * 170 + 40 * clamp(rain / 0.25),
 				length = [9, 15, 26][k];
-			g.strokeStyle = alpha(mix(C.horizon, '#ffffff', 0.5), [0.2, 0.3, 0.4][k]);
+			const colour = mix(C.horizon, '#ffffff', 0.5),
+				opacity = [0.2, 0.3, 0.4][k];
+			g.strokeStyle = snowAbove
+				? turning(colour, opacity * (1 - snowAbove.share), opacity)
+				: alpha(colour, opacity);
 			g.lineWidth = [0.6, 0.9, 1.4][k];
 			g.beginPath();
 			for (let i = 0; i < Math.round(drops * [1, 0.7, 0.3][k] * wide); i++) {
@@ -234,17 +255,23 @@ export function drawFalling(f: Frame) {
 			}
 			g.stroke();
 		});
-	if (snow > 0.02)
-		range(3).forEach((k) => {
-			const flakes = (60 * clamp(snow / 0.5) + Math.min(snow, 6) * 25) * [1, 0.6, 0.25][k] * wide;
-			g.fillStyle = alpha('#ffffff', [0.7, 0.85, 0.5][k]);
-			for (let i = 0; i < Math.round(flakes); i++) {
-				const u = ramp(f, [1, 1, 2][k], chance(i, 60 + k)),
-					y = u * 430 - 15,
-					x = chance(i, 70 + k) * (W + 160) - y * lean * 0.7 + 7 * Math.sin(TAU * (u * 2 + chance(i, 80)));
-				g.beginPath();
-				g.arc(x, y, [0.9, 1.7, 3.1][k], 0, TAU);
-				g.fill();
-			}
-		});
+	if (snow > 0.02) drawFlakes(f, snow, (opacity) => alpha('#ffffff', opacity));
+	if (snowAbove) drawFlakes(f, snowAbove.mm, (opacity) => turning('#ffffff', opacity * snowAbove.share, 0));
+}
+/** The flakes of a snow; `ink`: what they are filled with, from the opacity of each depth of them. */
+function drawFlakes(f: Frame, mm: number, ink: (opacity: number) => string | CanvasGradient) {
+	const { g, W } = f,
+		lean = leanOf(f);
+	range(3).forEach((k) => {
+		const flakes = (60 * clamp(mm / 0.5) + Math.min(mm, 6) * 25) * [1, 0.6, 0.25][k] * (W / 640);
+		g.fillStyle = ink([0.7, 0.85, 0.5][k]);
+		for (let i = 0; i < Math.round(flakes); i++) {
+			const u = ramp(f, [1, 1, 2][k], chance(i, 60 + k)),
+				y = u * 430 - 15,
+				x = chance(i, 70 + k) * (W + 160) - y * lean * 0.7 + 7 * Math.sin(TAU * (u * 2 + chance(i, 80)));
+			g.beginPath();
+			g.arc(x, y, [0.9, 1.7, 3.1][k], 0, TAU);
+			g.fill();
+		}
+	});
 }
