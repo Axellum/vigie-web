@@ -203,6 +203,8 @@ export interface Spot {
 	tone: string;
 	T: Tones;
 	lit: number;
+	/** The top of the land that stands at its distance, where it stands; undefined when there is none. */
+	crest?(): number | undefined;
 }
 /** A landmark drawn by hand: at a direction and a distance, or at metres east and north of the beach. */
 export interface Landmark {
@@ -228,7 +230,7 @@ export interface LandStyle {
 	/** No house is drawn close by: the landmarks have them. */
 	bareNearby?: boolean;
 	landmarks?: readonly Landmark[];
-	/** Lighthouses a landmark draws itself. */
+	/** Lighthouses not to draw: a landmark draws them itself, or stands in front of their light. */
 	ownLights?: readonly number[];
 }
 
@@ -313,11 +315,25 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 					mix(toneAt(near), colour, share * (0.25 + 0.75 * dayShare) * (1 - 0.35 * grey)),
 				tone: toneAt(near),
 				T,
-				lit
+				lit,
+				crest: () => crestAt(azimuth, own)
 			});
 			g.restore();
 		}
 	};
+
+	function crestAt(azimuth: number, metres: number) {
+		const column = Math.round((look.azimuthAt(xOf(azimuth)) - c.first) / c.step);
+		let top: number | undefined;
+		for (const [fromM, toM, outlines] of c.bands) {
+			if (metres < fromM || metres >= toM) continue;
+			for (const [first, tops] of outlines) {
+				const at = tops[column - first];
+				if (at !== undefined) top = Math.min(top ?? Infinity, yOf(at / c.unit, stretchAt(fromM)));
+			}
+		}
+		return top;
+	}
 
 	/** The ground of the foreground: the sea never shows through on the side of the land. */
 	let grounded = false;

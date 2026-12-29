@@ -5,6 +5,8 @@ import { inLang, type Lang } from '../i18n';
 export interface BeachOf {
 	/** The bathing sites whose page shows it (ids of the API's catalogue). */
 	places: readonly string[];
+	/** Drawn by hand: no relief in it, so none is credited. */
+	composed?: boolean;
 	/** Its file in `coasts/`, and its style. */
 	file: string;
 	subject: { fr: string; en: string };
@@ -52,7 +54,7 @@ export const BEACHES: readonly BeachOf[] = [
 		subject: { fr: 'La plage de Palombaggia', en: 'Palombaggia beach' }
 	},
 	{
-		places: ['bathing-le-sillon-7527', 'bathing-la-hoguette-a99e'],
+		places: ['bathing-le-sillon-7527', 'bathing-la-hoguette-a99e', 'bathing-l-eventail-6dc2'],
 		file: 'saintmalo',
 		subject: { fr: 'Les remparts de Saint-Malo', en: 'The ramparts of Saint-Malo' }
 	},
@@ -89,8 +91,9 @@ export const BEACHES: readonly BeachOf[] = [
 		subject: { fr: 'Le clocher de Collioure', en: 'The bell tower of Collioure' }
 	},
 	{
-		places: ['bathing-grande-mer-4876'],
+		places: ['bathing-grande-mer-4876', 'bathing-bestouan-58ad'],
 		file: 'cassis',
+		composed: true,
 		subject: { fr: 'Le cap Canaille, à Cassis', en: 'Cap Canaille, at Cassis' }
 	},
 	{

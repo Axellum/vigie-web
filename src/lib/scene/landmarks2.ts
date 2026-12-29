@@ -820,9 +820,10 @@ export const basqueFront: Landmark = {
 
 /** The antenna on the summit of La Rhune. */
 export const rhune: Landmark = {
-	at: { azimuth: 168.1, metres: 9595 },
-	draw(g, { x, y: Y, T }) {
-		const top = Y(760);
+	// The summit as the relief draws it.
+	at: { azimuth: 167.04, metres: 9595 },
+	draw(g, { x, y: Y, T, crest }) {
+		const top = crest?.() ?? Y(760);
 		line(g, alpha(T.near, 0.7), 1.3, [
 			[x, top + 3],
 			[x, top - 13]
