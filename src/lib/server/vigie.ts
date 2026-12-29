@@ -19,6 +19,8 @@ import {
 } from '$app/env/private';
 import { tileBox, type FireLevel } from '#lib/fires.js';
 import { hasBox } from '#lib/geo.js';
+import type { MountainEnds } from '#lib/mountainEnds.js';
+import { sceneOf } from '#lib/scene/scenes.js';
 import { geometryHolds, RAIN_GRID_DEG, snapToGrid, WEATHER_GRID_DEG, type Borders } from '#lib/near.js';
 import {
 	cellKey,
@@ -162,6 +164,7 @@ import {
 	firesFromApi,
 	forecastFromApi,
 	hazardsFromApi,
+	mountainEndsFromApi,
 	pointFromApi,
 	servedFromApi,
 	skiSummaryFromApi,
@@ -177,6 +180,7 @@ import type {
 	PointWeather,
 	Provider,
 	ServedCountry,
+	SkiAreaSummary,
 	SkiSnowSummaryData,
 	UncoveredCountry
 } from '#lib/types.js';
@@ -361,6 +365,10 @@ const gustHailCache = new TtlCache(Date.now, 15_000, 20, 'gust_hail');
 // Route weather points (+1h..+72h) and selective relief-corrected points.
 const routePointCache = new TtlCache(Date.now, 15_000, 2000, 'route_point');
 const routeElevationCache = new TtlCache(Date.now, 15_000, 1000, 'route_elevation');
+// The top and the foot of the areas whose mountain is drawn: seven of them (`src/lib/scene/scenes.ts`). A failure is kept as long as
+// an answer, so that the number of requests has the same bound whatever the API answers.
+const MOUNTAIN_ENDS_TTL_S = 18 * 60;
+const mountainEndsCache = new TtlCache(Date.now, MOUNTAIN_ENDS_TTL_S * 1000, 16, 'mountain_ends');
 // Pilot downhill ski piste catalogues (static files bundled in the API; capped to 32 entries).
 const skiPistesCache = new TtlCache(Date.now, 15_000, 32, 'ski_pistes');
 const imageTtl = (seconds: number) => (image: Uint8Array | null) =>
@@ -1467,6 +1475,31 @@ const unavailableSkiSummary = (): SkiSnowSummaryData => ({
 	attribution: null,
 	note: null
 });
+
+/**
+ * The weather at the top and at the foot of a ski area whose mountain is drawn, in one request to `/v1/points`, as the Android app
+ * asks it; null for the other areas, and for one without altitudes. It is of no visitor's share: one request in flight for an area,
+ * its answer or its failure kept 18 minutes for every visitor, so 24 requests an hour at most for the seven areas together. Asked by
+ * the browser once the page is there, and not by the page: a robot walking the areas costs nothing.
+ */
+export function getMountainEnds(
+	area: Pick<SkiAreaSummary, 'id' | 'lat' | 'lon' | 'footM' | 'topM'>
+): Promise<Cached<MountainEnds>> | null {
+	const { footM, topM } = area;
+	if (!sceneOf(area.id) || footM === null || topM === null || topM <= footM) return null;
+	const at = `${area.lat.toFixed(4)},${area.lon.toFixed(4)}`;
+	return mountainEndsCache.get(
+		area.id,
+		MOUNTAIN_ENDS_TTL_S * 1000,
+		async () => {
+			const body = await getJson(`/v1/points?at=${at},${topM}&at=${at},${footM}&hours=72&days=1`, 30_000);
+			const ends = mountainEndsFromApi(body, { footM, topM });
+			if (!ends) throw new ApiError('Vigie API gave no weather at the top and the foot of the area', null);
+			return ends;
+		},
+		PAGE
+	);
+}
 
 /**
  * Precomputed snow model summary for all ski areas (`/v1/ski/snow-summary`), cached 15 minutes.

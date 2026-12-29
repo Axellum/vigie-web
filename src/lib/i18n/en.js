@@ -658,6 +658,8 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'sources.mountains': 'Drawings of the mountains',
 	'sources.mountainsText':
 		'On the page of a few ski areas, the relief, the forest, the sun and the moon are where they really stand; the village is made up. The pale traces in the snow are ski runs, as a wink: nothing says that they are open. Relief, forest and waterfall: IGN (RGE ALTI, CoSIA and BD TOPO, Licence Ouverte 2.0), read in December 2026. Runs: © OpenStreetMap contributors (ODbL), December 2026. The other French areas have a made-up mountain, chosen from their altitudes; the page calls it an illustration. Its relief comes from no map, and the snow starts at the same height on it, between foot and top, as in the area.',
+	'sources.mountainsFall':
+		'When it snows at the top and not at the base, the flakes of the drawing stop near the 0 °C level of the forecast, or half way up when it does not lie between the two: the real snow line is often a little lower.',
 	'sources.beaches': 'Drawings of the beaches',
 	'sources.beachesText':
 		'On the page of a few beaches, the shore, the cliffs, the islands, the lighthouses, the sun and the moon are in their real direction. The heights are exaggerated so that they show, the far ones most. The known landmarks (a needle of rock, a pier, a palace) are drawn by hand, a little larger or aside where they must; the sand, the walkers, the tents and the sails are made up. The sea is always drawn high: the tide cannot be read there. The waves follow the height and the pace of the model of Météo-France, offshore, and are not to scale; where they are not known, the sea is calm. Relief, ground and lighthouses: IGN (RGE ALTI, LiDAR HD, CoSIA, BD TOPO and BD ORTHO, Licence Ouverte 2.0), read in December 2026. Far relief: SRTM (NASA and NGA). The other beaches have a made-up drawing, which the page calls an illustration: it is chosen from their latitude, their name and the town beside them, and says nothing of their sand or of their rocks.',
@@ -752,6 +754,9 @@ export default /** @satisfies {Record<Key, string>} */ ({
 	'mountain.scene.snowUnknown': 'The altitude of the snow is not known today: the drawing shows none.',
 	'scene.noWeather': 'Weather unavailable: the sky of the drawing says nothing of the weather.',
 	'scene.noSky': 'Sky not known',
+	'mountain.scene.snowUpRainBase': 'Snow up high, rain at the base',
+	'mountain.scene.snowUp': '{sky}, snow up high',
+	'mountain.scene.rainUp': '{sky}, rain up high',
 	'mountain.scene.valley': 'valley',
 	'mountain.scene.at': 'at {alt}',
 	'mountain.scene.by': 'Relief: IGN',

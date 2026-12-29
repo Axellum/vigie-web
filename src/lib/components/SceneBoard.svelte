@@ -22,11 +22,13 @@
 	import type { placeFormat } from '#lib/placeFormat.js';
 	import { WET } from '#lib/rainAhead.js';
 	import { canShow } from '#lib/scene/canShow.js';
-	import { weatherOf } from '#lib/scene/light.js';
+	import { weatherOf, withFall } from '#lib/scene/light.js';
 	import type { HourAsk, Told } from '#lib/scene/player.js';
 	import type { PointWeather } from '#lib/types.js';
 	import { atNight, measuredNow, snowAt, wmoKind, type BoardPalette } from '#lib/widget/board.js';
 	import { iconSvg } from '#lib/widget/boardArt.js';
+
+	type Fall = Parameters<typeof withFall>[1] & { code: number | null; said: (sky: string) => string };
 
 	let {
 		lang,
@@ -34,6 +36,7 @@
 		subject,
 		play,
 		askOf,
+		fallOf,
 		more,
 		w,
 		waiting,
@@ -59,6 +62,11 @@
 		) => Promise<{ show(ask: A): void; close(): void }>;
 		/** What the scene is asked for an hour; `hour`: the start of that hour (epoch seconds). */
 		askOf: (at: HourAsk, hour: number) => A;
+		/**
+		 * What is known to fall in an hour at the place itself, and higher up: it goes before what its code says. `code`: that of its
+		 * words and of its icon; `said`: its words, from those of that code.
+		 */
+		fallOf?: (hour: number, code: number | null) => Fall | null;
 		/** What the scene adds to the words of an hour: its waves. */
 		more?: (hour: number) => string | null;
 		w: (PointWeather & { stale?: boolean }) | null;
@@ -98,19 +106,24 @@
 
 	const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 	const shortDay = (d: string) => (d === today ? inLang(lang, { fr: 'Auj.', en: 'Today' }) : f.day(d));
+	/** What is known to fall in each hour, and the hours with the code it gives them. */
+	const falls = $derived(hours.map((h, i) => (h && fallOf?.(start + i * 3600, h.code)) || null));
+	const told = $derived(hours.map((h, i) => h && { ...h, code: falls[i] ? falls[i].code : h.code }));
 	/**
 	 * What the radar sees falling now, where the forecast of the hour under way has nothing: it goes before it, in the drawing and in
 	 * its words. Without any hour the page says that this sky says nothing: it holds to it.
 	 */
 	const falling = $derived.by(() => {
-		if (!drawn || !underWay || !w || measuredNow(w.rain, now) !== true) return null;
+		if (falls[cursor]?.foot || !drawn || !underWay || !w || measuredNow(w.rain, now) !== true) return null;
 		const { rain, snow } = weatherOf(hour);
 		return rain || snow ? null : snowAt(w, now) ? 'snow' : 'rain';
 	});
 	const skyOf = (i: number) => {
 		if (i === cursor && falling) return tr(falling === 'snow' ? 'towns.snowNow' : 'towns.rainNow');
-		const h = hours[i];
-		return h ? (hourSky(lang, h) ?? tr('scene.noSky')) : tr('day.noHour');
+		const h = told[i];
+		if (!h) return tr('day.noHour');
+		const sky = hourSky(lang, h) ?? tr('scene.noSky');
+		return falls[i]?.said(sky) ?? sky;
 	};
 	const wordsOf = (i: number) => {
 		const h = hours[i],
@@ -133,6 +146,7 @@
 	const ask = $derived.by(() => {
 		if (waiting || !now) return null;
 		const t = underWay || !w ? Math.floor(now / 600) * 600 : start + cursor * 3600 + 1800;
+		const fall = falls[cursor];
 		let weather = weatherOf(hour);
 		if (falling)
 			weather = {
@@ -141,6 +155,7 @@
 				cloud: 0.95,
 				[falling]: Math.max(0.5, w?.rain?.radarMmH ?? 0)
 			};
+		else if (fall) weather = withFall(weather, fall);
 		return askOf({ t, offsetS, weather }, start + cursor * 3600);
 	});
 
@@ -208,12 +223,9 @@
 			<div class="hour" data-testid="scene-hour">
 				{#if drawn}
 					{@const [when, ...rest] = wordsOf(cursor)}
+					{@const code = falling ? (falling === 'snow' ? 73 : 63) : told[cursor]?.code}
 					<span class="icon" aria-hidden="true"
-						>{@html iconSvg(
-							P,
-							atNight(wmoKind(falling ? (falling === 'snow' ? 73 : 63) : hour?.code), hour?.isDay ?? true),
-							40
-						)}</span
+						>{@html iconSvg(P, atNight(wmoKind(code), hour?.isDay ?? true), 40)}</span
 					>
 					<p>
 						<b>{when}</b>
@@ -226,7 +238,7 @@
 			</div>
 			<div class="strip">
 				{#if drawn}<HourStrip
-						{hours}
+						hours={told}
 						{start}
 						{offsetS}
 						{f}

@@ -2,9 +2,10 @@
 	// The mountain of a ski area, drawn as its village sees it at the hour chosen: the real relief, the snow down to the altitude
 	// the model gives, the sky of the forecast. What the drawing cannot know is said in words beside it: an unknown snow is not
 	// drawn. An area nobody drew has a made-up mountain, called an illustration.
-	import type { ComponentProps } from 'svelte';
+	import { onMount, type ComponentProps } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { translator } from '#lib/i18n.js';
+	import { mountainFall, type MountainEnds } from '#lib/mountainEnds.js';
 	import { snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
 	import type { MountainAsk } from '#lib/scene/mountainStage.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
@@ -29,6 +30,23 @@
 		'lang' | 'w' | 'waiting' | 'now' | 'f' | 'P' | 'where'
 	> = $props();
 	const tr = $derived(translator(board.lang));
+
+	/**
+	 * The weather at the top and at the foot of the area, read once the page is there, for a real mountain alone. Until it comes, and
+	 * if it does not, the drawing and its words are those of the one altitude the page reads.
+	 */
+	let ends = $state.raw<MountainEnds | null>(null);
+	onMount(() => {
+		if ('kind' in scene) return;
+		const controller = new AbortController();
+		fetch(`/data/mountain-ends.json?area=${encodeURIComponent(area.id)}`, { signal: controller.signal })
+			.then(async (r) => {
+				const read = r.ok ? ((await r.json()) as MountainEnds & { stale: boolean }) : null;
+				if (read && !read.stale) ends = read;
+			})
+			.catch(() => {});
+		return () => controller.abort();
+	});
 
 	const metres = (v: number) => board.f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area, below));
@@ -58,6 +76,7 @@
 	subject={'kind' in scene ? tr('mountain.scene.any') : subjectOf(board.lang, scene)}
 	play={async (canvas, still, on) =>
 		(await import('#lib/scene/mountainStage.js')).playMountain(canvas, scene, still, on)}
+	fallOf={(hour, code) => mountainFall(board.lang, ends, hour, code)}
 	askOf={(at): MountainAsk => ({ ...at, snowFromM: drawnFromM })}
 	line={snowLine}
 >
