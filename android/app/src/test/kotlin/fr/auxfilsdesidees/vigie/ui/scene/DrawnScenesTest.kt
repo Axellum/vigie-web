@@ -1,9 +1,12 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachSpot
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.Marine
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RainNowcast
 import fr.auxfilsdesidees.vigie.data.SeaHour
@@ -65,6 +68,67 @@ class DrawnScenesTest {
     assertEquals("etretat", DrawnScenes.beachAt(49.707, 0.203)?.file)
     assertNull(DrawnScenes.beachAt(49.691, 0.187))
     assertNull(DrawnScenes.beachAt(49.739, 0.315))
+    // Both ends of a long beach; the next spot along the coast has its own sand.
+    assertEquals("biarritz", DrawnScenes.beachAt(43.489, -1.556)?.file)
+    assertEquals("biarritz", DrawnScenes.beachAt(43.483, -1.559)?.file)
+    assertNull(DrawnScenes.beachAt(43.477, -1.568))
+    assertNull("Tanchet", DrawnScenes.beachAt(46.480, -1.761))
+    // One drawing for a place, whatever the order of the list.
+    assertEquals(DrawnScenes.BEACHES.map { it.file }, DrawnScenes.BEACHES.map { b -> b.sites.first().let { DrawnScenes.beachAt(it.lat, it.lon)?.file } })
+  }
+
+  @Test
+  fun `the page of a beach of the list has its own drawing, not that of the sand beside it`() {
+    assertEquals("hossegor", DrawnScenes.beachListed(43.662, -1.444)?.file)
+    assertNull("Plage Sud", DrawnScenes.beachListed(43.660, -1.444))
+    assertEquals("palombaggia", DrawnScenes.beachListed(41.558, 9.325)?.file)
+    assertNull("Port-Pin", DrawnScenes.beachListed(43.204, 5.511))
+    assertNull("no beach of the list there", DrawnScenes.beachListed(49.708, 0.201))
+  }
+
+  @Test
+  fun `a beach drawn has the waves of its own sea, not those of the nearest beach of the town`() {
+    val ocean = NearBeach("ocean", "Plage Centrale", 43.662, -1.444, sea = true, distanceKm = 0.6, openSea = true)
+    val lake = NearBeach("lake", "Plage du Parc", 43.662, -1.429, sea = true, distanceKm = 0.4, openSea = false)
+    val hossegor = DrawnScenes.beachAt(43.664, -1.437)!!
+    assertTrue(DrawnScenes.onOpenSea(hossegor, listOf(lake, ocean), nearestIsCalm = true))
+    val cove = NearBeach("cove", "Calanque d’En-Vau", 43.202, 5.498, sea = true, distanceKm = 0.1, openSea = false)
+    assertFalse(DrawnScenes.onOpenSea(DrawnScenes.beachAt(43.202, 5.499)!!, listOf(cove), nearestIsCalm = true))
+    // Not in the list: as the nearest one.
+    val etretat = DrawnScenes.beachAt(49.707, 0.203)!!
+    assertTrue(DrawnScenes.onOpenSea(etretat, listOf(lake), nearestIsCalm = false))
+    assertFalse(DrawnScenes.onOpenSea(etretat, emptyList(), nearestIsCalm = true))
+  }
+
+  private val spotBeach =
+    Beach(
+      BeachSpot("s", "Plage", null, 43.665, -1.443, null, null, null),
+      hasForecast = true,
+      hasActivities = false,
+      hours = listOf(seaHour(hour, 1.3), seaHour(hour + 3600, null)),
+      activities = emptyList(),
+      extremes = emptyList(),
+      coefficients = emptyList(),
+      sun = emptyList(),
+      waterC = null,
+      bathing = null,
+      forecastCredit = null,
+      activitiesCredit = null,
+      waterCredit = null,
+      readUtc = now,
+    )
+
+  @Test
+  fun `the drawing of a surf spot has the sea of the hour of its page`() {
+    val ask = DrawnScenes.spotAsk(spotBeach, now, now, 3600)
+    assertEquals(hour + 1200, ask.t)
+    assertEquals(1.3, ask.waveM!!, 0.0)
+    assertEquals(9.2, ask.periodS!!, 0.0)
+    assertNull(DrawnScenes.spotLine(ask))
+    val later = DrawnScenes.spotAsk(spotBeach, hour + 3600, now, 3600)
+    assertEquals(hour + 3600 + 1800, later.t)
+    assertNull(later.waveM)
+    assertEquals("Mer\u00A0: pas de prévision, dessinée calme", DrawnScenes.spotLine(later))
   }
 
   // -------------------------------------------------------------------------------------------------------- what is asked
@@ -195,16 +259,17 @@ class DrawnScenesTest {
     for (p in listOf(point(hours), point(hours, marine = sea, readUtc = old)))
       for (ts in listOf(now, hour + 3600)) {
         assertNull(DrawnScenes.wavesAt(p, ts, now, SpotWaves.None))
-        assertTrue(DrawnScenes.beachLine(p, ts, now, SpotWaves.None).endsWith("mer : pas de prévision, dessinée calme"))
+        assertTrue(DrawnScenes.beachLine(p, ts, now, SpotWaves.None).endsWith("mer\u00A0: pas de prévision, dessinée calme"))
       }
     assertNotNull(DrawnScenes.wavesAt(point(hours, marine = sea, readUtc = old + 1), hour + 3600, now, SpotWaves.None))
-    assertTrue(DrawnScenes.beachLine(point(hours), now, now, SpotWaves.Unread).endsWith("mer : prévision non lue, dessinée calme"))
+    assertTrue(DrawnScenes.beachLine(point(hours), now, now, SpotWaves.Unread).endsWith("mer\u00A0: prévision non lue, dessinée calme"))
   }
 
   @Test
   fun `the spot of a beach is the nearest one, eight kilometres away at most`() {
     val beach = DrawnScenes.beachAt(49.707, 0.203)!!
-    fun spot(id: String, km: Double) = CatalogueSpot(id, id, null, beach.lat + km / 111.2, beach.lon)
+    val at = beach.sites.first()
+    fun spot(id: String, km: Double) = CatalogueSpot(id, id, null, at.lat + km / 111.2, at.lon)
     assertEquals("near", DrawnScenes.spotOfWaves(listOf(spot("far", 7.5), spot("near", 3.0)), beach)?.id)
     assertEquals("edge", DrawnScenes.spotOfWaves(listOf(spot("edge", 7.9)), beach)?.id)
     assertNull(DrawnScenes.spotOfWaves(listOf(spot("out", 8.1)), beach))
@@ -218,7 +283,7 @@ class DrawnScenesTest {
       val place = DrawnScenes.mountainOf("ski-la-clusaz-74f9")!!
       assertEquals("The Aravis range, a drawing. Now", DrawnScenes.aria(place, "Now"))
       assertEquals("Relief: IGN", DrawnScenes.reliefCredit(place))
-      assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single()))
+      assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.first()))
       assertEquals("No snow on the ground", line(snow(2476 to 0.0)))
       assertEquals("Snow from 1,817\u00A0m up; no data below", line(snow(2095 to 13.0, 1817 to 4.0)))
       assertTrue(line(null, area = "ski-le-grand-sancy-6945").startsWith("Vigie has no snow depth for this massif"))

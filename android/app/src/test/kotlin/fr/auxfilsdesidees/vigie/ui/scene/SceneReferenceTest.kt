@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
@@ -181,9 +182,57 @@ class SceneReferenceTest {
   }
 
   @Test
+  fun `every beach is composed and read as on the site`() {
+    val noon = site.block("beach").array("hours")[1].jsonObject
+    val sites = site.array("beaches").map { it.jsonObject }
+    assertEquals(sites.map { it.text("name") }, DrawnScenes.BEACHES.map { it.file })
+    sites.zip(DrawnScenes.BEACHES).forEach { (o, place) ->
+      val name = place.file
+      val style = place.style
+      val composed = o.block("composed")
+      val coast = readCoast(asset(name), style)
+      assertEquals(composed.block("subject").text("fr"), place.subject)
+      assertEquals("$name: colours", composed.array("colours").map { if (it is JsonNull) null else colour(it) }, listOf(coast.sand, coast.rock, coast.water, style.ground))
+      assertEquals(composed.array("landmarks").size, style.landmarks.size)
+      composed.array("landmarks").zip(style.landmarks).forEach { (theirs, mark) ->
+        val at =
+          when (val at = mark.at) {
+            is Place.Light -> listOf(at.index.toDouble())
+            is Place.Toward -> listOf(at.azimuth, at.metres)
+            is Place.Metres -> listOf(at.east, at.north)
+          }
+        assertArrayEquals("$name: a landmark", theirs.numbers(), (at + (mark.before ?: 0.0)).toDoubleArray(), 0.0)
+      }
+      assertEquals(composed.array("ownLights").map { it.jsonPrimitive.int }, style.ownLights)
+      assertEquals("$name: houses", composed.text("bareNearby") == "true", style.bareNearby)
+      assertEquals("$name: grass", composed.text("grass") == "true", style.grass)
+      val (at, board) = composed.array("walker")
+      assertEquals(at.jsonPrimitive.doubleOrNull, style.walker?.at)
+      assertEquals("$name: board", board.jsonPrimitive.content == "true", style.walker?.board)
+      assertEquals("$name: on the sand", composed.text("onSand") == "true", style.onSand != null)
+      assertEquals("$name: moving", composed.text("moving") == "true", style.moving != null)
+
+      assertArrayEquals(
+        name,
+        o.getValue("read").numbers(),
+        doubleArrayOf(coast.eyeM, coast.azimuth, coast.bands.size.toDouble(), coast.lights.size.toDouble(), if (coast.cove) 1.0 else 0.0),
+        1e-9,
+      )
+      val look = Look(coast, 640.0)
+      assertArrayEquals("$name: shore", o.getValue("shore").numbers(), doubleArrayOf(4.0, 160.0, 320.0, 480.0, 636.0).map(look::shore).toDoubleArray(), NEAR)
+      val towers = towersOf(coast, look, style)
+      assertEquals("$name: lighthouses", o.array("towers").size, towers.size)
+      o.array("towers").zip(towers).forEach { (theirs, tower) -> assertArrayEquals(name, theirs.numbers(), doubleArrayOf(tower.x, tower.foot, tower.top, tower.metres), NEAR) }
+      val moment = momentOf(coast.lat, coast.lon, noon.getValue("t").jsonPrimitive.long, 3600, weatherOf(noon))
+      val tones = Tones(coast, SkyColours(coloursAt(SKY, moment)), CoastColours(coloursAt(COAST, moment)), moment.light)
+      assertEquals("$name: sea and sand", o.array("tones").map(::colour), listOf(tones.sea, tones.beach))
+    }
+  }
+
+  @Test
   fun `the beach is read and laid out as on the site`() {
     val o = site.block("beach")
-    val coast = readCoast(asset("etretat"), ETRETAT)
+    val coast = readCoast(asset("etretat"), BEACH_STYLES.getValue("etretat"))
     assertEquals(o.getValue("bands").jsonPrimitive.int, coast.bands.size)
     checkHours(o.array("hours"), coast.lat, coast.lon, COAST)
     val look = Look(coast, 640.0)
@@ -194,7 +243,7 @@ class SceneReferenceTest {
       assertEquals("wet at $x", wet == 1.0, look.wet(x))
     }
     for (case in o.array("closeness")) case.numbers().let { (metres, value) -> assertEquals(value, closeness(metres), 1e-6) }
-    val towers = towersOf(coast, look)
+    val towers = towersOf(coast, look, BEACH_STYLES.getValue("etretat"))
     assertEquals(o.array("towers").size, towers.size)
     o.array("towers").zip(towers).forEach { (theirs, tower) -> assertArrayEquals(theirs.numbers(), doubleArrayOf(tower.x, tower.foot, tower.top, tower.metres), NEAR) }
     val noon = o.array("hours")[1].jsonObject

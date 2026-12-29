@@ -119,7 +119,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
-            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { calm == null }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
           )
         } else {
           val b = opened
@@ -145,6 +145,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
+            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
           )
         }
       }
@@ -162,7 +163,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
  * drawing: the list of the spots once a day, then the hours of that one as often as the Mer tab reads its own.
  */
 @Composable
-private fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean): SpotWaves {
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean): SpotWaves {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val spotsAsk = NearbyReader.spots(nearby.baseUrl)
   LaunchedEffect(spotsAsk.first) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }

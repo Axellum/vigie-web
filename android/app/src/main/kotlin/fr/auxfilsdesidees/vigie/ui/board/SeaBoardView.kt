@@ -85,6 +85,7 @@ import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.hourRing
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -100,7 +101,7 @@ import kotlin.math.roundToInt
  * the name when the beach shown is an old copy. The logic is [SeaBoard]'s; the sizes are the card's px in dp, the texts keep
  * their size whatever the phone's font scale, with the card's « normal » line height (its `.pile`). [named] false: the beach's name is not
  * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
- * for one beach). The tiles of the waves and the swell open what the sea is made of in place of the activities, at their height.
+ * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the swell open what the sea is made of in place of the activities, at their height.
  */
 @Composable
 fun SeaBoardView(
@@ -148,6 +149,13 @@ fun SeaBoardView(
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
+            val label = ribbon?.let { SeaBoard.ribbonLabel(it.hours, index, now, offsetS) }
+            val drawn = if (tab == "plage") DrawnScenes.beachOf(beach.spot) else null
+            if (drawn != null) {
+              SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal)
+              // Right under the drawing: the finger that slides over the hours does not hide it.
+              if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, choose)
+            }
             if (tab == "plage") {
               // The living scene at the hour chosen, its words under it.
               val future = at != now
@@ -155,8 +163,8 @@ fun SeaBoardView(
               SceneView(remember(beach, at) { SeaScene.moment(beach, at) }, SeaScene.tideWord(SeaScene.tideAt(beach, at)), SeaScene.aria(words), w, at)
               if (words.isNotEmpty()) SceneWordsView(words, pal)
             }
-            if (ribbon != null) {
-              RibbonView(ribbon, index, SeaBoard.ribbonLabel(ribbon.hours, index, now, offsetS), wide, pal, choose)
+            if (ribbon != null && label != null) {
+              if (drawn == null) RibbonView(ribbon, index, label, wide, pal, choose)
               // The hours around the hour chosen, the card's table; a touch on one chooses it.
               if (tab == "plage") SeaScene.table(beach, ribbon.hours, index, w, offsetS, wide)?.let { HoursTableView(it, pal, choose) }
             }

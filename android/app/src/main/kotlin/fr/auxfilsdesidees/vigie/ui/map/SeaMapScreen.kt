@@ -197,10 +197,13 @@ import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.waiting
+import fr.auxfilsdesidees.vigie.ui.wavesOf
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.resume
@@ -1429,11 +1432,14 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
   val now = rememberWallNowUtc()
   val point = read.of<PointNow>()?.let { NearbyBoard.beachNow(it, read?.readUtc ?: 0, now) } ?: return
   val coefficients = tideAsk?.let { reads[it.first] }?.takeIf { now - it.readUtc < NearbyBoard.BEACH_FRESH_S }.of<BeachTide>()?.coefficients.orEmpty()
+  val drawn = DrawnScenes.beachListed(place.lat, place.lon)
   BeachPartView(
     point = point,
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
+    drawn = drawn,
+    waves = drawn?.takeIf { turns != null }?.let { wavesOf(it, nearby, { age -> age }, again = false) } ?: SpotWaves.None,
   )
 }
 

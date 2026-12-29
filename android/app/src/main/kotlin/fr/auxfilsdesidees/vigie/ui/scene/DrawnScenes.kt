@@ -1,9 +1,12 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Beach
+import fr.auxfilsdesidees.vigie.data.BeachSpot
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Geo
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SeaHour
 import fr.auxfilsdesidees.vigie.data.SnowDepth
@@ -12,6 +15,7 @@ import fr.auxfilsdesidees.vigie.ui.Words
 import fr.auxfilsdesidees.vigie.ui.board.HomeBoard
 import fr.auxfilsdesidees.vigie.ui.board.MountainSection
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.board.SeaScene
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -44,8 +48,18 @@ internal class DrawnMountain(
   override fun stage(file: ByteArray) = MountainStage(readMountain(file), village, seed)
 }
 
-/** A beach, drawn as one sees it from its sand; [lat], [lon]: where that sand is. */
-internal class DrawnBeach(file: String, fr: String, en: String, val lat: Double, val lon: Double, val style: BeachStyle) : DrawnPlace(file, fr, en) {
+/** Where something stands, to a hundred metres. */
+internal class Where(val lat: Double, val lon: Double) {
+  fun kmTo(lat: Double, lon: Double): Double = Geo.km(this.lat, this.lon, lat, lon)
+}
+
+/**
+ * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site.
+ * [listed]: the beach the app lists there, whose page shows it too; null, the list has none of that name.
+ */
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: Where?) : DrawnPlace(file, fr, en) {
+  val style: BeachStyle = BEACH_STYLES.getValue(file)
+
   override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
 }
 
@@ -144,7 +158,23 @@ internal object DrawnScenes {
       ),
     )
 
-  val BEACHES = listOf(DrawnBeach(file = "etretat", fr = "Les falaises d’Étretat", en = "The cliffs of Étretat", lat = 49.708, lon = 0.201, style = ETRETAT))
+  val BEACHES =
+    listOf(
+      DrawnBeach("hossegor", "La plage d’Hossegor", "The beach of Hossegor", listOf(Where(43.664, -1.442)), listed = Where(43.662, -1.444)),
+      DrawnBeach("biarritz", "La Grande Plage de Biarritz", "The Grande Plage of Biarritz", listOf(Where(43.488, -1.558), Where(43.485, -1.562)), listed = Where(43.485, -1.559)),
+      DrawnBeach("pilat", "La dune du Pilat", "The Dune of Pilat", listOf(Where(44.600, -1.211)), listed = Where(44.600, -1.211)),
+      DrawnBeach("etretat", "Les falaises d’Étretat", "The cliffs of Étretat", listOf(Where(49.708, 0.201)), listed = null),
+      DrawnBeach("stguirec", "L’anse de Saint-Guirec", "The cove of Saint-Guirec", listOf(Where(48.833, -3.487)), listed = Where(48.833, -3.486)),
+      DrawnBeach(
+        "sables",
+        "La Grande Plage des Sables-d’Olonne",
+        "The Grande Plage of Les Sables-d’Olonne",
+        listOf(Where(46.494, -1.783), Where(46.494, -1.789)),
+        listed = Where(46.493, -1.784),
+      ),
+      DrawnBeach("envau", "La calanque d’En-Vau", "The Calanque d’En-Vau", listOf(Where(43.202, 5.499)), listed = Where(43.202, 5.498)),
+      DrawnBeach("palombaggia", "La plage de Palombaggia", "Palombaggia beach", listOf(Where(41.558, 9.326)), listed = Where(41.558, 9.325)),
+    )
 
   /** The drawing of a ski area, if it has one. */
   fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { areaId in it.areas }
@@ -152,8 +182,25 @@ internal object DrawnScenes {
   /** How far from the sand a place may stand and still call that beach its own (km): the length of a small seaside town. */
   private const val HERE_KM = 1.0
 
-  /** The beach drawn where a place stands: by its position, the lists of the app having no beach of that name. */
-  fun beachAt(lat: Double, lon: Double): DrawnBeach? = BEACHES.filter { Geo.km(lat, lon, it.lat, it.lon) <= HERE_KM }.minByOrNull { Geo.km(lat, lon, it.lat, it.lon) }
+  /** The beach drawn where a place stands: by its position, whatever its name is. */
+  fun beachAt(lat: Double, lon: Double): DrawnBeach? =
+    BEACHES.map { b -> b to b.sites.minOf { it.kmTo(lat, lon) } }.filter { it.second <= HERE_KM }.minByOrNull { it.second }?.first
+
+  /** The beach drawn where a surf spot stands. */
+  fun beachOf(spot: BeachSpot): DrawnBeach? = spot.lat?.let { lat -> spot.lon?.let { beachAt(lat, it) } }
+
+  /** How far from its position to the hundred metres a beach of the app's list may be and still be that one (km): the next is 200 m away. */
+  private const val SAME_KM = 0.1
+
+  /** The drawing of a beach of the app's list, on its own page: that very beach, not the one beside it. */
+  fun beachListed(lat: Double, lon: Double): DrawnBeach? = BEACHES.find { b -> b.listed != null && b.listed.kmTo(lat, lon) <= SAME_KM }
+
+  /**
+   * Whether the beach drawn where a place stands has the waves of the open sea: by its own line in the [list] of the app, else as the
+   * beach nearest to the place. The town of Hossegor is nearer to the beaches of its lake than to the ocean it is drawn on.
+   */
+  fun onOpenSea(beach: DrawnBeach, list: List<NearBeach>, nearestIsCalm: Boolean): Boolean =
+    list.firstOrNull { beachListed(it.lat, it.lon) === beach }?.tellsSea ?: !nearestIsCalm
 
   // -------------------------------------------------------------------------------------------------------- what is asked
 
@@ -222,7 +269,7 @@ internal object DrawnScenes {
 
   /** The surf spot whose waves are those of [beach]: the nearest one, when it is near enough. */
   fun spotOfWaves(spots: List<CatalogueSpot>, beach: DrawnBeach): CatalogueSpot? =
-    spots.minByOrNull { Geo.km(beach.lat, beach.lon, it.lat, it.lon) }?.takeIf { Geo.km(beach.lat, beach.lon, it.lat, it.lon) <= WAVES_KM }
+    spots.map { it to beach.sites.first().kmTo(it.lat, it.lon) }.minByOrNull { it.second }?.takeIf { it.second <= WAVES_KM }?.first
 
   /**
    * The waves drawn at the hour of [ts], so that the sea is never calm under words that say it rough: for the hour under way, those
@@ -237,6 +284,20 @@ internal object DrawnScenes {
     val forecast = (spot as? SpotWaves.Known)?.hours?.firstOrNull { it.timeUtc == start }
     return forecast?.waveM?.let { WavesDrawn(it, forecast.wavePeriodS) } ?: read?.copy(readUtc = p.serverUtc)
   }
+
+  /** What the drawing of a surf spot is asked at an hour of its page: the sky and the sea its words say, those read now for now. */
+  fun spotAsk(b: Beach, at: Long, now: Long, offsetS: Int): SceneAsk {
+    val air = SeaScene.airAt(b, at)
+    val sea = SeaScene.seaAt(b, at)
+    val code = (if (at == now) b.weather?.weatherCode else null) ?: air?.weatherCode
+    return SceneAsk(instant(at, now), offsetS, SceneWeather.of(code, air?.precipMm, sea?.windKmh ?: air?.windKmh), waveM = sea?.waveM, periodS = sea?.wavePeriodS)
+  }
+
+  /** Said under a sea drawn calm for want of its waves. */
+  private fun calm(why: String) = Lang.pick("mer : $why, dessinée calme", "sea: $why, drawn calm")
+
+  /** What the drawing of a surf spot says that its page does not: that no wave of the hour is known. */
+  fun spotLine(ask: SceneAsk): String? = if (ask.waveM != null) null else calm(whyNone(SpotWaves.None)).replaceFirstChar { it.uppercaseChar() }
 
   // -------------------------------------------------------------------------------------------------------------- the words
 
@@ -294,7 +355,7 @@ internal object DrawnScenes {
         val every = periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
         val at = readUtc?.let { HomeBoard.hm(it, p.utcOffsetS) }
         if (at == null) Lang.pick("vagues ", "waves ") + height + every else Lang.pick("vagues lues à $at : $height, ", "waves read at $at: $height, ") + whyNone(spot)
-      } ?: whyNone(spot).let { Lang.pick("mer : $it, dessinée calme", "sea: $it, drawn calm") }
+      } ?: calm(whyNone(spot))
     return listOfNotNull(skyWords(p, ts, now), hour?.tempC?.let(Words::degrees), hour?.windKmh?.let { Lang.pick("vent ", "wind ") + Words.kmh(it) }, sea)
       .joinToString(" · ")
   }

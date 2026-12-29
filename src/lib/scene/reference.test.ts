@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { readBeach } from './beachPaint';
+import { BEACHES } from './beaches';
 import { closeness, lookAt, tonesOf, towersOf } from './coast';
 import { COAST, MOUNTAIN, SKY, coloursAt, momentOf, moonAt, sunAt, weatherOf } from './light';
 import { lightingOf } from './mountainStage';
@@ -84,6 +85,35 @@ function figures() {
 		);
 		return { hour, snowFromM, pixels: some(pixels, 211) };
 	});
+	/** Every beach: how it is composed, what its file gives, and its shore. */
+	const beaches = BEACHES.map(({ file: name, subject }) => {
+		const { coast: c, style } = readBeach(file(`./coasts/${name}.bin`), name),
+			line = lookAt(c, 640),
+			moment = momentOf(c, HOURS[1].t, 3600, weatherOf(HOURS[1])),
+			shades = tonesOf(c, coloursAt(SKY, moment), coloursAt(COAST, moment), moment.light);
+		const placeOf = ({ at: place, before }: NonNullable<typeof style.landmarks>[number]) => [
+			...Object.values(place),
+			before ?? 0
+		];
+		return {
+			name,
+			composed: {
+				subject,
+				colours: [c.sand, c.rock, c.water, style.ground].map((colour) => colour ?? null),
+				landmarks: (style.landmarks ?? []).map(placeOf),
+				ownLights: style.ownLights ?? [],
+				bareNearby: !!style.bareNearby,
+				grass: !!style.grass,
+				walker: [style.walker?.at ?? null, !!style.walker?.board],
+				onSand: !!style.onSand,
+				moving: !!style.moving
+			},
+			read: [c.eyeM, c.azimuth, c.bands.length, c.lights.length, c.cove ? 1 : 0],
+			shore: [4, 160, 320, 480, 636].map((x) => near(line.shore(x))),
+			towers: towersOf(c, line, style).map((o) => [o.x, o.foot, o.top, o.metres].map(near)),
+			tones: [shades.sea, shades.beach]
+		};
+	});
 	/** Every mountain: how it is composed, what its file gives once read, where its landmarks stand, and a few pixels at noon. */
 	const mountains = SCENES.map(({ file: name, areas, subject, seed, village, runs }) => {
 		const m = readMountain(file(`./data/${name}.bin`)),
@@ -131,6 +161,7 @@ function figures() {
 			pictures
 		},
 		mountains,
+		beaches,
 		beach: {
 			bands: etretat.coast.bands.length,
 			hours: hoursOf(etretat.coast, COAST),

@@ -68,6 +68,7 @@ import fr.auxfilsdesidees.vigie.ui.CHOSEN_VEIL
 import fr.auxfilsdesidees.vigie.ui.PageSentence
 import fr.auxfilsdesidees.vigie.ui.PageWords
 import fr.auxfilsdesidees.vigie.ui.Units
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 import java.util.Locale
@@ -310,10 +311,11 @@ internal fun AroundBoardView(
 
 /**
  * A beach (kept, or opened from the list): its name, how far and where it is, its star; its tiles, its 24 hours and its
- * 7 days with the UV. [point] is its weather and sea read at the beach; [status] while it is not there.
+ * 7 days with the UV. [point] is its weather and sea read at the beach; [status] while it is not there. A beach the app draws has
+ * its drawing before its tiles, with the [waves] of its nearest surf spot.
  */
 @Composable
-fun BeachBoardView(
+internal fun BeachBoardView(
   beach: NearBeach,
   where: String,
   kept: Boolean,
@@ -323,6 +325,7 @@ fun BeachBoardView(
   tide: BeachTide?,
   quality: String?,
   now: Long,
+  waves: SpotWaves = SpotWaves.None,
 ) {
   val pal = BoardPalette.current
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
@@ -340,11 +343,12 @@ fun BeachBoardView(
         if (point == null) Status(status, pal)
         else {
           PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
+          DrawnScenes.beachListed(beach.lat, beach.lon)?.let { BeachDrawing(it, point, waves, now, w, pal) }
           Tiles(NearbyBoard.beachTiles(point, now, tide, quality), pal)
           HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
           DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
-          Credit(NearbyBoard.beachCredit(seaCredit(point), point.provider, tide, quality != null), pal)
+          Credit(NearbyBoard.beachCredit(seaCredit(point, waves), point.provider, tide, quality != null), pal)
           DetailsBoard.cloudCredit(point.weatherAttribution)?.let { Credit(it, pal) }
         }
       }
@@ -367,18 +371,27 @@ private fun Tiles(tiles: List<NearbyBoard.Tile>, pal: BoardPalette) {
 
 /**
  * « À la plage », over the weather of a beach in the map's sheet: its next high and low waters, its waves, its water, its UV and
- * the class of its bathing water ([NearbyBoard.beachSheetTiles]), and their credit. Nothing while nothing of it is known.
+ * the class of its bathing water ([NearbyBoard.beachSheetTiles]), and their credit. Nothing while nothing of it is known. [drawn]:
+ * the drawing of that beach, first, with the [waves] of its nearest surf spot.
  */
 @Composable
-fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long) {
+internal fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long, drawn: DrawnBeach? = null, waves: SpotWaves = SpotWaves.None) {
   val pal = BoardPalette.current
   val tiles = NearbyBoard.beachSheetTiles(point, now, tide, quality)
-  if (tiles.isEmpty()) return
+  if (tiles.isEmpty() && drawn == null) return
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
-      Tiles(tiles, pal)
-      Credit(NearbyBoard.beachPartCredit(seaCredit(point).takeIf { tide != null }, tide, quality != null), pal)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val w = maxWidth.value
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The waves are told with the tide, as in the tiles.
+        if (drawn != null) BeachDrawing(drawn, NearbyBoard.withSea(point, tide != null), waves, now, w, pal)
+        if (tiles.isEmpty()) return@Column
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
+          Tiles(tiles, pal)
+          Credit(NearbyBoard.beachPartCredit(seaCredit(point, waves).takeIf { tide != null }, tide, quality != null), pal)
+        }
+      }
     }
   }
 }

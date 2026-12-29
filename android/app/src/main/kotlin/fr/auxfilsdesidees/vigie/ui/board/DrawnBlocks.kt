@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.SnowDepth
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
@@ -74,5 +75,18 @@ internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: 
     if (ribbon != null) SectionRibbon(ribbon, index, hour, pal) { chosen = if (it <= 0) null else ribbon.hours[it] }
     // Under the ribbon and on two lines whatever they say: nothing moves under the finger that slides over the hours.
     Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, minLines = 2)
+  }
+}
+
+/**
+ * A surf spot on a beach the app draws, over the ribbon of its page: its drawing at the hour chosen there ([at], [hour] its words), under
+ * the sky and the sea the page says for that hour.
+ */
+@Composable
+internal fun SpotDrawing(place: DrawnBeach, beach: Beach, at: Long, hour: String, now: Long, offsetS: Int, w: Float, pal: BoardPalette) {
+  val ask = DrawnScenes.spotAsk(beach, at, now, offsetS)
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionHeader(place.subject, pal) {}
+    DrawnSceneView(place, ask, hour, DrawnScenes.spotLine(ask), w, pal)
   }
 }
