@@ -117,10 +117,18 @@ class CrashFilesTest {
    */
   @Test
   fun `the library has no code to send a copy of the memory`() {
+    // The version read in its code: another one is to be read too, whatever the names of its classes.
+    assertEquals("21.0.1", constants("com.google.firebase.crashlytics.BuildConfig")["VERSION_NAME"])
     Class.forName("com.google.firebase.crashlytics.internal.network.HttpGetRequest")
     for (name in listOf("network.ScottyUploader", "persistence.ResumableUploadMetadataStore")) {
       assertThrows(name, ClassNotFoundException::class.java) { Class.forName("com.google.firebase.crashlytics.internal.$name") }
     }
     assertNull(javaClass.classLoader?.getResource("com/google/firebase/crashlytics/internal/network/ScottyUploader.class"))
+  }
+
+  /** The older Crashlytics brings an older Sessions with it, which may crash at the start, consent or not: see libs.versions.toml. */
+  @Test
+  fun `the library of the sessions does not go back with it`() {
+    assertEquals("4.0.2", constants("com.google.firebase.sessions.BuildConfig")["VERSION_NAME"])
   }
 }

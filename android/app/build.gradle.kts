@@ -254,6 +254,7 @@ dependencies {
   implementation(libs.firebase.messaging)
   // Crash reports (Firebase Crashlytics), with the person's yes, from the release build with the Firebase config only: see buildTypes.
   implementation(libs.firebase.crashlytics)
+  constraints { implementation(libs.firebase.sessions) }
   // Play services bring Fragment 1.1.0, older than the activity-result API needs (1.3.0): the release build's
   // lint stops on it (InvalidFragmentVersionForActivityResult). The app has no fragment of its own.
   implementation(libs.androidx.fragment)

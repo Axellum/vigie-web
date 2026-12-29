@@ -731,7 +731,7 @@
     <string name="crash_change">Without a “yes”, none of this leaves. You can change your mind in the settings, under “Privacy”.</string>
     <string name="crash_yes">Yes</string>
     <string name="crash_no">No</string>
-    <string name="crash_hint">Off, no report leaves. On, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
+    <string name="crash_hint">Off, none of what follows leaves. On, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
     <string name="settings_terms">Terms of use</string>
     <string name="settings_terms_site">on the site</string>
     <string name="settings_source">Source code</string>

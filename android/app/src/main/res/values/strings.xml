@@ -749,7 +749,7 @@
     <string name="crash_change">Sans « oui », rien de tout cela ne part. Vous pourrez changer d\'avis dans les réglages, à « Confidentialité ».</string>
     <string name="crash_yes">Oui</string>
     <string name="crash_no">Non</string>
-    <string name="crash_hint">Éteint, aucun rapport ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
+    <string name="crash_hint">Éteint, rien de ce qui suit ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
     <string name="settings_terms">Conditions d\'utilisation</string>
     <string name="settings_terms_site">sur le site</string>
     <string name="settings_source">Code source</string>
