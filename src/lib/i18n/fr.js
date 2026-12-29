@@ -667,10 +667,10 @@ export default {
 		"Noms et positions des lieux : GeoNames (geonames.org), licence CC BY 4.0. Lieux-dits, stations et lieux naturels de France : IGN, service de complétion de la Géoplateforme (data.geopf.fr), Licence Ouverte 2.0 ; le serveur du site lui envoie le texte cherché, rien d'autre. Frontières : Natural Earth, domaine public.",
 	'sources.mountains': 'Dessins des montagnes',
 	'sources.mountainsText':
-		'Sur la page de quelques domaines skiables, le relief, la forêt, le soleil et la lune sont à leur vraie place ; le village est composé. Les traces claires dans la neige sont des pistes, en clin d’œil : rien ne dit qu’elles sont ouvertes. Relief, forêt et cascade : IGN (RGE ALTI, CoSIA et BD TOPO, Licence Ouverte 2.0), lus en décembre 2026. Pistes : © les contributeurs d’OpenStreetMap (ODbL), décembre 2026.',
+		'Sur la page de quelques domaines skiables, le relief, la forêt, le soleil et la lune sont à leur vraie place ; le village est composé. Les traces claires dans la neige sont des pistes, en clin d’œil : rien ne dit qu’elles sont ouvertes. Relief, forêt et cascade : IGN (RGE ALTI, CoSIA et BD TOPO, Licence Ouverte 2.0), lus en décembre 2026. Pistes : © les contributeurs d’OpenStreetMap (ODbL), décembre 2026. Les autres domaines français ont une montagne inventée, choisie d’après leurs altitudes ; la page l’appelle « illustration ». Son relief ne vient d’aucune carte, et la neige y commence à la même hauteur, entre le bas et le haut, que dans le domaine.',
 	'sources.beaches': 'Dessins des plages',
 	'sources.beachesText':
-		'Sur la page de quelques plages, le rivage, les falaises, les îles, les phares, le soleil et la lune sont dans leur vraie direction. Les hauteurs sont exagérées pour se voir, surtout au loin. Les repères connus (une aiguille, une estacade, un palais) sont dessinés à la main, au besoin un peu grossis ou déplacés ; le sable, les promeneurs, les tentes et les voiles sont composés. La mer est toujours dessinée haute : la marée ne s’y lit pas. Les vagues suivent la hauteur et le rythme du modèle de Météo-France, au large, sans être à l’échelle ; là où elles ne sont pas connues, la mer est calme. Relief, nature du sol et phares : IGN (RGE ALTI, LiDAR HD, CoSIA, BD TOPO et BD ORTHO, Licence Ouverte 2.0), lus en décembre 2026. Relief lointain : SRTM (NASA et NGA).',
+		'Sur la page de quelques plages, le rivage, les falaises, les îles, les phares, le soleil et la lune sont dans leur vraie direction. Les hauteurs sont exagérées pour se voir, surtout au loin. Les repères connus (une aiguille, une estacade, un palais) sont dessinés à la main, au besoin un peu grossis ou déplacés ; le sable, les promeneurs, les tentes et les voiles sont composés. La mer est toujours dessinée haute : la marée ne s’y lit pas. Les vagues suivent la hauteur et le rythme du modèle de Météo-France, au large, sans être à l’échelle ; là où elles ne sont pas connues, la mer est calme. Relief, nature du sol et phares : IGN (RGE ALTI, LiDAR HD, CoSIA, BD TOPO et BD ORTHO, Licence Ouverte 2.0), lus en décembre 2026. Relief lointain : SRTM (NASA et NGA). Les autres plages ont un dessin inventé, que la page appelle « illustration » : il est choisi d’après leur latitude, leur nom et la ville voisine, et ne dit rien de leur sable ni de leurs rochers.',
 	'sources.unavailable': "L'état des sources n'a pas pu être lu.",
 	'about.title': 'À propos',
 	'about.description':
@@ -767,6 +767,8 @@ export default {
 	'mountain.scene.valley': 'vallée',
 	'mountain.scene.at': 'à {alt}',
 	'mountain.scene.by': 'Relief : IGN',
+	'mountain.scene.any': 'La montagne',
+	'mountain.scene.madeUp': 'Illustration : une montagne inventée, pas celle-ci.',
 	'mountain.scene.osm': '© contributeurs OpenStreetMap',
 	'beach.scene.waves': 'vagues {v}',
 	'beach.scene.wavesAt': 'vagues {v}, toutes les {s} s',
@@ -774,6 +776,8 @@ export default {
 	'beach.scene.model': 'Vagues au large : modèle de Météo-France, sur trois jours',
 	'beach.scene.calm': 'Vagues non connues ici : la mer est dessinée calme.',
 	'beach.scene.by': 'Relief : IGN et SRTM',
+	'beach.scene.any': 'La plage',
+	'beach.scene.madeUp': 'Illustration : une plage inventée, pas celle-ci.',
 	'mountain.failed': 'La neige des domaines est indisponible pour le moment.',
 	'nav.sky': 'Ciel',
 	'near.title': 'Autour de moi',

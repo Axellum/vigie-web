@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { VIGIE_PLACES_FILE } from '$app/env/private';
 import { countryName } from '#lib/i18n.js';
+import { distanceKm } from '#lib/near.js';
 import {
 	nearestPlace,
 	parsePlaceLine,
@@ -56,6 +57,11 @@ export function placesAt(lat: number, lon: number): PlaceMatch[] | null {
 	if (!list) return null;
 	const place = nearestPlace(list, lat, lon);
 	return place ? [place] : [];
+}
+
+/** The places within some kilometres of a point; none when the places file could not be read. */
+export function placesWithin(at: { lat: number; lon: number }, km: number): PlaceMatch[] {
+	return (load() ?? []).filter((p) => Math.abs(p.lat - at.lat) < km / 110 && distanceKm(at, p) <= km);
 }
 
 /** The places that may name a point of the cell of the weather grid around a node; null when the places file could not be read. */

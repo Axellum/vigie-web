@@ -386,6 +386,10 @@ test('a bathing site of a marine lake has neither the tide nor the surf of the o
 	page
 }) => {
 	const errors = collectErrors(page);
+	// The drawing of Bon Secours asks for the waves of the spot near it, which the recorded answers do not have.
+	await page.route('**/data/spot/saint-malo-plage-de-rochebonne.json', (route) =>
+		route.fulfill({ json: { forecast: null, verdicts: null, stale: false } })
+	);
 	const tide = page.getByRole('heading', { level: 2, name: /marée/i });
 	// Nor has a site not known to face the open sea, or one the API did not answer for.
 	for (const [id, why] of [

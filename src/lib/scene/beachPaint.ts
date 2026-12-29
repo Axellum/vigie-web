@@ -1,6 +1,8 @@
 // The still part of a beach at an hour, in two pictures: the land with the sand, and what stands on the sand, under which the last
 // of the waves runs. In a worker (`coastWorker.ts`), or on the page where there is none.
+import { BEACH_KIND_STYLES } from './beachKindStyles';
 import { BEACH_STYLES, type BeachStyle } from './beachStyles';
+import type { BeachKind } from './beachKinds';
 import {
 	HORIZON,
 	drawLand,
@@ -21,7 +23,7 @@ export interface Beach {
 	style: BeachStyle;
 }
 export function readBeach(file: ArrayBuffer, name: string): Beach {
-	const style = BEACH_STYLES[name];
+	const style = BEACH_STYLES[name] ?? BEACH_KIND_STYLES[name as BeachKind];
 	const coast = JSON.parse(new TextDecoder().decode(file)) as Coast;
 	return { coast: { ...coast, ...style.colours }, style };
 }
@@ -44,6 +46,7 @@ export function paintBeach({ coast: c, style }: Beach, W: number, scale: number,
 	const land = paintLayer(scale, box, (g) => {
 		drawLand(g, c, look, style, h);
 		drawTowers(g, towersOf(c, look, style), h);
+		style.ashore?.(g, spotOf(c, look, h), h);
 		drawSand(g, look, h.T, h.light, style.ground);
 	});
 	const front = paintLayer(scale, box, (g) => {

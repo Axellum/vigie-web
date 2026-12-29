@@ -1,7 +1,8 @@
 <script lang="ts">
 	// A beach drawn at the hour chosen, as one sees it from its sand: its real land, the sky of the forecast, the waves of the
 	// nearest surf spot. Waves that are not known are said so in words, and the sea is then drawn calm. The weather and the waves
-	// are asked by the browser, as on the page of a place: a robot walking the pages spends no request.
+	// are asked by the browser, as on the page of a place: a robot walking the pages spends no request. A beach nobody drew has a
+	// made-up one, called an illustration.
 	import { onMount } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { pointCredits } from '#lib/credits.js';
@@ -9,6 +10,7 @@
 	import { snapToGrid } from '#lib/near.js';
 	import { placeFormat } from '#lib/placeFormat.js';
 	import { beachSubject, type BeachOf } from '#lib/scene/beaches.js';
+	import type { BeachOfKind } from '#lib/scene/beachKinds.js';
 	import type { BeachAsk } from '#lib/scene/beachStage.js';
 	import { waveAt } from '#lib/scene/waves.js';
 	import { siteTheme } from '#lib/siteTheme.svelte.js';
@@ -24,7 +26,7 @@
 		credits = $bindable([])
 	}: {
 		lang: Lang;
-		beach: BeachOf;
+		beach: BeachOf | BeachOfKind;
 		at: { lat: number; lon: number };
 		/** The surf spot whose waves are those of this beach; null when none is near or when the beach is sheltered. */
 		spot: string | null;
@@ -98,7 +100,7 @@
 <SceneBoard
 	{lang}
 	id="beach-scene"
-	subject={beachSubject(lang, beach)}
+	subject={'kind' in beach ? tr('beach.scene.any') : beachSubject(lang, beach)}
 	play={async (canvas, still, on) =>
 		(await import('#lib/scene/beachStage.js')).playBeach(canvas, beach, still, on)}
 	{askOf}
@@ -113,5 +115,5 @@
 	{old}
 	bind:failed
 >
-	{#snippet credit()}{tr('beach.scene.by')}{/snippet}
+	{#snippet credit()}{tr('kind' in beach ? 'beach.scene.madeUp' : 'beach.scene.by')}{/snippet}
 </SceneBoard>

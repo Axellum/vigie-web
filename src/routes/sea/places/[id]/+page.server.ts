@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { beachKindOf, TOWN_KM } from '#lib/scene/beachKinds.js';
+import { beachOf } from '#lib/scene/beaches.js';
 import type { SeaOverview } from '#lib/sea/overview.js';
 import {
 	groupByType,
@@ -23,6 +25,7 @@ import {
 	getSiteSea,
 	getPlaceTides
 } from '#lib/server/vigie.js';
+import { placesWithin } from '#lib/server/places.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import { tideHoldsAtSite } from '#lib/sea/shores.js';
 import { within } from '#lib/server/within.js';
@@ -135,6 +138,11 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		licence: answer.licence,
 		attribution: answer.attribution,
 		calm,
+		/** The made-up beach a bathing site is given when it has no drawing of its own. */
+		kind:
+			answer.place.type === 'bathing' && !beachOf(answer.place.id)
+				? beachKindOf(answer.place, placesWithin(at, TOWN_KM))
+				: null,
 		overview: seaOverview,
 		tide,
 		groups: groupByType(lists, PER_TYPE, answer.place.id),

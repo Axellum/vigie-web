@@ -1,5 +1,5 @@
 // How each beach is drawn: its own sand, rock and water, what one knows it by, and what stands and moves in front.
-import type { Coast, LandStyle } from './coast';
+import type { Coast, LandHour, LandStyle } from './coast';
 import {
 	aval,
 	caique,
@@ -17,17 +17,23 @@ import {
 	tents,
 	umbrellaPine,
 	type Moving,
-	type OnSand
+	type OnSand,
+	type SandSpot
 } from './landmarks';
+import type { Ink } from './paint';
 
 export interface BeachStyle extends LandStyle {
 	/** Truer than the mean colours of its file. */
 	colours?: Partial<Pick<Coast, 'sand' | 'rock' | 'water'>>;
+	/** Built or fallen on the shore, under the sand of the foreground: a sea front, rocks in the water. */
+	ashore?(g: Ink, spot: SandSpot, h: LandHour): void;
 	/** Dune grass in the foreground. */
 	grass?: boolean;
 	walker?: { at?: number; board?: boolean };
 	onSand?: OnSand;
 	moving?: Moving;
+	/** What the wind moves right before the eye. */
+	near?(g: Ink, spot: SandSpot, gust: number, wave: (turns: number, phase: number) => number): void;
 }
 
 export const BEACH_STYLES: Record<string, BeachStyle> = {

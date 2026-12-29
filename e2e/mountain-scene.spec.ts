@@ -179,12 +179,41 @@ test('on a phone, the finger on the hours still sees the whole mountain', async 
 	expect((await canvas(page).boundingBox())!.y).toBeGreaterThan(header.y + header.height);
 });
 
+test('an area nobody drew has a made-up mountain, with the snow of the area', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+	await serve(page, () => 1);
+	await page.goto('/mountain/ski-cauterets-e610?lang=fr');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(scene(page).getByRole('heading')).toHaveText('La montagne, heure par heure');
+	await expect(page.getByTestId('scene-credit')).toHaveText(
+		'Illustration : une montagne inventée, pas celle-ci.'
+	);
+	await expect(scene(page)).toContainText(/Neige à partir de 1\s644\sm/);
+	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([expect.stringMatching(/\/high\.[^/]*bin$/)]);
+	/** How white the meadow at the foot of the drawing is, 0 to 255. */
+	const meadow = () =>
+		canvas(page).evaluate((c: HTMLCanvasElement) => {
+			const [r, , b] = c
+				.getContext('2d')!
+				.getImageData(Math.round(c.width * 0.45), Math.round(c.height * 0.93), 1, 1).data;
+			return Math.min(r, b);
+		});
+	// The snow starts above the foot of Cauterets, at the foot of Les Grands Montets: a green meadow, then a white one.
+	const green = await meadow();
+	await page.goto('/mountain/ski-les-grands-montets-2b69?lang=fr');
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect.poll(meadow).toBeGreaterThan(green + 40);
+});
+
 test('an area without a drawing, or a file that does not come, leaves the page as it was', async ({
 	page
 }) => {
 	await serve(page, () => 1);
-	await page.goto('/mountain/ski-les-grands-montets-2b69?lang=fr');
-	await expect(page.getByRole('region', { name: 'Coupe d’altitude' })).toBeVisible();
+	// Outside France the model gives no snow: no made-up mountain, it would be green all winter.
+	await page.goto('/mountain/ski-zermatt-ch01?lang=fr');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await page.waitForLoadState('networkidle');
 	await expect(scene(page)).toHaveCount(0);
 	await page.route('**/*.bin', (route) => route.abort());
 	await page.goto(`${AREA}?lang=fr`);

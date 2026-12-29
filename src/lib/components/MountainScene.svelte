@@ -1,10 +1,11 @@
 <script lang="ts">
 	// The mountain of a ski area, drawn as its village sees it at the hour chosen: the real relief, the snow down to the altitude
 	// the model gives, the sky of the forecast. What the drawing cannot know is said in words beside it: an unknown snow is not
-	// drawn.
+	// drawn. An area nobody drew has a made-up mountain, called an illustration.
 	import type { ComponentProps } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { translator } from '#lib/i18n.js';
+	import { snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
 	import type { MountainAsk } from '#lib/scene/mountainStage.js';
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
 	import type { SnowLevel } from '#lib/snowMeasures.js';
@@ -17,7 +18,7 @@
 		model,
 		...board
 	}: {
-		scene: SceneOf;
+		scene: SceneOf | MountainOfKind;
 		area: SkiAreaSummary;
 		/** The levels of the snow model from the village up, where the page asked for them. */
 		below: SnowLevel[] | null;
@@ -32,7 +33,11 @@
 	const metres = (v: number) => board.f.unit(v, 'm', 0);
 	const snow = $derived(snowDrawn(area, below));
 	/** The runs go with the snow, and their credit with them. */
-	const runs = $derived(scene.runs && typeof snow === 'object');
+	const runs = $derived('runs' in scene && scene.runs && typeof snow === 'object');
+	/** Where the snow starts on the drawing: at its real altitude on a real mountain. */
+	const drawnFromM = $derived(
+		typeof snow !== 'object' ? null : 'kind' in scene ? snowOnKind(scene.kind, area, snow.fromM) : snow.fromM
+	);
 	const snowLine = $derived(
 		snow === 'unknown' || snow === 'uncovered'
 			? tr(`mountain.scene.${snow === 'unknown' ? 'snowUnknown' : 'snowUncovered'}`)
@@ -50,15 +55,16 @@
 <SceneBoard
 	{...board}
 	id="mountain-scene"
-	subject={subjectOf(board.lang, scene)}
+	subject={'kind' in scene ? tr('mountain.scene.any') : subjectOf(board.lang, scene)}
 	play={async (canvas, still, on) =>
 		(await import('#lib/scene/mountainStage.js')).playMountain(canvas, scene, still, on)}
-	askOf={(at): MountainAsk => ({ ...at, snowFromM: typeof snow === 'object' ? snow.fromM : null })}
+	askOf={(at): MountainAsk => ({ ...at, snowFromM: drawnFromM })}
 	line={snowLine}
 >
 	{#snippet credit()}
-		{tr('mountain.scene.by')}{#if runs}{' · '}<a href="https://www.openstreetmap.org/copyright" rel="noopener"
-				>{tr('mountain.scene.osm')}</a
+		{tr('kind' in scene ? 'mountain.scene.madeUp' : 'mountain.scene.by')}{#if runs}{' · '}<a
+				href="https://www.openstreetmap.org/copyright"
+				rel="noopener">{tr('mountain.scene.osm')}</a
 			>{/if}
 	{/snippet}
 </SceneBoard>
