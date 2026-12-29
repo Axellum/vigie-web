@@ -6,6 +6,7 @@ import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.RouteGustHailSeries
 import fr.auxfilsdesidees.vigie.data.RouteHourlyPoint
 import fr.auxfilsdesidees.vigie.data.RouteProfile
@@ -240,5 +241,48 @@ class GoBlockTest {
     assertEquals(GoAnswer.Wet, trip(read(at(9), rain = 3.0), at(9))?.answer)
     // The minutes read are over: nothing is made up from them.
     assertTrue(trip(read(at(9), rain = 3.0), at(16))?.answer is GoAnswer.Unknown)
+  }
+
+  // ------------------------------------------------------------------------------- the small card « Trajet à venir »
+
+  /** Whether the small card of [saved] gives way to a block that tells of [told]. */
+  private fun hidden(told: SavedRoute?, saved: SavedRoute = route, direction: RouteDirection = RouteDirection.OUTBOUND, departure: String? = null) = GoBlock.repeats(told, saved, direction, departure)
+
+  @Test
+  fun `the small card gives way to the answer of the same trip, the same way, whatever it is`() {
+    val t = at(9)
+    val orange = RouteWarning("w", "ORANGE", "wind", null, null, null, t, at(18), null, null, null)
+    val answers = listOf(read(t), read(t, rain = 3.0), read(t, orange), read(t).copy(failed = true), GoTripRead(route, failed = true)).map { trip(it, t) }
+    assertEquals(listOf("Dry", "Wet", "Warned", "Unknown", "Unknown"), answers.map { it?.answer?.javaClass?.simpleName })
+    for (a in answers) assertTrue("${a?.answer}", hidden(GoBlock.told(route, a, signedIn = true)))
+    // It is the trip by its id: a name or a departure changed since does not make another one of it.
+    assertTrue(hidden(route, route.copy(name = "Au travail")))
+  }
+
+  @Test
+  fun `the small card stays for another trip, for the way back and for a departure to tell`() {
+    assertFalse(hidden(route, route.copy(id = "other")))
+    assertFalse(hidden(route, direction = RouteDirection.RETURN))
+    assertFalse(hidden(route, departure = "17:30"))
+    assertFalse(hidden(route, direction = RouteDirection.RETURN, departure = "17:30"))
+  }
+
+  @Test
+  fun `the small card stays where the block tells of no trip`() {
+    // The block taken off the page, or drawn for the beach alone.
+    assertFalse(hidden(null))
+    // No account: nothing is read, no answer will come.
+    assertNull(GoBlock.told(route, null, signedIn = false))
+    assertFalse(hidden(GoBlock.told(route, null, signedIn = false)))
+    assertNull(GoBlock.told(null, null, signedIn = true))
+  }
+
+  @Test
+  fun `the small card does not come up before the first answer, only to go when it is there`() {
+    val opening = listOf(null, GoTripRead(route)).map { trip(it, at(9)) }
+    assertEquals(listOf(null, null), opening)
+    for (road in opening) assertTrue(hidden(GoBlock.told(route, road, signedIn = true)))
+    // An answer still on the page once signed out: the card comes back when it goes, not before.
+    assertTrue(hidden(GoBlock.told(route, trip(read(at(9)), at(9)), signedIn = false)))
   }
 }

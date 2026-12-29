@@ -22,7 +22,7 @@ data class GoTripRead(val trip: SavedRoute, val weather: RouteWeatherResponse? =
  */
 class GoTripViewModel(
   val routes: StateFlow<List<SavedRoute>>,
-  private val signedIn: () -> Boolean,
+  val signedIn: () -> Boolean,
   private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
   private val ask: suspend (trip: SavedRoute, departureUtc: Long) -> RouteWeatherResponse,
 ) : ViewModel() {

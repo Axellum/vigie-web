@@ -41,6 +41,7 @@ import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.GoWarning
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
@@ -110,6 +111,21 @@ internal object GoBlock {
     val dark = snap.point.hours.lastOrNull { it.timeUtc <= now }?.isDay == false
     return Card(trip.name.ifBlank { trip.waypoints.mapNotNull { it.label }.joinToString(" → ") }, answer, trip = trip, night = dark)
   }
+
+  /** The way a trip is answered for, as on the site: the one it was saved in. A touch opens it that way too. */
+  val WAY = RouteDirection.OUTBOUND
+
+  /**
+   * The trip the block tells of: the one of its answer ([road]), « On ne sait pas » included, and [trip] already while its first answer
+   * is being read ([signedIn]). Such a read always ends with an answer to draw, be it « On ne sait pas ».
+   */
+  fun told(trip: SavedRoute?, road: Card?, signedIn: Boolean): SavedRoute? = road?.trip ?: trip?.takeIf { signedIn }
+
+  /**
+   * Whether the small card « Trajet à venir » of [saved] would only repeat the block that tells of [told]: the same trip, the same way,
+   * and no time of [departure] to add. It then leaves its room, from the opening on: it does not come up only to go when the answer does.
+   */
+  fun repeats(told: SavedRoute?, saved: SavedRoute, direction: RouteDirection, departure: String?): Boolean = told?.id == saved.id && direction == WAY && departure == null
 }
 
 /** The [cards] of « J'y vais ou pas ? », one under the other, side by side where the page is wide; a touch opens what one tells of ([open]). */
