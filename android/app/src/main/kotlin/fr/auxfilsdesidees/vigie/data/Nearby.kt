@@ -465,6 +465,11 @@ class NearbyReader(
 
     fun beach(baseUrl: String, b: NearBeach) = "beach_${id(b.id)}" to "$baseUrl/v1/point?${listed(b.lat, b.lon)}&compact=false&marine=true"
 
+    /** The weather of a followed beach answered for from afar, and its official warnings, as those of a kept place: at its node of a kilometre. */
+    fun followed(baseUrl: String, at: Place) = "go_${p2(at.lat, at.lon)}" to VigieRepository.pointUrl(baseUrl, at)
+
+    fun followedWarnings(baseUrl: String, at: Place) = "gowarn_${p2(at.lat, at.lon)}" to VigieRepository.vigilancesUrl(baseUrl, at)
+
     /**
      * The tide of a beach over the day to come, asked from 18 hours before [nowS]: the answer has the coefficients of its window
      * alone, and the water that falls may come from a high water of Brest fifteen hours and a half ago (Dunkerque).

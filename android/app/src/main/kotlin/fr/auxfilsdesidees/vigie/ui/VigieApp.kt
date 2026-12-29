@@ -89,7 +89,10 @@ import fr.auxfilsdesidees.vigie.R
 import fr.auxfilsdesidees.vigie.data.AppPage
 import fr.auxfilsdesidees.vigie.data.AppSettings
 import fr.auxfilsdesidees.vigie.data.AppSettingsStore
+import fr.auxfilsdesidees.vigie.data.CatalogueSpot
+import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.ClimateNormals
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.HomeBlock
 import fr.auxfilsdesidees.vigie.data.Idle
@@ -160,6 +163,7 @@ fun VigieApp(
   routeStore: RouteStore? = null,
   onOpenRoute: (SavedRoute, RouteDirection) -> Unit = { _, _ -> },
   onDay: (String, Long, Long?) -> Unit = { _, _, _ -> },
+  onSpot: (CatalogueSpot) -> Unit = {},
 ) {
   val app by viewModel.app.collectAsStateWithLifecycle()
   if (app.firstLaunch) {
@@ -237,6 +241,16 @@ fun VigieApp(
     LocalOpenRain provides openRain,
     LocalOpenDay provides onDay,
     LocalOpenPlaces provides onPlaces,
+    LocalOpenBeach provides { b ->
+      val holder = b.holder
+      if (holder == null) b.spot?.let(onSpot)
+      else {
+        b.spot?.let { sea.askSpot(it.id) }
+        b.beachId?.let(nearby::askBeach)
+        viewModel.show(holder)
+        viewModel.askSea()
+      }
+    },
     LocalOpenHomeLook provides onHomeLook,
     LocalSettings provides settings,
     LocalSpotAlerts provides spots,
@@ -330,6 +344,9 @@ private val LocalPlacesMenu = compositionLocalOf<PlacesMenuLink?> { null }
 
 /** Opens « Mes lieux », where the spots of a place are chosen. */
 private val LocalOpenPlaces = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Opens a followed beach: the fourth tab of the place that shows it, or its sheet on the map. */
+private val LocalOpenBeach = staticCompositionLocalOf<(FollowedBeach) -> Unit> { {} }
 
 /** Opens the settings of the Accueil. */
 private val LocalOpenHomeLook = staticCompositionLocalOf<() -> Unit> { {} }
@@ -428,7 +445,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel
             onTab(Tab.Place)
           })
           else null
-        HomeTab(it, f, sea, nearby, Dots(page, places.size), tab, onTab, onSettings, journey, analysis, onSelect = { viewModel.select(page) }) {
+        HomeTab(it, f, app.choices, sea, nearby, Dots(page, places.size), tab, onTab, onSettings, journey, analysis, onSelect = { viewModel.select(page) }) {
           viewModel.select(page)
           onWarnings()
         }
@@ -790,6 +807,7 @@ internal fun Credits(text: String) {
 private fun HomeTab(
   state: HomeState.Ready,
   place: FollowedPlace,
+  choices: Choices,
   sea: SeaViewModel,
   nearby: NearbyViewModel,
   dots: Dots,
@@ -856,8 +874,9 @@ private fun HomeTab(
       },
       places = openPlaces,
       trip = { openSavedRoute(it, GoBlock.WAY) },
+      beach = LocalOpenBeach.current,
     )
-  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then?.at) else null
+  val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, choices, then?.at) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {
     journey?.invoke()
     activeRoute?.takeUnless { (saved, sched) -> GoBlock.repeats(more?.first?.toldTrip, saved, sched?.direction ?: RouteDirection.OUTBOUND, sched?.departureLocalTime) }?.let { (saved, sched) ->

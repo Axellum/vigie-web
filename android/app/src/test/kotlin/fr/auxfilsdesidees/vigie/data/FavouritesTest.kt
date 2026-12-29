@@ -53,6 +53,30 @@ class FavouritesTest {
   }
 
   @Test
+  fun `the followed beaches are those of every star, each opened where its place shows it`() {
+    val beach = NearBeach("b", "Grande Plage", 43.4840, -1.5590, true, 0.1, true) // vie-privee-ok
+    val lake = NearBeach("lake", "Plage du lac", 43.4850, -1.5600, false, 0.2, null) // vie-privee-ok
+    val abroad = NearBeach("abroad", "Playa", 43.4860, -1.5610, true, 0.3, null) // vie-privee-ok
+    val c =
+      choices(
+        FollowedPlace(biarritz, emptyList()),
+        FollowedPlace(capbreton, listOf(santocha.id, "not-in-the-list")),
+        FollowedPlace(Place("Dax", 43.71, -1.05, here = true), emptyList(), parked = listOf(grandePlage.id)),
+      )
+    val around = { at: Place -> if (at == biarritz) listOf(beach, lake, abroad) else emptyList() }
+    val told = Favourites.beaches(c, listOf(grandePlage, santocha), listOf("b", "lake", "abroad", "ski"), around)
+    assertEquals(listOf("Biarritz", "Grande Plage", "Plage Santocha", "La Grande Plage"), told.map { it.at.name })
+    assertEquals(listOf(biarritz.pointKey, biarritz.pointKey, capbreton.pointKey, null), told.map { it.holder })
+    assertEquals(listOf(null, "b", null, null), told.map { it.beachId })
+    assertEquals(listOf(null, null, santocha, grandePlage), told.map { it.spot })
+    assertEquals(listOf(null, "Biarritz", null, null), told.map { it.near })
+    // Nothing read: nothing told. With its spots followed, a place has no Plages tab.
+    assertEquals(emptyList<FollowedBeach>(), Favourites.beaches(c, emptyList(), listOf("b")) { emptyList() })
+    val spots = choices(FollowedPlace(biarritz, listOf(santocha.id)))
+    assertEquals(listOf("Biarritz"), Favourites.beaches(spots, emptyList(), listOf("b"), around).map { it.at.name })
+  }
+
+  @Test
   fun `the star taken away from a spot takes it from wherever it is, the places stay`() {
     val c = choices(FollowedPlace(quiberon, listOf("a", grandePlage.id)), FollowedPlace(Place("", 47.0, -2.0, here = true), listOf("b"), parked = listOf(grandePlage.id)))
     val next = Favourites.unstarSpot(c, grandePlage.id)
