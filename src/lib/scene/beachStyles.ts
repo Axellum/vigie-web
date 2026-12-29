@@ -110,6 +110,8 @@ export const BEACH_STYLES: Record<string, BeachStyle> = {
 			chimneys: true
 		},
 		landmarks: [ramparts, fortNational],
+		// The one behind the fort.
+		ownLights: [1],
 		onSand: breakwater,
 		walker: { at: 0.53 }
 	},
@@ -117,6 +119,8 @@ export const BEACH_STYLES: Record<string, BeachStyle> = {
 		colours: { sand: '#ecdcb6' },
 		town: { walls: ['#f3e7d0', '#e9d6b8', '#f7f0e2'], roofs: ['#9a5a48', '#6f5a52'], roofM: 6 },
 		landmarks: [villas, ...offshoreSails],
+		// Those across the estuary would shine through the villas and the hill.
+		ownLights: [2, 3, 5, 6, 10],
 		onSand: deauvilleBeach,
 		walker: { at: 0.46 }
 	},
@@ -158,8 +162,8 @@ export const BEACH_STYLES: Record<string, BeachStyle> = {
 		colours: { rock: '#d99c66', water: '#259fb4', sand: '#e9d9bb' },
 		town: { walls: ['#f0c9a0', '#f7e3bd', '#e8a98c', '#f9f0dd'], roofs: ['#b9634a'], roofM: 3 },
 		landmarks: [canaille, cassisCastle, cassisHarbour, ...pointus],
-		// The lights across the bay stand behind the cape.
-		ownLights: [1, 2, 3],
+		// All far off: they stand behind the cape and the hill of the castle.
+		ownLights: [0, 1, 2, 3, 4, 5, 6, 7],
 		onSand: agave,
 		walker: { at: 0.46 }
 	},
