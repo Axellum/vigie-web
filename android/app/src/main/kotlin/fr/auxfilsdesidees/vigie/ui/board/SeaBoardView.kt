@@ -101,7 +101,8 @@ import kotlin.math.roundToInt
  * the name when the beach shown is an old copy. The logic is [SeaBoard]'s; the sizes are the card's px in dp, the texts keep
  * their size whatever the phone's font scale, with the card's « normal » line height (its `.pile`). [named] false: the beach's name is not
  * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
- * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the swell open what the sea is made of in place of the activities, at their height.
+ * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the
+ * swell open what the sea is made of in place of the activities, at their height.
  */
 @Composable
 fun SeaBoardView(
