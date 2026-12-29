@@ -116,6 +116,7 @@
   "/v1/surf/spots/tv-hossegor": "tv-surf-hossegor.json",
   "/v1/activities/tv-hossegor": "tv-activities-hossegor.json",
   "/v1/tides?lat=43.65&lon=-1.45": "tv-tides-hossegor.json",
+  "/v1/surf/spots/saint-malo-plage-de-rochebonne": "surf-corsaires.json",
   "/v1/surf/spots/biarritz-plage-des-corsaires": "surf-corsaires.json",
   "/v1/tides?lat=43.5&lon=-1.55": "tides-corsaires.json",
   "/v1/tides?lat=43.5&lon=-1.55&start=2026-12-18T23:00:00.000Z&days=3.5": "tides-corsaires-days.json",

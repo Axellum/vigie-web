@@ -176,6 +176,8 @@ test('a beach nobody drew has a made-up one, called an illustration', async ({ p
 	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([expect.stringMatching(/\/town\.[^/]*bin$/)]);
 	await page.goto(`${MADE_UP}?lang=en`);
 	await expect(page.getByTestId('scene-credit')).toHaveText('Illustration: a made-up beach, not this one.');
+	// Its weather has come: nothing is asked any more when the page closes.
+	await expect(canvas(page)).toHaveClass(/shown/);
 });
 
 test('a place without a drawing loads nothing of it', async ({ page }) => {
