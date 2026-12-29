@@ -140,7 +140,7 @@ class DrawnScenesTest {
       assertEquals(WavesDrawn(1.4, 7.4), DrawnScenes.wavesAt(p, now, now, spot))
       assertEquals(kept, DrawnScenes.wavesAt(p, hour + 3600, now, spot))
       assertTrue(DrawnScenes.beachLine(p, now, now, spot).endsWith("vagues 1,4\u00A0m, toutes les 7\u00A0s"))
-      assertTrue(DrawnScenes.beachLine(p, hour + 3600, now, spot).endsWith("vagues de 14\u00A0h\u00A023 (1,4\u00A0m), $why"))
+      assertTrue(DrawnScenes.beachLine(p, hour + 3600, now, spot).endsWith("vagues lues à 14\u00A0h\u00A023\u00A0: 1,4\u00A0m, $why"))
     }
     // The hours the forecast of the spot does not reach, and one it leaves empty.
     assertEquals(kept, DrawnScenes.wavesAt(p, hour + 7200, now, forecast(1.3, 1.1)))
@@ -180,7 +180,7 @@ class DrawnScenesTest {
       assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single()))
       assertEquals("No snow on the ground", DrawnScenes.snowLine(snow(2476 to 0.0), null))
       assertEquals("Overcast · 7° · wind 20\u00A0km/h · sea: no forecast, drawn calm", DrawnScenes.beachLine(point(listOf(at(hour + 3600, 3))), hour + 3600, now, SpotWaves.None))
-      assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), hour + 3600, now, SpotWaves.None).endsWith("waves of 14:23 (1.4\u00A0m), no forecast"))
+      assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), hour + 3600, now, SpotWaves.None).endsWith("waves read at 14:23: 1.4\u00A0m, no forecast"))
       assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), now, now, SpotWaves.None).endsWith("waves 1.4\u00A0m, every 7\u00A0s"))
     } finally {
       LangRes.french()

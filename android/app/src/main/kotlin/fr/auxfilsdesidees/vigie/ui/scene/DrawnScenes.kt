@@ -207,7 +207,7 @@ internal object DrawnScenes {
         val height = Units.sea(heightM)
         val every = periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
         val at = readUtc?.let { HomeBoard.hm(it, p.utcOffsetS) }
-        if (at == null) Lang.pick("vagues ", "waves ") + height + every else Lang.pick("vagues de $at ($height), ", "waves of $at ($height), ") + whyNone(spot)
+        if (at == null) Lang.pick("vagues ", "waves ") + height + every else Lang.pick("vagues lues à $at : $height, ", "waves read at $at: $height, ") + whyNone(spot)
       } ?: whyNone(spot).let { Lang.pick("mer : $it, dessinée calme", "sea: $it, drawn calm") }
     return listOfNotNull(skyWords(p, ts, now), hour?.tempC?.let(Words::degrees), hour?.windKmh?.let { Lang.pick("vent ", "wind ") + Words.kmh(it) }, sea)
       .joinToString(" · ")
