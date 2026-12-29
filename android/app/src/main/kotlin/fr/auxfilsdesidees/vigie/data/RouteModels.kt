@@ -197,6 +197,8 @@ data class RouteWeatherResponse(
   val hourlyByCell: Map<String, List<RouteHourlyPoint>> = emptyMap(),
   /** From how much the hail diagnostic counts as hail, as the site gives it. */
   val hailSmallKgM2: Double = RouteMath.HAIL_SMALL_KG_M2,
+  /** Every country along the route had its warnings read; false when the site does not say so. */
+  val warningsRead: Boolean = false,
 )
 
 /** Pre-departure alert schedule attached to a saved regular route. */

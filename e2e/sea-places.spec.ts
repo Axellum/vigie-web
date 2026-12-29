@@ -189,6 +189,11 @@ test('a bathing site gives the class of its water as a word and says it is not t
 	page
 }) => {
 	const errors = collectErrors(page);
+	// The drawing of the beach asks the waves of the nearest spot, which the recorded API has not: its 404 reached the console
+	// before the end of the test, or after it.
+	await page.route('**/data/spot/*.json', (route) =>
+		route.fulfill({ json: { forecast: null, verdicts: null, stale: false } })
+	);
 	await page.goto(BATHING);
 	await expect(page.getByRole('heading', { level: 1, name: 'Bon Secours' })).toBeVisible();
 	const what = page.locator('section', { has: page.getByRole('heading', { name: 'Ce que c’est' }) });

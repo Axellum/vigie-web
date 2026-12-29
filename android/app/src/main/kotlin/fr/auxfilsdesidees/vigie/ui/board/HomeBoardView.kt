@@ -108,7 +108,7 @@ import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
  * nothing is made smaller to fit a height (the card's `squeeze`). [onRain]: what a tap on the rain or storm tile does (the card
  * opens its Details page), none when null. [rainAlert]: the app's button of a rain alert (D1, « Me prévenir »), under the words
  * of the tile; none in the card. [onDay]: what a touch on an hour, a day or the title of a strip opens (the page of a day), nothing
- * when null. [extras]: the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
+ * when null. [extras]: « J'y vais ou pas ? », the blocks of the day and its hours, of the sea and of the mountain; without them the board keeps to the
  * weather ([HomeLook.weatherOnly]). [then]: the hour chosen in the block of the hours, null for now: the weather, its gauges and the sun
  * are those of that hour, and what goes on saying now has the word on it ([StaysNow]). [place]: the place itself, from which the distance of a measured fog is counted; no such line when null.
  * [onTemperature]: what a touch on the temperature of now opens (the « Analyse » view of the place), nothing when null.
@@ -121,7 +121,7 @@ internal fun HomeBoardView(p: PointNow, now: Long, modifier: Modifier = Modifier
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val w = maxWidth.value
     Column(verticalArrangement = Arrangement.spacedBy(gapDp(8))) {
-      HomeLook.rows(l.drawn.filter { !it.added || extras?.has(it) == true }).forEach { row ->
+      HomeLook.rows(l.drawn.filter { it.filled || extras?.has(it) == true }).forEach { row ->
         val block = row.first()
         key(block) {
           when (block) {

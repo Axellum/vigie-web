@@ -276,6 +276,8 @@ data class PointNow(
   val skyHourly: SkyHourly? = null,
   /** `storms.hours`: the lightning AROME forecasts around the place (France); null without the block, empty without hours. */
   val storms: List<StormHour>? = null,
+  /** `storms.next_24h`: the level and the peak of that lightning in the next 24 hours; null without the block, or under « possible ». */
+  val stormAhead: StormAhead? = null,
   /** `code_hourly`: the WMO weather code of each hour up to the 14 days (vigie-api #276); null when the API does not serve it. */
   val codeHourly: CodeHourly? = null,
   /** `moon.passes`: the passes of the Moon over the place from the day before to 15 days ahead (vigie-api #279); empty without them. */
@@ -360,6 +362,9 @@ data class MoonPass(
 
 /** One hour of `storms.hours`, ending at [toUtc]: AROME's lightning per 100 km² and its level (`none`, `possible`, `likely`, `strong`). */
 data class StormHour(val toUtc: Long, val lightningPer100km2: Double, val level: String)
+
+/** `storms.next_24h`: its [level] (`possible`, `likely`, `strong`) and the end of the first hour of its peak. */
+data class StormAhead(val level: String, val peakToUtc: Long?)
 
 /**
  * `marine` of `/v1/point`: the waves, the swell, the current and the water at the sea cell nearest to the point. The

@@ -228,6 +228,8 @@ fun VigieApp(
   var gustSheet by remember { mutableStateOf<GustAsk?>(null) }
   val openGust: ((GustAsk) -> Unit)? = if (canNotify) ({ gustSheet = it }) else null
   val savedRoutes = routeStore?.routes?.collectAsStateWithLifecycle()?.value.orEmpty()
+  val activeRoute: (Long) -> Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>? =
+    remember(savedRoutes, routeStore) { { now -> if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture(now)?.let { (r, s) -> r to s } ?: (savedRoutes.first() to null) } }
   CompositionLocalProvider(
     LocalOpenMap provides onMap,
     LocalPlacesMenu provides PlacesMenuLink(app, viewModel::select, onMap, onPlaces),
@@ -239,7 +241,7 @@ fun VigieApp(
     LocalSettings provides settings,
     LocalSpotAlerts provides spots,
     LocalOpenGust provides openGust,
-    LocalActiveRoute provides (if (savedRoutes.isEmpty()) null else routeStore?.activePreDeparture()?.let { (r, s) -> r to s } ?: savedRoutes.firstOrNull()?.let { r -> r to null }),
+    LocalActiveRoute provides activeRoute,
     LocalOpenSavedRoute provides onOpenRoute,
   ) {
     LeftAlone(settings, tab, first, onTab, { t -> Tab.of(settings.next(t.page, has)) }, asked, busy = rainSheet != null || spotSheet != null || gustSheet != null) {
@@ -341,7 +343,8 @@ private val LocalOpenMap = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** What the fourth tab is at the place shown (« Mer », « Plages », « Pistes »): its name in the bar of every tab. */
 private val LocalFourth = staticCompositionLocalOf { NearbyBoard.Fourth.Sea }
 
-private val LocalActiveRoute = staticCompositionLocalOf<Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>?> { null }
+/** The trip of the small card « Trajet à venir » at a time: the one that leaves soon, with its schedule, else the first one saved; null without any. */
+private val LocalActiveRoute = staticCompositionLocalOf<(nowUtc: Long) -> Pair<SavedRoute, fr.auxfilsdesidees.vigie.data.RouteSchedule?>?> { { null } }
 private val LocalOpenSavedRoute = staticCompositionLocalOf<(SavedRoute, RouteDirection) -> Unit> { { _, _ -> } }
 
 @Composable
@@ -724,15 +727,21 @@ private fun VigilMark(report: Vigil.Report, onWarnings: (() -> Unit)?) {
   }
 }
 
-/** Ticks at each minute boundary so warning expirations and read-age labels update while a screen stays open. */
+/**
+ * Ticks at each minute boundary so warning expirations and read-age labels update while a screen stays open, and at once when the app
+ * comes back to the front: a wait stands still while the phone sleeps, and an answer hours old would pass for one of now.
+ */
 @Composable
 internal fun rememberWallNowUtc(): Long {
+  val owner = LocalLifecycleOwner.current
   val now by
-    produceState(System.currentTimeMillis() / 1000) {
-      while (true) {
-        val ms = System.currentTimeMillis()
-        delay(60_000 - ms % 60_000 + 50)
-        value = System.currentTimeMillis() / 1000
+    produceState(System.currentTimeMillis() / 1000, owner) {
+      owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        while (true) {
+          val ms = System.currentTimeMillis()
+          value = ms / 1000
+          delay(60_000 - ms % 60_000 + 50)
+        }
       }
     }
   return now
@@ -806,7 +815,7 @@ private fun HomeTab(
   val button: (@Composable () -> Unit)? = openRain?.let { open -> { RainButton(lead) { open(place.key) } } }
   // G2: the bells of the gusts and of the hail in the block by quarter hour.
   val gusts = LocalOpenGust.current?.let { gustBells(place, it) }
-  val activeRoute = if (tab == Tab.Home) LocalActiveRoute.current else null
+  val activeRoute = if (tab == Tab.Home) LocalActiveRoute.current(now) else null
   val openSavedRoute = LocalOpenSavedRoute.current
   // A touch on an hour, a day or the title of a strip: the page of that day.
   val openDay by rememberUpdatedState(LocalOpenDay.current)
@@ -846,11 +855,12 @@ private fun HomeTab(
         onTab(Tab.Sea)
       },
       places = openPlaces,
+      trip = { openSavedRoute(it, GoBlock.WAY) },
     )
   val more = if (board) homeExtras(state, place, look, now, chosen, sea, nearby, opens, then?.at) else null
   CardHead(state, tab, onTab, dots, onSettings, onWarnings, clock = board && DetailsBoard.inFrance(p), then = then?.at, onNow = { chosen.choose(null, null) }, onBeachWarning = opens.hours) {
     journey?.invoke()
-    activeRoute?.let { (saved, sched) ->
+    activeRoute?.takeUnless { (saved, sched) -> GoBlock.repeats(more?.first?.toldTrip, saved, sched?.direction ?: RouteDirection.OUTBOUND, sched?.departureLocalTime) }?.let { (saved, sched) ->
       val dir = sched?.direction ?: RouteDirection.OUTBOUND
       val dirText = stringResource(if (dir == RouteDirection.OUTBOUND) R.string.route_outbound else R.string.route_return)
       val sub =
