@@ -125,6 +125,96 @@ test('the rain the radar sees now is in the drawing, in its words and in its ico
 	await expect.poll(async () => Math.abs((await sky(page)) - wet)).toBeGreaterThan(10);
 });
 
+/** What falls at the top and at the foot of the area in the hours to come, given when the test says so. */
+async function serveEnds(page: Page, top: object, foot: object) {
+	let give = () => {};
+	const waited = new Promise<void>((resolve) => (give = resolve));
+	const asked: string[] = [];
+	await page.route('**/data/mountain-ends.json*', async (route) => {
+		asked.push(new URL(route.request().url()).search);
+		await waited;
+		const first = Math.floor(now / 3600) * 3600;
+		await route.fulfill({
+			json: {
+				footM: 1047,
+				topM: 2525,
+				readFootM: 1050,
+				readTopM: 2500,
+				stale: false,
+				hours: Array.from({ length: 72 }, (_, i) => ({ t: first + i * 3600, isoM: 1500, top, foot }))
+			}
+		});
+	});
+	return { give, asked };
+}
+
+test('snow on the summits and rain on the village, once both are read', async ({ page }) => {
+	await serve(page, () => 63);
+	const ends = await serveEnds(
+		page,
+		{ tempC: -6, weatherCode: 73, precipMm: 3 },
+		{ tempC: 4, weatherCode: 63, precipMm: 1.2 }
+	);
+	await page.goto(`${AREA}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	const hour = page.getByTestId('scene-hour');
+	// The page does not wait for them: until then its weather is that of one altitude.
+	await expect(hour).toContainText('Pluie · 4');
+	await expect(hour).not.toContainText(/haut|pied/);
+	const rain = await settled(page);
+	ends.give();
+	await expect(hour).toContainText('Neige en haut, pluie au pied · 4');
+	await expect(scene(page).getByRole('img').first()).toHaveAttribute(
+		'aria-label',
+		/Neige en haut, pluie au pied/
+	);
+	// The sky keeps its light: only what falls from it changes.
+	expect(Math.abs((await settled(page)) - rain)).toBeLessThan(6);
+	expect(ends.asked).toEqual(['?area=ski-brevent-flegere-chamonix-b29b']);
+});
+
+// An image too old for the rain of now still set the code of the page, left open since.
+for (const minutes of [2, 25])
+	test(`in the hour under way, a radar read ${minutes} minutes ago goes before the amounts at both ends`, async ({
+		page
+	}) => {
+		await serve(page, () => 3, {
+			wetNow: false,
+			wetNowSource: 'radar',
+			radarUtc: now - minutes * 60,
+			radarMmH: 0
+		});
+		const ends = await serveEnds(
+			page,
+			{ tempC: -6, weatherCode: 73, precipMm: 1 },
+			{ tempC: 4, weatherCode: 3, precipMm: 1 }
+		);
+		ends.give();
+		const read = page.waitForResponse('**/data/mountain-ends.json*');
+		await page.goto(`${AREA}?lang=fr`);
+		await read;
+		await expect(canvas(page)).toHaveClass(/shown/);
+		const hour = page.getByTestId('scene-hour');
+		// The next hour is the forecast's: both ends are read by then.
+		await scene(page).getByRole('slider').focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(hour).toContainText('Neige en haut, pluie au pied');
+		await page.keyboard.press('ArrowLeft');
+		await expect(hour).toContainText('Couvert');
+		await expect(hour).not.toContainText(/haut|pied/);
+	});
+
+test('what falls at both ends is not told apart when it cannot be read', async ({ page }) => {
+	await serve(page, () => 63);
+	await page.route('**/data/mountain-ends.json*', (route) => route.fulfill({ status: 502, body: '' }));
+	const read = page.waitForResponse('**/data/mountain-ends.json*');
+	await page.goto(`${AREA}?lang=fr`);
+	await read;
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(page.getByTestId('scene-hour')).toContainText('Pluie · 4');
+	await expect(scene(page)).not.toContainText(/en haut|au pied/);
+});
+
 test('an hour whose sky is not served says so', async ({ page }) => {
 	await serve(page, (i) => (i < 2 ? 1 : null));
 	await page.goto(`${AREA}?lang=fr`);

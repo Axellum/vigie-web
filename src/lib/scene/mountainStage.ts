@@ -9,8 +9,10 @@ import { ScenePlayer, readFile, type Hour, type HourAsk, type Stage } from './pl
 import type { Shown, Told } from './player';
 import {
 	EYE_Y,
+	altitudesSeen,
 	colourShape,
 	readMountain,
+	seenAt,
 	shapeOf,
 	type Lighting,
 	type Mountain,
@@ -19,7 +21,7 @@ import {
 import type { ReliefAnswer, ReliefRequest } from './reliefWorker';
 import { drawRuns } from './runs';
 import type { SceneOf } from './scenes';
-import { drawFog, type View } from './sky';
+import { TURN, drawFog, type View } from './sky';
 import { drawCableCar, drawLandmarks, drawSmoke, drawVillage } from './village';
 
 const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
@@ -28,7 +30,9 @@ const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
 });
 
 /** The top of what the village covers, in points. */
-const VILLAGE_TOP = 240;
+export const VILLAGE_TOP = 240;
+/** The lowest height of the drawing snow turns to rain at: its last flakes stop where the village starts. */
+export const TURN_LOWEST = VILLAGE_TOP - TURN;
 
 export interface MountainAsk extends HourAsk {
 	/** The altitude the snow starts from; null when it is not known or when there is none: none is drawn. */
@@ -68,6 +72,8 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 	readonly #mountain: Mountain;
 	readonly #scene: SceneOf | MountainOfKind;
 	readonly #helper: Helper<Omit<Extract<ReliefRequest, { kind: 'light' }>, 'id'>, ReliefAnswer>;
+	/** Where its altitudes are seen, worked out the first time it snows on its summits alone. */
+	#seen: ReturnType<typeof altitudesSeen> | null = null;
 	/** Worked out on the page only where there is no worker. */
 	#shape: Shape | null = null;
 
@@ -83,7 +89,9 @@ class MountainStage implements Stage<MountainAsk, MountainColour> {
 			azimuth: m.azimuth,
 			pxPerDeg: m.pxPerDeg,
 			horizon: EYE_Y - 20,
-			up: (degrees) => EYE_Y - degrees * m.pxPerDeg
+			up: (degrees) => EYE_Y - degrees * m.pxPerDeg,
+			altitude: (metres) =>
+				Math.min(TURN_LOWEST, EYE_Y - seenAt((this.#seen ??= altitudesSeen(m)), metres) * m.pxPerDeg)
 		};
 		this.#helper = new Helper(
 			() => new Worker(new URL('./reliefWorker.ts', import.meta.url), { type: 'module' }),

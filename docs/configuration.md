@@ -105,6 +105,10 @@ come from `/data/towns-now.json` instead (the API's fixed list of towns, 3,832 o
 and 47 past, ADR 0089 of vigie-api, and asked of the API once a minute at most whatever the number of visitors): it spends none
 of this share.
 
+The drawing of a real mountain, on the page of its ski area, reads the weather at the top and at the foot of the area in one more
+request to `/v1/points` (`/data/mountain-ends.json`), of no share and without a setting: seven areas, each kept 20 minutes for every
+visitor, a failure as long, so 21 requests an hour at most for the whole site.
+
 ## Warming the known places
 
 With `VIGIE_WARM_PLACES=1` the server asks the API ahead of time for the weather of the places it knows, so that the first opening of

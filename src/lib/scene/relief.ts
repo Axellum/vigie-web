@@ -118,6 +118,46 @@ export function readMountain(file: ArrayBuffer): Mountain {
 }
 const upward = (x: number, y: number, least = 0.02) => Math.sqrt(Math.max(least, 1 - x * x - y * y));
 
+/** How far apart the altitudes are whose place in the view is worked out (m). */
+const SEEN_STEP_M = 100;
+/**
+ * Where the altitudes of a mountain are seen: every hundred metres, how many degrees above the eye on average, on the faces the
+ * nearer ones leave in sight.
+ */
+export function altitudesSeen(m: Mountain): [altitude: number, up: number][] {
+	const sums = new Map<number, [up: number, count: number]>();
+	// What the nearer planes hide of each column, by the highest of their ridges.
+	const hidden = new Map<number, number>();
+	for (const p of m.planes)
+		for (let c = 0; c < p.columns; c++) {
+			const column = p.column0 + c,
+				i = Math.round((column * m.faceStep) / m.ridgeStep) - p.first;
+			if (i < 0 || i >= p.ridge.length) continue;
+			const top = p.ridge[i],
+				under = hidden.get(column) ?? -90;
+			for (let r = 0; r < p.rows; r++) {
+				const up = m.lowest + (p.row0 + r) * m.faceStep;
+				if (up <= under || up > top) continue;
+				const k = Math.round((p.altitude[c * p.rows + r] * 20) / SEEN_STEP_M),
+					at = sums.get(k);
+				if (at) {
+					at[0] += up;
+					at[1]++;
+				} else sums.set(k, [up, 1]);
+			}
+			hidden.set(column, Math.max(under, top));
+		}
+	return [...sums].sort(([a], [b]) => a - b).map(([k, [sum, count]]) => [k * SEEN_STEP_M, sum / count]);
+}
+/** The degrees above the eye an altitude is seen at; beyond those of the view, its nearest end. */
+export function seenAt(seen: [altitude: number, up: number][], altitude: number): number {
+	const i = seen.findIndex(([metres]) => metres >= altitude);
+	if (i < 0) return seen[seen.length - 1][1];
+	if (i === 0) return seen[0][1];
+	const [[from, a], [to, b]] = [seen[i - 1], seen[i]];
+	return lerp(a, b, (altitude - from) / (to - from));
+}
+
 /** The height, in the scene, of the highest ridge at an abscissa. */
 export function ridgeAt(m: Mountain, W: number, x: number): number {
 	const a = m.azimuth + (x - W / 2) / m.pxPerDeg;

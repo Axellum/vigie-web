@@ -130,6 +130,9 @@ export function servedHours(w: PointWeather): Map<number, DayHour> {
 	return out;
 }
 
+/** Whether `current`, its weather code above all, still stands for the hour under way: read less than an hour ago. */
+export const currentStands = (w: Pick<PointWeather, 'generated'>, now: number): boolean =>
+	w.generated != null && Math.abs(now - w.generated) < 3600;
 /**
  * The hours served with the one under way told as « Maintenant » on the home page: its temperature, wind and sky are those of
  * `current`, read less than an hour ago, and not the forecast of that hour, so that « maintenant » is one figure everywhere. The rain
@@ -143,7 +146,7 @@ export function withCurrent(
 	const c = w.current;
 	const t = hourFloor(now, w.utcOffsetS ?? 0);
 	const hour = served.get(t);
-	if (!c || !hour || w.generated == null || Math.abs(now - w.generated) >= 3600) return served;
+	if (!c || !hour || !currentStands(w, now)) return served;
 	const wind = known(c.windKmh);
 	return new Map(served).set(t, {
 		...hour,

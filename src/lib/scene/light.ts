@@ -47,6 +47,16 @@ export function moonAt(lat: number, lon: number, t: number): Position & { phase:
 	return { azimuth: p.azimuth, height: p.height - lower / RAD, phase: elongation / 360 };
 }
 
+/**
+ * Snow that falls higher up and does not reach the place, where it rains or nothing falls: `mm` in the hour, down to the altitude
+ * `fromM`. `share`: 1, less of it on the way from an hour to another that has none.
+ */
+export interface SnowAbove {
+	mm: number;
+	fromM: number;
+	share: number;
+}
+
 /** The weather of a scene. `known` false: the forecast says nothing of the sky of that hour, and the page says so in words. */
 export interface SceneWeather {
 	known: boolean;
@@ -58,6 +68,8 @@ export interface SceneWeather {
 	storm: boolean;
 	fog: boolean;
 	windKmh: number;
+	/** The sky and the light are those of the place: this snow changes neither. */
+	snowAbove?: SnowAbove;
 }
 
 /** Drawn when the hour is not served: a plain sky, which the words beside it take back. */
@@ -71,8 +83,12 @@ const UNKNOWN: SceneWeather = {
 	windKmh: 5
 };
 /** From this WMO code on, something falls: drizzle, rain, snow, a storm. */
-const FALLS = 51;
-const STORM = 95;
+export const FALLS = 51;
+export const STORM = 95;
+/** The clouds something falls from, and the least of it drawn (mm in the hour). */
+const COVERED = 0.95;
+const LEAST_RAIN = 0.3;
+const LEAST_SNOW = 0.5;
 
 /** The weather to draw for an hour, from the code its icon is drawn from, so that the scene and the icon say the same sky. */
 export function weatherOf(hour: Pick<DayHour, 'code' | 'mm' | 'windKmh'> | null): SceneWeather {
@@ -82,14 +98,35 @@ export function weatherOf(hour: Pick<DayHour, 'code' | 'mm' | 'windKmh'> | null)
 		snows = SNOW.has(code);
 	return {
 		known: true,
-		cloud: falls || code >= 45 ? 0.95 : [0.05, 0.2, 0.5, 0.92][Math.min(3, Math.max(0, code))],
-		rain: falls && !snows ? Math.max(0.3, hour.mm ?? 1) : 0,
-		snow: snows ? Math.max(0.5, hour.mm ?? 1) : 0,
+		cloud: falls || code >= 45 ? COVERED : [0.05, 0.2, 0.5, 0.92][Math.min(3, Math.max(0, code))],
+		rain: falls && !snows ? Math.max(LEAST_RAIN, hour.mm ?? 1) : 0,
+		snow: snows ? Math.max(LEAST_SNOW, hour.mm ?? 1) : 0,
 		storm: code >= STORM,
 		fog: code === 45 || code === 48,
 		windKmh: hour.windKmh ?? UNKNOWN.windKmh
 	};
 }
+
+/** Snow higher up, `mm` in the hour, drawn as that of a place: never less than the least of it. */
+export const snowAbove = (mm: number, fromM: number): SnowAbove => ({
+	mm: Math.max(LEAST_SNOW, mm),
+	fromM,
+	share: 1
+});
+/**
+ * A sky under which what is known to fall at the place goes before what its code says (`foot`; null, nothing falls there), with the
+ * snow of the heights alone.
+ */
+export const withFall = (
+	sky: SceneWeather,
+	{ foot, above }: { foot: { mm: number; snow: boolean } | null; above: SnowAbove | null }
+): SceneWeather => ({
+	...sky,
+	...(foot && { known: true, cloud: COVERED }),
+	rain: foot && !foot.snow ? Math.max(LEAST_RAIN, foot.mm) : 0,
+	snow: foot?.snow ? Math.max(LEAST_SNOW, foot.mm) : 0,
+	...(above && { snowAbove: above })
+});
 
 export interface Light {
 	/** 1 in full day, 1 in full night; neither at dusk, when `gold` is. */
@@ -143,6 +180,12 @@ export function momentOf(
 	};
 }
 
+/** The snow of the heights on the way from an hour to another: it moves up or down the mountain, or it comes or goes where it is. */
+function aboveBetween(a: SnowAbove | undefined, b: SnowAbove | undefined, f: number): SnowAbove | undefined {
+	if (a && b) return { mm: lerp(a.mm, b.mm, f), fromM: lerp(a.fromM, b.fromM, f), share: 1 };
+	return a ? { ...a, share: 1 - f } : b && { ...b, share: f };
+}
+
 /** A moment on the way from one to another, while the hour changes. */
 export function between(place: { lat: number; lon: number }, a: Moment, b: Moment, f: number): Moment {
 	if (f <= 0) return a;
@@ -157,7 +200,8 @@ export function between(place: { lat: number; lon: number }, a: Moment, b: Momen
 			cloud: part('cloud'),
 			rain: part('rain'),
 			snow: part('snow'),
-			windKmh: part('windKmh')
+			windKmh: part('windKmh'),
+			snowAbove: aboveBetween(a.weather.snowAbove, b.weather.snowAbove, f)
 		},
 		light: { day: lit('day'), night: lit('night'), gold: lit('gold'), grey: lit('grey') },
 		sun: sunAt(place.lat, place.lon, t),

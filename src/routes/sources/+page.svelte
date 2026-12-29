@@ -107,7 +107,10 @@
 			<h2>{tr('sources.places')}</h2>
 			<p class="credit">{tr('sources.placesCredit')}</p>
 			<h2>{tr('sources.mountains')}</h2>
-			<p class="credit" data-testid="sources-mountains">{tr('sources.mountainsText')}</p>
+			<p class="credit" data-testid="sources-mountains">
+				{tr('sources.mountainsText')}
+				{tr('sources.mountainsFall')}
+			</p>
 			<h2>{tr('sources.beaches')}</h2>
 			<p class="credit" data-testid="sources-beaches">{tr('sources.beachesText')}</p>
 		</section>

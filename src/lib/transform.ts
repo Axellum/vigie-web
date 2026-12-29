@@ -6,6 +6,7 @@ import { asLevel } from './levels';
 import { avalancheStatusFromApi } from './avalanches';
 import { droughtStatusFromApi } from './drought';
 import { measuredFogFromApi } from './measuredFog';
+import type { EndHour, MountainEnds } from './mountainEnds';
 import type {
 	AirHourlyPoint,
 	BeachFlag,
@@ -385,6 +386,43 @@ function hourlyFromApi(raw: unknown): HourlyWeatherPoint[] | null {
 	if (out.length === 0) return null;
 	out.sort((a, b) => a.t - b.t);
 	return out;
+}
+
+/**
+ * The top of a ski area then its foot, as `/v1/points` gives them in one answer; null when an end has no hours, or is not at an
+ * altitude. The hour under way has the temperature and the code of now, as in the app.
+ */
+export function mountainEndsFromApi(
+	body: unknown,
+	{ footM, topM }: { footM: number; topM: number }
+): MountainEnds | null {
+	const answer = obj(body),
+		places = Array.isArray(answer.places) ? answer.places.map(obj) : [];
+	if (places.length !== 2) return null;
+	const [top, foot] = places.map((p) => ({ hours: hourlyFromApi(p.hourly), readM: num(p.elevation_m), p }));
+	if (!top.hours || !foot.hours || top.readM === null || foot.readM === null) return null;
+	const now = num(answer.server_utc);
+	const endOf = (p: Record<string, unknown>, h: HourlyWeatherPoint): EndHour => {
+		const current = now !== null && h.t <= now && now < h.t + 3600 ? obj(p.current) : {};
+		return {
+			tempC: num(current.temp_c) ?? h.tempC,
+			weatherCode: num(current.weather_code) ?? h.weatherCode,
+			precipMm: h.precipMm
+		};
+	};
+	const feet = new Map(foot.hours.map((h) => [h.t, h]));
+	return {
+		footM,
+		topM,
+		readFootM: foot.readM,
+		readTopM: top.readM,
+		hours: top.hours.flatMap((h) => {
+			const low = feet.get(h.t);
+			if (!low) return [];
+			const isoM = low.freezingLevelM ?? h.freezingLevelM ?? null;
+			return [{ t: h.t, top: endOf(top.p, h), foot: endOf(foot.p, low), isoM }];
+		})
+	};
 }
 
 /** The 15-minute steps of AROME-PI, soonest first; an empty list when absent. */

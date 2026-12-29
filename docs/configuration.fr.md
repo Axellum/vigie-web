@@ -98,6 +98,10 @@ leur dernière météo et les autres n'en montrent aucune ; la couche le dit.
 le 19/12/2026, lue par l'API deux fois par heure, à 7 et 47 minutes, ADR 0089 de vigie-api, et demandée à l'API au plus une
 fois par minute quel que soit le nombre de visiteurs) : elle ne dépense rien de cette part.
 
+Le dessin d'une vraie montagne, sur la page de son domaine skiable, lit la météo en haut et au pied du domaine en une requête de
+plus à `/v1/points` (`/data/mountain-ends.json`), hors de toute part et sans réglage : sept domaines, chacun gardé 20 minutes pour
+tous les visiteurs, un échec aussi longtemps, donc 21 requêtes par heure au plus pour tout le site.
+
 ## Réchauffer les lieux connus
 
 Avec `VIGIE_WARM_PLACES=1`, le serveur demande d'avance à l'API la météo des lieux qu'il connaît, pour que la première

@@ -668,6 +668,8 @@ export default {
 	'sources.mountains': 'Dessins des montagnes',
 	'sources.mountainsText':
 		'Sur la page de quelques domaines skiables, le relief, la forêt, le soleil et la lune sont à leur vraie place ; le village est composé. Les traces claires dans la neige sont des pistes, en clin d’œil : rien ne dit qu’elles sont ouvertes. Relief, forêt et cascade : IGN (RGE ALTI, CoSIA et BD TOPO, Licence Ouverte 2.0), lus en décembre 2026. Pistes : © les contributeurs d’OpenStreetMap (ODbL), décembre 2026. Les autres domaines français ont une montagne inventée, choisie d’après leurs altitudes ; la page l’appelle « illustration ». Son relief ne vient d’aucune carte, et la neige y commence à la même hauteur, entre le bas et le haut, que dans le domaine.',
+	'sources.mountainsFall':
+		'Quand il neige en haut et pas au pied, les flocons s’arrêtent sur le dessin vers l’isotherme 0 °C de la prévision, ou à mi-pente quand il ne passe pas entre les deux : la vraie limite est souvent un peu plus bas.',
 	'sources.beaches': 'Dessins des plages',
 	'sources.beachesText':
 		'Sur la page de quelques plages, le rivage, les falaises, les îles, les phares, le soleil et la lune sont dans leur vraie direction. Les hauteurs sont exagérées pour se voir, surtout au loin. Les repères connus (une aiguille, une estacade, un palais) sont dessinés à la main, au besoin un peu grossis ou déplacés ; le sable, les promeneurs, les tentes et les voiles sont composés. La mer est toujours dessinée haute : la marée ne s’y lit pas. Les vagues suivent la hauteur et le rythme du modèle de Météo-France, au large, sans être à l’échelle ; là où elles ne sont pas connues, la mer est calme. Relief, nature du sol et phares : IGN (RGE ALTI, LiDAR HD, CoSIA, BD TOPO et BD ORTHO, Licence Ouverte 2.0), lus en décembre 2026. Relief lointain : SRTM (NASA et NGA). Les autres plages ont un dessin inventé, que la page appelle « illustration » : il est choisi d’après leur latitude, leur nom et la ville voisine, et ne dit rien de leur sable ni de leurs rochers.',
@@ -764,6 +766,10 @@ export default {
 		'L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.',
 	'scene.noWeather': 'Météo indisponible : le ciel du dessin ne dit rien du temps qu’il fait.',
 	'scene.noSky': 'Ciel non connu',
+	'mountain.scene.snowUpRainBase': 'Neige en haut, pluie au pied',
+	'mountain.scene.snowUp': '{sky}, neige en haut',
+	'mountain.scene.rainUp': '{sky}, pluie en haut',
+	'mountain.scene.freezingUp': '{sky}, {what} en haut',
 	'mountain.scene.valley': 'vallée',
 	'mountain.scene.at': 'à {alt}',
 	'mountain.scene.by': 'Relief : IGN',

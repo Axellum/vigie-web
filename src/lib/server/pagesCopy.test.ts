@@ -493,6 +493,9 @@ const DATA: Record<string, Case> = {
 		}
 	},
 	'hazards.json': { url: () => '/data/hazards.json' },
+	'mountain-ends.json': {
+		url: () => '/data/mountain-ends.json?area=ski-brevent-flegere-chamonix-b29b'
+	},
 	'point.json': { url: () => `/data/point.json?${PARIS}` },
 	'pollens.json': { url: () => `/data/pollens.json?${PARIS}` },
 	'radar.json': { url: () => '/data/radar.json?area=france' },

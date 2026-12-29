@@ -64,6 +64,16 @@ visitor ──► Caddy (TLS, the only open door) ──► vigie-web (SvelteKit
   (`src/lib/placeMarks.ts`). Their weather is read as a town's (the snapshot, else the cell). Their card has a button to the Sea page of the nearest surf spot within
   5 km (a beach) or to the Mountain page (a ski area), none otherwise. The ski triangles of the "Mountain
   & Snow" layer stay as they were. `src/lib/townPlaces.ts`, `src/lib/townMarkers.ts`.
+- **A drawn mountain has the snow of its summits and the rain of its village.** The Mountain page reads its weather at one
+  altitude, the model's, which says nothing of the snow line. For the areas whose real mountain is drawn
+  (`src/lib/scene/scenes.ts`: six mountains, seven areas) the browser asks `/data/mountain-ends.json?area=` once the page is
+  there: the top and the foot of the area in one request to the API's `/v1/points`, as the Android app asks them. It is of no
+  visitor's share: one request in flight for an area, its answer or its failure kept 20 minutes on the server for everybody, so 21
+  requests an hour at most for the whole site (`src/lib/server/mountainEndsRoute.test.ts`). `src/lib/mountainEnds.ts` says what
+  falls at each end and where snow turns to rain, by the app's rules: both are checked against `e2e/fixtures/mountain-falls.json`.
+  In the hour under way the radar goes before the amounts of the forecast: where it was read, it says whether something falls, and
+  the two ends only say of what, as long as the weather code it set stands. Without that answer, with an old one, or where an
+  amount is missing, the drawing and its words are those of the one altitude, and nothing is said of the top nor of the foot.
 - **A beach has one look at every zoom, and stays once it is drawn.** It is drawn by one thing: its pill of the sea if it has one,
   else its flag while the catalogue of the beaches is on, else the pill of its weather. The map only adds beaches as it comes
   closer: one comes in where it has its room, beside the pills of the sea, the towns and the beaches already there, and it stays

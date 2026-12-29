@@ -962,7 +962,11 @@ const answer = (req, res) => {
 	// the third a strong wind, so that the pills show their drop and their arrow.
 	if (url.pathname === '/v1/points') {
 		const at = url.searchParams.getAll('at').map((v) => v.split(',').map(Number));
-		if (!at.length || at.length > 40 || at.some((c) => c.length !== 2 || !c.every(Number.isFinite))) {
+		if (
+			!at.length ||
+			at.length > 40 ||
+			at.some((c) => ![2, 3].includes(c.length) || !c.every(Number.isFinite))
+		) {
 			res.writeHead(422, { 'content-type': 'application/json' });
 			res.end(JSON.stringify({ detail: 'bad places' }));
 			return;
@@ -976,7 +980,7 @@ const answer = (req, res) => {
 		const hours = Math.min(72, Math.max(1, Number(url.searchParams.get('hours') || 36)));
 		const daysParam = Math.min(14, Math.max(1, Number(url.searchParams.get('days') || 5)));
 		const mediumRange = url.searchParams.get('medium_range') === 'true';
-		const places = at.map(([lat, lon], position) => {
+		const places = at.map(([lat, lon, elevation], position) => {
 			// A cell of the snapshot of the towns is what it is there (see `townsNowCells`); another is by its place in the request.
 			const key = `${lat},${lon}`;
 			const i = townsNowCells.index.has(key)
@@ -1018,6 +1022,8 @@ const answer = (req, res) => {
 					temp_c: shifted.current.temp_c + warmer,
 					...(i === 2 ? { wind_kmh: 34, gust_kmh: 58, wind_deg: 290 } : {})
 				},
+				// The altitude asked, as the API reads it: to 50 m.
+				...(elevation === undefined ? {} : { elevation_m: Math.round(elevation / 50) * 50 }),
 				rain_nowcast: nowcast,
 				hourly,
 				...(mediumHourly ? { medium_hourly: mediumHourly } : {}),
