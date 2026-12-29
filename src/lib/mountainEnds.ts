@@ -32,7 +32,7 @@ export interface MountainEnds {
 const FREEZING = new Set([56, 57, 66, 67]);
 const OVERCAST = 3;
 
-/** What the radar measured of the rain of now on the place (`measuredNow`): whether it falls, and how much (mm/h). */
+/** What the radar measured of the rain of now on the place, when it was last read: whether it falls, and how much (mm/h). */
 export interface RadarNow {
 	wet: boolean;
 	mmH: number;
@@ -64,13 +64,13 @@ function snows({ tempC, weatherCode }: EndHour): boolean | null {
 	if (tempC != null) return tempC <= 1 || (SNOW.has(weatherCode ?? -1) && tempC <= 3);
 	return weatherCode != null ? SNOW.has(weatherCode) : null;
 }
-/** Null: nothing falls. Undefined: it is not known, no amount being given, or nothing saying of what. */
-function fallenAt(end: EndHour, radar: RadarNow | null): Fallen | null | undefined {
-	let mm = end.precipMm;
-	// Rain the radar sees falls even where the forecast has nothing.
-	if (radar?.wet && (mm == null || mm < WET)) mm = Math.max(0.5, radar.mmH);
+/**
+ * What falls at an end, `mm` in the hour. Null: nothing; but never under a code of rain that freezes, however little of it there is.
+ * Undefined: it is not known, no amount being given, or nothing saying of what.
+ */
+function fallenAt(end: EndHour, mm: number | null): Fallen | null | undefined {
 	if (mm == null) return undefined;
-	if (mm < WET) return null;
+	if (mm < WET && !freezes(end.weatherCode)) return null;
 	const snow = snows(end);
 	return snow == null ? undefined : { mm, snow, freezing: freezes(end.weatherCode) ? end.weatherCode : null };
 }
@@ -119,8 +119,9 @@ const falls = (code: number | null): boolean => code != null && code >= FALLS;
  * they are where that code alone is of freezing rain, which is never to be hidden.
  *
  * `radar`: what it measured, for the hour under way, null when it was not read. Whether something falls is then its to say, for both
- * ends, whose temperatures only tell snow from rain. Where it sees none, nothing does, unless both codes of now still have some: the
- * API takes back the model's rain, and leaves the snow and the drizzle a radar misses.
+ * ends, whose temperatures only tell snow from rain: rain it sees falls even where the forecast has nothing. Where it sees none,
+ * nothing does, unless both codes of now still have some: the API takes back the model's rain, and leaves the snow, the drizzle and
+ * the ice a radar misses.
  */
 export function mountainFall(
 	lang: Lang,
@@ -131,9 +132,11 @@ export function mountainFall(
 ): MountainFall | null {
 	const h = ends?.hours.find((x) => x.t === t);
 	if (!ends || !h || (freezes(code) && !freezes(h.foot.weatherCode))) return null;
-	if (radar && !radar.wet && !(falls(code) && falls(h.foot.weatherCode))) return null;
-	const top = fallenAt(h.top, radar),
-		foot = fallenAt(h.foot, radar);
+	const dry = radar?.wet === false && !(falls(code) && falls(h.foot.weatherCode));
+	const [top, foot] = [h.top, h.foot].map((end) => {
+		const mm = end.precipMm;
+		return fallenAt(end, dry ? 0 : radar?.wet && (mm ?? 0) < WET ? Math.max(0.5, radar.mmH) : mm);
+	});
 	if (top === undefined || foot === undefined || (!top && !foot)) return null;
 	const tr = translator(lang),
 		there = codeAtFoot(code, foot),

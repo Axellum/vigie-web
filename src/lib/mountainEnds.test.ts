@@ -47,7 +47,8 @@ const TOPS: End[] = [
 	[61, 2.4, 1.2],
 	[3, -7, 0],
 	[95, -2, 4],
-	[66, -1, 1.5]
+	[66, -1, 1.5],
+	[56, -1, 0.05]
 ];
 const FEET: End[] = [
 	[63, 3.1, 2.7],
@@ -58,6 +59,7 @@ const FEET: End[] = [
 	[2, 4, 0],
 	[66, -1, 1.5],
 	[56, 0.5, 0.2],
+	[66, -1, 0.05],
 	[63, 4, null]
 ];
 const ISOS = [null, 600, 1540, 2100, 2900];
@@ -70,6 +72,8 @@ const NOW: [RadarNow, top: End, foot: End][] = [
 	// The snow and the drizzle a radar misses stay the model's.
 	[DRY, [73, -7, 0.4], [71, -1, 0.3]],
 	[DRY, [73, -7, 0.4], [51, 4, 0.3]],
+	[DRY, [73, -7, 0.4], [66, -1, 0.05]],
+	[DRY, [66, -1, 0.3], [3, 4, 0.2]],
 	[WET, [73, -7, 0.2], [63, 4, 0]],
 	[WET, [73, -7, 0], [63, 4, 0.2]],
 	[WET, [73, -7, null], [61, 4, null]],
@@ -186,6 +190,15 @@ describe('snow on the summits and not on the village', () => {
 		expect([foot.weather.rain, foot.weather.snow, foot.code]).toEqual([1.5, 0, 66]);
 		expect(shown([66, -1, 1.5], [63, 4, 1], null).words).toBe('Pluie, pluie verglaçante en haut');
 		expect(shown([66, -1, 1.5], [66, -1, 1.5], null).words).toBe('Pluie verglaçante');
+		// Little of it is enough, even none by the rounded amounts: its code is not erased, at the foot nor at the top.
+		for (const mm of [0.05, 0]) {
+			const trace = shown([73, -7, 1], [66, -1, mm], null);
+			expect(trace.words).toBe('Pluie verglaçante, neige en haut');
+			expect([trace.weather.rain, trace.weather.snowAbove?.mm, trace.code]).toEqual([0.3, 1, 66]);
+			expect(shown([66, -1, mm], [3, 4, 0], null).words).toBe('Couvert, pluie verglaçante en haut');
+		}
+		// Nor by a radar that sees nothing, where the page reads another code higher up.
+		expect(mountainFall('fr', endsOf([73, -7, 1], [66, -1, 0.05], null), T, 3, DRY)?.code).toBe(66);
 		// At the altitude the page reads and not at the foot: its code stays the only word of it.
 		expect(mountainFall('fr', endsOf([73, -7, 1], [63, 4, 1], null), T, 66)).toBeNull();
 	});
@@ -195,7 +208,8 @@ describe('snow on the summits and not on the village', () => {
 		const dry = shown([73, -7, 1], [3, 4, 1], 1540, DRY);
 		expect(dry.words).toBe('Couvert');
 		expect(dry.weather).toEqual(weatherOf({ code: 3, mm: 1, windKmh: 10 }));
-		// Read higher up by the page, where the model has snow: dry in the village all the same.
+		// Read higher up by the page, where the model has snow (La Grave, 3,135 m): nothing is known to fall at either end, so the
+		// drawing and its words stay those of that altitude, its snow falling on the village too.
 		expect(mountainFall('fr', endsOf([73, -7, 1], [3, 4, 1], 1540), T, 73, DRY)).toBeNull();
 		// Wet, and nothing forecast at the foot.
 		const wet = shown([73, -7, 0.2], [63, 4, 0], 1540, WET);

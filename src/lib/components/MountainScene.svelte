@@ -4,6 +4,7 @@
 	// drawn. An area nobody drew has a made-up mountain, called an illustration.
 	import { onMount, type ComponentProps } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
+	import { currentStands } from '#lib/dayPage.js';
 	import { translator } from '#lib/i18n.js';
 	import { mountainFall, type MountainEnds, type RadarNow } from '#lib/mountainEnds.js';
 	import { snowOnKind, type MountainOfKind } from '#lib/scene/mountainKinds.js';
@@ -11,7 +12,6 @@
 	import { snowDrawn, subjectOf, type SceneOf } from '#lib/scene/scenes.js';
 	import type { SnowLevel } from '#lib/snowMeasures.js';
 	import type { SkiAreaSummary } from '#lib/types.js';
-	import { measuredNow } from '#lib/widget/board.js';
 
 	let {
 		scene,
@@ -49,11 +49,17 @@
 		return () => controller.abort();
 	});
 
-	/** What the radar measured, for the hour under way (`hour`: its start). */
+	/**
+	 * What the radar measured, for the hour under way (`hour`: its start). It holds as long as the weather code it set, and not the 20
+	 * minutes of its image: on a page left open, the amounts of the forecast would then contradict that code again.
+	 */
 	const radarOf = (hour: number): RadarNow | null => {
 		const { w, now } = board,
-			wet = hour <= now && now < hour + 3600 ? measuredNow(w?.rain, now) : null;
-		return wet === null ? null : { wet, mmH: w?.rain?.radarMmH ?? 0 };
+			rain = w?.rain;
+		if (now < hour || now >= hour + 3600 || !w || !currentStands(w, now)) return null;
+		return rain?.wetNowSource === 'radar' && typeof rain.wetNow === 'boolean'
+			? { wet: rain.wetNow, mmH: rain.radarMmH ?? 0 }
+			: null;
 	};
 
 	const metres = (v: number) => board.f.unit(v, 'm', 0);
