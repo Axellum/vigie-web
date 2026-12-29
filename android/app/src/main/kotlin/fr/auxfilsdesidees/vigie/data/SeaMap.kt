@@ -73,6 +73,8 @@ data class MapPin(
   val tideHour: Long? = null,
   /** [text] is the word of [stage] (shore fishing), and follows it. */
   val textIsThird: Boolean = false,
+  /** What [verdict], the best of the daylight hours of the next 24 hours, is made of: its slot and the verdict of now; null for a ski area. */
+  val judged: ActivityVerdict? = null,
 )
 
 /**
@@ -155,6 +157,18 @@ object SeaMap {
         stage = stage,
         tideHour = hour?.get("time_utc").dbl()?.toLong()?.takeIf { tide != null },
         textIsThird = activity == MapActivity.ShoreFishing && stage != null,
+        judged =
+          a["best_slot"].objOrNull().let { slot ->
+            ActivityVerdict(
+              id = activity.id,
+              available = true,
+              verdict = verdict,
+              now = a["now"].str()?.takeIf { it in VERDICTS },
+              reason = a["reason"].str(),
+              bestStartUtc = slot?.get("start_utc").dbl()?.toLong(),
+              bestEndUtc = slot?.get("end_utc").dbl()?.toLong(),
+            )
+          },
       )
     }
   }

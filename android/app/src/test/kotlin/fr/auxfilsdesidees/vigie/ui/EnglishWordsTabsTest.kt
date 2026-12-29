@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.AuroraAlert
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.RainAlert
@@ -40,6 +41,9 @@ class EnglishWordsTabsTest {
     assertEquals("2.4${nb}mm", Words.mm(2.4))
     assertEquals("Shore fishing", Words.activity("shore_fishing"))
     assertEquals("Good", Words.verdict("good"))
+    val surf = ActivityVerdict("surf", true, "good", "possible", null, 1795420800L, 1795431600L)
+    assertEquals("Surf: good tomorrow from 09:00 to 12:00, possible now", Words.pillLine(surf, t, off))
+    assertEquals("Surf: poor in the daylight hours of the next 24${nb}h", Words.pillLine(surf.copy(verdict = "poor", bestStartUtc = null, bestEndUtc = null), t, off))
     assertEquals("14:00", Words.hour(t, off))
     assertEquals("today", Words.relativeDay(t, t, off))
     assertEquals("tomorrow", Words.relativeDay(t + 86_400L, t, off))

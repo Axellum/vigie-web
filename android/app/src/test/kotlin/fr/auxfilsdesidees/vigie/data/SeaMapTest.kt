@@ -45,6 +45,18 @@ class SeaMapTest {
   }
 
   @Test
+  fun `a pin keeps when its verdict is, and the verdict of now, of the activity shown`() {
+    val id = "trevou-treguignec-plage-de-trestel"
+    fun judged(activity: MapActivity) = SeaMap.pins(overview, surf, activity).single { it.id == id }.judged
+    assertEquals(ActivityVerdict("surf", true, "good", "poor", judged(MapActivity.Surf)?.reason, 1795431600L, 1795435200L), judged(MapActivity.Surf))
+    assertEquals(ActivityVerdict("boat", true, "good", "poor", judged(MapActivity.Boat)?.reason, 1795420800L, 1795438800L), judged(MapActivity.Boat))
+    val kite = requireNotNull(judged(MapActivity.Kite))
+    assertEquals(listOf("poor", "poor", null, null), listOf(kite.verdict, kite.now, kite.bestStartUtc, kite.bestEndUtc))
+    // The figures of the hour missing, the verdict still says when.
+    assertEquals(judged(MapActivity.Surf), SeaMap.pins(overview, null, MapActivity.Surf).single { it.id == id }.judged)
+  }
+
+  @Test
   fun `beaches that look the same share the picture of their pill, and each says what its layers read`() {
     val pin = SeaMap.pins(overview, surf, MapActivity.Surf).first()
     val key = SeaMap.spotKey(pin, "Capbreton", "4 plages", star = false)

@@ -127,6 +127,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
@@ -138,6 +139,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.BundledMap
@@ -1102,6 +1104,7 @@ fun SeaMapScreen(
           marks = towns,
           followed = followed,
           starring = starring,
+          starredSpots = followedSpots,
           tall = tall,
           compact = sizeMode == SheetSize.Compact,
           onTall = viewModel::setTall,
@@ -1243,6 +1246,7 @@ private fun SheetView(
   marks: TownWeatherModel.State = TownWeatherModel.State(),
   followed: Boolean,
   starring: Boolean,
+  starredSpots: Set<String>,
   tall: Boolean,
   compact: Boolean = false,
   onTall: (Boolean) -> Unit,
@@ -1356,7 +1360,7 @@ private fun SheetView(
         }
         is SeaMapViewModel.Sheet.Point -> if (point != null) PointBody(sheet, point, tall, viewModel) else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.RouteStop -> RouteStopBody(sheet.index, viewModel)
-        is SeaMapViewModel.Sheet.Group -> GroupBody(sheet, viewModel, marks)
+        is SeaMapViewModel.Sheet.Group -> GroupBody(sheet, viewModel, marks, starredSpots)
         is SeaMapViewModel.Sheet.Port -> {
           TidePortBody(sheet.port, tide)
           SheetButton(R.drawable.ic_home, stringResource(R.string.map_tides_port_weather), filled = false, Modifier.fillMaxWidth()) {
@@ -1450,6 +1454,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
 @Composable
 private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
   val beaches by viewModel.beaches.collectAsStateWithLifecycle()
+  val ui by viewModel.ui.collectAsStateWithLifecycle()
   val b = beaches[spot.id] ?: BeachState(reading = true)
   val now = rememberWallNowUtc()
   val status =
@@ -1470,8 +1475,19 @@ private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
     offsetS = TimeZone.getDefault().getOffset(now * 1000) / 1000,
     // The sheet's head says the beach's name already.
     named = false,
+    under = ui.pins.firstOrNull { it.id == spot.id }?.judged?.let { j -> { PillLine(j, now) } },
   )
   if (b.failed && !b.reading) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+}
+
+/** The sign of the beach's pill and what it says ([Words.pillLine]): the best moment of the day to come, when the sheet above tells of now. */
+@Composable
+private fun PillLine(judged: ActivityVerdict, now: Long) {
+  val text = Words.pillLine(judged, now, TimeZone.getDefault().getOffset(now * 1000) / 1000) ?: return
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    VerdictSign(judged.verdict, said = false)
+    Text(text, color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em, modifier = Modifier.weight(1f))
+  }
 }
 
 /** What the sheet of a point picked can do, and the name being typed ([naming]; null while it is not named). */
@@ -1518,9 +1534,9 @@ private fun PointBody(sheet: SeaMapViewModel.Sheet.Point, actions: PointActions,
   }
 }
 
-/** What a pill of the map stands for, a row each: the followed place it is too, then its beaches, the best first. A row opens its sheet, from which one goes back to the list. */
+/** What a pill of the map stands for, a row each: the followed place it is too, then its beaches, the best first, those followed ([starred]) with their star. A row opens its sheet, from which one goes back to the list. */
 @Composable
-private fun GroupBody(group: SeaMapViewModel.Sheet.Group, viewModel: SeaMapViewModel, towns: TownWeatherModel.State) {
+private fun GroupBody(group: SeaMapViewModel.Sheet.Group, viewModel: SeaMapViewModel, towns: TownWeatherModel.State, starred: Set<String>) {
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val followed by viewModel.townWeather.followed.collectAsStateWithLifecycle()
   val kept = group.kept?.let { key -> followed.firstOrNull { it.key == key } }
@@ -1534,20 +1550,23 @@ private fun GroupBody(group: SeaMapViewModel.Sheet.Group, viewModel: SeaMapViewM
       }
     }
     spots.forEach { pin ->
-      GroupRow(pin.name, pin.text, start = { VerdictSign(pin.verdict) }) { viewModel.spot(pin.id)?.let { viewModel.open(SeaMapViewModel.Sheet.Spot(it), from = group) } }
+      GroupRow(pin.name, pin.text, starred = pin.id in starred, start = { VerdictSign(pin.verdict) }) { viewModel.spot(pin.id)?.let { viewModel.open(SeaMapViewModel.Sheet.Spot(it), from = group) } }
     }
   }
 }
 
 @Composable
-private fun GroupRow(name: String, text: String?, start: @Composable () -> Unit, onClick: () -> Unit) {
+private fun GroupRow(name: String, text: String?, starred: Boolean = false, start: @Composable () -> Unit, onClick: () -> Unit) {
   Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { start() }
-    Text(name, color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(name, color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+      if (starred) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.map_group_starred), tint = VigieColors.Accent, modifier = Modifier.size(16.dp))
+    }
     text?.let { Text(it, color = VigieColors.Text2, fontSize = 14.sp, maxLines = 1) }
     Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = VigieColors.Text3, modifier = Modifier.size(16.dp))
   }

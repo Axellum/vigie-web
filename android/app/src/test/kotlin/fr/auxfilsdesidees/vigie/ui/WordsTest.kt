@@ -298,4 +298,24 @@ class WordsTest {
     assertEquals("Lundi · 14${nb}h, 9°", Words.hourCell(day()[14].copy(weatherCode = 42), midnight + 14 * 3600, off))
     assertEquals("Lundi 23${nb}novembre, de 7° à 12°", Words.dayCell(20_780L, d.copy(code = 42)))
   }
+
+  @Test
+  fun `the sign of a pill says its best moment, and the verdict of now when it is another`() {
+    // 22/11/2026 at 14:18: tomorrow from 9 to 12.
+    val a = ActivityVerdict("surf", true, "good", "possible", "swell_period.short", 1795420800L, 1795431600L)
+    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h, possible maintenant", Words.pillLine(a, now, off))
+    // The same verdict now, at night or in the day: said once.
+    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h", Words.pillLine(a.copy(now = "good"), now, off))
+    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h", Words.pillLine(a.copy(now = null), now, off))
+    // In its slot, then in its last minute, then after it: an old read says nothing of the next one.
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", Words.pillLine(a.copy(now = "good"), 1795424400L, off))
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", Words.pillLine(a.copy(now = "good"), 1795431599L, off))
+    assertNull(Words.pillLine(a, 1795431600L, off))
+    // A cross has no slot, and no word of now: a daylight hour of these 24 is never better.
+    assertEquals("Pêche à pied${nb}: déconseillé aux heures de jour d'ici 24${nb}h", Words.pillLine(ActivityVerdict("shore_fishing", true, "poor", "poor", null, null, null), now, off))
+    // Nothing without a verdict, nor a sign without its slot.
+    assertNull(Words.pillLine(a.copy(verdict = null), now, off))
+    assertNull(Words.pillLine(a.copy(available = false), now, off))
+    assertNull(Words.pillLine(a.copy(bestStartUtc = null, bestEndUtc = null), now, off))
+  }
 }

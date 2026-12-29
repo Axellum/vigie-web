@@ -744,6 +744,21 @@ object Words {
     )
   }
 
+  /**
+   * What the sign of a pill of the sea map says, in full: « Surf : bon demain de 9 h à 12 h, possible maintenant ». The sign is the best
+   * verdict of the daylight hours of the next 24 hours, while the figures beside it and its sheet are of now. The verdict of now is said
+   * when it is another one. Null without a verdict, without its slot, or once the slot is over: an old read says nothing of the next one.
+   */
+  fun pillLine(a: fr.auxfilsdesidees.vigie.data.ActivityVerdict, nowUtc: Long, offsetS: Int): String? {
+    val v = a.verdict?.takeIf { a.available } ?: return null
+    val word = { x: String -> verdict(x).replaceFirstChar { it.lowercase() } }
+    val head = "${activity(a.id)}${Lang.pick("$NBSP: ", ": ")}${word(v)}"
+    if (v == "poor") return "$head ${Lang.pick("aux heures de jour d'ici 24${NBSP}h", "in the daylight hours of the next 24${NBSP}h")}"
+    if (a.bestEndUtc == null || a.bestEndUtc <= nowUtc) return null
+    val slot = slot(a.bestStartUtc, a.bestEndUtc, nowUtc, offsetS) ?: return null
+    return listOfNotNull("$head $slot", a.now?.takeIf { it != v }?.let { "${word(it)} ${Lang.pick("maintenant", "now")}" }).joinToString(", ")
+  }
+
   /** The sentence under a verdict: when to go, or why not. */
   fun verdictLine(a: fr.auxfilsdesidees.vigie.data.ActivityVerdict, nowUtc: Long, offsetS: Int): String {
     if (!a.available) return Lang.pick("Pas de calcul ici.", "Not computed here.")
