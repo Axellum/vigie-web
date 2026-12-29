@@ -872,15 +872,7 @@ fun SeaMapScreen(
         ) { hit ->
           menuOpen = false
           goTo(hit.lat, hit.lon, if (hit.spot) SPOT_ZOOM else TOWN_ZOOM, open = true)
-          val spot = hit.id?.let(viewModel::spot)
-          val ski = hit.skiAreaId?.let(viewModel::skiArea)
-          viewModel.open(
-            when {
-              spot != null -> SeaMapViewModel.Sheet.Spot(spot)
-              ski != null -> SeaMapViewModel.Sheet.Ski(ski)
-              else -> SeaMapViewModel.Sheet.Town(Place(hit.name, hit.lat, hit.lon, hit.detail), skiAreaId = hit.skiAreaId)
-            }
-          )
+          viewModel.open(viewModel.sheetOf(hit))
         }
       }
       if (pickHint && !menuOpen && !routeState.active && sheet == null && ui.style != null) {
@@ -1342,7 +1334,10 @@ private fun SheetView(
       when (sheet) {
         is SeaMapViewModel.Sheet.Spot -> SpotBody(sheet.spot, viewModel)
         is SeaMapViewModel.Sheet.Ski ->
-          if (nearby != null) SkiSheetBody(sheet.area, nearby, followed, onStar) else TownBody(sheet.place, viewModel)
+          if (nearby != null) {
+            SheetWarnings(sheet.place, viewModel)
+            SkiSheetBody(sheet.area, nearby, followed, onStar)
+          } else TownBody(sheet.place, viewModel)
         is SeaMapViewModel.Sheet.Town -> {
           val beachSpot = sheet.beachSpotId?.let(viewModel::spot)
           val skiId = sheet.skiAreaId.takeIf { sheet.kind == TownKind.SkiArea } ?: sheet.stands?.placeId?.takeIf { sheet.stands.kind == TownKind.SkiArea }
@@ -1621,6 +1616,16 @@ private fun PickHint(onDone: () -> Unit) {
   }
 }
 
+/** The official warnings of the place of a sheet, over what it shows: those of a town, and those of a ski area at the place of its pin. */
+@Composable
+private fun SheetWarnings(place: Place, viewModel: SeaMapViewModel) {
+  val towns by viewModel.towns.collectAsStateWithLifecycle()
+  val t = towns[place.pointKey] ?: return
+  val p = t.point ?: return
+  // Not a word while they are being read: « not read » is said only once the read is over without them.
+  if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p.serverUtc, p.utcOffsetS, t.warningsAt / 1000, t.failed)
+}
+
 /** A town's weather, as the Accueil draws it (`/v1/point`, through the map's share): read when the sheet opens, again after ten minutes. */
 @Composable
 private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
@@ -1629,8 +1634,7 @@ private fun TownBody(place: Place, viewModel: SeaMapViewModel) {
   val p = t.point
   when {
     p != null -> {
-      // Not a word while they are being read: « not read » is said only once the read is over without them.
-      if (t.warnings != null || !t.reading) TownWarnings(place.pointKey, t.warnings, p.serverUtc, p.utcOffsetS, t.warningsAt / 1000, t.failed)
+      SheetWarnings(place, viewModel)
       HomeBoardView(p, rememberWallNowUtc(), place = place)
       p.provider?.let { Credits(stringResource(R.string.credits_weather, it)) }
       DetailsBoard.cloudCredit(p.weatherAttribution)?.let { Credits(it) }
@@ -1732,7 +1736,7 @@ private fun TopBar(
           ) {
             when {
               hit.spot -> ActivityGlyph("surf", VigieColors.Text3, 18.dp)
-              hit.skiAreaId != null -> Icon(painterResource(R.drawable.ic_mountain), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
+              hit.skiArea != null -> Icon(painterResource(R.drawable.ic_mountain), null, tint = VigieColors.Accent, modifier = Modifier.size(18.dp))
               else -> Icon(painterResource(R.drawable.ic_location), null, tint = VigieColors.Text3, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.size(10.dp))

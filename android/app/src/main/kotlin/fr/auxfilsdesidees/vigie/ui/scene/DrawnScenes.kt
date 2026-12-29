@@ -57,11 +57,15 @@ internal class Where(val lat: Double, val lon: Double) {
 }
 
 /**
- * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site.
- * [listed]: the beach the app lists there, whose page shows it too; null, the list has none of that name. [openSea]: that list had it
- * on the open sea when it was drawn.
+ * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site, and
+ * where it is seen from when that is another end of the shore. [listed]: the beaches the app lists there, whose pages show it too; null
+ * or none, the list has none of that name. [openSea]: that list had it on the open sea when it was drawn. [composed]: drawn by hand, no
+ * relief in it, so none is credited.
  */
-internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: Where?, val openSea: Boolean) : DrawnPlace(file, fr, en) {
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: List<Where>, val openSea: Boolean, val composed: Boolean = false) :
+  DrawnPlace(file, fr, en) {
+  constructor(file: String, fr: String, en: String, sites: List<Where>, listed: Where?, openSea: Boolean) : this(file, fr, en, sites, listOfNotNull(listed), openSea)
+
   val style: BeachStyle = BEACH_STYLES.getValue(file)
 
   override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
@@ -118,7 +122,7 @@ internal object DrawnScenes {
         en = "La Meije",
         areas = listOf("ski-la-grave-bc6c"),
         seed = 738,
-        village = VillageStyle(church = 0.25, tower = Steeple.ROMANESQUE, stone = true, count = 17, altitudeM = 1480, hillock = true, fence = true, seed = 50),
+        village = VillageStyle(church = 0.25, tower = Steeple.ROMANESQUE, houses = Houses.STONE, count = 17, altitudeM = 1480, hillock = true, fence = true, seed = 50),
       ),
       DrawnMountain(
         file = "la-clusaz",
@@ -144,7 +148,7 @@ internal object DrawnScenes {
         areas = listOf("ski-gavarnie-gedre-ec30"),
         seed = 845,
         village =
-          VillageStyle(church = 0.72, tower = Steeple.POINTED, stone = true, count = 14, altitudeM = 1365, firs = listOf(0.035 to 96.0, 0.085 to 58.0, 0.16 to 34.0), seed = 57),
+          VillageStyle(church = 0.72, tower = Steeple.POINTED, houses = Houses.STONE, count = 14, altitudeM = 1365, firs = listOf(0.035 to 96.0, 0.085 to 58.0, 0.16 to 34.0), seed = 57),
       ),
       DrawnMountain(
         file = "gresse-en-vercors",
@@ -152,7 +156,7 @@ internal object DrawnScenes {
         en = "Mont Aiguille",
         areas = listOf("ski-gresse-en-vercors-c3db"),
         seed = 649,
-        village = VillageStyle(church = 0.68, tower = Steeple.POINTED, stone = true, count = 13, altitudeM = 1205, firs = listOf(0.2 to 26.0), tree = 0.085, seed = 43),
+        village = VillageStyle(church = 0.68, tower = Steeple.POINTED, houses = Houses.STONE, count = 13, altitudeM = 1205, firs = listOf(0.2 to 26.0), tree = 0.085, seed = 43),
       ),
       DrawnMountain(
         file = "mont-dore",
@@ -162,7 +166,86 @@ internal object DrawnScenes {
         seed = 872,
         // Météo-France models the snow of the Alps, the Pyrenees and Corsica only.
         depths = false,
-        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, stone = true, count = 20, altitudeM = 1050, fence = true, seed = 57),
+        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, houses = Houses.STONE, count = 20, altitudeM = 1050, fence = true, seed = 57),
+      ),
+      DrawnMountain(
+        file = "la-mongie",
+        fr = "Le pic du Midi",
+        en = "Pic du Midi",
+        areas = listOf("ski-grand-tourmalet-2f2a"),
+        seed = 611,
+        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, houses = Houses.STONE, count = 12, altitudeM = 1800, seed = 21),
+      ),
+      DrawnMountain(
+        file = "avoriaz",
+        fr = "Les Hauts-Forts",
+        en = "Les Hauts-Forts",
+        areas = listOf("ski-avoriaz-b83a"),
+        seed = 733,
+        village =
+          VillageStyle(
+            church = 0.7,
+            tower = Steeple.POINTED,
+            houses = Houses.TALL,
+            count = 16,
+            altitudeM = 1800,
+            firs = listOf(0.03 to 70.0, 0.08 to 96.0, 0.14 to 52.0, 0.93 to 84.0, 0.975 to 58.0),
+            seed = 34,
+          ),
+      ),
+      DrawnMountain(
+        file = "tignes",
+        fr = "La Grande Motte",
+        en = "La Grande Motte",
+        areas = listOf("ski-tignes-val-d-isere-7747"),
+        seed = 519,
+        village = VillageStyle(church = 0.75, tower = Steeple.POINTED, houses = Houses.STONE, count = 12, altitudeM = 2100, lake = 0.27, seed = 61),
+      ),
+      DrawnMountain(
+        file = "alpe-d-huez",
+        fr = "Les Grandes Rousses",
+        en = "The Grandes Rousses",
+        areas = listOf("ski-alpe-d-huez-grand-domaine-fd9f"),
+        seed = 297,
+        village = VillageStyle(church = 0.28, tower = Steeple.SWEPT, count = 20, altitudeM = 1860, firs = listOf(0.95 to 56.0), seed = 12),
+      ),
+      DrawnMountain(
+        file = "le-lioran",
+        fr = "Le puy Griou",
+        en = "Puy Griou",
+        areas = listOf("ski-le-lioran-69b4"),
+        seed = 403,
+        depths = false,
+        village =
+          VillageStyle(
+            church = 0.68,
+            tower = Steeple.POINTED,
+            houses = Houses.STONE,
+            count = 11,
+            altitudeM = 1160,
+            fence = true,
+            firs = listOf(0.02 to 120.0, 0.07 to 86.0, 0.11 to 104.0, 0.16 to 60.0, 0.9 to 66.0, 0.95 to 110.0),
+            seed = 71,
+          ),
+      ),
+      DrawnMountain(
+        file = "la-bresse",
+        fr = "Le Hohneck",
+        en = "The Hohneck",
+        areas = listOf("ski-la-bresse-hohneck-2812"),
+        seed = 188,
+        depths = false,
+        village =
+          VillageStyle(
+            church = 0.3,
+            tower = Steeple.POINTED,
+            houses = Houses.FARM,
+            count = 7,
+            altitudeM = 900,
+            firs = listOf(0.02 to 104.0, 0.055 to 132.0, 0.1 to 90.0, 0.15 to 116.0, 0.2 to 62.0, 0.86 to 76.0, 0.91 to 120.0, 0.96 to 96.0),
+            lake = 0.68,
+            seed = 88,
+          ),
       ),
     )
 
@@ -183,6 +266,79 @@ internal object DrawnScenes {
       ),
       DrawnBeach("envau", "La calanque d’En-Vau", "The Calanque d’En-Vau", listOf(Where(43.202, 5.499)), listed = Where(43.202, 5.498), openSea = false),
       DrawnBeach("palombaggia", "La plage de Palombaggia", "Palombaggia beach", listOf(Where(41.558, 9.326)), listed = Where(41.558, 9.325), openSea = true),
+      DrawnBeach(
+        "saintmalo",
+        "Les remparts de Saint-Malo",
+        "The ramparts of Saint-Malo",
+        listOf(Where(48.659, -2.000), Where(48.660, -1.999), Where(48.652, -2.023), Where(48.652, -2.020)),
+        listed = listOf(Where(48.659, -2.000), Where(48.657, -2.005), Where(48.654, -2.012), Where(48.653, -2.023)),
+        openSea = true,
+      ),
+      DrawnBeach("deauville", "La plage de Deauville", "The beach of Deauville", listOf(Where(49.360, 0.064)), listed = Where(49.361, 0.064), openSea = true),
+      DrawnBeach(
+        "wissant",
+        "Le cap Blanc-Nez, vu de Wissant",
+        "Cap Blanc-Nez, seen from Wissant",
+        listOf(Where(50.888, 1.660), Where(50.897, 1.673)),
+        listed = Where(50.906, 1.682),
+        openSea = true,
+      ),
+      DrawnBeach(
+        "conche",
+        "La Conche des Baleines, sur l’île de Ré",
+        "The Conche des Baleines, on the Île de Ré",
+        listOf(Where(46.244, -1.541)),
+        listed = Where(46.247, -1.534),
+        openSea = true,
+      ),
+      DrawnBeach(
+        "luz",
+        "La baie de Saint-Jean-de-Luz",
+        "The bay of Saint-Jean-de-Luz",
+        listOf(Where(43.390, -1.665), Where(43.394, -1.661)),
+        listed = Where(43.391, -1.665),
+        openSea = false,
+      ),
+      // Its coves are side by side, and see the same bell tower.
+      DrawnBeach(
+        "collioure",
+        "Le clocher de Collioure",
+        "The bell tower of Collioure",
+        listOf(Where(42.527, 3.086), Where(42.528, 3.087), Where(42.524, 3.086)),
+        listed = listOf(Where(42.527, 3.086), Where(42.528, 3.087), Where(42.524, 3.086), Where(42.524, 3.087)),
+        openSea = false,
+      ),
+      DrawnBeach(
+        "cassis",
+        "Le cap Canaille, à Cassis",
+        "Cap Canaille, at Cassis",
+        listOf(Where(43.213, 5.537), Where(43.213, 5.531)),
+        listed = listOf(Where(43.213, 5.538), Where(43.213, 5.531)),
+        openSea = true,
+        composed = true,
+      ),
+      // One shingle beach, which the lists cut into fourteen bathing sites and eleven private beaches.
+      DrawnBeach(
+        "nice",
+        "La baie des Anges, à Nice",
+        "The Baie des Anges, in Nice",
+        listOf(Where(43.692, 7.251), Where(43.693, 7.255), Where(43.694, 7.259), Where(43.695, 7.262), Where(43.695, 7.266), Where(43.695, 7.271), Where(43.695, 7.273)),
+        listed =
+          listOf(
+            Where(43.692, 7.251),
+            Where(43.693, 7.254),
+            Where(43.694, 7.257),
+            Where(43.694, 7.259),
+            Where(43.694, 7.261),
+            Where(43.694, 7.263),
+            Where(43.695, 7.265),
+            Where(43.695, 7.266),
+            Where(43.695, 7.267),
+            Where(43.695, 7.270),
+            Where(43.695, 7.272),
+          ),
+        openSea = true,
+      ),
     )
 
   /** The drawing of a ski area, if it has one. */
@@ -202,7 +358,7 @@ internal object DrawnScenes {
   private const val SAME_KM = 0.1
 
   /** The drawing of a beach of the app's list, on its own page: that very beach, not the one beside it. */
-  fun beachListed(lat: Double, lon: Double): DrawnBeach? = BEACHES.find { b -> b.listed != null && b.listed.kmTo(lat, lon) <= SAME_KM }
+  fun beachListed(lat: Double, lon: Double): DrawnBeach? = BEACHES.find { b -> b.listed.any { it.kmTo(lat, lon) <= SAME_KM } }
 
   /**
    * The beaches beside a drawn one, for a place that is at one of them (`beside` of the site's `scene/beaches.ts`): on the [same] sand,
@@ -214,8 +370,8 @@ internal object DrawnScenes {
     mapOf(
       // La Gravière: one beach along the ocean, with the sea on the same side.
       "hossegor" to Beside(same = listOf(Where(43.671, -1.440), Where(43.672, -1.441))),
-      // Miramar, by its bathing site and its beach; the Port-Vieux.
-      "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568))),
+      // Miramar, by its bathing site and its beach; the Port-Vieux; Portu zaharra, the cove of the fishing port.
+      "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568), Where(43.484, -1.563))),
       // The Bastille.
       "stguirec" to Beside(other = listOf(Where(48.832, -3.490))),
     )
@@ -266,6 +422,9 @@ internal object DrawnScenes {
 
   /** How old a read may be for its `current` to be the weather of now (s), as on the site. */
   private const val CURRENT_S = 3600L
+
+  /** A village drawn no higher than this above the foot of its area is at that foot (m): the weather there is read to 50 m. */
+  private const val AT_FOOT_M = 50
 
   /**
    * The hour of [ts] as the forecast has it, the hour under way with the temperature, the wind and the sky of `current`, so that
@@ -330,13 +489,18 @@ internal object DrawnScenes {
    * the code of the hour says of it: a code of drizzle at 0 °C is snow for both; and the snow of the summits alone ([snowAbove]). Where
    * what falls at the foot is not known, that code stays the only word of it. On a village not read yet nothing falls: what is known is
    * what falls up there. The radar has its say of the hour under way in the section already ([MountainSection.hours]).
+   *
+   * [villageM]: where the village drawn stands. High above the foot (Avoriaz, at 1,800 m over 966 m), it has the snow of the summits
+   * where snow turns to rain lower than it, and the relief no limit; the words, which are of the foot, stay ([mountainWords]).
    */
-  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, now: Long): SceneWeather {
+  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, villageM: Int?, now: Long): SceneWeather {
     if (h == null) return SceneWeather.UNKNOWN
     val sky = SceneWeather.of(codeOn(h, atFoot), null, hourOf(p, h.ts, now)?.windKmh)
     val (_, foot, _, footKnown) = MountainSection.falling(h)
     if (atFoot && !footKnown) return sky
-    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = snowAbove(h, atFoot, footM, topM))
+    val above = snowAbove(h, atFoot, footM, topM)
+    if (above != null && footM != null && villageM != null && villageM > above.fromM && villageM > footM + AT_FOOT_M) return sky.falling(above.mm, snows = true)
+    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = above)
   }
 
   /**
@@ -518,7 +682,8 @@ internal object DrawnScenes {
   fun reliefCredit(place: DrawnPlace): String =
     when (place) {
       is DrawnMountain -> Lang.pick("Relief : IGN", "Relief: IGN")
-      is DrawnBeach -> Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
+      is DrawnBeach ->
+        if (place.composed) Lang.pick("Dessin composé à la main · rivage : IGN", "Drawn by hand · shore: IGN") else Lang.pick("Relief : IGN et SRTM", "Relief: IGN and SRTM")
     }
 
   /** Whose the ski runs are, said where they are drawn: they go with the snow. */

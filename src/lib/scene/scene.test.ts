@@ -105,7 +105,8 @@ describe('the scenes', () => {
 		(file, s) => {
 			const m = mountain(file);
 			expect(m.planes.length).toBeGreaterThan(0);
-			expect(m.highM).toBeGreaterThan(m.lowM + 300);
+			// The Vosges are low and round: from 200 m of relief.
+			expect(m.highM).toBeGreaterThan(m.lowM + 200);
 			// The runs are OpenStreetMap's: a page that shows some says so, one that shows none does not.
 			expect(m.runs.length > 0).toBe(s.runs);
 			for (const [metres, points] of m.runs) {

@@ -6,9 +6,10 @@ import { isPlaceId } from '../sea/places';
 import { BEACHES, beachOf, beachSubject } from './beaches';
 import { BEACH_STYLES } from './beachStyles';
 import { readBeach } from './beachPaint';
-import { HORIZON, lookAt, towersOf } from './coast';
-import type { LandHour } from './coast';
+import { HORIZON, crestAt, lookAt, towersOf } from './coast';
+import type { LandHour, Spot } from './coast';
 import { parasols, sails, tents } from './landmarks';
+import { rhune } from './landmarks2';
 import { weatherOf } from './light';
 
 const DATA = new URL('./coasts/', import.meta.url);
@@ -78,5 +79,43 @@ describe('what stands on a beach', () => {
 			for (const h of [at(7, {}, 1), at(7, { fog: true }), at(7, { storm: true }), at(7, { windKmh: 60 })])
 				expect(sail.away!(h)).toBe(true);
 		}
+	});
+});
+
+describe('the antenna of La Rhune', () => {
+	const { coast } = beach('luz'),
+		look = lookAt(coast, 640);
+	const { azimuth, metres } = rhune.at as { azimuth: number; metres: number };
+	const crest = (from: number) => crestAt(coast, look, from, metres);
+	/** The heights its mast goes through, drawn over a relief whose crest is at `top`. */
+	function mast(top: number | undefined) {
+		const ys: number[] = [];
+		const g = new Proxy({} as Record<string, unknown>, {
+			get: (own, key: string) =>
+				own[key] ?? (key === 'moveTo' || key === 'lineTo' ? (_x: number, y: number) => ys.push(y) : () => {}),
+			set: (own, key: string, value) => ((own[key] = value), true)
+		});
+		rhune.draw(
+			g as unknown as Parameters<typeof rhune.draw>[0],
+			{ x: 200, y: () => 90, T: { near: '#334455' }, crest: () => top } as unknown as Spot
+		);
+		return ys;
+	}
+
+	it('stands on the summit the relief draws, where nothing beside it is higher', () => {
+		const top = crest(azimuth)!;
+		expect(top).toBeLessThan(HORIZON);
+		for (let aside = -4; aside <= 4; aside += 0.05)
+			expect(crest(azimuth + aside) ?? HORIZON).toBeGreaterThanOrEqual(top);
+		// Its foot in the relief, its head over it.
+		const [foot, head] = mast(top);
+		expect(foot).toBeGreaterThan(top);
+		expect(foot - top).toBeLessThan(5);
+		expect(top - head).toBeGreaterThan(10);
+	});
+
+	it('stands at its altitude where no relief is drawn there', () => {
+		expect(crestAt(coast, look, azimuth + 180, metres)).toBeUndefined();
+		expect(mast(undefined)).toEqual(mast(90));
 	});
 });

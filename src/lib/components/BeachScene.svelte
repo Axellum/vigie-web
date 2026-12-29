@@ -115,5 +115,7 @@
 	{old}
 	bind:failed
 >
-	{#snippet credit()}{tr('kind' in beach ? 'beach.scene.madeUp' : 'beach.scene.by')}{/snippet}
+	{#snippet credit()}{tr(
+			'kind' in beach ? 'beach.scene.madeUp' : beach.composed ? 'beach.scene.byHand' : 'beach.scene.by'
+		)}{/snippet}
 </SceneBoard>

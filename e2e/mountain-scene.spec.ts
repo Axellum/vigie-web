@@ -126,7 +126,12 @@ test('the rain the radar sees now is in the drawing, in its words and in its ico
 });
 
 /** What falls at the top and at the foot of the area in the hours to come, given when the test says so. */
-async function serveEnds(page: Page, top: object, foot: object) {
+async function serveEnds(
+	page: Page,
+	top: object,
+	foot: object,
+	area = { footM: 1047, topM: 2525, isoM: 1500 }
+) {
 	let give = () => {};
 	const waited = new Promise<void>((resolve) => (give = resolve));
 	const asked: string[] = [];
@@ -136,12 +141,17 @@ async function serveEnds(page: Page, top: object, foot: object) {
 		const first = Math.floor(now / 3600) * 3600;
 		await route.fulfill({
 			json: {
-				footM: 1047,
-				topM: 2525,
-				readFootM: 1050,
-				readTopM: 2500,
+				footM: area.footM,
+				topM: area.topM,
+				readFootM: Math.round(area.footM / 50) * 50,
+				readTopM: Math.round(area.topM / 50) * 50,
 				stale: false,
-				hours: Array.from({ length: 72 }, (_, i) => ({ t: first + i * 3600, isoM: 1500, top, foot }))
+				hours: Array.from({ length: 72 }, (_, i) => ({
+					t: first + i * 3600,
+					isoM: area.isoM,
+					top,
+					foot
+				}))
 			}
 		});
 	});
@@ -172,6 +182,32 @@ test('snow on the summits and rain on the village, once both are read', async ({
 	expect(Math.abs((await settled(page)) - rain)).toBeLessThan(6);
 	expect(ends.asked).toEqual(['?area=ski-brevent-flegere-chamonix-b29b']);
 });
+
+// Tignes stands at 2,100 m, over the foot of its area at 1,550 m: snow turns to rain under it, then over it.
+for (const [isoM, snows] of [
+	[1900, true],
+	[2300, false]
+] as const)
+	test(`a village at 2,100 m has ${snows ? 'the snow of the summits' : 'the rain of the foot'} when it turns at ${isoM} m`, async ({
+		page
+	}) => {
+		await serve(page, () => 63);
+		const ends = await serveEnds(
+			page,
+			{ tempC: -6, weatherCode: 73, precipMm: 3 },
+			{ tempC: 4, weatherCode: 63, precipMm: 1.2 },
+			{ footM: 1550, topM: 3456, isoM }
+		);
+		await page.goto('/mountain/ski-tignes-val-d-isere-7747?lang=fr');
+		await expect(canvas(page)).toHaveClass(/shown/);
+		const rain = await settled(page);
+		ends.give();
+		// The words are of the foot, where it rains.
+		await expect(page.getByTestId('scene-hour')).toContainText('Neige en haut, pluie au pied · 4');
+		// The sky it snows from is lighter than that of the rain.
+		if (snows) await expect.poll(async () => (await sky(page)) - rain).toBeGreaterThan(15);
+		else expect(Math.abs((await settled(page)) - rain)).toBeLessThan(6);
+	});
 
 // An image too old for the rain of now still set the code of the page, left open since.
 for (const minutes of [2, 25])

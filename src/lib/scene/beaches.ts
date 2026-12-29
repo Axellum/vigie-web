@@ -5,6 +5,8 @@ import { inLang, type Lang } from '../i18n';
 export interface BeachOf {
 	/** The bathing sites whose page shows it (ids of the API's catalogue). */
 	places: readonly string[];
+	/** Drawn by hand: no relief in it, so none is credited. */
+	composed?: boolean;
 	/**
 	 * The beaches beside it, by their ids in the API's lists of the beaches and of the bathing sites, for a place that is at one of them:
 	 * on the `same` sand, which this drawing shows too, or on an `other` shore, which it does not though it is near. Their own pages do
@@ -31,7 +33,8 @@ export const BEACHES: readonly BeachOf[] = [
 				'bathing-miramar-548d',
 				'beach-plage-miramar-fb2f',
 				'bathing-port-vieux-1bcb',
-				'beach-plage-du-port-vieux-85a6'
+				'beach-plage-du-port-vieux-85a6',
+				'beach-portu-zaharra-e2b3'
 			]
 		},
 		file: 'biarritz',
@@ -67,6 +70,69 @@ export const BEACHES: readonly BeachOf[] = [
 		places: ['bathing-palombaggia-902c'],
 		file: 'palombaggia',
 		subject: { fr: 'La plage de Palombaggia', en: 'Palombaggia beach' }
+	},
+	{
+		places: ['bathing-le-sillon-7527', 'bathing-la-hoguette-a99e', 'bathing-l-eventail-6dc2'],
+		file: 'saintmalo',
+		subject: { fr: 'Les remparts de Saint-Malo', en: 'The ramparts of Saint-Malo' }
+	},
+	{
+		places: ['bathing-plage-des-six-fusilles-e74f'],
+		file: 'deauville',
+		subject: { fr: 'La plage de Deauville', en: 'The beach of Deauville' }
+	},
+	{
+		places: ['bathing-wissant-centre-plage-310c'],
+		file: 'wissant',
+		subject: { fr: 'Le cap Blanc-Nez, vu de Wissant', en: 'Cap Blanc-Nez, seen from Wissant' }
+	},
+	{
+		places: ['bathing-plage-de-la-conche-des-baleines-80d6'],
+		file: 'conche',
+		subject: {
+			fr: 'La Conche des Baleines, sur l’île de Ré',
+			en: 'The Conche des Baleines, on the Île de Ré'
+		}
+	},
+	{
+		places: ['bathing-grande-plage-sud-rue-garat-d3ab', 'bathing-grande-plage-nord-cale-aux-chevaux-1e5d'],
+		file: 'luz',
+		subject: { fr: 'La baie de Saint-Jean-de-Luz', en: 'The bay of Saint-Jean-de-Luz' }
+	},
+	{
+		places: [
+			'bathing-plage-des-pecheurs-1ba2',
+			'bathing-plage-saint-vincent-4984',
+			'bathing-plage-du-faubourg-bc55'
+		],
+		file: 'collioure',
+		subject: { fr: 'Le clocher de Collioure', en: 'The bell tower of Collioure' }
+	},
+	{
+		places: ['bathing-grande-mer-4876', 'bathing-bestouan-58ad'],
+		file: 'cassis',
+		composed: true,
+		subject: { fr: 'Le cap Canaille, à Cassis', en: 'Cap Canaille, at Cassis' }
+	},
+	{
+		places: [
+			'bathing-sporting-b16a',
+			'bathing-blue-beach-9c37',
+			'bathing-lido-80f1',
+			'bathing-neptune-16a3',
+			'bathing-ruhl-bc5e',
+			'bathing-galion-11f6',
+			'bathing-forum-c3e0',
+			'bathing-centenaire-742d',
+			'bathing-paillon-epi-a686',
+			'bathing-voilier-9389',
+			'bathing-beau-rivage-6d29',
+			'bathing-florida-6f6f',
+			'bathing-opera-532c',
+			'bathing-poincare-347f'
+		],
+		file: 'nice',
+		subject: { fr: 'La baie des Anges, à Nice', en: 'The Baie des Anges, in Nice' }
 	}
 ];
 

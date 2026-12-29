@@ -65,7 +65,7 @@ internal class BeachStage(private val coast: Coast, private val style: BeachStyl
       paintLayer(hour.scale, 0.0, 0.0, hour.w, HEIGHT) { g ->
         // Nobody walks there in the dead of night or under a storm.
         if (style.walker != null && light.night < 0.9 && !weather.storm) drawWalker(g, look, coast, tones, style.walker)
-        if (style.onSand != null && !style.onSand.folded(h)) style.onSand.draw(g, spotOf(look, h))
+        if (style.onSand != null && !style.onSand.folded(h)) style.onSand.draw(g, spotOf(look, h), h)
       }
     return listOf(land, front)
   }

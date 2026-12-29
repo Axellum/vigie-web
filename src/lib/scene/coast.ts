@@ -203,6 +203,8 @@ export interface Spot {
 	tone: string;
 	T: Tones;
 	lit: number;
+	/** The top of the land that stands at its distance, where it stands; undefined when there is none. */
+	crest?(): number | undefined;
 }
 /** A landmark drawn by hand: at a direction and a distance, or at metres east and north of the beach. */
 export interface Landmark {
@@ -213,13 +215,22 @@ export interface Landmark {
 	away?(h: LandHour): boolean;
 	draw(g: Ink, spot: Spot): void;
 }
+/** A town whose houses are told apart, each with its roof: the colours of its walls and of its roofs, how high these stand. */
+export interface Town {
+	walls: readonly string[];
+	roofs: readonly string[];
+	/** Metres from the eaves to the ridge. */
+	roofM: number;
+	chimneys?: boolean;
+}
 export interface LandStyle {
+	town?: Town;
 	/** The gravel or the stones of its foreground. */
 	ground?: string;
 	/** No house is drawn close by: the landmarks have them. */
 	bareNearby?: boolean;
 	landmarks?: readonly Landmark[];
-	/** Lighthouses a landmark draws itself. */
+	/** Lighthouses not to draw: a landmark draws them itself, or stands in front of their light. */
 	ownLights?: readonly number[];
 }
 
@@ -252,6 +263,20 @@ function sightOf(w: SceneWeather): number {
 	if (w.snow > 0) return 3500;
 	if (w.rain > 0) return lerp(16_000, 5000, clamp(w.rain / 6));
 	return w.cloud > 0.7 ? 60_000 : 1e9;
+}
+
+/** The top of the land that stands at a distance, in a direction: its height in the drawing; undefined when there is none. */
+export function crestAt(c: Coast, look: Look, azimuth: number, metres: number): number | undefined {
+	const column = Math.round((look.azimuthAt(look.x(azimuth)) - c.first) / c.step);
+	let top: number | undefined;
+	for (const [fromM, toM, outlines] of c.bands) {
+		if (metres < fromM || metres >= toM) continue;
+		for (const [first, tops] of outlines) {
+			const at = tops[column - first];
+			if (at !== undefined) top = Math.min(top ?? Infinity, look.y(at / c.unit, look.stretch(fromM)));
+		}
+	}
+	return top;
 }
 
 /** The land, from the farthest to the nearest, with its landmarks between them. */
@@ -304,7 +329,8 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 					mix(toneAt(near), colour, share * (0.25 + 0.75 * dayShare) * (1 - 0.35 * grey)),
 				tone: toneAt(near),
 				T,
-				lit
+				lit,
+				crest: () => crestAt(c, look, azimuth, own)
 			});
 			g.restore();
 		}
@@ -481,7 +507,8 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						yBase(m)
 					);
 				walls.set(i, foot);
-				shape(i, j, yTop, foot, KIND.building, mist * 0.35);
+				if (style.town && perM > 0.12) drawRoofs(style.town, i, j, yBase);
+				else shape(i, j, yTop, foot, KIND.building, mist * 0.35);
 			} else shape(i, j, yTop, yBase, kind, mist);
 		});
 
@@ -502,7 +529,14 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 						r * (0.6 + 0.4 * R())
 					);
 			}
-			if (kind === KIND.building && !(style.bareNearby && fromM < 300) && perM > 0.3 && (j - i) * dx > 2)
+			// The houses of a town have their windows with their walls.
+			if (
+				kind === KIND.building &&
+				!(style.bareNearby && fromM < 300) &&
+				perM > 0.3 &&
+				!style.town &&
+				(j - i) * dx > 2
+			)
 				drawWindows(i, j, walls.get(i) ?? yBase);
 		});
 		if (fromM < 3000) drawFoot();
@@ -532,6 +566,50 @@ export function drawLand(g: Ink, c: Coast, look: Look, style: LandStyle, h: Land
 					});
 				}
 				i = j;
+			}
+		}
+		/** The stretch cut into houses: a wall of its own for each, and a roof inside the outline of the relief. */
+		function drawRoofs(town: Town, i: number, j: number, foot: (m: number) => number) {
+			const R = seeded(i * 11 + fromM),
+				flat = (PX_PER_DEG * DEG) / middleM,
+				wide = clamp(flat * 13, 5, 30),
+				rise = clamp(town.roofM * perM, 1.6, 15),
+				shown = (0.22 + 0.78 * dayShare) * (1 - 0.35 * grey),
+				own = (colour: string, share: number) => mix(toneAt(near), colour, share * shown);
+			const pick = (from: readonly string[]) =>
+				from[Math.min(from.length - 1, Math.floor(R() * from.length))];
+			for (let at = x(i); at < x(j) - 2;) {
+				const end = Math.min(x(j), at + wide * (0.65 + 0.8 * R())),
+					column = clamp(Math.round(((at + end) / 2 - x0) / dx), i, j),
+					top = yTop(column),
+					low = Math.max(foot(column), top + rise + 2);
+				g.fillStyle = own(pick(town.walls), 0.8 * (1 - 0.6 * (1 - near) ** 2));
+				g.fillRect(at, top + rise, end - at + 0.3, low - top - rise);
+				const high = clamp(perM * 3, 4.6, 9);
+				for (let wy = top + rise + 2; wy + high * 0.55 < low - 1; wy += high)
+					for (let wx = at + 1.8; wx + 2 < end - 1; wx += 4.6) {
+						const on = lit > 0.15 && R() < 0.34 * lit + 0.05;
+						g.fillStyle = on ? T.window : alpha(T.near, 0.34 * near + 0.14);
+						g.fillRect(wx, wy, 2, high * 0.55);
+					}
+				const roof = own(pick(town.roofs), 0.85 * (1 - 0.6 * (1 - near) ** 2)),
+					slope = Math.min(rise * 0.7, (end - at) / 2.4);
+				polygon(
+					g,
+					[
+						[at - 0.5, top + rise + 0.4],
+						[at + slope, top],
+						[end - slope, top],
+						[end + 0.5, top + rise + 0.4]
+					],
+					roof
+				);
+				if (town.chimneys && end - at > 5) {
+					g.fillStyle = roof;
+					g.fillRect(at + slope, top - rise * 0.45, 1.6, rise * 0.55);
+					g.fillRect(end - slope - 1.6, top - rise * 0.45, 1.6, rise * 0.55);
+				}
+				at = end;
 			}
 		}
 		function drawWindows(i: number, j: number, foot: (m: number) => number) {

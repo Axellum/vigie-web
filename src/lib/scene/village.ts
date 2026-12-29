@@ -58,6 +58,8 @@ export function drawHouse(
 	k: number,
 	style: VillageStyle['houses']
 ) {
+	if (style === 'tall') return drawBlock(g, x, y, s, q, k);
+	if (style === 'farm') return drawFarm(g, x, y, s, q, k);
 	const stone = style === 'stone',
 		h = s * (stone ? 0.62 : 0.46),
 		gable = s * (stone ? 0.36 : 0.27),
@@ -136,8 +138,96 @@ export function drawHouse(
 	}
 }
 
+/** A tall block of a ski resort: wood all over, rows of windows and a roof that rises to one side. */
+function drawBlock(g: Ink, x: number, y: number, s: number, q: Look, k: number) {
+	const w = s * (1.15 + 0.6 * chance(k, 5)),
+		h = s * (0.75 + 0.8 * chance(k, 6)),
+		rise = s * (0.3 + 0.25 * chance(k, 9)) * (chance(k, 7) < 0.5 ? -1 : 1),
+		front = mix(q.wood1, q.wood2, 0.2 + 0.7 * chance(k, 8)),
+		left = x - w / 2,
+		yl = y - h + Math.min(0, rise),
+		yr = y - h - Math.max(0, rise);
+	polygon(
+		g,
+		[
+			[left, y],
+			[left, yl],
+			[left + w, yr],
+			[left + w, y]
+		],
+		front
+	);
+	polygon(
+		g,
+		[
+			[left + w * 0.66, y],
+			[left + w * 0.66, lerp(yl, yr, 0.66)],
+			[left + w, yr],
+			[left + w, y]
+		],
+		mix(front, q.dark, 0.28)
+	);
+	g.strokeStyle = q.roofLit;
+	g.lineWidth = Math.max(1.2, s * 0.14);
+	g.lineCap = 'butt';
+	g.beginPath();
+	g.moveTo(left - 1, yl);
+	g.lineTo(left + w + 1, yr);
+	g.stroke();
+	// The balconies, one dark line a floor.
+	g.fillStyle = alpha(q.dark, 0.3);
+	for (let wy = y - s * 0.3; wy > Math.max(yl, yr) + s * 0.12; wy -= s * 0.27) g.fillRect(left, wy, w, 0.7);
+	for (let row = 0; row < 5; row++)
+		for (let c = 0; c < 4; c++) {
+			const wy = y - s * 0.17 - row * s * 0.27;
+			if (wy < Math.max(yl, yr) + s * 0.08) continue;
+			const on = chance(k * 7 + row * 31, c * 17) < 0.6;
+			g.fillStyle = on ? mix(q.pane, q.lamp, q.lit) : q.pane;
+			g.fillRect(left + w * (0.1 + 0.23 * c), wy, Math.max(0.8, w * 0.1), s * 0.11);
+		}
+}
+
+/** A long farm under one broad roof. */
+function drawFarm(g: Ink, x: number, y: number, s: number, q: Look, k: number) {
+	const w = s * (1.7 + 0.5 * chance(k, 5)),
+		h = s * 0.42,
+		left = x - w / 2,
+		wall = mix(q.wall, q.stone, 0.5 * chance(k, 6));
+	g.fillStyle = wall;
+	g.fillRect(left, y - h, w, h);
+	g.fillStyle = mix(q.wood1, q.wood2, 0.5);
+	g.fillRect(left + w * 0.62, y - h, w * 0.38, h);
+	polygon(
+		g,
+		[
+			[left - s * 0.14, y - h + 1],
+			[left + s * 0.3, y - h - s * 0.45],
+			[left + w - s * 0.3, y - h - s * 0.45],
+			[left + w + s * 0.14, y - h + 1]
+		],
+		q.roofLit
+	);
+	polygon(
+		g,
+		[
+			[left + w - s * 0.3, y - h - s * 0.45],
+			[left + w + s * 0.14, y - h + 1],
+			[left + w - s * 0.7, y - h + 1]
+		],
+		q.roofShade
+	);
+	g.fillStyle = q.roofShade;
+	g.fillRect(left + w * 0.3, y - h - s * 0.62, s * 0.13, s * 0.2);
+	for (let i = 0; i < 4; i++) {
+		const on = chance(k * 7 + i * 31, 3) < 0.6;
+		g.fillStyle = on ? mix(q.pane, q.lamp, q.lit) : q.pane;
+		g.fillRect(left + w * (0.08 + 0.15 * i), y - h * 0.68, s * 0.11, s * 0.13);
+	}
+}
+
 /** The church, `s` high. */
 function drawChurch(g: Ink, x: number, y: number, s: number, q: Look, tower: VillageStyle['tower']) {
+	if (tower === 'swept') return drawSweptChurch(g, x, y, s, q);
 	const wide = s * (tower === 'romanesque' ? 0.27 : 0.17),
 		body = s * (tower === 'romanesque' ? 0.62 : 0.55),
 		top = y - body,
@@ -267,6 +357,101 @@ function drawChurch(g: Ink, x: number, y: number, s: number, q: Look, tower: Vil
 	g.stroke();
 }
 
+/** A church of today: one roof sweeping up from the ground to a point, a tall window in the gable and the cross above. */
+function drawSweptChurch(g: Ink, x: number, y: number, s: number, q: Look) {
+	const way = q.turned,
+		u = (dx: number) => x + way * dx * s,
+		v = (dy: number) => y - dy * s;
+	g.fillStyle = mix(q.wall, q.dark, q.light === q.turned ? 0.1 : 0.24);
+	g.beginPath();
+	g.moveTo(u(-0.62), y);
+	g.lineTo(u(-0.56), v(0.26));
+	g.quadraticCurveTo(u(-0.05), v(0.34), u(0.14), v(1.02));
+	g.lineTo(u(0.26), y);
+	g.closePath();
+	g.fill();
+	g.strokeStyle = q.roofLit;
+	g.lineWidth = s * 0.075;
+	g.lineCap = 'round';
+	g.beginPath();
+	g.moveTo(u(-0.6), v(0.28));
+	g.quadraticCurveTo(u(-0.05), v(0.36), u(0.14), v(1.04));
+	g.lineTo(u(0.29), v(0.04));
+	g.stroke();
+	polygon(
+		g,
+		[
+			[u(0.08), v(0.1)],
+			[u(0.13), v(0.72)],
+			[u(0.19), v(0.1)]
+		],
+		mix(q.pane, q.lamp, q.lit)
+	);
+	for (let i = 0; i < 4; i++) {
+		g.fillStyle = mix(q.pane, q.lamp, q.lit);
+		g.fillRect(u(-0.46 + 0.11 * i) - s * 0.018, v(0.2), s * 0.036, s * 0.11);
+	}
+	g.strokeStyle = q.slate;
+	g.lineWidth = Math.max(0.8, s * 0.022);
+	g.beginPath();
+	g.moveTo(u(0.14), v(1.04));
+	g.lineTo(u(0.14), v(1.26));
+	g.moveTo(u(0.09), v(1.18));
+	g.lineTo(u(0.19), v(1.18));
+	g.stroke();
+}
+
+/** A lake before the village: the sky in it, or ice and the snow on its banks. */
+function drawLake(g: Ink, W: number, at: number, h: VillageHour, white: boolean) {
+	const { sky: C, hills: T } = h,
+		x = W * at,
+		y = 381,
+		rx = W * 0.21,
+		ry = 13,
+		water = mix(mix(C.horizon, '#3d7fa6', 0.55), T.dark, 0.6 * h.light.night),
+		ice = mix(water, T.snow1, 0.32);
+	/** A shore that is not a perfect oval. */
+	const shape = (dy: number, a: number, b: number, fill: string | CanvasGradient) =>
+		polygon(
+			g,
+			range(48).map((i): Point => {
+				const u = (TAU * i) / 48,
+					k = 0.78 + 0.34 * noise(3 * Math.cos(u) + 7, 51) + 0.2 * noise(3 * Math.sin(u) + 5, 52);
+				return [x + Math.cos(u) * a * k, y + dy + Math.sin(u) * b * k];
+			}),
+			fill
+		);
+	shape(-2, rx + 3, ry + 1.5, white ? T.snow3 : alpha(T.dark, 0.3));
+	shape(
+		0,
+		rx,
+		ry,
+		fall(g, y - ry, y + ry, [
+			[0, mix(white ? ice : water, T.dark, 0.3)],
+			[0.55, white ? ice : water],
+			[1, mix(white ? ice : water, C.horizon, 0.4)]
+		])
+	);
+	// The mountain and its woods seen in it, then the light on it.
+	for (let i = 0; i < 22; i++) {
+		const u = x + (chance(i, 63) - 0.5) * rx * 1.3,
+			tall = 3 + 6 * chance(i, 64);
+		polygon(
+			g,
+			[
+				[u - 2, y - ry * 0.55],
+				[u, y - ry * 0.55 + tall],
+				[u + 2, y - ry * 0.55]
+			],
+			alpha(T.dark, 0.16)
+		);
+	}
+	for (let i = 0; i < 7; i++) {
+		g.fillStyle = alpha(white ? T.snow1 : C.horizon, white ? 0.6 : 0.45);
+		g.fillRect(x + (chance(i, 61) - 0.5) * rx * 1.1, y - ry * 0.35 + i * 1.7, 8 + 34 * chance(i, 62), 0.8);
+	}
+}
+
 /** The ground the village stands on: a rise, higher under the church. */
 const riseOf = (v: VillageStyle, W: number) => {
 	const X = W * v.church;
@@ -369,6 +554,8 @@ export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) 
 		ground(g, W, (x) => y - 9 * noise(x / 95 + i * 3.1, 40 + i) + 4 * i, 5, veil);
 	});
 
+	if (v.lake != null) drawLake(g, W, v.lake, h, white);
+
 	// 3. The houses, close around the church, drawn from the farthest to the nearest.
 	const R = seeded(v.seed),
 		houses: { x: number; y: number; s: number; k: number }[] = [];
@@ -403,6 +590,7 @@ export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) 
 			y = rise(x) + 2 + F() * 34;
 		if (houses.some((o) => Math.abs(o.x - x) < o.s * 0.8 && o.y < y + 9 && o.y > y - 22)) continue;
 		if (Math.abs(x - X) < 14) continue;
+		if (v.lake != null && y > 366 && Math.abs(x - W * v.lake) < W * 0.23) continue;
 		const tall = 9 + 13 * chance(i, 78);
 		things.push({ y, draw: () => fir(g, x, y, tall, mix(firColour, T.mist, 0.16), i) });
 	}
@@ -570,6 +758,50 @@ const heightOf = (m: Mountain, up: number) => EYE_Y - up * m.pxPerDeg;
 /** What stands on the mountain itself: the needle of a summit station, a waterfall. */
 export function drawLandmarks(g: Ink, W: number, m: Mountain, T: MountainColours, night: number) {
 	const draw: Partial<Record<Landmark['kind'], (x: number, o: Landmark) => void>> = {
+		// The observatory of a summit: long buildings, two domes and the tall mast.
+		observatory(x) {
+			const y = ridgeAt(m, W, x) + 3,
+				wall = mix(mix(T.snow1, T.rock2, 0.35), T.dark, night * 0.55),
+				shade = mix(wall, T.dark, 0.3);
+			g.fillStyle = shade;
+			g.fillRect(x - 17, y - 6, 34, 8);
+			g.fillStyle = wall;
+			g.fillRect(x - 12, y - 10, 15, 7);
+			for (const [dx, r, up] of [
+				[-13, 4.2, 8],
+				[8, 5.4, 9]
+			]) {
+				g.fillStyle = shade;
+				g.fillRect(x + dx - r, y - up, r * 2, up - 2);
+				g.beginPath();
+				g.fillStyle = mix(T.snow1, T.dark, night * 0.4);
+				g.arc(x + dx, y - up, r, Math.PI, 0);
+				g.fill();
+				g.strokeStyle = shade;
+				g.lineWidth = 0.8;
+				g.beginPath();
+				g.moveTo(x + dx + 1, y - up - r);
+				g.lineTo(x + dx + 2.5, y - up);
+				g.stroke();
+			}
+			polygon(
+				g,
+				[
+					[x - 2.2, y - 8],
+					[x - 0.7, y - 34],
+					[x + 0.7, y - 34],
+					[x + 2.2, y - 8]
+				],
+				mix(T.dark, T.rock2, 0.3)
+			);
+			g.fillStyle = mix(T.dark, T.rock2, 0.3);
+			g.fillRect(x - 3, y - 24, 6, 1.6);
+			g.fillRect(x - 0.4, y - 41, 0.8, 8);
+			if (night > 0.4) {
+				disc(g, x, y - 41, 1.3, '#ff8d7a');
+				for (const dx of [-7, -2, 13]) disc(g, x + dx, y - 2, 0.9, '#ffd98a');
+			}
+		},
 		needle(x) {
 			const y = ridgeAt(m, W, x) - 1;
 			const outline: Point[] = [

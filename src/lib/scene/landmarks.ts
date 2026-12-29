@@ -391,7 +391,8 @@ export interface SandSpot {
 export interface OnSand {
 	/** Taken in when the season, the weather or the night sends everybody home. */
 	folded?(h: LandHour): boolean;
-	draw(g: Ink, spot: SandSpot): void;
+	/** `h`: the hour, for what folds in part only. */
+	draw(g: Ink, spot: SandSpot, h: LandHour): void;
 }
 const wetWeather = (w: SceneWeather) => w.rain > 0 || w.snow > 0;
 /** The months of a beach with tents and parasols. */

@@ -615,6 +615,7 @@
 			"beach-plage-de-la-graviere-af27": [43.672, -1.441],
 			"beach-plage-miramar-fb2f": [43.488, -1.555],
 			"beach-plage-du-port-vieux-85a6": [43.483, -1.568],
+			"beach-portu-zaharra-e2b3": [43.484, -1.563],
 			"beach-plage-de-la-bastille-3c4a": [48.832, -3.49]
 		},
 		"cases": [
@@ -629,6 +630,7 @@
 			["the Grande Plage of Biarritz", 43.484, -1.559, "biarritz"],
 			["Biarritz, kept to a kilometre", 43.48, -1.56, "biarritz"],
 			["the Port-Vieux of Biarritz, in its cove", 43.483, -1.568, null],
+			["Portu zaharra, the cove of the fishing port", 43.484, -1.563, null],
 			["Miramar, the next beach", 43.488, -1.555, null],
 			["the Côte des Basques", 43.475, -1.569, null],
 			["Saint-Guirec", 48.833, -3.486, "stguirec"],

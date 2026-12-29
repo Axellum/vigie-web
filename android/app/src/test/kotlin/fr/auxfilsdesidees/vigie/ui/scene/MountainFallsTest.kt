@@ -88,10 +88,80 @@ class MountainFallsTest {
     }
   }
 
-  private fun assertAsOnTheSite(case: JsonObject, h: MountainSection.Hour) {
-    // Only its wind is read here.
-    val read = PointNow(0, 3600, null, null, null, null, null, null, null, null, null, days = emptyList(), hours = emptyList())
-    val drawn = DrawnScenes.mountainWeather(read, h, atFoot = true, 1031, 2476, now = 0)
+  @Test
+  fun `a village high above the foot is drawn and said as on the site`() {
+    val villages = site.getValue("villages").jsonArray.map { it.jsonObject }
+    // Above the altitude snow turns to rain at, on it and under it.
+    assertTrue(villages.any { it.getValue("snow").jsonPrimitive.double > 0 } && villages.any { it.getValue("above") !is JsonNull })
+    for (case in villages) {
+      val radar = case["radar"]?.jsonObject
+      val h = if (radar == null) hourOf(case) else MountainSection.hours(pointOf(case, "top", 2500.0, radar), pointOf(case, "foot", 1050.0, radar), START + 60).single()
+      assertAsOnTheSite(case, h, case.getValue("villageM").jsonPrimitive.int)
+    }
+  }
+
+  /** The hour of an area read at its own two altitudes, snow turning to rain at [isoM]. */
+  private fun hourIn(footM: Int, topM: Int, top: Triple<Int, Double, Double?>, foot: Triple<Int, Double, Double?>, isoM: Double?) =
+    MountainSection.Hour(
+      ts = START,
+      topC = top.second,
+      footC = foot.second,
+      topFeelsC = null,
+      footFeelsC = null,
+      windKmh = null,
+      gustKmh = null,
+      windDeg = null,
+      mm = listOfNotNull(top.third, foot.third).maxOrNull(),
+      day = true,
+      cloudPct = null,
+      cloudLowPct = null,
+      iso = NearbyBoard.isoOf(isoM, top.second, topM.toDouble(), foot.second, footM.toDouble()),
+      topCode = top.first,
+      footCode = foot.first,
+      topMm = top.third,
+      footMm = foot.third,
+    )
+
+  @Test
+  fun `the village of each area is reached by the snow of its summits as on the site`() {
+    val areas = site.getValue("areas").jsonArray.map { it.jsonObject }
+    assertEquals(DrawnScenes.MOUNTAINS.flatMap { it.areas }, areas.map { it.getValue("id").jsonPrimitive.content })
+    for (area in areas) {
+      val (footM, topM, villageM) = listOf("footM", "topM", "villageM").map { area.getValue(it).jsonPrimitive.int }
+      assertEquals("$area", villageM, DrawnScenes.mountainOf(area.getValue("id").jsonPrimitive.content)!!.village.altitudeM)
+      val snowed =
+        (footM + 1 until topM).filter { isoM ->
+          val h = hourIn(footM, topM, Triple(73, -7.0, 2.7), Triple(63, 3.1, 1.2), isoM.toDouble())
+          DrawnScenes.mountainWeather(read, h, atFoot = true, footM, topM, villageM, now = 0).snow > 0
+        }
+      val expected = area.getValue("snowedIn").let { if (it is JsonNull) emptyList() else it.jsonArray.map { m -> m.jsonPrimitive.int }.let { (from, to) -> (from..to).toList() } }
+      assertEquals("$area", expected, snowed)
+    }
+  }
+
+  @Test
+  fun `the six first mountains are drawn as they were, at every hour`() {
+    val first = setOf("chamonix", "la-grave", "la-clusaz", "gavarnie", "gresse-en-vercors", "mont-dore")
+    val areas = site.getValue("areas").jsonArray.map { it.jsonObject }.filter { DrawnScenes.mountainOf(it.getValue("id").jsonPrimitive.content)!!.file in first }
+    assertEquals(7, areas.size)
+    fun end(case: JsonObject, key: String) = case.getValue(key).jsonArray.map { it.jsonPrimitive }.let { (code, c, mm) -> Triple(code.int, c.double, mm.doubleOrNull) }
+    for (area in areas) {
+      val (footM, topM, villageM) = listOf("footM", "topM", "villageM").map { area.getValue(it).jsonPrimitive.int }
+      for (case in site.getValue("hours").jsonArray.map { it.jsonObject }) for (isoM in listOf(case.getValue("isoM").jsonPrimitive.doubleOrNull, footM + 1.0, villageM - 1.0)) {
+        val h = hourIn(footM, topM, end(case, "top"), end(case, "foot"), isoM)
+        for (atFoot in listOf(true, false)) {
+          val (without, within) = listOf(null, villageM).map { DrawnScenes.mountainWeather(read, h, atFoot, footM, topM, it, now = 0) }
+          assertEquals("$area, $case, $isoM", without, within)
+        }
+      }
+    }
+  }
+
+  /** Only its wind is read here. */
+  private val read = PointNow(0, 3600, null, null, null, null, null, null, null, null, null, days = emptyList(), hours = emptyList())
+
+  private fun assertAsOnTheSite(case: JsonObject, h: MountainSection.Hour, villageM: Int? = null) {
+    val drawn = DrawnScenes.mountainWeather(read, h, atFoot = true, 1031, 2476, villageM, now = 0)
     fun figure(key: String) = case.getValue(key).jsonPrimitive.double
     assertEquals("$case", figure("cloud"), drawn.cloud, 0.0)
     assertEquals("$case", figure("rain"), drawn.rain, 0.0)

@@ -117,7 +117,8 @@ internal fun readMountain(file: ByteArray): Mountain {
   val altitudes = ArrayList<Float>()
   for (q in planes) {
     for (i in q.altitude.indices step 3) if (q.altitude[i] > 95) slopes += upward(q.east[i] * 0.02, q.north[i] * 0.02, 0.0).toFloat()
-    for (i in q.altitude.indices step 7) altitudes += q.altitude[i] * 20
+    // An empty cell, at 0, is nowhere on the mountain.
+    for (i in q.altitude.indices step 7) if (q.altitude[i] > 0) altitudes += q.altitude[i] * 20
   }
   slopes.sort()
   altitudes.sort()

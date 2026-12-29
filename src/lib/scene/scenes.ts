@@ -7,8 +7,10 @@ import type { SkiAreaSummary } from '../types';
 export interface VillageStyle {
 	/** Where the church stands across the scene, 0 to 1. */
 	church: number;
-	tower: 'lantern' | 'onion' | 'pointed' | 'romanesque';
-	houses: 'wood' | 'stone';
+	/** `swept`: a modern church whose roof rises in a curve, without a tower. */
+	tower: 'lantern' | 'onion' | 'pointed' | 'romanesque' | 'swept';
+	/** `tall`: the stepped wooden blocks of a resort built high; `farm`: long low farms. */
+	houses: 'wood' | 'stone' | 'tall' | 'farm';
 	count: number;
 	/** The altitude of the village: its roofs are white when the snow comes down to it. */
 	altitudeM: number;
@@ -17,6 +19,8 @@ export interface VillageStyle {
 	/** The tall firs of the edge: how far from it (share of the width), and their height. */
 	firs: readonly (readonly [number, number])[];
 	fence?: boolean;
+	/** A lake before the village, its middle at this share of the width: iced over when the snow comes down to it. */
+	lake?: number;
 	/** A tall tree at this share of the width: bare in winter, in leaf from mid-April to October. */
 	tree?: number;
 	/** What the random places of the houses start from. */
@@ -153,6 +157,127 @@ export const SCENES: readonly SceneOf[] = [
 			firs: [],
 			fence: true,
 			seed: 57
+		}
+	},
+	{
+		areas: ['ski-grand-tourmalet-2f2a'],
+		file: 'la-mongie',
+		subject: { fr: 'Le pic du Midi', en: 'Pic du Midi' },
+		seed: 611,
+		runs: false,
+		village: {
+			church: 0.3,
+			tower: 'pointed',
+			houses: 'stone',
+			count: 12,
+			altitudeM: 1800,
+			firs: [],
+			seed: 21
+		}
+	},
+	{
+		areas: ['ski-avoriaz-b83a'],
+		file: 'avoriaz',
+		subject: { fr: 'Les Hauts-Forts', en: 'Les Hauts-Forts' },
+		seed: 733,
+		runs: false,
+		village: {
+			church: 0.7,
+			tower: 'pointed',
+			houses: 'tall',
+			count: 16,
+			altitudeM: 1800,
+			firs: [
+				[0.03, 70],
+				[0.08, 96],
+				[0.14, 52],
+				[0.93, 84],
+				[0.975, 58]
+			],
+			seed: 34
+		}
+	},
+	{
+		areas: ['ski-tignes-val-d-isere-7747'],
+		file: 'tignes',
+		subject: { fr: 'La Grande Motte', en: 'La Grande Motte' },
+		seed: 519,
+		runs: false,
+		village: {
+			church: 0.75,
+			tower: 'pointed',
+			houses: 'stone',
+			count: 12,
+			altitudeM: 2100,
+			firs: [],
+			lake: 0.27,
+			seed: 61
+		}
+	},
+	{
+		areas: ['ski-alpe-d-huez-grand-domaine-fd9f'],
+		file: 'alpe-d-huez',
+		subject: { fr: 'Les Grandes Rousses', en: 'The Grandes Rousses' },
+		seed: 297,
+		runs: false,
+		village: {
+			church: 0.28,
+			tower: 'swept',
+			houses: 'wood',
+			count: 20,
+			altitudeM: 1860,
+			firs: [[0.95, 56]],
+			seed: 12
+		}
+	},
+	{
+		areas: ['ski-le-lioran-69b4'],
+		file: 'le-lioran',
+		subject: { fr: 'Le puy Griou', en: 'Puy Griou' },
+		seed: 403,
+		runs: false,
+		village: {
+			church: 0.68,
+			tower: 'pointed',
+			houses: 'stone',
+			count: 11,
+			altitudeM: 1160,
+			fence: true,
+			firs: [
+				[0.02, 120],
+				[0.07, 86],
+				[0.11, 104],
+				[0.16, 60],
+				[0.9, 66],
+				[0.95, 110]
+			],
+			seed: 71
+		}
+	},
+	{
+		areas: ['ski-la-bresse-hohneck-2812'],
+		file: 'la-bresse',
+		subject: { fr: 'Le Hohneck', en: 'The Hohneck' },
+		seed: 188,
+		runs: false,
+		village: {
+			church: 0.3,
+			tower: 'pointed',
+			houses: 'farm',
+			count: 7,
+			altitudeM: 900,
+			firs: [
+				[0.02, 104],
+				[0.055, 132],
+				[0.1, 90],
+				[0.15, 116],
+				[0.2, 62],
+				[0.86, 76],
+				[0.91, 120],
+				[0.96, 96]
+			],
+			lake: 0.68,
+			seed: 88
 		}
 	}
 ];
