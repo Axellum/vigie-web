@@ -171,9 +171,12 @@ class PlaceBoardTest {
   @Test
   fun `the flood warning of the place is said only when the warnings were read`() {
     val w = PlaceParser.water(fixture("place_water_nimes.json"))!!
-    val flood = Vigilance("v1", "vigicrues", "Vigicrues", "orange", "flood", null, "Vistre", true, 3.0, null, null, null, null, null, null, null, null)
-    val read = Vigilances(true, false, listOf(flood, flood.copy(id = "v2", level = "yellow")), null)
+    val flood = Vigilance("v1", "vigicrues", "Vigicrues", "ORANGE", "flood", null, "Vistre", true, 3.0, null, null, null, null, null, null, null, null)
+    val read = Vigilances(true, false, listOf(flood, flood.copy(id = "v2", level = "YELLOW")), null)
     assertTrue(PlaceBoard.water(w, read, now, 3600).river!!.note!!.endsWith("Vigicrues${nb}: vigilance orange"))
+    // Vigicrues silent since, it is only the last known.
+    for (kept in listOf(read.lastKnown(), read.copy(riversRead = false, items = listOf(flood.copy(keptUtc = now - 600)))))
+      assertTrue(PlaceBoard.water(w, kept, now, 3600).river!!.note!!.endsWith("Vigicrues${nb}: dernière vigilance connue orange"))
     val unread = PlaceBoard.water(w, null, now, 3600)
     assertEquals("Débit au-dessus de la normale de décembre (2${nb}m³/s)", unread.river!!.note)
     assertEquals("Données${nb}: Hub'Eau (OFB, BRGM) · relayées par Vigie", unread.credit)
