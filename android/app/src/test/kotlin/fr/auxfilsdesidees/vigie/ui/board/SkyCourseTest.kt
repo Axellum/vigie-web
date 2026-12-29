@@ -67,6 +67,7 @@ class SkyCourseTest {
   fun `what the day gained goes where the curve passes through it, and only there`() {
     assertEquals(73f, said("2026-08-10", narrow))
     assertEquals(73f, said("2026-04-15", narrow))
+    assertEquals(73f, said("2026-02-16", narrow))
     assertEquals(115f, said("2026-12-29", narrow))
     // On a phone 412 dp wide the curve of August passes under the words without touching them.
     assertEquals(115f, said("2026-08-10", phone))
