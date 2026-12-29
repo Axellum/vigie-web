@@ -67,6 +67,7 @@ class VigieRepository private constructor(
    *
    * A weather that fails (an error, no answer, one that cannot be read) does not take the warnings read beside it away: they
    * take the place of those of the copy, whose weather keeps its own time, and go to [onWarnings]; then the failure is thrown.
+   * Warnings that fail beside a weather that was read stay those of the copy, as the last known ([Vigilances.kept]).
    */
   suspend fun loadProgressive(
     place: Place,
@@ -83,7 +84,7 @@ class VigieRepository private constructor(
     } catch (err: Exception) {
       vigilancesTask.await()?.let { text ->
         val fetchedAtUtc = clock() / 1000
-        copies?.let { c -> onDisk { c.read(place)?.let { c.save(place, it.copy(vigilances = text, vigilancesFetchedAtUtc = fetchedAtUtc)) } } }
+        copies?.let { c -> onDisk { c.read(place)?.let { c.save(place, it.copy(vigilances = text, vigilancesFetchedAtUtc = fetchedAtUtc, vigilancesKept = false)) } } }
         onWarnings(VigieParser.vigilances(text).copy(fetchedAtUtc = fetchedAtUtc))
       }
       throw err
@@ -129,18 +130,37 @@ class VigieRepository private constructor(
 
       var prior: RawRead? = null
       var priorLoaded = false
+      if (vigilText == null) {
+        copies?.let { c ->
+          onDisk {
+            prior = c.read(place)
+            priorLoaded = true
+          }
+        }
+      }
+      val known = prior?.takeIf { it.vigilances != null }
+      val read =
+        RawRead(
+          pointText,
+          null,
+          null,
+          vigilText ?: known?.vigilances,
+          fetchedAtUtc = fetchedAtUtc,
+          avalanches = avalanchesText,
+          vigilancesFetchedAtUtc = known?.let { it.vigilancesFetchedAtUtc ?: it.fetchedAtUtc ?: 0L },
+          vigilancesKept = known != null,
+        )
       val enrichmentPending = (overviewTask != null && !overviewTask.isCompleted) || (favouriteTask != null && !favouriteTask.isCompleted)
       if (enrichmentPending) {
-        val coreRaw = RawRead(pointText, null, null, vigilText, fetchedAtUtc = fetchedAtUtc, avalanches = avalanchesText)
-        val coreSnapshot = VigieParser.snapshot(place, spotIds, coreRaw, outlines).copy(spotsLoaded = spotIds.isEmpty())
+        val coreSnapshot = VigieParser.snapshot(place, spotIds, read, outlines).copy(spotsLoaded = spotIds.isEmpty())
         if (coreSnapshot.point.serverUtc > 0) {
           copies?.let { c ->
             onDisk {
               c.announce(place, coreSnapshot.point)
-              c.read(place).also { p ->
+              (if (priorLoaded) prior else c.read(place)).also { p ->
                 prior = p
                 priorLoaded = true
-                c.save(place, coreRaw.copy(overview = p?.overview, favourite = p?.favourite))
+                c.save(place, read.copy(overview = p?.overview, favourite = p?.favourite))
               }
             }
           }
@@ -162,7 +182,7 @@ class VigieRepository private constructor(
       val keptFavourite = if (spotIds.isNotEmpty()) favouriteText ?: prior?.favourite else null
       // An unreadable point fails the read here, before anything is kept; a point without the server's time is shown but
       // not kept. Either way the last good copy stays.
-      val raw = RawRead(pointText, keptOverview, keptFavourite, vigilText, fetchedAtUtc = fetchedAtUtc, avalanches = avalanchesText)
+      val raw = read.copy(overview = keptOverview, favourite = keptFavourite)
       val parsedSnapshot = VigieParser.snapshot(place, spotIds, raw, outlines)
       val snapshot =
         if (spotIds.isNotEmpty() && overviewText == null) {

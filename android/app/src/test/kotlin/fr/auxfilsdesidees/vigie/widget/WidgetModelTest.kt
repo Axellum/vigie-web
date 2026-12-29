@@ -237,4 +237,14 @@ class WidgetModelTest {
     val said = WidgetModel.view("Lorient", snapshot(vigilances = read.copy(items = listOf(red))), at + 60).warnings
     assertEquals(listOf<Any?>("RED", null), listOf(said.level, said.ago))
   }
+
+  @Test
+  fun `a warning that the last read did not bring says how old it is, in minutes under an hour`() {
+    val red = Vigilance("w", "meteofrance", "Météo-France", "RED", "wind", null, null, false, null, server - 3600, server + 36_000, null, null, null, null, null, null)
+    fun ago(readUtc: Long) = WidgetModel.view("Lorient", snapshot(vigilances = Vigilances(true, true, listOf(red), null, serverUtc = readUtc, fetchedAtUtc = readUtc, kept = true)), server).warnings.ago
+    assertEquals("lue il y a 12${nb}min", ago(server - 12 * 60))
+    assertEquals("lue il y a 1${nb}min", ago(server - 5))
+    assertEquals("lue il y a 1${nb}h", ago(server - 3600))
+    assertEquals("lue il y a 4${nb}h", ago(server - 4 * 3600))
+  }
 }

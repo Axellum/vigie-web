@@ -209,6 +209,57 @@ class WarningsAloneTest {
     }
   }
 
+  // ------------------------------------------------------------------------- the weather is read, the warnings fail
+
+  @Test
+  fun `warnings that could not be read again stay as the last known, with the time of their own read`() = runTest {
+    val repo = repository()
+    for (spots in listOf(SPOTS, emptyList())) for (bad in listOf<suspend () -> String>({ throw ApiException(503) }, { throw IOException("timeout") }, { "{" }, { "{}" })) {
+      nowUtc = server
+      warnings = { warningsAt(nowUtc, "RED") }
+      repo.load(LORIENT, spots)
+      val read = nowUtc
+      warnings = bad
+      // Once, then again five minutes later: the time stays that of the read that brought them.
+      repeat(2) {
+        nowUtc += 300
+        val seen = mutableListOf<Snapshot>()
+        seen += repo.loadProgressive(LORIENT, spots) { core -> seen += core }
+        seen += requireNotNull(repo.saved(LORIENT, spots))
+        for (snap in seen) {
+          assertEquals(listOf(nowUtc, nowUtc), listOf(snap.point.serverUtc, snap.fetchedAtUtc))
+          val v = requireNotNull(snap.vigilances)
+          assertEquals(listOf("RED"), levels(v))
+          assertEquals(listOf<Any?>(true, read, read), listOf(v.kept, v.serverUtc, v.fetchedAtUtc))
+        }
+      }
+      // Read again, they are of now, and nothing is left of the read before.
+      warnings = { warningsAt(nowUtc) }
+      val back = requireNotNull(repo.load(LORIENT, spots).vigilances)
+      assertEquals(listOf<Any?>(false, null, emptyList<Vigilance>()), listOf(back.kept, back.fetchedAtUtc, back.items))
+      assertNull(copies.read(LORIENT)?.vigilancesFetchedAtUtc)
+    }
+  }
+
+  @Test
+  fun `no warning known of before does not tell that there is none now`() = runTest {
+    val repo = repository()
+    repo.load(LORIENT, SPOTS)
+    nowUtc += 60
+    warnings = { throw ApiException(503) }
+    val v = requireNotNull(repo.load(LORIENT, SPOTS).vigilances)
+    assertEquals(listOf(true, false), listOf(v.unavailable, v.riversRead))
+  }
+
+  @Test
+  fun `warnings that fail at a new point are not read, whatever is known of another`() = runTest {
+    val repo = repository()
+    warnings = { warningsAt(nowUtc, "RED") }
+    repo.load(LORIENT, emptyList())
+    warnings = { throw ApiException(503) }
+    assertNull(repo.load(Place("Ici", 47.75, -3.32, here = true), emptyList()).vigilances)
+  }
+
   // ------------------------------------------------------------------------------------------------- the copies
 
   @Test
@@ -226,6 +277,16 @@ class WarningsAloneTest {
     assertTrue(""""version":1""" in shelf.files.getValue(name))
     assertTrue(""""fetched_at":$server""" in shelf.files.getValue(name))
     assertEquals(both, old.read(LORIENT))
+  }
+
+  @Test
+  fun `warnings kept from a copy without the time of its read are still those of before`() = runTest {
+    val repo = repository()
+    copies.save(LORIENT, RawRead(pointAt(server - 600), null, null, warningsAt(server - 600, "RED")))
+    warnings = { throw IOException("timeout") }
+    val v = repo.load(LORIENT, emptyList()).vigilances
+    assertNotNull(v)
+    assertEquals(listOf<Any>(true, server - 600), listOf(v!!.kept, v.serverUtc))
   }
 
   private companion object {

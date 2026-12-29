@@ -242,7 +242,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   d'hier 18 h 05 · Pas de réponse du serveur… ». A failed or unreadable read never replaces it; a place no longer followed loses its copy.
   The official warnings have a read of their own: when the weather alone fails, those just read take the place of the ones in the
   copy and are said as of now, « none in force » too, beside a weather that keeps its age and its error; without any weather to
-  show, the page of the failure says them. A place that moved (« Ici ») never gets those of another point.
+  show, the page of the failure says them. A place that moved (« Ici ») never gets those of another point. When they alone fail,
+  those of the copy stay as the last known, with when they were read, and an empty list then reads « non lues », never « none in force ».
   The screen then reads as of that time (the frise, the days, the warnings); the rain of the hour to come, past 30
   minutes, reads « non lue ».
 - The home screen widget « Vigie · mon lieu » (Glance): its place is chosen among the followed places when it is

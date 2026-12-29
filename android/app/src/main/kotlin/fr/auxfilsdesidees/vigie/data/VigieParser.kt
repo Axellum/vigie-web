@@ -486,7 +486,12 @@ object VigieParser {
     val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
     val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }
-    val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }?.copy(fetchedAtUtc = raw.vigilancesFetchedAtUtc)
+    val vigilances =
+      raw.vigilances
+        ?.let { orNull { vigilances(it) } }
+        ?.copy(fetchedAtUtc = raw.vigilancesFetchedAtUtc)
+        // Those of a read before still tell the warnings that they hold, never that there is none.
+        ?.let { if (raw.vigilancesKept) it.copy(kept = true, unavailable = true, riversRead = false) else it }
     return Snapshot(
       place = place,
       point = point,

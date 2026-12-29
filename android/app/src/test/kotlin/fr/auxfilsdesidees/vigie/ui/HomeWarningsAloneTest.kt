@@ -340,4 +340,42 @@ class HomeWarningsAloneTest {
     assertEquals(listOf(Vigil.Status.LastKnownWarnings, "RED"), again.ready().said().let { listOf(it.status, it.view.level) })
     assertEquals(start, again.ready().snapshot.point.serverUtc)
   }
+
+  // ------------------------------------------------------------------------- the weather is read, the warnings fail
+
+  @Test
+  fun `a warning in force stays as the last known when the weather is read without the warnings`() = runTest {
+    warnings = { warningsAt(serverUtc, "RED") }
+    val vm = model()
+    serverUtc += 300
+    warnings = down
+    vm.refresh()
+    advanceUntilIdle()
+    val state = vm.ready()
+    assertEquals(listOf<Any?>(null, serverUtc), listOf(state.error, state.snapshot.point.serverUtc))
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, "RED"), state.said().let { listOf(it.status, it.view.level) })
+    // The time said with it is that of its read, five minutes ago.
+    val now = Vigil.nowUtc(state.snapshot, phoneMs() / 1000)
+    assertEquals(listOf(serverUtc, start), listOf(now, Vigil.readUtc(state.snapshot, now)))
+    // The app opened again says the same, from its copy, before anything is read.
+    val gate = CompletableDeferred<Unit>()
+    weather = {
+      gate.await()
+      pointAt(serverUtc)
+    }
+    val again = model()
+    assertTrue(again.ready().refreshing)
+    assertEquals(Vigil.Status.LastKnownWarnings, again.ready().said().status)
+    gate.complete(Unit)
+  }
+
+  @Test
+  fun `no warning known of before is « not read » when the warnings fail, never « none in force »`() = runTest {
+    val vm = model()
+    serverUtc += 300
+    warnings = down
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(Vigil.Status.Unread, vm.ready().said().status)
+  }
 }
