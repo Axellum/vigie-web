@@ -21,7 +21,7 @@ import {
 import type { ReliefAnswer, ReliefRequest } from './reliefWorker';
 import { drawRuns } from './runs';
 import type { SceneOf } from './scenes';
-import { drawFog, type View } from './sky';
+import { TURN, drawFog, type View } from './sky';
 import { drawCableCar, drawLandmarks, drawSmoke, drawVillage } from './village';
 
 const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
@@ -30,9 +30,9 @@ const FILES = import.meta.glob<string>(['./data/*.bin', './kinds/*.bin'], {
 });
 
 /** The top of what the village covers, in points. */
-const VILLAGE_TOP = 240;
-/** The lowest height of the drawing snow turns to rain at: what falls on the village is what the page says falls there. */
-const TURN_LOWEST = VILLAGE_TOP - 15;
+export const VILLAGE_TOP = 240;
+/** The lowest height of the drawing snow turns to rain at: its last flakes stop where the village starts. */
+export const TURN_LOWEST = VILLAGE_TOP - TURN;
 
 export interface MountainAsk extends HourAsk {
 	/** The altitude the snow starts from; null when it is not known or when there is none: none is drawn. */

@@ -216,7 +216,7 @@ export function drawFog(g: Ink, W: number, colour: string, strength: number, onl
 }
 
 /** Half the height, in points, over which the snow of the summits turns to the rain of the village. */
-const TURN = 34;
+export const TURN = 34;
 /** How the drops and the flakes slant. */
 const leanOf = (f: Frame) => 0.08 + f.gust * 0.55;
 
