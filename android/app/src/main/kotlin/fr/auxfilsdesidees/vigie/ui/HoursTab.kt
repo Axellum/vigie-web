@@ -802,7 +802,7 @@ internal fun Readout(h: FriseHour, warnings: List<Vigilance>, rest: Vigil.Status
           )
           Spacer(Modifier.width(8.dp))
           Text(Vigil.label(v), color = VigieColors.Text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-          v.endUtc?.let { Text(Vigil.until(it, h.timeUtc, offsetS), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+          Vigil.hourWords(v, h.timeUtc, nowUtc, offsetS)?.let { Text(it, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
       }
     }
