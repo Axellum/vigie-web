@@ -12,6 +12,8 @@ const chamonix = JSON.parse(
 const now = chamonix.server_utc + 60;
 const first = Math.floor(now / 3600) * 3600;
 const BIARRITZ = '/sea/places/bathing-grande-plage-nord-palais-cf73';
+const MADE_UP = '/sea/places/bathing-bon-secours-0000';
+const PORT = '/sea/places/port-port-de-saint-malo-f697';
 const HOSSEGOR = '/sea/places/bathing-plage-centrale-sud-27f1';
 const scene = (page: Page) => page.getByTestId('beach-scene');
 const canvas = (page: Page) => scene(page).locator('canvas');
@@ -157,6 +159,25 @@ test('the link to the beaches of the commune stays, between the name and the dra
 	expect(await top(link)).toBeLessThan(await top(scene(page)));
 });
 
+test('a beach nobody drew has a made-up one, called an illustration', async ({ page }) => {
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+	await serve(page, () => 2);
+	await page.goto(`${MADE_UP}?lang=fr`);
+	await expect(canvas(page)).toHaveClass(/shown/);
+	await expect(scene(page).getByRole('heading')).toHaveText('La plage, heure par heure');
+	await expect(page.getByTestId('scene-credit')).toHaveText(
+		'Illustration : une plage inventée, pas celle-ci.'
+	);
+	// Its waves are not known: none is drawn, and none is asked.
+	await expect(scene(page)).toContainText('Vagues non connues ici : la mer est dessinée calme.');
+	expect(asked.filter((path) => path.startsWith('/data/spot/'))).toEqual([]);
+	// Saint-Malo is around it; one file only comes.
+	expect(asked.filter((path) => path.endsWith('.bin'))).toEqual([expect.stringMatching(/\/town\.[^/]*bin$/)]);
+	await page.goto(`${MADE_UP}?lang=en`);
+	await expect(page.getByTestId('scene-credit')).toHaveText('Illustration: a made-up beach, not this one.');
+});
+
 test('a place without a drawing loads nothing of it', async ({ page }) => {
 	const asked: string[] = [];
 	const scripts: Promise<string>[] = [];
@@ -167,7 +188,7 @@ test('a place without a drawing loads nothing of it', async ({ page }) => {
 	/** Whether the code of the drawing came: its name is written in it, and nowhere else. */
 	const withCode = async () => (await Promise.all(scripts)).some((code) => code.includes('beach-scene'));
 	await serve(page, () => 1);
-	await page.goto('/sea/places/bathing-bon-secours-0000?lang=fr');
+	await page.goto(`${PORT}?lang=fr`);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	await expect(scene(page)).toHaveCount(0);
@@ -184,7 +205,7 @@ test('the drawing comes and goes from a page to another, without loading the sit
 	page
 }) => {
 	await serve(page, () => 1);
-	await page.goto('/sea/places/bathing-bon-secours-0000?lang=fr');
+	await page.goto(`${MADE_UP}?lang=fr`);
 	await page.evaluate(() => Object.assign(window, { kept: true }));
 	/** A link of the page, to the place wanted: the router of the site takes it. */
 	const open = (path: string) =>
@@ -194,7 +215,7 @@ test('the drawing comes and goes from a page to another, without loading the sit
 			link.click();
 		}, path);
 	const title = scene(page).getByRole('heading');
-	await expect(scene(page)).toHaveCount(0);
+	await expect(title).toHaveText('La plage, heure par heure');
 	await open(HOSSEGOR);
 	await expect(title).toHaveText('La plage d’Hossegor, heure par heure');
 	await expect(canvas(page)).toHaveClass(/shown/);
@@ -210,7 +231,8 @@ test('the drawing comes and goes from a page to another, without loading the sit
 	await expect(page.getByText('Copernicus Marine Service')).toHaveCount(0);
 	await page.goBack();
 	await expect(page).toHaveURL(/bon-secours/);
-	await expect(scene(page)).toHaveCount(0);
+	await expect(title).toHaveText('La plage, heure par heure');
+	await expect(canvas(page)).toHaveClass(/shown/);
 	expect(await page.evaluate(() => 'kept' in window)).toBe(true);
 });
 

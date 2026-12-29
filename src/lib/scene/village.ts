@@ -49,7 +49,7 @@ interface Look {
 }
 
 /** A house from the front, `s` wide: a broad roof, a pale ground floor under a floor of wood, or walls of stone. */
-function drawHouse(
+export function drawHouse(
 	g: Ink,
 	x: number,
 	y: number,
@@ -289,19 +289,25 @@ export interface VillageHour {
 }
 const isWhite = (v: VillageStyle, h: VillageHour) => h.snowFromM != null && h.snowFromM <= v.altitudeM + 80;
 
-export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) {
-	const { sky: C, hills: T } = h,
-		{ day, night, gold, grey } = h.light;
-	const X = W * v.church,
-		rise = riseOf(v, W),
-		white = isWhite(v, h),
-		lit = clamp(night * 1.15 + grey * 0.35 + gold * 0.45);
+/** How much the windows are lit. */
+export const litOfVillage = ({ night, grey, gold }: VillageHour['light']) =>
+	clamp(night * 1.15 + grey * 0.35 + gold * 0.45);
+/** The colours of the houses at an hour, `white` under the snow. */
+export function houseLook({
+	sky,
+	hills: T,
+	light,
+	side,
+	white,
+	turned
+}: Omit<VillageHour, 'snowFromM' | 'leaves'> & { white: boolean; turned: Side }): Look {
+	const { night, gold, grey } = light;
 	const inLight = (colour: string) => mix(mix(colour, T.dark, clamp(night * 0.74)), T.mist, 0.1 + 0.1 * grey);
 	const warm = (colour: string) => mix(inLight(colour), T.snow1, 0.18 * gold);
-	const look: Look = {
-		light: h.side,
-		turned: v.church < 0.5 ? 1 : -1,
-		lit,
+	return {
+		light: side,
+		turned,
+		lit: litOfVillage(light),
 		dark: T.dark,
 		wood1: warm('#8a5a3c'),
 		wood2: warm('#5d3d2e'),
@@ -310,10 +316,20 @@ export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) 
 		roofLit: white ? T.snow1 : inLight('#8b7f7c'),
 		roofShade: white ? mix(T.snow3, T.snow2, 0.35) : inLight('#5f5558'),
 		pane: inLight('#3f4c5c'),
-		lamp: C.window,
+		lamp: sky.window,
 		dome: inLight('#7d9aa0'),
 		slate: inLight('#66717f')
 	};
+}
+
+export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) {
+	const { sky: C, hills: T } = h,
+		{ day, night } = h.light;
+	const X = W * v.church,
+		rise = riseOf(v, W),
+		white = isWhite(v, h),
+		lit = litOfVillage(h.light);
+	const look = houseLook({ ...h, white, turned: v.church < 0.5 ? 1 : -1 });
 	const soilLit = white ? mix(T.snow2, T.snow1, 0.35) : T.meadow1,
 		soilShade = white ? T.snow3 : T.meadow2,
 		firColour = mix(T.dark, T.forest2, 0.45 + 0.2 * day);
@@ -412,7 +428,7 @@ export function drawVillage(g: Ink, W: number, v: VillageStyle, h: VillageHour) 
 }
 
 /** The snow on the lit side of a tall fir. */
-function drawFirSnow(g: Ink, x: number, tall: number, side: Side, colour: string) {
+export function drawFirSnow(g: Ink, x: number, tall: number, side: Side, colour: string) {
 	g.fillStyle = colour;
 	for (let i = 1; i < 6; i++) {
 		const y = 408 - tall + (tall * 0.95 * i) / 6,
@@ -426,7 +442,7 @@ function drawFirSnow(g: Ink, x: number, tall: number, side: Side, colour: string
 }
 
 /** A wooden fence going away towards the village. */
-function drawFence(
+export function drawFence(
 	g: Ink,
 	fromEdge: (u: number) => number,
 	black: string,
@@ -474,7 +490,7 @@ function drawFence(
 }
 
 /** A tall tree: its branches, or its leaves in tufts, dark below and pale on the side of the sun. */
-function drawTree(
+export function drawTree(
 	g: Ink,
 	x: number,
 	inwards: Side,

@@ -22,8 +22,12 @@ import { ScenePlayer, readFile, type Hour, type HourAsk, type Shown, type Stage,
 import { drawBackwash, drawShine, drawSwell, drawWater, type SeaHour } from './sea';
 import { moonShown, moonlight, wave, xOf, type View } from './sky';
 import type { BeachOf } from './beaches';
+import { facing, type BeachOfKind } from './beachKinds';
 
-const FILES = import.meta.glob<string>('./coasts/*.bin', { query: '?url&no-inline', import: 'default' });
+const FILES = import.meta.glob<string>(['./coasts/*.bin', './kinds/*.bin'], {
+	query: '?url&no-inline',
+	import: 'default'
+});
 
 export interface BeachAsk extends HourAsk {
 	/** The height (m) and the period (s) of the waves of the hour; null when they are not known: the sea is then drawn calm. */
@@ -48,14 +52,13 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 	#turn = 0.35;
 	#last = 0;
 
-	constructor(name: string, file: ArrayBuffer) {
+	/** `under`: the place whose sky is over a beach made up, and where its sea is. */
+	constructor(name: string, file: ArrayBuffer, under?: Pick<View, 'lat' | 'lon' | 'azimuth'>) {
 		this.#beach = readBeach(file, name);
 		const c = this.#beach.coast;
 		this.seed = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
 		this.view = {
-			lat: c.lat,
-			lon: c.lon,
-			azimuth: c.azimuth,
+			...(under ?? { lat: c.lat, lon: c.lon, azimuth: c.azimuth }),
 			pxPerDeg: PX_PER_DEG,
 			horizon: HORIZON,
 			// The sky over a beach is higher than the drawing: the sun goes up fast near the horizon, and never out of it.
@@ -170,6 +173,7 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 					moved
 				);
 		}
+		style.near?.(g, spotOf(coast, look, hour), gust, moved);
 		if (!weather.rain && !weather.snow && !weather.fog && light.night < 0.5) drawGulls(g, W, T.near, moved);
 	}
 
@@ -182,10 +186,13 @@ class BeachStage implements Stage<BeachAsk, Colour> {
 /** Loads the land of a beach and shows it on a canvas. `still`: nothing moves, an hour chosen shows at once. */
 export async function playBeach(
 	canvas: HTMLCanvasElement,
-	beach: BeachOf,
+	beach: BeachOf | BeachOfKind,
 	still: boolean,
 	on: Told
 ): Promise<ScenePlayer<BeachAsk, Colour>> {
-	const file = await readFile(FILES[`./coasts/${beach.file}.bin`]);
-	return new ScenePlayer(canvas, new BeachStage(beach.file, file), still, on);
+	const made = 'kind' in beach,
+		name = made ? beach.kind : beach.file;
+	const file = await readFile(FILES[`./${made ? 'kinds' : 'coasts'}/${name}.bin`]);
+	const under = made ? { lat: beach.lat, lon: beach.lon, azimuth: facing(beach) } : undefined;
+	return new ScenePlayer(canvas, new BeachStage(name, file, under), still, on);
 }

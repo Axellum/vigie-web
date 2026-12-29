@@ -36,6 +36,7 @@
 	import { snapToGrid } from '#lib/near.js';
 	import { pistesHref } from '#lib/skiPistesLink.js';
 	import { placeFormat } from '#lib/placeFormat.js';
+	import { mountainKindOf } from '#lib/scene/mountainKinds.js';
 	import { sceneOf } from '#lib/scene/scenes.js';
 	import {
 		boardPalette,
@@ -130,7 +131,7 @@
 	);
 
 	/** The drawing of the mountain, for the few areas that have one. */
-	const scene = $derived(area ? sceneOf(area.id) : undefined);
+	const scene = $derived(area ? (sceneOf(area.id) ?? mountainKindOf(area)) : undefined);
 
 	// --- the cross-section
 	const split = $derived(dangerSplit(bulletin));
@@ -281,7 +282,7 @@
 		</header>
 
 		{#if scene}
-			{#key scene.file}
+			{#key area.id}
 				<MountainScene
 					{lang}
 					{scene}

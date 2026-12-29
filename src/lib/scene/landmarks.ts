@@ -33,7 +33,7 @@ function outline(g: Ink, fill: string | CanvasGradient, steps: readonly Step[]) 
 	g.fillStyle = fill;
 	g.fill();
 }
-function boulder(
+export function boulder(
 	g: Ink,
 	x: number,
 	y: number,
@@ -499,18 +499,12 @@ export const tents: OnSand = {
 	}
 };
 
-/** Les Sables-d'Olonne: parasols. */
-export const parasols: OnSand = {
+/** Parasols, each at a share of the width and a height of the drawing, with its colour. */
+export const parasolsAt = (places: readonly (readonly [number, number, string])[]): OnSand => ({
 	folded: ({ weather: w, light, month }) =>
 		!season(month) || wetWeather(w) || w.windKmh > 45 || light.night > 0.5,
 	draw(g, { look, T, perM, tint }) {
-		for (const [share, y, colour] of [
-			[0.07, 330, '#d9574a'],
-			[0.2, 316, '#f0b542'],
-			[0.15, 356, '#3b86b8'],
-			[0.33, 340, '#f6efe2'],
-			[0.27, 372, '#d9574a']
-		] as const) {
+		for (const [share, y, colour] of places) {
 			const x = look.W * share,
 				size = perM(y);
 			if (y < look.shore(x) + 4) continue;
@@ -534,7 +528,15 @@ export const parasols: OnSand = {
 			g.restore();
 		}
 	}
-};
+});
+/** Les Sables-d'Olonne. */
+export const parasols = parasolsAt([
+	[0.07, 330, '#d9574a'],
+	[0.2, 316, '#f0b542'],
+	[0.15, 356, '#3b86b8'],
+	[0.33, 340, '#f6efe2'],
+	[0.27, 372, '#d9574a']
+]);
 
 /** Le Pilat: people on the crest of the dune, at their size. */
 export const crest: OnSand = {
