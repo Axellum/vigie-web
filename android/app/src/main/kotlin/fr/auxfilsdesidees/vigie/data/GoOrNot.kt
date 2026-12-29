@@ -1,0 +1,251 @@
+package fr.auxfilsdesidees.vigie.data
+
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.round
+
+/** What an answer of « J'y vais ou pas ? » says of an official warning, of the place or of the trip; [event] in the app's language. */
+data class GoWarning(val level: String?, val phenomenon: String?, val event: String?, val onsetUtc: Long?, val endUtc: Long?) {
+  constructor(w: Vigilance) : this(w.level, w.phenomenon, w.inAppLanguage().event, w.onsetUtc, w.endUtc)
+
+  constructor(w: RouteWarning) : this(w.level, w.phenomenon, w.inAppLanguage().event, w.onsetUtc, w.endUtc)
+}
+
+/** One answer of « J'y vais ou pas ? »: at most « Plutôt oui », never beside an orange or red warning. */
+sealed interface GoAnswer {
+  enum class Unread { Warnings, Rain, Gusts, Hail }
+
+  enum class Why { Rain, Storm, Gusts, Hail }
+
+  data class Warned(val warning: GoWarning) : GoAnswer
+
+  data class Unknown(val what: Unread) : GoAnswer
+
+  /** Good from [fromUtc] to [toUtc], the rain coming back at [rainUtc] when it does before the evening; [cool]: under 20° as felt. */
+  data class Yes(val fromUtc: Long, val toUtc: Long, val rainUtc: Long?, val cool: Boolean) : GoAnswer
+
+  /** [minutes] null: it rains on the place now, nobody says until when. */
+  data class Wait(val minutes: Int?) : GoAnswer
+
+  data class No(val why: Why) : GoAnswer
+
+  /** A trip with rain on it that waiting does not clearly avoid: a fact, not an advice. */
+  data object Wet : GoAnswer
+
+  data object Dry : GoAnswer
+}
+
+/** The [answer] of a beach and the day it is for, which starts at [dayStartUtc] at the place. */
+data class GoBeach(val dayStartUtc: Long, val tomorrow: Boolean, val answer: GoAnswer)
+
+/** One departure of a trip as its answer looks at it (the slot of the site's `routeWindow.ts`). */
+data class TripSlot(
+  val deltaMin: Int,
+  val departureUtc: Long,
+  val score: Double,
+  val incomplete: Boolean,
+  val peakRainMmH: Double?,
+  val peakGustKmh: Double?,
+  val hasHail: Boolean = false,
+  /** The hail, the gusts of a passage could not be read. */
+  val hailUnread: Boolean = false,
+  val gustUnread: Boolean = false,
+)
+
+/** The departures of the half hour to come; [byFiveMinutes]: their rain is told by steps of 5 minutes all along. */
+data class TripWindow(val slots: List<TripSlot>, val byFiveMinutes: Boolean)
+
+/**
+ * « J'y vais ou pas ? »: one short answer for the beach of a place and for a saved trip, from hours already read. The rules of the
+ * site (`src/lib/goOrNot.ts`), the same thresholds in the same order: both read the cases of `e2e/fixtures/go-or-not.json`.
+ *
+ * An official warning (orange or red) first, then what could not be read, then the rain, the storms and the gusts; on a trip, hail or
+ * violent gusts already known come before what could not be read. Nothing is said of the bathing.
+ */
+object GoOrNot {
+  private const val HOUR = 3600L
+
+  /** The hours of a day at the beach, at the place, and the least dry ones in a row for a « Plutôt oui ». */
+  private const val BEACH_FROM_H = 10
+  private const val BEACH_TO_H = 20
+  private const val BEACH_MIN_H = 3
+
+  /** Taken off on the side where a wet hour stands: the hour of a rain is often one hour out. */
+  private const val EDGE_H = 1
+  private const val DRY_BELOW_MM = 0.1
+  private const val BEACH_GUST_KMH = 50.0
+
+  /** Under this at the warmest of the good hours, as felt, the beach is said cool: the answer itself does not change. */
+  private const val COOL_BELOW_C = 20.0
+
+  private const val ROAD_DRY_BELOW = 0.5
+  private const val WAIT_FROM = 2.0
+  private const val WAIT_LEFT = 0.05
+  private const val WAIT_BESIDE = 0.5
+  private const val WAIT_MIN = 10
+
+  /** An older reading (s) is no longer taken for a reading: of the forecast of a beach, and of a trip, told by steps of 5 minutes. */
+  const val BEACH_MAX_AGE_S = 3600L
+  const val TRIP_MAX_AGE_S = 900L
+
+  /** A place is at a beach within this distance of its point (`AT_BEACH_KM` of the site's `sea/shores.ts`). */
+  private const val AT_BEACH_KM = 0.3
+
+  /** A place kept to 0.01 degree, as « Ici » is, can be at any beach of its square of a kilometre. */
+  private const val KEPT_DEG = 0.01
+
+  /**
+   * Whether [place] is at one of [beaches], whichever way it faces: by the sea and in France alone, overseas included, where the
+   * catalogue judges what a beach faces ([NearBeach.openSea]). The bank of a lake does not count, as on the site.
+   */
+  fun atBeach(place: Place, beaches: List<NearBeach>): Boolean {
+    fun kept(v: Double) = abs(v / KEPT_DEG - round(v / KEPT_DEG)) < 1e-6
+    val square = kept(place.lat) && kept(place.lon)
+    val half = KEPT_DEG / 2 + 1e-9
+    return beaches.any { b ->
+      b.sea && b.openSea != null &&
+        if (square) abs(b.lat - place.lat) <= half && abs(b.lon - place.lon) <= half
+        else Geo.km(place.lat, place.lon, b.lat, b.lon) <= AT_BEACH_KM
+    }
+  }
+
+  private fun strongWarning(warnings: List<GoWarning>, from: Long, to: Long): GoWarning? {
+    val strong = warnings.filter { (it.level == "ORANGE" || it.level == "RED") && (it.onsetUtc ?: Long.MIN_VALUE) < to && (it.endUtc ?: Long.MAX_VALUE) > from }
+    return strong.firstOrNull { it.level == "RED" } ?: strong.firstOrNull()
+  }
+
+  /**
+   * The answer of the beach at [p], today or, once three hours of its day are no longer left, tomorrow. [warningsRead]: every warning of
+   * the place was read, placed and is recent; [old]: the forecast was read more than [BEACH_MAX_AGE_S] ago.
+   */
+  fun beach(p: PointNow, warnings: List<GoWarning>, warningsRead: Boolean, now: Long, old: Boolean): GoBeach {
+    fun dayStart(t: Long) = Math.floorDiv(t + p.utcOffsetS, 24 * HOUR) * 24 * HOUR - p.utcOffsetS
+    val byStart = p.hours.associateBy { it.timeUtc }
+    // The end of the day at the beach: the first dark hour, 20:00 at the latest.
+    fun endOf(day: Long) = day + HOUR * ((12 until BEACH_TO_H).firstOrNull { byStart[day + it * HOUR]?.isDay == false } ?: BEACH_TO_H)
+    val today = dayStart(now)
+    val soonest = Math.floorDiv(now + HOUR - 1, HOUR) * HOUR
+    val tomorrow = soonest + BEACH_MIN_H * HOUR > endOf(today)
+    val day = if (tomorrow) dayStart(today + 36 * HOUR) else today
+    val end = endOf(day)
+    val start = max(day + BEACH_FROM_H * HOUR, if (tomorrow) 0 else soonest)
+    fun said(answer: GoAnswer) = GoBeach(day, tomorrow, answer)
+
+    strongWarning(warnings, if (tomorrow) start else minOf(now, start), end)?.let { return said(GoAnswer.Warned(it)) }
+    if (!warningsRead) return said(GoAnswer.Unknown(GoAnswer.Unread.Warnings))
+    if (old) return said(GoAnswer.Unknown(GoAnswer.Unread.Rain))
+    val hours =
+      (start until end step HOUR).map { t ->
+        val h = byStart[t]
+        if (h?.rainMm == null) return said(GoAnswer.Unknown(GoAnswer.Unread.Rain))
+        if (h.gustKmh == null) return said(GoAnswer.Unknown(GoAnswer.Unread.Gusts))
+        h
+      }
+
+    // The lightning AROME forecasts for the day: from « likely » on, no hour of it is told good.
+    val peak = p.stormAhead?.peakToUtc
+    val stormToday = p.stormAhead != null && (peak == null || (peak > start && peak <= end))
+    if (stormToday && p.stormAhead?.level != "possible") return said(GoAnswer.No(GoAnswer.Why.Storm))
+    fun stormy(h: HourWeather) = (h.weatherCode ?: 0) >= 95 || (stormToday && peak != null && h.timeUtc < peak && peak <= h.timeUtc + HOUR)
+    fun wet(h: HourWeather) = (h.rainMm ?: 0.0) >= DRY_BELOW_MM
+    fun windy(h: HourWeather) = (h.gustKmh ?: 0.0) >= BEACH_GUST_KMH
+    // The longest run of hours without what is looked for, the first of them when two are as long.
+    fun longest(bad: (HourWeather) -> Boolean): IntRange {
+      var best = IntRange.EMPTY
+      var i = 0
+      while (i < hours.size) {
+        val from = i
+        while (i < hours.size && !bad(hours[i])) i++
+        if (i - from > best.count()) best = from until i
+        i++
+      }
+      return best
+    }
+    val best = longest { wet(it) || stormy(it) || windy(it) }
+    if (best.count() < BEACH_MIN_H) {
+      // The gusts are the reason where they alone take the day and the rain alone would not.
+      val gusts = hours.none(::wet) || (longest(::windy).count() < BEACH_MIN_H && longest(::wet).count() >= BEACH_MIN_H)
+      return said(GoAnswer.No(if (hours.any(::stormy)) GoAnswer.Why.Storm else if (gusts) GoAnswer.Why.Gusts else GoAnswer.Why.Rain))
+    }
+    val from = best.first + if (best.first > 0) EDGE_H else 0
+    val to = best.last + 1 - if (best.last < hours.lastIndex) EDGE_H else 0
+    // It rains on the place now, whatever the forecast of the hour says.
+    if (!tomorrow && p.rainSoon?.wetNow == true && hours[from].timeUtc - now <= HOUR) return said(GoAnswer.Wait(null))
+    // An hour without its temperature says nothing; with none at all, the word is left out.
+    val felt = hours.subList(from, to).mapNotNull { it.feelsLikeC ?: it.tempC }.maxOrNull()
+    return said(GoAnswer.Yes(hours[from].timeUtc, start + to * HOUR, hours.drop(to).firstOrNull(::wet)?.timeUtc, cool = felt != null && felt < COOL_BELOW_C))
+  }
+
+  /**
+   * The answer of a trip that leaves now, from its departures of the half hour to come ([window], null when nothing was read).
+   * [warningsRead]: every source of warnings along the way was read; [old]: read more than [TRIP_MAX_AGE_S] ago.
+   */
+  fun trip(window: TripWindow?, warnings: List<GoWarning>, warningsRead: Boolean, profile: RouteProfile, durationS: Int, old: Boolean): GoAnswer {
+    val slots = window?.slots.orEmpty()
+    val now = slots.firstOrNull { it.deltaMin == 0 } ?: return GoAnswer.Unknown(GoAnswer.Unread.Rain)
+    strongWarning(warnings, now.departureUtc, now.departureUtc + durationS)?.let { return GoAnswer.Warned(it) }
+    // A danger known on a part of the trip is not hidden by what could not be read elsewhere.
+    if (now.hasHail) return GoAnswer.No(GoAnswer.Why.Hail)
+    if ((now.peakGustKmh ?: 0.0) >= RouteMath.gustHighKmh(profile)) return GoAnswer.No(GoAnswer.Why.Gusts)
+    if (!warningsRead) return GoAnswer.Unknown(GoAnswer.Unread.Warnings)
+    val rain = now.peakRainMmH
+    if (old || rain == null) return GoAnswer.Unknown(GoAnswer.Unread.Rain)
+    if (now.gustUnread || now.peakGustKmh == null) return GoAnswer.Unknown(GoAnswer.Unread.Gusts)
+    if (now.hailUnread) return GoAnswer.Unknown(GoAnswer.Unread.Hail)
+    if (now.incomplete) return GoAnswer.Unknown(GoAnswer.Unread.Rain)
+    if (rain < ROAD_DRY_BELOW) return GoAnswer.Dry
+    // Only the steps of 5 minutes can tell a departure from the next one.
+    if (rain >= WAIT_FROM && window?.byFiveMinutes == true) {
+      fun left(i: Int) = slots.getOrNull(i)?.takeIf { !it.incomplete }?.let { it.score / now.score } ?: Double.POSITIVE_INFINITY
+      // The best departure alone is looked at, with the ones beside it.
+      val best = slots.indices.filter { slots[it].deltaMin >= WAIT_MIN && !slots[it].incomplete }.minByOrNull { slots[it].score }
+      if (best != null && left(best) <= WAIT_LEFT && left(best - 1) <= WAIT_BESIDE && (best == slots.lastIndex || left(best + 1) <= WAIT_BESIDE))
+        return GoAnswer.Wait(slots[best].deltaMin)
+    }
+    return GoAnswer.Wet
+  }
+
+  /**
+   * The departures of the half hour from [leaveUtc] over the [samples] of a route, scored as the site scores them for this answer: a
+   * step of 15 minutes counts with both its gust and its hail, the chance of rain with every rain, and each point has its own
+   * warnings, which the answer of the server gives by point.
+   */
+  fun window(samples: List<RouteSample>, profile: RouteProfile, weather: RouteWeatherResponse, leaveUtc: Long): TripWindow {
+    val gustHail = weather.gustHailSoonByCell.mapValues { (_, s) -> s.wholeSteps() }
+    val read =
+      RouteWindow.evaluate(samples, profile, leaveUtc, leaveUtc, RouteWindowMode.SOON, weather.rainSoonByCell, gustHail, weather.hourlyByCell, hailSmallKgM2 = weather.hailSmallKgM2)
+    val warnings = weather.samples.associate { it.index to it.warnings }
+    val slots =
+      read.slots.map { slot ->
+        val penalties =
+          slot.sampleWeathers.mapIndexed { i, w ->
+            val chance = RouteWindow.lookupHourly(weather.hourlyByCell[samples[i].cell005].orEmpty(), w.timeUtc)?.precipProbPct
+            val here = warnings[w.index].orEmpty().filter { (it.onsetUtc ?: Long.MIN_VALUE) <= w.timeUtc && w.timeUtc <= (it.endUtc ?: Long.MAX_VALUE) }
+            RouteWindow.samplePenalty(profile, w.rainMmH, chance, w.gustKmh, w.hailKgM2, here, weather.hailSmallKgM2)
+          }
+        TripSlot(
+          deltaMin = slot.deltaMin,
+          departureUtc = slot.departureUtc,
+          score = floor(penalties.sum() / penalties.size * 1000 + 0.5) / 1000,
+          incomplete = slot.incomplete,
+          peakRainMmH = slot.maxRainMmH,
+          peakGustKmh = slot.maxGustKmh,
+          hasHail = slot.hasHail,
+          hailUnread = slot.sampleWeathers.withIndex().any { (i, w) -> RouteWindow.isHailUnread(gustHail[samples[i].cell005], w.timeUtc) },
+          gustUnread = slot.sampleWeathers.any { it.gustKmh == null },
+        )
+      }
+    return TripWindow(slots, read.rainResolution == CriterionResolution.MIN_5)
+  }
+
+  /** A step without its gust or without its hail tells neither, nor its rain, as `lookupGustHailStep` of the site. */
+  private fun RouteGustHailSeries.wholeSteps(): RouteGustHailSeries {
+    val whole = stepEndUtc.indices.map { gustKmh.getOrNull(it) != null && hailKgM2.getOrNull(it) != null }
+    fun kept(values: List<Double?>) = whole.mapIndexed { i, ok -> if (ok) values.getOrNull(i) else null }
+    return copy(gustKmh = kept(gustKmh), hailKgM2 = kept(hailKgM2), rainMm = kept(rainMm))
+  }
+
+  /** The trip the answer is for among the [saved] ones: the first by car, else the first, as on the site. */
+  fun tripOf(saved: List<SavedRoute>): SavedRoute? = (saved.firstOrNull { it.profile == RouteProfile.CAR } ?: saved.firstOrNull())?.takeIf { it.samples.size >= 2 }
+}

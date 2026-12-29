@@ -1,0 +1,209 @@
+package fr.auxfilsdesidees.vigie.ui
+
+import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.GoAnswer
+import fr.auxfilsdesidees.vigie.data.GoOrNot
+import fr.auxfilsdesidees.vigie.data.GoWarning
+import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RouteProfile
+import fr.auxfilsdesidees.vigie.data.RouteRepository
+import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.StormAhead
+import fr.auxfilsdesidees.vigie.data.TripSlot
+import fr.auxfilsdesidees.vigie.data.TripWindow
+import fr.auxfilsdesidees.vigie.data.VigieParser
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The cases of « J'y vais ou pas ? » shared with the site (`goOrNotCases.test.ts`): the same answer and the same words from the same data. */
+class GoOrNotCasesTest {
+  private val doc = Json.parseToJsonElement(File("../../e2e/fixtures/go-or-not.json").readText(Charsets.UTF_8)).jsonObject
+  private val offset = requireNotNull(doc.num("utcOffsetS")).toInt()
+  private val dayStart = requireNotNull(doc.num("dayStart")).toLong()
+  private val base = VigieParser.point(requireNotNull(javaClass.classLoader?.getResource("point_brest_details.json")).readText())
+
+  @After
+  fun french() = LangRes.french()
+
+  private fun JsonObject.num(key: String): Double? = this[key]?.jsonPrimitive?.doubleOrNull
+
+  private fun JsonObject.flag(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull
+
+  private fun JsonObject.word(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
+
+  private fun JsonObject.list(key: String): List<JsonObject> = this[key]?.jsonArray?.map { it.jsonObject }.orEmpty()
+
+  private fun at(h: Double): Long = dayStart + (h * 3600).toLong()
+
+  private fun warnings(c: JsonObject): List<GoWarning> =
+    c.list("warnings").map { GoWarning(it.word("level"), it.word("phenomenon"), null, it.num("from")?.let(::at), it.num("to")?.let(::at)) }
+
+  private fun point(c: JsonObject): PointNow {
+    val light = c["light"]?.jsonObject
+    val hours =
+      (0 until if (c.flag("hoursRead") == false) 0 else 48).map { h ->
+        var hour = HourWeather(at(h.toDouble()), null, 0.0, null, 20.0, null, 1, light == null || (h % 24 >= requireNotNull(light.num("from")) && h % 24 < requireNotNull(light.num("to"))))
+        c.list("hours").forEach { change ->
+          val from = requireNotNull(change.num("from")).toInt()
+          if (h >= from && h < requireNotNull(change.num("to")) && (h - from) % (change.num("every")?.toInt() ?: 1) == 0) {
+            if ("precipMm" in change) hour = hour.copy(rainMm = change.num("precipMm"))
+            if ("windGustKmh" in change) hour = hour.copy(gustKmh = change.num("windGustKmh"))
+            if ("weatherCode" in change) hour = hour.copy(weatherCode = change.num("weatherCode")?.toInt())
+            if ("feelsLikeC" in change) hour = hour.copy(feelsLikeC = change.num("feelsLikeC"))
+            if ("tempC" in change) hour = hour.copy(tempC = change.num("tempC"))
+          }
+        }
+        hour
+      }
+    return base.copy(
+      utcOffsetS = offset,
+      hours = hours,
+      stormAhead = c["storms"]?.jsonObject?.let { StormAhead(requireNotNull(it.word("level")), it.num("peak")?.let(::at)) },
+      rainSoon = requireNotNull(base.rainSoon).copy(wetNow = c.flag("wetNow") == true),
+    )
+  }
+
+  /** The answer as the file writes it. */
+  private fun told(a: GoAnswer): String {
+    fun hour(t: Long) = (t - dayStart) / 3600.0
+    return when (a) {
+      is GoAnswer.Warned -> "warning ${a.warning.level}"
+      is GoAnswer.Unknown -> "unknown ${a.what.name.lowercase()}"
+      is GoAnswer.Yes -> "yes ${hour(a.fromUtc)} ${hour(a.toUtc)} ${a.rainUtc?.let(::hour)} ${a.cool}"
+      is GoAnswer.Wait -> "wait ${a.minutes}"
+      is GoAnswer.No -> "no ${a.why.name.lowercase()}"
+      GoAnswer.Wet -> "wet"
+      GoAnswer.Dry -> "dry"
+    }
+  }
+
+  private fun written(a: JsonObject): String =
+    when (val kind = a.word("kind")) {
+      "warning" -> "warning ${a.word("level")}"
+      "unknown" -> "unknown ${a.word("what")}"
+      "yes" -> "yes ${a.num("from")} ${a.num("to")} ${a.num("rainAt")} ${a.flag("cool")}"
+      "wait" -> "wait ${a["minutes"]?.jsonPrimitive?.intOrNull}"
+      "no" -> "no ${a.word("why")}"
+      else -> "$kind"
+    }
+
+  private fun words(a: GoAnswer): List<String?> = GoWords.of(a, offset).let { listOf(it.head, it.line, it.more) }.map { it?.replace('\u00A0', ' ') }
+
+  /** What is wrong with the answer [a] of the case [c]; null when nothing is. */
+  private fun wrong(c: JsonObject, a: GoAnswer): String? {
+    val said = mutableListOf(told(a) to written(c.getValue("answer").jsonObject))
+    for ((lang, speak) in listOf("fr" to LangRes::french, "en" to LangRes::english)) {
+      speak()
+      said += "${words(a)}" to "${c.getValue(lang).jsonArray.map { it.jsonPrimitive.contentOrNull }}"
+    }
+    LangRes.french()
+    return said.filter { it.first != it.second }.takeIf { it.isNotEmpty() }?.joinToString("; ", "${c["name"]}: ") { "${it.first}, not ${it.second}" }
+  }
+
+  private fun none(wrong: List<String>) = assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+
+  @Test
+  fun `a reading grows old at the same age as on the site`() {
+    val ages = doc.getValue("ages").jsonObject
+    for ((kind, max) in listOf("beach" to GoOrNot.BEACH_MAX_AGE_S, "trip" to GoOrNot.TRIP_MAX_AGE_S))
+      for (age in ages.list(kind)) assertEquals("$kind $age", age.flag("old"), requireNotNull(age.num("s")) > max)
+  }
+
+  @Test
+  fun `the beach answers the shared cases as the site`() {
+    val cases = doc.list("beach")
+    assertTrue(cases.size > 40)
+    none(
+      cases.mapNotNull { c ->
+        val (h, min) = requireNotNull(c.word("now")).split(":").map { it.toInt() }
+        val b = GoOrNot.beach(point(c), warnings(c), c.flag("warningsRead") != false, at(h.toDouble()) + min * 60, c.flag("old") == true)
+        wrong(c, b.answer) ?: if (b.tomorrow == (c.flag("tomorrow") == true)) null else "${c["name"]}: tomorrow ${b.tomorrow}"
+      }
+    )
+  }
+
+  @Test
+  fun `the trip answers the shared cases as the site`() {
+    val cases = doc.list("trip")
+    assertTrue(cases.size > 20)
+    none(
+      cases.mapNotNull { c ->
+        val slots =
+          c.getValue("rain").jsonArray.map { it.jsonPrimitive.doubleOrNull }.mapIndexed { i, r ->
+            TripSlot(
+              deltaMin = i * 5,
+              departureUtc = at(12.0) + i * 300,
+              score = (r ?: 0.0) * 4,
+              incomplete = c.flag("incomplete") ?: (r == null),
+              peakRainMmH = r,
+              peakGustKmh = if ("peakGustKmh" in c) c.num("peakGustKmh") else 20.0,
+              hasHail = c.flag("hasHail") == true,
+              hailUnread = c.flag("hailUnread") == true,
+              gustUnread = c.flag("gustUnread") == true,
+            )
+          }
+        val window = TripWindow(slots, byFiveMinutes = c.flag("byFiveMinutes") != false)
+        wrong(c, GoOrNot.trip(window, warnings(c), c.flag("warningsRead") != false, RouteProfile.of(c.word("profile")), 2400, c.flag("old") == true))
+      }
+    )
+  }
+
+  /** [root] with [to] in the place [path] leads to. */
+  private fun changed(root: JsonElement, path: List<JsonElement>, to: JsonElement): JsonElement {
+    val key = path.firstOrNull()?.jsonPrimitive ?: return to
+    return when (root) {
+      is JsonArray -> JsonArray(root.mapIndexed { i, e -> if (i == key.intOrNull) changed(e, path.drop(1), to) else e })
+      is JsonObject -> JsonObject(root + (key.content to changed(root[key.content] ?: JsonNull, path.drop(1), to)))
+      else -> to
+    }
+  }
+
+  @Test
+  fun `the answer of the server gives the same answer as on the site`() {
+    val route = doc.getValue("route").jsonObject
+    val leave = requireNotNull(route["leave"]?.jsonPrimitive?.longOrNull)
+    val samples =
+      route.list("samples").map {
+        RouteSample(requireNotNull(it.num("index")).toInt(), requireNotNull(it.num("lat")), requireNotNull(it.num("lon")), null, 0.0, requireNotNull(it.num("offsetS")).toInt(), requireNotNull(it.word("cell005")), requireNotNull(it.word("cell001")))
+      }
+    val cases = route.list("cases")
+    assertTrue(cases.size > 15)
+    none(
+      cases.mapNotNull { c ->
+        val profile = RouteProfile.of(c.word("profile") ?: route.word("profile"))
+        val body = c.list("set").fold(route.getValue("weather")) { json, s -> changed(json, s.getValue("at").jsonArray, s.getValue("to")) }
+        val weather = RouteRepository.parseWeatherResponse(body.toString(), profile)
+        val window = GoOrNot.window(samples, profile, weather, leave)
+        c["score"]?.jsonArray?.let { score -> assertEquals("${c["name"]}", score.map { it.jsonPrimitive.doubleOrNull }, window.slots.map { it.score }) }
+        wrong(c, GoOrNot.trip(window, weather.warnings.map(::GoWarning), weather.warningsRead, profile, requireNotNull(route.num("durationS")).toInt(), old = false))
+      }
+    )
+  }
+
+  @Test
+  fun `the whole block is one sentence for a screen reader`() {
+    val yes = GoWords.of(GoAnswer.Yes(at(34.0), at(38.0), at(39.0), cool = true), offset)
+    assertEquals("J’y vais ou pas ? La plage, Biarritz, demain : Plutôt oui, de 10 h à 14 h, frais. Pluie vers 15 h.", yes.spoken(true, "Biarritz", tomorrow = true).replace('\u00A0', ' '))
+    assertEquals("J’y vais ou pas ? Le trajet, Dax → Bayonne : Plutôt oui, pas de pluie prévue.", GoWords.of(GoAnswer.Dry, offset).spoken(false, "Dax → Bayonne", tomorrow = false).replace('\u00A0', ' '))
+    LangRes.english()
+    val wet = GoWords.of(GoAnswer.Wet, offset)
+    assertEquals("Shall I go or not? The trip, Dax → Bayonne: Rain on the road.", wet.spoken(false, "Dax → Bayonne", tomorrow = false))
+  }
+}

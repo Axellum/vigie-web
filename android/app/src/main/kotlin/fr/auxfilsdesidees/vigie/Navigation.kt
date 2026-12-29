@@ -4,6 +4,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,8 +38,10 @@ import fr.auxfilsdesidees.vigie.ui.AlertsScreen
 import fr.auxfilsdesidees.vigie.ui.AppColorsScreen
 import fr.auxfilsdesidees.vigie.ui.BellLink
 import fr.auxfilsdesidees.vigie.ui.DayScreen
+import fr.auxfilsdesidees.vigie.ui.GoTripViewModel
 import fr.auxfilsdesidees.vigie.ui.HomeLookScreen
 import fr.auxfilsdesidees.vigie.ui.HomeViewModel
+import fr.auxfilsdesidees.vigie.ui.LocalGoTrip
 import fr.auxfilsdesidees.vigie.ui.Locator
 import fr.auxfilsdesidees.vigie.ui.NearbyViewModel
 import fr.auxfilsdesidees.vigie.ui.PagesScreen
@@ -176,6 +179,8 @@ fun MainNavigation(
       routeStore = routeStore,
     )
   }
+  // « J'y vais ou pas ? »: the weather along a saved trip, read while the block is in front of the reader, never out of an account.
+  val goTrip: GoTripViewModel = viewModel { GoTripViewModel(routeStore.routes, { PhoneAccount.signedIn(context) }) { trip, at -> routeRepository.weather(trip.samples, at, trip.profile) } }
   val backStack = rememberNavBackStack(Main)
   val instant = { EnterTransition.None togetherWith ExitTransition.None }
   val asked by placeAsked.collectAsStateWithLifecycle()
@@ -276,64 +281,66 @@ fun MainNavigation(
     routeImportAsked.value = null
   }
 
-  NavDisplay(
-    backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
-    transitionSpec = { instant() },
-    popTransitionSpec = { instant() },
-    predictivePopTransitionSpec = { instant() },
-    entryProvider =
-      entryProvider {
-        entry<Main> {
-          VigieApp(
-            viewModel,
-            sea,
-            nearby,
-            onSettings = { backStack.add(Settings) },
-            onPlaces = { backStack.add(PlacesPage) },
-            onHomeLook = { if (backStack.lastOrNull() == Main) backStack.add(HomeLookPage) },
-            onWarnings = { backStack.add(WarningsPage) },
-            onMap = { backStack.add(MapPage) },
-            onAlerts = { backStack.add(AlertsPage) },
-            // Two touches at once open one page.
-            onDay = { place, day, hour -> if (backStack.lastOrNull() == Main) backStack.add(DayPage(place, day, hour)) },
-            routeStore = routeStore,
-            onOpenRoute = { saved, dir ->
-              backStack.add(MapPage)
-              seaMap.openSavedRoute(saved, dir)
-            },
-          )
-        }
-        entry<Settings> {
-          SettingsScreen(
-            viewModel,
-            onPlaces = { backStack.add(PlacesPage) },
-            onHomeLook = { backStack.add(HomeLookPage) },
-            onAppearance = { backStack.add(AppColorsPage) },
-            onPages = { backStack.add(PagesPage) },
-            onAlerts = { backStack.add(AlertsPage) },
-          ) { backStack.removeLastOrNull() }
-        }
-        entry<PlacesPage> {
-          PlacesScreen(
-            viewModel = viewModel,
-            nearby = nearby,
-            routeStore = routeStore,
-            routeRepository = routeRepository,
-            onOpenRoute = { saved, dir ->
-              while (backStack.size > 1) backStack.removeLastOrNull()
-              backStack.add(MapPage)
-              seaMap.openSavedRoute(saved, dir)
-            },
-          ) { backStack.removeLastOrNull() }
-        }
-        entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
-        entry<HomeLookPage> { HomeLookScreen(viewModel, sea, nearby, onPlaces = { backStack.add(PlacesPage) }) { backStack.removeLastOrNull() } }
-        entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby) { backStack.removeLastOrNull() } }
-        entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
-        entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
-        entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
-        entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
-      },
-  )
+  CompositionLocalProvider(LocalGoTrip provides goTrip) {
+    NavDisplay(
+      backStack = backStack,
+      onBack = { backStack.removeLastOrNull() },
+      transitionSpec = { instant() },
+      popTransitionSpec = { instant() },
+      predictivePopTransitionSpec = { instant() },
+      entryProvider =
+        entryProvider {
+          entry<Main> {
+            VigieApp(
+              viewModel,
+              sea,
+              nearby,
+              onSettings = { backStack.add(Settings) },
+              onPlaces = { backStack.add(PlacesPage) },
+              onHomeLook = { if (backStack.lastOrNull() == Main) backStack.add(HomeLookPage) },
+              onWarnings = { backStack.add(WarningsPage) },
+              onMap = { backStack.add(MapPage) },
+              onAlerts = { backStack.add(AlertsPage) },
+              // Two touches at once open one page.
+              onDay = { place, day, hour -> if (backStack.lastOrNull() == Main) backStack.add(DayPage(place, day, hour)) },
+              routeStore = routeStore,
+              onOpenRoute = { saved, dir ->
+                backStack.add(MapPage)
+                seaMap.openSavedRoute(saved, dir)
+              },
+            )
+          }
+          entry<Settings> {
+            SettingsScreen(
+              viewModel,
+              onPlaces = { backStack.add(PlacesPage) },
+              onHomeLook = { backStack.add(HomeLookPage) },
+              onAppearance = { backStack.add(AppColorsPage) },
+              onPages = { backStack.add(PagesPage) },
+              onAlerts = { backStack.add(AlertsPage) },
+            ) { backStack.removeLastOrNull() }
+          }
+          entry<PlacesPage> {
+            PlacesScreen(
+              viewModel = viewModel,
+              nearby = nearby,
+              routeStore = routeStore,
+              routeRepository = routeRepository,
+              onOpenRoute = { saved, dir ->
+                while (backStack.size > 1) backStack.removeLastOrNull()
+                backStack.add(MapPage)
+                seaMap.openSavedRoute(saved, dir)
+              },
+            ) { backStack.removeLastOrNull() }
+          }
+          entry<PagesPage> { PagesScreen { backStack.removeLastOrNull() } }
+          entry<HomeLookPage> { HomeLookScreen(viewModel, sea, nearby, onPlaces = { backStack.add(PlacesPage) }) { backStack.removeLastOrNull() } }
+          entry<AppColorsPage> { AppColorsScreen(viewModel, sea, nearby) { backStack.removeLastOrNull() } }
+          entry<DayPage> { DayScreen(viewModel, it) { backStack.removeLastOrNull() } }
+          entry<WarningsPage> { WarningsScreen(viewModel) { backStack.removeLastOrNull() } }
+          entry<MapPage> { PhoneSize { SeaMapScreen(seaMap, viewModel, nearby, routeStore) { backStack.removeLastOrNull() } } }
+          entry<AlertsPage> { AlertsScreen(viewModel, nearby) { backStack.removeLastOrNull() } }
+        },
+    )
+  }
 }

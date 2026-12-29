@@ -30,13 +30,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.HomeBlock
+import fr.auxfilsdesidees.vigie.data.SavedRoute
 
 /**
  * The blocks of the Accueil its place alone does not fill (the day and its hours, the sea, the surf, the mountain): the page that holds
  * the board reads what they need. [has]: whether a block has something to draw here; the others leave their room. [draw] draws one, a
- * small tile at the size it is given.
+ * small tile at the size it is given. [toldTrip]: the saved trip « J'y vais ou pas ? » tells of, null when it tells of none.
  */
-internal class HomeExtras(val has: (HomeBlock) -> Boolean, val draw: @Composable (HomeBlock, Modifier) -> Unit)
+internal class HomeExtras(val has: (HomeBlock) -> Boolean, val toldTrip: SavedRoute? = null, val draw: @Composable (HomeBlock, Modifier) -> Unit)
 
 /** A small tile of the sea, the surf or the mountain, half as wide as the page: as the tiles of the Pistes page. */
 @Composable

@@ -535,6 +535,7 @@
     <string name="look_sky_animation">Animated rain and lightning</string>
     <string name="look_sky_animation_hint">The drops fall slowly to the ground, the lightning lights the cloud now and then; nothing moves when the phone asks for less motion.</string>
     <string name="look_blocks">Blocks</string>
+    <string name="look_block_go">Shall I go or not? (beach, trip)</string>
     <string name="look_block_now">Now and its gauges</string>
     <string name="look_block_sky_band">Sun and moon</string>
     <string name="look_block_rain_hour">Rain of the hour (or storm)</string>

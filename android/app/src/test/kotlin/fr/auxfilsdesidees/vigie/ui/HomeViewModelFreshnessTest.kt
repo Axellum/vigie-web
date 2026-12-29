@@ -263,6 +263,39 @@ class HomeViewModelFreshnessTest {
   }
 
   @Test
+  fun `a read that failed stays one while the place is read again, until something comes`() = runTest {
+    val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
+    val vm = viewModel(Choices(listOf(lorient), 0))
+    advanceUntilIdle()
+    fun state() = vm.app.value.states[lorient.key] as HomeState.Ready
+    assertFalse(state().failed)
+    failReads = true
+    vm.refresh()
+    advanceUntilIdle()
+    assertTrue(state().error != null && state().failed)
+
+    // Tried again, twice, without an answer yet: the message goes, the failure does not, whoever looks at the page meanwhile.
+    repeat(2) {
+      val gate = CompletableDeferred<Unit>()
+      pointGate = gate
+      nowMs += HomeViewModel.TICK_MS
+      vm.refresh()
+      advanceUntilIdle()
+      assertTrue(state().refreshing && state().error == null)
+      assertTrue(state().failed)
+      gate.complete(Unit)
+      advanceUntilIdle()
+      assertTrue(state().error != null && state().failed)
+    }
+    pointGate = null
+    failReads = false
+    nowMs += HomeViewModel.TICK_MS
+    vm.refresh()
+    advanceUntilIdle()
+    assertFalse(state().failed)
+  }
+
+  @Test
   fun `cold-start notification for the current place deduplicates the active init load`() = runTest {
     val lorient = FollowedPlace(Place("Lorient", 47.75, -3.37), emptyList())
     val gate = CompletableDeferred<Unit>()
