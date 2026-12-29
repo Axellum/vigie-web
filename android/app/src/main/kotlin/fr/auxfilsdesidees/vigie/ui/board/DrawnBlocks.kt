@@ -48,7 +48,7 @@ internal fun MountainDrawing(
 ) {
   val off = p.utcOffsetS
   val ask =
-    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, footM, topM, now), snowFromM = DrawnScenes.snowFromM(snow, below))
+    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, footM, topM, place.village.altitudeM, now), snowFromM = DrawnScenes.snowFromM(snow, below))
   val line =
     if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

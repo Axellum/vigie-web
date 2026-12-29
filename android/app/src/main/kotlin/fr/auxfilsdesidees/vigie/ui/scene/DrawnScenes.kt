@@ -383,6 +383,9 @@ internal object DrawnScenes {
   /** How old a read may be for its `current` to be the weather of now (s), as on the site. */
   private const val CURRENT_S = 3600L
 
+  /** A village drawn no higher than this above the foot of its area is at that foot (m): the weather there is read to 50 m. */
+  private const val AT_FOOT_M = 50
+
   /**
    * The hour of [ts] as the forecast has it, the hour under way with the temperature, the wind and the sky of `current`, so that
    * « maintenant » is one figure everywhere; null when it is not forecast.
@@ -422,13 +425,18 @@ internal object DrawnScenes {
    * the code of the hour says of it: a code of drizzle at 0 °C is snow for both; and the snow of the summits alone ([snowAbove]). Where
    * what falls at the foot is not known, that code stays the only word of it. On a village not read yet nothing falls: what is known is
    * what falls up there. The radar has its say of the hour under way in the section already ([MountainSection.hours]).
+   *
+   * [villageM]: where the village drawn stands. High above the foot (Avoriaz, at 1,800 m over 966 m), it has the snow of the summits
+   * where snow turns to rain lower than it, and the relief no limit; the words, which are of the foot, stay ([mountainWords]).
    */
-  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, now: Long): SceneWeather {
+  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, villageM: Int?, now: Long): SceneWeather {
     if (h == null) return SceneWeather.UNKNOWN
     val sky = SceneWeather.of(codeOn(h, atFoot), null, hourOf(p, h.ts, now)?.windKmh)
     val (_, foot, _, footKnown) = MountainSection.falling(h)
     if (atFoot && !footKnown) return sky
-    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = snowAbove(h, atFoot, footM, topM))
+    val above = snowAbove(h, atFoot, footM, topM)
+    if (above != null && footM != null && villageM != null && villageM > above.fromM && villageM > footM + AT_FOOT_M) return sky.falling(above.mm, snows = true)
+    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = above)
   }
 
   /**

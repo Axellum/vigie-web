@@ -231,7 +231,7 @@ class DrawnScenesTest {
 
   private val footRead = point(listOf(at(hour, 3), at(hour + 3600, 3)))
 
-  private fun drawnOn(h: MountainSection.Hour, atFoot: Boolean = true) = DrawnScenes.mountainWeather(footRead, h, atFoot, 1031, 2476, now)
+  private fun drawnOn(h: MountainSection.Hour, atFoot: Boolean = true, villageM: Int? = 1040) = DrawnScenes.mountainWeather(footRead, h, atFoot, 1031, 2476, villageM, now)
 
   @Test
   fun `the mountain is drawn under what its page says falls at its foot, not under the code of the hour`() {
@@ -483,6 +483,17 @@ class DrawnScenesTest {
   }
 
   @Test
+  fun `a village high above the foot has the snow of the summits before the foot is read`() {
+    val h = section(Triple(73, -7.0, 1.5), Triple(null, null, null))
+    // Half way up, 1,753.5 m, as nothing tells where snow turns to rain.
+    assertEquals(SnowAbove(1.5, (1031 + 2476) / 2.0), drawnOn(h, atFoot = false, villageM = 1753).snowAbove)
+    val high = drawnOn(h, atFoot = false, villageM = 1800)
+    assertEquals(null, high.snowAbove)
+    assertEquals(0.0 to 1.5, high.rain to high.snow)
+    assertEquals("Neige en haut", DrawnScenes.mountainWords(h, atFoot = false))
+  }
+
+  @Test
   fun `until the foot is read nothing falls on the village, and the words are said of the top`() {
     val unread = Triple<Int?, Double?, Double?>(null, null, null)
     fun drawn(top: Triple<Int?, Double?, Double?>) = drawnOn(section(top, unread), atFoot = false)
@@ -501,7 +512,7 @@ class DrawnScenesTest {
 
   @Test
   fun `an hour without a forecast says so, and a dry one has no rain`() {
-    assertEquals(SceneWeather.UNKNOWN, DrawnScenes.mountainWeather(footRead, null, atFoot = true, 1031, 2476, now))
+    assertEquals(SceneWeather.UNKNOWN, DrawnScenes.mountainWeather(footRead, null, atFoot = true, 1031, 2476, 1040, now))
     assertEquals("Ciel non connu", DrawnScenes.mountainWords(null, atFoot = true))
     // A code of rain in a dry hour: the page says nothing falls.
     assertEquals("Couvert", DrawnScenes.mountainWords(section(Triple(3, -7.0, 0.0), Triple(61, 4.0, 0.0)), atFoot = true))
