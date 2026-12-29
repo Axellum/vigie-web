@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.Choices
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.KeyValue
+import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlacesStore
 import fr.auxfilsdesidees.vigie.data.VigieRepository
@@ -44,13 +45,14 @@ class FollowPhoneTest {
   private val asked = mutableListOf<String>()
   private var siteNames = true
 
-  /** Holds the weather of the point near Sainte-Anne until it is completed: the town comes first. */
+  /** Holds the weather of the point near Sainte-Anne (or at [slowAt]) until it is completed: the town comes first. */
   private var slowWeather: CompletableDeferred<Unit>? = null
+  private var slowAt = "lat=14.44"
 
   private val repository =
     VigieRepository(baseUrl = "https://api.test", siteUrl = "https://site.test") { url ->
       asked += url
-      if ("/v1/point" in url && "lat=14.44" in url) slowWeather?.await()
+      if ("/v1/point" in url && slowAt in url) slowWeather?.await()
       when {
         "/data/places.json" in url -> if (siteNames) sainteAnne else throw fr.auxfilsdesidees.vigie.data.ApiException(400)
         "/v1/point" in url -> fixture("point_lorient.json")
@@ -241,6 +243,34 @@ class FollowPhoneTest {
       assertEquals(47.75 to -3.30, vm.app.value.choices.herePlace!!.place.let { it.lat to it.lon })
       assertTrue(asked.contains("https://api.test/v1/point?lat=47.75&lon=-3.30&cell=0.01&compact=false"))
     }
+
+  @Test
+  fun `« Ici » a few kilometres further keeps its page, and « J'y vais ou pas » waits for the new one`() = runTest {
+    // About 3.7 km: further than one step of the position, near enough for the page to stay.
+    var at = 47.75 to -3.37
+    val store = PlacesStore(Memory()).apply { save(Choices(listOf(home), 0)) }
+    val vm = HomeViewModel(repository, store, phone = { fix(at) }, clock = { nowMs })
+    advanceUntilIdle()
+    val beaches = listOf(NearBeach("n", "Plage", 47.75, -3.32, true, 0.0, true))
+    fun card(): GoBlock.Card? {
+      val here = vm.app.value.choices.herePlace!!
+      val state = vm.app.value.states[FollowedPlace.HERE_KEY] as HomeState.Ready
+      return GoBlock.beach(state.snapshot, here.place, beaches, state.failed, nowMs / 1000)
+    }
+    val gate = CompletableDeferred<Unit>()
+    slowWeather = gate
+    slowAt = "lon=-3.32"
+    at = 47.75 to -3.32
+    nowMs += HomeViewModel.FOLLOW_COOLDOWN_MS
+    vm.followPhone()
+    advanceUntilIdle()
+    assertEquals(-3.32, vm.app.value.choices.herePlace!!.place.lon, 0.0)
+    assertEquals(-3.37, (vm.app.value.states[FollowedPlace.HERE_KEY] as HomeState.Ready).snapshot.place.lon, 0.0)
+    assertNull(card())
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals("Sainte-Anne", card()?.name)
+  }
 
   @Test
   fun `addPlace with here true updates followPhone cooldown`() = runTest {

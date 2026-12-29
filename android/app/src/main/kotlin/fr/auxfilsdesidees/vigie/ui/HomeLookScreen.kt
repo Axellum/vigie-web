@@ -147,7 +147,7 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
     OrderedRows(look.drawn, { it.key }, { stringResource(blockLabel(it)) }, { from, to -> set(look.move(from, to).layout) }) { _, b ->
       val name = stringResource(blockLabel(b))
       // One block stays, or there would be no Accueil.
-      BlockRow(name, stringResource(R.string.home_remove, name), if (look.blocks.size > 1) ({ set(look.show(b, false).layout) }) else null)
+      BlockRow(name, stringResource(R.string.home_remove, name), if (!look.last(b)) ({ set(look.show(b, false).layout) }) else null)
     }
   }
 
@@ -182,7 +182,7 @@ private fun BlocksSheet(place: FollowedPlace?, look: HomeLook, nearby: NearbyVie
   AddSheet(stringResource(R.string.home_add), onClose) {
     Pills(SHELVES, families, { stringResource(familyLabel(it.first())) }) { shelf = SHELVES.indexOf(it) }
     if (dry || flat) Text(stringResource(if (dry) R.string.home_no_beach else R.string.home_no_area), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-    PieceGrid(HomeBlock.entries.filter { it.family in families }, look::shows, { look.blocks.singleOrNull() == it }, { stringResource(blockLabel(it)) }) { b, on -> set(look.show(b, on).layout) }
+    PieceGrid(HomeBlock.entries.filter { it.family in families }, look::shows, look::last, { stringResource(blockLabel(it)) }) { b, on -> set(look.show(b, on).layout) }
     if (dry)
       AccentAction(R.drawable.ic_waves, stringResource(R.string.home_choose_beach)) {
         onClose()
@@ -261,6 +261,7 @@ private fun tapLabel(t: Tap): Int =
 @StringRes
 private fun blockLabel(b: HomeBlock): Int =
   when (b) {
+    HomeBlock.Go -> R.string.look_block_go
     HomeBlock.Now -> R.string.look_block_now
     HomeBlock.SkyBand -> R.string.look_block_sky_band
     HomeBlock.RainHour -> R.string.look_block_rain_hour

@@ -204,6 +204,10 @@ object VigieParser {
             StormHour(h["to_utc"].long() ?: return@mapNotNull null, h["lightning_per_100km2"].dbl() ?: return@mapNotNull null, h["level"].str() ?: "none")
           }
         },
+      stormAhead =
+        root["storms"].objOrNull()?.get("next_24h").objOrNull()?.let { next ->
+          next["level"].str()?.takeIf { it in STORM_LEVELS }?.let { StormAhead(it, next["peak_to_utc"].long()) }
+        },
       codeHourly =
         root["code_hourly"].objOrNull()?.let { r ->
           CodeHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["code"].arr().map { it.int() })
@@ -260,6 +264,8 @@ object VigieParser {
           .toString()
     }
   }
+
+  private val STORM_LEVELS = setOf("possible", "likely", "strong")
 
   /** How far the altitude the API used may be from the one asked: it snaps it to its grid of heights (50 m by default). */
   const val HEIGHT_SLACK_M = 50

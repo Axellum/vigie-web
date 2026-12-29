@@ -166,6 +166,9 @@ kotlin {
 val gridNodes: File = rootProject.file("../e2e/fixtures/grid-nodes.json")
 /** The cases of the rain shared with the site, the API and the card: RainWordTest reads that very file. */
 val rainWord: File = rootProject.file("../e2e/fixtures/rain-word.json")
+
+/** The cases of « J'y vais ou pas ? » shared with the site: GoOrNotCasesTest reads that very file. */
+val goOrNot: File = rootProject.file("../e2e/fixtures/go-or-not.json")
 val siteAvalancheRegions: File = rootProject.file("../src/lib/data/avalanche-regions.json")
 /** The figures of the site's drawn scenes, and the files the app has a copy of: SceneReferenceTest reads those very files. */
 val drawnScenes: FileCollection = files(rootProject.file("../e2e/fixtures/drawn-scenes.json")) + fileTree(rootProject.file("../src/lib/scene")) { include("data/*.bin", "coasts/*.bin") }
@@ -181,6 +184,7 @@ tasks.withType<Test>().configureEach {
   inputs.file(gridNodes).withPropertyName("gridNodes").withPathSensitivity(PathSensitivity.NONE)
   systemProperty("vigie.gridNodes", gridNodes.absolutePath)
   inputs.file(rainWord).withPropertyName("rainWord").withPathSensitivity(PathSensitivity.NONE)
+  inputs.file(goOrNot).withPropertyName("goOrNot").withPathSensitivity(PathSensitivity.NONE)
   inputs.file(siteAvalancheRegions).withPropertyName("siteAvalancheRegions").withPathSensitivity(PathSensitivity.NONE)
   inputs.files(drawnScenes).withPropertyName("drawnScenes").withPathSensitivity(PathSensitivity.NAME_ONLY)
   inputs.files(listOf("values", "values-en").flatMap { d -> listOf("strings.xml", "strings_widgets.xml").map { strings.resolve("$d/$it") } }, localesConfig)

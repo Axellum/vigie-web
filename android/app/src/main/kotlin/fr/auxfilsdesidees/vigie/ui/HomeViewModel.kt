@@ -50,8 +50,11 @@ sealed interface HomeState {
 
   data class Failed(val message: String) : HomeState
 
-  /** Data to show; [refreshing] while a new read runs, [error] when the last one failed (the old data stays, with its time). */
-  data class Ready(val snapshot: Snapshot, val refreshing: Boolean = false, val error: String? = null) : HomeState
+  /**
+   * Data to show; [refreshing] while a new read runs, [error] when the last one failed (the old data stays, with its time). [failed]
+   * outlives [error]: it holds while the place is read again, until a read brings something.
+   */
+  data class Ready(val snapshot: Snapshot, val refreshing: Boolean = false, val error: String? = null, val failed: Boolean = error != null) : HomeState
 }
 
 /**
@@ -304,11 +307,12 @@ class HomeViewModel(
 
   private fun load(place: FollowedPlace, forceRefresh: Boolean = false) {
     val key = place.key
-    val previous = (_app.value.states[key] as? HomeState.Ready)?.snapshot
+    val shown = _app.value.states[key] as? HomeState.Ready
+    val previous = shown?.snapshot
     jobs[key]?.cancel()
     startedAtMs[key] = clock()
     if (forceRefresh) activeForced += key else activeForced -= key
-    setState(key, if (previous == null) HomeState.Loading else HomeState.Ready(previous, refreshing = true))
+    setState(key, if (shown == null) HomeState.Loading else HomeState.Ready(shown.snapshot, refreshing = true, failed = shown.failed))
     jobs[key] =
       viewModelScope.launch {
         // The widgets show the point and the warnings only: once drawn from the first stage, the spots and the
