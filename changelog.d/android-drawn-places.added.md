@@ -1,6 +1,6 @@
 - **Fourteen places drawn in the Android app, as on the site**: the ski pages of Chamonix (Brévent - Flégère and Aiguille du
   Midi), La Grave, La Clusaz, Gavarnie, Gresse-en-Vercors and Le Grand Sancy open on their mountain, at the hour of the section
-  under it, with what the page says falls at the foot, and with flakes on the summits when it snows at the top alone. The beaches of Hossegor, Biarritz, Le Pilat, Étretat, Saint-Guirec, Les
+  under it, with what the page says falls at the foot, and with flakes on the summits, never on the village, when it snows at the top alone. The beaches of Hossegor, Biarritz, Le Pilat, Étretat, Saint-Guirec, Les
   Sables-d'Olonne, En-Vau and Palombaggia are drawn in the Plages tab, in their sheet on the map (but Étretat, which the list of
   beaches leaves out) and, for a surf spot within 1 km of their sand, in the Mer tab, where the drawing takes the place of the moving sea, with a strip of 72 hours. The relief, the sun
   and the moon are those of the site's drawings. The waves are those of the nearest spot within 8 km, hour by hour; without one,
