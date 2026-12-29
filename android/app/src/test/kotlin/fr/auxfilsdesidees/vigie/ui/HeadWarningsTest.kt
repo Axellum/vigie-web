@@ -109,6 +109,18 @@ class HeadWarningsTest {
   }
 
   @Test
+  fun `the warning of a beach just read is not the last known when those of the place are`() {
+    val coast = beach(CoastAlert("ORANGE", now - hour, now + 5 * hour))
+    val snap = Snapshot(Place("Dax", 43.71, -1.05), point(), emptyList(), false, coast, place(warning("YELLOW", "wind", now - hour, now + hour)).copy(serverUtc = now - 600, fetchedAtUtc = now - 600).lastKnown(), now)
+    fun said(state: HomeState.Ready) = HeadWarnings.of(state, now).let { listOf(it.official.status, it.beach?.status) }
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, Vigil.Status.Warnings), said(HomeState.Ready(snap)))
+    // The beach is read with the weather: once that failed, it is of before.
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, Vigil.Status.LastKnownWarnings), said(HomeState.Ready(snap, error = "timeout")))
+    val fresh = snap.copy(vigilances = snap.vigilances?.copy(kept = false, unavailable = false, serverUtc = now, fetchedAtUtc = now))
+    assertEquals(listOf(Vigil.Status.Warnings, Vigil.Status.LastKnownWarnings), said(HomeState.Ready(fresh, error = "timeout", warningsRead = true)))
+  }
+
+  @Test
   fun `the mark of the head is that of the strongest warning found, never a green check beside the one of the beach`() {
     val orange = beach(CoastAlert("ORANGE", now - hour, now + 5 * hour))
     assertTrue(head(place(), orange).beachMark)

@@ -17,10 +17,13 @@ internal data class HeadWarnings(val official: Vigil.Report, val beach: Vigil.Re
     get() = beach != null && (official.view.live.isEmpty() || Vigil.rank(beach.view.level) > Vigil.rank(official.view.level))
 
   companion object {
-    /** What the head of the page [state] says at [nowUtc]. The beach is read with the weather: the warnings of the place read without it say nothing new of the beach. */
+    /**
+     * What the head of the page [state] says at [nowUtc]. The beach is read with the weather and is as old as it: the warnings of the place
+     * read without it say nothing new of the beach, and those kept from before do not make it older.
+     */
     fun of(state: HomeState.Ready, nowUtc: Long): HeadWarnings {
-      val stale = Vigil.isStale(state.snapshot, nowUtc, state.warningsFailed)
-      return of(state.snapshot, nowUtc, stale, beachStale = stale || state.failed)
+      val snap = state.snapshot
+      return of(snap, nowUtc, Vigil.isStale(snap, nowUtc, state.warningsFailed), beachStale = Vigil.isStale(snap.point.serverUtc, nowUtc, state.failed))
     }
 
     /** The warnings of [snap] at [nowUtc]; [stale]: what was read is too old, or the last read failed; [beachStale]: the same for those of the beach. */
