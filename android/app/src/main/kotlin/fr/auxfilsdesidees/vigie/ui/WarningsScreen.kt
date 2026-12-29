@@ -254,7 +254,7 @@ private fun ReadLine(state: HomeState.Ready, read: ReadNote, onRetry: () -> Unit
 
 /** « Dernière vigilance connue (données de 14 h 05) · état actuel non vérifié »; [inset] as [StatusLine]. */
 @Composable
-private fun LastKnownLine(readTime: String?, inset: Dp = 4.dp) =
+internal fun LastKnownLine(readTime: String?, inset: Dp = 4.dp) =
   StatusLine(R.drawable.ic_warning, VigieColors.Warning, if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short), inset)
 
 @Composable

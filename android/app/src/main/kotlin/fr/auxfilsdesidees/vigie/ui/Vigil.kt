@@ -96,6 +96,10 @@ object Vigil {
   /** The time to say beside the warnings of [report], from an answer read at [readUtc]: earlier when they are only still known. */
   fun toldUtc(report: Report, readUtc: Long): Long = report.view.keptUtc?.let { minOf(it, readUtc) } ?: readUtc
 
+  /** When the warnings [shown], from an answer read at [readUtc] ([stale]: not one of now), were last known; null while all were read now. */
+  fun knownUtc(shown: List<Vigilance>, stale: Boolean, readUtc: Long): Long? =
+    if (shown.isEmpty()) null else (shown.mapNotNull { it.keptUtc } + listOfNotNull(readUtc.takeIf { stale })).minOrNull()
+
   /** Whether the warnings of [snapshot] are too old, or not those of the last read ([hasError]: it failed), to claim that none is in force. */
   fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean =
     isStale(readUtc(snapshot, nowUtc), nowUtc, hasError || snapshot.vigilances?.kept == true)

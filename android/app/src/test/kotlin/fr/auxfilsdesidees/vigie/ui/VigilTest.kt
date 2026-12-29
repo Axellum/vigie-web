@@ -343,4 +343,16 @@ class VigilTest {
     assertEquals(now - 7200, Vigil.toldUtc(report(river, stale = true), now - 600))
     assertEquals(now - 9000, Vigil.toldUtc(report(river, stale = true), now - 9000))
   }
+
+  @Test
+  fun `the day says when the warnings it shows were last known`() {
+    val river = warning("RED", null, null, "flood").copy(keptUtc = now - 7200)
+    val wind = warning("ORANGE", now - 3600, now + 3600)
+    assertEquals(null, Vigil.knownUtc(listOf(wind), stale = false, readUtc = now))
+    assertEquals(now - 7200, Vigil.knownUtc(listOf(wind, river), stale = false, readUtc = now))
+    // The whole read is not one of now.
+    assertEquals(now - 600, Vigil.knownUtc(listOf(wind), stale = true, readUtc = now - 600))
+    assertEquals(now - 7200, Vigil.knownUtc(listOf(river), stale = true, readUtc = now - 600))
+    assertEquals(null, Vigil.knownUtc(emptyList(), stale = true, readUtc = now - 600))
+  }
 }

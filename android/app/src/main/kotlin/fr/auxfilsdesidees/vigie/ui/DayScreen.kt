@@ -167,6 +167,7 @@ internal fun DayView(state: HomeState.Ready, followsSpots: Boolean, day: Long?, 
     if (r.isToday) PageWords.nextHours(p, r.now) ?: r.day?.let(Words::daySentence)
     else Words.wholeDay(r.hours.map { it.weather }, r.off, r.day) ?: r.day?.let(Words::daySentence)
   PageSentence(sentence, Modifier.daySwipe({ goTo(r.shown - 1) }, { goTo(r.shown + 1) }))
+  r.knownUtc?.let { t -> LastKnownLine(t.takeIf { it > 0 }?.let { Words.readTime(it, r.vigilNow, r.off) }, inset = 0.dp) }
   DayFrise(r, onChoose) { head, body -> Pinned(head, body) }
   if (r.seaRows) SeaReadout(r.hours[r.c], r.spot, r.off)
   DayFoot(p, r.shown, if (r.isToday) r.now else null, r.day)
@@ -312,6 +313,8 @@ private class DayReading(
   /** Now for the warnings: by the server's clock where the phone's is wrong ([Vigil.effectiveNowUtc]). */
   val vigilNow: Long,
   val warningRows: Int,
+  /** When the warnings of the day shown were last known; null while they were read now ([Vigil.knownUtc]). */
+  val knownUtc: Long?,
   wallNowUtc: Long,
 ) {
   val off = p.utcOffsetS
@@ -376,7 +379,10 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
-  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, vigilNow, warningRows, wallNowUtc)
+  // Those the frise shows: the ones on its hours, else the ones without any hour, which it names.
+  val shown = remember(live, start) { hours.flatMap { Vigil.at(live, it.timeUtc) }.ifEmpty { Vigil.untimed(live) } }
+  val knownUtc = Vigil.knownUtc(shown, stale, Vigil.readUtc(snap, vigilNow))
+  return DayReading(p, spot, followsSpots, now, m.today, m.days, m.shown, start, m.cursor, hours, daily, report, vigilNow, warningRows, knownUtc, wallNowUtc)
 }
 
 /** Opens a day of [r], at the hour of the one shown; the same function at every hour chosen: the band of the days is then left alone while
