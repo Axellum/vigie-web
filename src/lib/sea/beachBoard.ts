@@ -63,8 +63,9 @@ export function midnightOf(t: number): number {
 	return m;
 }
 
-/** The three days of the page and the half day after them, for the next high or low water of the last evening. */
-const TIDE_DAYS = 3.5;
+/** The four dates the seventy-two hours of the forecast and of the verdicts reach (all but at midnight), and the half day after them,
+ *  for the next high or low water of the last evening. */
+const TIDE_DAYS = 4.5;
 /** And the half day before them: a high water of the first morning comes from a high water of Brest up to twelve hours before it,
  *  whose coefficient the API gives only when it is in the window asked for. */
 const TIDE_BEFORE_DAYS = 0.5;

@@ -204,6 +204,9 @@ describe('the window asked of the tide service', () => {
 		// Half a day before: the coefficient of the first high water of the day is that of one of Brest of the day before.
 		expect(from).toBe(MIDNIGHT - 12 * H);
 		expect(from + days * 24 * H).toBeGreaterThan(MIDNIGHT + 3 * 24 * H);
+		// A forecast of seventy-two hours that starts in the evening ends on a fourth date, whose evening waters are shown too.
+		const late = tideWindow(Array.from({ length: 72 }, (_, i) => hour(MIDNIGHT + (23 + i) * H, 1)))!;
+		expect(late.from + late.days * 24 * H).toBeGreaterThanOrEqual(MIDNIGHT + 4 * 24 * H + 12 * H);
 		expect(tideWindow([])).toBeUndefined();
 	});
 });
