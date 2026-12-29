@@ -42,6 +42,7 @@ internal fun MountainDrawing(
   now: Long,
   w: Float,
   pal: BoardPalette,
+  onFailed: () -> Unit,
 ) {
   val off = p.utcOffsetS
   val ask =
@@ -50,7 +51,7 @@ internal fun MountainDrawing(
     if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) { Text(hour, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1) }
-    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.mountainWords(h, atFoot)}", line, w, pal)
+    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.mountainWords(h, atFoot)}", line, w, pal, onFailed)
   }
 }
 
@@ -59,7 +60,7 @@ internal fun MountainDrawing(
  * a finger goes through, and the words of the one chosen.
  */
 @Composable
-internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette) {
+internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: Long, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val off = p.utcOffsetS
   // Rain or snow by the code alone, as in the words and in the drawing: the rule of the cold of a mountain is not that of a beach.
   val hours = remember(p, now) { MountainSection.hours(p, null, now).map { it.copy(topC = null) } }
@@ -74,7 +75,7 @@ internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: 
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) {}
     val hour = ribbon?.let { SeaBoard.ribbonLabel(it.hours, index, now, off) } ?: HomeBoard.hm(now, off)
-    DrawnSceneView(place, ask, "$hour · $line", null, w, pal)
+    DrawnSceneView(place, ask, "$hour · $line", null, w, pal, onFailed)
     if (ribbon != null) SectionRibbon(ribbon, index, hour, pal) { chosen = if (it <= 0) null else ribbon.hours[it] }
     // Under the ribbon and on two lines whatever they say: nothing moves under the finger that slides over the hours.
     Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, minLines = 2)
@@ -86,10 +87,10 @@ internal fun BeachDrawing(place: DrawnBeach, p: PointNow, spot: SpotWaves, now: 
  * the sky and the sea the page says for that hour.
  */
 @Composable
-internal fun SpotDrawing(place: DrawnBeach, beach: Beach, at: Long, hour: String, now: Long, offsetS: Int, w: Float, pal: BoardPalette) {
+internal fun SpotDrawing(place: DrawnBeach, beach: Beach, at: Long, hour: String, now: Long, offsetS: Int, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val ask = DrawnScenes.spotAsk(beach, at, now, offsetS)
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) {}
-    DrawnSceneView(place, ask, hour, DrawnScenes.spotLine(ask), w, pal)
+    DrawnSceneView(place, ask, hour, DrawnScenes.spotLine(ask), w, pal, onFailed)
   }
 }

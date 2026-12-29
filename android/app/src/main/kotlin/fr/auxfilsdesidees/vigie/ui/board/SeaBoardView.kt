@@ -86,6 +86,7 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.chosenMark
 import fr.auxfilsdesidees.vigie.ui.hourRing
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 import fr.auxfilsdesidees.vigie.ui.smoothPath
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
@@ -151,9 +152,9 @@ fun SeaBoardView(
             if (note != null) Text(note, color = pal.t3, fontSize = fs(13f), fontWeight = FontWeight.Medium)
             val choose = { i: Int -> chosen = if (i <= 0 || ribbon == null) null else ribbon.hours[i] }
             val label = ribbon?.let { SeaBoard.ribbonLabel(it.hours, index, now, offsetS) }
-            val drawn = if (tab == "plage") DrawnScenes.beachOf(beach.spot) else null
+            val (drawn, undraw) = rememberDrawn(if (tab == "plage") DrawnScenes.beachOf(beach.spot) else null)
             if (drawn != null) {
-              SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal)
+              SpotDrawing(drawn, beach, at, label ?: HomeBoard.hm(now, offsetS), now, offsetS, w, pal, undraw)
               // Right under the drawing: the finger that slides over the hours does not hide it.
               if (ribbon != null && label != null) RibbonView(ribbon, index, label, wide, pal, choose)
             }

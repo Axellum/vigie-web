@@ -71,6 +71,7 @@ import fr.auxfilsdesidees.vigie.ui.Units
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnBeach
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
+import fr.auxfilsdesidees.vigie.ui.scene.rememberDrawn
 import java.util.Locale
 
 /*
@@ -254,11 +255,11 @@ internal fun AroundBoardView(
         Title(NearbyBoard.seaHereTitle(calmNote == null), readNote, pal)
         if (around == null) Status(aroundStatus, pal)
         else {
-          val drawn = DrawnScenes.beachAt(lat, lon)
+          val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon))
           val here = if (drawn == null) around else NearbyBoard.beachNow(around, around.serverUtc, now)
           PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
           calmNote?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
-          drawn?.let { BeachDrawing(it, here, waves, now, w, pal) }
+          drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
           val minis = NearbyBoard.seaAround(here, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             minis.chunked(4).forEach { row ->
@@ -343,7 +344,8 @@ internal fun BeachBoardView(
         if (point == null) Status(status, pal)
         else {
           PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
-          DrawnScenes.beachListed(beach.lat, beach.lon)?.let { BeachDrawing(it, point, waves, now, w, pal) }
+          val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
+          drawn?.let { BeachDrawing(it, point, waves, now, w, pal, undraw) }
           Tiles(NearbyBoard.beachTiles(point, now, tide, quality), pal)
           HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
           val uvOf = point.days.associate { it.date to it.uvMax }
@@ -378,13 +380,14 @@ private fun Tiles(tiles: List<NearbyBoard.Tile>, pal: BoardPalette) {
 internal fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long, drawn: DrawnBeach? = null, waves: SpotWaves = SpotWaves.None) {
   val pal = BoardPalette.current
   val tiles = NearbyBoard.beachSheetTiles(point, now, tide, quality)
-  if (tiles.isEmpty() && drawn == null) return
+  val (place, undraw) = rememberDrawn(drawn)
+  if (tiles.isEmpty() && place == null) return
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The waves are told with the tide, as in the tiles.
-        if (drawn != null) BeachDrawing(drawn, NearbyBoard.withSea(point, tide != null), waves, now, w, pal)
+        if (place != null) BeachDrawing(place, NearbyBoard.withSea(point, tide != null), waves, now, w, pal, undraw)
         if (tiles.isEmpty()) return@Column
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
@@ -533,10 +536,11 @@ private fun SkiBody(
         val topM = area.topM
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
         // An area the app draws has its drawing first, at the hour of the section; the weather is that of its village.
+        val (mountain, undraw) = rememberDrawn(DrawnScenes.mountainOf(area.id))
         val drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? =
-          DrawnScenes.mountainOf(area.id)?.let { place ->
+          mountain?.let { place ->
             val deeper = DrawnScenes.askedBelow(area.id, footM, snow) != null
-            ({ h, hour -> MountainDrawing(place, foot ?: any, foot != null, snow, snowBelow, deeper, snowWaiting, h, hour, now, w, pal) })
+            ({ h, hour -> MountainDrawing(place, foot ?: any, foot != null, snow, snowBelow, deeper, snowWaiting, h, hour, now, w, pal, undraw) })
           }
         if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
           val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)

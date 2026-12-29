@@ -61,15 +61,13 @@ import kotlinx.coroutines.withContext
 /**
  * A place drawn at the hour asked on a page [w] dp wide, with the credits of its relief and of its runs, and under them what the drawing
  * cannot show ([line]). [ask] null: what it needs is still being read, its room is kept. [hour]: the words of the hour, for a screen
- * reader. A drawing that cannot be made leaves the page, its credit with it.
+ * reader. A drawing that cannot be made tells its page ([onFailed]), which goes on without it ([rememberDrawn]).
  */
 @Composable
-internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, line: String?, w: Float, pal: BoardPalette) {
-  var failed by remember(place) { mutableStateOf(false) }
-  if (failed) return
+internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, line: String?, w: Float, pal: BoardPalette, onFailed: () -> Unit) {
   val drawn = DrawnScenes.width(w)
   Column(Modifier.padding(start = ((w - drawn) / 2).dp).width(drawn.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-    ScenePicture(place, ask, DrawnScenes.aria(place, hour), drawn, pal) { failed = true }
+    ScenePicture(place, ask, DrawnScenes.aria(place, hour), drawn, pal, onFailed)
     Text(
       buildAnnotatedString {
         append(DrawnScenes.reliefCredit(place))
@@ -84,6 +82,16 @@ internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, lin
     )
     if (line != null) Text(line, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium)
   }
+}
+
+/**
+ * The place a page draws, and what to call when it cannot be (no memory left, a file that does not read): from then on none, and the
+ * page is as it was without a drawing, its title, its words and its ribbon gone with it.
+ */
+@Composable
+internal fun <T : DrawnPlace> rememberDrawn(place: T?): Pair<T?, () -> Unit> {
+  var failed by remember(place?.file) { mutableStateOf(false) }
+  return place.takeIf { !failed } to { failed = true }
 }
 
 /** The scene of a place, read from the app's files. Long: never on the thread of the screen. */
