@@ -88,13 +88,12 @@ internal fun AnalysisView(normals: ClimateNormals?, recent: ClimateRecent?, rece
     }
     if (figures != null) {
       var open by rememberSaveable { mutableStateOf(false) }
-      val state = if (open) Lang.pick("déplié", "expanded") else Lang.pick("replié", "collapsed")
       Text(
         (if (open) "▾  " else "▸  ") + Lang.pick("Les chiffres du mois", "The figures of the month"),
         color = pal.accent,
         fontSize = fs(15f),
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.semantics { stateDescription = state }.heightIn(min = 48.dp).wrapContentHeight(),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.semantics { stateDescription = foldState(open) }.heightIn(min = 48.dp).wrapContentHeight(),
       )
       if (open) figures()
     }
