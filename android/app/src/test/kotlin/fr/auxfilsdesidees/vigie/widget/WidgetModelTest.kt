@@ -247,4 +247,12 @@ class WidgetModelTest {
     assertEquals("lue il y a 1${nb}h", ago(server - 3600))
     assertEquals("lue il y a 4${nb}h", ago(server - 4 * 3600))
   }
+
+  @Test
+  fun `a warning whose source is silent says how old it is, though the others were read now`() {
+    val red = Vigilance("w", "vigicrues", "Vigicrues", "RED", "flood", null, "Canche", true, 0.6, null, null, null, null, null, null, null, null, keptUtc = server - 7200)
+    fun said(vararg w: Vigilance) = WidgetModel.view("Lorient", snapshot(vigilances = Vigilances(true, false, w.toList(), null, serverUtc = server)), server).warnings
+    assertEquals(listOf<Any?>("RED", "lue il y a 2${nb}h"), said(red).let { listOf(it.level, it.ago) })
+    assertEquals(listOf<Any?>("RED", null, 1), said(red, red.copy(id = "v", source = "meteofrance", phenomenon = "wind", river = false, keptUtc = null)).let { listOf(it.level, it.ago, it.more) })
+  }
 }

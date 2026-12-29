@@ -149,13 +149,39 @@ class WarningsAloneTest {
   }
 
   @Test
-  fun `without a copy the warnings are told and no copy is made, a copy needs a weather`() = runTest {
+  fun `without a copy the warnings are told and kept alone, which makes no page`() = runTest {
     val repo = repository()
     point = { throw ApiException(500) }
     warnings = { warningsAt(nowUtc, "RED") }
     assertTrue(repo.failure() is ApiException)
     assertEquals(listOf(listOf("RED")), told.map(::levels))
-    assertNull(copies.read(LORIENT))
+    assertEquals(RawRead(null, null, null, warningsAt(nowUtc, "RED"), vigilancesFetchedAtUtc = nowUtc), copies.read(LORIENT))
+    assertNull(repo.saved(LORIENT, SPOTS))
+  }
+
+  @Test
+  fun `a weather read at the same moment by the app or a widget is not put back to the one of before`() = runTest {
+    val shelf = Memory()
+    val name = OfflineCopies.nameOf(LORIENT)
+    val newer = RawRead(pointAt(server + 300), null, null, null, fetchedAtUtc = server + 300)
+    var other: Thread? = null
+    // Another reader writes its weather between the moment this one reads the copy and the moment it writes it.
+    val slow =
+      object : Shelf by shelf {
+        override fun read(name: String): String? =
+          shelf.read(name).also {
+            if (other == null && it != null) other = Thread { OfflineCopies(shelf).save(LORIENT, newer) }.apply { start() }.also { t -> t.join(300) }
+          }
+      }
+    OfflineCopies(shelf).save(LORIENT, RawRead(pointAt(server), null, null, null, fetchedAtUtc = server))
+    val repo =
+      VigieRepository.forTest(baseUrl = "https://api.test", clock = { nowUtc * 1000 }, copies = OfflineCopies(slow), io = UnconfinedTestDispatcher(testScheduler)) { url, _ ->
+        if ("/v1/point" in url) throw IOException("timeout") else warningsAt(nowUtc, "RED")
+      }
+    repo.failure(spots = emptyList())
+    requireNotNull(other).join()
+    assertEquals(server + 300, OfflineCopies(shelf).read(LORIENT)?.fetchedAtUtc)
+    assertTrue(name in shelf.files)
   }
 
   @Test
@@ -204,8 +230,11 @@ class WarningsAloneTest {
       advanceUntilIdle()
       assertTrue(job.isCancelled)
       assertTrue("$ended", ended is kotlinx.coroutines.CancellationException)
-      assertEquals(emptyList<Vigilances>(), told)
-      assertEquals(before, copies.read(LORIENT))
+      // Those read while the weather was awaited were told and kept at once: they are not lost with it.
+      assertEquals(if (late) listOf(listOf("RED")) else emptyList(), told.map(::levels))
+      assertEquals(before?.copy(vigilances = warningsAt(nowUtc, if (late) "RED" else "YELLOW"), vigilancesFetchedAtUtc = nowUtc.takeIf { late }), copies.read(LORIENT))
+      told.clear()
+      before?.let { copies.save(LORIENT, it) }
     }
   }
 
@@ -277,6 +306,14 @@ class WarningsAloneTest {
     assertTrue(""""version":1""" in shelf.files.getValue(name))
     assertTrue(""""fetched_at":$server""" in shelf.files.getValue(name))
     assertEquals(both, old.read(LORIENT))
+  }
+
+  @Test
+  fun `warnings kept without a weather are no copy for the version before`() = runTest {
+    val shelf = Memory()
+    OfflineCopies(shelf).update(LORIENT) { (it ?: RawRead(null, null, null, null)).copy(vigilances = "{}", vigilancesFetchedAtUtc = server) }
+    // It reads « point » as a text, and takes a file without it for no copy.
+    assertTrue(""""point":null""" in shelf.files.getValue(OfflineCopies.nameOf(LORIENT)))
   }
 
   @Test

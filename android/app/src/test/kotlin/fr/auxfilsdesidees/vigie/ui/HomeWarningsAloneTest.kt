@@ -224,6 +224,81 @@ class HomeWarningsAloneTest {
   }
 
   @Test
+  fun `a red warning is on the page as soon as it is read, though the weather is still awaited`() = runTest {
+    val vm = model()
+    val before = vm.ready().snapshot
+    serverUtc += 300
+    val gate = CompletableDeferred<Unit>()
+    weather = {
+      gate.await()
+      throw IOException("timeout")
+    }
+    warnings = { warningsAt(serverUtc, "RED") }
+    vm.refresh()
+    advanceUntilIdle()
+    // The page is still being read, over the weather of before, which has not failed yet.
+    assertEquals(listOf<Any?>(true, null, false), vm.ready().let { listOf(it.refreshing, it.error, it.failed) })
+    assertEquals(listOf(Vigil.Status.Warnings, "RED"), vm.ready().said().let { listOf(it.status, it.view.level) })
+    assertEquals(before.copy(vigilances = null), vm.ready().snapshot.copy(vigilances = null))
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf<Any?>(false, true), vm.ready().let { listOf(it.refreshing, it.failed) })
+    assertEquals(Vigil.Status.Warnings, vm.ready().said().status)
+  }
+
+  @Test
+  fun `a red warning shown while the weather was awaited stays when that read is given up for another one without the warnings`() = runTest {
+    val vm = model()
+    serverUtc += 300
+    weather = { CompletableDeferred<String>().await() }
+    warnings = { warningsAt(serverUtc, "RED") }
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(Vigil.Status.Warnings, vm.ready().said().status)
+    // The phone slept, and the app reads the place again without waiting for the first read.
+    serverUtc += 3600
+    weather = { pointAt(serverUtc) }
+    warnings = down
+    vm.refreshIfStale()
+    advanceUntilIdle()
+    assertEquals(listOf<Any?>(null, serverUtc), vm.ready().let { listOf(it.error, it.snapshot.point.serverUtc) })
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, "RED"), vm.ready().said().let { listOf(it.status, it.view.level) })
+  }
+
+  @Test
+  fun `a warning read at the first opening while the weather failed stays when the weather comes without the warnings`() = runTest {
+    weather = down
+    warnings = { warningsAt(serverUtc, "RED") }
+    val vm = model()
+    assertTrue(vm.state() is HomeState.Failed)
+    serverUtc += 60
+    weather = { pointAt(serverUtc) }
+    warnings = down
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(null, vm.ready().error)
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, "RED"), vm.ready().said().let { listOf(it.status, it.view.level) })
+  }
+
+  @Test
+  fun `warnings read before the phone slept are not of now when the weather fails at last`() = runTest {
+    val vm = model()
+    serverUtc += 300
+    val gate = CompletableDeferred<Unit>()
+    weather = {
+      gate.await()
+      throw IOException("timeout")
+    }
+    warnings = { warningsAt(serverUtc, "RED") }
+    vm.refresh()
+    advanceUntilIdle()
+    serverUtc += 3 * 3600 + 600
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf(Vigil.Status.LastKnownWarnings, "RED"), vm.ready().said().let { listOf(it.status, it.view.level) })
+  }
+
+  @Test
   fun `without any weather of before, the page of the failure says the warnings, and keeps them while it tries again`() = runTest {
     weather = down
     warnings = { warningsAt(serverUtc, "RED") }

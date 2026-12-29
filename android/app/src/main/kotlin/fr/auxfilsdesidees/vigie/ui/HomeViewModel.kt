@@ -347,7 +347,17 @@ class HomeViewModel(
           val next =
             try {
               val finalSnap =
-                repository.loadProgressive(place.place, place.spots, forceRefresh, onWarnings = { warnings = it }) { core ->
+                repository.loadProgressive(
+                  place.place,
+                  place.spots,
+                  forceRefresh,
+                  onWarnings = {
+                    warnings = it
+                    // The weather may be awaited for long, or not come: what they change on the page does not wait for it.
+                    if (kept != null && kept.place.pointKey == place.place.pointKey && it.items != kept.vigilances?.items)
+                      setState(key, HomeState.Ready(kept.copy(vigilances = it), refreshing = true, failed = shown?.failed == true, warningsRead = true).namedNow(key))
+                  },
+                ) { core ->
                   val merged = mergeEnrichment(core, kept, place.spots, markFallbackStale = false)
                   val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
                   setState(key, coreState)

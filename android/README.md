@@ -243,9 +243,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   launch while the network answers, and stays when it does not, with when it was read, in the head of every tab: « Données
   d'hier 18 h 05 · Pas de réponse du serveur… ». A failed or unreadable read never replaces it; a place no longer followed loses its copy.
   The official warnings have a read of their own: when the weather alone fails, those just read take the place of the ones in the
-  copy and are said as of now, « none in force » too, beside a weather that keeps its age and its error; without any weather to
-  show, the page of the failure says them. A place that moved (« Ici ») never gets those of another point. When they alone fail,
-  those of the copy stay as the last known, with when they were read, and an empty list then reads « non lues », never « none in force ».
+  copy and are said as of now, « none in force » too, beside a weather that keeps its age and its error; a page already open has them
+  as soon as they are read, and without any weather to show, the page of the failure says them. A place that moved (« Ici ») never gets
+  those of another point. When they alone fail, those of the copy stay as the last known, with when they were read, and an empty list
+  then reads « non lues », never « none in force ». A 200 is not a read of every source: the warnings of one that gave the API nothing
+  (`unavailable` in `coverage`) stay as the last known beside the new ones, on the map and for a followed beach too (`data/KeptWarnings.kt`).
   The screen then reads as of that time (the frise, the days, the warnings); the rain of the hour to come, past 30
   minutes, reads « non lue ».
 - The home screen widget « Vigie · mon lieu » (Glance): its place is chosen among the followed places when it is
@@ -483,6 +485,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `data/PlacesStore.kt` | the followed places and their spots, and every change to them (tested on the JVM) |
 | `data/Beach.kt` | a beach of the Mer tab: its four answers cut down and kept, read back, asked again (tested on the JVM) |
 | `data/OfflineCopies.kt` | the last good read of each place, kept on the phone for the launch and the offline (tested on the JVM) |
+| `data/KeptWarnings.kt` | the official warnings still known of a source that gave the API no answer, joined to the new ones (tested on the JVM) |
 | `data/Geo.kt` | distances, the nearest spots, the rounding of a position (tested on the JVM) |
 | `data/GeoGeometry.kt` | point-in-polygon and flat-plane degree distance helpers matching the site's `src/lib/avalancheRegions.ts` (tested on the JVM) |
 | `data/AvalancheRegions.kt` | resolves a kept place's avalanche massif locally via `regionAt` and `cell_regions`; triggers border reads from the `0.01°` node alone (`nodeNearBorder`, tested on the JVM) |

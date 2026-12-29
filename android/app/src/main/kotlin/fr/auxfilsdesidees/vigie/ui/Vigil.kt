@@ -32,7 +32,8 @@ object Vigil {
    * What the banner of the Accueil says: the highest level in force, the names of its phenomena, until when (the latest
    * end among them), and how many other phenomena are in force at lower levels. [live] = every warning in force or to
    * come, the strongest first. [partial] = others may be in force that were not read or that no place can be given.
-   * [from]: when the first of the highest level starts, while none of them is in force yet.
+   * [from]: when the first of the highest level starts, while none of them is in force yet. [keptUtc]: those of the highest level are
+   * only the last known, their source having given nothing since ([Vigilance.keptUtc]); null once one of them was read now.
    */
   data class View(
     val state: State,
@@ -43,6 +44,7 @@ object Vigil {
     val live: List<Vigilance>,
     val partial: Boolean = false,
     val from: Long? = null,
+    val keptUtc: Long? = null,
   )
 
   /** Freshness-aware warning report combining [view] with [status] and any [expired] items from the cached read. */
@@ -91,6 +93,9 @@ object Vigil {
     return if (read > 0L && nowUtc - read > WarningsRead.MAX_AGE_S) read else utc
   }
 
+  /** The time to say beside the warnings of [report], from an answer read at [readUtc]: earlier when they are only still known. */
+  fun toldUtc(report: Report, readUtc: Long): Long = report.view.keptUtc?.let { minOf(it, readUtc) } ?: readUtc
+
   /** Whether the warnings of [snapshot] are too old, or not those of the last read ([hasError]: it failed), to claim that none is in force. */
   fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean =
     isStale(readUtc(snapshot, nowUtc), nowUtc, hasError || snapshot.vigilances?.kept == true)
@@ -136,31 +141,34 @@ object Vigil {
       return View(state, null, emptyList(), null, 0, emptyList())
     }
     val top = live.maxOf { rank(it.level) }
-    val highest = live.filter { rank(it.level) == top }
+    // At the same level, what was read now is said, and what is only still known counts with the others.
+    val strongest = live.filter { rank(it.level) == top }
+    val highest = strongest.filter { it.keptUtc == null }.ifEmpty { strongest }
     val labels = highest.map(::bannerLabel).distinct()
     val from = highest.map { it.onsetUtc ?: nowUtc }.min().takeIf { it > nowUtc }
     // While the highest level is still to come, a lower one already in force counts even for the same phenomenon: left out, the
     // banner would read as nothing in force yet.
     val others =
       live
-        .filter { rank(it.level) != top }
+        .filter { it !in highest }
         .filter { (from != null && (it.onsetUtc ?: nowUtc) <= nowUtc) || bannerLabel(it) !in labels }
         .map(::bannerLabel)
         .distinct()
     val partial = v.unavailable || v.unplaced > 0
-    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, partial, from)
+    return View(State.Warnings, highest.first().level, labels, highest.mapNotNull { it.endUtc }.maxOrNull(), others.size, live, partial, from, highest.mapNotNull { it.keptUtc }.minOrNull())
   }
 
   /**
    * Evaluates [v] at [nowUtc] taking [stale] (offline or aged cache) into account.
-   * When [stale] is true, never returns [Status.None] (green all-clear).
+   * When [stale] is true, never returns [Status.None] (green all-clear). A warning kept because its source is silent is the last known
+   * in an answer that is not.
    */
   fun report(v: Vigilances?, nowUtc: Long, stale: Boolean): Report {
     val view = view(v, nowUtc)
     if (!stale) {
       val status =
         when (view.state) {
-          State.Warnings -> Status.Warnings
+          State.Warnings -> if (view.keptUtc != null) Status.LastKnownWarnings else Status.Warnings
           State.None -> Status.None
           State.NoSource -> Status.NoSource
           State.Unread -> Status.Unread
@@ -221,7 +229,7 @@ object Vigil {
     when {
       report.view.live.isEmpty() -> report.status
       report.view.partial -> Status.Unread
-      report.status == Status.LastKnownWarnings -> Status.StatusUnknown
+      report.status == Status.LastKnownWarnings || report.view.live.any { it.keptUtc != null } -> Status.StatusUnknown
       else -> Status.None
     }
 

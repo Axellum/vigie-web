@@ -292,4 +292,25 @@ class VigilTest {
     assertEquals(true, Vigil.isStale(kept, now, hasError = false))
     assertEquals(now - 300, Vigil.readUtc(kept, now))
   }
+
+  @Test
+  fun `a warning whose source is silent is the last known, what was read beside it is of now`() {
+    val river = warning("RED", null, null, "flood").copy(keptUtc = now - 7200)
+    val wind = warning("ORANGE", now - 3600, now + 3600)
+    fun report(vararg w: Vigilance, stale: Boolean = false) = Vigil.report(Vigilances(true, false, w.toList(), null, serverUtc = now), now, stale)
+    val alone = report(river)
+    assertEquals(listOf<Any?>(Vigil.Status.LastKnownWarnings, Vigil.Status.StatusUnknown, now - 7200), listOf(alone.status, Vigil.rest(alone), Vigil.toldUtc(alone, now)))
+    // Stronger than what was read now, it is still what the banner says; the other one is counted.
+    assertEquals(listOf<Any?>(Vigil.Status.LastKnownWarnings, "RED", 1, now - 7200), report(wind, river).let { listOf(it.status, it.view.level, it.view.more, it.view.keptUtc) })
+    // Weaker, or as strong, the banner is of now, and the hours without a warning are still not all clear.
+    for ((mine, old) in listOf(wind to river.copy(level = "YELLOW"), wind.copy(level = "RED") to river)) {
+      val both = report(old, mine)
+      assertEquals(listOf<Any?>(Vigil.Status.Warnings, mine.level, listOf("Vent"), 1, null), both.view.let { listOf(both.status, it.level, it.labels, it.more, it.keptUtc) })
+      assertEquals(Vigil.Status.StatusUnknown, Vigil.rest(both))
+      assertEquals(now, Vigil.toldUtc(both, now))
+    }
+    // An answer that is old itself is not younger than it says.
+    assertEquals(now - 7200, Vigil.toldUtc(report(river, stale = true), now - 600))
+    assertEquals(now - 9000, Vigil.toldUtc(report(river, stale = true), now - 9000))
+  }
 }

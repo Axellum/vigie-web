@@ -338,10 +338,14 @@ class NearbyReader(
   /** The copy of [name] on the phone; null without one. */
   suspend fun saved(name: String): Stamped? = shelf?.let { s -> onDisk { s.read(name)?.let(::unwrap) } }
 
-  /** Reads [url] (its turn at the gate for `/v1/point`) and keeps the answer under [name]. */
+  /**
+   * Reads [url] (its turn at the gate for `/v1/point`) and keeps the answer under [name]; official warnings with those still known of a
+   * source that gave the API nothing ([KeptWarnings]).
+   */
   suspend fun read(name: String, url: String): Stamped {
     if ("/v1/point?" in url) gate.take()
-    val got = Stamped(fetch(url), clock() / 1000)
+    val answer = Stamped(fetch(url), clock() / 1000)
+    val got = if ("/v1/vigilances?" in url) answer.copy(text = KeptWarnings.joined(answer.text) { saved(name)?.text }) else answer
     shelf?.let { s -> onDisk { s.write(name, wrap(got)) } }
     return got
   }

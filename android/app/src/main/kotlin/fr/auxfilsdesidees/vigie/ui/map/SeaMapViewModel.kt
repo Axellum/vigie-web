@@ -320,18 +320,18 @@ class SeaMapViewModel(
     // Warnings that could not be read are asked again when the sheet opens again: « not read » must not stay ten minutes.
     // The weather still fresh is not: its reads are counted, and those of the next town would wait.
     val recent = known?.point?.takeIf { clock() - known.readAt < FRESH_MS }
-    if (recent != null && known.warnings?.unavailable == false && clock() - known.warningsAt < FRESH_MS) return
+    if (recent != null && known.warnings?.let { w -> !w.unavailable && w.items.none { it.keptUtc != null } } == true && clock() - known.warningsAt < FRESH_MS) return
     fun set(change: TownState.() -> TownState) = _towns.update { it + (key to (it[key] ?: TownState()).change()) }
     // A read given up leaves it so: its sheet is gone, and the next one reads again.
     set { copy(reading = true, failed = false) }
     coroutineScope {
       val pointTask = async { recent ?: orNull { reader.point(place) } }
-      val warningsTask = async { orNull { reader.vigilances(place) } }
+      val warningsTask = async { orNull { reader.vigilances(place) }?.let { it to clock() } }
       // The weather shows as soon as it is there, or that it failed; the warnings, when they are late, come over it, with or without it.
       val point = pointTask.await()
       set { if (point == null) copy(failed = true) else copy(point = point, readAt = if (recent != null) readAt else clock()) }
       val read = warningsTask.await()
-      set { if (read == null) copy(reading = false, warnings = warnings?.lastKnown()) else copy(reading = false, warnings = read, warningsAt = clock()) }
+      set { if (read == null) copy(reading = false, warnings = warnings?.lastKnown()) else copy(reading = false, warnings = read.first, warningsAt = read.second) }
     }
     // A few towns in memory, the last ones read, and the one just asked, read or not.
     _towns.update { all ->

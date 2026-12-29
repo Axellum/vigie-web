@@ -649,6 +649,8 @@ data class Vigilance(
   val web: String?,
   val attribution: String?,
   val english: VigilanceWords? = null,
+  /** The server's time its source last told it at, when the last read could not ask that source ([KeptWarnings]): the last known. Null: read now. */
+  val keptUtc: Long? = null,
 ) {
   /**
    * The warning in the app's language, chosen when it is shown so that a change of language needs no new read: in English

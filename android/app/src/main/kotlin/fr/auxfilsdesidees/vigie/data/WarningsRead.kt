@@ -49,6 +49,36 @@ object WarningsRead {
       }
       .maxOrNull()
 
-  /** The same for the rivers' warnings alone (Vigicrues). */
+  /**
+   * The source gave the API no answer, or one that a part could not be read of (`stale` without an age): it does not lift what it does not
+   * list. Its last answer served again (`stale` with its age) is an answer, as old as it says.
+   */
+  private fun silent(s: Source): Boolean = s.status != "ok" && (s.status != "stale" || s.ageS == null)
+
+  fun anySilent(sources: List<Source>): Boolean = sources.any(::silent)
+
+  /** The lines of [sources] for the country of [of], and among them those of its own source. */
+  private fun linesOf(sources: List<Source>, of: Source): Pair<List<Source>, List<Source>> {
+    val there = sources.filter { of.country == null || it.country == null || it.country == of.country }
+    return there to there.filter { it.source == of.source && (of.id == null || it.id == of.id) }
+  }
+
+  /**
+   * Whether an answer made of [sources] says nothing of the warnings of the source [of]: silent itself, while no other answers for it. A
+   * source of one hazard has no other: Vigicrues silent leaves the rivers unknown, whatever Météo-France says. A general one has the other
+   * general ones of the country, as MeteoAlarm when it stands in for Météo-France. One the API no longer asks says nothing more.
+   */
+  fun silent(sources: List<Source>, of: Source): Boolean {
+    val (there, own) = linesOf(sources, of)
+    if (!own.all(::silent)) return false
+    if (!general(of)) return own.isNotEmpty()
+    val others = there.filter { general(it) && it.source != of.source }
+    return (own.isNotEmpty() || others.isNotEmpty()) && others.none(::answered)
+  }
+
+  /** How old the list of the source [of] was already in an answer made of [sources] (s): 0, unless it is the last one served again. */
+  fun listAgeS(sources: List<Source>, of: Source): Long = linesOf(sources, of).second.mapNotNull { s -> s.ageS?.takeIf { s.status == "stale" } }.minOrNull() ?: 0L
+
+  /** Whether the rivers' warnings alone (Vigicrues) were read. */
   fun riversRead(sources: List<Source>): Boolean = sources.isEmpty() || sources.any { it.source == RIVERS && answered(it) }
 }

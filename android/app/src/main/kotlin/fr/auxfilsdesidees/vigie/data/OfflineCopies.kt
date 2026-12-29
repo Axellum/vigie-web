@@ -22,12 +22,13 @@ interface Shelf {
 
 /**
  * The texts of the last good read of a place, as the API served them: the point, the activities overview cut down to the
- * place's spots, the favourite spot's hours and the official warnings (the last three null when they were not read).
+ * place's spots, the favourite spot's hours and the official warnings (the last three null when they were not read). The [point] is null
+ * where no weather was ever read, only the warnings: there is no page to show from it, but they are known when the weather comes.
  * [fetchedAtUtc] is when the point was read; [vigilancesFetchedAtUtc] when the warnings were, null when it was with it;
  * [vigilancesKept]: the point was read without them since, they are those of a read before.
  */
 data class RawRead(
-  val point: String,
+  val point: String?,
   val overview: String?,
   val favourite: String?,
   val vigilances: String?,
@@ -43,7 +44,14 @@ data class RawRead(
  * reads as no copy: the place then waits for the network as before. [announced]: what each read says of the next day.
  */
 class OfflineCopies(private val shelf: Shelf, private val announced: Announced? = null) {
-  fun save(place: Place, raw: RawRead) {
+  /**
+   * Writes what [change] makes of the copy of [place] (null: there is none), with no other write in between: a widget and the app may read
+   * a place at the same moment, and the weather one has just written would go back to the one before.
+   */
+  fun update(place: Place, change: (RawRead?) -> RawRead) = synchronized(WRITES) { save(place, change(read(place))) }
+
+  /** A whole read takes the place of the copy: read at the same moment by a widget and by the app, either is of now. */
+  fun save(place: Place, raw: RawRead) = synchronized(WRITES) {
     val text =
       buildJsonObject {
           put("version", VERSION)
@@ -64,11 +72,10 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
   fun read(place: Place): RawRead? =
     try {
       val root = shelf.read(nameOf(place))?.let { Json.parseToJsonElement(it) as? JsonObject }
-      val point = root?.text("point")
-      if (root == null || point == null || (root["version"] as? JsonPrimitive)?.contentOrNull != VERSION.toString()) null
+      if (root == null || (root["version"] as? JsonPrimitive)?.contentOrNull != VERSION.toString()) null
       else
         RawRead(
-          point = point,
+          point = root.text("point"),
           overview = root.text("overview"),
           favourite = root.text("favourite"),
           vigilances = root.text("vigilances"),
@@ -102,6 +109,9 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
 
   companion object {
     private const val VERSION = 1
+
+    /** One for the app: each of its readers makes its own [OfflineCopies] of the same folder. */
+    private val WRITES = Any()
 
     /** « 47.7500_-3.3700 »: the place's point at four decimals, fit for a file name (the place « Ici » too). */
     fun nameOf(place: Place): String = place.pointKey.replace(',', '_')

@@ -302,6 +302,86 @@ class SeaMapSheetTest {
   }
 
   @Test
+  fun `a source of the warnings that is silent does not lift them in a sheet, one that answers does`() = runTest {
+    for (sheet in sheets) for (weatherToo in listOf(true, false)) {
+      val place = if (sheet is SeaMapViewModel.Sheet.Ski) sheet.place else (sheet as SeaMapViewModel.Sheet.Town).place
+      val vm = reading(UnconfinedTestDispatcher(testScheduler))
+      fun state() = vm.towns.value.getValue(place.pointKey)
+      nowMs = 1_000
+      weather = if (weatherToo) ({ fixture("point_lorient.json") }) else down
+      warnings = { FLOOD }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(Vigil.Status.Warnings, state().said())
+      // Asked again at each opening while it is silent.
+      warnings = { SILENT_RIVERS }
+      nowMs += SeaMapViewModel.FRESH_MS
+      repeat(2) {
+        vm.open(sheet)
+        advanceUntilIdle()
+        assertEquals(listOf<Any?>(Vigil.Status.LastKnownWarnings, listOf("RED")), listOf(state().said(), state().warnings?.items?.map { it.level }))
+        nowMs += 60_000
+      }
+      warnings = { NONE }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(Vigil.Status.None, state().said())
+    }
+  }
+
+  @Test
+  fun `the sheet of a followed place knows what its page knows, the last read of the two`() = runTest {
+    val place = Place("Ajaccio", 41.92, 8.74)
+    var page: String? = FLOOD
+    warnings = { SILENT_RIVERS }
+    val reader =
+      SeaMapReader("https://api.test", "https://site.test", knownWarnings = { page.takeIf { _ -> it == place } }) { url -> if ("/v1/vigilances" in url) warnings() else down() }
+    suspend fun levels(at: Place = place) = reader.vigilances(at).items.map { it.level }
+    assertEquals(listOf("RED"), levels())
+    assertEquals(emptyList<String>(), levels(Place("Bastia", 42.7, 9.45)))
+    // Its page read since that the river is under no warning any more; then the sheet, that it is again.
+    page = NONE.replace("1795373156", "1795373200")
+    assertEquals(emptyList<String>(), levels())
+    warnings = { FLOOD.replace("1795373156", "1795373300") }
+    assertEquals(listOf("RED"), levels())
+    warnings = { SILENT_RIVERS.replace("1795373156", "1795373400") }
+    assertEquals(listOf("RED"), levels())
+  }
+
+  @Test
+  fun `an answer that is not the API's does not tell that a sheet has no official source`() = runTest {
+    for (sheet in sheets) {
+      val place = if (sheet is SeaMapViewModel.Sheet.Ski) sheet.place else (sheet as SeaMapViewModel.Sheet.Town).place
+      val vm = reading(UnconfinedTestDispatcher(testScheduler))
+      nowMs = 1_000
+      weather = { fixture("point_lorient.json") }
+      warnings = { "{}" }
+      vm.open(sheet)
+      advanceUntilIdle()
+      assertEquals(Vigil.Status.Unread, vm.towns.value.getValue(place.pointKey).said())
+    }
+  }
+
+  @Test
+  fun `the warnings of a sheet have the time they were received at`() = runTest {
+    val town = sheets.first() as SeaMapViewModel.Sheet.Town
+    val vm = reading(UnconfinedTestDispatcher(testScheduler))
+    nowMs = 1_000
+    val gate = CompletableDeferred<Unit>()
+    weather = {
+      gate.await()
+      throw java.io.IOException("timeout")
+    }
+    warnings = { FLOOD }
+    vm.open(town)
+    advanceUntilIdle()
+    nowMs += 3 * 3_600_000L + 600_000
+    gate.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(1_000L, vm.towns.value.getValue(town.place.pointKey).warningsAt)
+  }
+
+  @Test
   fun `the weather shows without waiting for warnings that are late`() = runTest {
     val late = CompletableDeferred<Unit>()
     val fetch: suspend (String) -> String = { url ->
@@ -380,5 +460,10 @@ class SeaMapSheetTest {
     /** The answer of the API for a place its sources were read for, under no warning. */
     const val NONE =
       """{"version":"1.0","server_utc":1795373156,"countries":["FR"],"vigilances":[],"coverage":[{"source":"meteofrance","country":"FR","status":"ok","fetched_age_s":30,"warnings_not_matchable":0},{"source":"vigicrues","country":"FR","status":"ok","fetched_age_s":30,"warnings_not_matchable":0}],"uncovered":[]}"""
+
+    /** A red river, then the same answer once Vigicrues gives the API none. */
+    val FLOOD =
+      NONE.replace(""""vigilances":[]""", """"vigilances":[{"id":"vigicrues:1","source":"vigicrues","country":"FR","level":"RED","phenomenon":"flood","area":{"description":"Gravona","localization":"line"},"texts":[]}]""")
+    val SILENT_RIVERS = NONE.replace(""""source":"vigicrues","country":"FR","status":"ok"""", """"source":"vigicrues","country":"FR","status":"unavailable"""")
   }
 }

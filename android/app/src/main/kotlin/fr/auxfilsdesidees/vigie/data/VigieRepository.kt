@@ -66,8 +66,10 @@ class VigieRepository private constructor(
    * read. Failures in `overview`, `favourite`, or `vigilances` are non-fatal (`orNull`).
    *
    * A weather that fails (an error, no answer, one that cannot be read) does not take the warnings read beside it away: they
-   * take the place of those of the copy, whose weather keeps its own time, and go to [onWarnings]; then the failure is thrown.
-   * Warnings that fail beside a weather that was read stay those of the copy, as the last known ([Vigilances.kept]).
+   * take the place of those of the copy, whose weather keeps its own time, and go to [onWarnings]; then the failure is thrown. They do so
+   * as soon as they are read while the weather is awaited, and it may still come: each read has the time it was received at.
+   * Warnings that fail beside a weather that was read stay those of the copy, as the last known ([Vigilances.kept]), and those of
+   * a source the API got nothing from stay beside the new ones ([KeptWarnings]).
    */
   suspend fun loadProgressive(
     place: Place,
@@ -76,34 +78,51 @@ class VigieRepository private constructor(
     onWarnings: suspend (Vigilances) -> Unit = {},
     onCore: suspend (Snapshot) -> Unit = {},
   ): Snapshot = coroutineScope {
-    val vigilancesTask = async { warningsText(place, forceRefresh) }
+    var weatherIn = false
+    var taken = false
+    suspend fun take(w: WarningsAnswer) {
+      if (taken) return
+      taken = true
+      copies?.let { c ->
+        onDisk { c.update(place) { (it ?: RawRead(null, null, null, null)).copy(vigilances = w.text, vigilancesFetchedAtUtc = w.read.fetchedAtUtc, vigilancesKept = false) } }
+      }
+      onWarnings(w.read)
+    }
+    val vigilancesTask = async { warningsRead(place, forceRefresh)?.also { if (!weatherIn) take(it) } }
     try {
-      loadWithWeather(place, spotIds, forceRefresh, vigilancesTask, onCore)
+      loadWithWeather(place, spotIds, forceRefresh, vigilancesTask, onPoint = { weatherIn = true }, onCore)
     } catch (err: CancellationException) {
       throw err
     } catch (err: Exception) {
-      vigilancesTask.await()?.let { text ->
-        val fetchedAtUtc = clock() / 1000
-        copies?.let { c -> onDisk { c.read(place)?.let { c.save(place, it.copy(vigilances = text, vigilancesFetchedAtUtc = fetchedAtUtc, vigilancesKept = false)) } } }
-        onWarnings(VigieParser.vigilances(text).copy(fetchedAtUtc = fetchedAtUtc))
-      }
+      vigilancesTask.await()?.let { take(it) }
       throw err
     }
   }
 
+  /** The official warnings just read: their text, to be kept, and what it says, with the phone's UTC seconds it was received at. */
+  private class WarningsAnswer(val text: String, val read: Vigilances)
+
   /**
-   * The official warnings of [place] as served, asked at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone
-   * (ADR 0092). Null when they were not read: an error, no answer, or one that is not the API's, which always gives its time; it would
-   * take the place of warnings that were.
+   * The official warnings of [place], asked at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone (ADR 0092),
+   * with those still known of a source that gave the API nothing ([KeptWarnings.joined]). Null when they were not read: an error, no
+   * answer, or one that is not the API's.
    */
-  private suspend fun warningsText(place: Place, forceRefresh: Boolean): String? =
-    orNull { fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh).takeIf { VigieParser.vigilances(it).serverUtc > 0L } }
+  private suspend fun warningsRead(place: Place, forceRefresh: Boolean): WarningsAnswer? = orNull {
+    val answer = fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh)
+    val fetchedAtUtc = clock() / 1000
+    val text = KeptWarnings.joined(answer) { knownWarnings(place) }
+    WarningsAnswer(text, VigieParser.vigilances(text).copy(fetchedAtUtc = fetchedAtUtc))
+  }
+
+  /** The text of the last warnings read at [place], as its copy keeps them; null without any. */
+  suspend fun knownWarnings(place: Place): String? = copies?.let { c -> onDisk { c.read(place)?.vigilances } }
 
   private suspend fun loadWithWeather(
     place: Place,
     spotIds: List<String>,
     forceRefresh: Boolean,
-    vigilancesTask: Deferred<String?>,
+    vigilancesTask: Deferred<WarningsAnswer?>,
+    onPoint: () -> Unit,
     onCore: suspend (Snapshot) -> Unit,
   ): Snapshot {
     return coroutineScope {
@@ -111,7 +130,7 @@ class VigieRepository private constructor(
       val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) onDisk { avalancheRegions() } else null
       // Decided on the 0.01° node alone so the presence of /v1/avalanches never reveals which side of a border the place is on (ADR 0092).
       val nearBorder = outlines != null && AvalancheRegions.nodeNearBorder(outlines, nodeLat, nodeLon)
-      val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) }
+      val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) to clock() / 1000 }
       // Near a massif border, `/v1/point` gives the node's massif; `/v1/avalanches?...&cell=0.01` lists every massif of the cell.
       val avalanchesTask =
         if (nearBorder) async { orNull { fetchWithFresh(avalanchesUrl(baseUrl, place), forceRefresh) } } else null
@@ -123,14 +142,14 @@ class VigieRepository private constructor(
           async { orNull { fetchWithFresh("$baseUrl/v1/activities/$id?days=3", forceRefresh) } }
         }
 
-      val pointText = pointTask.await()
-      val vigilText = vigilancesTask.await()
+      val (pointText, fetchedAtUtc) = pointTask.await()
+      onPoint()
+      val warnings = vigilancesTask.await()
       val avalanchesText = avalanchesTask?.await()
-      val fetchedAtUtc = clock() / 1000
 
       var prior: RawRead? = null
       var priorLoaded = false
-      if (vigilText == null) {
+      if (warnings == null) {
         copies?.let { c ->
           onDisk {
             prior = c.read(place)
@@ -144,10 +163,12 @@ class VigieRepository private constructor(
           pointText,
           null,
           null,
-          vigilText ?: known?.vigilances,
+          warnings?.text ?: known?.vigilances,
           fetchedAtUtc = fetchedAtUtc,
           avalanches = avalanchesText,
-          vigilancesFetchedAtUtc = known?.let { it.vigilancesFetchedAtUtc ?: it.fetchedAtUtc ?: 0L },
+          vigilancesFetchedAtUtc =
+            if (warnings != null) warnings.read.fetchedAtUtc?.takeIf { it != fetchedAtUtc }
+            else known?.let { it.vigilancesFetchedAtUtc ?: it.fetchedAtUtc ?: 0L },
           vigilancesKept = known != null,
         )
       val enrichmentPending = (overviewTask != null && !overviewTask.isCompleted) || (favouriteTask != null && !favouriteTask.isCompleted)
@@ -210,7 +231,7 @@ class VigieRepository private constructor(
     return onDisk {
       val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
       val outlines = if (AvalancheRegions.inBoxes(nodeLat, nodeLon)) avalancheRegions() else null
-      c.read(place)?.let { VigieParser.snapshot(place, spotIds, it, outlines) }?.let { it.copy(announced = c.announcedAt(place, it.point)) }
+      c.read(place)?.takeIf { it.point != null }?.let { VigieParser.snapshot(place, spotIds, it, outlines) }?.let { it.copy(announced = c.announcedAt(place, it.point)) }
     }
   }
 

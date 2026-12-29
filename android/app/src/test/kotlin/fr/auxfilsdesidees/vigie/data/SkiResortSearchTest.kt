@@ -270,7 +270,7 @@ class SkiResortSearchTest {
         reader =
           SeaMapReader("https://api.test", "https://site.test") { url ->
             asked += url
-            if (url.contains("/v1/point?")) fixture("point_lorient.json") else """{"spots":[]}"""
+            if (url.contains("/v1/point?")) fixture("point_lorient.json") else if (url.contains("/v1/vigilances")) fixture("vigilances_ajaccio.json") else """{"spots":[]}"""
           },
         searchPlaces = { VigieParser.skiAreaHits(avoriaz).first + PlaceHit("Avoriaz", "Haute-Savoie", "FR", 46.19, 6.77, null, commune = "Morzine") },
         work = UnconfinedTestDispatcher(testScheduler),

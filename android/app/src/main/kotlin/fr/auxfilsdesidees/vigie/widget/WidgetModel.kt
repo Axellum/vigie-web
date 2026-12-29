@@ -160,7 +160,7 @@ object WidgetModel {
           until = Vigil.moment(v, nowUtc, s.point.utcOffsetS),
           detail = v.labels.joinToString(" · "),
           more = v.more,
-          ago = if (readUtc > 0L && (s.vigilances?.kept == true || nowUtc - readUtc > WarningsRead.MAX_AGE_S)) ago(nowUtc - readUtc) else null,
+          ago = v.keptUtc?.let { ago(nowUtc - minOf(it, readUtc)) } ?: if (readUtc > 0L && (s.vigilances?.kept == true || nowUtc - readUtc > WarningsRead.MAX_AGE_S)) ago(nowUtc - readUtc) else null,
         )
       Vigil.State.None -> Warnings(v.state, null, Lang.pick("Aucune vigilance en cours", "No warnings in force"), null, "", 0)
       Vigil.State.NoSource -> Warnings(v.state, null, Lang.pick("Pas de vigilance officielle lue ici", "No official warnings here"), null, "", 0)

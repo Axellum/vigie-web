@@ -702,7 +702,7 @@ private fun CardHead(
       if (clock) HomeClock(p.utcOffsetS, at = then, onNow = onNow)
       if (tab == Tab.Home || tab == Tab.Details) {
         fun readTime(ref: Long) = if (ref > 0L) Words.readTime(ref, vigilNow, p.utcOffsetS) else null
-        said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.readUtc(snap, vigilNow)), onOpen = onWarnings) } }
+        said.place?.let { StaysNow(then != null, line = Vigil.oneLine(it.status)) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(Vigil.toldUtc(it, Vigil.readUtc(snap, vigilNow))), onOpen = onWarnings) } }
         said.beach?.let { StaysNow(then != null) { WarningBanner(it, vigilNow, p.utcOffsetS, readTime(snap.favourite?.generatedUtc ?: 0L), onOpen = onBeachWarning) } }
         said.hazards?.let { StaysNow(then != null) { HazardNotice(it, onWarnings) } }
       }

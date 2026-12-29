@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -201,7 +202,8 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, weatherUtc: Long, 
   val report = Vigil.report(warnings, now, Vigil.isStale(read, now, warnings?.kept == true))
   val cards = Vigil.credited(report)
   var open by rememberSaveable(key) { mutableStateOf(false) }
-  val readTime = if (read > 0L) Words.readTime(read, now, off) else null
+  val told = Vigil.toldUtc(report, read)
+  val readTime = if (told > 0L) Words.readTime(told, now, off) else null
   WarningBanner(report, now, off, readTime, unfolded = open && cards.isNotEmpty(), onOpen = if (cards.isEmpty()) null else ({ open = !open }))
   if (!open || cards.isEmpty()) return
   cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
@@ -250,9 +252,14 @@ private fun ReadLine(state: HomeState.Ready, read: ReadNote, onRetry: () -> Unit
   }
 }
 
+/** « Dernière vigilance connue (données de 14 h 05) · état actuel non vérifié »; [inset] as [StatusLine]. */
 @Composable
-private fun StatusLine(icon: Int, tint: Color, text: String) {
-  Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun LastKnownLine(readTime: String?, inset: Dp = 4.dp) =
+  StatusLine(R.drawable.ic_warning, VigieColors.Warning, if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short), inset)
+
+@Composable
+private fun StatusLine(icon: Int, tint: Color, text: String, inset: Dp = 4.dp) {
+  Row(Modifier.padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(text, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
@@ -308,10 +315,8 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     else if (ref > 0L) Text(stringResource(R.string.read_at, Words.clock(ref, off)), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
     when (report.status) {
       Vigil.Status.Warnings -> Unit
-      Vigil.Status.LastKnownWarnings -> {
-        val note = if (readTime != null) stringResource(R.string.vigil_last_known, readTime) else stringResource(R.string.vigil_last_known_short)
-        StatusLine(R.drawable.ic_warning, VigieColors.Warning, note)
-      }
+      // In an answer of now, each warning only still known says so itself ([WarningCard]).
+      Vigil.Status.LastKnownWarnings -> if (stale) LastKnownLine(readTime)
       Vigil.Status.ExpiredUnknown -> {
         val note = if (readTime != null) stringResource(R.string.vigil_expired_unknown, readTime) else stringResource(R.string.vigil_unknown_short)
         StatusLine(R.drawable.ic_warning, VigieColors.Text3, note)
@@ -324,7 +329,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       Vigil.Status.NoSource,
       Vigil.Status.Unread -> WarningBanner(report, now, off, readTime) {}
     }
-    if (report.status == Vigil.Status.Warnings) PageSentence(PageWords.warnings(view.live, view.level, now))
+    if (report.status == Vigil.Status.Warnings) PageSentence(PageWords.warnings(view.live.filter { it.keptUtc == null }, view.level, now))
     view.live.forEach { WarningCard(it, now, off) }
     if (report.status == Vigil.Status.ExpiredUnknown) {
       report.expired.forEach { WarningCard(it, now, off, expired = true) }
@@ -351,7 +356,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
 }
 
 /**
- * One warning: its level and phenomenon, its period, where, the bulletin folded under « Lire le bulletin », in the app's
+ * One warning: its level and phenomenon, its period, where, that it is only the last known when its source is silent, the bulletin folded under « Lire le bulletin », in the app's
  * language when the issuer published it ([Vigilance.inAppLanguage]).
  */
 @Composable
@@ -386,6 +391,7 @@ private fun WarningCard(warning: Vigilance, nowUtc: Long, offsetS: Int, expired:
         }
         Text(Vigil.period(w, nowUtc, offsetS), color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
         Vigil.where(w)?.let { Text(it, color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium) }
+        w.keptUtc?.let { LastKnownLine(Words.readTime(it, nowUtc, offsetS), inset = 0.dp) }
         val description = w.description?.trim()?.takeIf { it.isNotEmpty() }
         if (description != null) {
           Text(
