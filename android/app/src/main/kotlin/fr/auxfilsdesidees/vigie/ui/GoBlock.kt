@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,24 +36,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.GoBeach
 import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.GoWarning
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.Place
+import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteDirection
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.Snapshot
+import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.board.BoardPalette
+import fr.auxfilsdesidees.vigie.ui.map.KeptPills
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
+import fr.auxfilsdesidees.vigie.ui.scene.SceneAsk
+import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
+import fr.auxfilsdesidees.vigie.ui.scene.Still
+import fr.auxfilsdesidees.vigie.ui.scene.StillPicture
+import kotlin.math.roundToInt
 
 /**
  * « J'y vais ou pas ? » on the Accueil, as on the site: the answer of the beach of the place, and that of a saved trip. The rules are
  * those of [GoOrNot]; here is what each answer is made of, and above all when what was read no longer counts as read.
  */
 internal object GoBlock {
-  /** One answer to draw: of the [beach] the place is at, else of the [trip]. [night]: it is dark at the place, for the picture of the road. */
-  data class Card(val name: String, val answer: GoAnswer, val beach: GoBeach? = null, val trip: SavedRoute? = null, val night: Boolean = false) {
+  /**
+   * One answer to draw: of the [trip], else of a beach, that of the place or one [followed] from afar. [beach]: its day; null, nothing of
+   * it was read. [still]: the beach as it is drawn, at the hour of the answer; null, it is not. [offsetS]: the hours of a followed beach
+   * are its own. [night]: it is dark at the place, for the picture of the road.
+   */
+  data class Card(
+    val name: String,
+    val answer: GoAnswer,
+    val beach: GoBeach? = null,
+    val trip: SavedRoute? = null,
+    val night: Boolean = false,
+    val followed: FollowedBeach? = null,
+    val offsetS: Int? = null,
+    val still: Still? = null,
+  ) {
     val tomorrow: Boolean
       get() = beach?.tomorrow == true
 
@@ -61,7 +85,7 @@ internal object GoBlock {
       get() {
         val clear = answer is GoAnswer.Yes || answer == GoAnswer.Dry
         return when {
-          beach != null -> if (clear) R.drawable.go_beach_clear else R.drawable.go_beach_rain
+          trip == null -> if (clear) R.drawable.go_beach_clear else R.drawable.go_beach_rain
           night -> if (clear) R.drawable.go_road_night else R.drawable.go_road_night_rain
           else -> if (clear) R.drawable.go_road_clear else R.drawable.go_road_rain
         }
@@ -86,12 +110,55 @@ internal object GoBlock {
    */
   fun beach(snap: Snapshot, place: Place, beaches: List<NearBeach>, failed: Boolean, wallNowUtc: Long): Card? {
     if (snap.place.lat != place.lat || snap.place.lon != place.lon || !GoOrNot.atBeach(place, beaches)) return null
+    return answered(snap, place.name.ifBlank { place.label }, failed, wallNowUtc)
+  }
+
+  /** The answer of the beach [snap] is the read of, and its drawing. */
+  private fun answered(snap: Snapshot, name: String, failed: Boolean, wallNowUtc: Long): Card {
+    val p = snap.point
     val now = nowUtc(snap, wallNowUtc)
     val report = Vigil.report(snap.vigilances, now, Vigil.isStale(snap, now, failed))
     val putBack = snap.fetchedAtUtc != null && snap.fetchedAtUtc - wallNowUtc > CLOCK_STEP_S
     val old = putBack || snap.point.serverUtc <= 0 || now - snap.point.serverUtc > GoOrNot.BEACH_MAX_AGE_S
     val b = GoOrNot.beach(snap.point, report.view.live.map(::GoWarning), Vigil.rest(report) == Vigil.Status.None, now, old)
-    return Card(place.name.ifBlank { place.label }, b.answer, beach = b)
+    val at = GoOrNot.shownAt(b, p, now)
+    val weather = DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == at })
+    return Card(name, b.answer, beach = b, still = drawn(snap.place, at, p.utcOffsetS, weather))
+  }
+
+  /** The drawing of the beach at [place], in the middle of the hour [at]; null where it is not drawn. */
+  private fun drawn(place: Place, at: Long, offsetS: Int, weather: SceneWeather): Still? =
+    DrawnScenes.beachAt(place.lat, place.lon)?.let { Still(it, SceneAsk(at + 1800, offsetS, weather)) }
+
+  /** « On ne sait pas » of a beach nothing was read of, not even its hours: drawn at two in the afternoon by the sun, under a covered sky. */
+  private fun unread(followed: FollowedBeach, wallNowUtc: Long): Card {
+    val answer = GoAnswer.Unknown(GoAnswer.Unread.Rain)
+    val offset = (followed.at.lon / 15).roundToInt() * 3600
+    val at = Math.floorDiv(wallNowUtc + offset, 86_400L) * 86_400L - offset + 14 * 3600L
+    return Card(nameOf(followed), answer, followed = followed, still = drawn(followed.at, at, offset, DrawnScenes.weatherShown(answer, null)))
+  }
+
+  /**
+   * The answer of the beach [followed] while the page shows a place that is at none, from the reads of that beach alone: its weather
+   * ([point]) and its official warnings ([warnings]). Null while the first ones are awaited; « On ne sait pas » when they brought nothing.
+   */
+  fun followed(followed: FollowedBeach, point: NearbyRead?, warnings: NearbyRead?, wallNowUtc: Long): Card? {
+    if (point.waiting || warnings.waiting) return null
+    val p = point.of<PointNow>() ?: return unread(followed, wallNowUtc)
+    val told = warnings.of<Vigilances>()
+    val snap = Snapshot(followed.at, p, emptyList(), false, vigilances = told, fetchedAtUtc = (if (told != null && told.serverUtc > 0) warnings else point)?.readUtc)
+    return answered(snap, nameOf(followed), point?.failed == true || warnings?.failed == true, wallNowUtc).copy(followed = followed, offsetS = p.utcOffsetS)
+  }
+
+  /**
+   * The name of a followed beach, which tells it from the place on show: with its commune, left out where the name says it already
+   * (« Hossegor » in « Soorts-Hossegor »), as on the site; without one, with the followed place it is near.
+   */
+  fun nameOf(b: FollowedBeach): String {
+    val name = b.at.name
+    val where = (b.commune ?: b.near)?.takeIf { it.isNotBlank() } ?: return name
+    val (a, w) = KeptPills.fold(name) to KeptPills.fold(where)
+    return if (a in w || w in a) name else "$name, ${if (b.commune != null) where else Words.near(where)}"
   }
 
   /**
@@ -146,8 +213,8 @@ internal fun GoBlockView(cards: List<GoBlock.Card>, offsetS: Int, modifier: Modi
 private fun GoCardView(card: GoBlock.Card, offsetS: Int, width: Dp, modifier: Modifier, open: ((GoBlock.Card) -> Unit)?) {
   val pal = BoardPalette.current
   val shape = RoundedCornerShape(12.dp)
-  val words = GoWords.of(card.answer, offsetS)
-  val spoken = words.spoken(card.beach != null, card.name, card.tomorrow)
+  val words = GoWords.of(card.answer, card.offsetS ?: offsetS)
+  val spoken = words.spoken(card.trip == null, card.name, card.tomorrow)
   val beside = maxOf(96.dp, width / 3)
   val stacked = width - beside - 28.dp < 110.dp * LocalDensity.current.fontScale
   val frame =
@@ -157,7 +224,8 @@ private fun GoCardView(card: GoBlock.Card, offsetS: Int, width: Dp, modifier: Mo
       .border(1.5.dp, pal.rule, shape)
   val picture: @Composable (Modifier) -> Unit = { m ->
     // The picture takes the room the words leave it, it never sets it.
-    Box(m) { Image(painterResource(card.picture), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+    val plain: @Composable () -> Unit = { Image(painterResource(card.picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    Box(m) { if (card.still != null) StillPicture(card.still, Modifier.matchParentSize(), plain) else Box(Modifier.matchParentSize()) { plain() } }
   }
   val text: @Composable (Modifier) -> Unit = { m ->
     Column(m.padding(horizontal = 14.dp, vertical = 10.dp).clearAndSetSemantics {}) {

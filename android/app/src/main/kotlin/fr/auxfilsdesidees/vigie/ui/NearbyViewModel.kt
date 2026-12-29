@@ -181,6 +181,19 @@ class NearbyViewModel(
     _askedArea.value = null
   }
 
+  private val _askedBeach = MutableStateFlow<String?>(null)
+
+  /** The beach « J'y vais ou pas ? » answered for, touched: the Plages tab shows it once, then [beachShown]. */
+  val askedBeach: StateFlow<String?> = _askedBeach.asStateFlow()
+
+  fun askBeach(id: String) {
+    _askedBeach.value = id
+  }
+
+  fun beachShown() {
+    _askedBeach.value = null
+  }
+
   /** Keeps a beach or an area (its star), or lets it go. */
   fun toggle(id: String) {
     val store = keptStore ?: return

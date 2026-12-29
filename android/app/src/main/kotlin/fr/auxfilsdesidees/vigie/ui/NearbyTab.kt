@@ -92,6 +92,14 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
         val items = reads[NearbyReader.beaches(base, place.lat, place.lon).first].of<Catalogue<NearBeach>>()?.items.orEmpty()
         var selected by rememberSaveable(place.pointKey) { mutableStateOf<String?>(null) }
         var showAll by rememberSaveable(place.pointKey) { mutableStateOf(false) }
+        // The beach « J'y vais ou pas ? » answered for, once.
+        val askedBeach by nearby.askedBeach.collectAsStateWithLifecycle()
+        LaunchedEffect(askedBeach, items) {
+          if (items.any { it.id == askedBeach }) {
+            selected = askedBeach
+            nearby.beachShown()
+          }
+        }
         val keptHere = kept.mapNotNull { id -> items.firstOrNull { it.id == id } }
         val opened = items.firstOrNull { it.id == selected }
         val chipBeaches = keptHere + listOfNotNull(opened?.takeIf { it !in keptHere })

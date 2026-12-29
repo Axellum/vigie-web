@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.R
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
@@ -184,6 +185,65 @@ class GoBlockTest {
     assertEquals(R.drawable.go_road_clear, trip(read(at(9)), at(9))?.picture)
     assertEquals(R.drawable.go_road_night, trip(read(at(23)), at(23))?.picture)
     assertEquals(R.drawable.go_road_night_rain, trip(read(at(23)).copy(failed = true), at(23))?.picture)
+  }
+
+  // --------------------------------------------------------------------------------------------------- a followed beach
+
+  private val graviere = FollowedBeach(Place("La Gravière", 43.671, -1.44), "43.7100,-1.0500", commune = "Soorts-Hossegor") // vie-privee-ok
+
+  private fun read(value: Any?, readUtc: Long, failed: Boolean = false) = NearbyRead(value, readUtc, failed = failed, known = true)
+
+  private fun away(point: NearbyRead?, warnings: NearbyRead?, nowUtc: Long) = GoBlock.followed(graviere, point, warnings, nowUtc)
+
+  @Test
+  fun `a followed beach is answered for from its own reads, under its own name`() {
+    val t = at(9)
+    val card = requireNotNull(away(read(point(t), t), read(warnings(t), t), t))
+    assertEquals("La Gravière, Soorts-Hossegor", card.name)
+    assertEquals(GoAnswer.Yes(at(10), at(20), null, cool = false), card.answer)
+    assertEquals(graviere, card.followed)
+    // The hours are those of the beach, wherever the page is.
+    assertEquals(7200, card.offsetS)
+    val warned = away(read(point(t), t), read(warnings(t, warning("ORANGE", t, at(17))), t), t)
+    assertTrue(warned?.answer is GoAnswer.Warned)
+  }
+
+  @Test
+  fun `a followed beach waits for both of its reads, and says it does not know when they bring nothing`() {
+    val t = at(9)
+    val failed = NearbyRead(failed = true)
+    assertNull(away(null, null, t))
+    assertNull(away(read(point(t), t), null, t))
+    assertNull(away(NearbyRead(reading = true), read(warnings(t), t), t))
+    assertEquals(unread, away(read(point(t), t), failed, t)?.answer)
+    val nothing = requireNotNull(away(failed, read(warnings(t), t), t))
+    assertEquals(GoAnswer.Unknown(GoAnswer.Unread.Rain), nothing.answer)
+    assertEquals(R.drawable.go_beach_rain, nothing.picture)
+    // Its own beach all the same, by day and never under a fine sky.
+    assertEquals("hossegor", nothing.still?.place?.file)
+    assertEquals(at(16, 30), nothing.still?.ask?.t)
+    assertEquals(0.95, requireNotNull(nothing.still).ask.weather.cloud, 0.0)
+    // A copy that could not be read again, or that is half an hour old, no longer says yes.
+    assertEquals(unread, away(read(point(t), t, failed = true), read(warnings(t), t), t)?.answer)
+    assertEquals(unread, away(read(point(t), t), read(warnings(t), t), at(9, 30))?.answer)
+  }
+
+  @Test
+  fun `a drawn beach shows the hour of its answer, another one the picture of all`() {
+    val t = at(9)
+    val drawn = requireNotNull(requireNotNull(away(read(point(t), t), read(warnings(t), t), t)).still)
+    assertEquals("hossegor", drawn.place.file)
+    assertEquals(at(10, 30), drawn.ask.t)
+    val elsewhere = graviere.copy(at = Place("Plage de Trestel", 48.8225, -3.3552)) // vie-privee-ok
+    assertNull(requireNotNull(GoBlock.followed(elsewhere, read(point(t), t), read(warnings(t), t), t)).still)
+    assertEquals("biarritz", requireNotNull(GoBlock.beach(snapshot(t), town, beaches, false, t)).still?.place?.file)
+  }
+
+  @Test
+  fun `a beach without its commune is told by the place it was kept from`() {
+    val kept = FollowedBeach(Place("Plage Centrale", 44.0, -1.3), "k", near = "Seignosse", beachId = "b")
+    assertEquals("Plage Centrale, près de Seignosse", GoBlock.nameOf(kept).replace('\u00A0', ' '))
+    assertEquals("Plage de Seignosse", GoBlock.nameOf(kept.copy(at = Place("Plage de Seignosse", 44.0, -1.3))))
   }
 
   // --------------------------------------------------------------------------------------------------------- the trip

@@ -1,10 +1,17 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.LangRes
+import fr.auxfilsdesidees.vigie.data.Choices
+import fr.auxfilsdesidees.vigie.data.Favourites
+import fr.auxfilsdesidees.vigie.data.FollowedBeach
+import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GoAnswer
+import fr.auxfilsdesidees.vigie.data.GoBeach
 import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.GoWarning
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.NearBeach
+import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
@@ -13,6 +20,7 @@ import fr.auxfilsdesidees.vigie.data.StormAhead
 import fr.auxfilsdesidees.vigie.data.TripSlot
 import fr.auxfilsdesidees.vigie.data.TripWindow
 import fr.auxfilsdesidees.vigie.data.VigieParser
+import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -133,10 +141,48 @@ class GoOrNotCasesTest {
     none(
       cases.mapNotNull { c ->
         val (h, min) = requireNotNull(c.word("now")).split(":").map { it.toInt() }
-        val b = GoOrNot.beach(point(c), warnings(c), c.flag("warningsRead") != false, at(h.toDouble()) + min * 60, c.flag("old") == true)
-        wrong(c, b.answer) ?: if (b.tomorrow == (c.flag("tomorrow") == true)) null else "${c["name"]}: tomorrow ${b.tomorrow}"
+        val now = at(h.toDouble()) + min * 60
+        val b = GoOrNot.beach(point(c), warnings(c), c.flag("warningsRead") != false, now, c.flag("old") == true)
+        wrong(c, b.answer) ?: (if (b.tomorrow == (c.flag("tomorrow") == true)) null else "${c["name"]}: tomorrow ${b.tomorrow}") ?: wrongPicture(c, b, now)
       }
     )
+    assertTrue(cases.count { "shown" in it } > 15)
+  }
+
+  /** What is wrong with the hour and the sky drawn beside the answer [b] of the case [c]; null when nothing is, or the case says nothing of it. */
+  private fun wrongPicture(c: JsonObject, b: GoBeach, now: Long): String? {
+    val shown = c["shown"]?.jsonObject ?: return null
+    val p = point(c)
+    val t = GoOrNot.shownAt(b, p, now)
+    val sky = DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == t })
+    val said = "${(t - dayStart) / 3600.0} ${if (sky.storm) "storm" else if (sky.rain > 0) "rain" else if (sky.cloud > 0.9) "grey" else "dry"}"
+    val written = "${shown.num("h")} ${shown.word("sky")}"
+    return if (said == written) null else "${c["name"]}: drawn $said, not $written"
+  }
+
+  private fun JsonElement.point(from: Int = 0): Pair<Double, Double> = jsonArray.let { requireNotNull(it[from].jsonPrimitive.doubleOrNull) to requireNotNull(it[from + 1].jsonPrimitive.doubleOrNull) }
+
+  @Test
+  fun `the followed beach answered for is that of the site`() {
+    val cases = doc.list("followed")
+    assertTrue(cases.size > 6)
+    none(
+      cases.mapNotNull { c ->
+        val beaches = c.getValue("beaches").jsonArray.mapIndexed { i, b -> b.point().let { (lat, lon) -> NearBeach("b$i", "", lat, lon, true, 0.0, true) } }
+        val kept = c.getValue("kept").jsonArray.map { k -> k.point(from = 1).let { (lat, lon) -> FollowedPlace(Place(k.jsonArray[0].jsonPrimitive.content, lat, lon), emptyList()) } }
+        val (lat, lon) = c.getValue("place").point()
+        val place = Place("", lat, lon)
+        val found = GoOrNot.followedBeach(place, GoOrNot.atBeach(place, beaches), Favourites.beaches(Choices(kept, 0), emptyList(), emptyList()) { beaches })?.at?.name
+        if (found == c.word("answer")) null else "${c["name"]}: $found"
+      }
+    )
+  }
+
+  @Test
+  fun `a followed beach has the name it has on the site`() {
+    val cases = doc.getValue("names").jsonArray.map { n -> n.jsonArray.map { it.jsonPrimitive.contentOrNull } }
+    assertTrue(cases.size > 3)
+    for ((name, commune, said) in cases) assertEquals(said, GoBlock.nameOf(FollowedBeach(Place(requireNotNull(name), 0.0, 0.0), null, commune = commune)))
   }
 
   @Test

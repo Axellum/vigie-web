@@ -5,6 +5,7 @@ import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachSpot
 import fr.auxfilsdesidees.vigie.data.CatalogueSpot
 import fr.auxfilsdesidees.vigie.data.Geo
+import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.HourWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
@@ -256,6 +257,25 @@ internal object DrawnScenes {
     val mm = max(0.5, p.rainSoon?.radarMmH ?: 0.0)
     val snows = SceneWeather.snows(hour?.weatherCode)
     return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
+  }
+
+  /** The least of a rain an answer tells of and that its hour does not have (mm in the hour). */
+  private const val FALLING_MM = 0.5
+
+  /**
+   * The weather that shows an answer of « J'y vais ou pas ? »: that of its [hour], which never says the contrary of the words beside it;
+   * a covered sky where nothing is known, never a fine one. As on the site (`weatherShown`).
+   */
+  fun weatherShown(answer: GoAnswer, hour: HourWeather?): SceneWeather {
+    val sky = forecastOf(hour)
+    val why = (answer as? GoAnswer.No)?.why
+    return when {
+      answer is GoAnswer.Yes -> sky.copy(rain = 0.0, snow = 0.0)
+      answer is GoAnswer.Wait || why == GoAnswer.Why.Rain || why == GoAnswer.Why.Storm ->
+        (if (sky.rain > 0 || sky.snow > 0) sky else sky.falling(max(FALLING_MM, hour?.rainMm ?: 0.0), snows = false)).let { if (why == GoAnswer.Why.Storm) it.copy(storm = true) else it }
+      answer is GoAnswer.Unknown || !sky.known -> SceneWeather.UNKNOWN.copy(cloud = 0.95)
+      else -> sky
+    }
   }
 
   private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode
