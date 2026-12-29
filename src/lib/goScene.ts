@@ -11,7 +11,15 @@ const SEEN_FROM: Record<string, readonly [number, number]> = {
 	stguirec: [48.8328, -3.48595], // vie-privee-ok
 	sables: [46.49458, -1.78394], // vie-privee-ok
 	envau: [43.20252, 5.49777], // vie-privee-ok
-	palombaggia: [41.56013, 9.33013] // vie-privee-ok
+	palombaggia: [41.56013, 9.33013], // vie-privee-ok
+	saintmalo: [48.6518, -2.0196], // vie-privee-ok
+	deauville: [49.36153, 0.0657], // vie-privee-ok
+	wissant: [50.89724, 1.67286], // vie-privee-ok
+	conche: [46.24296, -1.54786], // vie-privee-ok
+	luz: [43.39354, -1.66008], // vie-privee-ok
+	collioure: [42.52403, 3.08509], // vie-privee-ok
+	cassis: [43.21323, 5.53708], // vie-privee-ok
+	nice: [43.69485, 7.26554] // vie-privee-ok
 };
 /** A place of the page is rounded to about 100 m, and a beach is a few hundred metres long. */
 const NEAR_KM = 0.6;

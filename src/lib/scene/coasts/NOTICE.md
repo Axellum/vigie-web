@@ -14,4 +14,4 @@ The far relief is the work of NASA and the NGA: NASA JPL (2013), NASA Shuttle Ra
 
 What is not as on the map: the heights are stretched so that they show, from 1.25 to 2.5 times close to and up to six times far away; the pier of Capbreton is twice as high as that and the needle of Étretat stands 3° aside. The waves follow the height the model gives and are not to scale. The level of the sea is a high water chosen for each beach; it does not follow the tide.
 
-The pier, the palace, the castle, the oratory, the boats, the tents, the parasols, the pine and the walkers are drawn by the code and come from no map and no photograph.
+The pier, the palace, the castles, the oratory, the ramparts, the fort, the lighthouse of Les Baleines, the obelisk and chalk face of Cap Blanc-Nez, the bell tower of Collioure, the Negresco, the houses, the boats, the tents, the parasols, the boardwalk, the breakwaters, the fences, the trees, the chairs and the walkers are drawn by the code and come from no map and no photograph.

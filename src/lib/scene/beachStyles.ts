@@ -20,6 +20,31 @@ import {
 	type OnSand,
 	type SandSpot
 } from './landmarks';
+import {
+	agave,
+	baleines,
+	basqueFront,
+	blancNez,
+	blueChairs,
+	breakwater,
+	cassisCastle,
+	catalanBoats,
+	collioureTower,
+	deauvilleBeach,
+	fishLock,
+	flobarts,
+	fortNational,
+	negresco,
+	offshoreSails,
+	palings,
+	pointus,
+	ramparts,
+	rhune,
+	royalCastle,
+	tamarisks,
+	tunaBoats,
+	villas
+} from './landmarks2';
 import type { Ink } from './paint';
 
 export interface BeachStyle extends LandStyle {
@@ -72,5 +97,75 @@ export const BEACH_STYLES: Record<string, BeachStyle> = {
 		landmarks: [redRocks],
 		onSand: umbrellaPine,
 		walker: { at: 0.4 }
+	},
+	saintmalo: {
+		colours: { rock: '#d8cbb6', sand: '#e3d3b4' },
+		town: {
+			walls: ['#ddd2c1', '#cdbfa9', '#e6dccb'],
+			roofs: ['#4c5663', '#5b6270'],
+			roofM: 5,
+			chimneys: true
+		},
+		landmarks: [ramparts, fortNational],
+		onSand: breakwater,
+		walker: { at: 0.53 }
+	},
+	deauville: {
+		colours: { sand: '#ecdcb6' },
+		town: { walls: ['#f3e7d0', '#e9d6b8', '#f7f0e2'], roofs: ['#9a5a48', '#6f5a52'], roofM: 6 },
+		landmarks: [villas, ...offshoreSails],
+		onSand: deauvilleBeach,
+		walker: { at: 0.46 }
+	},
+	wissant: {
+		colours: { rock: '#f7f2e4', sand: '#e6d5ae' },
+		grass: true,
+		landmarks: [blancNez],
+		onSand: flobarts,
+		walker: { at: 0.34, board: true }
+	},
+	conche: {
+		colours: { sand: '#eedfbb' },
+		town: { walls: ['#fbf7ee'], roofs: ['#b4634a'], roofM: 3 },
+		grass: true,
+		landmarks: [baleines, fishLock],
+		ownLights: [2],
+		onSand: palings,
+		walker: { at: 0.52 }
+	},
+	luz: {
+		colours: { sand: '#efdcb4', rock: '#b9b7a4' },
+		town: { walls: ['#fbf7ee', '#f4efe2'], roofs: ['#b4523c', '#a4483a'], roofM: 4, chimneys: true },
+		landmarks: [rhune, basqueFront, ...tunaBoats],
+		onSand: tamarisks,
+		walker: { at: 0.46 }
+	},
+	collioure: {
+		colours: { sand: '#d9c6a8', water: '#2a9bb8', rock: '#c6a27e' },
+		ground: '#a8957d',
+		town: {
+			walls: ['#eaa88c', '#f2d08a', '#f6e8d0', '#dd8f7c', '#e8c2a0'],
+			roofs: ['#b9634a', '#a8553f'],
+			roofM: 3
+		},
+		landmarks: [royalCastle, collioureTower],
+		onSand: catalanBoats,
+		walker: { at: 0.4 }
+	},
+	cassis: {
+		colours: { rock: '#d99c66', water: '#259fb4', sand: '#e9d9bb' },
+		ground: '#c9baa0',
+		town: { walls: ['#f0c9a0', '#f7e3bd', '#e8a98c', '#f9f0dd'], roofs: ['#b9634a'], roofM: 3 },
+		landmarks: [cassisCastle, ...pointus],
+		onSand: agave,
+		walker: { at: 0.46 }
+	},
+	nice: {
+		colours: { water: '#1f97c4', sand: '#c9c3b8' },
+		ground: '#a9a49b',
+		town: { walls: ['#fbf1df', '#f3d9b4', '#eec3a8', '#f7ecd6'], roofs: ['#c4714f', '#b05f45'], roofM: 4 },
+		landmarks: [negresco],
+		onSand: blueChairs,
+		walker: { at: 0.45 }
 	}
 };

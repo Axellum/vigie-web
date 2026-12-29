@@ -50,6 +50,68 @@ export const BEACHES: readonly BeachOf[] = [
 		places: ['bathing-palombaggia-902c'],
 		file: 'palombaggia',
 		subject: { fr: 'La plage de Palombaggia', en: 'Palombaggia beach' }
+	},
+	{
+		places: ['bathing-le-sillon-7527', 'bathing-la-hoguette-a99e'],
+		file: 'saintmalo',
+		subject: { fr: 'Les remparts de Saint-Malo', en: 'The ramparts of Saint-Malo' }
+	},
+	{
+		places: ['bathing-plage-des-six-fusilles-e74f'],
+		file: 'deauville',
+		subject: { fr: 'La plage de Deauville', en: 'The beach of Deauville' }
+	},
+	{
+		places: ['bathing-wissant-centre-plage-310c'],
+		file: 'wissant',
+		subject: { fr: 'Le cap Blanc-Nez, vu de Wissant', en: 'Cap Blanc-Nez, seen from Wissant' }
+	},
+	{
+		places: ['bathing-plage-de-la-conche-des-baleines-80d6'],
+		file: 'conche',
+		subject: {
+			fr: 'La Conche des Baleines, sur l’île de Ré',
+			en: 'The Conche des Baleines, on the Île de Ré'
+		}
+	},
+	{
+		places: ['bathing-grande-plage-sud-rue-garat-d3ab', 'bathing-grande-plage-nord-cale-aux-chevaux-1e5d'],
+		file: 'luz',
+		subject: { fr: 'La baie de Saint-Jean-de-Luz', en: 'The bay of Saint-Jean-de-Luz' }
+	},
+	{
+		places: [
+			'bathing-plage-des-pecheurs-1ba2',
+			'bathing-plage-saint-vincent-4984',
+			'bathing-plage-du-faubourg-bc55'
+		],
+		file: 'collioure',
+		subject: { fr: 'Le clocher de Collioure', en: 'The bell tower of Collioure' }
+	},
+	{
+		places: ['bathing-grande-mer-4876'],
+		file: 'cassis',
+		subject: { fr: 'Le cap Canaille, à Cassis', en: 'Cap Canaille, at Cassis' }
+	},
+	{
+		places: [
+			'bathing-sporting-b16a',
+			'bathing-blue-beach-9c37',
+			'bathing-lido-80f1',
+			'bathing-neptune-16a3',
+			'bathing-ruhl-bc5e',
+			'bathing-galion-11f6',
+			'bathing-forum-c3e0',
+			'bathing-centenaire-742d',
+			'bathing-paillon-epi-a686',
+			'bathing-voilier-9389',
+			'bathing-beau-rivage-6d29',
+			'bathing-florida-6f6f',
+			'bathing-opera-532c',
+			'bathing-poincare-347f'
+		],
+		file: 'nice',
+		subject: { fr: 'La baie des Anges, à Nice', en: 'The Baie des Anges, in Nice' }
 	}
 ];
 

@@ -16,7 +16,15 @@ describe('the large landscape', () => {
 			[48.8328, -3.486], // vie-privee-ok
 			[46.4946, -1.7839], // vie-privee-ok
 			[43.2025, 5.4978], // vie-privee-ok
-			[41.5601, 9.3301] // vie-privee-ok
+			[41.5601, 9.3301], // vie-privee-ok
+			[48.6518, -2.0196], // vie-privee-ok
+			[49.3615, 0.0657], // vie-privee-ok
+			[50.8972, 1.6729], // vie-privee-ok
+			[46.243, -1.5479], // vie-privee-ok
+			[43.3935, -1.6601], // vie-privee-ok
+			[42.524, 3.0851], // vie-privee-ok
+			[43.2132, 5.5371], // vie-privee-ok
+			[43.6949, 7.2655] // vie-privee-ok
 		].map(([lat, lon]) => beachSeenAt({ lat, lon })?.file);
 		expect(seen.toSorted()).toEqual(BEACHES.map((b) => b.file).toSorted());
 	});

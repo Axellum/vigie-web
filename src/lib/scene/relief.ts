@@ -12,7 +12,7 @@ export const EYE_Y = 300;
 /** A run seen from the village: its distance (m), then its points: to the right of the view, above the eye (points), altitude (m). */
 export type Run = [distanceM: number, points: [right: number, up: number, altitudeM: number][]];
 export interface Landmark {
-	kind: 'needle' | 'cable' | 'waterfall';
+	kind: 'needle' | 'cable' | 'waterfall' | 'observatory';
 	azimuth: number;
 	/** Degrees above the eye; `down` is the foot of a waterfall. */
 	up: number;

@@ -52,7 +52,7 @@ export function paintBeach({ coast: c, style }: Beach, W: number, scale: number,
 	const front = paintLayer(scale, box, (g) => {
 		// Nobody walks there in the dead of night or under a storm.
 		if (style.walker && night < 0.9 && !h.weather.storm) drawWalker(g, look, c, h.T, style.walker);
-		if (style.onSand && !style.onSand.folded?.(h)) style.onSand.draw(g, spotOf(c, look, h));
+		if (style.onSand && !style.onSand.folded?.(h)) style.onSand.draw(g, spotOf(c, look, h), h);
 	});
 	return [land, front];
 }
