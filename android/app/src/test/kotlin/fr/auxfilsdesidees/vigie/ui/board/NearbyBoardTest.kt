@@ -342,6 +342,20 @@ class NearbyBoardTest {
   }
 
   @Test
+  fun `the page of a beach drawn leaves out a sea of three hours ago, the others show it as read`() {
+    val sea = Marine(1.74, 79.0, 7.0, 1.48, 78.0, 6.3, 1.7, 257.0, 29.2, "Open-Meteo, Copernicus")
+    val p = point(29.0, -4 * 3600, marine = sea, uv = 7.2)
+    val later = p.serverUtc + 3 * 3600
+    val old = NearbyBoard.beachShown(p, drawn = true, later)
+    assertNull(old.point.marine)
+    assertTrue(old.seaLeftOut)
+    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = true, p.serverUtc + 600))
+    assertEquals(NearbyBoard.BeachShown(p, seaLeftOut = false), NearbyBoard.beachShown(p, drawn = false, later))
+    // A beach read without a sea has none to leave out.
+    assertFalse(NearbyBoard.beachShown(p.copy(marine = null), drawn = true, later).seaLeftOut)
+  }
+
+  @Test
   fun `the snow at the top of a ski area is said with the day of its model`() {
     assertEquals("Neige au sommet\u00a0: 1,58\u00a0m (modèle du 16 déc.)", NearbyBoard.snowAtTop(158, "2026-12-16"))
     assertEquals("Neige au sommet\u00a0: aucune (modèle du 16 déc.)", NearbyBoard.snowAtTop(0, "2026-12-16"))

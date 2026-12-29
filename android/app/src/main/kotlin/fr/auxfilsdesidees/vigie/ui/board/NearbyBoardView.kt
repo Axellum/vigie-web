@@ -253,8 +253,9 @@ internal fun AroundBoardView(
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon))
-        val here = around?.let { if (drawn == null) it else NearbyBoard.beachNow(it, it.serverUtc, now) }
-        val sea = calm == null && !(here?.marine == null && around?.marine != null)
+        val told = around?.let { NearbyBoard.beachShown(it, drawn != null, now) }
+        val here = told?.point
+        val sea = calm == null && told?.seaLeftOut != true
         Title(NearbyBoard.seaHereTitle(sea), around?.let { NearbyBoard.readNote(nearName, it.serverUtc, it.utcOffsetS, sea) } ?: "", pal)
         if (here == null) Status(aroundStatus, pal)
         else {
@@ -332,7 +333,8 @@ internal fun BeachBoardView(
 ) {
   val pal = BoardPalette.current
   val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
-  val here = point?.let { if (drawn == null) it else NearbyBoard.beachNow(it, it.serverUtc, now) }
+  val told = point?.let { NearbyBoard.beachShown(it, drawn != null, now) }
+  val here = told?.point
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -340,7 +342,7 @@ internal fun BeachBoardView(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beach.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val read = here?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS, beach.tellsSea && !(it.marine == null && point.marine != null)) } ?: ""
+            val read = told?.let { NearbyBoard.beachReadNote(it.point.serverUtc, it.point.utcOffsetS, beach.tellsSea && !it.seaLeftOut) } ?: ""
             Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
