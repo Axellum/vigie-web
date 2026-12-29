@@ -32,6 +32,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -437,7 +438,7 @@ private fun HomePager(app: AppState, viewModel: HomeViewModel, sea: SeaViewModel
         // The card of a journey, on the Accueil of « Ici » only (sketch B of the voyage plan).
         val travel = app.choices.travel
         val journey: (@Composable () -> Unit)? =
-          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.error != null) }) else null
+          if (f.place.here && travel.card != TravelCard.NONE && tab == Tab.Home) ({ TravelCardView(travel, f, it.snapshot, nearby, viewModel, hasError = it.warningsFailed) }) else null
         // The warnings open for the place shown: its page is the current place once settled, select it anyway.
         val analysis =
           if (analysisShown(it.snapshot, nearby)) ({
@@ -479,7 +480,7 @@ private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, cont
     is HomeState.Failed ->
       Centered {
         Text(state.message, color = VigieColors.Text, textAlign = TextAlign.Center)
-        TextButton(onClick = onRefresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        FailedFoot(state, onRefresh)
       }
     is HomeState.Ready -> Refreshable(state, tab, onRefresh) { content(state) }
   }
@@ -488,7 +489,7 @@ private fun PlaceContent(state: HomeState, tab: Tab, onRefresh: () -> Unit, cont
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
   Column(
-    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
       .padding(horizontal = evenSide()).padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -588,11 +589,10 @@ private fun CardHead(
   val snap = state.snapshot
   val p = snap.point
   val wallNowUtc = rememberWallNowUtc()
-  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val vigilNow = Vigil.nowUtc(snap, wallNowUtc)
   // The official warnings of the place (`/v1/vigilances`), never `local_alert_level`, a level Vigie works out over a wide
   // radius: on 22/11/2026 it said green at Ajaccio while Météo-France had the wind in orange there.
-  val said = HeadWarnings.of(snap, vigilNow, stale)
+  val said = HeadWarnings.of(state, vigilNow)
   val read = readNote(state, wallNowUtc)
   val tabs = LocalSettings.current.bar(tab.page) { (it != AppPage.Details || DetailsBoard.available(p, wallNowUtc)) && (it != AppPage.Place || PlaceBoard.available(p)) }.map(Tab::of)
   val shown = if (tab in tabs) tab else Tab.Home
@@ -771,7 +771,7 @@ internal class ReadNote(val text: String, val color: Color, val ownLine: Boolean
 internal fun readNote(state: HomeState.Ready, wallNowUtc: Long = rememberWallNowUtc()): ReadNote {
   val p = state.snapshot.point
   val hasTime = p.serverUtc > 0L
-  val now = Vigil.effectiveNowUtc(wallNowUtc, p.serverUtc, state.snapshot.fetchedAtUtc)
+  val now = Vigil.nowUtc(state.snapshot, wallNowUtc)
   val readTime = if (hasTime) Words.readTime(p.serverUtc, now, p.utcOffsetS) else null
   val old = hasTime && now - p.serverUtc >= Words.OLD_READ_S
   return when {
@@ -822,9 +822,8 @@ private fun HomeTab(
   val snap = state.snapshot
   val p = snap.point
   val now = rememberWallNowUtc()
-  val vigilNow = Vigil.effectiveNowUtc(now, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
-  val warnings = HeadWarnings.of(snap, vigilNow, stale)
+  val vigilNow = Vigil.nowUtc(snap, now)
+  val warnings = HeadWarnings.of(state, vigilNow)
   val hasDetails = DetailsBoard.available(p, now)
   val openRain = LocalOpenRain.current
   // The alert switched on: « Prévenu · 15 min »; off or none: « Me prévenir ».

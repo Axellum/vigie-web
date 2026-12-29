@@ -17,12 +17,18 @@ internal data class HeadWarnings(val official: Vigil.Report, val beach: Vigil.Re
     get() = beach != null && (official.view.live.isEmpty() || Vigil.rank(beach.view.level) > Vigil.rank(official.view.level))
 
   companion object {
-    /** The warnings of [snap] at [nowUtc]; [stale]: what was read is too old, or the last read failed. */
-    fun of(snap: Snapshot, nowUtc: Long, stale: Boolean): HeadWarnings {
+    /** What the head of the page [state] says at [nowUtc]. The beach is read with the weather: the warnings of the place read without it say nothing new of the beach. */
+    fun of(state: HomeState.Ready, nowUtc: Long): HeadWarnings {
+      val stale = Vigil.isStale(state.snapshot, nowUtc, state.warningsFailed)
+      return of(state.snapshot, nowUtc, stale, beachStale = stale || state.failed)
+    }
+
+    /** The warnings of [snap] at [nowUtc]; [stale]: what was read is too old, or the last read failed; [beachStale]: the same for those of the beach. */
+    fun of(snap: Snapshot, nowUtc: Long, stale: Boolean, beachStale: Boolean = stale): HeadWarnings {
       val official = Vigil.report(snap.vigilances, nowUtc, stale)
       val hazards = HazardCoverage.assess(snap.point)
       val told = hazards.hasElevatedAlert || hazards.status == HazardCoverage.Status.Unavailable || hazards.status == HazardCoverage.Status.Partial
-      return HeadWarnings(official, Vigil.beach(snap.favourite, official, nowUtc, stale), hazards.takeIf { told })
+      return HeadWarnings(official, Vigil.beach(snap.favourite, official, nowUtc, beachStale), hazards.takeIf { told })
     }
   }
 }

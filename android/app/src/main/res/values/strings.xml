@@ -52,6 +52,7 @@
     <string name="vigil_unknown_short">État actuel des vigilances inconnu</string>
     <string name="vigil_no_end">sans heure de fin</string>
     <string name="vigil_open">Voir les vigilances en détail</string>
+    <string name="vigil_phone_time">Heures données à l\'heure de ce téléphone.</string>
     <string name="vigil_title">Vigilances %1$s</string>
     <string name="vigil_title_here">Vigilances ici</string>
     <string name="vigil_hide">Replier les vigilances</string>

@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.Vigilance
 import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * The banner of the Accueil (sketch A, chosen by the author): the highest official warning of the place, the names of its
@@ -189,13 +189,14 @@ internal fun WarningBanner(
 /**
  * The official warnings of a town, over its weather in the sheet of the map: the banner of the Accueil ([WarningBanner]). The town is not
  * a place followed, so it has no page of its own: a touch unfolds the warnings under the banner, with their sources. [warnings] null: they
- * could not be read. [fetchedAtUtc]: the phone's clock at the read; [failed]: the last read failed, what shows is older.
+ * could not be read. [weatherUtc]: the server's time of the weather they came with, for warnings it did not date (0: none).
+ * [fetchedAtUtc]: the phone's clock at the read; [failed]: the last read failed, what shows is older.
  */
 @Composable
-internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, fetchedAtUtc: Long, failed: Boolean) {
-  val ref = warnings?.serverUtc?.takeIf { it > 0L } ?: point.serverUtc
+internal fun TownWarnings(key: String, warnings: Vigilances?, weatherUtc: Long, offsetS: Int, fetchedAtUtc: Long, failed: Boolean) {
+  val ref = warnings?.serverUtc?.takeIf { it > 0L } ?: weatherUtc
   val now = Vigil.effectiveNowUtc(rememberWallNowUtc(), ref, fetchedAtUtc)
-  val off = point.utcOffsetS
+  val off = offsetS
   val read = Vigil.readUtc(warnings, ref, now)
   val report = Vigil.report(warnings, now, Vigil.isStale(read, now, failed))
   val cards = Vigil.credited(report)
@@ -206,6 +207,38 @@ internal fun TownWarnings(key: String, warnings: Vigilances?, point: PointNow, f
   cards.forEach { WarningCard(it, now, off, expired = report.status == Vigil.Status.ExpiredUnknown) }
   Credits(stringResource(R.string.vigil_credit_short, Vigil.issuers(cards)))
   Vigil.fullCredits(cards, warnings?.disclaimer, off).forEach { Credits(it) }
+}
+
+/**
+ * Under the words of a read that failed, on the pages of a place without any weather to show: « Réessayer », or that it is read again,
+ * then its official warnings when they were read all the same. The weather gives the clock of the place: without it their hours are those
+ * of the phone, and the page says so.
+ */
+@Composable
+internal fun FailedFoot(state: HomeState.Failed, onRetry: () -> Unit) {
+  if (state.refreshing) Text(stringResource(R.string.refreshing), color = VigieColors.Text3)
+  else TextButton(onClick = onRetry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+  val w = state.warnings ?: return
+  val offsetS = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
+  TownWarnings(state.at?.pointKey.orEmpty(), w, 0L, offsetS, w.fetchedAtUtc ?: 0L, failed = w.kept)
+  if (w.items.isNotEmpty()) Credits(stringResource(R.string.vigil_phone_time))
+}
+
+/** When the weather of [state] was read, or why it is not of now ([read]), with « Réessayer » once a read failed. */
+@Composable
+private fun ReadLine(state: HomeState.Ready, read: ReadNote, onRetry: () -> Unit) {
+  if (read.text.isNotEmpty() || (state.error != null && !state.refreshing)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (read.text.isNotEmpty()) {
+        Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+      } else {
+        Spacer(Modifier.weight(1f))
+      }
+      if (state.error != null && !state.refreshing) {
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+      }
+    }
+  }
 }
 
 @Composable
@@ -245,33 +278,25 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
       }
       is HomeState.Failed -> {
         Text(state.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        FailedFoot(state, viewModel::refresh)
         return@SkyPage
       }
       is HomeState.Ready -> Unit
     }
     val snap = state.snapshot
     val wallNowUtc = rememberWallNowUtc()
-    val now = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
+    val now = Vigil.nowUtc(snap, wallNowUtc)
     val off = snap.point.utcOffsetS
-    val stale = Vigil.isStale(snap, now, state.error != null)
+    val stale = Vigil.isStale(snap, now, state.warningsFailed)
     val report = Vigil.report(snap.vigilances, now, stale)
     val view = report.view
     val ref = Vigil.readUtc(snap, now)
     val readTime = if (ref > 0L) Words.readTime(ref, now, off) else null
     val read = readNote(state, wallNowUtc)
-    if (read.text.isNotEmpty() || (state.error != null && !state.refreshing)) {
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (read.text.isNotEmpty()) {
-          Text(read.text, color = read.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-        } else {
-          Spacer(Modifier.weight(1f))
-        }
-        if (state.error != null && !state.refreshing) {
-          TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
-        }
-      }
-    }
+    // Read without the weather, the warnings have their own time; that of the weather, and why it is not of now, go with the dangers it told of.
+    val alone = state.failed && !state.warningsFailed
+    if (!alone) ReadLine(state, read, viewModel::refresh)
+    else if (ref > 0L) Text(stringResource(R.string.read_at, Words.clock(ref, off)), color = VigieColors.Text3, style = MaterialTheme.typography.labelMedium)
     when (report.status) {
       Vigil.Status.Warnings -> Unit
       Vigil.Status.LastKnownWarnings -> {
@@ -297,6 +322,7 @@ internal fun WarningsScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     }
     val hazardReport = HazardCoverage.assess(snap.point)
     BlockTitle(stringResource(R.string.hazard_section_title))
+    if (alone) ReadLine(state, read, viewModel::refresh)
     val hazardView = hazardPresentation(hazardReport)
     StatusLine(hazardView.icon, hazardView.tint, hazardView.text)
     val shown = Vigil.credited(report)

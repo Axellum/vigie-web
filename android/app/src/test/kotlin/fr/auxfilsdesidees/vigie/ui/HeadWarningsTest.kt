@@ -152,4 +152,12 @@ class HeadWarningsTest {
     assertEquals(Vigil.Status.Unread, unread.place?.status)
     assertNotNull(unread.hazards)
   }
+
+  @Test
+  fun `the warning of the beach keeps its own age when those of the place alone were read again`() {
+    val coast = beach(CoastAlert("ORANGE", now - hour, now + 24 * hour))
+    val snap = Snapshot(Place("Dax", 43.71, -1.05), point(), emptyList(), false, coast, place(warning("RED", "wind", now - hour, now + hour)))
+    val said = HeadWarnings.of(snap, now, stale = false, beachStale = true)
+    assertEquals(listOf(Vigil.Status.Warnings, Vigil.Status.LastKnownWarnings), listOf(said.official.status, said.beach?.status))
+  }
 }

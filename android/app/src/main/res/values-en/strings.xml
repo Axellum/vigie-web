@@ -48,6 +48,7 @@
     <string name="vigil_unknown_short">Current warning status unknown</string>
     <string name="vigil_no_end">no end time</string>
     <string name="vigil_open">View warning details</string>
+    <string name="vigil_phone_time">Times are those of this phone\'s clock.</string>
     <string name="vigil_title">Warnings in %1$s</string>
     <string name="vigil_title_here">Warnings here</string>
     <string name="vigil_hide">Hide the warnings</string>

@@ -225,4 +225,16 @@ class WidgetModelTest {
     assertEquals("Nuit claire · ressenti 10°", v.condition)
     assertFalse(WidgetModel.dayAt(point(hours = hours), hour + 10)!!)
   }
+
+  @Test
+  fun `warnings read without the weather are said as fresh, the weather keeps its age`() {
+    val at = server + 5 * 3600
+    val read = Vigilances(true, false, emptyList(), null, serverUtc = at, fetchedAtUtc = at)
+    val none = WidgetModel.view("Lorient", snapshot(vigilances = read), at + 60)
+    assertEquals(Vigil.State.None, none.warnings.state)
+    assertEquals("Données d'hier 19${nb}h${nb}45", none.age)
+    val red = Vigilance("w", "meteofrance", "Météo-France", "RED", "wind", null, null, false, null, at - 60, at + 3600, null, null, null, null, null, null)
+    val said = WidgetModel.view("Lorient", snapshot(vigilances = read.copy(items = listOf(red))), at + 60).warnings
+    assertEquals(listOf<Any?>("RED", null), listOf(said.level, said.ago))
+  }
 }

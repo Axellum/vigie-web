@@ -486,7 +486,7 @@ object VigieParser {
     val parsedOverview = raw.overview?.takeIf { spotIds.isNotEmpty() }?.let { orNull { overview(it, spotIds) } }
     val (spots, stale) = parsedOverview ?: (emptyList<Spot>() to false)
     val favourite = raw.favourite?.let { orNull { spotHours(it) } }?.takeIf { it.id == spotIds.firstOrNull() }
-    val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }
+    val vigilances = raw.vigilances?.let { orNull { vigilances(it) } }?.copy(fetchedAtUtc = raw.vigilancesFetchedAtUtc)
     return Snapshot(
       place = place,
       point = point,

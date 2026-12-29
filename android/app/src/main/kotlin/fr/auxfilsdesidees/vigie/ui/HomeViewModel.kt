@@ -24,6 +24,7 @@ import fr.auxfilsdesidees.vigie.data.Snapshot
 import fr.auxfilsdesidees.vigie.data.Starred
 import fr.auxfilsdesidees.vigie.data.Travel
 import fr.auxfilsdesidees.vigie.data.VigieRepository
+import fr.auxfilsdesidees.vigie.data.Vigilances
 import fr.auxfilsdesidees.vigie.notify.AlertList
 import fr.auxfilsdesidees.vigie.notify.AccountPlace
 import fr.auxfilsdesidees.vigie.notify.PlaceChanges
@@ -48,13 +49,28 @@ import kotlinx.coroutines.sync.withLock
 sealed interface HomeState {
   data object Loading : HomeState
 
-  data class Failed(val message: String) : HomeState
+  /**
+   * No weather to show. [warnings] are the official ones of the point [at], when they were read all the same; the page then stays while
+   * the place is read again ([refreshing]), so that a red warning does not come and go.
+   */
+  data class Failed(val message: String, val warnings: Vigilances? = null, val at: Place? = null, val refreshing: Boolean = false) : HomeState
 
   /**
    * Data to show; [refreshing] while a new read runs, [error] when the last one failed (the old data stays, with its time). [failed]
-   * outlives [error]: it holds while the place is read again, until a read brings something.
+   * outlives [error]: it holds while the place is read again, until a read brings something. [warningsRead]: that failure is the
+   * weather's alone, the official warnings shown were read with it.
    */
-  data class Ready(val snapshot: Snapshot, val refreshing: Boolean = false, val error: String? = null, val failed: Boolean = error != null) : HomeState
+  data class Ready(
+    val snapshot: Snapshot,
+    val refreshing: Boolean = false,
+    val error: String? = null,
+    val failed: Boolean = error != null,
+    val warningsRead: Boolean = false,
+  ) : HomeState {
+    /** The last read did not bring the official warnings: those shown are the last known. */
+    val warningsFailed: Boolean
+      get() = failed && !warningsRead
+  }
 }
 
 /**
@@ -309,10 +325,11 @@ class HomeViewModel(
     val key = place.key
     val shown = _app.value.states[key] as? HomeState.Ready
     val previous = shown?.snapshot
+    val alone = (_app.value.states[key] as? HomeState.Failed)?.takeIf { it.warnings != null && it.at?.pointKey == place.place.pointKey }
     jobs[key]?.cancel()
     startedAtMs[key] = clock()
     if (forceRefresh) activeForced += key else activeForced -= key
-    setState(key, if (shown == null) HomeState.Loading else HomeState.Ready(shown.snapshot, refreshing = true, failed = shown.failed))
+    setState(key, shown?.copy(refreshing = true, error = null) ?: alone?.copy(refreshing = true) ?: HomeState.Loading)
     jobs[key] =
       viewModelScope.launch {
         // The widgets show the point and the warnings only: once drawn from the first stage, the spots and the
@@ -326,10 +343,11 @@ class HomeViewModel(
               ?: repository.saved(place.place, place.spots)?.also {
                 setState(key, HomeState.Ready(it, refreshing = true).namedNow(key))
               }
+          var warnings: Vigilances? = null
           val next =
             try {
               val finalSnap =
-                repository.loadProgressive(place.place, place.spots, forceRefresh) { core ->
+                repository.loadProgressive(place.place, place.spots, forceRefresh, onWarnings = { warnings = it }) { core ->
                   val merged = mergeEnrichment(core, kept, place.spots, markFallbackStale = false)
                   val coreState = HomeState.Ready(merged, refreshing = false, error = null).namedNow(key)
                   setState(key, coreState)
@@ -344,8 +362,7 @@ class HomeViewModel(
             } catch (err: CancellationException) {
               throw err
             } catch (err: Exception) {
-              val message = errorMessage(err)
-              if (kept != null) HomeState.Ready(kept, error = message) else HomeState.Failed(message)
+              withoutWeather(place.place, kept, warnings, alone?.warnings, errorMessage(err))
             }
           setState(key, next.namedNow(key))
           if (next.isFresh()) failures -= key else failures[key] = (failures[key] ?: 0) + 1
@@ -354,12 +371,27 @@ class HomeViewModel(
             if (forceRefresh) lastForcedAtMs[key] = clock()
             if (key == FollowedPlace.HERE_KEY) keepOffset((next as HomeState.Ready).snapshot)
             if (!told) tell()
+          } else if (warnings != null) {
+            // The copy has the new warnings, still with the weather of before.
+            tell()
           }
         } finally {
           if (jobs[key]?.isActive != true || jobs[key] === currentCoroutineContext()[Job]) activeForced -= key
         }
       }
   }
+
+  /**
+   * The page of [place] once its weather could not be read: the one of before ([kept]) with the [warnings] read all the same, if any.
+   * « Ici » that moved may still show the point it left: the warnings of the new one are not put beside that weather, the page then
+   * says the failure and them alone, as without any weather. There, with none read this time, those [known] are the last known.
+   */
+  private fun withoutWeather(place: Place, kept: Snapshot?, warnings: Vigilances?, known: Vigilances?, message: String): HomeState =
+    when {
+      kept != null && warnings == null -> HomeState.Ready(kept, error = message)
+      kept != null && kept.place.pointKey == place.pointKey -> HomeState.Ready(kept.copy(vigilances = warnings), error = message, warningsRead = true)
+      else -> HomeState.Failed(message, warnings ?: known?.copy(kept = true), place)
+    }
 
   private fun mergeEnrichment(
     snap: Snapshot,

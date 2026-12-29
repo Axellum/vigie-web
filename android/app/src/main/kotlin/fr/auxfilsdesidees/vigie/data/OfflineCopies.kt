@@ -23,6 +23,7 @@ interface Shelf {
 /**
  * The texts of the last good read of a place, as the API served them: the point, the activities overview cut down to the
  * place's spots, the favourite spot's hours and the official warnings (the last three null when they were not read).
+ * [fetchedAtUtc] is when the point was read; [vigilancesFetchedAtUtc] when the warnings were, null when it was with it.
  */
 data class RawRead(
   val point: String,
@@ -31,6 +32,7 @@ data class RawRead(
   val vigilances: String?,
   val fetchedAtUtc: Long? = null,
   val avalanches: String? = null,
+  val vigilancesFetchedAtUtc: Long? = null,
 )
 
 /**
@@ -49,6 +51,8 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
           put("vigilances", raw.vigilances)
           raw.fetchedAtUtc?.let { put("fetched_at", it) }
           raw.avalanches?.let { put("avalanches", it) }
+          // An app from before this key reads the copy without it: the weather there has its own time all the same.
+          raw.vigilancesFetchedAtUtc?.let { put("vigilances_fetched_at", it) }
         }
         .toString()
     shelf.write(nameOf(place), text)
@@ -67,6 +71,7 @@ class OfflineCopies(private val shelf: Shelf, private val announced: Announced? 
           vigilances = root.text("vigilances"),
           fetchedAtUtc = (root["fetched_at"] as? JsonPrimitive)?.longOrNull,
           avalanches = root.text("avalanches"),
+          vigilancesFetchedAtUtc = (root["vigilances_fetched_at"] as? JsonPrimitive)?.longOrNull,
         )
     } catch (err: Exception) {
       null

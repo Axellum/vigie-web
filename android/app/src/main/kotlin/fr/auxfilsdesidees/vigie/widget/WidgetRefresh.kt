@@ -527,7 +527,8 @@ object WidgetRefresh {
       val copy = repository.saved(followed.place, followed.spots)
       if (copy != null && fresh(copy.point, now)) continue
       try {
-        repository.load(followed.place, followed.spots)
+        // The warnings are kept, and the widgets drawn again, even when the weather then fails.
+        repository.load(followed.place, followed.spots, onWarnings = { read = true })
         read = true
       } catch (err: CancellationException) {
         throw err

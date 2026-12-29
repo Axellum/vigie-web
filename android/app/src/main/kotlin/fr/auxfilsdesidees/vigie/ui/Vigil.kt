@@ -64,9 +64,20 @@ object Vigil {
     return maxOf(wallNowUtc, serverUtc)
   }
 
-  /** Returns the server timestamp that anchors vigilance freshness for [snapshot]. */
+  /**
+   * The time at the server for the whole page of [snapshot], from the phone's [wallNowUtc] ([effectiveNowUtc]): counted from the last
+   * of its two reads when the warnings and the weather were not read together, so that what is old in it has its true age.
+   */
+  fun nowUtc(snapshot: Snapshot, wallNowUtc: Long): Long {
+    val v = snapshot.vigilances
+    if (v?.fetchedAtUtc == null) return effectiveNowUtc(wallNowUtc, referenceServerUtc(snapshot), snapshot.fetchedAtUtc)
+    return if (v.serverUtc > snapshot.point.serverUtc) effectiveNowUtc(wallNowUtc, v.serverUtc, v.fetchedAtUtc)
+    else effectiveNowUtc(wallNowUtc, snapshot.point.serverUtc, snapshot.fetchedAtUtc)
+  }
+
+  /** Returns the server timestamp that anchors vigilance freshness for [snapshot]; without one, that of the read they came with. */
   fun referenceServerUtc(snapshot: Snapshot): Long =
-    snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.point.serverUtc
+    snapshot.vigilances?.serverUtc?.takeIf { it > 0L } ?: snapshot.vigilances?.fetchedAtUtc ?: snapshot.point.serverUtc
 
   /**
    * When the warnings of [snapshot] were really read: earlier than [referenceServerUtc] once the age of the copy the API served
@@ -80,8 +91,9 @@ object Vigil {
     return if (read > 0L && nowUtc - read > WarningsRead.MAX_AGE_S) read else utc
   }
 
-  /** Whether [snapshot] is too old or backed by a failed refresh to claim no warnings are in force. */
-  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean = isStale(readUtc(snapshot, nowUtc), nowUtc, hasError)
+  /** Whether the warnings of [snapshot] are too old, or not those of the last read ([hasError]: it failed), to claim that none is in force. */
+  fun isStale(snapshot: Snapshot, nowUtc: Long, hasError: Boolean): Boolean =
+    isStale(readUtc(snapshot, nowUtc), nowUtc, hasError || snapshot.vigilances?.kept == true)
 
   /** The same for a read the server dated [refUtc] (0 or less: undated). */
   fun isStale(refUtc: Long, nowUtc: Long, hasError: Boolean): Boolean = hasError || (refUtc > 0L && nowUtc - refUtc >= Words.OLD_READ_S)

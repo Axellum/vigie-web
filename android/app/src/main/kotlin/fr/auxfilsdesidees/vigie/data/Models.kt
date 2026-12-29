@@ -670,6 +670,10 @@ data class Vigilances(
   val copyAgeS: Long? = null,
   /** Warnings of the country of the place whose area has no outline at the API: one may hold the place, so an empty list proves nothing either. */
   val unplaced: Int = 0,
+  /** The phone's UTC seconds of their own read, when it is not that of the weather they stand beside ([Snapshot.fetchedAtUtc]); null when it is. */
+  val fetchedAtUtc: Long? = null,
+  /** The last read did not bring them: they are the last known, whatever their age. */
+  val kept: Boolean = false,
 )
 
 /**
@@ -677,7 +681,8 @@ data class Vigilances(
  * warnings could not be read (the rest still shows). [spotsLoaded] is false when followed spots were requested but the
  * overview could not be read (or is still loading in Stage 1), distinguishing a missing overview from a valid 200
  * response with zero matching spots. [fetchedAtUtc] records the phone's UTC seconds when this snapshot was fetched so
- * clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc].
+ * clock-skewed devices can still measure elapsed age since [PointNow.serverUtc] / [Vigilances.serverUtc]; warnings read without
+ * the weather beside them have a time of their own ([Vigilances.fetchedAtUtc]).
  */
 data class Snapshot(
   val place: Place,

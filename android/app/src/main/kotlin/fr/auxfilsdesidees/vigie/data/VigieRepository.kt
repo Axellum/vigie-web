@@ -5,6 +5,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -51,8 +52,8 @@ class VigieRepository private constructor(
   // The overview is the same for every place: one read serves the refresh and the spot choices for a few minutes.
   @Volatile private var overviewCache: Pair<Long, String>? = null
 
-  suspend fun load(place: Place, spotIds: List<String>, forceRefresh: Boolean = false): Snapshot =
-    loadProgressive(place, spotIds, forceRefresh)
+  suspend fun load(place: Place, spotIds: List<String>, forceRefresh: Boolean = false, onWarnings: suspend (Vigilances) -> Unit = {}): Snapshot =
+    loadProgressive(place, spotIds, forceRefresh, onWarnings)
 
   /**
    * Loads [place] in up to two stages so the home weather and official warnings render as soon as `/v1/point` and
@@ -63,12 +64,46 @@ class VigieRepository private constructor(
    * prior cached `overview`/`favourite`, then invokes [onCore] with the core snapshot (what [saved] gives back is then
    * that read: the home-screen widgets drawn from it show the new point), then awaits enrichment and saves the complete
    * read. Failures in `overview`, `favourite`, or `vigilances` are non-fatal (`orNull`).
+   *
+   * A weather that fails (an error, no answer, one that cannot be read) does not take the warnings read beside it away: they
+   * take the place of those of the copy, whose weather keeps its own time, and go to [onWarnings]; then the failure is thrown.
    */
   suspend fun loadProgressive(
     place: Place,
     spotIds: List<String>,
     forceRefresh: Boolean = false,
+    onWarnings: suspend (Vigilances) -> Unit = {},
     onCore: suspend (Snapshot) -> Unit = {},
+  ): Snapshot = coroutineScope {
+    val vigilancesTask = async { warningsText(place, forceRefresh) }
+    try {
+      loadWithWeather(place, spotIds, forceRefresh, vigilancesTask, onCore)
+    } catch (err: CancellationException) {
+      throw err
+    } catch (err: Exception) {
+      vigilancesTask.await()?.let { text ->
+        val fetchedAtUtc = clock() / 1000
+        copies?.let { c -> onDisk { c.read(place)?.let { c.save(place, it.copy(vigilances = text, vigilancesFetchedAtUtc = fetchedAtUtc)) } } }
+        onWarnings(VigieParser.vigilances(text).copy(fetchedAtUtc = fetchedAtUtc))
+      }
+      throw err
+    }
+  }
+
+  /**
+   * The official warnings of [place] as served, asked at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone
+   * (ADR 0092). Null when they were not read: an error, no answer, or one that is not the API's, which always gives its time; it would
+   * take the place of warnings that were.
+   */
+  private suspend fun warningsText(place: Place, forceRefresh: Boolean): String? =
+    orNull { fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh).takeIf { VigieParser.vigilances(it).serverUtc > 0L } }
+
+  private suspend fun loadWithWeather(
+    place: Place,
+    spotIds: List<String>,
+    forceRefresh: Boolean,
+    vigilancesTask: Deferred<String?>,
+    onCore: suspend (Snapshot) -> Unit,
   ): Snapshot {
     return coroutineScope {
       val (nodeLat, nodeLon) = Geo.gridNode2(place.lat, place.lon, RAIN_GRID_DEG)
@@ -76,8 +111,6 @@ class VigieRepository private constructor(
       // Decided on the 0.01° node alone so the presence of /v1/avalanches never reveals which side of a border the place is on (ADR 0092).
       val nearBorder = outlines != null && AvalancheRegions.nodeNearBorder(outlines, nodeLat, nodeLon)
       val pointTask = async { fetchWithFresh(pointUrl(baseUrl, place), forceRefresh) }
-      // Official warnings at the 0.01° (~1 km) grid node so raw kept-point coordinates never leave the phone (ADR 0092).
-      val vigilancesTask = async { orNull { fetchWithFresh(vigilancesUrl(baseUrl, place), forceRefresh) } }
       // Near a massif border, `/v1/point` gives the node's massif; `/v1/avalanches?...&cell=0.01` lists every massif of the cell.
       val avalanchesTask =
         if (nearBorder) async { orNull { fetchWithFresh(avalanchesUrl(baseUrl, place), forceRefresh) } } else null

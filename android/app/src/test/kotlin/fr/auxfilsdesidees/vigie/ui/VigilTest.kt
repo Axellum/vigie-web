@@ -264,4 +264,32 @@ class VigilTest {
     assertEquals(true, inWords(read.copy(covered = false), false))
     assertEquals(true, inWords(read, true))
   }
+
+  @Test
+  fun `the page counts its time from the last of its two reads, the weather or the warnings`() {
+    val point = PointNow(now, off, null, null, null, null, null, null, null, null, null, emptyList())
+    fun snap(phoneAhead: Long, warningsAt: Long?, warningsUtc: Long = 0L) =
+      Snapshot(Place("Test", 48.0, -3.0), point, emptyList(), spotsStale = false, vigilances = Vigilances(true, false, emptyList(), null, serverUtc = warningsUtc, fetchedAtUtc = warningsAt), fetchedAtUtc = now + phoneAhead)
+    for (ahead in listOf(-7200L, 0L, 7200L)) {
+      // Read together, or the warnings 40 minutes after the weather, or 40 minutes before it: a minute after the last read.
+      assertEquals("$ahead", now + 60, Vigil.nowUtc(snap(ahead, null, now), now + ahead + 60))
+      assertEquals("$ahead", now + 2460, Vigil.nowUtc(snap(ahead, now + ahead + 2400, now + 2400), now + ahead + 2460))
+      assertEquals("$ahead", now + 60, Vigil.nowUtc(snap(ahead, now + ahead - 2400, now - 2400), now + ahead + 60))
+      // An answer the server did not date has the time of its own read, never that of the weather beside it.
+      assertEquals("$ahead", now + ahead - 2400, Vigil.referenceServerUtc(snap(ahead, now + ahead - 2400)))
+    }
+    // The phone was two hours ahead when the weather was read, and is on time since: the warnings read after tell the time.
+    assertEquals(now + 2460, Vigil.nowUtc(snap(7200, now + 2400, now + 2400), now + 2460))
+  }
+
+  @Test
+  fun `warnings that the last read did not bring are the last known, however young`() {
+    val point = PointNow(now, off, null, null, null, null, null, null, null, null, null, emptyList())
+    val orange = Vigilances(true, false, listOf(warning("ORANGE", now - 3600, now + 3600)), null, serverUtc = now - 300, fetchedAtUtc = now - 300)
+    val snap = Snapshot(Place("Test", 48.0, -3.0), point, emptyList(), spotsStale = false, vigilances = orange, fetchedAtUtc = now)
+    assertEquals(false, Vigil.isStale(snap, now, hasError = false))
+    val kept = snap.copy(vigilances = orange.copy(kept = true))
+    assertEquals(true, Vigil.isStale(kept, now, hasError = false))
+    assertEquals(now - 300, Vigil.readUtc(kept, now))
+  }
 }

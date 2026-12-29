@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -135,7 +134,7 @@ internal fun DayScreen(viewModel: HomeViewModel, page: DayPage, onBack: () -> Un
         }
       is HomeState.Failed -> {
         Text(state.message, color = VigieColors.Warning, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
+        FailedFoot(state, viewModel::refresh)
       }
       is HomeState.Ready -> {
         val read = readNote(state)
@@ -370,8 +369,8 @@ private fun readDay(state: HomeState.Ready, spot: SpotHours?, followsSpots: Bool
       }.toMap()
     }
 
-  val vigilNow = Vigil.effectiveNowUtc(wallNowUtc, Vigil.referenceServerUtc(snap), snap.fetchedAtUtc)
-  val stale = Vigil.isStale(snap, vigilNow, state.error != null)
+  val vigilNow = Vigil.nowUtc(snap, wallNowUtc)
+  val stale = Vigil.isStale(snap, vigilNow, state.warningsFailed)
   val report = remember(snap, vigilNow, stale) { Vigil.report(snap.vigilances, vigilNow, stale) }
   val live = report.view.live
   val warningRows = remember(live, start) { hours.maxOf { Vigil.at(live, it.timeUtc).size } }
