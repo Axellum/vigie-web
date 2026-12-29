@@ -98,7 +98,7 @@ describe('Prometheus metrics & /internal/metrics endpoint', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('emits 0 for all 10 budgets immediately at startup via lazy getters and tracks fill percent 0..100', async () => {
+	it('emits 0 for all 11 budgets immediately at startup via lazy getters and tracks fill percent 0..100', async () => {
 		const { GET } = await import('../../routes/internal/metrics/+server');
 		const firstRes = await GET({} as Parameters<typeof GET>[0]);
 		expect(firstRes.status).toBe(200);
@@ -115,7 +115,8 @@ describe('Prometheus metrics & /internal/metrics endpoint', () => {
 			'warm',
 			'aurora_alert',
 			'tv_point',
-			'range'
+			'range',
+			'scene'
 		];
 		for (const budget of expectedBudgets) {
 			expect(firstBody).toContain(`vigie_web_budget_fill_percent{budget="${budget}"} 0`);

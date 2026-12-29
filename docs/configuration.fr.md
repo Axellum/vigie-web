@@ -66,10 +66,12 @@ de grille (0,05°, la grille de prévision de l'API). Les requêtes anonymes de 
 `VIGIE_POINT_LOOKUPS_PER_DAY` (200 par défaut, au plus 1 500 appels pondérés, environ 17 % du quota), tandis que les
 requêtes `/me` des comptes connectés utilisent une réserve distincte, `VIGIE_ME_POINT_LOOKUPS_PER_DAY` (1 000 par défaut,
 plafonnées à 500 par compte et par jour). Les entrées fraîches du cache marin et du cache TV sont réutilisées d'une
-réserve à l'autre sans dépenser une autre requête. Au-delà de sa part, la page dit que la météo par lieu est en pause ;
+réserve à l'autre sans dépenser une autre requête. Les dessins des sites de baignade ont leur propre part, quel
+que soit le demandeur, cinq fois celle des lieux (1 000 requêtes par défaut, au plus 7 500 appels pondérés ; `0` coupe les deux), pour que des pages de plage ouvertes l'une après l'autre n'arrêtent jamais la météo des lieux ;
+au-delà, seul le dessin reste sans son ciel. Au-delà de sa part, la page dit que la météo par lieu est en pause ;
 les vigilances et les dangers n'en sont pas affectés. Le compte est en mémoire : un redémarrage le remet à zéro.
 
-Chaque part des visiteurs sans compte (les lieux, les lieux gardés, les villes de la carte, la météo des trajets et les plages
+Chaque part des visiteurs sans compte (les lieux, les lieux gardés, les dessins des plages, les villes de la carte, la météo des trajets et les plages
 de vent du kite) garde son dernier quart pour les adresses réseau qui y ont peu pris : un vingtième de la part au plus, ou 10
 requêtes quand c'est davantage (une adresse IPv6 compte par son /56, et un /48 entier comme trois). Seul ce quart est réparti
 par adresse, pour qu'une page laissée ouverte toute la journée sur un lieu continue d'être lue. Dans ce quart, une adresse qui a
