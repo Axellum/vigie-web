@@ -109,7 +109,7 @@ The user chooses the places and their spots; two home screen widgets show one of
   card's living scene of the beach (`seaPanorama`, sketch B chosen by the author on 2026-12-20) at the hour chosen, its
   crests at the period and the height of the waves, the water on the sand with the tide, the wind, the clouds, the rain,
   the night and the gauge of the tide, standing still out of sight, in the background or with the phone's animations off
-  (`ui/board/SeaScene*.kt`), and the words of that hour under it; the ribbon of its 72 hours, as the card's Sea page
+  (`ui/board/SeaScene*.kt`; where the beach is drawn, below, that drawing takes its place), and the words of that hour under it; the ribbon of its 72 hours, as the card's Sea page
   (`marineRibbon`, sketch C chosen by the author on 2026-12-20): the tide with its high and low waters, its coefficients
   and the baïnes in orange, the swell an hour a bar in the colour of the note of Vigie (pale at night), the wind and its
   gusts, the nights; one cursor, moved by a finger, the arrows of its pill or « Maintenant », and the tiles read the
@@ -155,9 +155,11 @@ The user chooses the places and their spots; two home screen widgets show one of
 - The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of seven ski areas (and their sheet on the
   map) opens on their mountain, and eight beaches are drawn, as the site draws them, for a place followed within 1 km of
   their sand (« Autour »), on their own page in Plages and in their sheet on the map, and in Mer for a surf spot within 1 km, under the name of the beach drawn: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
-  chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page;
+  chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours, in Mer that of the page, where it takes the place
+  of the living scene, whose words stay, with the height of the tide its gauge gave (`SeaScene.words`); where it cannot be made, the scene comes back;
   the sky is the forecast's; what falls on a mountain is what its page says falls at the foot (`MountainSection.falling`, read by
-  the sentence, the section, the ribbon and the drawing alike), not the code of the hour; the snow starts at the altitude of the snow model already read, and the waves are those of
+  the sentence, the section, the ribbon and the drawing alike), not the code of the hour, with the snow of the summits over it where it
+  falls on the top alone (`DrawnScenes.snowAbove`): it stops over some height, near the 0 °C level when it cuts the slope, else half way up; the snow starts at the altitude of the snow model already read, and the waves are those of
   the nearest spot within 8 km, hour by hour, else those read now, kept for every hour and said to be, else a calm sea, said
   too; an old forecast says when it was read; a sheltered beach is drawn calm, and the level of the sea does not follow the tide, as on the site. Three reads the app already had are asked for the drawing, while it shows: the list of the spots (once a day),
   the hours of that spot (every ten minutes), and the snow between the village and the foot of the area where the village is the
@@ -165,7 +167,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   in layers out of the thread of the screen, one at a time and at most 1,100 pixels wide, then a frame only lays them
   down; the scene moves and stops as that of Mer does. A drawing that cannot be made leaves its page as it was without one. The
   chance, the light, the relief, the shore and how each place is composed are checked against the site's own figures
-  (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`); the strokes are not (the waves, the clouds, the
+  (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`, and `mountain-falls.json` for that snow, written by the site's
+  `src/lib/mountainEnds.test.ts`); the strokes are not (the waves, the clouds, the
   houses, the look of a landmark): changed on the site, they are to be changed here by hand, no test says so. Another place is its file in `assets/scene/`, its lines in `DrawnScenes.kt` and, for a beach, its
   landmarks (`BeachMarks.kt`) and what stands on its sand (`BeachSand.kt`). The places the site makes up a mountain or a
   beach for keep the pages they had.
