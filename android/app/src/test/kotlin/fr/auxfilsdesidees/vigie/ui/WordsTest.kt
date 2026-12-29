@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import java.util.Locale
@@ -300,22 +301,32 @@ class WordsTest {
   }
 
   @Test
-  fun `the sign of a pill says its best moment, and the verdict of now when it is another`() {
+  fun `the sign of a pill says its best moment, and the verdict of the hour under way by day`() {
     // 22/11/2026 at 14:18: tomorrow from 9 to 12.
-    val a = ActivityVerdict("surf", true, "good", "possible", "swell_period.short", 1795420800L, 1795431600L)
-    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h, possible maintenant", Words.pillLine(a, now, off))
-    // The same verdict now, at night or in the day: said once.
-    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h", Words.pillLine(a.copy(now = "good"), now, off))
-    assertEquals("Surf${nb}: bon demain de 9${nb}h à 12${nb}h", Words.pillLine(a.copy(now = null), now, off))
-    // In its slot, then in its last minute, then after it: an old read says nothing of the next one.
-    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", Words.pillLine(a.copy(now = "good"), 1795424400L, off))
-    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", Words.pillLine(a.copy(now = "good"), 1795431599L, off))
-    assertNull(Words.pillLine(a, 1795431600L, off))
-    // A cross has no slot, and no word of now: a daylight hour of these 24 is never better.
-    assertEquals("Pêche à pied${nb}: déconseillé aux heures de jour d'ici 24${nb}h", Words.pillLine(ActivityVerdict("shore_fishing", true, "poor", "poor", null, null, null), now, off))
-    // Nothing without a verdict, nor a sign without its slot.
-    assertNull(Words.pillLine(a.copy(verdict = null), now, off))
-    assertNull(Words.pillLine(a.copy(available = false), now, off))
-    assertNull(Words.pillLine(a.copy(bestStartUtc = null, bestEndUtc = null), now, off))
+    val p = PillVerdict("surf", "good", 1795420800L, 1795431600L, madeUtc = now - 120)
+    val tomorrow = "demain de 9${nb}h à 12${nb}h"
+    assertEquals("Surf${nb}: bon $tomorrow, possible maintenant", Words.pillLine(p, "possible", now, off))
+    assertEquals("Surf${nb}: bon $tomorrow, déconseillé maintenant", Words.pillLine(p, "poor", now, off))
+    // As good now: said, else « bon demain » would read as « not now ».
+    assertEquals("Surf${nb}: bon maintenant, et $tomorrow", Words.pillLine(p, "good", now, off))
+    // At night, or without the hours of the beach: nothing of now.
+    assertEquals("Surf${nb}: bon $tomorrow", Words.pillLine(p, null, now, off))
+    // In its slot the sign is of now too, whatever an hour read before says; up to its last second, and nothing after.
+    fun at(t: Long, current: String?) = Words.pillLine(p.copy(madeUtc = t - 600), current, t, off)
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795420800L, "possible"))
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795424400L, "good"))
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795431599L, null))
+    assertNull(at(1795431600L, "good"))
+    val cross = PillVerdict("shore_fishing", "poor", null, null, madeUtc = now - 120)
+    assertEquals("Pêche à pied${nb}: déconseillé aux heures de jour d'ici 24${nb}h", Words.pillLine(cross, "poor", now, off))
+    // Made more than an hour ago, or nobody knows when: the 24 hours are no longer those, for a cross as for a tick.
+    listOf(p, cross).forEach { v ->
+      assertTrue(Words.pillLine(v.copy(madeUtc = now - 3600), null, now, off) != null)
+      assertNull(Words.pillLine(v.copy(madeUtc = now - 3601), null, now, off))
+      assertNull(Words.pillLine(v.copy(madeUtc = null), null, now, off))
+    }
+    // Nothing without a verdict, nor for a tick without its slot.
+    assertNull(Words.pillLine(p.copy(verdict = null), "good", now, off))
+    assertNull(Words.pillLine(p.copy(startUtc = null, endUtc = null), "good", now, off))
   }
 }

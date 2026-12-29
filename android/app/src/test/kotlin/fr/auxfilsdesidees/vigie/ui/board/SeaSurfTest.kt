@@ -5,6 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Beach
 import fr.auxfilsdesidees.vigie.data.BeachParser
+import fr.auxfilsdesidees.vigie.data.HourVerdict
 import fr.auxfilsdesidees.vigie.data.Seabed
 import fr.auxfilsdesidees.vigie.data.SeabedDerived
 import fr.auxfilsdesidees.vigie.ui.theme.AppPalette
@@ -56,6 +57,19 @@ class SeaSurfTest {
   @After
   fun sky() {
     VigieColors.palette = AppPalette.Sky
+  }
+
+  @Test
+  fun `the verdict of the hour under way is told by day only`() {
+    val hour = now - now % 3600
+    val hours = listOf(HourVerdict(hour, false, "good"), HourVerdict(hour + 3600, true, "possible"), HourVerdict(hour + 7200, null, "good"), HourVerdict(hour + 10_800, true, "?"))
+    val b = beach.copy(activities = listOf(beach.activities.first { it.id == "surf" }.copy(hours = hours)))
+    assertEquals(listOf(null, "possible", null, null, null), List(5) { SeaSurf.dayVerdictAt(b, "surf", now + it * 3600) })
+    assertEquals("possible", SeaSurf.dayVerdictAt(b, "surf", hour + 7199))
+    assertEquals(null, SeaSurf.dayVerdictAt(b, "kite", now + 3600))
+    // The API says which hours are of the day, and the copy kept on the phone too.
+    assertEquals(emptyList<HourVerdict>(), beach.activities.flatMap { it.hours }.filter { it.daylight == null })
+    assertEquals(null, SeaSurf.dayVerdictAt(beach, "surf", now))
   }
 
   @Test

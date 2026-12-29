@@ -56,6 +56,38 @@ class SeaMapSheetTest {
   }
 
   @Test
+  fun `the sheet of a beach reads the pills again with it, when they are ten minutes old`() = runTest {
+    val asked = mutableListOf<String>()
+    var now = 0L
+    val fetch: suspend (String) -> String = { url ->
+      asked += url
+      when {
+        "/v1/activities/overview" in url -> fixture("overview_three_spots.json")
+        "/v1/surf/overview" in url -> fixture("surf_overview_three_spots.json")
+        "basemap" in url -> """{"layers":[]}"""
+        else -> throw java.io.IOException("offline")
+      }
+    }
+    val gate = PointGate(clock = { now })
+    val vm =
+      SeaMapViewModel(SeaMapReader("https://api.test", "https://site.test", gate, fetch = fetch), { emptyList() }, BeachReader("https://api.test", fetch = gate.gated(fetch)), clock = { now }, work = UnconfinedTestDispatcher(testScheduler))
+    fun pillReads() = asked.count { "/v1/activities/overview" in it }
+    vm.load()
+    advanceUntilIdle()
+    assertEquals(1, pillReads())
+    val spot = requireNotNull(vm.spot("trevou-treguignec-plage-de-trestel"))
+    now = SeaMapViewModel.FRESH_MS - 1
+    vm.open(SeaMapViewModel.Sheet.Spot(spot))
+    advanceUntilIdle()
+    assertEquals(1, pillReads())
+    // The map left open: the sheet says what its pill means, which is then of now too.
+    now = SeaMapViewModel.FRESH_MS
+    vm.open(SeaMapViewModel.Sheet.Spot(spot))
+    advanceUntilIdle()
+    assertEquals(2, pillReads())
+  }
+
+  @Test
   fun `a town's sheet reads its weather once in ten minutes, and again when asked`() = runTest {
     val asked = mutableListOf<String>()
     var now = 0L

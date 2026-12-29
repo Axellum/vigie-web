@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.Lang
+import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import java.util.Locale
 import kotlin.math.floor
@@ -744,19 +745,29 @@ object Words {
     )
   }
 
+  /** How long (s) the sign of a pill is explained after the API made it: past it, « d'ici 24 h » is no longer true. */
+  private const val PILL_MAX_AGE_S = 3600L
+
   /**
    * What the sign of a pill of the sea map says, in full: « Surf : bon demain de 9 h à 12 h, possible maintenant ». The sign is the best
-   * verdict of the daylight hours of the next 24 hours, while the figures beside it and its sheet are of now. The verdict of now is said
-   * when it is another one. Null without a verdict, without its slot, or once the slot is over: an old read says nothing of the next one.
+   * verdict of the daylight hours of the next 24 hours, while the figures beside it and its sheet are of now. [current]: the verdict of
+   * the hour under way, by day only, from the hours the sheet draws; the one read with the pill is of the hour it was made. Null
+   * without a verdict or its slot, once the slot is over, and for a sign made more than an hour ago.
    */
-  fun pillLine(a: fr.auxfilsdesidees.vigie.data.ActivityVerdict, nowUtc: Long, offsetS: Int): String? {
-    val v = a.verdict?.takeIf { a.available } ?: return null
+  fun pillLine(p: PillVerdict, current: String?, nowUtc: Long, offsetS: Int): String? {
+    val v = p.verdict ?: return null
+    if (p.madeUtc == null || nowUtc - p.madeUtc > PILL_MAX_AGE_S) return null
     val word = { x: String -> verdict(x).replaceFirstChar { it.lowercase() } }
-    val head = "${activity(a.id)}${Lang.pick("$NBSP: ", ": ")}${word(v)}"
+    val head = "${activity(p.activity)}${Lang.pick("$NBSP: ", ": ")}${word(v)}"
     if (v == "poor") return "$head ${Lang.pick("aux heures de jour d'ici 24${NBSP}h", "in the daylight hours of the next 24${NBSP}h")}"
-    if (a.bestEndUtc == null || a.bestEndUtc <= nowUtc) return null
-    val slot = slot(a.bestStartUtc, a.bestEndUtc, nowUtc, offsetS) ?: return null
-    return listOfNotNull("$head $slot", a.now?.takeIf { it != v }?.let { "${word(it)} ${Lang.pick("maintenant", "now")}" }).joinToString(", ")
+    if (p.startUtc == null || p.endUtc == null || p.endUtc <= nowUtc) return null
+    val slot = slot(p.startUtc, p.endUtc, nowUtc, offsetS) ?: return null
+    return when {
+      // In its slot, the hour under way has the verdict of the sign.
+      p.startUtc <= nowUtc || current == null -> "$head $slot"
+      current == v -> "$head ${Lang.pick("maintenant, et", "now, and")} $slot"
+      else -> "$head $slot, ${word(current)} ${Lang.pick("maintenant", "now")}"
+    }
   }
 
   /** The sentence under a verdict: when to go, or why not. */

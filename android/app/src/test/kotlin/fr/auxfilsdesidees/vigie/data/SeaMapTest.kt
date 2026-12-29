@@ -45,15 +45,14 @@ class SeaMapTest {
   }
 
   @Test
-  fun `a pin keeps when its verdict is, and the verdict of now, of the activity shown`() {
-    val id = "trevou-treguignec-plage-de-trestel"
-    fun judged(activity: MapActivity) = SeaMap.pins(overview, surf, activity).single { it.id == id }.judged
-    assertEquals(ActivityVerdict("surf", true, "good", "poor", judged(MapActivity.Surf)?.reason, 1795431600L, 1795435200L), judged(MapActivity.Surf))
-    assertEquals(ActivityVerdict("boat", true, "good", "poor", judged(MapActivity.Boat)?.reason, 1795420800L, 1795438800L), judged(MapActivity.Boat))
-    val kite = requireNotNull(judged(MapActivity.Kite))
-    assertEquals(listOf("poor", "poor", null, null), listOf(kite.verdict, kite.now, kite.bestStartUtc, kite.bestEndUtc))
+  fun `a pin keeps when its verdict is, for the activity shown, and when it was made`() {
+    val made = 1795353329L
+    fun judged(activity: MapActivity, figures: String? = surf) = SeaMap.pins(overview, figures, activity).single { it.id == "trevou-treguignec-plage-de-trestel" }.judged
+    assertEquals(PillVerdict("surf", "good", 1795431600L, 1795435200L, made), judged(MapActivity.Surf))
+    assertEquals(PillVerdict("boat", "good", 1795420800L, 1795438800L, made), judged(MapActivity.Boat))
+    assertEquals(PillVerdict("kite", "poor", null, null, made), judged(MapActivity.Kite))
     // The figures of the hour missing, the verdict still says when.
-    assertEquals(judged(MapActivity.Surf), SeaMap.pins(overview, null, MapActivity.Surf).single { it.id == id }.judged)
+    assertEquals(judged(MapActivity.Surf), judged(MapActivity.Surf, figures = null))
   }
 
   @Test

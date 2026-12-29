@@ -139,7 +139,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.auxfilsdesidees.vigie.Lang
 import fr.auxfilsdesidees.vigie.R
-import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.AvalancheBulletin
 import fr.auxfilsdesidees.vigie.data.BeachTide
 import fr.auxfilsdesidees.vigie.data.BundledMap
@@ -155,6 +154,7 @@ import fr.auxfilsdesidees.vigie.data.MapWeather
 import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
+import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PlaceAsks
 import fr.auxfilsdesidees.vigie.data.PlaceHit
@@ -192,6 +192,7 @@ import fr.auxfilsdesidees.vigie.ui.board.HomeBoardView
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoard
 import fr.auxfilsdesidees.vigie.ui.board.SeaBoardView
+import fr.auxfilsdesidees.vigie.ui.board.SeaSurf
 import fr.auxfilsdesidees.vigie.ui.board.SkiBoardView
 import fr.auxfilsdesidees.vigie.ui.chosenEdge
 import fr.auxfilsdesidees.vigie.ui.chosenWords
@@ -1475,15 +1476,15 @@ private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
     offsetS = TimeZone.getDefault().getOffset(now * 1000) / 1000,
     // The sheet's head says the beach's name already.
     named = false,
-    under = ui.pins.firstOrNull { it.id == spot.id }?.judged?.let { j -> { PillLine(j, now) } },
+    under = ui.pins.firstOrNull { it.id == spot.id }?.judged?.let { j -> { PillLine(j, b.beach?.let { SeaSurf.dayVerdictAt(it, j.activity, now) }, now) } },
   )
   if (b.failed && !b.reading) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry), color = VigieColors.Accent) }
 }
 
 /** The sign of the beach's pill and what it says ([Words.pillLine]): the best moment of the day to come, when the sheet above tells of now. */
 @Composable
-private fun PillLine(judged: ActivityVerdict, now: Long) {
-  val text = Words.pillLine(judged, now, TimeZone.getDefault().getOffset(now * 1000) / 1000) ?: return
+private fun PillLine(judged: PillVerdict, current: String?, now: Long) {
+  val text = Words.pillLine(judged, current, now, TimeZone.getDefault().getOffset(now * 1000) / 1000) ?: return
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     VerdictSign(judged.verdict, said = false)
     Text(text, color = VigieColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em, modifier = Modifier.weight(1f))
