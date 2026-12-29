@@ -5,9 +5,10 @@ import android.view.View
 
 /**
  * The pages draw under the system's bars and keep off them by themselves (`WindowInsets`). The frame Android puts around the
- * content of a window can keep off them too: it must not. On a Xiaomi with Android 15, leaving the split screen turned that back on,
- * and two bands in the window's colour stayed above and below every page until the app was closed. Asking again with
- * `enableEdgeToEdge` changes nothing there: from Android 15 on the system takes the request for granted and does not read it.
+ * content of a window can keep off them too: it must not. The first Android 15 (15.0.0_r1, corrected in r2) turns that back on
+ * when it makes the activity again in a window it keeps, as after a split screen: two bands in the window's colour then stay above
+ * and below every page. Seen on a Xiaomi. Asking again with `enableEdgeToEdge` changes nothing there: an app that targets Android 15
+ * or later has it by default, and the system does not read the request.
  *
  * To call once the content is set.
  */
