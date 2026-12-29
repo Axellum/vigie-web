@@ -61,7 +61,15 @@ import { cardOrder, cardSlots, wantsSea, type Profile } from './profiles';
 import { warningRow } from './rows';
 import { placeSentence, type OfficialState } from './sentence';
 import { spotsAround, type SurfOverview } from './surf';
-import { hasShores, readShores, shoreAt, tideHoldsAt, type SeaShores, type Shore } from './sea/shores';
+import {
+	atSeaBeach,
+	hasShores,
+	readShores,
+	shoreAt,
+	tideHoldsAt,
+	type SeaShores,
+	type Shore
+} from './sea/shores';
 import { TideAt } from './tideAt.svelte';
 import { DEFAULT_UNITS, type Units } from './units';
 import { keepForecast } from './forecastKept';
@@ -525,12 +533,12 @@ export class PlaceState {
 		if (this.#shores?.status !== 'ok') return 'loading';
 		return shoreAt(this.#shores.value, this.place) ?? 'open';
 	});
-	/** Whether the place is at a beach of that list, whichever way it faces: false until the list is read, and where it is not needed. */
+	/** Whether the place is at a beach of that list by the sea, whichever way it faces: false until it is read, and where it is not needed. */
 	readonly atBeach = $derived(
 		this.place != null &&
 			this.#shoresNeeded === true &&
 			this.#shores?.status === 'ok' &&
-			shoreAt(this.#shores.value, this.place) != null
+			atSeaBeach(this.#shores.value, this.place)
 	);
 	/** Why the sea that was read near the place is not shown there; null where none was read: inland, or not known yet. */
 	readonly seaHeldBack = $derived(

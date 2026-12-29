@@ -34,8 +34,8 @@
 	} from '#lib/dayPage.js';
 	import { BeachSight } from '#lib/beachSight.svelte.js';
 	import { FollowedBeach } from '#lib/followedBeach.svelte.js';
-	import { hourShown, weatherShown } from '#lib/goScene.js';
-	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer } from '#lib/goOrNot.js';
+	import { darkAt, hourShown, weatherShown } from '#lib/goScene.js';
+	import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, roughOffsetS, tripAnswer } from '#lib/goOrNot.js';
 	import { RouteFamily } from '#lib/families/routeFamily.svelte.js';
 	import { HomePlace, RADIUS_KM } from '#lib/homePlace.svelte.js';
 	import {
@@ -307,16 +307,22 @@
 			hash: placeHash(away.at, km)
 		};
 	});
-	/** The hours of its beach; the answer of a followed one is told once its weather and its warnings have answered, well or not. */
-	const goOffsetS = $derived(go?.s.w?.utcOffsetS ?? offsetS);
+	/** The hours of its beach: those of a followed one are never those of the place on show, its weather unread or not. */
+	const goOffsetS = $derived(
+		go?.s.w?.utcOffsetS ?? (go?.s === away.state ? roughOffsetS(go.at.lon) : offsetS)
+	);
+	const goWarnings = $derived(go ? go.s.here.map((h) => h.warning) : []);
+	/** The answer of a followed beach is told once its weather and its warnings have answered, well or not; without the borders, which say
+	 *  whose warnings are its own, nothing more is waited for. */
 	const beach = $derived.by(() => {
 		if (!go) return null;
 		const { s } = go;
-		if (s === away.state && (!s.weatherSettled || s.official === 'loading')) return null;
+		const asked = s.official === 'loading' && !(s.bordersFailed && !s.loading.length);
+		if (s === away.state && (!s.weatherSettled || asked)) return null;
 		return beachAnswer(
-			s.w ?? { hourly: [], utcOffsetS: goOffsetS, storms: null, rain: null },
+			{ hourly: [], storms: null, rain: null, ...s.w, utcOffsetS: goOffsetS },
 			s.official,
-			s.here.map((h) => h.warning),
+			goWarnings,
 			!s.ownRead,
 			now,
 			s.readAt === null || now - s.readAt > BEACH_MAX_AGE_S
@@ -331,7 +337,8 @@
 		if (!go || !beach) return null;
 		const hours = go.s.w ? withCurrent(servedHours(go.s.w), go.s.w, now) : new Map();
 		const t = hourShown(beach, hours, now, go.s.w?.storms?.peakToUtc);
-		return { t: t + 1800, offsetS: goOffsetS, weather: weatherShown(beach, hours.get(t) ?? null) };
+		const weather = weatherShown(beach, hours.get(t) ?? null, darkAt(goWarnings, t));
+		return { t: t + 1800, offsetS: goOffsetS, weather };
 	});
 	let sceneOpen = $state(false);
 	$effect(() => {
@@ -474,6 +481,7 @@
 							name={go.name}
 							said={beach}
 							w={go.s.w}
+							warnings={goWarnings}
 							{now}
 							{f}
 							href={goHref}

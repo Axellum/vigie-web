@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './test';
 
 // Weather still on its way when a test ends is not its business.
@@ -9,7 +10,7 @@ const DAY = Date.UTC(2027, 6, 14) / 1000;
 /** 9:00 on 14 July in France. */
 const NOW = DAY + 7 * 3600;
 const PLACE = { lat: 43.48, lon: -1.56 };
-/** A place far from the sea, and a beach the browser follows: a bathing site of the mock's catalogue, which nobody draws. */
+/** A place far from the sea, and a beach the browser follows: a bathing site of the mock's catalogue, which the list below does not draw. */
 const INLAND = { lat: 43.71, lon: -1.05 };
 const FOLLOWED = { lat: 43.671, lon: -1.44, radiusKm: 300, name: 'La Gravière', profile: null };
 const at = (h: number) => DAY + (h - 2) * 3600;
@@ -36,7 +37,20 @@ interface Say {
 	followed?: (typeof FOLLOWED)[];
 	beachHour?: (h: number) => Hour;
 	beachDown?: boolean;
+	/** The offset (s) of the place on show, when it is not that of the beach. */
+	offsetS?: number;
+	/** The files of the borders do not come. */
+	noBorders?: boolean;
 }
+
+// The files of the borders in the build, by its own list.
+const BORDERS = Object.entries(
+	JSON.parse(
+		readFileSync(new URL('../.svelte-kit/output/client/.vite/manifest.json', import.meta.url), 'utf-8')
+	) as Record<string, { file: string }>
+)
+	.filter(([source]) => source.startsWith('src/lib/data/border-areas/'))
+	.map(([, { file }]) => file);
 
 // The square the warnings and the trip stand in.
 const AREA = {
@@ -127,6 +141,11 @@ async function open(page: Page, say: Say = {}) {
 				}
 			})
 	);
+	if (say.noBorders)
+		await context.route(
+			(url) => BORDERS.some((file) => url.pathname.endsWith(file)),
+			(route) => route.abort()
+		);
 	if (say.followed)
 		await page.addInitScript(
 			(list) => localStorage.setItem('vigie-places', JSON.stringify(list)),
@@ -146,7 +165,7 @@ async function open(page: Page, say: Say = {}) {
 				response,
 				json: {
 					...json,
-					utcOffsetS: 7200,
+					utcOffsetS: followed ? 7200 : (say.offsetS ?? 7200),
 					storms: null,
 					rain: null,
 					hourly: Array.from({ length: 48 }, (_, h) => ({ ...hourAt(at(h), h), ...hour?.(h) }))
@@ -503,6 +522,45 @@ test('an orange warning stays first on the large landscape, with no good hours l
 	await expect(page.getByTestId('go-scene-good')).toHaveCount(0);
 });
 
+test('the large landscape has no sun during a warning of storms, and has it again after', async ({
+	page
+}) => {
+	const warnings = [{ level: 'ORANGE', phenomenon: 'thunderstorm', from: at(12), to: at(16) }];
+	await open(page, { hour: () => ({ weatherCode: 0 }), warnings });
+	await expect(page.getByTestId('go-beach')).toHaveAttribute('data-answer', 'warning', { timeout: 15_000 });
+	await page.getByTestId('go-beach').click();
+	const scene = page.getByTestId('go-scene');
+	const canvas = scene.locator('canvas.shown');
+	await expect(canvas).toBeVisible({ timeout: 15_000 });
+	const hour = page.getByTestId('go-scene-hour');
+	// The words of the hour do not say a clear sky under the clouds of the drawing.
+	await expect(hour).toHaveText(/^14\sh · 24\s?°C$/);
+	/** How blue the sky is, by its upper half: a covered one is grey. */
+	const blue = () =>
+		canvas.evaluate((drawn: HTMLCanvasElement) => {
+			const small = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+			const g = small.getContext('2d')!;
+			g.drawImage(drawn, 0, 0, drawn.width, drawn.height * 0.4, 0, 0, 8, 8);
+			const { data } = g.getImageData(0, 0, 8, 8);
+			let sum = 0;
+			for (let i = 0; i < data.length; i += 4) sum += data[i + 2] - data[i];
+			return sum / 64;
+		});
+	const covered = await blue();
+	await scene.getByRole('slider').focus();
+	const go = async (key: string, n: number, to: RegExp) => {
+		for (let i = 0; i < n; i++) await page.keyboard.press(key);
+		await expect(hour).toContainText(to);
+	};
+	// Another hour of the warning, then two after it.
+	await go('ArrowRight', 1, /^15\sh/);
+	await expect.poll(blue).toBeLessThan(covered + 15);
+	await go('ArrowRight', 2, /^17\sh · Ciel clair · 24/);
+	await expect.poll(blue).toBeGreaterThan(covered + 30);
+	await go('ArrowLeft', 3, /^14\sh/);
+	await expect.poll(blue).toBeLessThan(covered + 5);
+});
+
 test('a place away from the sea, without a saved trip, has no block', async ({ page }) => {
 	await open(page);
 	await expect(page.getByTestId('go-beach')).toBeVisible({ timeout: 15_000 });
@@ -566,6 +624,24 @@ test('a followed beach whose weather does not answer says so, then answers a min
 	say.beachDown = false;
 	await comeBack(page, 2);
 	await expect(block).toHaveAttribute('data-answer', 'yes');
+});
+
+test('a red warning of the followed beach is said without its weather, by the clock of the beach', async ({
+	page
+}) => {
+	// Early in the evening at the beach: the day would be over by the clock of the place on show, two hours ahead.
+	const warnings = [{ level: 'RED', phenomenon: 'thunderstorm', from: at(19), to: at(21) }];
+	await open(page, { ...AWAY, beachDown: true, offsetS: 14_400, warnings });
+	const block = page.getByTestId('go-beach');
+	await expect(block).toHaveAttribute('data-answer', 'warning', { timeout: 15_000 });
+	await expect(block).toContainText('Vigilance rouge');
+});
+
+test('without the borders, a followed beach says it does not know', async ({ page }) => {
+	await open(page, { ...AWAY, noBorders: true });
+	const block = page.getByTestId('go-beach');
+	await expect(block).toHaveAttribute('data-answer', 'unknown', { timeout: 15_000 });
+	await expect(block).toContainText('Vigilances non lues');
 });
 
 test('a place at a beach answers for itself, whatever beach is followed', async ({ page }) => {

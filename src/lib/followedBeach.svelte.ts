@@ -1,5 +1,5 @@
 // The followed beach "Shall I go or not?" answers for on the home page while the place on show is at none. The site has no star: a
-// followed beach is a place kept in this browser, or in the account, that is at a beach of France (`sea/shores.ts`), and the one
+// followed beach is a place kept in this browser, or in the account, that is at a beach of France by the sea (`sea/shores.ts`), and the one
 // nearest to the place on show is taken (`followedBeach`). It is read as that beach alone: its own weather, its own official warnings,
 // and its name in the catalogue. Only its node of the grid of a kept place (about 1 km) leaves the browser, as on its own page. Make
 // it while a component is being created.
@@ -9,7 +9,7 @@ import { distanceKm, RAIN_GRID_DEG, snapToGrid, type Place } from './near';
 import { PlaceNamer } from './placeNamer.svelte';
 import { fold } from './places';
 import { PlaceState, type PlaceInput } from './placeState.svelte';
-import { AT_BEACH_KM, readShores, shoreAt, type SeaShores } from './sea/shores';
+import { AT_BEACH_KM, atSeaBeach, readShores, type SeaShores } from './sea/shores';
 import type { SeaPlace } from './sea/places';
 import { spotSitesUrl } from './sea/spotRequests';
 import { wallNow } from './wallClock.svelte';
@@ -42,7 +42,7 @@ export class FollowedBeach {
 	readonly at = $derived.by((): Kept | null => {
 		const { place, kept } = this.#input();
 		const shores = this.#shores;
-		return place && shores ? followedBeach(place, kept, (p) => shoreAt(shores, p) !== null) : null;
+		return place && shores ? followedBeach(place, kept, (p) => atSeaBeach(shores, p)) : null;
 	});
 	/** Its weather and its warnings. */
 	readonly state: PlaceState;

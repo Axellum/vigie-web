@@ -73,17 +73,21 @@ export function followedBeach<T extends Place>(
 	return best?.beach ?? null;
 }
 
+/** The offset (s) of a beach whose weather was not read, from its longitude alone. The Android app has the same. */
+export const roughOffsetS = (lon: number): number => Math.round(lon / 15) * HOUR || 0;
+
 const localDay = (t: number, offsetS: number) => Math.floor((t + offsetS) / 86_400) * 86_400 - offsetS;
 
+/** The orange and red warnings in force at some time between two instants. */
+export const strongWarnings = (warnings: readonly WarningSummary[], from: number, to: number) =>
+	warnings.filter(
+		(w) =>
+			(w.level === 'ORANGE' || w.level === 'RED') &&
+			(w.onset ?? -Infinity) < to &&
+			(w.ends ?? w.expires ?? Infinity) > from
+	);
 const strongWarning = (warnings: readonly WarningSummary[], from: number, to: number) =>
-	warnings
-		.filter(
-			(w) =>
-				(w.level === 'ORANGE' || w.level === 'RED') &&
-				(w.onset ?? -Infinity) < to &&
-				(w.ends ?? w.expires ?? Infinity) > from
-		)
-		.sort((a, b) => rank(b.level) - rank(a.level))[0] ?? null;
+	strongWarnings(warnings, from, to).sort((a, b) => rank(b.level) - rank(a.level))[0] ?? null;
 
 const thunder = (h: HourlyWeatherPoint) => h.weatherCode != null && h.weatherCode >= 95;
 

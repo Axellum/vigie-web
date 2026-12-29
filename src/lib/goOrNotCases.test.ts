@@ -7,15 +7,17 @@ import {
 	TRIP_MAX_AGE_S,
 	beachAnswer,
 	followedBeach,
+	roughOffsetS,
 	tripAnswer,
 	type GoAnswer
 } from './goOrNot';
 import { goWords } from './goOrNotWords';
-import { hourShown, weatherShown } from './goScene';
+import { beachSeenAt, darkAt, hourShown, weatherPicked, weatherShown } from './goScene';
 import { placeFormat } from './placeFormat';
 import type { RouteProfile } from './route';
 import type { SceneWeather } from './scene/light';
-import { shoreAt } from './sea/shores';
+import type { SeaPlace } from './sea/places';
+import { atSeaBeach, shoresFromApi } from './sea/shores';
 import { evaluateRouteWindow, type RouteWindowResult } from './routeWindow';
 import type { HourlyWeatherPoint, WarningSummary } from './types';
 
@@ -50,6 +52,7 @@ interface FollowedCase {
 	name: string;
 	place: [number, number];
 	beaches: [number, number][];
+	lakes?: [number, number][];
 	kept: [string, number, number][];
 	answer: string | null;
 }
@@ -172,19 +175,65 @@ describe('the cases of the beach', () => {
 			])
 		);
 		const t = hourShown(said, hours, now, peak);
-		expect({ h: hourOf(t), sky: skyOf(weatherShown(said, hours.get(t) ?? null)) }).toEqual(c.shown);
+		const sky = weatherShown(said, hours.get(t) ?? null, darkAt(list, t));
+		expect({ h: hourOf(t), sky: skyOf(sky) }).toEqual(c.shown);
+	});
+});
+
+describe('the sky beside a warning, on a fine day', () => {
+	it.each(doc.skies as [string, string][])('%s: %s', (phenomenon, sky) => {
+		const [warning] = warnings([{ level: 'ORANGE', phenomenon, from: 12, to: 18 }]);
+		const said = { dayStart: at(0), tomorrow: false, answer: { kind: 'warning', warning } as GoAnswer };
+		const fine = { t: at(9), mm: 0, code: 0 } as DayHour;
+		expect(skyOf(weatherShown(said, fine))).toBe(sky);
+		// In the large landscape: the hour of the block, one of the warning, then one after it.
+		const picked = (h: number) => skyOf(weatherPicked(said, at(9), at(h), fine, [warning]));
+		expect([9, 12, 17, 18].map(picked)).toEqual([sky, sky, sky, 'dry']);
 	});
 });
 
 describe('the beach answered for', () => {
-	it.each(doc.followed as FollowedCase[])('$name', ({ place: [lat, lon], beaches, kept, answer }) => {
-		const shores = { open: beaches, calm: [] };
-		const list = kept.map(([name, lat, lon]) => ({ name, lat, lon }));
-		const found = followedBeach({ lat, lon }, list, (p) => shoreAt(shores, p) !== null);
-		expect(found?.name ?? null).toBe(answer);
-	});
+	it.each(doc.followed as FollowedCase[])(
+		'$name',
+		({ place: [lat, lon], beaches, lakes = [], kept, answer }) => {
+			// The lakes as the API lists them: beaches without a curve, their water said by the catalogue.
+			const rows = [
+				...beaches.map((at, i) => [`sea-${i}`, ...at, 0]),
+				...lakes.map((at, i) => [`lake-${i}`, ...at, null])
+			];
+			const inland = new Set(lakes.map((_, i) => `lake-${i}`));
+			const shores = shoresFromApi(
+				{ fields: ['place_id', 'lat', 'lon', 'curve'], beaches: rows },
+				[],
+				inland
+			)!;
+			const list = kept.map(([name, lat, lon]) => ({ name, lat, lon }));
+			const found = followedBeach({ lat, lon }, list, (p) => atSeaBeach(shores, p));
+			expect(found?.name ?? null).toBe(answer);
+		}
+	);
 	it.each(doc.names as [string, string | null, string][])('%s of %s', (name, commune, said) => {
 		expect(beachWords(name, commune)).toBe(said);
+	});
+});
+
+describe('the drawing of the block', () => {
+	const rows = (at: Record<string, [number, number]>) => Object.entries(at);
+	const shores = shoresFromApi(
+		{
+			fields: ['place_id', 'lat', 'lon', 'curve'],
+			beaches: rows(doc.drawn.listed).map(([id, at]) => [id, ...at, 0])
+		},
+		rows(doc.drawn.sites).map(([id, [lat, lon]]) => ({ id, type: 'bathing', lat, lon }) as SeaPlace)
+	)!;
+	it.each(doc.drawn.cases as [string, number, number, string | null][])('%s', (_, lat, lon, file) => {
+		expect(beachSeenAt(shores, { lat, lon })?.file ?? null).toBe(file);
+	});
+});
+
+describe('the offset of a beach nothing was read of', () => {
+	it.each(doc.offsets as [number, number][])('at %s: %s s', (lon, offsetS) => {
+		expect(roughOffsetS(lon)).toBe(offsetS);
 	});
 });
 
