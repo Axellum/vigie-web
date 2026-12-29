@@ -934,9 +934,8 @@ test('near me shows the tide of a coastal point, computed by the API, with what 
 		).length
 	);
 	// The coefficient is the API's estimate, shown on the French coasts only, and said not to be the official one.
-	await expect(section.locator('.coefficient')).toHaveText(
-		tide.coefficients_estimated.map((c: Json) => String(c.value))
-	);
+	// One for each high water listed: the fourth high water of Brest of the window has none here.
+	await expect(section.locator('.coefficient')).toHaveText(['91', '84', '80']);
 	await expect(section.getByText(/n.est pas le coefficient officiel/)).toBeVisible();
 	await expect(section.getByText(/C’est la marée de la côte ouverte/)).toBeVisible();
 	expect(errors.filter((e) => !/WebGL|webgl/.test(e))).toEqual([]);

@@ -1756,8 +1756,9 @@ export function getTideCoefficients(): Promise<Cached<TideCurve['coefficients']>
 }
 
 /**
- * The tide of a place as a screen says it: with the coefficients of `getTideCoefficients` in place of those of its own window, which
- * starts at the hour it is. Its own are kept when the others do not come: the one of the water that falls is then not known.
+ * The tide of a place as a screen says it: with the coefficients of `getTideCoefficients` beside those of its own window, which
+ * starts at the hour it is. Its own are alone when the others do not come: the one of the water that falls is then not known. The
+ * same high water of Brest may be there twice, so the list is not to be shown as it is: `coefficientOf` reads it.
  */
 export async function withTideCoefficients(
 	tide: Promise<Cached<TideCurve> | null>,
@@ -1775,7 +1776,7 @@ export async function withTideCoefficients(
 	if (!curve || !list) return curve;
 	return {
 		...curve,
-		value: { ...curve.value, coefficients: list.value },
+		value: { ...curve.value, coefficients: [...curve.value.coefficients, ...list.value] },
 		stale: curve.stale || list.stale
 	};
 }

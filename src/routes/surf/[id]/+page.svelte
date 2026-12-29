@@ -161,6 +161,7 @@
 				buoy={data.buoy}
 				buoyAttribution={data.buoyAttribution}
 				buoyMaxKm={data.buoyMaxKm}
+				tides={data.tides}
 				windUnit={choice.unit}
 				bind:night
 			/>

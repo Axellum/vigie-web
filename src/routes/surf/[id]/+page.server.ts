@@ -26,7 +26,7 @@ async function settled<T>(call: Promise<T>): Promise<T | undefined> {
 }
 
 // The forecast of one spot for the next three days, as the API worked it out; 404 for a spot the API does not know.
-// Beside it, the tide of the spot over whole days, from the midnight that starts the first one (its highs, lows and coefficients, for the loupe of the day), the verdicts
+// Beside it, the tide of the spot over whole days, from half a day before the midnight that starts the first one (its highs, lows and coefficients, for the loupe of the day), the verdicts
 // for surf, kite, boat and shore fishing and the nearest wave buoy: if the verdicts or the tide do not answer,
 // the page keeps its forecast and says so, and is kept one minute only so that the next visit asks again.
 export const load: PageServerLoad = async ({ params, setHeaders }) => {
