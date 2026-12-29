@@ -41,9 +41,9 @@ class SeaTurns(val of: Map<String, List<TideExtreme>> = emptyMap()) {
       }
     }
 
-  /** With this way and this third, written too where the third is the figure of the pin. */
+  /** With this way and this third, written too where the third is the figure of the pin: gone for want of turns, it comes back with them. */
   private fun MapPin.at(way: String?, third: String?): MapPin =
-    copy(tide = way, stage = third, text = if (text != null && text == SeaMap.thirdWord(stage)) SeaMap.thirdWord(third) else text)
+    copy(tide = way, stage = third, text = if (textIsThird) SeaMap.thirdWord(third) else text)
 
   private companion object {
     /** Every spot of the catalogue has a beach nearer than this (9.6 km at most, in the Gironde). */

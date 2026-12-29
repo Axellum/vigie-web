@@ -71,6 +71,8 @@ data class MapPin(
   val stage: String? = null,
   /** The start of the hour [tide] and [stage] were read for (epoch seconds), null without a tide: [SeaTurns.follow] takes them on from there. */
   val tideHour: Long? = null,
+  /** [text] is the word of [stage] (shore fishing), and follows it. */
+  val textIsThird: Boolean = false,
 )
 
 /**
@@ -134,6 +136,7 @@ object SeaMap {
       val verdict = a["verdict"].str()?.takeIf { it in VERDICTS }
       val hour = now[id]
       val tide = hour?.get("tide").objOrNull()
+      val stage = tide?.get("stage").str()?.takeIf { it in STAGES }
       val text = pinText(activity, hour)
       MapPin(
         id = id,
@@ -149,8 +152,9 @@ object SeaMap {
           if (activity == MapActivity.Kite || activity == MapActivity.Boat) hour?.get("wind").objOrNull()?.get("from_deg").dbl()?.let(::windStep)
           else null,
         swellFrom = if (activity == MapActivity.Surf && text != null) hour?.get("swell").objOrNull()?.get("from_deg").dbl()?.let(::windStep) else null,
-        stage = tide?.get("stage").str()?.takeIf { it in STAGES },
+        stage = stage,
         tideHour = hour?.get("time_utc").dbl()?.toLong()?.takeIf { tide != null },
+        textIsThird = activity == MapActivity.ShoreFishing && stage != null,
       )
     }
   }

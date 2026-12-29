@@ -31,8 +31,12 @@ class SeaTurnsTest {
   fun `the third follows, and the figure of shore fishing with it`() {
     fun third(h: Int, m: Int) = turns.one(hossegor, at(h, m)).stage
     assertEquals(listOf("high", "high", "mid", "low"), listOf(third(8, 25), third(9, 2), third(11, 24), third(13, 30)))
-    val fishing = pin(43.67, -1.45, text = SeaMap.thirdWord("high"))
+    val fishing = pin(43.67, -1.45, text = SeaMap.thirdWord("high")).copy(textIsThird = true)
     assertEquals(Lang.pick("mi-marée", "mid-tide"), turns.one(fishing, at(11, 24)).text)
+    // Shown past its hour before the turns are read: no figure, then the right one.
+    val waiting = SeaTurns().one(fishing, at(9, 2))
+    assertNull(waiting.text)
+    assertEquals(Lang.pick("tiers haut", "high third"), turns.one(waiting, at(9, 2)).text)
     assertEquals("the swell stays", "2,6 m · 10 s", turns.one(hossegor, at(11, 24)).text)
   }
 

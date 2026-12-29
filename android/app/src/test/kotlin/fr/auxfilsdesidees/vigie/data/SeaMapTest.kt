@@ -68,6 +68,8 @@ class SeaMapTest {
     val fishing = SeaMap.pins(overview, surf, MapActivity.ShoreFishing).associateBy { it.id }
     assertEquals("tiers haut", fishing.getValue("trevou-treguignec-plage-de-trestel").text)
     assertEquals("tiers bas", fishing.getValue("le-pouldu-plage-du-kerou").text)
+    // Its figure follows the tide, not the wind of the kite.
+    assertEquals(listOf(true, false), listOf(fishing, kite).map { pins -> pins.getValue("le-pouldu-plage-du-kerou").textIsThird })
   }
 
   @Test
