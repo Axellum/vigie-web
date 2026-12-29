@@ -24,6 +24,7 @@ import fr.auxfilsdesidees.vigie.notify.Bells
 import fr.auxfilsdesidees.vigie.notify.PhoneBells
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
 import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
+import fr.auxfilsdesidees.vigie.ui.drawUnderBars
 import fr.auxfilsdesidees.vigie.ui.theme.VigieTheme
 import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 import java.util.concurrent.atomic.AtomicLong
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
         )
       }
     }
+    drawUnderBars()
     // MapLibre made once the screen is idle after its first frame: the sea map opens without waiting for it.
     Looper.myQueue().addIdleHandler {
       runCatching { BundledMap.install(applicationContext) }
