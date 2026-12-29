@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.data
 
 import fr.auxfilsdesidees.vigie.ui.Words
+import fr.auxfilsdesidees.vigie.ui.board.NearbyBoard
 import fr.auxfilsdesidees.vigie.ui.map.SeaMapViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -251,7 +252,45 @@ class SkiResortSearchTest {
     vm.search("Alpe")
     advanceUntilIdle()
     val hit = vm.search.value.hits.single()
-    assertEquals("ski-alpe-d-huez", hit.skiAreaId)
+    assertEquals("ski-alpe-d-huez", hit.skiArea?.id)
     assertTrue(hit.detail.orEmpty().contains("3\u00A0303"))
+    // The area the map has already is the one opened.
+    assertEquals(SeaMapViewModel.Sheet.Ski(alpe), vm.sheetOf(hit))
+  }
+
+  @Test
+  fun `an area found by the search opens its own sheet, though the map never drew it`() = runTest {
+    // The real answer for « Avoriaz », on 29/12/2026: searched from the Landes, its sheet was that of a town.
+    val avoriaz =
+      """{"count":1,"areas":[{"id":"ski-avoriaz-b83a","name":"Avoriaz","lat":46.18,"lon":6.79,"distance_km":null,"foot_m":966,"top_m":2244,
+        "lifts":35,"lift_kinds":{"gondola":3,"chair":18,"drag":13},"country":"FR"}],"attribution":"IGN"}"""
+    val asked = mutableListOf<String>()
+    val vm =
+      SeaMapViewModel(
+        reader =
+          SeaMapReader("https://api.test", "https://site.test") { url ->
+            asked += url
+            if (url.contains("/v1/point?")) fixture("point_lorient.json") else """{"spots":[]}"""
+          },
+        searchPlaces = { VigieParser.skiAreaHits(avoriaz).first + PlaceHit("Avoriaz", "Haute-Savoie", "FR", 46.19, 6.77, null, commune = "Morzine") },
+        work = UnconfinedTestDispatcher(testScheduler),
+      )
+    vm.search("Avoriaz")
+    advanceUntilIdle()
+    val (area, town) = vm.search.value.hits
+    assertNull(vm.skiArea("ski-avoriaz-b83a"))
+
+    val sheet = vm.sheetOf(area) as SeaMapViewModel.Sheet.Ski
+    assertEquals("ski-avoriaz-b83a", sheet.area.id)
+    assertEquals("35 remontées (3 télécabines, 18 télésièges, 13 téléskis) · 966 à 2\u00A0244\u00A0m · sur le domaine", NearbyBoard.areaLine(sheet.area))
+    // Its official warnings are read with the weather of its place, and the area itself is not asked again.
+    vm.open(sheet)
+    advanceUntilIdle()
+    assertEquals(1, asked.count { it.contains("/v1/vigilances") })
+    assertNotNull(vm.towns.value[sheet.place.pointKey]?.warnings)
+    assertEquals(0, asked.count { it.contains("/v1/ski/areas") })
+
+    // The village of that name keeps its own.
+    assertEquals(Place("Avoriaz", 46.19, 6.77, town.detail), (vm.sheetOf(town) as SeaMapViewModel.Sheet.Town).place)
   }
 }

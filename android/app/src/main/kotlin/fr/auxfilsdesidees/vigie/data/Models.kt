@@ -221,7 +221,14 @@ data class PlaceHit(
   val topM: Int? = null,
   val lifts: Int? = null,
   val commune: String? = null,
-)
+  val gondolas: Int = 0,
+  val chairs: Int = 0,
+  val drags: Int = 0,
+) {
+  /** The ski area this answer is, all of what the map has of one it draws; null for a town. */
+  val skiArea: SkiArea?
+    get() = skiAreaId?.let { SkiArea(it, name, lat, lon, distanceKm = 0.0, footM, topM, lifts, gondolas, chairs, drags, country) }
+}
 
 /** One spot of the catalogue (`/v1/activities/overview`): its name and where it is. */
 data class CatalogueSpot(val id: String, val name: String, val place: String?, val lat: Double, val lon: Double)
