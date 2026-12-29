@@ -152,12 +152,14 @@ The user chooses the places and their spots; two home screen widgets show one of
   give the heights asked, or not their hour by hour temperature (`temp_hourly`, for the curve of the days at the top), is
   read as before, a `/v1/point` for each end, until the app is started again: that first answer costs one more turn of
   the share (three for the first area instead of two), so vigie-api #466 goes on the server before this app is offered.
-- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of La Clusaz (and its sheet on the map)
-  opens on its mountain, « Plages » on the cliffs of Étretat for a place followed within 1 km of that beach, as the site
-  draws them: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
+- The drawn places (`ui/scene/`, `ui/board/DrawnBlocks.kt`): the Pistes page of seven ski areas (and their sheet on the
+  map) opens on their mountain, « Plages » on the cliffs of Étretat for a place followed within 1 km of that beach, as the
+  site draws them: the code of the site's `src/lib/scene/` written again in Kotlin on the phone's canvas, with its data, its
   chance and its light. The mountain follows the hour of the section under it, the beach a ribbon of its own 72 hours;
   the sky is the forecast's, the snow starts at the altitude of the snow model already read, and the waves are those of
-  now, the sea of the other hours being drawn calm and said to be. Nothing more is asked of the API. An hour is painted
+  the nearest spot within 8 km, hour by hour, else those read now, kept for every hour and said to be, else a calm sea, said
+  too. Two reads the app already had are asked again, while the drawing shows: the forecast of that spot, and the snow
+  between the village and the foot of the area where the village is the lower (Gavarnie, Chamonix, Gresse). An hour is painted
   in layers out of the thread of the screen, one at a time and at most 1,100 pixels wide, then a frame only lays them
   down; the scene moves and stops as that of Mer does. The figures behind the drawing are checked against the site's own
   (`e2e/fixtures/drawn-scenes.json`, written by `src/lib/scene/reference.test.ts`): a scene changed on the site is
@@ -545,9 +547,9 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/scene/DrawnScenes.kt` | the places the app draws, which place shows which, what a drawing is asked and the words under it (tested on the JVM) |
 | `ui/scene/ScenePlayer.kt`, `DrawnSceneView.kt` | one hour painted at a time and the change from an hour to the next (tested on the JVM); the picture on the page, its credit, when it moves |
 | `ui/scene/Stage.kt`, `MountainStage.kt`, `BeachStage.kt` | the layers of an hour and what a frame lays down, for a mountain and for a beach |
-| `ui/scene/SceneMath.kt`, `SceneLight.kt`, `Relief.kt`, `Coast.kt` | the chance, the sun, the moon and the colours of an hour, the two files read (tested on the JVM against the site's figures) |
+| `ui/scene/SceneMath.kt`, `SceneLight.kt`, `Relief.kt`, `Coast.kt` | the chance, the sun, the moon and the colours of an hour, the files read (tested on the JVM against the site's figures) |
 | `ui/scene/Pen.kt`, `SceneSky.kt`, `Village.kt`, `Sea.kt`, `BeachMarks.kt` | the strokes of a browser's canvas on the phone's; the sky and what falls, the village, the sea, the landmarks of a beach |
-| `app/src/main/assets/scene/` | the site's files of these two places, copied (a test compares them), and their notice |
+| `app/src/main/assets/scene/` | the site's files of these places, copied (a test compares them), and their notice |
 | `ui/board/BoardPalette.kt` | the card's dark and light colours: temperature ramp, rain and wind blues, the « Lueur » of a column |
 | `ui/board/BoardColumns.kt` | the hours and the days of the home page and their heights, drawn once for the app and the widgets |
 | `ui/board/FamilyIcons.kt` | the family's weather icons and the card's glyphs, drawn from their SVG (tested on the JVM) |

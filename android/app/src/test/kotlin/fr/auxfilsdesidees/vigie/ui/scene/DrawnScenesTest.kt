@@ -52,6 +52,10 @@ class DrawnScenesTest {
   @Test
   fun `a ski area is drawn by its id, the others keep their section`() {
     assertEquals("La chaîne des Aravis", DrawnScenes.mountainOf("ski-la-clusaz-74f9")?.subject)
+    // Two areas under the same mountain.
+    assertEquals("chamonix", DrawnScenes.mountainOf("ski-brevent-flegere-chamonix-b29b")?.file)
+    assertEquals("chamonix", DrawnScenes.mountainOf("ski-aiguille-du-midi-chamonix-5b6c")?.file)
+    assertNull(DrawnScenes.mountainOf("ski-les-grands-montets-2b69"))
     assertNull(DrawnScenes.mountainOf("ski-le-grand-bornand-0000"))
   }
 
@@ -100,14 +104,51 @@ class DrawnScenesTest {
   fun `snow is drawn down to the lowest level that has some`() {
     val levels = snow(2476 to 153.0, 1500 to 31.0, 1200 to 8.0, 1031 to 0.0)
     assertEquals(1200.0, DrawnScenes.snowFromM(levels)!!, 0.0)
-    assertEquals("Neige à partir de 1\u00A0200\u00A0m · modèle du 16 déc.", DrawnScenes.snowLine(levels, "modèle du 16 déc."))
+    assertEquals("Neige à partir de 1\u00A0200\u00A0m · modèle du 16 déc.", line(levels, dated = "modèle du 16 déc."))
     val bare = snow(2476 to 0.0, 1031 to 0.0)
     assertNull(DrawnScenes.snowFromM(bare))
-    assertEquals("Pas de neige au sol", DrawnScenes.snowLine(bare, null))
+    assertEquals("Pas de neige au sol", line(bare))
     for (unknown in listOf(null, snow())) {
       assertNull(DrawnScenes.snowFromM(unknown))
-      assertTrue(DrawnScenes.snowLine(unknown, null).startsWith("L’altitude de la neige n’est pas connue"))
+      assertTrue(line(unknown).startsWith("L’altitude de la neige n’est pas connue"))
     }
+  }
+
+  private fun line(snow: SnowDepth?, below: SnowDepth? = null, area: String = "ski-gavarnie-gedre-ec30", footM: Int = 1817, dated: String? = null) =
+    DrawnScenes.snowLine(DrawnScenes.mountainOf(area)!!, snow, below, DrawnScenes.askedBelow(area, footM, snow) != null, dated)
+
+  @Test
+  fun `the snow is read once more down to a village under the foot of its area`() {
+    // Gavarnie: its slopes start at 1817 m, its village is at 1365 m.
+    val gavarnie = "ski-gavarnie-gedre-ec30"
+    val slopes = snow(2095 to 13.0, 1817 to 4.0)
+    assertEquals(1365, DrawnScenes.askedBelow(gavarnie, 1817, slopes))
+    assertNull("no snow at the foot", DrawnScenes.askedBelow(gavarnie, 1817, snow(2095 to 13.0, 1817 to 0.0)))
+    assertNull("not read", DrawnScenes.askedBelow(gavarnie, 1817, null))
+    assertNull("the village is higher than the foot", DrawnScenes.askedBelow("ski-la-grave-bc6c", 1456, snow(3545 to 193.0, 1456 to 8.0)))
+    assertNull("not drawn", DrawnScenes.askedBelow("ski-le-grand-bornand-0000", 1000, slopes))
+    val below = snow(2095 to 13.0, 1800 to 3.0, 1500 to 0.0, 1365 to 0.0)
+    assertEquals(1800.0, DrawnScenes.snowFromM(slopes, below)!!, 0.0)
+    assertEquals("Neige à partir de 1\u00A0800\u00A0m", line(slopes, below))
+    // What lies under the foot was not read: said, not guessed.
+    assertEquals(1817.0, DrawnScenes.snowFromM(slopes)!!, 0.0)
+    assertEquals("Neige dès 1\u00A0817\u00A0m\u00A0; plus bas, pas de donnée", line(slopes))
+  }
+
+  @Test
+  fun `a massif without snow depths says so, whatever the day`() {
+    val sancy = "ski-le-grand-sancy-6945"
+    assertEquals("Vigie n’a pas la hauteur de neige de ce massif\u00A0: le dessin n’en montre pas.", line(null, area = sancy, footM = 1225))
+    assertEquals("Neige à partir de 1\u00A0500\u00A0m", line(snow(1832 to 20.0, 1500 to 4.0, 1225 to 0.0), area = sancy, footM = 1225))
+  }
+
+  @Test
+  fun `the trees have their leaves from mid-April to the end of October`() {
+    fun day(iso: String) = java.time.LocalDate.parse(iso).toEpochDay() * 86_400 + 43_200
+    assertFalse(leaves(day("2026-04-14")))
+    assertTrue(leaves(day("2026-04-15")))
+    assertTrue(leaves(day("2026-10-31")))
+    assertFalse(leaves(day("2026-11-01")))
   }
 
   private val sea = Marine(1.4, null, 7.4, null, null, null, null, null, null, null)
@@ -178,7 +219,9 @@ class DrawnScenesTest {
       assertEquals("The Aravis range, a drawing. Now", DrawnScenes.aria(place, "Now"))
       assertEquals("Relief: IGN", DrawnScenes.reliefCredit(place))
       assertEquals("Relief: IGN and SRTM", DrawnScenes.reliefCredit(DrawnScenes.BEACHES.single()))
-      assertEquals("No snow on the ground", DrawnScenes.snowLine(snow(2476 to 0.0), null))
+      assertEquals("No snow on the ground", line(snow(2476 to 0.0)))
+      assertEquals("Snow from 1,817\u00A0m up; no data below", line(snow(2095 to 13.0, 1817 to 4.0)))
+      assertTrue(line(null, area = "ski-le-grand-sancy-6945").startsWith("Vigie has no snow depth for this massif"))
       assertEquals("Overcast · 7° · wind 20\u00A0km/h · sea: no forecast, drawn calm", DrawnScenes.beachLine(point(listOf(at(hour + 3600, 3))), hour + 3600, now, SpotWaves.None))
       assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), hour + 3600, now, SpotWaves.None).endsWith("waves read at 14:23: 1.4\u00A0m, no forecast"))
       assertTrue(DrawnScenes.beachLine(point(hours, marine = sea), now, now, SpotWaves.None).endsWith("waves 1.4\u00A0m, every 7\u00A0s"))

@@ -179,6 +179,15 @@ private fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> L
   }
 }
 
+/**
+ * What to ask for the snow between the village of an area drawn and its foot, once the [snow] of the area is read; null, nothing: the
+ * area is not drawn, or what was read says enough.
+ */
+internal fun snowBelowAsk(base: String, area: SkiArea, snow: SnowDepth?): Pair<String, String>? {
+  val villageM = DrawnScenes.askedBelow(area.id, area.footM, snow) ?: return null
+  return area.topM?.let { PlaceAsks.snow(base, area, villageM, it) }
+}
+
 /** « Pistes »: the chips of the areas (the kept ones, else the nearest, and the next one), « + n autour » for the list, then the area. */
 @Composable
 private fun SkiPage(
@@ -241,6 +250,9 @@ private fun SkiPage(
             nearby.ask(avAsk, age(30 * MIN), NearbyParser::bulletin)
             snowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) }
           }
+          val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
+          val belowAsk = snowBelowAsk(base, a, snow)
+          LaunchedEffect(belowAsk?.first, again) { belowAsk?.let { nearby.ask(it, age(60 * MIN), PlaceParser::snow) } }
           SkiBoardView(
             area = a,
             kept = a.id in kept,
@@ -252,10 +264,11 @@ private fun SkiPage(
             onBulletin = { url -> openHttpsUri(uri, url) },
             now = now,
             snowAlert = link?.let { snowButton(it, a) },
-            snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
+            snow = snow,
+            snowBelow = belowAsk?.let { reads[it.first].of<SnowDepth>() },
             topFailed = reads[topAsk.first]?.failed == true,
             footFailed = footAsk?.let { reads[it.first]?.failed } == true,
-            snowWaiting = snowAsk != null && reads[snowAsk.first].waiting,
+            snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting,
           )
         }
 }

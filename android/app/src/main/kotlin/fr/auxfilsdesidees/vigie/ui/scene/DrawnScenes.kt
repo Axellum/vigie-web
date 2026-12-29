@@ -27,8 +27,20 @@ internal sealed class DrawnPlace(val file: String, private val fr: String, priva
   abstract fun stage(file: ByteArray): Stage
 }
 
-/** A mountain, drawn as the village of a ski area sees it. */
-internal class DrawnMountain(file: String, fr: String, en: String, val areaId: String, val village: VillageStyle, private val seed: Int) : DrawnPlace(file, fr, en) {
+/**
+ * A mountain, drawn as the village of a ski area sees it; [areas]: the ids of those whose page shows it. [runs]: its ski runs are on it.
+ * [depths]: Vigie has the depth of the snow of its massif.
+ */
+internal class DrawnMountain(
+  file: String,
+  fr: String,
+  en: String,
+  val areas: List<String>,
+  val village: VillageStyle,
+  private val seed: Int,
+  val runs: Boolean = false,
+  val depths: Boolean = true,
+) : DrawnPlace(file, fr, en) {
   override fun stage(file: ByteArray) = MountainStage(readMountain(file), village, seed)
 }
 
@@ -56,33 +68,86 @@ internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val re
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
- * `SceneBoard`). The site draws twelve others: each needs its file, its line here, and what only it has in `Village.kt` or
- * `BeachMarks.kt`. Every other place keeps the scenes it had. Pure.
+ * `SceneBoard`). The mountains and the beaches the site makes up for the other places are not here: those keep the scenes they had.
+ * Pure.
  */
 internal object DrawnScenes {
   val MOUNTAINS =
     listOf(
       DrawnMountain(
+        file = "chamonix",
+        fr = "Le mont Blanc",
+        en = "Mont Blanc",
+        areas = listOf("ski-brevent-flegere-chamonix-b29b", "ski-aiguille-du-midi-chamonix-5b6c"),
+        seed = 855,
+        village =
+          VillageStyle(
+            church = 0.27,
+            tower = Steeple.LANTERN,
+            count = 22,
+            altitudeM = 1035,
+            firs = listOf(0.13 to 62.0, 0.05 to 118.0, 0.095 to 90.0, 0.012 to 150.0, 0.19 to 40.0),
+            seed = 57,
+          ),
+      ),
+      DrawnMountain(
+        file = "la-grave",
+        fr = "La Meije",
+        en = "La Meije",
+        areas = listOf("ski-la-grave-bc6c"),
+        seed = 738,
+        village = VillageStyle(church = 0.25, tower = Steeple.ROMANESQUE, stone = true, count = 17, altitudeM = 1480, hillock = true, fence = true, seed = 50),
+      ),
+      DrawnMountain(
         file = "la-clusaz",
         fr = "La chaîne des Aravis",
         en = "The Aravis range",
-        areaId = "ski-la-clusaz-74f9",
+        areas = listOf("ski-la-clusaz-74f9"),
         seed = 863,
+        runs = true,
         village =
           VillageStyle(
             church = 0.7,
+            tower = Steeple.ONION,
             count = 20,
             altitudeM = 1040,
             firs = listOf(0.02 to 84.0, 0.06 to 104.0, 0.1 to 70.0, 0.135 to 88.0, 0.175 to 48.0, 0.24 to 30.0),
             seed = 57,
           ),
-      )
+      ),
+      DrawnMountain(
+        file = "gavarnie",
+        fr = "Le cirque de Gavarnie",
+        en = "The cirque of Gavarnie",
+        areas = listOf("ski-gavarnie-gedre-ec30"),
+        seed = 845,
+        village =
+          VillageStyle(church = 0.72, tower = Steeple.POINTED, stone = true, count = 14, altitudeM = 1365, firs = listOf(0.035 to 96.0, 0.085 to 58.0, 0.16 to 34.0), seed = 57),
+      ),
+      DrawnMountain(
+        file = "gresse-en-vercors",
+        fr = "Le mont Aiguille",
+        en = "Mont Aiguille",
+        areas = listOf("ski-gresse-en-vercors-c3db"),
+        seed = 649,
+        village = VillageStyle(church = 0.68, tower = Steeple.POINTED, stone = true, count = 13, altitudeM = 1205, firs = listOf(0.2 to 26.0), tree = 0.085, seed = 43),
+      ),
+      DrawnMountain(
+        file = "mont-dore",
+        fr = "Le puy de Sancy",
+        en = "Puy de Sancy",
+        areas = listOf("ski-le-grand-sancy-6945"),
+        seed = 872,
+        // Météo-France models the snow of the Alps, the Pyrenees and Corsica only.
+        depths = false,
+        village = VillageStyle(church = 0.3, tower = Steeple.POINTED, stone = true, count = 20, altitudeM = 1050, fence = true, seed = 57),
+      ),
     )
 
   val BEACHES = listOf(DrawnBeach(file = "etretat", fr = "Les falaises d’Étretat", en = "The cliffs of Étretat", lat = 49.708, lon = 0.201, style = ETRETAT))
 
   /** The drawing of a ski area, if it has one. */
-  fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { it.areaId == areaId }
+  fun mountainOf(areaId: String): DrawnMountain? = MOUNTAINS.find { areaId in it.areas }
 
   /** How far from the sand a place may stand and still call that beach its own (km): the length of a small seaside town. */
   private const val HERE_KM = 1.0
@@ -132,8 +197,22 @@ internal object DrawnScenes {
     return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
   }
 
-  /** The altitude the snow of an area starts from, by the model's [levels][SnowDepth.levels] of its massif: the lowest one with some; null, none is drawn. */
-  fun snowFromM(snow: SnowDepth?): Double? = snow?.levels?.filter { it.depthCm > 0 }?.minOfOrNull { it.elevationM }?.toDouble()
+  /**
+   * Down to which altitude the snow of an area is read once more for its drawing: that of its village, where it is under the foot of
+   * the area ([footM]) and there is snow at that foot. Null: what was read of the [snow] says enough, or the area is not drawn.
+   */
+  fun askedBelow(areaId: String, footM: Int?, snow: SnowDepth?): Int? {
+    val villageM = mountainOf(areaId)?.village?.altitudeM ?: return null
+    val lowest = snow?.levels?.minByOrNull { it.elevationM } ?: return null
+    return villageM.takeIf { footM != null && it < footM && lowest.depthCm > 0 }
+  }
+
+  /**
+   * The altitude the snow of an area starts from, by the model's [levels][SnowDepth.levels] of its massif: the lowest one with some, in
+   * the [snow] of the area or in that [below] its foot ([askedBelow]); null, none is drawn.
+   */
+  fun snowFromM(snow: SnowDepth?, below: SnowDepth? = null): Double? =
+    (snow?.levels.orEmpty() + below?.levels.orEmpty()).filter { it.depthCm > 0 }.minOfOrNull { it.elevationM }?.toDouble()
 
   /**
    * How far a surf spot may be for its waves to be those of a beach (km), as on the site: on the same open coast, the model, whose
@@ -165,16 +244,23 @@ internal object DrawnScenes {
   fun aria(place: DrawnPlace, hour: String): String = Lang.pick("${place.subject}, dessin. $hour", "${place.subject}, a drawing. $hour")
 
   /**
-   * The snow on the ground as the drawing has it: from which altitude, none, or not known, and then none is drawn. [dated]: the day
-   * of the model when it is not today's ([MountainSection.groundDate]).
+   * The snow on the ground as the drawing has it: from which altitude, none, or not known, and then none is drawn. [below]: that under
+   * the foot of the area; [deeper]: it was to be read ([askedBelow]). [dated]: the day of the model when it is not today's
+   * ([MountainSection.groundDate]).
    */
-  fun snowLine(snow: SnowDepth?, dated: String?): String {
+  fun snowLine(place: DrawnMountain, snow: SnowDepth?, below: SnowDepth?, deeper: Boolean, dated: String?): String {
+    if (!place.depths && snow == null)
+      return Lang.pick("Vigie n’a pas la hauteur de neige de ce massif : le dessin n’en montre pas.", "Vigie has no snow depth for this massif: the drawing shows none.")
     if (snow == null || snow.levels.isEmpty())
       return Lang.pick("L’altitude de la neige n’est pas connue aujourd’hui : le dessin n’en montre pas.", "The altitude of the snow is not known today: the drawing shows none.")
-    val from = snowFromM(snow)?.toInt()
+    val from = snowFromM(snow, below)?.toInt()
     val said =
       if (from == null) Lang.pick("Pas de neige au sol", "No snow on the ground")
-      else NearbyBoard.metres(from).let { Lang.pick("Neige à partir de $it", "Snow from $it up") }
+      else
+        NearbyBoard.metres(from).let {
+          if (deeper && below == null) Lang.pick("Neige dès $it ; plus bas, pas de donnée", "Snow from $it up; no data below")
+          else Lang.pick("Neige à partir de $it", "Snow from $it up")
+        }
     return listOfNotNull(said, dated).joinToString(" · ")
   }
 

@@ -1,4 +1,4 @@
-// The Android app redraws two of these scenes (`android/…/ui/scene/`). What it works out before drawing is checked against figures
+// The Android app redraws the places these scenes are of (`android/…/ui/scene/`). What it works out before drawing is checked against figures
 // this code gives, kept in `e2e/fixtures/drawn-scenes.json`: a scene changed here is changed there too, and its figures written
 // again with `UPDATE_SCENES=1 npx vitest run src/lib/scene/reference.test.ts`.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,9 @@ import { closeness, lookAt, tonesOf, towersOf } from './coast';
 import { COAST, MOUNTAIN, SKY, coloursAt, momentOf, moonAt, sunAt, weatherOf } from './light';
 import { lightingOf } from './mountainStage';
 import { chance, mix, noise, seeded } from './paint';
-import { colourShape, readMountain, shapeOf } from './relief';
+import { colourShape, readMountain, ridgeAt, shapeOf } from './relief';
+import { SCENES } from './scenes';
+import { xOf } from './sky';
 
 const FIXTURE = new URL('../../../e2e/fixtures/drawn-scenes.json', import.meta.url);
 const file = (path: string) => {
@@ -34,6 +36,14 @@ const HOURS = [
 	{ t: at('2027-03-20T13:30:00Z'), code: 45, mm: null, windKmh: null },
 	{ t: at('2027-03-20T17:50:00Z'), code: 63, mm: 2.2, windKmh: 60 }
 ];
+
+/** One pixel in `step`, red, green, blue and opacity in hexadecimal. */
+function some(pixels: Uint8ClampedArray, step: number) {
+	const every: string[] = [];
+	for (let i = 0; i < pixels.length / 4; i += step)
+		every.push(Buffer.from(pixels.slice(i * 4, i * 4 + 4)).toString('hex'));
+	return every.join(' ');
+}
 
 function figures() {
 	const clusaz = readMountain(file('./data/la-clusaz.bin'));
@@ -72,11 +82,23 @@ function figures() {
 			shape,
 			lightingOf(clusaz, moment, coloursAt(MOUNTAIN, moment), snowFromM)
 		);
-		// One pixel in 211, red, green, blue and opacity in hexadecimal.
-		const every: string[] = [];
-		for (let i = 0; i < W * H; i += 211)
-			every.push(Buffer.from(pixels.slice(i * 4, i * 4 + 4)).toString('hex'));
-		return { hour, snowFromM, pixels: every.join(' ') };
+		return { hour, snowFromM, pixels: some(pixels, 211) };
+	});
+	/** Every mountain: how it is composed, what its file gives once read, where its landmarks stand, and a few pixels at noon. */
+	const mountains = SCENES.map(({ file: name, areas, subject, seed, village, runs }) => {
+		const m = readMountain(file(`./data/${name}.bin`)),
+			moment = momentOf(m, HOURS[1].t, 3600, weatherOf(HOURS[1])),
+			lighting = lightingOf(m, moment, coloursAt(MOUNTAIN, moment), 1500);
+		return {
+			name,
+			composed: { areas, subject, seed, runs, village },
+			read: [round(m.steep), m.lowM, m.highM, m.planes.length, m.runs.length],
+			landmarks: m.landmarks.map((o) => {
+				const x = xOf({ W: 640, view: m }, o.azimuth);
+				return [o.kind, near(x), near(ridgeAt(m, 640, x))];
+			}),
+			pixels: some(colourShape(m, shapeOf(m, W, H), lighting), 1009)
+		};
 	});
 	const look = lookAt(etretat.coast, 640);
 	const xs = Array.from({ length: 22 }, (_, i) => i * 31 - 8);
@@ -108,6 +130,7 @@ function figures() {
 			height: H,
 			pictures
 		},
+		mountains,
 		beach: {
 			bands: etretat.coast.bands.length,
 			hours: hoursOf(etretat.coast, COAST),

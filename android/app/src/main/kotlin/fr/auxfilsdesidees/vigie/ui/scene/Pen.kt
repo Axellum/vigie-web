@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -140,6 +141,14 @@ internal class Pen(val canvas: Canvas) {
   fun fill() = canvas.drawPath(path, fillPaint())
 
   fun stroke() = canvas.drawPath(path, strokePaint())
+
+  /** What [draw] fills has soft edges, [points] wide as a page's `blur()` counts them: for a layer, too long for a frame. */
+  fun blurred(points: Double, draw: () -> Unit) {
+    // Android turns the radius it is given into that width: 0.57735 of it, and a half.
+    filling.maskFilter = BlurMaskFilter(((points - 0.5) / 0.57735).toFloat(), BlurMaskFilter.Blur.NORMAL)
+    draw()
+    filling.maskFilter = null
+  }
 
   // --------------------------------------------------------------------------------------------------------- what needs no path
 

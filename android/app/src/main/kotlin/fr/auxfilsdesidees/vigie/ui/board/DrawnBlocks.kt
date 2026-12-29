@@ -23,15 +23,28 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /**
  * The mountain of a ski area as its village sees it, at the hour [ts] of the page (in words, [hour]), under the weather of [p] and
- * with the snow the model gives, once it is read ([snowWaiting]).
+ * with the snow the model gives, once it is read ([snowWaiting]); [below]: that under the foot of the area, where it was to be read
+ * ([deeper], [DrawnScenes.askedBelow]).
  */
 @Composable
-internal fun MountainDrawing(place: DrawnMountain, p: PointNow, snow: SnowDepth?, snowWaiting: Boolean, ts: Long, hour: String, now: Long, w: Float, pal: BoardPalette) {
+internal fun MountainDrawing(
+  place: DrawnMountain,
+  p: PointNow,
+  snow: SnowDepth?,
+  below: SnowDepth?,
+  deeper: Boolean,
+  snowWaiting: Boolean,
+  ts: Long,
+  hour: String,
+  now: Long,
+  w: Float,
+  pal: BoardPalette,
+) {
   val off = p.utcOffsetS
   val ask =
-    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), snowFromM = DrawnScenes.snowFromM(snow))
+    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(ts, now), off, DrawnScenes.weatherAt(p, ts, now), snowFromM = DrawnScenes.snowFromM(snow, below))
   val line =
-    if (snowWaiting) null else DrawnScenes.snowLine(snow, MountainSection.groundDate(snow?.modelDate, now, off))
+    if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) { Text(hour, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1) }
     DrawnSceneView(place, ask, "$hour · ${DrawnScenes.skyWords(p, ts, now)}", line, w, pal)

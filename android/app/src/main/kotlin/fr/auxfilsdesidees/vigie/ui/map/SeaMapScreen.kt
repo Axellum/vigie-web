@@ -197,6 +197,7 @@ import fr.auxfilsdesidees.vigie.ui.coordsText
 import fr.auxfilsdesidees.vigie.ui.of
 import fr.auxfilsdesidees.vigie.ui.openExternalUri
 import fr.auxfilsdesidees.vigie.ui.rememberWallNowUtc
+import fr.auxfilsdesidees.vigie.ui.snowBelowAsk
 import fr.auxfilsdesidees.vigie.ui.theme.TempScale
 import fr.auxfilsdesidees.vigie.ui.theme.VigieColors
 import fr.auxfilsdesidees.vigie.ui.waiting
@@ -1383,6 +1384,9 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     nearby.ask(avAsk, 30 * 60L, NearbyParser::bulletin)
     snowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) }
   }
+  val snow = snowAsk?.let { reads[it.first].of<SnowDepth>() }
+  val belowAsk = snowBelowAsk(base, area, snow)
+  LaunchedEffect(belowAsk?.first) { belowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) } }
   val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
   SkiBoardView(
     area = area,
@@ -1394,10 +1398,11 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
     onBulletin = { url -> openExternalUri(context, url) },
     now = System.currentTimeMillis() / 1000,
-    snow = snowAsk?.let { reads[it.first].of<SnowDepth>() },
+    snow = snow,
+    snowBelow = belowAsk?.let { reads[it.first].of<SnowDepth>() },
     topFailed = reads[topAsk.first]?.failed == true,
     footFailed = footAsk?.let { reads[it.first]?.failed } == true,
-    snowWaiting = snowAsk != null && reads[snowAsk.first].waiting,
+    snowWaiting = snowAsk != null && reads[snowAsk.first].waiting || belowAsk != null && reads[belowAsk.first].waiting,
   )
 }
 

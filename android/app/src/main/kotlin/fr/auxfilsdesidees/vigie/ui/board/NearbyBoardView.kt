@@ -445,7 +445,8 @@ private fun SnowAlertButton(b: SnowButton) {
  * heights); the avalanche level on the area and the 0 °C; the bulletin ([bulletin], with its band of heights and the slopes
  * of its problems); 24 hours at the top, at the foot with the 0 °C, 7 days at the top with the snow. [snow]: the snow on the
  * ground from the foot to the top, under the tiles. [topFailed], [footFailed]: the last read of that end failed (its copy, if
- * any, stays shown), said under the section while that end is missing. [snowWaiting]: [snow] is still being read for the first time.
+ * any, stays shown), said under the section while that end is missing. [snowBelow]: the snow under the foot, read for the drawing of
+ * the area alone. [snowWaiting]: [snow], or that one, is still being read for the first time.
  */
 @Composable
 fun SkiBoardView(
@@ -460,6 +461,7 @@ fun SkiBoardView(
   now: Long,
   snowAlert: SnowButton? = null,
   snow: SnowDepth? = null,
+  snowBelow: SnowDepth? = null,
   topFailed: Boolean = false,
   footFailed: Boolean = false,
   snowWaiting: Boolean = false,
@@ -481,7 +483,7 @@ fun SkiBoardView(
           Status(status, pal)
           snowAlert?.let { SnowAlertButton(it) }
         } else {
-          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, topFailed, footFailed, snowWaiting)
+          SkiBody(area, top, foot, any, bulletin, onBulletin, now, w, pal, snowAlert, snow, snowBelow, topFailed, footFailed, snowWaiting)
         }
       }
     }
@@ -501,6 +503,7 @@ private fun SkiBody(
   pal: BoardPalette,
   snowAlert: SnowButton?,
   snow: SnowDepth?,
+  snowBelow: SnowDepth?,
   topFailed: Boolean,
   footFailed: Boolean,
   snowWaiting: Boolean,
@@ -518,7 +521,10 @@ private fun SkiBody(
         val sectionHours = remember(top, foot, now) { MountainSection.hours(top, foot, now) }
         // An area the app draws has its drawing first, at the hour of the section; the weather is that of its village.
         val drawing: (@Composable (Long, String) -> Unit)? =
-          DrawnScenes.mountainOf(area.id)?.let { place -> { ts, hour -> MountainDrawing(place, foot ?: any, snow, snowWaiting, ts, hour, now, w, pal) } }
+          DrawnScenes.mountainOf(area.id)?.let { place ->
+            val deeper = DrawnScenes.askedBelow(area.id, footM, snow) != null
+            ({ ts, hour -> MountainDrawing(place, foot ?: any, snow, snowBelow, deeper, snowWaiting, ts, hour, now, w, pal) })
+          }
         if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
           val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)
           MountainSectionView(area.id, footM, topM, sectionHours, any.utcOffsetS, bulletin, snow, now, w, pal, waiting, drawing)

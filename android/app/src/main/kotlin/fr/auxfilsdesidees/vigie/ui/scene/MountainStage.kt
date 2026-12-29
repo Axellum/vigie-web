@@ -1,5 +1,6 @@
 package fr.auxfilsdesidees.vigie.ui.scene
 
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -32,7 +33,10 @@ internal fun lightingOf(m: Mountain, moment: Moment, colours: MountainColours, s
   )
 }
 
-/** A mountain on the screen (the site's `mountainStage.ts`): its relief lit, its runs, its village, and the smoke of its chimneys. */
+/** Whether the trees are in leaf: from mid-April to the end of October; [t]: the time there, in seconds. */
+internal fun leaves(t: Long): Boolean = LocalDate.ofEpochDay(Math.floorDiv(t, 86_400L)).let { it.monthValue * 100 + it.dayOfMonth in 415..1031 }
+
+/** A mountain on the screen (the site's `mountainStage.ts`): its relief lit, its runs and its landmarks, its village, and the smoke of its chimneys. */
 internal class MountainStage(private val mountain: Mountain, private val village: VillageStyle, override val seed: Int) : Stage {
   override val view =
     View(mountain.lat, mountain.lon, mountain.azimuth, mountain.pxPerDeg, horizon = EYE_Y - 20, up = { EYE_Y - it * mountain.pxPerDeg })
@@ -55,12 +59,14 @@ internal class MountainStage(private val mountain: Mountain, private val village
     val relief =
       paintLayer(hour.scale, 0.0, 0.0, hour.w, HEIGHT, under = pixels) { g ->
         drawRuns(g, hour.w, m, hills, night, snowFromM)
+        drawSummits(g, hour.w, m, hills, night)
+        drawCableCar(g, hour.w, m, village, hills)
         if (fog) drawFog(g, hour.w, hills.mist, 1.0)
       }
     val side = if (turnFrom(m.azimuth, lampOf(m, moment).azimuth) > 0) 1 else -1
     val front =
       paintLayer(hour.scale, 0.0, VILLAGE_TOP, hour.w, HEIGHT - VILLAGE_TOP) { g ->
-        drawVillage(g, hour.w, village, VillageHour(hour.sky, hills, moment.light, side, snowFromM))
+        drawVillage(g, hour.w, village, VillageHour(hour.sky, hills, moment.light, side, snowFromM, leaves(hour.ask.t + hour.ask.offsetS)))
         if (fog) drawFog(g, hour.w, hills.mist, 0.35, only = true)
       }
     return listOf(relief, front)

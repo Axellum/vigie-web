@@ -73,7 +73,7 @@ internal fun DrawnSceneView(place: DrawnPlace, ask: SceneAsk?, hour: String, lin
     Text(
       buildAnnotatedString {
         append(DrawnScenes.reliefCredit(place))
-        if (place is DrawnMountain && ask?.snowFromM != null) {
+        if (place is DrawnMountain && place.runs && ask?.snowFromM != null) {
           append(" · ")
           withLink(LinkAnnotation.Url(DrawnScenes.RUNS_URL, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)))) { append(DrawnScenes.runsCredit()) }
         }

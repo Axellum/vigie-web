@@ -51,9 +51,10 @@ class SceneReferenceTest {
 
   @Test
   fun `the files are the site's`() {
-    val scenes = File("../../src/lib/scene")
-    assertArrayEquals(scenes.resolve("data/la-clusaz.bin").readBytes(), File("src/main/assets/scene/la-clusaz.bin").readBytes())
-    assertArrayEquals(scenes.resolve("coasts/etretat.bin").readBytes(), File("src/main/assets/scene/etretat.bin").readBytes())
+    fun copied(place: DrawnPlace, folder: String) =
+      assertArrayEquals(place.file, File("../../src/lib/scene/$folder/${place.file}.bin").readBytes(), File("src/main/assets/scene/${place.file}.bin").readBytes())
+    DrawnScenes.MOUNTAINS.forEach { copied(it, "data") }
+    DrawnScenes.BEACHES.forEach { copied(it, "coasts") }
   }
 
   @Test
@@ -116,16 +117,66 @@ class SceneReferenceTest {
       val moment = momentOf(m.lat, m.lon, hour.getValue("t").jsonPrimitive.long, 3600, weatherOf(hour))
       val hills = MountainColours(coloursAt(MOUNTAIN, moment))
       val pixels = colourShape(m, shape, lightingOf(m, moment, hills, picture.getValue("snowFromM").jsonPrimitive.doubleOrNull))
-      val theirs = picture.getValue("pixels").jsonPrimitive.content.split(' ')
-      assertEquals((width * height + 210) / 211, theirs.size)
-      val worst =
-        theirs.withIndex().maxOf { (k, text) ->
-          val rgba = text.toLong(16).toInt()
-          val argb = pixels[k * 211]
-          maxOf(abs(red(argb) - (rgba ushr 24)), abs(green(argb) - (rgba shr 16 and 255)), abs(blue(argb) - (rgba shr 8 and 255)), abs((argb ushr 24) - (rgba and 255)))
-        }
-      assertTrue("a channel is $worst off, snow from ${picture["snowFromM"]}", worst <= 1)
-      assertTrue("both have rock and sky", theirs.any { it.endsWith("ff") } && theirs.any { it.endsWith("00") })
+      checkPixels("snow from ${picture["snowFromM"]}", picture.getValue("pixels"), pixels, 211)
+    }
+  }
+
+  /** One pixel in [step] of a picture, to a level of each channel. */
+  private fun checkPixels(name: String, site: JsonElement, pixels: IntArray, step: Int) {
+    val theirs = site.jsonPrimitive.content.split(' ')
+    assertEquals((pixels.size + step - 1) / step, theirs.size)
+    val worst =
+      theirs.withIndex().maxOf { (k, text) ->
+        val rgba = text.toLong(16).toInt()
+        val argb = pixels[k * step]
+        maxOf(abs(red(argb) - (rgba ushr 24)), abs(green(argb) - (rgba shr 16 and 255)), abs(blue(argb) - (rgba shr 8 and 255)), abs((argb ushr 24) - (rgba and 255)))
+      }
+    assertTrue("$name: a channel is $worst off", worst <= 1)
+    assertTrue("$name: rock and sky", theirs.any { it.endsWith("ff") } && theirs.any { it.endsWith("00") })
+  }
+
+  private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+
+  @Test
+  fun `every mountain is composed and read as on the site`() {
+    val noon = site.block("mountain").array("hours")[1].jsonObject
+    val width = 320
+    val sites = site.array("mountains").map { it.jsonObject }
+    assertEquals(sites.map { it.text("name") }, DrawnScenes.MOUNTAINS.map { it.file })
+    sites.zip(DrawnScenes.MOUNTAINS).forEach { (o, place) ->
+      val name = place.file
+      val composed = o.block("composed")
+      assertEquals(composed.array("areas").map { it.jsonPrimitive.content }, place.areas)
+      assertEquals(composed.block("subject").text("fr"), place.subject)
+      assertEquals("$name: runs", composed.text("runs") == "true", place.runs)
+      val v = composed.block("village")
+      fun yes(key: String) = v[key]?.jsonPrimitive?.content == "true"
+      assertEquals(v.getValue("church").jsonPrimitive.double, place.village.church, 0.0)
+      assertEquals(v.text("tower"), place.village.tower.name.lowercase())
+      assertEquals(v.text("houses") == "stone", place.village.stone)
+      assertEquals(v.getValue("count").jsonPrimitive.int, place.village.count)
+      assertEquals(v.getValue("altitudeM").jsonPrimitive.int, place.village.altitudeM)
+      assertEquals(v.getValue("seed").jsonPrimitive.int, place.village.seed)
+      assertEquals("$name: hillock", yes("hillock"), place.village.hillock)
+      assertEquals("$name: fence", yes("fence"), place.village.fence)
+      assertEquals(v["tree"]?.jsonPrimitive?.double, place.village.tree)
+      assertEquals(v.array("firs").map { fir -> fir.numbers().let { (from, tall) -> from to tall } }, place.village.firs)
+
+      val m = readMountain(asset(name))
+      val stage = place.stage(asset(name))
+      assertEquals(composed.getValue("seed").jsonPrimitive.int, stage.seed)
+      assertArrayEquals(name, o.getValue("read").numbers(), doubleArrayOf(m.steep, m.lowM, m.highM, m.planes.size.toDouble(), m.runs.size.toDouble()), 1e-6)
+      assertEquals("$name: runs drawn where they are credited", place.runs, m.runs.isNotEmpty())
+      assertEquals(o.array("landmarks").size, m.landmarks.size)
+      o.array("landmarks").zip(m.landmarks).forEach { (theirs, mark) ->
+        val x = acrossOf(640.0, m, mark.azimuth)
+        assertEquals(theirs.jsonArray[0].jsonPrimitive.content, mark.kind)
+        assertEquals(theirs.jsonArray[1].jsonPrimitive.double, x, NEAR)
+        assertEquals("$name: ridge under ${mark.kind}", theirs.jsonArray[2].jsonPrimitive.double, ridgeAt(m, 640.0, x), NEAR)
+      }
+      val moment = momentOf(m.lat, m.lon, noon.getValue("t").jsonPrimitive.long, 3600, weatherOf(noon))
+      val hills = MountainColours(coloursAt(MOUNTAIN, moment))
+      checkPixels(name, o.getValue("pixels"), colourShape(m, shapeOf(m, width, 200), lightingOf(m, moment, hills, 1500.0)), 1009)
     }
   }
 
