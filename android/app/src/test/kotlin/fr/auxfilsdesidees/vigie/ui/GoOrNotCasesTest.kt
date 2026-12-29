@@ -120,6 +120,13 @@ class GoOrNotCasesTest {
   private fun none(wrong: List<String>) = assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
 
   @Test
+  fun `a reading grows old at the same age as on the site`() {
+    val ages = doc.getValue("ages").jsonObject
+    for ((kind, max) in listOf("beach" to GoOrNot.BEACH_MAX_AGE_S, "trip" to GoOrNot.TRIP_MAX_AGE_S))
+      for (age in ages.list(kind)) assertEquals("$kind $age", age.flag("old"), requireNotNull(age.num("s")) > max)
+  }
+
+  @Test
   fun `the beach answers the shared cases as the site`() {
     val cases = doc.list("beach")
     assertTrue(cases.size > 40)

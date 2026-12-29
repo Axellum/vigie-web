@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { beachAnswer, tripAnswer, type GoAnswer } from './goOrNot';
+import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer, type GoAnswer } from './goOrNot';
 import { goWords } from './goOrNotWords';
 import { placeFormat } from './placeFormat';
 import type { RouteProfile } from './route';
@@ -51,6 +51,10 @@ interface RouteCase extends Expected {
 	set: { at: (string | number)[]; to: unknown }[];
 	score?: number[];
 }
+interface Age {
+	s: number;
+	old: boolean;
+}
 const doc = JSON.parse(readFileSync(new URL('../../e2e/fixtures/go-or-not.json', import.meta.url), 'utf-8'));
 const OFFSET: number = doc.utcOffsetS;
 const at = (h: number) => doc.dayStart + h * 3600;
@@ -94,6 +98,15 @@ function check(c: Expected, a: GoAnswer) {
 	expect(words('fr', a)).toEqual(c.fr);
 	expect(words('en', a)).toEqual(c.en);
 }
+
+// The home page compares the age of what it read with these.
+describe('the age of a reading', () => {
+	const age = '$s seconds: old $old';
+	it.each(doc.ages.beach as Age[])(`the beach, ${age}`, ({ s, old }) =>
+		expect(s > BEACH_MAX_AGE_S).toBe(old)
+	);
+	it.each(doc.ages.trip as Age[])(`the trip, ${age}`, ({ s, old }) => expect(s > TRIP_MAX_AGE_S).toBe(old));
+});
 
 describe('the cases of the beach', () => {
 	it.each(doc.beach as BeachCase[])('$name', (c) => {

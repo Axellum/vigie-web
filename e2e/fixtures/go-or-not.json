@@ -1,7 +1,21 @@
 {
-	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
+	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. ages: when a reading of `s` seconds is no longer taken for one (`old`). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
 	"utcOffsetS": 7200,
 	"dayStart": 1783980000,
+	"ages": {
+		"beach": [
+			{ "s": 0, "old": false },
+			{ "s": 3599, "old": false },
+			{ "s": 3600, "old": false },
+			{ "s": 3601, "old": true }
+		],
+		"trip": [
+			{ "s": 0, "old": false },
+			{ "s": 899, "old": false },
+			{ "s": 900, "old": false },
+			{ "s": 901, "old": true }
+		]
+	},
 	"beach": [
 		{
 			"name": "nothing stands in the day",
@@ -33,6 +47,22 @@
 			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
 			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
 			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "0.1 mm is a wet hour",
+			"now": "08:00",
+			"hours": [{"from": 15, "to": 18, "precipMm": 0.1}],
+			"answer": { "kind": "yes", "from": 10, "to": 14, "rainAt": 15, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 14 h", "Pluie vers 15 h"],
+			"en": ["Rather yes", "from 10:00 to 14:00", "Rain around 15:00"]
+		},
+		{
+			"name": "0.11 mm is one too",
+			"now": "08:00",
+			"hours": [{"from": 15, "to": 18, "precipMm": 0.11}],
+			"answer": { "kind": "yes", "from": 10, "to": 14, "rainAt": 15, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 14 h", "Pluie vers 15 h"],
+			"en": ["Rather yes", "from 10:00 to 14:00", "Rain around 15:00"]
 		},
 		{
 			"name": "no three dry hours in a row",
@@ -343,6 +373,22 @@
 			"en": ["Rather yes", "from 10:00 to 20:00", null]
 		},
 		{
+			"name": "19.9 degrees all day are cool",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "feelsLikeC": 19.9}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": true },
+			"fr": ["Plutôt oui", "de 10 h à 20 h, frais", null],
+			"en": ["Rather yes", "from 10:00 to 20:00, cool", null]
+		},
+		{
+			"name": "20.1 degrees all day are not",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "feelsLikeC": 20.1}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
 			"name": "the warm hours are wet ones, out of the window",
 			"now": "08:00",
 			"hours": [{"from": 0, "to": 48, "feelsLikeC": 17}, {"from": 17, "to": 48, "feelsLikeC": 26, "precipMm": 1}],
@@ -398,6 +444,27 @@
 			"answer": { "kind": "dry" },
 			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
 			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "0.49 mm/h is dry too",
+			"rain": [0.49, 0.49, 0.49, 0.49, 0.49, 0.49, 0.49],
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "0.5 mm/h is rain on the road",
+			"rain": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "0.51 mm/h is too",
+			"rain": [0.51, 0.51, 0.51, 0.51, 0.51, 0.51, 0.51],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
 		},
 		{
 			"name": "the rain of a point is missing",
@@ -476,6 +543,90 @@
 			"en": ["Rain on the road", null, null]
 		},
 		{
+			"name": "1.99 mm/h is still too little to wait for",
+			"rain": [1.99, 1.99, 0.4, 0, 0, 0, 0],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "2 mm/h is enough",
+			"rain": [2, 2, 0.4, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "2.01 mm/h is too",
+			"rain": [2.01, 2.01, 0.4, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "a twentieth of the rain left is a clear gap",
+			"rain": [4, 4, 1, 0.2, 0.2, 0.2, 0.2],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "less than a twentieth is one",
+			"rain": [4, 4, 1, 0.19, 0.19, 0.19, 0.19],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "a little more than a twentieth is none",
+			"rain": [4, 4, 1, 0.21, 0.21, 0.21, 0.21],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "half of the rain five minutes before the gap",
+			"rain": [4, 4, 2, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "less than half of it before",
+			"rain": [4, 4, 1.96, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "a little more than half of it before",
+			"rain": [4, 4, 2.04, 0, 0, 0, 0],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "half of the rain five minutes after the gap",
+			"rain": [4, 4, 1, 0, 2, 4, 4],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "less than half of it after",
+			"rain": [4, 4, 1, 0, 1.96, 4, 4],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "a little more than half of it after",
+			"rain": [4, 4, 1, 0, 2.04, 4, 4],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
 			"name": "a clear gap, not told by steps of 5 minutes",
 			"rain": [4, 4, 3, 1, 0, 0, 0],
 			"byFiveMinutes": false,
@@ -484,11 +635,25 @@
 			"en": ["Rain on the road", null, null]
 		},
 		{
-			"name": "a gap in less than ten minutes is not waited for alone",
-			"rain": [4, 0, 4, 4, 4, 4, 4],
-			"answer": { "kind": "wet" },
-			"fr": ["Pluie sur la route", null, null],
-			"en": ["Rain on the road", null, null]
+			"name": "a gap in five minutes is passed over for one in fifteen",
+			"rain": [4, 0, 1, 0.1, 0.1, 0.1, 0.1],
+			"answer": { "kind": "wait", "minutes": 15 },
+			"fr": ["Attendez", "15 minutes", null],
+			"en": ["Wait", "15 minutes", null]
+		},
+		{
+			"name": "a gap in ten minutes is waited for",
+			"rain": [4, 1, 0, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 10 },
+			"fr": ["Attendez", "10 minutes", null],
+			"en": ["Wait", "10 minutes", null]
+		},
+		{
+			"name": "a rain that stops in five minutes is waited for ten",
+			"rain": [4, 0, 0, 0, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 10 },
+			"fr": ["Attendez", "10 minutes", null],
+			"en": ["Wait", "10 minutes", null]
 		},
 		{
 			"name": "an orange warning comes before the warnings not read",
@@ -557,6 +722,15 @@
 			"en": ["Rather not", "Strong gusts", null]
 		},
 		{
+			"name": "54 km/h is not, by bike",
+			"rain": [0, 0],
+			"peakGustKmh": 54,
+			"profile": "bike",
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
 			"name": "65 km/h is, on foot",
 			"rain": [0, 0],
 			"peakGustKmh": 65,
@@ -564,6 +738,15 @@
 			"answer": { "kind": "no", "why": "gusts" },
 			"fr": ["Plutôt non", "Fortes rafales", null],
 			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "64 km/h is not, on foot",
+			"rain": [0, 0],
+			"peakGustKmh": 64,
+			"profile": "foot",
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
 		},
 		{
 			"name": "the hail could not be read",
