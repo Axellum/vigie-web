@@ -425,18 +425,34 @@ hence the question and the setting (`fr.auxfilsdesidees.vigie.crash_reports`, se
 debug, benchmark or profiling builds.
 
 - Without a yes, Crashlytics is off (`firebase_crashlytics_collection_enabled` is false in the manifest of every build). A
-  crash is only written on the phone, and deleted at the next start. What a version up to 50, which did not ask, left waiting
-  for the network is deleted before Firebase starts.
+  crash is only written on the phone. At each start without a yes, before Firebase starts, all that Crashlytics and Google's
+  queue kept is deleted: what a version up to 50, which did not ask, left waiting for the network too
+  (`crash/CrashFiles.kt`).
 - With a yes, what was left is deleted first, then Crashlytics is turned on. A crash sends the stack, the state of the phone
-  (model, Android version, memory, battery, language and country, kind of network and operator), the version of the app and an
-  identifier drawn at random; the app adds no place and no account. Without a crash, the app reads Crashlytics' settings at Google and registers that identifier there.
+  (model, Android version, memory, storage, battery, language and country, kind of network and operator), the version of the
+  app and identifiers drawn at random; the app adds no place and no account.
+- With a yes and without a crash, the app now and then reads Crashlytics' settings at Google. That request carries the phone's
+  model, the versions of Android and of the app, where the app was installed from, and an identifier drawn at random; the
+  phone's Firebase installation, another one, is registered there too.
 - A no after a yes takes effect at once, crash of the running app included: only an upload already on its way can still arrive.
+- No copy of the app's memory leaves, a yes included: it holds the places and the account's session. Android 17 makes one for
+  Crashlytics when the app runs out of memory; from its version 21.1.0 Crashlytics uploads it when Google's settings say so,
+  without looking at the consent in 21.1.0, after a yes in 21.1.1. The app stays on 21.0.1, the last version without that
+  code (`firebaseCrashlytics` in `gradle/libs.versions.toml`; a test fails if the code comes back), and deletes such copies at
+  each start.
 - The signal the Firebase Sessions library sends at each opening is off for good (`firebase_sessions_enabled`), a yes included:
   Crashlytics' share of sessions without a crash stays empty.
 - The answer stays out of the backups: a new phone asks again.
 
-The notifications have a consent of their own: Google gives the phone its address (Firebase Cloud Messaging) when the person
-turns one on, whatever the answer here.
+The notifications do not depend on this answer. The phone registers with Google (Firebase Cloud Messaging, which gives it its
+address, and the same Firebase installation) in three cases:
+
+- the person turns a bell or an alert on;
+- the person signs in to their account, when Android lets the app notify, which it does by itself before Android 13; the
+  address is asked again each time the account is read;
+- the person saves a route without an account, whether the app may notify or not.
+
+From then on Firebase renews the address by itself.
 
 ### Notifications need a Firebase config
 
@@ -525,7 +541,8 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/HomeViewModel.kt` | the app's state: choices saved at each change, each place read on its own |
 | `ui/FirstLaunch.kt` | the two steps of the first launch: the place, then its spots |
 | `crash/CrashReports.kt` | the consent to the crash reports: the answer kept, when the question comes, and what follows from it |
-| `crash/Crashlytics.kt` | Firebase Crashlytics as that consent drives it: on, off, what is left on the phone deleted |
+| `crash/Crashlytics.kt` | Firebase Crashlytics as that consent drives it: on, off |
+| `crash/CrashFiles.kt` | what Crashlytics and Google's queue keep on the phone, deleted before Firebase starts or after a no |
 | `ui/CrashReportsSheet.kt` | the question, over the Accueil |
 | `ui/SettingsScreen.kt` | « Réglages », its headings, and « Pages »; the shared pieces (preview, lists in order) are in `ui/SettingsPieces.kt` |
 | `ui/PlacesScreen.kt` | « Mes lieux », and the place search shared with the first launch |
