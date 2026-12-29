@@ -33,11 +33,14 @@ export class HomePlace {
 	/** False until the browser has read the address and the followed places: the page waits rather than flash its choice. */
 	ready = $state(false);
 	locate = $state<'idle' | 'busy' | 'denied' | 'unsupported'>('idle');
+	/** Every place kept in this browser, then in the account: a followed one has no star of its own, it is in this list. */
+	readonly keeps = $derived<((AccountKept & { radiusKm?: number }) | FollowedPlace)[]>([
+		...this.followed,
+		...this.#account,
+		...this.#accountKept
+	]);
 	/** A place kept in this browser or in the account: read at about 1 km, its rain of the hour every 5 minutes. */
-	readonly kept = $derived(
-		this.place != null &&
-			[...this.followed, ...this.#account, ...this.#accountKept].some((p) => sameSpot(p, this.place!))
-	);
+	readonly kept = $derived(this.place != null && this.keeps.some((p) => sameSpot(p, this.place!)));
 	readonly hash = $derived(this.place ? placeHash(this.place, this.radiusKm) : '');
 
 	/** Reads the address again; without a place in it, the first followed one. */

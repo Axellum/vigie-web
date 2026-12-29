@@ -1,9 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEACH_MAX_AGE_S, TRIP_MAX_AGE_S, beachAnswer, tripAnswer, type GoAnswer } from './goOrNot';
+import type { DayHour } from './dayPage';
+import { beachWords } from './followedBeach.svelte';
+import {
+	BEACH_MAX_AGE_S,
+	TRIP_MAX_AGE_S,
+	beachAnswer,
+	followedBeach,
+	tripAnswer,
+	type GoAnswer
+} from './goOrNot';
 import { goWords } from './goOrNotWords';
+import { hourShown, weatherShown } from './goScene';
 import { placeFormat } from './placeFormat';
 import type { RouteProfile } from './route';
+import type { SceneWeather } from './scene/light';
+import { shoreAt } from './sea/shores';
 import { evaluateRouteWindow, type RouteWindowResult } from './routeWindow';
 import type { HourlyWeatherPoint, WarningSummary } from './types';
 
@@ -32,6 +44,14 @@ interface BeachCase extends Expected {
 	hoursRead?: boolean;
 	old?: boolean;
 	wetNow?: boolean;
+	shown?: { h: number; sky: string };
+}
+interface FollowedCase {
+	name: string;
+	place: [number, number];
+	beaches: [number, number][];
+	kept: [string, number, number][];
+	answer: string | null;
 }
 interface TripCase extends Expected {
 	rain: (number | null)[];
@@ -87,6 +107,8 @@ function told(a: GoAnswer) {
 	};
 }
 
+const skyOf = (w: SceneWeather) => (w.storm ? 'storm' : w.rain > 0 ? 'rain' : w.cloud > 0.9 ? 'grey' : 'dry');
+
 const words = (lang: 'fr' | 'en', a: GoAnswer) => {
 	const f = placeFormat(lang);
 	const w = goWords(lang, a, (t) => f.hour(t, OFFSET));
@@ -120,14 +142,16 @@ describe('the cases of the beach', () => {
 		const [h, min] = c.now.split(':').map(Number);
 		const list = warnings(c.warnings);
 		const read = c.warningsRead !== false;
-		const { answer, tomorrow } = beachAnswer(
+		const now = at(h) + min * 60;
+		const peak = c.storms?.peak == null ? null : at(c.storms.peak);
+		const said = beachAnswer(
 			{
 				hourly,
 				utcOffsetS: OFFSET,
 				storms: c.storms && {
 					level: c.storms.level,
 					peakPer100km2: 3,
-					peakToUtc: c.storms.peak == null ? null : at(c.storms.peak),
+					peakToUtc: peak,
 					attribution: null
 				},
 				rain: c.wetNow ? { wetNow: true } : null
@@ -135,11 +159,32 @@ describe('the cases of the beach', () => {
 			!read ? 'failed' : list.length ? 'warnings' : 'none',
 			list,
 			!read,
-			at(h) + min * 60,
+			now,
 			c.old
 		);
-		check(c, answer);
-		expect(tomorrow).toBe(c.tomorrow ?? false);
+		check(c, said.answer);
+		expect(said.tomorrow).toBe(c.tomorrow ?? false);
+		if (!c.shown) return;
+		const hours = new Map(
+			hourly.map((o) => [
+				o.t,
+				{ ...o, mm: o.precipMm, gustKmh: o.windGustKmh, code: o.weatherCode } as unknown as DayHour
+			])
+		);
+		const t = hourShown(said, hours, now, peak);
+		expect({ h: hourOf(t), sky: skyOf(weatherShown(said, hours.get(t) ?? null)) }).toEqual(c.shown);
+	});
+});
+
+describe('the beach answered for', () => {
+	it.each(doc.followed as FollowedCase[])('$name', ({ place: [lat, lon], beaches, kept, answer }) => {
+		const shores = { open: beaches, calm: [] };
+		const list = kept.map(([name, lat, lon]) => ({ name, lat, lon }));
+		const found = followedBeach({ lat, lon }, list, (p) => shoreAt(shores, p) !== null);
+		expect(found?.name ?? null).toBe(answer);
+	});
+	it.each(doc.names as [string, string | null, string][])('%s of %s', (name, commune, said) => {
+		expect(beachWords(name, commune)).toBe(said);
 	});
 });
 

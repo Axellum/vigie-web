@@ -3,7 +3,7 @@
 	// slides over the band, and the beach takes the light and the weather of the hour. The code that draws comes when it is opened.
 	import { onMount } from 'svelte';
 	import { hourSky, mmWords, servedHours, withCurrent } from '#lib/dayPage.js';
-	import { bandOf } from '#lib/goScene.js';
+	import { bandOf, hourShown } from '#lib/goScene.js';
 	import type { BeachAnswer } from '#lib/goOrNot.js';
 	import { goWords } from '#lib/goOrNotWords.js';
 	import { translator, type Lang } from '#lib/i18n.js';
@@ -36,10 +36,11 @@
 
 	const band = $derived(bandOf(said.dayStart, now));
 	let picked = $state<number | null>(null);
-	const at = $derived(
-		Math.min(Math.max(picked ?? good?.from ?? said.dayStart + 14 * HOUR, band.from), band.to - HOUR)
-	);
 	const served = $derived(withCurrent(servedHours(w), w, now));
+	/** It opens on the hour the block shows. */
+	const at = $derived(
+		Math.min(Math.max(picked ?? hourShown(said, served, now, w.storms?.peakToUtc), band.from), band.to - HOUR)
+	);
 	const hour = $derived(served.get(at) ?? null);
 	const told = $derived(
 		[

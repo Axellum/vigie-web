@@ -113,6 +113,11 @@ export interface PlaceInput {
 	 * of 5 minutes where PIAF covers it, is the point's own and fresh. The rest of the forecast is the API's 0.05° cell's.
 	 */
 	fine?: boolean;
+	/**
+	 * A followed beach the home page answers for while it shows another place (`followedBeach.svelte.ts`): its weather and its official
+	 * warnings, read again at the pace of a beach, and nothing else of what the site knows about a place.
+	 */
+	answerOnly?: boolean;
 }
 
 /** How often the weather of a kept place is read again: PIAF's own pace. */
@@ -247,6 +252,8 @@ export class PlaceState {
 		value?: Weather & { stale?: boolean };
 	} | null>(null);
 	readonly cell = $derived(this.place ? snapToGrid(this.place) : null);
+	/** The same, for what is asked beside the weather and the warnings: null where nothing else is wanted (`answerOnly`). */
+	readonly asked = $derived(this.answerOnly ? null : this.cell);
 	/** The rounded position the answers about it are keyed with. */
 	readonly cellKey = $derived(this.cell ? `${this.cell.lat},${this.cell.lon}` : null);
 	/**
@@ -376,7 +383,7 @@ export class PlaceState {
 	sargassumState = $state<Loaded<SargassumResponse>>(null);
 	readonly sargassumCovered = $derived(this.place != null && inMartinique(this.place));
 	/** The bulletin is asked where the cell touches the box of Martinique, decided on its node; shown only for a place in it. */
-	readonly sargassumAsked = $derived(this.cell != null && cellTouchesMartinique(this.cell));
+	readonly sargassumAsked = $derived(this.asked != null && cellTouchesMartinique(this.asked));
 	readonly sargassum = $derived(
 		this.sargassumCovered &&
 			this.sargassumState?.status === 'ok' &&
@@ -430,7 +437,7 @@ export class PlaceState {
 	// loaded for a node near the mountains, not a place: a place whose node is outside the boxes is in no region (the boxes are
 	// grown by more than a cell), and what the page asks must not depend on the place (ADR 0092 of vigie-api).
 	regionOutlines = $state.raw<AvalancheRegionOutlines | 'failed' | null>(null);
-	readonly regionsNeeded = $derived(this.cell != null && inAvalancheRegionBoxes(this.cell));
+	readonly regionsNeeded = $derived(this.asked != null && inAvalancheRegionBoxes(this.asked));
 	readonly #outlines = $derived(
 		this.regionsNeeded && this.regionOutlines !== 'failed' ? this.regionOutlines : 'none'
 	);
@@ -689,10 +696,13 @@ export class PlaceState {
 			if (!(this.fine || (this.compact && this.atBeach)) || !this.weatherNode || !this.weatherKey) return;
 			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
 			untrack(() => {
-				const every = this.fine ? FINE_REFRESH_S : this.#lastFailed ? RETRY_MS / 1000 : BEACH_REFRESH_S;
+				const own = this.fine && !this.answerOnly;
+				const every = own ? FINE_REFRESH_S : this.#lastFailed ? RETRY_MS / 1000 : BEACH_REFRESH_S;
 				const w = this.weather;
-				if (w?.key === this.weatherKey && w.status === 'ok' && now - this.#triedAt >= every)
-					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, this.fine, true, !this.fine);
+				if (w?.key !== this.weatherKey || now - this.#triedAt < every) return;
+				// A beach answered for alone says that nothing was read: a first reading that failed is made again too.
+				if (w.status === 'ok' || (this.answerOnly && w.status !== 'loading'))
+					void this.#loadWeather(w.key, this.weatherNode!, this.withSea, this.fine, true, !own);
 			});
 		});
 
@@ -700,14 +710,14 @@ export class PlaceState {
 		$effect(() => {
 			const { cell, w } = this;
 			// The answer of this very place, not that of the one just left.
-			if (this.weather?.key !== this.weatherKey) return;
+			if (this.weather?.key !== this.weatherKey || this.answerOnly) return;
 			if (!this.fine || !this.climateCovered || !cell || !w || w.elevationM == null || !w.generated) return;
 			// The day of the answer, by the server's clock: a wrong clock here, or an old copy, never makes today's forecast the day before's.
 			keepForecast(cell, w.elevationM, localDayKey(w.generated, w.utcOffsetS), w.daily);
 		});
 
 		$effect(() => {
-			const at = this.cell;
+			const at = this.asked;
 			const settled = this.weatherSettled;
 			const wanted = this.droughtWanted;
 			// Until the weather has answered nothing is decided: what is held stays (it is drawn only for its own position).
@@ -725,17 +735,17 @@ export class PlaceState {
 		// The pollens are asked inside the area of the model (and not by a compact place, whose cards draw none), the recognised
 		// disasters where the service reads them.
 		for (const [kind, wanted] of [
-			['pollens', () => pollensWanted(this.compact, this.cell)],
+			['pollens', () => pollensWanted(this.compact, this.asked)],
 			['catnat', () => this.catnatAsked]
 		] as const) {
 			$effect(() => {
-				const at = this.cell;
+				const at = this.asked;
 				const covered = wanted();
 				untrack(() => this.#follow(kind, at && covered ? at : null));
 			});
 		}
 		$effect(() => {
-			const at = this.cell;
+			const at = this.asked;
 			const settled = this.weatherSettled;
 			const wanted = this.avalanchesWanted;
 			// As for the drought: the weather says whether the place is in a massif, so nothing is asked before it.
@@ -743,7 +753,7 @@ export class PlaceState {
 			untrack(() => this.#follow('avalanches', at && wanted ? at : null));
 		});
 		$effect(() => {
-			const at = this.cell;
+			const at = this.asked;
 			const covered = this.climateAsked;
 			const month = this.climateMonth;
 			const elevation = climateAltitude(this.w);
@@ -755,7 +765,7 @@ export class PlaceState {
 		});
 
 		$effect(() => {
-			const at = this.cell;
+			const at = this.asked;
 			untrack(() => this.tide.follow(at));
 		});
 		$effect(() => {
@@ -851,6 +861,9 @@ export class PlaceState {
 	}
 	get fine(): boolean {
 		return this.#input().fine ?? false;
+	}
+	get answerOnly(): boolean {
+		return this.#input().answerOnly ?? false;
 	}
 	get served(): string[] {
 		return this.#input().served;

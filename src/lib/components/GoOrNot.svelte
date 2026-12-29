@@ -1,26 +1,34 @@
 <script lang="ts">
-	// "Shall I go or not?", the short block of the home page: a drawing, the place, the answer in two or three words.
-	// The drawings are still pictures for now; they are to come from the site's drawing engine (src/lib/scene).
+	// "Shall I go or not?", the short block of the home page: a drawing, the place, the answer in two or three words. A beach is drawn
+	// by the site's drawing engine (`GoPicture`); the road has still pictures.
 	import beachClear from '#lib/assets/go/beach-clear.webp';
 	import beachRain from '#lib/assets/go/beach-rain.webp';
 	import roadClear from '#lib/assets/go/road-clear.webp';
 	import roadNight from '#lib/assets/go/road-night.webp';
 	import roadNightRain from '#lib/assets/go/road-night-rain.webp';
 	import roadRain from '#lib/assets/go/road-rain.webp';
+	import GoPicture from '#lib/components/GoPicture.svelte';
 	import type { GoAnswer } from '#lib/goOrNot.js';
 	import { goWords } from '#lib/goOrNotWords.js';
 	import { translator, type Lang } from '#lib/i18n.js';
+	import type { BeachOf } from '#lib/scene/beaches.js';
+	import type { BeachOfKind } from '#lib/scene/beachKinds.js';
+	import type { HourAsk } from '#lib/scene/player.js';
 
 	interface Props {
 		lang: Lang;
 		activity: 'beach' | 'trip';
 		/** The place or the trip. */
 		name: string;
-		answer: GoAnswer;
+		/** Null while it is being read: the block holds its room. */
+		answer: GoAnswer | null;
 		tomorrow?: boolean;
 		night?: boolean;
 		href: string;
 		hour: (t: number) => string;
+		/** The beach to draw, and the hour it is drawn at (see `GoPicture`). */
+		scene?: BeachOf | BeachOfKind | null;
+		ask?: HourAsk | null;
 		/** Opens the large landscape in place of the page of the link, where the place has one. */
 		onopen?: () => void;
 	}
@@ -33,11 +41,13 @@
 		night = false,
 		href,
 		hour,
+		scene,
+		ask = null,
 		onopen
 	}: Props = $props();
 	const tr = $derived(translator(lang));
 
-	const clear = $derived(a.kind === 'yes' || a.kind === 'dry');
+	const clear = $derived(a?.kind === 'yes' || a?.kind === 'dry');
 	const picture = $derived(
 		activity === 'beach'
 			? clear
@@ -51,7 +61,7 @@
 					? roadClear
 					: roadRain
 	);
-	const words = $derived(goWords(lang, a, hour));
+	const words = $derived(a && goWords(lang, a, hour));
 </script>
 
 <!-- A click asking for a new tab keeps the link. -->
@@ -65,16 +75,20 @@
 		onopen();
 	}}
 	data-testid="go-{activity}"
-	data-answer={a.kind}
+	data-answer={a?.kind}
+	aria-busy={!a}
 >
-	<img src={picture} alt="" width="480" height="400" />
+	{#if activity === 'beach'}<GoPicture src={picture} {scene} {ask} />
+	{:else}<img src={picture} alt="" width="480" height="400" />{/if}
 	<span class="words">
 		<small
 			>{name}{#if tomorrow}{' · '}{tr('go.tomorrow')}{/if}</small
 		>
-		<b>{words.head}</b>
-		{#if words.line}<em>{words.line}</em>{/if}
-		{#if words.more}<span class="more">{words.more}</span>{/if}
+		{#if words}
+			<b>{words.head}</b>
+			{#if words.line}<em>{words.line}</em>{/if}
+			{#if words.more}<span class="more">{words.more}</span>{/if}
+		{/if}
 	</span>
 </a>
 
@@ -112,6 +126,7 @@
 		font-size: 14px;
 		font-weight: 600;
 		color: var(--muted);
+		text-wrap: balance;
 	}
 	b {
 		font: 400 30px/1.15 var(--font-display);

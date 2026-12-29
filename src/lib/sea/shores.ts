@@ -3,6 +3,7 @@
 // serves every beach and bathing site of France in one list (`/data/sea-shores.json`), and the browser looks for the place in it: its
 // position is not sent. Pure functions, shared by the server and the page.
 import { distanceKm } from '../near';
+import { beachOf } from '../scene/beaches';
 import type { SeaPlace } from './places';
 
 /** `open`: known to face the open sea; `calm`: sheltered, on a lake, or not known to face it. */
@@ -20,6 +21,8 @@ export interface SeaShores {
 	calm: [number, number][];
 	/** Those of `calm` where the tide of the open sea holds all the same, its waves alone being unknown. Left out by an older API. */
 	tide?: [number, number][];
+	/** The beaches the site draws, by the file of their drawing, at the points of the bathing sites whose page shows them. */
+	drawn?: [file: string, lat: number, lon: number][];
 }
 
 /** Where the beaches of the list are, by the codes of the borders: France, its overseas departments, Saint-Martin,
@@ -51,8 +54,11 @@ export function shoresFromApi(tides: unknown, sites: readonly SeaPlace[]): SeaSh
 		if (Array.isArray(row) && finite(row[la]) && finite(row[lo]))
 			add(row[id], finite(row[cu]), [row[la], row[lo]]);
 	if (!out.open.length) return null;
-	for (const { id: site, lat, lon, exposure } of sites)
+	for (const { id: site, lat, lon, exposure } of sites) {
 		if (exposure !== undefined) add(site, exposure === 'open', [lat, lon]);
+		const file = beachOf(site)?.file;
+		if (file) (out.drawn ??= []).push([file, lat, lon]);
+	}
 	return out;
 }
 
