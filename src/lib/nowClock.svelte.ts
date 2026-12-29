@@ -22,6 +22,11 @@ export class MinuteClock {
 		this.#subscribe();
 		return Math.floor(Date.now() / 1000);
 	}
+
+	/** The time now to five minutes: for the pins of a map, that need not be drawn again each minute. */
+	get fiveMinutes(): number {
+		return Math.floor(this.now / 300) * 300;
+	}
 }
 
 export const minuteClock = new MinuteClock();

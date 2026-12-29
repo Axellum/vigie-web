@@ -78,7 +78,13 @@ export interface SurfHour {
 		from: number | null;
 		relative: 'offshore' | 'cross-shore' | 'onshore' | null;
 	};
-	tide: { height: number; trend: 'rising' | 'falling'; stage: 'low' | 'mid' | 'high' | null } | null;
+	/** `trend` is that of the start of the hour, `turns` the next high or low water after it (`tideWay`); absent from an older API. */
+	tide: {
+		height: number;
+		trend: 'rising' | 'falling';
+		stage: 'low' | 'mid' | 'high' | null;
+		turns?: number | null;
+	} | null;
 	rating: SurfRating | null;
 }
 
@@ -206,6 +212,7 @@ function hourFromApi(raw: unknown): SurfHour | null {
 				? {
 						height: tideHeight,
 						trend: tide.trend,
+						turns: num(tide.turns_utc),
 						stage: stage === 'low' || stage === 'mid' || stage === 'high' ? stage : null
 					}
 				: null,
@@ -277,6 +284,20 @@ export interface SurfOverview {
 	limits: string | null;
 	disclaimer: string | null;
 	attribution: string | null;
+}
+
+/** Long after its turn the tide of an hour says nothing of now: the next turn is not known (4 h 29 after it at the earliest, 171 spots). */
+const TIDE_TURN_HOLDS_S = 4 * 3600;
+
+/**
+ * Whether the sea rises or falls at `at`, from the tide of the hour under way: from its turn on it goes the other way (high water at
+ * 8:19 is falling at 9:02, though it rose at 8:00). Null when it is not known, or long past.
+ */
+export function tideWay(tide: SurfHour['tide'], at: number): 'rising' | 'falling' | null {
+	if (!tide) return null;
+	if (tide.turns == null || at < tide.turns) return tide.trend;
+	if (at >= tide.turns + TIDE_TURN_HOLDS_S) return null;
+	return tide.trend === 'rising' ? 'falling' : 'rising';
 }
 
 function scoreFromApi(raw: unknown): SurfScore | null {

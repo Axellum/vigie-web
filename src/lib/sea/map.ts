@@ -6,7 +6,7 @@ import { activityText, type ActivityId, type Verdict } from '../activities';
 import { number } from '../format';
 import type { Lang } from '../i18n';
 import { plainColonOf } from '../langRules';
-import { compass, surfText, type SurfSpotNow } from '../surf';
+import { compass, surfText, tideWay, type SurfSpotNow } from '../surf';
 import type { WindUnit } from './choice';
 import { VERDICT_RANK, type SeaRow } from './overview';
 import { seaText } from './text';
@@ -85,6 +85,8 @@ export function seaPins(
 	surf: SurfSpotNow[] | null,
 	activity: ActivityId,
 	unit: WindUnit,
+	/** Now (epoch seconds), from a clock that moves: the tide turns on a page left open. */
+	at: number,
 	beachWind = false,
 	hour = true
 ): SeaPin[] {
@@ -101,7 +103,7 @@ export function seaPins(
 				: null;
 		const windFrom = showWind && now ? now.wind.from : null;
 		const swellFrom = activity === 'surf' && text != null && now ? now.swell.from : null;
-		const tide = now?.tide?.trend ?? null;
+		const tide = tideWay(now?.tide ?? null, at);
 		const said = [
 			`${spot.name}${plainColonOf(lang)} ${verdictWord(a.verdict).toLowerCase()}`,
 			text,

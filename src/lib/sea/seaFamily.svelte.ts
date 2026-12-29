@@ -5,6 +5,7 @@
 import type { ActivityId, Verdict } from '../activities';
 import type { Box } from '../geo';
 import type { Lang } from '../i18n';
+import { minuteClock } from '../nowClock.svelte';
 import type { SurfSpotNow } from '../surf';
 import { answerText } from './answer';
 import { DEFAULT_CHOICE, readChoice, updateChoice, type SeaChoice } from './choice';
@@ -92,6 +93,8 @@ export class SeaFamily {
 		this.at ? this.rows.filter((r) => r.km != null && r.km <= NEAR_KM) : this.rows
 	);
 	readonly sentence = $derived<string>(answerText(this.lang, answerOf(this.rows, this.at), this.at != null));
+	/** Now, to five minutes: the arrow of a tide turns on a page left open, without drawing the pins again each minute. */
+	readonly moment = $derived<number>(minuteClock.fiveMinutes);
 	readonly pins = $derived<SeaPin[]>(
 		seaPins(
 			this.lang,
@@ -99,6 +102,7 @@ export class SeaFamily {
 			this.surf,
 			this.active,
 			this.choice.unit,
+			this.moment,
 			this.choice.beachWind,
 			this.hourShown
 		)
