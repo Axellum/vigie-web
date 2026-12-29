@@ -352,6 +352,32 @@ class DrawnScenesTest {
   }
 
   @Test
+  fun `an old forecast of the spot says when it was read`() {
+    val p = point(hours)
+    val morning = now - 5 * 3600
+    // The rule of the Mer tab: a last read that failed, and an old one.
+    assertEquals(morning, DrawnScenes.oldSince(morning, failed = true, now))
+    assertNull("read again", DrawnScenes.oldSince(morning, failed = false, now))
+    assertNull("just read", DrawnScenes.oldSince(now - 60, failed = true, now))
+    val old = SpotWaves.Known(listOf(seaHour(hour + 3600, 1.1)), oldSince = morning)
+    assertEquals(WavesDrawn(1.1, 9.2, oldSince = morning), DrawnScenes.wavesAt(p, hour + 3600, now, old))
+    val said = DrawnScenes.beachLine(p, hour + 3600, now, old)
+    assertTrue(said, said.endsWith("vagues 1,1\u00A0m, toutes les 9\u00A0s (prévision ${Words.readTime(morning, now, 3600)})"))
+    // The sea read now is not that old forecast.
+    assertFalse("prévision" in DrawnScenes.beachLine(point(hours, marine = sea), now, now, old))
+  }
+
+  @Test
+  fun `on the map a beach of the open sea keeps its waves while the tides are not read`() {
+    val hossegor = DrawnScenes.beachListed(43.662, -1.444)!!
+    val cove = DrawnScenes.beachListed(43.202, 5.498)!!
+    assertTrue(DrawnScenes.tellsSea(hossegor, hasTide = true, tidesRead = true))
+    assertTrue("not read, or failed", DrawnScenes.tellsSea(hossegor, hasTide = false, tidesRead = false))
+    assertFalse("read, and it has none", DrawnScenes.tellsSea(hossegor, hasTide = false, tidesRead = true))
+    assertFalse("sheltered", DrawnScenes.tellsSea(cove, hasTide = false, tidesRead = false))
+  }
+
+  @Test
   fun `the spot of a beach is the nearest one, eight kilometres away at most`() {
     val beach = DrawnScenes.beachAt(49.707, 0.203)!!
     val at = beach.sites.first()

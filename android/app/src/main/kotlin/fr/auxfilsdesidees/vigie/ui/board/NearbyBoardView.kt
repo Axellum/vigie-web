@@ -227,15 +227,15 @@ private fun seaCredit(p: PointNow?, spot: SpotWaves = SpotWaves.None): String? {
  * « Autour »: the sea and the sky of the place ([around], read with its sea; [aroundStatus] while it is not there), the
  * beaches of [beaches] within 14 km with where they are from the place ([lat], [lon]) and their star, the wind and the
  * showers of 24 hours. A place on a beach the app draws has its drawing first, with the [waves] of its nearest surf spot; the sea
- * read too long ago for that drawing is then left out of the words around it too. [showAll] opens the rest of the list. [calmNote]
- * says why there is no sea, where there is none to tell.
+ * read too long ago for that drawing is then left out of the words around it too. [showAll] opens the rest of the list. [calm]: the
+ * nearest beach, where there is no sea to tell because it has none ([NearbyBoard.calmBeach]).
  */
 @Composable
 internal fun AroundBoardView(
-  readNote: String,
+  nearName: String,
   around: PointNow?,
   aroundStatus: String?,
-  calmNote: String?,
+  calm: NearBeach?,
   beaches: List<NearBeach>,
   lat: Double,
   lon: Double,
@@ -252,13 +252,14 @@ internal fun AroundBoardView(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Title(NearbyBoard.seaHereTitle(calmNote == null), readNote, pal)
-        if (around == null) Status(aroundStatus, pal)
+        val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon))
+        val here = around?.let { if (drawn == null) it else NearbyBoard.beachNow(it, it.serverUtc, now) }
+        val sea = calm == null && !(here?.marine == null && around?.marine != null)
+        Title(NearbyBoard.seaHereTitle(sea), around?.let { NearbyBoard.readNote(nearName, it.serverUtc, it.utcOffsetS, sea) } ?: "", pal)
+        if (here == null) Status(aroundStatus, pal)
         else {
-          val (drawn, undraw) = rememberDrawn(DrawnScenes.beachAt(lat, lon))
-          val here = if (drawn == null) around else NearbyBoard.beachNow(around, around.serverUtc, now)
           PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh) ?: PageWords.nextHours(here, now))
-          calmNote?.let { Text(it, color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
+          calm?.let { Text(NearbyBoard.calmNote(beaches, it, drawn?.let { d -> DrawnScenes.listed(d, beaches) }?.takeIf(NearBeach::tellsSea)), color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em) }
           drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
           val minis = NearbyBoard.seaAround(here, now)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -313,7 +314,8 @@ internal fun AroundBoardView(
 /**
  * A beach (kept, or opened from the list): its name, how far and where it is, its star; its tiles, its 24 hours and its
  * 7 days with the UV. [point] is its weather and sea read at the beach; [status] while it is not there. A beach the app draws has
- * its drawing before its tiles, with the [waves] of its nearest surf spot.
+ * its drawing before its tiles, with the [waves] of its nearest surf spot; its sea read too long ago for that drawing is then left out
+ * of the page, as in « Autour ».
  */
 @Composable
 internal fun BeachBoardView(
@@ -329,6 +331,8 @@ internal fun BeachBoardView(
   waves: SpotWaves = SpotWaves.None,
 ) {
   val pal = BoardPalette.current
+  val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
+  val here = point?.let { if (drawn == null) it else NearbyBoard.beachNow(it, it.serverUtc, now) }
   ProvideTextStyle(TextStyle(lineHeight = 1.17.em)) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
@@ -336,22 +340,21 @@ internal fun BeachBoardView(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beach.name, color = pal.text, fontSize = fs(18f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val read = point?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS, beach.tellsSea) } ?: ""
+            val read = here?.let { NearbyBoard.beachReadNote(it.serverUtc, it.utcOffsetS, beach.tellsSea && !(it.marine == null && point.marine != null)) } ?: ""
             Text("$where$read", color = pal.t2, fontSize = fs(13f), fontWeight = FontWeight.Medium, lineHeight = 1.25.em)
           }
           Star(kept, 26, onStar, pal)
         }
-        if (point == null) Status(status, pal)
+        if (here == null) Status(status, pal)
         else {
-          PageSentence(PageWords.sea(point.marine?.waveM, point.windKmh))
-          val (drawn, undraw) = rememberDrawn(DrawnScenes.beachListed(beach.lat, beach.lon))
-          drawn?.let { BeachDrawing(it, point, waves, now, w, pal, undraw) }
-          Tiles(NearbyBoard.beachTiles(point, now, tide, quality), pal)
-          HoursColumns(NearbyBoard.beachHoursTitle(), "", point, now, w, pal)
-          val uvOf = point.days.associate { it.date to it.uvMax }
-          DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), point, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
-          Credit(NearbyBoard.beachCredit(seaCredit(point, waves), point.provider, tide, quality != null), pal)
-          DetailsBoard.cloudCredit(point.weatherAttribution)?.let { Credit(it, pal) }
+          PageSentence(PageWords.sea(here.marine?.waveM, here.windKmh))
+          drawn?.let { BeachDrawing(it, here, waves, now, w, pal, undraw) }
+          Tiles(NearbyBoard.beachTiles(here, now, tide, quality), pal)
+          HoursColumns(NearbyBoard.beachHoursTitle(), "", here, now, w, pal)
+          val uvOf = here.days.associate { it.date to it.uvMax }
+          DaysColumns(NearbyBoard.days7Title(), NearbyBoard.days7Note(), here, now, w, pal, { d -> uvOf[d]?.let { "UV ${HomeBoard.fmt(it)}" } ?: "" }, pal.orange)
+          Credit(NearbyBoard.beachCredit(seaCredit(here, waves), here.provider, tide, quality != null), pal)
+          DetailsBoard.cloudCredit(here.weatherAttribution)?.let { Credit(it, pal) }
         }
       }
     }
@@ -374,10 +377,18 @@ private fun Tiles(tiles: List<NearbyBoard.Tile>, pal: BoardPalette) {
 /**
  * « À la plage », over the weather of a beach in the map's sheet: its next high and low waters, its waves, its water, its UV and
  * the class of its bathing water ([NearbyBoard.beachSheetTiles]), and their credit. Nothing while nothing of it is known. [drawn]:
- * the drawing of that beach, first, with the [waves] of its nearest surf spot.
+ * the drawing of that beach, first, with its sea ([sea], [DrawnScenes.tellsSea]) and the [waves] of its nearest surf spot.
  */
 @Composable
-internal fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, now: Long, drawn: DrawnBeach? = null, waves: SpotWaves = SpotWaves.None) {
+internal fun BeachPartView(
+  point: PointNow,
+  tide: BeachTide?,
+  quality: String?,
+  now: Long,
+  drawn: DrawnBeach? = null,
+  sea: Boolean = tide != null,
+  waves: SpotWaves = SpotWaves.None,
+) {
   val pal = BoardPalette.current
   val tiles = NearbyBoard.beachSheetTiles(point, now, tide, quality)
   val (place, undraw) = rememberDrawn(drawn)
@@ -386,13 +397,16 @@ internal fun BeachPartView(point: PointNow, tide: BeachTide?, quality: String?, 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val w = maxWidth.value
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // The waves are told with the tide, as in the tiles.
-        if (place != null) BeachDrawing(place, NearbyBoard.withSea(point, tide != null), waves, now, w, pal, undraw)
-        if (tiles.isEmpty()) return@Column
+        if (place != null) BeachDrawing(place, NearbyBoard.withSea(point, sea), waves, now, w, pal, undraw)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
-          Tiles(tiles, pal)
-          Credit(NearbyBoard.beachPartCredit(seaCredit(point, waves).takeIf { tide != null }, tide, quality != null), pal)
+          if (tiles.isNotEmpty()) {
+            Title(NearbyBoard.atBeachTitle(), NearbyBoard.beachPartNote(point, tide), pal)
+            Tiles(tiles, pal)
+          }
+          // The waves are told in the tiles with the tide, and by the drawing.
+          val told = tide != null || (place != null && sea)
+          val credit = NearbyBoard.beachPartCredit(seaCredit(point, waves).takeIf { told }, tide, quality != null)
+          if (credit.isNotEmpty()) Credit(credit, pal)
         }
       }
     }

@@ -104,12 +104,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
           LaunchedEffect(ask.first, again) { nearby.ask(ask, age(15 * MIN), VigieParser::point) }
           val calm = NearbyBoard.calmBeach(items, place.lat, place.lon)
           val around = point(ask.first)?.let { NearbyBoard.withSea(it, calm == null) }
-          val note = around?.let { NearbyBoard.readNote(place.nearName, it.serverUtc, it.utcOffsetS, calm == null) } ?: ""
           AroundBoardView(
-            readNote = note,
+            nearName = place.nearName,
             around = around,
             aroundStatus = status(ask.first),
-            calmNote = if (calm != null) NearbyBoard.calmNote(items) else null,
+            calm = calm,
             beaches = items,
             lat = place.lat,
             lon = place.lon,
@@ -119,7 +118,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             onOpen = { selected = it.id },
             onStar = { nearby.toggle(it.id) },
             now = now,
-            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachAt(place.lat, place.lon)?.takeIf { DrawnScenes.onOpenSea(it, items, nearestIsCalm = calm != null) }?.let { wavesOf(it, nearby, ::age, again, now) } ?: SpotWaves.None,
           )
         } else {
           val b = opened
@@ -145,7 +144,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
             tide = if (hasTide) reads[tideAsk.first].of<BeachTide>() else null,
             quality = if (bathing) reads[bathAsk.first].of<String>() else null,
             now = now,
-            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, ::age, again) } ?: SpotWaves.None,
+            waves = DrawnScenes.beachListed(b.lat, b.lon)?.takeIf { b.tellsSea }?.let { wavesOf(it, nearby, ::age, again, now) } ?: SpotWaves.None,
           )
         }
       }
@@ -160,10 +159,11 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
 
 /**
  * The waves of a beach drawn, hour by hour: those of its nearest surf spot, as on the site. Nothing of them is read but for the
- * drawing: the list of the spots once a day, then the hours of that one as often as the Mer tab reads its own.
+ * drawing: the list of the spots once a day, then the hours of that one as often as the Mer tab reads its own. A copy that could not
+ * be read again says its age, by the rule of that tab ([DrawnScenes.oldSince]).
  */
 @Composable
-internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean): SpotWaves {
+internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> Long, again: Boolean, now: Long): SpotWaves {
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val spotsAsk = NearbyReader.spots(nearby.baseUrl)
   LaunchedEffect(spotsAsk.first) { nearby.ask(spotsAsk, 24 * 60 * MIN, VigieParser::catalogue) }
@@ -174,7 +174,7 @@ internal fun wavesOf(beach: DrawnBeach, nearby: NearbyViewModel, age: (Long) -> 
   val read = if (ask == null) spots else reads[ask.first]
   return when {
     read.waiting -> SpotWaves.Reading
-    ask != null -> read.of<Catalogue<SeaHour>>()?.let { SpotWaves.Known(it.items, it.attribution) } ?: SpotWaves.Unread
+    ask != null -> read.of<Catalogue<SeaHour>>()?.let { SpotWaves.Known(it.items, it.attribution, oldSince = DrawnScenes.oldSince(read?.readUtc ?: 0, read?.failed == true, now)) } ?: SpotWaves.Unread
     read.of<List<CatalogueSpot>>() == null -> SpotWaves.Unread
     else -> SpotWaves.None
   }

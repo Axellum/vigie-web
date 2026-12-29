@@ -1391,6 +1391,7 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
   val belowAsk = snowBelowAsk(base, area, snow)
   LaunchedEffect(belowAsk?.first) { belowAsk?.let { nearby.ask(it, 60 * 60L, PlaceParser::snow) } }
   val status = if (reads[topAsk.first]?.failed == true) stringResource(R.string.sea_unread) else stringResource(R.string.sea_loading)
+  val now = rememberWallNowUtc()
   SkiBoardView(
     area = area,
     kept = followed,
@@ -1400,7 +1401,7 @@ private fun SkiSheetBody(area: SkiArea, nearby: NearbyViewModel, followed: Boole
     status = status,
     bulletin = reads[avAsk.first].of<AvalancheBulletin>(),
     onBulletin = { url -> openExternalUri(context, url) },
-    now = System.currentTimeMillis() / 1000,
+    now = now,
     snow = snow,
     snowBelow = belowAsk?.let { reads[it.first].of<SnowDepth>() },
     topFailed = reads[topAsk.first]?.failed == true,
@@ -1420,8 +1421,9 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
   val turns = marks.tides[PlaceMarks.beachId(place.lat, place.lon)]
   val beach = remember(place) { NearBeach(PlaceMarks.beachId(place.lat, place.lon), place.name, place.lat, place.lon, sea = true, distanceKm = 0.0) }
   val base = nearby.baseUrl
+  val now = rememberWallNowUtc()
   val pointAsk = NearbyReader.beach(base, beach)
-  val tideAsk = NearbyReader.tide(base, beach, System.currentTimeMillis() / 1000).takeIf { turns != null && PlaceMarks.showsFrenchCoefficient(place.lat, place.lon) }
+  val tideAsk = NearbyReader.tide(base, beach, now).takeIf { turns != null && PlaceMarks.showsFrenchCoefficient(place.lat, place.lon) }
   val bathAsk = NearbyReader.bathing(base, beach).takeIf { NearbyParser.hasBathingSites(place.lat, place.lon) }
   LaunchedEffect(beach.id, tideAsk != null) {
     nearby.ask(pointAsk, 15 * 60L, VigieParser::point)
@@ -1429,17 +1431,18 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
     bathAsk?.let { nearby.ask(it, 24 * 60 * 60L) { text -> NearbyParser.bathingQuality(text, place.lat, place.lon) } }
   }
   val read = reads[pointAsk.first]
-  val now = rememberWallNowUtc()
   val point = read.of<PointNow>()?.let { NearbyBoard.beachNow(it, read?.readUtc ?: 0, now) } ?: return
   val coefficients = tideAsk?.let { reads[it.first] }?.takeIf { now - it.readUtc < NearbyBoard.BEACH_FRESH_S }.of<BeachTide>()?.coefficients.orEmpty()
   val drawn = DrawnScenes.beachListed(place.lat, place.lon)
+  val sea = if (drawn == null) turns != null else DrawnScenes.tellsSea(drawn, hasTide = turns != null, tidesRead = marks.tides.isNotEmpty())
   BeachPartView(
     point = point,
     tide = turns?.let { PlaceMarks.nextWaters(it, now, coefficients, marks.markCredits[TownKind.Beach]) },
     quality = bathAsk?.let { reads[it.first].of<String>() },
     now = now,
     drawn = drawn,
-    waves = drawn?.takeIf { turns != null }?.let { wavesOf(it, nearby, { age -> age }, again = false) } ?: SpotWaves.None,
+    sea = sea,
+    waves = drawn?.takeIf { sea }?.let { wavesOf(it, nearby, { age -> age }, again = false, now) } ?: SpotWaves.None,
   )
 }
 
@@ -1448,7 +1451,7 @@ private fun BeachSheetPart(place: Place, marks: TownWeatherModel.State, nearby: 
 private fun SpotBody(spot: CatalogueSpot, viewModel: SeaMapViewModel) {
   val beaches by viewModel.beaches.collectAsStateWithLifecycle()
   val b = beaches[spot.id] ?: BeachState(reading = true)
-  val now = System.currentTimeMillis() / 1000
+  val now = rememberWallNowUtc()
   val status =
     when {
       b.beach != null -> null

@@ -55,9 +55,10 @@ internal class Where(val lat: Double, val lon: Double) {
 
 /**
  * A beach, drawn as one sees it from its sand; [sites]: where that sand is, the bathing sites whose page shows it on the site.
- * [listed]: the beach the app lists there, whose page shows it too; null, the list has none of that name.
+ * [listed]: the beach the app lists there, whose page shows it too; null, the list has none of that name. [openSea]: that list had it
+ * on the open sea when it was drawn.
  */
-internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: Where?) : DrawnPlace(file, fr, en) {
+internal class DrawnBeach(file: String, fr: String, en: String, val sites: List<Where>, val listed: Where?, val openSea: Boolean) : DrawnPlace(file, fr, en) {
   val style: BeachStyle = BEACH_STYLES.getValue(file)
 
   override fun stage(file: ByteArray) = BeachStage(readCoast(file, style), style, seed = this.file.sumOf { it.code })
@@ -74,11 +75,15 @@ internal sealed interface SpotWaves {
 
   data object Unread : SpotWaves
 
-  data class Known(val hours: List<SeaHour>, val attribution: String? = null) : SpotWaves
+  /** [oldSince]: when they were read, for a copy that could not be read again. */
+  data class Known(val hours: List<SeaHour>, val attribution: String? = null, val oldSince: Long? = null) : SpotWaves
 }
 
-/** The waves drawn at an hour: their height, their period; [readUtc], when they were read, when they are those of another hour. */
-internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val readUtc: Long? = null)
+/**
+ * The waves drawn at an hour: their height, their period; [readUtc], when they were read, when they are those of another hour;
+ * [oldSince], when their forecast was, for an old copy of it.
+ */
+internal data class WavesDrawn(val heightM: Double, val periodS: Double?, val readUtc: Long? = null, val oldSince: Long? = null)
 
 /**
  * The places the app draws, and what their drawing is asked and says beside it (the site's `scenes.ts`, `beaches.ts` and
@@ -160,20 +165,21 @@ internal object DrawnScenes {
 
   val BEACHES =
     listOf(
-      DrawnBeach("hossegor", "La plage d’Hossegor", "The beach of Hossegor", listOf(Where(43.664, -1.442)), listed = Where(43.662, -1.444)),
-      DrawnBeach("biarritz", "La Grande Plage de Biarritz", "The Grande Plage of Biarritz", listOf(Where(43.488, -1.558), Where(43.485, -1.562)), listed = Where(43.485, -1.559)),
-      DrawnBeach("pilat", "La dune du Pilat", "The Dune of Pilat", listOf(Where(44.600, -1.211)), listed = Where(44.600, -1.211)),
-      DrawnBeach("etretat", "Les falaises d’Étretat", "The cliffs of Étretat", listOf(Where(49.708, 0.201)), listed = null),
-      DrawnBeach("stguirec", "L’anse de Saint-Guirec", "The cove of Saint-Guirec", listOf(Where(48.833, -3.487)), listed = Where(48.833, -3.486)),
+      DrawnBeach("hossegor", "La plage d’Hossegor", "The beach of Hossegor", listOf(Where(43.664, -1.442)), listed = Where(43.662, -1.444), openSea = true),
+      DrawnBeach("biarritz", "La Grande Plage de Biarritz", "The Grande Plage of Biarritz", listOf(Where(43.488, -1.558), Where(43.485, -1.562)), listed = Where(43.485, -1.559), openSea = true),
+      DrawnBeach("pilat", "La dune du Pilat", "The Dune of Pilat", listOf(Where(44.600, -1.211)), listed = Where(44.600, -1.211), openSea = false),
+      DrawnBeach("etretat", "Les falaises d’Étretat", "The cliffs of Étretat", listOf(Where(49.708, 0.201)), listed = null, openSea = true),
+      DrawnBeach("stguirec", "L’anse de Saint-Guirec", "The cove of Saint-Guirec", listOf(Where(48.833, -3.487)), listed = Where(48.833, -3.486), openSea = false),
       DrawnBeach(
         "sables",
         "La Grande Plage des Sables-d’Olonne",
         "The Grande Plage of Les Sables-d’Olonne",
         listOf(Where(46.494, -1.783), Where(46.494, -1.789)),
         listed = Where(46.493, -1.784),
+        openSea = true,
       ),
-      DrawnBeach("envau", "La calanque d’En-Vau", "The Calanque d’En-Vau", listOf(Where(43.202, 5.499)), listed = Where(43.202, 5.498)),
-      DrawnBeach("palombaggia", "La plage de Palombaggia", "Palombaggia beach", listOf(Where(41.558, 9.326)), listed = Where(41.558, 9.325)),
+      DrawnBeach("envau", "La calanque d’En-Vau", "The Calanque d’En-Vau", listOf(Where(43.202, 5.499)), listed = Where(43.202, 5.498), openSea = false),
+      DrawnBeach("palombaggia", "La plage de Palombaggia", "Palombaggia beach", listOf(Where(41.558, 9.326)), listed = Where(41.558, 9.325), openSea = true),
     )
 
   /** The drawing of a ski area, if it has one. */
@@ -199,8 +205,16 @@ internal object DrawnScenes {
    * Whether the beach drawn where a place stands has the waves of the open sea: by its own line in the [list] of the app, else as the
    * beach nearest to the place. The town of Hossegor is nearer to the beaches of its lake than to the ocean it is drawn on.
    */
-  fun onOpenSea(beach: DrawnBeach, list: List<NearBeach>, nearestIsCalm: Boolean): Boolean =
-    list.firstOrNull { beachListed(it.lat, it.lon) === beach }?.tellsSea ?: !nearestIsCalm
+  fun onOpenSea(beach: DrawnBeach, list: List<NearBeach>, nearestIsCalm: Boolean): Boolean = listed(beach, list)?.tellsSea ?: !nearestIsCalm
+
+  /** The line of a beach drawn in the [list] of the app. */
+  fun listed(beach: DrawnBeach, list: List<NearBeach>): NearBeach? = list.firstOrNull { beachListed(it.lat, it.lon) === beach }
+
+  /**
+   * Whether the sheet of a beach on the map draws its waves: where its pill has a tide ([hasTide]), which the API gives on the open sea
+   * only. While no tide could be read ([tidesRead] false), as the list had that beach.
+   */
+  fun tellsSea(beach: DrawnBeach, hasTide: Boolean, tidesRead: Boolean): Boolean = hasTide || (!tidesRead && beach.openSea)
 
   // -------------------------------------------------------------------------------------------------------- what is asked
 
@@ -313,9 +327,13 @@ internal object DrawnScenes {
     val start = MountainSection.hourFrom(ts)
     val read = p.marine?.takeIf { now - p.serverUtc < NearbyBoard.BEACH_FRESH_S }?.let { m -> m.waveM?.let { WavesDrawn(it, m.wavePeriodS) } }
     if (read != null && start == MountainSection.hourFrom(now)) return read
-    val forecast = (spot as? SpotWaves.Known)?.hours?.firstOrNull { it.timeUtc == start }
-    return forecast?.waveM?.let { WavesDrawn(it, forecast.wavePeriodS) } ?: read?.copy(readUtc = p.serverUtc)
+    val known = spot as? SpotWaves.Known
+    val forecast = known?.hours?.firstOrNull { it.timeUtc == start }
+    return forecast?.waveM?.let { WavesDrawn(it, forecast.wavePeriodS, oldSince = known.oldSince) } ?: read?.copy(readUtc = p.serverUtc)
   }
+
+  /** When a forecast was read ([readUtc]), if it is to be said: its last read [failed] and it is old, the rule of the Mer tab; else null. */
+  fun oldSince(readUtc: Long, failed: Boolean, now: Long): Long? = readUtc.takeIf { failed && now - it >= Words.OLD_READ_S }
 
   /** What the drawing of a surf spot is asked at an hour of its page: the sky and the sea its words say, those read now for now. */
   fun spotAsk(b: Beach, at: Long, now: Long, offsetS: Int): SceneAsk {
@@ -376,17 +394,18 @@ internal object DrawnScenes {
     }
 
   /**
-   * What a beach drawn shows at the hour of [ts]: its sky, its temperature, its wind and its waves, or when these were read if they
-   * are those of now kept for another hour, or why the sea is calm.
+   * What a beach drawn shows at the hour of [ts]: its sky, its temperature, its wind and its waves, when these were read if they are
+   * those of now kept for another hour or of an old forecast, or why the sea is calm.
    */
   fun beachLine(p: PointNow, ts: Long, now: Long, spot: SpotWaves): String {
     val hour = hourOf(p, ts, now)
     val sea =
-      wavesAt(p, ts, now, spot)?.let { (heightM, periodS, readUtc) ->
+      wavesAt(p, ts, now, spot)?.let { (heightM, periodS, readUtc, oldSince) ->
         val height = Units.sea(heightM)
         val every = periodS?.let { Lang.pick(", toutes les ${it.roundToInt()} s", ", every ${it.roundToInt()} s") }.orEmpty()
         val at = readUtc?.let { HomeBoard.hm(it, p.utcOffsetS) }
-        if (at == null) Lang.pick("vagues ", "waves ") + height + every else Lang.pick("vagues lues à $at : $height, ", "waves read at $at: $height, ") + whyNone(spot)
+        val old = oldSince?.let { Lang.pick(" (prévision ", " (forecast ") + Words.readTime(it, now, p.utcOffsetS) + ")" }.orEmpty()
+        if (at == null) Lang.pick("vagues ", "waves ") + height + every + old else Lang.pick("vagues lues à $at : $height, ", "waves read at $at: $height, ") + whyNone(spot)
       } ?: calm(whyNone(spot))
     return listOfNotNull(skyWords(p, ts, now), hour?.tempC?.let(Words::degrees), hour?.windKmh?.let { Lang.pick("vent ", "wind ") + Words.kmh(it) }, sea)
       .joinToString(" · ")
