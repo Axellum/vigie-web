@@ -103,7 +103,8 @@ import kotlin.math.roundToInt
  * their size whatever the phone's font scale, with the card's « normal » line height (its `.pile`). [named] false: the beach's name is not
  * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
  * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the
- * swell open what the sea is made of in place of the activities, at their height.
+ * swell open what the sea is made of in place of the activities, at their height. [under]: a line under the sentence of the beach, what
+ * its pill says on the sea map.
  */
 @Composable
 fun SeaBoardView(
@@ -120,6 +121,7 @@ fun SeaBoardView(
   named: Boolean = true,
   bells: SlotBells? = null,
   star: BeachStar? = null,
+  under: (@Composable () -> Unit)? = null,
 ) {
   val pal = BoardPalette.current
   var tab by rememberSaveable { mutableStateOf("plage") }
@@ -146,6 +148,7 @@ fun SeaBoardView(
             // At the hour chosen, as the scene and the tiles; in knots on the page of the wind when they are chosen.
             val sea = SeaScene.seaAt(beach, at)
             PageSentence(PageWords.sea(sea?.waveM, sea?.windKmh ?: SeaScene.airAt(beach, at)?.windKmh, knots.takeIf { tab == "wind" }))
+            under?.invoke()
             // The tab of the beach, above its head as in the card: Plage, Surf or Vent, the same for every beach.
             SeaTabsView(tab, pal) { tab = it }
             HeadView(SeaBoard.head(beach, name, now, offsetS), pal, named)

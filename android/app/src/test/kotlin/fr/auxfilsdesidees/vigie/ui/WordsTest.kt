@@ -3,6 +3,7 @@ package fr.auxfilsdesidees.vigie.ui
 import fr.auxfilsdesidees.vigie.data.ActivityVerdict
 import fr.auxfilsdesidees.vigie.data.Day
 import fr.auxfilsdesidees.vigie.data.HourWeather
+import fr.auxfilsdesidees.vigie.data.PillVerdict
 import fr.auxfilsdesidees.vigie.data.PlaceHit
 import fr.auxfilsdesidees.vigie.data.TideExtreme
 import java.util.Locale
@@ -297,5 +298,35 @@ class WordsTest {
     // A code without words is left out, with its comma.
     assertEquals("Lundi · 14${nb}h, 9°", Words.hourCell(day()[14].copy(weatherCode = 42), midnight + 14 * 3600, off))
     assertEquals("Lundi 23${nb}novembre, de 7° à 12°", Words.dayCell(20_780L, d.copy(code = 42)))
+  }
+
+  @Test
+  fun `the sign of a pill says its best moment, and the verdict of the hour under way by day`() {
+    // 22/11/2026 at 14:18: tomorrow from 9 to 12.
+    val p = PillVerdict("surf", "good", 1795420800L, 1795431600L, madeUtc = now - 120)
+    val tomorrow = "demain de 9${nb}h à 12${nb}h"
+    assertEquals("Surf${nb}: bon $tomorrow, possible maintenant", Words.pillLine(p, "possible", now, off))
+    assertEquals("Surf${nb}: bon $tomorrow, déconseillé maintenant", Words.pillLine(p, "poor", now, off))
+    // As good now: said, else « bon demain » would read as « not now ».
+    assertEquals("Surf${nb}: bon maintenant, et $tomorrow", Words.pillLine(p, "good", now, off))
+    // At night, or without the hours of the beach: nothing of now.
+    assertEquals("Surf${nb}: bon $tomorrow", Words.pillLine(p, null, now, off))
+    // In its slot the sign is of now too, whatever an hour read before says; up to its last second, and nothing after.
+    fun at(t: Long, current: String?) = Words.pillLine(p.copy(madeUtc = t - 600), current, t, off)
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795420800L, "possible"))
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795424400L, "good"))
+    assertEquals("Surf${nb}: bon jusqu'à 12${nb}h", at(1795431599L, null))
+    assertNull(at(1795431600L, "good"))
+    val cross = PillVerdict("shore_fishing", "poor", null, null, madeUtc = now - 120)
+    assertEquals("Pêche à pied${nb}: déconseillé aux heures de jour d'ici 24${nb}h", Words.pillLine(cross, "poor", now, off))
+    // Made more than an hour ago, or nobody knows when: the 24 hours are no longer those, for a cross as for a tick.
+    listOf(p, cross).forEach { v ->
+      assertTrue(Words.pillLine(v.copy(madeUtc = now - 3600), null, now, off) != null)
+      assertNull(Words.pillLine(v.copy(madeUtc = now - 3601), null, now, off))
+      assertNull(Words.pillLine(v.copy(madeUtc = null), null, now, off))
+    }
+    // Nothing without a verdict, nor for a tick without its slot.
+    assertNull(Words.pillLine(p.copy(verdict = null), "good", now, off))
+    assertNull(Words.pillLine(p.copy(startUtc = null, endUtc = null), "good", now, off))
   }
 }
