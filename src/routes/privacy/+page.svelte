@@ -184,8 +184,9 @@
 			Vigie n'y met ni vos lieux, ni votre position, ni votre compte. Il sert seulement à corriger
 			l'appli&nbsp;; Google le garde 90 jours, puis commence à l'effacer. Avec votre accord, l'appli lit aussi
 			de temps en temps les réglages de cet outil chez Google, en donnant le modèle du téléphone, sa version
-			d'Android et celle de l'appli, et y enregistre l'identifiant d'installation cité plus haut. Google peut
-			traiter ces données hors de l'Union européenne.
+			d'Android, celle de l'appli, d'où l'appli a été installée et un identifiant tiré au hasard, et y
+			enregistre l'identifiant d'installation cité plus haut. Google peut traiter ces données hors de l'Union
+			européenne.
 		</p>
 		<p>
 			L'appli vous demande cet accord avant tout envoi (base légale&nbsp;: votre consentement). Si vous
@@ -539,8 +540,9 @@
 			code, the app's version and identifiers drawn at random. Vigie puts none of your places, your position
 			or your account in it. It only serves to fix the app; Google keeps it 90 days, then starts erasing it.
 			With your agreement, the app also reads this tool's settings at Google now and then, giving the phone's
-			model, its Android version and the app's, and registers there the installation identifier named above.
-			Google may process this data outside the European Union.
+			model, its Android version, the app's, where the app was installed from and an identifier drawn at
+			random, and registers there the installation identifier named above. Google may process this data
+			outside the European Union.
 		</p>
 		<p>
 			The app asks for this agreement before anything is sent (legal basis: your consent). If you refuse, or
