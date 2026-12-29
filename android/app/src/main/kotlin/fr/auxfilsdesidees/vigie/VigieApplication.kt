@@ -18,8 +18,8 @@ import fr.auxfilsdesidees.vigie.widget.WidgetRefresh
 class VigieApplication : Application() {
   /** The one moment before Firebase starts by itself (its content provider comes next, then [onCreate]). */
   override fun attachBaseContext(base: Context) {
+    CrashReports.beforeFirebase(base)
     super.attachBaseContext(base)
-    CrashReports.beforeFirebase(this)
   }
 
   override fun onCreate() {

@@ -745,11 +745,11 @@
     <string name="crash_send">Envoyer les rapports de plantage</string>
     <string name="crash_why">Avec un oui, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
     <string name="crash_what">Il contient l\'erreur, l\'état du téléphone (modèle, version d\'Android, mémoire, batterie, langue, réseau), la version de l\'appli et un identifiant tiré au hasard. Vigie n\'y met ni vos lieux ni votre compte.</string>
-    <string name="crash_settings">L\'appli contacte aussi Google de temps en temps, sans plantage, pour les réglages de cet outil.</string>
-    <string name="crash_change">Sans « oui », rien ne part. Vous pourrez changer d\'avis dans les réglages, à « Confidentialité ».</string>
+    <string name="crash_settings">Même sans plantage, l\'appli lit parfois les réglages de cet outil chez Google et y enregistre un identifiant tiré au hasard.</string>
+    <string name="crash_change">Sans « oui », rien de tout cela ne part. Vous pourrez changer d\'avis dans les réglages, à « Confidentialité ».</string>
     <string name="crash_yes">Oui</string>
     <string name="crash_no">Non</string>
-    <string name="crash_hint">Éteint, rien ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
+    <string name="crash_hint">Éteint, aucun rapport ne part. Allumé, quand Vigie s\'arrête d\'un coup, un rapport part chez Google (Firebase Crashlytics) pour corriger l\'erreur.</string>
     <string name="settings_terms">Conditions d\'utilisation</string>
     <string name="settings_terms_site">sur le site</string>
     <string name="settings_source">Code source</string>

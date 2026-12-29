@@ -4,7 +4,6 @@ import android.content.Intent
 import fr.auxfilsdesidees.vigie.MainActivity
 import fr.auxfilsdesidees.vigie.data.KeyValue
 import fr.auxfilsdesidees.vigie.notify.VigieNotifications
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -12,77 +11,70 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** The consent to the crash reports: nothing leaves without a yes, the question comes once, a no stops everything at once. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CrashReportsTest {
-  private class Memory : KeyValue {
-    val map = mutableMapOf<String, String>()
+  @get:Rule val temp = TemporaryFolder()
 
-    override fun read(key: String) = map[key]
+  private val phone by lazy { CrashPhone(temp.root) }
+  private val kept = object : KeyValue {
+    override fun read(key: String) = phone.answer.takeIf { key == "answer" }
 
     override fun write(key: String, value: String) {
-      map[key] = value
+      phone.answer = value.takeIf { key == "answer" }
     }
   }
 
-  /** Crashlytics as its code works: reports left by a crash go away when they are deleted, or leave when it is enabled. */
-  private class FakeTool(override var enabled: Boolean, var left: Int = 0, var queued: Int = 0) : CrashTool {
-    val done = mutableListOf<String>()
+  /** Crashlytics as its code works: it starts as it remembers, and turning it on sends the reports it finds. */
+  private inner class FakeTool : CrashTool {
+    override var enabled = phone.remembered ?: false
+      private set
+
     var sent = 0
-    var checked = CompletableDeferred(Unit)
 
     override fun enable(on: Boolean) {
-      done += if (on) "on" else "off"
       enabled = on
-      if (on) {
-        sent += left
-        left = 0
-      }
-    }
-
-    override suspend fun deleteLeft(): Boolean {
-      checked.await()
-      done += "delete"
-      left = 0
-      return true
-    }
-
-    override fun emptyQueue() {
-      done += "queue"
-      queued = 0
+      phone.remembered = on
+      if (on) sent += left()
     }
   }
 
-  private val kept = Memory()
+  private fun left() = phone.reports.count { it.exists() }
 
-  /** A start of the app on this phone. */
+  /** A start of the app on this phone, from its first call: what goes before Firebase starts, then the library, then the rest. */
+  private fun TestScope.start(): Pair<CrashReports, FakeTool> {
+    CrashReports.beforeFirebase(phone)
+    val tool = FakeTool()
+    return app(tool) to tool
+  }
+
   private fun TestScope.app(tool: CrashTool?): CrashReports =
-    CrashReports(kept, tool, backgroundScope).also {
+    CrashReports(kept, tool, phone.files, backgroundScope).also {
       it.start()
       runCurrent()
     }
 
   @Test
   fun `before an answer nothing is enabled, and what an earlier crash left is deleted`() = runTest {
-    val tool = FakeTool(enabled = false, left = 2)
-    val crash = app(tool)
+    phone.fill()
+    val (crash, tool) = start()
     assertEquals(CrashAnswer.Unasked, crash.answer.value)
     assertFalse(tool.enabled)
-    assertEquals(0, tool.left)
+    assertEquals(0, left())
     assertEquals(0, tool.sent)
   }
 
   @Test
   fun `the answer is kept from one start to the next`() = runTest {
     for ((yes, answer) in listOf(true to CrashAnswer.Yes, false to CrashAnswer.No)) {
-      kept.map.clear()
-      val first = app(FakeTool(enabled = false))
-      first.answer(yes)
+      phone.answer = null
+      start().first.answer(yes)
       runCurrent()
-      val tool = FakeTool(enabled = yes)
-      val second = app(tool)
+      val (second, tool) = start()
       assertEquals(answer, second.answer.value)
       assertEquals(yes, tool.enabled)
       second.askOnce()
@@ -91,87 +83,123 @@ class CrashReportsTest {
   }
 
   @Test
-  fun `updated from a version that sent without asking, the phone stops sending and is asked once`() = runTest {
-    val tool = FakeTool(enabled = true, left = 1)
-    val crash = app(tool)
+  fun `updated from version 50, which sent without asking, the phone sends nothing more and is asked once`() = runTest {
+    // Version 50 never wrote Crashlytics' own setting: its manifest said yes, the one of now says no.
+    phone.fill()
+    assertEquals(null, phone.remembered)
+    val (crash, tool) = start()
     assertFalse(tool.enabled)
-    assertEquals(0, tool.sent)
+    assertEquals(0, left())
+    assertFalse("what waited for the network is still there", phone.queue.any { it.exists() })
     crash.askOnce()
     assertTrue(crash.asking.value)
     crash.close()
-    val next = app(FakeTool(enabled = false))
+    val (next, after) = start()
     next.askOnce()
     assertFalse(next.asking.value)
+    assertEquals(0, tool.sent + after.sent)
   }
 
   @Test
   fun `a yes deletes what was left before it enables anything`() = runTest {
-    val tool = FakeTool(enabled = false)
-    val crash = app(tool)
-    tool.left = 3
-    tool.done.clear()
+    val (crash, tool) = start()
+    phone.fill()
     crash.answer(true)
     runCurrent()
-    assertEquals(listOf("delete", "on"), tool.done)
     assertEquals("a crash from before the yes left the phone", 0, tool.sent)
+    assertEquals(0, left())
     assertTrue(tool.enabled)
   }
 
   @Test
   fun `a yes enables nothing while what was left cannot be deleted`() = runTest {
-    val tool = FakeTool(enabled = false, left = 1).apply { checked = CompletableDeferred() }
-    val crash = app(tool)
-    crash.answer(true)
-    runCurrent()
+    val (crash, tool) = start()
+    phone.fill()
+    val report = phone.reports.first()
+    // Windows keeps a file that is open, Linux one whose folder is read only.
+    report.inputStream().use {
+      report.parentFile!!.setWritable(false)
+      crash.answer(true)
+      runCurrent()
+      report.parentFile!!.setWritable(true)
+    }
     assertEquals(CrashAnswer.Yes, crash.answer.value)
+    assertTrue(report.exists())
     assertFalse(tool.enabled)
-    tool.checked.complete(Unit)
-    runCurrent()
-    assertTrue(tool.enabled)
     assertEquals(0, tool.sent)
+    // The next start finishes it, still in that order.
+    val (_, next) = start()
+    assertTrue(next.enabled)
+    assertEquals(0, next.sent)
   }
 
   @Test
   fun `a yes cut short by the end of the app is finished at the next start, still in that order`() = runTest {
-    app(FakeTool(enabled = false).apply { checked = CompletableDeferred() }).answer(true)
-    val tool = FakeTool(enabled = false, left = 1)
-    app(tool)
-    assertEquals(listOf("delete", "on"), tool.done)
-    assertEquals(0, tool.sent)
+    val (crash, tool) = start()
+    phone.fill()
+    crash.answer(true)
+    assertFalse("the app ends here", tool.enabled)
+    val (_, next) = start()
+    assertTrue(next.enabled)
+    assertEquals(0, next.sent)
+    assertEquals(0, left())
   }
 
   @Test
   fun `a no after a yes stops at once, and empties what was waiting to leave`() = runTest {
-    app(FakeTool(enabled = false)).answer(true)
-    val tool = FakeTool(enabled = true, queued = 2)
-    val crash = app(tool)
+    phone.answer = "yes"
+    phone.remembered = true
+    phone.fill()
+    val (crash, tool) = start()
     assertTrue(tool.enabled)
     crash.answer(false)
     assertFalse("the no waited for something", tool.enabled)
     assertEquals(CrashAnswer.No, crash.answer.value)
-    tool.left = 1
     runCurrent()
-    assertEquals(0, tool.queued)
-    assertEquals(0, tool.left)
+    assertEquals(0, left())
+    assertEquals(CrashFiles.QUEUE_TABLES.map { "DELETE FROM $it" }, phone.emptied)
+    assertEquals(0, tool.sent)
+  }
+
+  @Test
+  fun `a no cut short by the end of the app holds at the next start`() = runTest {
+    phone.answer = "yes"
+    phone.remembered = true
+    phone.fill()
+    start()
+    // The answer is written first; the app ends before the library is told.
+    phone.answer = "no"
+    val (_, tool) = start()
+    assertFalse("the library started on, after a no", tool.enabled)
+    assertEquals(0, left())
+  }
+
+  @Test
+  fun `yes, no, then yes in the same opening is on again, and sends nothing from before`() = runTest {
+    phone.answer = "yes"
+    phone.remembered = true
+    val (crash, tool) = start()
+    crash.answer(false)
+    runCurrent()
+    phone.fill()
+    crash.answer(true)
+    runCurrent()
+    assertTrue(tool.enabled)
     assertEquals(0, tool.sent)
   }
 
   @Test
   fun `a no given while the yes is still at work wins`() = runTest {
-    val tool = FakeTool(enabled = false).apply { checked = CompletableDeferred() }
-    val crash = app(tool)
+    val (crash, tool) = start()
     crash.answer(true)
-    runCurrent()
     crash.answer(false)
-    tool.checked.complete(Unit)
     runCurrent()
     assertFalse(tool.enabled)
-    assertFalse("on" in tool.done)
   }
 
   @Test
   fun `the question comes once, and closed without an answer it sends nothing`() = runTest {
-    val tool = FakeTool(enabled = false)
+    val tool = FakeTool()
     val crash = app(tool)
     crash.askOnce()
     assertTrue(crash.asking.value)
@@ -187,8 +215,8 @@ class CrashReportsTest {
 
   @Test
   fun `the app ended with the question on the screen does not ask again`() = runTest {
-    app(FakeTool(enabled = false)).askOnce()
-    val next = app(FakeTool(enabled = false))
+    app(FakeTool()).askOnce()
+    val next = app(FakeTool())
     next.askOnce()
     assertEquals(CrashAnswer.Closed, next.answer.value)
     assertFalse(next.asking.value)
@@ -196,7 +224,7 @@ class CrashReportsTest {
 
   @Test
   fun `opened for an alert or by a widget the app does not ask, the next opening does`() = runTest {
-    val crash = app(FakeTool(enabled = false))
+    val crash = app(FakeTool())
     crash.opened(plain = false)
     crash.askOnce()
     assertFalse(crash.asking.value)
@@ -208,7 +236,7 @@ class CrashReportsTest {
 
   @Test
   fun `an alert touched while the question is there takes its place, and the question comes back later`() = runTest {
-    val crash = app(FakeTool(enabled = false))
+    val crash = app(FakeTool())
     crash.askOnce()
     assertTrue(crash.asking.value)
     crash.opened(plain = false)
@@ -222,7 +250,7 @@ class CrashReportsTest {
 
   @Test
   fun `an answer given in the settings first leaves nothing to ask`() = runTest {
-    val crash = app(FakeTool(enabled = false))
+    val crash = app(FakeTool())
     crash.opened(plain = false)
     crash.answer(false)
     crash.left()

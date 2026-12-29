@@ -19,6 +19,9 @@ glance = "1.2.0"
 remoteCompose = "1.0.0-alpha14"
 work = "2.12.0"
 firebaseBom = "35.2.0"
+# The last version without the upload of the copies of the memory Android 17 makes (from 21.1.0), which hold the places and
+# the account's session. Kept apart from the BoM's until they can be kept on the phone: crash/CrashFilesTest.kt.
+firebaseCrashlytics = { strictly = "21.0.1" }
 # Uploads the release build's R8 mapping, so the crash reports read with the names of the code.
 firebaseCrashlyticsPlugin = "3.0.8"
 androidxFragment = "1.9.1"
@@ -65,7 +68,7 @@ androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", versi
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
-firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics", version.ref = "firebaseCrashlytics" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "androidxFragment" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }

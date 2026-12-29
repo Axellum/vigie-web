@@ -36,24 +36,21 @@ interface CrashTool {
   /** Whether a crash would be sent. */
   val enabled: Boolean
 
+  /** Turning it on sends the reports it finds on the phone. */
   fun enable(on: Boolean)
-
-  /** Deletes the reports earlier crashes left on the phone; true once none can leave any more. */
-  suspend fun deleteLeft(): Boolean
-
-  /** Empties what already waits for the network. */
-  fun emptyQueue()
 }
 
 /**
  * The consent to the crash reports (the owner's decision, 2026-12-29): nothing leaves before a yes, after a no, or without an
  * answer. The question comes once, over the Accueil, once a place is chosen, never in the way of an alert ([askOnce]); the
- * answer is changed in the settings. The answer rules, and the library follows it at each start and at each change ([follow]):
- * its own memory of the setting comes before the manifest, so it is never left to decide.
+ * answer is changed in the settings. The answer rules, and the library follows it at each start and at each change ([follow]).
+ * It reads its own memory of the setting as Firebase starts, before the app can speak to it: without a yes, that memory is put
+ * right just before ([beforeFirebase]).
  *
  * [tool] is null in a build with nothing to send (no Firebase config, or not a release): neither question nor setting.
  */
-class CrashReports(private val prefs: KeyValue, private val tool: CrashTool?, private val scope: CoroutineScope) {
+class CrashReports
+internal constructor(private val prefs: KeyValue, private val tool: CrashTool?, private val files: CrashFiles, private val scope: CoroutineScope) {
   private val said = MutableStateFlow(CrashAnswer.of(prefs.read(ANSWER)))
   val answer: StateFlow<CrashAnswer> = said.asStateFlow()
 
@@ -108,9 +105,9 @@ class CrashReports(private val prefs: KeyValue, private val tool: CrashTool?, pr
   }
 
   /**
-   * Puts the library where the answer is. Without a yes: off at once, on this very call, then what waited for the network and
-   * what earlier crashes left are deleted. With a yes: what was left is deleted first, and only then is the library turned on,
-   * because turning it on sends whatever it finds. A yes cut short by the end of the app is finished at the next start.
+   * Puts the library where the answer is. A no after a yes: off at once, on this very call, then what waited for the network
+   * and what earlier crashes left are deleted. A yes: what was left is deleted first, and only then is the library turned on.
+   * A yes cut short by the end of the app is finished at the next start.
    */
   private fun follow() {
     val tool = tool ?: return
@@ -119,12 +116,15 @@ class CrashReports(private val prefs: KeyValue, private val tool: CrashTool?, pr
     scope.launch {
       turn.withLock {
         if (said.value == CrashAnswer.Yes) {
-          if (!tool.enabled && tool.deleteLeft() && said.value == CrashAnswer.Yes) tool.enable(true)
+          if (!tool.enabled && files.dropReports() && said.value == CrashAnswer.Yes) tool.enable(true)
         } else {
           // Again: a yes still at work may have turned it on since.
-          if (tool.enabled) tool.enable(false)
-          if (stopped) tool.emptyQueue()
-          tool.deleteLeft()
+          val again = tool.enabled
+          if (again) tool.enable(false)
+          if (stopped || again) {
+            files.emptyQueue()
+            files.dropReports()
+          }
         }
       }
     }
@@ -164,18 +164,29 @@ class CrashReports(private val prefs: KeyValue, private val tool: CrashTool?, pr
       shared
         ?: synchronized(this) {
           shared
-            ?: context.applicationContext.let { app -> CrashReports(kept(app), Crashlytics.of(app), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+            ?: context.applicationContext
+              .let { app -> CrashReports(kept(app), Crashlytics.of(app), CrashFiles(app), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
               .also { shared = it }
         }
 
     /**
-     * Before Firebase starts in this process: without a yes, what an earlier version left waiting for the network is deleted.
-     * Up to version 50 the reports and a signal at each opening were sent without asking, and those of a phone without a
-     * network leave at the next start, before anyone could answer.
+     * Before Firebase starts in this process, since it may send at once what it finds. Up to version 50 the reports and a signal
+     * at each opening were sent without asking, and what a phone without a network kept leaves at the next start, before anyone
+     * could answer. Without a yes, or when the yes was cut short before the library was turned on, all of it is deleted, and
+     * the library is told to stay off: it still thinks it is on when the app ended just as the no was given.
      */
     fun beforeFirebase(context: Context) {
-      // A phone not unlocked yet since it started does not give the app its files: nothing to read, nothing to send from.
-      runCatching { if (CrashAnswer.of(kept(context).read(ANSWER)) != CrashAnswer.Yes) Crashlytics.dropQueue(context) }
+      val sending =
+        runCatching {
+            val own = context.getSharedPreferences(CrashFiles.PREFS, Context.MODE_PRIVATE)
+            val yes = CrashAnswer.of(kept(context).read(ANSWER)) == CrashAnswer.Yes
+            val on = own.getBoolean(CrashFiles.ENABLED, false)
+            if (on && !yes) own.edit { putBoolean(CrashFiles.ENABLED, false) }
+            on && yes
+          }
+          .getOrDefault(false)
+      // A start never fails for a file that would not go.
+      runCatching { CrashFiles(context).beforeStart(sending) }
     }
 
     private fun kept(context: Context): KeyValue {

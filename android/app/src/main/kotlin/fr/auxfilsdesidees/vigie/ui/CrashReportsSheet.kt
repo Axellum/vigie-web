@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -47,7 +48,7 @@ import kotlinx.coroutines.delay
 /** The Accueil is drawn, and the last touch of the first-launch steps is over, before the question comes. */
 private const val SETTLED_MS = 700L
 
-/** A touch meant for the page under the sheet, as it rises, is not an answer. */
+/** A touch meant for the page under the sheet, as it rises, neither answers nor closes it for good. */
 private const val RISING_MS = 400L
 
 /**
@@ -74,11 +75,12 @@ internal fun CrashReportsQuestion(ready: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CrashReportsSheet(onAnswer: (Boolean) -> Unit, onClose: () -> Unit) {
-  val risen = remember { SystemClock.uptimeMillis() + RISING_MS }
-  val answer = { yes: Boolean -> if (SystemClock.uptimeMillis() >= risen) onAnswer(yes) }
+  val risen = remember { (SystemClock.uptimeMillis() + RISING_MS).let { end -> { SystemClock.uptimeMillis() >= end } } }
+  val answer = { yes: Boolean -> if (risen()) onAnswer(yes) }
   ModalBottomSheet(
-    onDismissRequest = onClose,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    // The back button asks to close even when the sheet refused to go.
+    onDismissRequest = { if (risen()) onClose() },
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = remember { { it != SheetValue.Hidden || risen() } }),
     containerColor = SheetColor,
     contentColor = VigieColors.Text,
   ) {

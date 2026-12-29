@@ -727,11 +727,11 @@
     <string name="crash_send">Send crash reports</string>
     <string name="crash_why">With a yes, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
     <string name="crash_what">It holds the error, the state of the phone (model, Android version, memory, battery, language, network), the version of the app and an identifier drawn at random. Vigie puts neither your places nor your account in it.</string>
-    <string name="crash_settings">The app also contacts Google now and then, without a crash, for the settings of this tool.</string>
-    <string name="crash_change">Without a “yes”, nothing leaves. You can change your mind in the settings, under “Privacy”.</string>
+    <string name="crash_settings">Even without a crash, the app sometimes reads this tool\'s settings at Google and registers an identifier drawn at random there.</string>
+    <string name="crash_change">Without a “yes”, none of this leaves. You can change your mind in the settings, under “Privacy”.</string>
     <string name="crash_yes">Yes</string>
     <string name="crash_no">No</string>
-    <string name="crash_hint">Off, nothing leaves. On, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
+    <string name="crash_hint">Off, no report leaves. On, when Vigie stops suddenly, a report goes to Google (Firebase Crashlytics) to fix the error.</string>
     <string name="settings_terms">Terms of use</string>
     <string name="settings_terms_site">on the site</string>
     <string name="settings_source">Source code</string>
