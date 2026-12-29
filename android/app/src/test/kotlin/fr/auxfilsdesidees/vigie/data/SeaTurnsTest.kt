@@ -1,6 +1,6 @@
 package fr.auxfilsdesidees.vigie.data
 
-import fr.auxfilsdesidees.vigie.ui.Lang
+import fr.auxfilsdesidees.vigie.Lang
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
