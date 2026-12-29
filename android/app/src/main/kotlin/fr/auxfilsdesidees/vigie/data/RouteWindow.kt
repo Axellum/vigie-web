@@ -337,8 +337,9 @@ object RouteWindow {
     gustKmh: Double?,
     hailKgM2: Double?,
     warnings: List<RouteWarning>,
+    hailSmallKgM2: Double = RouteMath.HAIL_SMALL_KG_M2,
   ): Double =
-    weatherPenalty(profile, rainMmH, precipProbPct, gustKmh, hailKgM2, RouteMath.HAIL_SMALL_KG_M2) + warningPenalty(warnings)
+    weatherPenalty(profile, rainMmH, precipProbPct, gustKmh, hailKgM2, hailSmallKgM2) + warningPenalty(warnings)
 
   private fun weatherPenalty(
     profile: RouteProfile,

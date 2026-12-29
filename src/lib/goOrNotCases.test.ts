@@ -1,0 +1,190 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { beachAnswer, tripAnswer, type GoAnswer } from './goOrNot';
+import { goWords } from './goOrNotWords';
+import { placeFormat } from './placeFormat';
+import type { RouteProfile } from './route';
+import { evaluateRouteWindow, type RouteWindowResult } from './routeWindow';
+import type { HourlyWeatherPoint, WarningSummary } from './types';
+
+// The cases shared with the Android app (`GoOrNotCasesTest.kt`): the same answer and the same words from the same data.
+interface Warned {
+	level: WarningSummary['level'];
+	phenomenon: string;
+	from: number | null;
+	to: number | null;
+}
+interface Expected {
+	name: string;
+	answer: Record<string, unknown> & { kind: string };
+	fr: (string | null)[];
+	en: (string | null)[];
+}
+type HourChange = Partial<HourlyWeatherPoint> & { from: number; to: number; every?: number };
+interface BeachCase extends Expected {
+	now: string;
+	tomorrow?: boolean;
+	hours?: HourChange[];
+	light?: { from: number; to: number };
+	warnings?: Warned[];
+	storms?: { level: string; peak: number | null };
+	warningsRead?: boolean;
+	hoursRead?: boolean;
+	old?: boolean;
+	wetNow?: boolean;
+}
+interface TripCase extends Expected {
+	rain: (number | null)[];
+	warnings?: Warned[];
+	warningsRead?: boolean;
+	old?: boolean;
+	profile?: RouteProfile;
+	byFiveMinutes?: boolean;
+	incomplete?: boolean;
+	peakGustKmh?: number | null;
+	hasHail?: boolean;
+	hailUnread?: boolean;
+	gustUnread?: boolean;
+}
+interface RouteCase extends Expected {
+	profile?: RouteProfile;
+	set: { at: (string | number)[]; to: unknown }[];
+	score?: number[];
+}
+const doc = JSON.parse(readFileSync(new URL('../../e2e/fixtures/go-or-not.json', import.meta.url), 'utf-8'));
+const OFFSET: number = doc.utcOffsetS;
+const at = (h: number) => doc.dayStart + h * 3600;
+const hourOf = (t: number) => (t - doc.dayStart) / 3600;
+
+const warnings = (list: Warned[] = []) =>
+	list.map(
+		(w) =>
+			({
+				id: w.level,
+				level: w.level,
+				phenomenon: w.phenomenon,
+				onset: w.from == null ? null : at(w.from),
+				expires: null,
+				ends: w.to == null ? null : at(w.to),
+				texts: []
+			}) as unknown as WarningSummary
+	);
+
+/** The answer as the file writes it: its hours those of the place, no more than the app gives. */
+function told(a: GoAnswer) {
+	if (a.kind === 'warning') return { kind: a.kind, level: a.warning.level };
+	if (a.kind !== 'yes') return a;
+	const { allDay: _, ...rest } = a;
+	return {
+		...rest,
+		from: hourOf(a.from),
+		to: hourOf(a.to),
+		rainAt: a.rainAt == null ? null : hourOf(a.rainAt)
+	};
+}
+
+const words = (lang: 'fr' | 'en', a: GoAnswer) => {
+	const f = placeFormat(lang);
+	const w = goWords(lang, a, (t) => f.hour(t, OFFSET));
+	return [w.head, w.line, w.more].map((s) => s?.replaceAll('\u00a0', ' ') ?? null);
+};
+
+function check(c: Expected, a: GoAnswer) {
+	expect(told(a)).toEqual(c.answer);
+	expect(words('fr', a)).toEqual(c.fr);
+	expect(words('en', a)).toEqual(c.en);
+}
+
+describe('the cases of the beach', () => {
+	it.each(doc.beach as BeachCase[])('$name', (c) => {
+		const hourly = Array.from({ length: c.hoursRead === false ? 0 : 48 }, (_, h) => {
+			const hour = { t: at(h), precipMm: 0, windGustKmh: 20, weatherCode: 1, isDay: true };
+			if (c.light) hour.isDay = h % 24 >= c.light.from && h % 24 < c.light.to;
+			for (const { from, to, every = 1, ...change } of c.hours ?? [])
+				if (h >= from && h < to && (h - from) % every === 0) Object.assign(hour, change);
+			return hour as HourlyWeatherPoint;
+		});
+		const [h, min] = c.now.split(':').map(Number);
+		const list = warnings(c.warnings);
+		const read = c.warningsRead !== false;
+		const { answer, tomorrow } = beachAnswer(
+			{
+				hourly,
+				utcOffsetS: OFFSET,
+				storms: c.storms && {
+					level: c.storms.level,
+					peakPer100km2: 3,
+					peakToUtc: c.storms.peak == null ? null : at(c.storms.peak),
+					attribution: null
+				},
+				rain: c.wetNow ? { wetNow: true } : null
+			} as never,
+			!read ? 'failed' : list.length ? 'warnings' : 'none',
+			list,
+			!read,
+			at(h) + min * 60,
+			c.old
+		);
+		check(c, answer);
+		expect(tomorrow).toBe(c.tomorrow ?? false);
+	});
+});
+
+describe('the cases of the trip', () => {
+	it.each(doc.trip as TripCase[])('$name', (c) => {
+		const slots = c.rain.map((r, i) => ({
+			deltaMin: i * 5,
+			departureUtc: at(12) + i * 300,
+			score: (r ?? 0) * 4,
+			incomplete: c.incomplete ?? r === null,
+			peakRainMmH: r,
+			peakGustKmh: c.peakGustKmh === undefined ? 20 : c.peakGustKmh,
+			hasHail: c.hasHail ?? false,
+			hailUnread: c.hailUnread ?? false,
+			gustUnread: c.gustUnread ?? false
+		}));
+		const window = { slots, rainResolution: c.byFiveMinutes === false ? '60m' : '5m' };
+		check(
+			c,
+			tripAnswer(
+				window as unknown as RouteWindowResult,
+				warnings(c.warnings),
+				c.warningsRead !== false,
+				c.profile ?? 'car',
+				2400,
+				c.old
+			)
+		);
+	});
+});
+
+describe('the cases of the trip, from the answer of the server', () => {
+	it.each(doc.route.cases as RouteCase[])('$name', (c) => {
+		const { leave, durationS, samples } = doc.route;
+		const weather = structuredClone(doc.route.weather);
+		for (const { at: path, to } of c.set) {
+			const last = path.at(-1)!;
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			path.slice(0, -1).reduce((o: any, k) => o[k], weather)[last] = to;
+		}
+		const profile: RouteProfile = c.profile ?? doc.route.profile;
+		// As `windowResult` of `families/routeFamily.svelte.ts`.
+		const window = evaluateRouteWindow({
+			mode: 'soon',
+			baseDepartureUtc: leave,
+			profile,
+			nowUtc: leave,
+			hailSmallKgM2: weather.hailSmallKgM2,
+			series: samples.map((s: { index: number; offsetS: number; cell001: string; cell005: string }) => ({
+				sampleIndex: s.index,
+				offsetS: s.offsetS,
+				rainSoon: weather.cellSeries.rainSoon[s.cell001] ?? null,
+				gustHailSoon: weather.cellSeries.gustHailSoon[s.cell005] ?? null,
+				hourly: weather.cellSeries.points[s.cell005]?.hourly ?? null,
+				warnings: weather.samples[s.index].warnings
+			}))
+		});
+		check(c, tripAnswer(window, weather.warnings, weather.warningsRead === true, profile, durationS));
+		if (c.score) expect(window.slots.map((s) => s.score)).toEqual(c.score);
+	});
+});

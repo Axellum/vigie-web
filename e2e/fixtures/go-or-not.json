@@ -1,0 +1,1254 @@
+{
+	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
+	"utcOffsetS": 7200,
+	"dayStart": 1783980000,
+	"beach": [
+		{
+			"name": "nothing stands in the day",
+			"now": "08:00",
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "an hour is taken off beside the rain, and the hour of the rain is said",
+			"now": "08:00",
+			"hours": [{"from": 15, "to": 18, "precipMm": 1}],
+			"answer": { "kind": "yes", "from": 10, "to": 14, "rainAt": 15, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 14 h", "Pluie vers 15 h"],
+			"en": ["Rather yes", "from 10:00 to 14:00", "Rain around 15:00"]
+		},
+		{
+			"name": "after a wet morning, an hour is taken off its end",
+			"now": "08:00",
+			"hours": [{"from": 10, "to": 13, "precipMm": 0.5}],
+			"answer": { "kind": "yes", "from": 14, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 14 h à 20 h", null],
+			"en": ["Rather yes", "from 14:00 to 20:00", null]
+		},
+		{
+			"name": "less than 0.1 mm is dry",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "precipMm": 0.09}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "no three dry hours in a row",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "every": 3, "precipMm": 0.4}],
+			"answer": { "kind": "no", "why": "rain" },
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
+		{
+			"name": "the first of two dry runs as long is told",
+			"now": "08:00",
+			"hours": [{"from": 14, "to": 16, "precipMm": 1}],
+			"light": { "from": 8, "to": 20 },
+			"answer": { "kind": "yes", "from": 10, "to": 13, "rainAt": 14, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 13 h", "Pluie vers 14 h"],
+			"en": ["Rather yes", "from 10:00 to 13:00", "Rain around 14:00"]
+		},
+		{
+			"name": "an orange warning on a dry day",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+			"en": ["Rather not", "Orange warning: Thunderstorms", null]
+		},
+		{
+			"name": "a red warning on a dry day",
+			"now": "08:00",
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
+			"en": ["Rather not", "Red warning: Thunderstorms", null]
+		},
+		{
+			"name": "the red one of two warnings",
+			"now": "08:00",
+			"warnings": [
+				{ "level": "ORANGE", "phenomenon": "thunderstorm", "from": 12, "to": 18 },
+				{ "level": "RED", "phenomenon": "wind", "from": 13, "to": 15 }
+			],
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Vent", null],
+			"en": ["Rather not", "Red warning: Wind", null]
+		},
+		{
+			"name": "a warning comes before what is missing",
+			"now": "08:00",
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"hoursRead": false,
+			"warningsRead": false,
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
+			"en": ["Rather not", "Red warning: Thunderstorms", null]
+		},
+		{
+			"name": "a warning in force now, over before the day at the beach",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 6, "to": 9}],
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+			"en": ["Rather not", "Orange warning: Thunderstorms", null]
+		},
+		{
+			"name": "a warning with no end nor start",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": null, "to": null}],
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+			"en": ["Rather not", "Orange warning: Thunderstorms", null]
+		},
+		{
+			"name": "a yellow warning and one of another day are left to the band of alerts",
+			"now": "08:00",
+			"warnings": [
+				{ "level": "YELLOW", "phenomenon": "thunderstorm", "from": 12, "to": 18 },
+				{ "level": "RED", "phenomenon": "thunderstorm", "from": 40, "to": 44 }
+			],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "the warnings could not be read",
+			"now": "08:00",
+			"warningsRead": false,
+			"answer": { "kind": "unknown", "what": "warnings" },
+			"fr": ["On ne sait pas", "Vigilances non lues", null],
+			"en": ["We don’t know", "Warnings not read", null]
+		},
+		{
+			"name": "an hour lacks its rain",
+			"now": "08:00",
+			"hours": [{"from": 16, "to": 17, "precipMm": null}],
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "an hour lacks its gust",
+			"now": "08:00",
+			"hours": [{"from": 16, "to": 17, "windGustKmh": null}],
+			"answer": { "kind": "unknown", "what": "gusts" },
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "an hour out of the day at the beach may be missing",
+			"now": "08:00",
+			"hours": [{"from": 21, "to": 22, "precipMm": null}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "no hour at all",
+			"now": "08:00",
+			"hoursRead": false,
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "a forecast read more than an hour ago",
+			"now": "08:00",
+			"old": true,
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "a warning is still said from an old reading",
+			"now": "08:00",
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"old": true,
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
+			"en": ["Rather not", "Red warning: Thunderstorms", null]
+		},
+		{
+			"name": "storms likely in the day",
+			"now": "08:00",
+			"storms": { "level": "likely", "peak": 17 },
+			"answer": { "kind": "no", "why": "storm" },
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "strong storms with no hour",
+			"now": "08:00",
+			"storms": { "level": "strong", "peak": null },
+			"answer": { "kind": "no", "why": "storm" },
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "storms likely after the day at the beach",
+			"now": "08:00",
+			"storms": { "level": "likely", "peak": 22 },
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "storms only possible take off the hour of their peak",
+			"now": "08:00",
+			"storms": { "level": "possible", "peak": 17 },
+			"answer": { "kind": "yes", "from": 10, "to": 15, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 15 h", null],
+			"en": ["Rather yes", "from 10:00 to 15:00", null]
+		},
+		{
+			"name": "a stormy weather code takes off its hour",
+			"now": "08:00",
+			"hours": [{"from": 16, "to": 17, "weatherCode": 95}],
+			"answer": { "kind": "yes", "from": 10, "to": 15, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 15 h", null],
+			"en": ["Rather yes", "from 10:00 to 15:00", null]
+		},
+		{
+			"name": "stormy hours all along",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "every": 3, "weatherCode": 96}],
+			"answer": { "kind": "no", "why": "storm" },
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "gusts of 60 km/h all day",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "windGustKmh": 60}],
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "gusts of 50 km/h count, 49 do not",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "windGustKmh": 49}, {"from": 16, "to": 20, "windGustKmh": 50}],
+			"answer": { "kind": "yes", "from": 10, "to": 15, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 15 h", null],
+			"en": ["Rather yes", "from 10:00 to 15:00", null]
+		},
+		{
+			"name": "the gusts alone take the day, whatever little rain falls",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "windGustKmh": 70}, {"from": 15, "to": 16, "precipMm": 0.1}],
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "the rain takes the day, one hour is windy too",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "precipMm": 1}, {"from": 15, "to": 16, "windGustKmh": 70}],
+			"answer": { "kind": "no", "why": "rain" },
+			"fr": ["Plutôt non", "Trop de pluie", null],
+			"en": ["Rather not", "Too much rain", null]
+		},
+		{
+			"name": "the day ends with the light",
+			"now": "08:00",
+			"light": { "from": 9, "to": 18 },
+			"answer": { "kind": "yes", "from": 10, "to": 18, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 18 h", null],
+			"en": ["Rather yes", "from 10:00 to 18:00", null]
+		},
+		{
+			"name": "three hours of light are no longer left",
+			"now": "15:01",
+			"light": { "from": 9, "to": 18 },
+			"tomorrow": true,
+			"answer": { "kind": "yes", "from": 34, "to": 42, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 18 h", null],
+			"en": ["Rather yes", "from 10:00 to 18:00", null]
+		},
+		{
+			"name": "three hours are left",
+			"now": "17:00",
+			"answer": { "kind": "yes", "from": 17, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 17 h à 20 h", null],
+			"en": ["Rather yes", "from 17:00 to 20:00", null]
+		},
+		{
+			"name": "three hours are no longer left",
+			"now": "17:01",
+			"tomorrow": true,
+			"answer": { "kind": "yes", "from": 34, "to": 44, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "late in the evening",
+			"now": "23:30",
+			"tomorrow": true,
+			"answer": { "kind": "yes", "from": 34, "to": 44, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "just after midnight, the day that starts is today",
+			"now": "00:10",
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "tomorrow is not read as far as its evening",
+			"now": "22:00",
+			"tomorrow": true,
+			"hours": [{"from": 40, "to": 48, "precipMm": null}],
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "a warning of now does not take the beach of tomorrow",
+			"now": "22:00",
+			"tomorrow": true,
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 20, "to": 26}],
+			"answer": { "kind": "yes", "from": 34, "to": 44, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "a warning of tomorrow does",
+			"now": "22:00",
+			"tomorrow": true,
+			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 36, "to": 40}],
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+			"en": ["Rather not", "Orange warning: Thunderstorms", null]
+		},
+		{
+			"name": "cool all along",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "feelsLikeC": 10}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": true },
+			"fr": ["Plutôt oui", "de 10 h à 20 h, frais", null],
+			"en": ["Rather yes", "from 10:00 to 20:00, cool", null]
+		},
+		{
+			"name": "one hour at 20 degrees is enough not to be cool",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "feelsLikeC": 17}, {"from": 15, "to": 16, "feelsLikeC": 20}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "the warm hours are wet ones, out of the window",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "feelsLikeC": 17}, {"from": 17, "to": 48, "feelsLikeC": 26, "precipMm": 1}],
+			"answer": { "kind": "yes", "from": 10, "to": 16, "rainAt": 17, "cool": true },
+			"fr": ["Plutôt oui", "de 10 h à 16 h, frais", "Pluie vers 17 h"],
+			"en": ["Rather yes", "from 10:00 to 16:00, cool", "Rain around 17:00"]
+		},
+		{
+			"name": "the air stands for what is felt when that is missing",
+			"now": "08:00",
+			"hours": [{"from": 0, "to": 48, "tempC": 14}],
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": true },
+			"fr": ["Plutôt oui", "de 10 h à 20 h, frais", null],
+			"en": ["Rather yes", "from 10:00 to 20:00, cool", null]
+		},
+		{
+			"name": "it rains on the place now",
+			"now": "12:00",
+			"wetNow": true,
+			"answer": { "kind": "wait", "minutes": null },
+			"fr": ["Attendez", "Averse en cours", null],
+			"en": ["Wait", "Shower under way", null]
+		},
+		{
+			"name": "it rains on the place, long before the day at the beach",
+			"now": "08:00",
+			"wetNow": true,
+			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		},
+		{
+			"name": "it rains on the place in the evening, for the day after",
+			"now": "22:00",
+			"wetNow": true,
+			"tomorrow": true,
+			"answer": { "kind": "yes", "from": 34, "to": 44, "rainAt": null, "cool": false },
+			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
+			"en": ["Rather yes", "from 10:00 to 20:00", null]
+		}
+	],
+	"trip": [
+		{
+			"name": "dry all along",
+			"rain": [0, 0, 0, 0, 0, 0, 0],
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "under 0.5 mm/h is dry",
+			"rain": [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4],
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "the rain of a point is missing",
+			"rain": [null, 0, 0, 0, 0, 0, 0],
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "nothing was read",
+			"rain": [],
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "the warnings were not all read",
+			"rain": [0, 0, 0, 0, 0, 0, 0],
+			"warningsRead": false,
+			"answer": { "kind": "unknown", "what": "warnings" },
+			"fr": ["On ne sait pas", "Vigilances non lues", null],
+			"en": ["We don’t know", "Warnings not read", null]
+		},
+		{
+			"name": "read more than a quarter of an hour ago",
+			"rain": [0, 0],
+			"old": true,
+			"answer": { "kind": "unknown", "what": "rain" },
+			"fr": ["On ne sait pas", "Pluie non lue", null],
+			"en": ["We don’t know", "Rain not read", null]
+		},
+		{
+			"name": "violent gusts known from an old reading",
+			"rain": [0, 0],
+			"old": true,
+			"peakGustKmh": 130,
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "a red warning known from an old reading",
+			"rain": [0, 0],
+			"old": true,
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
+			"en": ["Rather not", "Red warning: Thunderstorms", null]
+		},
+		{
+			"name": "a clear gap ahead",
+			"rain": [4, 4, 3, 1, 0, 0, 0],
+			"answer": { "kind": "wait", "minutes": 20 },
+			"fr": ["Attendez", "20 minutes", null],
+			"en": ["Wait", "20 minutes", null]
+		},
+		{
+			"name": "a gap of one departure alone",
+			"rain": [4, 4, 4, 0, 4, 4, 4],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "a gap at the very end",
+			"rain": [4, 4, 4, 4, 4, 1, 0],
+			"answer": { "kind": "wait", "minutes": 30 },
+			"fr": ["Attendez", "30 minutes", null],
+			"en": ["Wait", "30 minutes", null]
+		},
+		{
+			"name": "too little rain to wait for",
+			"rain": [1, 1, 0, 0, 0, 0, 0],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "a clear gap, not told by steps of 5 minutes",
+			"rain": [4, 4, 3, 1, 0, 0, 0],
+			"byFiveMinutes": false,
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "a gap in less than ten minutes is not waited for alone",
+			"rain": [4, 0, 4, 4, 4, 4, 4],
+			"answer": { "kind": "wet" },
+			"fr": ["Pluie sur la route", null, null],
+			"en": ["Rain on the road", null, null]
+		},
+		{
+			"name": "an orange warning comes before the warnings not read",
+			"rain": [0, 0, 0, 0, 0, 0, 0],
+			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
+			"warningsRead": false,
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+			"en": ["Rather not", "Orange warning: Thunderstorms", null]
+		},
+		{
+			"name": "a warning that starts after the trip",
+			"rain": [0, 0, 0, 0, 0, 0, 0],
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 13, "to": 18}],
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "a warning that starts during the trip",
+			"rain": [0, 0, 0, 0, 0, 0, 0],
+			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12.5, "to": 18}],
+			"answer": { "kind": "warning", "level": "RED" },
+			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
+			"en": ["Rather not", "Red warning: Thunderstorms", null]
+		},
+		{
+			"name": "hail",
+			"rain": [0, 0],
+			"hasHail": true,
+			"answer": { "kind": "no", "why": "hail" },
+			"fr": ["Plutôt non", "Grêle prévue", null],
+			"en": ["Rather not", "Hail forecast", null]
+		},
+		{
+			"name": "violent gusts",
+			"rain": [0, 0],
+			"peakGustKmh": 130,
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "80 km/h is violent by car",
+			"rain": [0, 0],
+			"peakGustKmh": 80,
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "79 km/h is not, by car",
+			"rain": [0, 0],
+			"peakGustKmh": 79,
+			"answer": { "kind": "dry" },
+			"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+			"en": ["Rather yes", "No rain forecast", null]
+		},
+		{
+			"name": "55 km/h is, by bike",
+			"rain": [0, 0],
+			"peakGustKmh": 55,
+			"profile": "bike",
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "65 km/h is, on foot",
+			"rain": [0, 0],
+			"peakGustKmh": 65,
+			"profile": "foot",
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		},
+		{
+			"name": "the hail could not be read",
+			"rain": [0, 0],
+			"hailUnread": true,
+			"incomplete": true,
+			"answer": { "kind": "unknown", "what": "hail" },
+			"fr": ["On ne sait pas", "Grêle non lue", null],
+			"en": ["We don’t know", "Hail not read", null]
+		},
+		{
+			"name": "no gust was read",
+			"rain": [0, 0],
+			"peakGustKmh": null,
+			"incomplete": true,
+			"answer": { "kind": "unknown", "what": "gusts" },
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "the gusts of one point are missing: they are named, not the rain",
+			"rain": [0, 0],
+			"gustUnread": true,
+			"incomplete": true,
+			"answer": { "kind": "unknown", "what": "gusts" },
+			"fr": ["On ne sait pas", "Vent non lu", null],
+			"en": ["We don’t know", "Wind not read", null]
+		},
+		{
+			"name": "the hail known at a point comes before the hail not read at another",
+			"rain": [0, 0],
+			"hailUnread": true,
+			"incomplete": true,
+			"hasHail": true,
+			"answer": { "kind": "no", "why": "hail" },
+			"fr": ["Plutôt non", "Grêle prévue", null],
+			"en": ["Rather not", "Hail forecast", null]
+		},
+		{
+			"name": "violent gusts known come before everything not read",
+			"rain": [null, 0],
+			"hailUnread": true,
+			"peakGustKmh": 130,
+			"warningsRead": false,
+			"answer": { "kind": "no", "why": "gusts" },
+			"fr": ["Plutôt non", "Fortes rafales", null],
+			"en": ["Rather not", "Strong gusts", null]
+		}
+	],
+	"route": {
+		"leave": 1784023200,
+		"durationS": 1200,
+		"profile": "car",
+		"samples": [
+			{
+				"index": 0,
+				"lat": 43.71,
+				"lon": -1.05,
+				"eleM": null,
+				"distM": 0,
+				"offsetS": 0,
+				"cell005": "43.7,-1.05",
+				"cell001": "43.71,-1.05"
+			},
+			{
+				"index": 1,
+				"lat": 43.62,
+				"lon": -1.21,
+				"eleM": null,
+				"distM": 9000,
+				"offsetS": 600,
+				"cell005": "43.6,-1.2",
+				"cell001": "43.62,-1.21"
+			},
+			{
+				"index": 2,
+				"lat": 43.5,
+				"lon": -1.47,
+				"eleM": null,
+				"distM": 18000,
+				"offsetS": 1200,
+				"cell005": "43.5,-1.45",
+				"cell001": "43.5,-1.47"
+			}
+		],
+		"weather": {
+			"samples": [
+				{
+					"index": 0,
+					"t": 1784023200,
+					"tempC": 24,
+					"rainMmH": 0,
+					"rainSource": "piaf",
+					"precipProbPct": null,
+					"gustKmh": 20,
+					"gustSource": "arome_pi",
+					"hailKgM2": 0,
+					"elevationCorrectedM": null,
+					"warnings": [],
+					"risk": "calm"
+				},
+				{
+					"index": 1,
+					"t": 1784023800,
+					"tempC": 24,
+					"rainMmH": 0,
+					"rainSource": "piaf",
+					"precipProbPct": null,
+					"gustKmh": 20,
+					"gustSource": "arome_pi",
+					"hailKgM2": 0,
+					"elevationCorrectedM": null,
+					"warnings": [],
+					"risk": "calm"
+				},
+				{
+					"index": 2,
+					"t": 1784024400,
+					"tempC": 24,
+					"rainMmH": 0,
+					"rainSource": "piaf",
+					"precipProbPct": null,
+					"gustKmh": 20,
+					"gustSource": "arome_pi",
+					"hailKgM2": 0,
+					"elevationCorrectedM": null,
+					"warnings": [],
+					"risk": "calm"
+				}
+			],
+			"segments": [],
+			"warnings": [],
+			"warningsRead": true,
+			"hailSmallKgM2": 8,
+			"cellSeries": {
+				"points": {
+					"43.7,-1.05": {
+						"hourly": [
+							{
+								"t": 1784023200,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							},
+							{
+								"t": 1784026800,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							}
+						]
+					},
+					"43.6,-1.2": {
+						"hourly": [
+							{
+								"t": 1784023200,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							},
+							{
+								"t": 1784026800,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							}
+						]
+					},
+					"43.5,-1.45": {
+						"hourly": [
+							{
+								"t": 1784023200,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							},
+							{
+								"t": 1784026800,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							}
+						]
+					}
+				},
+				"rainSoon": {
+					"43.71,-1.05": {
+						"status": "ok",
+						"source": "meteofrance_piaf",
+						"horizonMinutes": 60,
+						"wetNow": false,
+						"rainStartsUtc": null,
+						"rainEndsUtc": null,
+						"maxMmH": 0,
+						"startUtc": 1784023200,
+						"intervalMinutes": 5,
+						"rate5mMmH": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					"43.62,-1.21": {
+						"status": "ok",
+						"source": "meteofrance_piaf",
+						"horizonMinutes": 60,
+						"wetNow": false,
+						"rainStartsUtc": null,
+						"rainEndsUtc": null,
+						"maxMmH": 0,
+						"startUtc": 1784023200,
+						"intervalMinutes": 5,
+						"rate5mMmH": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					"43.5,-1.47": {
+						"status": "ok",
+						"source": "meteofrance_piaf",
+						"horizonMinutes": 60,
+						"wetNow": false,
+						"rainStartsUtc": null,
+						"rainEndsUtc": null,
+						"maxMmH": 0,
+						"startUtc": 1784023200,
+						"intervalMinutes": 5,
+						"rate5mMmH": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+					}
+				},
+				"gustHailSoon": {
+					"43.7,-1.05": {
+						"status": "ok",
+						"source": "meteofrance_shortterm",
+						"runUtc": 1784016000,
+						"stepEndUtc": [1784023200, 1784024100, 1784025000, 1784025900, 1784026800],
+						"gustKmh": [20, 20, 20, 20, 20],
+						"hailKgM2": [0, 0, 0, 0, 0],
+						"rainMm": [0, 0, 0, 0, 0]
+					},
+					"43.6,-1.2": {
+						"status": "ok",
+						"source": "meteofrance_shortterm",
+						"runUtc": 1784016000,
+						"stepEndUtc": [1784023200, 1784024100, 1784025000, 1784025900, 1784026800],
+						"gustKmh": [20, 20, 20, 20, 20],
+						"hailKgM2": [0, 0, 0, 0, 0],
+						"rainMm": [0, 0, 0, 0, 0]
+					},
+					"43.5,-1.45": {
+						"status": "ok",
+						"source": "meteofrance_shortterm",
+						"runUtc": 1784016000,
+						"stepEndUtc": [1784023200, 1784024100, 1784025000, 1784025900, 1784026800],
+						"gustKmh": [20, 20, 20, 20, 20],
+						"hailKgM2": [0, 0, 0, 0, 0],
+						"rainMm": [0, 0, 0, 0, 0]
+					}
+				}
+			},
+			"attributions": [],
+			"disclaimer": "",
+			"paused": false
+		},
+		"cases": [
+			{
+				"name": "the server's answer as it is",
+				"set": [],
+				"answer": { "kind": "dry" },
+				"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+				"en": ["Rather yes", "No rain forecast", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "a rain that leaves the first point",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [6, 6, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+					}
+				],
+				"answer": { "kind": "wait", "minutes": 20 },
+				"fr": ["Attendez", "20 minutes", null],
+				"en": ["Wait", "20 minutes", null],
+				"score": [11.333, 11.333, 4.667, 0.667, 0, 0, 0]
+			},
+			{
+				"name": "a shower that stays as heavy to the end of the gap",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [6, 6, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0]
+					}
+				],
+				"answer": { "kind": "wet" },
+				"fr": ["Pluie sur la route", null, null],
+				"en": ["Rain on the road", null, null],
+				"score": [11.333, 11.333, 11.333, 11.333, 0, 0, 0]
+			},
+			{
+				"name": "the rain of the last point is not told by steps of 5 minutes",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [6, 6, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					{
+						"at": ["cellSeries", "rainSoon", "43.5,-1.47"],
+						"to": {
+							"status": "outside",
+							"source": null,
+							"horizonMinutes": null,
+							"wetNow": null,
+							"rainStartsUtc": null,
+							"rainEndsUtc": null,
+							"maxMmH": null,
+							"startUtc": null,
+							"intervalMinutes": 5,
+							"rate5mMmH": null
+						}
+					}
+				],
+				"answer": { "kind": "wet" },
+				"fr": ["Pluie sur la route", null, null],
+				"en": ["Rain on the road", null, null],
+				"score": [11.333, 11.333, 4.667, 0.667, 0, 0, 0]
+			},
+			{
+				"name": "a yellow warning at one point leaves no clear gap",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [6, 6, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					{
+						"at": ["warnings"],
+						"to": [
+							{
+								"id": "w-YELLOW",
+								"apiId": null,
+								"cc": "FR",
+								"source": "meteofrance",
+								"level": "YELLOW",
+								"levelOriginal": null,
+								"phenomenon": "thunderstorm",
+								"area": null,
+								"sent": null,
+								"onset": 1784019600,
+								"expires": 1784030400,
+								"ends": null,
+								"shape": null,
+								"texts": []
+							}
+						]
+					},
+					{
+						"at": ["samples", 0, "warnings"],
+						"to": [
+							{
+								"id": "w-YELLOW",
+								"apiId": null,
+								"cc": "FR",
+								"source": "meteofrance",
+								"level": "YELLOW",
+								"levelOriginal": null,
+								"phenomenon": "thunderstorm",
+								"area": null,
+								"sent": null,
+								"onset": 1784019600,
+								"expires": 1784030400,
+								"ends": null,
+								"shape": null,
+								"texts": []
+							}
+						]
+					}
+				],
+				"answer": { "kind": "wet" },
+				"fr": ["Pluie sur la route", null, null],
+				"en": ["Rain on the road", null, null],
+				"score": [13, 13, 6.333, 2.333, 1.667, 1.667, 1.667]
+			},
+			{
+				"name": "a drizzle elsewhere on the way leaves no clear gap",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					{
+						"at": ["cellSeries", "rainSoon", "43.62,-1.21", "rate5mMmH"],
+						"to": [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+					}
+				],
+				"answer": { "kind": "wet" },
+				"fr": ["Pluie sur la route", null, null],
+				"en": ["Rain on the road", null, null],
+				"score": [2.133, 2.133, 0.8, 0.133, 0.133, 0.133, 0.133]
+			},
+			{
+				"name": "the same drizzle, said unlikely, weighs less",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.71,-1.05", "rate5mMmH"],
+						"to": [2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+					},
+					{
+						"at": ["cellSeries", "rainSoon", "43.62,-1.21", "rate5mMmH"],
+						"to": [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+					},
+					{
+						"at": ["cellSeries", "points", "43.6,-1.2", "hourly"],
+						"to": [
+							{
+								"t": 1784023200,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": 20,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							},
+							{
+								"t": 1784026800,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": 20,
+								"windGustKmh": 25,
+								"weatherCode": 1
+							}
+						]
+					}
+				],
+				"answer": { "kind": "wait", "minutes": 15 },
+				"fr": ["Attendez", "15 minutes", null],
+				"en": ["Wait", "15 minutes", null],
+				"score": [2.08, 2.08, 0.747, 0.08, 0.08, 0.08, 0.08]
+			},
+			{
+				"name": "hail at the last point",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.5,-1.45", "hailKgM2"], "to": [0, 0, 10, 0, 0]}],
+				"answer": { "kind": "no", "why": "hail" },
+				"fr": ["Plutôt non", "Grêle prévue", null],
+				"en": ["Rather not", "Hail forecast", null],
+				"score": [50, 50, 50, 0, 0, 0, 0]
+			},
+			{
+				"name": "a trace of hail is no hail",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.5,-1.45", "hailKgM2"], "to": [0, 0, 2, 0, 0]}],
+				"answer": { "kind": "dry" },
+				"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+				"en": ["Rather yes", "No rain forecast", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "the threshold of the hail is the server's",
+				"set": [
+					{ "at": ["cellSeries", "gustHailSoon", "43.5,-1.45", "hailKgM2"], "to": [0, 0, 2, 0, 0] },
+					{ "at": ["hailSmallKgM2"], "to": 2 }
+				],
+				"answer": { "kind": "no", "why": "hail" },
+				"fr": ["Plutôt non", "Grêle prévue", null],
+				"en": ["Rather not", "Hail forecast", null],
+				"score": [36.667, 36.667, 36.667, 0, 0, 0, 0]
+			},
+			{
+				"name": "a step lacks its hail",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.5,-1.45", "hailKgM2"], "to": [0, 0, null, 0, 0]}],
+				"answer": { "kind": "unknown", "what": "hail" },
+				"fr": ["On ne sait pas", "Grêle non lue", null],
+				"en": ["We don’t know", "Hail not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "a step lacks its gust: its hail is not taken for read either",
+				"set": [
+					{
+						"at": ["cellSeries", "gustHailSoon", "43.5,-1.45", "gustKmh"],
+						"to": [20, 20, null, 20, 20]
+					}
+				],
+				"answer": { "kind": "unknown", "what": "hail" },
+				"fr": ["On ne sait pas", "Grêle non lue", null],
+				"en": ["We don’t know", "Hail not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "the series of the hail could not be read",
+				"set": [
+					{
+						"at": ["cellSeries", "gustHailSoon", "43.6,-1.2"],
+						"to": {
+							"status": "unknown",
+							"source": null,
+							"runUtc": null,
+							"stepEndUtc": [],
+							"gustKmh": [],
+							"hailKgM2": [],
+							"rainMm": [],
+							"hailUnreadUntilUtc": 1784044800
+						}
+					}
+				],
+				"answer": { "kind": "unknown", "what": "hail" },
+				"fr": ["On ne sait pas", "Grêle non lue", null],
+				"en": ["We don’t know", "Hail not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "no gust at a point, by any source",
+				"set": [
+					{
+						"at": ["cellSeries", "gustHailSoon", "43.6,-1.2"],
+						"to": {
+							"status": "unknown",
+							"source": null,
+							"runUtc": null,
+							"stepEndUtc": [],
+							"gustKmh": [],
+							"hailKgM2": [],
+							"rainMm": [],
+							"hailUnreadUntilUtc": 1784044800
+						}
+					},
+					{
+						"at": ["cellSeries", "points", "43.6,-1.2", "hourly"],
+						"to": [
+							{
+								"t": 1784023200,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": null,
+								"weatherCode": 1
+							},
+							{
+								"t": 1784026800,
+								"tempC": 24,
+								"precipMm": 0,
+								"precipProbPct": null,
+								"windGustKmh": null,
+								"weatherCode": 1
+							}
+						]
+					}
+				],
+				"answer": { "kind": "unknown", "what": "gusts" },
+				"fr": ["On ne sait pas", "Vent non lu", null],
+				"en": ["We don’t know", "Wind not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "no rain at a point, by any source",
+				"set": [
+					{
+						"at": ["cellSeries", "rainSoon", "43.62,-1.21"],
+						"to": {
+							"status": "unknown",
+							"source": null,
+							"horizonMinutes": null,
+							"wetNow": null,
+							"rainStartsUtc": null,
+							"rainEndsUtc": null,
+							"maxMmH": null,
+							"startUtc": null,
+							"intervalMinutes": 5,
+							"rate5mMmH": null
+						}
+					},
+					{ "at": ["cellSeries", "points", "43.6,-1.2"], "to": null },
+					{
+						"at": ["cellSeries", "gustHailSoon", "43.6,-1.2", "rainMm"],
+						"to": [null, null, null, null, null]
+					}
+				],
+				"answer": { "kind": "unknown", "what": "rain" },
+				"fr": ["On ne sait pas", "Pluie non lue", null],
+				"en": ["We don’t know", "Rain not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "violent gusts at one point",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.6,-1.2", "gustKmh"], "to": [30, 85, 85, 30, 30]}],
+				"answer": { "kind": "no", "why": "gusts" },
+				"fr": ["Plutôt non", "Fortes rafales", null],
+				"en": ["Rather not", "Strong gusts", null],
+				"score": [9.667, 9.667, 9.667, 9.667, 9.667, 0, 0]
+			},
+			{
+				"name": "the same gusts are for later than the passage",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.6,-1.2", "gustKmh"], "to": [30, 30, 30, 30, 85]}],
+				"answer": { "kind": "dry" },
+				"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+				"en": ["Rather yes", "No rain forecast", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "the same trip by bike under gusts of 60 km/h",
+				"profile": "bike",
+				"set": [{"at": ["cellSeries", "gustHailSoon", "43.6,-1.2", "gustKmh"], "to": [60, 60, 60, 60, 60]}],
+				"answer": { "kind": "no", "why": "gusts" },
+				"fr": ["Plutôt non", "Fortes rafales", null],
+				"en": ["Rather not", "Strong gusts", null],
+				"score": [18.5, 18.5, 18.5, 18.5, 18.5, 18.5, 18.5]
+			},
+			{
+				"name": "an orange warning during the trip",
+				"set": [
+					{
+						"at": ["warnings"],
+						"to": [
+							{
+								"id": "w-ORANGE",
+								"apiId": null,
+								"cc": "FR",
+								"source": "meteofrance",
+								"level": "ORANGE",
+								"levelOriginal": null,
+								"phenomenon": "thunderstorm",
+								"area": null,
+								"sent": null,
+								"onset": 1784023800,
+								"expires": 1784030400,
+								"ends": null,
+								"shape": null,
+								"texts": []
+							}
+						]
+					}
+				],
+				"answer": { "kind": "warning", "level": "ORANGE" },
+				"fr": ["Plutôt non", "Vigilance orange : Orages", null],
+				"en": ["Rather not", "Orange warning: Thunderstorms", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "an orange warning after the trip",
+				"set": [
+					{
+						"at": ["warnings"],
+						"to": [
+							{
+								"id": "w-ORANGE",
+								"apiId": null,
+								"cc": "FR",
+								"source": "meteofrance",
+								"level": "ORANGE",
+								"levelOriginal": null,
+								"phenomenon": "thunderstorm",
+								"area": null,
+								"sent": null,
+								"onset": 1784026800,
+								"expires": 1784030400,
+								"ends": null,
+								"shape": null,
+								"texts": []
+							}
+						]
+					}
+				],
+				"answer": { "kind": "dry" },
+				"fr": ["Plutôt oui", "Pas de pluie prévue", null],
+				"en": ["Rather yes", "No rain forecast", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "a country along the route was not read",
+				"set": [{"at": ["warningsRead"], "to": false}],
+				"answer": { "kind": "unknown", "what": "warnings" },
+				"fr": ["On ne sait pas", "Vigilances non lues", null],
+				"en": ["We don’t know", "Warnings not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			},
+			{
+				"name": "the server does not say that the warnings were read",
+				"set": [{"at": ["warningsRead"], "to": null}],
+				"answer": { "kind": "unknown", "what": "warnings" },
+				"fr": ["On ne sait pas", "Vigilances non lues", null],
+				"en": ["We don’t know", "Warnings not read", null],
+				"score": [0, 0, 0, 0, 0, 0, 0]
+			}
+		]
+	}
+}

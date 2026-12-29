@@ -257,9 +257,12 @@ object Vigil {
    * The site's name of the phenomenon, else the issuer's words without their level (« Vigilance jaune X » → « X »), in the
    * app's language when the issuer published it.
    */
-  fun label(w: Vigilance): String {
-    if (w.phenomenon != "other") Lang.pick(PHENOMENA, PHENOMENA_EN)[w.phenomenon]?.let { return it }
-    val bare = w.inAppLanguage().event?.replace(ISSUER_LEVEL, "")?.trim()
+  fun label(w: Vigilance): String = label(w.phenomenon, w.inAppLanguage().event)
+
+  /** The same for a warning known by its [phenomenon] and the issuer's words in the app's language ([event]). */
+  fun label(phenomenon: String?, event: String?): String {
+    if (phenomenon != "other") Lang.pick(PHENOMENA, PHENOMENA_EN)[phenomenon]?.let { return it }
+    val bare = event?.replace(ISSUER_LEVEL, "")?.trim()
     return if (bare.isNullOrEmpty()) Lang.pick("Autre", "Other") else bare.replaceFirstChar { it.uppercase() }
   }
 

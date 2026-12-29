@@ -395,6 +395,7 @@ class RouteRepository(
         gustHailSoonByCell = gustHailMap,
         hourlyByCell = hourlyMap,
         hailSmallKgM2 = hailSmallKgM2,
+        warningsRead = root.bool("warningsRead") == true,
       )
     }
 
