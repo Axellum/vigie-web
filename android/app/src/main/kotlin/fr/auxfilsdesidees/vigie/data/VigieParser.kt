@@ -48,7 +48,8 @@ object VigieParser {
           dayHigh = timedTemperature(d["day_high"].objOrNull()),
         )
       }
-    val offsetS = root["utc_offset_s"].int() ?: 0
+    val zone = root["utc_offset_s"].int()
+    val offsetS = zone ?: 0
     val tempHourly =
       root["temp_hourly"].objOrNull()?.let { r ->
         TempHourly(r["start_utc"].long() ?: return@let null, r["interval_minutes"].int()?.takeIf { it > 0 } ?: 60, r["temp_c"].arr().map { it.dbl() })
@@ -139,6 +140,7 @@ object VigieParser {
     return PointNow(
       serverUtc = root["server_utc"].long() ?: 0L,
       utcOffsetS = offsetS,
+      zoneKnown = zone != null,
       provider = root["weather_provider"].str(),
       alertLevel = root["local_alert_level"].str(),
       tempC = current?.get("temp_c").dbl(),

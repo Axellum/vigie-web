@@ -300,7 +300,7 @@ internal fun LookPreview(viewModel: HomeViewModel, sea: SeaViewModel, nearby: Ne
     // Drawn afresh when a unit changes: the blocks keep the words they have written.
     val settings by AppSettingsStore.of(LocalContext.current).settings.collectAsStateWithLifecycle()
     val look = lookAt(place)
-    val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null)
+    val (extras, _) = homeExtras(state, place, look, now, remember { HomeHour() }, sea, nearby, opens = null, choices = app.choices)
     val height = previewHeight(LocalConfiguration.current.screenHeightDp)
     Layout(
       content = { HomeLook.rows(look.drawn).forEach { row -> key(row, settings) { Box { HomeBoardView(snap.point, now, look = look.copy(blocks = row.toSet()), extras = extras) } } } },

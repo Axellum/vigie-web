@@ -6,6 +6,7 @@
 // The hour taken off beside a rain (`EDGE_H`) and the strict rule of the wait (`WAIT_*`) come from a replay of past days, on the rain
 // alone. The gusts and the warnings were replayed after, their thresholds unchanged; the storms could not be judged (no measurement).
 import { rank } from './levels';
+import { distanceKm, type Place } from './near';
 import { PROFILE_GUST_THRESHOLDS, type RouteProfile } from './route';
 import type { RouteWindowResult } from './routeWindow';
 import type { OfficialState } from './sentence';
@@ -53,17 +54,40 @@ export interface BeachAnswer {
 	answer: GoAnswer;
 }
 
+/**
+ * The followed beach answered for where the place on show is at none: the nearest to it, the first of the list of two as near. One
+ * beach is answered for at a time: a place that is itself at a beach keeps its own answer, and none is followed then.
+ */
+export function followedBeach<T extends Place>(
+	place: Place,
+	followed: readonly T[],
+	atBeach: (at: Place) => boolean
+): T | null {
+	if (atBeach(place)) return null;
+	let best: { beach: T; km: number } | null = null;
+	for (const beach of followed) {
+		if (!atBeach(beach)) continue;
+		const km = distanceKm(place, beach);
+		if (!best || km < best.km) best = { beach, km };
+	}
+	return best?.beach ?? null;
+}
+
+/** The offset (s) of a beach whose weather was not read, from its longitude alone. The Android app has the same. */
+export const roughOffsetS = (lon: number): number => Math.round(lon / 15) * HOUR || 0;
+
 const localDay = (t: number, offsetS: number) => Math.floor((t + offsetS) / 86_400) * 86_400 - offsetS;
 
+/** The orange and red warnings in force at some time between two instants. */
+export const strongWarnings = (warnings: readonly WarningSummary[], from: number, to: number) =>
+	warnings.filter(
+		(w) =>
+			(w.level === 'ORANGE' || w.level === 'RED') &&
+			(w.onset ?? -Infinity) < to &&
+			(w.ends ?? w.expires ?? Infinity) > from
+	);
 const strongWarning = (warnings: readonly WarningSummary[], from: number, to: number) =>
-	warnings
-		.filter(
-			(w) =>
-				(w.level === 'ORANGE' || w.level === 'RED') &&
-				(w.onset ?? -Infinity) < to &&
-				(w.ends ?? w.expires ?? Infinity) > from
-		)
-		.sort((a, b) => rank(b.level) - rank(a.level))[0] ?? null;
+	strongWarnings(warnings, from, to).sort((a, b) => rank(b.level) - rank(a.level))[0] ?? null;
 
 const thunder = (h: HourlyWeatherPoint) => h.weatherCode != null && h.weatherCode >= 95;
 

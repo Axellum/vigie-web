@@ -308,6 +308,12 @@ fun MainNavigation(
                 backStack.add(MapPage)
                 seaMap.openSavedRoute(saved, dir)
               },
+              onSpot = {
+                seaMap.setRouteMode(false)
+                seaMap.choose(MapActivity.Surf)
+                seaMap.open(SeaMapViewModel.Sheet.Spot(it))
+                if (backStack.lastOrNull() == Main) backStack.add(MapPage)
+              },
             )
           }
           entry<Settings> {

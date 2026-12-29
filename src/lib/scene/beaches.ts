@@ -5,6 +5,12 @@ import { inLang, type Lang } from '../i18n';
 export interface BeachOf {
 	/** The bathing sites whose page shows it (ids of the API's catalogue). */
 	places: readonly string[];
+	/**
+	 * The beaches beside it, by their ids in the API's lists of the beaches and of the bathing sites, for a place that is at one of them:
+	 * on the `same` sand, which this drawing shows too, or on an `other` shore, which it does not though it is near. Their own pages do
+	 * not change.
+	 */
+	beside?: { same?: readonly string[]; other?: readonly string[] };
 	/** Its file in `coasts/`, and its style. */
 	file: string;
 	subject: { fr: string; en: string };
@@ -13,11 +19,21 @@ export interface BeachOf {
 export const BEACHES: readonly BeachOf[] = [
 	{
 		places: ['bathing-plage-centrale-sud-27f1'],
+		// One beach along the ocean, with the sea on the same side.
+		beside: { same: ['bathing-la-graviere-0480', 'beach-plage-de-la-graviere-af27'] },
 		file: 'hossegor',
 		subject: { fr: 'La plage d’Hossegor', en: 'The beach of Hossegor' }
 	},
 	{
 		places: ['bathing-grande-plage-nord-palais-cf73', 'bathing-grande-plage-sud-casino-db56'],
+		beside: {
+			other: [
+				'bathing-miramar-548d',
+				'beach-plage-miramar-fb2f',
+				'bathing-port-vieux-1bcb',
+				'beach-plage-du-port-vieux-85a6'
+			]
+		},
 		file: 'biarritz',
 		subject: { fr: 'La Grande Plage de Biarritz', en: 'The Grande Plage of Biarritz' }
 	},
@@ -33,6 +49,7 @@ export const BEACHES: readonly BeachOf[] = [
 	},
 	{
 		places: ['bathing-saint-guirec-e5f0'],
+		beside: { other: ['beach-plage-de-la-bastille-3c4a'] },
 		file: 'stguirec',
 		subject: { fr: 'L’anse de Saint-Guirec', en: 'The cove of Saint-Guirec' }
 	},

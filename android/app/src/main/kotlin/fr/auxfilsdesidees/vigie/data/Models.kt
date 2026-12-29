@@ -236,6 +236,7 @@ data class CatalogueSpot(val id: String, val name: String, val place: String?, v
 /** What `/v1/point` says about a place, reduced to what the screens show. A missing value stays null, never invented. */
 data class PointNow(
   val serverUtc: Long,
+  /** The offset of the place (s): 0 too where the API does not know it ([zoneKnown]). */
   val utcOffsetS: Int,
   val provider: String?,
   val alertLevel: String?,
@@ -289,6 +290,8 @@ data class PointNow(
   val codeHourly: CodeHourly? = null,
   /** `moon.passes`: the passes of the Moon over the place from the day before to 15 days ahead (vigie-api #279); empty without them. */
   val moonPasses: List<MoonPass> = emptyList(),
+  /** The API gave `utc_offset_s`. */
+  val zoneKnown: Boolean = true,
   /** `hazards_coverage` of `/v1/point`: `"complete"`, `"partial"`, `"unavailable"`, or null on legacy responses. */
   val hazardsCoverage: String? = null,
   /** `hazards_sources_ok` of `/v1/point`: number of hazard sources that answered (`>= 0`), or null. */

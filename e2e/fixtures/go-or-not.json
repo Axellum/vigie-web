@@ -1,5 +1,5 @@
 {
-	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. ages: when a reading of `s` seconds is no longer taken for one (`old`). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
+	"about": "« J'y vais ou pas ? » (\"Shall I go or not?\"), one set of cases for the site and the Android app: the same answer from the same data, and the same words. Hours are those of the place on the day that starts at `dayStart` (24 and over: the day after). beach: 48 hours of 0 mm, gusts of 20 km/h, weather code 1, in daylight all along but outside `light` when it is given; `hours` changes some of them (`every`: one hour in that many); warningsRead and hoursRead are true when not given. trip: the peak of rain (mm/h) of each departure, one every 5 minutes from 12 h, whose score is four times that rain; the trip lasts 40 minutes; the other fields are given to every departure. route: the answer of the server for a trip that leaves at `leave` (`/api/route/weather`), where `set` changes a value; score: what each complete departure costs. shown: the hour the drawing of the beach shows, and its sky (`dry`, `grey`: covered, `rain`, `storm`), which is never a fine one beside a warning of storms, rain, flood, snow or wind. skies: that sky, on a fine day, under an orange warning of a phenomenon. followed: the beach answered for at a place (latitude, longitude) among the kept ones (name, latitude, longitude), those within 300 m of one of `beaches` being at a beach, but not those at one of `lakes`, the beaches of a lake or a river; null: none beside its own. drawn: the drawing of the block at a place (name, latitude, longitude), by its file; null: that beach is not drawn. `sites` and `listed`: where the bathing sites and the beaches of the API that decide it are, by their ids. offsets: the offset (s) of a beach nothing else is known of, from its longitude. names: what a followed beach is called, from its name and its commune. ages: when a reading of `s` seconds is no longer taken for one (`old`). from, to, rainAt: hours; fr, en: the head, the line and what is added under it.",
 	"utcOffsetS": 7200,
 	"dayStart": 1783980000,
 	"ages": {
@@ -21,6 +21,7 @@
 			"name": "nothing stands in the day",
 			"now": "08:00",
 			"answer": { "kind": "yes", "from": 10, "to": 20, "rainAt": null, "cool": false },
+			"shown": { "h": 10, "sky": "dry" },
 			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
 			"en": ["Rather yes", "from 10:00 to 20:00", null]
 		},
@@ -37,6 +38,7 @@
 			"now": "08:00",
 			"hours": [{"from": 10, "to": 13, "precipMm": 0.5}],
 			"answer": { "kind": "yes", "from": 14, "to": 20, "rainAt": null, "cool": false },
+			"shown": { "h": 14, "sky": "dry" },
 			"fr": ["Plutôt oui", "de 14 h à 20 h", null],
 			"en": ["Rather yes", "from 14:00 to 20:00", null]
 		},
@@ -69,6 +71,7 @@
 			"now": "08:00",
 			"hours": [{"from": 0, "to": 48, "every": 3, "precipMm": 0.4}],
 			"answer": { "kind": "no", "why": "rain" },
+			"shown": { "h": 12, "sky": "rain" },
 			"fr": ["Plutôt non", "Trop de pluie", null],
 			"en": ["Rather not", "Too much rain", null]
 		},
@@ -86,6 +89,7 @@
 			"now": "08:00",
 			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
 			"answer": { "kind": "warning", "level": "ORANGE" },
+			"shown": { "h": 14, "sky": "grey" },
 			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
 			"en": ["Rather not", "Orange warning: Thunderstorms", null]
 		},
@@ -109,12 +113,55 @@
 			"en": ["Rather not", "Red warning: Wind", null]
 		},
 		{
+			"name": "a warning of violent wind on a dry day",
+			"now": "08:00",
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 12, "to": 18}],
+			"answer": { "kind": "warning", "level": "ORANGE" },
+			"shown": { "h": 14, "sky": "grey" },
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
+		},
+		{
+			"name": "a heat wave keeps its sun",
+			"now": "08:00",
+			"warnings": [{"level": "RED", "phenomenon": "heat", "from": 12, "to": 18}],
+			"answer": { "kind": "warning", "level": "RED" },
+			"shown": { "h": 14, "sky": "dry" },
+			"fr": ["Plutôt non", "Vigilance rouge : Canicule", null],
+			"en": ["Rather not", "Red warning: Heat", null]
+		},
+		{
+			"name": "storms under a heat wave take the sun of their hours",
+			"now": "08:00",
+			"warnings": [
+				{ "level": "RED", "phenomenon": "heat", "from": 0, "to": 24 },
+				{ "level": "ORANGE", "phenomenon": "thunderstorm", "from": 12, "to": 18 }
+			],
+			"answer": { "kind": "warning", "level": "RED" },
+			"shown": { "h": 14, "sky": "grey" },
+			"fr": ["Plutôt non", "Vigilance rouge : Canicule", null],
+			"en": ["Rather not", "Red warning: Heat", null]
+		},
+		{
+			"name": "and leave it before them",
+			"now": "08:00",
+			"warnings": [
+				{ "level": "RED", "phenomenon": "heat", "from": 0, "to": 24 },
+				{ "level": "ORANGE", "phenomenon": "thunderstorm", "from": 17, "to": 20 }
+			],
+			"answer": { "kind": "warning", "level": "RED" },
+			"shown": { "h": 14, "sky": "dry" },
+			"fr": ["Plutôt non", "Vigilance rouge : Canicule", null],
+			"en": ["Rather not", "Red warning: Heat", null]
+		},
+		{
 			"name": "a warning comes before what is missing",
 			"now": "08:00",
 			"warnings": [{"level": "RED", "phenomenon": "thunderstorm", "from": 12, "to": 18}],
 			"hoursRead": false,
 			"warningsRead": false,
 			"answer": { "kind": "warning", "level": "RED" },
+			"shown": { "h": 14, "sky": "grey" },
 			"fr": ["Plutôt non", "Vigilance rouge : Orages", null],
 			"en": ["Rather not", "Red warning: Thunderstorms", null]
 		},
@@ -150,6 +197,7 @@
 			"now": "08:00",
 			"warningsRead": false,
 			"answer": { "kind": "unknown", "what": "warnings" },
+			"shown": { "h": 14, "sky": "grey" },
 			"fr": ["On ne sait pas", "Vigilances non lues", null],
 			"en": ["We don’t know", "Warnings not read", null]
 		},
@@ -207,6 +255,7 @@
 			"now": "08:00",
 			"storms": { "level": "likely", "peak": 17 },
 			"answer": { "kind": "no", "why": "storm" },
+			"shown": { "h": 16, "sky": "storm" },
 			"fr": ["Plutôt non", "Orages prévus", null],
 			"en": ["Rather not", "Storms forecast", null]
 		},
@@ -215,6 +264,7 @@
 			"now": "08:00",
 			"storms": { "level": "strong", "peak": null },
 			"answer": { "kind": "no", "why": "storm" },
+			"shown": { "h": 14, "sky": "storm" },
 			"fr": ["Plutôt non", "Orages prévus", null],
 			"en": ["Rather not", "Storms forecast", null]
 		},
@@ -247,6 +297,27 @@
 			"now": "08:00",
 			"hours": [{"from": 0, "to": 48, "every": 3, "weatherCode": 96}],
 			"answer": { "kind": "no", "why": "storm" },
+			"shown": { "h": 12, "sky": "storm" },
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "the lightning at its most in the night does not move the storms of the afternoon",
+			"now": "08:00",
+			"hours": [{"from": 12, "to": 28, "weatherCode": 95}],
+			"storms": { "level": "possible", "peak": 27 },
+			"answer": { "kind": "no", "why": "storm" },
+			"shown": { "h": 12, "sky": "storm" },
+			"fr": ["Plutôt non", "Orages prévus", null],
+			"en": ["Rather not", "Storms forecast", null]
+		},
+		{
+			"name": "nor does that of the morning gone by",
+			"now": "12:20",
+			"hours": [{"from": 8, "to": 10, "weatherCode": 95}, {"from": 15, "to": 20, "weatherCode": 95}],
+			"storms": { "level": "possible", "peak": 10 },
+			"answer": { "kind": "no", "why": "storm" },
+			"shown": { "h": 15, "sky": "storm" },
 			"fr": ["Plutôt non", "Orages prévus", null],
 			"en": ["Rather not", "Storms forecast", null]
 		},
@@ -255,6 +326,7 @@
 			"now": "08:00",
 			"hours": [{"from": 0, "to": 48, "windGustKmh": 60}],
 			"answer": { "kind": "no", "why": "gusts" },
+			"shown": { "h": 14, "sky": "dry" },
 			"fr": ["Plutôt non", "Fortes rafales", null],
 			"en": ["Rather not", "Strong gusts", null]
 		},
@@ -279,6 +351,7 @@
 			"now": "08:00",
 			"hours": [{"from": 0, "to": 48, "precipMm": 1}, {"from": 15, "to": 16, "windGustKmh": 70}],
 			"answer": { "kind": "no", "why": "rain" },
+			"shown": { "h": 14, "sky": "rain" },
 			"fr": ["Plutôt non", "Trop de pluie", null],
 			"en": ["Rather not", "Too much rain", null]
 		},
@@ -287,6 +360,7 @@
 			"now": "08:00",
 			"light": { "from": 9, "to": 18 },
 			"answer": { "kind": "yes", "from": 10, "to": 18, "rainAt": null, "cool": false },
+			"shown": { "h": 10, "sky": "dry" },
 			"fr": ["Plutôt oui", "de 10 h à 18 h", null],
 			"en": ["Rather yes", "from 10:00 to 18:00", null]
 		},
@@ -296,6 +370,7 @@
 			"light": { "from": 9, "to": 18 },
 			"tomorrow": true,
 			"answer": { "kind": "yes", "from": 34, "to": 42, "rainAt": null, "cool": false },
+			"shown": { "h": 34, "sky": "dry" },
 			"fr": ["Plutôt oui", "de 10 h à 18 h", null],
 			"en": ["Rather yes", "from 10:00 to 18:00", null]
 		},
@@ -335,6 +410,7 @@
 			"tomorrow": true,
 			"hours": [{"from": 40, "to": 48, "precipMm": null}],
 			"answer": { "kind": "unknown", "what": "rain" },
+			"shown": { "h": 38, "sky": "grey" },
 			"fr": ["On ne sait pas", "Pluie non lue", null],
 			"en": ["We don’t know", "Rain not read", null]
 		},
@@ -353,6 +429,7 @@
 			"tomorrow": true,
 			"warnings": [{"level": "ORANGE", "phenomenon": "thunderstorm", "from": 36, "to": 40}],
 			"answer": { "kind": "warning", "level": "ORANGE" },
+			"shown": { "h": 38, "sky": "grey" },
 			"fr": ["Plutôt non", "Vigilance orange : Orages", null],
 			"en": ["Rather not", "Orange warning: Thunderstorms", null]
 		},
@@ -409,6 +486,7 @@
 			"now": "12:00",
 			"wetNow": true,
 			"answer": { "kind": "wait", "minutes": null },
+			"shown": { "h": 12, "sky": "rain" },
 			"fr": ["Attendez", "Averse en cours", null],
 			"en": ["Wait", "Shower under way", null]
 		},
@@ -426,9 +504,155 @@
 			"wetNow": true,
 			"tomorrow": true,
 			"answer": { "kind": "yes", "from": 34, "to": 44, "rainAt": null, "cool": false },
+			"shown": { "h": 34, "sky": "dry" },
 			"fr": ["Plutôt oui", "de 10 h à 20 h", null],
 			"en": ["Rather yes", "from 10:00 to 20:00", null]
 		}
+	],
+	"skies": [
+		["thunderstorm", "grey"],
+		["rain", "grey"],
+		["flood", "grey"],
+		["snow-ice", "grey"],
+		["wind", "grey"],
+		["heat", "dry"],
+		["coastal", "dry"]
+	],
+	"followed": [
+		{
+			"name": "far from the sea, the nearest followed beach",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Biarritz", 43.485, -1.559], ["Dax", 43.71, -1.05], ["Hossegor", 43.664, -1.442]],
+			"answer": "Hossegor"
+		},
+		{
+			"name": "however far it is",
+			"place": [48.58, 7.75],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Biarritz", 43.485, -1.559]],
+			"answer": "Biarritz"
+		},
+		{
+			"name": "a place at a beach keeps its own answer",
+			"place": [43.664, -1.442],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Hossegor", 43.664, -1.442], ["Biarritz", 43.485, -1.559]],
+			"answer": null
+		},
+		{
+			"name": "and so it does when it is not followed itself",
+			"place": [43.664, -1.442],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Biarritz", 43.485, -1.559]],
+			"answer": null
+		},
+		{
+			"name": "no followed place is at a beach",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Dax", 43.71, -1.05], ["Bordeaux", 44.84, -0.58]],
+			"answer": null
+		},
+		{
+			"name": "a kilometre inland is not at the beach",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Hossegor, le bourg", 43.664, -1.43]],
+			"answer": null
+		},
+		{
+			"name": "nothing is followed",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [],
+			"answer": null
+		},
+		{
+			"name": "two as near: the first of the list",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"kept": [["Plage A", 43.664, -1.442], ["Plage B", 43.664, -1.442]],
+			"answer": "Plage A"
+		},
+		{
+			"name": "the beach of a lake is not one of the sea",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"lakes": [[43.887, -1.32]],
+			"kept": [["Lac de Léon", 43.887, -1.32], ["Biarritz", 43.485, -1.559]],
+			"answer": "Biarritz"
+		},
+		{
+			"name": "with the lake alone, none is followed",
+			"place": [43.71, -1.05],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"lakes": [[43.887, -1.32]],
+			"kept": [["Lac de Léon", 43.887, -1.32]],
+			"answer": null
+		},
+		{
+			"name": "a place at the beach of a lake has the followed beach",
+			"place": [43.887, -1.32],
+			"beaches": [[43.664, -1.442], [43.485, -1.559]],
+			"lakes": [[43.887, -1.32]],
+			"kept": [["Biarritz", 43.485, -1.559]],
+			"answer": "Biarritz"
+		}
+	],
+	"drawn": {
+		"sites": {
+			"bathing-plage-centrale-sud-27f1": [43.664, -1.442],
+			"bathing-la-graviere-0480": [43.671, -1.44],
+			"bathing-grande-plage-nord-palais-cf73": [43.488, -1.558],
+			"bathing-grande-plage-sud-casino-db56": [43.485, -1.562],
+			"bathing-miramar-548d": [43.49, -1.554],
+			"bathing-port-vieux-1bcb": [43.483, -1.568],
+			"bathing-saint-guirec-e5f0": [48.833, -3.487],
+			"bathing-en-vau-1c80": [43.202, 5.499]
+		},
+		"listed": {
+			"beach-plage-de-la-graviere-af27": [43.672, -1.441],
+			"beach-plage-miramar-fb2f": [43.488, -1.555],
+			"beach-plage-du-port-vieux-85a6": [43.483, -1.568],
+			"beach-plage-de-la-bastille-3c4a": [48.832, -3.49]
+		},
+		"cases": [
+			["Plage Centrale, Hossegor", 43.664, -1.443, "hossegor"],
+			["Plage Sud, on the same sand", 43.66, -1.445, "hossegor"],
+			["La Gravière, by its surf spot", 43.671, -1.443, "hossegor"],
+			["La Gravière, by its bathing site", 43.671, -1.44, "hossegor"],
+			["the beach of the Chênes-Lièges, on the lake of Hossegor", 43.665, -1.431, null],
+			["the white beach, on the lake too", 43.67, -1.431, null],
+			["Notre-Dame, farther south", 43.657, -1.445, null],
+			["the naturist beach, farther north", 43.68, -1.44, null],
+			["the Grande Plage of Biarritz", 43.484, -1.559, "biarritz"],
+			["Biarritz, kept to a kilometre", 43.48, -1.56, "biarritz"],
+			["the Port-Vieux of Biarritz, in its cove", 43.483, -1.568, null],
+			["Miramar, the next beach", 43.488, -1.555, null],
+			["the Côte des Basques", 43.475, -1.569, null],
+			["Saint-Guirec", 48.833, -3.486, "stguirec"],
+			["the Bastille, beside it", 48.832, -3.49, null],
+			["Tourony", 48.829, -3.495, null],
+			["En-Vau", 43.202, 5.498, "envau"],
+			["Port-Pin, in the next calanque", 43.204, 5.511, null]
+		]
+	},
+	"offsets": [
+		[-1.44, 0],
+		[5.5, 0],
+		[9.33, 3600],
+		[55.23, 14400],
+		[-61.09, -14400],
+		[-7.5, 0],
+		[7.5, 3600]
+	],
+	"names": [
+		["La Gravière", "Soorts-Hossegor", "La Gravière, Soorts-Hossegor"],
+		["Hossegor", "Soorts-Hossegor", "Hossegor"],
+		["Plage de Soorts Hossegor", "Soorts-Hossegor", "Plage de Soorts Hossegor"],
+		["Plage Centrale", null, "Plage Centrale"],
+		["Grande Plage", "Biarritz", "Grande Plage, Biarritz"]
 	],
 	"trip": [
 		{
