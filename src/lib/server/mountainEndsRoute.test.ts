@@ -20,6 +20,8 @@ const MINUTE = 60_000;
 const START = Date.UTC(2026, 11, 29, 9);
 
 let asked: URL[] = [];
+/** When each was asked. */
+let times: number[] = [];
 let down = false;
 let GET: (area: string) => Promise<Response>;
 /** The readings behind an answer given at once. */
@@ -29,11 +31,13 @@ beforeEach(async () => {
 	vi.resetModules();
 	vi.useFakeTimers({ toFake: ['Date'], now: START });
 	asked = [];
+	times = [];
 	down = false;
 	vi.stubGlobal('fetch', async (input: string) => {
 		const url = new URL(input);
 		if (url.pathname !== '/v1/points') return new Response(SUMMARY);
 		asked.push(url);
+		times.push(Date.now());
 		await settled();
 		if (down) return new Response('{"detail":"down"}', { status: 503 });
 		const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
@@ -79,7 +83,7 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 				hours: [{ t: START / 1000, isoM: 1700, top: { weatherCode: 73 }, foot: { weatherCode: 63 } }]
 			});
 		// Another visitor later on, then another mountain.
-		vi.setSystemTime(START + 17 * MINUTE);
+		vi.setSystemTime(START + 19 * MINUTE);
 		await GET(DRAWN[0]);
 		expect(asked).toHaveLength(1);
 		await GET(DRAWN[2]);
@@ -87,7 +91,7 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 	});
 
 	it.each([false, true])(
-		'is 24 requests an hour at most for the whole site (API down: %s)',
+		'is 21 requests at most in any hour for the whole site (API down: %s)',
 		async (silent) => {
 			down = silent;
 			for (let minute = 0; minute < 24 * 60; minute++) {
@@ -96,8 +100,10 @@ describe('the weather at the top and at the foot of a drawn mountain', () => {
 				await settled();
 				await settled();
 			}
+			// In the hour that follows each of them, and not by the clock alone.
+			const hours = times.map((from) => times.filter((t) => t >= from && t < from + 60 * MINUTE).length);
+			expect(Math.max(...hours)).toBe(21);
 			expect(asked.length).toBeGreaterThan(24 * 20);
-			expect(asked.length).toBeLessThanOrEqual(24 * 24);
 		},
 		30_000
 	);
