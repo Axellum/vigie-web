@@ -219,7 +219,7 @@ internal fun drawFog(g: Pen, w: Double, colour: Int, strength: Double, only: Boo
 }
 
 /** Half the height, in points, over which the snow of the summits turns to the rain of the village. */
-private const val TURN = 34.0
+internal const val TURN = 34.0
 
 /** How the drops and the flakes slant. */
 private fun leanOf(f: Frame) = 0.08 + f.gust * 0.55

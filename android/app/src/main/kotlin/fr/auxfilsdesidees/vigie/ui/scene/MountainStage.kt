@@ -9,8 +9,8 @@ import kotlin.math.pow
 /** The top of what the village covers, in points. */
 private const val VILLAGE_TOP = 240.0
 
-/** The lowest height of the drawing snow turns to rain at. */
-private const val TURN_LOWEST = VILLAGE_TOP - 15
+/** The lowest height of the drawing snow turns to rain at: its last flakes stop where the village starts. */
+private const val TURN_LOWEST = VILLAGE_TOP - TURN
 
 /** The light keeps its real side; when the sun faces the eye it is drawn aside, so that the faces can still be told apart. */
 internal fun lampOf(m: Mountain, moment: Moment): Position {

@@ -24,9 +24,9 @@ import fr.auxfilsdesidees.vigie.ui.scene.SpotWaves
 
 /**
  * The mountain of a ski area as its village sees it, at the hour [h] of its section (in words, [hour]; null: none is forecast), under
- * the sky of [p], the foot of the area ([atFoot]) or its top until the foot is read, with what the page says falls there and what it
- * says falls on the summits alone (between [footM] and [topM]), and with the snow the model gives, once it is read ([snowWaiting]); [below]: that under the foot of the area, where it was to be read ([deeper],
- * [DrawnScenes.askedBelow]).
+ * the sky of [p], the foot of the area ([atFoot]) or its top until the foot is read, with what the page says falls at the foot and what
+ * it says falls on the summits alone (between [footM] and [topM]), and with the snow the model gives, once it is read ([snowWaiting]);
+ * [below]: that under the foot of the area, where it was to be read ([deeper], [DrawnScenes.askedBelow]).
  */
 @Composable
 internal fun MountainDrawing(
@@ -47,14 +47,13 @@ internal fun MountainDrawing(
   onFailed: () -> Unit,
 ) {
   val off = p.utcOffsetS
-  val above = DrawnScenes.snowAbove(h, atFoot, footM, topM)
   val ask =
-    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, now, above), snowFromM = DrawnScenes.snowFromM(snow, below))
+    if (snowWaiting) null else SceneAsk(DrawnScenes.instant(h?.ts ?: now, now), off, DrawnScenes.mountainWeather(p, h, atFoot, footM, topM, now), snowFromM = DrawnScenes.snowFromM(snow, below))
   val line =
     if (snowWaiting) null else DrawnScenes.snowLine(place, snow, below, deeper, MountainSection.groundDate(snow?.modelDate, now, off))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SectionHeader(place.subject, pal) { Text(hour, color = pal.t2, fontSize = fs(11f), fontWeight = FontWeight.Medium, maxLines = 1) }
-    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.mountainWords(h, atFoot, above)}", line, w, pal, onFailed)
+    DrawnSceneView(place, ask, "$hour · ${DrawnScenes.mountainWords(h, atFoot)}", line, w, pal, onFailed)
   }
 }
 

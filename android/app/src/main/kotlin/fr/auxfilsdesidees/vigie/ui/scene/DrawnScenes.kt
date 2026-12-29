@@ -258,59 +258,73 @@ internal object DrawnScenes {
     return weather.copy(known = true, cloud = 0.95, rain = if (snows) 0.0 else mm, snow = if (snows) mm else 0.0)
   }
 
-  /** What falls where the weather of a mountain drawn is read ([MountainSection.falling]): at its foot, where its village is; at its top until the foot is read. */
-  private fun fallenOn(h: MountainSection.Hour, atFoot: Boolean): MountainSection.Fallen? = MountainSection.falling(h)?.let { if (atFoot) it.foot else it.top }
-
   private fun codeOn(h: MountainSection.Hour?, atFoot: Boolean): Int? = if (atFoot) h?.footCode else h?.topCode
 
   /**
-   * The weather drawn on a mountain at the hour [h] of its section: the sky of the end read ([p], the foot when [atFoot]), and what
-   * the page says falls there, in place of what the code of the hour says of it: a code of drizzle at 0 °C is snow for both. Snow at
-   * the top alone comes with it ([above], [snowAbove]). What the radar sees now is left out: the page says nothing of it.
+   * The weather drawn on a mountain at the hour [h] of its section: the sky of the end read ([p]), the foot, where its village is
+   * ([atFoot]), or the top until the foot is read; what the page says falls at that foot ([MountainSection.falling]), in place of what
+   * the code of the hour says of it: a code of drizzle at 0 °C is snow for both; and the snow of the summits alone ([snowAbove]). Where
+   * what falls at the foot is not known, that code stays the only word of it. On a village not read yet nothing falls: what is known is
+   * what falls up there. The radar has its say of the hour under way in the section already ([MountainSection.hours]).
    */
-  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, now: Long, above: SnowAbove? = null): SceneWeather {
+  fun mountainWeather(p: PointNow, h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?, now: Long): SceneWeather {
     if (h == null) return SceneWeather.UNKNOWN
     val sky = SceneWeather.of(codeOn(h, atFoot), null, hourOf(p, h.ts, now)?.windKmh)
-    return fallenOn(h, atFoot).let { sky.falling(it?.mm, it?.snow == true) }.copy(snowAbove = above)
+    val (_, foot, _, footKnown) = MountainSection.falling(h)
+    if (atFoot && !footKnown) return sky
+    return sky.falling(foot?.mm, foot?.snow == true).copy(snowAbove = snowAbove(h, atFoot, footM, topM))
   }
 
   /**
-   * The snow that falls on the summits at the hour and not in the village, both ends being read ([MountainSection.falling]): it
-   * rains there, or nothing falls; down to where the section says it turns ([MountainSection.turnsAtM]). Null where the same falls
-   * on both, and where the top has rain or nothing: the drawing then has the weather of the village alone, all over.
+   * The snow that falls on the summits at the hour and not in the village ([MountainSection.falling]): it rains there, or nothing
+   * falls, or it is not read yet; down to where the section says it turns ([MountainSection.turnsAtM]). Null where the same falls on
+   * both, where the top has rain or nothing, and where what falls at the foot read is not known: the drawing then has the weather of
+   * the village alone, all over.
    */
   fun snowAbove(h: MountainSection.Hour?, atFoot: Boolean, footM: Int?, topM: Int?): SnowAbove? {
-    if (h == null || !atFoot || footM == null || topM == null) return null
-    val (top, foot) = MountainSection.falling(h) ?: return null
-    return if (top?.snow == true && foot?.snow != true) SceneWeather.above(top.mm, MountainSection.turnsAtM(h, footM, topM)) else null
+    if (h == null || footM == null || topM == null) return null
+    val (top, foot, _, footKnown) = MountainSection.falling(h)
+    return if (top?.snow == true && foot?.snow != true && (footKnown || !atFoot)) SceneWeather.above(top.mm, MountainSection.turnsAtM(h, footM, topM)) else null
   }
 
   /**
    * That weather in words: those of the code, unless they say of what falls another thing than the page; and what falls on the
-   * heights where the village has not the same: their snow ([above]), or their rain over a dry village, which is not drawn.
+   * heights where the village has not the same: their snow, their rain over a dry village, which is not drawn, or their rain that
+   * freezes. Until the foot is read, they are those of the top, and say so.
    */
-  fun mountainWords(h: MountainSection.Hour?, atFoot: Boolean, above: SnowAbove? = null): String {
-    val here = wordsThere(h, atFoot)
-    val ends = h?.let { MountainSection.falling(it) }
-    return when {
-      ends == null -> here
-      above == null -> if (atFoot && ends.foot == null && ends.top?.snow == false) Lang.pick("$here, pluie en haut", "$here, rain up high") else here
-      ends.foot != null && !SceneWeather.storms(codeOn(h, atFoot)) -> Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base")
-      else -> Lang.pick("$here, neige en haut", "$here, snow up high")
-    }
+  fun mountainWords(h: MountainSection.Hour?, atFoot: Boolean): String {
+    val said = wordsThere(h, atFoot)
+    val here = said ?: Lang.pick("Ciel non connu", "Sky not known")
+    if (h == null) return here
+    if (!atFoot) return if (said == null) here else Lang.pick("$here en haut", "$here up high")
+    val (top, foot, _, footKnown) = MountainSection.falling(h)
+    val told =
+      when {
+        !footKnown || top == null -> false
+        top.snow -> foot?.snow != true
+        top.freezing != null -> foot?.freezing == null
+        else -> foot == null
+      }
+    if (!told) return here
+    if (top!!.snow && foot != null && foot.freezing == null && !SceneWeather.storms(h.footCode)) return Lang.pick("Neige en haut, pluie au pied", "Snow up high, rain at the base")
+    val up = MountainSection.word(top).replaceFirstChar { it.lowercaseChar() }
+    return Lang.pick("$here, $up en haut", "$here, $up up high")
   }
 
-  private fun wordsThere(h: MountainSection.Hour?, atFoot: Boolean): String {
+  /** The words of the end read; null, its sky is not known. */
+  private fun wordsThere(h: MountainSection.Hour?, atFoot: Boolean): String? {
     val code = codeOn(h, atFoot)
     val said = Words.weather(code)
-    val fallen = h?.let { fallenOn(it, atFoot) }
+    val ends = h?.let(MountainSection::falling) ?: return said
+    val fallen = if (atFoot) ends.foot else ends.top
     return when {
+      !(if (atFoot) ends.footKnown else ends.topKnown) -> said
       SceneWeather.storms(code) -> said
       fallen == null -> if (SceneWeather.falls(code)) Words.weather(OVERCAST) else said
       SceneWeather.falls(code) && SceneWeather.snows(code) == fallen.snow -> said
       fallen.snow -> Lang.pick("Neige", "Snow")
       else -> Lang.pick("Pluie", "Rain")
-    } ?: Lang.pick("Ciel non connu", "Sky not known")
+    }
   }
 
   private const val OVERCAST = 3
