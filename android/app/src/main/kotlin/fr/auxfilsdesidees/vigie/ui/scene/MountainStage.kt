@@ -9,6 +9,9 @@ import kotlin.math.pow
 /** The top of what the village covers, in points. */
 private const val VILLAGE_TOP = 240.0
 
+/** The lowest height of the drawing snow turns to rain at. */
+private const val TURN_LOWEST = VILLAGE_TOP - 15
+
 /** The light keeps its real side; when the sun faces the eye it is drawn aside, so that the faces can still be told apart. */
 internal fun lampOf(m: Mountain, moment: Moment): Position {
   if (moment.light.night > 0.5) return Position(m.azimuth - 95, 30.0)
@@ -38,8 +41,19 @@ internal fun leaves(t: Long): Boolean = LocalDate.ofEpochDay(Math.floorDiv(t, 86
 
 /** A mountain on the screen (the site's `mountainStage.ts`): its relief lit, its runs and its landmarks, its village, and the smoke of its chimneys. */
 internal class MountainStage(private val mountain: Mountain, private val village: VillageStyle, override val seed: Int) : Stage {
+  private val seen by lazy { AltitudesSeen(mountain) }
+
   override val view =
-    View(mountain.lat, mountain.lon, mountain.azimuth, mountain.pxPerDeg, horizon = EYE_Y - 20, up = { EYE_Y - it * mountain.pxPerDeg })
+    View(
+      mountain.lat,
+      mountain.lon,
+      mountain.azimuth,
+      mountain.pxPerDeg,
+      horizon = EYE_Y - 20,
+      // However low the snow comes, what falls on the village is what the page says falls there.
+      altitude = { min(TURN_LOWEST, EYE_Y - seen.at(it) * mountain.pxPerDeg) },
+      up = { EYE_Y - it * mountain.pxPerDeg },
+    )
 
   /** The shape of the view at the size it was last painted at: only its colours change with the hour. About 12 MB. */
   @Volatile private var shape: Shape? = null

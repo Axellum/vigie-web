@@ -147,7 +147,7 @@ private fun ScenePicture(place: DrawnPlace, ask: SceneAsk?, aria: String, w: Flo
     showing = player.showing()
     while (showing.let { it != null && it.share < 1 }) withFrameNanos { showing = player.showing() }
   }
-  val falls = ask?.weather?.let { it.rain + it.snow } ?: 0.0
+  val falls = ask?.weather?.let { it.rain + it.snow + (it.snowAbove?.mm ?: 0.0) } ?: 0.0
   val clock = sceneClock(runs, SeaScene.wakeKey(ask?.t ?: 0) to touches, SeaScene.frameMs(falls), gate::refresh)
 
   val shape = RoundedCornerShape(12.dp)

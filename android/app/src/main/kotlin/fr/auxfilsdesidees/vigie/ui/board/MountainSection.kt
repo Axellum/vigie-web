@@ -433,15 +433,18 @@ internal object MountainSection {
   }
 
   /**
-   * Where what falls turns from the top's to the foot's (dp, in a pane [paneH] dp high): the line of the isotherm where it cuts
-   * the mountain between its foot and its top, placed by the model or by Vigie and not kept in an inversion; else the middle of
-   * the mountain, so that each end shows what falls there (never flakes over a top at +2 °C under a line above it).
+   * The altitude what falls turns at, from the top's to the foot's: the isotherm where it cuts the mountain between its foot and
+   * its top, placed by the model or by Vigie and not kept in an inversion; else the middle of the mountain, so that each end shows
+   * what falls there (never flakes over a top at +2 °C under a line above it).
    */
-  fun splitY(h: Hour, s: Span, footM: Int, topM: Int, paneH: Float): Float {
+  fun turnsAtM(h: Hour, footM: Int, topM: Int): Double {
     val g = h.iso
     val cuts = g != null && !g.inversion && (g.kind == NearbyBoard.IsoKind.MODEL || g.kind == NearbyBoard.IsoKind.DERIVED) && g.m > footM && g.m < topM
-    return s.y(if (cuts) g!!.m else (footM + topM) / 2.0, paneH)
+    return if (cuts) g!!.m else (footM + topM) / 2.0
   }
+
+  /** Where that is in the section (dp, in a pane [paneH] dp high). */
+  fun splitY(h: Hour, s: Span, footM: Int, topM: Int, paneH: Float): Float = s.y(turnsAtM(h, footM, topM), paneH)
 
   /** Whether the [i]th thing falling on a side is a drop rather than a flake ([Fall.MIXED]: one in two). */
   fun drop(f: Fall?, i: Int): Boolean = f == Fall.DROPS || (f == Fall.MIXED && i % 2 == 0)

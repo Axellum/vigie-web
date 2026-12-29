@@ -27,6 +27,8 @@ internal class View(
   val pxPerDeg: Double,
   /** The height the sky ends at, behind what stands there. */
   val horizon: Double,
+  /** The height in the drawing an altitude is seen at, where snow turns to rain; a beach has none. */
+  val altitude: (Double) -> Double = { HEIGHT / 2 },
   /** The height in the drawing of the sun or the moon, from its degrees above the horizon. */
   val up: (Double) -> Double,
 )
@@ -216,18 +218,33 @@ internal fun drawFog(g: Pen, w: Double, colour: Int, strength: Double, only: Boo
   g.restore()
 }
 
-/** The rain and the snow, in front of everything: three depths of them. */
+/** Half the height, in points, over which the snow of the summits turns to the rain of the village. */
+private const val TURN = 34.0
+
+/** How the drops and the flakes slant. */
+private fun leanOf(f: Frame) = 0.08 + f.gust * 0.55
+
+/** A colour that goes from an opacity [above] a height to another [below] it, little by little. */
+private fun turning(colour: Int, y: Double, above: Double, below: Double) = fall(y - TURN, y + TURN, Stop(0.0, alpha(colour, above)), Stop(1.0, alpha(colour, below)))
+
+/**
+ * The rain and the snow, in front of everything: three depths of them. Where it snows on the summits and not in the village, the
+ * same flakes and the same drops, the ones going as the others come.
+ */
 internal fun drawFalling(f: Frame) {
   val g = f.g
   val rain = f.moment.weather.rain
   val snow = f.moment.weather.snow
-  val lean = 0.08 + f.gust * 0.55
+  val above = f.moment.weather.snowAbove
+  val turn = above?.let { f.view.altitude(it.fromM) } ?: 0.0
+  val lean = leanOf(f)
   val wide = f.w / 640
   if (rain > 0.02) {
     val drops = clamp(rain / 8) * 170 + 40 * clamp(rain / 0.25)
+    val colour = mix(f.sky.horizon, WHITE, 0.5)
     for (k in 0..2) {
       val length = RAIN_LENGTH[k]
-      g.strokeStyle(alpha(mix(f.sky.horizon, WHITE, 0.5), RAIN_ALPHA[k]))
+      if (above == null) g.strokeStyle(alpha(colour, RAIN_ALPHA[k])) else g.strokeStyle(turning(colour, turn, RAIN_ALPHA[k] * (1 - above.share), RAIN_ALPHA[k]))
       g.lineWidth = RAIN_WIDTH[k]
       val count = (drops * RAIN_SHARE[k] * wide).roundToInt()
       val ends = FloatArray(count * 4)
@@ -242,17 +259,23 @@ internal fun drawFalling(f: Frame) {
       g.lines(ends, ends.size)
     }
   }
-  if (snow > 0.02)
-    for (k in 0..2) {
-      val flakes = (60 * clamp(snow / 0.5) + min(snow, 6.0) * 25) * FLAKE_SHARE[k] * wide
-      val white = alpha(WHITE, FLAKE_ALPHA[k])
-      for (i in 0 until flakes.roundToInt()) {
-        val u = f.ramp(if (k == 2) 2 else 1, chance(i, 60 + k))
-        val y = u * 430 - 15
-        val x = chance(i, 70 + k) * (f.w + 160) - y * lean * 0.7 + 7 * sin(TAU * (u * 2 + chance(i, 80)))
-        g.disc(x, y, FLAKE_SIZE[k], white)
-      }
+  if (snow > 0.02) drawFlakes(f, snow) { g.fillStyle(alpha(WHITE, it)) }
+  if (above != null) drawFlakes(f, above.mm) { g.fillStyle(turning(WHITE, turn, it * above.share, 0.0)) }
+}
+
+/** The flakes of a snow; [ink] chooses what they are filled with, from the opacity of each depth of them. */
+private fun drawFlakes(f: Frame, mm: Double, ink: (Double) -> Unit) {
+  val lean = leanOf(f)
+  for (k in 0..2) {
+    val flakes = (60 * clamp(mm / 0.5) + min(mm, 6.0) * 25) * FLAKE_SHARE[k] * (f.w / 640)
+    ink(FLAKE_ALPHA[k])
+    for (i in 0 until flakes.roundToInt()) {
+      val u = f.ramp(if (k == 2) 2 else 1, chance(i, 60 + k))
+      val y = u * 430 - 15
+      val x = chance(i, 70 + k) * (f.w + 160) - y * lean * 0.7 + 7 * sin(TAU * (u * 2 + chance(i, 80)))
+      f.g.disc(x, y, FLAKE_SIZE[k])
     }
+  }
 }
 
 private val RAIN_LENGTH = doubleArrayOf(9.0, 15.0, 26.0)

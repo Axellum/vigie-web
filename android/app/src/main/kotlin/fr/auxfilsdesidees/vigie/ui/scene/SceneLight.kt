@@ -61,6 +61,12 @@ internal fun moonAt(lat: Double, lon: Double, t: Double): MoonPosition {
 }
 
 /**
+ * Snow that falls higher up and does not reach the place, where it rains or nothing falls: [mm] in the hour, down to the altitude
+ * [fromM]. [share]: 1, less of it on the way from an hour to another that has none.
+ */
+internal data class SnowAbove(val mm: Double, val fromM: Double, val share: Double = 1.0)
+
+/**
  * The weather of a scene. [known] false: the forecast says nothing of the sky of that hour, and the page says so in words.
  * [cloud] is the share of the sky under cloud, 0 to 1; [rain] and [snow] mm in the hour, 0 for none.
  */
@@ -72,6 +78,8 @@ internal data class SceneWeather(
   val storm: Boolean,
   val fog: Boolean,
   val windKmh: Double,
+  /** Its sky and its light are those of the place: this snow changes neither. */
+  val snowAbove: SnowAbove? = null,
 ) {
   /** This sky with [mm] of snow or of rain falling from it, whatever its code says; null, nothing falls. */
   fun falling(mm: Double?, snows: Boolean): SceneWeather =
@@ -90,6 +98,9 @@ internal data class SceneWeather(
     private const val COVERED = 0.95
     private const val LEAST_RAIN = 0.3
     private const val LEAST_SNOW = 0.5
+
+    /** Snow higher up, [mm] in the hour, drawn as that of a place: never less than the least of it. */
+    fun above(mm: Double, fromM: Double) = SnowAbove(max(LEAST_SNOW, mm), fromM)
 
     /** The codes of snow, the site's `SNOW`. */
     private val SNOW = setOf(71, 73, 75, 77, 85, 86)
@@ -149,6 +160,10 @@ internal fun momentOf(lat: Double, lon: Double, t: Long, offsetS: Int, weather: 
   return Moment(at, weather, Light(full, dark, (1 - full) * (1 - dark), greyOf(weather)), sun, moonAt(lat, lon, at))
 }
 
+/** The snow of the heights on the way from an hour to another: it moves up or down the mountain, or it comes or goes where it is. */
+private fun aboveBetween(a: SnowAbove?, b: SnowAbove?, f: Double): SnowAbove? =
+  if (a != null && b != null) SnowAbove(lerp(a.mm, b.mm, f), lerp(a.fromM, b.fromM, f)) else a?.copy(share = 1 - f) ?: b?.copy(share = f)
+
 /** A moment on the way from one to another, while the hour changes. */
 internal fun between(lat: Double, lon: Double, a: Moment, b: Moment, f: Double): Moment {
   if (f <= 0) return a
@@ -158,7 +173,15 @@ internal fun between(lat: Double, lon: Double, a: Moment, b: Moment, f: Double):
   fun lit(of: (Light) -> Double) = lerp(of(a.light), of(b.light), f)
   return Moment(
     t,
-    (if (f < 0.5) a else b).weather.copy(cloud = part { it.cloud }, rain = part { it.rain }, snow = part { it.snow }, windKmh = part { it.windKmh }),
+    (if (f < 0.5) a else b)
+      .weather
+      .copy(
+        cloud = part { it.cloud },
+        rain = part { it.rain },
+        snow = part { it.snow },
+        windKmh = part { it.windKmh },
+        snowAbove = aboveBetween(a.weather.snowAbove, b.weather.snowAbove, f),
+      ),
     Light(lit { it.day }, lit { it.night }, lit { it.gold }, lit { it.grey }),
     sunAt(lat, lon, t),
     moonAt(lat, lon, t),

@@ -215,14 +215,16 @@ class DrawnScenesTest {
         val words = DrawnScenes.mountainWords(h, atFoot = true)
         val under = MountainSection.falls(h)?.under
         val fallsAs = if (drawn.snow > 0) "snow" else if (drawn.rain > 0) "rain" else null
-        val saidAs = if (words in snowWords) "snow" else if (words in rainWords && !(words == "Orage" && under == null)) "rain" else null
+        val saidAs = if (words in snowWords) "snow" else if (words in rainWords) "rain" else null
         val expected = when (under) {
           MountainSection.Fall.FLAKES -> "snow"
           MountainSection.Fall.MIXED, MountainSection.Fall.DROPS -> "rain"
           null -> null
         }
         assertEquals("drawn, $h", expected, fallsAs)
-        assertEquals("told « $words », $h", expected, saidAs)
+        // A storm is always said; its word tells nothing of rain or snow.
+        if (!SceneWeather.storms(foot.first)) assertEquals("told « $words », $h", expected, saidAs)
+        else if (h.footMm != null) assertTrue("told « $words », $h", words.startsWith("Orage"))
         when (val phase = MountainSection.phase(h)) {
           "Neige jusqu’au pied", "Neige au pied" -> assertEquals("$phase, $h", "snow", fallsAs)
           "Neige en haut, pluie au pied", "Pluie jusqu’en haut", "Pluie au pied" -> assertEquals("$phase, $h", "rain", fallsAs)
@@ -237,6 +239,79 @@ class DrawnScenesTest {
         else if (under != null) assertEquals("bar, $h", under == MountainSection.Fall.FLAKES, bar!!.snow)
       }
     assertTrue("$told hours with a sentence", told > 500)
+  }
+
+  @Test
+  fun `snow on the summits alone is drawn over the rain or the dry sky of the village`() {
+    val footM = 1031
+    val topM = 2476
+    fun above(h: MountainSection.Hour?, atFoot: Boolean = true) = DrawnScenes.snowAbove(h, atFoot, footM, topM)
+    val clusaz = section(Triple(73, -4.0, 2.7), Triple(71, 3.1, 1.2))
+    // No isotherm known: half way up.
+    assertEquals(SnowAbove(2.7, (footM + topM) / 2.0), above(clusaz))
+    // One that cuts the slope: there, as in the section under the drawing.
+    val cut = clusaz.copy(iso = NearbyBoard.isoOf(1540.0, -4.0, topM.toDouble(), 3.1, footM.toDouble()))
+    assertEquals(1540.0, above(cut)!!.fromM, 0.0)
+    assertEquals(MountainSection.span(footM, topM).y(1540.0, 262f), MountainSection.splitY(cut, MountainSection.span(footM, topM), footM, topM, 262f), 1e-4f)
+    // One the ends contradict, or an inversion: half way up again.
+    assertEquals((footM + topM) / 2.0, above(clusaz.copy(iso = NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, footM.toDouble())))!!.fromM, 0.0)
+    assertEquals((footM + topM) / 2.0, above(cut.copy(iso = cut.iso!!.copy(inversion = true)))!!.fromM, 0.0)
+
+    // The village keeps its rain, its sky and its light: the snow of the heights is only added.
+    val plain = drawnOn(cut)
+    val both = DrawnScenes.mountainWeather(footRead, cut, atFoot = true, now, above(cut))
+    assertEquals(plain.copy(snowAbove = above(cut)), both)
+    assertEquals(1.2 to 0.0, both.rain to both.snow)
+    val t = java.time.OffsetDateTime.parse("2026-12-29T12:30:00+01:00").toEpochSecond()
+    for (at in listOf(t, t + 9 * 3600)) assertEquals(momentOf(45.9, 6.4, at, 3600, plain).light, momentOf(45.9, 6.4, at, 3600, both).light)
+    assertEquals("Neige en haut, pluie au pied", DrawnScenes.mountainWords(cut, atFoot = true, above(cut)))
+
+    val dry = section(Triple(73, -7.0, 0.2), Triple(3, 4.0, 0.0))
+    assertEquals("Neige en haut", MountainSection.phase(dry))
+    assertEquals("the least snow drawn", 0.5, above(dry)!!.mm, 0.0)
+    assertEquals("Couvert, neige en haut", DrawnScenes.mountainWords(dry, atFoot = true, above(dry)))
+    assertEquals(0.0 to 0.0, DrawnScenes.mountainWeather(footRead, dry, atFoot = true, now, above(dry)).let { it.rain to it.snow })
+  }
+
+  @Test
+  fun `where the same falls on the whole mountain, or no snow on its top alone, its drawing does not change`() {
+    val snow = Triple(73, -7.0, 1.5)
+    val rain = Triple(61, 5.0, 1.5)
+    val none = Triple(3, -7.0, 0.0)
+    val same =
+      mapOf(
+        "Neige jusqu’au pied" to section(snow, snow),
+        "Pluie jusqu’en haut" to section(rain, rain),
+        "Neige au pied" to section(none, snow),
+        "Pluie au pied" to section(none, rain),
+        "Pluie en haut" to section(rain, none),
+        null to section(none, none),
+      )
+    for ((said, h) in same) {
+      assertEquals(said, MountainSection.phase(h))
+      assertNull(said, DrawnScenes.snowAbove(h, atFoot = true, 1031, 2476))
+      assertEquals(DrawnScenes.mountainWords(h, atFoot = true), DrawnScenes.mountainWords(h, atFoot = true, null))
+    }
+    // An end not read yet, an unknown height, no hour: nothing is told apart.
+    val both = section(snow, rain)
+    assertNull(DrawnScenes.snowAbove(both, atFoot = false, 1031, 2476))
+    assertNull(DrawnScenes.snowAbove(both, atFoot = true, null, 2476))
+    assertNull(DrawnScenes.snowAbove(null, atFoot = true, 1031, 2476))
+  }
+
+  @Test
+  fun `the snow of the heights comes, goes and moves with the hours`() {
+    fun at(above: SnowAbove?, rain: Double) = momentOf(45.9, 6.4, now, 3600, SceneWeather.of(61, rain, 10.0).copy(snowAbove = above))
+    val low = at(SnowAbove(2.0, 1400.0), 1.0)
+    val high = at(SnowAbove(4.0, 2000.0), 3.0)
+    val without = at(null, 1.0)
+    assertEquals(SnowAbove(2.5, 1550.0), between(45.9, 6.4, low, high, 0.25).weather.snowAbove)
+    // To an hour without it, or from one: where it was, less and less, or more and more.
+    assertEquals(SnowAbove(2.0, 1400.0, 0.75), between(45.9, 6.4, low, without, 0.25).weather.snowAbove)
+    assertEquals(SnowAbove(4.0, 2000.0, 0.25), between(45.9, 6.4, without, high, 0.25).weather.snowAbove)
+    assertNull(between(45.9, 6.4, without, without, 0.25).weather.snowAbove)
+    assertEquals(low, between(45.9, 6.4, low, high, 0.0))
+    assertEquals(high, between(45.9, 6.4, low, high, 1.0))
   }
 
   @Test

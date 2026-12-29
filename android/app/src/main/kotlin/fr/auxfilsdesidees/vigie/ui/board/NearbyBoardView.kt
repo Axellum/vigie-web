@@ -554,7 +554,7 @@ private fun SkiBody(
         val drawing: (@Composable (MountainSection.Hour?, String) -> Unit)? =
           mountain?.let { place ->
             val deeper = DrawnScenes.askedBelow(area.id, footM, snow) != null
-            ({ h, hour -> MountainDrawing(place, foot ?: any, foot != null, snow, snowBelow, deeper, snowWaiting, h, hour, now, w, pal, undraw) })
+            ({ h, hour -> MountainDrawing(place, foot ?: any, foot != null, snow, snowBelow, deeper, snowWaiting, h, footM, topM, hour, now, w, pal, undraw) })
           }
         if (footM != null && topM != null && MountainSection.draws(sectionHours, footM, topM)) {
           val waiting = MountainSection.waiting(top != null, foot != null, topFailed, footFailed)

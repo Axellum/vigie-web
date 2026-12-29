@@ -2,6 +2,7 @@ package fr.auxfilsdesidees.vigie.ui.scene
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.TreeMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -145,6 +146,51 @@ internal fun readMountain(file: ByteArray): Mountain {
     lowM = at(altitudes.toFloatArray(), 0.05),
     highM = at(altitudes.toFloatArray(), 0.995),
   )
+}
+
+/** How far apart the altitudes are whose place in the view is worked out (m). */
+private const val SEEN_STEP_M = 100.0
+
+/**
+ * Where the altitudes of a mountain are seen: every hundred metres, how many degrees above the eye on average, on the faces the
+ * nearer ones leave in sight.
+ */
+internal class AltitudesSeen(m: Mountain) {
+  private val metres: DoubleArray
+  private val degrees: DoubleArray
+
+  init {
+    val sum = TreeMap<Int, DoubleArray>()
+    // What the nearer planes hide of each column, by the highest of their ridges.
+    val hidden = HashMap<Int, Double>()
+    for (p in m.planes) for (c in 0 until p.columns) {
+      val column = p.column0 + c
+      val i = (column * m.faceStep / m.ridgeStep).roundToInt() - p.first
+      if (i !in p.ridge.indices) continue
+      val top = p.ridge[i].toDouble()
+      val under = hidden[column] ?: -90.0
+      for (r in 0 until p.rows) {
+        val up = m.lowest + (p.row0 + r) * m.faceStep
+        if (up <= under || up > top) continue
+        val at = sum.getOrPut((p.altitude[c * p.rows + r] * 20 / SEEN_STEP_M).roundToInt()) { DoubleArray(2) }
+        at[0] += up
+        at[1]++
+      }
+      hidden[column] = max(under, top)
+    }
+    metres = sum.keys.map { it * SEEN_STEP_M }.toDoubleArray()
+    degrees = sum.values.map { it[0] / it[1] }.toDoubleArray()
+  }
+
+  /** The degrees above the eye [altitude] is seen at; beyond those of the view, its nearest end. */
+  fun at(altitude: Double): Double {
+    val i = metres.indexOfFirst { it >= altitude }
+    return when (i) {
+      -1 -> degrees.last()
+      0 -> degrees[0]
+      else -> lerp(degrees[i - 1], degrees[i], (altitude - metres[i - 1]) / (metres[i] - metres[i - 1]))
+    }
+  }
 }
 
 /** The height, in the scene, of the highest ridge at an abscissa. */

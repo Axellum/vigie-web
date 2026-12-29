@@ -26,8 +26,8 @@ internal class Stop(at: Double, val colour: Int) {
  * filled. Coordinates are points of the scene. Not thread-safe: one pen for each picture.
  */
 internal class Pen(val canvas: Canvas) {
-  private class Style(var fill: Int, var gradient: Shader?, var stroke: Int, var width: Float, var cap: Paint.Cap, var join: Paint.Join, var alpha: Double, var mode: PorterDuff.Mode?) {
-    fun copy() = Style(fill, gradient, stroke, width, cap, join, alpha, mode)
+  private class Style(var fill: Int, var gradient: Shader?, var stroke: Int, var width: Float, var cap: Paint.Cap, var join: Paint.Join, var alpha: Double, var mode: PorterDuff.Mode?, var traced: Shader? = null) {
+    fun copy() = Style(fill, gradient, stroke, width, cap, join, alpha, mode, traced)
   }
 
   private var style = Style(ink(0), null, ink(0), 1f, Paint.Cap.BUTT, Paint.Join.MITER, 1.0, null)
@@ -52,6 +52,12 @@ internal class Pen(val canvas: Canvas) {
 
   fun strokeStyle(colour: Int) {
     style.stroke = colour
+    style.traced = null
+  }
+
+  fun strokeStyle(gradient: Shader) {
+    style.stroke = ink(0)
+    style.traced = gradient
   }
 
   var lineWidth: Double
@@ -162,6 +168,11 @@ internal class Pen(val canvas: Canvas) {
 
   fun disc(x: Double, y: Double, r: Double, colour: Int) {
     fillStyle(colour)
+    disc(x, y, r)
+  }
+
+  /** In the colour already chosen. */
+  fun disc(x: Double, y: Double, r: Double) {
     canvas.drawCircle(x.toFloat(), y.toFloat(), max(0.0, r).toFloat(), fillPaint())
   }
 
@@ -177,6 +188,7 @@ internal class Pen(val canvas: Canvas) {
   }
 
   private fun strokePaint(): Paint {
+    tracing.shader = style.traced
     tracing.color = style.stroke
     tracing.strokeWidth = style.width
     tracing.strokeCap = style.cap
