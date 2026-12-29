@@ -1,8 +1,8 @@
 <script lang="ts">
 	// A beach drawn at the hour chosen, as one sees it from its sand: its real land, the sky of the forecast, the waves of the
 	// nearest surf spot. Waves that are not known are said so in words, and the sea is then drawn calm. The weather and the waves
-	// are asked by the browser, as on the page of a place: a robot walking the pages spends no request. A beach nobody drew has a
-	// made-up one, called an illustration.
+	// are asked by the browser, as on the page of a place, on a share of the day of the drawings (`scene=1`): a robot that runs the
+	// pages never stops the weather of the places. A beach nobody drew has a made-up one, called an illustration.
 	import { onMount } from 'svelte';
 	import SceneBoard from '#lib/components/SceneBoard.svelte';
 	import { pointCredits } from '#lib/credits.js';

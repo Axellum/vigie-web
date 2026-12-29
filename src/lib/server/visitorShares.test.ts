@@ -91,8 +91,26 @@ describe('the weather of the places', () => {
 		for (let i = 101; i < 140; i++) await getPoint(LAT, lon(i), false);
 		await expect(getPoint(LAT, lon(150), false)).rejects.toBeInstanceOf(BudgetError);
 		await drawing(150);
-		for (let i = 0; i < 939; i++) await drawing(i, 46);
-		await expect(drawing(939, 46)).rejects.toBeInstanceOf(BudgetError);
+		// Five times the 40 of the places, 61 of them read; one cell of theirs came from the copy of a place.
+		for (let i = 0; i < 139; i++) await drawing(i, 46);
+		await expect(drawing(139, 46)).rejects.toBeInstanceOf(BudgetError);
+	});
+
+	it('reads the share of the drawings in the address the drawing asks', async () => {
+		const { getPoint } = await import('./vigie');
+		const { GET } = await import('../../routes/data/point.json/+server');
+		const status = async (query: string) => {
+			const url = new URL(`http://site.test/data/point.json?${query}`);
+			const event = { url, locals: {}, getClientAddress: () => OTHER } as unknown as Parameters<
+				typeof GET
+			>[0];
+			return (await GET(event)).status;
+		};
+		for (let i = 0; i < 40; i++) await getPoint(LAT, lon(i), false);
+		expect(await status(`lat=${LAT}&lon=${lon(50)}`)).toBe(503);
+		expect(await status(`lat=${LAT}&lon=${lon(50)}&scene=1`)).toBe(200);
+		const drawn = readFileSync(join(import.meta.dirname, '..', 'components', 'BeachScene.svelte'), 'utf-8');
+		expect(drawn).toMatch(/\/data\/point\.json\?[^`]*&scene=1`/);
 	});
 
 	it('gives who is refused the last copy, said stale, up to 3 hours', async () => {

@@ -723,11 +723,17 @@ function fineShare(): VisitorBudget {
 /**
  * The drawings' share of the day: every page of a bathing site asks for the weather of its drawing, and there are thousands of them
  * (a robot that runs the pages reads one after the other). Apart from the others, so that they never stop the weather of the home
- * page; used up, the drawing alone goes without its sky.
+ * page; used up, the drawing alone goes without its sky. Five times the share of the places, so that `0` turns both off.
  */
-const SCENE_LOOKUPS_PER_DAY = 1000;
+const SCENE_SHARES = 5;
 let sceneBudget: VisitorBudget | null = null;
-const sceneShare = () => (sceneBudget ??= new VisitorBudget(SCENE_LOOKUPS_PER_DAY));
+function sceneShare(): VisitorBudget {
+	if (!sceneBudget) {
+		budget();
+		sceneBudget = new VisitorBudget(SCENE_SHARES * pointBudgetLimit);
+	}
+	return sceneBudget;
+}
 
 /**
  * Signed-in accounts' daily share of point weather requests (`VIGIE_ME_POINT_LOOKUPS_PER_DAY`, 1,000 by default),
@@ -3189,7 +3195,10 @@ registerBudgetProvider('aurora_alert', () => ({
 registerBudgetProvider('tv_point', () => ({ used: tvBudget().used(), limit: tvPointBudgetLimit }));
 registerBudgetProvider('warm', () => ({ used: warmBudget().used(), limit: warmBudgetLimit }));
 registerBudgetProvider('range', () => ({ used: rangeShare().used(), limit: RANGE_ASKS_PER_DAY }));
-registerBudgetProvider('scene', () => ({ used: sceneShare().used(), limit: SCENE_LOOKUPS_PER_DAY }));
+registerBudgetProvider('scene', () => ({
+	used: sceneShare().used(),
+	limit: SCENE_SHARES * pointBudgetLimit
+}));
 registerBudgetProvider('route_weather', () => ({
 	used: routeWeatherBudget().used(),
 	limit: routeWeatherBudgetLimit

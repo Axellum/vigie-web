@@ -1,1 +1,1 @@
-- The drawings of the bathing sites ask for their weather on a share of the day of their own (1,000 cells). On the share of the places (200 by default), a few hundred beach pages opened in a day left the home page of every visitor without weather.
+- The drawings of the bathing sites ask for their weather on a share of the day of their own (five times that of the places: 1,000 cells by default). On the share of the places (200 by default), a few hundred beach pages opened in a day left the home page of every visitor without weather.
