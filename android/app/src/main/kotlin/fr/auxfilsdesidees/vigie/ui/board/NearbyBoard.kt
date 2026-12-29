@@ -11,6 +11,8 @@ import fr.auxfilsdesidees.vigie.data.NearBeach
 import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RatingBand
 import fr.auxfilsdesidees.vigie.data.SkiArea
+import fr.auxfilsdesidees.vigie.data.TideExtreme
+import fr.auxfilsdesidees.vigie.data.TidePorts
 import fr.auxfilsdesidees.vigie.data.TideSources
 import fr.auxfilsdesidees.vigie.data.WindScale
 import fr.auxfilsdesidees.vigie.ui.Units
@@ -417,7 +419,7 @@ object NearbyBoard {
     }
     m?.currentKmh?.let { c -> out += Tile(Lang.pick("Courant", "Current"), Units.windFigure(c, digits = 1), Units.windUnit(), m.currentToDeg?.let(::towards) ?: "") }
     sun(p, now)?.let { (at, word) -> out += Tile(Lang.pick("Soleil", "Sun"), at, detail = word, tone = "sun") }
-    out += listOfNotNull(tideTile(tide, off), bathingTile(quality))
+    out += listOfNotNull(tideTile(tide, now, off), bathingTile(quality))
     return out
   }
 
@@ -444,11 +446,19 @@ object NearbyBoard {
       Tile("UV", HomeBoard.fmt(u), detail = word + (max?.let { Lang.pick(" · ${HomeBoard.fmt(it)} au plus", " · peak ${HomeBoard.fmt(it)}") } ?: ""), tone = tone)
     }
 
-  private fun tideTile(tide: BeachTide?, offsetS: Int): Tile? {
+  /** The high and low waters of a [tide] still to come at [now], the first one first, whether each is high beside its time. */
+  private fun waters(tide: BeachTide?, now: Long): List<Pair<Long, Boolean>> =
+    listOfNotNull(tide?.nextHigh?.let { it to true }, tide?.nextLow?.let { it to false }).filter { it.first > now }.sortedBy { it.first }
+
+  /** The next water at [now], not at the time of the read: once it is past, the sea has turned and the other one comes. */
+  private fun tideTile(tide: BeachTide?, now: Long, offsetS: Int): Tile? {
     val t = tide ?: return null
     if (t.hardly) return Tile(Lang.pick("Marée", "Tide"), Lang.pick("faible", "weak"), detail = Lang.pick("presque pas de marée", "hardly any tide"), tone = "rain")
-    val next = listOfNotNull(t.nextHigh?.let { it to true }, t.nextLow?.let { it to false }).minByOrNull { it.first } ?: return null
-    val more = listOfNotNull(t.rising?.let { if (it) Lang.pick("monte", "rising") else Lang.pick("descend", "falling") }, t.coefficient?.let { "${Lang.pick("coef.", "coeff.")} $it" })
+    val next = waters(t, now).firstOrNull() ?: return null
+    val turned = listOfNotNull(t.nextHigh, t.nextLow).any { it <= now }
+    val rising = if (turned) next.second else t.rising
+    val coefficient = if (turned) TidePorts.coefficientOf(t.coefficients, TideExtreme(next.first, next.second, 0.0)) else t.coefficient
+    val more = listOfNotNull(rising?.let { if (it) Lang.pick("monte", "rising") else Lang.pick("descend", "falling") }, coefficient?.let { "${Lang.pick("coef.", "coeff.")} $it" })
     return Tile(if (next.second) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(next.first, offsetS), detail = more.joinToString(" · "), tone = "rain")
   }
 
@@ -464,9 +474,8 @@ object NearbyBoard {
   fun beachSheetTiles(p: PointNow, now: Long, tide: BeachTide?, quality: String?): List<Tile> {
     val off = p.utcOffsetS
     val sea = p.marine.takeIf { tide != null }
-    val first = tideTile(tide, off)
-    val turns = listOfNotNull(tide?.nextHigh?.let { it to true }, tide?.nextLow?.let { it to false }).sortedBy { it.first }
-    val after = turns.getOrNull(1)?.let { (at, high) -> Tile(if (high) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(at, off), detail = Lang.pick("ensuite", "then"), tone = "rain") }
+    val first = tideTile(tide, now, off)
+    val after = waters(tide, now).getOrNull(1)?.let { (at, high) -> Tile(if (high) Lang.pick("Pleine mer", "High tide") else Lang.pick("Basse mer", "Low tide"), hm(at, off), detail = Lang.pick("ensuite", "then"), tone = "rain") }
     return listOfNotNull(first, after, wavesTile(sea), waterTile(sea), uvTile(p, now), bathingTile(quality))
   }
 

@@ -40,6 +40,7 @@ import fr.auxfilsdesidees.vigie.data.RouteWindowResult
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SeaMap
 import fr.auxfilsdesidees.vigie.data.SeaMapReader
+import fr.auxfilsdesidees.vigie.data.SeaTurns
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.TidePort
 import fr.auxfilsdesidees.vigie.data.TownKind
@@ -61,6 +62,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -462,6 +465,20 @@ class SeaMapViewModel(
   private var pinsUnits = ""
   private var loadJob: Job? = null
   private var searchJob: Job? = null
+  private var turns = SeaTurns()
+
+  init {
+    // The way of the tide on the pins, minute by minute while the map is shown: the sea turns between two reads.
+    viewModelScope.launch {
+      townWeather.state.map { it.tides to it.nowS / 60 }.distinctUntilChanged().collect { (tides, _) ->
+        if (turns.of !== tides) turns = SeaTurns(tides)
+        if (_ui.value.pins.any { it.tideHour != null }) {
+          townWeather.readTides()
+          _ui.update { it.copy(pins = turns.follow(it.pins, clock() / 1000)) }
+        }
+      }
+    }
+  }
 
   /**
    * Reads what the map lacks, or what is older than [FRESH_MS]. The base map shows at once from the style the phone has
@@ -683,7 +700,9 @@ class SeaMapViewModel(
     if (activity == MapActivity.Ski) return SeaMap.skiPins(skiAreas)
     val o = overview ?: return emptyList()
     val s = surf
-    return withContext(work) { runCatching { SeaMap.pins(o, s, activity) }.getOrDefault(emptyList()) }
+    val pins = withContext(work) { runCatching { SeaMap.pins(o, s, activity) }.getOrDefault(emptyList()) }
+    if (pins.any { it.tideHour != null }) townWeather.readTides()
+    return turns.follow(pins, clock() / 1000)
   }
 
   /**

@@ -75,7 +75,7 @@ internal fun NearbyPage(fourth: NearbyBoard.Fourth, place: Place, placeRead: Poi
   val firstRead = remember(place.pointKey) { placeRead.serverUtc }
   val again = placeRead.serverUtc != firstRead
   fun age(normal: Long) = if (again) MIN else normal
-  val now = System.currentTimeMillis() / 1000
+  val now = rememberWallNowUtc()
   val loading = stringResource(R.string.sea_loading)
   val unread = stringResource(R.string.sea_unread)
   fun status(name: String) = if (reads[name]?.failed == true) unread else loading

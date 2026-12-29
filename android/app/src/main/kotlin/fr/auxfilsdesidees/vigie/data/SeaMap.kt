@@ -69,6 +69,10 @@ data class MapPin(
   val swellFrom: Int? = null,
   /** The third of the range the tide is in: low, mid, high; null where the API does not say. */
   val stage: String? = null,
+  /** The start of the hour [tide] and [stage] were read for (epoch seconds), null without a tide: [SeaTurns.follow] takes them on from there. */
+  val tideHour: Long? = null,
+  /** [text] is the word of [stage] (shore fishing), and follows it. */
+  val textIsThird: Boolean = false,
 )
 
 /**
@@ -132,6 +136,7 @@ object SeaMap {
       val verdict = a["verdict"].str()?.takeIf { it in VERDICTS }
       val hour = now[id]
       val tide = hour?.get("tide").objOrNull()
+      val stage = tide?.get("stage").str()?.takeIf { it in STAGES }
       val text = pinText(activity, hour)
       MapPin(
         id = id,
@@ -147,7 +152,9 @@ object SeaMap {
           if (activity == MapActivity.Kite || activity == MapActivity.Boat) hour?.get("wind").objOrNull()?.get("from_deg").dbl()?.let(::windStep)
           else null,
         swellFrom = if (activity == MapActivity.Surf && text != null) hour?.get("swell").objOrNull()?.get("from_deg").dbl()?.let(::windStep) else null,
-        stage = tide?.get("stage").str()?.takeIf { it in STAGES },
+        stage = stage,
+        tideHour = hour?.get("time_utc").dbl()?.toLong()?.takeIf { tide != null },
+        textIsThird = activity == MapActivity.ShoreFishing && stage != null,
       )
     }
   }
@@ -170,16 +177,20 @@ object SeaMap {
       MapActivity.Boat -> now["wind"].objOrNull()?.get("speed_kmh").dbl()?.let { Units.speed(it) }
       MapActivity.ShoreFishing -> {
         val tide = now["tide"].objOrNull() ?: return null
-        when (tide["stage"].str()) {
-          "low" -> Lang.pick("tiers bas", "low third")
-          "mid" -> Lang.pick("mi-marée", "mid-tide")
-          "high" -> Lang.pick("tiers haut", "high third")
-          else -> tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${Units.tide(h)}" }
-        }
+        thirdWord(tide["stage"].str()) ?: tide["height_m"].dbl()?.let { h -> "${if (h >= 0) "+" else ""}${Units.tide(h)}" }
       }
       MapActivity.Ski -> null
     }
   }
+
+  /** The third of the range the tide is in, as a pin of shore fishing writes it; null when it is not known. */
+  fun thirdWord(stage: String?): String? =
+    when (stage) {
+      "low" -> Lang.pick("tiers bas", "low third")
+      "mid" -> Lang.pick("mi-marée", "mid-tide")
+      "high" -> Lang.pick("tiers haut", "high third")
+      else -> null
+    }
 
   /**
    * One pin per ski area of `/v1/ski/areas?bbox=...`: major resorts keep their label first where two would touch

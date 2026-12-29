@@ -276,6 +276,9 @@ class TownWeatherModel(
     due(s, clock()) { false }.take(TownWeather.PER_REQUEST).takeIf { it.isNotEmpty() }?.let { load(it, needed = false) }
   }
 
+  /** The turns of the sea for the pins of the spots, whose way of the tide follows them: read with the towns off too, and far out. */
+  fun readTides() = loadMarks(TownKind.Beach, clock())
+
   /** When the marks of each kind are asked again. */
   private val marksDue = HashMap<TownKind, Long>()
 
