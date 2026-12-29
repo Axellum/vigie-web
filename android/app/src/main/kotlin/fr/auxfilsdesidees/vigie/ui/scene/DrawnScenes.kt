@@ -370,8 +370,8 @@ internal object DrawnScenes {
     mapOf(
       // La Gravière: one beach along the ocean, with the sea on the same side.
       "hossegor" to Beside(same = listOf(Where(43.671, -1.440), Where(43.672, -1.441))),
-      // Miramar, by its bathing site and its beach; the Port-Vieux.
-      "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568))),
+      // Miramar, by its bathing site and its beach; the Port-Vieux; Portu zaharra, the cove of the fishing port.
+      "biarritz" to Beside(other = listOf(Where(43.490, -1.554), Where(43.488, -1.555), Where(43.483, -1.568), Where(43.484, -1.563))),
       // The Bastille.
       "stguirec" to Beside(other = listOf(Where(48.832, -3.490))),
     )

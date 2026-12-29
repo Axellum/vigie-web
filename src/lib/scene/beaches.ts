@@ -33,7 +33,8 @@ export const BEACHES: readonly BeachOf[] = [
 				'bathing-miramar-548d',
 				'beach-plage-miramar-fb2f',
 				'bathing-port-vieux-1bcb',
-				'beach-plage-du-port-vieux-85a6'
+				'beach-plage-du-port-vieux-85a6',
+				'beach-portu-zaharra-e2b3'
 			]
 		},
 		file: 'biarritz',
