@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SurfHour } from '../surf';
 import type { TideCurve } from '../tides';
+import { tideOfDay } from '../activities';
+import { BREST, PLACES } from '../tideCoefficients.fixture';
 import {
 	atLocalHour,
 	beachDays,
@@ -79,16 +81,53 @@ describe('the days of a spot', () => {
 		expect(second.gustMax).toBeNull();
 	});
 
-	it('gives each day the coefficients of its own high waters', () => {
-		const days = beachDays(
-			hours,
-			tides([
+	it('gives each day the coefficient of each of its own high waters, not those of the day at Brest', () => {
+		const curve = {
+			...tides([
 				[MIDNIGHT, 0],
 				[MIDNIGHT + 48 * H, 0]
-			])
-		);
-		expect(days.map((d) => d.coefficients)).toEqual([[54, 58], [63], []]);
+			]),
+			coefficients: [
+				{ t: MIDNIGHT + 22 * H, value: 58 },
+				{ t: MIDNIGHT + 34 * H, value: 63 }
+			]
+		};
+		// One high water in the list, on the second day at 6:00: it comes from the one of Brest of the evening before.
+		expect(beachDays(hours, curve).map((d) => d.coefficients)).toEqual([[], [58], []]);
+		expect(beachDays(hours, null).map((d) => d.coefficients)).toEqual([[], [], []]);
 	});
+
+	it.each(['Hossegor', 'Saint-Malo', 'Le Havre', 'Dunkerque'])(
+		'says at %s the same coefficients as the verdicts, one for each high water',
+		(name) => {
+			const first = Date.UTC(2026, 11, 27, 23) / 1000;
+			const long = Array.from({ length: 24 }, (_, i) => hour(first + i * H, 1));
+			const { from, days } = tideWindow(long)!;
+			const inside = (t: number) => t >= from && t <= from + days * 86_400;
+			const curve = {
+				...tides([
+					[from, 0],
+					[from + days * 86_400, 0]
+				]),
+				extremes: PLACES[name].turns.filter((e) => inside(e.t)).map((e) => ({ ...e, range: null })),
+				coefficients: BREST.filter((c) => inside(c.t))
+			} as TideCurve;
+			const said = beachDays(long, curve);
+			expect(said).toHaveLength(1);
+			for (const d of said) {
+				const detail = tideOfDay(
+					{
+						extremes: curve.extremes.map((e) => ({ t: e.t, kind: e.kind, height: e.h })),
+						coefficients: curve.coefficients
+					},
+					d.key
+				);
+				expect(d.coefficients).toEqual(detail.coefficients);
+				expect(d.coefficients).toHaveLength(detail.extremes.filter((e) => e.kind === 'high').length);
+				expect(d.coefficients.length).toBeGreaterThan(0);
+			}
+		}
+	);
 
 	it('shows the hours of 0, 3, 6 ... 21 h of a day', () => {
 		const [, second] = beachDays(hours, null);
@@ -162,7 +201,8 @@ describe('the tide of a day', () => {
 describe('the window asked of the tide service', () => {
 	it('starts at the midnight of the first day, whatever the hour of the forecast, and holds the three days', () => {
 		const { from, days } = tideWindow([hour(MIDNIGHT + 15 * H, 1), hour(MIDNIGHT + 16 * H, 1)])!;
-		expect(from).toBe(MIDNIGHT);
+		// Half a day before: the coefficient of the first high water of the day is that of one of Brest of the day before.
+		expect(from).toBe(MIDNIGHT - 12 * H);
 		expect(from + days * 24 * H).toBeGreaterThan(MIDNIGHT + 3 * 24 * H);
 		expect(tideWindow([])).toBeUndefined();
 	});

@@ -35,10 +35,13 @@ describe('/data/tides.json', () => {
 		return GET({ url: new URL(`https://site.test/data/tides.json${query}`) } as Parameters<typeof GET>[0]);
 	}
 
+	/** The tides asked but that of Brest, read for the coefficients. */
+	const ofPlaces = () => tides.filter((t) => t !== '/v1/tides 48.4 -4.5');
+
 	it('asks for a spot and a place of the catalogue where they are', async () => {
 		await get('?spot=spot-a');
 		await get('?place=bathing-a');
-		expect(tides).toEqual(['/v1/tides 48.62 -2.03', '/v1/tides 48.64 -2.01']);
+		expect(ofPlaces()).toEqual(['/v1/tides 48.62 -2.03', '/v1/tides 48.64 -2.01']);
 	});
 
 	it('reads the coefficients at Brest from eighteen hours before the hour it is, for the tide that falls', async () => {
@@ -75,7 +78,7 @@ describe('/data/tides.json', () => {
 
 	it('rounds a position given, whoever gives it', async () => {
 		await get('?lat=48.62&lon=-2.03');
-		expect(tides).toEqual(['/v1/tides 48.6 -2.05']);
+		expect(ofPlaces()).toEqual(['/v1/tides 48.6 -2.05']);
 	});
 
 	// Every file of the site but its tests, by its path without the dots.

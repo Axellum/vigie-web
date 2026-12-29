@@ -6,7 +6,8 @@ import {
 	getSeaPlace,
 	getSurfSpots,
 	getTides,
-	TTL_S
+	TTL_S,
+	withTideCoefficients
 } from '#lib/server/vigie.js';
 import type { RequestHandler } from './$types';
 
@@ -36,7 +37,10 @@ export const GET: RequestHandler = async ({ url }) => {
 		const place = await listed(url.searchParams);
 		if (!place && !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180))
 			error(400, 'lat and lon are required');
-		const answer = await (place ? getPlaceTides(place) : getTides(lat, lon));
+		const answer = await withTideCoefficients(
+			place ? getPlaceTides(place) : getTides(lat, lon),
+			place ?? { lat, lon }
+		);
 		if (!answer) return new Response(null, { status: 204, headers: cacheHeaders(TTL_S.tides) });
 		return json(
 			{ ...answer.value, stale: answer.stale },
