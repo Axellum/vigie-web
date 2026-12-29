@@ -144,6 +144,9 @@ describe('the "now" of a tide curve', () => {
 		c.now = { ...c.now!, nextHigh: high, nextLow: low };
 		expect(tideReading(c, T0 + 599)).toBe(c.now);
 		expect(tideReading(c, T0 + 600)).toMatchObject({ trend: 'falling', nextHigh: after, nextLow: low });
+		// Read seconds before the high water, the API already says that it falls: it still does after it.
+		c.now = { ...c.now!, trend: 'falling' };
+		expect(tideReading(c, T0 + 600)).toMatchObject({ trend: 'falling', nextHigh: after, nextLow: low });
 	});
 
 	it('is written by the server when it is given, and left to the browser when it is not', () => {

@@ -27,10 +27,13 @@ export function tideReading(curve: TideCurve, now: number): TideNow | null {
 	const read = curve.now;
 	if (!read || Math.abs(read.t - now) > NOW_TOLERANCE_S) return null;
 	if (![read.nextHigh, read.nextLow].some((e) => e && e.t <= now)) return read;
+	// The way to the next one, never the way read turned over: read seconds before a high water, the API already says "falling".
+	const after = curve.extremes.find((e) => e.t > now);
+	if (!after) return null;
 	const next = (kind: 'high' | 'low') => curve.extremes.find((e) => e.kind === kind && e.t > now) ?? null;
 	return {
 		...read,
-		trend: read.trend === 'rising' ? 'falling' : 'rising',
+		trend: after.kind === 'high' ? 'rising' : 'falling',
 		nextHigh: next('high'),
 		nextLow: next('low')
 	};

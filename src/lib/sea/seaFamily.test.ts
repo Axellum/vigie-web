@@ -38,7 +38,7 @@ describe('the sea family of the home map', () => {
 		}
 	});
 
-	it('turns the arrow of a tide while the page stays open', async () => {
+	it('gives its pins the time now, for the arrow of the tide', async () => {
 		vi.useFakeTimers();
 		try {
 			const sea = await family(false, false);
