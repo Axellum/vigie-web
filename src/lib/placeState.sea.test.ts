@@ -318,6 +318,7 @@ describe('the bulletin of the massif of the place', () => {
 		ps.regionOutlines = await loadAvalancheRegions();
 		input.now = 1_798_000_000;
 		const end = input.now + 600;
+		ps.weather = { key: ps.weatherKey!, status: 'error' };
 		const validUntil = new Date(end * 1000).toISOString();
 		const bulletin = { id: 'b', maxLevel: 3, validFrom: null, validUntil };
 		ps.avalanchesState = {
