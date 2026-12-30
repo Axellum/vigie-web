@@ -170,16 +170,20 @@ private fun BlocksChoice(place: FollowedPlace?, nearby: NearbyViewModel, onPlace
 
 /**
  * The followed beaches too far from [place] to be on its Accueil by themselves ([GoOrNot.far]), each with the switch that keeps it there all
- * the same: from Paris, the beach one goes to every summer. The same for every place. Nothing where « J'y vais ou pas ? » is not shown, where
- * the place is itself at a beach, or without such a beach.
+ * the same: from Paris, the beach one goes to every summer. The same for every place: one that is kept is there from any of them, to be taken
+ * back. Nothing where no Accueil has « J'y vais ou pas ? », or without such a beach.
  */
 @Composable
 private fun FarBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyViewModel) {
   val store = HomeLookStore.of(LocalContext.current)
-  val look = lookAt(place)
-  if (!look.shows(HomeBlock.Go)) return
-  val followed = followedBeaches(place, choices, nearby)
-  val far = remember(followed, place.place) { GoOrNot.far(place.place, followed.orEmpty()) }.ifEmpty { return }
+  val look by store.look.collectAsStateWithLifecycle()
+  val layouts by store.layouts.collectAsStateWithLifecycle()
+  if (!look.showsSomewhere(HomeBlock.Go, layouts)) return
+  val offered = lookAt(place).shows(HomeBlock.Go)
+  val followed = followedBeaches(place, choices, nearby, anywhere = true)
+  // One that was kept when the page opened stays on the list once taken back, to be kept again.
+  val opened = remember { look.farBeaches }
+  val far = remember(followed, place.place, look.farBeaches, offered) { GoOrNot.far(place.place, followed.beaches, opened + look.farBeaches, offered && followed.inland) }.ifEmpty { return }
   BlockTitle(stringResource(R.string.look_far_title))
   Glass(padding = 8.dp) {
     far.forEach { (beach, km) ->

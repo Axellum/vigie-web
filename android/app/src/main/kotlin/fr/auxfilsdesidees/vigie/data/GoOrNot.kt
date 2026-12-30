@@ -137,9 +137,13 @@ object GoOrNot {
   /** Those of [followed] that « J'y vais ou pas ? » may answer for at [place]: within [NEAR_KM], and those kept from [afar] (their keys). */
   fun onHome(place: Place, followed: List<FollowedBeach>, afar: Set<String>): List<FollowedBeach> = followed.filter { it.key in afar || km(place, it) <= NEAR_KM }
 
-  /** Those of [followed] a setting may keep on the Accueil of [place], with how far (km) they are: over [NEAR_KM], once each, the nearest first. */
-  fun far(place: Place, followed: List<FollowedBeach>): List<Pair<FollowedBeach, Double>> =
-    followed.map { it to km(place, it) }.filter { it.second > NEAR_KM }.distinctBy { it.first.key }.sortedBy { it.second }
+  /**
+   * Those of [followed] a setting may keep on the Accueil of [place], with how far (km) they are: over [NEAR_KM], once each, the nearest first.
+   * With those kept already ([afar]) however near they are: the choice is the same for every place, and is taken back from any. They alone
+   * where no other is [offered]: [place] is itself at a beach, or its Accueil is without « J'y vais ou pas ? ».
+   */
+  fun far(place: Place, followed: List<FollowedBeach>, afar: Set<String>, offered: Boolean): List<Pair<FollowedBeach, Double>> =
+    followed.map { it to km(place, it) }.filter { (b, km) -> b.key in afar || (offered && km > NEAR_KM) }.distinctBy { it.first.key }.sortedBy { it.second }
 
   /** The hours of the day a drawing of the answer may show: from 8:00 to 20:00 at the place. */
   private const val SHOWN_FROM_H = 8

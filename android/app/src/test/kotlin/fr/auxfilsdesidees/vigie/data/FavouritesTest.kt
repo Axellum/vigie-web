@@ -95,8 +95,13 @@ class FavouritesTest {
     // one kept from afar does not take the place of one that is near
     assertEquals("near", shown(dax, "nice"))
     // the settings offer those that are far, once each, the nearest first
-    assertEquals(listOf("royan", "nice"), GoOrNot.far(dax, all + nice).map { it.first.beachId })
-    assertEquals(listOf("royan", "near", "nice"), GoOrNot.far(paris, all).map { it.first.beachId })
+    fun offered(place: Place, vararg afar: String, here: Boolean = true) = GoOrNot.far(place, all + nice, afar.toSet(), here).map { it.first.beachId }
+    assertEquals(listOf("royan", "nice"), offered(dax))
+    assertEquals(listOf("royan", "near", "nice"), offered(paris))
+    // one that is kept can be taken back from anywhere: near it, at a beach, or where the Accueil has no answer
+    assertEquals(listOf("near", "royan", "nice"), offered(dax, "near"))
+    assertEquals(listOf("near"), offered(dax, "near", here = false))
+    assertEquals(emptyList<String>(), offered(paris, here = false))
     // at the edge: 60 km is near, a little more is not
     val edge = 60 / Geo.km(0.0, 0.0, 1.0, 0.0)
     assertEquals(1, GoOrNot.onHome(Place("", 0.0, 0.0), listOf(beach("in", edge - 1e-6, 0.0), beach("out", edge + 1e-4, 0.0)), emptySet()).size)
