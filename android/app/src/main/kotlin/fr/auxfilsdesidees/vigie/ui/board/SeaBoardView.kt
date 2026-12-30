@@ -181,7 +181,7 @@ fun SeaBoardView(
                 var detail by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
                 // In words: the round is the one of the head of the tab, unless the way the beach faces, and so that round, is not known.
                 val made = SeaBoard.parts(beach, at, offsetS)
-                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal, round = page.facingDeg == null) } }) { profile = it }
+                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal, round = page.partsRound) } }) { profile = it }
               }
               "wind" -> {
                 val page = remember(beach, at, knots, Lang.en) { SeaWind.page(beach, at, knots) }

@@ -401,6 +401,11 @@ class SeaSurfTest {
     )
     // The three days.
     assertEquals(3, p.days.size)
+    // One round on the tab: the one of its head, or the one of the parts of the sea when the way the beach faces is not known.
+    assertFalse(p.partsRound)
+    val unknown = SeaSurf.page(beach.copy(spot = beach.spot.copy(facingDeg = null)), now, now, offset)
+    assertNull(unknown.facingDeg)
+    assertTrue(unknown.partsRound)
     assertEquals("Auj.", p.days[0].name)
     assertTrue(p.days[0].today)
   }
@@ -538,7 +543,9 @@ class SeaSurfTest {
         compared++
       }
       val at = SeaBoard.ribbonTime(hours, i, now)
-      assertEquals(Units.seaFigure(SeaScene.tideAt(b, at)!!, 2), read(wind, "Marée", i))
+      val tide = SeaScene.tideAt(b, at)!!
+      assertEquals(Units.seaFigure(tide, 2), read(wind, "Marée", i))
+      assertEquals((if (tide > 0) "+" else "") + Units.tide(tide), SeaSurf.page(b, at, now, offset).tiles.first { x -> x.key.any { it.text == "Marée" } }.value)
     }
     assertTrue("$compared", compared > 200)
   }

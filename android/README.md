@@ -132,7 +132,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   break (the card's rule of thumb, an estimate), its heights five times its distances on every beach, the distances
   counted from the edge of the water (drawing chosen by the author on 2026-12-27; a gap of 50 m at most joined by dashes,
   a wider one hatched, « non mesuré »), its detail at a touch with the depths, the profile to draw among those of the
-  survey and its credit, where the waves come from in words, what the profile says and the days, the best hour of the 72
+  survey and its credit, where the waves come from in words (on a round of its own
+  only when the way the beach faces is not known), what the profile says and the days, the best hour of the 72
   beside their title when it falls on a day without a box (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its
   gusts, their spread and the wind sea and the round, in km/h or knots (`ui/board/SeaWind.kt`). Since 2026-12-30 (the
   author) these two tabs have one round and one frieze, the ribbon, the activities are on Plage alone, and the card's

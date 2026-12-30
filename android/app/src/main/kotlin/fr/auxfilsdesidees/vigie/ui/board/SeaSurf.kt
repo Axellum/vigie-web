@@ -347,7 +347,7 @@ internal object SeaSurf {
     val cutWords: String?,
     val indicators: List<Pair<String, String>>,
     val days: List<Day>,
-    /** The best hour of the 72 when its day has none of the [days]' boxes ([bestBeyond]); null when a box says it. */
+    /** The best hour of the 72 when its day has none of the [days]' boxes ([bestBeyond]); null when it is the best hour of one of them. */
     val best: String? = null,
     /** The years of the survey drawn (« 2020-2022 », from the API's `survey`); null without a survey or a year in it. */
     val surveyYears: String? = null,
@@ -355,7 +355,11 @@ internal object SeaSurf {
     val floorCredit: String? = null,
     /** The note at the foot of the tab: the survey only when one is drawn, the breaking point only when it is estimated. */
     val note: String = SeaSurf.note(false, null, false),
-  )
+  ) {
+    /** Whether where the waves come from keeps its own round: only when the head of the tab has none, the way the beach faces not being known. */
+    val partsRound: Boolean
+      get() = facingDeg == null
+  }
 
   private fun hourOf(t: Long) = Math.round(t / 3600.0) * 3600
 
@@ -638,7 +642,7 @@ internal object SeaSurf {
 
   /**
    * « Meilleur : Sam 10 h », beside the title of the days: the best hour of the 72 when it falls on a day without a box (in the evening the
-   * 72 hours reach a fourth day); null when a box says it already.
+   * 72 hours reach a fourth day); null when it is the best hour of a day that has one, written there with its note.
    */
   fun bestBeyond(b: Beach, now: Long, offsetS: Int): String? {
     val t = best(b, now)?.timeUtc ?: return null
