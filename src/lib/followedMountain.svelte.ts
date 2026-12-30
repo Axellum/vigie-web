@@ -11,6 +11,7 @@ import {
 	dangersOf,
 	inSnowSeason,
 	mountainAnswer,
+	noonOf,
 	type Dangers
 } from './goMountain';
 import type { BeachAnswer } from './goOrNot';
@@ -58,7 +59,6 @@ export class FollowedMountain {
 	/** Its warnings. */
 	readonly state: PlaceState;
 	readonly #own = $derived(this.#mountain && this.#mountain.id === this.#id ? this.#mountain.value : null);
-	readonly offsetS = $derived.by(() => (this.at ? zoneOffset('Europe/Paris', this.#input().now) : 0));
 	readonly warnings = $derived.by(() => (this.at ? this.state.here.map((h) => h.warning) : []));
 	/** Told once its weather, its bulletin and its warnings have answered, well or not, as a followed beach. */
 	readonly answer = $derived.by((): BeachAnswer | null => {
@@ -69,7 +69,7 @@ export class FollowedMountain {
 		const ends = this.#own?.ends ?? null;
 		return mountainAnswer(
 			ends,
-			this.offsetS,
+			(t) => zoneOffset('Europe/Paris', t),
 			this.#dangers.value,
 			s.official,
 			this.warnings,
@@ -78,6 +78,10 @@ export class FollowedMountain {
 			ends?.readAt == null || now - ends.readAt > MOUNTAIN_MAX_AGE_S
 		);
 	});
+	/** The clock of the day it answers for, which may not be that of now. */
+	readonly offsetS = $derived.by(() =>
+		this.at ? zoneOffset('Europe/Paris', this.answer ? noonOf(this.answer.dayStart) : this.#input().now) : 0
+	);
 	readonly ends = $derived(this.#own?.ends ?? null);
 	/** Its mountain, a real one or a made-up one; undefined until the area is read, null when it cannot be. */
 	readonly scene = $derived.by((): SceneOf | MountainOfKind | null | undefined => {

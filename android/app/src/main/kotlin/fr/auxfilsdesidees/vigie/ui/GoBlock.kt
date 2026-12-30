@@ -195,8 +195,9 @@ internal object GoBlock {
     val live = report.view.live.map(::GoWarning)
     val dangers = if (bulletin?.known != true) GoDangers.Unread else bulletin.of<AvalancheBulletin>()?.let { GoDangers.Read(it.dangers) } ?: GoDangers.None
     val (high, low) = points ?: listOf(null, null)
-    val offsetS = GoMountain.offsetS(now)
-    val b = GoMountain.answer(high?.hours.orEmpty(), low?.hours.orEmpty(), offsetS, dangers, live, Vigil.rest(report) == Vigil.Status.None, now, old)
+    val b = GoMountain.answer(high?.hours.orEmpty(), low?.hours.orEmpty(), GoMountain::offsetS, dangers, live, Vigil.rest(report) == Vigil.Status.None, now, old)
+    // The clock of the day it answers for, which may not be that of now.
+    val offsetS = GoMountain.offsetS(GoMountain.noonOf(b.dayStartUtc))
     val at = GoMountain.shownAt(b, high?.hours.orEmpty(), low?.hours.orEmpty(), now)
     val still =
       DrawnScenes.mountainOf(area.id)?.let { m ->

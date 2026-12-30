@@ -134,10 +134,14 @@ function badOf({ top, foot }: Hour): Why[] {
 	return why.flatMap(([w, bad]) => (bad ? [w] : []));
 }
 
+/** Noon of the day of an answer, whose offset is that of all its hours: the clock only changes in the night. */
+export const noonOf = (dayStart: number) => dayStart + 12 * HOUR;
+
 export function mountainAnswer(
 	/** The weather of the two ends; null when it was not read, or when the area does not say its altitudes. */
 	ends: Pick<MountainEnds, 'hours'> | null,
-	offsetS: number,
+	/** The offset (s) of the clock there at an instant. */
+	offsetAt: (t: number) => number,
 	dangers: Dangers,
 	official: OfficialState,
 	warnings: readonly WarningSummary[],
@@ -154,10 +158,16 @@ export function mountainAnswer(
 			if (byStart.get(day + h * HOUR)?.foot.isDay === false) return day + h * HOUR;
 		return day + MOUNTAIN_TO_H * HOUR;
 	};
-	const today = localDay(now, offsetS);
+	/** Midnight of the day of an instant, by the clock of its noon: the hours of the day are counted from it, and it may change in the night. */
+	const dayOf = (t: number) => {
+		const offset = offsetAt(t);
+		const day = localDay(t, offset);
+		return day + offset - offsetAt(noonOf(day));
+	};
+	const today = dayOf(now);
 	const soonest = Math.ceil(now / HOUR) * HOUR;
 	const tomorrow = soonest + LEAST_H * HOUR > endOf(today);
-	const dayStart = tomorrow ? localDay(today + 36 * HOUR, offsetS) : today;
+	const dayStart = tomorrow ? dayOf(today + 36 * HOUR) : today;
 	const end = endOf(dayStart);
 	const start = Math.max(dayStart + MOUNTAIN_FROM_H * HOUR, tomorrow ? 0 : soonest);
 	const said = (answer: GoAnswer): BeachAnswer => ({ dayStart, tomorrow, answer });
