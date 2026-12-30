@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import fr.auxfilsdesidees.vigie.data.AppData
 import fr.auxfilsdesidees.vigie.data.BeachReader
+import fr.auxfilsdesidees.vigie.data.Favourites
 import fr.auxfilsdesidees.vigie.data.GoogleMapsResolver
 import fr.auxfilsdesidees.vigie.data.HomeLookStore
 import fr.auxfilsdesidees.vigie.data.KeptNearby
@@ -93,7 +94,11 @@ fun MainNavigation(
 
   val viewModel: HomeViewModel = viewModel {
     val places = AppData.places(context)
-    places.load().places.takeIf { it.isNotEmpty() }?.let { followed -> HomeLookStore.of(context).keepOnly(followed.map { it.key }) }
+    places.load().takeIf { it.places.isNotEmpty() }?.let { c ->
+      val followed = c.places.map { it.key }
+      HomeLookStore.of(context).keepOnly(followed)
+      HomeLookStore.of(context).keepFar(followed + Favourites.spots(c) + KeptNearby(AppData.settings(context)).load())
+    }
     HomeViewModel(
       AppData.repository(context, baseUrl, siteUrl),
       places,

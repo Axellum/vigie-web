@@ -79,14 +79,17 @@ internal class HomeOpens(val hours: () -> Unit, val fourth: () -> Unit, val plac
 /** The answers of « J'y vais ou pas ? » to draw, and the trip it tells of ([GoBlock.told]). */
 private class GoShown(val cards: List<GoBlock.Card>, val trip: SavedRoute? = null)
 
+/** The [beaches] followed, as far as they are read, and whether the place on show is at none ([inland]): false until those around it are read, it may be at one. */
+internal class FollowedRead(val inland: Boolean, val beaches: List<FollowedBeach>)
+
 /**
- * The followed beach answered for while [place] is at none ([GoOrNot.followedBeach]). Where the followed beaches are is read once a day:
- * the list of the surf spots, when some are followed, and the beaches around each followed place of France. Then the weather and the
- * warnings of that one beach, as often as the site; everything has its copy on the phone. Null, and nothing is asked, until the beaches
- * around [place] are read: it may be at one.
+ * The beaches followed ([Favourites.beaches]), for [place]. Where they are is read once a day, with a copy on the phone:
+ * the list of the surf spots, when some are followed, and the beaches around each followed place of France. None, and nothing is asked,
+ * while [place] is not known to be at none, but for the settings ([anywhere]): they ask for all of it wherever they are opened, the beaches around
+ * [place] too, which « J'y vais ou pas ? » alone asks for where spots are followed, and only once it is drawn.
  */
 @Composable
-private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel): GoBlock.Card? {
+internal fun followedBeaches(place: FollowedPlace, choices: Choices, nearby: NearbyViewModel, anywhere: Boolean = false): FollowedRead {
   val base = nearby.baseUrl
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val kept by nearby.kept.collectAsStateWithLifecycle()
@@ -94,16 +97,29 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
   fun beaches(at: Place) = reads[around(at).first].of<Catalogue<NearBeach>>()?.items
   val inland = beaches(place.place)?.let { !GoOrNot.atBeach(place.place, it) } == true
   val spots = NearbyReader.spots(base)
-  LaunchedEffect(choices.places, inland) {
-    if (!inland) return@LaunchedEffect
+  val here = around(place.place)
+  LaunchedEffect(here, anywhere) { if (anywhere) nearby.ask(here, 24 * 60 * MIN, NearbyParser::beaches) }
+  LaunchedEffect(choices.places, inland, anywhere) {
+    if (!inland && !anywhere) return@LaunchedEffect
     if (Favourites.spots(choices).isNotEmpty()) nearby.ask(spots, 24 * 60 * MIN, VigieParser::catalogue)
     choices.places.map { it.place }.filter { NearbyParser.hasBathingSites(it.lat, it.lon) }.forEach { nearby.ask(around(it), 24 * 60 * MIN, NearbyParser::beaches) }
   }
-  val beach =
-    remember(choices.places, kept, reads, place.place, inland) {
-      val followed = if (inland) Favourites.beaches(choices, reads[spots.first].of<List<CatalogueSpot>>().orEmpty(), kept) { beaches(it).orEmpty() } else emptyList()
-      GoOrNot.followedBeach(place.place, !inland, followed)
-    } ?: return null
+  return remember(choices.places, kept, reads, inland, anywhere) {
+    FollowedRead(inland, if (inland || anywhere) Favourites.beaches(choices, reads[spots.first].of<List<CatalogueSpot>>().orEmpty(), kept) { beaches(it).orEmpty() } else emptyList())
+  }
+}
+
+/**
+ * The followed beach answered for while [place] is at none ([GoOrNot.followedBeach]): the nearest of those within
+ * [GoOrNot.NEAR_KM] and of those kept from [afar]. The weather and the warnings of that one beach are read as often as on the site;
+ * they have their copy on the phone. Null, and nothing of a beach is asked, without one.
+ */
+@Composable
+private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoBlock.Card? {
+  val base = nearby.baseUrl
+  val reads by nearby.reads.collectAsStateWithLifecycle()
+  val followed = followedBeaches(place, choices, nearby)
+  val beach = remember(followed, place.place, afar) { GoOrNot.followedBeach(place.place, !followed.inland, GoOrNot.onHome(place.place, followed.beaches, afar)) } ?: return null
   val point = NearbyReader.followed(base, beach.at)
   val warnings = NearbyReader.followedWarnings(base, beach.at)
   LaunchedEffect(point.first, now) {
@@ -114,20 +130,20 @@ private fun followedCard(place: FollowedPlace, choices: Choices, now: Long, near
 }
 
 /**
- * What « J'y vais ou pas ? » answers at [place]: for its beach when it is at one, else for the nearest one followed ([followedCard]);
+ * What « J'y vais ou pas ? » answers at [place]: for its beach when it is at one, else for a followed one ([followedCard]);
  * for the saved trip when there is one. Its own reads, only while the block is drawn: the beaches around a place whose spots are
  * followed, once a day (elsewhere they are read already, for the fourth tab), those of the followed beach, and the weather along the
  * trip, in front of the reader alone ([GoTripViewModel.follow]).
  */
 @Composable
-private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel): GoShown {
+private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choices, now: Long, nearby: NearbyViewModel, afar: Set<String>): GoShown {
   val snap = state.snapshot
   val around = NearbyReader.beaches(nearby.baseUrl, place.place.lat, place.place.lon)
   val spots = place.spots.isNotEmpty()
   LaunchedEffect(around, spots) { if (spots) nearby.ask(around, 24 * 60 * MIN, NearbyParser::beaches) }
   val reads by nearby.reads.collectAsStateWithLifecycle()
   val beach =
-    remember(state, place.place, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) } ?: followedCard(place, choices, now, nearby)
+    remember(state, place.place, reads[around.first], now) { GoBlock.beach(snap, place.place, reads[around.first].of<Catalogue<NearBeach>>()?.items.orEmpty(), state.warningsFailed, now) } ?: followedCard(place, choices, now, nearby, afar)
 
   val trips = LocalGoTrip.current ?: return GoShown(listOfNotNull(beach))
   val saved by trips.routes.collectAsStateWithLifecycle()
@@ -215,7 +231,7 @@ internal fun homeExtras(state: HomeState.Ready, place: FollowedPlace, look: Home
       BlockFamily.Weather -> null
     }
   val openSea = opens?.fourth?.takeIf { spot != null }
-  val go = if (HomeBlock.Go in look.drawn) goCards(state, place, choices, now, nearby) else GoShown(emptyList())
+  val go = if (HomeBlock.Go in look.drawn) goCards(state, place, choices, now, nearby, look.farBeaches) else GoShown(emptyList())
   // The Pistes page is the fourth one of a place near an area where no beach is followed.
   val openSki = opens?.fourth?.takeIf { fourthOf(place.place, place.spots.isNotEmpty(), nearby) == NearbyBoard.Fourth.Ski }
 

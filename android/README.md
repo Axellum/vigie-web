@@ -42,8 +42,8 @@ The user chooses the places and their spots; two home screen widgets show one of
   `GET /v1/sea/places?type=bathing` at a beach of mainland France, `GET /v1/points?at=lat,lon,elevation` at the top and
   the foot of an area shown, both in one request (`GET /v1/point?elevation=` for each from a server that does not take the
   altitude), and `GET /v1/avalanches` there; for « J'y vais ou pas ? » at a place that is at no beach, `GET /v1/point` and
-  `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach (again after 15 minutes), found with the list of the
-  spots and `GET /v1/beaches` around each followed place of France (once a day).
+  `GET /v1/vigilances` at the `0.01°` node of the nearest followed beach, when it is within 60 km or kept there from afar (again after 15 minutes), found with the list of the
+  spots and `GET /v1/beaches` around each followed place of France (once a day), which the settings of the Accueil read too, wherever the place is.
   Nothing is sent but the search typed and the coordinates of the places; the choices stay
   on the phone (the app's private preferences); no account, no tracking. Crash reports
   leave only with the person's yes ([below](#crash-reports)). A place with a bell (below) is one
@@ -98,7 +98,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   The added blocks (`ui/HomeExtraBlocks.kt`): a day and its hours, the frise of Heures itself (`ui/DayScreen.kt`); the
   tide, the water, the surf and the swell of the first beach followed; the 0 °C, the avalanches and the snow ahead of the
   area kept or nearest. They read what the Mer and Pistes pages read, only when shown; a block with nothing to say at a
-  place leaves its room, and the settings say why.
+  place leaves its room, and the settings say why. The same page lists the followed beaches over 60 km away, which « J'y vais ou pas ? »
+  does not answer for (`GoOrNot.onHome`), each with a switch that keeps it there all the same; one that is kept
+  is on the list at any place, however near, to be taken back: they alone at a place that is itself at a beach or whose Accueil is without the block.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
