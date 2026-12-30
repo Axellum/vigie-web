@@ -283,4 +283,18 @@ class GoOrNotCasesTest {
     val wet = GoWords.of(GoAnswer.Wet, offset)
     assertEquals("Shall I go or not? The trip, Dax → Bayonne: Rain on the road.", wet.spoken(false, "Dax → Bayonne", tomorrow = false))
   }
+
+  @Test
+  fun `a trip that leaves by its schedule says its hour, and a wait is told as another hour`() {
+    fun words(a: GoAnswer, h: Double) = GoWords.of(a, offset, at(h)).let { listOf(it.head, it.line, it.more) }.map { it?.replace('\u00A0', ' ') }
+    assertEquals(listOf("Plutôt oui", "Pas de pluie prévue", "Départ 8 h"), words(GoAnswer.Dry, 32.0))
+    assertEquals(listOf("Pluie sur la route", null, "Départ 7 h 30"), words(GoAnswer.Wet, 31.5))
+    assertEquals(listOf("Attendez", "Partez plutôt à 8 h 20", "Départ 8 h"), words(GoAnswer.Wait(20), 32.0))
+    assertEquals(listOf("Attendez", "Partez plutôt à 8 h", "Départ 7 h 40"), words(GoAnswer.Wait(20), 31.0 + 40 / 60.0))
+    val spoken = GoWords.of(GoAnswer.Dry, offset, at(32.0)).spoken(false, "Dax → Bayonne", tomorrow = false)
+    assertEquals("J’y vais ou pas ? Le trajet, Dax → Bayonne : Plutôt oui, pas de pluie prévue. Départ 8 h.", spoken.replace('\u00A0', ' '))
+    LangRes.english()
+    assertEquals(listOf("Rather yes", "No rain forecast", "Leaving at 08:00"), words(GoAnswer.Dry, 32.0))
+    assertEquals(listOf("Wait", "Better leave at 08:20", "Leaving at 08:00"), words(GoAnswer.Wait(20), 32.0))
+  }
 }

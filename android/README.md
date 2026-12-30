@@ -101,6 +101,9 @@ The user chooses the places and their spots; two home screen widgets show one of
   place leaves its room, and the settings say why. The same page lists the followed beaches over 60 km away, which « J'y vais ou pas ? »
   does not answer for (`GoOrNot.onHome`), each with a switch that keeps it there all the same; one that is kept
   is on the list at any place, however near, to be taken back: they alone at a place that is itself at a beach or whose Accueil is without the block.
+- The saved trip of « J'y vais ou pas ? » is answered for a trip that leaves now, or, from the lead time of its schedule on, for that
+  departure, whose hour is told (`RouteStore.nextDeparture`): the server is asked for the weather and the warnings of that hour. The small
+  card « Trajet à venir » above the blocks is for what the answer does not tell of (`GoBlock.small`): the way back, or another trip.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
   swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
   (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the

@@ -1,6 +1,7 @@
 package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.data.ApiException
+import fr.auxfilsdesidees.vigie.data.RouteDeparture
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteSample
 import fr.auxfilsdesidees.vigie.data.RouteWeatherResponse
@@ -78,6 +79,42 @@ class GoTripViewModelTest {
     assertEquals(listOf(120L, 420L, 720L, 1020L), s.asks.map { it.second })
     assertEquals(start + 900, s.vm.read.value?.askedUtc)
     job.cancel()
+  }
+
+  @Test
+  fun `a departure to come is asked for itself, and at once when it becomes the one to tell`() = runTest {
+    val s = Server(this)
+    val eight = RouteDeparture(start + 45 * 60, 3600)
+    launch { s.vm.follow(route("a")) }.also { pass(1) }.cancel()
+    val soon = launch { s.vm.follow(route("a"), eight) { 120 } }
+    // Until the answer of the departure is there, that of now goes on being told as such.
+    assertNull(s.vm.read.value?.leaves)
+    pass(6)
+    assertEquals(listOf(0L to 0L, 1L to 2700L, 6L to 2700L), s.asks)
+    assertEquals(GoTripRead(route("a"), answer, start + 360, leaves = eight), s.vm.read.value)
+    soon.cancel()
+    // It has left: a trip that leaves now again.
+    val gone = launch { s.vm.follow(route("a")) }
+    runCurrent()
+    assertEquals(7L to 420L, s.asks.last())
+    assertNull(s.vm.read.value?.leaves)
+    gone.cancel()
+  }
+
+  @Test
+  fun `a departure that could not be read does not take the weather of now for its own`() = runTest {
+    val s = Server(this)
+    val eight = RouteDeparture(start + 45 * 60, 3600)
+    launch { s.vm.follow(route("a")) }.also { pass(1) }.cancel()
+    s.up = false
+    launch { s.vm.follow(route("a"), eight) }.also { runCurrent() }.cancel()
+    assertEquals(GoTripRead(route("a"), failed = true, leaves = eight), s.vm.read.value)
+    s.up = true
+    launch { s.vm.follow(route("a"), eight) }.also { pass(1) }.cancel()
+    s.up = false
+    // Once it has left, what was read for it is that of the minutes after it.
+    launch { s.vm.follow(route("a")) }.also { runCurrent() }.cancel()
+    assertEquals(GoTripRead(route("a"), answer, start + 120, failed = true), s.vm.read.value)
   }
 
   @Test

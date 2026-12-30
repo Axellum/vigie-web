@@ -223,6 +223,9 @@ data class RouteSchedule(
   val allowDuringQuietHours: Boolean = false,
 )
 
+/** When a saved route leaves by its schedule: [utc], and the offset (s) of the time zone of that schedule, in which its hour is told. */
+data class RouteDeparture(val utc: Long, val offsetS: Int)
+
 /** Persisted private regular route (`is_private = true`). */
 data class SavedRoute(
   val id: String,

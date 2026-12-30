@@ -47,26 +47,8 @@ class RouteStore(private val prefs: KeyValue) {
     replaceAll(emptyList())
   }
 
-  /**
-   * Returns the first active pre-departure `(route, schedule)` whose local departure falls within
-   * `[now, now + leadMinutes]` today (on an enabled ISO weekday), for the quick-launch Home card.
-   */
-  fun activePreDeparture(nowUtc: Long = System.currentTimeMillis() / 1000): Pair<SavedRoute, RouteSchedule>? {
-    val nowInstant = Instant.ofEpochSecond(nowUtc)
-    for (route in _routes.value) {
-      for (schedule in route.schedules) {
-        if (!schedule.enabled) continue
-        val isoWeekday = ZonedDateTime.ofInstant(nowInstant, zoneOf(schedule)).dayOfWeek.value
-        if (isoWeekday !in schedule.weekdays) continue
-        val depEpoch = departureUtc(schedule, nowUtc) ?: continue
-        val windowStart = depEpoch - schedule.leadMinutes * 60L
-        if (nowUtc in windowStart..depEpoch) {
-          return route to schedule
-        }
-      }
-    }
-    return null
-  }
+  /** The first of the saved routes that leave soon ([leavingSoon]), with its schedule. */
+  fun activePreDeparture(nowUtc: Long = System.currentTimeMillis() / 1000): Pair<SavedRoute, RouteSchedule>? = leavingSoon(_routes.value, nowUtc).firstOrNull()
 
   /** Returns the probable direction (`OUTBOUND` morning / `RETURN` afternoon) when opening a saved route manually. */
   fun guessedDirection(route: SavedRoute, nowUtc: Long = System.currentTimeMillis() / 1000): RouteDirection {
@@ -97,12 +79,34 @@ class RouteStore(private val prefs: KeyValue) {
 
     private fun zoneOf(schedule: RouteSchedule): ZoneId = runCatching { ZoneId.of(schedule.timeZone) }.getOrDefault(ZoneId.systemDefault())
 
-    /** The departure of [schedule] on the day of [nowUtc] in its own time zone (epoch seconds); null when its hour is not one. */
-    fun departureUtc(schedule: RouteSchedule, nowUtc: Long): Long? {
+    /** The departure of [schedule] on the day of [nowUtc] in its own time zone; null when its hour is not one. */
+    fun departure(schedule: RouteSchedule, nowUtc: Long): RouteDeparture? {
       val time = parseLocalTime(schedule.departureLocalTime) ?: return null
       val zone = zoneOf(schedule)
-      return ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zone).toLocalDate().atTime(time).atZone(zone).toEpochSecond()
+      val at = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zone).toLocalDate().atTime(time).atZone(zone)
+      return RouteDeparture(at.toEpochSecond(), at.offset.totalSeconds)
     }
+
+    fun departureUtc(schedule: RouteSchedule, nowUtc: Long): Long? = departure(schedule, nowUtc)?.utc
+
+    /**
+     * Those of [routes] that leave soon, in their order, each with the schedule that says so: its departure of today, on one of its ISO
+     * weekdays, is within `[now, now + leadMinutes]`.
+     */
+    fun leavingSoon(routes: List<SavedRoute>, nowUtc: Long): List<Pair<SavedRoute, RouteSchedule>> =
+      routes.flatMap { route ->
+        route.schedules
+          .filter { s ->
+            val today = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowUtc), zoneOf(s)).dayOfWeek.value
+            val leaves = departureUtc(s, nowUtc)
+            s.enabled && today in s.weekdays && leaves != null && nowUtc in leaves - s.leadMinutes * 60L..leaves
+          }
+          .map { route to it }
+      }
+
+    /** The next departure of [route] that way ([direction]) when it leaves soon; null when it does not. */
+    fun nextDeparture(route: SavedRoute, direction: RouteDirection, nowUtc: Long): RouteDeparture? =
+      leavingSoon(listOf(route), nowUtc).filter { (_, s) -> s.direction == direction }.mapNotNull { (_, s) -> departure(s, nowUtc) }.minByOrNull { it.utc }
 
     private fun parseLocalTime(raw: String): LocalTime? =
       runCatching {

@@ -23,7 +23,17 @@ internal data class GoWords(val head: String, val line: String? = null, val more
     private val TITLE = { Lang.pick("J’y vais ou pas$NBSP?", "Shall I go or not?") }
     val TOMORROW = { Lang.pick("demain", "tomorrow") }
 
-    fun of(a: GoAnswer, offsetS: Int): GoWords {
+    /** The hour of a departure: « 8 h », « 7 h 30 »; « 08:00 » in English. */
+    fun time(t: Long, offsetS: Int): String = if (Math.floorMod(t + offsetS, 3600L) < 60) HomeBoard.hourOnly(t, offsetS) else Words.clock(t, offsetS)
+
+    /** [leavesUtc]: the departure of the trip the answer is for, when it does not leave now; it is told whatever the answer is. */
+    fun of(a: GoAnswer, offsetS: Int, leavesUtc: Long? = null): GoWords {
+      if (leavesUtc != null) {
+        val leaves = time(leavesUtc, offsetS)
+        val later = (a as? GoAnswer.Wait)?.minutes?.let { time(leavesUtc + it * 60, offsetS) }
+        val said = if (later == null) of(a, offsetS) else GoWords(of(a, offsetS).head, Lang.pick("Partez plutôt à $later", "Better leave at $later"))
+        return said.copy(more = Lang.pick("Départ $leaves", "Leaving at $leaves"))
+      }
       fun hour(t: Long) = HomeBoard.hourOnly(t, offsetS)
       return when (a) {
         is GoAnswer.Warned -> {

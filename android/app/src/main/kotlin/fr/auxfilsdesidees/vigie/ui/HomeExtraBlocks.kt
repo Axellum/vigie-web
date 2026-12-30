@@ -37,6 +37,7 @@ import fr.auxfilsdesidees.vigie.data.NearbyParser
 import fr.auxfilsdesidees.vigie.data.NearbyReader
 import fr.auxfilsdesidees.vigie.data.Place
 import fr.auxfilsdesidees.vigie.data.PointNow
+import fr.auxfilsdesidees.vigie.data.RouteStore
 import fr.auxfilsdesidees.vigie.data.SavedRoute
 import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.VigieParser
@@ -150,7 +151,8 @@ private fun goCards(state: HomeState.Ready, place: FollowedPlace, choices: Choic
   val trip = remember(saved) { GoOrNot.tripOf(saved) }
   val owner = LocalLifecycleOwner.current
   val ahead by rememberUpdatedState(GoBlock.nowUtc(snap, now) - now)
-  LaunchedEffect(trip, trips, owner) { if (trip != null) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip) { ahead } } }
+  val leaves = remember(trip, now) { trip?.let { RouteStore.nextDeparture(it, GoBlock.WAY, now) } }
+  LaunchedEffect(trip, leaves, trips, owner) { if (trip != null) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { trips.follow(trip, leaves) { ahead } } }
   val read by trips.read.collectAsStateWithLifecycle()
   val road = remember(state, read, trip, now) { read?.takeIf { it.trip == trip }?.let { GoBlock.trip(it, snap, now) } }
   return GoShown(listOfNotNull(beach, road), GoBlock.told(trip, road, trips.signedIn()))
