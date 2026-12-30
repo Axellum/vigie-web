@@ -544,6 +544,14 @@ class SeaSurfTest {
     val none = b.copy(weather = null)
     assertFalse(SeaWind.page(none, now, knots = false).tiles.any { x -> x.key.any { it.text == "Rafales" } })
     assertFalse(SeaWind.table(none, hs, 0, 355f, offset, now, knots = false)!!.rows.any { it.first == "Rafales" })
+    // no wind at all from the sea, then no forecast of the sea: never a gust alone, the wind of the weather with it, as the sentence and the Plage tab
+    val calm = b.copy(hours = b.hours.map { it.copy(windKmh = null) })
+    for (x in listOf(calm, b.copy(hours = emptyList())))
+      assertEquals(listOf("Vent" to "49${nb}km/h", "Rafales" to "90${nb}km/h"), SeaWind.page(x, now, knots = false).tiles.take(2).map { t -> t.key.joinToString("") { it.text } to t.value })
+    val c = SeaWind.table(calm, hs, 0, 355f, offset, now, knots = false)!!
+    assertEquals(listOf("49", "90"), listOf("Vent", "Rafales").map { name -> c.columns.first().cells[c.rows.indexOfFirst { it.first == name }]!!.text })
+    assertFalse(SeaWind.page(calm, now, knots = false).tiles.any { t -> t.key.any { "Écart" in it.text } })
+    assertTrue(SeaWind.page(b.copy(hours = emptyList(), weather = null), now, knots = false).tiles.isEmpty())
   }
 
   @Test
