@@ -55,6 +55,19 @@ object Favourites {
     }
   }
 
+  /**
+   * The ski areas followed: those kept by their star ([kept], their ids) around a followed place, else the one that place is at itself
+   * ([GoMountain.areaAt]). [around]: the areas around a followed place. What is not read yet is left out.
+   */
+  fun mountains(c: Choices, kept: List<String>, around: (Place) -> List<SkiArea>): List<FollowedArea> =
+    c.places.flatMap { f ->
+      val near = around(f.place)
+      near
+        .filter { it.country == "FR" && it.id in kept }
+        .map { FollowedArea(it, f.key, starred = true) }
+        .ifEmpty { listOfNotNull(GoMountain.areaAt(f.place, near).takeIf { !f.place.here }?.let { FollowedArea(it, f.key, starred = false) }) }
+    }
+
   /** The followed place at the same point as [place] (four decimals, as two followed places are told apart); null without one. */
   fun placeAt(c: Choices, place: Place): FollowedPlace? = c.places.firstOrNull { !it.place.here && it.place.pointKey == place.pointKey }
 

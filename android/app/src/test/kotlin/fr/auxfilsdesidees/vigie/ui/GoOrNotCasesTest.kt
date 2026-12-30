@@ -2,11 +2,15 @@ package fr.auxfilsdesidees.vigie.ui
 
 import fr.auxfilsdesidees.vigie.LangRes
 import fr.auxfilsdesidees.vigie.data.Choices
+import fr.auxfilsdesidees.vigie.data.Danger
 import fr.auxfilsdesidees.vigie.data.Favourites
+import fr.auxfilsdesidees.vigie.data.FollowedArea
 import fr.auxfilsdesidees.vigie.data.FollowedBeach
 import fr.auxfilsdesidees.vigie.data.FollowedPlace
 import fr.auxfilsdesidees.vigie.data.GoAnswer
 import fr.auxfilsdesidees.vigie.data.GoBeach
+import fr.auxfilsdesidees.vigie.data.GoDangers
+import fr.auxfilsdesidees.vigie.data.GoMountain
 import fr.auxfilsdesidees.vigie.data.GoOrNot
 import fr.auxfilsdesidees.vigie.data.GoWarning
 import fr.auxfilsdesidees.vigie.data.HourWeather
@@ -16,6 +20,7 @@ import fr.auxfilsdesidees.vigie.data.PointNow
 import fr.auxfilsdesidees.vigie.data.RouteProfile
 import fr.auxfilsdesidees.vigie.data.RouteRepository
 import fr.auxfilsdesidees.vigie.data.RouteSample
+import fr.auxfilsdesidees.vigie.data.SkiArea
 import fr.auxfilsdesidees.vigie.data.StormAhead
 import fr.auxfilsdesidees.vigie.data.TripSlot
 import fr.auxfilsdesidees.vigie.data.TripWindow
@@ -23,6 +28,7 @@ import fr.auxfilsdesidees.vigie.data.VigieParser
 import fr.auxfilsdesidees.vigie.ui.scene.DrawnScenes
 import fr.auxfilsdesidees.vigie.ui.scene.SceneWeather
 import java.io.File
+import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -95,9 +101,9 @@ class GoOrNotCasesTest {
     return when (a) {
       is GoAnswer.Warned -> "warning ${a.warning.level}"
       is GoAnswer.Unknown -> "unknown ${a.what.name.lowercase()}"
-      is GoAnswer.Yes -> "yes ${hour(a.fromUtc)} ${hour(a.toUtc)} ${a.rainUtc?.let(::hour)} ${a.cool}"
+      is GoAnswer.Yes -> "yes ${hour(a.fromUtc)} ${hour(a.toUtc)} ${a.rainUtc?.let(::hour)} ${a.mountain?.veryCold ?: a.cool}"
       is GoAnswer.Wait -> "wait ${a.minutes}"
-      is GoAnswer.No -> "no ${a.why.name.lowercase()}"
+      is GoAnswer.No -> "no ${a.why.name.lowercase()} ${a.level}"
       GoAnswer.Wet -> "wet"
       GoAnswer.Dry -> "dry"
     }
@@ -106,10 +112,10 @@ class GoOrNotCasesTest {
   private fun written(a: JsonObject): String =
     when (val kind = a.word("kind")) {
       "warning" -> "warning ${a.word("level")}"
-      "unknown" -> "unknown ${a.word("what")}"
-      "yes" -> "yes ${a.num("from")} ${a.num("to")} ${a.num("rainAt")} ${a.flag("cool")}"
+      "unknown" -> "unknown ${a.word("what")?.lowercase()}"
+      "yes" -> "yes ${a.num("from")} ${a.num("to")} ${a.num("rainAt")} ${a.flag("veryCold") ?: a.flag("cool")}"
       "wait" -> "wait ${a["minutes"]?.jsonPrimitive?.intOrNull}"
-      "no" -> "no ${a.word("why")}"
+      "no" -> "no ${a.word("why")} ${a["level"]?.jsonPrimitive?.intOrNull}"
       else -> "$kind"
     }
 
@@ -158,6 +164,83 @@ class GoOrNotCasesTest {
     val said = "${(t - dayStart) / 3600.0} ${skyOf(DrawnScenes.weatherShown(b.answer, p.hours.firstOrNull { it.timeUtc == t }, GoOrNot.darkAt(warnings(c), t)))}"
     val written = "${shown.num("h")} ${shown.word("sky")}"
     return if (said == written) null else "${c["name"]}: drawn $said, not $written"
+  }
+
+  /** The hours of an end of the area of the case [c], [tempC] unless [key] says otherwise. */
+  private fun end(c: JsonObject, key: String, tempC: Double): List<HourWeather> {
+    val light = c["light"]?.jsonObject
+    return (0 until 48).map { h ->
+      var hour = HourWeather(at(h.toDouble()), tempC, 0.0, null, 20.0, null, 1, light == null || (h % 24 >= requireNotNull(light.num("from")) && h % 24 < requireNotNull(light.num("to"))), feelsLikeC = tempC)
+      c.list(key).filter { h >= requireNotNull(it.num("from")) && h < requireNotNull(it.num("to")) }.forEach { change ->
+        val known = setOf("from", "to", "precipMm", "windGustKmh", "weatherCode", "feelsLikeC", "tempC")
+        assertTrue("${c["name"]}: ${change.keys}", known.containsAll(change.keys))
+        if ("precipMm" in change) hour = hour.copy(rainMm = change.num("precipMm"))
+        if ("windGustKmh" in change) hour = hour.copy(gustKmh = change.num("windGustKmh"))
+        if ("weatherCode" in change) hour = hour.copy(weatherCode = change.num("weatherCode")?.toInt())
+        if ("feelsLikeC" in change) hour = hour.copy(feelsLikeC = change.num("feelsLikeC"))
+        if ("tempC" in change) hour = hour.copy(tempC = change.num("tempC"))
+      }
+      hour
+    }
+  }
+
+  private fun dangers(c: JsonObject): GoDangers =
+    when (val b = c["bulletins"]) {
+      null -> GoDangers.Read(listOf(Danger(2, at(-8.0), at(18.0))))
+      is JsonArray -> GoDangers.Read(b.map { it.jsonObject }.map { Danger(it.num("level")?.toInt(), it.num("from")?.let(::at), it.num("until")?.let(::at)) })
+      else -> if (b.jsonPrimitive.content == "none") GoDangers.None else GoDangers.Unread
+    }
+
+  @Test
+  fun `the mountain answers the shared cases as the site`() {
+    val cases = doc.list("mountain")
+    assertTrue(cases.size > 50)
+    none(
+      cases.mapNotNull { c ->
+        val (h, min) = requireNotNull(c.word("now")).split(":").map { it.toInt() }
+        val now = at(h.toDouble()) + min * 60
+        val read = c.flag("endsRead") != false
+        val (top, foot) = listOf("top" to -5.0, "foot" to 0.0).map { (key, tempC) -> if (read) end(c, key, tempC) else emptyList() }
+        val b = GoMountain.answer(top, foot, offset, dangers(c), warnings(c), c.flag("warningsRead") != false, now, c.flag("old") == true)
+        wrong(c, b.answer) ?: (if (b.tomorrow == (c.flag("tomorrow") == true)) null else "${c["name"]}: tomorrow ${b.tomorrow}") ?: wrongMountain(c, b, top, foot, now)
+      }
+    )
+    assertTrue(cases.count { "shown" in it } > 8)
+  }
+
+  /** What is wrong with the hour and the sky a mountain is drawn at; null when nothing is, or the case says nothing of it. */
+  private fun wrongMountain(c: JsonObject, b: GoBeach, top: List<HourWeather>, foot: List<HourWeather>, now: Long): String? {
+    val shown = c["shown"]?.jsonObject ?: return null
+    val t = GoMountain.shownAt(b, top, foot, now)
+    fun point(hours: List<HourWeather>, m: Int) = base.copy(serverUtc = now, utcOffsetS = offset, hours = hours, elevationM = m.toDouble(), tempC = null, feelsLikeC = null, weatherCode = null, rainSoon = null)
+    val w = DrawnScenes.mountainShown(b.answer, point(top, 2000), point(foot, 1000), 1000, 2000, null, t, now, GoOrNot.darkAt(warnings(c), t))
+    val sky = if (w.snow > 0) "snow" else if (w.fog) "fog" else skyOf(w)
+    val said = "${(t - dayStart) / 3600.0} $sky"
+    val written = "${shown.num("h")} ${shown.word("sky")}"
+    return if (said == written) null else "${c["name"]}: drawn $said, not $written"
+  }
+
+  @Test
+  fun `the block tells of a mountain in the same months as the site`() {
+    val cases = doc.getValue("snowSeason").jsonArray.map { it.jsonArray }
+    assertTrue(cases.size > 5)
+    for ((at, told) in cases) assertEquals("$at", told.jsonPrimitive.booleanOrNull, GoMountain.inSnowSeason(Instant.parse(at.jsonPrimitive.content).epochSecond))
+  }
+
+  @Test
+  fun `the ski area answered for is that of the site`() {
+    val (all, cases) = doc.getValue("areas").jsonObject.let { it.getValue("areas").jsonArray to it.getValue("cases").jsonArray.map { c -> c.jsonArray } }
+    val areas = all.map { a -> a.point(from = 1).let { (lat, lon) -> SkiArea(a.jsonArray[0].jsonPrimitive.content, a.jsonArray[0].jsonPrimitive.content, lat, lon, 0.0, 1000, 2000, null, country = "FR") } }
+    assertTrue(cases.size > 5)
+    none(
+      cases.mapNotNull { c ->
+        val place = c[1].point().let { (lat, lon) -> Place("", lat, lon) }
+        val kept = c[2].jsonArray.map { it.point() }.map { (lat, lon) -> FollowedPlace(Place("", lat, lon), emptyList()) }
+        val own = GoMountain.areaAt(place, areas)?.let { FollowedArea(it, "", starred = false) }
+        val found = GoMountain.areaFor(place, own, Favourites.mountains(Choices(kept, 0), emptyList()) { areas })?.area?.name
+        if (found == c[3].jsonPrimitive.contentOrNull) null else "${c[0]}: $found"
+      }
+    )
   }
 
   private fun skyOf(w: SceneWeather): String = if (w.storm) "storm" else if (w.rain > 0) "rain" else if (w.cloud > 0.9) "grey" else "dry"
@@ -277,11 +360,13 @@ class GoOrNotCasesTest {
   @Test
   fun `the whole block is one sentence for a screen reader`() {
     val yes = GoWords.of(GoAnswer.Yes(at(34.0), at(38.0), at(39.0), cool = true), offset)
-    assertEquals("J’y vais ou pas ? La plage, Biarritz, demain : Plutôt oui, de 10 h à 14 h, frais. Pluie vers 15 h.", yes.spoken(true, "Biarritz", tomorrow = true).replace('\u00A0', ' '))
-    assertEquals("J’y vais ou pas ? Le trajet, Dax → Bayonne : Plutôt oui, pas de pluie prévue.", GoWords.of(GoAnswer.Dry, offset).spoken(false, "Dax → Bayonne", tomorrow = false).replace('\u00A0', ' '))
+    assertEquals("J’y vais ou pas ? La plage, Biarritz, demain : Plutôt oui, de 10 h à 14 h, frais. Pluie vers 15 h.", yes.spoken(GoSubject.Beach, "Biarritz", tomorrow = true).replace('\u00A0', ' '))
+    assertEquals("J’y vais ou pas ? Le trajet, Dax → Bayonne : Plutôt oui, pas de pluie prévue.", GoWords.of(GoAnswer.Dry, offset).spoken(GoSubject.Trip, "Dax → Bayonne", tomorrow = false).replace('\u00A0', ' '))
+    val no = GoWords.of(GoAnswer.No(GoAnswer.Why.Avalanche, 3), offset).spoken(GoSubject.Mountain, "La Clusaz", tomorrow = false)
+    assertEquals("J’y vais ou pas ? La montagne, La Clusaz : Plutôt non, avalanches : 3 sur 5. Surtout hors des pistes.", no.replace('\u00A0', ' '))
     LangRes.english()
     val wet = GoWords.of(GoAnswer.Wet, offset)
-    assertEquals("Shall I go or not? The trip, Dax → Bayonne: Rain on the road.", wet.spoken(false, "Dax → Bayonne", tomorrow = false))
+    assertEquals("Shall I go or not? The trip, Dax → Bayonne: Rain on the road.", wet.spoken(GoSubject.Trip, "Dax → Bayonne", tomorrow = false))
   }
 
   @Test
@@ -291,7 +376,7 @@ class GoOrNotCasesTest {
     assertEquals(listOf("Pluie sur la route", null, "Départ 7 h 30"), words(GoAnswer.Wet, 31.5))
     assertEquals(listOf("Attendez", "Partez plutôt à 8 h 20", "Départ 8 h"), words(GoAnswer.Wait(20), 32.0))
     assertEquals(listOf("Attendez", "Partez plutôt à 8 h", "Départ 7 h 40"), words(GoAnswer.Wait(20), 31.0 + 40 / 60.0))
-    val spoken = GoWords.of(GoAnswer.Dry, offset, at(32.0)).spoken(false, "Dax → Bayonne", tomorrow = false)
+    val spoken = GoWords.of(GoAnswer.Dry, offset, at(32.0)).spoken(GoSubject.Trip, "Dax → Bayonne", tomorrow = false)
     assertEquals("J’y vais ou pas ? Le trajet, Dax → Bayonne : Plutôt oui, pas de pluie prévue. Départ 8 h.", spoken.replace('\u00A0', ' '))
     LangRes.english()
     assertEquals(listOf("Rather yes", "No rain forecast", "Leaving at 08:00"), words(GoAnswer.Dry, 32.0))

@@ -151,4 +151,24 @@ class FavouritesTest {
     assertEquals(quiberon.pointKey, Favourites.placeAt(c, quiberon.copy(name = "autre"))?.key)
     assertNull(Favourites.placeAt(c, Place("Sainte-Anne", 14.4, -60.9)))
   }
+
+  @Test
+  fun `the followed ski areas are the starred ones around a followed place, else the one it is at`() {
+    fun area(id: String, lat: Double, country: String = "FR") = SkiArea(id, id, lat, 6.45, 0.0, 1000, 2000, null, country = country)
+    val near = area("near", 45.91)
+    val star = area("star", 46.0)
+    val village = FollowedPlace(Place("Village", 45.9, 6.45), emptyList())
+    val here = FollowedPlace(Place("Ici", 45.9, 6.45, here = true), emptyList())
+    fun told(f: FollowedPlace, vararg kept: String, areas: List<SkiArea> = listOf(near, star)) = Favourites.mountains(Choices(listOf(f), 0), kept.toList()) { areas }.map { listOf(it.area.id, it.key, it.holder) }
+    assertEquals(listOf(listOf("near", village.key, village.key)), told(village))
+    assertEquals(listOf(listOf("star", "star", village.key)), told(village, "star"))
+    // « Ici » goes where the phone is: only a star follows from there.
+    assertEquals(emptyList<List<String>>(), told(here))
+    assertEquals(listOf(listOf("star", "star", here.key)), told(here, "star"))
+    assertEquals(emptyList<List<String>>(), told(village, "abroad", areas = listOf(area("abroad", 45.9, "CH"))))
+    val (from, afar) = Place("Paris", 48.85, 2.35) to Favourites.mountains(Choices(listOf(village), 0), listOf("star")) { listOf(star) }
+    assertEquals(emptyList<FollowedArea>(), GoOrNot.onHome(from, afar, emptySet()))
+    assertEquals(afar, GoOrNot.onHome(from, afar, setOf("star")))
+    assertEquals(afar, GoOrNot.onHome(Place("Annecy", 45.9, 6.13), afar, emptySet()))
+  }
 }

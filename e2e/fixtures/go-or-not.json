@@ -607,7 +607,7 @@
 		{
 			"name": "the red one of two warnings",
 			"now": "08:00",
-			"warnings": [{"level": "ORANGE", "phenomenon": "snow-ice", "from": 6, "to": 30}, {"level": "RED", "phenomenon": "avalanche", "from": 6, "to": 30}],
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}, {"level": "RED", "phenomenon": "avalanche", "from": 6, "to": 30}],
 			"answer": {"kind": "warning", "level": "RED"},
 			"fr": ["Plutôt non", "Vigilance rouge : Avalanches", null],
 			"en": ["Rather not", "Red warning: Avalanches", null]
@@ -615,23 +615,23 @@
 		{
 			"name": "an orange warning, with nothing else read",
 			"now": "08:00",
-			"warnings": [{"level": "ORANGE", "phenomenon": "snow-ice", "from": 6, "to": 30}],
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}],
 			"endsRead": false,
 			"bulletins": "unread",
 			"warningsRead": false,
 			"answer": {"kind": "warning", "level": "ORANGE"},
 			"shown": {"h": 12, "sky": "grey"},
-			"fr": ["Plutôt non", "Vigilance orange : Neige, verglas", null],
-			"en": ["Rather not", "Orange warning: Snow, ice", null]
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
 		},
 		{
-			"name": "no fine sky beside a warning of snow",
+			"name": "no fine sky beside a warning of wind",
 			"now": "08:00",
-			"warnings": [{"level": "ORANGE", "phenomenon": "snow-ice", "from": 6, "to": 30}],
+			"warnings": [{"level": "ORANGE", "phenomenon": "wind", "from": 6, "to": 30}],
 			"answer": {"kind": "warning", "level": "ORANGE"},
 			"shown": {"h": 12, "sky": "grey"},
-			"fr": ["Plutôt non", "Vigilance orange : Neige, verglas", null],
-			"en": ["Rather not", "Orange warning: Snow, ice", null]
+			"fr": ["Plutôt non", "Vigilance orange : Vent", null],
+			"en": ["Rather not", "Orange warning: Wind", null]
 		},
 		{
 			"name": "a warning over before the day says nothing of it",

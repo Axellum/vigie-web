@@ -97,6 +97,8 @@ data class AvalancheBulletin(
   val validUntilUtc: Long?,
   val url: String?,
   val attribution: String?,
+  /** The danger and the validity of every bulletin of the answer, this one first. */
+  val dangers: List<Danger> = listOf(Danger(maxLevel, null, validUntilUtc)),
 ) {
   /** Whether it still holds at [now]; one that does not say until when is taken as it is. */
   fun inForce(now: Long): Boolean = validUntilUtc == null || now < validUntilUtc
@@ -242,8 +244,16 @@ object NearbyParser {
       validUntilUtc = b["valid_until"].str()?.let(VigieParser::isoSeconds),
       url = b["bulletin_url"].str() ?: root["bulletin_url"].str(),
       attribution = root["attribution"].str() ?: b["attribution"].str(),
+      dangers =
+        root["bulletins"].arr().mapNotNull { it.objOrNull() }.map { d ->
+          val from = d["valid_from"].str()?.let(VigieParser::isoSeconds)
+          Danger(d["max_danger_level"].int(), from, d["valid_until"].str()?.let(VigieParser::isoSeconds) ?: from?.plus(NO_END_VALID_S))
+        },
     )
   }
+
+  /** How long a bulletin without an end holds after it begins: the API's own rule (`NO_END_VALID_FOR` of vigie-api). */
+  private const val NO_END_VALID_S = 26 * 3600L
 
   fun tide(text: String): BeachTide? {
     val root = Json.parseToJsonElement(text).obj()
@@ -276,9 +286,12 @@ object NearbyParser {
     doubleArrayOf(-13.05, 45.0, -12.6, 45.35), // Mayotte
   )
 
+  /** The box of mainland France. */
+  fun inMainland(lat: Double, lon: Double): Boolean = lat in 41.0..51.5 && lon in -5.5..9.8
+
   /** Whether Vigie lists monitored bathing sites here: mainland France and the five overseas departments. */
   fun hasBathingSites(lat: Double, lon: Double): Boolean =
-    (lat in 41.0..51.5 && lon in -5.5..9.8) ||
+    inMainland(lat, lon) ||
       OVERSEAS_BATHING.any { (s, w, n, e) -> lat in s..n && lon in w..e }
 
   /**
