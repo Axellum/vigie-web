@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { ApiError, cacheHeaders, getAvalanches, TTL_S } from '#lib/server/vigie.js';
+import { ApiError, avalanchesHeaders, getAvalanches } from '#lib/server/vigie.js';
 import type { RequestHandler } from './$types';
 
 // The avalanche bulletin of a place, rounded to the weather grid (`GET /v1/avalanches`).
@@ -13,7 +13,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		const { value, stale } = await getAvalanches(lat, lon);
 		if (!value) error(502, 'unexpected answer of the API');
 		const body = { ...value, stale: value.stale || stale };
-		return json(body, { headers: cacheHeaders(TTL_S.avalanches, body.stale) });
+		return json(body, { headers: avalanchesHeaders(body) });
 	} catch (e) {
 		if (e instanceof ApiError) error(502, e.message);
 		throw e;

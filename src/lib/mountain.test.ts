@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AvalancheBulletin, AvalanchesResponse } from './avalanches';
 import {
 	aboveValley,
+	bulletinOfArea,
 	bulletinState,
 	dangerSplit,
 	distanceKm,
@@ -256,13 +257,14 @@ describe('the state of the bulletin', () => {
 		...over
 	});
 
-	it('gives the level of the bulletin shown, older than usual or past its validity', () => {
+	it('gives the level of the bulletin shown, older than usual, and none past its validity', () => {
 		const s = bulletinState(answer({ maxLevel: 4 }, { maxLevel: 1 }), false, NOW);
-		expect(s).toMatchObject({ kind: 'active', level: 1, stale: false, expired: false });
+		expect(s).toMatchObject({ kind: 'active', level: 1, stale: false });
 		expect(bulletinState(answer({ stale: true }), false, NOW)).toMatchObject({ stale: true });
-		expect(bulletinState(answer(), false, NOW + 7200)).toMatchObject({ expired: true });
-		// On the server, before the browser reads its clock, nothing is said past.
-		expect(bulletinState(answer(), false, 0)).toMatchObject({ expired: false });
+		expect(bulletinState(answer(), false, NOW + 7200)).toEqual({ kind: 'over', until: NOW + 3600 });
+		const both = answer({ maxLevel: 4 });
+		both.bulletins.push({ ...both.bulletins[0], id: 'next', maxLevel: 4 });
+		expect(bulletinState(both, false, NOW)).toMatchObject({ level: 4 });
 	});
 
 	it('tells a bulletin that could not be read from the off season and from an area no service covers', () => {
@@ -275,6 +277,12 @@ describe('the state of the bulletin', () => {
 			'outside'
 		);
 		expect(bulletinState(null, false, NOW).kind).toBe('outside');
+	});
+
+	it('is the one of the massif of the area, never of its neighbour', () => {
+		const mine = answer();
+		expect(bulletinOfArea(mine, { massifCode: 3, massifName: 'Mont Blanc' })).toBe(mine);
+		expect(bulletinOfArea(mine, { massifCode: 2, massifName: 'Aravis' })).toBe('other');
 	});
 
 	it('writes the names of one massif alike', () => {

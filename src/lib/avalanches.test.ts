@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+	answerInForce,
 	aspectLabel,
 	avalancheLevelLabel,
 	avalancheOfPlace,
@@ -10,6 +11,7 @@ import {
 	avalancheStatusFromApi,
 	avalancheTone,
 	bandText,
+	bulletinOver,
 	changesInTheDay,
 	elevationText,
 	isCoveredAvalancheCountry,
@@ -95,6 +97,41 @@ describe('avalanche bulletins', () => {
 	});
 });
 
+describe('a bulletin past its validity', () => {
+	const at = (iso: string) => Date.parse(iso) / 1000;
+	const davos = avalanchesFromApi(fixture('avalanches-davos.json'))!; // until 17 November 2026, 16:00 UTC
+
+	it('is over at its end, or 26 hours after its start without one, as the API counts', () => {
+		const b = { validFrom: '2026-12-29T15:00:00Z', validUntil: '2026-12-30T17:00:00Z' };
+		expect(bulletinOver(b, at('2026-12-30T16:59:59Z'))).toBe(false);
+		expect(bulletinOver(b, at('2026-12-30T17:00:00Z'))).toBe(true);
+		expect(bulletinOver({ ...b, validUntil: null }, at('2026-12-30T16:59:59Z'))).toBe(false);
+		expect(bulletinOver({ ...b, validUntil: 'soon' }, at('2026-12-30T17:00:00Z'))).toBe(true);
+		expect(bulletinOver({ validFrom: null, validUntil: null }, at('2027-12-30T17:00:00Z'))).toBe(false);
+	});
+
+	it('takes its danger with it: the answer is one that could not be read, never "no bulletin"', () => {
+		expect(answerInForce(davos, at('2026-11-17T15:00:00Z'))).toMatchObject({ status: 'active', maxLevel: 2 });
+		expect(answerInForce(davos, at('2026-11-17T16:00:00Z'))).toMatchObject({
+			status: 'unavailable',
+			maxLevel: null,
+			bulletins: []
+		});
+		const none = avalanchesFromApi({ status: 'confirmed_none', bulletins: [] })!;
+		expect(answerInForce(none, at('2027-01-01T00:00:00Z'))).toBe(none);
+	});
+
+	it('leaves the one that follows, the strongest first', () => {
+		const b = davos.bulletins[0];
+		const next = { ...b, id: 'next', maxLevel: 4, validUntil: '2026-11-18T16:00:00Z' };
+		const two = { ...davos, maxLevel: 4, bulletins: [b, next] };
+		expect(answerInForce(two, at('2026-11-17T15:00:00Z')).bulletins.map((x) => x.id)).toEqual(['next', b.id]);
+		expect(answerInForce(two, at('2026-11-17T17:00:00Z'))).toMatchObject({ status: 'active', maxLevel: 4 });
+		const weaker = { ...davos, maxLevel: 2, bulletins: [b, { ...next, maxLevel: 1 }] };
+		expect(answerInForce(weaker, at('2026-11-17T17:00:00Z')).maxLevel).toBe(1);
+	});
+});
+
 describe('the avalanche summary of a point', () => {
 	const block = (over: Record<string, unknown> = {}) => ({
 		status: 'active',
@@ -114,6 +151,8 @@ describe('the avalanche summary of a point', () => {
 			coveredBy: 'meteofrance_bra',
 			regionName: 'Mont-Blanc',
 			maxLevel: 3,
+			validFrom: null,
+			validUntil: null,
 			stale: false,
 			attribution: 'Météo-France (BRA)'
 		});

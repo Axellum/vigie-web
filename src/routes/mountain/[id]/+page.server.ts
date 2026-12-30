@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { avalancheOfPlace, type AvalanchesResponse } from '#lib/avalanches.js';
-import { neighbourAreas, sameMassif } from '#lib/mountain.js';
+import type { AvalanchesResponse } from '#lib/avalanches.js';
+import { bulletinOfArea, neighbourAreas } from '#lib/mountain.js';
 import { askedBelow } from '#lib/scene/scenes.js';
 import { pageCacheControl, pageCopy } from '#lib/server/pageCopy.js';
 import {
@@ -51,16 +51,9 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	let avalanches: AvalanchesResponse | null = null;
 	let otherMassif = false;
 	if (read?.value) {
-		avalanches = avalancheOfPlace(read.value, area.massifCode != null ? `FR-BRA-${area.massifCode}` : null);
-		if (
-			avalanches?.coveredBy === 'meteofrance_bra' &&
-			area.massifName &&
-			avalanches.regionName &&
-			!sameMassif(area.massifName, avalanches.regionName)
-		) {
-			avalanches = null;
-			otherMassif = true;
-		}
+		const own = bulletinOfArea(read.value, area);
+		if (own === 'other') otherMassif = true;
+		else avalanches = own;
 	}
 	// A model that stopped: the readings of the posts near the area, French areas only (the posts are Météo-France's).
 	const stopped = modelStopped(summary);
@@ -88,6 +81,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	});
 	return {
 		copy,
+		madeAt: Math.floor(Date.now() / 1000),
 		id: params.id,
 		hasPistes: runs?.value.areas.some((a) => a.id === area.id) ?? false,
 		area,
