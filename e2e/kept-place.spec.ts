@@ -34,6 +34,7 @@ test('a followed place is read at about 1 km, its rain of the hour in steps of 5
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
 	const weather = await openRow(page, 'weather');
+	await weather.locator('[data-row="weather.figures"] > summary').click();
 	await expect(weather.getByText(/Pluie de l.heure au point 45[,.]92/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByText(/maille d.environ 5 km pour l.instant/)).toBeVisible();
 	// Without the forecast at the point, its hourly rain is the 5 km cell's, and said so.
@@ -74,6 +75,7 @@ test('a kept place whose forecast the API gave at its node too says so, not the 
 	});
 	await page.goto('/near?lang=fr#45.924,6.869,50');
 	const weather = await openRow(page, 'weather');
+	await weather.locator('[data-row="weather.figures"] > summary').click();
 	// The hourly rain and the gusts are the point's too; only the chance of rain (with the UV and the later days) stays at 5 km.
 	await expect(
 		weather.getByText(
@@ -97,6 +99,7 @@ test('a place nobody keeps stays read at its 5 km cell, in quarter hours', async
 	const urls = asked(page);
 	await page.goto('/near?lang=fr#45.924,6.869,50');
 	const weather = await openRow(page, 'weather');
+	await weather.locator('[data-row="weather.figures"] > summary').click();
 	await expect(weather.getByText(/maille d.environ 5 km\)/)).toBeVisible({ timeout: 15_000 });
 	await expect(weather.getByRole('list', { name: "Pluie dans l'heure, par pas de 5 minutes" })).toHaveCount(
 		0

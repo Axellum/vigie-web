@@ -69,7 +69,8 @@
 		measured = null,
 		now,
 		fine = false,
-		place = null
+		place = null,
+		brief = false
 	}: {
 		lang: Lang;
 		weather: PointWeather & { stale?: boolean };
@@ -81,6 +82,8 @@
 		fine?: boolean;
 		/** The place itself, for the line of the measured fog; without it the line is not drawn (a card whose summary has it). */
 		place?: Place | null;
+		/** A page that has the humidity, the pressure, the UV and the note of the sky in a folded row of its own (PlaceWeather). */
+		brief?: boolean;
 	} = $props();
 	const fmt = $derived(placeFormat(lang, units));
 	const show = (part: Part) => parts.includes(part);
@@ -197,19 +200,20 @@
 							{#if known(current.windDeg)}{compass(
 									lang,
 									current.windDeg
-								)}{/if}{/if}{#if known(current.gustKmh)}{#if known(current.windKmh)},
-							{/if}{tr('w.gust', { v: fmt.wind(current.gustKmh) })}{/if}
+								)}{/if}{/if}{#if known(current.gustKmh)}{#if known(current.windKmh)}{', '}{/if}{tr('w.gust', {
+								v: fmt.wind(current.gustKmh)
+							})}{/if}
 					</dd>
 				{/if}
-				{#if known(current.humidityPct)}
+				{#if !brief && known(current.humidityPct)}
 					<dt>{tr('w.humidity')}</dt>
 					<dd class="data">{unit(current.humidityPct, '%', 0)}</dd>
 				{/if}
-				{#if known(current.pressureHpa)}
+				{#if !brief && known(current.pressureHpa)}
 					<dt>{tr('w.pressure')}</dt>
 					<dd class="data">{unit(current.pressureHpa, 'hPa', 0)}</dd>
 				{/if}
-				{#if known(current.uv)}
+				{#if !brief && known(current.uv)}
 					<dt>{tr('w.uv')}</dt>
 					<dd class="data">{number(lang, current.uv)}</dd>
 				{/if}
@@ -507,7 +511,7 @@
 		<DroughtPanel {lang} status={weather.drought} />
 	{/if}
 
-	{#if show('now') || show('days')}<p class="muted small">{tr('w.skyNote')}</p>{/if}
+	{#if !brief && (show('now') || show('days'))}<p class="muted small">{tr('w.skyNote')}</p>{/if}
 </div>
 
 <style>

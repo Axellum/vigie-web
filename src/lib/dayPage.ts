@@ -245,7 +245,8 @@ const FALLS = 51;
 /** The last code of drizzle, freezing drizzle included. */
 const LAST_DRIZZLE = 57;
 /** Snow, what freezes and storms: drawn whatever the amount, where drizzle and rain are not. */
-const KEPT = (code: number): boolean => [56, 57, 66, 67].includes(code) || SNOW.has(code) || code >= 95;
+export const KEPT = (code: number): boolean =>
+	[56, 57, 66, 67].includes(code) || SNOW.has(code) || code >= 95;
 
 /** What the nowcast says of the hour to come: its rain in words, or until when it sees none. Both null without a nowcast. */
 export interface SoonSaid {

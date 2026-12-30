@@ -1,17 +1,13 @@
 <script lang="ts">
-	// "Should you go?" for one surf spot: a verdict for surf, kite, boat and shore fishing (its best slot, what holds it back, the
-	// criteria it stands on), the same hour by hour as bars whose height is the verdict, the tide of each day, the coastal
-	// warnings, and the nearest wave buoy. Every verdict is a rule of Vigie, written at the end of the section; every figure is
-	// the API's, and a value it did not give is left out.
-	import { sourceName } from '#lib/sourceNames.js';
+	// The four activities of one surf spot, in a folded row of its page: a verdict for surf, kite, boat and shore fishing (its best slot, what holds it back, the
+	// criteria it stands on), the same hour by hour as bars whose height is the verdict, and the tide of each day. Every verdict is
+	// a rule of Vigie, written at the end of the section; every figure is the API's, and a value it did not give is left out.
 	import {
 		activityText,
 		axisHour,
 		BAR_HEIGHT,
-		buoySourceLabel,
 		criterionName,
 		criterionValueText,
-		levelSaid,
 		reasonText,
 		ruleLines,
 		stateText,
@@ -20,7 +16,6 @@
 		verdictRuns,
 		type Activity,
 		type ActivitiesForecast,
-		type SpotBuoy,
 		type Verdict
 	} from '#lib/activities.js';
 	import { number } from '#lib/format.js';
@@ -33,18 +28,12 @@
 	let {
 		lang,
 		v,
-		buoy = null,
-		buoyAttribution = null,
-		buoyMaxKm = null,
 		tides = null,
 		night = $bindable(false),
 		windUnit = 'kn'
 	}: {
 		lang: Lang;
 		v: ActivitiesForecast;
-		buoy?: SpotBuoy | null;
-		buoyAttribution?: string | null;
-		buoyMaxKm?: number | null;
 		/** The tide of the spot over whole days, the one the head of the page is drawn from; without it, that of the verdicts. */
 		tides?: TideCurve | null;
 		night?: boolean;
@@ -72,7 +61,6 @@
 		verdict === 'good' ? '✓' : verdict === 'possible' ? '~' : verdict === 'poor' ? '✕' : '?';
 	const word = (verdict: Verdict | null) => (verdict ? t(`verdict.${verdict}`) : t('unknown'));
 	const inSlot = (a: Activity, time: number) => !!a.slot && time >= a.slot.start && time < a.slot.end;
-	const km = (value: number) => number(lang, value, value < 10 ? 1 : 0);
 	const height = (m: number) => `${m >= 0 ? '+' : '−'}${number(lang, Math.abs(m), 2)} m`;
 
 	// What a row of bars says, for a reader who does not see them: the runs of one verdict through the day.
@@ -94,14 +82,13 @@
 	}
 </script>
 
-<section class="card verdicts" aria-labelledby="verdicts-title">
-	<h2 id="verdicts-title">{t('title')}</h2>
+<section class="verdicts" aria-label={t('title')}>
 	<p class="muted small">{t('intro')}</p>
 
 	<div class="cards">
 		{#each v.activities as a (a.id)}
 			<article class="act">
-				<h3>{t(`activity.${a.id}`)}</h3>
+				<h4>{t(`activity.${a.id}`)}</h4>
 				{#if !a.available}
 					<p class="muted small">{t('unavailableActivity')}</p>
 					{#if a.note}
@@ -156,15 +143,13 @@
 		{/each}
 	</div>
 
-	{#if v.stale}<p class="note small">{t('stale')}</p>{/if}
-
-	<h3 class="strip">{t('strip')}</h3>
+	<h4 class="strip">{t('strip')}</h4>
 	<p class="muted small">{t('stripNote')}</p>
 	<label class="small"><input type="checkbox" bind:checked={night} /> {t('showNight')}</label>
 	{#each days as day (day.key)}
 		{@const tide = tideShown(day.key)}
 		<div class="day">
-			<h4>{dayLabel(lang, day.t)}</h4>
+			<h5>{dayLabel(lang, day.t)}</h5>
 			{#if tide.extremes.length}
 				<p class="small muted tide">
 					<b>{t('tide')}</b>
@@ -208,49 +193,9 @@
 	{/each}
 	{#if v.tide}<p class="muted small">{t('tideNote')}</p>{/if}
 
-	<div class="block">
-		{#if v.vigilance.status === 'unknown'}
-			<p class="note small">{t('vigilanceUnknown')}</p>
-		{:else if v.vigilance.alerts.length}
-			<p class="small">
-				<b>{t('vigilanceIn')}</b>
-				{#each v.vigilance.alerts as al (al.id)}
-					· {sourceName(lang, al.source)}{#if al.level}, {t('level', {
-							level: levelSaid(lang, al.level)
-						})}{/if}
-				{/each}
-			</p>
-		{:else}
-			<p class="muted small">{t('vigilanceNone')}</p>
-		{/if}
-	</div>
-
-	{#if buoy && buoy.buoy}
-		{@const source = buoySourceLabel(buoy.buoy, buoyAttribution)}
-		{@const rtSource = buoySourceLabel(buoy.realTimeBuoy, buoyAttribution)}
-		<div class="block buoy">
-			<h3>{t('buoy')}</h3>
-			<p class="small">
-				{#if buoy.km != null}
-					{source
-						? t('buoyAtSource', { name: buoy.buoy.name, source, km: km(buoy.km) })
-						: t('buoyAt', { name: buoy.buoy.name, km: km(buoy.km) })}
-				{/if}
-				{#if buoy.realTimeBuoy && buoy.realTimeBuoy.id !== buoy.buoy.id && buoy.realTimeKm != null}
-					{rtSource && rtSource !== source
-						? t('buoyRealTimeSource', {
-								name: buoy.realTimeBuoy.name,
-								source: rtSource,
-								km: km(buoy.realTimeKm)
-							})
-						: t('buoyRealTime', { name: buoy.realTimeBuoy.name, km: km(buoy.realTimeKm) })}
-				{/if}
-				{buoy.comparable
-					? t('buoyNear')
-					: t('buoyFar', { max: buoyMaxKm != null ? number(lang, buoyMaxKm, 0) : '30' })}
-			</p>
-			<p class="muted small">{t('buoyNotRead')}</p>
-		</div>
+	<!-- A warning, or one that could not be read, is said at the top of the page (CoastalWarning). -->
+	{#if v.vigilance.status === 'ok' && !v.vigilance.alerts.length}
+		<p class="muted small">{t('vigilanceNone')}</p>
 	{/if}
 
 	<details class="rules">
@@ -274,8 +219,8 @@
 </section>
 
 <style>
-	.verdicts h2 {
-		margin: 0 0 6px;
+	.verdicts > p:first-child {
+		margin-top: 0;
 	}
 	.cards {
 		display: grid;
@@ -289,7 +234,7 @@
 		padding: 8px 10px;
 		min-width: 0;
 	}
-	.act h3 {
+	.act h4 {
 		margin: 0 0 6px;
 		font-size: 16px;
 	}
@@ -363,12 +308,13 @@
 	}
 	.strip {
 		margin: 16px 0 4px;
+		font-size: 16px;
 	}
-	.day h4 {
+	.day h5 {
 		margin: 12px 0 4px;
 		font-size: 15px;
 	}
-	.day h4::first-letter {
+	.day h5::first-letter {
 		text-transform: uppercase;
 	}
 	.tide {
@@ -429,16 +375,6 @@
 		height: 100%;
 		border: 1px dashed var(--sev-none);
 		background: transparent;
-	}
-	.block {
-		margin-top: 12px;
-	}
-	.buoy h3 {
-		margin: 0 0 4px;
-		font-size: 16px;
-	}
-	.buoy p {
-		margin: 2px 0;
 	}
 	.rules {
 		margin-top: 12px;

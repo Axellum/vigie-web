@@ -2,6 +2,7 @@
 	// The top of a spot's page: "can I go in the water here, for my activity?" The activity the visitor chose (kept in this
 	// browser only, see choice.ts) with its verdict, its best slot and the one reason that holds it back; the three others in
 	// one line each, to switch with one tap. The cards below keep every detail. The verdicts are the API's and are not for safety.
+	import type { Snippet } from 'svelte';
 	import {
 		activityText,
 		reasonText,
@@ -19,13 +20,19 @@
 		lang,
 		v,
 		active,
-		onpick
+		onpick,
+		brief = false,
+		best
 	}: {
 		lang: Lang;
 		v: ActivitiesForecast;
 		/** The activity the visitor chose, when this browser kept one; a surf spot's page shows the surf otherwise. */
 		active: ActivityId | null;
 		onpick: (id: ActivityId) => void;
+		/** On the page of a spot: neither the absence of a slot, that its verdict says, nor the way to the other spots. */
+		brief?: boolean;
+		/** The best time of the days to come, said under the verdict of the surf. */
+		best?: Snippet;
 	} = $props();
 
 	const t = (key: string, vars: Record<string, string | number> = {}) => seaText(lang, key, vars);
@@ -68,20 +75,21 @@
 					>
 					<strong>{activityText(lang, `activity.${top.id}`)}</strong>
 				</p>
-				<p class="small">
-					{#if top.slot}
+				{#if top.slot}
+					<p class="small">
 						<b>{activityText(lang, 'slot')}</b>
 						{slotLabel(lang, top.slot.start)} – {hourLabel(lang, top.slot.end)}
-					{:else if top.verdict}
-						{activityText(lang, 'noSlot')}
-					{/if}
-				</p>
+					</p>
+				{:else if top.verdict && !brief}
+					<p class="small">{activityText(lang, 'noSlot')}</p>
+				{/if}
 				{#if why}<p class="muted small"><b>{activityText(lang, 'why')}</b> · {why}</p>{/if}
 				{#if now && now !== top.verdict}
 					<p class="muted small">{t('now')}{colon(lang)} {word(now).toLowerCase()}</p>
 				{/if}
 			{/if}
-			<p class="small"><a href="/sea/{SLUGS[top.id]}">{t('placeAll')}</a></p>
+			{#if best && top.id === 'surf'}{@render best()}{/if}
+			{#if !brief}<p class="small"><a href="/sea/{SLUGS[top.id]}">{t('placeAll')}</a></p>{/if}
 		</div>
 	{/if}
 </section>

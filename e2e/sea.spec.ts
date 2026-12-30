@@ -2,6 +2,7 @@ import { offlineBasemap } from './basemap-tiles';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from './test';
+import { rowsLeftOpen } from './near';
 
 // The sea pages (`/sea`, `/sea/<activity>`): "should you go?" for every spot, from the API's overview recorded in
 // e2e/fixtures/activities-overview.json. The expectations come from that recording, so they hold on any day it was made.
@@ -386,16 +387,19 @@ test('a spot page answers first for the activity chosen, switches with one tap, 
 	page
 }) => {
 	const errors = collectErrors(page);
+	await rowsLeftOpen(page, 'surf.activities');
 	await page.goto('/surf/soorts-hossegor-plage-sud-point-d-or');
 	const top = page.locator('section.top');
 	await expect(top.getByRole('heading', { level: 2, name: 'Aller à l’eau ici ?' })).toBeVisible();
-	// On top of the page, before the surf card and the four verdicts.
+	// Before the three days and the four verdicts.
 	expect(
 		await page.evaluate(() => {
-			const sections = [...document.querySelectorAll('.page > section')];
-			return sections.findIndex((s) => s.classList.contains('top'));
+			const top = document.querySelector('section.top')!;
+			return ['.chart', 'section.verdicts'].map(
+				(s) => !!(top.compareDocumentPosition(document.querySelector(s)!) & Node.DOCUMENT_POSITION_FOLLOWING)
+			);
 		})
-	).toBe(0);
+	).toEqual([true, true]);
 
 	// Nothing chosen: the surf, with the verdict of the API, its slot and the one reason that holds it back.
 	await expect(top.getByRole('button', { name: /^Surf/ })).toHaveAttribute('aria-pressed', 'true');
@@ -410,14 +414,10 @@ test('a spot page answers first for the activity chosen, switches with one tap, 
 	expect((await stored(page)).activity).toBe('boat');
 	await page.reload();
 	await expect(top.getByRole('button', { name: /^Bateau/ })).toHaveAttribute('aria-pressed', 'true');
-	await expect(top.getByRole('link', { name: 'Les autres spots pour cette activité' })).toHaveAttribute(
-		'href',
-		'/sea/boat'
-	);
 
 	// The wind of the criteria in the unit chosen: km/h until the visitor says knots.
 	const kite = page.locator('section.verdicts article.act', {
-		has: page.getByRole('heading', { level: 3, name: 'Kite, wing, windsurf', exact: true })
+		has: page.getByRole('heading', { level: 4, name: 'Kite, wing, windsurf', exact: true })
 	});
 	await kite.locator('details.crit summary').click();
 	await expect(kite.locator('.criteria .data').filter({ hasText: '17 km/h' })).toBeVisible();

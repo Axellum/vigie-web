@@ -163,6 +163,34 @@ export function spotStationFromApi(raw: unknown): SpotStationReading | null {
 	};
 }
 
+const SMALL_WORDS = new Set([
+	'à',
+	'au',
+	'aux',
+	'd',
+	'de',
+	'des',
+	'du',
+	'en',
+	'et',
+	'l',
+	'la',
+	'le',
+	'les',
+	'sous',
+	'sur'
+]);
+
+/** The name of a station as a place is written: the network gives it in capitals (« CAPBRETON », « BIARRITZ-PAYS-BASQUE »). */
+export function stationPlace(name: string): string {
+	if (name !== name.toLocaleUpperCase('fr')) return name;
+	return name
+		.toLocaleLowerCase('fr')
+		.replace(/\p{L}+/gu, (word, at: number) =>
+			at > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toLocaleUpperCase('fr') + word.slice(1)
+		);
+}
+
 /** Format a wind speed reported in km/h in the visitor's chosen unit (kn or km/h). */
 export function stationWindText(lang: Lang, kmh: number | null, unit: WindUnit): string | null {
 	if (kmh == null) return null;
@@ -191,6 +219,9 @@ const TEXT = {
 		notConfigured: 'L’observation côtière à 6 minutes n’est pas activée sur ce serveur Vigie.',
 		noCurrentReading: 'Aucune mesure récente (moins de {hours} h) pour cette station.',
 		unavailable: 'La station côtière Météo-France ne répond pas pour le moment.',
+		measuredIn: 'Mesuré à {name}',
+		away: '(à {km} km)',
+		ago: 'il y a {age} min',
 		wind: 'Vent observé',
 		gusts: 'Rafales',
 		temp: 'Air',
@@ -219,6 +250,9 @@ const TEXT = {
 		notConfigured: '6-minute coastal station observations are not enabled on this Vigie server.',
 		noCurrentReading: 'No recent reading (within {hours} h) for this station.',
 		unavailable: 'The Météo-France coastal station is not responding for now.',
+		measuredIn: 'Measured at {name}',
+		away: '({km} km away)',
+		ago: '{age} min ago',
 		wind: 'Observed wind',
 		gusts: 'Gusts',
 		temp: 'Air temp',

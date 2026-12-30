@@ -64,7 +64,7 @@ test('the page of the place says it once', async ({ page }) => {
 	await expect(page.getByTestId('measured-fog')).toHaveCount(1);
 	// Its rows opened too.
 	await page.locator('details[data-row="weather"] > summary').click();
-	await expect(page.locator('details[data-row="weather"] .detail')).toContainText('feels like', {
+	await expect(page.locator('details[data-row="weather"] > .detail')).toContainText('feels like', {
 		timeout: 15_000
 	});
 	await expect(page.getByTestId('measured-fog')).toHaveCount(1);

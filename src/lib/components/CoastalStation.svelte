@@ -34,8 +34,8 @@
 	const maxKm = $derived(station?.maxComparableKm != null ? number(lang, station.maxComparableKm, 0) : '25');
 </script>
 
-<section class="card station" aria-labelledby="coastal-station-heading">
-	<h2 id="coastal-station-heading">{t('title')}</h2>
+<section class="station" aria-labelledby="coastal-station-heading">
+	<h4 id="coastal-station-heading">{t('title')}</h4>
 
 	{#if !station || station.status === 'unavailable'}
 		<p class="muted small">{t('unavailable')}</p>
@@ -129,7 +129,7 @@
 
 			{#if c}
 				<div class="comp">
-					<h3>{t('compareTitle')}</h3>
+					<h5>{t('compareTitle')}</h5>
 					{#if c.status === 'ok'}
 						<p class="small">
 							{#if c.windModel && c.forecastTimeUtc != null}
@@ -180,10 +180,11 @@
 </section>
 
 <style>
-	.station h2 {
+	.station h4 {
 		margin: 0 0 6px;
+		font-size: 16px;
 	}
-	.station h3 {
+	.station h5 {
 		margin: 10px 0 4px;
 		font-size: 15px;
 	}

@@ -46,6 +46,8 @@
 		where,
 		credit,
 		line,
+		dayNote,
+		first,
 		old = false,
 		failed = $bindable(false)
 	}: {
@@ -80,6 +82,10 @@
 		credit: Snippet;
 		/** What is known beside the hour, under the strip: the snow on the ground, the waves. */
 		line: string;
+		/** A figure under the icon of a day: its snow. Days without one keep its room when another has one. */
+		dayNote?: (date: string) => { text: string; tone: string | null } | null;
+		/** What is said before that line: the rain of the hour to come. */
+		first?: Snippet;
 		/** What the scene adds comes from an old answer; the weather says so of itself. */
 		old?: boolean;
 		/** The browser cannot draw it, or its file did not come: the block leaves the page. */
@@ -95,6 +101,7 @@
 	const offsetS = $derived(w?.utcOffsetS ?? 3600);
 	const today = $derived(dateAt(now, offsetS));
 	const dates = $derived(w ? openDays(w, now).slice(0, DAYS) : []);
+	const notes = $derived(new Map(dates.flatMap((d) => (dayNote?.(d) ? [[d, dayNote(d)!] as const] : []))));
 	const date = $derived(choice.date && dates.includes(choice.date) ? choice.date : today);
 	const served = $derived(w ? withCurrent(servedHours(w), w, now) : null);
 	const start = $derived(stripStart(date, now, offsetS));
@@ -192,14 +199,16 @@
 {#if !failed}
 	<section class="scene" aria-labelledby="{id}-title" data-testid={id}>
 		<h2 id="{id}-title" class="kicker">{tr('scene.title', { subject })}</h2>
-		<div class="over">
+		<div class="over" class:noted={!!dayNote}>
 			{#if drawn}
 				<div class="days" role="group" aria-label={tr('day.band')}>
 					{#each dates as d (d)}
 						{@const code = w?.daily.find((x) => x.date === d)?.code}
+						{@const note = notes.get(d)}
 						<button type="button" aria-pressed={d === date} onclick={() => open(d)}>
 							<b>{shortDay(d)}</b>
 							<span class="icon" aria-hidden="true">{@html iconSvg(P, wmoKind(code), 26)}</span>
+							{#if notes.size}<span class="fall" style:color={note?.tone}>{note?.text ?? '\u00a0'}</span>{/if}
 						</button>
 					{/each}
 				</div>
@@ -251,9 +260,12 @@
 					/>{/if}
 			</div>
 		{/if}
-		<p class="line">
-			{line}{#if old || w?.stale}<br /><span class="muted small">{tr('near.weatherStale')}</span>{/if}
-		</p>
+		<div class="line">
+			{#if first}{@render first()}{/if}
+			<p>
+				{line}{#if old || w?.stale}<br /><span class="muted small">{tr('near.weatherStale')}</span>{/if}
+			</p>
+		</div>
 	</section>
 {/if}
 
@@ -302,8 +314,14 @@
 		min-width: 0;
 		min-height: 60px;
 	}
+	.over.noted {
+		min-height: 76px;
+	}
 	.line {
 		grid-area: line;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
 	.credit {
 		grid-area: credit;
@@ -346,6 +364,9 @@
 		border-color: var(--accent);
 		box-shadow: inset 0 0 0 1px var(--accent);
 		background: var(--accent-soft);
+	}
+	.fall {
+		font: 700 12px/1.2 var(--font-data);
 	}
 	.icon {
 		display: inline-flex;

@@ -4,17 +4,14 @@
 	// the day: "first" and "then", never an hour), the problems with their altitude and
 	// aspects, and the service's own texts as it wrote them. Off season it says there is no current bulletin; outside the
 	// services' areas it is not shown.
+	import AvalancheWords from '#lib/components/AvalancheWords.svelte';
 	import {
-		aspectLabel,
 		avalancheLevelLabel,
-		avalancheProblemLabel,
 		avalancheServiceUrl,
 		avalancheText,
 		avalancheTone,
 		bandText,
 		changesInTheDay,
-		elevationText,
-		originalLabel,
 		ratingBands,
 		type AvalanchesResponse
 	} from '#lib/avalanches.js';
@@ -59,57 +56,7 @@
 			{#if b.highlights}
 				<p class="small" lang={b.lang ?? undefined}>{b.highlights}</p>
 			{/if}
-			{#if b.problems.length}
-				<ul class="problems">
-					{#each b.problems as p, i (i)}
-						{@const band = elevationText(lang, p)}
-						<li>
-							<strong>{avalancheProblemLabel(lang, p.type)}</strong>
-							{#if band || p.aspects.length}
-								<span class="muted small">
-									· {[
-										band,
-										p.aspects.length
-											? avalancheText(lang, 'aspects', {
-													list: p.aspects.map((a) => aspectLabel(lang, a)).join(', ')
-												})
-											: null
-									]
-										.filter(Boolean)
-										.join(', ')}
-								</span>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			{@const texts = [...new Set(b.problems.map((p) => p.comment).filter((t): t is string => t != null))]}
-			{#if texts.length || b.activity || b.snowpack || b.tendency}
-				<details class="texts">
-					<summary class="small">{originalLabel(lang, b.lang)}</summary>
-					<div class="body small" lang={b.lang ?? undefined}>
-						{#each texts as t (t)}<p>{t}</p>{/each}
-						{#if b.activity}
-							<p><strong>{avalancheText(lang, 'activity')}.</strong> {b.activity}</p>
-						{/if}
-						{#if b.snowpackTitle || b.snowpack}
-							<p>
-								<strong>{avalancheText(lang, 'snowpack')}.</strong>
-								{#if b.snowpackTitle}<em>{b.snowpackTitle}</em>{/if}
-								{b.snowpack ?? ''}
-							</p>
-						{/if}
-						{#if b.tendency}
-							<p><strong>{avalancheText(lang, 'tendency')}.</strong> {b.tendency}</p>
-						{/if}
-					</div>
-				</details>
-			{/if}
-			<p class="small">
-				<a href={b.url ?? avalancheServiceUrl(b.source)} target="_blank" rel="noopener noreferrer"
-					>{avalancheText(lang, 'official')}</a
-				>
-			</p>
+			<AvalancheWords {lang} bulletin={b} />
 		{/each}
 		<p class="muted small">{avalancheText(lang, 'advice')}</p>
 	{:else}
@@ -152,26 +99,6 @@
 	}
 	.band .pill {
 		margin-right: 4px;
-	}
-	.body p {
-		white-space: pre-line;
-	}
-	.problems {
-		margin: 0;
-		padding-left: 18px;
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.texts summary {
-		cursor: pointer;
-		color: var(--muted);
-	}
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		margin-top: 6px;
 	}
 	p {
 		margin: 0;
