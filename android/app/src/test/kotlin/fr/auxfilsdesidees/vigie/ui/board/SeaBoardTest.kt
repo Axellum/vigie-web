@@ -326,6 +326,9 @@ class SeaBoardTest {
     // 2.76 m of waves: 5.1 m for one wave in about a thousand.
     assertEquals("Trait blanc : la plage. Flèche épaisse : vagues hautes. Une vague isolée peut atteindre 5,1${nb}m.", p.note(true))
     assertTrue(p.note(false).startsWith("Trait noir : la plage."))
+    // In words alone, on the Surf tab: nothing of a drawing that is not there, the highest wave stays, and each part says where it comes from.
+    for (white in listOf(true, false)) assertEquals("Une vague isolée peut atteindre 5,1${nb}m.", p.note(white, round = false))
+    assertTrue(p.parts.all { x -> x.arrow == null || x.words.startsWith("d") })
   }
 
   @Test

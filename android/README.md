@@ -135,10 +135,12 @@ The user chooses the places and their spots; two home screen widgets show one of
   break (the card's rule of thumb, an estimate), its heights five times its distances on every beach, the distances
   counted from the edge of the water (drawing chosen by the author on 2026-12-27; a gap of 50 m at most joined by dashes,
   a wider one hatched, « non mesuré »), its detail at a touch with the depths, the profile to draw among those of the
-  survey and its credit, where the waves come from (an arrow a swell on the same round), what the profile says, the 72
-  hours of the surf and the days (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its gusts, their spread
-  and the wind sea, the round, the wind and its gusts over the 24 hours around the hour chosen, the card's table of the
-  wind, in km/h or knots (`ui/board/SeaWind.kt`). A beach is read when it is shown, its copy on the phone first
+  survey and its credit, where the waves come from in words (on a round of its own
+  only when the way the beach faces is not known), what the profile says and the days, the best hour of the 72
+  beside their title when it falls on a day without a box (`ui/board/SeaSurf*.kt`). Vent (`marineWind`): the wind, its
+  gusts, their spread and the wind sea and the round, in km/h or knots (`ui/board/SeaWind.kt`). Since 2026-12-30 (the
+  author) these two tabs have one round and one frieze, the ribbon, the activities are on Plage alone, and the card's
+  table of the wind comes with the one of Plage, for who asks for it in the settings. A beach is read when it is shown, its copy on the phone first
   (`data/Beach.kt`, a folder of its own): again after 10 minutes, or after a minute when the place is read again. Its
   water, and the weather at the beach that comes in the same answer, is asked once an hour at most, since `/v1/point` is
   limited per address on the public server, its bathing site and its sea floor once a day. A copy shown because the read
@@ -611,7 +613,7 @@ The notes of a build are in `changelogs/<versionCode>.txt` beside it (500 charac
 | `ui/board/SeaBoard.kt` | what the Sea page says, worked out as the card's Sea page (tested on the JVM) |
 | `ui/board/SeaBoardView.kt` | the Sea page drawn: the tabs of the beaches, the head, the tiles, the activities, the tide, the table |
 | `ui/board/SeaSurf.kt`, `SeaWind.kt` | what the Surf and Wind tabs of a beach say, its sea floor in section (tested on the JVM) |
-| `ui/board/SeaSurfView.kt` | the tabs Plage, Surf, Vent and the two last drawn: the round, the section, the frieze, the wind |
+| `ui/board/SeaSurfView.kt` | the tabs Plage, Surf, Vent and the two last drawn: the round, the section, the days, the wind |
 | `ui/board/NearbyBoard.kt` | what Plages and Pistes say: the fourth tab, the sea around, a beach's tiles, an area's line and sentence, the avalanche level at its heights (tested on the JVM) |
 | `ui/board/NearbyBoardView.kt` | Plages and Pistes drawn: the chips, « Autour », a beach, an area, its bulletin with the band of heights and the slopes |
 | `ui/board/DrawnBlocks.kt` | the mountain of a ski area and a beach on their pages: the drawing at the hour of the page, its words, the beach's hours |

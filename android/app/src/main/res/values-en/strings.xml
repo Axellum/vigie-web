@@ -750,7 +750,7 @@
     <string name="look_details_full_hint">Without rain, hail, storm or strong gust within 6 hours, one card stands for the coming hours on the Details page. When on, all of it stays: the rain until noon, the hour by 5 minutes and the quarter hours.</string>
     <string name="look_sea_title">Sea page</string>
     <string name="look_sea_table">Table hour by hour</string>
-    <string name="look_sea_table_hint">The air, the rain, the wind, the gusts, the waves and the tide in figures, under the ribbon of the 72 hours of the Beach tab. It follows the hour chosen on the ribbon.</string>
+    <string name="look_sea_table_hint">On the Beach and Wind tabs, each hour in figures: the wind, the gusts, the waves and the tide, with the air and the rain on Beach, the direction of the wind on Wind. It follows the hour chosen on the ribbon.</string>
     <string name="tap_title">What a touch opens</string>
     <string name="tap_strip">On an hour or a day</string>
     <string name="tap_rain">On the rain</string>

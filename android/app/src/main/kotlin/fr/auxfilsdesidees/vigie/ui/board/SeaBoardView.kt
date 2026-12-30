@@ -104,8 +104,8 @@ import kotlin.math.roundToInt
  * written, its sheet on the sea map already says it. [star]: the star of the beach shown, in its tab (the tabs show then even
  * for one beach). A spot on a beach the app draws has its drawing first, the ribbon under it. The tiles of the waves and the
  * swell open what the sea is made of in place of the activities, at their height. [under]: a line under the sentence of the beach, what
- * its pill says on the sea map. The Plage tab has the table of the hours only with [table], a setting; [onHours] opens the Heures page from
- * the title of its ribbon.
+ * its pill says on the sea map. The Plage and Vent tabs have their table of the hours only with [table], a setting; [onHours] opens the
+ * Heures page from the title of the ribbon of the Plage tab.
  */
 @Composable
 fun SeaBoardView(
@@ -174,29 +174,28 @@ fun SeaBoardView(
               // The hours around the hour chosen, the card's table, for who asked for it; a touch on one chooses it.
               if (table && ribbon != null) SeaScene.table(beach, ribbon.hours, index, w, offsetS, now, wide)?.let { HoursTableView(it, pal, choose) }
             }
-            val activities: @Composable () -> Unit = {
-              SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
-            }
             when (tab) {
               "surf" -> {
                 // The profile of the floor chosen (null: the card's choice), for this beach.
                 var profile by rememberSaveable(beach.spot.id) { mutableStateOf<Int?>(null) }
                 val page = remember(beach, at, now, offsetS, profile, Lang.en) { SeaSurf.page(beach, at, now, offsetS, profile) }
                 var detail by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
+                // In words: the round is the one of the head of the tab, unless the way the beach faces, and so that round, is not known.
                 val made = SeaBoard.parts(beach, at, offsetS)
-                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal) } }) { profile = it }
+                SurfView(page, null, w, wide, pal, detail, { detail = it }, { made?.let { PartsView(it, pal, round = page.partsRound) } }) { profile = it }
               }
               "wind" -> {
-                val hours = ribbon?.hours ?: emptyList()
-                val page = remember(beach, at, hours, index, w, offsetS, knots, Lang.en) { SeaWind.page(beach, at, hours, index, w, offsetS, knots) }
-                WindView(page, knots, w, pal, null, activities, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
+                val page = remember(beach, at, knots, Lang.en) { SeaWind.page(beach, at, knots) }
+                val figures = if (table && ribbon != null) remember(beach, ribbon.hours, index, w, offsetS, now, knots, Lang.en) { SeaWind.table(beach, ribbon.hours, index, w, offsetS, now, knots) } else null
+                WindView(page, figures, knots, w, pal, null, { speeds = "${Units.wind.key}:${if (it) "kn" else "other"}" }, choose)
               }
               else -> {
                 // What the sea is made of stands in for the activities, at the height of their rows at least, when a tile asks for it.
                 val parts = SeaBoard.parts(beach, at, offsetS)
                 var open by rememberSaveable(beach.spot.id) { mutableStateOf(false) }
                 TilesView(w, pal, open && parts != null, { open = !open }) { level -> SeaBoard.tiles(beach, at, offsetS, level, parts != null) }
-                if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false } else activities()
+                if (open && parts != null) PartsView(parts, pal, SeaBoard.partsHeight(beach)) { open = false }
+                else SeaBoard.activities(beach, now, offsetS).takeIf { it.isNotEmpty() }?.let { ActivitiesView(it, SeaBoard.ticks(now, offsetS), w, pal, bells) }
               }
             }
           }
