@@ -23,15 +23,19 @@ class AlertZonesTest {
 
   @Test
   fun `a place the server answers « outside » for is not promised an alert`() {
-    listOf(at("Londres", 51.507, -0.13), at("Madrid", 40.42, -3.7), at("Berlin", 52.52, 13.4), at("Saint-Denis", -20.88, 55.45), at("Cayenne", 4.92, -52.31), at("Saint-Martin", 18.07, -63.08)).forEach {
+    listOf(at("Madrid", 40.42, -3.7), at("Berlin", 52.52, 13.4), at("Saint-Denis", -20.88, 55.45), at("Cayenne", 4.92, -52.31), at("Saint-Martin", 18.07, -63.08)).forEach {
       assertEquals(it.name, false to false, watched(it))
     }
   }
 
   @Test
-  fun `a place on the edge is where the server keeps it, to two decimals`() {
+  fun `a place on the edge is where the server asks for it, on the grid of each alert`() {
+    // The rain is asked at 51.51, the gusts at 51.50: on 30/12/2026 the API answered « outside » to the first, « ok » to the second.
+    assertEquals(false to true, watched(at("Londres", 51.507, -0.13)))
     assertEquals(true to true, watched(at("the edge", 51.504, 0.0)))
-    assertEquals(false to false, watched(at("past the edge", 51.506, 0.0)))
+    // Half a step goes to the even one, as the site and the server round it.
+    assertEquals(true to true, watched(at("half a step", 51.505, 0.0)))
+    assertEquals(false to false, watched(at("past both edges", 51.53, 0.0)))
   }
 
   @Test

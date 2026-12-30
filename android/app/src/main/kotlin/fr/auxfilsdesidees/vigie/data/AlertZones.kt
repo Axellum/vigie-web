@@ -7,9 +7,11 @@ package fr.auxfilsdesidees.vigie.data
  */
 object AlertZones {
   private class Box(val south: Double, val north: Double, val west: Double, val east: Double) {
-    /** For the point the server keeps, to two decimals: London (51.51) is out of the box of France, by a kilometre. */
-    fun holds(p: Place) = Geo.roundKm(p.lat) in south..north && Geo.roundKm(p.lon) in west..east
+    fun holds(node: Pair<Double, Double>) = node.first in south..north && node.second in west..east
   }
+
+  /** The step of the grid the site asks the gusts and the hail on (`gustCell`), in degrees. */
+  private const val GUST_STEP = 0.05
 
   /** Mainland France and Corsica: PIAF for the rain, AROME-PI for the gusts and the hail. */
   private val FRANCE = Box(41.0, 51.5, -6.0, 10.5)
@@ -17,7 +19,11 @@ object AlertZones {
   /** The radar extended by Vigie: Martinique, then Guadeloupe, with the 0.04 degree the server takes around each. */
   private val ISLANDS = listOf(Box(14.335, 14.94, -61.29, -60.76), Box(15.785, 16.565, -61.865, -60.935))
 
-  fun rain(p: Place): Boolean = FRANCE.holds(p) || ISLANDS.any { it.holds(p) }
+  /** The point the server keeps of an alert, to two decimals: the rain is asked there. */
+  private fun kept(p: Place) = Geo.gridNode2(p.lat, p.lon)
 
-  fun gustsAndHail(p: Place): Boolean = FRANCE.holds(p)
+  fun rain(p: Place): Boolean = kept(p).let { n -> FRANCE.holds(n) || ISLANDS.any { it.holds(n) } }
+
+  /** Asked at the node of the wider grid: London, a kilometre out of the box for the rain (51.51), is asked at 51.50 and answered. */
+  fun gustsAndHail(p: Place): Boolean = kept(p).let { (lat, lon) -> FRANCE.holds(Geo.gridNode(lat, lon, GUST_STEP)) }
 }

@@ -432,8 +432,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                   saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
                   if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
                 }
-                if (here != null) SheetHint(HERE_GUST_NOTE)
-                if (saved.isEmpty()) SaveHere(viewModel, here, GUST_SAVE) { k -> key = k }
+                HereFirst(viewModel, here, saved.isEmpty(), here == null || AlertZones.gustsAndHail(here.place), HERE_GUST_NOTE, GustWords.OUTSIDE, GUST_SAVE) { k -> key = k }
                 if (place != null && !place.place.here) {
                   SheetHint(GustWords.SOURCE)
                   GustHailQuestions(viewModel, place, gustsFirst = what == GUSTS, hailFirst = what == HAIL, onClose = onClose)
@@ -458,8 +457,7 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
                   saved.forEach { f -> Chip(f.place.label, chosen = f.key == key) { key = f.key } }
                   if (here != null) Chip(AlertSheetWords.hereChip(), chosen = false, enabled = false)
                 }
-                if (here != null) SheetHint(HERE_NOTE)
-                if (saved.isEmpty()) SaveHere(viewModel, here) { k -> key = k }
+                HereFirst(viewModel, here, saved.isEmpty(), here == null || AlertZones.rain(here.place), HERE_NOTE, RainWords.OUTSIDE) { k -> key = k }
                 Question(AlertSheetWords.qRainLead())
                 Leads(lead) { lead = it }
                 val saveable = place != null && !place.place.here
@@ -476,11 +474,13 @@ internal fun RainAlertSheet(viewModel: HomeViewModel, ask: RainAsk, areas: List<
           }
           place.place.here -> {
             Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
-            Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-            SaveHere(viewModel, place) { k ->
-              key = k
-              asked = RainAsk.Of(k)
-            }
+            if (watched) {
+              Text(HERE_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+              SaveHere(viewModel, place) { k ->
+                key = k
+                asked = RainAsk.Of(k)
+              }
+            } else SheetHint(RainWords.OUTSIDE, VigieColors.Warning)
           }
           else -> {
             Text(AlertSheetWords.rainSheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
@@ -528,6 +528,20 @@ internal fun SaveHere(viewModel: HomeViewModel, here: FollowedPlace?, words: Sav
   }
   AmberButton(words.button) { viewModel.saveHere()?.let(onSaved) }
   SheetHint(AlertSheetWords.saveHereNote(here.place.name))
+}
+
+/**
+ * « Ici » under the places of a new alert: why it cannot be chosen ([note]), and its saving when no place is saved ([none]). Where it is
+ * not [watched], neither: a place saved there to be told would then be said outside coverage; [outside] says so when there is no other.
+ */
+@Composable
+private fun HereFirst(viewModel: HomeViewModel, here: FollowedPlace?, none: Boolean, watched: Boolean, note: String, outside: String, words: SaveWords = RAIN_SAVE, onSaved: (String) -> Unit) {
+  if (!watched) {
+    if (none) SheetHint(outside, VigieColors.Warning)
+    return
+  }
+  if (here != null) SheetHint(note)
+  if (none) SaveHere(viewModel, here, words, onSaved)
 }
 
 @Composable

@@ -144,8 +144,10 @@ internal fun GustHailSheet(viewModel: HomeViewModel, ask: GustAsk, onClose: () -
           place.place.here -> {
             Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
             SheetHint(GustWords.SOURCE)
-            Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
-            SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
+            if (AlertZones.gustsAndHail(place.place)) {
+              Text(HERE_GUST_NOTE, color = VigieColors.Text2, style = MaterialTheme.typography.bodyMedium)
+              SaveHere(viewModel, place, GUST_SAVE) { k -> key = k }
+            } else SheetHint(GustWords.OUTSIDE, VigieColors.Warning)
           }
           else -> {
             Text(GustWords.sheetTitle(place.place.label), color = VigieColors.Text, style = MaterialTheme.typography.titleLarge)
