@@ -6,3 +6,5 @@
 - Android app, Sea page: on the Beach tab, every figure of the height of the water agrees at a given hour. The table read
   the hour's value of the forecast while the words and the gauge followed the high and low waters: it now follows these
   too.
+- Android app, Sea page: where the forecast of the sea gives the wind without its gusts, the wind tile and the ribbon say
+  those of the weather, as the table did.

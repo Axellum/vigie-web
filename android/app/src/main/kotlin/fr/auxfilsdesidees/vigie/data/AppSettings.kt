@@ -119,7 +119,8 @@ enum class HeightUnit(val key: String, val label: String) {
  * The pages in their [order], those [hidden], the one the app opens on ([start]); the [icons]; what a touch on an hour or a day
  * ([tapStrip]) and on the tile of the rain ([tapRain]) opens; what the app does left alone ([idle]) for [idleMinutes]; the size of the
  * [text], the [room] around the blocks, [still] when nothing moves by itself; the units of the [wind], of the temperatures ([temp]) and
- * of the sea ([height]); [seaTable]: whether the Mer page has the table of its hours, off until it is asked for (the author, 30/12/2026).
+ * of the sea ([height]); both off until they are asked for (the author, 30/12/2026): [detailsFull], whether the Détails keep all their blocks at a
+ * calm place, and [seaTable], whether the Mer page has the table of its hours.
  */
 data class AppSettings(
   val order: List<AppPage> = AppPage.entries,
@@ -136,6 +137,7 @@ data class AppSettings(
   val wind: WindUnit = WindUnit.Kmh,
   val temp: TempUnit = TempUnit.C,
   val height: HeightUnit = HeightUnit.M,
+  val detailsFull: Boolean = false,
   val seaTable: Boolean = false,
 ) {
   fun shows(page: AppPage): Boolean = page !in hidden
@@ -182,6 +184,7 @@ data class AppSettings(
           if (s.temp != DEFAULT.temp) put("temp_unit", s.temp.key)
           if (s.height != DEFAULT.height) put("height_unit", s.height.key)
           if (s.still) put("animations", "none")
+          if (s.detailsFull) put("details_full", true)
           if (s.seaTable) put("sea_table", true)
         }
         .toString()
@@ -208,6 +211,7 @@ data class AppSettings(
         temp = TempUnit.of(key("temp_unit")) ?: DEFAULT.temp,
         height = HeightUnit.of(key("height_unit")) ?: DEFAULT.height,
         still = key("animations") == "none",
+        detailsFull = (o["details_full"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.detailsFull,
         seaTable = (o["sea_table"] as? JsonPrimitive)?.booleanOrNull ?: DEFAULT.seaTable,
       )
     }

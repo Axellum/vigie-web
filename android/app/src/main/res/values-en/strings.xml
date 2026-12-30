@@ -743,6 +743,9 @@
     <string name="order_move">Move %1$s</string>
     <string name="order_up">Move up</string>
     <string name="order_down">Move down</string>
+    <string name="look_details_title">Details page</string>
+    <string name="look_details_full">Keep everything in calm weather</string>
+    <string name="look_details_full_hint">Without rain, hail, storm or strong gust within 6 hours, the Details page is one card. When on, it also keeps the rain until noon, the hour by 5 minutes and the quarter hours.</string>
     <string name="look_sea_title">Sea page</string>
     <string name="look_sea_table">Table hour by hour</string>
     <string name="look_sea_table_hint">On the Beach and Wind tabs, each hour in figures: the wind, the gusts, the waves and the tide, with the air and the rain on Beach, the direction of the wind on Wind. It follows the hour chosen on the ribbon.</string>

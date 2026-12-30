@@ -245,7 +245,8 @@ object DetailsBoard {
    * The one card that stands for the sentence, the rain until noon, the bars by 5 minutes and the quarter hours while they would have nothing
    * to show (sketch 3 of the lighter pages, chosen by the author on 30/12/2026). Null, and the page shows them all, as soon as one of
    * these comes within 6 hours ([SOON_S]) by any of the sources, even where a finer one does not have it: a rain or a snow, with an amount, a
-   * weather code or only likely; hail, even small, or lightning; a gust of 50 km/h ([Words.STRONG_GUST_KMH]). Null too where that is not
+   * weather code or only likely; hail, even small, or lightning; a gust of 50 km/h ([Words.STRONG_GUST_KMH]). The lightning and the gusts count
+   * past the 6 hours as far as the last quarter hour, where the line goes: it never says calm an hour that is not. Null too where that is not
    * known for those 6 hours: an old copy, rain or gusts not given until then; and under a sky that rains or snows now. Hail that the API
    * does not give is said without data, never « non ».
    */
@@ -263,22 +264,28 @@ object DetailsBoard {
     val end = listOfNotNull(dry, likely?.from, wet?.timeUtc).min()
     if (end < soon) return null
     val st = p.shortTerm
-    if ((st?.hailLevel ?: "none") != "none" || HomeBoard.stormLevel(HomeBoard.stormByHour(p, now), now, soon) > 0) return null
-
     val m = (st?.intervalMinutes ?: 15) * 60L
     val steps = st?.steps.orEmpty().filter { it.timeUtc + m > now }
-    // The gusts of the quarter hours and of the hours together, as far as they follow one another: the strongest is the one said.
+    // Within the hour, [runs] is the radar's: a rain or a snow AROME-PI has there is on its quarter hours.
+    if (steps.any { it.timeUtc < soon && HomeBoard.rainsAt(it) }) return null
+    val last = steps.lastOrNull()?.let { it.timeUtc + m }
+    val far = maxOf(soon, last ?: soon)
+    if ((st?.hailLevel ?: "none") != "none" || HomeBoard.stormLevel(HomeBoard.stormByHour(p, now), now, far) > 0) return null
+
+    // The gusts of the quarter hours and of the hours together, as far as they follow one another.
     val gusts =
       (steps.map { Triple(it.timeUtc, it.timeUtc + m, it.gustKmh) } + hours.map { Triple(it.timeUtc, it.timeUtc + 3600, it.gustKmh) })
-        .filter { (from, _, v) -> v != null && from < soon }
+        .filter { (from, _, v) -> v != null && from < far }
         .sortedBy { it.first }
     val known = gusts.fold(now) { to, (from, end, _) -> if (from <= to) maxOf(to, end) else to }
     if (known < soon) return null
-    val peak = (gusts.map { it.third } + p.gustKmh).filterNotNull().max()
-    if (peak >= Words.STRONG_GUST_KMH) return null
+    if (gusts.any { it.third!! >= Words.STRONG_GUST_KMH } || (p.gustKmh ?: 0.0) >= Words.STRONG_GUST_KMH) return null
 
     // Until the last quarter hour where there are some, which is as far as the hail is known; the hours go on to the end of the 6 hours.
-    val to = HomeBoard.hm(steps.lastOrNull()?.let { it.timeUtc + m } ?: known, p.utcOffsetS)
+    // The gust said is the strongest until then, and no line goes past the last gust known.
+    val lineEnd = minOf(last ?: known, known)
+    val peak = (gusts.filter { it.first < lineEnd }.map { it.third } + p.gustKmh).filterNotNull().max()
+    val to = HomeBoard.hm(lineEnd, p.utcOffsetS)
     val speed = Units.speed(peak)
     val gust =
       if (WindScale.step(peak) == 0) Lang.pick("Jusqu’à $to, rafales calmes ($speed)", "Until $to, light gusts ($speed)")
@@ -778,6 +785,10 @@ object DetailsBoard {
       MINUTES_FOOT - minuteBar(RainRate.MODERATE) to Lang.pick("modérée", "moderate"),
     )
   fun gustsUnitLabel(): String = Lang.pick("rafales ${Units.windUnit()}", "gusts ${Units.windUnit()}")
+
+  /** Before the bells of the [n] alerts already set, on the card of a calm place. */
+  fun alertsSet(n: Int): String = if (n > 1) Lang.pick("Alertes réglées$NBSP:", "Alerts set:") else Lang.pick("Alerte réglée$NBSP:", "Alert set:")
+  fun gustsWord(): String = Lang.pick("rafales", "gusts")
   fun gustsBellLabel(on: Boolean): String = if (on) Lang.pick("Rafales : alerte réglée", "Gusts: alert set") else Lang.pick("Me prévenir des rafales", "Alert me for gusts")
   fun hailPrefix(hasValue: Boolean): String = if (hasValue) Lang.pick("grêle$NBSP: ", "hail: ") else Lang.pick("grêle", "hail")
   fun hailBellLabel(on: Boolean): String = if (on) Lang.pick("Grêle : alerte réglée", "Hail: alert set") else Lang.pick("Me prévenir de la grêle", "Alert me for hail")

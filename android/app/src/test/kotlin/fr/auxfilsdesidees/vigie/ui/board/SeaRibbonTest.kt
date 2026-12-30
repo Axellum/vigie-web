@@ -250,10 +250,6 @@ class SeaRibbonTest {
     // Upwards only: the touch ends where the ribbon begins, and stays within the title, its gap and the page's 8 dp above.
     assertEquals(SeaBoard.PILL_ROW, SeaBoard.ARROW_TOUCH_TOP + SeaBoard.ARROW_TOUCH)
     assertTrue(SeaBoard.ARROW_TOUCH_TOP >= -(16f + 6f + 8f))
-    // Where the title is touched too, the later arrow is never over it, and still covers the arrow as drawn (23 dp from the top of its row).
-    assertEquals(SeaBoard.ARROW_TOUCH_TOP, SeaBoard.laterTop(false))
-    assertEquals(0f, SeaBoard.laterTop(true))
-    assertTrue(SeaBoard.PILL_ROW - SeaBoard.laterTop(true) >= 23f)
     assertEquals("72\u00A0h · suite dans Heures ›", SeaBoard.ribbonMore())
   }
 

@@ -313,7 +313,7 @@ class DetailsBoardTest {
     // rain in the hour that starts at 19 h at the place, more than 6 hours away; at 18 h, the whole page is back
     val c = DetailsBoard.calm(calmPoint { if (it == 7) 1.0 else 0.0 }, now)!!
     assertEquals("Pas de pluie prévue avant 19${nb}h", c.title)
-    // the strongest gust of the 6 hours by any source: here the 15 of the hours, over the 9 of the quarter hours and the 12 of now
+    // the strongest gust until then by any source: here the 15 of the hours, over the 9 of the quarter hours and the 12 of now
     assertEquals("Jusqu’à 17${nb}h${nb}15, rafales calmes (15${nb}km/h) · grêle$nb: non · visibilité réduite", c.line)
     assertNull(DetailsBoard.calm(calmPoint { if (it == 6) 1.0 else 0.0 }, now))
     // the hour it says is that of the first change of the periods the whole page would show
@@ -407,6 +407,38 @@ class DetailsBoardTest {
     assertNull(DetailsBoard.calm(far, now))
     // a wind of now or of the hours stronger than the quarter hours is the one said
     assertTrue(DetailsBoard.calm(calm.copy(gustKmh = 48.0), now)!!.line.startsWith("Jusqu’à 17${nb}h${nb}15, rafales de 48${nb}km/h au plus · "))
+  }
+
+  @Test
+  fun `the line of a calm place never goes past a strong gust, nor gives the gust of an hour after its end`() {
+    LangRes.french()
+    // 12 h at the place, the quarter hours go to 18 h 15, a quarter of an hour past the 6 hours looked at
+    val noon = calmPoint().let { it.copy(serverUtc = hour, rainSoon = it.rainSoon!!.copy(startUtc = hour), shortTerm = it.shortTerm!!.copy(steps = (0 until 24).map { i -> ShortStep(hour + 900 + i * 900L, 9.0, "none") })) }
+    assertEquals("Jusqu’à 18${nb}h${nb}15, rafales calmes (15${nb}km/h) · grêle$nb: non · visibilité réduite", DetailsBoard.calm(noon, hour)!!.line)
+    val last = noon.copy(shortTerm = noon.shortTerm!!.with(23) { it.copy(gustKmh = 70.0) })
+    val evening = noon.copy(hours = noon.hours.map { if (it.timeUtc == hour + 6 * 3600) it.copy(gustKmh = 70.0) else it })
+    assertNull("the last quarter hour", DetailsBoard.calm(last, hour))
+    assertNull("the hour it is in", DetailsBoard.calm(evening, hour))
+    assertNull("both", DetailsBoard.calm(evening.copy(shortTerm = last.shortTerm), hour))
+    // « grêle : non » until 18 h 15 is not said over a storm of 18 h
+    assertNull("a storm", DetailsBoard.calm(noon.copy(storms = listOf(StormHour(hour + 7 * 3600, 1.0, "likely"))), hour))
+    // quarter hours that end at 17 h 15: a gust of 18 h, 45 km/h, is not one of « jusqu’à 17 h 15 »
+    val later = calmPoint().let { p -> p.copy(hours = p.hours.map { if (it.timeUtc == hour + 6 * 3600) it.copy(gustKmh = 45.0) else it }) }
+    assertEquals("Jusqu’à 17${nb}h${nb}15, rafales calmes (15${nb}km/h) · grêle$nb: non · visibilité réduite", DetailsBoard.calm(later, now)!!.line)
+    // quarter hours whose last ones give no gust, past the hours read: the line stops where the gusts are known
+    val short = noon.copy(shortTerm = noon.shortTerm!!.with(23) { it.copy(gustKmh = null) }, hours = noon.hours.map { if (it.timeUtc >= hour + 6 * 3600) it.copy(gustKmh = null) else it })
+    assertTrue(DetailsBoard.calm(short, hour)!!.line.startsWith("Jusqu’à 18${nb}h, rafales calmes"))
+  }
+
+  @Test
+  fun `a snow or a rain AROME-PI has within the hour is not hidden by a radar that is dry`() {
+    val calm = calmPoint()
+    for (kind in listOf("snow", "freezing", "rain")) {
+      val p = calm.copy(shortTerm = calm.shortTerm!!.with(1) { it.copy(precipitation = kind) })
+      assertFalse(kind, HomeBoard.rainSlots(p, now).any { it.wet })
+      assertNull(kind, DetailsBoard.calm(p, now))
+    }
+    assertNull(DetailsBoard.calm(calm.copy(shortTerm = calm.shortTerm!!.with(1) { it.copy(rainMm = 0.4) }), now))
   }
 
   @Test
