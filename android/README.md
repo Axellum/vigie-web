@@ -102,10 +102,15 @@ The user chooses the places and their spots; two home screen widgets show one of
   does not answer for (`GoOrNot.onHome`), each with a switch that keeps it there all the same; one that is kept
   is on the list at any place, however near, to be taken back: they alone at a place that is itself at a beach or whose Accueil is without the block.
 - Détails, as in the card: a tab of the bar only when the place has details (the rain tile of the Accueil opens it; a
-  swipe still changes the place). The rain until the first noon 12 hours ahead in a few periods
+  swipe still changes the place). While neither rain, hail, lightning nor a gust of 50 km/h comes within 6 hours, one calm card
+  (« Pas de pluie prévue avant 18 h », the gusts, the hail and the visibility, « Me prévenir ») stands for the sentence, the periods, the
+  bars by 5 minutes and the quarter hours; they come back by themselves, all of them, as soon as one does by any of the sources, or when it is not known
+  (`DetailsBoard.calm`). « Tout garder par temps calme », in the settings of the Accueil, off at first, keeps them all. The bells of the gusts and of the hail are on
+  the quarter hours: while these are away, the card says which of the two alerts are set, with their bells, and a new one is set in « Mes alertes ». Then, or first: the rain until the first noon 12 hours ahead in a few periods
   (« Sec → 14 h 50 », « Pluie faible », « Accalmie »), the hour to come by 5 minutes, AROME-PI by quarter hour (gusts and
   their peak, periods of precipitation, hail and visibility), 48 hours hour by hour (sky, rain, its chance, wind) and the
-  chances of the ensembles PE-AROME by window of 3 hours, then who the values are from (`ui/board/DetailsBoard*.kt`).
+  chances of the ensembles PE-AROME within 25 km by window of 3 hours, then, in one line, who the values are from, unfolded with the models, the
+  time of the run of AROME-PI and the credits (`ui/board/DetailsBoard*.kt`).
 - Mer, as the Sea page of the Home Assistant card (`pageSea` of `vigie-card.js`, the sketch chosen on 2026-11-27), in
   the card under its head: a tab per followed spot of the place (« Corsaires », « Côte des Basques »), then for the
   beach shown its name, whether the sea rises or falls, the next high or low water and the coefficient, the water; the
@@ -144,9 +149,11 @@ The user chooses the places and their spots; two home screen widgets show one of
   read at the beach (sea, swell, water, wind, air, UV, showers, current, sun; the tide and the bathing water in mainland
   France), its 24 hours and its 7 days with the UV. Pistes: a chip per area kept (else the nearest) and the next one,
   « + n autour » for the list; an area shows its lifts and heights, a sentence (the top and the foot now, the avalanche
-  level at its heights, the snow to come), the top and the foot, the avalanche level and the 0 °C, the bulletin (the
+  level at its heights, the snow to come), the mountain in section with the ribbon of its 72 hours, moved by a finger (no button plays
+  them: a player stays on the map) and a line of the wind and the feels-like, which it does not draw, never folded, the snow on the ground, the bulletin (the
   levels by height with the area's top and foot, the slopes of each problem, two highlights, the trend, a link to the
-  whole bulletin), 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the fresh snow
+  whole bulletin), 24 hours at the top and at the foot with the 0 °C, 7 days at the top with the fresh snow; the two
+  blocks of the top and the foot, and the tile of the 0 °C, stay only where no section can say them
   (`ui/board/NearbyBoard*.kt`). The hours and the days are the Accueil's columns. Each read is asked when its page shows
   it, its copy on the phone first (`data/Nearby.kt`, a folder of its own, two days at most): the catalogues once a day,
   the sea of the place every 15 minutes, a beach every 10, an area every 15 and its bulletin every 30, after a minute
@@ -292,8 +299,8 @@ The user chooses the places and their spots; two home screen widgets show one of
 - Rain alerts, without an account (sketches B1, C1, D1 and D2 chosen on 2026-11-30): the site warns before the rain
   starts at a saved place, from the API's nowcast (Météo-France's PIAF in metropolitan France and Corsica, its radar
   extended by Vigie in Martinique and Guadeloupe), once per shower, nothing from 22:00 to 07:00, 6 at most a day. The
-  rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set) and the Détails « Me prévenir avant la
-  pluie », under the rain: both open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
+  rain tile of the Accueil has « Me prévenir » (« Prévenu · 15 min » once set), as has the calm card of the Détails, and the Détails « Me prévenir avant la
+  pluie », under the rain: they open the sheet of the place (5, 10, 15, 20 or 30 minutes before, 15 by default). The
   bell of the head of the card, with the number of alerts on, opens « Mes alertes »: each alert with its state as the
   site sees it (active and when the rain was read, paused when it could not be read, outside the nowcast, waiting for
   its first reading, switched off), a switch, « + Nouvelle alerte » (what, where, how long before; the other kinds of

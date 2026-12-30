@@ -64,7 +64,7 @@ class EnglishBoardsTest {
     assertEquals("Alert me for hail", DetailsBoard.hailBellLabel(false))
     assertEquals("· visibility: 10 km", DetailsBoard.visibilitySuffix("10 km"))
     assertEquals("clouds high · mid · low", DetailsBoard.skyLegend())
-    assertEquals("⚡ AROME lightning", DetailsBoard.boltsLegend())
+    assertEquals("⚡ lightning", DetailsBoard.boltsLegend())
     assertEquals("Sun · hours per day", DetailsBoard.sunDaysTitle())
     assertEquals("chance", DetailsBoard.chanceLabel())
     val baseHour = 1_795_860_000L // 28/11/2026 11:00 in Paris (UTC+1)
@@ -102,7 +102,7 @@ class EnglishBoardsTest {
     assertEquals("Me prévenir de la grêle", DetailsBoard.hailBellLabel(false))
     assertEquals("· visibilité$nb: 10 km", DetailsBoard.visibilitySuffix("10 km"))
     assertEquals("nuages hauts · moyens · bas", DetailsBoard.skyLegend())
-    assertEquals("⚡ éclairs AROME", DetailsBoard.boltsLegend())
+    assertEquals("⚡ éclairs", DetailsBoard.boltsLegend())
     assertEquals("Soleil · heures par jour", DetailsBoard.sunDaysTitle())
   }
 
@@ -205,7 +205,6 @@ class EnglishBoardsTest {
     assertEquals("fresh snow in cm · wind at 10${nb}m", NearbyBoard.daysTopNote())
     assertEquals("0${nb}°C below the base", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.BELOW, 1047.0)))
     assertEquals("0${nb}°C above the top", NearbyBoard.isoSaid(NearbyBoard.Iso(NearbyBoard.IsoKind.ABOVE, 2486.0, atTop = true)))
-    assertEquals("Avalanches here", NearbyBoard.avalanchesHereTitle())
     assertEquals("read full bulletin", NearbyBoard.readFullBulletin())
     assertEquals("W", NearbyBoard.roseWest())
     assertEquals("wind slabs", NearbyBoard.problem("wind_slab"))

@@ -45,8 +45,19 @@ class AppSettingsTest {
       AppSettings(
         order = moved(AppPage.entries, 3, 0), hidden = setOf(AppPage.Place), start = AppPage.Sea, icons = IconStyle.Badge,
         tapStrip = Tap.Nothing, tapRain = Tap.Day, idle = Idle.Cycle, idleMinutes = 5,
+        detailsFull = true,
       )
     assertEquals(s, AppSettings.decode(AppSettings.encode(s)))
+  }
+
+  @Test
+  fun `the Details keep all their blocks at a calm place only once it is asked for`() {
+    assertFalse(AppSettings.DEFAULT.detailsFull)
+    // what an earlier version wrote names nothing of it
+    assertFalse(AppSettings.decode("""{"icons":"badge","tap_rain":"day"}""").detailsFull)
+    assertFalse("details_full" in AppSettings.encode(AppSettings.DEFAULT))
+    assertTrue(AppSettings.decode(AppSettings.encode(AppSettings(detailsFull = true))).detailsFull)
+    assertFalse(AppSettings.decode("""{"details_full":"maybe"}""").detailsFull)
   }
 
   @Test
