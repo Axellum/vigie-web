@@ -16,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -299,10 +300,14 @@ class SeaSceneTest {
       val c = SeaScene.table(b, hs, i, w, offset, now)!!.columns.first { it.index == i }
       assertTrue("$i", Units.windFigure(gust) in c.cells.mapNotNull { it?.text })
     }
-    // the ribbon draws them too, over the hours that have a wind
-    val r = SeaBoard.ribbon(b, now, offset, 328f, false)!!
-    assertEquals(r.wind.sumOf { it.size }, r.gusts.sumOf { it.size })
+    // the ribbon draws them too, at the hours whose gust is over the wind
+    val over = hs.count { t -> SeaScene.airAt(b, t)?.gustKmh?.let { it >= SeaScene.seaAt(b, t)!!.windKmh!! } == true }
+    assertTrue("$over", over > 48)
+    assertEquals(over, SeaBoard.ribbon(b, now, offset, 328f, false)!!.gusts.sumOf { it.size })
     assertTrue(SeaBoard.ribbon(b.copy(weather = null), now, offset, 328f, false)!!.gusts.isEmpty())
+    // a gust of the weather under the wind of the sea is not its gust: none is said
+    val stronger = b.copy(hours = b.hours.map { it.copy(windKmh = 200.0) })
+    assertNull(SeaScene.gustAt(stronger, now))
   }
 
   @Test
